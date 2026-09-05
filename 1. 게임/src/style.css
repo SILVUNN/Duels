@@ -50,6 +50,13 @@ canvas { display: block; }
   margin-bottom: 18px;
 }
 
+#menu .ver {
+  margin: 0 0 18px;
+  color: #5f6a78;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
 #menu ul {
   text-align: left;
   list-style: none;
@@ -58,6 +65,16 @@ canvas { display: block; }
   font-size: 13px;
   line-height: 1.9;
   color: #cbd2db;
+}
+
+#versionBadge {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #5f6a78;
+  opacity: 0.75;
 }
 
 #hud {

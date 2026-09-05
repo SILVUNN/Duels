@@ -4,7 +4,7 @@ import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
 import { RoundManager } from "./round.js";
-import { updateHUD, showBanner, showMenu, hideMenu, onMenuClick } from "./ui.js";
+import { updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion } from "./ui.js";
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0d12);
@@ -26,6 +26,8 @@ window.addEventListener("resize", () => {
 const { colliders } = buildMap(scene);
 const player = new Player(camera, renderer.domElement, colliders);
 const bot = new Bot(scene);
+
+renderVersion();
 
 onMenuClick(() => player.controls.lock());
 player.controls.addEventListener("lock", hideMenu);
