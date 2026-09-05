@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DUELS — 프로토타입</title>
+<link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="blocker">
+    <div id="menu">
+      <h1>DUELS</h1>
+      <p class="sub">설계 문서 기반 프로토타입 · 연습 모드 (봇 상대 1v1)</p>
+      <p class="cta">클릭해서 시작</p>
+      <ul>
+        <li>WASD 이동 · Space 점프 · 마우스로 시점 조작</li>
+        <li>좌클릭 사격 · R 재장전 · Q 특수공격 · G C4 설치</li>
+        <li>1 돌격소총 · 2 핸드건(권총) · 3 주먹</li>
+        <li>매치 종료 후 Enter로 재시작 · Esc 시점 잠금 해제</li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div id="crosshair">+</div>
+
+    <div id="topbar">
+      <div id="timer">1:00</div>
+      <div id="score"><span id="scorePlayer">0</span> : <span id="scoreBot">0</span></div>
+    </div>
+
+    <div id="healthbars">
+      <div class="bar-wrap">
+        <div class="bar-label">나</div>
+        <div class="bar"><div id="hpPlayer" class="bar-fill me"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label">상대</div>
+        <div class="bar"><div id="hpBot" class="bar-fill enemy"></div></div>
+      </div>
+    </div>
+
+    <div id="weaponInfo">
+      <span id="weaponName">돌격소총</span>
+      <span id="ammoText">60</span>
+      <span id="reloadText"></span>
+    </div>
+
+    <div id="banner"></div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #05070a;
+  font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color: #e8ecf1;
+}
+
+canvas { display: block; }
+
+#blocker {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 7, 10, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  cursor: pointer;
+}
+
+#menu {
+  text-align: center;
+  max-width: 420px;
+  padding: 32px;
+  border: 1px solid #2a3038;
+  border-radius: 12px;
+  background: rgba(15, 18, 22, 0.6);
+}
+
+#menu h1 {
+  margin: 0 0 4px;
+  letter-spacing: 0.08em;
+  font-size: 32px;
+}
+
+#menu .sub {
+  margin: 0 0 20px;
+  color: #9aa4b2;
+  font-size: 13px;
+}
+
+#menu .cta {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffd166;
+  margin-bottom: 18px;
+}
+
+#menu ul {
+  text-align: left;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #cbd2db;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  font-variant-numeric: tabular-nums;
+}
+
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
+  color: #fff;
+  text-shadow: 0 0 3px #000;
+}
+
+#topbar {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+#timer {
+  font-size: 22px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 2px 14px;
+  border-radius: 6px;
+}
+
+#score {
+  font-size: 15px;
+  color: #cbd2db;
+}
+
+#healthbars {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.bar-wrap {
+  width: 260px;
+}
+
+.bar-label {
+  font-size: 12px;
+  color: #9aa4b2;
+  margin-bottom: 3px;
+}
+
+.bar {
+  height: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.15s ease-out;
+}
+
+.bar-fill.me { background: #4fd67a; }
+.bar-fill.enemy { background: #ff5c5c; }
+
+#weaponInfo {
+  position: absolute;
+  bottom: 70px;
+  right: 24px;
+  text-align: right;
+  font-size: 14px;
+}
+
+#weaponName {
+  display: block;
+  color: #9aa4b2;
+  font-size: 12px;
+}
+
+#ammoText {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+#reloadText {
+  display: block;
+  color: #ffd166;
+  font-size: 12px;
+}
+
+#banner {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 34px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+#banner.show { opacity: 1; }
+
+[hidden] { display: none !important; }
