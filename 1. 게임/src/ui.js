@@ -26,6 +26,15 @@ const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
 const profileGemsEl = el("profileGems");
 const questRows = [...document.querySelectorAll(".questRow")];
+const authGateEl = el("authGate");
+const authFormEl = el("authForm");
+const authUsernameEl = el("authUsername");
+const authPasswordEl = el("authPassword");
+const authErrorEl = el("authError");
+const authLoginBtnEl = el("authLoginBtn");
+const authSignupBtnEl = el("authSignupBtn");
+const authUserLabelEl = el("authUserLabel");
+const logoutButtonEl = el("logoutButton");
 
 let bannerTimeout = null;
 
@@ -176,7 +185,7 @@ export function showEndScreen(winner, playerScore, botScore, progress) {
   endTitleEl.classList.toggle("lose", winner !== "player");
   endScoreEl.textContent = `${playerScore} : ${botScore}`;
   endProgressEl.textContent = progress.leveledUp
-    ? `+${progress.expGained} EXP · 레벨업! Lv.${progress.level}`
+    ? `+${progress.expGained} EXP · 레벨업! Lv.${progress.level} (+${progress.gemsGained}💎)`
     : `+${progress.expGained} EXP`;
   endScreenEl.hidden = false;
 }
@@ -197,6 +206,50 @@ export function setDifficultyLabel(text) {
 export function onRestartClick(callback) {
   el("restartButton").addEventListener("click", (e) => {
     e.stopPropagation();
+    callback();
+  });
+}
+
+export function showAuthGate() {
+  authGateEl.hidden = false;
+}
+
+export function hideAuthGate() {
+  authGateEl.hidden = true;
+}
+
+export function setAuthError(message) {
+  authErrorEl.textContent = message ?? "";
+  authErrorEl.hidden = !message;
+}
+
+// 요청이 오가는 동안 폼을 잠가서 이중 클릭으로 같은 요청이 중복 전송되지 않게 한다.
+export function setAuthBusy(busy) {
+  authLoginBtnEl.disabled = busy;
+  authSignupBtnEl.disabled = busy;
+  authUsernameEl.disabled = busy;
+  authPasswordEl.disabled = busy;
+}
+
+// 폼 제출(Enter 포함)은 로그인으로, "계정 만들기" 버튼 클릭은 회원가입으로 구분해 받는다.
+export function onAuthSubmit({ onLogin, onSignup }) {
+  authFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    onLogin(authUsernameEl.value.trim(), authPasswordEl.value);
+  });
+  authSignupBtnEl.addEventListener("click", (e) => {
+    e.preventDefault();
+    onSignup(authUsernameEl.value.trim(), authPasswordEl.value);
+  });
+}
+
+export function setAuthUser(username) {
+  authUserLabelEl.textContent = username ? `${username}님` : "";
+}
+
+export function onLogoutClick(callback) {
+  logoutButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation(); // 메뉴 클릭(=게임 시작)으로 번지지 않게
     callback();
   });
 }

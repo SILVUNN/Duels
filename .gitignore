@@ -29,6 +29,10 @@ pnpm-debug.log*
 # ── Claude Code 로컬 설정 (개인 설정은 공유하지 않음) ──
 .claude/settings.local.json
 
+# ── 서버 런타임 데이터 (계정·세션·프로필 DB, 커밋하지 않음) ──
+3. 서버/duels.db
+3. 서버/*.db-journal
+
 # ── 임시 파일 ──────────────────────────────────────────
 temp.txt
 tmp/

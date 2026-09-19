@@ -11,6 +11,7 @@
       "Bash(git ls-files:*)",
       "Bash(git add:*)",
       "Bash(python3 -m http.server:*)",
+      "Bash(python3 \"3. 서버/server.py\":*)",
       "Bash(bash \"2. 개발/scripts/release.sh\":*)"
     ],
     "ask": [

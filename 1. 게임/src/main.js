@@ -6,10 +6,12 @@ import { Bot } from "./bot.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel } from "./viewmodel.js";
 import { createProfile } from "./profile.js";
+import { signup, login, logout, fetchProfile } from "./api.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
   onLoadoutSelect, syncLoadoutUI, showHitMarker, syncProfileUI, onQuestClaim,
+  showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
 } from "./ui.js";
 
 // WebGL을 못 쓰는 환경(하드웨어 가속 꺼짐, 오래된 브라우저, 일부 가상 환경 등)에서는
@@ -82,7 +84,7 @@ const viewmodel = createViewmodel(window.innerWidth / window.innerHeight);
 viewmodel.setWeapon(player.activeWeapon.def);
 player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def);
 
-const profile = createProfile();
+let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는 시작 메뉴 자체가 가려져 있다.
 
 window.addEventListener("resize", () => {
   const aspect = window.innerWidth / window.innerHeight;
@@ -93,7 +95,98 @@ window.addEventListener("resize", () => {
 });
 
 renderVersion();
-syncProfileUI(profile);
+
+// ── 로그인 ────────────────────────────────────────────────────────────
+// 로그인하기 전에는 시작 메뉴 대신 계정 화면만 뜬다(#blocker는 기본 hidden). 세션 토큰만
+// localStorage에 남기고, 레벨/보석 등 실제 진행 상황은 로그인한 계정으로 서버
+// (3. 서버/server.py)에 저장한다 — 0. 설계/7. 경제 시스템.md "저장" 참고.
+const SESSION_KEY = "duels.session.token";
+let sessionToken = null;
+
+function storeToken(token) {
+  try { localStorage.setItem(SESSION_KEY, token); } catch { /* 프라이빗 모드 등 — 세션 유지만 안 될 뿐 */ }
+}
+function loadStoredToken() {
+  try { return localStorage.getItem(SESSION_KEY); } catch { return null; }
+}
+function clearStoredToken() {
+  try { localStorage.removeItem(SESSION_KEY); } catch { /* 무시 */ }
+}
+
+function enterGame(token, username, serverProfile) {
+  sessionToken = token;
+  storeToken(token);
+  profile = createProfile(token, serverProfile);
+  setAuthUser(username);
+  hideAuthGate();
+  syncProfileUI(profile);
+  showMenu();
+}
+
+// 새로고침 후에도 로그인 상태가 이어지도록, 저장해 둔 세션 토큰으로 먼저 재로그인을 시도한다.
+async function tryResumeSession() {
+  const token = loadStoredToken();
+  if (!token) {
+    showAuthGate();
+    return;
+  }
+  try {
+    const { profile: serverProfile, username } = await fetchProfile(token);
+    enterGame(token, username, serverProfile);
+  } catch {
+    clearStoredToken(); // 세션이 만료됐거나 서버가 안 떠 있는 상태 — 다시 로그인하게 한다
+    showAuthGate();
+  }
+}
+
+onAuthSubmit({
+  onLogin: async (username, password) => {
+    if (!username || !password) {
+      setAuthError("아이디와 비밀번호를 입력해 주세요.");
+      return;
+    }
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const { token, profile: serverProfile, username: name } = await login(username, password);
+      enterGame(token, name, serverProfile);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  },
+  onSignup: async (username, password) => {
+    if (!username || !password) {
+      setAuthError("아이디와 비밀번호를 입력해 주세요.");
+      return;
+    }
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const { token, profile: serverProfile, username: name } = await signup(username, password);
+      enterGame(token, name, serverProfile);
+    } catch (err) {
+      setAuthError(err.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  },
+});
+
+onLogoutClick(async () => {
+  if (sessionToken) {
+    try { await logout(sessionToken); } catch { /* 어차피 로컬 세션은 지운다 */ }
+  }
+  clearStoredToken();
+  sessionToken = null;
+  profile = null;
+  setAuthUser(null);
+  hideMenu();
+  showAuthGate();
+});
+
+tryResumeSession();
 
 onMenuClick(() => player.controls.lock());
 player.controls.addEventListener("lock", hideMenu);

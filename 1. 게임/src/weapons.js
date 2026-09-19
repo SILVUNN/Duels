@@ -10,7 +10,7 @@
 
 export function createWeapon(def) {
   const state = {
-    ammo: def.maxAmmo ?? 0,
+    ammo: def.reloadChunk ?? def.maxAmmo ?? 0,
     reloading: false,
     reloadTimer: 0,
     fireTimer: 0,
@@ -18,8 +18,11 @@ export function createWeapon(def) {
     specialShotsLeft: 0,
   };
 
+  // 라운드 시작 시엔 총 탄창(maxAmmo)을 다 채우지 않고 "한 번에 장전되는 발의 수"
+  // (reloadChunk)만큼만 들고 시작한다 — 나머지는 재장전으로 채워야 한다
+  // (예: 돌격소총 총 탄창 60발 중 처음엔 20발, 재장전마다 20발씩 추가).
   function resetAmmo() {
-    state.ammo = def.maxAmmo ?? 0;
+    state.ammo = def.reloadChunk ?? def.maxAmmo ?? 0;
     state.reloading = false;
     state.reloadTimer = 0;
     state.fireTimer = 0;

@@ -70,18 +70,17 @@ export const BOT_DIFFICULTY = {
 };
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10, 승리 50 / 패배 25 경험치 — 3. 레벨 시스템.md 그대로.
+// gemsPerLevelUp: 레벨업마다 지급하는 보석 — 문서 미기재, 이번에 확정한 값 (설계 결정).
 export const LEVEL = {
   expPerLevelStep: 10,
   winExp: 50,
   lossExp: 25,
+  gemsPerLevelUp: 1,
 };
 
-// 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정해 옮긴 값. 신규 유저가 첫 실행에서
-// 받는 시작 보석과, 매일 초기화되는 퀘스트 목록(목표/보상)이다.
-export const ECONOMY = {
-  startingGems: 50,
-};
-
+// 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정해 옮긴 값. 매일 초기화되는 퀘스트
+// 목록(목표/보상)이다. 신규 유저 시작 보석(50개)은 계정 생성 시 서버가 지급하는 값이라
+// 이제 클라이언트가 아니라 `3. 서버/server.py`의 STARTING_GEMS에 있다 — 둘 다 항상 같이 맞춘다.
 export const DAILY_QUESTS = [
   { id: "play3", label: "매치 3회 플레이", goal: 3, track: "matches", reward: 20 },
   { id: "win1", label: "매치 1회 승리", goal: 1, track: "wins", reward: 30 },
@@ -103,7 +102,7 @@ export const WEAPONS = {
     maxAmmo: 60,
     reloadChunk: 20,
     reloadTime: 2.5,
-    fireDelay: 0.5,
+    fireDelay: 0.25, // v0.3.0 이후 개선사항 — 0.5초에서 버프 (밸런스 결정)
     bodyDamage: 13,
     headDamage: 26,
     special: { shotsBoosted: 8, multiplier: 2, cooldown: 8 },
@@ -116,7 +115,7 @@ export const WEAPONS = {
     maxAmmo: 27,
     reloadChunk: 9,
     reloadTime: 2.8,
-    fireDelay: 0.4,
+    fireDelay: 0.255, // v0.3.0 이후 개선사항 — 0.4초에서 버프 (밸런스 결정)
     bodyDamage: 15,
     headDamage: 25,
     special: { instantShots: 9, cooldown: 7 },
@@ -130,7 +129,7 @@ export const WEAPONS = {
     maxAmmo: 16,
     reloadChunk: 4,
     reloadTime: 4.2,
-    fireDelay: 0.9,
+    fireDelay: 1.5, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
     bodyDamage: 60,
     headDamage: 150,
     special: { shotsBoosted: 1, multiplier: 2, excludeHeadshot: true, cooldown: 10 },
