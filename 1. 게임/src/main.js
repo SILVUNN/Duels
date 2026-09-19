@@ -1,14 +1,15 @@
 import * as THREE from "three";
-import { CHARACTER, WEAPONS } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel } from "./viewmodel.js";
+import { createProfile } from "./profile.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
-  onLoadoutSelect, syncLoadoutUI,
+  onLoadoutSelect, syncLoadoutUI, showHitMarker, syncProfileUI, onQuestClaim,
 } from "./ui.js";
 
 // WebGL을 못 쓰는 환경(하드웨어 가속 꺼짐, 오래된 브라우저, 일부 가상 환경 등)에서는
@@ -42,7 +43,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.8);
 sun.position.set(60, 120, 40);
 scene.add(sun);
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, 0.1, 1000);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -81,6 +82,8 @@ const viewmodel = createViewmodel(window.innerWidth / window.innerHeight);
 viewmodel.setWeapon(player.activeWeapon.def);
 player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def);
 
+const profile = createProfile();
+
 window.addEventListener("resize", () => {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
@@ -90,6 +93,7 @@ window.addEventListener("resize", () => {
 });
 
 renderVersion();
+syncProfileUI(profile);
 
 onMenuClick(() => player.controls.lock());
 player.controls.addEventListener("lock", hideMenu);
@@ -98,10 +102,32 @@ player.controls.addEventListener("unlock", () => {
   if (roundManager.state !== "matchEnd") {
     showMenu();
     syncLoadoutUI(player.loadoutIndex); // 게임 중 1/3 키로 바꿨을 수 있으니 버튼 표시를 맞춘다
+    syncProfileUI(profile); // 게임 중 헤드샷/매치로 퀘스트 진행도가 바뀌었을 수 있다
   }
 });
 
-onLoadoutSelect((slot, index) => player.selectLoadout(slot, index));
+// 무기 선택 버튼이 곧 상점이다 — 잠긴 무기면 구매부터 시도하고, 성공했을 때만 장착한다.
+onLoadoutSelect((slot, index) => {
+  const weapon = player.loadout[slot][index];
+  const id = weapon.def.id;
+  if (!profile.isUnlocked(id)) {
+    if (!profile.purchaseWeapon(id)) {
+      showBanner("보석이 부족합니다", 1200);
+      return false;
+    }
+    showBanner(`${weapon.def.name} 구매 완료`, 1200);
+    syncProfileUI(profile);
+  }
+  player.selectLoadout(slot, index);
+  return true;
+});
+
+onQuestClaim((questId) => {
+  if (profile.claimQuest(questId)) {
+    showBanner("퀘스트 보상 획득!", 1200);
+    syncProfileUI(profile);
+  }
+});
 
 let c4Cooldown = 0;
 const activeC4 = [];
@@ -149,6 +175,7 @@ function detonateC4(bomb) {
 
   if (bot.alive && bomb.mesh.position.distanceTo(bot.group.position) <= radius) {
     bot.takeDamage(WEAPONS.c4.explosionDamage);
+    showHitMarker(WEAPONS.c4.explosionDamage, false);
   }
   if (player.alive && bomb.mesh.position.distanceTo(camera.position) <= radius) {
     player.takeDamage(WEAPONS.c4.explosionDamage);
@@ -179,6 +206,7 @@ function updateGrenades(dt) {
     let remove = g.life <= 0 || g.mesh.position.y <= 0.5;
     if (bot.alive && g.mesh.position.distanceTo(bot.group.position) < 3) {
       bot.takeDamage(WEAPONS.grenade.damage);
+      showHitMarker(WEAPONS.grenade.damage, false);
       remove = true;
     }
 
@@ -203,7 +231,8 @@ const roundManager = new RoundManager({
   },
   onMatchEnd: (winner, playerScore, botScore) => {
     firing = false;
-    showEndScreen(winner, playerScore, botScore);
+    const progress = profile.addMatchResult(winner === "player");
+    showEndScreen(winner, playerScore, botScore, progress);
     player.controls.unlock();
   },
 });
@@ -263,6 +292,18 @@ function canPlayerAct() {
   return player.controls.isLocked && player.alive && roundManager.state === "active";
 }
 
+// 조준 시야각을 목표치로 부드럽게 옮기고, 마우스 감도를 같은 비율로 낮춘다 — 화면상
+// 같은 거리를 움직이려면 실제로는 더 적게 돌리면 되므로 시야각이 좁을수록 정밀해진다.
+function updateAim(dt) {
+  const zoomFov = player.activeWeapon.def.zoomFov;
+  const targetFov = aiming && canPlayerAct() && zoomFov ? zoomFov : CAMERA.fov;
+  if (Math.abs(camera.fov - targetFov) > 0.01) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+    camera.updateProjectionMatrix();
+  }
+  player.controls.pointerSpeed = camera.fov / CAMERA.fov;
+}
+
 // 총알 판정: 조준선에서 레이를 쏘되 맵 오브젝트도 함께 검사한다.
 // 예전에는 봇 메시만 검사해서 벽 너머로도 총알이 맞았다 — 엄폐물이 생긴 뒤로는 치명적이다.
 function hitscan() {
@@ -294,7 +335,11 @@ function meleeScan(def) {
 
 function applyDamage(hitType, dmg) {
   if (!hitType) return;
-  bot.takeDamage(hitType === "head" ? dmg.head : dmg.body);
+  const isHead = hitType === "head";
+  const amount = isHead ? dmg.head : dmg.body;
+  bot.takeDamage(amount);
+  showHitMarker(amount, isHead);
+  if (isHead) profile.addHeadshot();
 }
 
 // weapon.fire()/useSpecial()의 반환값을 실제 효과로 옮긴다 — 사격/근접 타격 배열,
@@ -334,13 +379,24 @@ function handleSpecial() {
 // (돌격소총 0.5초 / 핸드건 0.4초 — 설계 문서 수치).
 let firing = false;
 
+// X 키를 누르고 있으면 조준(스코프) 상태 — 시야각이 무기별로 좁아져 상대가 더 크게 보인다
+// (0. 설계/5. 아이템/총기류/0. 무기 개요.md "조준(스코프) 확정" 참고). 총이 아닌 무기
+// (주먹·메디킷·수류탄)는 zoomFov가 없어 X를 눌러도 아무 효과가 없다.
+let aiming = false;
+
 document.addEventListener("mousedown", (e) => {
   if (e.button === 0) firing = true;
 });
 document.addEventListener("mouseup", (e) => {
   if (e.button === 0) firing = false;
 });
-window.addEventListener("blur", () => { firing = false; });
+document.addEventListener("keydown", (e) => {
+  if (e.code === "KeyX") aiming = true;
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code === "KeyX") aiming = false;
+});
+window.addEventListener("blur", () => { firing = false; aiming = false; });
 
 document.addEventListener("keydown", (e) => {
   // 결과창에서는 포인터 잠금이 풀려 있으므로 잠금 검사보다 먼저 처리한다.
@@ -371,6 +427,8 @@ function animate() {
     }
     roundManager.update(dt);
   }
+
+  updateAim(dt);
 
   viewmodel.update(dt, {
     moving: player.moving,

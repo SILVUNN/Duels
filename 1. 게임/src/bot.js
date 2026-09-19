@@ -19,11 +19,15 @@ export class Bot {
     this.alive = true;
     this.group = new THREE.Group();
 
+    // 몸통 반지름은 이동 충돌용 CHARACTER.radius보다 좁게 잡는다 — 그대로 쓰면 캡슐 위쪽
+    // 둥근 부분이 머리 구를 완전히 감싸 버려서(둘 다 중심축이 같다) 머리가 시야에서 사라지고
+    // 헤드샷을 조준할 부위 자체가 안 보이게 된다.
+    const bodyRadius = CHARACTER.radius * 0.6;
     const bodyHeight = CHARACTER.eyeHeight - 2;
-    const bodyGeo = new THREE.CapsuleGeometry(CHARACTER.radius, bodyHeight, 4, 8);
+    const bodyGeo = new THREE.CapsuleGeometry(bodyRadius, bodyHeight, 4, 8);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2255aa });
     this.bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    this.bodyMesh.position.y = bodyHeight / 2 + CHARACTER.radius;
+    this.bodyMesh.position.y = bodyHeight / 2 + bodyRadius;
     this.bodyMesh.userData.hitType = "body";
     this.group.add(this.bodyMesh);
 

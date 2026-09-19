@@ -6,6 +6,11 @@
 // 초당 28 units ≈ 8m/s 정도라 FPS 이동속도로 자연스럽습니다.
 // (프로토타입 초기에는 100을 그대로 units/sec로 써서 체감상 너무 빨랐습니다.)
 
+// 문서 미기재 — 조준(스코프) 확정: 0. 설계/5. 아이템/총기류/0. 무기 개요.md 참고.
+export const CAMERA = {
+  fov: 75, // 조준하지 않을 때 기본 시야각
+};
+
 export const CHARACTER = {
   maxHP: 200, // 1. 캐릭터.md
   moveSpeed: 100, // 1. 캐릭터.md — 설계상의 추상 수치
@@ -64,6 +69,25 @@ export const BOT_DIFFICULTY = {
   hard: { fireInterval: 0.4, hitChance: 0.7, headshotChance: 0.25, moveSpeedMult: 0.95 },
 };
 
+// 레벨업 필요 경험치 = 현재 레벨 × 10, 승리 50 / 패배 25 경험치 — 3. 레벨 시스템.md 그대로.
+export const LEVEL = {
+  expPerLevelStep: 10,
+  winExp: 50,
+  lossExp: 25,
+};
+
+// 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정해 옮긴 값. 신규 유저가 첫 실행에서
+// 받는 시작 보석과, 매일 초기화되는 퀘스트 목록(목표/보상)이다.
+export const ECONOMY = {
+  startingGems: 50,
+};
+
+export const DAILY_QUESTS = [
+  { id: "play3", label: "매치 3회 플레이", goal: 3, track: "matches", reward: 20 },
+  { id: "win1", label: "매치 1회 승리", goal: 1, track: "wins", reward: 30 },
+  { id: "headshot5", label: "헤드샷 5회", goal: 5, track: "headshots", reward: 20 },
+];
+
 // 무기 스탯: 0. 설계/5. 아이템/총기류/*.md 그대로.
 // 특수공격 쿨다운은 문서에 없어 각 무기 문서에 "설계 결정"으로 확정해 둔 값을 그대로 옮겼다.
 //
@@ -83,6 +107,7 @@ export const WEAPONS = {
     bodyDamage: 13,
     headDamage: 26,
     special: { shotsBoosted: 8, multiplier: 2, cooldown: 8 },
+    zoomFov: 55, // 문서 미기재 — 조준 확정값 (CAMERA.fov 75˚ 기준)
   },
   burstRifle: {
     id: "burstRifle",
@@ -95,6 +120,8 @@ export const WEAPONS = {
     bodyDamage: 15,
     headDamage: 25,
     special: { instantShots: 9, cooldown: 7 },
+    zoomFov: 50, // 문서 미기재 — 조준 확정값
+    price: 30, // 0. 무기 개요.md — 보석 30개
   },
   sniper: {
     id: "sniper",
@@ -107,6 +134,8 @@ export const WEAPONS = {
     bodyDamage: 60,
     headDamage: 150,
     special: { shotsBoosted: 1, multiplier: 2, excludeHeadshot: true, cooldown: 10 },
+    zoomFov: 20, // 문서 미기재 — 조준 확정값. 스코프 배율이 가장 강하다
+    price: 65, // 0. 무기 개요.md — 보석 65개
   },
   handgun: {
     id: "handgun",
@@ -119,6 +148,7 @@ export const WEAPONS = {
     bodyDamage: 9,
     headDamage: 15,
     special: { instantShots: 5, cooldown: 6 },
+    zoomFov: 60, // 문서 미기재 — 조준 확정값
   },
   fist: {
     id: "fist",
@@ -140,6 +170,7 @@ export const WEAPONS = {
     quickHeal: 20,
     carefulHeal: 50,
     fireDelay: 0.4,
+    price: 200, // 0. 무기 개요.md — 보석 200개
   },
   grenade: {
     id: "grenade",
@@ -150,6 +181,7 @@ export const WEAPONS = {
     throwSpeed: 70, // 문서 미기재, 임의값
     damage: 75,
     fireDelay: 0.6,
+    price: 10, // 0. 무기 개요.md — 보석 10개
   },
   c4: {
     id: "c4",

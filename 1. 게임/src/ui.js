@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER } from "./config.js";
+import { CHARACTER, WEAPONS } from "./config.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -11,14 +11,21 @@ const weaponNameEl = el("weaponName");
 const ammoTextEl = el("ammoText");
 const reloadTextEl = el("reloadText");
 const bannerEl = el("banner");
+const hitMarkerEl = el("hitMarker");
 const blockerEl = el("blocker");
 const countdownEl = el("countdown");
 const endScreenEl = el("endScreen");
 const endTitleEl = el("endTitle");
 const endScoreEl = el("endScore");
+const endProgressEl = el("endProgress");
 const mapLabelEl = el("mapLabel");
 const difficultyLabelEl = el("difficultyLabel");
 const loadoutButtons = [...document.querySelectorAll(".loadoutBtn")];
+const profileLevelEl = el("profileLevel");
+const profileExpFillEl = el("profileExpFill");
+const profileExpTextEl = el("profileExpText");
+const profileGemsEl = el("profileGems");
+const questRows = [...document.querySelectorAll(".questRow")];
 
 let bannerTimeout = null;
 
@@ -60,6 +67,18 @@ export function showBanner(text, duration = 1400) {
   bannerTimeout = setTimeout(() => bannerEl.classList.remove("show"), duration);
 }
 
+// 상대를 맞췄을 때 부위(헤드/몸통)와 데미지를 잠깐 보여준다 — 체력바는 숨겨도
+// 한 발이 얼마나 들어갔는지는 알려준다.
+export function showHitMarker(amount, isHead) {
+  hitMarkerEl.textContent = isHead ? `헤드샷 -${amount}` : `-${amount}`;
+  hitMarkerEl.classList.toggle("headshot", isHead);
+  // 연사 중 짧은 간격으로 다시 맞히면 애니메이션이 재생 중이라 그냥 두면 안 움직인다 —
+  // 클래스를 뗐다 강제로 리플로우시킨 뒤 다시 붙여야 매번 처음부터 재생된다.
+  hitMarkerEl.classList.remove("show");
+  void hitMarkerEl.offsetWidth;
+  hitMarkerEl.classList.add("show");
+}
+
 export function showMenu() {
   blockerEl.hidden = false;
 }
@@ -74,17 +93,68 @@ export function onMenuClick(callback) {
 
 // 시작 메뉴의 무기 선택 버튼. 버튼 클릭이 메뉴 전체의 "클릭해서 시작"으로
 // 새지 않도록 stopPropagation한다 — 안 그러면 무기를 고르자마자 바로 시작돼 버린다.
+//
+// 버튼이 곧 상점이다: 잠긴 무기를 누르면 callback이 구매를 시도하고, 성공(true 반환)
+// 했을 때만 "선택됨" 표시로 넘어간다 — 보석이 모자라 실패하면 화면은 그대로 둔다.
 export function onLoadoutSelect(callback) {
   for (const btn of loadoutButtons) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const slot = Number(btn.dataset.slot);
       const index = Number(btn.dataset.index);
+      if (!callback(slot, index)) return;
       for (const other of loadoutButtons) {
         if (Number(other.dataset.slot) === slot) other.classList.remove("active");
       }
       btn.classList.add("active");
-      callback(slot, index);
+    });
+  }
+}
+
+// 레벨/경험치 바/보석과, 잠긴 무기 버튼의 자물쇠·가격 표시를 profile 상태에 맞춰 갱신한다.
+// 구매 직후·퀘스트 수령 직후·메뉴가 다시 뜰 때마다 부른다.
+export function syncProfileUI(profile) {
+  profileLevelEl.textContent = `Lv.${profile.level}`;
+  profileExpFillEl.style.width = `${(profile.exp / profile.expToNext) * 100}%`;
+  profileExpTextEl.textContent = `${profile.exp} / ${profile.expToNext}`;
+  profileGemsEl.textContent = `💎 ${profile.gems}`;
+
+  for (const btn of loadoutButtons) {
+    const weaponId = btn.dataset.weapon;
+    if (!weaponId) continue; // 무료 기본 무기 버튼에는 data-weapon이 없다
+    const def = WEAPONS[weaponId];
+    const locked = !profile.isUnlocked(weaponId);
+    btn.classList.toggle("locked", locked);
+    let badge = btn.querySelector(".price");
+    if (locked) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "price";
+        btn.appendChild(badge);
+      }
+      badge.textContent = `🔒${def.price}`;
+    } else {
+      badge?.remove();
+    }
+  }
+
+  const statuses = profile.questStatus();
+  for (const row of questRows) {
+    const q = statuses.find((s) => s.id === row.dataset.quest);
+    if (!q) continue;
+    row.querySelector(".questBarFill").style.width = `${(q.progress / q.goal) * 100}%`;
+    row.querySelector(".questProgress").textContent = q.claimed ? "완료" : `${q.progress}/${q.goal}`;
+    row.classList.toggle("claimed", q.claimed);
+    row.querySelector(".questClaim").hidden = q.claimed || !q.complete;
+  }
+}
+
+// 완료된 퀘스트의 "받기" 버튼. 메뉴 클릭으로 게임이 시작되지 않게 stopPropagation한다.
+export function onQuestClaim(callback) {
+  for (const row of questRows) {
+    row.querySelector(".questClaim").addEventListener("click", (e) => {
+      e.stopPropagation();
+      callback(row.dataset.quest);
     });
   }
 }
@@ -100,11 +170,14 @@ export function syncLoadoutUI(loadoutIndex) {
 
 // 매치가 끝나면 배너가 아니라 화면을 덮는 결과창을 띄운다. 예전에는 4초짜리
 // 배너만 지나가고 조작이 잠긴 채로 남아 "게임이 안 끝난" 것처럼 보였다.
-export function showEndScreen(winner, playerScore, botScore) {
+export function showEndScreen(winner, playerScore, botScore, progress) {
   endTitleEl.textContent = winner === "player" ? "매치 승리!" : "매치 패배";
   endTitleEl.classList.toggle("win", winner === "player");
   endTitleEl.classList.toggle("lose", winner !== "player");
   endScoreEl.textContent = `${playerScore} : ${botScore}`;
+  endProgressEl.textContent = progress.leveledUp
+    ? `+${progress.expGained} EXP · 레벨업! Lv.${progress.level}`
+    : `+${progress.expGained} EXP`;
   endScreenEl.hidden = false;
 }
 

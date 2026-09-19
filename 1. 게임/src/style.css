@@ -133,6 +133,127 @@ canvas { display: block; }
   font-weight: 700;
 }
 
+.loadoutBtn.locked {
+  color: #7a838f;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.loadoutBtn .price {
+  margin-left: 4px;
+  color: #7ee0ff;
+  font-weight: 700;
+}
+
+#profileBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: #cbd2db;
+}
+
+#profileLevel {
+  font-weight: 700;
+  color: #ffd166;
+  flex-shrink: 0;
+}
+
+.expBar {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.expBarFill {
+  height: 100%;
+  width: 0%;
+  background: #7ee0a1;
+  transition: width 0.2s ease-out;
+}
+
+#profileExpText {
+  flex-shrink: 0;
+  color: #7a838f;
+  font-size: 11px;
+}
+
+#profileGems {
+  flex-shrink: 0;
+  color: #7ee0ff;
+  font-weight: 700;
+}
+
+#questList {
+  margin: 0 0 16px;
+  text-align: left;
+}
+
+.questsLabel {
+  display: block;
+  font-size: 12px;
+  color: #9aa4b2;
+  margin-bottom: 6px;
+}
+
+.questRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.questRow.claimed { opacity: 0.55; }
+
+.questLabel {
+  width: 120px;
+  flex-shrink: 0;
+  color: #cbd2db;
+}
+
+.questBar {
+  flex: 1;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.questBarFill {
+  height: 100%;
+  width: 0%;
+  background: #ffd166;
+  transition: width 0.2s ease-out;
+}
+
+.questProgress {
+  flex-shrink: 0;
+  width: 36px;
+  color: #7a838f;
+  font-size: 11px;
+  text-align: right;
+}
+
+.questClaim {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: #12161b;
+  background: #7ee0ff;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.questClaim:hover { background: #a4ecff; }
+
 #versionBadge {
   position: absolute;
   right: 10px;
@@ -159,6 +280,29 @@ canvas { display: block; }
   font-size: 18px;
   color: #fff;
   text-shadow: 0 0 3px #000;
+}
+
+/* 명중 시 데미지 표시. 몸샷은 흰색, 헤드샷은 주황색 + "헤드샷" 표기로 구분한다.
+   상대 체력바는 일부러 숨기지만(감으로 싸우는 설계), 한 발이 얼마나 들어갔는지는 보여준다. */
+#hitMarker {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  white-space: nowrap;
+}
+
+#hitMarker.show { animation: hitPop 0.6s ease-out forwards; }
+#hitMarker.headshot { color: #ff7a3d; font-size: 24px; }
+
+@keyframes hitPop {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -85%) scale(1); }
 }
 
 #topbar {
@@ -307,11 +451,18 @@ canvas { display: block; }
 #endTitle.lose { color: #e07a7a; }
 
 #endScore {
-  margin: 0 0 24px;
+  margin: 0 0 8px;
   font-size: 44px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #cbd2db;
+}
+
+#endProgress {
+  margin: 0 0 24px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7ee0a1;
 }
 
 #restartButton {
