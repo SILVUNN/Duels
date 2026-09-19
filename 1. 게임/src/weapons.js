@@ -62,8 +62,14 @@ export function createWeapon(def) {
       return { throw: true };
     }
 
-    if (!def.melee) state.ammo--;
-    return [damageFor()];
+    if (def.melee) return [damageFor()];
+
+    // pelletsPerShot이 없는 무기는 기존과 동일하게 1발씩 나간다.
+    const pellets = Math.min(def.pelletsPerShot ?? 1, state.ammo);
+    state.ammo -= pellets;
+    const shots = [];
+    for (let i = 0; i < pellets; i++) shots.push(damageFor());
+    return shots;
   }
 
   function startReload() {

@@ -25,7 +25,7 @@ export class Player {
     // 슬롯마다 여러 무기를 담을 수 있다 — 같은 슬롯 키를 다시 누르면 그 슬롯 안에서 돌아간다.
     this.loadout = {
       1: [createWeapon(WEAPONS.assaultRifle), createWeapon(WEAPONS.burstRifle), createWeapon(WEAPONS.sniper)],
-      2: [createWeapon(WEAPONS.handgun)],
+      2: [createWeapon(WEAPONS.handgun), createWeapon(WEAPONS.spray)],
       3: [createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade)],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };

@@ -116,10 +116,12 @@ export function createViewmodel(aspect) {
     fist: makeFist(),
     medkit: makeMedkit(),
   };
-  // 점사소총·스나이퍼는 라이플과 형태가 비슷해 같은 모델을 재사용하고, 수류탄은
-  // 아직 전용 3D 모델이 없어 주먹 모델로 대체한다 — 전용 모델은 추후 교체 대상이다.
+  // 점사소총·스나이퍼는 라이플과 형태가 비슷해 같은 모델을 재사용하고, 스프레이도 아직
+  // 전용 3D 모델이 없어 핸드건 모델을 대체로 쓴다. 수류탄은 주먹 모델로 대체한다 —
+  // 전용 모델은 추후 교체 대상이다.
   models.burstRifle = models.assaultRifle;
   models.sniper = models.assaultRifle;
+  models.spray = models.handgun;
   models.grenade = models.fist;
 
   for (const m of new Set(Object.values(models))) {

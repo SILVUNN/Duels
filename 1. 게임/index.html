@@ -4,6 +4,17 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>DUELS — 프로토타입</title>
+<script>
+  // 이 프로젝트는 서비스 워커를 쓰지 않는다 — 예전에 같은 포트(8080)에서 다른 걸 띄웠을 때
+  // 등록된 서비스 워커나 캐시가 남아 새 코드를 반영 안 된 예전 화면으로 계속 보여주는
+  // 문제를 실제로 겪었다. 남아 있다면 여기서 자동으로 지운다.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+  }
+  if (window.caches) {
+    caches.keys().then((names) => names.forEach((n) => caches.delete(n)));
+  }
+</script>
 <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -58,7 +69,8 @@
         </div>
         <div class="loadoutGroup">
           <span class="loadoutLabel">2번 슬롯</span>
-          <span class="loadoutFixed">핸드건 (고정)</span>
+          <button type="button" class="loadoutBtn active" data-slot="2" data-index="0" data-weapon="handgun">핸드건</button>
+          <button type="button" class="loadoutBtn" data-slot="2" data-index="1" data-weapon="spray">스프레이</button>
         </div>
         <div class="loadoutGroup">
           <span class="loadoutLabel">3번 슬롯</span>

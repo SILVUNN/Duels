@@ -1,0 +1,1 @@
+2. 개발/scripts/서버-재시작.command

@@ -240,11 +240,6 @@ canvas { display: block; }
   color: #9aa4b2;
 }
 
-.loadoutFixed {
-  font-size: 13px;
-  color: #cbd2db;
-}
-
 .loadoutBtn {
   padding: 5px 10px;
   font: inherit;
