@@ -61,10 +61,76 @@ canvas { display: block; }
   text-align: left;
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0 0 14px;
   font-size: 13px;
   line-height: 1.9;
   color: #cbd2db;
+}
+
+#menu .setting {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #cbd2db;
+  text-align: left;
+}
+
+#menu .key {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border: 1px solid #3a4048;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #ffd166;
+  text-align: center;
+}
+
+#loadoutPicker {
+  margin: 2px 0 16px;
+  text-align: left;
+}
+
+.loadoutGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.loadoutLabel {
+  width: 60px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #9aa4b2;
+}
+
+.loadoutFixed {
+  font-size: 13px;
+  color: #cbd2db;
+}
+
+.loadoutBtn {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #cbd2db;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid #2a3038;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.loadoutBtn:hover {
+  border-color: #4a525c;
+}
+
+.loadoutBtn.active {
+  color: #12161b;
+  background: #ffd166;
+  border-color: #ffd166;
+  font-weight: 700;
 }
 
 #versionBadge {
@@ -123,10 +189,6 @@ canvas { display: block; }
   position: absolute;
   bottom: 24px;
   left: 24px;
-  right: 24px;
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
 }
 
 .bar-wrap {
@@ -154,7 +216,6 @@ canvas { display: block; }
 }
 
 .bar-fill.me { background: #4fd67a; }
-.bar-fill.enemy { background: #ff5c5c; }
 
 #weaponInfo {
   position: absolute;
@@ -195,5 +256,82 @@ canvas { display: block; }
 }
 
 #banner.show { opacity: 1; }
+
+/* 라운드 시작 전 카운트다운 — 화면 한가운데 큰 숫자 */
+#countdown {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  font-size: 96px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffd166;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+#countdown.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* 매치 결과창. 배너와 달리 사라지지 않고, 다시 시작할 때까지 남는다. */
+#endScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 7, 10, 0.88);
+}
+
+#endPanel {
+  text-align: center;
+  min-width: 320px;
+  padding: 36px 44px;
+  border: 1px solid #2a3038;
+  border-radius: 14px;
+  background: rgba(15, 18, 22, 0.85);
+}
+
+#endTitle {
+  margin: 0 0 6px;
+  font-size: 34px;
+  letter-spacing: 0.04em;
+}
+
+#endTitle.win { color: #7ee0a1; }
+#endTitle.lose { color: #e07a7a; }
+
+#endScore {
+  margin: 0 0 24px;
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd2db;
+}
+
+#restartButton {
+  padding: 12px 28px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: #12161b;
+  background: #ffd166;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#restartButton:hover { background: #ffdd8c; }
+
+#endPanel .hint {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: #7a838f;
+}
 
 [hidden] { display: none !important; }

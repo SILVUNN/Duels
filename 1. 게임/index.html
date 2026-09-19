@@ -11,14 +11,37 @@
     <div id="menu">
       <h1>DUELS</h1>
       <p class="sub">설계 문서 기반 프로토타입 · 연습 모드 (봇 상대 1v1)</p>
-      <p class="cta">클릭해서 시작</p>
       <p class="ver" id="menuVersion"></p>
+
+      <div id="loadoutPicker">
+        <div class="loadoutGroup">
+          <span class="loadoutLabel">1번 슬롯</span>
+          <button type="button" class="loadoutBtn active" data-slot="1" data-index="0">돌격소총</button>
+          <button type="button" class="loadoutBtn" data-slot="1" data-index="1">점사소총</button>
+          <button type="button" class="loadoutBtn" data-slot="1" data-index="2">스나이퍼</button>
+        </div>
+        <div class="loadoutGroup">
+          <span class="loadoutLabel">2번 슬롯</span>
+          <span class="loadoutFixed">핸드건 (고정)</span>
+        </div>
+        <div class="loadoutGroup">
+          <span class="loadoutLabel">3번 슬롯</span>
+          <button type="button" class="loadoutBtn active" data-slot="3" data-index="0">주먹</button>
+          <button type="button" class="loadoutBtn" data-slot="3" data-index="1">메디킷</button>
+          <button type="button" class="loadoutBtn" data-slot="3" data-index="2">수류탄</button>
+        </div>
+      </div>
+
+      <p class="cta">클릭해서 시작</p>
+
       <ul>
         <li>WASD 이동 · Space 점프 · 마우스로 시점 조작</li>
-        <li>좌클릭 사격 · R 재장전 · Q 특수공격 · G C4 설치</li>
-        <li>1 돌격소총 · 2 핸드건(권총) · 3 주먹</li>
-        <li>매치 종료 후 Enter로 재시작 · Esc 시점 잠금 해제</li>
+        <li><b>좌클릭을 누르고 있으면 연사</b> · R 재장전 · Q 특수공격</li>
+        <li>G C4 설치 · 1/2/3 키로 슬롯 전환 (슬롯 안 무기는 위에서 고른 대로 고정)</li>
+        <li>라운드마다 3초 카운트다운 후 시작 · Esc 시점 잠금 해제</li>
       </ul>
+      <p class="setting">맵: <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
+      <p class="setting">봇 난이도: <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
     </div>
   </div>
 
@@ -35,10 +58,6 @@
         <div class="bar-label">나</div>
         <div class="bar"><div id="hpPlayer" class="bar-fill me"></div></div>
       </div>
-      <div class="bar-wrap">
-        <div class="bar-label">상대</div>
-        <div class="bar"><div id="hpBot" class="bar-fill enemy"></div></div>
-      </div>
     </div>
 
     <div id="weaponInfo">
@@ -48,8 +67,18 @@
     </div>
 
     <div id="banner"></div>
+    <div id="countdown"></div>
 
     <div id="versionBadge"></div>
+  </div>
+
+  <div id="endScreen" hidden>
+    <div id="endPanel">
+      <h2 id="endTitle">매치 종료</h2>
+      <p id="endScore">0 : 0</p>
+      <button id="restartButton" type="button">다시 하기</button>
+      <p class="hint">Enter 를 눌러도 다시 시작합니다</p>
+    </div>
   </div>
 
   <script type="importmap">

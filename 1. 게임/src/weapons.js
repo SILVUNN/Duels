@@ -1,6 +1,12 @@
 // 무기 동작 로직: 사격/재장전/특수공격 타이밍과 탄약을 관리한다.
 // 실제 히트 판정(레이캐스트)은 main.js가 담당하고, 여기서는 데미지 수치와
 // 쿨다운/탄약 상태만 계산해 돌려준다.
+//
+// fire()/useSpecial()의 반환값은 아래 중 하나다.
+// - null                 : 지금은 쓸 수 없음 (딜레이/쿨다운/탄약 없음)
+// - [{body, head}, ...]  : 그 자리에서 판정할 사격/근접 타격 목록 (main.js가 각각 판정한다)
+// - { heal: n }          : 자기 자신을 n만큼 치유 (메디킷)
+// - { throw: true }      : 투척물 하나를 던진다 (수류탄 — 실제 비행/폭발은 main.js가 처리)
 
 export function createWeapon(def) {
   const state = {
@@ -28,46 +34,63 @@ export function createWeapon(def) {
   }
 
   function damageFor() {
-    let mult = 1;
+    let bodyMult = 1;
+    let headMult = 1;
     if (state.specialShotsLeft > 0) {
-      mult = def.special?.multiplier ?? 1;
+      const sp = def.special;
+      bodyMult = sp?.multiplier ?? 1;
+      headMult = sp?.excludeHeadshot ? 1 : bodyMult;
       state.specialShotsLeft--;
     }
-    return { body: def.bodyDamage * mult, head: def.headDamage * mult };
+    return { body: def.bodyDamage * bodyMult, head: def.headDamage * headMult };
   }
 
   function fire() {
     if (!canFire()) return null;
     state.fireTimer = def.fireDelay;
+
+    if (def.heal) {
+      state.ammo--;
+      return { heal: def.quickHeal };
+    }
+
+    if (def.throwable) {
+      state.ammo--;
+      return { throw: true };
+    }
+
     if (!def.melee) state.ammo--;
-    return damageFor();
+    return [damageFor()];
   }
 
   function startReload() {
-    if (def.melee) return;
+    if (def.melee || def.heal || def.throwable) return; // 재장전 개념이 없다
     if (state.reloading) return;
     if (state.ammo >= def.maxAmmo) return;
     state.reloading = true;
     state.reloadTimer = def.reloadTime;
   }
 
-  // 라이플: 다음 N발 데미지 2배 버프를 걸어두기만 하고, 실제 발사는
-  // 이후 일반 fire() 호출(좌클릭)에서 소비된다 — null 반환.
-  // 핸드건: "한번에 5발이 나간다"는 즉시 연사이므로 이 자리에서 바로
-  // 5발치 데미지를 계산해 배열로 반환한다 — main.js가 각각 레이캐스트한다.
+  // 메디킷의 "섬세한 치유"는 특수공격 자리를 빌려 쓴다 — 빠른/섬세한 치유는
+  // 같은 1회 충전을 공유한다(1라운드당 일회용).
+  // 그 외 무기는 def.special의 방식(즉시 연사 / 다음 N발 버프)에 따라 분기한다.
   function useSpecial() {
-    if (state.specialTimer > 0) return null;
-
-    if (def.id === "assaultRifle" && def.special) {
-      state.specialTimer = def.special.cooldown;
-      state.specialShotsLeft = def.special.shotsBoosted;
-      return null;
+    if (def.heal) {
+      if (state.ammo <= 0) return null;
+      state.ammo--;
+      state.fireTimer = def.fireDelay;
+      return { heal: def.carefulHeal };
     }
 
-    if (def.id === "handgun" && def.special) {
+    if (!def.special) return null;
+    if (state.specialTimer > 0) return null;
+
+    const sp = def.special;
+
+    if (sp.instantShots) {
       if (state.reloading || state.ammo <= 0) return null;
-      state.specialTimer = def.special.cooldown;
-      const shotsToFire = Math.min(def.special.burstShots, state.ammo);
+      state.specialTimer = sp.cooldown;
+      const shotsToFire = Math.min(sp.instantShots, state.ammo);
       state.ammo -= shotsToFire;
       state.fireTimer = def.fireDelay;
       const shots = [];
@@ -75,6 +98,12 @@ export function createWeapon(def) {
         shots.push({ body: def.bodyDamage, head: def.headDamage });
       }
       return shots;
+    }
+
+    if (sp.shotsBoosted) {
+      state.specialTimer = sp.cooldown;
+      state.specialShotsLeft = sp.shotsBoosted;
+      return null;
     }
 
     return null;
