@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { CHARACTER, MAP, WEAPONS, BOT_DIFFICULTY } from "./config.js";
 import { slideMove } from "./collision.js";
+import { createHumanoidBody } from "./humanoid.js";
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -17,37 +18,32 @@ export class Bot {
     this.bounds = { halfWidth: MAP.halfWidth, halfLength: MAP.halfLength, wallGapHalfWidth: MAP.wallGapHalfWidth };
     this.hp = CHARACTER.maxHP;
     this.alive = true;
-    this.group = new THREE.Group();
 
-    // 몸통 반지름은 이동 충돌용 CHARACTER.radius보다 좁게 잡는다 — 그대로 쓰면 캡슐 위쪽
-    // 둥근 부분이 머리 구를 완전히 감싸 버려서(둘 다 중심축이 같다) 머리가 시야에서 사라지고
-    // 헤드샷을 조준할 부위 자체가 안 보이게 된다.
-    const bodyRadius = CHARACTER.radius * 0.6;
-    const bodyHeight = CHARACTER.eyeHeight - 2;
-    const bodyGeo = new THREE.CapsuleGeometry(bodyRadius, bodyHeight, 4, 8);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2255aa });
-    this.bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    this.bodyMesh.position.y = bodyHeight / 2 + bodyRadius;
-    this.bodyMesh.userData.hitType = "body";
-    this.group.add(this.bodyMesh);
-
-    const headGeo = new THREE.SphereGeometry(CHARACTER.radius * 0.7, 12, 12);
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xffcc99 });
-    this.headMesh = new THREE.Mesh(headGeo, headMat);
-    this.headMesh.position.y = CHARACTER.eyeHeight - 0.4;
-    this.headMesh.userData.hitType = "head";
-    this.group.add(this.headMesh);
-
-    // 상대도 총을 들고 있어야 어느 쪽을 보고 있는지 읽힌다. 피격 판정에는 넣지 않는다.
-    const gunMat = new THREE.MeshStandardMaterial({ color: 0x2a2e34 });
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 3.2), gunMat);
-    gun.position.set(CHARACTER.radius * 0.7, CHARACTER.eyeHeight - 1.6, -1.4);
-    this.group.add(gun);
-
+    // 사람형 3인칭 모델(팔다리 포함)은 bot.js/remotePlayer.js가 공유한다 — humanoid.js
+    // 참고. 히트박스(hittables)는 그대로 몸통 캡슐 + 머리 구 2개뿐이다.
+    const humanoid = createHumanoidBody({ bodyColor: 0x2255aa });
+    this._humanoid = humanoid;
+    this.group = humanoid.group;
+    this.bodyMesh = humanoid.bodyMesh;
+    this.headMesh = humanoid.headMesh;
     scene.add(this.group);
 
     this.fireTimer = 0;
+    this.knockback = new THREE.Vector3(); // RPG 피격 시 밀려나는 수평 속도 — update(dt)에서 감쇠
+    this.velocityY = 0; // RPG 폭발로 공중에 뜰 때 쓰는 수직 속도 — 중력으로 감쇠, 원래 바닥은 y=0
     this.setDifficulty("normal");
+  }
+
+  // RPG에 맞았을 때 뒤로 밀려나는 효과(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md
+  // "RPG" — 정도는 문서 미기재라 설계 결정). x/z는 밀려날 방향(정규화 불필요, 세기 포함).
+  applyKnockback(x, z) {
+    this.knockback.x += x;
+    this.knockback.z += z;
+  }
+
+  // RPG가 근처에서 터지면 공중으로 띄워졌다가 중력으로 다시 떨어진다(설계 결정, 문서 미기재).
+  applyLaunch(strength) {
+    this.velocityY = Math.max(this.velocityY, strength);
   }
 
   setDifficulty(key) {
@@ -106,6 +102,7 @@ export class Bot {
 
   update(dt, playerHeadPosition, onShootPlayer) {
     if (!this.alive) return;
+    this._humanoid.update(dt);
 
     const pos = this.group.position;
     const differentHalves = Math.sign(pos.z || 1) !== Math.sign(playerHeadPosition.z || 1);
@@ -129,6 +126,24 @@ export class Bot {
       slideMove(this.colliders, pos, 0, toTarget.x * move, toTarget.z * move, CHARACTER);
       pos.x = THREE.MathUtils.clamp(pos.x, -this.bounds.halfWidth + CHARACTER.radius, this.bounds.halfWidth - CHARACTER.radius);
       pos.z = THREE.MathUtils.clamp(pos.z, -this.bounds.halfLength + CHARACTER.radius, this.bounds.halfLength - CHARACTER.radius);
+    }
+
+    // RPG 넉백 — AI 이동과 별개로 매 프레임 적용하고 짧게 감쇠시킨다("약간 밀려나는" 정도).
+    if (this.knockback.lengthSq() > 0.01) {
+      slideMove(this.colliders, pos, 0, this.knockback.x * dt, this.knockback.z * dt, CHARACTER);
+      pos.x = THREE.MathUtils.clamp(pos.x, -this.bounds.halfWidth + CHARACTER.radius, this.bounds.halfWidth - CHARACTER.radius);
+      pos.z = THREE.MathUtils.clamp(pos.z, -this.bounds.halfLength + CHARACTER.radius, this.bounds.halfLength - CHARACTER.radius);
+    }
+    this.knockback.multiplyScalar(Math.max(0, 1 - dt * 6));
+
+    // RPG 폭발로 뜬 뒤 중력으로 떨어진다 — 평소엔 velocityY가 0이라 그냥 y=0에 머문다.
+    if (this.velocityY !== 0 || pos.y > 0) {
+      pos.y += this.velocityY * dt;
+      this.velocityY -= CHARACTER.gravity * dt;
+      if (pos.y <= 0) {
+        pos.y = 0;
+        this.velocityY = 0;
+      }
     }
 
     this.fireTimer -= dt;

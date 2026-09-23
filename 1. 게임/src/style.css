@@ -1,12 +1,38 @@
+:root {
+  --font: "Pretendard", -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --bg: #05070a;
+  --text: #eef1f5;
+  --text-dim: #a7b0bd;
+  --text-faint: #8a93a1;
+  --text-muted: #6a7482;
+  --border: #2e343d;
+  --border-hover: #525a64;
+  --panel: rgba(16, 19, 24, 0.78);
+  --panel-strong: rgba(16, 19, 24, 0.94);
+  --accent: #ffd166;
+  --accent-soft: #ffdd8c;
+  --accent-ink: #14181e;
+  --green: #7ee0a1;
+  --cyan: #7ee0ff;
+  --purple: #b892ff;
+  --red: #e28080;
+  --radius-sm: 9px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow-panel: 0 28px 70px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --shadow-btn: 0 10px 24px rgba(255, 209, 102, 0.22);
+}
+
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #05070a;
-  font-family: -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  color: #e8ecf1;
+  background: radial-gradient(120% 120% at 50% -10%, #10151c 0%, #05070a 55%, #030405 100%);
+  font-family: var(--font);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 canvas { display: block; }
@@ -14,7 +40,9 @@ canvas { display: block; }
 #blocker {
   position: fixed;
   inset: 0;
-  background: rgba(5, 7, 10, 0.85);
+  background: rgba(4, 5, 8, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -24,72 +52,95 @@ canvas { display: block; }
 
 #menu {
   text-align: center;
-  max-width: 420px;
-  padding: 32px;
-  border: 1px solid #2a3038;
-  border-radius: 12px;
-  background: rgba(15, 18, 22, 0.6);
+  width: 780px;
+  max-width: calc(100vw - 48px);
+  padding: 44px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
 }
 
 #menu h1 {
-  margin: 0 0 4px;
-  letter-spacing: 0.08em;
-  font-size: 32px;
+  margin: 0 0 6px;
+  letter-spacing: 0.1em;
+  font-size: 38px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 #menu .sub {
-  margin: 0 0 20px;
-  color: #9aa4b2;
-  font-size: 13px;
+  margin: 0 0 22px;
+  color: var(--text-dim);
+  font-size: 15px;
 }
 
 #menu .cta {
-  font-size: 15px;
-  font-weight: 600;
-  color: #ffd166;
-  margin-bottom: 18px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 20px;
 }
 
 #menu .ver {
-  margin: 0 0 18px;
-  color: #5f6a78;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+.onlineCount {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: var(--green);
+}
+
+.onlineCount span {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 #menu ul {
   text-align: left;
   list-style: none;
   padding: 0;
-  margin: 0 0 14px;
-  font-size: 13px;
-  line-height: 1.9;
-  color: #cbd2db;
+  margin: 0 0 16px;
+  font-size: 15px;
+  line-height: 2;
+  color: var(--text-dim);
 }
 
 #menu .setting {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: #cbd2db;
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--text-dim);
   text-align: left;
 }
 
 #menu .key {
   display: inline-block;
-  min-width: 1.4em;
-  padding: 1px 6px;
-  margin-left: 4px;
-  border: 1px solid #3a4048;
-  border-radius: 4px;
-  font-size: 11px;
-  color: #ffd166;
+  min-width: 1.5em;
+  padding: 2px 7px;
+  margin-left: 5px;
+  border: 1px solid var(--border-hover);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
   text-align: center;
 }
 
 #authGate {
   position: fixed;
   inset: 0;
-  background: rgba(5, 7, 10, 0.92);
+  background: rgba(4, 5, 8, 0.92);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,201 +149,200 @@ canvas { display: block; }
 
 #authPanel {
   text-align: center;
-  width: 360px;
+  width: 520px;
   max-width: calc(100vw - 32px);
-  padding: 32px;
-  border: 1px solid #2a3038;
-  border-radius: 12px;
-  background: rgba(15, 18, 22, 0.85);
+  padding: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
 }
 
 #authPanel h1 {
-  margin: 0 0 4px;
-  letter-spacing: 0.08em;
-  font-size: 32px;
+  margin: 0 0 6px;
+  letter-spacing: 0.1em;
+  font-size: 38px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 #authPanel .sub {
-  margin: 0 0 20px;
-  color: #9aa4b2;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 0 0 22px;
+  color: var(--text-dim);
+  font-size: 15px;
+  line-height: 1.7;
   text-align: left;
 }
 
 .authField {
   display: block;
   text-align: left;
-  margin-bottom: 12px;
-  font-size: 12px;
-  color: #9aa4b2;
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--text-dim);
 }
 
 .authField span {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
+  font-weight: 600;
 }
 
 .authField input {
   width: 100%;
-  padding: 9px 10px;
+  padding: 11px 12px;
   font: inherit;
-  font-size: 14px;
-  color: #e8ecf1;
+  font-size: 16px;
+  color: var(--text);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid #2a3038;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .authField input:focus {
   outline: none;
-  border-color: #ffd166;
+  border-color: var(--accent);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .authError {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: #ff8a8a;
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--red);
   text-align: left;
 }
 
 .authButtons {
   display: flex;
-  gap: 8px;
+  gap: 10px;
 }
 
 #authLoginBtn, #authSignupBtn {
   flex: 1;
-  padding: 10px;
+  padding: 12px;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 0;
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
 #authLoginBtn {
-  color: #12161b;
-  background: #ffd166;
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: var(--shadow-btn);
 }
 
-#authLoginBtn:hover { background: #ffdd8c; }
+#authLoginBtn:hover { background: var(--accent-soft); transform: translateY(-1px); }
 
 #authSignupBtn {
-  color: #cbd2db;
+  color: var(--text-dim);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid #2a3038;
+  border: 1px solid var(--border);
 }
 
-#authSignupBtn:hover { border-color: #4a525c; }
+#authSignupBtn:hover { border-color: var(--border-hover); transform: translateY(-1px); }
 
 #authLoginBtn:disabled, #authSignupBtn:disabled {
   opacity: 0.6;
   cursor: default;
+  transform: none;
 }
 
 #authPanel .hint {
-  margin: 16px 0 0;
-  font-size: 11px;
-  color: #5f6a78;
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 #accountBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: #9aa4b2;
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-dim);
 }
 
 #logoutButton {
-  padding: 3px 9px;
+  padding: 4px 11px;
   font: inherit;
-  font-size: 11px;
-  color: #cbd2db;
+  font-size: 13px;
+  color: var(--text-dim);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid #2a3038;
-  border-radius: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: border-color 0.15s ease;
 }
 
-#logoutButton:hover { border-color: #4a525c; }
-
-#loadoutPicker {
-  margin: 2px 0 16px;
-  text-align: left;
-}
-
-.loadoutGroup {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-
-.loadoutLabel {
-  width: 60px;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: #9aa4b2;
-}
-
-.loadoutBtn {
-  padding: 5px 10px;
-  font: inherit;
-  font-size: 12px;
-  color: #cbd2db;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid #2a3038;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.loadoutBtn:hover {
-  border-color: #4a525c;
-}
-
-.loadoutBtn.active {
-  color: #12161b;
-  background: #ffd166;
-  border-color: #ffd166;
-  font-weight: 700;
-}
-
-.loadoutBtn.locked {
-  color: #7a838f;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.loadoutBtn .price {
-  margin-left: 4px;
-  color: #7ee0ff;
-  font-weight: 700;
-}
+#logoutButton:hover { border-color: var(--border-hover); }
 
 #profileBar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  font-size: 12px;
-  color: #cbd2db;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--text-dim);
 }
 
 #profileLevel {
-  font-weight: 700;
-  color: #ffd166;
+  font-weight: 800;
+  color: var(--accent);
   flex-shrink: 0;
+}
+
+#rankBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+#rankLabel {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--purple);
+}
+
+.rankBarTrack {
+  flex: 1;
+  height: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.rankBarFill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #9a72e6, var(--purple));
+  transition: width 0.2s ease-out;
+}
+
+#rankPointsText {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 13px;
 }
 
 .expBar {
   flex: 1;
-  height: 8px;
+  height: 9px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: 5px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -300,55 +350,85 @@ canvas { display: block; }
 .expBarFill {
   height: 100%;
   width: 0%;
-  background: #7ee0a1;
+  background: linear-gradient(90deg, #57c583, var(--green));
   transition: width 0.2s ease-out;
 }
 
 #profileExpText {
   flex-shrink: 0;
-  color: #7a838f;
-  font-size: 11px;
+  color: var(--text-faint);
+  font-size: 13px;
 }
 
 #profileGems {
   flex-shrink: 0;
-  color: #7ee0ff;
+  color: var(--cyan);
+  font-weight: 800;
+}
+
+.chargeBtn {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
   font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.chargeBtn:hover { background: var(--accent-soft); transform: translateY(-1px); }
+
+.questResetTimer {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text-dim);
+  text-align: left;
+}
+
+.questResetTimer span {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 #questList {
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   text-align: left;
 }
 
 .questsLabel {
   display: block;
-  font-size: 12px;
-  color: #9aa4b2;
-  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 8px;
 }
 
 .questRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  font-size: 12px;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
 }
 
 .questRow.claimed { opacity: 0.55; }
 
 .questLabel {
-  width: 120px;
+  width: 136px;
   flex-shrink: 0;
-  color: #cbd2db;
+  color: var(--text-dim);
 }
 
 .questBar {
   flex: 1;
-  height: 7px;
+  height: 8px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: 5px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -356,41 +436,42 @@ canvas { display: block; }
 .questBarFill {
   height: 100%;
   width: 0%;
-  background: #ffd166;
+  background: linear-gradient(90deg, #ffc247, var(--accent));
   transition: width 0.2s ease-out;
 }
 
 .questProgress {
   flex-shrink: 0;
-  width: 36px;
-  color: #7a838f;
-  font-size: 11px;
+  width: 40px;
+  color: var(--text-faint);
+  font-size: 13px;
   text-align: right;
 }
 
 .questClaim {
   flex-shrink: 0;
-  padding: 3px 8px;
+  padding: 4px 10px;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  color: #12161b;
-  background: #7ee0ff;
+  color: var(--accent-ink);
+  background: var(--cyan);
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
 }
 
-.questClaim:hover { background: #a4ecff; }
+.questClaim:hover { background: #a4ecff; transform: translateY(-1px); }
 
 #versionBadge {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: #5f6a78;
-  opacity: 0.75;
+  right: 12px;
+  bottom: 10px;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  opacity: 0.8;
 }
 
 #hud {
@@ -401,14 +482,23 @@ canvas { display: block; }
   font-variant-numeric: tabular-nums;
 }
 
+/* 로비(걸어다니는 대기공간)에서는 전투용 HUD를 숨기고 크로스헤어와 로비 힌트만 보여준다. */
+#hud.lobby-mode #topbar,
+#hud.lobby-mode #healthbars,
+#hud.lobby-mode #weaponInfo,
+#hud.lobby-mode #countdown,
+#hud.lobby-mode #weaponSelectPanel {
+  display: none;
+}
+
 #crosshair {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 18px;
+  font-size: 20px;
   color: #fff;
-  text-shadow: 0 0 3px #000;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
 }
 
 /* 명중 시 데미지 표시. 몸샷은 흰색, 헤드샷은 주황색 + "헤드샷" 표기로 구분한다.
@@ -418,16 +508,16 @@ canvas { display: block; }
   top: 44%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 800;
   color: #fff;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
   opacity: 0;
   white-space: nowrap;
 }
 
 #hitMarker.show { animation: hitPop 0.6s ease-out forwards; }
-#hitMarker.headshot { color: #ff7a3d; font-size: 24px; }
+#hitMarker.headshot { color: #ff8c4d; font-size: 27px; }
 
 @keyframes hitPop {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
@@ -436,48 +526,51 @@ canvas { display: block; }
 
 #topbar {
   position: absolute;
-  top: 18px;
+  top: 20px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 #timer {
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 700;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 2px 14px;
-  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 3px 16px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
 #score {
-  font-size: 15px;
-  color: #cbd2db;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-dim);
 }
 
 #healthbars {
   position: absolute;
-  bottom: 24px;
-  left: 24px;
+  bottom: 26px;
+  left: 26px;
 }
 
 .bar-wrap {
-  width: 260px;
+  width: 280px;
 }
 
 .bar-label {
-  font-size: 12px;
-  color: #9aa4b2;
-  margin-bottom: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-bottom: 4px;
 }
 
 .bar {
-  height: 16px;
+  height: 18px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -488,31 +581,33 @@ canvas { display: block; }
   transition: width 0.15s ease-out;
 }
 
-.bar-fill.me { background: #4fd67a; }
+.bar-fill.me { background: linear-gradient(90deg, #3cc46c, #4fd67a); }
 
 #weaponInfo {
   position: absolute;
-  bottom: 70px;
-  right: 24px;
+  bottom: 72px;
+  right: 26px;
   text-align: right;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 #weaponName {
   display: block;
-  color: #9aa4b2;
-  font-size: 12px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 #ammoText {
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 30px;
+  font-weight: 800;
 }
 
 #reloadText {
   display: block;
-  color: #ffd166;
-  font-size: 12px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 #banner {
@@ -520,10 +615,10 @@ canvas { display: block; }
   top: 40%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 34px;
+  font-size: 38px;
   font-weight: 800;
   text-align: center;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
@@ -536,11 +631,11 @@ canvas { display: block; }
   top: 42%;
   left: 50%;
   transform: translate(-50%, -50%) scale(0.9);
-  font-size: 96px;
+  font-size: 116px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #ffd166;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+  color: var(--accent);
+  text-shadow: 0 4px 30px rgba(255, 209, 102, 0.45), 0 4px 24px rgba(0, 0, 0, 0.8);
   opacity: 0;
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
@@ -550,7 +645,468 @@ canvas { display: block; }
   transform: translate(-50%, -50%) scale(1);
 }
 
+/* 라운드 시작 전 10초 동안만 보이는 무기 선택 패널 — 포인터락이 걸린 채로 뜨므로 클릭은
+   안 되고(커서가 안 보인다), 키보드(1/2/3, 같은 키 다시 누르면 순환)로만 조작한다. 그래서
+   버튼이 아니라 클릭 불가능한 span으로 만든다 — 버튼처럼 보이면 오히려 헷갈린다. */
+#weaponSelectPanel {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 400px;
+  text-align: left;
+  padding: 16px 22px;
+  border-radius: var(--radius-md);
+  background: rgba(6, 8, 11, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+#weaponSelectPanel.show { opacity: 1; }
+
+.weaponSelectHint {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.weaponSelectGroup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.weaponSelectLabel {
+  width: 68px;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.weaponSelectOption {
+  font-size: 15px;
+  color: var(--text-faint);
+}
+
+.weaponSelectOption.active {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.weaponSelectOption.locked {
+  color: var(--text-muted);
+}
+
+/* 로비에서만 보이는 힌트 — 카운트다운 자리와 같은 위치를 쓰되 훨씬 차분하다. */
+#lobbyHint {
+  position: absolute;
+  top: 80%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: rgba(6, 8, 11, 0.6);
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  letter-spacing: 0.02em;
+}
+
 /* 매치 결과창. 배너와 달리 사라지지 않고, 다시 시작할 때까지 남는다. */
+.menuAction {
+  display: inline-block;
+  margin: 6px 0 12px;
+  padding: 12px 26px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.menuAction:hover { background: var(--accent-soft); transform: translateY(-1px); }
+
+.menuAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.menuAction:disabled:hover { background: var(--accent); }
+
+/* 랭크전 도중 이탈 페널티 카운트다운 — "1v1 대전 찾기" 버튼 바로 아래. */
+.pvpPenaltyText {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red);
+  text-align: center;
+}
+
+.menuAction.secondary {
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.menuAction.secondary:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* 무기 상점·패치 노트는 위에 나란히, "랭크전"은 그 아래 한 줄로 길게(사용자 요청). */
+.menuActionRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+
+.menuActionRow .menuAction { margin: 0; flex: 1; }
+
+.rankButtonBig {
+  display: block;
+  width: 100%;
+  padding: 16px 26px;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+
+#matchmakingScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#matchmakingPanel {
+  text-align: center;
+  min-width: 480px;
+  padding: 44px 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#matchmakingTitle {
+  margin: 0 0 8px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#matchmakingSub {
+  margin: 0 0 26px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.matchmakingBtn {
+  display: inline-block;
+  padding: 13px 30px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  margin: 0 6px;
+  text-decoration: none;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.matchmakingBtn:hover { background: var(--accent-soft); transform: translateY(-1px); }
+
+.matchmakingBtn.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  box-shadow: none;
+}
+
+.matchmakingBtn.secondary:hover { background: rgba(255, 255, 255, 0.14); }
+
+#chargeScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+#chargePanel {
+  text-align: center;
+  min-width: 520px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#chargeStatus {
+  margin: 0 0 20px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+#chargePackages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.chargePackageBtn {
+  padding: 15px 20px;
+  min-width: 118px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.chargePackageBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+#chargeWidgetArea {
+  text-align: left;
+  margin: 0 0 20px;
+}
+
+#shopScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#shopPanel {
+  text-align: center;
+  min-width: 620px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#shopStatus {
+  margin: 0 0 20px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.shopGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  text-align: left;
+}
+
+.shopGroupLabel {
+  width: 68px;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.shopBuyBtn {
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.shopBuyBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+.shopBuyBtn .price {
+  margin-left: 5px;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.shopBuyBtn.owned {
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: default;
+}
+
+.shopBuyBtn.owned:hover { border-color: var(--border); color: var(--text-faint); transform: none; }
+
+/* 아직 출시 전인 무기(예: 강력 총, 3일 뒤 출시) — 가격 대신 남은 시간이 뜨고 구매는 안 된다. */
+.shopBuyBtn.comingSoon {
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: default;
+}
+
+.shopBuyBtn.comingSoon:hover { border-color: var(--border); color: var(--text-faint); transform: none; }
+
+.shopBuyBtn.comingSoon .price {
+  color: var(--purple);
+  font-variant-numeric: tabular-nums;
+}
+
+#patchNotesScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#patchNotesPanel {
+  text-align: center;
+  width: 640px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#patchNotesBody {
+  text-align: left;
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+.patchVersion {
+  margin: 22px 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+#patchNotesBody > .patchVersion:first-child { margin-top: 0; }
+
+.patchCategory {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+
+#patchNotesBody ul {
+  margin: 0 0 4px;
+  padding-left: 18px;
+}
+
+#patchNotesBody li {
+  margin-bottom: 6px;
+}
+
+#patchNotesBody b { color: var(--text); }
+#patchNotesBody code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cyan);
+  font-size: 0.92em;
+}
+
+/* "랭크전" 버튼을 눌러야 뜨는 패널 — 티어 모델(3D, rankBadge.js)이 점수 바 위에 있다. */
+#rankScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#rankPanel {
+  text-align: center;
+  width: 420px;
+  max-width: 90vw;
+  padding: 40px 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#rankBadgeCanvas {
+  width: 220px;
+  height: 220px;
+  margin: 8px auto 18px;
+}
+
+#rankPanel #rankBar {
+  margin: 0 0 24px;
+  justify-content: center;
+}
+
 #endScreen {
   position: fixed;
   inset: 0;
@@ -558,60 +1114,99 @@ canvas { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 7, 10, 0.88);
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 #endPanel {
   text-align: center;
-  min-width: 320px;
-  padding: 36px 44px;
-  border: 1px solid #2a3038;
-  border-radius: 14px;
-  background: rgba(15, 18, 22, 0.85);
+  min-width: 480px;
+  padding: 44px 64px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
 }
 
 #endTitle {
-  margin: 0 0 6px;
-  font-size: 34px;
+  margin: 0 0 8px;
+  font-size: 38px;
+  font-weight: 800;
   letter-spacing: 0.04em;
 }
 
-#endTitle.win { color: #7ee0a1; }
-#endTitle.lose { color: #e07a7a; }
+#endTitle.win { color: var(--green); }
+#endTitle.lose { color: var(--red); }
 
 #endScore {
-  margin: 0 0 8px;
-  font-size: 44px;
+  margin: 0 0 10px;
+  font-size: 48px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #cbd2db;
+  color: var(--text-dim);
 }
 
 #endProgress {
-  margin: 0 0 24px;
-  font-size: 13px;
+  margin: 0 0 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: #7ee0a1;
+  color: var(--green);
+}
+
+/* 결과창의 경험치 바 — profileBar와 같은 막대를 재사용하되, 차오르는 게 눈에 보이도록
+   훨씬 느린 transition을 쓴다(showEndScreen의 2단계 애니메이션과 맞물린다). */
+.endExpBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 26px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+#endExpLevel {
+  flex-shrink: 0;
+  min-width: 64px;
+  font-weight: 800;
+  color: var(--accent);
+  transition: color 0.2s ease;
+}
+
+#endExpLevel.levelUp {
+  color: var(--green);
+}
+
+#endExpFill { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+
+#endExpText {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 #restartButton {
-  padding: 12px 28px;
+  padding: 13px 30px;
   font: inherit;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
-  color: #12161b;
-  background: #ffd166;
+  color: var(--accent-ink);
+  background: var(--accent);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.12s ease, background 0.15s ease;
 }
 
-#restartButton:hover { background: #ffdd8c; }
+#restartButton:hover { background: var(--accent-soft); transform: translateY(-1px); }
 
 #endPanel .hint {
-  margin: 14px 0 0;
-  font-size: 12px;
-  color: #7a838f;
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--text-faint);
 }
 
 [hidden] { display: none !important; }

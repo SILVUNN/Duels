@@ -11,12 +11,14 @@
     "radius": 1.6,
     "stepHeight": 1.5,
     "jumpSpeed": 55,
-    "gravity": 220
+    "gravity": 220,
+    "slideSpeedMult": 1.8,
+    "slideDuration": 0.55
   },
   "MATCH": {
     "roundTimeLimit": 60,
     "roundsToWinMatch": 3,
-    "countdownTime": 3,
+    "countdownTime": 10,
     "roundTransitionTime": 2.5,
     "drawTransitionTime": 1
   },
@@ -81,7 +83,7 @@
       "maxAmmo": 27,
       "reloadChunk": 9,
       "reloadTime": 1.4,
-      "fireDelay": 0.15,
+      "fireDelay": 0.18,
       "bodyDamage": 15,
       "headDamage": 25,
       "special": { "instantShots": 9, "cooldown": 7 },

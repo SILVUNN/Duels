@@ -26,12 +26,18 @@ const DEFAULT_CHARACTER = {
   stepHeight: 1.5, // 이 높이 이하의 턱은 걸리지 않고 올라선다
   jumpSpeed: 55,
   gravity: 220,
+  // 문서 미기재 — 슬라이딩 설계 결정: 시작 순간 평속의 1.8배로 미끄러지다 0.55초에
+  // 걸쳐 평속으로 잦아든다(선형 감쇠). 평속 28 units/sec 기준 평균 약 1.4배 속도로
+  // 0.55초 동안 이동해 대략 21 units(≈5.9m) 정도를 미끄러진다 — "적당한 속도에 적당한
+  // 길이"(사용자 확정)를 실제 FPS 슬라이딩과 비슷한 체감으로 잡은 값.
+  slideSpeedMult: 1.8,
+  slideDuration: 0.55,
 };
 
 const DEFAULT_MATCH = {
   roundTimeLimit: 60, // 2. 게임 시스템.md — 라운드 제한시간 1분
   roundsToWinMatch: 3, // 2. 게임 시스템.md — 라운드 3승 선취
-  countdownTime: 3, // 라운드 시작 전 대기 시간 (설계 문서 미기재, 임의값)
+  countdownTime: 10, // 라운드 시작 전 대기·무기 선택 시간 (2. 게임 시스템.md "라운드 시작 전 무기 선택")
   roundTransitionTime: 2.5,
   drawTransitionTime: 1, // 6. 맵/0. 기본 맵.md — 동률이면 "즉시 재시작"
 };
@@ -123,7 +129,12 @@ const DEFAULT_WEAPONS = {
     maxAmmo: 27,
     reloadChunk: 9,
     reloadTime: 2.8,
-    fireDelay: 0.255, // v0.3.0 이후 개선사항 — 0.4초에서 버프 (밸런스 결정)
+    // 문서 "한번에 나오는 발의 수: 3발"을 진짜 점사(따따딱 3발 후 대기)로 구현한다 —
+    // burstFireDelay가 점사 "안"의 발과 발 사이 간격(문서 그대로 0.255초), fireDelay는
+    // 점사를 다 쏜 뒤 다음 점사까지의 대기시간(문서 미기재 — 설계 결정, 0.6초로 확정).
+    burstCount: 3,
+    burstFireDelay: 0.255, // v0.3.0 이후 개선사항 — 0.4초에서 버프 (밸런스 결정)
+    fireDelay: 0.6, // 문서 미기재 — 점사 사이 대기시간 확정값 (설계 결정)
     bodyDamage: 15,
     headDamage: 25,
     special: { instantShots: 9, cooldown: 7 },
@@ -143,6 +154,88 @@ const DEFAULT_WEAPONS = {
     special: { shotsBoosted: 1, multiplier: 2, excludeHeadshot: true, cooldown: 10 },
     zoomFov: 20, // 문서 미기재 — 조준 확정값. 스코프 배율이 가장 강하다
     price: 65, // 0. 무기 개요.md — 보석 65개
+  },
+  rpg: {
+    id: "rpg",
+    name: "RPG",
+    slot: 1,
+    maxAmmo: 10,
+    reloadChunk: 2,
+    reloadTime: 2,
+    fireDelay: 0.42,
+    bodyDamage: 40,
+    headDamage: 80,
+    // 히트스캔이 아니라 실제로 날아가다 상대나 바닥에 닿으면 터지는 발사체다 — main.js의
+    // fireRocket()/updateRockets()가 처리한다(수류탄과 같은 { throw: true } 경로를 쓰되,
+    // 재장전은 일반 무기처럼 그대로 된다 — 수류탄의 throwable과 달리 projectile은 재장전
+    // 로직에 영향을 주지 않는다). 직격(직격 판정 반경 안)이면 body/headDamage, 그 밖에도
+    // explosionRadius 안이면 스플래시로 bodyDamage를 받는다(문서 미기재 — 설계 결정).
+    projectile: true,
+    explosionRadius: 6, // 문서 미기재 — 설계 결정
+    rocketSpeed: 120, // 문서 미기재 — 설계 결정. 수류탄(70)보다 빠르고 거의 일직선으로 날아간다
+    // 특수공격: "한발 대신 두발이 나간다(단, 데미지는 한발당 20데미지 적게)" — weapons.js의
+    // doubleShotLeft가 다음 트리거 한 번에 한해 2발을 내보내고 damageFor() 결과에서
+    // bodyDamageReduction/headDamageReduction만큼 뺀다.
+    special: { doubleShotCount: 1, bodyDamageReduction: 20, headDamageReduction: 20, cooldown: 8 }, // 쿨다운 문서 미기재 — 설계 결정
+    // 상대가 맞으면 뒤로 밀려난다(문서) — 정도는 문서 미기재라 설계 결정. main.js가 이
+    // 값을 opponent.applyKnockback()에 그대로 넘긴다. 자기가 쏜 발에 안 맞는 건 전역
+    // "프렌들리 파이어 없음" 규칙으로 이미 보장된다(2. 게임 시스템.md).
+    knockback: 18,
+    // 폭발 반경 안에 있으면(상대든 자기 자신이든) 공중으로 띄워졌다가 중력으로 떨어진다
+    // (사용자 확인 완료 — 문서 미기재, 설계 결정). 자기 자신은 데미지는 안 받고 이 효과만
+    // 받는다 — 무료 로켓 점프. CHARACTER.jumpSpeed(55)보다 약간 세게 잡았다.
+    launchStrength: 70,
+    zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다
+    price: 25, // 0. 무기 개요.md — 보석 25개
+  },
+  paintballGun: {
+    id: "paintballGun",
+    name: "페인트볼 건",
+    slot: 1,
+    maxAmmo: 48,
+    reloadChunk: 12,
+    reloadTime: 1.3,
+    fireDelay: 0.75,
+    bodyDamage: 30,
+    headDamage: 40,
+    special: { shotsBoosted: 1, multiplier: 3, cooldown: 12 }, // 쿨다운 문서 미기재 — 설계 결정
+    zoomFov: 52, // 문서 미기재 — 조준 확정값
+    price: 350, // 0. 무기 개요.md — 보석 350개
+  },
+  flamethrower: {
+    id: "flamethrower",
+    name: "화염방사기",
+    slot: 1,
+    // "총 화염:100"이 곧 maxAmmo다 — 탄창/예비탄약 구분이 없는 단일 자원이라 reloadChunk를
+    // 안 둔다(그래서 resetAmmo가 시작부터 100 꽉 채운 채로 시작하고, 재장전 UI에도
+    // "장전/예비"가 아니라 화염 수치 하나만 뜬다).
+    maxAmmo: 100,
+    fireDelay: 0.15, // 1화염의 딜레이
+    bodyDamage: 10,
+    headDamage: 10, // 문서에 헤드샷 구분이 없다 — 부위 무관 고정 10데미지(다른 총들과의 의도된 예외)
+    // "화염을 발사하는 근접 무기"(사용자 확정, 문서 미기재) — 사거리 제한 없는 히트스캔이
+    // 아니라 이 거리 안에서만 맞는다. def.melee는 아니다(탄약 소모·자동 회복은 그대로
+    // 필요하다) — main.js의 hitscan(weapon.def.range)이 이 값을 그대로 사거리 상한으로 쓴다.
+    // 최초 14 → "불이 너무 과하다"는 피드백에 8로 줄였는데, 이번엔 "너무 짧다"는 피드백을
+    // 받았다. 실제 원인은 사거리가 아니라 화염 이펙트 원기둥의 방향이 거꾸로 돼 있어 넓은
+    // 쪽이 카메라 바로 앞에 있었던 것(아래 flameStreamMesh 주석 참고) — 그건 따로 바로잡고,
+    // 사거리는 주먹(7)보다 확실히 길게 느껴지되 다른 총들의 무제한 사거리보다는 짧은 12로
+    // 다시 늘렸다.
+    range: 12,
+    // R키 수동 재장전이 없다(weapons.js의 def.autoRegen) — 안 쏘고 있으면 3초마다 10씩
+    // 저절로 찬다("재장전 대기 시간(10화염):3초"를 그대로 회복 주기로 옮겼다).
+    autoRegen: true,
+    regenAmount: 10,
+    regenInterval: 3,
+    // 특수공격: "3초동안 죽지 않는다(HP 1 밑으로 안 깎임)". 쿨다운은 문서 미기재 — 설계 결정,
+    // 3초 무적이 강력해 다른 특수공격보다 길게 잡았다.
+    special: { invincibleDuration: 3, cooldown: 20 },
+    // zoomFov 없음 — 근접 무기로 확정되면서 조준경 컨셉과 안 맞는다(0. 무기 개요.md
+    // "조준(스코프) 확정"도 원거리 무기 기준이다).
+    price: 300, // 0. 무기 개요.md — 보석 300개
+    // "22시간 뒤 출시"(사용자 확정, 문서 미기재) — 구현 시각(2026-09-22 00:51 KST) 기준
+    // 22시간 뒤인 2026-09-22 23:00 KST로 확정했다. 강력 총(releaseAt)과 같은 방식.
+    releaseAt: "2026-09-22T23:00:00+09:00",
   },
   handgun: {
     id: "handgun",
@@ -169,6 +262,39 @@ const DEFAULT_WEAPONS = {
     bodyDamage: 8,
     headDamage: 15,
     price: 5, // 0. 무기 개요.md — 보석 5개
+    // zoomFov 없음 — 0. 무기 개요.md "조준(스코프) 확정"에 2번 슬롯 중 핸드건만 조준 대상으로 명시.
+  },
+  strongGun: {
+    id: "strongGun",
+    name: "강력 총",
+    slot: 2,
+    maxAmmo: 4,
+    reloadChunk: 1,
+    reloadTime: 0.55,
+    fireDelay: 0.6,
+    bodyDamage: 50,
+    headDamage: 100,
+    price: 75, // 0. 무기 개요.md — 보석 75개
+    // "3일 뒤 출시"(사용자 확정, 문서 미기재) — 구현일(2026-09-22) 기준 3일 뒤인 KST
+    // 2026-09-25 자정으로 확정했다(일일 퀘스트 초기화와 같은 KST 자정 기준 관례를 따름).
+    // 이 시각 전에는 상점에서 구매할 수 없고 남은 시간만 보여준다(src/profile.js의 isReleased).
+    releaseAt: "2026-09-25T00:00:00+09:00",
+    // zoomFov 없음 — 0. 무기 개요.md "조준(스코프) 확정"에 2번 슬롯 중 핸드건만 조준 대상으로 명시.
+  },
+  doubleHandgun: {
+    id: "doubleHandgun",
+    name: "더블 핸드건",
+    slot: 2,
+    maxAmmo: 100,
+    reloadChunk: 50,
+    reloadTime: 2,
+    fireDelay: 0.14,
+    bodyDamage: 6,
+    headDamage: 10, // 문서 — "기존 3/5데미지는 핸드건 대비 가성비가 낮아 상향" 이라고 이미 확정돼 있다
+    price: 40, // 0. 무기 개요.md — 보석 40개
+    // "내일 10시 출시"(사용자 확정, 문서 미기재) — 지시 시각(2026-09-22 21:55 KST) 기준
+    // 다음날 오전 10시인 2026-09-23 10:00 KST로 확정했다. 강력 총·화염방사기와 같은 방식.
+    releaseAt: "2026-09-23T10:00:00+09:00",
     // zoomFov 없음 — 0. 무기 개요.md "조준(스코프) 확정"에 2번 슬롯 중 핸드건만 조준 대상으로 명시.
   },
   fist: {

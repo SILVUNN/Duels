@@ -36,4 +36,16 @@ export const logout = (token) => request("/api/logout", { method: "POST", token 
 
 export const fetchProfile = (token) => request("/api/profile", { method: "GET", token });
 
+export const fetchOnlineCount = () => request("/api/online-count", { method: "GET" });
+
 export const saveProfile = (token, profile) => request("/api/profile", { method: "PUT", token, body: profile });
+
+// ── 보석 현질(토스페이먼츠) ────────────────────────────────────────────
+
+export const fetchChargeConfig = () => request("/api/charge/config", { method: "GET" });
+
+export const createChargeOrder = (token, gems) =>
+  request("/api/charge/create-order", { method: "POST", token, body: { gems } });
+
+export const confirmCharge = (token, { orderId, paymentKey, amount }) =>
+  request("/api/charge/confirm", { method: "POST", token, body: { orderId, paymentKey, amount } });

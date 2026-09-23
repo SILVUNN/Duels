@@ -1,0 +1,159 @@
+"""보석 현질(토스페이먼츠 결제) — 주문 생성/승인.
+
+`server.py`가 `/api/charge/*` 요청을 여기로 위임한다. 표준 라이브러리(`http.client`)만으로
+토스페이먼츠 결제 승인 API(https://api.tosspayments.com/v1/payments/confirm)를 직접 호출한다
+— pip 패키지 없이 https 하나 부르는 거라 이 프로젝트의 "표준 라이브러리만" 원칙이 안 깨진다.
+
+금액 위변조 방지 흐름(2. 개발/3. 서버 기술 선택.md 참고): 클라이언트는 "몇 보석 살지"만
+말하고, 금액(gems × GEM_PRICE_KRW)은 항상 서버가 계산해 주문(orders)에 먼저 저장해 둔다.
+결제 위젯이 보내는 successUrl의 amount는 그 저장값과 반드시 대조한 뒤에만 토스 승인 API를
+부른다 — 토스 공식 문서가 명시적으로 요구하는 절차다.
+"""
+
+import base64
+import http.client
+import json
+import secrets
+import sqlite3
+from datetime import datetime, timezone
+
+GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
+
+_db_path = None
+_client_key = None
+_secret_key = None
+
+
+def load_env(path):
+    """.env 파일을 KEY=VALUE 줄 단위로 파싱한다. 없으면 빈 dict — 서버가 죽지 않는다."""
+    env = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                env[key.strip()] = value.strip()
+    except FileNotFoundError:
+        pass
+    return env
+
+
+def init(db_path, client_key, secret_key):
+    global _db_path, _client_key, _secret_key
+    _db_path = db_path
+    _client_key = client_key or None
+    _secret_key = secret_key or None
+
+
+def configured():
+    """키가 준비됐는지 — 안 됐으면 /api/charge/* 는 503을 돌려준다."""
+    return bool(_client_key and _secret_key)
+
+
+def client_key():
+    return _client_key
+
+
+def _get_db():
+    conn = sqlite3.connect(str(_db_path))
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _new_order_id():
+    # 영문/숫자/-/_ 6~64자 요구사항(토스 문서)을 넉넉히 만족한다.
+    return "gem_" + secrets.token_hex(12)
+
+
+def create_order(username, gems):
+    """gems 개수만 받아 금액은 서버가 직접 계산해 pending 주문을 만든다."""
+    if not isinstance(gems, int) or gems <= 0 or gems > 100_000:
+        return None, "보석 개수가 올바르지 않습니다."
+
+    order_id = _new_order_id()
+    amount = gems * GEM_PRICE_KRW
+
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at) "
+            "VALUES (?, ?, ?, ?, 'pending', NULL, ?)",
+            (order_id, username, gems, amount, _now_iso()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"orderId": order_id, "amount": amount, "gems": gems}, None
+
+
+def _call_toss_confirm(payment_key, order_id, amount):
+    auth = base64.b64encode(f"{_secret_key}:".encode("utf-8")).decode("ascii")
+    body = json.dumps({"paymentKey": payment_key, "orderId": order_id, "amount": amount}).encode("utf-8")
+    conn = http.client.HTTPSConnection("api.tosspayments.com", timeout=15)
+    try:
+        conn.request(
+            "POST",
+            "/v1/payments/confirm",
+            body=body,
+            headers={
+                "Authorization": f"Basic {auth}",
+                "Content-Type": "application/json",
+            },
+        )
+        resp = conn.getresponse()
+        raw = resp.read().decode("utf-8")
+        try:
+            data = json.loads(raw) if raw else {}
+        except json.JSONDecodeError:
+            data = {"message": raw}
+        return resp.status == 200, data
+    finally:
+        conn.close()
+
+
+def confirm_order(username, order_id, payment_key, amount):
+    """주문 소유자·금액·중복승인 여부를 확인한 뒤에만 토스 승인 API를 부른다.
+    성공하면 그 자리에서 profiles.gems를 더하고 갱신된 gems 총량을 돌려준다."""
+    conn = _get_db()
+    try:
+        order = conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+        if order is None:
+            return None, "주문을 찾을 수 없습니다."
+        if order["username"] != username:
+            return None, "본인의 주문이 아닙니다."
+        if order["status"] == "paid":
+            return None, "이미 처리된 주문입니다."
+        if order["status"] != "pending":
+            return None, "이미 실패 처리된 주문입니다."
+        if int(order["amount"]) != int(amount):
+            conn.execute("UPDATE orders SET status = 'failed' WHERE order_id = ?", (order_id,))
+            conn.commit()
+            return None, "결제 금액이 일치하지 않습니다."
+
+        ok, toss_result = _call_toss_confirm(payment_key, order_id, int(order["amount"]))
+        if not ok:
+            conn.execute("UPDATE orders SET status = 'failed' WHERE order_id = ?", (order_id,))
+            conn.commit()
+            return None, toss_result.get("message", "결제 승인에 실패했습니다.")
+
+        conn.execute(
+            "UPDATE orders SET status = 'paid', payment_key = ? WHERE order_id = ?",
+            (payment_key, order_id),
+        )
+
+        row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+        profile = json.loads(row["data"])
+        profile["gems"] = profile.get("gems", 0) + int(order["gems"])
+        conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
+
+        conn.commit()
+        return profile, None
+    finally:
+        conn.close()

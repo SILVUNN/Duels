@@ -6,7 +6,54 @@ import * as THREE from "three";
 import { MAP, COVER, SNIPER_MAP } from "./config.js";
 
 export function buildMap(group, mapId = "basic") {
-  return mapId === "sniper" ? buildSniperMap(group) : buildBasicMap(group);
+  if (mapId === "sniper") return buildSniperMap(group);
+  if (mapId === "lobby") return buildLobby(group);
+  return buildBasicMap(group);
+}
+
+// 로그인 직후 매치 시작 전에 걸어다니는 대기공간. 전투 맵이 아니라 "팀"이 없으므로
+// spawns.red는 플레이어 시작 위치, spawns.blue는 장식으로 세워 둘 연습 봇 자리로만 쓴다
+// (main.js가 로비에서는 봇 AI를 안 돌리므로 그냥 가만히 서 있는 사람 모델이 된다).
+function buildLobby(group) {
+  const colliders = [];
+  const obstacles = [];
+  const halfWidth = 40;
+  const halfLength = 40;
+
+  const groundGeo = new THREE.PlaneGeometry(halfWidth * 2, halfLength * 2);
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1c2228 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  group.add(ground);
+  obstacles.push(ground);
+
+  const grid = new THREE.GridHelper(halfWidth * 2, 20, 0x3a4450, 0x2a3038);
+  grid.position.y = 0.01;
+  group.add(grid);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x14181d });
+  addPart(buildBoundaryWalls(group, wallMat, halfWidth, halfLength), colliders, obstacles);
+
+  // 장식용 기둥 4개 — 텅 빈 사각형보다 걸어다니는 재미가 있고, 몸을 숨겨볼 수도 있다.
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x3f4650 });
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const geo = new THREE.BoxGeometry(4, 10, 4);
+      const mesh = new THREE.Mesh(geo, pillarMat);
+      mesh.position.set(sx * 15, 5, sz * 15);
+      group.add(mesh);
+      colliders.push(new THREE.Box3().setFromObject(mesh));
+      obstacles.push(mesh);
+    }
+  }
+
+  const spawns = {
+    red: { x: 0, z: 20 },
+    blue: { x: 0, z: -20 },
+  };
+  const bounds = { halfWidth, halfLength, wallGapHalfWidth: halfWidth };
+
+  return { colliders, obstacles, spawns, bounds };
 }
 
 function buildBasicMap(group) {

@@ -2,9 +2,9 @@
 """DUELS 계정/프로필 서버.
 
 이 환경엔 Node.js도, Flask 같은 외부 패키지도 없다(2. 개발/0. 개발 규칙.md "코드 스타일").
-그래서 파이썬 표준 라이브러리만으로 정적 파일(`1. 게임/`)과 `/api/*` 계정·프로필 API를
-같은 포트에서 함께 서비스한다 — 기존에 쓰던 `python3 -m http.server`를 대체한다.
-기술 선택 배경은 `2. 개발/3. 서버 기술 선택.md` 참고.
+그래서 파이썬 표준 라이브러리만으로 정적 파일(`1. 게임/`)과 `/api/*` 계정·프로필 API,
+`/ws` 실시간 1v1 대전(웹소켓)을 같은 포트에서 함께 서비스한다 — 기존에 쓰던
+`python3 -m http.server`를 대체한다. 기술 선택 배경은 `2. 개발/3. 서버 기술 선택.md` 참고.
 
 실행: python3 "3. 서버/server.py" [포트]  (기본 8080, 저장소 루트에서 실행 권장)
 """
@@ -16,11 +16,15 @@ import json
 import os
 import re
 import secrets
+import socket
 import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import match
+import payments
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 STATIC_ROOT = SCRIPT_DIR.parent / "1. 게임"
@@ -46,6 +50,9 @@ def default_profile():
         "level": 1,
         "exp": 0,
         "gems": STARTING_GEMS,
+        "rankPoints": 0,  # 0. 설계/4. 랭크 시스템.md — 브론즈 1 바닥에서 시작
+        "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "교전 중 이탈"
+        "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
         "unlockedWeapons": [],
         "quests": {"date": today_kst(), "progress": {}, "claimed": []},
     }
@@ -93,6 +100,9 @@ def normalize_profile(data):
         level = int(data.get("level", 1))
         exp = float(data.get("exp", 0))
         gems = int(data.get("gems", 0))
+        rank_points = int(data.get("rankPoints", 0))
+        pvp_leave_count = int(data.get("pvpLeaveCount", 0))
+        pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
         unlocked = data.get("unlockedWeapons", [])
         if not isinstance(unlocked, list) or not all(isinstance(w, str) for w in unlocked):
             raise ValueError("unlockedWeapons")
@@ -106,12 +116,15 @@ def normalize_profile(data):
             raise ValueError("quests shape")
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
-    if level < 1 or gems < 0 or exp < 0:
+    if level < 1 or gems < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0:
         return None, "잘못된 프로필 값입니다."
     return {
         "level": level,
         "exp": exp,
         "gems": gems,
+        "rankPoints": rank_points,
+        "pvpLeaveCount": pvp_leave_count,
+        "pvpPenaltyUntil": pvp_penalty_until,
         "unlockedWeapons": unlocked,
         "quests": {"date": date, "progress": progress, "claimed": claimed},
     }, None
@@ -142,6 +155,15 @@ def init_db():
             CREATE TABLE IF NOT EXISTS profiles (
               username TEXT PRIMARY KEY,
               data TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS orders (
+              order_id TEXT PRIMARY KEY,
+              username TEXT NOT NULL,
+              gems INTEGER NOT NULL,
+              amount INTEGER NOT NULL,
+              status TEXT NOT NULL,
+              payment_key TEXT,
+              created_at TEXT NOT NULL
             );
             """
         )
@@ -214,6 +236,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/"):
             self.handle_api_get()
+        elif self.path.startswith("/ws"):
+            match.handle(self)
         else:
             super().do_GET()
 
@@ -224,6 +248,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_login()
         elif self.path == "/api/logout":
             self.handle_logout()
+        elif self.path == "/api/charge/create-order":
+            self.handle_charge_create_order()
+        elif self.path == "/api/charge/confirm":
+            self.handle_charge_confirm()
         else:
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
 
@@ -235,6 +263,18 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     # ── API 구현 ──────────────────────────────────────────
     def handle_api_get(self):
+        if self.path == "/api/online-count":
+            # 로그인 여부와 무관하게 시작 메뉴에서 바로 보여줄 값이라 인증을 요구하지 않는다.
+            self.send_json(200, {"count": match.online_count()})
+            return
+        if self.path == "/api/charge/config":
+            # 클라이언트 키만 돌려준다 — 시크릿 키는 여기서도 절대 노출하지 않는다.
+            self.send_json(200, {
+                "enabled": payments.configured(),
+                "clientKey": payments.client_key(),
+                "gemPriceKrw": payments.GEM_PRICE_KRW,
+            })
+            return
         if self.path != "/api/profile":
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
             return
@@ -357,16 +397,84 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
         self.send_json(200, {"profile": profile})
 
+    def handle_charge_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        gems = data.get("gems") if isinstance(data, dict) else None
+        order, error = payments.create_order(username, gems)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
+    def handle_charge_confirm(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        order_id = data.get("orderId")
+        payment_key = data.get("paymentKey")
+        amount = data.get("amount")
+        if not order_id or not payment_key or not isinstance(amount, int):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        profile, error = payments.confirm_order(username, order_id, payment_key, amount)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"profile": profile})
+
     # SimpleHTTPRequestHandler 기본 로그를 그대로 쓰되, /api/ 요청도 같이 보이게 한다.
     def log_message(self, format_, *args):
         sys.stderr.write(f"[{self.log_date_time_string()}] {self.address_string()} {format_ % args}\n")
 
 
+def local_lan_ip():
+    # 실제로 패킷을 보내지 않고 소켓만 연결해서, OS가 이 요청에 쓸 아웃바운드 인터페이스의
+    # IP를 알려주는 표준 트릭이다 — 어떤 OS인지 따지는 코드 없이 LAN IP를 얻을 수 있다.
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
     init_db()
+    match.init(DB_PATH)
+
+    env = payments.load_env(SCRIPT_DIR / ".env")
+    payments.init(DB_PATH, env.get("TOSS_CLIENT_KEY"), env.get("TOSS_SECRET_KEY"))
+    if payments.configured():
+        print("현질(토스페이먼츠) 연동 활성화됨")
+    else:
+        print("현질(토스페이먼츠) 키 없음 — 3. 서버/.env 에 TOSS_CLIENT_KEY/TOSS_SECRET_KEY를 채우면 켜집니다")
+    # host를 ""(모든 인터페이스)로 바인딩하므로 같은 Wi-Fi/LAN의 다른 기기에서도
+    # http://<이 컴퓨터의 LAN IP>:포트 로 접속할 수 있다 — 방화벽이 막고 있지 않다면.
     httpd = http.server.ThreadingHTTPServer(("", port), DuelsHandler)
     print(f"DUELS 서버 시작 — http://localhost:{port} (정적 파일: {STATIC_ROOT}, DB: {DB_PATH})")
+    lan_ip = local_lan_ip()
+    if lan_ip:
+        print(f"  같은 Wi-Fi의 다른 기기에서는 → http://{lan_ip}:{port}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
