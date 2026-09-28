@@ -6,11 +6,19 @@
 // - null                 : 지금은 쓸 수 없음 (딜레이/쿨다운/탄약 없음)
 // - [{body, head}, ...]  : 그 자리에서 판정할 사격/근접 타격 목록 (main.js가 각각 판정한다)
 // - { heal: n }          : 자기 자신을 n만큼 치유 (메디킷)
-// - { throw: true, count?, reduction? } : 투척물/발사체를 만든다 (수류탄은 count 없이 1개,
-//   RPG는 def.projectile이 true라 count(1 또는 2)·reduction(특수공격 데미지 감소분)까지
-//   함께 넘어온다 — 실제 비행/폭발 판정은 main.js가 처리한다)
-// - { invincible: n }    : 자기 자신이 n초 동안 죽지 않는다(화염방사기 특수공격 — HP 1 밑으로
-//   안 깎인다). main.js가 player.applyInvincibility(n)으로 옮긴다.
+// - { throw: true, count? } : 투척물/발사체를 만든다 (수류탄은 count 없이 1개, RPG는
+//   def.projectile이 true라 count까지 함께 넘어온다 — 실제 비행/폭발 판정은 main.js가 처리한다)
+// - { speedBoost: { amount, duration } } : 자기 자신의 이동속도를 duration초 동안 amount만큼
+//   올린다(워혼). main.js가 player.applySpeedBoost(amount, duration)으로 옮긴다.
+// - { dash: n }          : 자기 자신을 조준 방향(쳐다보는 곳)으로 n 세기만큼 튀어 나가게
+//   한다(낫의 "이동기" 특수공격, 사용자 확정). main.js가 카메라 방향을 구해
+//   player.applyDash(n, direction)으로 옮긴다.
+//
+// 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격("다음 N발 배수 데미지"/"즉시 연사"/
+// "한발 대신 두발"/"일시 무적")은 전부 사용자 확정으로 제거했다(0. 설계/5. 아이템/총기류/
+// 1. 1번 슬롯 (메인무기).md "특수공격 제거") — 그 특수공격들이 쓰던 instantShots/
+// shotsBoosted/doubleShotCount/invincibleDuration 분기와 관련 상태도 함께 지웠다. 3번
+// 슬롯 낫의 dashStrength(이동기)만 예외다 — 전투 버프가 아니라 이동 수단이라 그대로 둔다.
 
 // reloadChunk = 탄창 용량(한 번에 들고 쏠 수 있는 최대 발 수), maxAmmo = 탄창+예비 탄약을
 // 합친 총 소지량. 예비 탄약(maxAmmo - reloadChunk)이 바닥나면 탄창이 안 찼어도 더 이상
@@ -23,9 +31,7 @@ export function createWeapon(def) {
     reloadTimer: 0,
     fireTimer: 0,
     specialTimer: 0,
-    specialShotsLeft: 0,
     burstIndex: 0, // burstCount 무기 전용 — 지금 점사 안에서 몇 발째인지(0이면 새 점사 시작)
-    doubleShotLeft: 0, // RPG 전용 — 남은 "1발 대신 2발" 트리거 횟수
     regenTimer: 0, // autoRegen 무기(화염방사기) 전용 — 안 쏘고 있을 때만 흐르는 회복 타이머
   };
 
@@ -38,28 +44,19 @@ export function createWeapon(def) {
     state.reloadTimer = 0;
     state.fireTimer = 0;
     state.specialTimer = 0;
-    state.specialShotsLeft = 0;
     state.burstIndex = 0;
-    state.doubleShotLeft = 0;
     state.regenTimer = 0;
   }
 
   function canFire() {
     if (state.fireTimer > 0) return false;
-    if (def.melee) return true;
+    // 워혼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
+    if (def.melee || def.speedBoost) return true;
     return !state.reloading && state.ammo > 0;
   }
 
   function damageFor() {
-    let bodyMult = 1;
-    let headMult = 1;
-    if (state.specialShotsLeft > 0) {
-      const sp = def.special;
-      bodyMult = sp?.multiplier ?? 1;
-      headMult = sp?.excludeHeadshot ? 1 : bodyMult;
-      state.specialShotsLeft--;
-    }
-    return { body: def.bodyDamage * bodyMult, head: def.headDamage * headMult };
+    return { body: def.bodyDamage, head: def.headDamage };
   }
 
   function fire() {
@@ -69,6 +66,11 @@ export function createWeapon(def) {
       state.fireTimer = def.fireDelay;
       state.ammo--;
       return { heal: def.quickHeal };
+    }
+
+    if (def.speedBoost) {
+      state.fireTimer = def.fireDelay; // 다음 사용까지의 대기시간(30초)이 곧 fireDelay다
+      return { speedBoost: def.speedBoost };
     }
 
     if (def.throwable) {
@@ -99,39 +101,31 @@ export function createWeapon(def) {
     }
 
     state.fireTimer = def.fireDelay;
-    // RPG의 "다음 1발 대신 2발" 버프가 남아있으면 이번 트리거만 2발이 나가되 한 발당
-    // 데미지가 def.special의 감소분만큼 줄어든다(문서: "데미지는 한발당 20데미지 적게").
-    // pelletsPerShot이 없는 일반 무기는 기존과 동일하게 1발씩 나간다.
+    // pelletsPerShot이 있으면(스프레이) 트리거 한 번에 여러 발이 한꺼번에 나간다 —
+    // 없는 일반 무기는 1발씩 나간다.
     let pellets = def.pelletsPerShot ?? 1;
-    let reduction = { body: 0, head: 0 };
-    if (state.doubleShotLeft > 0) {
-      pellets = 2;
-      reduction = { body: def.special.bodyDamageReduction ?? 0, head: def.special.headDamageReduction ?? 0 };
-      state.doubleShotLeft--;
-    }
     pellets = Math.min(pellets, state.ammo);
     state.ammo -= pellets;
     // 화염방사기(def.autoRegen)는 쏘는 동안은 회복이 멈춰야 한다 — 쏠 때마다 타이머를 리셋한다.
     if (def.autoRegen) state.regenTimer = 0;
 
     // RPG(def.projectile) 같은 발사체 무기는 그 자리에서 판정하지 않는다 — 실제로 날아가다
-    // 상대나 바닥에 닿아야 터지므로, main.js가 몇 발(pellets)을 얼마나 깎인 데미지로 쏠지만
-    // 넘겨받아 투사체를 만든다(수류탄의 { throw: true }와 같은 자리를 쓴다).
+    // 상대나 바닥에 닿아야 터지므로, main.js가 몇 발(pellets)을 쏠지만 넘겨받아 투사체를
+    // 만든다(수류탄의 { throw: true }와 같은 자리를 쓴다).
     if (def.projectile) {
-      return { throw: true, count: pellets, reduction };
+      return { throw: true, count: pellets };
     }
 
     const shots = [];
     for (let i = 0; i < pellets; i++) {
-      const dmg = damageFor();
-      shots.push({ body: dmg.body - reduction.body, head: dmg.head - reduction.head });
+      shots.push(damageFor());
     }
     return shots;
   }
 
   function startReload() {
     // autoRegen(화염방사기)은 안 쏘고 있으면 자동으로 채워져서 수동 재장전 개념이 없다.
-    if (def.melee || def.heal || def.throwable || def.autoRegen) return;
+    if (def.melee || def.heal || def.throwable || def.autoRegen || def.speedBoost) return;
     if (state.reloading) return;
     if (state.ammo >= def.reloadChunk) return; // 탄창이 이미 꽉 찼다
     if (state.reserveAmmo <= 0) return; // 채울 예비 탄약이 없다
@@ -142,7 +136,8 @@ export function createWeapon(def) {
 
   // 메디킷의 "섬세한 치유"는 특수공격 자리를 빌려 쓴다 — 빠른/섬세한 치유는
   // 같은 1회 충전을 공유한다(1라운드당 일회용).
-  // 그 외 무기는 def.special의 방식(즉시 연사 / 다음 N발 버프)에 따라 분기한다.
+  // 그 외 무기는 def.special의 방식(지금은 낫의 이동기뿐)에 따라 분기한다 — 1번 슬롯 총들과
+  // 핸드건의 특수공격은 전부 제거됐다(위 파일 상단 주석 참고).
   function useSpecial() {
     if (def.heal) {
       if (state.ammo <= 0) return null;
@@ -156,36 +151,11 @@ export function createWeapon(def) {
 
     const sp = def.special;
 
-    if (sp.instantShots) {
-      if (state.reloading || state.ammo <= 0) return null;
+    // 낫: "쳐다보는 방향으로 대쉬"(사용자 확정) — 방향은 main.js가 카메라에서 구해 넘긴다.
+    // 탄약과 무관한 순수 이동기라 여기서 바로 반환한다.
+    if (sp.dashStrength) {
       state.specialTimer = sp.cooldown;
-      const shotsToFire = Math.min(sp.instantShots, state.ammo);
-      state.ammo -= shotsToFire;
-      state.fireTimer = def.fireDelay;
-      const shots = [];
-      for (let i = 0; i < shotsToFire; i++) {
-        shots.push({ body: def.bodyDamage, head: def.headDamage });
-      }
-      return shots;
-    }
-
-    if (sp.shotsBoosted) {
-      state.specialTimer = sp.cooldown;
-      state.specialShotsLeft = sp.shotsBoosted;
-      return null;
-    }
-
-    if (sp.doubleShotCount) {
-      state.specialTimer = sp.cooldown;
-      state.doubleShotLeft = sp.doubleShotCount;
-      return null;
-    }
-
-    // 화염방사기: "3초동안 죽지 않는다" — 탄약/조준과 무관한 순수 자기 버프라 여기서
-    // 바로 반환하고, main.js가 player.applyInvincibility로 옮긴다.
-    if (sp.invincibleDuration) {
-      state.specialTimer = sp.cooldown;
-      return { invincible: sp.invincibleDuration };
+      return { dash: sp.dashStrength };
     }
 
     return null;

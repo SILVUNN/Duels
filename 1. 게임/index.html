@@ -20,6 +20,18 @@
 <script src="https://js.tosspayments.com/v2/standard"></script>
 </head>
 <body>
+  <div id="openingScreen">
+    <div class="openingGlow"></div>
+    <div class="openingContent">
+      <h1 class="openingTitle">
+        <span style="--i:0">D</span><span style="--i:1">U</span><span style="--i:2">E</span><span style="--i:3">L</span><span style="--i:4">S</span>
+      </h1>
+      <div class="openingLine"></div>
+    </div>
+    <div class="openingFlash"></div>
+    <button type="button" id="openingSoundButton" hidden>🔊 소리 켜기</button>
+  </div>
+
   <div id="authGate">
     <div id="authPanel">
       <h1>DUELS</h1>
@@ -48,7 +60,7 @@
     <div id="menu">
       <h1>DUELS</h1>
       <p class="sub">설계 문서 기반 프로토타입 · 연습 모드 (봇 상대 1v1)</p>
-      <p class="ver" id="menuVersion"></p>
+      <p class="ver"><span id="menuVersion"></span><span id="menuUpdateCountdown" class="updateCountdown" hidden></span></p>
       <p class="onlineCount">지금 1v1 대기/대전 중: <span id="onlineCount">-</span>명</p>
 
       <div id="accountBar">
@@ -61,12 +73,15 @@
         <div class="expBar"><div id="profileExpFill" class="expBarFill"></div></div>
         <span id="profileExpText">0 / 10</span>
         <span id="profileGems">💎 0</span>
+        <button type="button" id="menuMusicButton" class="musicBtn" title="배경음악 켜기/끄기">🔊</button>
         <button type="button" id="chargeButton" class="chargeBtn">충전</button>
       </div>
 
       <div class="menuActionRow">
         <button type="button" id="shopButton" class="menuAction">무기 상점</button>
+        <button type="button" id="skinShopButton" class="menuAction secondary">스킨 상점</button>
         <button type="button" id="patchNotesButton" class="menuAction secondary">패치 노트</button>
+        <button type="button" id="settingsButton" class="menuAction secondary">설정</button>
       </div>
       <button type="button" id="rankButton" class="menuAction secondary rankButtonBig">랭크전</button>
 
@@ -93,17 +108,24 @@
         </div>
       </div>
 
+      <p class="questResetTimer">무기 퀘스트 초기화까지 <span id="weaponQuestResetTimer">--:--:--</span></p>
+      <div id="weaponQuestList">
+        <span class="questsLabel">무기 퀘스트 (2일마다 무기 2종 무작위)</span>
+        <!-- 행은 src/ui.js의 renderWeaponQuests()가 주기마다 뽑힌 무기에 맞춰 매번 다시 그린다 -->
+      </div>
+
       <button type="button" id="pvpFindButton" class="menuAction">1v1 대전 찾기</button>
       <p id="pvpPenaltyText" class="pvpPenaltyText" hidden></p>
       <p class="cta">또는 클릭해서 로비 입장</p>
 
       <ul>
-        <li>WASD 이동 · Space 점프 · Shift 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
-        <li><b>좌클릭을 누르고 있으면 연사</b> · <b>X로 조준(스코프)</b> · R 재장전 · Q 특수공격</li>
-        <li>G C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
+        <li><span class="key" id="hintKeyForward">W</span><span class="key" id="hintKeyLeft">A</span><span class="key" id="hintKeyBack">S</span><span class="key" id="hintKeyRight">D</span> 이동 · <span class="key" id="hintKeyJump">Space</span> 점프 · <span class="key" id="hintKeySlide">Shift</span> 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
+        <li><b><span class="key" id="hintKeyFire">좌클릭</span>을 누르고 있으면 연사</b> · <b><span class="key" id="hintKeyAim">X</span>로 조준(스코프)</b> · <span class="key" id="hintKeyReload">R</span> 재장전 · <span class="key" id="hintKeySpecial">F</span> 보조 동작</li>
+        <li><span class="key" id="hintKeyC4">G</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
         <li>클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 봇 연습 매치 시작</b></li>
         <li>라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제</li>
         <li>무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다</li>
+        <li>조작 키는 <b>설정</b> 화면에서 바꿀 수 있습니다</li>
       </ul>
       <p class="setting">맵: <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
       <p class="setting">봇 난이도: <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
@@ -113,6 +135,7 @@
   <div id="hud">
     <div id="crosshair">+</div>
     <div id="hitMarker"></div>
+    <div id="scopeOverlay"></div>
 
     <div id="topbar">
       <div id="timer">1:00</div>
@@ -157,18 +180,20 @@
         <span class="weaponSelectOption active" data-slot="3" data-index="0" data-weapon="fist">주먹</span>
         <span class="weaponSelectOption" data-slot="3" data-index="1" data-weapon="medkit">메디킷</span>
         <span class="weaponSelectOption" data-slot="3" data-index="2" data-weapon="grenade">수류탄</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="3" data-weapon="knife">칼</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="4" data-weapon="warhorn">워혼</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="5" data-weapon="scythe">낫</span>
       </div>
     </div>
     <div id="lobbyHint" hidden>Enter를 눌러 매치 시작</div>
 
-    <div id="versionBadge"></div>
+    <div id="versionBadge"><span id="versionBadgeText"></span><span id="updateCountdown" class="updateCountdown" hidden></span></div>
   </div>
 
   <div id="matchmakingScreen" hidden>
     <div id="matchmakingPanel">
       <h2 id="matchmakingTitle">상대를 찾는 중…</h2>
       <p id="matchmakingSub"></p>
-      <button id="matchCancelButton" type="button" class="matchmakingBtn secondary">취소</button>
       <button id="matchEnterButton" type="button" class="matchmakingBtn" hidden>클릭하여 입장</button>
     </div>
   </div>
@@ -197,10 +222,35 @@
           <span class="shopGroupLabel">3번 슬롯</span>
           <button type="button" class="shopBuyBtn" data-weapon="medkit">메디킷 <span class="price">💎200</span></button>
           <button type="button" class="shopBuyBtn" data-weapon="grenade">수류탄 <span class="price">💎10</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="knife">칼 <span class="price">💎30</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="warhorn">워혼 <span class="price">💎50</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="scythe">낫 <span class="price">💎40</span></button>
         </div>
       </div>
 
       <button type="button" id="shopCloseButton" class="matchmakingBtn secondary">닫기</button>
+    </div>
+  </div>
+
+  <!-- 무기 상점과 분리된 별도 화면(사용자 확정) — 스킨은 스탯에 영향 없는 순수 코스메틱이라
+       무기 구매와 구분한다. 0. 설계/7. 경제 시스템.md "스킨" 참고. -->
+  <div id="skinShopScreen" hidden>
+    <div id="skinShopPanel">
+      <h2>스킨 상점</h2>
+      <p id="skinShopStatus"></p>
+
+      <div id="skinShopList">
+        <div class="shopGroup">
+          <span class="shopGroupLabel">돌격소총</span>
+          <button type="button" class="skinBuyBtn" data-skin="ak47">AK47 <span class="price">💎100</span></button>
+        </div>
+        <div class="shopGroup">
+          <span class="shopGroupLabel">칼</span>
+          <button type="button" class="skinBuyBtn" data-skin="karambit">카람빗 <span class="price">💎100</span></button>
+        </div>
+      </div>
+
+      <button type="button" id="skinShopCloseButton" class="matchmakingBtn secondary">닫기</button>
     </div>
   </div>
 
@@ -209,6 +259,21 @@
       <h2>패치 노트</h2>
       <div id="patchNotesBody"></div>
       <button type="button" id="patchNotesCloseButton" class="matchmakingBtn secondary">닫기</button>
+    </div>
+  </div>
+
+  <!-- 조작 키 설정 — 사용자 요청으로 새로 만들었다. 여기서 바꾼 키는 이 브라우저에만
+       저장된다(src/keybinds.js, localStorage) — 계정에 저장되는 진행 상황과는 별개다. -->
+  <div id="settingsScreen" hidden>
+    <div id="settingsPanel">
+      <h2>설정</h2>
+      <p class="settingsDesc">바꾸고 싶은 기능의 키 버튼을 누른 뒤, 쓰고 싶은 키나 마우스 버튼을 누르세요. Esc를 누르면 취소됩니다.</p>
+      <p id="settingsStatus"></p>
+      <div id="keybindList"><!-- ui.js의 renderKeybinds()가 config.js의 KEYBIND_ACTIONS로 매번 그린다 --></div>
+      <div class="settingsFooter">
+        <button type="button" id="keybindResetButton" class="menuAction secondary">기본값으로 초기화</button>
+        <button type="button" id="settingsCloseButton" class="matchmakingBtn secondary">닫기</button>
+      </div>
     </div>
   </div>
 

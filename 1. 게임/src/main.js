@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
@@ -9,23 +9,32 @@ import { RoundManager } from "./round.js";
 import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createProfile } from "./profile.js";
+import { startVersionCheck } from "./versionCheck.js";
 import { signup, login, logout, fetchProfile, fetchOnlineCount } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
-  updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion,
+  updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
-  syncWeaponSelectPanel, showHitMarker, syncProfileUI, onQuestClaim,
+  syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
-  onPvpFindClick, onMatchCancelClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
+  onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
   syncPvpPenaltyUI,
-  startQuestResetTimer, setOnlineCount,
+  startQuestResetTimer, startWeaponQuestResetTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
   setChargePackagePrices, setHudMode,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
+  onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
+  syncSkinShopUI, setSkinShopStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRankButtonClick, onRankClose, showRank, hideRank,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
 } from "./ui.js";
+import { getActionForCode } from "./keybinds.js";
+
+// WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
+// 일찍 멈추더라도 오프닝 화면이 영원히 덮여 있지 않도록, 다른 초기화보다 먼저 시작해 둔다.
+startOpeningScreen();
 
 // WebGL을 못 쓰는 환경(하드웨어 가속 꺼짐, 오래된 브라우저, 일부 가상 환경 등)에서는
 // THREE.WebGLRenderer 생성이 그대로 예외를 던져 화면이 아무 반응 없이 멈춘 것처럼 보인다.
@@ -96,17 +105,22 @@ const practiceBot = new Bot(scene, colliders);
 // 같아서 이 변수 하나만 바꾸면 나머지 로직(hitscan, C4, round.js 등)은 그대로 쓸 수 있다.
 let opponent = practiceBot;
 let pvpMode = false;
+// 무기 퀘스트 킬 판정용 — 상대에게 마지막으로 명중시킨 무기 id. 연습 모드는 이 값을 안 쓰고
+// (그 자리에서 바로 opponent.alive를 확인할 수 있으므로) PvP에서만 쓴다 — 상대가 죽었다는
+// death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제 시스템.md
+// "무기 퀘스트" 참고), "죽기 직전 마지막으로 맞힌 무기"로 근사한다.
+let lastHitWeaponId = null;
 let currentOpponentRankPoints = null; // matched 메시지로 받은, 서버가 DB에서 읽은 상대 랭크
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
-// startPracticeMatch()/startPvpMatch()가 그때 다시 rebuildMap("basic")으로 지어 준다.
-let appState = "lobby"; // "lobby" | "match"
+// startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
+let appState = "lobby"; // "lobby" | "pvpWaiting" | "match"
 rebuildMap("lobby");
 setHudMode("lobby");
 
 const viewmodel = createViewmodel(window.innerWidth / window.innerHeight);
-viewmodel.setWeapon(player.activeWeapon.def);
-player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def);
+viewmodel.setWeapon(player.activeWeapon.def); // 로그인 전이라 스킨 정보가 없다 — 기본 모양으로 시작
+player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def, profile?.equippedSkinFor(weapon.def.id));
 
 const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 
@@ -128,7 +142,9 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 renderVersion();
+startVersionCheck();
 startQuestResetTimer();
+startWeaponQuestResetTimer(() => profile); // profile은 로그인 전엔 null — 타이머 쪽에서 그때는 건너뛴다
 
 // 시작 메뉴의 "지금 1v1 대기/대전 중" 인원수 — 로그인 여부와 무관하게 5초마다 갱신한다.
 // 실패해도(서버 재시작 등) 조용히 넘어가고 다음 주기에 다시 시도한다.
@@ -156,12 +172,20 @@ function clearStoredToken() {
   try { localStorage.removeItem(SESSION_KEY); } catch { /* 무시 */ }
 }
 
-function enterGame(token, username, serverProfile) {
+// freshLogin: 방금 아이디/비밀번호로 로그인·회원가입했을 때만 true다(세션 재사용 때는
+// false) — 서버가 이번 응답에서 "관리자" 쿠키를 막 심어 줬는데, 이미 로드된 페이지는
+// 그 전에 받은(지연 적용 중이던) 예전 파일일 수 있어 한 번 새로고침해 최신을 받는다.
+// 세션 재사용 때는 쿠키가 이전부터 있었으니 애초에 최신 파일로 로드됐을 것이다.
+function enterGame(token, username, serverProfile, { freshLogin = false } = {}) {
   sessionToken = token;
   currentUsername = username;
   storeToken(token);
   profile = createProfile(token, username, serverProfile);
   setAuthUser(username);
+  if (freshLogin && profile.isAdmin) {
+    location.reload();
+    return;
+  }
   hideAuthGate();
   syncProfileUI(profile);
   syncPvpPenaltyUI(profile);
@@ -194,7 +218,7 @@ onAuthSubmit({
     setAuthBusy(true);
     try {
       const { token, profile: serverProfile, username: name } = await login(username, password);
-      enterGame(token, name, serverProfile);
+      enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -210,7 +234,7 @@ onAuthSubmit({
     setAuthBusy(true);
     try {
       const { token, profile: serverProfile, username: name } = await signup(username, password);
-      enterGame(token, name, serverProfile);
+      enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -246,7 +270,10 @@ onMenuClick(() => {
   requestFullscreenIfPossible();
   player.controls.lock();
 });
-player.controls.addEventListener("lock", hideMenu);
+player.controls.addEventListener("lock", () => {
+  hideMenu();
+  hideMatchmaking(); // 대기 중 Esc로 띄웠던 "계속 대기/입장" 안내도 다시 잠기면 같이 걷힌다
+});
 player.controls.addEventListener("unlock", () => {
   // 교전 중(active)에 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다 — keydown에서
   // Escape를 직접 감지하는 방식은 브라우저가 Esc로 포인터락을 풀 때 그 이벤트보다 먼저/
@@ -255,6 +282,13 @@ player.controls.addEventListener("unlock", () => {
   // 무기 선택 시간(countdown)에 상점을 보려고 여는 건 여기 해당하지 않는다(state가 다르다).
   if (appState === "match" && roundManager.state === "active") {
     forfeitMatch();
+    return;
+  }
+  // 1v1 상대를 기다리는 중에 Esc를 누르면 정상 메뉴로 돌아가지 않는다("매칭 상관없이
+  // 바로 이동" 요청과 함께 확정 — 대기열에서 나갈 방법을 안 준다). 매칭은 백그라운드에서
+  // 계속되고, 화면에는 "클릭하면 계속 대기" 안내만 뜬다.
+  if (appState === "pvpWaiting") {
+    showMatchmakingWaiting(() => player.controls.lock());
     return;
   }
   // 매치가 끝나서 푼 잠금이면 시작 메뉴 대신 결과창이 떠 있어야 한다.
@@ -280,8 +314,39 @@ onShopBuyClick((weaponId) => {
   setShopStatus(`${WEAPONS[weaponId].name} 구매 완료`);
 });
 
+// ── 스킨 상점 (무기 상점과 분리된 별도 화면 — 사용자 확정, 0. 설계/7. 경제 시스템.md
+// "스킨") — 안 산 스킨은 구매, 이미 산 스킨은 장착/해제 토글로 같은 버튼이 겸한다. ──
+onSkinShopButtonClick(() => {
+  syncSkinShopUI(profile);
+  showSkinShop();
+});
+onSkinShopClose(hideSkinShop);
+onSkinBuyClick((skinId) => {
+  const def = SKINS.find((s) => s.id === skinId);
+  const alreadyOwned = profile.isSkinOwned(skinId);
+  const ok = alreadyOwned ? profile.toggleSkin(skinId) : profile.purchaseSkin(skinId);
+  if (!ok) {
+    setSkinShopStatus("보석이 부족합니다");
+    return;
+  }
+  syncProfileUI(profile);
+  syncSkinShopUI(profile);
+  const nowEquipped = profile.equippedSkinFor(def.weaponId) === skinId;
+  setSkinShopStatus(alreadyOwned ? `${def.name} ${nowEquipped ? "장착" : "해제"}` : `${def.name} 구매 완료`);
+  // 지금 들고 있는 무기가 이 스킨의 대상이면 1인칭 모델도 바로 갱신한다 — 상점은 매치
+  // 중이 아니라 화면엔 안 보이지만, 다음 매치에서 곧장 반영되도록 상태를 맞춰 둔다.
+  if (player.activeWeapon.def.id === def.weaponId) {
+    viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(def.weaponId));
+  }
+});
+
 onPatchNotesButtonClick(showPatchNotes);
 onPatchNotesClose(hidePatchNotes);
+
+// ── 설정 (조작 키 변경) ──────────────────────────────────────────────
+// 실제 키 읽기/쓰기/저장은 keybinds.js가 다 하고, 여기서는 화면을 여닫기만 한다.
+onSettingsButtonClick(showSettings);
+onSettingsClose(hideSettings);
 
 // ── 랭크전 (점수 바 + 티어 모델) ──────────────────────────────────────
 onRankButtonClick(() => {
@@ -298,6 +363,13 @@ onRankClose(() => {
 onQuestClaim((questId) => {
   if (profile.claimQuest(questId)) {
     showBanner("퀘스트 보상 획득!", 1200);
+    syncProfileUI(profile);
+  }
+});
+
+onWeaponQuestClaim((weaponId) => {
+  if (profile.claimWeaponQuest(weaponId)) {
+    showBanner("무기 퀘스트 보상 획득!", 1200);
     syncProfileUI(profile);
   }
 });
@@ -430,8 +502,8 @@ function detonateC4(bomb) {
   const radius = WEAPONS.c4.explosionRadius;
 
   if (opponent.alive && bomb.mesh.position.distanceTo(opponent.group.position) <= radius) {
-    damageOpponent(WEAPONS.c4.explosionDamage, false);
-    showHitMarker(WEAPONS.c4.explosionDamage, false);
+    damageOpponent("c4", WEAPONS.c4.explosionDamage, false);
+    showHitMarker(WEAPONS.c4.explosionDamage, "body");
   }
   if (player.alive && bomb.mesh.position.distanceTo(camera.position) <= radius) {
     damageLocalPlayer(WEAPONS.c4.explosionDamage);
@@ -461,8 +533,8 @@ function updateGrenades(dt) {
 
     let remove = g.life <= 0 || g.mesh.position.y <= 0.5;
     if (opponent.alive && g.mesh.position.distanceTo(opponent.group.position) < 3) {
-      damageOpponent(WEAPONS.grenade.damage, false);
-      showHitMarker(WEAPONS.grenade.damage, false);
+      damageOpponent("grenade", WEAPONS.grenade.damage, false);
+      showHitMarker(WEAPONS.grenade.damage, "body");
       remove = true;
     }
 
@@ -475,9 +547,8 @@ function updateGrenades(dt) {
 
 // RPG 로켓: 히트스캔이 아니라 실제로 날아가다 상대에 직격하거나 바닥에 닿으면 터진다
 // (0. 설계/5. 아이템/총기류/0. 무기 개요.md "RPG·페인트볼 건 구현"). 수류탄과 달리 거의
-// 중력 없이 일직선으로 날아간다. reduction은 특수공격("다음 1발 대신 2발") 중이면 한발당
-// 줄어드는 데미지 — 기본 발사면 0이다.
-function fireRocket(reduction) {
+// 중력 없이 일직선으로 날아간다.
+function fireRocket() {
   const def = WEAPONS.rpg;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
@@ -504,7 +575,6 @@ function fireRocket(reduction) {
     mesh: group,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
     velocity: dir.multiplyScalar(def.rocketSpeed),
-    reduction,
     life: 3,
   });
 }
@@ -526,14 +596,13 @@ function updateRockets(dt) {
       directHit = distToHead < 2 || distToBody < 2;
       if (directHit) {
         const isHead = distToHead < distToBody;
-        const raw = isHead ? def.headDamage : def.bodyDamage;
-        const dmg = raw - (isHead ? r.reduction.head : r.reduction.body);
+        const dmg = isHead ? def.headDamage : def.bodyDamage;
         applyDamage({ def }, isHead ? "head" : "body", { body: dmg, head: dmg }, r.direction);
       }
     }
 
     if (directHit || groundHit || r.life <= 0) {
-      explodeRocket(r.mesh.position, def, r.reduction, directHit);
+      explodeRocket(r.mesh.position, def, directHit);
       scene.remove(r.mesh);
       activeRockets.splice(i, 1);
     }
@@ -544,13 +613,12 @@ function updateRockets(dt) {
 // 반경 안의 상대/나 둘 다에게 넉백(수평)·공중 띄우기(수직)를 건다. 직격이면 위에서 이미
 // 데미지를 줬으니 스플래시로 중복 지급하지 않는다. "자기가 쏜 발에는 데미지가 안 닳는다"는
 // 원래 규칙대로 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
-function explodeRocket(position, def, reduction, alreadyDamaged) {
+function explodeRocket(position, def, alreadyDamaged) {
   spawnExplosionEffect(position);
 
   const hitOpponent = opponent.alive && position.distanceTo(opponent.group.position) < def.explosionRadius;
   if (hitOpponent && !alreadyDamaged) {
-    const dmg = def.bodyDamage - reduction.body;
-    applyDamage({ def }, "body", { body: dmg, head: dmg });
+    applyDamage({ def }, "body", { body: def.bodyDamage, head: def.bodyDamage });
   }
   if (hitOpponent) {
     const dir = opponent.group.position.clone().sub(position).normalize(); // 폭발점 → 상대 방향
@@ -712,16 +780,38 @@ function endPvpMatch() {
   multiplayer.disconnect();
 }
 
-function startPvpMatch() {
-  appState = "match";
+// "1v1 대전 찾기"를 누르는 그 즉시(매칭 성공 여부와 무관하게) 대전 맵으로 순간이동한다
+// (사용자 확정 — "찾고 입장하기"의 2단계 클릭 대신 바로 이동). 아직 상대가 없으니
+// roundManager는 건드리지 않는다 — appState가 "match"가 아니라 "pvpWaiting"인 동안은
+// roundManager.update()가 안 불려서(위 animate() 참고) 라운드가 저절로 시작되지 않고,
+// 그냥 빈 맵을 자유롭게 돌아다니게만 된다.
+function enterPvpWaitingRoom() {
+  appState = "pvpWaiting";
   pvpMode = true;
+  rebuildMap("basic"); // 두 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
+  setHudMode("pvpWaiting");
+  requestFullscreenIfPossible();
+  player.controls.lock(); // 이 클릭(사용자 제스처) 안에서 걸어야 브라우저가 허용한다
+}
+
+// 연결 실패 등으로 매칭 자체가 무산됐을 때 로비로 되돌린다.
+function leavePvpWaitingRoom() {
+  appState = "lobby";
+  pvpMode = false;
+  rebuildMap("lobby");
+  setHudMode("lobby");
+}
+
+// 실제로 라운드를 시작한다 — 포인터가 이미 잠긴 상태여야 한다(잠금 자체는 호출부에서
+// 사용자 제스처 안에 걸려 있어야 함). 맵은 enterPvpWaitingRoom에서 이미 지어 뒀다.
+function beginPvpRound(opponentName, opponentRankPoints) {
+  currentOpponentRankPoints = opponentRankPoints ?? 0;
+  appState = "match";
   opponent = new RemotePlayer(scene);
   roundManager.setOpponent(opponent);
-  rebuildMap("basic"); // 두 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
-  hideMatchmaking();
   setHudMode("match");
   roundManager.resetMatch();
-  player.controls.lock();
+  showBanner(`상대: ${opponentName}`, 1500); // 이제 "찾았습니다" 화면 없이 곧장 시작하니 이름은 배너로 알려준다
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
@@ -739,7 +829,10 @@ multiplayer.onOpponentState((msg) => opponent.applyNetworkState?.(msg));
 
 multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount));
 
-multiplayer.onOpponentDeath(() => opponent.reportDeath?.());
+multiplayer.onOpponentDeath(() => {
+  opponent.reportDeath?.();
+  profile.addKill(lastHitWeaponId); // 근사 판정 — 위 lastHitWeaponId 선언부 주석 참고
+});
 
 multiplayer.onOpponentLeft(() => {
   if (!pvpMode) return;
@@ -753,29 +846,41 @@ multiplayer.onOpponentLeft(() => {
   endPvpMatch();
 });
 
+// 이미 맵에 들어와 기다리던 중이므로(enterPvpWaitingRoom), 포인터가 여전히 잠겨 있는
+// 보통의 경우엔 클릭 한 번 없이 그 자리에서 곧장 라운드가 시작된다. 대기 중 Esc를 눌러
+// 잠금이 풀려 있던 드문 경우에만 "상대를 찾았습니다 — 클릭하면 입장" 화면을 잠깐 보여준다
+// (그 클릭이 requestPointerLock에 필요한 새 사용자 제스처 역할을 한다).
 multiplayer.onMatched((msg) => {
-  currentOpponentRankPoints = msg.opponentRankPoints ?? 0;
-  showMatchmakingFound(msg.opponent, startPvpMatch);
+  if (player.controls.isLocked) {
+    beginPvpRound(msg.opponent, msg.opponentRankPoints);
+  } else {
+    showMatchmakingFound(msg.opponent, () => {
+      player.controls.lock();
+      beginPvpRound(msg.opponent, msg.opponentRankPoints);
+    });
+  }
 });
 
 multiplayer.onError((message) => {
   showBanner(message, 1800);
   hideMatchmaking();
+  if (appState === "pvpWaiting") {
+    leavePvpWaitingRoom();
+    player.controls.unlock();
+  }
 });
 
 onPvpFindClick(() => {
   if (!sessionToken) return;
   if (profile.pvpPenaltyRemainingMs > 0) return; // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다
-  showMatchmakingWaiting();
+  enterPvpWaitingRoom();
   multiplayer.connect(sessionToken)
     .then(() => multiplayer.joinQueue())
-    .catch(() => hideMatchmaking());
-});
-
-onMatchCancelClick(() => {
-  multiplayer.leaveQueue();
-  multiplayer.disconnect();
-  hideMatchmaking();
+    .catch(() => {
+      showBanner("매칭 서버에 연결할 수 없습니다", 1800);
+      leavePvpWaitingRoom();
+      player.controls.unlock();
+    });
 });
 
 // 맵/봇 난이도는 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N 키로 바꾼다 — 대전 도중 바뀌면
@@ -816,6 +921,10 @@ const raycaster = new THREE.Raycaster();
 const _center = new THREE.Vector2(0, 0);
 const _forward = new THREE.Vector3();
 const _toBot = new THREE.Vector3();
+const _opponentFacing = new THREE.Vector3();
+const _toAttacker = new THREE.Vector3();
+const _upAxis = new THREE.Vector3(0, 1, 0);
+const _dashDir = new THREE.Vector3(); // 낫 특수공격 — camera.getWorldDirection()을 담는 스크래치
 
 function canPlayerAct() {
   return player.controls.isLocked && player.alive && roundManager.state === "active";
@@ -825,12 +934,14 @@ function canPlayerAct() {
 // 같은 거리를 움직이려면 실제로는 더 적게 돌리면 되므로 시야각이 좁을수록 정밀해진다.
 function updateAim(dt) {
   const zoomFov = player.activeWeapon.def.zoomFov;
-  const targetFov = aiming && canPlayerAct() && zoomFov ? zoomFov : CAMERA.fov;
+  const scoped = aiming && canPlayerAct() && !!zoomFov;
+  const targetFov = scoped ? zoomFov : CAMERA.fov;
   if (Math.abs(camera.fov - targetFov) > 0.01) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
     camera.updateProjectionMatrix();
   }
   player.controls.pointerSpeed = camera.fov / CAMERA.fov;
+  setScopeOverlay(scoped, zoomFov); // 조준 가능한 총(zoomFov 있음)만 원형 스코프 뷰로 덮는다
 }
 
 // 총알 판정: 조준선에서 레이를 쏘되 맵 오브젝트도 함께 검사한다.
@@ -848,6 +959,8 @@ function hitscan(maxRange) {
 
 // 근접 판정: 조준선에 정확히 맞출 필요 없이, 사거리 안 + 정면 각도 안이면 맞는다.
 // 3.5 units + 픽셀 단위 조준을 요구하던 예전 방식은 사실상 맞출 수 없었다.
+// def.backstabDamage가 있는 무기(칼)만 추가로 "백스탭"인지 확인한다 — 주먹 등 나머지
+// 근접무기는 항상 "body"만 돌려준다(기존 동작 그대로).
 function meleeScan(def) {
   if (!opponent.alive) return null;
 
@@ -862,17 +975,36 @@ function meleeScan(def) {
   _toBot.normalize();
 
   const angle = THREE.MathUtils.radToDeg(_forward.angleTo(_toBot));
-  return angle <= def.meleeAngle ? "body" : null;
+  if (angle > def.meleeAngle) return null;
+  if (def.backstabDamage && isBackstab()) return "backstab";
+  return "body";
+}
+
+// 상대가 나(공격자)에게 등을 보이고 있는지 — 상대가 바라보는 방향과 "상대→나" 방향
+// 사이 각도가 충분히 벌어져 있으면(BACKSTAB_ANGLE 이상) 나는 상대 시야 밖 뒤쪽에 있다는
+// 뜻이다(문서 미기재 — 설계 결정, 값 자체는 임의로 넉넉히 잡았다). 연습 모드 봇은 매
+// 프레임 플레이어를 그대로 바라보도록 고정돼 있어(bot.js의 group.lookAt) 이 조건이
+// 구조적으로 절대 성립하지 않는다 — 즉 봇 상대로는 백스탭이 나오지 않는다(알려진 범위,
+// RPG 넉백과 같은 이유로 1v1 대전 상대만 실제 시선 방향을 갖는다).
+const BACKSTAB_ANGLE = 120;
+function isBackstab() {
+  _opponentFacing.set(0, 0, -1).applyAxisAngle(_upAxis, opponent.group.rotation.y);
+  _toAttacker.subVectors(camera.position, opponent.group.position);
+  _toAttacker.y = 0;
+  _toAttacker.normalize();
+  return THREE.MathUtils.radToDeg(_opponentFacing.angleTo(_toAttacker)) >= BACKSTAB_ANGLE;
 }
 
 // 판정 권위 모델(2. 개발/3. 서버 기술 선택.md): 연습 모드에선 로컬 봇 hp를 바로 깎지만,
 // 1v1 대전에선 "내가 맞혔다"는 내 화면 기준의 낙관적 판단일 뿐이라 직접 깎지 않고 상대에게
 // hit 메시지만 보낸다 — 실제로 체력을 까는 건 그 메시지를 받은 상대 쪽 클라이언트 자신이다.
-function damageOpponent(amount, isHead) {
+function damageOpponent(weaponId, amount, isHead) {
+  lastHitWeaponId = weaponId;
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead });
   } else {
     opponent.takeDamage(amount);
+    if (!opponent.alive) profile.addKill(weaponId);
   }
 }
 
@@ -892,9 +1024,10 @@ function damageLocalPlayer(amount) {
 function applyDamage(weapon, hitType, dmg, knockDir) {
   if (!hitType) return;
   const isHead = hitType === "head";
-  const amount = isHead ? dmg.head : dmg.body;
-  damageOpponent(amount, isHead);
-  showHitMarker(amount, isHead);
+  const isBackstabHit = hitType === "backstab";
+  const amount = isBackstabHit ? weapon.def.backstabDamage : isHead ? dmg.head : dmg.body;
+  damageOpponent(weapon.def.id, amount, isHead);
+  showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead) profile.addHeadshot();
   if (weapon.def.knockback) {
     const dir = knockDir ?? camera.getWorldDirection(_forward);
@@ -903,7 +1036,8 @@ function applyDamage(weapon, hitType, dmg, knockDir) {
 }
 
 // weapon.fire()/useSpecial()의 반환값을 실제 효과로 옮긴다 — 사격/근접 타격 배열,
-// 자가 치유(heal), 투척(throw), 자기 무적(invincible) 네 가지 모양을 여기서 한 곳에 모아 처리한다.
+// 자가 치유(heal), 투척(throw), 이동속도 버프(speedBoost), 조준 방향 대쉬(dash) 다섯
+// 가지 모양을 여기서 한 곳에 모아 처리한다.
 function resolveAction(weapon, result) {
   if (!result) return;
 
@@ -912,8 +1046,15 @@ function resolveAction(weapon, result) {
     return;
   }
 
-  if (result.invincible) {
-    player.applyInvincibility(result.invincible);
+  if (result.speedBoost) {
+    player.applySpeedBoost(result.speedBoost.amount, result.speedBoost.duration);
+    return;
+  }
+
+  if (result.dash) {
+    // "쳐다보는 방향으로 대쉬"(사용자 확정) — 카메라가 지금 보는 3D 방향(피치 포함)을
+    // 그대로 player.applyDash에 넘긴다. 위를 보면 위로, 정면을 보면 앞으로 튀어 나간다.
+    player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
     return;
   }
 
@@ -922,7 +1063,7 @@ function resolveAction(weapon, result) {
       throwGrenade();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
-      for (let i = 0; i < result.count; i++) fireRocket(result.reduction);
+      for (let i = 0; i < result.count; i++) fireRocket();
     }
     return;
   }
@@ -936,7 +1077,16 @@ function resolveAction(weapon, result) {
 function handlePrimaryFire() {
   if (!canPlayerAct()) return;
   const weapon = player.activeWeapon;
-  resolveAction(weapon, weapon.fire());
+  const result = weapon.fire();
+  // 스나이퍼는 조준 중 한 발을 쏘면 반동으로 스코프가 풀린다("스코프 킥", 사용자 확정) —
+  // X를 계속 누르고 있어도 다시 조준되지 않고, 한 번 떼었다 다시 눌러야 스코프가 켜진다
+  // (아래 sniperScopeLocked 선언부 주석 참고). result가 null이면(탄약 없음 등 실제로
+  // 못 쐈으면) 스코프를 풀지 않는다.
+  if (result && weapon.def.id === "sniper" && aiming) {
+    aiming = false;
+    sniperScopeLocked = true;
+  }
+  resolveAction(weapon, result);
 }
 
 function handleSpecial() {
@@ -949,24 +1099,46 @@ function handleSpecial() {
 // (돌격소총 0.5초 / 핸드건 0.4초 — 설계 문서 수치).
 let firing = false;
 
-// X 키를 누르고 있으면 조준(스코프) 상태 — 시야각이 무기별로 좁아져 상대가 더 크게 보인다
-// (0. 설계/5. 아이템/총기류/0. 무기 개요.md "조준(스코프) 확정" 참고). 총이 아닌 무기
-// (주먹·메디킷·수류탄)는 zoomFov가 없어 X를 눌러도 아무 효과가 없다.
+// 조준(스코프) 키를 누르고 있으면 조준 상태 — 시야각이 무기별로 좁아져 상대가 더 크게
+// 보인다(0. 설계/5. 아이템/총기류/0. 무기 개요.md "조준(스코프) 확정" 참고). 총이 아닌
+// 무기(주먹·메디킷·수류탄)는 zoomFov가 없어 눌러도 아무 효과가 없다.
 let aiming = false;
 
+// 스나이퍼로 조준 중 한 발을 쏘면 스코프가 풀리는데(스코프 킥, handlePrimaryFire 참고),
+// 이 값이 true인 동안은 조준 키를 계속 눌러 둔 상태여도(브라우저 키 반복 이벤트 포함)
+// 다시 조준되지 않는다 — 실제로 손을 떼는 순간(up 이벤트)에만 풀린다.
+let sniperScopeLocked = false;
+
+// 발사/조준은 설정 화면(keybinds.js)에서 키보드 키로도, 마우스 버튼으로도 바꿀 수 있어
+// 마우스·키보드 이벤트를 둘 다 듣고 getActionForCode로 "지금 이 입력이 무슨 기능인지"를
+// 물어본다 — 기본값은 각각 좌클릭/X 키라 기존 동작과 동일하다.
 document.addEventListener("mousedown", (e) => {
-  if (e.button === 0) firing = true;
+  const action = getActionForCode(`Mouse${e.button}`);
+  if (action === "fire") firing = true;
+  else if (action === "aim" && !sniperScopeLocked) aiming = true;
 });
 document.addEventListener("mouseup", (e) => {
-  if (e.button === 0) firing = false;
+  const action = getActionForCode(`Mouse${e.button}`);
+  if (action === "fire") firing = false;
+  else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.code === "KeyX") aiming = true;
+  const action = getActionForCode(e.code);
+  if (action === "fire") firing = true;
+  else if (action === "aim" && !sniperScopeLocked) aiming = true;
 });
 document.addEventListener("keyup", (e) => {
-  if (e.code === "KeyX") aiming = false;
+  const action = getActionForCode(e.code);
+  if (action === "fire") firing = false;
+  else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
 });
-window.addEventListener("blur", () => { firing = false; aiming = false; });
+window.addEventListener("blur", () => { firing = false; aiming = false; sniperScopeLocked = false; });
+
+// 조준/발사를 마우스 우클릭에 배정한 경우, 그 우클릭에 브라우저 컨텍스트 메뉴가 뜨지
+// 않게 막는다 — 포인터가 잠겨 있는 동안(실제 플레이 중)에만 막는다.
+document.addEventListener("contextmenu", (e) => {
+  if (player.controls.isLocked) e.preventDefault();
+});
 
 document.addEventListener("keydown", (e) => {
   // 결과창에서는 포인터 잠금이 풀려 있으므로 잠금 검사보다 먼저 처리한다.
@@ -980,8 +1152,9 @@ document.addEventListener("keydown", (e) => {
     startPracticeMatch();
     return;
   }
-  if (e.code === "KeyQ") handleSpecial();
-  if (e.code === "KeyG") placeC4();
+  const action = getActionForCode(e.code);
+  if (action === "special") handleSpecial();
+  if (action === "placeC4") placeC4();
 
   // 라운드 시작 전 10초(무기 선택 시간) 동안만: 같은 슬롯 숫자를 다시 누르면 그 슬롯 안
   // 무기를 순환한다. Player._onKey가 이미 이 키로 activeSlot을 바꿨으니, 여기서는 "이번에
@@ -1002,10 +1175,11 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
 
   if (player.controls.isLocked) {
-    if (appState === "lobby") {
-      // 로비: 전투/라운드 없이 그냥 걸어다니기만 한다. roundManager.update()를 안 부르니
-      // state가 "countdown"에 머물러 canPlayerAct()가 자연히 false가 되고, 사격도
-      // 저절로 막힌다(별도 방어 코드 불필요).
+    if (appState === "lobby" || appState === "pvpWaiting") {
+      // 로비, 그리고 1v1 상대를 기다리는 동안(대전 맵에 순간이동한 채로 대기 —
+      // "매칭 상관없이 바로 이동" 요청): 둘 다 전투/라운드 없이 그냥 걸어다니기만 한다.
+      // roundManager.update()를 안 부르니 state가 그대로 멈춰 있어 canPlayerAct()가
+      // 자연히 false가 되고, 사격도 저절로 막힌다(별도 방어 코드 불필요).
       player.update(dt);
     } else if (roundManager.state === "active") {
       // 점사(burstCount) 무기는 트리거를 한 번만 눌러도(짧게 클릭해도) 마우스를 뗀 뒤까지

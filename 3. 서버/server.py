@@ -11,6 +11,7 @@
 
 import hashlib
 import hmac
+import http.cookies
 import http.server
 import json
 import os
@@ -18,7 +19,9 @@ import re
 import secrets
 import socket
 import sqlite3
+import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -27,8 +30,10 @@ import match
 import payments
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-STATIC_ROOT = SCRIPT_DIR.parent / "1. 게임"
+REPO_ROOT = SCRIPT_DIR.parent
+STATIC_ROOT = REPO_ROOT / "1. 게임"
 DB_PATH = SCRIPT_DIR / "duels.db"
+RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
 
 KST = ZoneInfo("Asia/Seoul")
 PBKDF2_ITERATIONS = 200_000
@@ -36,9 +41,34 @@ MAX_BODY_BYTES = 20_000
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 
 # 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정된 시작 보석 수치.
-# 1. 게임/src/config.js의 ECONOMY.startingGems와 반드시 함께 맞춘다(회원가입 시 이 서버가
-# 발급하는 값이라 클라이언트 config.js에는 더 이상 없다).
-STARTING_GEMS = 50
+# 신규 계정 생성 시 이 서버가 지급하는 값(클라이언트 config.js에는 없다).
+STARTING_GEMS = 0  # 사용자 확정 — 원래 50이었다가 지급하지 않는 것으로 바꿨다
+
+# 관리자 계정 — 1. 게임/src/profile.js의 ADMIN_USERNAME과 반드시 함께 맞춘다. 이 계정으로
+# 로그인하면 새 버전 지연 적용(아래 "새 버전 지연 적용" 절)을 건너뛴다(사용자 확정).
+ADMIN_USERNAME = "wkjwjn"
+ADMIN_COOKIE = "duels_admin"
+
+
+# ── 새 버전 지연 적용 (설계 결정) ───────────────────────────────────────
+# release.sh가 버전을 올릴 때마다 RELEASE_STATE_PATH에 {version, releasedAt(epoch ms),
+# delayMs, previousCommit(그 시점의 git HEAD)}를 남긴다. 이 서버는 releasedAt+delayMs가
+# 지나기 전까지, 관리자 계정이 아닌 요청에는 현재 디스크 파일이 아니라 previousCommit
+# 시점의 파일을 git show로 그대로 돌려준다 — 그래야 "새로고침해도 옛 버전"이 보장된다
+# (사용자 확정 — 브라우저 탭 폴링만으로는 새로 접속한 사람에게 새 버전이 바로 보였다).
+def read_release_state():
+    try:
+        return json.loads(RELEASE_STATE_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return None
+
+
+def holdback_active(state):
+    if not state:
+        return False
+    released_at = state.get("releasedAt", 0)
+    delay_ms = state.get("delayMs", 0)
+    return (time.time() * 1000) < (released_at + delay_ms)
 
 
 def today_kst():
@@ -55,6 +85,16 @@ def default_profile():
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
         "unlockedWeapons": [],
         "quests": {"date": today_kst(), "progress": {}, "claimed": []},
+        # 무기 퀘스트(0. 설계/7. 경제 시스템.md) — 2일 주기 판단과 무기 선택은 서버가 아니라
+        # 클라이언트(profile.js)가 전담한다(신뢰 모델은 위 quests와 동일, "저장" 절 참고).
+        # cycleStart를 일부러 아주 옛날로 잡아, 클라이언트가 첫 로드 때 바로 첫 주기를
+        # 뽑아내게 한다 — 서버는 이 무기 목록을 직접 고르지 않는다.
+        "weaponQuests": {"cycleStart": "1970-01-01", "weapons": [], "progress": {}, "claimed": []},
+        # 스킨(코스메틱, 0. 설계/7. 경제 시스템.md "스킨") — ownedSkins는 산 스킨 id 목록,
+        # equippedSkins는 무기 id → 장착된 스킨 id. 스탯에는 전혀 영향이 없어 검증 없이
+        # 그대로 저장만 한다(다른 값들과 같은 신뢰 모델).
+        "ownedSkins": [],
+        "equippedSkins": {},
     }
 
 
@@ -114,6 +154,34 @@ def normalize_profile(data):
         claimed = quests.get("claimed", [])
         if not isinstance(date, str) or not isinstance(progress, dict) or not isinstance(claimed, list):
             raise ValueError("quests shape")
+        # 무기 퀘스트 — quests와 같은 얕은 모양 검사만 한다(초기화 판단·무기 선택은 클라이언트
+        # 전담, default_profile()의 주석 참고).
+        weapon_quests = data.get("weaponQuests")
+        if not isinstance(weapon_quests, dict):
+            raise ValueError("weaponQuests")
+        wq_cycle_start = weapon_quests.get("cycleStart")
+        wq_weapons = weapon_quests.get("weapons", [])
+        wq_progress = weapon_quests.get("progress", {})
+        wq_claimed = weapon_quests.get("claimed", [])
+        if (
+            not isinstance(wq_cycle_start, str)
+            or not isinstance(wq_weapons, list) or not all(isinstance(w, str) for w in wq_weapons)
+            or not isinstance(wq_progress, dict)
+            or not isinstance(wq_claimed, list) or not all(isinstance(c, str) for c in wq_claimed)
+        ):
+            raise ValueError("weaponQuests shape")
+        # 스킨 — 스탯에 영향이 없는 코스메틱이라 모양만 가볍게 검사한다.
+        owned_skins = data.get("ownedSkins", [])
+        if not isinstance(owned_skins, list) or not all(isinstance(s, str) for s in owned_skins):
+            raise ValueError("ownedSkins")
+        # 값은 보통 문자열(스킨 id)이지만, 해제 상태를 null로 보내는 경우도 방어적으로
+        # 허용한다(클라이언트는 지금 키 자체를 지우는 쪽을 쓰지만, 다른 값이 와도 프로필
+        # 저장 전체가 실패하지 않게 한다).
+        equipped_skins = data.get("equippedSkins", {})
+        if not isinstance(equipped_skins, dict) or not all(
+            isinstance(k, str) and (v is None or isinstance(v, str)) for k, v in equipped_skins.items()
+        ):
+            raise ValueError("equippedSkins")
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if level < 1 or gems < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0:
@@ -127,6 +195,14 @@ def normalize_profile(data):
         "pvpPenaltyUntil": pvp_penalty_until,
         "unlockedWeapons": unlocked,
         "quests": {"date": date, "progress": progress, "claimed": claimed},
+        "weaponQuests": {
+            "cycleStart": wq_cycle_start,
+            "weapons": wq_weapons,
+            "progress": wq_progress,
+            "claimed": wq_claimed,
+        },
+        "ownedSkins": owned_skins,
+        "equippedSkins": equipped_skins,
     }, None
 
 
@@ -185,13 +261,65 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     # ── 공통 유틸 ──────────────────────────────────────────
-    def send_json(self, status, payload):
+    def send_json(self, status, payload, extra_headers=None):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        for key, value in (extra_headers or {}).items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
+
+    # 관리자 계정으로 로그인/회원가입하면 쿠키를 심고, 로그아웃하면 지운다 — 정적 파일
+    # 요청(아래 serve_holdback_file_if_needed)은 이 쿠키만으로 관리자 여부를 판단한다.
+    # 이 프로젝트의 다른 관리자 전용 처리와 같은 클라이언트 신뢰 모델이라 서명 없이 값만
+    # 본다(2. 개발/3. 서버 기술 선택.md "신뢰 모델").
+    def admin_cookie_header(self, on):
+        return {"Set-Cookie": f"{ADMIN_COOKIE}=1; Path=/; Max-Age=31536000" if on
+                else f"{ADMIN_COOKIE}=; Path=/; Max-Age=0"}
+
+    def is_admin_request(self):
+        raw = self.headers.get("Cookie")
+        if not raw:
+            return False
+        jar = http.cookies.SimpleCookie()
+        jar.load(raw)
+        morsel = jar.get(ADMIN_COOKIE)
+        return morsel is not None and morsel.value == "1"
+
+    # 새 버전 지연 적용 중(holdback_active)이고 관리자가 아니면, 지금 디스크 파일 대신
+    # release_state.json에 적힌 previousCommit 시점의 파일을 git show로 그대로 돌려준다.
+    # 그 커밋에 없던 파일(이번에 새로 생긴 파일)은 "아직 존재하면 안 되는 파일"이니 404.
+    # True를 돌려주면 이미 응답을 다 보낸 것이니 호출부는 더 이상 아무것도 하면 안 된다.
+    def serve_holdback_file_if_needed(self):
+        state = read_release_state()
+        if not holdback_active(state) or self.is_admin_request():
+            return False
+        previous_commit = state.get("previousCommit")
+        if not previous_commit:
+            return False
+        url_path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if url_path == "/":
+            url_path = "/index.html"
+        rel_path = url_path.lstrip("/")
+        try:
+            result = subprocess.run(
+                ["git", "show", f"{previous_commit}:1. 게임/{rel_path}"],
+                cwd=REPO_ROOT, capture_output=True, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if result.returncode != 0:
+            self.send_error(404, "예전 버전에는 없던 파일입니다")
+            return True
+        content_type = self.guess_type(rel_path)  # 문자열 하나를 돌려준다(튜플 아님)
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(result.stdout)))
+        self.end_headers()
+        self.wfile.write(result.stdout)
+        return True
 
     def read_json_body(self):
         length = int(self.headers.get("Content-Length", 0) or 0)
@@ -238,6 +366,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_get()
         elif self.path.startswith("/ws"):
             match.handle(self)
+        elif self.serve_holdback_file_if_needed():
+            pass  # 예전 버전 파일을 이미 응답으로 보냈다
         else:
             super().do_GET()
 
@@ -274,6 +404,15 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "clientKey": payments.client_key(),
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
             })
+            return
+        if self.path == "/api/release-state":
+            # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
+            # 카운트다운으로 보여줘야 하니 로그인 전에도 알 수 있어야 한다(versionCheck.js).
+            state = read_release_state()
+            if holdback_active(state):
+                self.send_json(200, {"releasedAt": state["releasedAt"], "delayMs": state["delayMs"]})
+            else:
+                self.send_json(200, {"releasedAt": None, "delayMs": None})
             return
         if self.path != "/api/profile":
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
@@ -329,7 +468,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
-        self.send_json(201, {"token": token, "profile": profile, "username": username})
+        headers = self.admin_cookie_header(True) if username == ADMIN_USERNAME else None
+        self.send_json(201, {"token": token, "profile": profile, "username": username}, headers)
 
     def handle_login(self):
         data = self.read_json_body()
@@ -361,7 +501,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
-        self.send_json(200, {"token": token, "profile": profile, "username": username})
+        headers = self.admin_cookie_header(True) if username == ADMIN_USERNAME else None
+        self.send_json(200, {"token": token, "profile": profile, "username": username}, headers)
 
     def handle_logout(self):
         token = self.bearer_token()
@@ -372,7 +513,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 conn.commit()
             finally:
                 conn.close()
-        self.send_json(200, {"ok": True})
+        # 다음에 이 브라우저로 로그인하는 계정이 관리자가 아닐 수도 있으니 항상 지운다.
+        self.send_json(200, {"ok": True}, self.admin_cookie_header(False))
 
     def handle_save_profile(self):
         username = self.require_auth()

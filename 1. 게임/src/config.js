@@ -32,6 +32,9 @@ const DEFAULT_CHARACTER = {
   // 길이"(사용자 확정)를 실제 FPS 슬라이딩과 비슷한 체감으로 잡은 값.
   slideSpeedMult: 1.8,
   slideDuration: 0.55,
+  // 낫 특수공격("쳐다보는 방향으로 대쉬", 사용자 확정)의 수평 성분이 지속되는 시간 —
+  // 슬라이딩(0.55초)보다 짧고 굵게 한 번에 훅 튀어나가는 느낌을 노렸다(설계 결정).
+  dashDuration: 0.3,
 };
 
 const DEFAULT_MATCH = {
@@ -90,21 +93,79 @@ const DEFAULT_LEVEL = {
 };
 
 // 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정해 옮긴 값. 매일 초기화되는 퀘스트
-// 목록(목표/보상)이다. 신규 유저 시작 보석(50개)은 계정 생성 시 서버가 지급하는 값이라
-// 이제 클라이언트가 아니라 `3. 서버/server.py`의 STARTING_GEMS에 있다 — 둘 다 항상 같이 맞춘다.
+// 목록(목표/보상)이다. 신규 유저 시작 보석(0개, 사용자 확정 — 원래 50개였다)은 계정 생성
+// 시 서버가 지급하는 값이라 클라이언트가 아니라 `3. 서버/server.py`의 STARTING_GEMS에 있다.
 const DEFAULT_DAILY_QUESTS = [
-  { id: "play3", label: "매치 3회 플레이", goal: 3, track: "matches", reward: 20 },
-  { id: "win1", label: "매치 1회 승리", goal: 1, track: "wins", reward: 30 },
-  { id: "headshot5", label: "헤드샷 5회", goal: 5, track: "headshots", reward: 20 },
+  { id: "play3", label: "매치 3회 플레이", goal: 3, track: "matches", reward: 1 },
+  { id: "win1", label: "매치 1회 승리", goal: 1, track: "wins", reward: 1 },
+  { id: "headshot5", label: "헤드샷 5회", goal: 5, track: "headshots", reward: 1 },
+];
+
+// 문서 미기재 — 0. 설계/7. 경제 시스템.md "무기 퀘스트"에 확정해 옮긴 값(사용자 확정).
+// 일일 퀘스트와 별개로 2일마다 무기 2종을 무작위로 뽑아 그 무기로 킬을 쌓으면 4단계로
+// 보상을 받는다. 한 번에 한 단계씩만 보여준다 — 실제 선택/진행도 로직은 profile.js.
+const DEFAULT_WEAPON_QUEST_CYCLE_DAYS = 2;
+const DEFAULT_WEAPON_QUEST_TIERS = [
+  { goal: 5, reward: 1 },
+  { goal: 10, reward: 5 },
+  { goal: 25, reward: 10 },
+  { goal: 50, reward: 25 },
+];
+
+// 문서에 없던 스킨 시스템 — 사용자 요청으로 이번에 새로 만들며 확정한 값(설계 결정).
+// 무기 자체와 완전히 분리된 코스메틱 아이템이라 사더라도 스탯(데미지·사거리 등)은 전혀
+// 안 바뀌고 1인칭 모델 생김새만 바뀐다. 별도의 "스킨 상점" 화면에서 구매하며(무기 상점과
+// 분리 — 사용자 확정), weaponId로 어느 무기의 스킨인지 표시해 다른 무기에도 나중에 스킨을
+// 추가할 수 있게 해 둔다. price는 무기 상점 가격대(5~500)와 비슷한 선에서 코스메틱이라는
+// 성격에 맞춰 다소 높게 잡았다.
+const DEFAULT_SKINS = [
+  { id: "karambit", weaponId: "knife", name: "카람빗", price: 100 },
+  { id: "ak47", weaponId: "assaultRifle", name: "AK47", price: 100 },
+];
+
+// 조작 키 기본값(사용자 요청으로 새로 만든 설정 화면에서 바꿀 수 있다 — src/keybinds.js
+// 참고). 코드 형식은 KeyboardEvent.code 문자열이거나, 마우스 버튼은 "Mouse0"(좌클릭)/
+// "Mouse1"(휠클릭)/"Mouse2"(우클릭)이다. 슬롯 전환(1/2/3)·맵/난이도 순환(M/N)·Enter는
+// 다른 화면(무기 선택 등)의 표시와 얽혀 있어 이번 범위에서는 고정 키로 남겨 둔다.
+export const DEFAULT_KEYBINDS = {
+  moveForward: "KeyW",
+  moveLeft: "KeyA",
+  moveBack: "KeyS",
+  moveRight: "KeyD",
+  jump: "Space",
+  slide: "ShiftLeft",
+  fire: "Mouse0",
+  aim: "KeyX",
+  reload: "KeyR",
+  // 원래 Q였는데, 총들의 특수공격이 전부 제거되면서 남은 용도(낫의 이동기, 메디킷의
+  // "섬세한 치유")에 맞춰 F로 옮겼다(사용자 확정) — "공격" 느낌의 Q보다 어울린다.
+  special: "KeyF",
+  placeC4: "KeyG",
+};
+
+// 설정 화면이 그대로 렌더링하는 표시 순서·이름·설명. fire/aim만 마우스 버튼으로도 바꿀 수
+// 있다(mouse: true) — 나머지는 실제로 마우스에 배정할 일이 없는 키보드 전용 조작이다.
+export const KEYBIND_ACTIONS = [
+  { id: "moveForward", label: "앞으로 이동", desc: "캐릭터를 앞으로 움직입니다." },
+  { id: "moveLeft", label: "왼쪽 이동", desc: "캐릭터를 왼쪽으로 움직입니다." },
+  { id: "moveBack", label: "뒤로 이동", desc: "캐릭터를 뒤로 움직입니다." },
+  { id: "moveRight", label: "오른쪽 이동", desc: "캐릭터를 오른쪽으로 움직입니다." },
+  { id: "jump", label: "점프", desc: "제자리에서 위로 뜁니다." },
+  { id: "slide", label: "슬라이딩", desc: "이동 중 누르면 낮은 자세로 미끄러집니다. 점프하면 풀립니다." },
+  { id: "fire", label: "발사", desc: "누르고 있는 동안 무기가 계속 발사됩니다.", mouse: true },
+  { id: "aim", label: "조준(스코프)", desc: "누르고 있는 동안 조준합니다. 조준 가능한 무기만 시야가 좁아집니다.", mouse: true },
+  { id: "reload", label: "재장전", desc: "현재 무기를 재장전합니다." },
+  // 무기 공격형 특수공격은 전부 제거돼서(사용자 확정) 지금은 낫의 대쉬·메디킷의 정밀
+  // 치유처럼 "공격이 아닌 보조 동작"만 남았다 — 이름표도 그에 맞게 바꿨다.
+  { id: "special", label: "보조 동작", desc: "무기별 보조 동작을 사용합니다(낫의 대쉬, 메디킷의 정밀 치유 등)." },
+  { id: "placeC4", label: "C4 설치", desc: "C4를 설치합니다." },
 ];
 
 // 무기 스탯: 0. 설계/5. 아이템/총기류/*.md 그대로.
 // 특수공격 쿨다운은 문서에 없어 각 무기 문서에 "설계 결정"으로 확정해 둔 값을 그대로 옮겼다.
-//
-// 특수공격 두 가지 방식:
-// - instantShots: 그 자리에서 즉시 N발을 쏜다 (핸드건 5발, 점사소총 9발)
-// - shotsBoosted + multiplier: 다음 N발에 데미지 배수 버프를 건다 (돌격소총, 스나이퍼)
-//   excludeHeadshot이 true면 헤드샷에는 배수가 붙지 않는다 (스나이퍼)
+// 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격은 전부 사용자 확정으로 제거했다 —
+// 지금 남은 특수공격은 낫의 dashStrength(이동기)뿐이다(weapons.js 참고). 낫의 대쉬는
+// 전투 버프가 아니라 이동 수단이라 이번 제거 대상이 아니다(사용자 확정).
 //
 // pelletsPerShot: 특수공격이 아니라 기본 사격 자체가 트리거 한 번(fireDelay 한 번)에
 // 탄약을 그만큼씩 소모하며 여러 발을 동시에 쏜다 (스프레이 4발).
@@ -115,11 +176,12 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 60,
     reloadChunk: 20,
-    reloadTime: 2.5,
-    fireDelay: 0.25, // v0.3.0 이후 개선사항 — 0.5초에서 버프 (밸런스 결정)
+    reloadTime: 2, // 밸런스 결정 — 2.5초에서 버프
+    fireDelay: 0.13, // 밸런스 결정 — 0.3초에서 버프 (그 전엔 0.25초, v0.3.0에서는 0.5초에서 버프했었다)
     bodyDamage: 13,
     headDamage: 26,
-    special: { shotsBoosted: 8, multiplier: 2, cooldown: 8 },
+    // 특수공격("다음 8발 데미지 2배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
+    // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 55, // 문서 미기재 — 조준 확정값 (CAMERA.fov 75˚ 기준)
   },
   burstRifle: {
@@ -128,16 +190,17 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 27,
     reloadChunk: 9,
-    reloadTime: 2.8,
+    reloadTime: 2.3, // 밸런스 결정 — 2.8초에서 버프
     // 문서 "한번에 나오는 발의 수: 3발"을 진짜 점사(따따딱 3발 후 대기)로 구현한다 —
-    // burstFireDelay가 점사 "안"의 발과 발 사이 간격(문서 그대로 0.255초), fireDelay는
-    // 점사를 다 쏜 뒤 다음 점사까지의 대기시간(문서 미기재 — 설계 결정, 0.6초로 확정).
+    // burstFireDelay가 점사 "안"의 발과 발 사이 간격, fireDelay는 점사를 다 쏜 뒤 다음
+    // 점사까지의 대기시간(문서 미기재 — 설계 결정, 0.6초로 확정).
     burstCount: 3,
-    burstFireDelay: 0.255, // v0.3.0 이후 개선사항 — 0.4초에서 버프 (밸런스 결정)
+    burstFireDelay: 0.18, // 밸런스 결정 — 0.255초에서 버프 (v0.3.0에서는 0.4초→0.255초로 버프했었다)
     fireDelay: 0.6, // 문서 미기재 — 점사 사이 대기시간 확정값 (설계 결정)
     bodyDamage: 15,
     headDamage: 25,
-    special: { instantShots: 9, cooldown: 7 },
+    // 특수공격("즉시 9발 연사")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은 이제
+    // 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 50, // 문서 미기재 — 조준 확정값
     price: 30, // 0. 무기 개요.md — 보석 30개
   },
@@ -147,11 +210,12 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 16,
     reloadChunk: 4,
-    reloadTime: 4.2,
+    reloadTime: 3.8, // 밸런스 결정 — 4.2초에서 버프
     fireDelay: 1.5, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
     bodyDamage: 60,
     headDamage: 150,
-    special: { shotsBoosted: 1, multiplier: 2, excludeHeadshot: true, cooldown: 10 },
+    // 특수공격("다음 1발 데미지 2배, 헤드샷 제외")은 사용자 확정으로 제거했다 — 1번
+    // 슬롯 무기들은 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 20, // 문서 미기재 — 조준 확정값. 스코프 배율이 가장 강하다
     price: 65, // 0. 무기 개요.md — 보석 65개
   },
@@ -173,10 +237,9 @@ const DEFAULT_WEAPONS = {
     projectile: true,
     explosionRadius: 6, // 문서 미기재 — 설계 결정
     rocketSpeed: 120, // 문서 미기재 — 설계 결정. 수류탄(70)보다 빠르고 거의 일직선으로 날아간다
-    // 특수공격: "한발 대신 두발이 나간다(단, 데미지는 한발당 20데미지 적게)" — weapons.js의
-    // doubleShotLeft가 다음 트리거 한 번에 한해 2발을 내보내고 damageFor() 결과에서
-    // bodyDamageReduction/headDamageReduction만큼 뺀다.
-    special: { doubleShotCount: 1, bodyDamageReduction: 20, headDamageReduction: 20, cooldown: 8 }, // 쿨다운 문서 미기재 — 설계 결정
+    // 특수공격("한발 대신 두발이 나간다")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
+    // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다). 폭발 자체의 넉백·띄우기(아래
+    // knockback/launchStrength)는 특수공격이 아니라 로켓 폭발 자체의 상시 효과라 그대로 둔다.
     // 상대가 맞으면 뒤로 밀려난다(문서) — 정도는 문서 미기재라 설계 결정. main.js가 이
     // 값을 opponent.applyKnockback()에 그대로 넘긴다. 자기가 쏜 발에 안 맞는 건 전역
     // "프렌들리 파이어 없음" 규칙으로 이미 보장된다(2. 게임 시스템.md).
@@ -198,7 +261,8 @@ const DEFAULT_WEAPONS = {
     fireDelay: 0.75,
     bodyDamage: 30,
     headDamage: 40,
-    special: { shotsBoosted: 1, multiplier: 3, cooldown: 12 }, // 쿨다운 문서 미기재 — 설계 결정
+    // 특수공격("다음 1발 데미지 3배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
+    // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 52, // 문서 미기재 — 조준 확정값
     price: 350, // 0. 무기 개요.md — 보석 350개
   },
@@ -227,9 +291,8 @@ const DEFAULT_WEAPONS = {
     autoRegen: true,
     regenAmount: 10,
     regenInterval: 3,
-    // 특수공격: "3초동안 죽지 않는다(HP 1 밑으로 안 깎임)". 쿨다운은 문서 미기재 — 설계 결정,
-    // 3초 무적이 강력해 다른 특수공격보다 길게 잡았다.
-    special: { invincibleDuration: 3, cooldown: 20 },
+    // 특수공격("3초동안 죽지 않는다")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
+    // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     // zoomFov 없음 — 근접 무기로 확정되면서 조준경 컨셉과 안 맞는다(0. 무기 개요.md
     // "조준(스코프) 확정"도 원거리 무기 기준이다).
     price: 300, // 0. 무기 개요.md — 보석 300개
@@ -247,7 +310,8 @@ const DEFAULT_WEAPONS = {
     fireDelay: 0.4,
     bodyDamage: 9,
     headDamage: 15,
-    special: { instantShots: 5, cooldown: 6 },
+    // 특수공격("한번에 5발이 나간다")은 사용자 확정으로 제거했다 — 보조 동작 키를 눌러도
+    // 아무 효과가 없다(1번 슬롯 특수공격 제거에 이어 핸드건도 추가로 없앴다).
     zoomFov: 60, // 문서 미기재 — 조준 확정값
   },
   spray: {
@@ -308,6 +372,50 @@ const DEFAULT_WEAPONS = {
     bodyDamage: 25,
     headDamage: 25,
   },
+  // 문서의 "위로 올라가는데 쓰는 이동기 무기"(근접 무기이기도 하다) — 사거리·각도·딜레이는
+  // 문서 미기재라 주먹과 동일하게 맞췄다(설계 결정, 칼과 같은 이유). 이동기 부분은
+  // special.dashStrength로 구현했다(weapons.js) — "쳐다보는 방향으로 대쉬"(사용자 확정)가
+  // 되도록, 조준 방향의 수직 성분은 player.js의 velocityY(점프와 같은 물리)에, 수평
+  // 성분은 슬라이딩과 같은 "일정 시간 강제 이동" 패턴에 얹는다(player.js의 applyDash).
+  // 세기(90)는 문서 미기재라, "이동기"라는 무기의 핵심 용도에 맞춰 RPG의 로켓 점프
+  // 부수 효과(70)보다 확실히 세게 잡았다(설계 결정).
+  scythe: {
+    id: "scythe",
+    name: "낫",
+    slot: 3,
+    melee: true,
+    range: 7,
+    meleeAngle: 45,
+    fireDelay: 0.6,
+    bodyDamage: 30,
+    headDamage: 30,
+    special: { dashStrength: 90, cooldown: 3 }, // 문서: "1번 대쉬하고 대기 시간:3초"
+    price: 40, // 0. 무기 개요.md — 보석 40개
+    releaseAt: "2026-09-26T15:30:00+09:00",
+  },
+  // 문서(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md)에 있는 "이동속도가 조금 더
+  // 빨라지는" 근접 무기. moveSpeedBonus는 이 무기를 들고 있는 동안 CHARACTER.moveSpeed에
+  // 더해지는 값(player.js의 update)이고, backstabDamage는 상대가 나에게 등을 보이고 있을
+  // 때만 적용되는 별도 데미지다(main.js의 applyDamage/isBackstab) — bodyDamage(앞)와는
+  // 다른 값이라 headDamage 자리에 넣지 않고 새 필드로 분리했다. 사거리·각도·1회 공격
+  // 딜레이는 문서 미기재라 주먹과 동일하게 맞췄다(설계 결정, 근거 없이 임의로 다르게 만들
+  // 이유가 없다고 판단). "3일 뒤 오후 11시 출시"(사용자 확정)는 강력 총·화염방사기와 같은
+  // 방식으로 지시 시각(2026-09-23 KST) 기준 확정한 값이다.
+  knife: {
+    id: "knife",
+    name: "칼",
+    slot: 3,
+    melee: true,
+    range: 7,
+    meleeAngle: 45,
+    fireDelay: 0.6,
+    bodyDamage: 50,
+    headDamage: 50, // 근접무기는 부위 구분 판정이 없어 실질적으로 안 쓰인다(주먹과 같은 이유)
+    backstabDamage: 150, // 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md — HP 200 기준 원샷킬은 아니게 확정된 값
+    moveSpeedBonus: 10,
+    price: 30, // 0. 무기 개요.md — 보석 30개
+    releaseAt: "2026-09-26T23:00:00+09:00",
+  },
   medkit: {
     id: "medkit",
     name: "메디킷",
@@ -329,6 +437,20 @@ const DEFAULT_WEAPONS = {
     damage: 75,
     fireDelay: 0.6,
     price: 10, // 0. 무기 개요.md — 보석 10개
+  },
+  // 데미지 없이 자기 자신에게 이동속도 버프만 주는 순수 유틸리티 — 탄약/재장전 개념이
+  // 없고 fireDelay를 "한 번 쓰고 나면 다시 못 쓰는 대기시간"으로 재사용한다(weapons.js의
+  // def.speedBoost 분기, 문서: "한번 쓰고 대기 시간:30초"). 버프 적용/해제는
+  // player.js의 applySpeedBoost/update가 맡는다. "3일 뒤 오후 10시 출시"(사용자 확정)는
+  // 칼과 같은 방식으로 지시 시각(2026-09-25 KST) 기준 확정한 값이다.
+  warhorn: {
+    id: "warhorn",
+    name: "워혼",
+    slot: 3,
+    speedBoost: { amount: 15, duration: 8 },
+    fireDelay: 30,
+    price: 50, // 0. 무기 개요.md — 보석 50개
+    releaseAt: "2026-09-28T22:00:00+09:00",
   },
   c4: {
     id: "c4",
@@ -374,4 +496,7 @@ export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
+export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
+export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
+export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, DAILY_QUESTS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS } from "./config.js";
 import { saveProfile } from "./api.js";
 import { getRankInfo, computeRankDelta, getRankProgress } from "./ranks.js";
 
@@ -22,15 +22,57 @@ function todayKeyKST() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 }
 
+// KST 달력 날짜 문자열(YYYY-MM-DD) 두 개 사이의 일수 차이. 실제 시각이 아니라 날짜만
+// 비교하는 거라 항상 UTC 자정으로 파싱해 시간대 계산에 흔들리지 않게 한다(0. 설계/
+// 7. 경제 시스템.md "무기 퀘스트").
+function daysBetweenKstDates(from, to) {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  return Math.round((b - a) / 86400000);
+}
+
+// 계정 이름 + 주기 시작일이 같으면 항상 같은 문자열이 나오는 결정적(deterministic) 32비트
+// 해시 — 무기 퀘스트에 뽑히는 무기가 Math.random() 대신 이 값으로 정해져야, 새로고침하거나
+// 다른 기기에서 로그인해도 같은 주기 동안은 같은 무기가 유지된다.
+function hashString(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (Math.imul(h, 31) + str.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+// 무기 퀘스트 대상 풀 — 메디킷(회복 전용)과 워혼(이동속도 버프 전용)은 그 자체로 킬을
+// 낼 수 없어 뺀다. 안 빼면 그 무기가 뽑힌 2일 동안 절대 못 깨는 퀘스트가 생긴다. 주먹·
+// 수류탄·C4는 실제로 킬을 낼 수 있어 그대로 둔다(0. 설계/7. 경제 시스템.md).
+const WEAPON_QUEST_POOL = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].heal && !WEAPONS[id].speedBoost);
+
+// 이번 주기에 뜰 무기 2종을 고른다. 정확히 2개만 뽑으면 되므로 셔플 대신 해시값의
+// 몫/나머지로 서로 다른 인덱스 2개를 직접 뽑는다(겹치면 하나를 한 칸 민다).
+function pickWeaponQuestTargets(username, cycleStart) {
+  const pool = WEAPON_QUEST_POOL;
+  const n = pool.length;
+  const h = hashString(`${username}:${cycleStart}`);
+  const first = h % n;
+  let second = Math.floor(h / n) % n;
+  if (second === first) second = (second + 1) % n;
+  return [pool[first], pool[second]];
+}
+
 // 관리자 계정(사용자 지정) — 출시 예정 무기(강력 총·화염방사기 등 releaseAt이 있는 무기)를
 // 다른 계정보다 먼저 상점에서 살 수 있다. 이 프로젝트의 다른 값들과 같은 클라이언트 신뢰
 // 모델이라 서버가 따로 권한을 검증하지는 않는다.
 const ADMIN_USERNAME = "wkjwjn";
 
-// 관리자 계정은 랭크도 항상 최상위 듀얼이다(문서 미기재 — 사용자 확정). 4800이 듀얼의
+// 관리자 계정은 랭크도 항상 최상위 프로다(문서 미기재 — 사용자 확정). 6000이 프로의
 // 시작 기준점(0. 설계/4. 랭크 시스템.md)이라 실제 rankPoints를 이 아래로 못 내려가게
 // 바닥을 깐다 — 로그인할 때, 그리고 랭크전 결과를 반영할 때(패배로 깎이더라도) 둘 다.
-const ADMIN_RANK_POINTS_FLOOR = 4800;
+// 원래는 듀얼 시작점(4800)이었는데, 프로가 새로 추가되며 듀얼이 다른 랭크처럼 1/2/3단계를
+// 갖게 되자 "듀얼 1 진행도 0/400"이 신규 계정의 "브론즈 1 진행도 0/100"과 똑같아 보이는
+// 문제가 생겼다("듀얼 1이 브론즈 1이랑 같아 보인다" 피드백) — 진짜 최상위(프로)로 올려서
+// 해결했다. 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
+// (`ranks.js`의 `getRankProgress`).
+const ADMIN_RANK_POINTS_FLOOR = 6000;
 
 // 랭크전(1v1) 도중 이탈하면 다음 랭크전 큐 참가를 일정 시간 막는다(문서 미기재 — 사용자
 // 확정): 1회차 5분, 2회차 30분, 3회차 1시간, 4회차부터는 계속 2시간. 연습 모드(봇) 이탈은
@@ -60,9 +102,22 @@ export function createProfile(token, username, serverProfile) {
       progress: { ...serverProfile.quests.progress },
       claimed: [...serverProfile.quests.claimed],
     },
+    // weaponQuests가 없는 계정(이 기능 이전에 만들어진 프로필)은 cycleStart를 아주 옛날로
+    // 잡아 아래 ensureWeaponQuestReset()이 바로 첫 주기를 뽑아내게 한다.
+    weaponQuests: {
+      cycleStart: serverProfile.weaponQuests?.cycleStart ?? "1970-01-01",
+      weapons: [...(serverProfile.weaponQuests?.weapons ?? [])],
+      progress: { ...(serverProfile.weaponQuests?.progress ?? {}) },
+      claimed: [...(serverProfile.weaponQuests?.claimed ?? [])],
+    },
+    // 스킨(코스메틱, 0. 설계/7. 경제 시스템.md "스킨") — ownedSkins는 산 스킨 id 목록,
+    // equippedSkins는 무기 id → 그 무기에 지금 장착된 스킨 id(안 샀거나 해제했으면 없음).
+    ownedSkins: [...(serverProfile.ownedSkins ?? [])],
+    equippedSkins: { ...(serverProfile.equippedSkins ?? {}) },
   };
 
   ensureDailyReset();
+  ensureWeaponQuestReset();
 
   // 서버 저장은 실패해도(네트워크 끊김 등) 게임 진행 자체를 막지 않는다 — 다음 변화가
   // 생길 때 상태를 통째로 다시 올려 보내므로, 그 사이에 새로고침만 하지 않으면 이어진다.
@@ -74,6 +129,22 @@ export function createProfile(token, username, serverProfile) {
     const today = todayKeyKST();
     if (state.quests.date !== today) {
       state.quests = { date: today, progress: {}, claimed: [] };
+      save();
+    }
+  }
+
+  // 무기 퀘스트는 2일마다 초기화되며, 그때마다 무기 2종을 새로 뽑는다(0. 설계/
+  // 7. 경제 시스템.md "무기 퀘스트"). 일일 퀘스트와 달리 이 판단은 서버가 아니라
+  // 클라이언트가 전담한다 — 같은 문서의 "저장" 절 참고.
+  function ensureWeaponQuestReset() {
+    const today = todayKeyKST();
+    if (daysBetweenKstDates(state.weaponQuests.cycleStart, today) >= WEAPON_QUEST_CYCLE_DAYS) {
+      state.weaponQuests = {
+        cycleStart: today,
+        weapons: pickWeaponQuestTargets(state.username, today),
+        progress: {},
+        claimed: [],
+      };
       save();
     }
   }
@@ -126,6 +197,47 @@ export function createProfile(token, username, serverProfile) {
     const def = WEAPONS[weaponId];
     if (!trySpendGems(def.price)) return false;
     state.unlockedWeapons.push(weaponId);
+    save();
+    return true;
+  }
+
+  function isSkinOwned(skinId) {
+    return state.ownedSkins.includes(skinId);
+  }
+
+  // 무기 id를 주면 지금 그 무기에 장착된 스킨 id를 돌려준다 — 없으면(안 샀거나 해제) null,
+  // 즉 기본 모양을 쓴다는 뜻이다(src/viewmodel.js의 setWeapon이 이 값을 받는다).
+  function equippedSkinFor(weaponId) {
+    return state.equippedSkins[weaponId] ?? null;
+  }
+
+  // 스킨 상점(무기 상점과는 분리된 별도 화면, 사용자 확정)에서 산다. 사자마자 바로
+  // 장착된다 — 지금은 무기 하나당 스킨이 최대 1개뿐이라 "사놓고 안 낀" 상태가 어색하다.
+  function purchaseSkin(skinId) {
+    if (isSkinOwned(skinId)) return true;
+    const def = SKINS.find((s) => s.id === skinId);
+    if (!def) return false;
+    if (!trySpendGems(def.price)) return false;
+    state.ownedSkins.push(skinId);
+    state.equippedSkins[def.weaponId] = skinId;
+    save();
+    return true;
+  }
+
+  // 이미 산 스킨을 장착/해제 토글한다 — 장착 중이면 기본 모양으로 되돌리고, 해제돼 있으면
+  // 다시 장착한다. 안 산 스킨이면 false. 해제할 때는 null을 넣는 대신 키 자체를 지운다 —
+  // null을 넣으면 서버(server.py)의 "equippedSkins 값은 전부 문자열"이라는 검증에 걸려
+  // 프로필 저장 전체가 실패했었다(equippedSkinFor는 어차피 키가 없어도 ?? null로
+  // 똑같이 처리하니 동작은 그대로다). 한 번 산 스킨은 ownedSkins에 그대로 남으니 다시
+  // 살 필요는 없다 — 이 토글은 장착 여부만 바꾼다.
+  function toggleSkin(skinId) {
+    const def = SKINS.find((s) => s.id === skinId);
+    if (!def || !isSkinOwned(skinId)) return false;
+    if (state.equippedSkins[def.weaponId] === skinId) {
+      delete state.equippedSkins[def.weaponId];
+    } else {
+      state.equippedSkins[def.weaponId] = skinId;
+    }
     save();
     return true;
   }
@@ -199,6 +311,57 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
+  // 상대를 죽였을 때 main.js가 어떤 무기로 죽였는지와 함께 부른다. 그 무기가 이번 무기
+  // 퀘스트 주기에 뽑힌 대상이 아니면 조용히 무시한다.
+  function addKill(weaponId) {
+    ensureWeaponQuestReset();
+    if (!state.weaponQuests.weapons.includes(weaponId)) return;
+    state.weaponQuests.progress[weaponId] = (state.weaponQuests.progress[weaponId] ?? 0) + 1;
+    save();
+  }
+
+  // 무기 퀘스트 목록(이번 주기에 뽑힌 무기 2종) + 현재 단계 진행도를 화면에 그대로 그릴 수
+  // 있는 형태로 돌려준다. 무기마다 단계 하나만 보여준다 — 받으면 다음 단계로 넘어가고,
+  // 4단계를 다 받으면 done이 true가 된다.
+  function weaponQuestStatus() {
+    ensureWeaponQuestReset();
+    return state.weaponQuests.weapons.map((weaponId) => {
+      const claimedCount = state.weaponQuests.claimed.filter((id) => id.startsWith(`${weaponId}:`)).length;
+      const done = claimedCount >= WEAPON_QUEST_TIERS.length;
+      const tier = WEAPON_QUEST_TIERS[Math.min(claimedCount, WEAPON_QUEST_TIERS.length - 1)];
+      const kills = state.weaponQuests.progress[weaponId] ?? 0;
+      const progress = Math.min(tier.goal, kills);
+      return {
+        weaponId,
+        weaponName: WEAPONS[weaponId].name,
+        goal: tier.goal,
+        reward: tier.reward,
+        progress,
+        complete: !done && kills >= tier.goal,
+        done,
+      };
+    });
+  }
+
+  function claimWeaponQuest(weaponId) {
+    ensureWeaponQuestReset();
+    if (!state.weaponQuests.weapons.includes(weaponId)) return false;
+    const claimedCount = state.weaponQuests.claimed.filter((id) => id.startsWith(`${weaponId}:`)).length;
+    const tier = WEAPON_QUEST_TIERS[claimedCount];
+    if (!tier) return false; // 이미 4단계를 다 받았다
+    if ((state.weaponQuests.progress[weaponId] ?? 0) < tier.goal) return false;
+    state.weaponQuests.claimed.push(`${weaponId}:${claimedCount}`);
+    addGems(tier.reward);
+    save();
+    return true;
+  }
+
+  // 다음 무기 퀘스트 초기화 시각(epoch ms) — 카운트다운 표시용.
+  function weaponQuestResetAt() {
+    ensureWeaponQuestReset();
+    return Date.parse(`${state.weaponQuests.cycleStart}T00:00:00+09:00`) + WEAPON_QUEST_CYCLE_DAYS * 86400000;
+  }
+
   return {
     get level() { return state.level; },
     get exp() { return state.exp; },
@@ -208,14 +371,27 @@ export function createProfile(token, username, serverProfile) {
     get rankLabel() { return getRankInfo(state.rankPoints).label; },
     get rankProgress() { return getRankProgress(state.rankPoints); },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },
+    get weaponQuestResetAt() { return weaponQuestResetAt(); },
+    // 개발자 계정(wkjwjn)인지 — 새 버전 지연 적용(15분/1시간)을 건너뛰는 건 서버가 로그인
+    // 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은 main.js가 "방금
+    // 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로 쿠키가 막
+    // 심어졌을 때, 이미 로드된 페이지는 그 전(지연 적용 중이던 예전 버전)일 수 있어서다.
+    get isAdmin() { return state.username === ADMIN_USERNAME; },
     isUnlocked,
     isReleased,
     purchaseWeapon,
+    isSkinOwned,
+    equippedSkinFor,
+    purchaseSkin,
+    toggleSkin,
     addMatchResult,
     addForfeitResult,
     applyRankResult,
     addHeadshot,
+    addKill,
     questStatus,
     claimQuest,
+    weaponQuestStatus,
+    claimWeaponQuest,
   };
 }

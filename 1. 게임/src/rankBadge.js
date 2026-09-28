@@ -2,10 +2,11 @@
 // 씬·카메라·렌더러를 따로 둔다 — 메인 게임 렌더러와 무관하고, 패널이 열려 있을 때만 그린다
 // (start/stop으로 렌더 루프 자체를 껐다 켠다 — 안 보일 때 매 프레임 그리는 낭비를 막는다).
 //
-// 9개 랭크(0. 설계/4. 랭크 시스템.md)마다 색이 다른 팔면체(보석 느낌) 하나를 기본 모델로
+// 10개 랭크(0. 설계/4. 랭크 시스템.md)마다 색이 다른 팔면체(보석 느낌) 하나를 기본 모델로
 // 삼고, 1~3단계(division)는 그 아래 작은 구슬 개수로 표시한다(문서 미기재 — 설계 결정,
-// 사용자 요청 "모든 랭크의 티어의 모델을 추가해줘"). 최상위 듀얼은 단계가 없는 대신
-// 금색 고리를 둘러 더 화려하게 구분했다.
+// 사용자 요청 "모든 랭크의 티어의 모델을 추가해줘"). 최상위 프로는 단계가 없는 대신
+// 금색 고리를 둘러 더 화려하게 구분했다 — 원래 이 자리는 듀얼이었는데, 프로가 새로
+// 추가되며 듀얼도 다른 랭크처럼 단계가 생겨 고리 자리를 프로에 넘겼다.
 
 import * as THREE from "three";
 
@@ -19,6 +20,9 @@ const RANK_PALETTE = {
   신화: { color: 0x9b5fe0, emissive: 0x22103a },
   마스터: { color: 0xff7a33, emissive: 0x3a1a08 },
   듀얼: { color: 0xffe28a, emissive: 0x5a4200 },
+  // 프로 — 새 최상위 랭크(사용자 확정). 이미 쓴 갈색/은/금/빨강/초록/청록/보라/주황/
+  // 금색과 안 겹치도록 백금빛 흰색 + 푸른 광채로 "듀얼보다 한 단계 더 위"를 표현했다.
+  프로: { color: 0xf2f4ff, emissive: 0x4048ff },
 };
 
 export function createRankBadge(canvas) {
@@ -59,7 +63,7 @@ export function createRankBadge(canvas) {
       roughness: 0.28, metalness: 0.45,
     });
 
-    if (rank === "듀얼") {
+    if (rank === "프로") {
       // 최상위 등급 — 단계 표시 대신 금색 고리를 둘러 한눈에 구분되게 한다.
       group.add(new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), gemMat));
       const ring = new THREE.Mesh(

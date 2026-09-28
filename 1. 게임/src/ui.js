@@ -1,8 +1,13 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS } from "./config.js";
+import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js";
+import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
+import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 
 const el = (id) => document.getElementById(id);
 
+const openingScreenEl = el("openingScreen");
+const openingSoundButtonEl = el("openingSoundButton");
 const hudEl = el("hud");
 const lobbyHintEl = el("lobbyHint");
 const hpPlayerEl = el("hpPlayer");
@@ -14,6 +19,7 @@ const ammoTextEl = el("ammoText");
 const reloadTextEl = el("reloadText");
 const bannerEl = el("banner");
 const hitMarkerEl = el("hitMarker");
+const scopeOverlayEl = el("scopeOverlay");
 const blockerEl = el("blocker");
 const countdownEl = el("countdown");
 const endScreenEl = el("endScreen");
@@ -32,10 +38,20 @@ const shopScreenEl = el("shopScreen");
 const shopStatusEl = el("shopStatus");
 const shopBuyButtons = [...document.querySelectorAll(".shopBuyBtn")];
 const shopCloseButtonEl = el("shopCloseButton");
+const skinShopButtonEl = el("skinShopButton");
+const skinShopScreenEl = el("skinShopScreen");
+const skinShopStatusEl = el("skinShopStatus");
+const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
+const skinShopCloseButtonEl = el("skinShopCloseButton");
 const patchNotesButtonEl = el("patchNotesButton");
 const patchNotesScreenEl = el("patchNotesScreen");
 const patchNotesBodyEl = el("patchNotesBody");
 const patchNotesCloseButtonEl = el("patchNotesCloseButton");
+const settingsButtonEl = el("settingsButton");
+const settingsScreenEl = el("settingsScreen");
+const keybindListEl = el("keybindList");
+const keybindResetButtonEl = el("keybindResetButton");
+const settingsCloseButtonEl = el("settingsCloseButton");
 const rankButtonEl = el("rankButton");
 const rankScreenEl = el("rankScreen");
 const rankCloseButtonEl = el("rankCloseButton");
@@ -48,6 +64,8 @@ const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
 const questRows = [...document.querySelectorAll(".questRow")];
 const questResetTimerEl = el("questResetTimer");
+const weaponQuestListEl = el("weaponQuestList");
+const weaponQuestResetTimerEl = el("weaponQuestResetTimer");
 const onlineCountEl = el("onlineCount");
 const authGateEl = el("authGate");
 const authFormEl = el("authForm");
@@ -61,9 +79,10 @@ const logoutButtonEl = el("logoutButton");
 const pvpFindButtonEl = el("pvpFindButton");
 const pvpPenaltyTextEl = el("pvpPenaltyText");
 const matchmakingScreenEl = el("matchmakingScreen");
+const matchmakingTitleEl = el("matchmakingTitle");
 const matchmakingSubEl = el("matchmakingSub");
-const matchCancelButtonEl = el("matchCancelButton");
 const matchEnterButtonEl = el("matchEnterButton");
+const menuMusicButtonEl = el("menuMusicButton");
 const chargeButtonEl = el("chargeButton");
 const chargeScreenEl = el("chargeScreen");
 const chargeStatusEl = el("chargeStatus");
@@ -75,11 +94,35 @@ const chargeCloseButtonEl = el("chargeCloseButton");
 
 let bannerTimeout = null;
 
-// 로비(걸어다니는 대기공간)에서는 전투 HUD(타이머·점수·체력바·무기·카운트다운)를 숨기고
-// 크로스헤어와 "Enter를 눌러 매치 시작" 힌트만 보여준다.
+// 게임을 처음 열면 3초간 "DUELS" 오프닝이 화면을 덮고 있다가 걷힌다(사용자 확정) — 그
+// 아래 로그인 화면 등은 이미 정상적으로 그려져 있어, 걷히는 순간 바로 보인다. 효과음은
+// openingSound.js가 합성해서 재생하는데, 브라우저 자동재생 정책 때문에 이 시점엔 막힐 수
+// 있다 — 그 경우에만(또는 400ms 안에 결과를 알 수 없으면) 작은 사운드 버튼을 보여준다.
+// 버튼 클릭은 진짜 사용자 동작이라 그 안에서는 항상 재생된다.
+export function startOpeningScreen() {
+  let resolved = false;
+  tryAutoplayOpeningSting().then((played) => {
+    resolved = true;
+    if (!played) openingSoundButtonEl.hidden = false;
+  });
+  setTimeout(() => { if (!resolved) openingSoundButtonEl.hidden = false; }, 400);
+  setTimeout(() => openingScreenEl.classList.add("hide"), 3000);
+}
+
+openingSoundButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  playOpeningStingNow();
+  openingSoundButtonEl.hidden = true;
+});
+
+// 로비(걸어다니는 대기공간)와 1v1 상대를 기다리는 동안(pvpWaiting — "매칭 상관없이 바로
+// 이동" 요청으로 대전 맵에 미리 순간이동해 대기)에는 둘 다 전투 HUD(타이머·점수·체력바·
+// 무기·카운트다운)를 숨기고 크로스헤어와 안내 힌트만 보여준다. 힌트 문구만 상황에 맞게
+// 바뀐다("Enter를 눌러 매치 시작" vs "상대를 기다리는 중…").
 export function setHudMode(mode) {
-  hudEl.classList.toggle("lobby-mode", mode === "lobby");
-  lobbyHintEl.hidden = mode !== "lobby";
+  hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
+  lobbyHintEl.hidden = mode === "match";
+  lobbyHintEl.textContent = mode === "pvpWaiting" ? "상대를 기다리는 중…" : "Enter를 눌러 매치 시작";
 }
 
 // 상대 체력은 일부러 표시하지 않는다 — 남은 체력을 정확히 읽고 사격 여부를
@@ -96,7 +139,10 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
   scoreBotEl.textContent = String(botScore);
 
   weaponNameEl.textContent = weapon.def.name;
-  ammoTextEl.textContent = weapon.def.melee
+  // 워혼은 탄약이 아니라 대기시간(fireDelay 30초)만으로 무제한 사용하는 유틸리티라
+  // 근접무기와 같은 자리에 "—"를 보여준다 — 탄약 수(항상 0)를 그대로 보여주면 "못 쓴다"는
+  // 오해를 준다.
+  ammoTextEl.textContent = weapon.def.melee || weapon.def.speedBoost
     ? "—"
     : weapon.def.reloadChunk != null
       ? `${weapon.ammo} / ${weapon.reserveAmmo}`
@@ -127,11 +173,13 @@ export function showBanner(text, duration = 1400) {
   bannerTimeout = setTimeout(() => bannerEl.classList.remove("show"), duration);
 }
 
-// 상대를 맞췄을 때 부위(헤드/몸통)와 데미지를 잠깐 보여준다 — 체력바는 숨겨도
-// 한 발이 얼마나 들어갔는지는 알려준다.
-export function showHitMarker(amount, isHead) {
-  hitMarkerEl.textContent = isHead ? `헤드샷 -${amount}` : `-${amount}`;
-  hitMarkerEl.classList.toggle("headshot", isHead);
+// 상대를 맞췄을 때 부위(헤드/몸통)나 백스탭 여부와 데미지를 잠깐 보여준다 — 체력바는
+// 숨겨도 한 발이 얼마나 들어갔는지는 알려준다. kind는 "body"(기본) | "head" | "backstab"
+// (칼로 상대 등을 찔렀을 때, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md) — 헤드샷과
+// 같은 강조 스타일(주황색·큰 글씨)을 공유하되 문구로 구분한다.
+export function showHitMarker(amount, kind) {
+  hitMarkerEl.textContent = kind === "head" ? `헤드샷 -${amount}` : kind === "backstab" ? `백스탭 -${amount}` : `-${amount}`;
+  hitMarkerEl.classList.toggle("headshot", kind === "head" || kind === "backstab");
   // 연사 중 짧은 간격으로 다시 맞히면 애니메이션이 재생 중이라 그냥 두면 안 움직인다 —
   // 클래스를 뗐다 강제로 리플로우시킨 뒤 다시 붙여야 매번 처음부터 재생된다.
   hitMarkerEl.classList.remove("show");
@@ -139,17 +187,59 @@ export function showHitMarker(amount, isHead) {
   hitMarkerEl.classList.add("show");
 }
 
+// X로 조준할 때(zoomFov가 있는 총만) 화면을 원형 스코프 구멍으로 덮는다(0. 설계/5. 아이템/
+// 총기류/0. 무기 개요.md "조준(스코프) 확정"). 구멍 크기는 zoomFov에 반비례한다 — 스나이퍼처럼
+// 배율이 강한(zoomFov가 작은) 총일수록 구멍이 좁아 더 깊이 들여다보는 느낌을 준다.
+const SCOPE_ZOOM_FOV_RANGE = [20, 60]; // [배율이 가장 강한 총, 가장 약한 총]의 zoomFov
+const SCOPE_HOLE_VH_RANGE = [28, 58]; // 그에 대응하는 구멍 지름(vh)
+
+export function setScopeOverlay(visible, zoomFov) {
+  scopeOverlayEl.classList.toggle("show", visible);
+  if (!visible || !zoomFov) return;
+  const [minFov, maxFov] = SCOPE_ZOOM_FOV_RANGE;
+  const [minVh, maxVh] = SCOPE_HOLE_VH_RANGE;
+  const t = Math.min(1, Math.max(0, (zoomFov - minFov) / (maxFov - minFov)));
+  const sizeVh = minVh + t * (maxVh - minVh);
+  scopeOverlayEl.style.width = `${sizeVh}vh`;
+  scopeOverlayEl.style.height = `${sizeVh}vh`;
+}
+
+// 메뉴가 떠 있는 동안만 배경음악(src/menuSound.js)을 틀고, 매치에 들어가면(hideMenu) 멈춘다
+// — 결과창(matchEnd)은 showMenu를 거치지 않으니 여기 해당 안 된다(main.js의 unlock 핸들러
+// 참고). 자동재생이 막혀 있으면 startMenuMusic이 조용히 포기하므로, 그 경우 음악 버튼을
+// 눌러야 실제로 들린다.
 export function showMenu() {
   blockerEl.hidden = false;
+  startMenuMusic().then(() => syncMusicButton());
 }
 
 export function hideMenu() {
   blockerEl.hidden = true;
+  stopMenuMusic();
+  syncMusicButton();
 }
 
 export function onMenuClick(callback) {
   blockerEl.addEventListener("click", callback);
 }
+
+function syncMusicButton() {
+  const playing = isMenuMusicPlaying();
+  menuMusicButtonEl.textContent = playing ? "🔊" : "🔇";
+  menuMusicButtonEl.classList.toggle("muted", !playing);
+}
+
+// 자동재생이 막혀 재생을 못 시작했을 때 이 버튼을 누르는 것 자체가 진짜 사용자 동작이라
+// startMenuMusic이 그 안에서는 성공한다. 이미 재생 중이면 끄고, 꺼져 있으면 다시 켠다.
+menuMusicButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation(); // 메뉴 클릭(=매치 시작)으로 이어지지 않게
+  if (isMenuMusicPlaying()) {
+    stopMenuMusic();
+    syncMusicButton();
+  } else {
+    startMenuMusic().then(() => syncMusicButton());
+  }
+});
 
 // ── 무기 상점 (구매 전용 — 장착은 라운드 시작 전 10초 무기 선택 창에서 키보드로 한다) ──
 
@@ -242,6 +332,61 @@ function tickShopCountdowns() {
 }
 setInterval(tickShopCountdowns, 1000);
 
+// ── 스킨 상점 (무기 상점과 분리된 별도 화면 — 사용자 확정, 0. 설계/7. 경제 시스템.md
+// "스킨") — 스킨은 스탯에 영향 없는 코스메틱이라 출시 타이머 개념이 없다. ──
+
+export function onSkinShopButtonClick(callback) {
+  skinShopButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation(); // 메뉴 클릭(=게임 시작)으로 새지 않게
+    callback();
+  });
+}
+
+export function onSkinShopClose(callback) {
+  skinShopCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+// 버튼 하나가 상황에 따라 "구매"와 "장착/해제 토글" 두 가지 뜻을 겸한다 — 어느 쪽인지는
+// 누른 쪽(main.js)이 profile.isSkinOwned()로 판단한다.
+export function onSkinBuyClick(callback) {
+  for (const btn of skinBuyButtons) {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      callback(btn.dataset.skin);
+    });
+  }
+}
+
+export function showSkinShop() {
+  skinShopStatusEl.textContent = "";
+  skinShopScreenEl.hidden = false;
+}
+
+export function hideSkinShop() {
+  skinShopScreenEl.hidden = true;
+}
+
+export function setSkinShopStatus(text) {
+  skinShopStatusEl.textContent = text ?? "";
+}
+
+// 안 산 스킨은 가격을, 산 스킨은 지금 장착 중인지에 따라 "장착중"/"장착하기"를 보여준다.
+export function syncSkinShopUI(profile) {
+  for (const btn of skinBuyButtons) {
+    const skinId = btn.dataset.skin;
+    const def = SKINS.find((s) => s.id === skinId);
+    const owned = profile.isSkinOwned(skinId);
+    const equipped = owned && profile.equippedSkinFor(def.weaponId) === skinId;
+    btn.classList.toggle("owned", owned && !equipped);
+    btn.classList.toggle("equipped", equipped);
+    const priceEl = btn.querySelector(".price");
+    priceEl.textContent = !owned ? `💎${def.price}` : equipped ? "장착중" : "장착하기";
+  }
+}
+
 // ── 패치 노트 ────────────────────────────────────────────────────────
 // 별도로 목록을 관리하지 않고 CHANGELOG.md(서버가 1. 게임/을 정적 파일로 그대로 서비스하니
 // 같은 오리진에서 바로 받아진다)를 그 자리에서 읽어 보여준다 — 두 군데를 따로 관리하다
@@ -284,6 +429,118 @@ async function loadPatchNotes() {
     patchNotesBodyEl.textContent = "패치 노트를 불러오지 못했습니다.";
   }
 }
+
+// ── 설정 (조작 키 변경) ──────────────────────────────────────────────
+// 사용자 요청으로 새로 만든 설정 화면 — 키 저장/충돌 검사는 keybinds.js가 맡고, 여기서는
+// KEYBIND_ACTIONS 목록을 그려 보여주고, 버튼을 누르면 다음 입력 하나를 잡아 반영한다.
+const settingsStatusEl = el("settingsStatus");
+
+export function onSettingsButtonClick(callback) {
+  settingsButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onSettingsClose(callback) {
+  settingsCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function hideSettings() {
+  settingsScreenEl.hidden = true;
+}
+
+export function showSettings() {
+  settingsStatusEl.textContent = "";
+  renderKeybinds();
+  settingsScreenEl.hidden = false;
+}
+
+function renderKeybinds() {
+  keybindListEl.innerHTML = "";
+  for (const action of KEYBIND_ACTIONS) {
+    const row = document.createElement("div");
+    row.className = "keybindRow";
+
+    const info = document.createElement("div");
+    info.className = "keybindInfo";
+    const label = document.createElement("span");
+    label.className = "keybindLabel";
+    label.textContent = action.label;
+    const desc = document.createElement("span");
+    desc.className = "keybindDesc";
+    desc.textContent = action.desc;
+    info.append(label, desc);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "keybindBtn";
+    btn.textContent = codeLabel(getBinding(action.id));
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startKeybindCapture(action.id, btn);
+    });
+
+    row.append(info, btn);
+    keybindListEl.appendChild(row);
+  }
+}
+
+function startKeybindCapture(actionId, btn) {
+  settingsStatusEl.textContent = "";
+  btn.textContent = "입력 대기…";
+  btn.classList.add("listening");
+  captureNextInput((code) => {
+    btn.classList.remove("listening");
+    if (!code) { // Escape로 취소 — 원래 표시로 되돌린다
+      btn.textContent = codeLabel(getBinding(actionId));
+      return;
+    }
+    const result = setBinding(actionId, code);
+    if (result === true) {
+      renderKeybinds(); // 다른 기능이 이 키를 잃었을 일은 없지만(충돌 시 거부), 화면 전체를 최신화한다
+      syncKeybindHints();
+    } else {
+      btn.textContent = codeLabel(getBinding(actionId));
+      settingsStatusEl.textContent = result;
+    }
+  });
+}
+
+keybindResetButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  resetKeybinds();
+  renderKeybinds();
+  syncKeybindHints();
+  settingsStatusEl.textContent = "기본값으로 초기화했습니다.";
+});
+
+// 시작 메뉴 하단의 조작 안내(WASD/좌클릭/X 등)도 실제 배정된 키로 늘 맞춰 둔다 — 안 그러면
+// 키를 바꾼 뒤 안내문이 거짓말을 하게 된다.
+const hintKeyEls = {
+  moveForward: el("hintKeyForward"),
+  moveLeft: el("hintKeyLeft"),
+  moveBack: el("hintKeyBack"),
+  moveRight: el("hintKeyRight"),
+  jump: el("hintKeyJump"),
+  slide: el("hintKeySlide"),
+  fire: el("hintKeyFire"),
+  aim: el("hintKeyAim"),
+  reload: el("hintKeyReload"),
+  special: el("hintKeySpecial"),
+  placeC4: el("hintKeyC4"),
+};
+
+function syncKeybindHints() {
+  for (const [action, elRef] of Object.entries(hintKeyEls)) {
+    if (elRef) elRef.textContent = codeLabel(getBinding(action));
+  }
+}
+
+syncKeybindHints();
 
 // ── 랭크전 패널 ──────────────────────────────────────────────────────
 // 랭크 점수 바는 예전엔 메뉴에 항상 떠 있었는데, 이제 "랭크전" 버튼을 눌러야 보인다 —
@@ -396,6 +653,30 @@ export function syncProfileUI(profile) {
     row.classList.toggle("claimed", q.claimed);
     row.querySelector(".questClaim").hidden = q.claimed || !q.complete;
   }
+
+  renderWeaponQuests(profile.weaponQuestStatus());
+}
+
+// 무기 퀘스트는 2일마다 뽑히는 무기 자체가 바뀌어(0. 설계/7. 경제 시스템.md "무기 퀘스트")
+// 일일 퀘스트처럼 고정 HTML 행을 재활용할 수 없다 — 매번 다시 그린다. 클릭은 위임(delegation)으로
+// 받으므로 행을 새로 그려도 따로 리스너를 다시 달 필요가 없다(아래 onWeaponQuestClaim).
+function renderWeaponQuests(statuses) {
+  const rowsHtml = statuses
+    .map((s) => {
+      const label = s.done ? `${s.weaponName} (완료)` : `${s.weaponName} ${s.goal}킬`;
+      const progressText = s.done ? "완료" : `${s.progress}/${s.goal}`;
+      const fillPercent = s.done ? 100 : (s.progress / s.goal) * 100;
+      return `
+        <div class="questRow${s.done ? " claimed" : ""}" data-weapon-quest="${s.weaponId}">
+          <span class="questLabel">${label}</span>
+          <div class="questBar"><div class="questBarFill" style="width:${fillPercent}%"></div></div>
+          <span class="questProgress">${progressText}</span>
+          <button type="button" class="questClaim" ${s.done || !s.complete ? "hidden" : ""}>받기</button>
+        </div>`;
+    })
+    .join("");
+  weaponQuestListEl.querySelectorAll(".questRow").forEach((row) => row.remove());
+  weaponQuestListEl.insertAdjacentHTML("beforeend", rowsHtml);
 }
 
 // 완료된 퀘스트의 "받기" 버튼. 메뉴 클릭으로 게임이 시작되지 않게 stopPropagation한다.
@@ -406,6 +687,17 @@ export function onQuestClaim(callback) {
       callback(row.dataset.quest);
     });
   }
+}
+
+// 무기 퀘스트 행은 renderWeaponQuests()가 매번 다시 그리므로, 행 하나하나가 아니라 목록
+// 컨테이너에 한 번만 리스너를 달아 위임(event delegation)으로 클릭을 받는다.
+export function onWeaponQuestClaim(callback) {
+  weaponQuestListEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".questClaim");
+    if (!btn) return;
+    e.stopPropagation();
+    callback(btn.closest(".questRow").dataset.weaponQuest);
+  });
 }
 
 // 일일 퀘스트는 한국 표준시(KST) 자정에 초기화된다(profile.js의 기준과 동일) — 다음
@@ -428,6 +720,19 @@ function formatCountdown(ms) {
 export function startQuestResetTimer() {
   const tick = () => {
     questResetTimerEl.textContent = formatCountdown(msUntilNextKstMidnight());
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// 무기 퀘스트는 계정마다 주기 시작일이 달라(2일 주기) 다음 자정 하나로 계산할 수 없다 —
+// profile.weaponQuestResetAt(다음 초기화 시각)을 매초 다시 읽는다. getProfile은 로그인 전엔
+// null을 돌려줄 수 있어(main.js) 그동안은 표시를 건너뛴다.
+export function startWeaponQuestResetTimer(getProfile) {
+  const tick = () => {
+    const profile = getProfile();
+    if (!profile) return;
+    weaponQuestResetTimerEl.textContent = formatCountdown(profile.weaponQuestResetAt - Date.now());
   };
   tick();
   setInterval(tick, 1000);
@@ -621,36 +926,45 @@ export function syncPvpPenaltyUI(profile) {
   }
 }
 
-export function onMatchCancelClick(callback) {
-  matchCancelButtonEl.addEventListener("click", (e) => {
-    e.stopPropagation();
-    callback();
-  });
-}
-
-export function showMatchmakingWaiting() {
-  matchmakingSubEl.textContent = "잠시만 기다려 주세요.";
-  matchCancelButtonEl.hidden = false;
+// "1v1 대전 찾기"를 누르면 곧바로 대전 맵으로 순간이동해 포인터가 잠긴 채로 기다린다
+// (main.js의 enterPvpWaitingRoom) — 이 화면은 그 대기 중 Esc를 눌러 잠금이 풀렸을 때만
+// 잠깐 뜬다. 대기열에서 나갈 방법은 주지 않는다(사용자 확정) — 매칭은 백그라운드에서
+// 계속되고, 클릭하면(새 사용자 제스처) 다시 잠그고 대기를 이어간다.
+export function showMatchmakingWaiting(onResume) {
+  matchmakingTitleEl.textContent = "대전 상대를 찾는 중입니다";
+  matchmakingSubEl.textContent = "클릭하면 계속 대기합니다.";
   matchEnterButtonEl.hidden = true;
   matchmakingScreenEl.hidden = false;
+  matchmakingScreenEl.classList.add("clickToEnter");
+  matchmakingScreenEl.onclick = () => {
+    matchmakingScreenEl.onclick = null;
+    matchmakingScreenEl.classList.remove("clickToEnter");
+    onResume();
+  };
 }
 
-// 매칭 성공 시 곧바로 포인터락을 걸지 않는다 — requestPointerLock()은 사용자 제스처
-// 직후에만 허용되는데, 비동기 매칭 대기를 거치면 그 유효기간이 지나 브라우저가 거부할 수
-// 있다. 그래서 "클릭하여 입장" 버튼을 새로 띄우고 그 클릭에서 잠그게 한다.
+// "1v1 대전 찾기"를 누르면 바로 대전 맵으로 이동해 포인터가 잠긴 채 대기하므로(main.js의
+// enterPvpWaitingRoom), 보통은 매칭이 성공해도 이미 잠겨 있는 포인터에 곧바로 상대를
+// 붙여 넣을 뿐 이 화면은 뜨지 않는다. 이 화면은 그 드문 예외 — 대기 중 Esc 등으로 포인터
+// 잠금이 풀린 상태에서 매칭이 성공한 경우에만 뜬다. requestPointerLock()은 사용자 제스처
+// 직후에만 허용되므로, 그럴 때만 클릭을 한 번 거쳐 다시 잠근 뒤 입장한다.
 export function showMatchmakingFound(opponentName, onEnter) {
-  matchmakingSubEl.textContent = `상대를 찾았습니다: ${opponentName}`;
-  matchCancelButtonEl.hidden = true;
+  matchmakingTitleEl.textContent = "상대를 찾았습니다!";
+  matchmakingSubEl.textContent = `${opponentName}님과 매칭됐습니다 — 아무 곳이나 클릭하면 바로 입장합니다.`;
   matchEnterButtonEl.hidden = false;
   matchmakingScreenEl.hidden = false;
-  matchEnterButtonEl.onclick = (e) => {
-    e.stopPropagation();
+  matchmakingScreenEl.classList.add("clickToEnter");
+  matchmakingScreenEl.onclick = () => {
+    matchmakingScreenEl.onclick = null;
+    matchmakingScreenEl.classList.remove("clickToEnter");
     onEnter();
   };
 }
 
 export function hideMatchmaking() {
   matchmakingScreenEl.hidden = true;
+  matchmakingScreenEl.onclick = null; // 남아 있으면 다음에 뜰 때 잘못된 시점에 입장될 수 있다
+  matchmakingScreenEl.classList.remove("clickToEnter");
 }
 
 // ── 보석 현질(토스페이먼츠) ──────────────────────────────────────────
@@ -725,6 +1039,6 @@ export function showChargeWidgetArea() {
 // 버그 제보를 받을 때 "어느 버전에서 났는지"를 바로 알 수 있게 하기 위한 표시입니다.
 export function renderVersion() {
   el("menuVersion").textContent = VERSION_LABEL;
-  el("versionBadge").textContent = VERSION_LABEL;
+  el("versionBadgeText").textContent = VERSION_LABEL;
   document.title = `DUELS — 프로토타입 ${VERSION_LABEL}`;
 }

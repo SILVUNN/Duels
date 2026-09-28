@@ -6,6 +6,7 @@ import { PointerLockControls } from "three/addons/controls/PointerLockControls.j
 import { CHARACTER, WEAPONS } from "./config.js";
 import { createWeapon } from "./weapons.js";
 import { slideMove, groundHeightAt } from "./collision.js";
+import { getActionForCode } from "./keybinds.js";
 
 export class Player {
   constructor(camera, domElement, colliders) {
@@ -15,7 +16,13 @@ export class Player {
 
     this.hp = CHARACTER.maxHP;
     this.alive = true;
-    this.invincibleTimer = 0; // 화염방사기 특수공격 — 이 값이 0보다 크면 HP가 1 밑으로 안 깎인다
+    this.speedBoostTimer = 0; // 워혼 — 이 값이 0보다 크면 speedBoostAmount만큼 이동속도가 오른다
+    this.speedBoostAmount = 0;
+    // 낫 특수공격("쳐다보는 방향으로 대쉬") — 이 값이 0보다 큰 동안 입력을 무시하고
+    // dashDir(수평, x/z)로 강제 이동한다. 수직 성분은 velocityY로 바로 들어간다.
+    this.dashTimer = 0;
+    this.dashDir = new THREE.Vector2();
+    this.dashStrength = 0;
 
     this.velocityY = 0;
     this.onGround = true;
@@ -36,7 +43,10 @@ export class Player {
         createWeapon(WEAPONS.handgun), createWeapon(WEAPONS.spray),
         createWeapon(WEAPONS.strongGun), createWeapon(WEAPONS.doubleHandgun),
       ],
-      3: [createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade)],
+      3: [
+        createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade),
+        createWeapon(WEAPONS.knife), createWeapon(WEAPONS.warhorn), createWeapon(WEAPONS.scythe),
+      ],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };
     this.activeSlot = 1;
@@ -54,22 +64,24 @@ export class Player {
     return this.camera.position.y - CHARACTER.eyeHeight;
   }
 
+  // 이동/점프/슬라이딩/재장전은 설정 화면(keybinds.js)에서 바꾼 키를 그대로 따른다 — 물리
+  // 키 코드가 아니라 "지금 이 코드가 무슨 기능인지"를 매번 물어본다. 슬롯 전환(1/2/3)은
+  // 무기 선택 UI 표시와 얽혀 있어 이번 설정 범위 밖의 고정 키로 남겨 둔다.
   _onKey(e, isDown) {
     if (!this.controls.isLocked) return;
     switch (e.code) {
-      case "KeyW": this.moveState.forward = isDown; break;
-      case "KeyS": this.moveState.back = isDown; break;
-      case "KeyA": this.moveState.left = isDown; break;
-      case "KeyD": this.moveState.right = isDown; break;
-      case "Space": if (isDown) this._tryJump(); break;
-      case "ShiftLeft":
-      case "ShiftRight":
-        if (isDown) this._trySlide();
-        break;
-      case "Digit1": if (isDown) this._selectSlot(1); break;
-      case "Digit2": if (isDown) this._selectSlot(2); break;
-      case "Digit3": if (isDown) this._selectSlot(3); break;
-      case "KeyR": if (isDown) this.activeWeapon.startReload(); break;
+      case "Digit1": if (isDown) this._selectSlot(1); return;
+      case "Digit2": if (isDown) this._selectSlot(2); return;
+      case "Digit3": if (isDown) this._selectSlot(3); return;
+    }
+    switch (getActionForCode(e.code)) {
+      case "moveForward": this.moveState.forward = isDown; break;
+      case "moveBack": this.moveState.back = isDown; break;
+      case "moveLeft": this.moveState.left = isDown; break;
+      case "moveRight": this.moveState.right = isDown; break;
+      case "jump": if (isDown) this._tryJump(); break;
+      case "slide": if (isDown) this._trySlide(); break;
+      case "reload": if (isDown) this.activeWeapon.startReload(); break;
     }
   }
 
@@ -155,7 +167,8 @@ export class Player {
     this.camera.position.copy(position);
     this.hp = CHARACTER.maxHP;
     this.alive = true;
-    this.invincibleTimer = 0;
+    this.speedBoostTimer = 0;
+    this.dashTimer = 0;
     this.velocityY = 0;
     this.onGround = true;
     this.clearInput();
@@ -164,16 +177,36 @@ export class Player {
     }
   }
 
-  // 화염방사기 특수공격("3초동안 죽지 않는다") — HP는 계속 깎이되 1 밑으로는 안 내려간다.
-  applyInvincibility(duration) {
-    this.invincibleTimer = Math.max(this.invincibleTimer, duration);
+  // 워혼("이동속도를 +15로 만들어 준다", 지속시간 8초) — 무기를 바꿔 들어도 유지된다는
+  // 점에서 칼의 moveSpeedBonus(들고 있는 동안만)와 다르다.
+  applySpeedBoost(amount, duration) {
+    this.speedBoostAmount = amount;
+    this.speedBoostTimer = Math.max(this.speedBoostTimer, duration);
+  }
+
+  // 낫 특수공격("쳐다보는 방향으로 대쉬", 사용자 확정) — direction은 카메라가 보는 쪽
+  // 단위벡터(main.js가 camera.getWorldDirection()으로 구해 넘긴다). 수직 성분은 RPG
+  // 로켓 점프와 같은 velocityY 물리에 얹고, 수평 성분(x/z)은 슬라이딩과 같은 "일정 시간
+  // 입력을 무시하고 강제로 그 방향으로 미끄러진다" 패턴을 재사용한다(update()의 dashTimer
+  // 분기) — 슬라이딩과 달리 공중에서도 발동하고, 진행 중이던 슬라이딩은 취소한다.
+  applyDash(strength, direction) {
+    if (!this.alive) return;
+    this.velocityY = Math.max(this.velocityY, direction.y * strength);
+    this.onGround = false;
+    const horizLen = Math.hypot(direction.x, direction.z);
+    if (horizLen > 0.0001) {
+      this.dashDir.set(direction.x / horizLen, direction.z / horizLen);
+      this.dashStrength = strength;
+      this.dashTimer = CHARACTER.dashDuration;
+      this.sliding = false;
+      this.slideTimer = 0;
+    }
   }
 
   takeDamage(amount) {
     if (!this.alive) return;
-    const floor = this.invincibleTimer > 0 ? 1 : 0;
-    this.hp = Math.max(floor, this.hp - amount);
-    if (this.hp <= 0) this.alive = false; // floor가 1이면 여기 걸릴 일이 없다(무적 보장)
+    this.hp = Math.max(0, this.hp - amount);
+    if (this.hp <= 0) this.alive = false;
   }
 
   heal(amount) {
@@ -183,13 +216,25 @@ export class Player {
 
   update(dt) {
     this.activeWeapon.update(dt);
-    if (this.invincibleTimer > 0) this.invincibleTimer = Math.max(0, this.invincibleTimer - dt);
+    if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
     if (!this.alive) return;
 
-    const baseSpeed = CHARACTER.moveSpeed * CHARACTER.moveSpeedScale * dt;
+    // 칼처럼 들고 있는 동안 이동속도를 올려주는 무기가 있다(def.moveSpeedBonus, 0. 설계/
+    // 5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "칼: 원래 이동속도에서 +10"). 워혼의
+    // 버프(speedBoostTimer)는 그와 별개로 무기 종류와 무관하게 더해진다.
+    const moveSpeed = CHARACTER.moveSpeed + (this.activeWeapon.def.moveSpeedBonus ?? 0)
+      + (this.speedBoostTimer > 0 ? this.speedBoostAmount : 0);
+    const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt;
     let dir;
 
-    if (this.sliding) {
+    if (this.dashTimer > 0) {
+      // 낫 특수공격 — 입력을 무시하고 dashDir(조준 방향의 수평 성분)로만 강제 이동한다.
+      // 슬라이딩과 달리 공중에서도 계속되고(onGround 검사 없음), 세기가 0으로
+      // 선형으로 잦아든다(슬라이딩처럼 평속으로 수렴하는 게 아니라 완전히 끝난다).
+      this.dashTimer = Math.max(0, this.dashTimer - dt);
+      const mult = this.dashTimer / CHARACTER.dashDuration;
+      dir = new THREE.Vector3(this.dashDir.x, 0, this.dashDir.y).multiplyScalar(this.dashStrength * dt * mult);
+    } else if (this.sliding) {
       // 방향키는 무시하고 시작할 때 붙잡아둔 slideDir로만 미끄러진다. 속도는 시작
       // 배속(slideSpeedMult)에서 지속시간이 끝날수록 평속(1배)으로 선형으로 잦아든다.
       // 슬라이딩 중 발판이 끊겨 공중에 뜨면(onGround가 꺼지면) 그 자리에서 풀린다.

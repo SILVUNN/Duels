@@ -33,6 +33,9 @@ pnpm-debug.log*
 3. 서버/duels.db
 3. 서버/*.db-journal
 
+# ── 새 버전 지연 적용 상태 (release.sh가 매번 새로 쓰는 런타임 값, 커밋하지 않음) ──
+3. 서버/release_state.json
+
 # ── 임시 파일 ──────────────────────────────────────────
 temp.txt
 tmp/

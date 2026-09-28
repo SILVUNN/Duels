@@ -58,9 +58,9 @@
     "gemsPerLevelUp": 1
   },
   "DAILY_QUESTS": [
-    { "id": "play3", "label": "매치 3회 플레이", "goal": 3, "track": "matches", "reward": 20 },
-    { "id": "win1", "label": "매치 1회 승리", "goal": 1, "track": "wins", "reward": 30 },
-    { "id": "headshot5", "label": "헤드샷 5회", "goal": 5, "track": "headshots", "reward": 20 }
+    { "id": "play3", "label": "매치 3회 플레이", "goal": 3, "track": "matches", "reward": 1 },
+    { "id": "win1", "label": "매치 1회 승리", "goal": 1, "track": "wins", "reward": 1 },
+    { "id": "headshot5", "label": "헤드샷 5회", "goal": 5, "track": "headshots", "reward": 1 }
   ],
   "WEAPONS": {
     "assaultRifle": {
@@ -69,11 +69,10 @@
       "slot": 1,
       "maxAmmo": 60,
       "reloadChunk": 20,
-      "reloadTime": 1.5,
-      "fireDelay": 0.1,
+      "reloadTime": 2,
+      "fireDelay": 0.13,
       "bodyDamage": 12,
       "headDamage": 24,
-      "special": { "shotsBoosted": 8, "multiplier": 2, "cooldown": 8 },
       "zoomFov": 55
     },
     "burstRifle": {
@@ -82,11 +81,9 @@
       "slot": 1,
       "maxAmmo": 27,
       "reloadChunk": 9,
-      "reloadTime": 1.4,
-      "fireDelay": 0.18,
+      "reloadTime": 2.3,
       "bodyDamage": 15,
       "headDamage": 25,
-      "special": { "instantShots": 9, "cooldown": 7 },
       "zoomFov": 50,
       "price": 30
     },
@@ -96,11 +93,10 @@
       "slot": 1,
       "maxAmmo": 16,
       "reloadChunk": 4,
-      "reloadTime": 2.5,
+      "reloadTime": 3.8,
       "fireDelay": 1.5,
       "bodyDamage": 60,
       "headDamage": 150,
-      "special": { "shotsBoosted": 1, "multiplier": 2, "excludeHeadshot": true, "cooldown": 10 },
       "zoomFov": 20,
       "price": 65
     },
@@ -114,7 +110,6 @@
       "fireDelay": 0.4,
       "bodyDamage": 9,
       "headDamage": 15,
-      "special": { "instantShots": 5, "cooldown": 6 },
       "zoomFov": 60
     },
     "fist": {

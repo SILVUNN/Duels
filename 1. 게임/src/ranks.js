@@ -3,8 +3,8 @@
 // rankIndex도 같은 표를 따로 들고 있다 — 문서가 바뀌면 두 파일을 함께 고친다
 // (STARTING_GEMS/ECONOMY.startingGems와 같은 패턴).
 //
-// tierIndex: 0~24 촘촘한 단계(브론즈1=0 … 듀얼=24) — 승패 포인트 계산에 쓴다.
-// rankIndex: 0~8 랭크 단위(브론즈=0 … 듀얼=8) — 매치메이킹 범위 계산에 쓴다.
+// tierIndex: 0~27 촘촘한 단계(브론즈1=0 … 프로=27) — 승패 포인트 계산에 쓴다.
+// rankIndex: 0~9 랭크 단위(브론즈=0 … 프로=9) — 매치메이킹 범위 계산에 쓴다.
 export const RANK_TIERS = [
   { rank: "브론즈", division: 1, rankIndex: 0, min: 0 },
   { rank: "브론즈", division: 2, rankIndex: 0, min: 100 },
@@ -30,7 +30,14 @@ export const RANK_TIERS = [
   { rank: "마스터", division: 1, rankIndex: 7, min: 3900 },
   { rank: "마스터", division: 2, rankIndex: 7, min: 4200 },
   { rank: "마스터", division: 3, rankIndex: 7, min: 4500 },
-  { rank: "듀얼", division: null, rankIndex: 8, min: 4800 },
+  // 듀얼은 원래 단계 없는 단일 티어였는데(구 최상위), 프로가 새로 그 위에 생기면서
+  // 다른 랭크와 같은 1/2/3단계 구조로 바뀌었다(사용자가 문서에 직접 반영).
+  { rank: "듀얼", division: 1, rankIndex: 8, min: 4800 },
+  { rank: "듀얼", division: 2, rankIndex: 8, min: 5200 },
+  { rank: "듀얼", division: 3, rankIndex: 8, min: 5600 },
+  // 프로 — 새 최상위 랭크. 듀얼처럼 단계가 없고 "상위 100위" 개념을 이어받는다
+  // (사용자 확정, 0. 설계/4. 랭크 시스템.md).
+  { rank: "프로", division: null, rankIndex: 9, min: 6000 },
 ];
 
 // rp가 속한 단계를 찾는다 — RANK_TIERS가 min 오름차순이라, min <= rp인 마지막 항목이 정답.
@@ -62,7 +69,7 @@ export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
   return won ? winDelta : loseDelta;
 }
 
-// 프로필 UI의 랭크 진행 바용 — 현재 단계 안에서 얼마나 채웠는지. 듀얼(마지막 단계)은
+// 프로필 UI의 랭크 진행 바용 — 현재 단계 안에서 얼마나 채웠는지. 프로(마지막 단계)는
 // 다음 단계가 없으므로 next를 null로 돌려주고, 바는 항상 꽉 찬 상태로 그린다.
 export function getRankProgress(rp) {
   const info = getRankInfo(rp);
