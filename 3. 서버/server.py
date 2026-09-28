@@ -311,7 +311,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         except (OSError, subprocess.SubprocessError):
             return False
         if result.returncode != 0:
-            self.send_error(404, "예전 버전에는 없던 파일입니다")
+            # send_error의 메시지는 HTTP 상태줄에 그대로 들어가는데, 상태줄은 latin-1로만
+            # 인코딩되므로 한글을 넣으면 그 자리에서 UnicodeEncodeError가 난다(favicon.ico
+            # 요청으로 실제로 겪었다) — ASCII 메시지만 쓴다.
+            self.send_error(404, "Not found in previous version")
             return True
         content_type = self.guess_type(rel_path)  # 문자열 하나를 돌려준다(튜플 아님)
         self.send_response(200)
@@ -408,8 +411,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/api/release-state":
             # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
             # 카운트다운으로 보여줘야 하니 로그인 전에도 알 수 있어야 한다(versionCheck.js).
+            # 관리자 계정은 이미 최신을 받고 있어 대기 자체가 의미 없으니 항상 "없음"이다 —
+            # 안 그러면 실제로는 안 기다리면서 카운트다운만 뜨는 이상한 화면이 된다.
             state = read_release_state()
-            if holdback_active(state):
+            if holdback_active(state) and not self.is_admin_request():
                 self.send_json(200, {"releasedAt": state["releasedAt"], "delayMs": state["delayMs"]})
             else:
                 self.send_json(200, {"releasedAt": None, "delayMs": None})

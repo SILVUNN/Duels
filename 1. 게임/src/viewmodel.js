@@ -340,6 +340,42 @@ function makeFlamethrower() {
   return { group: g, muzzleZ: -0.52 };
 }
 
+// "총 탄창 150발·1발당 딜레이 0.1초"라는 문서 그대로 압도적 지속딜을 자랑하는 무기라,
+// 개틀링(여러 총열이 원통형으로 둘러싼) 실루엣으로 한눈에 다른 총들과 구분되게 했다.
+// 무거운 무기답게 양손으로 받쳐 들고, 옆에 붙은 탄약통을 mag 삼아 재장전 애니메이션에 쓴다.
+function makeMinigun() {
+  const g = new THREE.Group();
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), DARK);
+  hub.rotation.x = -Math.PI / 2; // 실린더 축(Y)을 앞쪽(-Z)으로 눕힌다
+  hub.position.set(0, 0.02, -0.28);
+  g.add(hub);
+
+  // 여섯 총열을 hub 둘레에 원형으로 둘러 개틀링 실루엣을 만든다.
+  const barrelCount = 6;
+  const barrelRadius = 0.045;
+  for (let i = 0; i < barrelCount; i++) {
+    const angle = (i / barrelCount) * Math.PI * 2;
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8), METAL);
+    barrel.rotation.x = -Math.PI / 2;
+    barrel.position.set(
+      Math.cos(angle) * barrelRadius,
+      0.02 + Math.sin(angle) * barrelRadius,
+      -0.48,
+    );
+    g.add(barrel);
+  }
+
+  g.add(box(0.13, 0.14, 0.22, DARK, 0, -0.01, -0.05)); // 몸통
+  const ammoBox = box(0.14, 0.12, 0.1, MAG_COL, -0.11, -0.09, 0.03); // 옆에 붙은 탄약통
+  g.add(ammoBox);
+  const grip = box(0.06, 0.16, 0.08, DARK, 0, -0.15, 0.09);
+  grip.rotation.x = 0.25;
+  g.add(grip);
+  g.add(makeHand(0, -0.1, 0.1, 0.28)); // 방아쇠 손
+  g.add(makeHand(0.12, -0.06, -0.1, 0.1)); // 무거운 총열을 받친 손
+  return { group: g, muzzleZ: -0.68, mag: ammoBox };
+}
+
 // 리볼버 실린더가 드러난 두껍고 긴 총열 + 양손으로 받쳐 든 자세 — "한손 핸드건"보다
 // 훨씬 묵직하고 강력해 보이게 한다(문서상 강력 총은 몸통 50/헤드 100으로 2번 슬롯 중 가장
 // 세다).
@@ -584,6 +620,7 @@ export function createViewmodel(aspect) {
     spray: makeSpray(),
     rpg: makeRPG(),
     flamethrower: makeFlamethrower(),
+    minigun: makeMinigun(),
     strongGun: makeStrongGun(),
     doubleHandgun: makeDoubleHandgun(),
     fist: makeFist(),
