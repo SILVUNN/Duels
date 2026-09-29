@@ -1,0 +1,1162 @@
+# Changelog
+
+Version-by-version changes to the DUELS game client (`1. 게임/`).
+The format follows [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/),
+and the version policy follows [2. 개발/2. 릴리스 절차.md](../2.%20개발/2.%20릴리스%20절차.md).
+
+Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
+
+## [Unreleased]
+
+Changes not yet released are collected here. They move down into a version section upon release.
+
+## [0.46.0] — 2026-09-30
+
+### Added
+
+- **Poll (voting) feature** (per user confirmation): a **Vote** button now sits on the start
+  menu. Only the admin account (wkjwjn) can create a new poll (a question plus 2-10 options),
+  and only the admin can close one. Each account can vote once per poll; once you've voted or
+  the poll is closed, buttons are replaced with a result bar showing each option's vote share.
+  **Multi-account abuse prevention** (per user's explicit request — "filter it out if someone
+  uses alt accounts or abuses it"): a device cookie (`duels_device`) that persists in this
+  browser regardless of login blocks a second vote from the same device under a different
+  account, and a loose per-IP vote cap also discourages endlessly creating new accounts to
+  re-vote (neither is foolproof). One vote per account is also enforced at the DB level via
+  `PRIMARY KEY(poll_id, username)`. Added a new server module `3. 서버/polls.py`, and extended
+  `3. 서버/server.py` to set the device cookie on every login/signup regardless of admin status
+  (see `0. 설계/2. 게임 시스템.md` "투표(설문) 기능" and `2. 개발/3. 서버 기술 선택.md`
+  "투표(설문)").
+
+## [0.45.2] — 2026-09-29
+
+### Added
+
+- **Added a language toggle to the Settings screen — including weapon names, covering essentially
+  all on-screen text** (per user confirmation — the request evolved in stages: first, just change
+  7 start-menu buttons to English → then, make it a settings toggle instead of hardcoding it →
+  then, "translate everything except gun names" → finally, the user specified the exact English
+  name for every weapon, so weapon names were folded into the translation too): a "한국어 /
+  English" toggle sits at the top of the Settings screen. Choosing English translates nearly all
+  on-screen text across the start menu, shop, settings, ranked, matchmaking, payment, and match
+  result screens (weapon names included).
+  - Weapon names: 돌격소총→RIFLE, 점사소총→BURST RIFLE, 스나이퍼→SNIPER, 페인트볼 건→PAINTBALL
+    GUN, 화염방사기→FLAME THROWER, 미니건→MINIGUN, 스프레이→SPRAY, 강력 총→POWERGUN, 더블
+    핸드건→DOUBLE HANDGUN, 메디킷→MEDIKIT, 수류탄→GRENADE, 칼→KNIFE, 워혼→WARHORN, 낫→SCYTHE
+    (all specified directly by the user) · 핸드건→HANDGUN, 주먹→FIST, 카람빗→KARAMBIT (not in
+    the user's list — inferred the same way, needs confirmation). RPG, AK47, and C4 were already
+    in English and stay as-is.
+  - The patch notes (changelog) screen is in scope too, so the entire version history was
+    translated into this new `1. 게임/CHANGELOG.en.md` — from now on every release writes both
+    files (`2. 개발/2. 릴리스 절차.md`, `2. 개발/scripts/release.sh`).
+  - Error messages returned by the server (Python) — e.g. login failures — are out of scope,
+    since the server doesn't know the client's language. Only client-side errors/messages are
+    translated.
+  - The chosen language is stored only in this browser, the same way key bindings are (unrelated
+    to `3. 서버` account progress; `1. 게임/src/language.js`). The default is Korean.
+
+## [0.45.1] — 2026-09-29
+
+### Changed
+
+- **Upgraded the "DUELS" logo typography** (per user request): all three screens — the opening
+  screen, the login screen, and the start menu — now use the tactical-FPS-style display typeface
+  "Rajdhani" (Google Fonts) for the logo instead of the body text's Pretendard. The login/menu
+  logo size was increased from 38px to 46px, and the subtle gold backlight (drop-shadow) and
+  ground shadow that used to appear only on the opening screen were added there too for more
+  depth — the Korean body typeface is unchanged.
+
+## [0.45.0] — 2026-09-29
+
+### Added
+
+- **Early access — pay to unlock a weapon before its release date** (per user confirmation):
+  clicking a weapon that still has a release countdown (e.g. 강력 총, 화염방사기, 낫) in the shop
+  now goes straight to the payment screen (Toss Payments) instead of waiting out the remaining
+  time. The price is that weapon's gem price × 50 KRW (e.g. a 300-gem weapon costs 15,000 KRW) —
+  the server computes the amount itself (`3. 서버/weapon_prices.py` holds its own copy of the gem
+  prices from `1. 게임/src/config.js`), since letting the client report the price would allow
+  cheating. Payment confirmation reuses the same endpoint as gem top-ups (`/api/charge/confirm`),
+  but when the order kind (`kind`) is `earlyaccess`, it unlocks that weapon directly instead of
+  granting gems. **This feature is also subject to the delayed-rollout rule, so it only appears
+  after the post-release wait time has passed.**
+
+## [0.44.1] — 2026-09-29
+
+### Fixed
+
+- **Fixed a bug where switching accounts from an admin account without logging out would also
+  hand the other account the new version early** (discovered by the user hitting it in practice):
+  the login response only set a cookie when the account was the admin account and did nothing
+  otherwise, so if an admin-login cookie was still around, it carried over and applied to the next
+  account too. Now every login/signup explicitly clears the cookie when the account is not the
+  admin (`3. 서버/server.py`).
+- **Fixed a bug where the "delayed version rollout" would skip a stage if releases happened back
+  to back** (per user feedback: "after waiting 1 hour, it should become 15 minutes" — v0.43.0 →
+  v0.44.0 → v0.44.1 were supposed to appear in sequence, but v0.44.1's 15-minute timer got stacked
+  on top before v0.44.0's 1-hour wait had even finished, so v0.44.0 was skipped and users jumped
+  straight to v0.44.1. The cause was that `release_state.json` only stored a single pair of
+  "delay start time + one wait duration," collapsing multiple releases into one — it's now a
+  "stage queue" shaped like `{baseline, stages}`, where each release appends a new stage after the
+  previous one in order (a new chain only starts when no stage is currently in progress).
+  `2. 개발/scripts/release.sh`, `3. 서버/server.py`, and `1. 게임/src/versionCheck.js` were all
+  updated (the API response format also changed so the server reports only the next stage's
+  reveal time).
+
+## [0.44.0] — 2026-09-29
+
+### Added
+
+- **New slot-1 weapon "미니건"**: 300-round magazine (150 clip + 150 reserve — the design doc's
+  150/150 was a known issue where reserve ammo hits 0 and reload becomes permanently impossible,
+  so this was corrected), 5 body / 8 head damage, 0.1s delay per round, 5s reload. Built a
+  dedicated first-person model with a Gatling-style cylindrical bundle of barrels. Not a scope
+  (aim-down-sights) weapon. Costs 400 gems, purchasable in the shop starting September 30 at 9 PM
+  (per user confirmation) — **for regular users, this release itself is also subject to v0.43.0's
+  "delayed version rollout" rule and only appears an hour after release.**
+
+## [0.43.0] — 2026-09-28
+
+### Added
+
+- **Delayed version rollout + rollout countdown** (per user confirmation): bumping the version
+  with `release.sh` no longer makes it visible to regular users immediately — a PATCH-only change
+  (3rd digit) is revealed after 15 minutes, and a MINOR-or-higher change (2nd digit) after 1 hour.
+  Refreshing or reconnecting during that window still shows the old version — the server
+  (`3. 서버/server.py`) serves the file as it existed at the previous commit recorded in
+  `release_state.json`, fetched via `git show`, for the duration of the wait. During that time, a
+  "Next update in: h:mm:ss" countdown appears next to the version display in the start menu and
+  HUD (polling `/api/release-state`). **The admin account (`wkjwjn`) skips this wait via its login
+  cookie and always gets the latest version.** See
+  [2. 개발/2. 릴리스 절차.md](../2.%20개발/2.%20릴리스%20절차.md), "새 버전이 실제 플레이어에게
+  적용되는 시점" ("When a new version actually reaches real players") for details.
+
+## [0.42.6] — 2026-09-28
+
+### Removed
+
+- **Removed the starting gem grant for new accounts** (per user confirmation): creating an account
+  used to grant 50 gems immediately; it now starts at 0. The first weapon has to be earned through
+  daily quests or weapon quests (`STARTING_GEMS` in `3. 서버/server.py`).
+
+## [0.42.5] — 2026-09-26
+
+### Balance
+
+- **돌격소총**: per-shot delay 0.3s → 0.13s (buff). Also matched the override value in
+  `config.json`.
+
+## [0.42.4] — 2026-09-26
+
+### Changed
+
+- **Changed the default secondary-action key from Q to F** (per user confirmation): now that every
+  weapon's offensive special attack has been removed, the only things left on this key are
+  "non-attack" functions like 낫's dash and 메디킷's precision heal, so the label was also renamed
+  from "Special Attack" to "Secondary Action." Anyone who had already rebound this key in the
+  Settings screen keeps their custom binding — only the default changes.
+
+## [0.42.3] — 2026-09-25
+
+### Removed
+
+- **Also removed 핸드건's special attack** (per user confirmation): following the slot-1 weapons,
+  핸드건's "fire 5 rounds at once" was removed too — pressing Q now does nothing on 핸드건. 낫's
+  "movement ability" (dash) stays, since it's a mobility tool rather than a combat special attack.
+  Also removed the stale override in `config.json` and cleaned up the now-unused `instantShots`
+  branch (weapons.js).
+
+## [0.42.2] — 2026-09-25
+
+### Balance
+
+- **돌격소총**: reload time 2.5s → 2s (buff), per-shot delay 0.25s → 0.3s (nerf).
+- **점사소총**: reload time 2.8s → 2.3s (buff), gap between rounds "within" a burst 0.255s →
+  0.18s (buff).
+- **스나이퍼**: reload time 4.2s → 3.8s (buff).
+- Also fixed `1. 게임/src/config.json`, which had been overwriting these three weapons' reload
+  times (and 돌격소총's per-shot delay) with stale values — otherwise, changing the numbers above
+  in config.js would have had no effect in the actual game.
+
+## [0.42.1] — 2026-09-25
+
+### Removed
+
+- **Removed all special attacks from slot-1 (primary) guns** (per user confirmation): removed
+  them from 돌격소총 ("next 8 rounds deal double damage"), 점사소총 ("instantly fire 9 rounds"),
+  스나이퍼 ("next round deals double damage"), RPG ("fire two rounds instead of one"), 페인트볼 건
+  ("next round deals triple damage"), and 화염방사기 ("3 seconds of invincibility"). Pressing Q on
+  a slot-1 gun now does nothing. Always-on effects that aren't special attacks — 스나이퍼's scope
+  kick, RPG's explosion knockback and launch (rocket jump) — are unaffected. Slot-2 핸드건 and
+  slot-3 낫 special attacks are unaffected. Also cleaned up the now-unused related code
+  (invincibility / damage multiplier / one-shot-vs-two-shot logic).
+
+## [0.42.0] — 2026-09-25
+
+### Added
+
+- **Dedicated first-person model for 스프레이**: replaced the reused 핸드건 model. Since it's a
+  "spray" weapon that fires 4 pellets per trigger pull, it was modeled after a sawed-off shotgun
+  (short, stubby body + a single thick barrel).
+
+## [0.41.0] — 2026-09-25
+
+### Added
+
+- **Added a new top rank, "프로," to the rank system** (6000+ points and top 100, applied to the
+  design docs directly by the user). The former top rank, 듀얼, now has the same 3-tier structure
+  as other ranks (4800–5999), with the tier-less 프로 newly added above it. Reflected in the
+  matchmaking range, the rank badge (a platinum-white octahedron, shown with a gold ring instead
+  of tiers), and the opponent-range table.
+
+### Changed
+
+- The rank badge's "tier-less gold ring" indicator moved from 듀얼 to 프로 (since 듀얼 now has
+  tiers).
+- **Raised the admin account's rank floor from 듀얼 (4800) to 프로 (6000)**: now that 듀얼 has a
+  1/2/3 tier structure, the admin landed exactly at the "듀얼 1" starting point, which made its
+  progress display "0/400" — indistinguishable from a new account's "브론즈 1 (0/100)" (per the
+  feedback "듀얼 1 looks the same as 브론즈 1") — raising it to the true tier-less top rank (프로)
+  fixed this.
+
+## [0.40.1] — 2026-09-25
+
+### Changed
+
+- **Changed 낫's special attack to dash toward the aim direction**: it used to always launch
+  straight up; now it launches in the direction the camera is facing (including pitch) — look up
+  and it launches up, look forward and it launches forward.
+- **Replaced 낫's first-person model with a "grim reaper's scythe" style**: switched to a long
+  black shaft with a large, sharply curving blade. The original model reused a simple ring
+  (TorusGeometry), which left the tip blunt — it was rebuilt the same way as 카람빗 (a Shape +
+  Extrude where the outer and inner curves meet at a point to form an angle), giving it a sharp
+  point.
+
+## [0.40.0] — 2026-09-25
+
+### Added
+
+- **New slot-3 weapon "낫"**: left-click is a normal melee attack (30 damage), and the special
+  attack (Q) triggers a "movement ability" that launches the player straight up from where they
+  stand (reuses the same physics as RPG's rocket jump, 3s cooldown). Built a dedicated
+  first-person model with a curved blade at the end of a long shaft. Costs 40 gems, purchasable in
+  the shop from 3:30 PM the day after implementation (per user confirmation).
+
+## [0.39.0] — 2026-09-25
+
+### Added
+
+- **New slot-3 weapon "워혼"**: pressing the fire key instantly raises the user's own move speed
+  by +15 for 8 seconds, then it's unusable again for 30 seconds (no ammo concept). The buff
+  persists even if you switch weapons. Built a dedicated first-person model shaped like a curved
+  horn held to the mouth. Since it deals no damage, it's excluded from weapon quests. Costs 50
+  gems, purchasable in the shop from 10 PM three days after implementation (per user
+  confirmation).
+
+## [0.38.0] — 2026-09-25
+
+### Added
+
+- **Settings screen (key rebinding)**: added a "Settings" button to the start menu. Each action —
+  move, jump, slide, fire, aim (scope), reload, special attack, and place C4 — shows a description
+  and its currently bound key, and clicking it lets you rebind it to any key (fire/aim also accept
+  mouse buttons). A key already used by another action can't be reused, and there's a "Reset to
+  Defaults" button. Rebindings are stored in this browser, not on the account. The controls
+  reference at the bottom of the start menu also updates to match the actual bindings.
+
+## [0.37.2] — 2026-09-24
+
+### Changed
+
+- **"Find 1v1 Match" now teleports to the match map immediately, regardless of whether a match
+  has actually been found**: removed the previous two-step flow ("Searching… wait screen →
+  match found → click to enter") — clicking "Find 1v1 Match" now teleports to the match map
+  instantly (per the request "teleport immediately regardless"). While waiting for an opponent,
+  the player can freely walk around the map (firing disabled, with a "Waiting for opponent…"
+  notice), and the round starts immediately in place once a match is found. There is no way to
+  leave the queue while waiting — pressing Esc does not cancel the wait, it only shows a
+  "Click to keep waiting" notice (per the decision to prevent leaving). The one remaining
+  exception: if pointer lock happens to be released while waiting and a match is then found, a
+  brief "Opponent found — click to enter" screen appears, since `requestPointerLock()` requires a
+  fresh user gesture to re-lock.
+
+## [0.37.1] — 2026-09-24
+
+### Changed
+
+- **Expanded the click area for entering a found 1v1 match to the whole screen**: previously only
+  a small "Click to Enter" button was clickable; the entire match-found screen is now clickable so
+  clicking anywhere enters immediately, reducing friction (per the request "enter immediately").
+  A click is still required, though — `requestPointerLock()` is only allowed right after a user
+  gesture, and going through an asynchronous matchmaking wait can expire that window, so the
+  browser may refuse an automatic lock the instant a match is detected (a browser security
+  constraint, a known limitation) (`showMatchmakingFound` in `src/ui.js`, `src/style.css`)
+
+## [0.37.0] — 2026-09-24
+
+### Added
+
+- **Skin system + 칼's "카람빗" skin and 돌격소총's "AK47" skin**: built a brand-new cosmetic
+  (skin) system that didn't exist before (per user request). Skins are entirely separate from
+  weapons, so stats (damage, range, reload time, etc.) never change — only the first-person
+  model's appearance changes. Skins are bought in a separate "Skin Shop" screen apart from the
+  Weapon Shop (per user confirmation); buying one equips it immediately, after which the same
+  button toggles between equip/unequip. The data structure (a weaponId field) was designed so a
+  single weapon can have multiple skins and more weapons can keep getting skins added, which meant
+  AK47 only needed one entry in config.js, one button in index.html, and one model function in
+  viewmodel.js to ship (the shop UI and purchase/equip logic were fully reused). 카람빗 (100 gems)
+  gets its silhouette from an inward-curving hook blade plus a finger ring at the end of the
+  handle instead of a straight blade — the blade shape went through several redesigns based on
+  feedback: a uniform-thickness torus arc → a tapered cone chain going from a thick base to a
+  sharp tip (with spheres filling the seams) → a thin crescent filled by drawing both the outer
+  blade curve and the inner spine curve together (with base/thickness tweaks) — but it still read
+  as "just a hook." The inner curve was removed entirely, letting the shape return straight from
+  the sharp tip to the handle, finally settling on a thick wedge that fills in the entire concave
+  space the hook wraps around. AK47 (100 gems) is distinguished from the stock 돌격소총, which is
+  all metal and plastic, by a wooden stock, handguard, and grip, plus a curved banana magazine
+  that sweeps forward toward the bottom. A purchased skin is kept permanently (no need to buy it
+  again), and unequipping was fixed to delete the key entirely instead of leaving it set to null —
+  leaving it null tripped the server's "equippedSkins values must be strings" validation, silently
+  failing the entire profile save every time a skin was unequipped (found via the feedback
+  "buying it once shouldn't require buying it again") (`SKINS` in `src/config.js`,
+  `purchaseSkin`/`toggleSkin`/`equippedSkinFor` in `src/profile.js`,
+  `makeKarambit`/`makeAK47`/`setWeapon` in `src/viewmodel.js`, `src/ui.js`, `src/main.js`,
+  `index.html`, `src/style.css`, `3. 서버/server.py`, `0. 설계/7. 경제 시스템.md`)
+
+## [0.36.4] — 2026-09-23
+
+### Changed
+
+- **Expanded the start-menu panel to fill the screen**: replaced the fixed pixel width (960px)
+  with a viewport-relative 94vw × 92vh (capped at 1500px max on extra-large monitors). Content
+  that overflows vertically now scrolls within the panel (`overflow-y: auto`) (`src/style.css`)
+
+## [0.36.3] — 2026-09-23
+
+### Changed
+
+- **Enlarged the start-menu panel**: width 780px → 960px, and increased inner padding from
+  44px/56px to 52px/68px — on narrow screens it still shrinks as before via
+  `max-width: calc(100vw - 48px)` (`src/style.css`)
+
+## [0.36.2] — 2026-09-23
+
+### Changed
+
+- **Recomposed the start-menu background music to feel more like an actual "game tune"**: based
+  on feedback that the arpeggio simply moving up and down through chord tones over a plain
+  kick-snare beat felt flat, raised the tempo from 120 to 140 BPM (re-tuning the total length to 9
+  loops to stay around 1 minute), and replaced the lead with a one-bar riff that has rests and
+  varied note lengths (RIFF_SIMPLE/RIFF_FULL). Each lead note layers two slightly detuned square
+  waves for the thick synth tone typical of 8-bit game music, and a short echo is applied only to
+  the riff for a lingering tail. The bass now uses a syncopated pattern over an eighth-note grid,
+  and the drums add an extra kick on the "and" of beat 3.5 for more drive (`src/menuSound.js`)
+
+## [0.36.1] — 2026-09-23
+
+### Balance
+
+- **Lowered daily quest rewards to 1 gem each**: all three daily quests (play 3 matches, win 1
+  match, get 5 headshots) previously rewarded 20/30/20 gems; all three are now 1 gem each (per
+  user confirmation) — the daily gem cap drops from 70 to 3. Weapon quests (every 2 days, 1/5/
+  10/25 gems per kill milestone of 5/10/25/50) are unchanged (`src/config.js`, `src/config.json`,
+  `0. 설계/7. 경제 시스템.md`)
+
+## [0.36.0] — 2026-09-23
+
+### Added
+
+- **Added 칼 to slot 3 (release timer: 3 days later at 11 PM)**: 30 gems, +10 move speed while
+  held (`player.js`), 50 damage on a frontal stab, **150 damage on a backstab** (not a one-shot
+  kill against 200 HP, per the design doc's confirmed figures). Range, angle, and attack delay
+  aren't specified in the doc, so they were matched to 주먹 (a design decision). A backstab
+  registers when the angle between the direction the opponent is facing and the "opponent → me"
+  direction is 120° or more (i.e. the opponent's back is to me) — practice-mode bots are hardcoded
+  to always face the player every frame, so this condition can structurally never be met against
+  them, meaning backstabs only happen against 1v1 opponents (whose actual facing direction is
+  synced) (a known limitation in scope). A landed backstab shows "BACKSTAB -150" on screen in the
+  same emphasized style as a headshot. Also built a dedicated first-person model with a long, thin
+  blade and gripped handle (`knife` in `src/config.js`, `meleeScan`/`isBackstab`/`applyDamage` in
+  `src/main.js`, `src/player.js`, `makeKnife` in `src/viewmodel.js`, `showHitMarker` in
+  `src/ui.js`, `index.html`, `0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md`,
+  `1. 게임/README.md`)
+
+## [0.35.0] — 2026-09-23
+
+### Added
+
+- **Dedicated first-person model for 페인트볼 건**: replaced the reused 돌격소총 model with a
+  dedicated model that shows off its identity as "the gun that shoots paint" — a dark green boxy
+  body distinct from the military rifles, a yellow hopper for holding paintballs, and a silver CO2
+  tank behind the grip. Since the hopper isn't a detachable magazine, the reload magazine
+  animation doesn't apply to it (same reasoning as 화염방사기) (`makePaintballGun` in
+  `src/viewmodel.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`, `1. 게임/README.md`)
+
+## [0.34.0] — 2026-09-23
+
+### Added
+
+- **Start-menu background music**: while the menu is open (off during matches), a roughly
+  64-second track loops seamlessly. For the same reason as the opening sound effect, no external
+  audio is used — it's composed and synthesized directly with the Web Audio API (per the request
+  "have music play on the menu screen too, something more elaborate and longer, about a minute,
+  and looping"). A G-major I–vi–IV–V (G–Em–C–D) progression runs 4 bars at a time across 8 loops,
+  and each loop varies its arrangement — from a pad-and-bass-only intro, to a climax where drums
+  and a lead arpeggio join in, and back down before building again — so the 60 seconds never feel
+  like the same pattern on repeat. To make the loop seams line up perfectly, the whole track is
+  pre-rendered once into a buffer via OfflineAudioContext and then played back natively as a loop.
+  It shares an AudioContext with the opening sound effect (pulled out into a new
+  `src/audioContext.js`), so once audio is unlocked during the opening, the menu doesn't need to
+  unlock it again — and if it's still blocked, a small 🔊/🔇 button in the menu turns it on
+  manually (`src/menuSound.js` new file, `src/audioContext.js` new file, `src/openingSound.js`,
+  `showMenu`/`hideMenu` in `src/ui.js`, `index.html`, `src/style.css`, `1. 게임/README.md`)
+
+## [0.33.0] — 2026-09-23
+
+### Added
+
+- **Opening screen**: on first opening the game, a "DUELS" title covers the whole screen for 3
+  seconds before clearing to reveal the login screen (or, if already logged in, whatever comes
+  next). It's a multi-stage sequence — a fast-settling white flash kicks things off, letters drop
+  in one by one over a softly breathing backlight, rotating and bouncing into place, ending with a
+  point of light that spreads out sideways from the center (refined via the request "make it
+  flashier"). The title text also scales up to as large as 168px depending on screen width. A
+  sound effect plays alongside it, synthesized on the spot with the Web Audio API rather than any
+  external audio file — a deliberate choice to avoid copyright issues entirely (per user request:
+  "something copyright-free, you can make it yourself"). It started as a simple 4-note arpeggio,
+  then was rewritten as a roughly 2.5-second piece after feedback asking for something "more
+  musical" — now featuring a kick-plus-noise hit, a soft bass drone (pedal tone), a dynamic 6-note
+  fanfare motif (each note paired with a harmony a third below), and an echo (delay) tail on the
+  final chord. Playback is only ever attempted once, right as the opening appears (per user
+  confirmation) — under the browser's autoplay policy, if there's been no interaction with the
+  page yet (true for most first visits), it's silently blocked rather than retried later on a
+  click — triggering music suddenly on, say, the login screen after the opening has already
+  cleared would feel more jarring. Because autoplay at that point is blocked on most first visits,
+  a small "🔊 Turn Sound On" button briefly appears on the opening screen in that case (or when the
+  result can't be determined within 400ms). Clicking it counts as a genuine user action, so
+  playback always succeeds from inside that handler (`index.html`, `src/style.css`,
+  `startOpeningScreen` in `src/ui.js`, `src/openingSound.js`, `src/main.js`, `1. 게임/README.md`)
+
+## [0.32.0] — 2026-09-23
+
+### Added
+
+- **스나이퍼 scope kick**: for 스나이퍼 only, firing a round while aiming (X) kicks the scope
+  off from the recoil. Holding X (even with browser key repeat) does not re-engage the scope — it
+  has to be released and pressed again to scope back in. No other gun is affected
+  (`handlePrimaryFire`/`sniperScopeLocked` in `src/main.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`, `0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md`)
+
+## [0.31.0] — 2026-09-23
+
+### Added
+
+- **Circular scope view**: aiming with X (for guns with a zoomFov) used to just narrow the field
+  of view; now the whole screen is covered in black with a circular hole in the middle, like
+  actually looking through a scope lens. The hole size is inversely proportional to zoomFov, so a
+  high-magnification gun like 스나이퍼 has a narrower hole (`setScopeOverlay` in `src/ui.js`,
+  `updateAim` in `src/main.js`, `index.html`, `src/style.css`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.30.0] — 2026-09-23
+
+### Added
+
+- **Dedicated first-person model for 스나이퍼**: replaced the reused 돌격소총 model with a
+  dedicated model distinguished by a longer, thinner barrel, a muzzle brake, and a large scope on
+  top (including objective and ocular lenses) (`makeSniper` in `src/viewmodel.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.29.0] — 2026-09-23
+
+### Added
+
+- **Weapon quests**: separate from daily quests, per-weapon kill quests that reset every 2 days.
+  Each cycle randomly picks 2 weapons (determined by account + cycle start date, so it survives a
+  refresh), and getting 5/10/25/50 kills with that weapon rewards 1/5/10/25 gems respectively —
+  only one milestone is shown at a time, and claiming it advances to the next. 메디킷 can't score
+  kills so it's excluded; everything else, including 주먹, 수류탄, and C4, is included. Since PvP
+  kill notifications don't carry weapon info, the weapon is approximated as "whatever last landed
+  a hit before the kill" (`0. 설계/7. 경제 시스템.md`, `src/config.js`, `src/profile.js`,
+  `src/main.js`, `src/ui.js`, `index.html`, `src/style.css`, `3. 서버/server.py`)
+
+## [0.28.0] — 2026-09-23
+
+### Added
+
+- **Added an XP fill animation to the results screen**: the match results screen used to just show
+  "+25 EXP" as text; now it includes an XP bar that actually fills from its pre-match position by
+  the amount earned. If a level-up occurs, a two-stage animation plays — the bar fills to 100%,
+  shows "LEVEL UP!" and resets to 0%, then fills again for the new level's share
+  (`animateEndExpBar` in `src/ui.js`, `addMatchResult`/`addForfeitResult` in `src/profile.js`,
+  `src/main.js`, `index.html`, `src/style.css`, `0. 설계/3. 레벨 시스템.md`)
+
+## [0.27.0] — 2026-09-23
+
+### Added
+
+- **Admin account's rank is always at least 듀얼**: the `wkjwjn` account has a floor of 4800
+  rank points (듀얼's starting threshold), so it never drops below 듀얼 either on login or after
+  losing a ranked match. If it actually has more points than that, it keeps them (a floor, not a
+  ceiling) (`ADMIN_RANK_POINTS_FLOOR` in `src/profile.js`, `0. 설계/4. 랭크 시스템.md`)
+
+## [0.26.0] — 2026-09-23
+
+### Added
+
+- **Matchmaking penalty for leaving mid-ranked-match**: leaving a 1v1 ranked match mid-combat via
+  Esc (on top of the existing 0-XP penalty) now blocks the next "Find 1v1 Match" queue entry for a
+  time — 5 minutes on the 1st offense, 30 minutes on the 2nd, 1 hour on the 3rd, and 2 hours from
+  the 4th onward. Leaving practice mode (bots) is unaffected by this penalty. While the button is
+  locked, the remaining time counts down on screen, and the penalty persists across logout/login
+  (stored server-side the same way as XP/rank points) (`addForfeitResult`/
+  `pvpPenaltyRemainingMs` in `src/profile.js`, `syncPvpPenaltyUI` in `src/ui.js`, `src/main.js`,
+  `3. 서버/server.py`, `index.html`, `src/style.css`, `0. 설계/2. 게임 시스템.md`)
+
+## [0.25.1] — 2026-09-22
+
+### Changed
+
+- **Repositioned the "Ranked" button**: it used to sit alongside Patch Notes; now Weapon Shop and
+  Patch Notes sit side by side on top, with Ranked taking a full-width row underneath
+  (`index.html`, `src/style.css`, `0. 설계/4. 랭크 시스템.md`)
+
+## [0.25.0] — 2026-09-22
+
+### Added
+
+- **3D rank-tier models + a "Ranked" button**: added a differently-colored octahedron model for
+  each of the 9 ranks (Bronze through 듀얼) — tiers 1–3 are distinguished by the number of orbs
+  underneath, and tier-less 듀얼 by a gold ring. The rank score bar, which used to always be
+  visible on the menu, moved into a panel that only opens via a (slightly larger) "Ranked" button
+  next to Patch Notes, and the tier model now appears above the score bar inside that panel
+  (`src/rankBadge.js`, `onRankButtonClick`/`showRank` in `src/ui.js`, `src/main.js`,
+  `index.html`, `src/style.css`, `0. 설계/4. 랭크 시스템.md`)
+
+## [0.24.1] — 2026-09-22
+
+### Changed
+
+- **Removed the gun-lift motion during reload**: lifting the entire gun up to the center of the
+  screen so the magazine was fully visible actually looked unnatural ("why is the gun lifting
+  up?"). The gun now just dips slightly forward in its normal position, and the goal of keeping
+  the magazine/rocket/cylinder fully visible throughout the reload was dropped — it may clip off
+  the edge of the screen at times now, but it's closer to how an actual gun reloads (`update` in
+  `src/viewmodel.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.24.0] — 2026-09-22
+
+### Added
+
+- **Sliding**: pressing Shift while moving (grounded + WASD input) locks in the current direction
+  and slides — starting at 1.8x normal speed and linearly decaying to normal speed over 0.55
+  seconds (roughly 5.9m of slide). Pressing Jump (Space) cancels it immediately and jumps as
+  usual. It's ignored/auto-cancelled while standing still, airborne, or when the ground drops away
+  mid-slide (`_trySlide`/`_tryJump` in `src/player.js`, `slideSpeedMult`/`slideDuration` in
+  `src/config.js`, `0. 설계/1. 캐릭터.md`, `index.html`)
+
+## [0.23.2] — 2026-09-22
+
+### Fixed
+
+- **Fixed the reload magazine actually never being visible on screen**: the previous version
+  (v0.23.1) added an animation of the magazine dropping out and being reinserted, but the gun's
+  default on-screen position (bottom-right corner) overlapped with the magazine's own downward
+  motion, so it was always off-screen in practice ("no, it's the same as before"). The gun-lift
+  amount is now capped at the point where the body stays on screen, and for weapons where that's
+  not enough, the magazine's mount position itself was raised so the magazine is actually visible
+  during reload (`reloadLift` and each make* function's magazine y-position in `src/viewmodel.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.23.1] — 2026-09-22
+
+### Changed
+
+- **Made the reload motion look like an actual magazine swap**: it used to be a single motion of
+  the whole gun dipping down and coming back up; now each weapon has its actual magazine (or the
+  equivalent part) drop out and get reinserted. 돌격소총, 점사소총, 핸드건, and 더블 핸드건 drop
+  their magazine downward and out, then a new one slides up; RPG's rocket slides out of the tube
+  and a new one slides in; 강력 총 (a revolver) swings its cylinder out to the side and back.
+  Weapons without a magazine concept, like 화염방사기, keep their existing motion
+  (`applyReloadPartAnim` in `src/viewmodel.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.23.0] — 2026-09-22
+
+### Added
+
+- **Dedicated first-person model for 점사소총**: replaced the reused 돌격소총 model with a
+  dedicated model distinguished by a shorter, carbine-length body, a 3-hole muzzle (for the
+  3-round-burst concept), a dot sight, and a vertical foregrip (`makeBurstRifle` in
+  `src/viewmodel.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.22.3] — 2026-09-22
+
+### Fixed
+
+- **Fixed 화염방사기's effect covering the whole screen + re-tuned its range**: the cause wasn't
+  the range but the flame-stream cylinder's orientation being reversed, so its wide end was right
+  in front of the camera (distance 0) — flipped it so the narrow end sits at the muzzle (camera)
+  and the wide end sits at the far edge of the range. While at it, also increased the range back
+  to 12 after feedback that the 8 set in the previous version felt "too short" (`flameStreamMesh`
+  in `src/main.js`, `range: 12` in `src/config.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.22.2] — 2026-09-22
+
+### Fixed
+
+- **Fixed 화염방사기 to actually be a close-range weapon that breathes fire**: it was an
+  invisible unlimited-range hitscan; now it's limited to range 8 (similar to 주먹's melee range of
+  7), and an actual flame-stream effect shoots out in front while firing. After the user actually
+  tried it and found the effect excessive, its radius and opacity were lowered
+  (hitscan range cap/`flameStreamMesh` in `src/main.js`, `range: 8` and removal of zoomFov in
+  `src/config.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.22.1] — 2026-09-22
+
+### Changed
+
+- **더블 핸드건 now fires from its left and right barrels alternately**: with each shot, the
+  muzzle flash effect now comes from whichever gun just fired (left → right → left…), and only
+  that gun receives the slight backward recoil kick. The damage logic is unchanged — only how the
+  first-person model represents it (`barrels`/`onFire` in `src/viewmodel.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.22.0] — 2026-09-22
+
+### Added
+
+- **Added 더블 핸드건 to slot 2 (release timer: tomorrow at 10 AM)**: 40 gems, 100-round
+  magazine (50 loaded at a time), 6 body / 10 head damage, 0.14s per-shot delay — a rapid-fire
+  dual-pistol setup. Following the same pattern as 강력 총 and 화염방사기, it becomes
+  purchasable the day after the instruction time (2026-09-22 21:55 KST) at 10 AM the next day,
+  2026-09-23 10:00 KST, and the admin account (`wkjwjn`) can buy it early. Also built a dedicated
+  first-person model holding two small handguns, one in each hand (`src/config.js`, `src/player.js`,
+  `makeDoubleHandgun` in `src/viewmodel.js`, `index.html`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.21.0] — 2026-09-22
+
+### Added
+
+- **Patch Notes screen**: clicking the "Patch Notes" button in the start menu fetches and displays
+  this CHANGELOG.md file directly. Rather than maintaining a separate list, it parses and
+  renders the version/category/entry structure straight from the `CHANGELOG.md` already being
+  served as a static file by the server — so there's no risk of the two drifting apart. The
+  not-yet-released `[Unreleased]` section isn't meant for players and is skipped
+  (`renderChangelogHtml` in `src/ui.js`, `src/main.js`, `index.html`, `src/style.css`)
+
+## [0.20.1] — 2026-09-22
+
+### Fixed
+
+- **Built dedicated first-person models for 강력 총 and 화염방사기**: 강력 총 was missing a
+  viewmodel mapping entirely and was actually showing the 주먹 model by mistake — fixed with a
+  model that has a thicker, longer barrel than a regular handgun with a visible revolver cylinder,
+  held in both hands ("literally a strong gun," per user confirmation). 화염방사기, which had been
+  temporarily borrowing the 돌격소총 model, got a dedicated model with a fuel tank, hose, thick
+  nozzle, and a glowing red ignition ring ("a weapon that shoots fire," per user confirmation)
+  (`makeStrongGun`/`makeFlamethrower` in `src/viewmodel.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.20.0] — 2026-09-22
+
+### Added
+
+- **Admin account can pre-purchase upcoming weapons**: designated the `wkjwjn` account as the
+  admin account, letting it buy weapons with a release date, like 강력 총 and 화염방사기,
+  immediately from the shop regardless of other accounts' countdowns (per user confirmation)
+  (`ADMIN_USERNAME` in `src/profile.js`, `src/main.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.19.0] — 2026-09-22
+
+### Added
+
+- **Added 화염방사기 to slot 1 (release timer: 22 hours later)**: 300 gems, 100 flame units
+  (fixed 10 damage regardless of hit location, 0.15s delay per flame unit). Instead of a
+  clip/reserve setup, it's **a single resource that auto-regenerates by 10 every 3 seconds while
+  not firing**, so there's no R-key reload. Its special attack grants 3 seconds of invincibility
+  where HP can't drop below 1 (20s cooldown). Following the same pattern as 강력 총, it becomes
+  purchasable in the shop 22 hours after implementation (KST 2026-09-22 23:00), with a live
+  countdown shown until then (`autoRegen`/`releaseAt` in `src/config.js`, `src/weapons.js`,
+  `applyInvincibility` in `src/player.js`, `src/main.js`, `index.html`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.18.0] — 2026-09-22
+
+### Added
+
+- **Added 강력 총 to slot 2 (release timer: 3 days later)**: 75 gems, 4-round magazine, a
+  high-damage low-capacity sidearm with 50 body / 100 head damage. Purchasable in the shop
+  starting 3 days after implementation (midnight KST 2026-09-25) — until then, the shop button
+  shows a live "Nd HH:MM:SS" countdown instead of a price and purchase is blocked, then it
+  automatically switches to purchasable the instant the time passes, with no refresh needed
+  (`releaseAt` in `src/config.js`, `isReleased` in `src/profile.js`, `tickShopCountdowns` in
+  `src/ui.js`, `src/player.js`, `index.html`, `src/style.css`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.17.4] — 2026-09-22
+
+### Fixed
+
+- **Fixed the game screen not filling the window after switching to fullscreen**: the logic that
+  resizes the renderer whenever the window size changes was only hooked to the browser's normal
+  `resize` event, but switching to fullscreen sometimes doesn't fire that event right away (or
+  with the correct size). Added a resize on the `fullscreenchange` event as well
+  (`syncRendererSize` in `src/main.js`)
+
+## [0.17.3] — 2026-09-22
+
+### Changed
+
+- **Widened the menu/shop/matchmaking screen panels**: they used to be narrow, tall boxes floating
+  small in the center of the screen (e.g. the start menu at 460px); widened them considerably
+  (start menu 780px, shop 620px, with login, results, and matchmaking screens enlarged too) —
+  wider screens also mean fewer line wraps in the guidance text (`src/style.css`)
+
+## [0.17.2] — 2026-09-22
+
+### Changed
+
+- **Clicking the start menu to begin a match now also switches to fullscreen**: the canvas itself
+  already filled the browser window, but that didn't cover the whole computer screen including the
+  browser tab/address bar. Now the same click that requests pointer lock (a user gesture) also
+  requests fullscreen — if already fullscreen or the browser doesn't support it, it silently does
+  nothing (not a required feature) (`requestFullscreenIfPossible` in `src/main.js`)
+
+## [0.17.1] — 2026-09-22
+
+### Changed
+
+- **Polished the overall UI to feel more premium**: switched the font from the system default to
+  Pretendard (a Korean UI standard typeface used by Toss, Naver, etc., via CDN). Increased text
+  sizes broadly (e.g. the start-menu title from 32px to 38px, the round countdown from 96px to
+  116px), and added translucent blur (backdrop-filter), shadows, and rounded corners to panels
+  like the menu, shop, matchmaking, and results screens for more depth. XP/rank/quest bars switched
+  from a flat color to a gradient, and buttons got a slight lift effect on hover. The color
+  palette (dark background + gold accents) stayed the same — repeated values were consolidated
+  into CSS variables (`:root`) to make future tweaks easier (full cleanup of `src/style.css`,
+  `index.html`)
+
+## [0.17.0] — 2026-09-22
+
+### Added
+
+- **RPG explosion effect + launch**: an explosion effect now briefly grows then fades wherever a
+  rocket detonates (direct hit or ground impact). Anyone inside the blast radius — including
+  **the shooter themself** — gets launched into the air and falls back down under gravity —
+  shooting the ground right in front of yourself deals no damage (per the global no-friendly-fire
+  rule) but still launches you, making a "free rocket jump." On the opponent's side, due to the hit
+  authority model, only practice-mode bots actually get launched (1v1 opponents remain unaffected,
+  same as before) (`explodeRocket`/`spawnExplosionEffect` in `src/main.js`, `applyLaunch` in
+  `src/player.js`, `applyLaunch` in `src/bot.js`, `src/config.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.16.1] — 2026-09-22
+
+### Changed
+
+- **Changed RPG from a hitscan to an actual projectile**: it used to resolve instantly along the
+  aim line; now a rocket actually flies out and detonates on the spot when it hits an opponent or
+  the ground (reusing the same projectile-hit path as 수류탄, but unlike 수류탄, it still
+  reloads normally). Even without a direct hit, anyone within the explosion radius takes splash
+  damage. Also built a dedicated first-person model with a rocket loaded in the launch tube
+  (replacing the borrowed 돌격소총 model) (`def.projectile` in `src/weapons.js`,
+  `fireRocket`/`updateRockets` in `src/main.js`, `makeRPG` in `src/viewmodel.js`, `src/config.js`,
+  `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.16.0] — 2026-09-22
+
+### Added
+
+- **Added RPG and 페인트볼 건 to slot 1**: actually implemented RPG (25 gems, 40 body / 80 head
+  damage, special attack fires 2 rounds on the next trigger pull with each round's damage reduced
+  by 20) and 페인트볼 건 (350 gems, 30 body / 40 head damage, special attack triples the damage of
+  the next round). RPG also has a knockback effect on hit, but since 1v1 opponents run on a
+  self-authoritative position model, only practice-mode bots are actually knocked back. The
+  remaining weapons in the design doc (bow / 폭탄 런처 / 화염방사기 / 미니건) need new firing
+  modes and game mechanics, so they're out of scope for now (`src/config.js`, `doubleShotLeft` in
+  `src/weapons.js`, `src/player.js`, `applyKnockback` in `src/bot.js`, `src/main.js`,
+  `src/viewmodel.js`, `index.html`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.15.1] — 2026-09-21
+
+### Fixed
+
+- **Fixed Esc-leave-during-combat defeat handling not actually triggering**: `keydown` was
+  directly detecting `Escape` and handling it there, but the timing of the browser releasing
+  pointer lock on Esc didn't reliably line up with `keydown` handling (sometimes pointer lock had
+  already been released by the time the `isLocked` check ran, blocking it). Moved the handling to
+  the `unlock` event instead, which always fires whenever pointer lock is actually released,
+  regardless of the cause (`src/main.js`)
+
+## [0.15.0] — 2026-09-21
+
+### Added
+
+- **Defeat handling (0 XP) for leaving mid-combat via Esc**: leaving via Esc while a round is
+  actually in progress (active) now immediately records that match as a loss with 0 XP — harsher
+  than a normal loss from fighting to the end (25 XP), to discourage leaving. In 1v1, rank points
+  are also deducted using the same criteria as a normal loss. This doesn't apply to pressing Esc
+  to check the shop during the 10-second weapon-select window between rounds — it only applies
+  while the round is active. Leaving in ways where code doesn't keep running afterward, like
+  closing the tab, is out of scope for now (`forceMatchEnd` in `src/round.js`, `addForfeitResult`
+  in `src/profile.js`, `src/main.js`, `0. 설계/2. 게임 시스템.md`)
+
+## [0.14.0] — 2026-09-21
+
+### Added
+
+- **10-second weapon selection before each round**: moved weapon loadout selection from the start
+  menu into the countdown before each round starts (extended from 3 to 10 seconds). This window
+  appears while pointer lock is still active, so pressing 1/2/3 picks a slot and pressing the same
+  key again cycles through that slot's weapons (skipping locked ones) — the actual first-person
+  gun model updates the moment you pick. A panel showing the current loadout is also shown on
+  screen at the same time (`src/config.js`, `src/config.json`, `onCountdownStart` in `src/round.js`,
+  `cycleLoadoutSlot` in `src/main.js`, `src/ui.js`, `index.html`, `src/style.css`,
+  `0. 설계/2. 게임 시스템.md`)
+- **Split the weapon shop into its own screen**: buying a locked weapon and equipping it used to
+  be the same button; now they're separate. The "Weapon Shop" button in the start menu opens a
+  screen for purchasing only (no equipping) — actually equipping happens in the weapon-select
+  window above (`src/ui.js`, `src/main.js`, `index.html`, `src/style.css`,
+  `0. 설계/7. 경제 시스템.md`)
+
+## [0.13.1] — 2026-09-21
+
+### Changed
+
+- **Changed reloading to a magazine + reserve ammo model**: previously, each reload just added
+  `reloadChunk` to the current ammo up to the total magazine size (`maxAmmo`) (e.g. reloading
+  돌격소총 from 15 rounds topped it up to 35), now, as in a typical FPS, **the magazine
+  (reloadChunk) always fills to exactly that number**, and the rest is tracked separately as
+  reserve ammo — 돌격소총 now starts with a 20-round magazine + 40 reserve rounds (60 total), and
+  each reload moves rounds from reserve into the magazine. Once reserve ammo runs out, you can
+  only fight until the rounds left in the magazine are used up, with no more reloads possible. The
+  HUD ammo display also changed to "magazine / reserve" format (e.g. `20 / 40`) (`src/weapons.js`,
+  `src/ui.js`, `0. 설계/5. 아이템/총기류/0. 무기 개요.md`)
+
+## [0.13.0] — 2026-09-21
+
+### Added
+
+- **Reload motion**: while reloading, the first-person weapon now shows a motion that dips down
+  (deepest at the midpoint) and comes back up, timed to the actual reload duration. This is
+  separate from the existing subtle downward idle pose while waiting between rounds, so the two
+  blend together naturally when they overlap (`reloadProgress` in `src/weapons.js`,
+  `src/viewmodel.js`, `src/main.js`)
+
+## [0.12.1] — 2026-09-21
+
+### Changed
+
+- **Rank progress bar**: replaced the small rank badge on the profile bar (which only showed text
+  like `브론즈 1`) with a dedicated progress bar below the level/XP bar. It visualizes how far
+  along the current rank tier you are toward promotion (e.g. `50 / 100`) the same way the XP bar
+  does. 듀얼 (the top tier) has no next tier, so it always displays as a full bar.
+
+## [0.12.0] — 2026-09-20
+
+### Added
+
+- **Rank system**: "Find 1v1 Match" is now a ranked match. The 9 ranks from Bronze to 듀얼 (25
+  tiers total) are shown on the profile bar, and matchmaking only looks for opponents within ±2 of
+  the player's rank (the server queries the DB directly, so opponents can't fake their rank). The
+  match results screen shows win/loss rank points (e.g. +22 RP, ranging from -29 to +45 depending
+  on the tier gap with the opponent). Rank points never drop below 0. Practice matches against
+  bots don't count toward rank. Seasons and a 듀얼 leaderboard are out of scope for now
+  (`src/ranks.js`, new `3. 서버/ranks.py`, `3. 서버/match.py`, `3. 서버/server.py`,
+  `src/profile.js`, `src/main.js`, `src/ui.js`, `index.html`,
+  `0. 설계/4. 랭크 시스템.md`, `0. 설계/2. 게임 시스템.md`, `2. 개발/3. 서버 기술 선택.md`)
+
+## [0.11.0] — 2026-09-20
+
+### Added
+
+- **Walkable 3D lobby**: logging in no longer drops you straight into a match — you now start in a
+  walkable waiting area first. There's no combat or rounds there (firing is auto-disabled) and only
+  movement is available; pressing **Enter** starts a practice match against bots right there. 1v1
+  matches still go through Esc → "Find 1v1 Match" as before. After a match ends, players don't
+  return to the lobby — they go straight into the next round (the lobby only appears once per
+  session) (`buildLobby` in `src/map.js`, `appState` in `src/main.js`, `src/ui.js`, `index.html`,
+  `0. 설계/2. 게임 시스템.md`)
+- **Remodeled the third-person character into a human shape**: bots and 1v1 opponents used to be
+  just a body capsule and a head sphere; arms and legs were added to make them look human. The
+  hit-detection zones (body, head) are unchanged, so damage logic wasn't touched — the limbs are
+  purely cosmetic and sway slowly to suggest walking. Extracted the model-building code that
+  `bot.js`/`remotePlayer.js` were duplicating into a shared module (first-person hands/gun are out
+  of scope and untouched) (new `src/humanoid.js`, `src/bot.js`, `src/remotePlayer.js`,
+  `0. 설계/1. 캐릭터.md`)
+
+## [0.10.1] — 2026-09-20
+
+### Fixed
+
+- **Fixed 점사소총 firing only one round and cutting off on a short click**: releasing the mouse
+  partway through a 3-round burst left the remaining rounds unfired — because it was handled the
+  same way as other "hold to fire" guns. Now, even a single short click fires the trigger once,
+  and the rest of the burst automatically finishes firing ("tat-tat-tat") even after the mouse is
+  released (`midBurst` in `src/weapons.js`, `src/main.js`)
+
+## [0.10.0] — 2026-09-20
+
+### Added
+
+- **Gem purchases (Toss Payments widget integration)**: the "Charge" button on the profile bar
+  lets players pick a package of 10/50/100/300 gems (1 gem = 200 KRW) and pay for it for real.
+  The amount is always computed and stored server-side first, and gems are only granted if payment
+  confirmation matches that stored value — the client can't tamper with the amount. Payment
+  results are shown on a separate page (`charge-result.html`). The Toss client key/secret key must
+  be set in `3. 서버/.env` (not committed) for this to work (`3. 서버/payments.py`,
+  `3. 서버/server.py`, `src/payments.js`, `src/api.js`, `src/ui.js`, `src/main.js`, `index.html`,
+  `charge-result.html`, `0. 설계/7. 경제 시스템.md`, `2. 개발/3. 서버 기술 선택.md`)
+
+## [0.9.0] — 2026-09-20
+
+### Added
+
+- **Show the current 1v1 queue/match player count in the start menu**: "Currently
+  waiting/in a 1v1 match: N players" now appears below the version display, refreshing every 5
+  seconds. It's the sum of the matchmaking queue and active rooms tracked by the server
+  (`3. 서버/match.py`) — practice mode (bots) has no server connection so it isn't counted
+  (a scope the user confirmed) (`3. 서버/match.py`, `3. 서버/server.py`, `src/api.js`,
+  `src/ui.js`, `src/main.js`, `index.html`)
+
+## [0.8.0] — 2026-09-20
+
+### Added
+
+- **Show time remaining until daily quest reset**: above the daily quest list in the start menu, a
+  countdown to the next reset (midnight KST) now updates every second as `HH:MM:SS`
+  (`index.html`, `src/ui.js`, `src/main.js`)
+
+## [0.7.1] — 2026-09-20
+
+### Fixed
+
+- **Fixed 점사소총 being plain full-auto instead of a real "burst"**: the design doc already
+  specified "rounds fired at once: 3" from the start, but the implementation was simply missing.
+  Added a new firing mode (`burstCount`) that fires 3 rounds "tat-tat-tat" (0.255s apart), then
+  pauses 0.6s before the next burst — distinct from 스프레이's simultaneous-pellet mode
+  (`pelletsPerShot`). Also fixed the stale test value in `config.json` that had been overriding
+  this (`src/config.js`, `src/config.json`, `src/weapons.js`)
+
+## [0.7.0] — 2026-09-19
+
+### Added
+
+- **1v1 real-time match (PvP)**: "Find 1v1 Match" in the start menu now matches with another
+  logged-in player for a real-time match. Matching uses a simple rank-less first-come queue, and
+  the server (`3. 서버/match.py`, a WebSocket implemented from scratch using only the standard
+  library, no Flask) just relays messages between the two clients — the hit authority model is
+  "trust the client, and only you can reduce your own HP." Practice mode against bots is still
+  available, and the menu lets you choose between the two (`3. 서버/match.py`,
+  `1. 게임/src/multiplayer.js`, `1. 게임/src/remotePlayer.js`, `src/main.js`, `src/round.js`,
+  `index.html`)
+- **Connecting from another device**: the server was already open to connections on all network
+  interfaces; now starting the server also prints the LAN address other devices on the same Wi-Fi
+  can use to connect (`3. 서버/server.py`)
+
+### Fixed
+
+- **Fixed the server crashing on WebSocket auth failure**: the `/ws` request's login-failure error
+  message was being sent in Korean, missing the fact that the HTTP status line only allows
+  latin-1, which crashed that request's thread with a `UnicodeEncodeError`. Switched to an ASCII
+  message (`3. 서버/match.py`)
+
+## [0.6.1] — 2026-09-19
+
+### Fixed
+
+- **Fixed the dev server continuing to cache old files so code changes didn't show up in the
+  browser**: if anything had previously been served from the same port (8080), leftover cache/
+  service workers hid the new code, which showed up as working in incognito but not in a regular
+  window. Added a cache-prevention header (`Cache-Control: no-store`) to server responses, and
+  added code that clears any leftover service worker/cache on page load
+  (`3. 서버/server.py`, `1. 게임/index.html`)
+
+## [0.6.0] — 2026-09-19
+
+### Added
+
+- **Added 스프레이 to slot 2 (secondary weapon)**: a second sidearm costing 5 gems. Introduced a
+  new firing mode (pelletsPerShot) that fires 4 pellets simultaneously per trigger pull — 60-round
+  total magazine, loaded 20 at a time, 0.6s reload, 8 body / 15 head damage. It doesn't have a
+  dedicated 3D model yet, so it temporarily reuses the 핸드건 model (`src/config.js`,
+  `src/weapons.js`, `src/player.js`, `src/viewmodel.js`, `index.html`)
+
+## [0.5.0] — 2026-09-19
+
+### Added
+
+- **Tune constants directly via a config file (`src/config.json`)**: values in `config.js` — gun
+  fire rate (fireDelay), move speed, reload time, and more — can now be overridden just by editing
+  a JSON file, with no code changes needed. Only the keys that are set override the defaults, and
+  it works safely even if the file is missing or only partially filled in (`src/config.js`,
+  `src/config.json`)
+
+## [0.4.0] — 2026-09-19
+
+### Added
+
+- **Account/login (required)**: on first connecting, a login/create-account screen now appears
+  first. Creating an account or logging in with a username/password takes you to the start menu. A
+  new server, `3. 서버/server.py` (Python standard library, SQLite), now serves both static
+  files and the account API together — the old approach of serving `1. 게임/` on its own via
+  `python3 -m http.server` is no longer used (`3. 서버/`, `2. 개발/3. 서버 기술 선택.md`)
+- **Finalized the version policy and introduced the auto-commit workflow**: decided that, before
+  official release, MAJOR stays fixed at `0`, MINOR bumps when something is added, and PATCH bumps
+  when something existing is fixed. Claude Code now decides the next version itself every time it
+  carries out a user instruction, and once the user says OK to that version, it proceeds straight
+  to committing without asking again (`CLAUDE.md`, `2. 개발/0. 개발 규칙.md`,
+  `2. 개발/2. 릴리스 절차.md`, `.claude/commands/release.md`)
+
+### Changed
+
+- **Moved growth/economy data storage from browser localStorage to the logged-in account
+  (server)**: level, XP, gems, weapon unlocks, and daily quest progress are now stored on the
+  logged-in account, so logging in with the same username carries them over to other devices too.
+  Only a session token is kept in the browser (`1. 게임/src/profile.js`, `1. 게임/src/api.js`,
+  `0. 설계/7. 경제 시스템.md`)
+- **Changed the daily quest reset basis from the device's local time to midnight KST (Korea
+  Standard Time)**: resets now always happen at the same time regardless of the device's timezone
+  setting. The server makes the final call, and the client (`profile.js`) double-checks against
+  the same basis (`0. 설계/7. 경제 시스템.md`)
+
+- **Grant 1 gem per level gained**: previously, the design decision was "leveling up does not
+  grant gems" — this was reversed. If a match causes multiple level-ups at once, gems are granted
+  for each level gained, and the match results screen shows "Level Up! Lv.N (+N💎)"
+  (`0. 설계/3. 레벨 시스템.md`, `0. 설계/7. 경제 시스템.md`)
+
+### Balance
+
+- **Tuned slot-1 gun fire rates**: 돌격소총 and 점사소총 felt too slow, so they were buffed, and
+  스나이퍼 was nerfed to compensate — per-shot delay: 돌격소총 0.5s → 0.25s, 점사소총 0.4s →
+  0.255s, 스나이퍼 0.9s → 1.5s (`0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md`)
+
+### Fixed
+
+- **Fixed the magazine starting full at the beginning of a round**: 돌격소총 started with the
+  full 60-round magazine, making the "rounds loaded per reload" rule (20 rounds) meaningless. Now
+  a round starts with only `reloadChunk` rounds (돌격소총 20, 점사소총 9, 스나이퍼 4, 핸드건 20),
+  and each reload adds that many up to the magazine cap.
+
+## [0.3.0] — 2026-09-19
+
+### Added
+
+- **Growth/economy system (M3)**: level/XP, gems, weapon purchases, and daily quests are now
+  saved in the browser, so progress persists after a match ends (`0. 설계/7. 경제 시스템.md`)
+  - Matches now grant XP on completion (50 for a win / 25 for a loss) — a level-up is shown on the
+    results screen
+  - **The start-menu weapon buttons now double as a shop**. 점사소총 (💎30), 스나이퍼 (💎65),
+    메디킷 (💎200), and 수류탄 (💎10) are locked and show a price; clicking checks if you have
+    enough gems and buys + equips it on the spot. The default weapons (돌격소총, 핸드건, 주먹, C4)
+    remain free as before
+  - **3 daily quests**: play 3 matches (💎20), win 1 match (💎30), get 5 headshots (💎20),
+    resetting at local midnight. The menu shows a progress bar and a "Claim" button
+  - New users receive 50 starting gems
+  - Progress is saved to `localStorage`, persisting across refreshes and return visits
+    (independent per device)
+- **Added 2 new slot-1 weapons**: 점사소총 (15/25 damage per shot, special attack instantly fires
+  9 rounds), 스나이퍼 (60/150 damage, special attack doubles body damage on the next shot —
+  headshots excluded)
+- **Added 2 new slot-3 utility items**: 메디킷 (left-click for a quick 20 HP heal / Q for a
+  careful 50 HP heal, shared charge once per round), 수류탄 (75 damage on a direct hit, 3 per
+  round, follows an arcing trajectory)
+- **Weapon-select screen in the start menu**: slot 1 (돌격소총/점사소총/스나이퍼) and slot 3
+  (주먹/메디킷/수류탄) are now chosen via buttons before a match starts. Once chosen, that
+  weapon is locked in for the match, and pressing 1/2/3 during play only "switches" between
+  slots — you can't pull out a weapon you didn't select
+- **Added 1 new map — a sniper map**: no central dividing wall, and longer spawn-to-spawn
+  distance, favoring long-range weapons. Switch to it from the base map with the M key in the
+  menu
+- **Adjustable bot difficulty**: 3 tiers (Easy/Normal/Hard), varying accuracy, headshot chance,
+  move speed, and fire interval. Switch with the N key in the menu
+- **Dedicated first-person model for 메디킷**: added a model of a white box with a red cross,
+  held in both hands (it previously borrowed the 핸드건 model temporarily)
+- **Added X (aim/scope) to all guns**: holding it narrows the field of view per weapon (돌격소총
+  55°/점사소총 50°/핸드건 60°/스나이퍼 20°, default 75°), and mouse sensitivity lowers by the same
+  ratio. Has no effect on 주먹, 메디킷, or 수류탄
+- **Damage numbers on hit**: hitting an opponent briefly shows a damage number over the crosshair
+  — headshots are shown large in orange, body shots in white (health bars are still hidden)
+
+### Balance / Changed
+
+- **Hid the opponent's health bar**: the HUD only shows your own health. A deliberate design
+  decision to make players fight by feel rather than calculating exactly how much health the
+  opponent has left
+
+- Finalized 주먹 and C4 stats in the design doc (previously just placeholders in code)
+- Finalized the special-attack cooldowns for 돌격소총, 핸드건, 점사소총, and 스나이퍼 in the
+  design doc (8s/6s/7s/10s)
+
+### Fixed
+
+- Fixed the screen appearing to freeze with no response in browsers/environments without WebGL
+  support — WebGL support is now checked before starting, showing the reason and a fix if it's
+  unavailable
+- Finalized the slot layout in the design doc: slot 1 = 돌격소총, slot 2 = 핸드건, slot 3 = 주먹,
+  with C4 as an always-available gadget outside the slots
+- **Fixed the opponent bot's head being buried inside its body and invisible**: the body capsule
+  and head sphere shared the same center axis, but the capsule's radius was wider, so its rounded
+  top completely enveloped the head, hiding the headshot zone from view. Narrowed the body
+  radius so the head clearly sticks out above the body
+
+## [0.2.0] — 2026-09-05
+
+### Added
+
+- Introduced a version-tracking system: `src/version.js` (source of truth for the version),
+  `CHANGELOG.md`, git tags, and a version display on the menu screen
+- **First-person hand/weapon models (viewmodel)**: 돌격소총, 핸드건, and 주먹 are now shown on
+  screen along with hands. Includes recoil, muzzle flash, walking sway, and lowering the gun on
+  reload. Drawn in a dedicated scene overlay so it never clips through walls
+- **Round-start countdown (3 seconds)**: added a delay after spawning so bullets don't start
+  flying immediately, showing 3 → 2 → 1 → Start! in the center of the screen
+- **Match results screen**: a screen with the final score and a "Play Again" button appears when a
+  match ends
+- **Map cover objects**: added crates, pillars, and cover walls. Only one quadrant is defined in
+  `COVER` in `config.js` and mirrored across all four directions, so the two sides are always
+  perfectly symmetric. Low crates (height 6) can be jumped onto
+- Opponent bots now hold a gun too, so it's possible to read which way they're facing
+
+### Changed
+
+- **Lowered move speed**: the design doc's "move speed 100" used to be applied directly as world
+  units; now it's run through a conversion factor, `moveSpeedScale` (0.28), for 28 units/second —
+  it felt far too fast before
+- **Holding left-click now fires continuously**: it used to fire once per click. The fire interval
+  follows the per-weapon delay from the design doc (돌격소총 0.5s / 핸드건 0.4s)
+- **Increased 주먹's range from 3.5 to 7**, and relaxed the hit check to within a 45° cone —
+  previously it was practically impossible to land a hit
+- Replaced collision detection from an eye-height sphere to a full-body box. Fixed passing
+  through objects lower than eye level with your body, and low ledges (1.5 or under) no longer
+  snag movement
+- Bots no longer pass through cover, and hold off firing and approach instead when their line of
+  sight is blocked
+
+### Fixed
+
+- **Fixed the game not actually ending when a match finished**: the results banner disappeared
+  after 4 seconds, leaving controls locked. In particular, once Esc released the mouse lock, even
+  the restart shortcut (Enter) was blocked, leaving players completely stuck. The results screen
+  now stays up, and Enter/the button restart the match regardless of mouse-lock state
+- Fixed bullets passing through walls and cover — the firing raycast was ignoring map objects
+- Fixed defeated opponents remaining standing (they now disappear on death)
+- Fixed placed C4 surviving into the next round's wait period and detonating there
+
+## [0.1.0] — 2026-08-30
+
+The first playable prototype. Implemented a first-person shooter that runs directly in the
+browser, based on the design docs.
+
+### Added
+
+- First-person movement/look/jump/collision (WASD, Space, pointer lock)
+- A basic map: red/blue spawn zones, a wall passable only through the center
+- 3 weapon slots: 돌격소총, 핸드건, 주먹, plus the always-available gadget C4 (G key)
+- Implemented magazine/reload/per-shot delay/location-based damage/special attack (Q)
+- Practice-mode opponent bot AI (1v1)
+- Round/match rules: 1-minute limit, first to 3 points wins, higher HP wins on timeout
+- HUD: health bar, timer, score, weapon/ammo display

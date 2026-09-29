@@ -6,7 +6,8 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder } from "./api.js";
+import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
 let cachedClientKey = null;
@@ -14,7 +15,7 @@ let cachedClientKey = null;
 function getTossPayments(clientKey) {
   if (!tossPaymentsInstance || cachedClientKey !== clientKey) {
     if (!window.TossPayments) {
-      throw new Error("결제 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.");
+      throw new Error(t("paymentModuleUnavailable"));
     }
     tossPaymentsInstance = window.TossPayments(clientKey);
     cachedClientKey = clientKey;
@@ -43,13 +44,25 @@ export async function createOrder(token, gems) {
   return createChargeOrder(token, gems);
 }
 
-export function requestPayment(widgets, { orderId, gems, username }) {
+// 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) 주문 — 가격(보석
+// 가격 × 50원)은 클라이언트가 정하지 않는다, 서버가 weaponId만 받아 직접 계산한다
+// (3. 서버/payments.py의 create_early_access_order).
+export async function createEarlyAccessPaymentOrder(token, weaponId) {
+  return createEarlyAccessOrder(token, weaponId);
+}
+
+// extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스)를 구분해 다른
+// 안내를 보여주는 데 쓴다 — 토스가 successUrl/failUrl에 자기 파라미터(orderId 등)를
+// 덧붙여 그대로 리다이렉트하므로, 여기서 미리 넣어 둔 값도 그때 함께 돌아온다.
+export function requestPayment(widgets, { orderId, orderName, gems, username, extraParams = {} }) {
   const origin = window.location.origin;
+  const successQs = new URLSearchParams({ flow: "success", ...extraParams }).toString();
+  const failQs = new URLSearchParams({ flow: "fail", ...extraParams }).toString();
   return widgets.requestPayment({
     orderId,
-    orderName: `보석 ${gems}개`,
-    successUrl: `${origin}/charge-result.html?flow=success`,
-    failUrl: `${origin}/charge-result.html?flow=fail`,
+    orderName: orderName ?? t("gemsOrderName", gems),
+    successUrl: `${origin}/charge-result.html?${successQs}`,
+    failUrl: `${origin}/charge-result.html?${failQs}`,
     customerName: username,
   });
 }

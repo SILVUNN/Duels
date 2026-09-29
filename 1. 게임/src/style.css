@@ -1,5 +1,8 @@
 :root {
   --font: "Pretendard", -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  /* "DUELS" 로고에만 쓰는 전술 FPS풍 디스플레이 서체(사용자 요청 — "글씨를 좀 더
+     고퀄로") — 한글이 없는 로고타입 전용이라 본문 --font와 분리해 둔다. */
+  --font-logo: "Rajdhani", var(--font);
   --bg: #05070a;
   --text: #eef1f5;
   --text-dim: #a7b0bd;
@@ -87,9 +90,10 @@ canvas { display: block; }
   margin: 0;
   display: flex;
   justify-content: center;
-  gap: 0.04em;
+  gap: 0.06em; /* 글자가 각자 span이라 letter-spacing 대신 flex gap으로 간격을 준다 */
+  font-family: var(--font-logo);
   font-size: clamp(88px, 16vw, 168px); /* 화면이 좁아도 잘리지 않게 위쪽만 vw로 늘어난다 */
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* 글자 하나하나가 살짝 회전한 채 위에서 튕기듯 떨어져 자리 잡는다 — 한 번에 뜨는 것보다
@@ -201,13 +205,15 @@ canvas { display: block; }
 
 #menu h1 {
   margin: 0 0 6px;
-  letter-spacing: 0.1em;
-  font-size: 38px;
-  font-weight: 800;
+  font-family: var(--font-logo);
+  letter-spacing: 0.06em;
+  font-size: 46px;
+  font-weight: 700;
   background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.4)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
 }
 
 #menu .sub {
@@ -298,13 +304,15 @@ canvas { display: block; }
 
 #authPanel h1 {
   margin: 0 0 6px;
-  letter-spacing: 0.1em;
-  font-size: 38px;
-  font-weight: 800;
+  font-family: var(--font-logo);
+  letter-spacing: 0.06em;
+  font-size: 46px;
+  font-weight: 700;
   background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.4)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
 }
 
 #authPanel .sub {
@@ -902,6 +910,14 @@ canvas { display: block; }
   letter-spacing: 0.02em;
 }
 
+/* 설정 화면의 언어 토글에서 English를 골랐을 때만 src/language.js가 이 클래스를 붙인다
+   (로그아웃/충전/무기 상점/스킨 상점/패치 노트/설정/랭크전 버튼 — 사용자 확정) — 대문자
+   영단어는 자간을 살짝 띄워야 촘촘해 보이지 않는다. 나머지 한글 버튼(예: "1v1 대전
+   찾기")은 번역 대상이 아니라 .menuAction 자체엔 안 넣는다. */
+.enLabel {
+  letter-spacing: 0.04em;
+}
+
 /* 매치 결과창. 배너와 달리 사라지지 않고, 다시 시작할 때까지 남는다. */
 .menuAction {
   display: inline-block;
@@ -1098,6 +1114,47 @@ canvas { display: block; }
   margin: 0 0 20px;
 }
 
+/* 얼리액세스 결제 — 보석 충전과 같은 톤이지만 고를 패키지가 없어 화면 하나에 이름/가격/
+   결제 위젯이 바로 뜬다(사용자 확정). */
+#earlyAccessScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+#earlyAccessPanel {
+  text-align: center;
+  min-width: 520px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#earlyAccessStatus {
+  margin: 0 0 20px;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+#earlyAccessWidgetArea {
+  text-align: left;
+  margin: 0 0 20px;
+}
+
 #shopScreen {
   position: fixed;
   inset: 0;
@@ -1176,14 +1233,16 @@ canvas { display: block; }
 
 .shopBuyBtn.owned:hover { border-color: var(--border); color: var(--text-faint); transform: none; }
 
-/* 아직 출시 전인 무기(예: 강력 총, 3일 뒤 출시) — 가격 대신 남은 시간이 뜨고 구매는 안 된다. */
+/* 아직 출시 전인 무기(예: 강력 총, 3일 뒤 출시) — 가격 대신 남은 시간이 뜬다. 눌러도
+   보통 구매는 안 되지만, 대신 돈을 내고 바로 받는 얼리액세스 결제 창으로 갈 수 있어
+   버튼은 그대로 클릭 가능하다(사용자 확정). */
 .shopBuyBtn.comingSoon {
   color: var(--text-faint);
   background: rgba(255, 255, 255, 0.03);
-  cursor: default;
+  cursor: pointer;
 }
 
-.shopBuyBtn.comingSoon:hover { border-color: var(--border); color: var(--text-faint); transform: none; }
+.shopBuyBtn.comingSoon:hover { border-color: var(--purple); color: var(--purple); transform: translateY(-1px); }
 
 .shopBuyBtn.comingSoon .price {
   color: var(--purple);
@@ -1354,6 +1413,52 @@ canvas { display: block; }
   color: var(--text-dim);
 }
 
+/* 언어(번역) 설정 — 시작 메뉴 버튼 몇 개를 영문으로 보여준다(사용자 확정). 조작 키
+   목록과 구분되게 위에 따로 한 칸을 둔다. */
+.settingsSection {
+  margin: 0 0 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.settingsSectionLabel {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+.languageToggle {
+  display: flex;
+  gap: 8px;
+}
+
+.langOption {
+  flex: 1;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.langOption:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+.langOption.active {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.langOption.active:hover { color: var(--accent-ink); }
+
 #settingsStatus {
   min-height: 1.4em;
   margin: 0 0 14px;
@@ -1470,6 +1575,181 @@ canvas { display: block; }
   margin: 0 0 24px;
   justify-content: center;
 }
+
+/* 투표(설문, 사용자 확정) — 상점·랭크전과 같은 톤의 모달 화면. */
+#pollScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#pollPanel {
+  text-align: center;
+  width: 520px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#pollStatus {
+  min-height: 1.4em;
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+/* 관리자 전용 새 투표 만들기 폼(profile.isAdmin이 아니면 main.js가 hidden으로 둔다). */
+#pollCreateForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+#pollQuestionInput, .pollOptionInput {
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+}
+
+#pollQuestionInput { font-weight: 700; }
+
+#pollQuestionInput:focus, .pollOptionInput:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+#pollList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.pollEmpty {
+  color: var(--text-faint);
+  font-size: 14px;
+  text-align: center;
+}
+
+.pollCard {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pollCard.closed { opacity: 0.7; }
+
+.pollQuestion {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pollClosedBadge {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.pollOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pollOptionButton {
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.pollOptionButton:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+/* 이미 투표했거나 마감된 투표는 버튼 대신 이 비율 바로 보여준다(questBar와 같은 톤). */
+.pollOptionResult {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-sm);
+}
+
+.pollOptionResult.myVote { border-color: var(--accent); color: var(--text); }
+
+.pollOptionResultFill {
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  background: linear-gradient(90deg, rgba(255, 194, 71, 0.35), rgba(255, 209, 102, 0.5));
+  transition: width 0.2s ease-out;
+}
+
+.pollOptionResultLabel, .pollOptionResultPct {
+  position: relative;
+  z-index: 1;
+}
+
+.pollMeta {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.pollAdminCloseButton {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--red);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.pollAdminCloseButton:hover { border-color: var(--red); }
 
 #endScreen {
   position: fixed;

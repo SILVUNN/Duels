@@ -3,6 +3,7 @@ import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
+import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -52,9 +53,19 @@ const settingsScreenEl = el("settingsScreen");
 const keybindListEl = el("keybindList");
 const keybindResetButtonEl = el("keybindResetButton");
 const settingsCloseButtonEl = el("settingsCloseButton");
+const langOptionButtons = [...document.querySelectorAll(".langOption")];
 const rankButtonEl = el("rankButton");
 const rankScreenEl = el("rankScreen");
 const rankCloseButtonEl = el("rankCloseButton");
+const pollButtonEl = el("pollButton");
+const pollScreenEl = el("pollScreen");
+const pollStatusEl = el("pollStatus");
+const pollCreateFormEl = el("pollCreateForm");
+const pollQuestionInputEl = el("pollQuestionInput");
+const pollOptionInputEls = [...document.querySelectorAll(".pollOptionInput")];
+const pollCreateSubmitButtonEl = el("pollCreateSubmitButton");
+const pollListEl = el("pollList");
+const pollCloseButtonEl = el("pollCloseButton");
 const profileLevelEl = el("profileLevel");
 const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
@@ -91,6 +102,12 @@ const chargePackageButtons = [...document.querySelectorAll(".chargePackageBtn")]
 const chargeWidgetAreaEl = el("chargeWidgetArea");
 const chargePayButtonEl = el("chargePayButton");
 const chargeCloseButtonEl = el("chargeCloseButton");
+const earlyAccessScreenEl = el("earlyAccessScreen");
+const earlyAccessTitleEl = el("earlyAccessTitle");
+const earlyAccessStatusEl = el("earlyAccessStatus");
+const earlyAccessWidgetAreaEl = el("earlyAccessWidgetArea");
+const earlyAccessPayButtonEl = el("earlyAccessPayButton");
+const earlyAccessCloseButtonEl = el("earlyAccessCloseButton");
 
 let bannerTimeout = null;
 
@@ -122,7 +139,7 @@ openingSoundButtonEl.addEventListener("click", (e) => {
 export function setHudMode(mode) {
   hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
   lobbyHintEl.hidden = mode === "match";
-  lobbyHintEl.textContent = mode === "pvpWaiting" ? "상대를 기다리는 중…" : "Enter를 눌러 매치 시작";
+  lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting") : t("lobbyHintEnter");
 }
 
 // 상대 체력은 일부러 표시하지 않는다 — 남은 체력을 정확히 읽고 사격 여부를
@@ -138,7 +155,7 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
   scorePlayerEl.textContent = String(playerScore);
   scoreBotEl.textContent = String(botScore);
 
-  weaponNameEl.textContent = weapon.def.name;
+  weaponNameEl.textContent = translateWeaponName(weapon.def.id);
   // 워혼은 탄약이 아니라 대기시간(fireDelay 30초)만으로 무제한 사용하는 유틸리티라
   // 근접무기와 같은 자리에 "—"를 보여준다 — 탄약 수(항상 0)를 그대로 보여주면 "못 쓴다"는
   // 오해를 준다.
@@ -147,7 +164,7 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
     : weapon.def.reloadChunk != null
       ? `${weapon.ammo} / ${weapon.reserveAmmo}`
       : String(weapon.ammo);
-  reloadTextEl.textContent = weapon.reloading ? "재장전 중…" : "";
+  reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";
 
   updateCountdown(state, countdownLeft);
 }
@@ -161,7 +178,7 @@ function updateCountdown(state, countdownLeft) {
     return;
   }
   const n = Math.ceil(countdownLeft);
-  countdownEl.textContent = n > 0 ? String(n) : "시작!";
+  countdownEl.textContent = n > 0 ? String(n) : t("matchStart");
   countdownEl.classList.add("show");
   weaponSelectPanelEl.classList.add("show");
 }
@@ -178,7 +195,8 @@ export function showBanner(text, duration = 1400) {
 // (칼로 상대 등을 찔렀을 때, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md) — 헤드샷과
 // 같은 강조 스타일(주황색·큰 글씨)을 공유하되 문구로 구분한다.
 export function showHitMarker(amount, kind) {
-  hitMarkerEl.textContent = kind === "head" ? `헤드샷 -${amount}` : kind === "backstab" ? `백스탭 -${amount}` : `-${amount}`;
+  hitMarkerEl.textContent =
+    kind === "head" ? t("hitMarkerHead", amount) : kind === "backstab" ? t("hitMarkerBackstab", amount) : t("hitMarkerBody", amount);
   hitMarkerEl.classList.toggle("headshot", kind === "head" || kind === "backstab");
   // 연사 중 짧은 간격으로 다시 맞히면 애니메이션이 재생 중이라 그냥 두면 안 움직인다 —
   // 클래스를 뗐다 강제로 리플로우시킨 뒤 다시 붙여야 매번 처음부터 재생된다.
@@ -279,8 +297,10 @@ export function setShopStatus(text) {
   shopStatusEl.textContent = text ?? "";
 }
 
-// 이미 산 무기는 버튼을 "보유중"으로, 아직 출시 전인 무기(예: 강력 총 — 3일 뒤 출시,
-// 사용자 확정)는 남은 시간으로 바꾸고 둘 다 비활성화한다.
+// 이미 산 무기는 버튼을 "보유중"으로 바꾸고 비활성화한다. 아직 출시 전인 무기(예: 강력
+// 총 — 3일 뒤 출시, 사용자 확정)는 남은 시간을 보여주되 버튼은 그대로 눌러지게 둔다 —
+// 눌렀을 때 출시일을 기다리지 않고 돈을 내는 "얼리액세스" 결제 창으로 가기 때문이다
+// (사용자 확정, main.js의 onShopBuyClick 참고).
 export function syncShopUI(profile) {
   for (const btn of shopBuyButtons) {
     const weaponId = btn.dataset.weapon;
@@ -289,10 +309,10 @@ export function syncShopUI(profile) {
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
     btn.classList.toggle("comingSoon", !owned && !released);
-    btn.disabled = owned || !released;
+    btn.disabled = owned;
     const priceEl = btn.querySelector(".price");
     if (owned) {
-      priceEl.textContent = "보유중";
+      priceEl.textContent = t("shopOwned");
     } else if (!released) {
       priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
     } else {
@@ -309,7 +329,7 @@ function formatReleaseCountdown(remainingMs) {
   const h = String(Math.floor((totalSec % 86400) / 3600)).padStart(2, "0");
   const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
   const s = String(totalSec % 60).padStart(2, "0");
-  return days > 0 ? `${days}일 ${h}:${m}:${s}` : `${h}:${m}:${s}`;
+  return days > 0 ? t("daysPrefix", days, `${h}:${m}:${s}`) : `${h}:${m}:${s}`;
 }
 
 // 상점의 "출시 예정" 표시를 1초마다 갱신한다 — 상점 화면이 닫혀 있어도 가볍게 돈다.
@@ -383,7 +403,7 @@ export function syncSkinShopUI(profile) {
     btn.classList.toggle("owned", owned && !equipped);
     btn.classList.toggle("equipped", equipped);
     const priceEl = btn.querySelector(".price");
-    priceEl.textContent = !owned ? `💎${def.price}` : equipped ? "장착중" : "장착하기";
+    priceEl.textContent = !owned ? `💎${def.price}` : equipped ? t("skinEquipped") : t("skinEquip");
   }
 }
 
@@ -410,23 +430,29 @@ export function hidePatchNotes() {
   patchNotesScreenEl.hidden = true;
 }
 
-let patchNotesLoaded = false;
+// 어느 언어로 마지막에 불러왔는지 기억해 둔다 — 언어를 바꾸면 CHANGELOG.md/CHANGELOG.en.md
+// 중 다른 파일을 다시 불러와야 하므로, 단순 bool 대신 "이미 이 언어로는 불러왔다"를
+// 기억한다(사용자 확정 — 패치 노트도 전부 번역 대상. CHANGELOG.en.md는 릴리스마다
+// CHANGELOG.md와 함께 쓴다, 2. 개발/2. 릴리스 절차.md 참고).
+let patchNotesLoadedLang = null;
 
 export function showPatchNotes() {
   patchNotesScreenEl.hidden = false;
-  if (!patchNotesLoaded) loadPatchNotes();
+  if (patchNotesLoadedLang !== getLanguage()) loadPatchNotes();
 }
 
 async function loadPatchNotes() {
-  patchNotesBodyEl.textContent = "불러오는 중…";
+  const lang = getLanguage();
+  patchNotesBodyEl.textContent = t("loading");
   try {
-    const res = await fetch("./CHANGELOG.md", { cache: "no-store" });
+    const file = lang === "en" ? "./CHANGELOG.en.md" : "./CHANGELOG.md";
+    const res = await fetch(file, { cache: "no-store" });
     if (!res.ok) throw new Error(`status ${res.status}`);
     const markdown = await res.text();
     patchNotesBodyEl.innerHTML = renderChangelogHtml(markdown);
-    patchNotesLoaded = true;
+    patchNotesLoadedLang = lang;
   } catch {
-    patchNotesBodyEl.textContent = "패치 노트를 불러오지 못했습니다.";
+    patchNotesBodyEl.textContent = t("patchNotesLoadFailed");
   }
 }
 
@@ -456,11 +482,44 @@ export function hideSettings() {
 export function showSettings() {
   settingsStatusEl.textContent = "";
   renderKeybinds();
+  renderLanguageToggle();
   settingsScreenEl.hidden = false;
 }
 
+// 시작 메뉴 버튼 몇 개를 영문으로 보여주는 번역 기능(사용자 확정, src/language.js) — 지금
+// 선택된 언어에 "active" 클래스만 표시하면 되는 단순한 라디오 버튼 형태라 keybindList처럼
+// 매번 새로 그릴 필요 없이 클래스만 갱신한다.
+function renderLanguageToggle() {
+  const current = getLanguage();
+  for (const btn of langOptionButtons) {
+    btn.classList.toggle("active", btn.dataset.lang === current);
+  }
+}
+
+for (const btn of langOptionButtons) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setLanguage(btn.dataset.lang);
+    renderLanguageToggle();
+  });
+}
+
+// setLanguage()가 쏘는 이벤트 — [data-i18n]만으로 못 바꾸는, 키 라벨/무기 이름을 문장에
+// 직접 엮어 넣는 부분들을 다시 그린다. ui.js가 소유한 것만 여기서 처리하고, main.js가
+// 소유한(퀘스트 진행도·랭크 표시처럼 profile이 있어야 하는) 부분은 main.js가 같은
+// 이벤트를 따로 듣는다.
+window.addEventListener("duels:languagechange", () => {
+  syncKeybindHints();
+  renderSlotLabels();
+  if (patchNotesLoadedLang && !patchNotesScreenEl.hidden) loadPatchNotes();
+});
+
+// config.js의 KEYBIND_ACTIONS는 한글 label/desc를 원본(canonical)으로 그대로 들고
+// 있다(서버·설계 문서와 맞추는 다른 값들과 같은 원칙) — 화면에 보여줄 때만 action.id로
+// language.js의 keybindActions 사전을 찾아 지금 언어에 맞는 문구로 바꾼다.
 function renderKeybinds() {
   keybindListEl.innerHTML = "";
+  const translated = t("keybindActions");
   for (const action of KEYBIND_ACTIONS) {
     const row = document.createElement("div");
     row.className = "keybindRow";
@@ -469,10 +528,10 @@ function renderKeybinds() {
     info.className = "keybindInfo";
     const label = document.createElement("span");
     label.className = "keybindLabel";
-    label.textContent = action.label;
+    label.textContent = translated[action.id]?.label ?? action.label;
     const desc = document.createElement("span");
     desc.className = "keybindDesc";
-    desc.textContent = action.desc;
+    desc.textContent = translated[action.id]?.desc ?? action.desc;
     info.append(label, desc);
 
     const btn = document.createElement("button");
@@ -491,7 +550,7 @@ function renderKeybinds() {
 
 function startKeybindCapture(actionId, btn) {
   settingsStatusEl.textContent = "";
-  btn.textContent = "입력 대기…";
+  btn.textContent = t("keybindListening");
   btn.classList.add("listening");
   captureNextInput((code) => {
     btn.classList.remove("listening");
@@ -515,32 +574,46 @@ keybindResetButtonEl.addEventListener("click", (e) => {
   resetKeybinds();
   renderKeybinds();
   syncKeybindHints();
-  settingsStatusEl.textContent = "기본값으로 초기화했습니다.";
+  settingsStatusEl.textContent = t("keybindResetDone");
 });
 
-// 시작 메뉴 하단의 조작 안내(WASD/좌클릭/X 등)도 실제 배정된 키로 늘 맞춰 둔다 — 안 그러면
-// 키를 바꾼 뒤 안내문이 거짓말을 하게 된다.
-const hintKeyEls = {
-  moveForward: el("hintKeyForward"),
-  moveLeft: el("hintKeyLeft"),
-  moveBack: el("hintKeyBack"),
-  moveRight: el("hintKeyRight"),
-  jump: el("hintKeyJump"),
-  slide: el("hintKeySlide"),
-  fire: el("hintKeyFire"),
-  aim: el("hintKeyAim"),
-  reload: el("hintKeyReload"),
-  special: el("hintKeySpecial"),
-  placeC4: el("hintKeyC4"),
-};
+// 시작 메뉴 하단의 조작 안내(WASD/좌클릭/X 등)도 실제 배정된 키로, 그리고 지금 언어로 늘
+// 맞춰 둔다 — 안 그러면 키를 바꾸거나 언어를 바꾼 뒤 안내문이 거짓말을 하게 된다. 라인
+// 1~3은 키 라벨이 문장 중간중간에 섞여 있어(예: "X로 조준") 개별 span을 따로 갱신하는
+// 대신 t()로 라인 전체 HTML을 매번 다시 만든다 — hintLine4~7은 키가 안 섞여 있어 보통의
+// data-i18n으로 충분하다(단, 4/7번엔 <b> 태그가 있어 innerHTML로 넣는다).
+const HINT_KEY_ACTIONS = [
+  "moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide",
+  "fire", "aim", "reload", "special", "placeC4",
+];
 
 function syncKeybindHints() {
-  for (const [action, elRef] of Object.entries(hintKeyEls)) {
-    if (elRef) elRef.textContent = codeLabel(getBinding(action));
-  }
+  const k = {};
+  for (const action of HINT_KEY_ACTIONS) k[action] = codeLabel(getBinding(action));
+  el("hintLine1").innerHTML = t("hintLine1", k);
+  el("hintLine2").innerHTML = t("hintLine2", k);
+  el("hintLine3").innerHTML = t("hintLine3", k);
+  el("hintLine4").innerHTML = t("hintLine4");
+  el("hintLine5").textContent = t("hintLine5");
+  el("hintLine6").textContent = t("hintLine6");
+  el("hintLine7").innerHTML = t("hintLine7");
 }
 
 syncKeybindHints();
+
+// 무기 선택 패널(HUD)과 무기 상점 양쪽에 있는 "N번 슬롯" 라벨 — 무기 이름이 아니라 슬롯
+// 번호라 번역 대상이다(사용자 확정 — "총들 빼고"). 숫자가 들어가는 함수형 문구라
+// [data-i18n] 하나로는 못 채우고 id로 직접 채운다.
+function renderSlotLabels() {
+  for (let n = 1; n <= 3; n++) {
+    const label = t("slotLabel", n);
+    const hudLabel = el(`weaponSelectSlotLabel${n}`);
+    if (hudLabel) hudLabel.textContent = label;
+    const shopLabel = el(`shopSlotLabel${n}`);
+    if (shopLabel) shopLabel.textContent = label;
+  }
+}
+renderSlotLabels();
 
 // ── 랭크전 패널 ──────────────────────────────────────────────────────
 // 랭크 점수 바는 예전엔 메뉴에 항상 떠 있었는데, 이제 "랭크전" 버튼을 눌러야 보인다 —
@@ -572,6 +645,109 @@ export function hideRank() {
 
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// ── 투표(설문) 패널(사용자 확정) ─────────────────────────────────────
+// wkjwjn 계정만 새 투표를 만들고 닫을 수 있다 — 실제 권한 검사는 서버(3. 서버/polls.py)가
+// 다시 하므로, 여기서 관리자가 아니면 만들기 폼·마감 버튼을 숨기는 건 순전히 화면
+// 편의고 강제력은 없다. 한 계정 한 표·부계정 악용 방지(기기 쿠키+IP 상한)도 전부 서버가
+// 판단해 에러 메시지로 알려준다(예: "이미 투표했습니다").
+
+export function onPollButtonClick(callback) {
+  pollButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onPollClose(callback) {
+  pollCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showPoll(isAdmin) {
+  pollStatusEl.textContent = "";
+  pollCreateFormEl.hidden = !isAdmin;
+  pollScreenEl.hidden = false;
+}
+
+export function hidePoll() {
+  pollScreenEl.hidden = true;
+}
+
+export function setPollStatus(text) {
+  pollStatusEl.textContent = text ?? "";
+}
+
+export function onPollCreateSubmit(callback) {
+  pollCreateSubmitButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const question = pollQuestionInputEl.value.trim();
+    const options = pollOptionInputEls.map((input) => input.value.trim()).filter(Boolean);
+    callback(question, options);
+  });
+}
+
+export function clearPollCreateForm() {
+  pollQuestionInputEl.value = "";
+  for (const input of pollOptionInputEls) input.value = "";
+}
+
+// pollsData: 서버 GET /api/polls 응답 그대로
+// ({pollId, question, options, counts, total, closed, createdBy, createdAt, myVote}[]).
+// 이미 투표했거나 마감된 투표는 버튼 대신 비율 바로 보여준다.
+export function renderPollList(pollsData, isAdmin) {
+  if (pollsData.length === 0) {
+    pollListEl.innerHTML = `<p class="pollEmpty">${t("pollEmpty")}</p>`;
+    return;
+  }
+  pollListEl.innerHTML = pollsData.map((p) => {
+    const canVote = !p.closed && p.myVote === null;
+    const optionsHtml = p.options.map((opt, i) => {
+      if (canVote) {
+        return `<button type="button" class="pollOptionButton" data-poll="${p.pollId}" data-option="${i}">${escapeHtml(opt)}</button>`;
+      }
+      const count = p.counts[i] ?? 0;
+      const pct = p.total > 0 ? Math.round((count / p.total) * 100) : 0;
+      const mine = p.myVote === i;
+      return `
+        <div class="pollOptionResult${mine ? " myVote" : ""}">
+          <div class="pollOptionResultFill" style="width:${pct}%"></div>
+          <span class="pollOptionResultLabel">${escapeHtml(opt)}${mine ? " ✓" : ""}</span>
+          <span class="pollOptionResultPct">${pct}%</span>
+        </div>`;
+    }).join("");
+    const closeBtn = isAdmin && !p.closed
+      ? `<button type="button" class="pollAdminCloseButton" data-poll="${p.pollId}">${t("pollClosePoll")}</button>`
+      : "";
+    return `
+      <div class="pollCard${p.closed ? " closed" : ""}">
+        <p class="pollQuestion">${escapeHtml(p.question)}${p.closed ? ` <span class="pollClosedBadge">${t("pollClosedBadge")}</span>` : ""}</p>
+        <div class="pollOptions">${optionsHtml}</div>
+        <p class="pollMeta">${t("pollTotalVotes", p.total)}</p>
+        ${closeBtn}
+      </div>`;
+  }).join("");
+}
+
+export function onPollVoteClick(callback) {
+  pollListEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".pollOptionButton");
+    if (!btn) return;
+    e.stopPropagation();
+    callback(btn.dataset.poll, Number(btn.dataset.option));
+  });
+}
+
+export function onPollAdminClose(callback) {
+  pollListEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".pollAdminCloseButton");
+    if (!btn) return;
+    e.stopPropagation();
+    callback(btn.dataset.poll);
+  });
 }
 
 // **굵게**와 `코드` 정도만 지원한다 — CHANGELOG.md가 실제로 쓰는 마크다운 문법이 이 둘뿐이다.
@@ -637,11 +813,13 @@ export function syncProfileUI(profile) {
   profileGemsEl.textContent = `💎 ${profile.gems}`;
 
   const rankProgress = profile.rankProgress;
-  rankLabelEl.textContent = rankProgress.label;
+  // rankProgress.label은 ranks.js가 한글로 합성해 둔 canonical 값이라(서버·설계 문서와
+  // 맞추려고) 화면엔 그대로 안 쓰고 translateRankLabel로 이름만 바꿔서 보여준다.
+  rankLabelEl.textContent = translateRankLabel(rankProgress.rank, rankProgress.division);
   rankBarFillEl.style.width = `${rankProgress.percent}%`;
   rankPointsTextEl.textContent =
     rankProgress.needed === null
-      ? `${rankProgress.rp} RP (최고 단계)`
+      ? t("rankMaxTier", rankProgress.rp)
       : `${rankProgress.current} / ${rankProgress.needed}`;
 
   const statuses = profile.questStatus();
@@ -649,7 +827,7 @@ export function syncProfileUI(profile) {
     const q = statuses.find((s) => s.id === row.dataset.quest);
     if (!q) continue;
     row.querySelector(".questBarFill").style.width = `${(q.progress / q.goal) * 100}%`;
-    row.querySelector(".questProgress").textContent = q.claimed ? "완료" : `${q.progress}/${q.goal}`;
+    row.querySelector(".questProgress").textContent = q.claimed ? t("questComplete") : `${q.progress}/${q.goal}`;
     row.classList.toggle("claimed", q.claimed);
     row.querySelector(".questClaim").hidden = q.claimed || !q.complete;
   }
@@ -663,15 +841,16 @@ export function syncProfileUI(profile) {
 function renderWeaponQuests(statuses) {
   const rowsHtml = statuses
     .map((s) => {
-      const label = s.done ? `${s.weaponName} (완료)` : `${s.weaponName} ${s.goal}킬`;
-      const progressText = s.done ? "완료" : `${s.progress}/${s.goal}`;
+      const weaponName = translateWeaponName(s.weaponId);
+      const label = s.done ? t("weaponQuestLabelDone", weaponName) : t("weaponQuestLabel", weaponName, s.goal);
+      const progressText = s.done ? t("questComplete") : `${s.progress}/${s.goal}`;
       const fillPercent = s.done ? 100 : (s.progress / s.goal) * 100;
       return `
         <div class="questRow${s.done ? " claimed" : ""}" data-weapon-quest="${s.weaponId}">
           <span class="questLabel">${label}</span>
           <div class="questBar"><div class="questBarFill" style="width:${fillPercent}%"></div></div>
           <span class="questProgress">${progressText}</span>
-          <button type="button" class="questClaim" ${s.done || !s.complete ? "hidden" : ""}>받기</button>
+          <button type="button" class="questClaim" ${s.done || !s.complete ? "hidden" : ""}>${t("questClaim")}</button>
         </div>`;
     })
     .join("");
@@ -761,16 +940,16 @@ export function syncWeaponSelectPanel(loadoutIndex, profile) {
 // expBefore는 profile.addMatchResult/addForfeitResult를 부르기 "전" 시점의
 // {level, exp, expToNext} 스냅샷 — 경험치 바가 그 자리부터 실제로 차오르는 모션을 보여준다.
 export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore) {
-  endTitleEl.textContent = winner === "player" ? "매치 승리!" : "매치 패배";
+  endTitleEl.textContent = winner === "player" ? t("matchWin") : t("matchLose");
   endTitleEl.classList.toggle("win", winner === "player");
   endTitleEl.classList.toggle("lose", winner !== "player");
   endScoreEl.textContent = `${playerScore} : ${botScore}`;
   let text = progress.leveledUp
-    ? `+${progress.expGained} EXP · 레벨업! Lv.${progress.level} (+${progress.gemsGained}💎)`
-    : `+${progress.expGained} EXP`;
+    ? t("endProgressLevelUp", progress.expGained, progress.level, progress.gemsGained)
+    : t("endProgressExp", progress.expGained);
   if (rankResult) {
     const sign = rankResult.delta >= 0 ? "+" : "";
-    text += ` · ${sign}${rankResult.delta} RP (${rankResult.label})`;
+    text += t("endProgressRank", sign, rankResult.delta, translateRankLabel(rankResult.rank, rankResult.division));
   }
   endProgressEl.textContent = text;
   animateEndExpBar(expBefore, progress);
@@ -882,7 +1061,7 @@ export function onAuthSubmit({ onLogin, onSignup }) {
 }
 
 export function setAuthUser(username) {
-  authUserLabelEl.textContent = username ? `${username}님` : "";
+  authUserLabelEl.textContent = username ? (getLanguage() === "ko" ? `${username}님` : username) : "";
 }
 
 export function onLogoutClick(callback) {
@@ -920,7 +1099,7 @@ export function syncPvpPenaltyUI(profile) {
   }
   pvpFindButtonEl.disabled = true;
   pvpPenaltyTextEl.hidden = false;
-  pvpPenaltyTextEl.textContent = `이탈 페널티 — ${formatCountdown(remaining)} 후 다시 시도할 수 있습니다`;
+  pvpPenaltyTextEl.textContent = t("pvpPenaltyText", formatCountdown(remaining));
   if (pvpPenaltyTimerId === null) {
     pvpPenaltyTimerId = setInterval(() => syncPvpPenaltyUI(profile), 1000);
   }
@@ -931,8 +1110,8 @@ export function syncPvpPenaltyUI(profile) {
 // 잠깐 뜬다. 대기열에서 나갈 방법은 주지 않는다(사용자 확정) — 매칭은 백그라운드에서
 // 계속되고, 클릭하면(새 사용자 제스처) 다시 잠그고 대기를 이어간다.
 export function showMatchmakingWaiting(onResume) {
-  matchmakingTitleEl.textContent = "대전 상대를 찾는 중입니다";
-  matchmakingSubEl.textContent = "클릭하면 계속 대기합니다.";
+  matchmakingTitleEl.textContent = t("matchmakingSearching");
+  matchmakingSubEl.textContent = t("matchmakingClickToWait");
   matchEnterButtonEl.hidden = true;
   matchmakingScreenEl.hidden = false;
   matchmakingScreenEl.classList.add("clickToEnter");
@@ -949,8 +1128,8 @@ export function showMatchmakingWaiting(onResume) {
 // 잠금이 풀린 상태에서 매칭이 성공한 경우에만 뜬다. requestPointerLock()은 사용자 제스처
 // 직후에만 허용되므로, 그럴 때만 클릭을 한 번 거쳐 다시 잠근 뒤 입장한다.
 export function showMatchmakingFound(opponentName, onEnter) {
-  matchmakingTitleEl.textContent = "상대를 찾았습니다!";
-  matchmakingSubEl.textContent = `${opponentName}님과 매칭됐습니다 — 아무 곳이나 클릭하면 바로 입장합니다.`;
+  matchmakingTitleEl.textContent = t("matchmakingFound");
+  matchmakingSubEl.textContent = t("matchmakingFoundSub", opponentName);
   matchEnterButtonEl.hidden = false;
   matchmakingScreenEl.hidden = false;
   matchmakingScreenEl.classList.add("clickToEnter");
@@ -988,7 +1167,7 @@ export function onChargeCloseClick(callback) {
 export function setChargePackagePrices(gemPriceKrw) {
   for (const btn of chargePackageButtons) {
     const gems = Number(btn.dataset.gems);
-    btn.textContent = `${gems}개 · ${(gems * gemPriceKrw).toLocaleString("ko-KR")}원`;
+    btn.textContent = t("chargePackageBtn", gems, (gems * gemPriceKrw).toLocaleString("ko-KR"));
   }
 }
 
@@ -1035,10 +1214,52 @@ export function showChargeWidgetArea() {
   chargeWidgetAreaEl.hidden = false;
 }
 
+// ── 얼리액세스 결제(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) ──────────
+// 보석 충전과 달리 고를 패키지가 없다 — 무기 하나, 가격 하나뿐이라 상점에서 누른 그
+// 자리에서 바로 결제 위젯으로 넘어간다.
+
+export function showEarlyAccessScreen(weaponName) {
+  earlyAccessScreenEl.hidden = false;
+  earlyAccessTitleEl.textContent = t("earlyAccessDefaultTitle", weaponName);
+  earlyAccessWidgetAreaEl.hidden = true;
+  setEarlyAccessStatus("");
+}
+
+export function hideEarlyAccessScreen() {
+  earlyAccessScreenEl.hidden = true;
+}
+
+export function showEarlyAccessWidgetArea() {
+  earlyAccessWidgetAreaEl.hidden = false;
+}
+
+export function setEarlyAccessStatus(text) {
+  earlyAccessStatusEl.textContent = text ?? "";
+}
+
+export function setEarlyAccessBusy(busy) {
+  earlyAccessPayButtonEl.disabled = busy;
+}
+
+export function onEarlyAccessPayClick(callback) {
+  earlyAccessPayButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onEarlyAccessClose(callback) {
+  earlyAccessCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
 // 메뉴 화면과 HUD 우측 하단, 그리고 탭 제목에 현재 버전을 찍습니다.
 // 버그 제보를 받을 때 "어느 버전에서 났는지"를 바로 알 수 있게 하기 위한 표시입니다.
 export function renderVersion() {
   el("menuVersion").textContent = VERSION_LABEL;
   el("versionBadgeText").textContent = VERSION_LABEL;
-  document.title = `DUELS — 프로토타입 ${VERSION_LABEL}`;
+  document.title = t("documentTitle", VERSION_LABEL);
 }
+window.addEventListener("duels:languagechange", renderVersion);

@@ -6,6 +6,8 @@
 // 브라우저 WebSocket API는 커스텀 헤더(Authorization)를 못 붙이므로, 세션 토큰은 쿼리
 // 스트링으로 전달한다.
 
+import { t } from "./language.js";
+
 const STATE_HZ = 15;
 
 export function createMultiplayer() {
@@ -35,8 +37,8 @@ export function createMultiplayer() {
 
       socket.addEventListener("open", () => resolve(), { once: true });
       socket.addEventListener("error", () => {
-        handlers.error?.("대전 서버에 연결할 수 없습니다.");
-        reject(new Error("웹소켓 연결 실패"));
+        handlers.error?.(t("matchServerUnreachable"));
+        reject(new Error("웹소켓 연결 실패")); // 화면엔 안 뜨는 내부 진단용 메시지라 번역 대상이 아니다
       }, { once: true });
       socket.addEventListener("close", () => {
         if (ws === socket) ws = null;

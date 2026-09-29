@@ -17,7 +17,15 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 
+from weapon_prices import WEAPON_GEM_PRICES
+
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
+
+# 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기) 가격 배율(사용자 확정): 그
+# 무기의 보석 가격 × 50원. 예) 300보석 무기 → 15,000원. 보석을 사서 쓰는 정가(보석 ×
+# GEM_PRICE_KRW)보다 훨씬 싸다 — 이건 보석을 사는 게 아니라 "기다림을 건너뛰는" 값이라
+# 별도로 정한 값이다.
+EARLY_ACCESS_GEM_MULTIPLIER = 50
 
 _db_path = None
 _client_key = None
@@ -82,8 +90,8 @@ def create_order(username, gems):
     conn = _get_db()
     try:
         conn.execute(
-            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at) "
-            "VALUES (?, ?, ?, ?, 'pending', NULL, ?)",
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
+            "VALUES (?, ?, ?, ?, 'pending', NULL, ?, 'gems', NULL)",
             (order_id, username, gems, amount, _now_iso()),
         )
         conn.commit()
@@ -91,6 +99,30 @@ def create_order(username, gems):
         conn.close()
 
     return {"orderId": order_id, "amount": amount, "gems": gems}, None
+
+
+def create_early_access_order(username, weapon_id):
+    """weaponId만 받아 가격(보석 가격 × 50원)은 서버가 직접 계산해 pending 주문을 만든다
+    — 클라이언트가 가격을 대신 불러주게 하면 더 싼 무기인 척 속일 수 있어서다."""
+    gem_price = WEAPON_GEM_PRICES.get(weapon_id)
+    if gem_price is None:
+        return None, "얼리액세스로 살 수 없는 무기입니다."
+
+    order_id = _new_order_id()
+    amount = gem_price * EARLY_ACCESS_GEM_MULTIPLIER
+
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
+            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'earlyaccess', ?)",
+            (order_id, username, amount, _now_iso(), weapon_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"orderId": order_id, "amount": amount, "weaponId": weapon_id}, None
 
 
 def _call_toss_confirm(payment_key, order_id, amount):
@@ -150,7 +182,12 @@ def confirm_order(username, order_id, payment_key, amount):
 
         row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
         profile = json.loads(row["data"])
-        profile["gems"] = profile.get("gems", 0) + int(order["gems"])
+        if order["kind"] == "earlyaccess":
+            unlocked = profile.setdefault("unlockedWeapons", [])
+            if order["weapon_id"] not in unlocked:
+                unlocked.append(order["weapon_id"])
+        else:
+            profile["gems"] = profile.get("gems", 0) + int(order["gems"])
         conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
 
         conn.commit()

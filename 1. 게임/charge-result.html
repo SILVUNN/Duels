@@ -9,16 +9,19 @@
 <body>
   <div id="matchmakingScreen">
     <div id="matchmakingPanel">
-      <h2 id="chargeResultTitle">결제 확인 중…</h2>
-      <p id="chargeResultSub">잠시만 기다려 주세요.</p>
-      <a id="chargeBackLink" class="matchmakingBtn" href="./index.html" hidden>게임으로 돌아가기</a>
+      <h2 id="chargeResultTitle" data-i18n="chargeResultChecking">결제 확인 중…</h2>
+      <p id="chargeResultSub" data-i18n="chargeResultWait">잠시만 기다려 주세요.</p>
+      <a id="chargeBackLink" class="matchmakingBtn" href="./index.html" data-i18n="chargeResultBackLink" hidden>게임으로 돌아가기</a>
     </div>
   </div>
 
   <script type="module">
     // 토스페이먼츠가 결제 후 이 페이지로 리다이렉트한다(successUrl/failUrl). main.js의 SPA
     // 흐름 밖이라 별도 정적 페이지로 뒀다 — 여기서 승인(confirm) API를 부르고 결과만 보여준다.
+    // language.js를 그대로 가져다 써서 사전을 따로 두지 않는다 — applyLanguage()가 이
+    // 페이지엔 없는 [data-i18n] 요소를 찾다가 그냥 아무것도 못 찾을 뿐이라 안전하다.
     import { confirmCharge } from "./src/api.js";
+    import { t, translateWeaponName } from "./src/language.js";
 
     const SESSION_KEY = "duels.session.token";
     const titleEl = document.getElementById("chargeResultTitle");
@@ -36,26 +39,33 @@
       const flow = params.get("flow");
 
       if (flow !== "success") {
-        finish("결제가 취소됐습니다", params.get("message") || "결제창을 닫았거나 취소했습니다.");
+        finish(t("chargeResultCancelled"), params.get("message") || t("chargeResultCancelledSub"));
         return;
       }
 
       const orderId = params.get("orderId");
       const paymentKey = params.get("paymentKey");
       const amount = Number(params.get("amount"));
+      const kind = params.get("kind"); // "earlyaccess"면 보석이 아니라 무기 하나를 바로 준다
+      const weaponId = params.get("weaponId");
       let token = null;
       try { token = localStorage.getItem(SESSION_KEY); } catch { /* 프라이빗 모드 등 */ }
 
       if (!token || !orderId || !paymentKey || !Number.isFinite(amount)) {
-        finish("결제 확인에 실패했습니다", "로그인 세션이나 결제 정보를 찾을 수 없습니다.");
+        finish(t("chargeResultFailed"), t("chargeResultMissingInfo"));
         return;
       }
 
       try {
         const { profile } = await confirmCharge(token, { orderId, paymentKey, amount });
-        finish("충전 완료!", `현재 보석: 💎 ${profile.gems}`);
+        if (kind === "earlyaccess") {
+          const name = weaponId ? translateWeaponName(weaponId) : "";
+          finish(t("chargeResultEarlyAccessDone"), t("chargeResultEarlyAccessSub", name));
+        } else {
+          finish(t("chargeResultDone"), t("chargeResultGems", profile.gems));
+        }
       } catch (err) {
-        finish("결제 승인에 실패했습니다", err.message);
+        finish(t("chargeResultApprovalFailed"), err.message);
       }
     }
 

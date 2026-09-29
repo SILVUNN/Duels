@@ -5,6 +5,7 @@
 // getActionForCode()로 "지금 이 코드가 무슨 기능인지"를 물어보는 방식으로 바꿨다.
 
 import { DEFAULT_KEYBINDS, KEYBIND_ACTIONS } from "./config.js";
+import { t } from "./language.js";
 
 const STORAGE_KEY = "duels.keybinds";
 
@@ -72,15 +73,17 @@ export function getActionForCode(code) {
 // 담은 문자열을 반환한다 — 호출부(ui.js)가 그대로 사용자에게 보여준다.
 export function setBinding(action, rawCode) {
   const code = normalizeCode(rawCode);
-  if (!(action in DEFAULT_KEYBINDS)) return "알 수 없는 기능입니다.";
-  if (RESERVED_CODES.has(code)) return "다른 기능이 이미 쓰고 있는 고정 키입니다.";
+  if (!(action in DEFAULT_KEYBINDS)) return t("keybindUnknownAction");
+  if (RESERVED_CODES.has(code)) return t("keybindReserved");
   if (code.startsWith("Mouse") && !actionMouseAllowed.get(action)) {
-    return "이 기능은 마우스 버튼으로 설정할 수 없습니다.";
+    return t("keybindMouseNotAllowed");
   }
   const conflictAction = Object.entries(bindings).find(([a, c]) => a !== action && c === code)?.[0];
   if (conflictAction) {
-    const label = KEYBIND_ACTIONS.find((a) => a.id === conflictAction)?.label ?? conflictAction;
-    return `이미 "${label}"에 쓰고 있는 키입니다.`;
+    const label = t("keybindActions")[conflictAction]?.label
+      ?? KEYBIND_ACTIONS.find((a) => a.id === conflictAction)?.label
+      ?? conflictAction;
+    return t("keybindConflict", label);
   }
   bindings[action] = code;
   reverseCache = null;
@@ -96,16 +99,16 @@ export function resetKeybinds() {
 
 // 코드를 사람이 읽을 수 있는 짧은 표기로 바꾼다 — 설정 화면 버튼과 시작 메뉴 조작 안내에 쓴다.
 export function codeLabel(code) {
-  if (!code) return "미설정";
-  if (code === "Mouse0") return "좌클릭";
-  if (code === "Mouse1") return "휠클릭";
-  if (code === "Mouse2") return "우클릭";
-  if (code.startsWith("Mouse")) return `마우스${code.slice(5)}`;
+  if (!code) return t("keybindUnset");
+  if (code === "Mouse0") return t("keybindMouseLeft");
+  if (code === "Mouse1") return t("keybindMouseMiddle");
+  if (code === "Mouse2") return t("keybindMouseRight");
+  if (code.startsWith("Mouse")) return t("keybindMouseN", code.slice(5));
   if (code.startsWith("Key")) return code.slice(3);
   if (code.startsWith("Digit")) return code.slice(5);
-  if (code === "ShiftLeft" || code === "ShiftRight") return "Shift";
-  if (code === "ControlLeft" || code === "ControlRight") return "Ctrl";
-  if (code === "AltLeft" || code === "AltRight") return "Alt";
+  if (code === "ShiftLeft" || code === "ShiftRight") return t("keybindShift");
+  if (code === "ControlLeft" || code === "ControlRight") return t("keybindCtrl");
+  if (code === "AltLeft" || code === "AltRight") return t("keybindAlt");
   if (code.startsWith("Arrow")) return { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" }[code] ?? code;
   return code;
 }

@@ -1,10 +1,12 @@
 // 서버가 새 버전 파일을 곧바로 공개하지 않고, PATCH(3번째 자리)만 바뀌면 15분, MINOR
 // 이상(2번째 자리)이면 1시간 뒤에야 일반 사용자에게 보여준다(사용자 확정) — 새로고침해도
-// 그 시간 동안은 예전 버전 그대로다(3. 서버/server.py의 serve_holdback_file_if_needed가
-// release_state.json의 previousCommit 시점 파일을 git show로 그대로 돌려준다). 관리자
-// 계정(wkjwjn)은 로그인 쿠키로 이 대기를 건너뛰고 항상 최신을 받는다 — 서버가 판단하므로
-// 이 파일은 신경 쓸 게 없다(main.js의 로그인 직후 강제 새로고침만 예외 — 처음 로그인하는
-// 순간엔 이미 로드된 페이지가 지연 적용 중이던 예전 파일일 수 있어서다).
+// 그 시간 동안은 예전 버전 그대로다. 여러 번 연달아 릴리스하면 단계가 차례로 쌓여
+// (v0.43.0 → 1시간 뒤 v0.44.0 → 그로부터 15분 뒤 v0.44.1 처럼) 순서대로 공개된다
+// (3. 서버/server.py의 serve_holdback_file_if_needed + release_state.json의
+// {baseline, stages} 단계 큐 참고). 관리자 계정(wkjwjn)은 로그인 쿠키로 이 대기를
+// 건너뛰고 항상 최신을 받는다 — 서버가 판단하므로 이 파일은 신경 쓸 게 없다(main.js의
+// 로그인 직후 강제 새로고침만 예외 — 처음 로그인하는 순간엔 이미 로드된 페이지가 지연
+// 적용 중이던 예전 파일일 수 있어서다).
 //
 // 이 파일이 하는 일은 두 가지뿐이다.
 // 1) /api/release-state를 폴링해 "다음 업데이트까지" 카운트다운을 보여준다.
@@ -28,14 +30,14 @@ function formatRemaining(ms) {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-let releaseState = null; // 서버가 마지막으로 알려준 { releasedAt, delayMs } — 없으면 null
+let nextVisibleAt = null; // 서버가 알려준, 아직 안 지난 다음 단계의 공개 시각(ms) — 없으면 null
 
 function renderCountdown() {
-  if (!releaseState) {
+  if (nextVisibleAt == null) {
     for (const el of countdownEls) el.hidden = true;
     return;
   }
-  const remaining = releaseState.releasedAt + releaseState.delayMs - Date.now();
+  const remaining = nextVisibleAt - Date.now();
   const text = `· 다음 업데이트까지: ${formatRemaining(remaining)}`;
   for (const el of countdownEls) {
     el.hidden = false;
@@ -48,7 +50,7 @@ async function pollReleaseState() {
     const res = await fetch("/api/release-state", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
-    releaseState = data.releasedAt == null ? null : data;
+    nextVisibleAt = data.nextVisibleAt;
   } catch {
     // 네트워크 문제 등 — 다음 주기에 다시 시도한다
   }

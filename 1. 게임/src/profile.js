@@ -288,7 +288,8 @@ export function createProfile(token, username, serverProfile) {
     const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
     state.rankPoints = Math.max(floor, state.rankPoints + delta);
     save();
-    return { delta, rankPoints: state.rankPoints, label: getRankInfo(state.rankPoints).label };
+    const info = getRankInfo(state.rankPoints);
+    return { delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division };
   }
 
   // 퀘스트 목록 + 진행도 + 수령 가능 여부를 화면에 그대로 그릴 수 있는 형태로 돌려준다.

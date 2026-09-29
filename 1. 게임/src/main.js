@@ -10,8 +10,8 @@ import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createProfile } from "./profile.js";
 import { startVersionCheck } from "./versionCheck.js";
-import { signup, login, logout, fetchProfile, fetchOnlineCount } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+import { signup, login, logout, fetchProfile, fetchOnlineCount, fetchPolls, createPoll, votePoll, closePoll } from "./api.js";
+import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
@@ -23,14 +23,19 @@ import {
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
   setChargePackagePrices, setHudMode,
+  onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
+  showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRankButtonClick, onRankClose, showRank, hideRank,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
+  onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
+  onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
 } from "./ui.js";
 import { getActionForCode } from "./keybinds.js";
+import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
 
 // WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
 // 일찍 멈추더라도 오프닝 화면이 영원히 덮여 있지 않도록, 다른 초기화보다 먼저 시작해 둔다.
@@ -52,10 +57,10 @@ if (!webglAvailable()) {
   document.getElementById("blocker").innerHTML = `
     <div id="menu">
       <h1>DUELS</h1>
-      <p class="sub">이 브라우저에서는 WebGL(3D 그래픽)을 쓸 수 없어 게임을 시작할 수 없습니다.</p>
-      <p class="cta">브라우저의 하드웨어 가속 설정을 켜거나, 최신 Chrome/Edge/Firefox로 다시 열어 보세요.</p>
+      <p class="sub">${t("webglUnavailable")}</p>
+      <p class="cta">${t("webglUnavailableCta")}</p>
     </div>`;
-  throw new Error("WebGL을 사용할 수 없어 게임을 시작할 수 없습니다.");
+  throw new Error("WebGL을 사용할 수 없어 게임을 시작할 수 없습니다."); // 콘솔에만 남는 진단용 메시지
 }
 
 const scene = new THREE.Scene();
@@ -211,7 +216,7 @@ async function tryResumeSession() {
 onAuthSubmit({
   onLogin: async (username, password) => {
     if (!username || !password) {
-      setAuthError("아이디와 비밀번호를 입력해 주세요.");
+      setAuthError(t("authFillRequired"));
       return;
     }
     setAuthError(null);
@@ -227,7 +232,7 @@ onAuthSubmit({
   },
   onSignup: async (username, password) => {
     if (!username || !password) {
-      setAuthError("아이디와 비밀번호를 입력해 주세요.");
+      setAuthError(t("authFillRequired"));
       return;
     }
     setAuthError(null);
@@ -305,13 +310,19 @@ onShopButtonClick(() => {
 });
 onShopClose(hideShop);
 onShopBuyClick((weaponId) => {
+  // 아직 출시 전인 무기는 보석으로 살 수 없다 — 대신 돈을 내고 바로 받는 얼리액세스로
+  // 보낸다(사용자 확정, 아래 "얼리액세스" 절).
+  if (!profile.isReleased(weaponId)) {
+    openEarlyAccessScreen(weaponId);
+    return;
+  }
   if (!profile.purchaseWeapon(weaponId)) {
-    setShopStatus("보석이 부족합니다");
+    setShopStatus(t("shopNotEnoughGems"));
     return;
   }
   syncProfileUI(profile);
   syncShopUI(profile);
-  setShopStatus(`${WEAPONS[weaponId].name} 구매 완료`);
+  setShopStatus(t("shopPurchaseComplete", translateWeaponName(weaponId)));
 });
 
 // ── 스킨 상점 (무기 상점과 분리된 별도 화면 — 사용자 확정, 0. 설계/7. 경제 시스템.md
@@ -326,13 +337,18 @@ onSkinBuyClick((skinId) => {
   const alreadyOwned = profile.isSkinOwned(skinId);
   const ok = alreadyOwned ? profile.toggleSkin(skinId) : profile.purchaseSkin(skinId);
   if (!ok) {
-    setSkinShopStatus("보석이 부족합니다");
+    setSkinShopStatus(t("shopNotEnoughGems"));
     return;
   }
   syncProfileUI(profile);
   syncSkinShopUI(profile);
   const nowEquipped = profile.equippedSkinFor(def.weaponId) === skinId;
-  setSkinShopStatus(alreadyOwned ? `${def.name} ${nowEquipped ? "장착" : "해제"}` : `${def.name} 구매 완료`);
+  const skinName = translateSkinName(skinId);
+  setSkinShopStatus(
+    alreadyOwned
+      ? nowEquipped ? t("skinEquippedStatus", skinName) : t("skinUnequippedStatus", skinName)
+      : t("skinPurchaseComplete", skinName),
+  );
   // 지금 들고 있는 무기가 이 스킨의 대상이면 1인칭 모델도 바로 갱신한다 — 상점은 매치
   // 중이 아니라 화면엔 안 보이지만, 다음 매치에서 곧장 반영되도록 상태를 맞춰 둔다.
   if (player.activeWeapon.def.id === def.weaponId) {
@@ -360,16 +376,72 @@ onRankClose(() => {
   hideRank();
 });
 
+// ── 투표(설문, 사용자 확정) ──────────────────────────────────────────
+// wkjwjn 계정만 만들고 닫을 수 있다 — 서버(3. 서버/polls.py)가 실제 권한을 검사하고,
+// 여기서는 profile.isAdmin으로 만들기 폼·마감 버튼을 보여줄지만 결정한다(화면 편의일
+// 뿐 강제력은 없다). 한 계정 한 표·부계정 악용 방지(기기 쿠키+IP 상한)도 서버가 판단해
+// 에러 메시지로 알려주면 그대로 보여준다.
+async function loadPolls() {
+  try {
+    const { polls } = await fetchPolls(sessionToken);
+    renderPollList(polls, profile.isAdmin);
+  } catch (err) {
+    setPollStatus(err.message);
+  }
+}
+
+onPollButtonClick(() => {
+  clearPollCreateForm();
+  showPoll(profile.isAdmin);
+  loadPolls();
+});
+onPollClose(hidePoll);
+
+onPollCreateSubmit(async (question, options) => {
+  if (!question || options.length < 2) {
+    setPollStatus(t("pollNeedTwoOptions"));
+    return;
+  }
+  try {
+    await createPoll(sessionToken, question, options);
+    clearPollCreateForm();
+    setPollStatus(t("pollCreateComplete"));
+    loadPolls();
+  } catch (err) {
+    setPollStatus(err.message);
+  }
+});
+
+onPollVoteClick(async (pollId, optionIndex) => {
+  try {
+    await votePoll(sessionToken, pollId, optionIndex);
+    setPollStatus(t("pollVoteComplete"));
+    loadPolls();
+  } catch (err) {
+    setPollStatus(err.message);
+  }
+});
+
+onPollAdminClose(async (pollId) => {
+  try {
+    await closePoll(sessionToken, pollId);
+    setPollStatus(t("pollCloseComplete"));
+    loadPolls();
+  } catch (err) {
+    setPollStatus(err.message);
+  }
+});
+
 onQuestClaim((questId) => {
   if (profile.claimQuest(questId)) {
-    showBanner("퀘스트 보상 획득!", 1200);
+    showBanner(t("questRewardBanner"), 1200);
     syncProfileUI(profile);
   }
 });
 
 onWeaponQuestClaim((weaponId) => {
   if (profile.claimWeaponQuest(weaponId)) {
-    showBanner("무기 퀘스트 보상 획득!", 1200);
+    showBanner(t("weaponQuestRewardBanner"), 1200);
     syncProfileUI(profile);
   }
 });
@@ -384,7 +456,7 @@ let currentChargeOrder = null;
 onChargeButtonClick(async () => {
   if (!sessionToken) return;
   showChargeScreen();
-  setChargeStatus("불러오는 중…");
+  setChargeStatus(t("loading"));
   try {
     chargeConfig = await getChargeConfig();
   } catch (err) {
@@ -392,7 +464,7 @@ onChargeButtonClick(async () => {
     return;
   }
   if (!chargeConfig.enabled) {
-    setChargeStatus("아직 결제 기능이 준비되지 않았습니다. 나중에 다시 시도해 주세요.");
+    setChargeStatus(t("chargeUnavailable"));
     return;
   }
   setChargeStatus("");
@@ -407,7 +479,7 @@ onChargeCloseClick(() => {
 onChargePackageSelect(async (gems) => {
   if (!chargeConfig?.enabled) return;
   setChargeBusy(true);
-  setChargeStatus("주문을 만드는 중…");
+  setChargeStatus(t("creatingOrder"));
   try {
     const order = await createChargeOrder(sessionToken, gems);
     const widgets = await mountChargeWidget({
@@ -419,7 +491,7 @@ onChargePackageSelect(async (gems) => {
     });
     currentChargeOrder = { ...order, widgets };
     showChargeWidgetArea();
-    setChargeStatus(`${order.gems}개 · ${order.amount.toLocaleString("ko-KR")}원`);
+    setChargeStatus(t("chargePackageBtn", order.gems, order.amount.toLocaleString("ko-KR")));
   } catch (err) {
     setChargeStatus(err.message);
   } finally {
@@ -440,6 +512,67 @@ onChargePayClick(async () => {
   } catch (err) {
     setChargeStatus(err.message);
     setChargeBusy(false);
+  }
+});
+
+// ── 얼리액세스 결제(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) ──────────
+// 가격은 서버가 정한다(3. 서버/payments.py) — 보석 충전과 같은 원칙으로, 클라이언트는
+// weaponId만 말하고 금액(보석 가격 × 50원)은 서버가 계산한다.
+let currentEarlyAccessOrder = null;
+
+async function openEarlyAccessScreen(weaponId) {
+  const weaponName = translateWeaponName(weaponId);
+  showEarlyAccessScreen(weaponName);
+  setEarlyAccessStatus(t("loading"));
+  try {
+    chargeConfig = chargeConfig ?? await getChargeConfig();
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+    return;
+  }
+  if (!chargeConfig.enabled) {
+    setEarlyAccessStatus(t("chargeUnavailable"));
+    return;
+  }
+  setEarlyAccessBusy(true);
+  try {
+    const order = await createEarlyAccessPaymentOrder(sessionToken, weaponId);
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#earlyAccessMethods",
+      agreementSelector: "#earlyAccessAgreement",
+    });
+    currentEarlyAccessOrder = { ...order, widgets };
+    showEarlyAccessWidgetArea();
+    setEarlyAccessStatus(t("earlyAccessStatus", weaponName, order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+  } finally {
+    setEarlyAccessBusy(false);
+  }
+}
+
+onEarlyAccessClose(() => {
+  hideEarlyAccessScreen();
+  currentEarlyAccessOrder = null;
+});
+
+onEarlyAccessPayClick(async () => {
+  if (!currentEarlyAccessOrder) return;
+  setEarlyAccessBusy(true);
+  try {
+    await requestChargePayment(currentEarlyAccessOrder.widgets, {
+      orderId: currentEarlyAccessOrder.orderId,
+      orderName: t("earlyAccessOrderName", translateWeaponName(currentEarlyAccessOrder.weaponId)),
+      username: currentUsername,
+      extraParams: { kind: "earlyaccess", weaponId: currentEarlyAccessOrder.weaponId },
+    });
+    // 성공하면 브라우저가 토스 결제창으로 이동한다 — 보통 여기 이후 코드는 실행되지 않는다.
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+    setEarlyAccessBusy(false);
   }
 });
 
@@ -724,7 +857,7 @@ const roundManager = new RoundManager({
     syncWeaponSelectPanel(player.loadoutIndex, profile);
   },
   onRoundEnd: (winner, playerScore, botScore) => {
-    const text = winner === "player" ? "라운드 승리" : winner === "bot" ? "라운드 패배" : "무승부";
+    const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
     showBanner(`${text}  (${playerScore} : ${botScore})`);
   },
   onMatchEnd: (winner, playerScore, botScore) => {
@@ -811,7 +944,7 @@ function beginPvpRound(opponentName, opponentRankPoints) {
   roundManager.setOpponent(opponent);
   setHudMode("match");
   roundManager.resetMatch();
-  showBanner(`상대: ${opponentName}`, 1500); // 이제 "찾았습니다" 화면 없이 곧장 시작하니 이름은 배너로 알려준다
+  showBanner(t("opponentBanner", opponentName), 1500); // 이제 "찾았습니다" 화면 없이 곧장 시작하니 이름은 배너로 알려준다
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
@@ -840,7 +973,7 @@ multiplayer.onOpponentLeft(() => {
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const progress = profile.addMatchResult(true); // 상대가 나갔으니 승리 처리
   const rankResult = profile.applyRankResult(true, currentOpponentRankPoints);
-  showBanner("상대가 나갔습니다", 1500);
+  showBanner(t("opponentLeft"), 1500);
   showEndScreen("player", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
   player.controls.unlock();
   endPvpMatch();
@@ -877,7 +1010,7 @@ onPvpFindClick(() => {
   multiplayer.connect(sessionToken)
     .then(() => multiplayer.joinQueue())
     .catch(() => {
-      showBanner("매칭 서버에 연결할 수 없습니다", 1800);
+      showBanner(t("matchmakingUnavailable"), 1800);
       leavePvpWaitingRoom();
       player.controls.unlock();
     });
@@ -885,36 +1018,41 @@ onPvpFindClick(() => {
 
 // 맵/봇 난이도는 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N 키로 바꾼다 — 대전 도중 바뀌면
 // 위치·시야 판정이 애매해지므로, 바꾸는 즉시 매치를 새로 시작한다.
-const MAP_CYCLE = [
-  { id: "basic", label: "기본 맵" },
-  { id: "sniper", label: "저격 맵" },
-];
-const DIFFICULTY_CYCLE = [
-  { id: "easy", label: "쉬움" },
-  { id: "normal", label: "보통" },
-  { id: "hard", label: "어려움" },
-];
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }];
+const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 let mapIndex = 0;
 let difficultyIndex = 1;
 
-setMapLabel(MAP_CYCLE[mapIndex].label);
-setDifficultyLabel(DIFFICULTY_CYCLE[difficultyIndex].label);
+// 라벨은 language.js의 mapLabels/difficultyLabels 사전에서 지금 언어로 찾는다 — 언어를
+// 바꿔도 지금 고른 맵/난이도가 바뀐 채로 다시 그려야 하므로 함수로 뽑아 두고, 언어 변경
+// 이벤트에서도 다시 부른다(아래 "duels:languagechange").
+function refreshCycleLabels() {
+  setMapLabel(t("mapLabels")[MAP_CYCLE[mapIndex].id]);
+  setDifficultyLabel(t("difficultyLabels")[DIFFICULTY_CYCLE[difficultyIndex].id]);
+}
+refreshCycleLabels();
 
 document.addEventListener("keydown", (e) => {
   if (player.controls.isLocked) return;
   if (e.code === "KeyM") {
     mapIndex = (mapIndex + 1) % MAP_CYCLE.length;
-    const m = MAP_CYCLE[mapIndex];
-    rebuildMap(m.id);
-    setMapLabel(m.label);
+    rebuildMap(MAP_CYCLE[mapIndex].id);
+    refreshCycleLabels();
     roundManager.resetMatch();
   }
   if (e.code === "KeyN") {
     difficultyIndex = (difficultyIndex + 1) % DIFFICULTY_CYCLE.length;
-    const d = DIFFICULTY_CYCLE[difficultyIndex];
-    practiceBot.setDifficulty(d.id); // 난이도는 봇 AI 개념이라 연습 모드 봇에만 적용한다
-    setDifficultyLabel(d.label);
+    practiceBot.setDifficulty(DIFFICULTY_CYCLE[difficultyIndex].id); // 난이도는 봇 AI 개념이라 연습 모드 봇에만 적용한다
+    refreshCycleLabels();
   }
+});
+
+// 시작 메뉴에 계속 떠 있는(=설정을 열어도 뒤에 남아 있는) 것들 중 [data-i18n]만으로는
+// 못 바꾸는 부분들 — profile이 있어야 하는 퀘스트/랭크 표시, 맵·난이도 라벨을 다시 그린다.
+// 조작 안내(hintLine 등)와 슬롯 라벨은 ui.js가 같은 이벤트로 스스로 처리한다.
+window.addEventListener("duels:languagechange", () => {
+  refreshCycleLabels();
+  if (profile) syncProfileUI(profile);
 });
 
 const raycaster = new THREE.Raycaster();

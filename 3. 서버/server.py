@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 import match
 import payments
+import polls
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -39,6 +40,10 @@ KST = ZoneInfo("Asia/Seoul")
 PBKDF2_ITERATIONS = 200_000
 MAX_BODY_BYTES = 20_000
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
+# /api/polls/<id>/vote, /api/polls/<id>/close처럼 id가 경로 중간에 오는 요청을 매치한다 —
+# 나머지 라우팅은 전부 고정 문자열 비교라 이 두 개만 예외적으로 정규식을 쓴다.
+POLL_VOTE_RE = re.compile(r"^/api/polls/([^/]+)/vote$")
+POLL_CLOSE_RE = re.compile(r"^/api/polls/([^/]+)/close$")
 
 # 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정된 시작 보석 수치.
 # 신규 계정 생성 시 이 서버가 지급하는 값(클라이언트 config.js에는 없다).
@@ -48,14 +53,19 @@ STARTING_GEMS = 0  # 사용자 확정 — 원래 50이었다가 지급하지 않
 # 로그인하면 새 버전 지연 적용(아래 "새 버전 지연 적용" 절)을 건너뛴다(사용자 확정).
 ADMIN_USERNAME = "wkjwjn"
 ADMIN_COOKIE = "duels_admin"
+# 로그인 여부와 무관하게 이 브라우저에 계속 남는 기기 식별자 — 투표 기능의 부계정 악용
+# 방지에 쓴다(사용자 확정, polls.py 참고). 계정 쿠키가 아니라서 로그아웃해도 안 지운다.
+DEVICE_COOKIE = "duels_device"
 
 
 # ── 새 버전 지연 적용 (설계 결정) ───────────────────────────────────────
-# release.sh가 버전을 올릴 때마다 RELEASE_STATE_PATH에 {version, releasedAt(epoch ms),
-# delayMs, previousCommit(그 시점의 git HEAD)}를 남긴다. 이 서버는 releasedAt+delayMs가
-# 지나기 전까지, 관리자 계정이 아닌 요청에는 현재 디스크 파일이 아니라 previousCommit
-# 시점의 파일을 git show로 그대로 돌려준다 — 그래야 "새로고침해도 옛 버전"이 보장된다
-# (사용자 확정 — 브라우저 탭 폴링만으로는 새로 접속한 사람에게 새 버전이 바로 보였다).
+# release.sh가 버전을 올릴 때마다 RELEASE_STATE_PATH에 순서대로 공개되는 "단계 큐"를
+# 남긴다: {baseline: <커밋>, stages: [{commit, visibleAt(epoch ms)}, ...]} — stages는
+# visibleAt 오름차순이다. commit이 null인 단계는 "그 시점의 디스크 파일 그대로"를 뜻한다
+# (아직 커밋 전인 가장 최근 릴리스). 관리자가 아닌 요청에는 지금 시각 기준으로 아직 안 지난
+# 단계는 무시하고, 이미 지난 단계 중 가장 나중 것의 커밋(또는 baseline)을 git show로 그대로
+# 돌려준다 — 그래야 "1시간 뒤엔 v0.44.0, 그로부터 15분 뒤엔 v0.44.1"처럼 순서대로,
+# 새로고침해도 건너뛰지 않고 단계별로 공개된다(사용자 확정).
 def read_release_state():
     try:
         return json.loads(RELEASE_STATE_PATH.read_text(encoding="utf-8"))
@@ -63,12 +73,20 @@ def read_release_state():
         return None
 
 
-def holdback_active(state):
-    if not state:
-        return False
-    released_at = state.get("releasedAt", 0)
-    delay_ms = state.get("delayMs", 0)
-    return (time.time() * 1000) < (released_at + delay_ms)
+# 지금 시각 기준으로 서빙해야 할 커밋을 고른다. None을 돌려주면 baseline조차 없다는
+# 뜻이라(지연 자체가 걸려 있지 않음) 디스크 파일을 그대로 쓰면 된다. 문자열 "" 은 "이 단계는
+# 디스크 그대로"를 뜻하는 내부 표시로 쓴다(아래 serve_holdback_file_if_needed 참고).
+def commit_to_serve(state):
+    if not state or not state.get("baseline"):
+        return None
+    now = time.time() * 1000
+    applicable = state["baseline"]
+    for stage in state.get("stages", []):
+        if now >= stage.get("visibleAt", 0):
+            applicable = stage.get("commit") or ""  # null(디스크 그대로)은 ""로 표시
+        else:
+            break  # stages는 오름차순이므로 여기서부터는 전부 아직 안 지났다
+    return applicable
 
 
 def today_kst():
@@ -239,10 +257,39 @@ def init_db():
               amount INTEGER NOT NULL,
               status TEXT NOT NULL,
               payment_key TEXT,
-              created_at TEXT NOT NULL
+              created_at TEXT NOT NULL,
+              kind TEXT NOT NULL DEFAULT 'gems',
+              weapon_id TEXT
+            );
+            CREATE TABLE IF NOT EXISTS polls (
+              poll_id TEXT PRIMARY KEY,
+              question TEXT NOT NULL,
+              options TEXT NOT NULL,
+              created_by TEXT NOT NULL,
+              created_at TEXT NOT NULL,
+              closed INTEGER NOT NULL DEFAULT 0,
+              closed_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS poll_votes (
+              poll_id TEXT NOT NULL,
+              username TEXT NOT NULL,
+              option_index INTEGER NOT NULL,
+              device_id TEXT,
+              ip TEXT,
+              created_at TEXT NOT NULL,
+              PRIMARY KEY (poll_id, username)
             );
             """
         )
+        conn.commit()
+        # 이미 만들어져 있던(얼리액세스 이전) orders 테이블에는 위 컬럼이 없을 수 있다 —
+        # CREATE TABLE IF NOT EXISTS는 기존 테이블에 컬럼을 더해 주지 않으므로 직접 검사해
+        # 없을 때만 추가한다.
+        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(orders)")}
+        if "kind" not in existing_cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'gems'")
+        if "weapon_id" not in existing_cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN weapon_id TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -261,12 +308,15 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     # ── 공통 유틸 ──────────────────────────────────────────
+    # extra_headers는 [(key, value), ...] 목록이다 — dict가 아닌 이유는 쿠키를 한 번에
+    # 두 개(관리자 쿠키 + 기기 쿠키) 심어야 할 때 "Set-Cookie" 헤더가 두 번 나와야 하는데,
+    # dict는 같은 key를 두 번 못 담기 때문이다.
     def send_json(self, status, payload, extra_headers=None):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        for key, value in (extra_headers or {}).items():
+        for key, value in (extra_headers or []):
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
@@ -276,8 +326,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 이 프로젝트의 다른 관리자 전용 처리와 같은 클라이언트 신뢰 모델이라 서명 없이 값만
     # 본다(2. 개발/3. 서버 기술 선택.md "신뢰 모델").
     def admin_cookie_header(self, on):
-        return {"Set-Cookie": f"{ADMIN_COOKIE}=1; Path=/; Max-Age=31536000" if on
-                else f"{ADMIN_COOKIE}=; Path=/; Max-Age=0"}
+        return [("Set-Cookie", f"{ADMIN_COOKIE}=1; Path=/; Max-Age=31536000" if on
+                 else f"{ADMIN_COOKIE}=; Path=/; Max-Age=0")]
 
     def is_admin_request(self):
         raw = self.headers.get("Cookie")
@@ -288,16 +338,30 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         morsel = jar.get(ADMIN_COOKIE)
         return morsel is not None and morsel.value == "1"
 
-    # 새 버전 지연 적용 중(holdback_active)이고 관리자가 아니면, 지금 디스크 파일 대신
-    # release_state.json에 적힌 previousCommit 시점의 파일을 git show로 그대로 돌려준다.
+    # 기기 쿠키(duels_device)를 읽고, 없으면 새로 만든다 — 계정과 무관하게 이 브라우저에
+    # 계속 남아서, 같은 기기로 여러 계정을 오가며 투표하는 부계정 악용을 잡아내는 데
+    # 쓴다(polls.py "부계정 악용 방지" 참고). (device_id, 응답에 붙일 헤더 목록)을 돌려준다
+    # — 이미 있으면 헤더 목록은 빈 리스트다(다시 심을 필요가 없다).
+    def device_id_and_headers(self):
+        raw = self.headers.get("Cookie")
+        if raw:
+            jar = http.cookies.SimpleCookie()
+            jar.load(raw)
+            morsel = jar.get(DEVICE_COOKIE)
+            if morsel and morsel.value:
+                return morsel.value, []
+        device_id = secrets.token_hex(16)
+        return device_id, [("Set-Cookie", f"{DEVICE_COOKIE}={device_id}; Path=/; Max-Age=31536000")]
+
+    # 관리자가 아니면 commit_to_serve()가 골라 준 단계의 커밋을 git show로 그대로 돌려준다
+    # (""면 그 단계가 이미 디스크 그대로이므로 서빙하지 않고 기본 정적 파일 처리로 넘긴다).
     # 그 커밋에 없던 파일(이번에 새로 생긴 파일)은 "아직 존재하면 안 되는 파일"이니 404.
     # True를 돌려주면 이미 응답을 다 보낸 것이니 호출부는 더 이상 아무것도 하면 안 된다.
     def serve_holdback_file_if_needed(self):
-        state = read_release_state()
-        if not holdback_active(state) or self.is_admin_request():
+        if self.is_admin_request():
             return False
-        previous_commit = state.get("previousCommit")
-        if not previous_commit:
+        commit = commit_to_serve(read_release_state())
+        if not commit:  # None(지연 자체가 없음) 또는 ""(가장 최근 단계가 이미 디스크 그대로)
             return False
         url_path = self.path.split("?", 1)[0].split("#", 1)[0]
         if url_path == "/":
@@ -305,7 +369,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         rel_path = url_path.lstrip("/")
         try:
             result = subprocess.run(
-                ["git", "show", f"{previous_commit}:1. 게임/{rel_path}"],
+                ["git", "show", f"{commit}:1. 게임/{rel_path}"],
                 cwd=REPO_ROOT, capture_output=True, timeout=5,
             )
         except (OSError, subprocess.SubprocessError):
@@ -375,6 +439,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        vote_match = POLL_VOTE_RE.match(self.path)
+        close_match = POLL_CLOSE_RE.match(self.path)
         if self.path == "/api/signup":
             self.handle_signup()
         elif self.path == "/api/login":
@@ -383,8 +449,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_logout()
         elif self.path == "/api/charge/create-order":
             self.handle_charge_create_order()
+        elif self.path == "/api/charge/early-access/create-order":
+            self.handle_charge_early_access_create_order()
         elif self.path == "/api/charge/confirm":
             self.handle_charge_confirm()
+        elif self.path == "/api/polls":
+            self.handle_create_poll()
+        elif vote_match:
+            self.handle_vote_poll(vote_match.group(1))
+        elif close_match:
+            self.handle_close_poll(close_match.group(1))
         else:
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
 
@@ -400,6 +474,15 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 로그인 여부와 무관하게 시작 메뉴에서 바로 보여줄 값이라 인증을 요구하지 않는다.
             self.send_json(200, {"count": match.online_count()})
             return
+        if self.path == "/api/polls":
+            username = self.require_auth()
+            if username is None:
+                return
+            # 관리자 전용 버튼(새 투표 만들기·마감) 표시 여부는 클라이언트가 이미 갖고
+            # 있는 profile.isAdmin으로 판단한다 — 실제 권한 검사는 create_poll/close_poll이
+            # 서버에서 다시 하므로 여기서 굳이 또 내려줄 필요는 없다.
+            self.send_json(200, {"polls": polls.list_polls(username)})
+            return
         if self.path == "/api/charge/config":
             # 클라이언트 키만 돌려준다 — 시크릿 키는 여기서도 절대 노출하지 않는다.
             self.send_json(200, {
@@ -412,12 +495,29 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
             # 카운트다운으로 보여줘야 하니 로그인 전에도 알 수 있어야 한다(versionCheck.js).
             # 관리자 계정은 이미 최신을 받고 있어 대기 자체가 의미 없으니 항상 "없음"이다 —
-            # 안 그러면 실제로는 안 기다리면서 카운트다운만 뜨는 이상한 화면이 된다.
-            state = read_release_state()
-            if holdback_active(state) and not self.is_admin_request():
-                self.send_json(200, {"releasedAt": state["releasedAt"], "delayMs": state["delayMs"]})
-            else:
-                self.send_json(200, {"releasedAt": None, "delayMs": None})
+            # 안 그러면 실제로는 안 기다리면서 카운트다운만 뜨는 이상한 화면이 된다. 여러
+            # 단계가 밀려 있어도(예: 1시간 뒤 v0.44.0, 그 뒤 15분 더 지나 v0.44.1) "다음
+            # 업데이트"는 그중 제일 가까운 시각 하나만 보여준다.
+            next_visible_at = None
+            now = time.time() * 1000
+            if not self.is_admin_request():
+                state = read_release_state()
+                for stage in (state or {}).get("stages", []):
+                    if stage.get("visibleAt", 0) > now:
+                        next_visible_at = stage["visibleAt"]
+                        break
+            # releasedAt/delayMs는 하위 호환용이다 — 지금 대기 중인 채로 아직 안 지난
+            # (holdback으로 예전 파일을 받고 있는) 클라이언트의 versionCheck.js는 이 API의
+            # 스키마가 바뀌기 전({releasedAt, delayMs})에 커밋된 버전이라, nextVisibleAt만
+            # 보내면 그 필드를 모르는 옛 코드가 "대기 없음"으로 착각해 카운트다운을 숨겨
+            # 버린다(실제로 겪은 버그). now를 releasedAt으로 잡고 delayMs를 거기 맞춰 주면
+            # 옛 코드가 계산하는 releasedAt+delayMs도 결국 nextVisibleAt과 같아진다.
+            legacy = (
+                {"releasedAt": None, "delayMs": None}
+                if next_visible_at is None
+                else {"releasedAt": now, "delayMs": next_visible_at - now}
+            )
+            self.send_json(200, {"nextVisibleAt": next_visible_at, **legacy})
             return
         if self.path != "/api/profile":
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
@@ -473,7 +573,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
-        headers = self.admin_cookie_header(True) if username == ADMIN_USERNAME else None
+        # 관리자가 아니면 명시적으로 쿠키를 지운다 — 안 그러면 admin 계정으로 로그인했다가
+        # 로그아웃 없이 바로 다른 계정으로 로그인할 때(계정 전환) 예전 쿠키가 그대로 남아
+        # 그 다른 계정까지 관리자로 취급되는 버그가 생긴다(사용자가 실제로 겪었다).
+        _, device_headers = self.device_id_and_headers()
+        headers = self.admin_cookie_header(username == ADMIN_USERNAME) + device_headers
         self.send_json(201, {"token": token, "profile": profile, "username": username}, headers)
 
     def handle_login(self):
@@ -506,7 +610,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
-        headers = self.admin_cookie_header(True) if username == ADMIN_USERNAME else None
+        # 관리자가 아니면 명시적으로 쿠키를 지운다 — 안 그러면 admin 계정으로 로그인했다가
+        # 로그아웃 없이 바로 다른 계정으로 로그인할 때(계정 전환) 예전 쿠키가 그대로 남아
+        # 그 다른 계정까지 관리자로 취급되는 버그가 생긴다(사용자가 실제로 겪었다).
+        _, device_headers = self.device_id_and_headers()
+        headers = self.admin_cookie_header(username == ADMIN_USERNAME) + device_headers
         self.send_json(200, {"token": token, "profile": profile, "username": username}, headers)
 
     def handle_logout(self):
@@ -561,6 +669,23 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
+    def handle_charge_early_access_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        weapon_id = data.get("weaponId") if isinstance(data, dict) else None
+        order, error = payments.create_early_access_order(username, weapon_id)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
     def handle_charge_confirm(self):
         username = self.require_auth()
         if username is None:
@@ -586,6 +711,49 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, {"profile": profile})
 
+    # ── 투표(설문) ────────────────────────────────────────
+    def handle_create_poll(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        result, error = polls.create_poll(username, data.get("question"), data.get("options"))
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(201, result)
+
+    def handle_vote_poll(self, poll_id):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        option_index = data.get("optionIndex") if isinstance(data, dict) else None
+        device_id, device_headers = self.device_id_and_headers()
+        ip = self.client_address[0]
+        ok, error = polls.cast_vote(username, poll_id, option_index, device_id, ip)
+        if error:
+            self.send_json(400, {"error": error}, device_headers)
+            return
+        self.send_json(200, {"ok": ok}, device_headers)
+
+    def handle_close_poll(self, poll_id):
+        username = self.require_auth()
+        if username is None:
+            return
+        ok, error = polls.close_poll(username, poll_id)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"ok": ok})
+
     # SimpleHTTPRequestHandler 기본 로그를 그대로 쓰되, /api/ 요청도 같이 보이게 한다.
     def log_message(self, format_, *args):
         sys.stderr.write(f"[{self.log_date_time_string()}] {self.address_string()} {format_ % args}\n")
@@ -608,6 +776,7 @@ def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
     init_db()
     match.init(DB_PATH)
+    polls.init(DB_PATH)
 
     env = payments.load_env(SCRIPT_DIR / ".env")
     payments.init(DB_PATH, env.get("TOSS_CLIENT_KEY"), env.get("TOSS_SECRET_KEY"))
