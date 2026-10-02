@@ -55,6 +55,11 @@ export const createChargeOrder = (token, gems) =>
 export const createEarlyAccessOrder = (token, weaponId) =>
   request("/api/charge/early-access/create-order", { method: "POST", token, body: { weaponId } });
 
+// 코인 현질(사용자 확정 — 1코인 = 500원). 보석 현질과 같은 원칙으로 클라이언트는 "몇
+// 개" 살지만 말하고 금액은 서버(3. 서버/payments.py)가 계산한다.
+export const createCoinChargeOrder = (token, coins) =>
+  request("/api/charge/coin/create-order", { method: "POST", token, body: { coins } });
+
 export const confirmCharge = (token, { orderId, paymentKey, amount }) =>
   request("/api/charge/confirm", { method: "POST", token, body: { orderId, paymentKey, amount } });
 
@@ -72,3 +77,9 @@ export const votePoll = (token, pollId, optionIndex) =>
 
 export const closePoll = (token, pollId) =>
   request(`/api/polls/${encodeURIComponent(pollId)}/close`, { method: "POST", token });
+
+// ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
+// 레벨/랭크 포인트는 클라이언트가 계산해 저장한 값을 서버가 그대로 정렬해 보여준다 —
+// 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).
+
+export const fetchLeaderboard = (token) => request("/api/leaderboard", { method: "GET", token });

@@ -10,8 +10,8 @@ import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createProfile } from "./profile.js";
 import { startVersionCheck } from "./versionCheck.js";
-import { signup, login, logout, fetchProfile, fetchOnlineCount, fetchPolls, createPoll, votePoll, closePoll } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+import { signup, login, logout, fetchProfile, fetchOnlineCount, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
+import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
@@ -22,7 +22,9 @@ import {
   startQuestResetTimer, startWeaponQuestResetTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
-  setChargePackagePrices, setHudMode,
+  setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
+  onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
+  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
@@ -33,7 +35,10 @@ import {
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
+  onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard,
+  setLeaderboardStatus, renderLeaderboard,
 } from "./ui.js";
+import { playAssaultRifleShot, playBurstRifleShot } from "./weaponSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
 
@@ -85,6 +90,9 @@ scene.add(mapGroup);
 let colliders = [];
 let obstacles = [];
 let spawns = null;
+// 로비의 떠다니는 보석 장식처럼, 맵이 "매 프레임 살짝 돌려줘야 하는" 메시를 들고 있을 때만
+// 쓴다(map.js의 buildLobby 참고) — 전투 맵은 안 써서 항상 빈 배열이다.
+let mapDecorations = [];
 
 function rebuildMap(mapId) {
   scene.remove(mapGroup);
@@ -95,6 +103,7 @@ function rebuildMap(mapId) {
   colliders = result.colliders;
   obstacles = result.obstacles;
   spawns = result.spawns;
+  mapDecorations = result.decorations ?? [];
 
   if (player) player.colliders = colliders;
   if (practiceBot) {
@@ -356,6 +365,31 @@ onSkinBuyClick((skinId) => {
   }
 });
 
+// ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 일일 퀘스트 3개를 하루
+// 안에 전부 "받기"까지 마치면 생기는 코인을 여기서 소모해 보석을 뽑는다. ──
+let rouletteSpinning = false;
+onRouletteButtonClick(() => {
+  syncRouletteUI(profile);
+  showRoulette();
+});
+onRouletteClose(hideRoulette);
+onRouletteSpinClick(async () => {
+  if (rouletteSpinning) return;
+  const result = profile.spinRoulette();
+  if (!result) {
+    setRouletteStatus(t("rouletteNotEnoughCoins"));
+    return;
+  }
+  rouletteSpinning = true;
+  syncProfileUI(profile);
+  syncRouletteUI(profile); // 코인을 바로 깎아 보여준다 — 스핀 도중 중복 클릭도 이걸로 막는다(코인 0 → 버튼 잠김)
+  setRouletteStatus("");
+  await spinRouletteWheel(result.index);
+  setRouletteStatus(t("rouletteResult", result.gems));
+  syncRouletteUI(profile); // 애니메이션 중 코인이 바뀌진 않지만, disabled 상태를 다시 한번 확실히 맞춘다
+  rouletteSpinning = false;
+});
+
 onPatchNotesButtonClick(showPatchNotes);
 onPatchNotesClose(hidePatchNotes);
 
@@ -432,6 +466,15 @@ onPollAdminClose(async (pollId) => {
   }
 });
 
+// ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
+onLeaderboardButtonClick(() => {
+  showLeaderboard();
+  fetchLeaderboard(sessionToken)
+    .then((data) => renderLeaderboard(data, currentUsername))
+    .catch((err) => setLeaderboardStatus(err.message));
+});
+onLeaderboardClose(hideLeaderboard);
+
 onQuestClaim((questId) => {
   if (profile.claimQuest(questId)) {
     showBanner(t("questRewardBanner"), 1200);
@@ -469,6 +512,7 @@ onChargeButtonClick(async () => {
   }
   setChargeStatus("");
   setChargePackagePrices(chargeConfig.gemPriceKrw);
+  setChargeCoinPackagePrices(chargeConfig.coinPriceKrw);
 });
 
 onChargeCloseClick(() => {
@@ -489,9 +533,35 @@ onChargePackageSelect(async (gems) => {
       methodsSelector: "#chargeMethods",
       agreementSelector: "#chargeAgreement",
     });
-    currentChargeOrder = { ...order, widgets };
+    currentChargeOrder = { ...order, widgets, kind: "gems" };
     showChargeWidgetArea();
     setChargeStatus(t("chargePackageBtn", order.gems, order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setChargeStatus(err.message);
+  } finally {
+    setChargeBusy(false);
+  }
+});
+
+// 코인 패키지(사용자 확정 — 1코인 = 500원) — 보석 패키지와 같은 위젯 자리·결제 버튼을
+// 쓰되, 주문 생성만 다른 API(createCoinOrder)를 부르고 currentChargeOrder.kind로 어느
+// 쪽 주문인지 기억해 뒀다가 결제 클릭·리다이렉트(extraParams)에서 구분한다.
+onChargeCoinPackageSelect(async (coins) => {
+  if (!chargeConfig?.enabled) return;
+  setChargeBusy(true);
+  setChargeStatus(t("creatingOrder"));
+  try {
+    const order = await createCoinOrder(sessionToken, coins);
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#chargeMethods",
+      agreementSelector: "#chargeAgreement",
+    });
+    currentChargeOrder = { ...order, widgets, kind: "coins" };
+    showChargeWidgetArea();
+    setChargeStatus(t("chargeCoinPackageBtn", order.coins, order.amount.toLocaleString("ko-KR")));
   } catch (err) {
     setChargeStatus(err.message);
   } finally {
@@ -503,10 +573,13 @@ onChargePayClick(async () => {
   if (!currentChargeOrder) return;
   setChargeBusy(true);
   try {
+    const isCoins = currentChargeOrder.kind === "coins";
     await requestChargePayment(currentChargeOrder.widgets, {
       orderId: currentChargeOrder.orderId,
       gems: currentChargeOrder.gems,
+      orderName: isCoins ? t("coinsOrderName", currentChargeOrder.coins) : undefined,
       username: currentUsername,
+      extraParams: isCoins ? { kind: "coins" } : {},
     });
     // 성공하면 브라우저가 토스 결제창으로 이동한다 — 보통 여기 이후 코드는 실행되지 않는다.
   } catch (err) {
@@ -948,12 +1021,14 @@ function beginPvpRound(opponentName, opponentRankPoints) {
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
-// 걷던 자리에서 곧바로 매치 맵으로 장면만 바뀐다.
+// 걷던 자리에서 곧바로 매치 맵으로 장면만 바뀐다. M키로 골라 둔 맵(MAP_CYCLE[mapIndex])을
+// 그대로 쓴다 — 예전엔 여기서 "basic"을 그대로 박아 둬서, M으로 다른 맵을 골라 로비를
+// 걸어다녀도 실제 매치는 항상 기본 맵에서 시작되는 버그가 있었다(발견 즉시 수정).
 function startPracticeMatch() {
   appState = "match";
   opponent = practiceBot;
   roundManager.setOpponent(practiceBot);
-  rebuildMap("basic");
+  rebuildMap(MAP_CYCLE[mapIndex].id);
   setHudMode("match");
   roundManager.resetMatch();
 }
@@ -1018,7 +1093,7 @@ onPvpFindClick(() => {
 
 // 맵/봇 난이도는 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N 키로 바꾼다 — 대전 도중 바뀌면
 // 위치·시야 판정이 애매해지므로, 바꾸는 즉시 매치를 새로 시작한다.
-const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }];
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 let mapIndex = 0;
 let difficultyIndex = 1;
@@ -1035,8 +1110,13 @@ refreshCycleLabels();
 document.addEventListener("keydown", (e) => {
   if (player.controls.isLocked) return;
   if (e.code === "KeyM") {
+    // M은 라벨만 바꾼다 — 예전엔 여기서 곧장 rebuildMap(MAP_CYCLE[mapIndex].id)을 불러
+    // 고른 전투 맵을 그 자리에서 미리 지었는데, 그러면 메뉴를 보는 동안(아직 포인터 잠금
+    // 전) 화면 뒤에서 "로비" 대신 전투 맵이 미리 깔려 있다가, 클릭해서 들어가면 꾸며 둔
+    // 로비 없이 곧장 빈 전투 맵 위에 서 있게 됐다(사용자 확정 — "네온 맵도 시작 전에
+    // 로비로 이동되야지"). 이제 로비는 M과 무관하게 항상 그대로이고, 고른 맵은
+    // startPracticeMatch()가 실제로 매치를 시작할 때만 짓는다.
     mapIndex = (mapIndex + 1) % MAP_CYCLE.length;
-    rebuildMap(MAP_CYCLE[mapIndex].id);
     refreshCycleLabels();
     roundManager.resetMatch();
   }
@@ -1207,6 +1287,16 @@ function resolveAction(weapon, result) {
   }
 
   viewmodel.onFire();
+  // 사용자 확정 — 무기 발사음(현재는 돌격소총·점사소총만). 점사소총은 burstCount 덕에 한
+  // 트리거에도 weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서
+  // 한 번 재생하면 "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고).
+  if (weapon.def.id === "assaultRifle") playAssaultRifleShot();
+  else if (weapon.def.id === "burstRifle") playBurstRifleShot();
+  // 스프링("점프력을 더 올려준다" + 허버링) — 명중 여부와 무관하게 휘두를 때마다 뜬다.
+  // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
+  // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
+  // 확정, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스프링" 참고).
+  if (weapon.def.launchSelf) player.applyLaunch(weapon.def.launchSelf, weapon.def.hoverDuration ?? 0);
   for (const dmg of result) {
     applyDamage(weapon, weapon.def.melee ? meleeScan(weapon.def) : hitscan(weapon.def.range), dmg);
   }
@@ -1347,6 +1437,8 @@ function animate() {
     }
     if (appState === "match") roundManager.update(dt);
   }
+
+  for (const deco of mapDecorations) deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
 
   updateAim(dt);
 

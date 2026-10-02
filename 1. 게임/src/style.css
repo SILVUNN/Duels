@@ -504,9 +504,26 @@ canvas { display: block; }
   font-size: 13px;
 }
 
+/* 보석·코인 아이콘(src/currencyIcons.js, index.html 상단 <svg><defs> 스프라이트) — 글자
+   기준선에 자연스럽게 얹히도록 살짝 내려 정렬한다. */
+.currencyIcon {
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+
 #profileGems {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
   color: var(--cyan);
+  font-weight: 800;
+}
+
+#profileCoins {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
   font-weight: 800;
 }
 
@@ -967,6 +984,7 @@ canvas { display: block; }
 .menuActionRow {
   display: flex;
   align-items: center;
+  flex-wrap: wrap; /* 버튼이 6개로 늘어나면서(투표·리더보드 추가) 좁은 화면에서 안전망 */
   gap: 10px;
   margin: 6px 0 12px;
 }
@@ -1109,6 +1127,41 @@ canvas { display: block; }
 
 .chargePackageBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
 
+/* 코인 현질(사용자 확정) — 같은 충전 화면 안, 보석 패키지 바로 아래 두 번째 묶음이라
+   구간 라벨만 하나 더 두고 버튼은 .chargePackageBtn과 같은 톤을 쓴다. */
+.chargeSectionLabel {
+  display: block;
+  margin: 4px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-faint);
+  letter-spacing: 0.03em;
+}
+
+#coinPackages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.coinPackageBtn {
+  padding: 15px 20px;
+  min-width: 118px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.coinPackageBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
 #chargeWidgetArea {
   text-align: left;
   margin: 0 0 20px;
@@ -1153,6 +1206,126 @@ canvas { display: block; }
 #earlyAccessWidgetArea {
   text-align: left;
   margin: 0 0 20px;
+}
+
+/* 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 보석/얼리액세스 결제
+   화면과 같은 오버레이 톤을 쓰되, 실제 재산 구매가 아니라 확률 뽑기라 가운데 원판(휠)
+   하나가 화면의 중심이 되도록 짰다. */
+#rouletteScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+#roulettePanel {
+  text-align: center;
+  min-width: 380px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+.rouletteDesc {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+#rouletteStatus {
+  min-height: 1.4em;
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+#rouletteWheelWrap {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  margin: 4px auto 22px;
+}
+
+#roulettePointer {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 16px solid var(--accent);
+  z-index: 2;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+/* 칸 4개의 경계 각도(0/180/306/349.2/360deg)는 config.js ROULETTE의 가중치(50/35/12/3,
+   백분율 그대로 각도로 환산)와 정확히 맞물려 있다 — 확률이 큰 칸일수록 실제로 넓게
+   보인다. transform은 이 CSS 값이 아니라 src/ui.js가 스핀마다 인라인으로 덮어쓴다. */
+#rouletteWheel {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid var(--border-hover);
+  background: conic-gradient(
+    from 0deg,
+    #64748b 0deg 180deg,
+    #22c55e 180deg 306deg,
+    #3b82f6 306deg 349.2deg,
+    #a855f7 349.2deg 360deg
+  );
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  transition: transform 3.2s cubic-bezier(0.13, 0.71, 0.13, 1);
+}
+
+.rouletteLabel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-weight: 800;
+  font-size: 16px;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+/* 각 칸의 중심 각도(90/243/327.6/354.6deg)도 위 conic-gradient 경계에서 계산한 값이라
+   ROULETTE 배열 순서(3/5/10/25보석)와 반드시 같이 맞춰야 한다. */
+.rouletteSeg0 { transform: translate(-50%, -50%) rotate(90deg) translateY(-68px); }
+.rouletteSeg1 { transform: translate(-50%, -50%) rotate(243deg) translateY(-68px); }
+.rouletteSeg2 { transform: translate(-50%, -50%) rotate(327.6deg) translateY(-68px); }
+.rouletteSeg3 { transform: translate(-50%, -50%) rotate(354.6deg) translateY(-68px); }
+
+#rouletteCoinBalance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+#rouletteSpinButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
 }
 
 #shopScreen {
@@ -1750,6 +1923,127 @@ canvas { display: block; }
 }
 
 .pollAdminCloseButton:hover { border-color: var(--red); }
+
+/* 레벨/랭크전 리더보드(사용자 확정) — 상점·투표와 같은 톤의 모달 화면. */
+#leaderboardScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#leaderboardPanel {
+  text-align: center;
+  width: 440px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+.leaderboardTabs {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.leaderboardTab {
+  flex: 1;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.leaderboardTab:hover { border-color: var(--accent); color: var(--accent); }
+
+.leaderboardTab.active {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+#leaderboardStatus {
+  min-height: 1.4em;
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+#leaderboardList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.leaderboardEmpty {
+  color: var(--text-faint);
+  font-size: 14px;
+  text-align: center;
+}
+
+.leaderboardRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+}
+
+.leaderboardRow:nth-child(odd) { background: rgba(255, 255, 255, 0.03); }
+
+.leaderboardRow.mine {
+  background: rgba(255, 209, 102, 0.14);
+  outline: 1px solid var(--accent);
+}
+
+.leaderboardRank {
+  flex-shrink: 0;
+  width: 32px;
+  color: var(--text-faint);
+  font-weight: 700;
+}
+
+.leaderboardName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.leaderboardValue {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+#leaderboardMyRank {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--text-faint);
+}
 
 #endScreen {
   position: fixed;

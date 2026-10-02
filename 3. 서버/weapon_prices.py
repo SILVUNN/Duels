@@ -21,4 +21,5 @@ WEAPON_GEM_PRICES = {
     "medkit": 200,
     "grenade": 10,
     "warhorn": 50,
+    "spring": 100,
 }

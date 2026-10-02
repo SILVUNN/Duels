@@ -561,6 +561,38 @@ function makeWarhorn() {
   return { group: g, muzzleZ: null }; // 총이 아니라 총구 화염 없음
 }
 
+// "점프력을 더 올려준다"(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스프링") —
+// 감긴 코일 자체의 실루엣으로 한눈에 알아볼 수 있게, 워혼과 같은 CatmullRomCurve3 +
+// TubeGeometry 기법을 나선형 점 목록으로 확장해 썼다. 총구 방향(-Z)을 코일이 감기는
+// 축으로 그대로 써서 별도 회전 없이 앞을 향한다. 파란색(사용자 확정)이고, 끝(먼 쪽)의
+// 뚜껑은 뺐다(사용자 확정) — 코일이 그대로 열려 있는 채로 끝난다. 손잡이 쪽 캡만 남아
+// 코일이 손에서 시작되는 지점을 잡아 준다.
+function makeSpring() {
+  const g = new THREE.Group();
+  const springMat = new THREE.MeshStandardMaterial({ color: 0x2f6fe0, roughness: 0.3, metalness: 0.85 });
+
+  const turns = 4;
+  const r = 0.045;
+  const length = 0.22;
+  const steps = turns * 10;
+  const points = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const angle = t * turns * Math.PI * 2;
+    points.push(new THREE.Vector3(Math.cos(angle) * r, Math.sin(angle) * r, -0.08 - t * length));
+  }
+  const coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, 0.012, 8, false), springMat);
+  g.add(coil);
+
+  const backCap = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.015, r + 0.015, 0.02, 14), springMat);
+  backCap.rotation.x = Math.PI / 2;
+  backCap.position.set(0, 0, -0.08);
+  g.add(backCap);
+
+  g.add(makeHand(0, -0.03, -0.02, 0.12)); // 뒤쪽 캡 근처를 쥔 손
+  return { group: g, muzzleZ: null }; // 근접/이동기 무기라 총구 화염 없음
+}
+
 // 재장전 중인 부품(탈부착식 탄창·RPG 로켓·리볼버 실린더) 하나에 공통 동작을 입힌다.
 // reloadProgress(0→1)를 3구간으로 나눈다: 처음 35%는 부품이 빠지며 이동, 가운데 30%는
 // (hide=true인 탈부착식 탄창류만) 완전히 안 보였다가, 마지막 35%는 다시 제자리로 돌아온다.
@@ -628,6 +660,7 @@ export function createViewmodel(aspect) {
     scythe: makeScythe(),
     medkit: makeMedkit(),
     warhorn: makeWarhorn(),
+    spring: makeSpring(),
     karambit: makeKarambit(), // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
     ak47: makeAK47(), // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
   };

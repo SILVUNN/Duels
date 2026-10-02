@@ -77,6 +77,24 @@ const DEFAULT_SNIPER_MAP = {
   ],
 };
 
+// 네온 맵(사용자 요청 — "맵도 추가해줘, 엄청 기깔나게"). 규칙은 저격 맵과 같은 "중앙을
+// 막는 벽이 없는 탁 트인 구조"를 그대로 쓴다 — Bot의 길찾기(통로로 모이는 로직, bot.js의
+// wallGapHalfWidth 판정)가 벽이 있는 맵(기본 맵)에만 필요해서, 벽 없는 구조를 재사용하면
+// 새 길찾기 코드가 전혀 필요 없다. "기깔나게" 꾸미는 부분(네온 기둥 거리·발광 중앙선·
+// 담 트림·떠다니는 보석 등대)은 숫자가 아니라 재질·조명이라 map.js의 buildNeonMap에 있다
+// (0. 설계/6. 맵/2. 네온 맵.md 참고).
+const DEFAULT_NEON_MAP = {
+  halfWidth: 55,
+  halfLength: 130,
+  spawnZoneDepth: 20,
+  cover: [
+    { x: 20, z: 95, w: 14, h: 8, d: 8 },
+    { x: 32, z: 55, w: 10, h: 12, d: 10 },
+    { x: 14, z: 25, w: 18, h: 6, d: 8 },
+    { x: 10, z: 8, w: 8, h: 10, d: 8 },
+  ],
+};
+
 const DEFAULT_BOT_DIFFICULTY = {
   easy: { fireInterval: 0.9, hitChance: 0.3, headshotChance: 0.08, moveSpeedMult: 0.55 },
   normal: { fireInterval: 0.6, hitChance: 0.5, headshotChance: 0.15, moveSpeedMult: 0.75 },
@@ -121,6 +139,19 @@ const DEFAULT_WEAPON_QUEST_TIERS = [
 const DEFAULT_SKINS = [
   { id: "karambit", weaponId: "knife", name: "카람빗", price: 100 },
   { id: "ak47", weaponId: "assaultRifle", name: "AK47", price: 100 },
+];
+
+// 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일
+// 퀘스트 3개를 하루 안에 전부 받으면(수령 완료 기준, 0/3 채우는 게 아니라 보상까지 받아야
+// 함) 코인 1개를 주고, 코인은 룰렛을 돌려 보석을 얻는 데만 쓴다 — 스킨은 여전히 보석으로
+// 산다(사용자 확정, 처음엔 "코인으로 스킨을 산다"였다가 논의 끝에 "코인 → 룰렛 → 보석"으로
+// 정리됐다). 확률(사용자 확정 값)의 합은 반드시 100이어야 한다 — profile.js의 spinRoulette가
+// 가중치 그대로 누적합으로 뽑는다.
+const DEFAULT_ROULETTE = [
+  { gems: 3, weight: 50 },
+  { gems: 5, weight: 35 },
+  { gems: 10, weight: 12 },
+  { gems: 25, weight: 3 },
 ];
 
 // 조작 키 기본값(사용자 요청으로 새로 만든 설정 화면에서 바꿀 수 있다 — src/keybinds.js
@@ -473,6 +504,31 @@ const DEFAULT_WEAPONS = {
     price: 50, // 0. 무기 개요.md — 보석 50개
     releaseAt: "2026-09-28T22:00:00+09:00",
   },
+  // 문서: "점프력을 더 올려준다" — 근접 공격(스치면 데미지) 겸 이동기다. 사거리/각도는
+  // 문서 미기재라 주먹과 동일하게 맞췄다(설계 결정, 칼·낫과 같은 이유). "1번 쓰고 대기
+  // 시간:2.4초"는 그대로 fireDelay로 쓴다. launchSelf(점프 세기)는 문서 미기재 — "점프력을
+  // 더 올려준다"가 이 무기의 핵심 용도라, RPG 로켓 점프(부수 효과, 70)보다는 세게,
+  // 순수 이동기인 낫의 대쉬(90, 조준 방향까지 탄다)보다는 살짝 약하게 잡았다(설계 결정).
+  // 낫과 달리 방향을 타지 않고 수직으로만 뜬다(main.js의 resolveAction이 fire()가 반환하는
+  // melee 배열과 별개로 weapon.def.launchSelf를 보고 player.applyLaunch()를 부른다).
+  // hoverDuration(사용자 확정 — 처음 1.5초에서 너프해 0.6초로) — 위로 뜬 뒤 정점에서 바로
+  // 떨어지지 않고 그 시간만큼 그 자리에 떠 있다가(중력 없이 고정) 그 뒤에야 정상적으로
+  // 떨어진다(player.js의 hoverPending/hoverTimer, `_updateVertical` 참고).
+  spring: {
+    id: "spring",
+    name: "스프링",
+    slot: 3,
+    melee: true,
+    range: 7,
+    meleeAngle: 45,
+    fireDelay: 2.4,
+    bodyDamage: 20,
+    headDamage: 20,
+    launchSelf: 85,
+    hoverDuration: 0.6,
+    price: 100, // 0. 무기 개요.md — 보석 100개
+    releaseAt: "2026-10-01T22:00:00+09:00", // 사용자 확정 — 10월 1일 오후 10시
+  },
   c4: {
     id: "c4",
     name: "C4",
@@ -514,10 +570,12 @@ export const MATCH = mergeOverride(DEFAULT_MATCH, overrides.MATCH);
 export const MAP = mergeOverride(DEFAULT_MAP, overrides.MAP);
 export const COVER = overrides.COVER ?? DEFAULT_COVER;
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);
+export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
 export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
+export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

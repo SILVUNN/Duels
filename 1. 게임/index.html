@@ -24,6 +24,27 @@
 <script src="https://js.tosspayments.com/v2/standard"></script>
 </head>
 <body>
+  <!-- 보석·코인 아이콘 도형을 여기 한 번만 정의해 두고, 화면 곳곳(상점 목록 등)에서는
+       <svg><use href="#gemIconSym"/></svg>처럼 짧게 참조만 한다(표준 SVG 스프라이트 기법,
+       src/currencyIcons.js 참고). 이모지(<svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>) 대신 직접 그린 아이콘을 쓰는 이유는 그 파일의
+       주석과 같다 — 사용자 요청으로 저작권 걱정 없는 자체 제작 아이콘을 쓴다. -->
+  <svg style="display:none" aria-hidden="true">
+    <defs>
+      <symbol id="gemIconSym" viewBox="0 0 16 16">
+        <polygon points="8,1 2,6 8,6" fill="#7dd3fc"/>
+        <polygon points="8,1 14,6 8,6" fill="#38bdf8"/>
+        <polygon points="2,6 8,6 8,15" fill="#0ea5e9"/>
+        <polygon points="14,6 8,6 8,15" fill="#0369a1"/>
+        <polygon points="8,1 14,6 8,15 2,6" fill="none" stroke="#0c4a6e" stroke-width="0.8" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="coinIconSym" viewBox="0 0 16 16">
+        <circle cx="8" cy="8" r="6.5" fill="#fbbf24" stroke="#92400e" stroke-width="0.8"/>
+        <circle cx="8" cy="8" r="4.6" fill="none" stroke="#b45309" stroke-width="0.7"/>
+        <ellipse cx="6" cy="5.8" rx="1.6" ry="0.9" fill="#fde68a" opacity="0.85"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <div id="openingScreen">
     <div class="openingGlow"></div>
     <div class="openingContent">
@@ -76,7 +97,8 @@
         <span id="profileLevel">Lv.1</span>
         <div class="expBar"><div id="profileExpFill" class="expBarFill"></div></div>
         <span id="profileExpText">0 / 10</span>
-        <span id="profileGems">💎 0</span>
+        <span id="profileGems"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg> 0</span>
+        <span id="profileCoins"><svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true"><use href="#coinIconSym"/></svg> 0</span>
         <button type="button" id="menuMusicButton" class="musicBtn" data-i18n-title="musicToggleTitle" title="배경음악 켜기/끄기">🔊</button>
         <button type="button" id="chargeButton" class="chargeBtn" data-i18n="chargeButton">충전</button>
       </div>
@@ -84,9 +106,11 @@
       <div class="menuActionRow">
         <button type="button" id="shopButton" class="menuAction" data-i18n="shopButton">무기 상점</button>
         <button type="button" id="skinShopButton" class="menuAction secondary" data-i18n="skinShopButton">스킨 상점</button>
+        <button type="button" id="rouletteButton" class="menuAction secondary" data-i18n="rouletteButton">룰렛</button>
         <button type="button" id="patchNotesButton" class="menuAction secondary" data-i18n="patchNotesButton">패치 노트</button>
         <button type="button" id="settingsButton" class="menuAction secondary" data-i18n="settingsButton">설정</button>
         <button type="button" id="pollButton" class="menuAction secondary" data-i18n="pollButton">투표</button>
+        <button type="button" id="leaderboardButton" class="menuAction secondary" data-i18n="leaderboardButton">리더보드</button>
       </div>
       <button type="button" id="rankButton" class="menuAction secondary rankButtonBig" data-i18n="rankButton">랭크전</button>
 
@@ -189,6 +213,7 @@
         <span class="weaponSelectOption" data-slot="3" data-index="3" data-weapon="knife">칼</span>
         <span class="weaponSelectOption" data-slot="3" data-index="4" data-weapon="warhorn">워혼</span>
         <span class="weaponSelectOption" data-slot="3" data-index="5" data-weapon="scythe">낫</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="6" data-weapon="spring">스프링</span>
       </div>
     </div>
     <div id="lobbyHint" hidden>Enter를 눌러 매치 시작</div>
@@ -212,26 +237,27 @@
       <div id="shopList">
         <div class="shopGroup">
           <span class="shopGroupLabel" id="shopSlotLabel1">1번 슬롯</span>
-          <button type="button" class="shopBuyBtn" data-weapon="burstRifle"><span data-i18n-weapon="burstRifle">점사소총</span> <span class="price">💎30</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="sniper"><span data-i18n-weapon="sniper">스나이퍼</span> <span class="price">💎65</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="rpg"><span data-i18n-weapon="rpg">RPG</span> <span class="price">💎25</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="paintballGun"><span data-i18n-weapon="paintballGun">페인트볼 건</span> <span class="price">💎350</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="flamethrower"><span data-i18n-weapon="flamethrower">화염방사기</span> <span class="price">💎300</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="minigun"><span data-i18n-weapon="minigun">미니건</span> <span class="price">💎400</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="burstRifle"><span data-i18n-weapon="burstRifle">점사소총</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>30</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="sniper"><span data-i18n-weapon="sniper">스나이퍼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>65</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="rpg"><span data-i18n-weapon="rpg">RPG</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>25</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="paintballGun"><span data-i18n-weapon="paintballGun">페인트볼 건</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>350</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="flamethrower"><span data-i18n-weapon="flamethrower">화염방사기</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>300</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="minigun"><span data-i18n-weapon="minigun">미니건</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>400</span></button>
         </div>
         <div class="shopGroup">
           <span class="shopGroupLabel" id="shopSlotLabel2">2번 슬롯</span>
-          <button type="button" class="shopBuyBtn" data-weapon="spray"><span data-i18n-weapon="spray">스프레이</span> <span class="price">💎5</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="strongGun"><span data-i18n-weapon="strongGun">강력 총</span> <span class="price">💎75</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="doubleHandgun"><span data-i18n-weapon="doubleHandgun">더블 핸드건</span> <span class="price">💎40</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="spray"><span data-i18n-weapon="spray">스프레이</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>5</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="strongGun"><span data-i18n-weapon="strongGun">강력 총</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>75</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="doubleHandgun"><span data-i18n-weapon="doubleHandgun">더블 핸드건</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>40</span></button>
         </div>
         <div class="shopGroup">
           <span class="shopGroupLabel" id="shopSlotLabel3">3번 슬롯</span>
-          <button type="button" class="shopBuyBtn" data-weapon="medkit"><span data-i18n-weapon="medkit">메디킷</span> <span class="price">💎200</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="grenade"><span data-i18n-weapon="grenade">수류탄</span> <span class="price">💎10</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="knife"><span data-i18n-weapon="knife">칼</span> <span class="price">💎30</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="warhorn"><span data-i18n-weapon="warhorn">워혼</span> <span class="price">💎50</span></button>
-          <button type="button" class="shopBuyBtn" data-weapon="scythe"><span data-i18n-weapon="scythe">낫</span> <span class="price">💎40</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="medkit"><span data-i18n-weapon="medkit">메디킷</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>200</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="grenade"><span data-i18n-weapon="grenade">수류탄</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>10</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="knife"><span data-i18n-weapon="knife">칼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>30</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="warhorn"><span data-i18n-weapon="warhorn">워혼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>50</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="scythe"><span data-i18n-weapon="scythe">낫</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>40</span></button>
+          <button type="button" class="shopBuyBtn" data-weapon="spring"><span data-i18n-weapon="spring">스프링</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
         </div>
       </div>
 
@@ -250,15 +276,42 @@
       <div id="skinShopList">
         <div class="shopGroup">
           <span class="shopGroupLabel" data-weapon="assaultRifle">돌격소총</span>
-          <button type="button" class="skinBuyBtn" data-skin="ak47"><span data-i18n-skin="ak47">AK47</span> <span class="price">💎100</span></button>
+          <button type="button" class="skinBuyBtn" data-skin="ak47"><span data-i18n-skin="ak47">AK47</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
         </div>
         <div class="shopGroup">
           <span class="shopGroupLabel" data-weapon="knife">칼</span>
-          <button type="button" class="skinBuyBtn" data-skin="karambit"><span data-i18n-skin="karambit">카람빗</span> <span class="price">💎100</span></button>
+          <button type="button" class="skinBuyBtn" data-skin="karambit"><span data-i18n-skin="karambit">카람빗</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
         </div>
       </div>
 
       <button type="button" id="skinShopCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+    </div>
+  </div>
+
+  <!-- 룰렛(사용자 확정) — 일일 퀘스트 3개를 하루 안에 전부 "받기"까지 마치면 코인 1개가
+       생기고, 여기서 코인 1개를 써서 돌리면 보석을 무작위로 준다(0. 설계/7. 경제
+       시스템.md "코인과 룰렛"). 휠의 네 칸(#rouletteWheel 안 span 4개)은 config.js의
+       ROULETTE 배열과 순서·각도가 고정돼 맞물려 있다 — src/ui.js의 spinRouletteWheel
+       참고. 칸 배경(원뿔형 그라디언트)과 각 라벨의 각도는 src/style.css에 있다. -->
+  <div id="rouletteScreen" hidden>
+    <div id="roulettePanel">
+      <h2 data-i18n="rouletteTitle">룰렛</h2>
+      <p class="rouletteDesc" data-i18n="rouletteDesc">일일 퀘스트를 모두 받으면 생기는 코인 1개로 룰렛을 돌려 보석을 얻습니다.</p>
+      <p id="rouletteStatus"></p>
+
+      <div id="rouletteWheelWrap">
+        <div id="roulettePointer"></div>
+        <div id="rouletteWheel">
+          <span class="rouletteLabel rouletteSeg0">3</span>
+          <span class="rouletteLabel rouletteSeg1">5</span>
+          <span class="rouletteLabel rouletteSeg2">10</span>
+          <span class="rouletteLabel rouletteSeg3">25</span>
+        </div>
+      </div>
+
+      <p id="rouletteCoinBalance"></p>
+      <button type="button" id="rouletteSpinButton" class="matchmakingBtn" data-i18n="rouletteSpinButton">코인 1개로 돌리기</button>
+      <button type="button" id="rouletteCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 
@@ -331,6 +384,22 @@
     </div>
   </div>
 
+  <!-- 레벨/랭크전 리더보드(사용자 확정) — 레벨/랭크 포인트는 클라이언트 신뢰 모델을 그대로
+       따른다(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고). -->
+  <div id="leaderboardScreen" hidden>
+    <div id="leaderboardPanel">
+      <h2 data-i18n="leaderboardTitle">리더보드</h2>
+      <div class="leaderboardTabs">
+        <button type="button" class="leaderboardTab active" data-tab="level" data-i18n="leaderboardTabLevel">레벨</button>
+        <button type="button" class="leaderboardTab" data-tab="rank" data-i18n="leaderboardTabRank">랭크전</button>
+      </div>
+      <p id="leaderboardStatus"></p>
+      <div id="leaderboardList"><!-- ui.js의 renderLeaderboard()가 탭 전환·갱신마다 다시 그린다 --></div>
+      <p id="leaderboardMyRank"></p>
+      <button type="button" id="leaderboardCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+    </div>
+  </div>
+
   <div id="chargeScreen" hidden>
     <div id="chargePanel">
       <h2 data-i18n="chargeTitle">보석 충전</h2>
@@ -341,6 +410,17 @@
         <button type="button" class="chargePackageBtn" data-gems="50">50개</button>
         <button type="button" class="chargePackageBtn" data-gems="100">100개</button>
         <button type="button" class="chargePackageBtn" data-gems="300">300개</button>
+      </div>
+
+      <!-- 코인 현질(사용자 확정 — 1코인 = 500원). 보석 패키지와 같은 화면 안에 있는 두
+           번째 묶음이라 위젯 자리(#chargeWidgetArea)·닫기 버튼을 그대로 같이 쓴다
+           (src/ui.js/main.js가 kind로 어느 쪽 주문인지 구분한다). -->
+      <span class="chargeSectionLabel" data-i18n="chargeCoinsLabel">코인</span>
+      <div id="coinPackages">
+        <button type="button" class="coinPackageBtn" data-coins="1">1개</button>
+        <button type="button" class="coinPackageBtn" data-coins="5">5개</button>
+        <button type="button" class="coinPackageBtn" data-coins="10">10개</button>
+        <button type="button" class="coinPackageBtn" data-coins="20">20개</button>
       </div>
 
       <div id="chargeWidgetArea" hidden>

@@ -1,13 +1,15 @@
-"""보석 현질(토스페이먼츠 결제) — 주문 생성/승인.
+"""보석·코인 현질(토스페이먼츠 결제) — 주문 생성/승인.
 
 `server.py`가 `/api/charge/*` 요청을 여기로 위임한다. 표준 라이브러리(`http.client`)만으로
 토스페이먼츠 결제 승인 API(https://api.tosspayments.com/v1/payments/confirm)를 직접 호출한다
 — pip 패키지 없이 https 하나 부르는 거라 이 프로젝트의 "표준 라이브러리만" 원칙이 안 깨진다.
 
-금액 위변조 방지 흐름(2. 개발/3. 서버 기술 선택.md 참고): 클라이언트는 "몇 보석 살지"만
-말하고, 금액(gems × GEM_PRICE_KRW)은 항상 서버가 계산해 주문(orders)에 먼저 저장해 둔다.
-결제 위젯이 보내는 successUrl의 amount는 그 저장값과 반드시 대조한 뒤에만 토스 승인 API를
-부른다 — 토스 공식 문서가 명시적으로 요구하는 절차다.
+금액 위변조 방지 흐름(2. 개발/3. 서버 기술 선택.md 참고): 클라이언트는 "몇 개 살지"만
+말하고, 금액(개수 × GEM_PRICE_KRW 또는 COIN_PRICE_KRW)은 항상 서버가 계산해 주문(orders)에
+먼저 저장해 둔다. 결제 위젯이 보내는 successUrl의 amount는 그 저장값과 반드시 대조한 뒤에만
+토스 승인 API를 부른다 — 토스 공식 문서가 명시적으로 요구하는 절차다. 코인(사용자 확정 —
+1코인 = 500원)은 보석과 똑같은 흐름을 그대로 타되 kind='coins' 주문으로 구분한다
+(create_coin_order/confirm_order 참고).
 """
 
 import base64
@@ -20,6 +22,7 @@ from datetime import datetime, timezone
 from weapon_prices import WEAPON_GEM_PRICES
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
+COIN_PRICE_KRW = 500  # 1코인 = 500원 (사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛")
 
 # 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기) 가격 배율(사용자 확정): 그
 # 무기의 보석 가격 × 50원. 예) 300보석 무기 → 15,000원. 보석을 사서 쓰는 정가(보석 ×
@@ -99,6 +102,31 @@ def create_order(username, gems):
         conn.close()
 
     return {"orderId": order_id, "amount": amount, "gems": gems}, None
+
+
+def create_coin_order(username, coins):
+    """coins 개수만 받아 금액(coins × COIN_PRICE_KRW)은 서버가 직접 계산해 pending 주문을
+    만든다 — 보석 현질(create_order)과 완전히 같은 원칙이다. orders 테이블에 코인 전용
+    컬럼을 새로 만들지 않고, 이미 있는 gems 컬럼(주문한 "개수")을 그대로 재사용한다 —
+    kind='earlyaccess' 주문이 weapon_id 컬럼을 재사용하는 것과 같은 방식이다."""
+    if not isinstance(coins, int) or coins <= 0 or coins > 100_000:
+        return None, "코인 개수가 올바르지 않습니다."
+
+    order_id = _new_order_id()
+    amount = coins * COIN_PRICE_KRW
+
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
+            "VALUES (?, ?, ?, ?, 'pending', NULL, ?, 'coins', NULL)",
+            (order_id, username, coins, amount, _now_iso()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"orderId": order_id, "amount": amount, "coins": coins}, None
 
 
 def create_early_access_order(username, weapon_id):
@@ -186,6 +214,8 @@ def confirm_order(username, order_id, payment_key, amount):
             unlocked = profile.setdefault("unlockedWeapons", [])
             if order["weapon_id"] not in unlocked:
                 unlocked.append(order["weapon_id"])
+        elif order["kind"] == "coins":
+            profile["coins"] = profile.get("coins", 0) + int(order["gems"])
         else:
             profile["gems"] = profile.get("gems", 0) + int(order["gems"])
         conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))

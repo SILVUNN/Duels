@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { CHARACTER, WEAPONS } from "./config.js";
 import { createWeapon } from "./weapons.js";
-import { slideMove, groundHeightAt } from "./collision.js";
+import { slideMove, groundHeightAt, ceilingHeightAt } from "./collision.js";
 import { getActionForCode } from "./keybinds.js";
 
 export class Player {
@@ -26,6 +26,12 @@ export class Player {
 
     this.velocityY = 0;
     this.onGround = true;
+    // 스프링("점프력을 더 올려준다" + 허버링, 사용자 확정) — hoverPending이 true인 동안
+    // 다음에 velocityY가 0 이하로 떨어지는(=정점을 지나 막 낙하를 시작하려는) 프레임을
+    // 기다렸다가, 그 순간 낙하 대신 hoverTimer초만큼 중력 없이 제자리에 멈춘다.
+    this.hoverPending = false;
+    this.hoverDuration = 0;
+    this.hoverTimer = 0;
     this.moving = false; // 무기 흔들림(bob) 계산에 쓴다
 
     this.moveState = { forward: false, back: false, left: false, right: false };
@@ -47,6 +53,7 @@ export class Player {
       3: [
         createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade),
         createWeapon(WEAPONS.knife), createWeapon(WEAPONS.warhorn), createWeapon(WEAPONS.scythe),
+        createWeapon(WEAPONS.spring),
       ],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };
@@ -147,10 +154,16 @@ export class Player {
   // RPG가 근처에서 터지면 공중으로 띄워졌다가 중력으로 다시 떨어진다(설계 결정, 문서 미기재)
   // — 점프와 같은 수직 물리(velocityY/_updateVertical)를 그대로 탄다. 자기 발 앞에 쏴도
   // 데미지는 없이(전역 프렌들리 파이어 없음 규칙) 이 효과만 받는다 — 로켓 점프.
-  applyLaunch(strength) {
+  // hoverDuration(스프링 전용, 사용자 확정)을 주면 정점에서 바로 떨어지는 대신 그 시간만큼
+  // 허버링한다 — RPG는 이 인자를 안 넘기므로(기본값 0) 평소처럼 그대로 떨어진다.
+  applyLaunch(strength, hoverDuration = 0) {
     if (!this.alive) return;
     this.velocityY = Math.max(this.velocityY, strength);
     this.onGround = false;
+    if (hoverDuration > 0) {
+      this.hoverPending = true;
+      this.hoverDuration = hoverDuration;
+    }
   }
 
   // 라운드 사이에 입력이 눌린 채로 남아 다음 라운드가 시작되자마자 움직이는 걸 막는다.
@@ -172,6 +185,8 @@ export class Player {
     this.dashTimer = 0;
     this.velocityY = 0;
     this.onGround = true;
+    this.hoverPending = false;
+    this.hoverTimer = 0;
     this.clearInput();
     for (const list of Object.values(this.loadout)) {
       for (const w of list) w.resetAmmo();
@@ -262,8 +277,34 @@ export class Player {
     const pos = this.camera.position;
     const feet = this.feetY;
 
-    this.velocityY -= CHARACTER.gravity * dt;
+    if (this.hoverTimer > 0) {
+      // 스프링 허버링(사용자 확정) 진행 중 — 중력을 아예 안 먹여 제자리에 떠 있는다.
+      this.hoverTimer -= dt;
+      if (this.hoverTimer <= 0) this.hoverTimer = 0; // 다 되면 다음 프레임부터 다시 떨어진다
+    } else if (this.hoverPending && this.velocityY <= 0) {
+      // 스프링으로 뜬 뒤 정점을 지나 막 낙하가 시작되려는 바로 그 프레임 — 떨어지는 대신
+      // 여기서 멈춰 허버링을 시작한다(velocityY는 0으로 고정해 둔다).
+      this.hoverPending = false;
+      this.velocityY = 0;
+      this.hoverTimer = this.hoverDuration;
+    } else {
+      this.velocityY -= CHARACTER.gravity * dt;
+    }
     let newFeet = feet + this.velocityY * dt;
+
+    // 올라가는 중엔 천장에 막히는지도 본다 — 스프링처럼 강하게 솟구치는 이동기가 맵
+    // 담(wallHeight) 위 트인 하늘로 빠져나가지 못하게, 맵마다 그 높이에 깔아 둔 투명
+    // 콜라이더(map.js의 buildCeiling, 사용자 확정 "스프링으로 맵 탈출 못하게 위에 투명
+    // 벽 설치")에 부딪히면 그 자리에서 멈춘다 — 다음 프레임부터는 velocityY<=0이라 위
+    // hoverPending 분기가 그대로 이어받아, 천장에 닿은 그 높이에서 허버링이 시작된다.
+    if (this.velocityY > 0) {
+      const headY = newFeet + CHARACTER.height;
+      const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, headY, CHARACTER);
+      if (headY >= ceiling) {
+        newFeet = ceiling - CHARACTER.height;
+        this.velocityY = 0;
+      }
+    }
 
     // 올라갈 때는 바닥에 붙지 않게 한다 — 상자 옆면을 뚫고 올라서는 것을 막는다.
     const support = this.velocityY <= 0

@@ -29,6 +29,7 @@ const T = {
     patchNotesButton: "패치 노트",
     settingsButton: "설정",
     rankButton: "랭크전",
+    rouletteButton: "룰렛",
 
     // 공통
     close: "닫기",
@@ -84,7 +85,7 @@ const T = {
     hitMarkerBackstab: (amount) => `백스탭 -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "기본 맵", sniper: "저격 맵" },
+    mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵" },
     difficultyLabels: { easy: "쉬움", normal: "보통", hard: "어려움" },
     mapSettingPrefix: "맵:",
     difficultySettingPrefix: "봇 난이도:",
@@ -179,6 +180,22 @@ const T = {
     gemsOrderName: (gems) => `보석 ${gems}개`,
     payButton: "결제하기",
 
+    // 코인 충전(사용자 확정 — 1코인 = 500원). 같은 충전 화면 안에 보석 패키지와 나란히
+    // 있는 두 번째 묶음이라, 화면 제목·주문서/닫기 버튼은 보석 쪽과 공유하고 여기서는
+    // 구간 라벨과 패키지 버튼 문구만 따로 둔다.
+    chargeCoinsLabel: "코인",
+    chargeCoinPackageBtn: (coins, amountKrw) => `${coins}개 · ${amountKrw}원`,
+    coinsOrderName: (coins) => `코인 ${coins}개`,
+
+    // 룰렛(사용자 확정) — 일일 퀘스트 3개를 하루 안에 전부 받으면 생기는 코인을 써서
+    // 돌린다. 돌릴 때마다 코인 1개가 들고 보석을 무작위로 준다(0. 설계/7. 경제
+    // 시스템.md "코인과 룰렛"의 확률표 그대로).
+    rouletteTitle: "룰렛",
+    rouletteDesc: "일일 퀘스트를 모두 받으면 생기는 코인 1개로 룰렛을 돌려 보석을 얻습니다.",
+    rouletteSpinButton: "코인 1개로 돌리기",
+    rouletteNotEnoughCoins: "코인이 부족합니다",
+    rouletteResult: (gems) => `보석 ${gems}개 획득!`,
+
     // 얼리액세스
     earlyAccessTitle: "얼리액세스",
     earlyAccessDefaultTitle: (name) => `${name} 얼리액세스`,
@@ -212,6 +229,7 @@ const T = {
     chargeResultMissingInfo: "로그인 세션이나 결제 정보를 찾을 수 없습니다.",
     chargeResultDone: "충전 완료!",
     chargeResultGems: (gems) => `현재 보석: 💎 ${gems}`,
+    chargeResultCoins: (coins) => `현재 코인: 🪙 ${coins}`,
     chargeResultEarlyAccessDone: "얼리액세스 구매 완료!",
     chargeResultEarlyAccessSub: (name) => `${name}을(를) 정식 출시 전에 바로 쓸 수 있습니다.`,
     chargeResultApprovalFailed: "결제 승인에 실패했습니다",
@@ -233,6 +251,16 @@ const T = {
     pollEmpty: "아직 투표가 없습니다.",
     pollVoteComplete: "투표했습니다.",
 
+    // 리더보드(레벨/랭크전, 사용자 확정)
+    leaderboardButton: "리더보드",
+    leaderboardTitle: "리더보드",
+    leaderboardTabLevel: "레벨",
+    leaderboardTabRank: "랭크전",
+    leaderboardEmpty: "아직 순위가 없습니다.",
+    leaderboardMyRank: (rank, total) => `내 순위: ${rank} / ${total}`,
+    leaderboardMyRankUnranked: "아직 순위권 밖입니다.",
+    leaderboardLevelCol: (level) => `Lv.${level}`,
+
     // 무기/스킨 이름(config.js의 WEAPONS/SKINS id로 찾는다) — 사용자가 영문 표기를 하나씩
     // 직접 정해 줬다. handgun/fist/karambit 세 개는 목록에 없어 같은 스타일로 유추했다
     // (핸드건→HANDGUN, 주먹→FIST, 카람빗→KARAMBIT) — 틀렸으면 알려 달라.
@@ -241,7 +269,7 @@ const T = {
       paintballGun: "페인트볼 건", flamethrower: "화염방사기", minigun: "미니건",
       handgun: "핸드건(권총)", spray: "스프레이", strongGun: "강력 총",
       doubleHandgun: "더블 핸드건", fist: "주먹", scythe: "낫", knife: "칼",
-      medkit: "메디킷", grenade: "수류탄", warhorn: "워혼", c4: "C4",
+      medkit: "메디킷", grenade: "수류탄", warhorn: "워혼", c4: "C4", spring: "스프링",
     },
     skinNames: { ak47: "AK47", karambit: "카람빗" },
   },
@@ -254,6 +282,7 @@ const T = {
     patchNotesButton: "PATCH NOTE",
     settingsButton: "SETTINGS",
     rankButton: "RANK",
+    rouletteButton: "ROULETTE",
 
     close: "Close",
     loading: "Loading…",
@@ -305,7 +334,7 @@ const T = {
     hitMarkerBackstab: (amount) => `Backstab -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "Basic Map", sniper: "Sniper Map" },
+    mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map" },
     difficultyLabels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     mapSettingPrefix: "Map:",
     difficultySettingPrefix: "Bot Difficulty:",
@@ -391,6 +420,16 @@ const T = {
     gemsOrderName: (gems) => `${gems} Gems`,
     payButton: "Pay",
 
+    chargeCoinsLabel: "Coins",
+    chargeCoinPackageBtn: (coins, amountKrw) => `${coins} · ${amountKrw} KRW`,
+    coinsOrderName: (coins) => `${coins} Coins`,
+
+    rouletteTitle: "Roulette",
+    rouletteDesc: "Clear all daily quests to earn a coin, then spend 1 to spin for gems.",
+    rouletteSpinButton: "Spin for 1 coin",
+    rouletteNotEnoughCoins: "Not enough coins",
+    rouletteResult: (gems) => `You got ${gems} gems!`,
+
     earlyAccessTitle: "Early Access",
     earlyAccessDefaultTitle: (name) => `${name} Early Access`,
     earlyAccessStatus: (name, amount) => `${name} · ${amount} KRW`,
@@ -420,6 +459,7 @@ const T = {
     chargeResultMissingInfo: "Couldn't find your login session or payment info.",
     chargeResultDone: "Charge complete!",
     chargeResultGems: (gems) => `Current gems: 💎 ${gems}`,
+    chargeResultCoins: (coins) => `Current coins: 🪙 ${coins}`,
     chargeResultEarlyAccessDone: "Early access purchase complete!",
     chargeResultEarlyAccessSub: (name) => `You can use ${name} right away, ahead of its official release.`,
     chargeResultApprovalFailed: "Payment approval failed",
@@ -438,12 +478,21 @@ const T = {
     pollEmpty: "No polls yet.",
     pollVoteComplete: "Voted.",
 
+    leaderboardButton: "LEADERBOARD",
+    leaderboardTitle: "Leaderboard",
+    leaderboardTabLevel: "Level",
+    leaderboardTabRank: "Ranked",
+    leaderboardEmpty: "No rankings yet.",
+    leaderboardMyRank: (rank, total) => `Your rank: ${rank} / ${total}`,
+    leaderboardMyRankUnranked: "You're not ranked yet.",
+    leaderboardLevelCol: (level) => `Lv.${level}`,
+
     weaponNames: {
       assaultRifle: "RIFLE", burstRifle: "BURST RIFLE", sniper: "SNIPER", rpg: "RPG",
       paintballGun: "PAINTBALL GUN", flamethrower: "FLAME THROWER", minigun: "MINIGUN",
       handgun: "HANDGUN", spray: "SPRAY", strongGun: "POWERGUN",
       doubleHandgun: "DOUBLE HANDGUN", fist: "FIST", scythe: "SCYTHE", knife: "KNIFE",
-      medkit: "MEDIKIT", grenade: "GRENADE", warhorn: "WARHORN", c4: "C4",
+      medkit: "MEDIKIT", grenade: "GRENADE", warhorn: "WARHORN", c4: "C4", spring: "SPRING",
     },
     skinNames: { ak47: "AK47", karambit: "KARAMBIT" },
   },
@@ -502,7 +551,7 @@ export function applyLanguage() {
   }
   // 대문자 영단어 자간(사용자가 처음 요청했던 7개 버튼 스타일)은 영어일 때만 붙는다.
   const isEnglish = language === "en";
-  for (const id of ["logoutButton", "chargeButton", "shopButton", "skinShopButton", "patchNotesButton", "settingsButton", "rankButton", "pollButton"]) {
+  for (const id of ["logoutButton", "chargeButton", "shopButton", "skinShopButton", "patchNotesButton", "settingsButton", "rankButton", "pollButton", "leaderboardButton"]) {
     document.getElementById(id)?.classList.toggle("enLabel", isEnglish);
   }
 }

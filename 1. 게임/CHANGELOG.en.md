@@ -10,6 +10,156 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.51.1] — 2026-10-03
+
+### Fixed
+
+- **Fixed picking a map with the M key skipping the lobby** (per user confirmation — "the Neon
+  map should also move you to the lobby before starting"): the M key didn't just update the
+  label, it immediately built the picked combat map right there, so while browsing the menu the
+  decorated "lobby" was replaced by an empty combat map, and clicking in dropped you straight
+  onto that map with no lobby at all. Now M only updates the label — the picked map is only built
+  once you actually start a match with Enter (`startPracticeMatch`). Until then you're always
+  walking around the decorated lobby (`src/main.js`).
+
+## [0.51.0] — 2026-10-02
+
+### Added
+
+- **Added a third map, "Neon Map"** (per user request — "add a map too, make it super cool"):
+  same ruleset as the Sniper Map (wide open layout, no center wall), but completely redone
+  visually — a neon pillar avenue running down both walls (cycling through the cyan/purple/
+  gold/green brand colors at each position), a glowing purple center line running from spawn to
+  spawn, a glowing cyan trim along the top edge of both long walls, and a giant floating gold gem
+  beacon visible from both spawns, slowly spinning (same technique as the lobby decoration) — all
+  unified with the same brand-color identity as the lobby makeover (just below, in 0.50.1). Cycles
+  with the Basic and Sniper maps via the M key (`buildNeonMap` in `src/map.js`, `NEON_MAP` in
+  `src/config.js`, 0. 설계/6. 맵/2. 네온 맵.md).
+
+### Fixed
+
+- **Fixed practice matches ignoring the map picked with the M key** (found while building the
+  Neon Map above): picking the Sniper or Neon map with M and walking around the lobby in it, then
+  pressing Enter to start a practice match, always dropped you back onto the Basic Map. Practice
+  matches now start on whichever map is selected in the lobby (`startPracticeMatch` in
+  `src/main.js`). 1v1 matches still always force the Basic Map (per user confirmation — that's
+  intentional, to keep both clients seeing the same map, so it's out of scope for this fix).
+
+## [0.50.1] — 2026-10-02
+
+### Fixed
+
+- **Decorated the lobby** (per user request — "make the lobby look way cooler"): the waiting
+  area used to be just a gray box with 4 gray pillars. Each pillar now carries its own neon
+  accent light matching the UI's brand colors (cyan/purple/gold/green), and a glowing gold ring
+  lights up the center of the floor. A giant sapphire-colored octahedron gem — matching the gem
+  currency icon (`src/currencyIcons.js`) — now floats above the center, slowly spinning
+  (`buildLobby` in `src/map.js`, `mapDecorations` in `src/main.js`).
+
+## [0.50.0] — 2026-10-01
+
+### Added
+
+- **Hand-drawn gem/coin icons, plus a new "Coin" currency and a "Roulette" screen** (per user
+  confirmation, see 0. 설계/7. 경제 시스템.md "코인과 룰렛"): replaced the 💎 emoji everywhere
+  gems are shown (profile bar, weapon shop, skin shop, charge screen) with a self-made, royalty-
+  free inline SVG icon (a sapphire brilliant-cut gem / a gold coin disc — `src/currencyIcons.js`,
+  the `<svg><defs>` sprite at the top of index.html). The new Coin currency is earned once you
+  clear all 3 daily quests in a day (claim all of them, not just fill the progress bars), and can
+  only be spent 1-at-a-time on the new Roulette screen to spin for a random amount of gems (3 gems
+  50% / 5 gems 35% / 10 gems 12% / 25 gems 3%, see `ROULETTE` in `src/config.js`) — skins are
+  still bought with gems only. Coins can also be bought directly (per user confirmation — 1 coin =
+  500 KRW), as a second package group inside the existing gem charge screen. The server
+  (`3. 서버/server.py`, `payments.py`) now stores a coin balance and coin orders (kind='coins').
+
+## [0.49.2] — 2026-10-01
+
+### Fixed
+
+- **Made the assault rifle and burst rifle firing sounds more distinct** (per user confirmation —
+  "make them sound more different"): both weapons previously built their crack+body+tail layers
+  with the same filter types and oscillator waveforms, varying only numbers (frequency, duration).
+  Now each layer uses a genuinely different filter type and waveform per weapon. The assault rifle
+  keeps its bandpass crack + triangle-wave body + lowpass tail, staying a rounded, bass-heavy
+  "boom". The burst rifle switches to a highpass crack (no low end) + square-wave body + a metallic
+  sine "ping" layer + a highpass tail, giving a thin, bright "crack" with no bass at all — so the
+  two no longer sound like the same gun at a different pitch, but like different kinds of weapons
+  (`src/weaponSound.js`).
+
+## [0.49.1] — 2026-10-01
+
+### Added
+
+- **Added a burst rifle firing sound** (per user confirmation): built the same way as the assault
+  rifle's (Web Audio API synthesis — a high-frequency crack, a low-frequency body, a short
+  reverb-ish tail), but with a higher, tighter preset so it reads as a short, high-pitched "crack"
+  distinct from the assault rifle's thicker "boom". Plays once for each round fired within a burst
+  (burstCount 3, "rat-a-tat") (`src/weaponSound.js`, `resolveAction` in `src/main.js`).
+
+## [0.49.0] — 2026-09-30
+
+### Added
+
+- **Added an assault rifle firing sound** (per user confirmation): synthesized directly with the
+  Web Audio API instead of an external audio file, to avoid copyright issues — three layers
+  stacked together: a high-frequency white-noise crack (the impact), a fast-falling low tone
+  (the "body" of the gunshot), and a very short lowpass-filtered noise tail (a cheap reverb
+  stand-in). Each shot's pitch is nudged slightly at random so rapid fire doesn't sound
+  mechanically identical. Plays every time the assault rifle actually fires a round
+  (`src/weaponSound.js`, `resolveAction` in `src/main.js`).
+
+## [0.48.2] — 2026-09-30
+
+### Changed
+
+- **Fully recomposed the start-menu background music** (per user confirmation): switched the key
+  from G major's I-vi-IV-V (G-Em-C-D) progression to E minor's i-VI-III-VII (Em-C-G-D)
+  progression, and the tempo from 140 to 132 BPM. The lead moved from a detuned-unison square
+  wave to a detuned-unison sawtooth wave, and the pad from a sine wave to a sawtooth wave through
+  a lowpass filter, for a thicker synthwave tone. The syncopated kick pattern was replaced with a
+  four-on-the-floor groove (a kick on every beat), and the lead riffs were rewritten as new
+  melodies (`src/menuSound.js`).
+
+## [0.48.1] — 2026-09-30
+
+### Fixed
+
+- **Added an invisible ceiling so Spring can't be used to clear the map's boundary wall**
+  (per user confirmation — "install an invisible wall above so Spring can't be used to escape
+  the map"): every map now has an invisible ceiling collider at the same height as the boundary
+  wall (`MAP.wallHeight`, 30), so no matter how high Spring (hover included) launches you, you
+  can't get above the wall — since the ceiling sits at the same height as the wall, there's no
+  gap between them. Applied to all three maps (basic/sniper/lobby); see `collision.js`'s
+  `ceilingHeightAt`, `map.js`'s `buildCeiling`, and `player.js`'s `_updateVertical`.
+
+## [0.48.0] — 2026-09-30
+
+### Added
+
+- **New slot-3 weapon "스프링" (Spring)** (per user confirmation): left-click always launches
+  you upward regardless of whether you hit anyone ("further increases jump power"), and deals an
+  extra 20 damage if an opponent is within melee range — a melee weapon that doubles as a
+  movement tool. Instead of falling right after the peak, it **hovers in place for 0.6 seconds**
+  (per user confirmation — nerfed down from an initial 1.5 seconds). 2.4s cooldown, 100 gems, available
+  in the shop starting October 1st, 10 PM KST. Also added a dedicated first-person model shaped
+  like a coiled spring — colored blue (per user confirmation), with a cap only on the handle end
+  (the far-end cap was removed per the user's "remove the lid on top" request); see
+  `viewmodel.js`'s `makeSpring`, `player.js`'s `hoverPending`/`hoverTimer`, and `0. 설계/5. 아이템/
+  총기류/3. 3번 슬롯 (유틸리티).md` "스프링".
+
+## [0.47.0] — 2026-09-30
+
+### Added
+
+- **Level/ranked leaderboard** (per user confirmation): a **Leaderboard** button was added to the
+  start menu. It shows two tabs — **Level** and **Ranked** — ranking every account, up to the
+  top 50 (the Level tab sorts by level then experience; the Ranked tab sorts by rank points). If
+  you're not in the visible list, a separate "Your rank: N / total players" line shows below it.
+  Level and rank points follow the same client-trust model as the project's other values — the
+  server just sorts and returns whatever is stored in each profile, without separately validating
+  it. Added a new server module `3. 서버/leaderboard.py` (see `0. 설계/2. 게임 시스템.md`
+  "리더보드").
+
 ## [0.46.0] — 2026-09-30
 
 ### Added

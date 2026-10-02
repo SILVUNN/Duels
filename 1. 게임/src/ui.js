@@ -4,6 +4,8 @@ import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js"
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
+import { getRankInfo } from "./ranks.js";
+import { gemPriceHtml, coinAmountHtml } from "./currencyIcons.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -66,10 +68,18 @@ const pollOptionInputEls = [...document.querySelectorAll(".pollOptionInput")];
 const pollCreateSubmitButtonEl = el("pollCreateSubmitButton");
 const pollListEl = el("pollList");
 const pollCloseButtonEl = el("pollCloseButton");
+const leaderboardButtonEl = el("leaderboardButton");
+const leaderboardScreenEl = el("leaderboardScreen");
+const leaderboardTabEls = [...document.querySelectorAll(".leaderboardTab")];
+const leaderboardStatusEl = el("leaderboardStatus");
+const leaderboardListEl = el("leaderboardList");
+const leaderboardMyRankEl = el("leaderboardMyRank");
+const leaderboardCloseButtonEl = el("leaderboardCloseButton");
 const profileLevelEl = el("profileLevel");
 const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
 const profileGemsEl = el("profileGems");
+const profileCoinsEl = el("profileCoins");
 const rankLabelEl = el("rankLabel");
 const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
@@ -99,9 +109,18 @@ const chargeScreenEl = el("chargeScreen");
 const chargeStatusEl = el("chargeStatus");
 const chargePackagesEl = el("chargePackages");
 const chargePackageButtons = [...document.querySelectorAll(".chargePackageBtn")];
+const coinPackagesEl = el("coinPackages");
+const coinPackageButtons = [...document.querySelectorAll(".coinPackageBtn")];
 const chargeWidgetAreaEl = el("chargeWidgetArea");
 const chargePayButtonEl = el("chargePayButton");
 const chargeCloseButtonEl = el("chargeCloseButton");
+const rouletteButtonEl = el("rouletteButton");
+const rouletteScreenEl = el("rouletteScreen");
+const rouletteStatusEl = el("rouletteStatus");
+const rouletteWheelEl = el("rouletteWheel");
+const rouletteCoinBalanceEl = el("rouletteCoinBalance");
+const rouletteSpinButtonEl = el("rouletteSpinButton");
+const rouletteCloseButtonEl = el("rouletteCloseButton");
 const earlyAccessScreenEl = el("earlyAccessScreen");
 const earlyAccessTitleEl = el("earlyAccessTitle");
 const earlyAccessStatusEl = el("earlyAccessStatus");
@@ -316,7 +335,7 @@ export function syncShopUI(profile) {
     } else if (!released) {
       priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
     } else {
-      priceEl.textContent = `💎${def.price}`;
+      priceEl.innerHTML = gemPriceHtml(def.price);
     }
   }
 }
@@ -344,7 +363,7 @@ function tickShopCountdowns() {
     if (remaining <= 0) {
       btn.classList.remove("comingSoon");
       btn.disabled = false;
-      priceEl.textContent = `💎${def.price}`;
+      priceEl.innerHTML = gemPriceHtml(def.price);
     } else {
       priceEl.textContent = formatReleaseCountdown(remaining);
     }
@@ -403,8 +422,82 @@ export function syncSkinShopUI(profile) {
     btn.classList.toggle("owned", owned && !equipped);
     btn.classList.toggle("equipped", equipped);
     const priceEl = btn.querySelector(".price");
-    priceEl.textContent = !owned ? `💎${def.price}` : equipped ? t("skinEquipped") : t("skinEquip");
+    if (!owned) {
+      priceEl.innerHTML = gemPriceHtml(def.price);
+    } else {
+      priceEl.textContent = equipped ? t("skinEquipped") : t("skinEquip");
+    }
   }
+}
+
+// ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") ──────────────────────
+// 일일 퀘스트 3개를 하루 안에 전부 받으면 생기는 코인을 여기서 소모해 보석을 뽑는다.
+// 무기/스킨 상점과 달리 실제 구매가 아니라 확률 뽑기라 화면 가운데 원판(휠)을 실제로
+// 돌려 결과를 보여준다.
+
+export function onRouletteButtonClick(callback) {
+  rouletteButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onRouletteClose(callback) {
+  rouletteCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showRoulette() {
+  rouletteScreenEl.hidden = false;
+  setRouletteStatus("");
+}
+
+export function hideRoulette() {
+  rouletteScreenEl.hidden = true;
+}
+
+export function setRouletteStatus(text) {
+  rouletteStatusEl.textContent = text ?? "";
+}
+
+// 코인 잔액을 보여주고, 코인이 없으면 스핀 버튼을 잠근다. 스핀 애니메이션 도중의 잠금은
+// main.js의 onRouletteSpinClick 핸들러가 spinRouletteWheel()의 Promise가 끝날 때까지
+// 따로 맡는다 — 여기서는 "코인이 있는지"만 본다.
+export function syncRouletteUI(profile) {
+  rouletteCoinBalanceEl.innerHTML = coinAmountHtml(profile.coins);
+  rouletteSpinButtonEl.disabled = profile.coins < 1;
+}
+
+export function onRouletteSpinClick(callback) {
+  rouletteSpinButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+// index가 가리키는 칸(config.js의 ROULETTE 순서, .rouletteSeg0~3의 각도가 그 순서와
+// 고정으로 맞물려 있다 — style.css 참고)이 맨 위 포인터 아래에 오도록 휠을 돌린다. 매번
+// 지금까지 돈 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로
+// (뒤로 튕기지 않고) 돌아간다. 애니메이션(style.css의 transition, 3.2초)이 끝나면 resolve하는
+// Promise를 돌려주므로, main.js는 이 Promise가 끝난 뒤에만 결과 문구를 보여준다.
+const ROULETTE_SEGMENT_ANGLES = [90, 243, 327.6, 354.6];
+let rouletteRotation = 0;
+
+export function spinRouletteWheel(index) {
+  const targetMid = ROULETTE_SEGMENT_ANGLES[index];
+  const baseSpins = Math.ceil(rouletteRotation / 360) + 5;
+  rouletteRotation = baseSpins * 360 + (360 - targetMid);
+  rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
+  return new Promise((resolve) => {
+    const onEnd = () => {
+      rouletteWheelEl.removeEventListener("transitionend", onEnd);
+      resolve();
+    };
+    rouletteWheelEl.addEventListener("transitionend", onEnd);
+    setTimeout(resolve, 3400); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
+  });
 }
 
 // ── 패치 노트 ────────────────────────────────────────────────────────
@@ -750,6 +843,91 @@ export function onPollAdminClose(callback) {
   });
 }
 
+// ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
+// 레벨/랭크 포인트는 프로필에 저장된 값을 서버가 그대로 정렬해 돌려준다 — 다른 값들과
+// 같은 클라이언트 신뢰 모델이다(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고). 탭
+// 전환은 화면 안에서만 일어나는 순수 UI 상태라 main.js에 다시 물어보지 않고, 마지막으로
+// 받아 둔 데이터를 여기서 다시 그린다.
+
+let leaderboardTab = "level";
+let leaderboardData = null; // 마지막 renderLeaderboard() 호출 값 — 탭 전환 시 다시 쓴다
+
+export function onLeaderboardButtonClick(callback) {
+  leaderboardButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onLeaderboardClose(callback) {
+  leaderboardCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showLeaderboard() {
+  leaderboardStatusEl.textContent = "";
+  leaderboardScreenEl.hidden = false;
+}
+
+export function hideLeaderboard() {
+  leaderboardScreenEl.hidden = true;
+}
+
+export function setLeaderboardStatus(text) {
+  leaderboardStatusEl.textContent = text ?? "";
+}
+
+for (const tabBtn of leaderboardTabEls) {
+  tabBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    leaderboardTab = tabBtn.dataset.tab;
+    for (const btn of leaderboardTabEls) btn.classList.toggle("active", btn === tabBtn);
+    renderLeaderboardTab();
+  });
+}
+
+// data: 서버 GET /api/leaderboard 응답 그대로
+// ({byLevel, myLevelRank, byRank, myRankRank, totalPlayers}). myUsername은 내 행을
+// 강조 표시하는 데만 쓴다.
+export function renderLeaderboard(data, myUsername) {
+  leaderboardData = { ...data, myUsername };
+  renderLeaderboardTab();
+}
+
+function renderLeaderboardTab() {
+  if (!leaderboardData) return;
+  const { byLevel, myLevelRank, byRank, myRankRank, totalPlayers, myUsername } = leaderboardData;
+  const rows = leaderboardTab === "level" ? byLevel : byRank;
+  const myRank = leaderboardTab === "level" ? myLevelRank : myRankRank;
+
+  if (rows.length === 0) {
+    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t("leaderboardEmpty")}</p>`;
+  } else {
+    leaderboardListEl.innerHTML = rows.map((row) => {
+      const mine = row.username === myUsername;
+      let valueHtml;
+      if (leaderboardTab === "level") {
+        valueHtml = t("leaderboardLevelCol", row.level);
+      } else {
+        const info = getRankInfo(row.rankPoints);
+        valueHtml = `${translateRankLabel(info.rank, info.division)} · ${row.rankPoints} RP`;
+      }
+      return `
+        <div class="leaderboardRow${mine ? " mine" : ""}">
+          <span class="leaderboardRank">#${row.rank}</span>
+          <span class="leaderboardName">${escapeHtml(row.username)}</span>
+          <span class="leaderboardValue">${valueHtml}</span>
+        </div>`;
+    }).join("");
+  }
+
+  leaderboardMyRankEl.textContent = myRank
+    ? t("leaderboardMyRank", myRank, totalPlayers)
+    : t("leaderboardMyRankUnranked");
+}
+
 // **굵게**와 `코드` 정도만 지원한다 — CHANGELOG.md가 실제로 쓰는 마크다운 문법이 이 둘뿐이다.
 function inlineMarkdown(text) {
   return escapeHtml(text)
@@ -810,7 +988,8 @@ export function syncProfileUI(profile) {
   profileLevelEl.textContent = `Lv.${profile.level}`;
   profileExpFillEl.style.width = `${(profile.exp / profile.expToNext) * 100}%`;
   profileExpTextEl.textContent = `${profile.exp} / ${profile.expToNext}`;
-  profileGemsEl.textContent = `💎 ${profile.gems}`;
+  profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
+  profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
 
   const rankProgress = profile.rankProgress;
   // rankProgress.label은 ranks.js가 한글로 합성해 둔 canonical 값이라(서버·설계 문서와
@@ -1180,6 +1359,25 @@ export function onChargePackageSelect(callback) {
   }
 }
 
+// 코인 패키지(사용자 확정 — 1코인 = 500원). 같은 충전 화면 안, 보석 패키지 바로 아래
+// 두 번째 묶음이라 화면 요소(위젯 자리·결제 버튼·닫기)는 그대로 공유하고 패키지 목록과
+// 가격 표시만 따로 둔다 — main.js가 kind로 어느 주문인지 구분해 서버에 보낸다.
+export function setChargeCoinPackagePrices(coinPriceKrw) {
+  for (const btn of coinPackageButtons) {
+    const coins = Number(btn.dataset.coins);
+    btn.textContent = t("chargeCoinPackageBtn", coins, (coins * coinPriceKrw).toLocaleString("ko-KR"));
+  }
+}
+
+export function onChargeCoinPackageSelect(callback) {
+  for (const btn of coinPackageButtons) {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      callback(Number(btn.dataset.coins));
+    });
+  }
+}
+
 export function onChargePayClick(callback) {
   chargePayButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1191,15 +1389,17 @@ export function setChargeStatus(text) {
   chargeStatusEl.textContent = text ?? "";
 }
 
-// 결제 준비 중엔 패키지 버튼과 "결제하기"를 잠가서 중복 요청을 막는다.
+// 결제 준비 중엔 패키지 버튼(보석·코인 둘 다)과 "결제하기"를 잠가서 중복 요청을 막는다.
 export function setChargeBusy(busy) {
   for (const btn of chargePackageButtons) btn.disabled = busy;
+  for (const btn of coinPackageButtons) btn.disabled = busy;
   chargePayButtonEl.disabled = busy;
 }
 
 export function showChargeScreen() {
   chargeScreenEl.hidden = false;
   chargePackagesEl.hidden = false;
+  coinPackagesEl.hidden = false;
   chargeWidgetAreaEl.hidden = true;
   setChargeStatus("");
 }
@@ -1211,6 +1411,7 @@ export function hideChargeScreen() {
 // 패키지를 고르고 나면 목록을 숨기고 결제 위젯 자리(+ "결제하기" 버튼)를 보여준다.
 export function showChargeWidgetArea() {
   chargePackagesEl.hidden = true;
+  coinPackagesEl.hidden = true;
   chargeWidgetAreaEl.hidden = false;
 }
 

@@ -35,6 +35,22 @@ export function groundHeightAt(colliders, x, z, feetY, dims) {
   return ground;
 }
 
+// (x, z) 위에서 머리를 막아줄 천장 높이. groundHeightAt과 반대로 "박스 밑면이 지금 머리
+// 높이 이상일 때만" 막는다 — 스프링처럼 강하게 솟구치는 이동기가 맵 담(wallHeight) 위
+// 트인 하늘로 빠져나가지 못하게 맵마다 까는 천장 콜라이더(map.js의 buildCeiling)를 잡는
+// 용도다. 막는 게 없으면 Infinity(위가 뚫려 있다)를 돌려준다.
+export function ceilingHeightAt(colliders, x, z, headY, dims) {
+  let ceiling = Infinity;
+  for (const box of colliders) {
+    if (box.min.y < headY) continue;
+    if (box.min.y >= ceiling) continue;
+    if (x + dims.radius < box.min.x || x - dims.radius > box.max.x) continue;
+    if (z + dims.radius < box.min.z || z - dims.radius > box.max.z) continue;
+    ceiling = box.min.y;
+  }
+  return ceiling;
+}
+
 // x축과 z축을 따로 시도해서, 벽에 비스듬히 부딪혀도 벽을 타고 미끄러지게 합니다.
 // 한 축이 막혀도 다른 축은 살리는 방식입니다.
 export function slideMove(colliders, position, feetY, deltaX, deltaZ, dims) {

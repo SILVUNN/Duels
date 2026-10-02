@@ -1,10 +1,10 @@
-// 성장·경제 시스템: 레벨/경험치, 보석, 무기 잠금 해제, 일일 퀘스트 진행도.
+// 성장·경제 시스템: 레벨/경험치, 보석·코인, 무기 잠금 해제, 일일 퀘스트 진행도.
 // 로그인 계정에 연결해 서버(3. 서버/server.py)에 저장한다 — 예전엔 브라우저 localStorage에
 // 저장해 기기·브라우저마다 따로 놀았지만, 이제 같은 계정으로 로그인하면 어디서든 이어진다
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
 import { getRankInfo, computeRankDelta, getRankProgress } from "./ranks.js";
 
@@ -91,6 +91,10 @@ export function createProfile(token, username, serverProfile) {
     level: serverProfile.level,
     exp: serverProfile.exp,
     gems: serverProfile.gems,
+    // 코인(사용자 요청으로 새로 만든 재화) — 일일 퀘스트 3개를 하루 안에 전부 받으면 1개
+    // 생기고, 룰렛을 돌려 보석으로 바꾸는 데만 쓴다(0. 설계/7. 경제 시스템.md "코인과
+    // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
+    coins: serverProfile.coins ?? 0,
     rankPoints: username === ADMIN_USERNAME
       ? Math.max(serverProfile.rankPoints ?? 0, ADMIN_RANK_POINTS_FLOOR)
       : serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
@@ -101,6 +105,12 @@ export function createProfile(token, username, serverProfile) {
       date: serverProfile.quests.date,
       progress: { ...serverProfile.quests.progress },
       claimed: [...serverProfile.quests.claimed],
+      // 오늘치 "일일 퀘스트 올클리어 코인"을 이미 줬는지 — claimed.length로 매번 다시
+      // 계산하지 않고 별도 플래그로 남기는 이유는 claimQuest()가 그 자리에서 "방금 막
+      // 다 채워졌는지"만 보고 딱 한 번만 지급해야 해서다(이 필드가 없는 계정은 false로
+      // 시작 — 없다고 오늘 이미 받은 걸로 잘못 재지급하지 않는다, 아래 ensureDailyReset
+      // 참고).
+      coinClaimed: serverProfile.quests.coinClaimed ?? false,
     },
     // weaponQuests가 없는 계정(이 기능 이전에 만들어진 프로필)은 cycleStart를 아주 옛날로
     // 잡아 아래 ensureWeaponQuestReset()이 바로 첫 주기를 뽑아내게 한다.
@@ -128,7 +138,7 @@ export function createProfile(token, username, serverProfile) {
   function ensureDailyReset() {
     const today = todayKeyKST();
     if (state.quests.date !== today) {
-      state.quests = { date: today, progress: {}, claimed: [] };
+      state.quests = { date: today, progress: {}, claimed: [], coinClaimed: false };
       save();
     }
   }
@@ -169,6 +179,16 @@ export function createProfile(token, username, serverProfile) {
   function trySpendGems(amount) {
     if (state.gems < amount) return false;
     state.gems -= amount;
+    return true;
+  }
+
+  function addCoins(amount) {
+    state.coins += amount;
+  }
+
+  function trySpendCoins(amount) {
+    if (state.coins < amount) return false;
+    state.coins -= amount;
     return true;
   }
 
@@ -308,8 +328,36 @@ export function createProfile(token, username, serverProfile) {
     if ((state.quests.progress[quest.track] ?? 0) < quest.goal) return false;
     state.quests.claimed.push(questId);
     addGems(quest.reward);
+    // 일일 퀘스트 3개를 오늘 안에 전부 "받기"까지 마치면(진행도만 채운 게 아니라 실제
+    // 수령까지) 코인 1개를 추가로 준다(사용자 확정) — 방금 이 호출로 막 다 채워졌을 때만
+    // 한 번, coinClaimed로 같은 날 중복 지급을 막는다.
+    if (!state.quests.coinClaimed && DAILY_QUESTS.every((q) => state.quests.claimed.includes(q.id))) {
+      state.quests.coinClaimed = true;
+      addCoins(1);
+    }
     save();
     return true;
+  }
+
+  // 코인 1개를 써서 룰렛을 돌려 보석을 얻는다(사용자 확정, config.js의 ROULETTE 확률표).
+  // 코인이 없으면 null. 가중치 누적합 위에 0~100 난수를 떨어뜨려 등수를 고른다 — 반환하는
+  // index는 화면(src/ui.js)이 룰렛 휠을 실제로 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
+  function spinRoulette() {
+    if (!trySpendCoins(1)) return null;
+    const roll = Math.random() * 100;
+    let acc = 0;
+    let index = ROULETTE.length - 1;
+    for (let i = 0; i < ROULETTE.length; i++) {
+      acc += ROULETTE[i].weight;
+      if (roll < acc) {
+        index = i;
+        break;
+      }
+    }
+    const gems = ROULETTE[index].gems;
+    addGems(gems);
+    save();
+    return { gems, index };
   }
 
   // 상대를 죽였을 때 main.js가 어떤 무기로 죽였는지와 함께 부른다. 그 무기가 이번 무기
@@ -368,6 +416,7 @@ export function createProfile(token, username, serverProfile) {
     get exp() { return state.exp; },
     get expToNext() { return expToNext(state.level); },
     get gems() { return state.gems; },
+    get coins() { return state.coins; },
     get rankPoints() { return state.rankPoints; },
     get rankLabel() { return getRankInfo(state.rankPoints).label; },
     get rankProgress() { return getRankProgress(state.rankPoints); },
@@ -394,5 +443,6 @@ export function createProfile(token, username, serverProfile) {
     claimQuest,
     weaponQuestStatus,
     claimWeaponQuest,
+    spinRoulette,
   };
 }

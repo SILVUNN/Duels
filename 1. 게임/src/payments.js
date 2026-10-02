@@ -6,7 +6,7 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder } from "./api.js";
 import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
@@ -49,6 +49,12 @@ export async function createOrder(token, gems) {
 // (3. 서버/payments.py의 create_early_access_order).
 export async function createEarlyAccessPaymentOrder(token, weaponId) {
   return createEarlyAccessOrder(token, weaponId);
+}
+
+// 코인 현질(사용자 확정 — 1코인 = 500원). 가격은 보석과 마찬가지로 서버가 정한다
+// (3. 서버/payments.py의 create_coin_order).
+export async function createCoinOrder(token, coins) {
+  return createCoinChargeOrder(token, coins);
 }
 
 // extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스)를 구분해 다른

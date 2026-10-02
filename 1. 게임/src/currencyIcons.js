@@ -1,0 +1,25 @@
+// 보석·코인 아이콘. 예전엔 두 재화 모두 이모지(💎)만 썼는데, 사용자 요청("보석 아이콘도
+// 너가 따로 만들어주고")으로 이모지 대신 직접 그린 아이콘으로 바꿨다 — 이 저장소의 다른
+// 자산(사운드 등)과 같은 원칙으로 외부 이미지 파일을 쓰지 않고 인라인 SVG로 그 자리에서
+// "그린다".
+//
+// 실제 도형(다각형 몇 개를 겹쳐 각면을 표현 — 그라디언트 없이 색만 다른 사파이어색 브릴리언트
+// 컷 보석, 금색 원판+테두리+하이라이트 동전)은 index.html 맨 위의 숨겨진 <svg><defs>
+// 스프라이트에 한 번만 정의돼 있다. 여기 이 파일의 GEM_ICON_SVG/COIN_ICON_SVG는 그 정의를
+// <use href="#...">로 참조만 하는 아주 짧은 문자열이라, 상점 목록처럼 한 화면에 여러 번
+// 찍어도 매번 도형 마크업을 통째로 복사하지 않는다 — 표준 SVG 스프라이트 기법.
+
+export const GEM_ICON_SVG =
+  '<svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#gemIconSym"/></svg>';
+
+export const COIN_ICON_SVG =
+  '<svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#coinIconSym"/></svg>';
+
+// 상점 가격 표시(`💎30` 자리)에 쓰던 문자열을 아이콘+숫자 HTML로 그대로 대체한다.
+export function gemPriceHtml(amount) {
+  return `${GEM_ICON_SVG}${amount}`;
+}
+
+export function coinAmountHtml(amount) {
+  return `${COIN_ICON_SVG}${amount}`;
+}

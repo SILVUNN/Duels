@@ -26,6 +26,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import leaderboard
 import match
 import payments
 import polls
@@ -48,6 +49,9 @@ POLL_CLOSE_RE = re.compile(r"^/api/polls/([^/]+)/close$")
 # 문서 미기재 — 0. 설계/7. 경제 시스템.md에 확정된 시작 보석 수치.
 # 신규 계정 생성 시 이 서버가 지급하는 값(클라이언트 config.js에는 없다).
 STARTING_GEMS = 0  # 사용자 확정 — 원래 50이었다가 지급하지 않는 것으로 바꿨다
+# 코인(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 계정 생성 시엔 없고, 일일
+# 퀘스트 3개를 하루 안에 전부 받거나 현질로만 생긴다.
+STARTING_COINS = 0
 
 # 관리자 계정 — 1. 게임/src/profile.js의 ADMIN_USERNAME과 반드시 함께 맞춘다. 이 계정으로
 # 로그인하면 새 버전 지연 적용(아래 "새 버전 지연 적용" 절)을 건너뛴다(사용자 확정).
@@ -98,11 +102,14 @@ def default_profile():
         "level": 1,
         "exp": 0,
         "gems": STARTING_GEMS,
+        "coins": STARTING_COINS,
         "rankPoints": 0,  # 0. 설계/4. 랭크 시스템.md — 브론즈 1 바닥에서 시작
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "교전 중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
         "unlockedWeapons": [],
-        "quests": {"date": today_kst(), "progress": {}, "claimed": []},
+        # coinClaimed — 오늘치 "일일 퀘스트 올클리어 코인"을 이미 줬는지(profile.js의
+        # claimQuest가 판단·지급하고, 여기는 그 값을 그대로 저장만 한다).
+        "quests": {"date": today_kst(), "progress": {}, "claimed": [], "coinClaimed": False},
         # 무기 퀘스트(0. 설계/7. 경제 시스템.md) — 2일 주기 판단과 무기 선택은 서버가 아니라
         # 클라이언트(profile.js)가 전담한다(신뢰 모델은 위 quests와 동일, "저장" 절 참고).
         # cycleStart를 일부러 아주 옛날로 잡아, 클라이언트가 첫 로드 때 바로 첫 주기를
@@ -120,7 +127,7 @@ def default_profile():
 # 기기의 시간대 설정과 무관하게 항상 같은 시각에 초기화되도록 서버가 최종 판단을 맡는다.
 def apply_daily_reset(profile):
     if profile["quests"]["date"] != today_kst():
-        profile["quests"] = {"date": today_kst(), "progress": {}, "claimed": []}
+        profile["quests"] = {"date": today_kst(), "progress": {}, "claimed": [], "coinClaimed": False}
     return profile
 
 
@@ -158,6 +165,7 @@ def normalize_profile(data):
         level = int(data.get("level", 1))
         exp = float(data.get("exp", 0))
         gems = int(data.get("gems", 0))
+        coins = int(data.get("coins", 0))
         rank_points = int(data.get("rankPoints", 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
         pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
@@ -170,6 +178,7 @@ def normalize_profile(data):
         date = quests.get("date")
         progress = quests.get("progress", {})
         claimed = quests.get("claimed", [])
+        coin_claimed = bool(quests.get("coinClaimed", False))
         if not isinstance(date, str) or not isinstance(progress, dict) or not isinstance(claimed, list):
             raise ValueError("quests shape")
         # 무기 퀘스트 — quests와 같은 얕은 모양 검사만 한다(초기화 판단·무기 선택은 클라이언트
@@ -202,17 +211,18 @@ def normalize_profile(data):
             raise ValueError("equippedSkins")
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
-    if level < 1 or gems < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0:
+    if level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0:
         return None, "잘못된 프로필 값입니다."
     return {
         "level": level,
         "exp": exp,
         "gems": gems,
+        "coins": coins,
         "rankPoints": rank_points,
         "pvpLeaveCount": pvp_leave_count,
         "pvpPenaltyUntil": pvp_penalty_until,
         "unlockedWeapons": unlocked,
-        "quests": {"date": date, "progress": progress, "claimed": claimed},
+        "quests": {"date": date, "progress": progress, "claimed": claimed, "coinClaimed": coin_claimed},
         "weaponQuests": {
             "cycleStart": wq_cycle_start,
             "weapons": wq_weapons,
@@ -449,6 +459,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_logout()
         elif self.path == "/api/charge/create-order":
             self.handle_charge_create_order()
+        elif self.path == "/api/charge/coin/create-order":
+            self.handle_charge_coin_create_order()
         elif self.path == "/api/charge/early-access/create-order":
             self.handle_charge_early_access_create_order()
         elif self.path == "/api/charge/confirm":
@@ -483,12 +495,19 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 서버에서 다시 하므로 여기서 굳이 또 내려줄 필요는 없다.
             self.send_json(200, {"polls": polls.list_polls(username)})
             return
+        if self.path == "/api/leaderboard":
+            username = self.require_auth()
+            if username is None:
+                return
+            self.send_json(200, leaderboard.get_leaderboard(username))
+            return
         if self.path == "/api/charge/config":
             # 클라이언트 키만 돌려준다 — 시크릿 키는 여기서도 절대 노출하지 않는다.
             self.send_json(200, {
                 "enabled": payments.configured(),
                 "clientKey": payments.client_key(),
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
+                "coinPriceKrw": payments.COIN_PRICE_KRW,
             })
             return
         if self.path == "/api/release-state":
@@ -669,6 +688,23 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
+    def handle_charge_coin_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        coins = data.get("coins") if isinstance(data, dict) else None
+        order, error = payments.create_coin_order(username, coins)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
     def handle_charge_early_access_create_order(self):
         username = self.require_auth()
         if username is None:
@@ -777,6 +813,7 @@ def main():
     init_db()
     match.init(DB_PATH)
     polls.init(DB_PATH)
+    leaderboard.init(DB_PATH)
 
     env = payments.load_env(SCRIPT_DIR / ".env")
     payments.init(DB_PATH, env.get("TOSS_CLIENT_KEY"), env.get("TOSS_SECRET_KEY"))

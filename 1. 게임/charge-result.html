@@ -46,7 +46,7 @@
       const orderId = params.get("orderId");
       const paymentKey = params.get("paymentKey");
       const amount = Number(params.get("amount"));
-      const kind = params.get("kind"); // "earlyaccess"면 보석이 아니라 무기 하나를 바로 준다
+      const kind = params.get("kind"); // "earlyaccess"면 무기 하나, "coins"면 코인, 그 외(기본)는 보석을 준다
       const weaponId = params.get("weaponId");
       let token = null;
       try { token = localStorage.getItem(SESSION_KEY); } catch { /* 프라이빗 모드 등 */ }
@@ -61,6 +61,8 @@
         if (kind === "earlyaccess") {
           const name = weaponId ? translateWeaponName(weaponId) : "";
           finish(t("chargeResultEarlyAccessDone"), t("chargeResultEarlyAccessSub", name));
+        } else if (kind === "coins") {
+          finish(t("chargeResultDone"), t("chargeResultCoins", profile.coins));
         } else {
           finish(t("chargeResultDone"), t("chargeResultGems", profile.gems));
         }
