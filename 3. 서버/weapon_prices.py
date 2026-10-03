@@ -7,19 +7,19 @@
 """
 
 WEAPON_GEM_PRICES = {
-    "burstRifle": 30,
-    "sniper": 65,
-    "rpg": 25,
+    "burstRifle": 35,
+    "sniper": 70,
+    "rpg": 45,
     "paintballGun": 350,
-    "flamethrower": 300,
+    "flamethrower": 275,
     "minigun": 400,
     "spray": 5,
-    "strongGun": 75,
+    "strongGun": 60,
     "doubleHandgun": 40,
     "scythe": 40,
     "knife": 30,
     "medkit": 200,
     "grenade": 10,
-    "warhorn": 50,
+    "warhorn": 40,
     "spring": 100,
 }

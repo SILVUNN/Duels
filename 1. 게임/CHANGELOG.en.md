@@ -10,6 +10,85 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.52.6] — 2026-10-03
+
+### Fixed
+
+- **Made the opening screen's "DUELS" text bigger** (per user request): raised it from
+  `clamp(88px, 16vw, 168px)` to `clamp(110px, 19vw, 200px)` (`.openingTitle` in
+  `src/style.css`).
+## [0.52.5] — 2026-10-03
+
+### Fixed
+
+- **Made the "DUELS" logo text bigger** (per user request): bumped the start menu/login screen
+  logo from 56px to 72px (`#menu h1`/`#authPanel h1` in `src/style.css`).
+## [0.52.4] — 2026-10-03
+
+### Changed
+
+- **Made the "DUELS" logo more extravagant** (per user request): the start menu and login
+  screen's logo moved from a flat two-color gradient to a continuously flowing multi-color
+  shimmer — gold, white, cyan, and purple sweeping across the text — with a two-layer glow (gold
+  + purple). The opening screen's letter-by-letter drop-in animation now settles into the same
+  shimmer once each letter lands, so both screens' logos read as one consistent brand
+  (`logoShimmer`, `#menu h1`/`#authPanel h1`, `.openingTitle span` in `src/style.css`).
+## [0.52.3] — 2026-10-03
+
+### Balance
+
+- **Adjusted weapon shop prices** (per user confirmation): Burst Rifle 30→35 gems, Sniper
+  65→70 gems, RPG 25→45 gems (all up). Flamethrower 300→275 gems, Strong Gun 75→60 gems,
+  Warhorn 50→40 gems (all down) (`WEAPONS` in `src/config.js`, `3. 서버/weapon_prices.py`,
+  0. 설계/5. 아이템/총기류/0. 무기 개요.md, 0. 설계/7. 경제 시스템.md).
+## [0.52.2] — 2026-10-03
+
+### Fixed
+
+- **Moved the Basic Map's ramp right next to the center passage** (per user confirmation — "the
+  ramp should be in the center"): it used to sit out by the side walls (the map's edges); now
+  it's right beside the center passage (the gap in the dividing wall), where the wall begins.
+  Climbing it gives you a high vantage point over the passage, and the landing stops short of the
+  gap itself (x±12), so the passage stays unobstructed (`RAMP` in `src/config.js`, 0. 설계/
+  6. 맵/0. 기본 맵.md).
+## [0.52.1] — 2026-10-03
+
+### Fixed
+
+- **Re-tuned the level bar's length** (per user confirmation — "you shortened the level bar too
+  much"): raised its max width from 140px back up to 240px (`.expBar` in `src/style.css`).
+## [0.52.0] — 2026-10-03
+
+### Added
+
+- **Added a climbable ramp to the Basic Map** (per user request): one placed symmetrically on
+  each side wall, for each team. Each step is only 1.4 units tall — below the 1.5-unit ledge
+  height — so you just walk straight up it without getting stuck, unlike the existing "climbable
+  box" cover (which needs a jump). The top leads onto a flat landing overlooking the center lane
+  (`buildRamps` in `src/map.js`, `RAMP` in `src/config.js`, 0. 설계/6. 맵/0. 기본 맵.md).
+
+### Changed
+
+- **Recolored the Basic Map to an overall white tone** (per user request): the ground, walls, and
+  cover all moved from dark gray to bright white/light-gray. The red/blue spawn zones keep their
+  original colors since they serve a real purpose (telling the teams apart) (`buildBasicMap` in
+  `src/map.js`).
+## [0.51.3] — 2026-10-03
+
+### Fixed
+
+- **Shortened the level bar and made the gem/coin icons even bigger** (per user request): the
+  level (exp) bar now caps at 140px wide — unlike the rank bar, which stays as-is — and the
+  gem/coin icons grew again, from 20px to 26px (`.expBar`/`.currencyIcon` in `src/style.css`).
+## [0.51.2] — 2026-10-03
+
+### Fixed
+
+- **Made the level/rank bars thicker and the gem/coin icons bigger** (per user request):
+  increased the exp bar and rank bar height from 9px to 15px (and their corner radius from 5px
+  to 8px to match), and the gem/coin icons from 14px to 20px. The icon size lives in one place,
+  the `.currencyIcon` class (`src/style.css`), so the profile bar, weapon shop, skin shop, charge
+  screen, and roulette screen all got bigger at once.
 ## [0.51.1] — 2026-10-03
 
 ### Fixed

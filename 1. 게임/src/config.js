@@ -65,6 +65,25 @@ const DEFAULT_COVER = [
   { x: 7, z: 34, w: 6, h: 9, d: 6 }, // 통로 진입 전 작은 기둥
 ];
 
+// 올라갈 수 있는 경사(계단형, 사용자 요청 — "올라갈 수 있는 경사를 추가해줘", 위치는
+// "아니, 경사가 중앙에 있어야지"라는 피드백으로 중앙 통로(담 틈) 바로 옆으로 옮겼다).
+// 한 칸 높이(stepRise)를 CHARACTER.stepHeight(1.5) 아래로 잡아 걸리지 않고 그냥 걸어서
+// 오를 수 있다 — 위 COVER의 "올라설 수 있는 상자"(점프로 올라감)와 달리 뛸 필요가 없다는
+// 게 차이점이다. x>0·z>0 한쪽만 적어 두고 COVER처럼 네 방향으로 뒤집어 중앙 통로 네
+// 귀퉁이(담이 시작되는 지점 바로 옆)에 공평하게 둔다(map.js의 buildBasicMap). baseX는
+// 계단 맨 아래(담 쪽) 바깥쪽 끝, 계단을 다 오르면 landingDepth만큼의 평평한 발판(높이
+// steps×stepRise)이 통로 쪽(중앙)으로 이어진다 — 담 틈(x±12) 자체는 막지 않도록 landing이
+// x=12보다 안쪽으로 들어가지 않게 잡았다.
+const DEFAULT_RAMP = {
+  baseX: 36,
+  anchorZ: 8,
+  steps: 5,
+  stepRise: 1.4,
+  stepRun: 2.4,
+  width: 7,
+  landingDepth: 6,
+};
+
 // 저격 맵: 중앙 분리벽이 없는 대신 스폰 간 거리를 늘리고, 낮은 엄폐물 몇 개만
 // 대각선 경로에 둔다 — "반드시 지나야 하는 통로"가 아니라 "노출을 줄이는 선택지" 하나.
 const DEFAULT_SNIPER_MAP = {
@@ -233,7 +252,7 @@ const DEFAULT_WEAPONS = {
     // 특수공격("즉시 9발 연사")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은 이제
     // 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 50, // 문서 미기재 — 조준 확정값
-    price: 30, // 0. 무기 개요.md — 보석 30개
+    price: 35, // 밸런스 결정(사용자 확정) — 원래 30개였다가 상승
   },
   sniper: {
     id: "sniper",
@@ -248,7 +267,7 @@ const DEFAULT_WEAPONS = {
     // 특수공격("다음 1발 데미지 2배, 헤드샷 제외")은 사용자 확정으로 제거했다 — 1번
     // 슬롯 무기들은 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 20, // 문서 미기재 — 조준 확정값. 스코프 배율이 가장 강하다
-    price: 65, // 0. 무기 개요.md — 보석 65개
+    price: 70, // 밸런스 결정(사용자 확정) — 원래 65개였다가 상승
   },
   rpg: {
     id: "rpg",
@@ -280,7 +299,7 @@ const DEFAULT_WEAPONS = {
     // 받는다 — 무료 로켓 점프. CHARACTER.jumpSpeed(55)보다 약간 세게 잡았다.
     launchStrength: 70,
     zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다
-    price: 25, // 0. 무기 개요.md — 보석 25개
+    price: 45, // 밸런스 결정(사용자 확정) — 원래 25개였다가 상승
   },
   paintballGun: {
     id: "paintballGun",
@@ -326,7 +345,7 @@ const DEFAULT_WEAPONS = {
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     // zoomFov 없음 — 근접 무기로 확정되면서 조준경 컨셉과 안 맞는다(0. 무기 개요.md
     // "조준(스코프) 확정"도 원거리 무기 기준이다).
-    price: 300, // 0. 무기 개요.md — 보석 300개
+    price: 275, // 밸런스 결정(사용자 확정) — 원래 300개였다가 하락
     // "22시간 뒤 출시"(사용자 확정, 문서 미기재) — 구현 시각(2026-09-22 00:51 KST) 기준
     // 22시간 뒤인 2026-09-22 23:00 KST로 확정했다. 강력 총(releaseAt)과 같은 방식.
     releaseAt: "2026-09-22T23:00:00+09:00",
@@ -390,7 +409,7 @@ const DEFAULT_WEAPONS = {
     fireDelay: 0.6,
     bodyDamage: 50,
     headDamage: 100,
-    price: 75, // 0. 무기 개요.md — 보석 75개
+    price: 60, // 밸런스 결정(사용자 확정) — 원래 75개였다가 하락
     // "3일 뒤 출시"(사용자 확정, 문서 미기재) — 구현일(2026-09-22) 기준 3일 뒤인 KST
     // 2026-09-25 자정으로 확정했다(일일 퀘스트 초기화와 같은 KST 자정 기준 관례를 따름).
     // 이 시각 전에는 상점에서 구매할 수 없고 남은 시간만 보여준다(src/profile.js의 isReleased).
@@ -501,7 +520,7 @@ const DEFAULT_WEAPONS = {
     slot: 3,
     speedBoost: { amount: 15, duration: 8 },
     fireDelay: 30,
-    price: 50, // 0. 무기 개요.md — 보석 50개
+    price: 40, // 밸런스 결정(사용자 확정) — 원래 50개였다가 하락
     releaseAt: "2026-09-28T22:00:00+09:00",
   },
   // 문서: "점프력을 더 올려준다" — 근접 공격(스치면 데미지) 겸 이동기다. 사거리/각도는
@@ -569,6 +588,7 @@ export const CHARACTER = mergeOverride(DEFAULT_CHARACTER, overrides.CHARACTER);
 export const MATCH = mergeOverride(DEFAULT_MATCH, overrides.MATCH);
 export const MAP = mergeOverride(DEFAULT_MAP, overrides.MAP);
 export const COVER = overrides.COVER ?? DEFAULT_COVER;
+export const RAMP = mergeOverride(DEFAULT_RAMP, overrides.RAMP);
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);
 export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);

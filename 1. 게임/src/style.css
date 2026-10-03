@@ -92,22 +92,28 @@ canvas { display: block; }
   justify-content: center;
   gap: 0.06em; /* 글자가 각자 span이라 letter-spacing 대신 flex gap으로 간격을 준다 */
   font-family: var(--font-logo);
-  font-size: clamp(88px, 16vw, 168px); /* 화면이 좁아도 잘리지 않게 위쪽만 vw로 늘어난다 */
+  font-size: clamp(110px, 19vw, 200px); /* 화면이 좁아도 잘리지 않게 위쪽만 vw로 늘어난다 — 사용자 요청으로 더 키웠다 */
   font-weight: 700;
 }
 
 /* 글자 하나하나가 살짝 회전한 채 위에서 튕기듯 떨어져 자리 잡는다 — 한 번에 뜨는 것보다
-   훨씬 역동적으로 보인다. --i로 글자마다 시작 시각을 조금씩 늦춘다. */
+   훨씬 역동적으로 보인다. --i로 글자마다 시작 시각을 조금씩 늦춘다. 다 떨어진 뒤에는
+   시작 메뉴 로고(#menu h1, 아래 logoShimmer 공유)와 같은 다색 셔머가 계속 흐른다
+   (사용자 요청 — "DUELS 글씨를 더 화려하게 바꿔줘"). */
 .openingTitle span {
   display: inline-block;
-  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+  background: linear-gradient(
+    100deg,
+    var(--accent) 0%, #fff 16%, var(--cyan) 32%, #fff 48%, var(--purple) 64%, #fff 80%, var(--accent) 100%
+  );
+  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.6));
+  filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)) drop-shadow(0 0 32px rgba(184, 146, 255, 0.28));
   opacity: 0;
-  animation: openingLetterIn 0.65s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
-  animation-delay: calc(0.35s + var(--i) * 0.09s);
+  animation: openingLetterIn 0.65s cubic-bezier(0.2, 1.6, 0.4, 1) forwards, logoShimmer 6s linear infinite;
+  animation-delay: calc(0.35s + var(--i) * 0.09s), calc(0.35s + var(--i) * 0.09s);
 }
 
 @keyframes openingLetterIn {
@@ -203,17 +209,32 @@ canvas { display: block; }
   box-shadow: var(--shadow-panel);
 }
 
-#menu h1 {
+/* 시작 메뉴·로그인 화면의 "DUELS" 로고(사용자 요청 — "더 화려하게 바꿔줘"). 단색 그라디언트
+   텍스트 한 장이던 걸, 금색·흰색·시안·퍼플을 번갈아 지나가며 계속 흐르는 다색 셔머
+   그라디언트로 바꾸고, 글로우도 금색+퍼플 두 겹으로 입혔다 — 오프닝 화면(아래
+   .openingTitle span)과 같은 색 구성이라 두 화면의 로고가 한 브랜드처럼 느껴진다. */
+#menu h1, #authPanel h1 {
   margin: 0 0 6px;
   font-family: var(--font-logo);
-  letter-spacing: 0.06em;
-  font-size: 46px;
+  letter-spacing: 0.07em;
+  font-size: 72px;
   font-weight: 700;
-  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+  background: linear-gradient(
+    100deg,
+    var(--accent) 0%, #fff 16%, var(--cyan) 32%, #fff 48%, var(--purple) 64%, #fff 80%, var(--accent) 100%
+  );
+  background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.4)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
+  filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.5)) drop-shadow(0 0 36px rgba(184, 146, 255, 0.3))
+    drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
+  animation: logoShimmer 6s linear infinite;
+}
+
+@keyframes logoShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 260% 50%; }
 }
 
 #menu .sub {
@@ -300,19 +321,6 @@ canvas { display: block; }
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   box-shadow: var(--shadow-panel);
-}
-
-#authPanel h1 {
-  margin: 0 0 6px;
-  font-family: var(--font-logo);
-  letter-spacing: 0.06em;
-  font-size: 46px;
-  font-weight: 700;
-  background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.4)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
 }
 
 #authPanel .sub {
@@ -462,9 +470,9 @@ canvas { display: block; }
 
 .rankBarTrack {
   flex: 1;
-  height: 9px;
+  height: 15px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
+  border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -484,9 +492,10 @@ canvas { display: block; }
 
 .expBar {
   flex: 1;
-  height: 9px;
+  max-width: 240px; /* 사용자 요청 — 랭크 바와 달리 레벨 바만 짧게 줄인다(140px가 너무 과해 되돌림) */
+  height: 15px;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
+  border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
@@ -505,10 +514,14 @@ canvas { display: block; }
 }
 
 /* 보석·코인 아이콘(src/currencyIcons.js, index.html 상단 <svg><defs> 스프라이트) — 글자
-   기준선에 자연스럽게 얹히도록 살짝 내려 정렬한다. */
+   기준선에 자연스럽게 얹히도록 살짝 내려 정렬한다. width/height를 여기서 지정해 모든
+   아이콘(HTML에 박힌 width="14" 포함)을 한 군데에서 키울 수 있게 했다(사용자 요청 —
+   "보석 및 코인 크기도 키워줘").  */
 .currencyIcon {
-  vertical-align: -2px;
-  margin-right: 2px;
+  width: 26px;
+  height: 26px;
+  vertical-align: -5px;
+  margin-right: 4px;
 }
 
 #profileGems {

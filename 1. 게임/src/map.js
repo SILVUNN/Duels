@@ -3,7 +3,7 @@
 // 저격 맵: 중앙 분리벽이 없는 대신 스폰 거리가 더 길고, 낮은 엄폐물 몇 개만 둔다.
 
 import * as THREE from "three";
-import { MAP, COVER, SNIPER_MAP, NEON_MAP } from "./config.js";
+import { MAP, COVER, RAMP, SNIPER_MAP, NEON_MAP } from "./config.js";
 
 export function buildMap(group, mapId = "basic") {
   if (mapId === "sniper") return buildSniperMap(group);
@@ -109,18 +109,21 @@ function buildLobby(group) {
   return { colliders, obstacles, spawns, bounds, decorations };
 }
 
+// 기본 맵(사용자 요청 — "전체적으로 흰색으로 바꿔주고"): 바닥·담·엄폐물을 전부 밝은
+// 흰색·연회색 계열로 바꿨다. 빨강/파랑 스폰존은 팀 구분이라는 실질적인 역할이 있어
+// 그대로 둔다 — 그것까지 흰색으로 바꾸면 어느 팀 스폰인지 구별이 안 된다.
 function buildBasicMap(group) {
   const colliders = []; // 이동 충돌용 Box3
   const obstacles = []; // 사격 차폐용 메시 (레이캐스트 대상)
 
   const groundGeo = new THREE.PlaneGeometry(MAP.halfWidth * 2, MAP.halfLength * 2);
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x2c3036 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f0 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
   group.add(ground);
   obstacles.push(ground);
 
-  const grid = new THREE.GridHelper(Math.max(MAP.halfWidth, MAP.halfLength) * 2, 40, 0x444a52, 0x3a3f46);
+  const grid = new THREE.GridHelper(Math.max(MAP.halfWidth, MAP.halfLength) * 2, 40, 0xcfcfcc, 0xbdbdb9);
   grid.position.y = 0.01;
   group.add(grid);
 
@@ -132,7 +135,7 @@ function buildBasicMap(group) {
   blueSpawn.position.set(0, 0.02, MAP.halfLength - MAP.spawnZoneDepth / 2);
   group.add(blueSpawn);
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x111318 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe6e6e3 });
   const sideWallWidth = MAP.halfWidth - MAP.wallGapHalfWidth;
 
   for (const side of [-1, 1]) {
@@ -147,7 +150,8 @@ function buildBasicMap(group) {
 
   addPart(buildBoundaryWalls(group, wallMat, MAP.halfWidth, MAP.halfLength), colliders, obstacles);
   colliders.push(...buildCeiling(MAP.halfWidth, MAP.halfLength).colliders);
-  addPart(buildCover(group, COVER), colliders, obstacles);
+  addPart(buildCover(group, COVER, 0xd8d8d4, 0xc6c6c1), colliders, obstacles);
+  addPart(buildRamps(group), colliders, obstacles);
 
   const spawns = {
     red: { x: 0, z: -MAP.halfLength + MAP.spawnZoneDepth / 2 },
@@ -156,6 +160,50 @@ function buildBasicMap(group) {
   const bounds = { halfWidth: MAP.halfWidth, halfLength: MAP.halfLength, wallGapHalfWidth: MAP.wallGapHalfWidth };
 
   return { colliders, obstacles, spawns, bounds };
+}
+
+// 올라갈 수 있는 경사(계단형, 사용자 요청 — "올라갈 수 있는 경사를 추가해줘", 위치는
+// "경사가 중앙에 있어야지" 피드백으로 중앙 통로(담 틈) 바로 옆으로 옮겼다. 수치는
+// config.js의 RAMP). 이 충돌 모델(collision.js의 groundHeightAt)은 평평한 박스 더미만
+// 지원해서 매끈한 경사면 자체를 표현할 순 없지만, 한 칸 높이를 CHARACTER.stepHeight(1.5)
+// 아래로 잡으면 걸리지 않고 그냥 이어서 걸어 올라가진다 — COVER의 "올라설 수 있는
+// 상자"(점프로 올라감)와 달리 뛸 필요가 없다는 게 차이점이다. 담이 시작되는 지점(담 틈
+// 바로 옆) 네 귀퉁이에 대칭으로 둬서 어느 쪽도 유리하지 않으면서, 올라서면 중앙 통로를
+// 내려다보는 높은 자리가 된다. landing이 담 틈(x±12) 안쪽으로는 들어가지 않아 통로
+// 자체를 막지는 않는다.
+function buildRamps(group) {
+  const colliders = [];
+  const meshes = [];
+  const rampMat = new THREE.MeshStandardMaterial({ color: 0xdedede });
+  const { baseX, anchorZ, steps, stepRise, stepRun, width, landingDepth } = RAMP;
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (let i = 0; i < steps; i++) {
+        const topY = stepRise * (i + 1);
+        const centerX = baseX - stepRun * (i + 0.5);
+        const geo = new THREE.BoxGeometry(stepRun, topY, width);
+        const mesh = new THREE.Mesh(geo, rampMat);
+        mesh.position.set(sx * centerX, topY / 2, sz * anchorZ);
+        group.add(mesh);
+        colliders.push(new THREE.Box3().setFromObject(mesh));
+        meshes.push(mesh);
+      }
+
+      // 경사를 다 오르면 설 수 있는 평평한 발판 — 마지막 계단과 같은 높이로, 중앙 쪽으로
+      // 더 이어진다.
+      const topY = stepRise * steps;
+      const landingCenterX = baseX - stepRun * steps - landingDepth / 2;
+      const geo = new THREE.BoxGeometry(landingDepth, topY, width);
+      const mesh = new THREE.Mesh(geo, rampMat);
+      mesh.position.set(sx * landingCenterX, topY / 2, sz * anchorZ);
+      group.add(mesh);
+      colliders.push(new THREE.Box3().setFromObject(mesh));
+      meshes.push(mesh);
+    }
+  }
+
+  return { colliders, meshes };
 }
 
 // 저격 맵: 중앙을 막는 벽이 없어 스폰부터 반대편까지 시야가 뚫려 있다.
