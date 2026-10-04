@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.61.1] — 2026-10-04
+
+### Balance
+
+- **Lowered the Shotgun's price from ₩200,000 to ₩7,500 and removed the gem-purchase
+  option** (user feedback — "too expensive," "can't buy it with gems"): it now has no gem
+  price at all and is bought only with ₩7,500 cash. Also updated `profile.js`'s `isUnlocked`
+  so a weapon with `cashPriceWon` is also treated as "not free" — previously, having no gem
+  price meant the game treated it as a free starter weapon.
+
 ## [0.61.0] — 2026-10-04
 
 ### Added

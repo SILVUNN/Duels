@@ -1460,12 +1460,6 @@ canvas { display: block; }
   font-variant-numeric: tabular-nums;
 }
 
-/* 산탄총처럼 보석 또는 정액 현금 중 하나로 살 수 있는 "현질 전용 무기"(사용자 확정 —
-   "1500 보석 또는 20만원") — 상점엔 버튼 하나만 두고(다른 무기와 같은 모양), 눌렀을 때
-   뜨는 결제 화면(#earlyAccessScreen) 안에서 보석/현금 중 고르게 한다. */
-#earlyAccessGemButton {
-  margin-bottom: 14px;
-}
 
 /* 스킨 상점 — 무기 상점과 분리된 별도 화면(사용자 확정, 0. 설계/7. 경제 시스템.md "스킨").
    레이아웃은 #shopScreen/#shopPanel과 같은 톤을 쓰고, .shopGroup/.shopGroupLabel/.price는

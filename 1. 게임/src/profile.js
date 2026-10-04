@@ -195,7 +195,10 @@ export function createProfile(token, username, serverProfile) {
 
   function isUnlocked(weaponId) {
     const def = WEAPONS[weaponId];
-    if (!def?.price) return true; // 가격이 없으면 기본 무기
+    // 보석 가격(price)도 현금 전용 가격(cashPriceWon)도 없으면 기본 무기(공짜)다 — 산탄총처럼
+    // price 없이 cashPriceWon만 있는 "현금 전용 무기"(사용자 확정 — "보석으로 못 삼")를
+    // 여기서 공짜로 취급하면 안 된다.
+    if (!def?.price && !def?.cashPriceWon) return true;
     return state.unlockedWeapons.includes(weaponId);
   }
 

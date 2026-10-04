@@ -218,14 +218,12 @@ const T = {
     earlyAccessStatus: (name, amount) => `${name} · ${amount}원`,
     earlyAccessOrderName: (name) => `${name} 얼리액세스`,
 
-    // 산탄총처럼 출시일 없이 보석 또는 현금으로 바로 사는 "현질 전용 무기"(사용자 확정) —
-    // 얼리액세스 결제 화면을 재사용하되, "기다림을 건너뛴다"는 뜻의 문구는 쓰지 않는다.
-    // 상점 버튼은 하나뿐이라(사용자 확정, "2개로 만들지 말고 1개로 통합"), 이 화면 안에
-    // "보석으로 구매" 버튼을 같이 둬서 결제창(현금)과 나란히 고르게 한다.
+    // 산탄총처럼 출시일 없이 정액 현금으로만 사는 "현질 전용 무기"(사용자 확정 — "보석으로
+    // 못 삼") — 얼리액세스 결제 화면을 재사용하되, "기다림을 건너뛴다"는 뜻의 문구는
+    // 쓰지 않는다.
     cashPriceWon: (amount) => `${amount}원`,
     cashPurchaseTitle: (name) => `${name} 구매`,
     cashPurchaseOrderName: (name) => `${name} 구매`,
-    earlyAccessGemButton: (gemHtml) => `${gemHtml}로 구매`,
 
     // 라운드/매치 종료
     roundWin: "라운드 승리",
@@ -473,7 +471,6 @@ const T = {
     cashPriceWon: (amount) => `${amount} KRW`,
     cashPurchaseTitle: (name) => `Buy ${name}`,
     cashPurchaseOrderName: (name) => `Buy ${name}`,
-    earlyAccessGemButton: (gemHtml) => `Buy with ${gemHtml}`,
 
     roundWin: "Round Won",
     roundLose: "Round Lost",

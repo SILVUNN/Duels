@@ -25,7 +25,7 @@ import {
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
   syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
-  onEarlyAccessPayClick, onEarlyAccessClose, onEarlyAccessGemClick, showEarlyAccessScreen, hideEarlyAccessScreen,
+  onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
@@ -409,11 +409,10 @@ onShopButtonClick(() => {
 onShopClose(hideShop);
 onShopBuyClick((weaponId) => {
   const def = WEAPONS[weaponId];
-  // 산탄총처럼 보석 또는 정액 현금 중 하나로 살 수 있는 "현질 전용 무기"(사용자 확정 —
-  // "1500 보석 또는 20만원", "2개로 만들지 말고 1개로 통합") — 상점 버튼은 하나뿐이고,
-  // 눌렀을 때 뜨는 화면 안에서 보석/현금 중 고르게 한다(아래 onEarlyAccessGemClick).
+  // 산탄총처럼 보석 가격이 없고 정액 현금으로만 사는 "현질 전용 무기"(사용자 확정 —
+  // "보석으로 못 삼") — isReleased 체크 없이 항상 현금 결제 화면으로 보낸다.
   if (def.cashPriceWon) {
-    openEarlyAccessScreen(weaponId, "cashPurchaseTitle", "cashPurchaseOrderName", def.price);
+    openEarlyAccessScreen(weaponId, "cashPurchaseTitle", "cashPurchaseOrderName");
     return;
   }
   // 아직 출시 전인 무기는 보석으로 살 수 없다 — 대신 돈을 내고 바로 받는 얼리액세스로
@@ -692,15 +691,10 @@ let currentEarlyAccessOrder = null;
 
 // titleKey/orderNameKey는 같은 결제 흐름을 산탄총 같은 "현질 전용 무기"의 직접 구매에도
 // 재사용하기 위한 것이다(위 onShopBuyClick) — 그 무기는 출시일이 없어 기본값인
-// "얼리액세스" 문구가 틀린 설명이 되므로, 호출하는 쪽이 다른 번역 키를 넘겨준다. gemPrice가
-// 있으면 화면에 "보석으로 구매" 버튼도 같이 뜬다(상점 버튼은 하나뿐이라 보석/현금 선택을
-// 여기서 한다, 사용자 확정 — "2개로 만들지 말고 1개로 통합").
-let currentGemPurchaseWeaponId = null;
-
-async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTitle", orderNameKey = "earlyAccessOrderName", gemPrice = null) {
+// "얼리액세스" 문구가 틀린 설명이 되므로, 호출하는 쪽이 다른 번역 키를 넘겨준다.
+async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTitle", orderNameKey = "earlyAccessOrderName") {
   const weaponName = translateWeaponName(weaponId);
-  currentGemPurchaseWeaponId = gemPrice != null ? weaponId : null;
-  showEarlyAccessScreen(weaponName, titleKey, gemPrice);
+  showEarlyAccessScreen(weaponName, titleKey);
   setEarlyAccessStatus(t("loading"));
   try {
     chargeConfig = chargeConfig ?? await getChargeConfig();
@@ -735,25 +729,6 @@ async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTit
 onEarlyAccessClose(() => {
   hideEarlyAccessScreen();
   currentEarlyAccessOrder = null;
-  currentGemPurchaseWeaponId = null;
-});
-
-// "보석으로 구매" 버튼(산탄총 같은 현질 전용 무기 전용, 위 openEarlyAccessScreen의
-// gemPrice 참고) — 결제 위젯과 무관하게 즉시 보석을 깎고 끝낸다, 일반 상점 구매와 같은
-// profile.purchaseWeapon 경로를 그대로 쓴다.
-onEarlyAccessGemClick(() => {
-  if (!currentGemPurchaseWeaponId) return;
-  const weaponId = currentGemPurchaseWeaponId;
-  if (!profile.purchaseWeapon(weaponId)) {
-    setEarlyAccessStatus(t("shopNotEnoughGems"));
-    return;
-  }
-  syncProfileUI(profile);
-  syncShopUI(profile);
-  hideEarlyAccessScreen();
-  currentEarlyAccessOrder = null;
-  currentGemPurchaseWeaponId = null;
-  setShopStatus(t("shopPurchaseComplete", translateWeaponName(weaponId)));
 });
 
 onEarlyAccessPayClick(async () => {
