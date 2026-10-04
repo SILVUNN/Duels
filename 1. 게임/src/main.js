@@ -25,7 +25,7 @@ import {
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
   syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
-  onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
+  onEarlyAccessPayClick, onEarlyAccessClose, onEarlyAccessGemClick, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
@@ -408,6 +408,14 @@ onShopButtonClick(() => {
 });
 onShopClose(hideShop);
 onShopBuyClick((weaponId) => {
+  const def = WEAPONS[weaponId];
+  // 산탄총처럼 보석 또는 정액 현금 중 하나로 살 수 있는 "현질 전용 무기"(사용자 확정 —
+  // "1500 보석 또는 20만원", "2개로 만들지 말고 1개로 통합") — 상점 버튼은 하나뿐이고,
+  // 눌렀을 때 뜨는 화면 안에서 보석/현금 중 고르게 한다(아래 onEarlyAccessGemClick).
+  if (def.cashPriceWon) {
+    openEarlyAccessScreen(weaponId, "cashPurchaseTitle", "cashPurchaseOrderName", def.price);
+    return;
+  }
   // 아직 출시 전인 무기는 보석으로 살 수 없다 — 대신 돈을 내고 바로 받는 얼리액세스로
   // 보낸다(사용자 확정, 아래 "얼리액세스" 절).
   if (!profile.isReleased(weaponId)) {
@@ -682,9 +690,17 @@ onChargePayClick(async () => {
 // weaponId만 말하고 금액(보석 가격 × 50원)은 서버가 계산한다.
 let currentEarlyAccessOrder = null;
 
-async function openEarlyAccessScreen(weaponId) {
+// titleKey/orderNameKey는 같은 결제 흐름을 산탄총 같은 "현질 전용 무기"의 직접 구매에도
+// 재사용하기 위한 것이다(위 onShopBuyClick) — 그 무기는 출시일이 없어 기본값인
+// "얼리액세스" 문구가 틀린 설명이 되므로, 호출하는 쪽이 다른 번역 키를 넘겨준다. gemPrice가
+// 있으면 화면에 "보석으로 구매" 버튼도 같이 뜬다(상점 버튼은 하나뿐이라 보석/현금 선택을
+// 여기서 한다, 사용자 확정 — "2개로 만들지 말고 1개로 통합").
+let currentGemPurchaseWeaponId = null;
+
+async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTitle", orderNameKey = "earlyAccessOrderName", gemPrice = null) {
   const weaponName = translateWeaponName(weaponId);
-  showEarlyAccessScreen(weaponName);
+  currentGemPurchaseWeaponId = gemPrice != null ? weaponId : null;
+  showEarlyAccessScreen(weaponName, titleKey, gemPrice);
   setEarlyAccessStatus(t("loading"));
   try {
     chargeConfig = chargeConfig ?? await getChargeConfig();
@@ -706,7 +722,7 @@ async function openEarlyAccessScreen(weaponId) {
       methodsSelector: "#earlyAccessMethods",
       agreementSelector: "#earlyAccessAgreement",
     });
-    currentEarlyAccessOrder = { ...order, widgets };
+    currentEarlyAccessOrder = { ...order, widgets, orderNameKey };
     showEarlyAccessWidgetArea();
     setEarlyAccessStatus(t("earlyAccessStatus", weaponName, order.amount.toLocaleString("ko-KR")));
   } catch (err) {
@@ -719,6 +735,25 @@ async function openEarlyAccessScreen(weaponId) {
 onEarlyAccessClose(() => {
   hideEarlyAccessScreen();
   currentEarlyAccessOrder = null;
+  currentGemPurchaseWeaponId = null;
+});
+
+// "보석으로 구매" 버튼(산탄총 같은 현질 전용 무기 전용, 위 openEarlyAccessScreen의
+// gemPrice 참고) — 결제 위젯과 무관하게 즉시 보석을 깎고 끝낸다, 일반 상점 구매와 같은
+// profile.purchaseWeapon 경로를 그대로 쓴다.
+onEarlyAccessGemClick(() => {
+  if (!currentGemPurchaseWeaponId) return;
+  const weaponId = currentGemPurchaseWeaponId;
+  if (!profile.purchaseWeapon(weaponId)) {
+    setEarlyAccessStatus(t("shopNotEnoughGems"));
+    return;
+  }
+  syncProfileUI(profile);
+  syncShopUI(profile);
+  hideEarlyAccessScreen();
+  currentEarlyAccessOrder = null;
+  currentGemPurchaseWeaponId = null;
+  setShopStatus(t("shopPurchaseComplete", translateWeaponName(weaponId)));
 });
 
 onEarlyAccessPayClick(async () => {
@@ -727,7 +762,7 @@ onEarlyAccessPayClick(async () => {
   try {
     await requestChargePayment(currentEarlyAccessOrder.widgets, {
       orderId: currentEarlyAccessOrder.orderId,
-      orderName: t("earlyAccessOrderName", translateWeaponName(currentEarlyAccessOrder.weaponId)),
+      orderName: t(currentEarlyAccessOrder.orderNameKey, translateWeaponName(currentEarlyAccessOrder.weaponId)),
       username: currentUsername,
       extraParams: { kind: "earlyaccess", weaponId: currentEarlyAccessOrder.weaponId },
     });
@@ -1359,7 +1394,10 @@ function hitscan(maxRange) {
   const hitType = hitMesh.userData.hitType ?? null; // 벽에 먼저 막혔거나 사거리 밖이면 null
   if (!hitType) return null;
   const enemy = aliveEnemies.find((e) => e.hittables.includes(hitMesh));
-  return { hitType, enemy };
+  // distance는 산탄총의 거리별 데미지(damageFalloff)에만 쓰인다(사용자 요청 — "가까이
+  // 있을수록 데미지가 더 세지고 멀리 떨어져있을수록 더 데미지가 적게") — 다른 무기는
+  // applyDamage가 이 값을 그냥 무시한다.
+  return { hitType, enemy, distance: hits[0].distance };
 }
 
 // 근접 판정: 조준선에 정확히 맞출 필요 없이, 사거리 안 + 정면 각도 안이면 맞는다.
@@ -1426,18 +1464,34 @@ function damageLocalPlayer(amount) {
   if (pvpMode && !player.alive) multiplayer.sendDeath();
 }
 
+// 산탄총처럼 def.damageFalloff가 있는 무기 전용 — 거리를 nearDist~farDist 구간에 선형
+// 보간해 near/far 데미지 사이 값을 뽑는다(사용자 요청 — "가까이 있을수록 데미지가 더
+// 세지고 멀리 떨어져있을수록 더 데미지가 적게"). 구간 밖(더 가깝거나 더 멀면)은 각각
+// near/far 값으로 고정된다.
+function falloffDamage(falloff, distance, isHead) {
+  const { nearDist, farDist, bodyNear, bodyFar, headNear, headFar } = falloff;
+  const t = THREE.MathUtils.clamp((distance - nearDist) / (farDist - nearDist), 0, 1);
+  const nearVal = isHead ? headNear : bodyNear;
+  const farVal = isHead ? headFar : bodyFar;
+  return Math.round(nearVal + (farVal - nearVal) * t);
+}
+
 // RPG처럼 def.knockback이 있는 무기가 맞혔을 때만 적을 밀어낸다. knockDir을 안 넘기면
 // 카메라가 보는 방향으로 민다(히트스캔 기준과 동일). 로켓은 발사 후 시간이 지나 카메라가
 // 돌아가 있을 수 있어 명중 시점의 실제 이동 방향을 직접 넘긴다. 적이 RemotePlayer(실시간
 // 대전)면 위치를 직접 제어하지 않는 신뢰 모델이라 applyKnockback이 없고, 옵셔널 체이닝으로
 // 조용히 무시된다 — 지금은 연습 모드의 봇만 실제로 밀려난다(알려진 범위,
-// 0. 설계/2. 게임 시스템.md 참고). hit는 hitscan/meleeScan이 돌려주는 { hitType, enemy }다.
+// 0. 설계/2. 게임 시스템.md 참고). hit는 hitscan/meleeScan이 돌려주는 { hitType, enemy,
+// distance? }다 — distance는 hitscan만 주고(melee는 없음), damageFalloff가 있는 무기만 쓴다.
 function applyDamage(weapon, hit, dmg, knockDir) {
   if (!hit) return;
-  const { hitType, enemy } = hit;
+  const { hitType, enemy, distance } = hit;
   const isHead = hitType === "head";
   const isBackstabHit = hitType === "backstab";
-  const amount = isBackstabHit ? weapon.def.backstabDamage : isHead ? dmg.head : dmg.body;
+  let amount = isBackstabHit ? weapon.def.backstabDamage : isHead ? dmg.head : dmg.body;
+  if (weapon.def.damageFalloff && distance != null && !isBackstabHit) {
+    amount = falloffDamage(weapon.def.damageFalloff, distance, isHead);
+  }
   damageOpponent(enemy, weapon.def.id, amount, isHead);
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead) profile.addHeadshot();

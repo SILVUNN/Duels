@@ -19,7 +19,7 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 
-from weapon_prices import WEAPON_GEM_PRICES
+from weapon_prices import WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
 COIN_PRICE_KRW = 500  # 1코인 = 500원 (사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛")
@@ -130,14 +130,18 @@ def create_coin_order(username, coins):
 
 
 def create_early_access_order(username, weapon_id):
-    """weaponId만 받아 가격(보석 가격 × 50원)은 서버가 직접 계산해 pending 주문을 만든다
-    — 클라이언트가 가격을 대신 불러주게 하면 더 싼 무기인 척 속일 수 있어서다."""
+    """weaponId만 받아 가격은 서버가 직접 계산해 pending 주문을 만든다 — 클라이언트가
+    가격을 대신 불러주게 하면 더 싼 무기인 척 속일 수 있어서다. 산탄총처럼
+    WEAPON_CASH_PRICES_WON에 정액이 있는 현질 전용 무기는 그 금액을 그대로 쓰고
+    (출시일이 없어 "기다림을 건너뛴다"는 의미가 없다), 그 외(강력 총 등 출시 전 무기의
+    얼리액세스)는 기존처럼 보석 가격 × 50원으로 계산한다."""
+    cash_price = WEAPON_CASH_PRICES_WON.get(weapon_id)
     gem_price = WEAPON_GEM_PRICES.get(weapon_id)
-    if gem_price is None:
+    if cash_price is None and gem_price is None:
         return None, "얼리액세스로 살 수 없는 무기입니다."
 
     order_id = _new_order_id()
-    amount = gem_price * EARLY_ACCESS_GEM_MULTIPLIER
+    amount = cash_price if cash_price is not None else gem_price * EARLY_ACCESS_GEM_MULTIPLIER
 
     conn = _get_db()
     try:

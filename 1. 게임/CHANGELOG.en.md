@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.61.0] — 2026-10-04
+
+### Added
+
+- **Added "Shotgun," a cash-shop-only weapon in slot 1** (user request — "make a premium
+  weapon, a shotgun that deals more damage up close and less at range"): bought with either
+  1,500 gems or ₩200,000 cash, with a single shop button — opening a purchase screen lets you
+  pick gems or cash there (user decision: "don't make two buttons, combine them into one").
+  Its signature feature is distance-based damage falloff: 70/140 (body/head) within 4m, 15/30
+  beyond 18m, linearly interpolated in between. Also added a dedicated pump-action first-person
+  viewmodel.
+
 ## [0.60.0] — 2026-10-04
 
 ### Added

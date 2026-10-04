@@ -376,6 +376,34 @@ function makeMinigun() {
   return { group: g, muzzleZ: -0.68, mag: ammoBox };
 }
 
+// 산탄총(현질 전용 무기, 사용자 확정 — "1500 보석 또는 20만원") — 펌프액션 실루엣: 두꺼운
+// 총열 아래 원통형 튜브 탄창, 목재 펌프 손잡이(WOOD, AK47 스킨과 같은 재질 재사용)와
+// 목재 개머리판으로 다른 1번 슬롯 총들과 뚜렷이 구분한다. 근접할수록 세지는 무기라는
+// 컨셉에 맞게 다른 총보다 짧고 뭉툭하게 잡는다.
+function makeShotgun() {
+  const g = new THREE.Group();
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.46, 8), METAL);
+  barrel.rotation.x = -Math.PI / 2;
+  barrel.position.set(0, 0.03, -0.32);
+  g.add(barrel); // 총열 — 산탄총다운 굵기를 주려고 다른 총열보다 두껍다
+
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.38, 8), DARK);
+  tube.rotation.x = -Math.PI / 2;
+  tube.position.set(0, -0.025, -0.3);
+  g.add(tube); // 총열 밑 튜브형 탄창
+
+  const pump = box(0.075, 0.07, 0.14, WOOD, 0, -0.025, -0.22);
+  g.add(pump); // 목재 펌프 손잡이 — 당겨서 재장전하는 부분
+  g.add(box(0.09, 0.1, 0.2, DARK, 0, 0, -0.03)); // 리시버(몸통)
+  g.add(box(0.07, 0.09, 0.22, WOOD, 0, -0.02, 0.21)); // 목재 개머리판
+  const grip = box(0.06, 0.15, 0.08, DARK, 0, -0.12, 0.1);
+  grip.rotation.x = 0.3;
+  g.add(grip);
+  g.add(makeHand(0, -0.1, 0.1, 0.3)); // 방아쇠 손
+  g.add(makeHand(0, -0.07, -0.22, 0.05)); // 펌프 쥔 손
+  return { group: g, muzzleZ: -0.55, pump };
+}
+
 // 리볼버 실린더가 드러난 두껍고 긴 총열 + 양손으로 받쳐 든 자세 — "한손 핸드건"보다
 // 훨씬 묵직하고 강력해 보이게 한다(문서상 강력 총은 몸통 50/헤드 100으로 2번 슬롯 중 가장
 // 세다).
@@ -653,6 +681,7 @@ export function createViewmodel(aspect) {
     rpg: makeRPG(),
     flamethrower: makeFlamethrower(),
     minigun: makeMinigun(),
+    shotgun: makeShotgun(),
     strongGun: makeStrongGun(),
     doubleHandgun: makeDoubleHandgun(),
     fist: makeFist(),

@@ -371,6 +371,35 @@ const DEFAULT_WEAPONS = {
     // "9월 30일 오후 9시 출시"(사용자 확정) — 칼·워혼·낫과 같은 출시 예정 타이머 방식.
     releaseAt: "2026-09-30T21:00:00+09:00",
   },
+  // 현질 무기(사용자 요청 — "현질 무기 만들어줘 ... 가격은 1500 보석 또는 20만원") — 보석
+  // 1500개(이 게임에서 가장 비싼 무기 가격)로도 살 수 있지만, 그 자리에서 현금 20만원을
+  // 내고 바로 받는 길도 따로 열어 둔다(얼리액세스와 같은 결제 흐름이지만 출시일 대기와는
+  // 무관하다 — 3. 서버/weapon_prices.py의 WEAPON_CASH_PRICES_WON, payments.py 참고).
+  // "산탄총인데 상대랑 가까이 있을수록 데미지가 더 세지고 멀리 떨어져있을수록 더
+  // 데미지가 적게"(사용자 요청) — 다른 총들과 달리 bodyDamage/headDamage가 고정값이
+  // 아니라 damageFalloff로 거리에 따라 선형 보간된다(main.js의 applyDamage). 아래
+  // bodyDamage/headDamage는 falloff를 모르는 코드가 참조할 때를 위한 안전한 기본값
+  // (= 근거리 값)일 뿐, 실제 판정은 항상 damageFalloff를 우선한다.
+  shotgun: {
+    id: "shotgun",
+    name: "산탄총",
+    slot: 1,
+    maxAmmo: 24,
+    reloadChunk: 6,
+    reloadTime: 2.6, // 문서 미기재 — 설계 결정. 펌프액션 느낌으로 느리게 잡았다
+    fireDelay: 0.85, // 문서 미기재 — 설계 결정. 1번 슬롯 중 가장 느린 연사(미니건 0.1초의 반대편)
+    bodyDamage: 70,
+    headDamage: 140,
+    // 거리 기준(유닛)과 그 기준에서의 몸통/헤드 데미지 — 4유닛(근접) 이내면 near 값
+    // 그대로, 18유닛(멀리) 이상이면 far 값까지 떨어지고, 그 사이는 선형 보간한다(문서
+    // 미기재 — 설계 결정, 가장 비싼 무기답게 근접에서는 스나이퍼 헤드샷(150)에 버금가되
+    // 멀어지면 핸드건 수준으로 약해진다).
+    damageFalloff: { nearDist: 4, farDist: 18, bodyNear: 70, bodyFar: 15, headNear: 140, headFar: 30 },
+    price: 1500, // 사용자 확정 — 이 게임에서 가장 비싼 무기 가격
+    cashPriceWon: 200000, // 사용자 확정 — 보석 대신 현금으로 바로 사는 가격
+    // zoomFov 없음 — 근접에서 강력한 무기라는 컨셉상 정밀 조준용이 아니다(스프레이·
+    // 화염방사기·강력 총·미니건과 같은 이유).
+  },
   handgun: {
     id: "handgun",
     name: "핸드건(권총)",

@@ -133,6 +133,7 @@ const rouletteCloseButtonEl = el("rouletteCloseButton");
 const earlyAccessScreenEl = el("earlyAccessScreen");
 const earlyAccessTitleEl = el("earlyAccessTitle");
 const earlyAccessStatusEl = el("earlyAccessStatus");
+const earlyAccessGemButtonEl = el("earlyAccessGemButton");
 const earlyAccessWidgetAreaEl = el("earlyAccessWidgetArea");
 const earlyAccessPayButtonEl = el("earlyAccessPayButton");
 const earlyAccessCloseButtonEl = el("earlyAccessCloseButton");
@@ -351,6 +352,10 @@ export function syncShopUI(profile) {
       priceEl.textContent = t("shopOwned");
     } else if (!released) {
       priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
+    } else if (def.cashPriceWon) {
+      // 산탄총처럼 보석 또는 현금 중 하나로 사는 "현질 전용 무기"(사용자 확정) — 버튼 하나에
+      // 두 가격을 같이 보여주고, 실제 선택은 눌렀을 때 뜨는 결제 화면에서 한다.
+      priceEl.innerHTML = `${gemPriceHtml(def.price)} / ${t("cashPriceWon", def.cashPriceWon.toLocaleString("ko-KR"))}`;
     } else {
       priceEl.innerHTML = gemPriceHtml(def.price);
     }
@@ -1458,11 +1463,30 @@ export function showChargeWidgetArea() {
 // 보석 충전과 달리 고를 패키지가 없다 — 무기 하나, 가격 하나뿐이라 상점에서 누른 그
 // 자리에서 바로 결제 위젯으로 넘어간다.
 
-export function showEarlyAccessScreen(weaponName) {
+// titleKey는 같은 결제 화면을 산탄총 같은 "현질 전용 무기"의 직접 구매에도 재사용하기
+// 위한 것이다 — 그 무기는 출시일 자체가 없어 "얼리액세스"(기다림을 건너뛰기)라는 문구가
+// 틀린 설명이 되므로, main.js가 그 경로에서는 "cashPurchaseTitle"을 넘긴다. gemPrice가
+// 있으면(산탄총처럼 보석/현금 둘 중 하나로 살 수 있는 무기) 결제 위젯 위에 "보석으로
+// 구매" 버튼을 같이 보여준다 — 상점엔 버튼을 하나만 두고(사용자 확정, "2개로 만들지
+// 말고 1개로 통합"), 보석/현금 선택은 이 화면 안에서 하게 한다.
+export function showEarlyAccessScreen(weaponName, titleKey = "earlyAccessDefaultTitle", gemPrice = null) {
   earlyAccessScreenEl.hidden = false;
-  earlyAccessTitleEl.textContent = t("earlyAccessDefaultTitle", weaponName);
+  earlyAccessTitleEl.textContent = t(titleKey, weaponName);
   earlyAccessWidgetAreaEl.hidden = true;
+  if (gemPrice != null) {
+    earlyAccessGemButtonEl.hidden = false;
+    earlyAccessGemButtonEl.innerHTML = t("earlyAccessGemButton", gemPriceHtml(gemPrice));
+  } else {
+    earlyAccessGemButtonEl.hidden = true;
+  }
   setEarlyAccessStatus("");
+}
+
+export function onEarlyAccessGemClick(callback) {
+  earlyAccessGemButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
 }
 
 export function hideEarlyAccessScreen() {

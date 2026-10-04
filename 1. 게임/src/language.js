@@ -218,6 +218,15 @@ const T = {
     earlyAccessStatus: (name, amount) => `${name} · ${amount}원`,
     earlyAccessOrderName: (name) => `${name} 얼리액세스`,
 
+    // 산탄총처럼 출시일 없이 보석 또는 현금으로 바로 사는 "현질 전용 무기"(사용자 확정) —
+    // 얼리액세스 결제 화면을 재사용하되, "기다림을 건너뛴다"는 뜻의 문구는 쓰지 않는다.
+    // 상점 버튼은 하나뿐이라(사용자 확정, "2개로 만들지 말고 1개로 통합"), 이 화면 안에
+    // "보석으로 구매" 버튼을 같이 둬서 결제창(현금)과 나란히 고르게 한다.
+    cashPriceWon: (amount) => `${amount}원`,
+    cashPurchaseTitle: (name) => `${name} 구매`,
+    cashPurchaseOrderName: (name) => `${name} 구매`,
+    earlyAccessGemButton: (gemHtml) => `${gemHtml}로 구매`,
+
     // 라운드/매치 종료
     roundWin: "라운드 승리",
     roundLose: "라운드 패배",
@@ -286,6 +295,7 @@ const T = {
       handgun: "핸드건(권총)", spray: "스프레이", strongGun: "강력 총",
       doubleHandgun: "더블 핸드건", fist: "주먹", scythe: "낫", knife: "칼",
       medkit: "메디킷", grenade: "수류탄", warhorn: "워혼", c4: "C4", spring: "스프링",
+      shotgun: "산탄총",
     },
     skinNames: { ak47: "AK47", karambit: "카람빗" },
   },
@@ -460,6 +470,11 @@ const T = {
     earlyAccessStatus: (name, amount) => `${name} · ${amount} KRW`,
     earlyAccessOrderName: (name) => `${name} Early Access`,
 
+    cashPriceWon: (amount) => `${amount} KRW`,
+    cashPurchaseTitle: (name) => `Buy ${name}`,
+    cashPurchaseOrderName: (name) => `Buy ${name}`,
+    earlyAccessGemButton: (gemHtml) => `Buy with ${gemHtml}`,
+
     roundWin: "Round Won",
     roundLose: "Round Lost",
     roundDraw: "Draw",
@@ -518,6 +533,7 @@ const T = {
       handgun: "HANDGUN", spray: "SPRAY", strongGun: "POWERGUN",
       doubleHandgun: "DOUBLE HANDGUN", fist: "FIST", scythe: "SCYTHE", knife: "KNIFE",
       medkit: "MEDIKIT", grenade: "GRENADE", warhorn: "WARHORN", c4: "C4", spring: "SPRING",
+      shotgun: "SHOTGUN",
     },
     skinNames: { ak47: "AK47", karambit: "KARAMBIT" },
   },
