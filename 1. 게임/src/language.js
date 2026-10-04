@@ -53,9 +53,20 @@ const T = {
     webglUnavailable: "이 브라우저에서는 WebGL(3D 그래픽)을 쓸 수 없어 게임을 시작할 수 없습니다.",
     webglUnavailableCta: "브라우저의 하드웨어 가속 설정을 켜거나, 최신 Chrome/Edge/Firefox로 다시 열어 보세요.",
 
+    // 서버 일시정지(관리자 페이지, 사용자 요청) — src/main.js의 pollServerStatus/
+    // onServerPaused가 띄운다.
+    pauseTitle: "서버가 일시 정지되었습니다",
+    pauseDefaultMessage: "관리자에 의해 서버가 잠시 멈췄습니다. 잠시 후 다시 접속해 주세요.",
+
+    // 전체 공지(관리자 페이지, 사용자 요청) — src/main.js의 pollAnnouncement가 띄운다.
+    announcementTitle: "공지",
+    announcementCloseButton: "확인",
+
     // 시작 메뉴
     menuSub: "설계 문서 기반 프로토타입 · 연습 모드 (봇 상대 1v1)",
-    onlineCountLabel: "지금 1v1 대기/대전 중:",
+    // 2v2/3v3(사용자 요청)부터는 1v1 전용 문구가 아니라 teamSize 전체를 합친 숫자라
+    // "1v1" 표기를 뺐다(match.py의 online_count 참고).
+    onlineCountLabel: "지금 대기/대전 중:",
     onlineCountSuffix: "명",
     questsLabel: "일일 퀘스트",
     questResetLabel: "일일 퀘스트 초기화까지",
@@ -70,11 +81,15 @@ const T = {
     weaponQuestRewardBanner: "무기 퀘스트 보상 획득!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName} ${goal}킬`,
     weaponQuestLabelDone: (weaponName) => `${weaponName} (완료)`,
-    pvpFindButton: "1v1 대전 찾기",
+    // "대전 찾기"(사용자 요청 — "2대2 및 3대3도 추가해줘"로 1v1 전용이 아니게 되면서
+    // "1v1" 표기를 뺐다 — 실제 인원은 바로 위 "랭크전 인원:" 행(T키)이 알려준다.
+    pvpFindButton: "대전 찾기",
     lobbyCta: "또는 클릭해서 로비 입장",
     pvpPenaltyText: (countdown) => `이탈 페널티 — ${countdown} 후 다시 시도할 수 있습니다`,
 
     healthBarLabel: "나",
+    hudFps: "FPS",
+    hudPing: "핑",
     weaponSelectHint: "1/2/3 키로 슬롯 전환 · 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다",
     slotLabel: (n) => `${n}번 슬롯`,
     lobbyHintEnter: "Enter를 눌러 매치 시작",
@@ -89,6 +104,7 @@ const T = {
     difficultyLabels: { easy: "쉬움", normal: "보통", hard: "어려움" },
     mapSettingPrefix: "맵:",
     difficultySettingPrefix: "봇 난이도:",
+    teamSizeSettingPrefix: "랭크전 인원:",
 
     // 조작 안내(설정 화면에서 바뀐 키를 그대로 반영해 매번 다시 그린다 — ui.js의 renderHintLines).
     // k는 액션 id별 codeLabel() 결과 맵이다({moveForward: "W", jump: "Space", ...}).
@@ -303,8 +319,14 @@ const T = {
     webglUnavailable: "This browser doesn't support WebGL (3D graphics), so the game can't start.",
     webglUnavailableCta: "Turn on hardware acceleration in your browser, or open the game in a recent Chrome/Edge/Firefox.",
 
+    pauseTitle: "The server has been paused",
+    pauseDefaultMessage: "An admin has paused the server for a moment. Please try again shortly.",
+
+    announcementTitle: "Announcement",
+    announcementCloseButton: "OK",
+
     menuSub: "Design-doc-driven prototype · Practice mode (1v1 vs bot)",
-    onlineCountLabel: "Now searching/in a 1v1 match:",
+    onlineCountLabel: "Now in queue/in a match:",
     onlineCountSuffix: "",
     questsLabel: "Daily Quests",
     questResetLabel: "Daily quests reset in",
@@ -319,11 +341,13 @@ const T = {
     weaponQuestRewardBanner: "Weapon quest reward claimed!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName} ${goal} kills`,
     weaponQuestLabelDone: (weaponName) => `${weaponName} (Done)`,
-    pvpFindButton: "Find 1v1 Match",
+    pvpFindButton: "Find Match",
     lobbyCta: "Or click to enter the lobby",
     pvpPenaltyText: (countdown) => `Leave penalty — try again in ${countdown}`,
 
     healthBarLabel: "Me",
+    hudFps: "FPS",
+    hudPing: "PING",
     weaponSelectHint: "Press 1/2/3 to switch slots · press the same key again to cycle the weapon in that slot",
     slotLabel: (n) => `Slot ${n}`,
     lobbyHintEnter: "Press Enter to start a match",
@@ -338,6 +362,7 @@ const T = {
     difficultyLabels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     mapSettingPrefix: "Map:",
     difficultySettingPrefix: "Bot Difficulty:",
+    teamSizeSettingPrefix: "Ranked Team Size:",
 
     hintLine1: (k) =>
       `<span class="key">${k.moveForward}</span><span class="key">${k.moveLeft}</span><span class="key">${k.moveBack}</span><span class="key">${k.moveRight}</span> Move · <span class="key">${k.jump}</span> Jump · <span class="key">${k.slide}</span> Slide (cancels on jump) · Mouse to look around`,

@@ -12,6 +12,8 @@ profiles 테이블 전체를 훑어 레벨/랭크 포인트로 정렬한다. 이
 import json
 import sqlite3
 
+import admin
+
 LIMIT = 50
 
 _db_path = None
@@ -44,8 +46,16 @@ def get_leaderboard(username):
     finally:
         conn.close()
 
+    # 차단된 계정은 풀릴 때까지 리더보드에서 완전히 뺀다(사용자 요청 — "차단된 계정은
+    # 리더보드에 풀릴때가지 안뜨게"). 차단 중엔 로그인도 막혀 있어(server.py의
+    # require_auth) username 인자가 차단된 계정 자신일 일은 없다 — 남들 눈에만 안 보이면
+    # 된다.
+    banned = admin.banned_usernames()
+
     entries = []
     for row in rows:
+        if row["username"] in banned:
+            continue
         try:
             data = json.loads(row["data"])
         except json.JSONDecodeError:

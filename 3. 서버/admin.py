@@ -1,0 +1,319 @@
+"""관리자 페이지(`/admin`) 기능 — 접속자 현황 집계, 전체 공지, 서버 일시정지 상태.
+
+server.py가 /api/admin/*, /api/heartbeat, /api/announcement, /api/server-status 요청을
+여기로 위임한다(polls.py/leaderboard.py와 같은 "파일 하나가 역할 하나" 구조). 관리자
+판정(ADMIN_USERNAME 비교) 자체는 server.py의 require_admin()이 맡는다 — 이 모듈은 그
+결과(username)를 그대로 받아서 쓸 뿐 권한을 다시 검사하지 않는다.
+
+일시정지로 실제 연결을 끊는 건 여기가 아니라 match.py가 한다. match.py가 이미
+is_paused()를 쓰려고 이 모듈을 가져다 쓰므로, 반대로 이 모듈이 match.py를 가져다 쓰면
+순환 참조가 생긴다 — 그래서 server.py가 set_paused() 다음에 match.broadcast_pause()를
+직접 이어서 부르는 방식으로 두 모듈을 연결했다(server.py의 handle_admin_pause 참고).
+"""
+
+import json
+import sqlite3
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+# "시간당 평균 동접자 수"는 하루 경계처럼 자정 기준으로 쪼개는 값은 아니지만, 다른 KST
+# 기준 값들(일일 퀘스트 등)과 표시가 어긋나지 않도록 시간 구간도 한국 표준시로 자른다.
+KST = ZoneInfo("Asia/Seoul")
+
+_db_path = None
+_pause_path = None
+
+# 접속자 현황판(하트비트) — 메모리에만 둔다. match.py의 대기열/방(_waiting/_rooms)과 같은
+# 신뢰 모델로, 서버가 재시작되면 리셋돼도 상관없는 "지금 이 순간" 지표다. 메뉴/상점처럼
+# 소켓 연결이 없는 화면에 머무는 로그인 유저는 match.online_count()에 안 잡히므로,
+# 클라이언트가 20초마다 /api/heartbeat를 불러 여기 적립한다(src/main.js의
+# sendHeartbeatIfLoggedIn).
+ONLINE_THRESHOLD_SEC = 60
+_heartbeat_lock = threading.Lock()
+_last_seen = {}  # username -> time.time()
+
+# 서버 일시정지 — pause_state.json에 영속화해 서버를 재시작해도 유지된다(release_state.json과
+# 같은 선례, 3. 서버/.gitignore에 커밋하지 않도록 추가해 둔다). 메모리 캐시를 따로 두는
+# 이유는 모든 /api/* 요청·/ws 연결마다 파일을 다시 읽는 게 낭비이기 때문이다 — set_paused()를
+# 부를 때만 다시 쓴다.
+_pause_lock = threading.Lock()
+_pause_cache = {"paused": False, "message": "", "since": None, "by": None}
+
+MAX_ANNOUNCEMENT_LEN = 300
+MAX_BAN_REASON_LEN = 200
+# "원하는 기간" 아무 값이나 받되, 오타로 숫자가 비정상적으로 커져 사실상 영구 차단이
+# 되는 걸 막는 상한 — 1년(분 단위)이면 "임시 차단" 용도로 충분히 넉넉하다.
+MAX_BAN_MINUTES = 365 * 24 * 60
+
+
+def init(db_path, pause_path):
+    global _db_path, _pause_path
+    _db_path = db_path
+    _pause_path = Path(pause_path)
+    _load_pause_state()
+
+
+def _get_db():
+    conn = sqlite3.connect(str(_db_path))
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ── 서버 일시정지 ────────────────────────────────────────────────────
+def _load_pause_state():
+    global _pause_cache
+    try:
+        _pause_cache = json.loads(_pause_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        _pause_cache = {"paused": False, "message": "", "since": None, "by": None}
+
+
+def is_paused():
+    with _pause_lock:
+        return bool(_pause_cache.get("paused"))
+
+
+def pause_state():
+    with _pause_lock:
+        return dict(_pause_cache)
+
+
+def set_paused(paused, message, by):
+    global _pause_cache
+    with _pause_lock:
+        _pause_cache = {
+            "paused": bool(paused),
+            "message": (message or "").strip(),
+            "since": time.time() * 1000 if paused else None,
+            "by": by,
+        }
+        _pause_path.write_text(json.dumps(_pause_cache, ensure_ascii=False), encoding="utf-8")
+        return dict(_pause_cache)
+
+
+# ── 접속자 현황(하트비트) ──────────────────────────────────────────────
+def touch(username):
+    with _heartbeat_lock:
+        _last_seen[username] = time.time()
+
+
+def online_usernames():
+    cutoff = time.time() - ONLINE_THRESHOLD_SEC
+    with _heartbeat_lock:
+        return {u for u, t in _last_seen.items() if t >= cutoff}
+
+
+# ── 전체 공지 ─────────────────────────────────────────────────────────
+def create_announcement(username, message):
+    message = (message or "").strip()
+    if not message:
+        return None, "공지 내용을 입력해 주세요."
+    if len(message) > MAX_ANNOUNCEMENT_LEN:
+        return None, f"공지는 {MAX_ANNOUNCEMENT_LEN}자 이내로 입력해 주세요."
+    conn = _get_db()
+    try:
+        # 한 번에 하나만 "현재 공지"로 보여준다 — 여러 개를 동시에 띄우면 어느 게 최신인지
+        # 헷갈린다(사용자 확정 없음, 설계 결정). 과거 공지는 지우지 않고 active만 끈다 —
+        # 관리자 화면의 이력 목록에서 계속 보인다.
+        conn.execute("UPDATE announcements SET active = 0 WHERE active = 1")
+        now = _now_iso()
+        cur = conn.execute(
+            "INSERT INTO announcements (message, created_at, created_by, active) VALUES (?, ?, ?, 1)",
+            (message, now, username),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "message": message, "createdAt": now, "createdBy": username}, None
+    finally:
+        conn.close()
+
+
+def clear_announcement():
+    conn = _get_db()
+    try:
+        conn.execute("UPDATE announcements SET active = 0 WHERE active = 1")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def active_announcement():
+    conn = _get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, message, created_at, created_by FROM announcements WHERE active = 1 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    return {"id": row["id"], "message": row["message"], "createdAt": row["created_at"], "createdBy": row["created_by"]}
+
+
+def list_announcements(limit=20):
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT id, message, created_at, created_by, active FROM announcements ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "id": r["id"], "message": r["message"], "createdAt": r["created_at"],
+            "createdBy": r["created_by"], "active": bool(r["active"]),
+        }
+        for r in rows
+    ]
+
+
+# ── 플레이어 차단(기간제) ───────────────────────────────────────────────
+# "강제 로그아웃"(server.py의 handle_admin_kick)과는 다르다 — 강제 로그아웃은 그 순간
+# 접속만 끊고 바로 다시 로그인할 수 있지만, 여기는 끊은 뒤 지정한 기간 동안 로그인 자체를
+# 막는다(사용자 요청 — "플레이어를 원하는 기간동안 차단할수 있는 기능"). 차단 여부는
+# server.py의 handle_login/require_auth가 매 요청마다 이 모듈에 물어서 판단한다 —
+# 세션 테이블과 달리 DB에 영속화해 서버가 재시작돼도 차단이 풀리지 않는다.
+def ban_user(username, duration_minutes, reason, by):
+    if not isinstance(username, str) or not username:
+        return None, "아이디를 입력해 주세요."
+    try:
+        duration_minutes = float(duration_minutes)
+    except (TypeError, ValueError):
+        return None, "기간을 올바르게 입력해 주세요."
+    if duration_minutes <= 0:
+        return None, "기간은 0보다 커야 합니다."
+    if duration_minutes > MAX_BAN_MINUTES:
+        return None, "기간이 너무 깁니다(최대 1년)."
+    reason = (reason or "").strip()
+    if len(reason) > MAX_BAN_REASON_LEN:
+        return None, f"사유는 {MAX_BAN_REASON_LEN}자 이내로 입력해 주세요."
+    until_ms = time.time() * 1000 + duration_minutes * 60_000
+    conn = _get_db()
+    try:
+        # username이 PK라 같은 계정을 다시 차단하면(기간 연장 등) 그냥 덮어쓴다.
+        conn.execute(
+            "INSERT OR REPLACE INTO bans (username, until_ms, reason, banned_by, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (username, until_ms, reason, by, _now_iso()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"username": username, "untilMs": until_ms, "reason": reason, "bannedBy": by}, None
+
+
+def unban_user(username):
+    conn = _get_db()
+    try:
+        conn.execute("DELETE FROM bans WHERE username = ?", (username,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# 로그인/매 요청마다 부른다 — 기간이 지났으면(지금 시각이 until_ms를 넘겼으면) 차단이
+# 아니라 None을 돌려준다. 행을 지우지는 않는다 — list_active_bans()가 만료된 행은
+# 알아서 걸러낸다(사용자 확정 없음, 설계 결정 — 지워도 되지만 굳이 매 요청마다 쓰기를
+# 늘릴 이유가 없다).
+def active_ban(username):
+    conn = _get_db()
+    try:
+        row = conn.execute("SELECT * FROM bans WHERE username = ?", (username,)).fetchone()
+    finally:
+        conn.close()
+    if not row or row["until_ms"] <= time.time() * 1000:
+        return None
+    return {
+        "username": row["username"], "untilMs": row["until_ms"],
+        "reason": row["reason"], "bannedBy": row["banned_by"],
+    }
+
+
+def list_active_bans():
+    now = time.time() * 1000
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM bans WHERE until_ms > ? ORDER BY until_ms ASC", (now,)
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "username": r["username"], "untilMs": r["until_ms"], "reason": r["reason"],
+            "bannedBy": r["banned_by"], "createdAt": r["created_at"],
+        }
+        for r in rows
+    ]
+
+
+# 지금 차단 중인 아이디 집합만 — list_active_bans()보다 가볍다. leaderboard.py가 차단된
+# 계정을 리더보드에서 빼는 데 쓴다(사용자 요청 — "차단된 계정은 리더보드에 풀릴때가지
+# 안뜨게").
+def banned_usernames():
+    now = time.time() * 1000
+    conn = _get_db()
+    try:
+        rows = conn.execute("SELECT username FROM bans WHERE until_ms > ?", (now,)).fetchall()
+    finally:
+        conn.close()
+    return {r["username"] for r in rows}
+
+
+# ── 시간당 평균 동접자 수(사용자 요청) ───────────────────────────────────
+# server.py의 백그라운드 스레드(_run_online_sampler)가 ONLINE_SAMPLE_INTERVAL_SEC마다
+# "지금 접속자 수"를 재서 record_online_sample()로 넘긴다. 매 샘플을 다 저장하지 않고
+# 시간(한국 표준시 기준) 단위로 합계·횟수만 누적해 두는 이유는, 나중에 평균(합계/횟수)만
+# 보여주면 되고 샘플 하나하나를 DB에 쌓으면 테이블이 끝없이 커지기 때문이다.
+def _hour_key(ts=None):
+    ts = ts if ts is not None else time.time()
+    return datetime.fromtimestamp(ts, KST).strftime("%Y-%m-%d %H:00")
+
+
+def record_online_sample(count):
+    hour_key = _hour_key()
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO hourly_stats (hour_key, sample_sum, sample_count) VALUES (?, 0, 0)",
+            (hour_key,),
+        )
+        conn.execute(
+            "UPDATE hourly_stats SET sample_sum = sample_sum + ?, sample_count = sample_count + 1 "
+            "WHERE hour_key = ?",
+            (count, hour_key),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# 최근 hours시간(지금 진행 중인, 아직 다 안 채워진 시간 포함)의 평균 동접자 수를 오래된
+# 시간부터 순서대로 돌려준다 — 관리자 페이지가 막대 그래프로 그린다(admin.js의
+# renderHourlyStats).
+def hourly_averages(hours=24):
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT hour_key, sample_sum, sample_count FROM hourly_stats ORDER BY hour_key DESC LIMIT ?",
+            (hours,),
+        ).fetchall()
+    finally:
+        conn.close()
+    result = [
+        {
+            "hourKey": r["hour_key"],
+            "average": round(r["sample_sum"] / r["sample_count"], 1) if r["sample_count"] else 0,
+            "sampleCount": r["sample_count"],
+        }
+        for r in rows
+    ]
+    result.reverse()
+    return result

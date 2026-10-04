@@ -64,13 +64,16 @@ function pickWeaponQuestTargets(username, cycleStart) {
 // 모델이라 서버가 따로 권한을 검증하지는 않는다.
 const ADMIN_USERNAME = "wkjwjn";
 
-// 관리자 계정은 랭크도 항상 최상위 프로다(문서 미기재 — 사용자 확정). 6000이 프로의
-// 시작 기준점(0. 설계/4. 랭크 시스템.md)이라 실제 rankPoints를 이 아래로 못 내려가게
-// 바닥을 깐다 — 로그인할 때, 그리고 랭크전 결과를 반영할 때(패배로 깎이더라도) 둘 다.
-// 원래는 듀얼 시작점(4800)이었는데, 프로가 새로 추가되며 듀얼이 다른 랭크처럼 1/2/3단계를
-// 갖게 되자 "듀얼 1 진행도 0/400"이 신규 계정의 "브론즈 1 진행도 0/100"과 똑같아 보이는
-// 문제가 생겼다("듀얼 1이 브론즈 1이랑 같아 보인다" 피드백) — 진짜 최상위(프로)로 올려서
-// 해결했다. 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
+// 관리자 계정은 랭크전에서 져서 포인트가 깎이더라도 프로 밑으로는 안 내려간다(문서
+// 미기재 — 사용자 확정, applyRankResult 참고). 6000이 프로의 시작 기준점(0. 설계/
+// 4. 랭크 시스템.md). 원래는 로그인할 때도 이 바닥을 깔아 "항상 최상위 프로"였는데,
+// 관리자 페이지에 생긴 랭크 포인트 직접 조정 기능(사용자 요청 — "원하는 티어나 랭크를
+// wkjwjn 계정만 어드민 패널을 이용해서 오르락 내리락 할 수 있게")으로 새 배지 디자인을
+// 등급별로 미리 보려면 로그인할 때마다 프로로 되돌려지면 안 돼서, 로그인 시점의 바닥은
+// 뺐다(사용자 확정) — 그래서 createProfile()의 rankPoints는 이제 서버 값을 그대로 쓴다.
+// 대신 실제 매치 결과로 점수가 깎이는 경우는 여전히 보호한다 — 매치메이킹은 관리자도
+// 똑같이 진짜 상대와 겨루므로, 의도치 않게 프로 밑으로 떨어지는 것까지 허용할 이유는
+// 없다. 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
 // (`ranks.js`의 `getRankProgress`).
 const ADMIN_RANK_POINTS_FLOOR = 6000;
 
@@ -95,9 +98,7 @@ export function createProfile(token, username, serverProfile) {
     // 생기고, 룰렛을 돌려 보석으로 바꾸는 데만 쓴다(0. 설계/7. 경제 시스템.md "코인과
     // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
     coins: serverProfile.coins ?? 0,
-    rankPoints: username === ADMIN_USERNAME
-      ? Math.max(serverProfile.rankPoints ?? 0, ADMIN_RANK_POINTS_FLOOR)
-      : serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
+    rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
     pvpLeaveCount: serverProfile.pvpLeaveCount ?? 0,
     pvpPenaltyUntil: serverProfile.pvpPenaltyUntil ?? 0,
     unlockedWeapons: [...serverProfile.unlockedWeapons],
@@ -298,13 +299,19 @@ export function createProfile(token, username, serverProfile) {
     save();
   }
 
-  // 1v1 대전(랭크전)이 끝날 때만 부른다 — 봇 연습 매치는 랭크 대상이 아니다. 상대 랭크
-  // 포인트는 서버가 매칭 시점에 DB에서 직접 읽어 보내준 값이라 상대가 속일 수 없다
+  // 1v1/2v2/3v3 대전(랭크전)이 끝날 때만 부른다 — 봇 연습 매치는 랭크 대상이 아니다. 상대
+  // 랭크 포인트는 서버가 매칭 시점에 DB에서 직접 읽어 보내준 값이라 상대가 속일 수 없다
   // (2. 개발/3. 서버 기술 선택.md "실시간 대전" 절 참고). 0 아래로는 안 내려간다.
-  function applyRankResult(won, opponentRankPoints) {
+  //
+  // opponentRankPointsList는 상대 팀 전원의 랭크 포인트 배열이다(사용자 확정 — "개인 티어
+  // vs 상대 팀 평균 티어", 0. 설계/4. 랭크 시스템.md "2v2/3v3 랭크 포인트" 참고). 1v1은
+  // 원소 1개짜리 배열이라 평균이 그 한 명의 티어 그대로다. 과거 호출(숫자 하나)도 그대로
+  // 배열로 감싸 받아 하위 호환을 유지한다.
+  function applyRankResult(won, opponentRankPointsList) {
     const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
-    const opponentTierIndex = getRankInfo(opponentRankPoints).tierIndex;
-    const delta = computeRankDelta(myTierIndex, opponentTierIndex, won);
+    const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
+    const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
+    const delta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won);
     const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
     state.rankPoints = Math.max(floor, state.rankPoints + delta);
     save();
@@ -422,10 +429,11 @@ export function createProfile(token, username, serverProfile) {
     get rankProgress() { return getRankProgress(state.rankPoints); },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
-    // 개발자 계정(wkjwjn)인지 — 새 버전 지연 적용(15분/1시간)을 건너뛰는 건 서버가 로그인
-    // 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은 main.js가 "방금
-    // 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로 쿠키가 막
-    // 심어졌을 때, 이미 로드된 페이지는 그 전(지연 적용 중이던 예전 버전)일 수 있어서다.
+    // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
+    // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
+    // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
+    // 쿠키가 막 심어졌을 때, 이미 로드된 페이지는 그 전(예약 중이던 예전 버전)일 수
+    // 있어서다.
     get isAdmin() { return state.username === ADMIN_USERNAME; },
     isUnlocked,
     isReleased,

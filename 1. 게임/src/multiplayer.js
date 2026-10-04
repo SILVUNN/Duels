@@ -9,10 +9,16 @@
 import { t } from "./language.js";
 
 const STATE_HZ = 15;
+// 핑(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록") — 2초마다 한 번씩 서버에 ping을
+// 보내고 pong이 돌아오면 왕복 시간(RTT)을 그대로 "핑"으로 쓴다. 매 프레임 보낼 필요가
+// 없으니 sendState(초당 15회)보다 훨씬 느슨한 주기로 충분하다.
+const PING_INTERVAL_MS = 2000;
 
 export function createMultiplayer() {
   let ws = null;
   let stateGateOpen = true;
+  let pingTimer = null;
+  let lastPing = null;
 
   const handlers = {
     matched: null,
@@ -20,6 +26,7 @@ export function createMultiplayer() {
     opponentHit: null,
     opponentDeath: null,
     opponentLeft: null,
+    serverPaused: null,
     error: null,
   };
 
@@ -35,13 +42,17 @@ export function createMultiplayer() {
       }
       ws = socket;
 
-      socket.addEventListener("open", () => resolve(), { once: true });
+      socket.addEventListener("open", () => {
+        startPinging();
+        resolve();
+      }, { once: true });
       socket.addEventListener("error", () => {
         handlers.error?.(t("matchServerUnreachable"));
         reject(new Error("웹소켓 연결 실패")); // 화면엔 안 뜨는 내부 진단용 메시지라 번역 대상이 아니다
       }, { once: true });
       socket.addEventListener("close", () => {
         if (ws === socket) ws = null;
+        stopPinging();
       });
       socket.addEventListener("message", (e) => {
         let msg;
@@ -56,19 +67,49 @@ export function createMultiplayer() {
           case "opponent_hit": handlers.opponentHit?.(msg); break;
           case "opponent_death": handlers.opponentDeath?.(msg); break;
           case "opponent_left": handlers.opponentLeft?.(msg); break;
+          // 관리자가 서버를 일시정지하면(3. 서버/match.py의 broadcast_pause) 지금 대기열/
+          // 방에 있는 모든 연결이 받는다 — main.js가 매치를 정리하고 점검 화면을 띄운다.
+          case "server_paused": handlers.serverPaused?.(msg); break;
+          case "pong": handlePong(msg); break;
           default: break;
         }
       });
     });
   }
 
+  // 2초마다 ping 하나를 보내고, 그 전 ping의 pong이 아직 안 왔어도 그냥 새로 보낸다 —
+  // 패킷 하나가 늦거나 사라졌다고 핑 표시가 영영 멈추면 안 된다(다음 pong이 오면 그때
+  // 보낸 시각으로 다시 계산되므로 저절로 복구된다).
+  function startPinging() {
+    stopPinging();
+    const tick = () => send({ type: "ping", t: performance.now() });
+    tick();
+    pingTimer = setInterval(tick, PING_INTERVAL_MS);
+  }
+
+  function stopPinging() {
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = null;
+    lastPing = null;
+  }
+
+  function handlePong(msg) {
+    if (typeof msg.t !== "number") return;
+    lastPing = Math.round(performance.now() - msg.t);
+  }
+
   function send(obj) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   }
 
-  function joinQueue() { send({ type: "queue_join" }); }
+  // teamSize(1/2/3, 사용자 요청 — "2대2 및 3대3도 추가해줘")가 몇 명을 모을지 서버에
+  // 알린다 — 생략하면 서버가 1(1v1)로 본다(3. 서버/match.py).
+  function joinQueue(teamSize) { send({ type: "queue_join", teamSize }); }
   function leaveQueue() { send({ type: "queue_leave" }); }
-  function sendHit({ amount, isHead }) { send({ type: "hit", amount, isHead }); }
+  // target은 이 데미지를 받아야 할 상대의 username이다 — 2v2/3v3부터는 적이 한 명이 아니라
+  // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
+  // 그대로 전달한다).
+  function sendHit({ amount, isHead, target }) { send({ type: "hit", amount, isHead, target }); }
   function sendDeath() { send({ type: "death" }); }
   function leaveMatch() { send({ type: "leave" }); }
 
@@ -82,10 +123,17 @@ export function createMultiplayer() {
   }
 
   function disconnect() {
+    stopPinging();
     if (ws) {
       try { ws.close(); } catch { /* 이미 닫혔으면 무시 */ }
       ws = null;
     }
+  }
+
+  // 지금 연결의 핑(ms) — 아직 pong을 한 번도 못 받았거나 연결이 없으면 null. main.js의
+  // animate()가 주기적으로 읽어다 HUD(src/ui.js의 updateNetStats)에 그대로 보여준다.
+  function getPing() {
+    return lastPing;
   }
 
   return {
@@ -97,11 +145,13 @@ export function createMultiplayer() {
     sendHit,
     sendDeath,
     leaveMatch,
+    getPing,
     onMatched: (cb) => { handlers.matched = cb; },
     onOpponentState: (cb) => { handlers.opponentState = cb; },
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
     onOpponentLeft: (cb) => { handlers.opponentLeft = cb; },
+    onServerPaused: (cb) => { handlers.serverPaused = cb; },
     onError: (cb) => { handlers.error = cb; },
   };
 }

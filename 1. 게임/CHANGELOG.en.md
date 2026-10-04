@@ -10,6 +10,191 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.60.0] — 2026-10-04
+
+### Added
+
+- **The schedule-release card now lists recent committed versions to pick from** (per
+  user request — "once it's committed, show the versions below so I can choose one"):
+  recent commits that touched `version.js` are listed with their version number and
+  commit time, and clicking one picks it as the reveal target (defaults to the latest
+  if none is picked). The server builds this list via `git log`
+  (`list_recent_version_commits`) and uses the chosen commit's parent as the baseline
+  (the new `target_commit` parameter on `set_release_schedule`).
+- **Leaving the reveal time blank now defaults to 10 minutes from now** (per user
+  request — "if I don't enter anything, just version it up 10 minutes later"): a quick
+  default so an exact time doesn't have to be picked every time.
+
+### Changed
+
+- **Version bumps are now committed immediately, without waiting for OK** (per user
+  confirmation — "commit for every new version from now on"): the admin page's
+  schedule-release feature requires a clean working tree, so deferring commits would
+  make that feature unusable (reflected in `CLAUDE.md`, `2. 개발/0. 개발 규칙.md`, and
+  `2. 개발/2. 릴리스 절차.md`).
+
+## [0.59.1] — 2026-10-04
+
+### Fixed
+
+- **Fixed scheduling a release reverting everyone to a much older version when there
+  were uncommitted changes** (per user report — "don't go back to v0.52.6 when I set a
+  schedule"): `set_release_schedule` in `server.py` now checks the working tree is clean
+  (`git status --porcelain`) and refuses to schedule otherwise. Scheduling before
+  committing meant git `HEAD`/`HEAD~1` both pointed at commits from well before today's
+  work even started, so the version shown during the wait wasn't "the one right before
+  this release" but several releases further back.
+
+## [0.59.0] — 2026-10-04
+
+### Changed
+
+- **Replaced the automatic release delay (15 min for a patch, 1 hour for a minor bump)
+  with an admin-scheduled reveal time** (per user request — "let me pick when a version
+  goes live from the admin page instead of the old 15-minute/1-hour delay"): the default
+  is now "visible to everyone the moment it's committed." To hold a release back, the
+  admin picks an exact time on the "버전 공개 예약" (schedule release) card in `/admin`
+  (`/api/admin/schedule-release`, `/api/admin/schedule-release/clear`).
+  `2. 개발/scripts/release.sh` no longer touches `release_state.json` at all.
+
+## [0.58.0] — 2026-10-04
+
+### Added
+
+- **The admin page's rank-point adjuster can now target any account** (per user request —
+  "let me raise or lower other people's tier too"): the rank adjuster card gained a
+  username field, so the per-rank jump buttons and direct input act on whichever account
+  is entered (`/api/admin/rank-adjust`, `/api/admin/rank-lookup`). Entering `wkjwjn` still
+  works exactly as before, for previewing your own badge.
+- **Added a "give gems" action to the admin page** (per user request — "let me give gems
+  to any account I want"): enter a username and an amount, and it's added to that
+  account's gem balance (additive, not a hard set — `handle_admin_give_gems` in
+  `3. 서버/server.py`).
+
+## [0.57.0] — 2026-10-04
+
+### Added
+
+- **The admin (`wkjwjn`) account is now exempt from server pause** (per user request —
+  "let only the wkjwjn admin account keep working even while the server is paused"):
+  requests sent with the admin's own token pass through normally during a pause, for
+  both `/api/*` and `/ws` (`pause_blocked()` in `3. 서버/server.py`, `handle()` in
+  `3. 서버/match.py`). The game client no longer shows the maintenance overlay for the
+  admin either — `/api/server-status` reports an `exempt` flag, and if the admin logs
+  in while paused the overlay is simply dismissed instead of requiring a reload
+  (`pollServerStatus` in `1. 게임/src/main.js`, `hidePauseOverlay` in `src/ui.js`). An
+  admin already queued or mid-match is also excluded from the pause broadcast
+  (`match.broadcast_pause`).
+
+## [0.56.0] — 2026-10-04
+
+### Added
+
+- **Added a time-bound "ban" action to the admin page** (per user request — "also add a
+  way to block a player for however long I want"): unlike force-logout, this blocks an
+  account's logins for a chosen duration (minutes/hours/days). The ban invalidates
+  existing sessions immediately, lifts automatically once it expires, and can also be
+  lifted manually. The admin account (`wkjwjn`) can't be targeted
+  (`3. 서버/admin.py`, `3. 서버/server.py`).
+- **Banned accounts are excluded from the leaderboard** (per user request — "keep banned
+  accounts off the leaderboard until they're unbanned"): hidden from both the level and
+  ranked leaderboards for as long as the ban is active (`3. 서버/leaderboard.py`,
+  `admin.banned_usernames()`).
+- **Regular accounts can now see the admin page's live player dashboard** (per user
+  request — "let regular people see only the player dashboard when they log into the
+  site"): logging into `/admin` with any game account shows just the dashboard (online
+  count, queue, in-match, total accounts, hourly average concurrency). Non-admins never
+  see the pause/announcement/ban/force-logout cards or the "admin" tag in the header —
+  hidden client-side and blocked server-side (`require_admin()`) alike.
+- **Added an hourly average-concurrency line chart** (per user request): the server
+  samples the current player count every minute and accumulates an hourly (KST) average
+  (`hourly_stats` table in `3. 서버/admin.py`). The admin page renders it as a hand-drawn
+  SVG line chart with a hover crosshair and value tooltip.
+- **Redesigned all 10 ranks with distinct 3D shapes** (per user request — "make each rank
+  specific and more polished"): every rank used to be the same octahedron in a different
+  color; now each uses a shape that matches its name (Bronze = tetrahedron, Silver =
+  octahedron, Gold = dodecahedron, Ruby = icosahedron, Emerald = hexagonal prism, Diamond
+  = hexagonal bipyramid, Mythical = torus knot, Master = spiked icosahedron, Duels = two
+  interpenetrating tetrahedra, Pro = octahedron with a double gold ring). Colors are now
+  defined once per rank (`RANK_COLORS` in `1. 게임/src/ranks.js`) and shared by both the
+  3D badge and the rank screen's bar/label/border, and the badge now gently bobs and its
+  rim light breathes (`1. 게임/src/rankBadge.js`).
+- **Added a "my rank points" adjuster to the admin page** (per user request — "let only
+  the wkjwjn account raise or lower to whatever tier/rank they want from the admin
+  panel"): per-rank jump buttons plus a direct input let the admin (`wkjwjn`) set their
+  own rank points, so the new badge art can be previewed per tier without playing real
+  matches. No other account can be targeted — the server (`/api/admin/rank-adjust`)
+  always edits the caller's own profile. This required relaxing the old "admin is always
+  pinned to Pro on login" rule (per user confirmation) — the floor no longer applies on
+  login, only when an actual ranked match result would otherwise drop them below Pro
+  (`1. 게임/src/profile.js`, `0. 설계/4. 랭크 시스템.md`).
+
+### Fixed
+
+- The admin page can no longer force-log-out the `wkjwjn` account itself (per user
+  confirmation) — prevents accidentally locking the admin out of their own page.
+- Fixed a bug where a failed `/api/profile` fetch during a server pause was mistaken for
+  an expired session and cleared the stored login token — it's now left alone when the
+  failure is caused by the pause, so there's no need to log back in once it lifts
+  (`tryResumeSession` in `1. 게임/src/main.js`).
+- The admin page was calling the hourly-stats API twice per refresh cycle; reduced to
+  once, and chart rendering errors are now isolated so a chart bug can no longer block
+  the player-count/list refresh (`3. 서버/admin/admin.js`).
+- Polished the admin page's visual design (per user request — "make the website a bit
+  more polished"): the Pretendard/Rajdhani webfonts weren't actually loading and now do;
+  added a wordmark, card icons/subtitles, a pulsing status badge, pill-style status tags,
+  glowing input focus states, and a themed scrollbar. The dashboard refresh interval was
+  also lowered from 5s to 3s.
+
+## [0.55.0] — 2026-10-03
+
+### Added
+
+- **Added an admin page at `/admin`** (per user request): after logging in with the admin
+  account, you get (1) a **live player dashboard** (refreshed every 5s) that combines everyone
+  idling in the menu/shop (reported every 20s via `/api/heartbeat` from `src/main.js`) with
+  everyone queued or in a match (`3. 서버/match.py`), (2) a **sitewide announcement** that every
+  client shows once as a modal (`pollAnnouncement` in `src/main.js`, 30s polling), (3) a
+  **server pause** that blocks both new requests and anyone already connected at once (most
+  `/api/*` calls return 503, and queued/in-match websocket connections get an immediate
+  `server_paused` message that shows a maintenance overlay, `#pauseOverlay` — see
+  `broadcast_pause` in `3. 서버/match.py`), and (4) a **force-logout** action that instantly
+  invalidates a given account's sessions. The admin page's static files live in
+  `3. 서버/admin/`, and its server logic in a new `3. 서버/admin.py` module (see the "관리자
+  페이지" section of `3. 서버/README.md`).
+
+## [0.54.0] — 2026-10-03
+
+### Added
+
+- **Added ranked 2v2 and 3v3** (per user request — "add 2v2 and 3v3 too (ranked)"): pick a team
+  size (1v1/2v2/3v3) with the T key in the start menu, then press "Find Match" (renamed from the
+  1v1-specific label, since it's no longer 1v1-only). With no party/friend system, you still
+  queue solo exactly like 1v1 — the server groups players who picked the same team size and are
+  within the ranked match range (`my rank index ± 2`) once 2×team-size of them are available,
+  sorts by rank, and deals them alternately onto two teams (snake draft, `3. 서버/match.py`).
+  Rank points are computed as "your own tier vs. the enemy team's average tier" (per user
+  confirmation — `computeRankDelta` in `src/ranks.js`, `applyRankResult` in `src/profile.js`).
+  A round now ends when an entire team is wiped, and a round timeout is decided by each team's
+  total remaining HP (1v1 behaves exactly as before, since its arrays are just length 1 —
+  `src/round.js`). Every map now has 3 spawn points per side (`teamSpawns` in `src/map.js`), and
+  hitscan/melee/explosion (C4/grenade/RPG) damage checks every living enemy instead of a single
+  opponent. The network protocol was reworked so state/death broadcast to the whole room while a
+  hit is targeted at the specific enemy that was hit (`src/multiplayer.js`, `3. 서버/match.py`).
+  See 0. 설계/2. 게임 시스템.md "팀전 매치메이킹" and 0. 설계/4. 랭크 시스템.md "2v2/3v3
+  랭크 포인트" for the design.
+
+## [0.53.0] — 2026-10-03
+
+### Added
+
+- **Added an FPS/ping display to the top-right corner** (per user request): visible whenever the
+  game view is up, lobby included. FPS shows the average over each 0.5s window (updating every
+  single frame would flicker too fast to read — see `animate` in `src/main.js`), and ping only
+  shows during a 1v1 match — every 2 seconds the client pings the server and uses the round-trip
+  time to the returned pong (`startPinging` in `src/multiplayer.js`, the ping/pong handling in
+  `3. 서버/match.py`). It shows "—" when there's no socket connection at all, like in practice
+  mode.
 ## [0.52.6] — 2026-10-03
 
 ### Fixed

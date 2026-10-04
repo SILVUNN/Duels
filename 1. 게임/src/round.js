@@ -7,13 +7,19 @@
 // countdown, 3점을 먼저 채우면 matchEnd. 라운드마다 카운트다운을 두는 이유는 스폰하자마자
 // 총알이 날아오는 상황을 없애고, 어느 방향을 보고 시작할지 정할 틈을 주기 위해서다 —
 // 이제 이 시간(10초) 동안 무기도 고를 수 있다(main.js의 cycleLoadoutSlot 참고).
+//
+// player/bot는 2v2/3v3(사용자 요청 — "2대2 및 3대3도 추가해줘")를 들어오면서 둘 다 "팀
+// 배열"이 됐다 — 연습 모드·1v1 랭크전은 그냥 원소 1개짜리 배열([player]/[bot])을 넘긴다.
+// 아래 판정은 전부 "팀 전멸"/"팀 체력 합"으로 하므로 배열 길이가 1이어도 결과는 예전과
+// 정확히 같다. playerScore/botScore·승자 문자열("player"/"bot")은 이름을 그대로 뒀다 —
+// 랭크 2v2/3v3도 "내 편"이 player 자리, "상대 편"이 bot 자리라는 뜻으로 읽으면 된다.
 
 import { MATCH } from "./config.js";
 
 export class RoundManager {
   constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, respawnPlayer, respawnBot }) {
-    this.player = player;
-    this.bot = bot;
+    this.player = player; // 배열 — [나] 또는 [나, 팀원...]
+    this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
     this.onRoundEnd = onRoundEnd;
     this.onMatchEnd = onMatchEnd;
     this.onRoundStart = onRoundStart;
@@ -34,10 +40,16 @@ export class RoundManager {
     return this.state === "active";
   }
 
-  // 연습 모드(Bot) ↔ 1v1 대전(RemotePlayer) 전환 시 상대만 교체한다 — 둘 다 hp/alive를
-  // 갖는 같은 최소 인터페이스라 이 매니저의 나머지 로직은 그대로 쓸 수 있다.
+  // 연습 모드(Bot) ↔ 1v1/2v2/3v3 대전(RemotePlayer 팀) 전환 시 상대 팀만 교체한다 — 둘 다
+  // hp/alive를 갖는 같은 최소 인터페이스라 이 매니저의 나머지 로직은 그대로 쓸 수 있다.
   setOpponent(next) {
     this.bot = next;
+  }
+
+  // 1v1에서는 안 바뀌지만(항상 [player] 그대로), 2v2/3v3 랭크전에 들어가거나 나올 때
+  // "내 편" 배열에 팀원이 추가/제거된다.
+  setMyTeam(next) {
+    this.player = next;
   }
 
   // 교전 중(active) Esc 이탈 등으로 매치를 강제 종료할 때 쓴다 — 라운드 채점(_endRound)을
@@ -61,12 +73,19 @@ export class RoundManager {
     if (this.state === "active") {
       this.timeLeft -= dt;
 
-      if (!this.player.alive) return this._endRound("bot");
-      if (!this.bot.alive) return this._endRound("player");
+      // 라운드 종료는 "팀 전멸"로 판정한다 — 1v1은 배열 길이가 1이라 "그 한 명이 죽으면"과
+      // 똑같이 동작한다.
+      const playerTeamAlive = this.player.some((p) => p.alive);
+      const botTeamAlive = this.bot.some((p) => p.alive);
+      if (!playerTeamAlive) return this._endRound("bot");
+      if (!botTeamAlive) return this._endRound("player");
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
-        if (this.player.hp > this.bot.hp) return this._endRound("player");
-        if (this.bot.hp > this.player.hp) return this._endRound("bot");
+        // 시간초과 판정도 "팀 체력 합"으로 한다 — 1v1에선 그 한 명의 체력 그대로다.
+        const playerHp = this.player.reduce((sum, p) => sum + Math.max(0, p.hp), 0);
+        const botHp = this.bot.reduce((sum, p) => sum + Math.max(0, p.hp), 0);
+        if (playerHp > botHp) return this._endRound("player");
+        if (botHp > playerHp) return this._endRound("bot");
         return this._endRound("draw");
       }
       return;

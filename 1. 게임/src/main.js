@@ -10,11 +10,11 @@ import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createProfile } from "./profile.js";
 import { startVersionCheck } from "./versionCheck.js";
-import { signup, login, logout, fetchProfile, fetchOnlineCount, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
+import { signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
-  showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel,
+  showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
@@ -37,6 +37,8 @@ import {
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard,
   setLeaderboardStatus, renderLeaderboard,
+  updateNetStats,
+  showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
 import { playAssaultRifleShot, playBurstRifleShot } from "./weaponSound.js";
 import { getActionForCode } from "./keybinds.js";
@@ -114,17 +116,26 @@ function rebuildMap(mapId) {
 
 const player = new Player(camera, renderer.domElement, colliders);
 const practiceBot = new Bot(scene, colliders);
-// 현재 라운드/사격 판정이 상대하는 대상 — 연습 모드에선 practiceBot, 1v1 대전 중엔
-// RemotePlayer로 바뀐다. 둘 다 hp/alive/group.position/hittables 같은 최소 인터페이스가
-// 같아서 이 변수 하나만 바꾸면 나머지 로직(hitscan, C4, round.js 등)은 그대로 쓸 수 있다.
-let opponent = practiceBot;
+// 현재 라운드/사격 판정이 상대하는 적 "팀" — 연습 모드에선 [practiceBot] 하나뿐이고, 랭크
+// 대전(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") 중엔 RemotePlayer 1~3명으로
+// 바뀐다. 전부 hp/alive/group.position/hittables 같은 최소 인터페이스를 가져서, 이 배열의
+// 내용만 바꾸면 나머지 로직(hitscan, C4, round.js 등)은 "적 한 명" 대신 "적 팀 전체"를
+// 루프로 도는 것만 다를 뿐 그대로 쓸 수 있다.
+let opponents = [practiceBot];
+// 내 편의 다른 사람들 — 연습 모드·1v1은 항상 빈 배열이고, 2v2/3v3에서만 RemotePlayer로
+// 채워진다. 팀원은 각자 자기 클라이언트가 스스로 움직이므로 여기선 위치만 네트워크로 받아
+// 렌더링한다(히트스캔 대상이 아니다 — 프렌들리 파이어 없음, 0. 설계/2. 게임 시스템.md).
+let teammates = [];
 let pvpMode = false;
-// 무기 퀘스트 킬 판정용 — 상대에게 마지막으로 명중시킨 무기 id. 연습 모드는 이 값을 안 쓰고
-// (그 자리에서 바로 opponent.alive를 확인할 수 있으므로) PvP에서만 쓴다 — 상대가 죽었다는
-// death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제 시스템.md
-// "무기 퀘스트" 참고), "죽기 직전 마지막으로 맞힌 무기"로 근사한다.
+// 이번 매치에서 내가 배정받은 팀 안 스폰 자리(0~2) — 서버의 matched 메시지가 알려준다.
+// 1v1/연습 모드는 항상 0(가운데 자리, map.js의 teamSpawns 참고).
+let mySlot = 0;
+// 무기 퀘스트 킬 판정용 — 적에게 마지막으로 명중시킨 무기 id. 연습 모드는 이 값을 안 쓰고
+// (그 자리에서 바로 opponents[i].alive를 확인할 수 있으므로) PvP에서만 쓴다 — 상대가
+// 죽었다는 death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제
+// 시스템.md "무기 퀘스트" 참고), "죽기 직전 마지막으로 맞힌 무기"로 근사한다.
 let lastHitWeaponId = null;
-let currentOpponentRankPoints = null; // matched 메시지로 받은, 서버가 DB에서 읽은 상대 랭크
+let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에서 읽은 적 팀 전원의 랭크
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
 // startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
@@ -139,6 +150,9 @@ player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def, profile?.equip
 const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 
 let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는 시작 메뉴 자체가 가려져 있다.
+// pollServerStatus()가 로그인 전부터(관리자 예외 판단용) 참조해야 해서 "로그인" 절의
+// 나머지 세션 상태보다 먼저 선언해 둔다.
+let sessionToken = null;
 
 function syncRendererSize() {
   const aspect = window.innerWidth / window.innerHeight;
@@ -168,12 +182,73 @@ function pollOnlineCount() {
 pollOnlineCount();
 setInterval(pollOnlineCount, 5000);
 
+// ── 관리자 페이지 연동: 서버 일시정지(사용자 요청) ───────────────────────────────
+// 로그인 화면을 포함해 항상 폴링한다 — 관리자가 서버를 멈추면 아직 로그인도 안 한
+// 사람까지 전부 막아야 한다("모든 접속자의 일괄 접속 일시 차단"). 이미 매치/대기열에
+// 들어가 있던 사람은 이 폴링보다 먼저 웹소켓으로 즉시 알림을 받는다(아래
+// multiplayer.onServerPaused). 로그인한 상태라면 토큰을 같이 보낸다 — 서버가 그
+// 계정이 관리자(wkjwjn)인지 봐서 exempt를 알려준다(사용자 요청 — "관리자 계정인
+// wkjwjn만 서버 일시정지를 해도 할수 있게"). 로그인 전(토큰 없음)엔 누군지 모르니
+// 당연히 예외를 못 받는다.
+let wasServerPaused = false;
+async function pollServerStatus() {
+  try {
+    const { paused, message, exempt } = await fetchServerStatus(sessionToken);
+    if (paused && !exempt) {
+      wasServerPaused = true;
+      showPauseOverlay(message);
+    } else if (wasServerPaused) {
+      wasServerPaused = false;
+      if (paused && exempt) {
+        // 관리자는 일시정지 중에도 바로 이어서 쓸 수 있다 — 새로고침 없이 점검 화면만 걷어낸다.
+        hidePauseOverlay();
+      } else {
+        // 완전히 해제됐다 — 멈춰 있던 동안 쌓인 상태를 일일이 복구하는 대신, 새 버전
+        // 감지(versionCheck.js)와 같은 방식으로 아예 새로고침해 깨끗하게 다시 시작한다.
+        location.reload();
+      }
+    }
+  } catch {
+    // 네트워크 문제 등 — 다음 주기에 다시 시도한다
+  }
+}
+pollServerStatus();
+setInterval(pollServerStatus, 5000);
+
+// ── 관리자 페이지 연동: 전체 공지(사용자 요청) ───────────────────────────────────
+// 새 공지(이전에 확인한 적 없는 id)가 뜨면 모달로 한 번만 보여준다 — 확인한 공지 id를
+// localStorage에 남겨서다(새 공지가 다시 올라오면 id가 달라 또 뜬다).
+const SEEN_ANNOUNCEMENT_KEY = "duels.announcement.seenId";
+let currentAnnouncementId = null;
+function loadSeenAnnouncementId() {
+  try { return localStorage.getItem(SEEN_ANNOUNCEMENT_KEY); } catch { return null; }
+}
+function storeSeenAnnouncementId(id) {
+  try { localStorage.setItem(SEEN_ANNOUNCEMENT_KEY, String(id)); } catch { /* 무시 */ }
+}
+async function pollAnnouncement() {
+  try {
+    const { announcement } = await fetchAnnouncement();
+    if (announcement && String(announcement.id) !== loadSeenAnnouncementId()) {
+      currentAnnouncementId = announcement.id;
+      showAnnouncementModal(announcement.message);
+    }
+  } catch {
+    // 네트워크 문제 등 — 다음 주기에 다시 시도한다
+  }
+}
+onAnnouncementClose(() => {
+  if (currentAnnouncementId != null) storeSeenAnnouncementId(currentAnnouncementId);
+  hideAnnouncementModal();
+});
+pollAnnouncement();
+setInterval(pollAnnouncement, 30000);
+
 // ── 로그인 ────────────────────────────────────────────────────────────
 // 로그인하기 전에는 시작 메뉴 대신 계정 화면만 뜬다(#blocker는 기본 hidden). 세션 토큰만
 // localStorage에 남기고, 레벨/보석 등 실제 진행 상황은 로그인한 계정으로 서버
 // (3. 서버/server.py)에 저장한다 — 0. 설계/7. 경제 시스템.md "저장" 참고.
 const SESSION_KEY = "duels.session.token";
-let sessionToken = null;
 let currentUsername = null;
 
 function storeToken(token) {
@@ -186,6 +261,14 @@ function clearStoredToken() {
   try { localStorage.removeItem(SESSION_KEY); } catch { /* 무시 */ }
 }
 
+// 관리자 페이지의 접속자 현황판(사용자 요청)에 "지금 메뉴/상점 등에 머물고 있다"를
+// 알린다 — 대기열/대전 중이면 match.py가 이미 세고 있어 겹쳐도 상관없다(서버가 하트비트와
+// 합쳐서 보여준다). 실패해도(네트워크 문제 등) 조용히 넘어가고 다음 주기에 다시 시도한다.
+function sendHeartbeatIfLoggedIn() {
+  if (sessionToken) sendHeartbeat(sessionToken).catch(() => {});
+}
+setInterval(sendHeartbeatIfLoggedIn, 20000);
+
 // freshLogin: 방금 아이디/비밀번호로 로그인·회원가입했을 때만 true다(세션 재사용 때는
 // false) — 서버가 이번 응답에서 "관리자" 쿠키를 막 심어 줬는데, 이미 로드된 페이지는
 // 그 전에 받은(지연 적용 중이던) 예전 파일일 수 있어 한 번 새로고침해 최신을 받는다.
@@ -194,6 +277,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   sessionToken = token;
   currentUsername = username;
   storeToken(token);
+  sendHeartbeatIfLoggedIn(); // 관리자 현황판에 바로 반영되도록 다음 20초를 기다리지 않고 한 번 더 보낸다
   profile = createProfile(token, username, serverProfile);
   setAuthUser(username);
   if (freshLogin && profile.isAdmin) {
@@ -216,7 +300,12 @@ async function tryResumeSession() {
   try {
     const { profile: serverProfile, username } = await fetchProfile(token);
     enterGame(token, username, serverProfile);
-  } catch {
+  } catch (err) {
+    // 서버 일시정지 중이면 세션은 멀쩡해도 /api/profile이 503(SERVER_PAUSED)을 준다 —
+    // 이걸 "세션 만료"로 착각해 토큰을 지워버리면 일시정지가 풀린 뒤 또 로그인해야
+    // 한다(실제로 겪은 버그). 토큰은 그대로 두고 아무것도 안 한다 — pollServerStatus()가
+    // 곧 점검 화면을 띄우고, 해제되면 새로고침되면서 이 함수가 다시 정상적으로 이어간다.
+    if (err.message === "SERVER_PAUSED") return;
     clearStoredToken(); // 세션이 만료됐거나 서버가 안 떠 있는 상태 — 다시 로그인하게 한다
     showAuthGate();
   }
@@ -707,9 +796,13 @@ function detonateC4(bomb) {
   scene.remove(bomb.mesh);
   const radius = WEAPONS.c4.explosionRadius;
 
-  if (opponent.alive && bomb.mesh.position.distanceTo(opponent.group.position) <= radius) {
-    damageOpponent("c4", WEAPONS.c4.explosionDamage, false);
-    showHitMarker(WEAPONS.c4.explosionDamage, "body");
+  // 2v2/3v3(사용자 요청)에서는 폭발 반경 안의 적이 여러 명일 수 있어 전부 돈다 —
+  // 1v1/연습 모드는 opponents가 원소 1개짜리 배열이라 예전과 똑같이 동작한다.
+  for (const enemy of opponents) {
+    if (enemy.alive && bomb.mesh.position.distanceTo(enemy.group.position) <= radius) {
+      damageOpponent(enemy, "c4", WEAPONS.c4.explosionDamage, false);
+      showHitMarker(WEAPONS.c4.explosionDamage, "body");
+    }
   }
   if (player.alive && bomb.mesh.position.distanceTo(camera.position) <= radius) {
     damageLocalPlayer(WEAPONS.c4.explosionDamage);
@@ -738,10 +831,12 @@ function updateGrenades(dt) {
     g.life -= dt;
 
     let remove = g.life <= 0 || g.mesh.position.y <= 0.5;
-    if (opponent.alive && g.mesh.position.distanceTo(opponent.group.position) < 3) {
-      damageOpponent("grenade", WEAPONS.grenade.damage, false);
-      showHitMarker(WEAPONS.grenade.damage, "body");
-      remove = true;
+    for (const enemy of opponents) {
+      if (enemy.alive && g.mesh.position.distanceTo(enemy.group.position) < 3) {
+        damageOpponent(enemy, "grenade", WEAPONS.grenade.damage, false);
+        showHitMarker(WEAPONS.grenade.damage, "body");
+        remove = true;
+      }
     }
 
     if (remove) {
@@ -793,22 +888,26 @@ function updateRockets(dt) {
     r.life -= dt;
 
     const groundHit = r.mesh.position.y <= 0.3; // "땅에 닿으면 바로 폭발"
-    let directHit = false;
+    // 2v2/3v3(사용자 요청)에서는 로켓이 적 여러 명 사이를 지날 수 있어, "이미 직격으로
+    // 맞은 적" 집합을 기록해 둔다 — explodeRocket의 스플래시가 그 적에게는 중복 지급하지
+    // 않게 하려는 것(아래 explodeRocket 주석 참고).
+    const directHitEnemies = new Set();
 
-    if (opponent.alive) {
-      const distToBody = r.mesh.position.distanceTo(opponent.group.position);
-      const headPos = opponent.headMesh?.getWorldPosition(new THREE.Vector3());
+    for (const enemy of opponents) {
+      if (!enemy.alive) continue;
+      const distToBody = r.mesh.position.distanceTo(enemy.group.position);
+      const headPos = enemy.headMesh?.getWorldPosition(new THREE.Vector3());
       const distToHead = headPos ? r.mesh.position.distanceTo(headPos) : Infinity;
-      directHit = distToHead < 2 || distToBody < 2;
-      if (directHit) {
+      if (distToHead < 2 || distToBody < 2) {
+        directHitEnemies.add(enemy);
         const isHead = distToHead < distToBody;
         const dmg = isHead ? def.headDamage : def.bodyDamage;
-        applyDamage({ def }, isHead ? "head" : "body", { body: dmg, head: dmg }, r.direction);
+        applyDamage({ def }, { hitType: isHead ? "head" : "body", enemy }, { body: dmg, head: dmg }, r.direction);
       }
     }
 
-    if (directHit || groundHit || r.life <= 0) {
-      explodeRocket(r.mesh.position, def, directHit);
+    if (directHitEnemies.size > 0 || groundHit || r.life <= 0) {
+      explodeRocket(r.mesh.position, def, directHitEnemies);
       scene.remove(r.mesh);
       activeRockets.splice(i, 1);
     }
@@ -816,20 +915,21 @@ function updateRockets(dt) {
 }
 
 // 로켓이 터지는 자리에서 한 번에 처리한다: 이펙트 + (직격이 아니었다면) 스플래시 데미지 +
-// 반경 안의 상대/나 둘 다에게 넉백(수평)·공중 띄우기(수직)를 건다. 직격이면 위에서 이미
-// 데미지를 줬으니 스플래시로 중복 지급하지 않는다. "자기가 쏜 발에는 데미지가 안 닳는다"는
-// 원래 규칙대로 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
-function explodeRocket(position, def, alreadyDamaged) {
+// 반경 안의 적/나 둘 다에게 넉백(수평)·공중 띄우기(수직)를 건다. 직격이었던 적(위
+// updateRockets가 모아 둔 alreadyDamagedEnemies)에게는 위에서 이미 데미지를 줬으니
+// 스플래시로 중복 지급하지 않는다. "자기가 쏜 발에는 데미지가 안 닳는다"는 원래 규칙대로
+// 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
+function explodeRocket(position, def, alreadyDamagedEnemies) {
   spawnExplosionEffect(position);
 
-  const hitOpponent = opponent.alive && position.distanceTo(opponent.group.position) < def.explosionRadius;
-  if (hitOpponent && !alreadyDamaged) {
-    applyDamage({ def }, "body", { body: def.bodyDamage, head: def.bodyDamage });
-  }
-  if (hitOpponent) {
-    const dir = opponent.group.position.clone().sub(position).normalize(); // 폭발점 → 상대 방향
-    opponent.applyKnockback?.(dir.x * def.knockback, dir.z * def.knockback);
-    opponent.applyLaunch?.(def.launchStrength);
+  for (const enemy of opponents) {
+    if (!enemy.alive || position.distanceTo(enemy.group.position) >= def.explosionRadius) continue;
+    if (!alreadyDamagedEnemies.has(enemy)) {
+      applyDamage({ def }, { hitType: "body", enemy }, { body: def.bodyDamage, head: def.bodyDamage });
+    }
+    const dir = enemy.group.position.clone().sub(position).normalize(); // 폭발점 → 적 방향
+    enemy.applyKnockback?.(dir.x * def.knockback, dir.z * def.knockback);
+    enemy.applyLaunch?.(def.launchStrength);
   }
 
   if (player.alive && position.distanceTo(camera.position) < def.explosionRadius) {
@@ -918,13 +1018,17 @@ function cycleLoadoutSlot(slot) {
 }
 
 const roundManager = new RoundManager({
-  player,
-  bot: opponent,
+  player: [player],
+  bot: opponents,
   respawnPlayer: () => {
     clearThrowables();
-    player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight));
+    // mySlot(사용자 요청 — "2대2 및 3대3도 추가해줘")은 1v1/연습 모드에선 항상 0이라
+    // 예전과 같은 가운데 자리에 선다.
+    player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight, mySlot));
   },
-  respawnBot: () => opponent.spawnAt(getSpawnPoint(spawns, "blue", 0)),
+  // 적 팀 전원을 각자 다른 자리(인덱스)에 스폰한다 — 연습 모드는 opponents가 [practiceBot]
+  // 하나뿐이라 예전과 같은 자리(인덱스 0) 한 군데에만 선다.
+  respawnBot: () => opponents.forEach((enemy, i) => enemy.spawnAt(getSpawnPoint(spawns, "blue", 0, i))),
   onCountdownStart: () => {
     lastDigitSlot = null;
     syncWeaponSelectPanel(player.loadoutIndex, profile);
@@ -937,9 +1041,11 @@ const roundManager = new RoundManager({
     firing = false;
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     const progress = profile.addMatchResult(winner === "player");
-    // 봇 연습 매치는 랭크 대상이 아니다 — 1v1 대전(pvpMode)일 때만 랭크 포인트를 매긴다.
+    // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
+    // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
+    // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
     const rankResult = pvpMode
-      ? profile.applyRankResult(winner === "player", currentOpponentRankPoints)
+      ? profile.applyRankResult(winner === "player", currentEnemyRankPoints)
       : undefined;
     showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore);
     player.controls.unlock();
@@ -966,7 +1072,7 @@ function forfeitMatch() {
   firing = false;
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const rankResult = pvpMode
-    ? profile.applyRankResult(false, currentOpponentRankPoints)
+    ? profile.applyRankResult(false, currentEnemyRankPoints)
     : undefined;
   const progress = profile.addForfeitResult(pvpMode);
   showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
@@ -975,18 +1081,24 @@ function forfeitMatch() {
   syncPvpPenaltyUI(profile);
 }
 
-// ── 1v1 실시간 대전 ──────────────────────────────────────────────────
-// 매치메이킹 성공 시 opponent를 RemotePlayer로 바꾸고, 매치가 끝나면(승패든 상대 이탈이든)
-// 다시 practiceBot으로 되돌린다 — "다시 하기"/Enter는 항상 연습 모드를 재시작하고, 1v1은
-// 매번 메뉴에서 새로 "대전 찾기"를 눌러야 한다(끊긴 소켓으로 이어서 재시작하지 않는다).
+// ── 1v1/2v2/3v3 실시간 대전(사용자 요청 — "2대2 및 3대3도 추가해줘") ──────────────────
+// 매치메이킹 성공 시 opponents(적 팀)·teammates(내 편의 다른 사람들)를 RemotePlayer로
+// 채우고, 매치가 끝나면(승패든 누군가 이탈이든) 다시 연습 모드(practiceBot 하나, 팀원
+// 없음)로 되돌린다 — "다시 하기"/Enter는 항상 연습 모드를 재시작하고, 랭크전은 매번
+// 메뉴에서 새로 "대전 찾기"를 눌러야 한다(끊긴 소켓으로 이어서 재시작하지 않는다).
 function endPvpMatch() {
   pvpMode = false;
-  opponent = practiceBot;
-  roundManager.setOpponent(practiceBot);
+  // 2v2/3v3부터는 매치마다 RemotePlayer를 최대 5개(적 최대 3 + 팀원 최대 2) 새로 만든다 —
+  // 참조만 끊고 scene에 남겨두면 매치를 반복할수록 안 보이는 메시가 계속 쌓인다.
+  for (const rp of [...opponents, ...teammates]) scene.remove(rp.group);
+  opponents = [practiceBot];
+  teammates = [];
+  roundManager.setOpponent(opponents);
+  roundManager.setMyTeam([player]);
   multiplayer.disconnect();
 }
 
-// "1v1 대전 찾기"를 누르는 그 즉시(매칭 성공 여부와 무관하게) 대전 맵으로 순간이동한다
+// "대전 찾기"를 누르는 그 즉시(매칭 성공 여부와 무관하게) 대전 맵으로 순간이동한다
 // (사용자 확정 — "찾고 입장하기"의 2단계 클릭 대신 바로 이동). 아직 상대가 없으니
 // roundManager는 건드리지 않는다 — appState가 "match"가 아니라 "pvpWaiting"인 동안은
 // roundManager.update()가 안 불려서(위 animate() 참고) 라운드가 저절로 시작되지 않고,
@@ -994,7 +1106,7 @@ function endPvpMatch() {
 function enterPvpWaitingRoom() {
   appState = "pvpWaiting";
   pvpMode = true;
-  rebuildMap("basic"); // 두 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
+  rebuildMap("basic"); // 모든 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
   setHudMode("pvpWaiting");
   requestFullscreenIfPossible();
   player.controls.lock(); // 이 클릭(사용자 제스처) 안에서 걸어야 브라우저가 허용한다
@@ -1009,49 +1121,98 @@ function leavePvpWaitingRoom() {
 }
 
 // 실제로 라운드를 시작한다 — 포인터가 이미 잠긴 상태여야 한다(잠금 자체는 호출부에서
-// 사용자 제스처 안에 걸려 있어야 함). 맵은 enterPvpWaitingRoom에서 이미 지어 뒀다.
-function beginPvpRound(opponentName, opponentRankPoints) {
-  currentOpponentRankPoints = opponentRankPoints ?? 0;
+// 사용자 제스처 안에 걸려 있어야 함). 맵은 enterPvpWaitingRoom에서 이미 지어 뒀다. msg는
+// 서버의 matched 메시지 그대로다: { mySlot, teammates: [{username, rankPoints}, ...],
+// enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
+function beginPvpRound(msg) {
+  mySlot = msg.mySlot ?? 0;
+  currentEnemyRankPoints = msg.enemyTeam.map((e) => e.rankPoints ?? 0);
   appState = "match";
-  opponent = new RemotePlayer(scene);
-  roundManager.setOpponent(opponent);
+  opponents = msg.enemyTeam.map((e) => {
+    const remote = new RemotePlayer(scene);
+    remote.username = e.username;
+    return remote;
+  });
+  // 팀원은 적과 헷갈리지 않게 다른 색(파란 계열)으로 — remotePlayer.js의 bodyColor 참고.
+  teammates = msg.teammates.map((tm) => {
+    const remote = new RemotePlayer(scene, { bodyColor: 0x3366cc });
+    remote.username = tm.username;
+    return remote;
+  });
+  roundManager.setOpponent(opponents);
+  roundManager.setMyTeam([player, ...teammates]);
   setHudMode("match");
   roundManager.resetMatch();
-  showBanner(t("opponentBanner", opponentName), 1500); // 이제 "찾았습니다" 화면 없이 곧장 시작하니 이름은 배너로 알려준다
+  // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
+  // 전원의 이름을 쉼표로 이어 보여준다.
+  showBanner(t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", ")), 1500);
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
 // 걷던 자리에서 곧바로 매치 맵으로 장면만 바뀐다. M키로 골라 둔 맵(MAP_CYCLE[mapIndex])을
 // 그대로 쓴다 — 예전엔 여기서 "basic"을 그대로 박아 둬서, M으로 다른 맵을 골라 로비를
-// 걸어다녀도 실제 매치는 항상 기본 맵에서 시작되는 버그가 있었다(발견 즉시 수정).
+// 걸어다녀도 실제 매치는 항상 기본 맵에서 시작되는 버그가 있었다(발견 즉시 수정). 연습
+// 모드는 항상 1대1(practiceBot 하나)이다 — 팀 연습은 범위 밖(사용자 요청은 랭크전 2v2/3v3).
 function startPracticeMatch() {
   appState = "match";
-  opponent = practiceBot;
-  roundManager.setOpponent(practiceBot);
+  opponents = [practiceBot];
+  teammates = [];
+  mySlot = 0;
+  roundManager.setOpponent(opponents);
+  roundManager.setMyTeam([player]);
   rebuildMap(MAP_CYCLE[mapIndex].id);
   setHudMode("match");
   roundManager.resetMatch();
 }
 
-multiplayer.onOpponentState((msg) => opponent.applyNetworkState?.(msg));
+// msg.from(상태/사망을 보고한 사람의 username)으로 적 팀·내 팀원 중 누구 얘기인지 찾는다 —
+// 2v2/3v3부터는 상대가 한 명이 아니라 꼭 필요하다. 못 찾으면(예: 막 나간 사람의 늦게 도착한
+// 메시지) undefined — 옵셔널 체이닝으로 조용히 무시된다.
+function findRemoteByUsername(username) {
+  return opponents.find((e) => e.username === username) ?? teammates.find((tm) => tm.username === username);
+}
 
-multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount));
+multiplayer.onOpponentState((msg) => findRemoteByUsername(msg.from)?.applyNetworkState?.(msg));
 
-multiplayer.onOpponentDeath(() => {
-  opponent.reportDeath?.();
-  profile.addKill(lastHitWeaponId); // 근사 판정 — 위 lastHitWeaponId 선언부 주석 참고
+multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount)); // 서버가 target(나)에게만 중계하므로 늘 내 얘기다
+
+multiplayer.onOpponentDeath((msg) => {
+  const dead = findRemoteByUsername(msg.from);
+  dead?.reportDeath?.();
+  if (opponents.includes(dead)) profile.addKill(lastHitWeaponId); // 적이 죽었을 때만 킬로 집계(근사 판정 — 위 lastHitWeaponId 선언부 주석 참고)
 });
 
-multiplayer.onOpponentLeft(() => {
+multiplayer.onOpponentLeft((msg) => {
   if (!pvpMode) return;
   firing = false;
+  // 2v2/3v3부터는 "상대"가 아니라 적이든 내 팀원이든 누구나 나갈 수 있다 — 단순화를 위해
+  // 누구든 한 명이라도 나가면 그 자리에서 매치를 끝낸다(인원이 모자란 채로 계속하는
+  // 처리는 범위 밖). 나간 사람이 적이면 승리, 내 팀원이면 패배로 본다 — 1v1에서는 나갈 수
+  // 있는 사람이 항상 적이라 예전과 똑같이 "상대가 나가면 승리"가 된다.
+  const leaverWasEnemy = opponents.some((e) => e.username === msg.username);
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-  const progress = profile.addMatchResult(true); // 상대가 나갔으니 승리 처리
-  const rankResult = profile.applyRankResult(true, currentOpponentRankPoints);
+  const progress = profile.addMatchResult(leaverWasEnemy);
+  const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
   showBanner(t("opponentLeft"), 1500);
-  showEndScreen("player", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
+  showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
   player.controls.unlock();
   endPvpMatch();
+});
+
+// 관리자가 서버를 일시정지하면(관리자 페이지, 사용자 요청) 지금 대기열/대전 중인 모든
+// 연결이 받는다 — 매치를 안전하게 정리하고 점검 화면을 띄운다. appState를 "lobby"로
+// 먼저 바꿔 두는 이유는, 아래 unlock()이 쏘는 "unlock" 이벤트 리스너가 appState가
+// "match"면 패배(forfeitMatch)로 처리해 버리기 때문이다 — 이건 플레이어 잘못이 아니라
+// 관리자 조치이므로 패배 처리하면 안 된다.
+multiplayer.onServerPaused((msg) => {
+  firing = false;
+  if (pvpMode) endPvpMatch();
+  appState = "lobby";
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  if (player.controls.isLocked) player.controls.unlock();
+  hideMatchmaking();
+  showPauseOverlay(msg.message);
 });
 
 // 이미 맵에 들어와 기다리던 중이므로(enterPvpWaitingRoom), 포인터가 여전히 잠겨 있는
@@ -1060,11 +1221,11 @@ multiplayer.onOpponentLeft(() => {
 // (그 클릭이 requestPointerLock에 필요한 새 사용자 제스처 역할을 한다).
 multiplayer.onMatched((msg) => {
   if (player.controls.isLocked) {
-    beginPvpRound(msg.opponent, msg.opponentRankPoints);
+    beginPvpRound(msg);
   } else {
-    showMatchmakingFound(msg.opponent, () => {
+    showMatchmakingFound(msg.enemyTeam.map((e) => e.username).join(", "), () => {
       player.controls.lock();
-      beginPvpRound(msg.opponent, msg.opponentRankPoints);
+      beginPvpRound(msg);
     });
   }
 });
@@ -1082,8 +1243,10 @@ onPvpFindClick(() => {
   if (!sessionToken) return;
   if (profile.pvpPenaltyRemainingMs > 0) return; // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다
   enterPvpWaitingRoom();
+  // T키로 골라 둔 인원(1v1/2v2/3v3, 사용자 요청)을 큐 참가 시 서버에 알린다 — 서버가 같은
+  // 인원을 고른 사람들만 모아 양 팀을 짠다(3. 서버/match.py).
   multiplayer.connect(sessionToken)
-    .then(() => multiplayer.joinQueue())
+    .then(() => multiplayer.joinQueue(TEAM_SIZE_CYCLE[teamSizeIndex]))
     .catch(() => {
       showBanner(t("matchmakingUnavailable"), 1800);
       leavePvpWaitingRoom();
@@ -1091,19 +1254,26 @@ onPvpFindClick(() => {
     });
 });
 
-// 맵/봇 난이도는 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N 키로 바꾼다 — 대전 도중 바뀌면
-// 위치·시야 판정이 애매해지므로, 바꾸는 즉시 매치를 새로 시작한다.
+// 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
+// 도중 바뀌면 위치·시야 판정이 애매해지므로, 맵을 바꾸는 즉시 매치를 새로 시작한다.
 const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
+// 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 연습 모드와는 무관
+// 하고, "대전 찾기"로 큐에 들어갈 때 이 값을 서버에 함께 보낸다(onPvpFindClick 참고).
+const TEAM_SIZE_CYCLE = [1, 2, 3];
 let mapIndex = 0;
 let difficultyIndex = 1;
+let teamSizeIndex = 0;
 
 // 라벨은 language.js의 mapLabels/difficultyLabels 사전에서 지금 언어로 찾는다 — 언어를
 // 바꿔도 지금 고른 맵/난이도가 바뀐 채로 다시 그려야 하므로 함수로 뽑아 두고, 언어 변경
-// 이벤트에서도 다시 부른다(아래 "duels:languagechange").
+// 이벤트에서도 다시 부른다(아래 "duels:languagechange"). 팀 인원 라벨("1v1" 등)은 숫자+v라
+// 언어와 무관해서 번역 사전을 거치지 않는다.
 function refreshCycleLabels() {
   setMapLabel(t("mapLabels")[MAP_CYCLE[mapIndex].id]);
   setDifficultyLabel(t("difficultyLabels")[DIFFICULTY_CYCLE[difficultyIndex].id]);
+  const teamSize = TEAM_SIZE_CYCLE[teamSizeIndex];
+  setTeamSizeLabel(`${teamSize}v${teamSize}`);
 }
 refreshCycleLabels();
 
@@ -1123,6 +1293,12 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyN") {
     difficultyIndex = (difficultyIndex + 1) % DIFFICULTY_CYCLE.length;
     practiceBot.setDifficulty(DIFFICULTY_CYCLE[difficultyIndex].id); // 난이도는 봇 AI 개념이라 연습 모드 봇에만 적용한다
+    refreshCycleLabels();
+  }
+  if (e.code === "KeyT") {
+    // T는 라벨만 바꾼다 — 실제로 몇 명을 모을지는 "대전 찾기"를 누르는 순간(onPvpFindClick)
+    // multiplayer.joinQueue(teamSize)로 서버에 알린다.
+    teamSizeIndex = (teamSizeIndex + 1) % TEAM_SIZE_CYCLE.length;
     refreshCycleLabels();
   }
 });
@@ -1166,90 +1342,108 @@ function updateAim(dt) {
 // 예전에는 봇 메시만 검사해서 벽 너머로도 총알이 맞았다 — 엄폐물이 생긴 뒤로는 치명적이다.
 // maxRange가 있으면(화염방사기처럼 근접 사거리인 무기) 그 거리를 넘어서는 못 맞힌다 —
 // 문서 미기재라 무기 정의의 def.range를 그대로 재사용한다(설계 결정).
+//
+// 2v2/3v3(사용자 요청)부터는 적이 여러 명이라 "맞았는지"뿐 아니라 "누가 맞았는지"도 알아야
+// 한다 — 살아있는 적 전원의 히트박스를 한 번에 레이캐스트해 가장 가까운 것 하나만 쓴다
+// (벽이 더 가까우면 그게 먼저 잡혀 벽에 막힌 것으로 처리된다, 기존 동작 그대로). 반환값을
+// { hitType, enemy } 객체로 바꿔 "맞았다/아니다"뿐 아니라 "누구를 맞혔는지"까지 돌려준다.
 function hitscan(maxRange) {
-  if (!opponent.alive) return null;
+  const aliveEnemies = opponents.filter((e) => e.alive);
+  if (aliveEnemies.length === 0) return null;
   raycaster.far = maxRange ?? Infinity;
   raycaster.setFromCamera(_center, camera);
-  const hits = raycaster.intersectObjects([...opponent.hittables, ...obstacles], false);
+  const targets = aliveEnemies.flatMap((e) => e.hittables);
+  const hits = raycaster.intersectObjects([...targets, ...obstacles], false);
   if (hits.length === 0) return null;
-  return hits[0].object.userData.hitType ?? null; // 벽에 먼저 막혔거나 사거리 밖이면 null
+  const hitMesh = hits[0].object;
+  const hitType = hitMesh.userData.hitType ?? null; // 벽에 먼저 막혔거나 사거리 밖이면 null
+  if (!hitType) return null;
+  const enemy = aliveEnemies.find((e) => e.hittables.includes(hitMesh));
+  return { hitType, enemy };
 }
 
 // 근접 판정: 조준선에 정확히 맞출 필요 없이, 사거리 안 + 정면 각도 안이면 맞는다.
 // 3.5 units + 픽셀 단위 조준을 요구하던 예전 방식은 사실상 맞출 수 없었다.
 // def.backstabDamage가 있는 무기(칼)만 추가로 "백스탭"인지 확인한다 — 주먹 등 나머지
-// 근접무기는 항상 "body"만 돌려준다(기존 동작 그대로).
+// 근접무기는 항상 "body"만 돌려준다(기존 동작 그대로). 2v2/3v3에서는 사거리·각도 안에
+// 적이 여럿 들어올 수 있어 가장 가까운 적 하나만 맞힌다.
 function meleeScan(def) {
-  if (!opponent.alive) return null;
-
-  _toBot.subVectors(opponent.group.position, camera.position);
-  _toBot.y = 0;
-  const distance = _toBot.length() - CHARACTER.radius; // 상대 몸통 표면까지
-  if (distance > def.range) return null;
-
   camera.getWorldDirection(_forward);
   _forward.y = 0;
   _forward.normalize();
-  _toBot.normalize();
 
-  const angle = THREE.MathUtils.radToDeg(_forward.angleTo(_toBot));
-  if (angle > def.meleeAngle) return null;
-  if (def.backstabDamage && isBackstab()) return "backstab";
-  return "body";
+  let best = null;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    _toBot.subVectors(enemy.group.position, camera.position);
+    _toBot.y = 0;
+    const distance = _toBot.length() - CHARACTER.radius; // 적 몸통 표면까지
+    if (distance > def.range) continue;
+    _toBot.normalize();
+    const angle = THREE.MathUtils.radToDeg(_forward.angleTo(_toBot));
+    if (angle > def.meleeAngle) continue;
+    if (!best || distance < best.distance) best = { enemy, distance };
+  }
+  if (!best) return null;
+  const hitType = def.backstabDamage && isBackstab(best.enemy) ? "backstab" : "body";
+  return { hitType, enemy: best.enemy };
 }
 
-// 상대가 나(공격자)에게 등을 보이고 있는지 — 상대가 바라보는 방향과 "상대→나" 방향
-// 사이 각도가 충분히 벌어져 있으면(BACKSTAB_ANGLE 이상) 나는 상대 시야 밖 뒤쪽에 있다는
-// 뜻이다(문서 미기재 — 설계 결정, 값 자체는 임의로 넉넉히 잡았다). 연습 모드 봇은 매
-// 프레임 플레이어를 그대로 바라보도록 고정돼 있어(bot.js의 group.lookAt) 이 조건이
-// 구조적으로 절대 성립하지 않는다 — 즉 봇 상대로는 백스탭이 나오지 않는다(알려진 범위,
-// RPG 넉백과 같은 이유로 1v1 대전 상대만 실제 시선 방향을 갖는다).
+// 적이 나(공격자)에게 등을 보이고 있는지 — 적이 바라보는 방향과 "적→나" 방향 사이 각도가
+// 충분히 벌어져 있으면(BACKSTAB_ANGLE 이상) 나는 적 시야 밖 뒤쪽에 있다는 뜻이다(문서
+// 미기재 — 설계 결정, 값 자체는 임의로 넉넉히 잡았다). 연습 모드 봇은 매 프레임 플레이어를
+// 그대로 바라보도록 고정돼 있어(bot.js의 group.lookAt) 이 조건이 구조적으로 절대 성립하지
+// 않는다 — 즉 봇 상대로는 백스탭이 나오지 않는다(알려진 범위, RPG 넉백과 같은 이유로
+// 실시간 대전 상대만 실제 시선 방향을 갖는다).
 const BACKSTAB_ANGLE = 120;
-function isBackstab() {
-  _opponentFacing.set(0, 0, -1).applyAxisAngle(_upAxis, opponent.group.rotation.y);
-  _toAttacker.subVectors(camera.position, opponent.group.position);
+function isBackstab(enemy) {
+  _opponentFacing.set(0, 0, -1).applyAxisAngle(_upAxis, enemy.group.rotation.y);
+  _toAttacker.subVectors(camera.position, enemy.group.position);
   _toAttacker.y = 0;
   _toAttacker.normalize();
   return THREE.MathUtils.radToDeg(_opponentFacing.angleTo(_toAttacker)) >= BACKSTAB_ANGLE;
 }
 
 // 판정 권위 모델(2. 개발/3. 서버 기술 선택.md): 연습 모드에선 로컬 봇 hp를 바로 깎지만,
-// 1v1 대전에선 "내가 맞혔다"는 내 화면 기준의 낙관적 판단일 뿐이라 직접 깎지 않고 상대에게
-// hit 메시지만 보낸다 — 실제로 체력을 까는 건 그 메시지를 받은 상대 쪽 클라이언트 자신이다.
-function damageOpponent(weaponId, amount, isHead) {
+// 랭크 대전에선 "내가 맞혔다"는 내 화면 기준의 낙관적 판단일 뿐이라 직접 깎지 않고 그
+// 적에게만 hit 메시지를 보낸다(target으로 누구인지 지정 — 2v2/3v3부터는 적이 여럿이라
+// 서버가 "나한테만" 중계하던 1v1과 달리 꼭 필요하다) — 실제로 체력을 까는 건 그 메시지를
+// 받은 적 쪽 클라이언트 자신이다.
+function damageOpponent(enemy, weaponId, amount, isHead) {
   lastHitWeaponId = weaponId;
   if (pvpMode) {
-    multiplayer.sendHit({ amount, isHead });
+    multiplayer.sendHit({ amount, isHead, target: enemy.username });
   } else {
-    opponent.takeDamage(amount);
-    if (!opponent.alive) profile.addKill(weaponId);
+    enemy.takeDamage(amount);
+    if (!enemy.alive) profile.addKill(weaponId);
   }
 }
 
 // 반대로 내가 맞았다는 통보(opponent_hit)를 받았을 때 내 체력은 내가 직접 깎는다 — 그게
-// 죽음으로 이어지면 상대에게 death를 보고해 양쪽 라운드 판정이 어긋나지 않게 한다.
+// 죽음으로 이어지면 모두에게 death를 보고해 라운드 판정이 어긋나지 않게 한다.
 function damageLocalPlayer(amount) {
   player.takeDamage(amount);
   if (pvpMode && !player.alive) multiplayer.sendDeath();
 }
 
-// RPG처럼 def.knockback이 있는 무기가 맞혔을 때만 상대를 밀어낸다. knockDir을 안 넘기면
+// RPG처럼 def.knockback이 있는 무기가 맞혔을 때만 적을 밀어낸다. knockDir을 안 넘기면
 // 카메라가 보는 방향으로 민다(히트스캔 기준과 동일). 로켓은 발사 후 시간이 지나 카메라가
-// 돌아가 있을 수 있어 명중 시점의 실제 이동 방향을 직접 넘긴다. 상대가 RemotePlayer(1v1
+// 돌아가 있을 수 있어 명중 시점의 실제 이동 방향을 직접 넘긴다. 적이 RemotePlayer(실시간
 // 대전)면 위치를 직접 제어하지 않는 신뢰 모델이라 applyKnockback이 없고, 옵셔널 체이닝으로
 // 조용히 무시된다 — 지금은 연습 모드의 봇만 실제로 밀려난다(알려진 범위,
-// 0. 설계/2. 게임 시스템.md 참고).
-function applyDamage(weapon, hitType, dmg, knockDir) {
-  if (!hitType) return;
+// 0. 설계/2. 게임 시스템.md 참고). hit는 hitscan/meleeScan이 돌려주는 { hitType, enemy }다.
+function applyDamage(weapon, hit, dmg, knockDir) {
+  if (!hit) return;
+  const { hitType, enemy } = hit;
   const isHead = hitType === "head";
   const isBackstabHit = hitType === "backstab";
   const amount = isBackstabHit ? weapon.def.backstabDamage : isHead ? dmg.head : dmg.body;
-  damageOpponent(weapon.def.id, amount, isHead);
+  damageOpponent(enemy, weapon.def.id, amount, isHead);
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead) profile.addHeadshot();
   if (weapon.def.knockback) {
     const dir = knockDir ?? camera.getWorldDirection(_forward);
-    opponent.applyKnockback?.(dir.x * weapon.def.knockback, dir.z * weapon.def.knockback);
+    enemy.applyKnockback?.(dir.x * weapon.def.knockback, dir.z * weapon.def.knockback);
   }
 }
 
@@ -1398,9 +1592,24 @@ document.addEventListener("keydown", (e) => {
 
 const clock = new THREE.Clock();
 
+// FPS·핑 표시(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록"). FPS는 매 프레임 갱신하면
+// 숫자가 너무 빨리 바뀌어 읽기 힘들어서, 0.5초마다 그 구간의 평균만 화면에 반영한다.
+// 핑은 1v1 대전 중일 때만 의미가 있어(multiplayer.js가 소켓이 연결된 동안에만 ping을
+// 쏜다) pvpMode가 아니면 null — ui.js의 updateNetStats가 그 경우 "—"로 보여준다.
+let fpsFrameCount = 0;
+let fpsElapsed = 0;
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
+
+  fpsFrameCount++;
+  fpsElapsed += dt;
+  if (fpsElapsed >= 0.5) {
+    updateNetStats(Math.round(fpsFrameCount / fpsElapsed), pvpMode ? multiplayer.getPing() : null);
+    fpsFrameCount = 0;
+    fpsElapsed = 0;
+  }
 
   if (player.controls.isLocked) {
     if (appState === "lobby" || appState === "pvpWaiting") {
@@ -1416,8 +1625,10 @@ function animate() {
       if (firing || player.activeWeapon.midBurst) handlePrimaryFire();
       player.update(dt);
       // RemotePlayer.update(dt)는 뒤의 봇 전용 인자(플레이어 위치/피격 콜백)를 그냥 무시한다 —
-      // 그래서 여기서 모드 분기 없이 같은 호출로 연습 모드/1v1 대전 둘 다 처리된다.
-      opponent.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg));
+      // 그래서 여기서 모드 분기 없이 같은 호출로 연습 모드/랭크 대전 둘 다 처리된다. 적
+      // 팀은 최대 3명, 팀원(2v2/3v3)은 최대 2명이라 둘 다 루프로 돈다.
+      for (const enemy of opponents) enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg));
+      for (const teammate of teammates) teammate.update(dt);
       if (pvpMode) {
         multiplayer.sendState({
           pos: [camera.position.x, Math.max(0, player.feetY), camera.position.z],

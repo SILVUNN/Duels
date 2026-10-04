@@ -12,6 +12,14 @@ export function buildMap(group, mapId = "basic") {
   return buildBasicMap(group);
 }
 
+// 팀전(2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") 스폰포인트. 팀당 한 자리뿐이던 걸
+// 3자리로 늘렸다 — 같은 스폰 라인(z)에서 좌우로 spacing만큼 벌린 가운데(인덱스 0)·왼쪽
+// (인덱스 1)·오른쪽(인덱스 2) 순서라, 1v1/연습 모드는 항상 인덱스 0(가운데)만 써서 예전과
+// 완전히 같은 위치에 선다. getSpawnPoint가 이 배열에서 인덱스로 하나를 뽑는다.
+function teamSpawns(z, spacing) {
+  return [{ x: 0, z }, { x: -spacing, z }, { x: spacing, z }];
+}
+
 // 로그인 직후 매치 시작 전에 걸어다니는 대기공간. 전투 맵이 아니라 "팀"이 없으므로
 // spawns.red는 플레이어 시작 위치, spawns.blue는 장식으로 세워 둘 연습 봇 자리로만 쓴다
 // (main.js가 로비에서는 봇 AI를 안 돌리므로 그냥 가만히 서 있는 사람 모델이 된다).
@@ -100,9 +108,11 @@ function buildLobby(group) {
   gemLight.position.set(0, 11, 0);
   group.add(gemLight);
 
+  // 로비는 팀전이 없는 혼자 걸어다니는 공간이라 자리 하나짜리 배열([ {...} ])로만 둔다 —
+  // getSpawnPoint가 항상 배열을 기대하므로 다른 맵들과 모양을 맞춘다.
   const spawns = {
-    red: { x: 0, z: 20 },
-    blue: { x: 0, z: -20 },
+    red: [{ x: 0, z: 20 }],
+    blue: [{ x: 0, z: -20 }],
   };
   const bounds = { halfWidth, halfLength, wallGapHalfWidth: halfWidth };
 
@@ -154,8 +164,8 @@ function buildBasicMap(group) {
   addPart(buildRamps(group), colliders, obstacles);
 
   const spawns = {
-    red: { x: 0, z: -MAP.halfLength + MAP.spawnZoneDepth / 2 },
-    blue: { x: 0, z: MAP.halfLength - MAP.spawnZoneDepth / 2 },
+    red: teamSpawns(-MAP.halfLength + MAP.spawnZoneDepth / 2, 10),
+    blue: teamSpawns(MAP.halfLength - MAP.spawnZoneDepth / 2, 10),
   };
   const bounds = { halfWidth: MAP.halfWidth, halfLength: MAP.halfLength, wallGapHalfWidth: MAP.wallGapHalfWidth };
 
@@ -239,8 +249,8 @@ function buildSniperMap(group) {
   addPart(buildCover(group, cover), colliders, obstacles);
 
   const spawns = {
-    red: { x: 0, z: -halfLength + spawnZoneDepth / 2 },
-    blue: { x: 0, z: halfLength - spawnZoneDepth / 2 },
+    red: teamSpawns(-halfLength + spawnZoneDepth / 2, 10),
+    blue: teamSpawns(halfLength - spawnZoneDepth / 2, 10),
   };
   const bounds = { halfWidth, halfLength, wallGapHalfWidth: halfWidth };
 
@@ -352,8 +362,8 @@ function buildNeonMap(group) {
   group.add(beaconLight);
 
   const spawns = {
-    red: { x: 0, z: -halfLength + spawnZoneDepth / 2 },
-    blue: { x: 0, z: halfLength - spawnZoneDepth / 2 },
+    red: teamSpawns(-halfLength + spawnZoneDepth / 2, 10),
+    blue: teamSpawns(halfLength - spawnZoneDepth / 2, 10),
   };
   const bounds = { halfWidth, halfLength, wallGapHalfWidth: halfWidth };
 
@@ -437,7 +447,11 @@ function buildCeiling(halfWidth, halfLength) {
   return { colliders: [box] };
 }
 
-export function getSpawnPoint(spawns, team, eyeHeight) {
-  const p = spawns[team];
+// index는 팀 안에서 몇 번째 자리인지(사용자 요청 — "2대2 및 3대3도 추가해줘") — 1v1/연습
+// 모드는 index를 안 넘기니 항상 0(가운데 자리, 예전과 같은 위치)을 쓴다. 맵에 없는
+// 인덱스를 넘기면(배열보다 팀 인원이 많아질 일은 없지만 방어적으로) 0번 자리로 돌아간다.
+export function getSpawnPoint(spawns, team, eyeHeight, index = 0) {
+  const points = spawns[team];
+  const p = points[index] ?? points[0];
   return new THREE.Vector3(p.x, eyeHeight, p.z);
 }

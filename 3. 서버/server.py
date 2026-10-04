@@ -21,11 +21,13 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import admin
 import leaderboard
 import match
 import payments
@@ -36,6 +38,10 @@ REPO_ROOT = SCRIPT_DIR.parent
 STATIC_ROOT = REPO_ROOT / "1. 게임"
 DB_PATH = SCRIPT_DIR / "duels.db"
 RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
+PAUSE_STATE_PATH = SCRIPT_DIR / "pause_state.json"
+# 관리자 페이지(/admin) 정적 파일 — STATIC_ROOT(1. 게임/) 밖에 둬서 "새 버전 지연 적용"
+# (serve_holdback_file_if_needed)의 영향을 받지 않고 항상 최신 파일을 그대로 서빙한다.
+ADMIN_ROOT = SCRIPT_DIR / "admin"
 
 KST = ZoneInfo("Asia/Seoul")
 PBKDF2_ITERATIONS = 200_000
@@ -61,15 +67,27 @@ ADMIN_COOKIE = "duels_admin"
 # 방지에 쓴다(사용자 확정, polls.py 참고). 계정 쿠키가 아니라서 로그아웃해도 안 지운다.
 DEVICE_COOKIE = "duels_device"
 
+# 서버 일시정지 중에도 반드시 열려 있어야 하는 API(관리자 페이지 자체 로그인이 막히면
+# 아무도 못 풀 수 있다 — "자물쇠 안에 열쇠" 문제를 피한다). /api/admin/*는 require_admin()이
+# 따로 권한을 검사하므로 pause 여부와 무관하게 항상 통과시켜도 안전하다.
+PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement"}
 
-# ── 새 버전 지연 적용 (설계 결정) ───────────────────────────────────────
-# release.sh가 버전을 올릴 때마다 RELEASE_STATE_PATH에 순서대로 공개되는 "단계 큐"를
-# 남긴다: {baseline: <커밋>, stages: [{commit, visibleAt(epoch ms)}, ...]} — stages는
-# visibleAt 오름차순이다. commit이 null인 단계는 "그 시점의 디스크 파일 그대로"를 뜻한다
-# (아직 커밋 전인 가장 최근 릴리스). 관리자가 아닌 요청에는 지금 시각 기준으로 아직 안 지난
-# 단계는 무시하고, 이미 지난 단계 중 가장 나중 것의 커밋(또는 baseline)을 git show로 그대로
-# 돌려준다 — 그래야 "1시간 뒤엔 v0.44.0, 그로부터 15분 뒤엔 v0.44.1"처럼 순서대로,
-# 새로고침해도 건너뛰지 않고 단계별로 공개된다(사용자 확정).
+# "시간당 평균 동접자 수"(사용자 요청) 집계 주기 — 이 간격으로 지금 접속자 수를 한 번씩
+# 재서 admin.record_online_sample()에 쌓는다. 1분이면 시간당 최대 60개 샘플이라 평균이
+# 충분히 안정적이고, DB에 쓰는 양도 부담스럽지 않다.
+ONLINE_SAMPLE_INTERVAL_SEC = 60
+
+
+# ── 새 버전 공개 예약 (설계 결정) ───────────────────────────────────────
+# RELEASE_STATE_PATH에 {baseline: <커밋>, stages: [{commit, visibleAt(epoch ms)}, ...]}
+# 형태로 "공개 큐"를 남긴다 — stages는 visibleAt 오름차순이다. 관리자가 아닌 요청에는
+# 지금 시각 기준으로 아직 안 지난 단계는 무시하고, 이미 지난 단계 중 가장 나중 것의
+# 커밋(또는 baseline)을 git show로 그대로 돌려준다. 예전엔 release.sh가 버전을 올릴
+# 때마다 PATCH 15분/MINOR 1시간으로 자동으로 이 큐에 단계를 추가했는데, 사용자 요청으로
+# "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고 ... 원하는 시간대에 버전업 할 수 있게"
+# 바뀌면서 지금은 완전히 수동이다 — 커밋은 올라가는 즉시 모두에게 바로 보이는 게
+# 기본값이고(이 파일에 아무 단계도 없으면), 관리자가 `/admin` 페이지에서
+# set_release_schedule()을 불러야만(= 공개 시각을 직접 고를 때만) 그 시각까지 숨겨진다.
 def read_release_state():
     try:
         return json.loads(RELEASE_STATE_PATH.read_text(encoding="utf-8"))
@@ -93,8 +111,108 @@ def commit_to_serve(state):
     return applicable
 
 
+# 관리자 페이지가 공개 시각을 직접 고를 때 쓴다(사용자 요청 — "관리자 페이지에서
+# 원하는 시간대에 버전업 할 수 있게"). 지금 HEAD 커밋을 고른 시각까지 숨기고, 그
+# 전까지는 그 직전 커밋(HEAD의 부모)을 그대로 보여준다 — 즉 "지금 올린 버전을 나중에
+# 공개"하는 예약이다. 이미 커밋해 둔 상태에서만 쓸 수 있다.
+def _git_rev_parse(ref):
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", ref], cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _git_is_clean():
+    """커밋 안 된 변경(수정이든 새 파일이든)이 하나도 없으면 True. 이 검사가 없으면
+    실제로 겪은 버그가 또 난다 — 아직 커밋하지 않은 작업이 디스크에 쌓인 채로 예약을
+    걸면, HEAD/HEAD~1이 둘 다 그 작업이 시작되기 한참 전 커밋을 가리켜서 baseline이
+    훨씬 옛날 버전(예: v0.52.6)으로 보여 버린다."""
+    try:
+        result = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == ""
+
+
+def set_release_schedule(visible_at_ms, target_commit=None):
+    # baseline(= 예약 시각 전까지 보일 버전)이 그 대상 커밋의 부모이므로, 대상이 실제로
+    # 존재하는 커밋일 때만 의미가 있다 — 커밋 안 한 변경이 디스크에 남아 있으면 HEAD/
+    # HEAD~1 둘 다 그 변경이 시작되기 전의 옛 커밋을 가리켜 엉뚱한 옛 버전으로
+    # 되돌아간다(사용자가 실제로 겪은 버그 — "예약을 해두면 다시 v0.52.6으로 돌아가지
+    # 말고"). 그래서 작업 트리가 깨끗할 때만(= 이번 릴리스를 막 커밋한 직후에만) 예약을
+    # 허용한다.
+    if not _git_is_clean():
+        return None, "커밋하지 않은 변경이 있어 예약할 수 없습니다 — 먼저 이번 변경을 커밋한 뒤 예약해 주세요."
+    # target_commit을 안 주면 HEAD(가장 최근 버전) — 관리자 페이지의 "최근 버전" 목록에서
+    # 아무것도 고르지 않았을 때의 기본값이다(사용자 요청 — "커밋하면 버전이 아래에 떠서
+    # 고를 수 있게").
+    head = _git_rev_parse(target_commit or "HEAD")
+    if not head:
+        return None, "그 커밋을 찾을 수 없습니다." if target_commit else "git 커밋이 없어 공개를 예약할 수 없습니다."
+    parent = _git_rev_parse(f"{head}~1")
+    if not parent:
+        return None, "이전 커밋이 없어(첫 커밋) 공개를 예약할 수 없습니다."
+    state = {"baseline": parent, "stages": [{"commit": head, "visibleAt": visible_at_ms}]}
+    RELEASE_STATE_PATH.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    return state, None
+
+
+def clear_release_schedule():
+    try:
+        RELEASE_STATE_PATH.unlink()
+    except FileNotFoundError:
+        pass
+
+
+# 관리자 페이지의 "버전 공개 예약" 카드에 최근 버전들을 목록으로 보여준다(사용자 요청 —
+# "커밋하면 버전이 아래에 떠서 고를 수 있게") — version.js를 바꾼 커밋들만 추려서, 각
+# 커밋 시점의 GAME_VERSION 값과 커밋 시각을 같이 돌려준다.
+def list_recent_version_commits(limit=10):
+    try:
+        log = subprocess.run(
+            ["git", "log", f"-{limit}", "--format=%H|%cI", "--", "1. 게임/src/version.js"],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if log.returncode != 0:
+        return []
+    results = []
+    for line in log.stdout.strip().splitlines():
+        if not line or "|" not in line:
+            continue
+        sha, committed_at = line.split("|", 1)
+        try:
+            shown = subprocess.run(
+                ["git", "show", f"{sha}:1. 게임/src/version.js"],
+                cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if shown.returncode != 0:
+            continue
+        m = re.search(r'GAME_VERSION\s*=\s*"([\d.]+)"', shown.stdout)
+        if not m:
+            continue
+        results.append({"commit": sha, "version": m.group(1), "committedAt": committed_at})
+    return results
+
+
 def today_kst():
     return datetime.now(KST).strftime("%Y-%m-%d")
+
+
+# admin.active_ban()이 돌려준 {username, untilMs, reason, bannedBy}로 로그인/요청 실패
+# 메시지를 만든다 — handle_login과 require_auth가 같은 문구를 쓴다.
+def ban_message(ban):
+    until_str = datetime.fromtimestamp(ban["untilMs"] / 1000, KST).strftime("%Y-%m-%d %H:%M")
+    reason_suffix = f" (사유: {ban['reason']})" if ban.get("reason") else ""
+    return f"차단된 계정입니다. {until_str}까지 이용할 수 없습니다.{reason_suffix}"
 
 
 def default_profile():
@@ -289,6 +407,25 @@ def init_db():
               created_at TEXT NOT NULL,
               PRIMARY KEY (poll_id, username)
             );
+            CREATE TABLE IF NOT EXISTS announcements (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              message TEXT NOT NULL,
+              created_at TEXT NOT NULL,
+              created_by TEXT NOT NULL,
+              active INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS bans (
+              username TEXT PRIMARY KEY,
+              until_ms REAL NOT NULL,
+              reason TEXT,
+              banned_by TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hourly_stats (
+              hour_key TEXT PRIMARY KEY,
+              sample_sum INTEGER NOT NULL DEFAULT 0,
+              sample_count INTEGER NOT NULL DEFAULT 0
+            );
             """
         )
         conn.commit()
@@ -435,11 +572,99 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if not row:
             self.send_json(401, {"error": "세션이 만료됐습니다. 다시 로그인해 주세요."})
             return None
-        return row["username"]
+        username = row["username"]
+        # 이미 로그인된 상태에서 관리자가 차단해도 다음 요청부터는 막혀야 한다 — 로그인
+        # 시점만 검사하면 차단 전에 받아 둔 토큰으로 기간 내내 계속 쓸 수 있다. 세션도
+        # 같이 지워서 이 토큰으로는 다시 못 들어오게 한다(사용자 요청 — "플레이어를
+        # 원하는 기간동안 차단할수 있는 기능").
+        ban = admin.active_ban(username)
+        if ban:
+            conn = get_db()
+            try:
+                conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                conn.commit()
+            finally:
+                conn.close()
+            self.send_json(401, {"error": ban_message(ban)})
+            return None
+        return username
+
+    # require_auth()로 로그인을 먼저 확인한 뒤, 그 계정이 관리자(ADMIN_USERNAME)인지 다시
+    # 검사한다 — 관리자 페이지(/admin)의 모든 /api/admin/* 요청이 이걸로 권한을 확인한다.
+    # 실패하면 직접 응답을 보내고 None을 돌려주므로, 호출 쪽은 None이면 그냥 return한다.
+    def require_admin(self):
+        username = self.require_auth()
+        if username is None:
+            return None
+        if username != ADMIN_USERNAME:
+            self.send_json(403, {"error": "관리자만 접근할 수 있습니다."})
+            return None
+        return username
+
+    # 관리자 페이지 정적 파일 — ADMIN_ROOT(STATIC_ROOT 밖)에서 직접 읽어서 보낸다.
+    # SimpleHTTPRequestHandler의 디렉터리 서빙을 재사용하지 않는 이유는 그게 STATIC_ROOT
+    # 하나에 고정돼 있어서다(생성자의 directory=STATIC_ROOT 참고). 경로 순회(..)는 막는다.
+    def serve_admin_static(self):
+        rel = self.path.split("?", 1)[0].split("#", 1)[0][len("/admin"):].lstrip("/")
+        if rel == "":
+            rel = "index.html"
+        if ".." in rel.split("/"):
+            self.send_error(400, "Bad path")
+            return
+        try:
+            body = (ADMIN_ROOT / rel).read_bytes()
+        except OSError:
+            self.send_error(404, "Not found")
+            return
+        content_type = self.guess_type(rel)
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    # Authorization 헤더의 토큰이 관리자(wkjwjn) 세션인지만 조용히 확인한다 — require_auth()와
+    # 달리 없거나 틀려도 에러를 보내지 않고 그냥 False를 돌려준다. 로그인 여부와 무관하게
+    # 항상 응답해야 하는 /api/server-status와, 일시정지 예외를 판단하는 pause_blocked()가
+    # 공통으로 쓴다.
+    def _is_admin_session(self):
+        token = self.bearer_token()
+        if not token:
+            return False
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT username FROM sessions WHERE token = ?", (token,)).fetchone()
+        finally:
+            conn.close()
+        return bool(row and row["username"] == ADMIN_USERNAME)
+
+    # 서버가 일시정지 중이면 /api/* 요청을 대부분 막는다 — "모든 접속자의 일괄 접속
+    # 차단"(사용자 요청)을 새 요청 쪽에서 구현하는 부분이다. 다만 관리자(wkjwjn) 본인의
+    # 요청은 예외로 통과시킨다(사용자 요청 — "관리자 계정인 wkjwjn만 서버 일시정지를
+    # 해도 할수 있게") — 그래야 서버를 멈춘 채로도 관리자가 평소처럼 게임을 쓸 수 있다.
+    # 이미 연결된 웹소켓은 여기가 아니라 match.broadcast_pause()/match.handle()이 따로
+    # 처리한다(handle_admin_pause 참고). True를 돌려주면 이미 503 응답을 보낸 것이니
+    # 호출부는 더 이상 아무것도 하면 안 된다.
+    def pause_blocked(self):
+        path = self.path.split("?", 1)[0]
+        if not path.startswith("/api/"):
+            return False
+        if path in PAUSE_BYPASS_PATHS or path.startswith("/api/admin/"):
+            return False
+        if not admin.is_paused():
+            return False
+        if self._is_admin_session():
+            return False
+        self.send_json(503, {"error": "SERVER_PAUSED", "message": admin.pause_state().get("message", "")})
+        return True
 
     # ── 라우팅 ────────────────────────────────────────────
     def do_GET(self):
-        if self.path.startswith("/api/"):
+        if self.path == "/admin" or self.path.startswith("/admin/"):
+            self.serve_admin_static()
+        elif self.pause_blocked():
+            pass  # 이미 503을 보냈다
+        elif self.path.startswith("/api/"):
             self.handle_api_get()
         elif self.path.startswith("/ws"):
             match.handle(self)
@@ -449,6 +674,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
+        if self.pause_blocked():
+            return
         vote_match = POLL_VOTE_RE.match(self.path)
         close_match = POLL_CLOSE_RE.match(self.path)
         if self.path == "/api/signup":
@@ -457,6 +684,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_login()
         elif self.path == "/api/logout":
             self.handle_logout()
+        elif self.path == "/api/heartbeat":
+            self.handle_heartbeat()
         elif self.path == "/api/charge/create-order":
             self.handle_charge_create_order()
         elif self.path == "/api/charge/coin/create-order":
@@ -471,10 +700,34 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_vote_poll(vote_match.group(1))
         elif close_match:
             self.handle_close_poll(close_match.group(1))
+        elif self.path == "/api/admin/announcement":
+            self.handle_admin_create_announcement()
+        elif self.path == "/api/admin/announcement/clear":
+            self.handle_admin_clear_announcement()
+        elif self.path == "/api/admin/pause":
+            self.handle_admin_pause()
+        elif self.path == "/api/admin/kick":
+            self.handle_admin_kick()
+        elif self.path == "/api/admin/ban":
+            self.handle_admin_ban()
+        elif self.path == "/api/admin/unban":
+            self.handle_admin_unban()
+        elif self.path == "/api/admin/rank-adjust":
+            self.handle_admin_rank_set()
+        elif self.path == "/api/admin/rank-lookup":
+            self.handle_admin_rank_lookup()
+        elif self.path == "/api/admin/give-gems":
+            self.handle_admin_give_gems()
+        elif self.path == "/api/admin/schedule-release":
+            self.handle_admin_schedule_release()
+        elif self.path == "/api/admin/schedule-release/clear":
+            self.handle_admin_schedule_release_clear()
         else:
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
 
     def do_PUT(self):
+        if self.pause_blocked():
+            return
         if self.path == "/api/profile":
             self.handle_save_profile()
         else:
@@ -485,6 +738,82 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/api/online-count":
             # 로그인 여부와 무관하게 시작 메뉴에서 바로 보여줄 값이라 인증을 요구하지 않는다.
             self.send_json(200, {"count": match.online_count()})
+            return
+        if self.path == "/api/server-status":
+            # 일시정지 여부와 무관하게(PAUSE_BYPASS_PATHS) 항상 응답해야 한다 — 클라이언트가
+            # 이 값으로 점검 화면을 띄울지 판단한다(src/main.js의 pollServerStatus). 로그인
+            # 토큰이 있으면(필수는 아니다) 그 계정이 관리자인지 봐서 exempt도 같이 알려준다
+            # (사용자 요청 — "관리자 계정인 wkjwjn만 서버 일시정지를 해도 할수 있게") — 실제
+            # 예외 적용은 pause_blocked()가 한다, 여기 값은 점검 화면을 띄울지 판단하는 데만 쓴다.
+            state = admin.pause_state()
+            self.send_json(200, {
+                "paused": state["paused"],
+                "message": state.get("message", ""),
+                "exempt": self._is_admin_session(),
+            })
+            return
+        if self.path == "/api/announcement":
+            # 로그인 여부와 무관하다 — 로그인 화면에도 띄울 수 있어야 한다.
+            self.send_json(200, {"announcement": admin.active_announcement()})
+            return
+        if self.path == "/api/admin/whoami":
+            # 관리자 전용이 아니다 — 로그인한 아무 계정이나 쓸 수 있다. "/admin" 화면이
+            # 접속자 현황은 모두에게 보여주고, 일시정지·공지·차단 같은 관리자 전용 조작만
+            # isAdmin으로 가려서 숨긴다(사용자 요청 — "일반인들은 접속자 현황만 볼 수
+            # 있게"). 실제 관리자 전용 API는 각자 require_admin()으로 다시 검사하므로,
+            # 여기서 isAdmin을 속여도 그 API들은 그대로 막힌다.
+            username = self.require_auth()
+            if username is None:
+                return
+            self.send_json(200, {"username": username, "isAdmin": username == ADMIN_USERNAME})
+            return
+        if self.path == "/api/admin/online-users":
+            self.handle_admin_online_users()
+            return
+        if self.path == "/api/admin/stats":
+            self.handle_admin_stats()
+            return
+        if self.path == "/api/admin/online-history":
+            # "시간당 평균 동접자 수"(사용자 요청) — online-users/stats와 같은 "접속자
+            # 현황" 묶음이라 관리자 전용이 아니다.
+            username = self.require_auth()
+            if username is None:
+                return
+            self.send_json(200, {"hours": admin.hourly_averages()})
+            return
+        if self.path == "/api/admin/announcements":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"announcements": admin.list_announcements()})
+            return
+        if self.path == "/api/admin/release-schedule":
+            # 공개 카운트다운용 공개 API(/api/release-state)는 관리자에게는 항상
+            # nextVisibleAt: null을 돌려준다(관리자는 항상 최신을 보므로) — 그래서 관리자
+            # 페이지가 "지금 예약돼 있는 공개 시각"을 보려면 이 전용 엔드포인트가 따로
+            # 필요하다.
+            username = self.require_admin()
+            if username is None:
+                return
+            state = read_release_state()
+            next_visible_at = None
+            now = time.time() * 1000
+            for stage in (state or {}).get("stages", []):
+                if stage.get("visibleAt", 0) > now:
+                    next_visible_at = stage["visibleAt"]
+                    break
+            self.send_json(200, {
+                "scheduled": next_visible_at is not None,
+                "visibleAt": next_visible_at,
+                "clean": _git_is_clean(),
+                "versions": list_recent_version_commits(),
+            })
+            return
+        if self.path == "/api/admin/bans":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"bans": admin.list_active_bans()})
             return
         if self.path == "/api/polls":
             username = self.require_auth()
@@ -514,9 +843,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
             # 카운트다운으로 보여줘야 하니 로그인 전에도 알 수 있어야 한다(versionCheck.js).
             # 관리자 계정은 이미 최신을 받고 있어 대기 자체가 의미 없으니 항상 "없음"이다 —
-            # 안 그러면 실제로는 안 기다리면서 카운트다운만 뜨는 이상한 화면이 된다. 여러
-            # 단계가 밀려 있어도(예: 1시간 뒤 v0.44.0, 그 뒤 15분 더 지나 v0.44.1) "다음
-            # 업데이트"는 그중 제일 가까운 시각 하나만 보여준다.
+            # 안 그러면 실제로는 안 기다리면서 카운트다운만 뜨는 이상한 화면이 된다. 지금은
+            # 관리자가 /admin에서 예약한 단계가 최대 하나뿐이지만(set_release_schedule),
+            # 여러 개가 쌓여 있어도 그중 제일 가까운 시각 하나만 보여준다.
             next_visible_at = None
             now = time.time() * 1000
             if not self.is_admin_request():
@@ -615,6 +944,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if not account or not verify_password(password, account["salt"], account["password_hash"]):
                 self.send_json(401, {"error": "아이디 또는 비밀번호가 올바르지 않습니다."})
                 return
+            ban = admin.active_ban(username)
+            if ban:
+                self.send_json(403, {"error": ban_message(ban)})
+                return
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = apply_daily_reset(json.loads(row["data"]))
             conn.execute(
@@ -670,6 +1003,298 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         finally:
             conn.close()
         self.send_json(200, {"profile": profile})
+
+    # ── 관리자(접속자 현황·전체 공지·서버 일시정지) ─────────────────────
+    def handle_heartbeat(self):
+        # 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 20초마다 알려준다(src/main.js의
+        # sendHeartbeatIfLoggedIn) — match.py의 대기열/방에는 안 잡히는 사람들을 관리자
+        # 현황판(handle_admin_online_users)이 보여줄 수 있게 한다.
+        username = self.require_auth()
+        if username is None:
+            return
+        admin.touch(username)
+        self.send_json(200, {"ok": True})
+
+    # 사용자 요청 — "일반인들은 웹사이트로 로그인시에 접속자 현황만 볼수 있게" — 관리자가
+    # 아니어도 로그인만 했으면 볼 수 있다. 일시정지·공지·차단 등 실제 조작은 여전히 각
+    # 핸들러가 require_admin()으로 따로 막는다.
+    def handle_admin_online_users(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        sessions = {s["username"]: s for s in match.active_sessions()}
+        names = admin.online_usernames() | set(sessions)
+        users = [
+            {
+                "username": name,
+                "status": sessions[name]["status"] if name in sessions else "menu",
+                "teamSize": sessions.get(name, {}).get("teamSize"),
+            }
+            for name in names
+        ]
+        users.sort(key=lambda u: u["username"])
+        self.send_json(200, {
+            "users": users,
+            "total": len(users),
+            "queueCount": sum(1 for s in sessions.values() if s["status"] == "queue"),
+            "matchCount": sum(1 for s in sessions.values() if s["status"] == "match"),
+        })
+
+    # 위 handle_admin_online_users와 같은 이유로 관리자 전용이 아니다.
+    def handle_admin_stats(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        conn = get_db()
+        try:
+            total = conn.execute("SELECT COUNT(*) AS c FROM accounts").fetchone()["c"]
+            signups_today = conn.execute(
+                "SELECT COUNT(*) AS c FROM accounts WHERE substr(created_at, 1, 10) = ?", (today_kst(),)
+            ).fetchone()["c"]
+        finally:
+            conn.close()
+        self.send_json(200, {"totalAccounts": total, "signupsToday": signups_today})
+
+    def handle_admin_create_announcement(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        result, error = admin.create_announcement(username, data.get("message") if isinstance(data, dict) else None)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(201, {"announcement": result})
+
+    def handle_admin_clear_announcement(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        admin.clear_announcement()
+        self.send_json(200, {"ok": True})
+
+    def handle_admin_pause(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        paused = bool(data.get("paused"))
+        message = data.get("message") if isinstance(data.get("message"), str) else ""
+        state = admin.set_paused(paused, message, username)
+        # 일시정지를 "켤" 때만 지금 대기열/방에 있는 연결에 알린다 — 끌 때는 알릴 대상이
+        # 없다(끊겼던 클라이언트는 각자 /api/server-status 폴링으로 복귀를 감지한다).
+        if paused:
+            match.broadcast_pause(state["message"])
+        self.send_json(200, state)
+
+    def handle_admin_kick(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        if target == ADMIN_USERNAME:
+            # 관리자 계정이 하나뿐이라, 실수로 이 계정을 강제 로그아웃하면 관리자 페이지
+            # 자체에 다시 들어갈 방법이 없어진다(사용자 확인 — "wkjwjn 계정은 강제
+            # 로그아웃 못 시키게"). 이미 로그인된 다른 관리자 세션이 있어도 막는다.
+            self.send_json(400, {"error": "관리자 계정은 강제 로그아웃할 수 없습니다."})
+            return
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM sessions WHERE username = ?", (target,))
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {"ok": True})
+
+    # "강제 로그아웃"과 달리 지정한 기간 동안 로그인 자체를 막는다(사용자 요청 — "플레이어를
+    # 원하는 기간동안 차단할수 있는 기능"). 이미 로그인돼 있던 세션도 같이 끊는다 — 기간
+    # 시작부터 바로 접속이 막히게 하려는 것이다(require_auth가 이후 매 요청에서도 다시
+    # 검사하므로, 혹시 지워지지 않은 다른 세션이 있어도 다음 요청에서 막힌다).
+    def handle_admin_ban(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        target = data.get("username")
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        if target == ADMIN_USERNAME:
+            self.send_json(400, {"error": "관리자 계정은 차단할 수 없습니다."})
+            return
+        result, error = admin.ban_user(target, data.get("durationMinutes"), data.get("reason"), username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        conn = get_db()
+        try:
+            conn.execute("DELETE FROM sessions WHERE username = ?", (target,))
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {"ban": result})
+
+    def handle_admin_unban(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        admin.unban_user(target)
+        self.send_json(200, {"ok": True})
+
+    # 관리자 페이지의 랭크 포인트 조정 — 처음엔 관리자 자신(wkjwjn)만 대상이었는데(새 랭크
+    # 배지를 매치 없이 미리 보기용), 사용자 요청으로 "다른 사람의 티어도 오르락 내리락
+    # 하게"로 넓어졌다. 그래서 대상 계정을 body의 username으로 받는다 — require_admin()은
+    # "호출한 사람이 관리자인지"만 보장하고, 그 관리자가 누구를 조작할지는 이제 자유다.
+    def handle_admin_rank_lookup(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+            return
+        profile = json.loads(row["data"])
+        self.send_json(200, {"username": target, "rankPoints": profile.get("rankPoints", 0)})
+
+    def handle_admin_rank_set(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        rank_points = data.get("rankPoints") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        if not isinstance(rank_points, (int, float)) or isinstance(rank_points, bool) or rank_points < 0:
+            self.send_json(400, {"error": "0 이상의 숫자를 입력해 주세요."})
+            return
+        rank_points = int(rank_points)
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+            if not row:
+                self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+                return
+            profile = json.loads(row["data"])
+            profile["rankPoints"] = rank_points
+            conn.execute(
+                "UPDATE profiles SET data = ? WHERE username = ?",
+                (json.dumps(profile), target),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {"username": target, "rankPoints": rank_points})
+
+    # 관리자 페이지에서 특정 계정에 보석을 지급한다(사용자 요청 — "원하는 계정에 보석
+    # 줄 수 있고"). 랭크 조정과 달리 절대값을 "설정"하지 않고 "더해 준다" — 사용자가
+    # "줄 수 있게"라고 표현한 그대로, 지급은 누적이지 덮어쓰기가 아니다.
+    def handle_admin_give_gems(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        amount = data.get("amount") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            self.send_json(400, {"error": "1 이상의 정수를 입력해 주세요."})
+            return
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+            if not row:
+                self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+                return
+            profile = json.loads(row["data"])
+            profile["gems"] = profile.get("gems", 0) + amount
+            conn.execute(
+                "UPDATE profiles SET data = ? WHERE username = ?",
+                (json.dumps(profile), target),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {"username": target, "gems": profile["gems"]})
+
+    # 관리자가 고른 시각에 지금 커밋을 공개한다(사용자 요청 — "관리자 페이지에서
+    # 원하는 시간대에 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고").
+    def handle_admin_schedule_release(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        visible_at = data.get("visibleAt") if isinstance(data, dict) else None
+        # 관리자 페이지의 최근 버전 목록에서 고른 커밋(사용자 요청 — "커밋하면 버전이
+        # 아래에 떠서 고를 수 있게") — 안 고르면 None이라 set_release_schedule이
+        # HEAD(가장 최근 버전)를 기본값으로 쓴다.
+        target_commit = data.get("commit") if isinstance(data, dict) else None
+        if target_commit is not None and not isinstance(target_commit, str):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        if not isinstance(visible_at, (int, float)) or isinstance(visible_at, bool):
+            self.send_json(400, {"error": "공개 시각을 올바르게 선택해 주세요."})
+            return
+        if visible_at <= time.time() * 1000:
+            self.send_json(400, {"error": "지금보다 나중인 시각을 선택해 주세요."})
+            return
+        state, error = set_release_schedule(visible_at, target_commit)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"visibleAt": visible_at})
+
+    def handle_admin_schedule_release_clear(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        clear_release_schedule()
+        self.send_json(200, {"ok": True})
 
     def handle_charge_create_order(self):
         username = self.require_auth()
@@ -795,6 +1420,20 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         sys.stderr.write(f"[{self.log_date_time_string()}] {self.address_string()} {format_ % args}\n")
 
 
+# "시간당 평균 동접자 수"(사용자 요청) — ONLINE_SAMPLE_INTERVAL_SEC마다 지금 접속자
+# 수(관리자 현황판과 같은 계산 — 하트비트 유저 ∪ 대기열/방에 있는 유저)를 재서
+# admin.record_online_sample()에 쌓는다. 서버가 켜져 있는 동안 계속 돌아야 하는
+# 백그라운드 작업이라 daemon 스레드로 띄운다(메인 스레드가 끝나면 같이 끝난다).
+def _run_online_sampler():
+    while True:
+        try:
+            sessions = {s["username"] for s in match.active_sessions()}
+            admin.record_online_sample(len(admin.online_usernames() | sessions))
+        except Exception:
+            pass  # 집계 하나 실패해도 서버 전체가 죽으면 안 된다 — 다음 주기에 다시 시도
+        time.sleep(ONLINE_SAMPLE_INTERVAL_SEC)
+
+
 def local_lan_ip():
     # 실제로 패킷을 보내지 않고 소켓만 연결해서, OS가 이 요청에 쓸 아웃바운드 인터페이스의
     # IP를 알려주는 표준 트릭이다 — 어떤 OS인지 따지는 코드 없이 LAN IP를 얻을 수 있다.
@@ -814,6 +1453,8 @@ def main():
     match.init(DB_PATH)
     polls.init(DB_PATH)
     leaderboard.init(DB_PATH)
+    admin.init(DB_PATH, PAUSE_STATE_PATH)
+    threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")
     payments.init(DB_PATH, env.get("TOSS_CLIENT_KEY"), env.get("TOSS_SECRET_KEY"))

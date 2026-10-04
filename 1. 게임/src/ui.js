@@ -4,7 +4,7 @@ import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js"
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
-import { getRankInfo } from "./ranks.js";
+import { getRankInfo, RANK_COLORS } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml } from "./currencyIcons.js";
 
 const el = (id) => document.getElementById(id);
@@ -17,6 +17,8 @@ const hpPlayerEl = el("hpPlayer");
 const timerEl = el("timer");
 const scorePlayerEl = el("scorePlayer");
 const scoreBotEl = el("scoreBot");
+const fpsValueEl = el("fpsValue");
+const pingValueEl = el("pingValue");
 const weaponNameEl = el("weaponName");
 const ammoTextEl = el("ammoText");
 const reloadTextEl = el("reloadText");
@@ -34,6 +36,7 @@ const endExpFillEl = el("endExpFill");
 const endExpTextEl = el("endExpText");
 const mapLabelEl = el("mapLabel");
 const difficultyLabelEl = el("difficultyLabel");
+const teamSizeLabelEl = el("teamSizeLabel");
 const weaponSelectPanelEl = el("weaponSelectPanel");
 const weaponSelectOptions = [...document.querySelectorAll(".weaponSelectOption")];
 const shopButtonEl = el("shopButton");
@@ -59,6 +62,7 @@ const langOptionButtons = [...document.querySelectorAll(".langOption")];
 const rankButtonEl = el("rankButton");
 const rankScreenEl = el("rankScreen");
 const rankCloseButtonEl = el("rankCloseButton");
+const rankPanelEl = el("rankPanel");
 const pollButtonEl = el("pollButton");
 const pollScreenEl = el("pollScreen");
 const pollStatusEl = el("pollStatus");
@@ -88,6 +92,11 @@ const questResetTimerEl = el("questResetTimer");
 const weaponQuestListEl = el("weaponQuestList");
 const weaponQuestResetTimerEl = el("weaponQuestResetTimer");
 const onlineCountEl = el("onlineCount");
+const pauseOverlayEl = el("pauseOverlay");
+const pauseMessageEl = el("pauseMessage");
+const announcementModalEl = el("announcementModal");
+const announcementMessageEl = el("announcementMessage");
+const announcementCloseButtonEl = el("announcementCloseButton");
 const authGateEl = el("authGate");
 const authFormEl = el("authForm");
 const authUsernameEl = el("authUsername");
@@ -186,6 +195,14 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
   reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";
 
   updateCountdown(state, countdownLeft);
+}
+
+// 우측 상단 FPS·핑(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록"). main.js의 animate()가
+// 0.5초마다 부른다. ping은 1v1 대전 중이 아니면 null이라(연습 모드는 소켓 연결이 없다)
+// 그 경우 "—"로 보여준다 — 0ms로 보이면 "핑이 엄청 좋다"는 오해를 준다.
+export function updateNetStats(fps, ping) {
+  fpsValueEl.textContent = String(fps);
+  pingValueEl.textContent = ping == null ? "—" : `${ping}ms`;
 }
 
 // 라운드 시작 전 카운트다운(10초) — 남은 시간을 올림해서 10 → 9 → … → 1 로 보여 준다.
@@ -982,6 +999,15 @@ function renderChangelogHtml(markdown) {
   return html;
 }
 
+// RANK_COLORS의 "#rrggbb" 하나로 점수 바 그라디언트의 밝은 쪽 끝을 만든다 — 흰색 쪽으로
+// amount(0~1)만큼 섞는다. three.js 없이 순수 계산이라 ui.js에 THREE를 끌어올 필요가 없다.
+function lightenHex(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * amount);
+  const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 // 레벨/경험치 바/보석과, 잠긴 무기 버튼의 자물쇠·가격 표시를 profile 상태에 맞춰 갱신한다.
 // 구매 직후·퀘스트 수령 직후·메뉴가 다시 뜰 때마다 부른다.
 export function syncProfileUI(profile) {
@@ -1000,6 +1026,12 @@ export function syncProfileUI(profile) {
     rankProgress.needed === null
       ? t("rankMaxTier", rankProgress.rp)
       : `${rankProgress.current} / ${rankProgress.needed}`;
+  // 랭크 라벨·점수 바 색도 지금 랭크에 맞춰 바꾼다(사용자 요청 — "각 랭크마다 구체적이고
+  // 더 세련되게") — 3D 배지(rankBadge.js)와 같은 RANK_COLORS를 쓰므로 둘이 항상 같은
+  // 색으로 보인다. CSS 변수로 넘기고 실제 칠은 style.css가 한다.
+  const rankColor = RANK_COLORS[rankProgress.rank] ?? RANK_COLORS.브론즈;
+  rankPanelEl.style.setProperty("--rank-color", rankColor);
+  rankPanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
 
   const statuses = profile.questStatus();
   for (const row of questRows) {
@@ -1197,6 +1229,13 @@ export function setMapLabel(text) {
 
 export function setDifficultyLabel(text) {
   difficultyLabelEl.textContent = text;
+}
+
+// T키로 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘")을 고를 때 지금
+// 선택된 값을 보여 준다. "1v1"/"2v2"/"3v3"은 숫자+v라 언어와 무관해서 번역 사전을
+// 거치지 않고 main.js가 그대로 문자열을 만들어 넘긴다(map/difficulty 라벨과 다른 점).
+export function setTeamSizeLabel(text) {
+  teamSizeLabelEl.textContent = text;
 }
 
 export function onRestartClick(callback) {
@@ -1464,3 +1503,34 @@ export function renderVersion() {
   document.title = t("documentTitle", VERSION_LABEL);
 }
 window.addEventListener("duels:languagechange", renderVersion);
+
+// ── 관리자 페이지 연동(서버 일시정지·전체 공지, 사용자 요청) ────────────────────────
+// 일반 계정이 해제를 감지하면 location.reload()로 페이지를 통째로 새로고침해 깨끗한
+// 상태로 되돌린다(versionCheck.js의 새 버전 감지와 같은 방식) — 그 경로는 hidePauseOverlay를
+// 안 쓴다. 관리자 계정(wkjwjn)은 일시정지 중에도 예외로 계속 쓸 수 있어서(사용자 요청 —
+// "관리자 계정인 wkjwjn만 서버 일시정지를 해도 할수 있게") 새로고침 없이 이 화면만
+// 바로 걷어내야 해서 hidePauseOverlay가 따로 있다(src/main.js의 pollServerStatus).
+export function showPauseOverlay(message) {
+  pauseMessageEl.textContent = message || t("pauseDefaultMessage");
+  pauseOverlayEl.hidden = false;
+}
+
+export function hidePauseOverlay() {
+  pauseOverlayEl.hidden = true;
+}
+
+export function showAnnouncementModal(message) {
+  announcementMessageEl.textContent = message;
+  announcementModalEl.hidden = false;
+}
+
+export function hideAnnouncementModal() {
+  announcementModalEl.hidden = true;
+}
+
+export function onAnnouncementClose(callback) {
+  announcementCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}

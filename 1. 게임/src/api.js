@@ -43,6 +43,20 @@ export const fetchProfile = (token) => request("/api/profile", { method: "GET", 
 
 export const fetchOnlineCount = () => request("/api/online-count", { method: "GET" });
 
+// ── 관리자 페이지(3. 서버/admin/) 연동 ──────────────────────────────────
+// 접속자 현황판이 "지금 메뉴/상점에 머무는 사람"까지 보려면 매치 중이 아닌 로그인
+// 세션도 스스로 알려야 한다 — match.py의 대기열/방에는 안 잡히기 때문이다.
+export const sendHeartbeat = (token) => request("/api/heartbeat", { method: "POST", token });
+
+// 로그인 여부와 무관하다 — 로그인 화면에도 공지를 띄울 수 있어야 한다.
+export const fetchAnnouncement = () => request("/api/announcement", { method: "GET" });
+
+// 관리자가 서버를 일시정지했는지 — 로그인 여부와 무관하게 폴링한다(src/main.js의
+// pollServerStatus). 로그인했다면 토큰도 같이 보낸다 — 서버가 그 계정이 관리자
+// (wkjwjn)인지 봐서 응답에 exempt를 실어 준다(사용자 요청 — "관리자 계정인 wkjwjn만
+// 서버 일시정지를 해도 할수 있게"). token이 없으면(로그인 전) 그냥 공개 조회다.
+export const fetchServerStatus = (token) => request("/api/server-status", { method: "GET", token });
+
 export const saveProfile = (token, profile) => request("/api/profile", { method: "PUT", token, body: profile });
 
 // ── 보석 현질(토스페이먼츠) ────────────────────────────────────────────

@@ -1,0 +1,816 @@
+// DUELS 관리자 페이지 — 접속자 현황·전체 공지·서버 일시정지(계획 수립 시 사용자 요청
+// 3가지 필수 기능) + 강제 로그아웃(추가 제안). 빌드 도구 없이 바로 도는 순수 JS다
+// (이 저장소의 다른 코드와 같은 제약, 2. 개발/0. 개발 규칙.md 참고).
+//
+// 인증은 게임 계정 체계를 그대로 쓴다 — 새 로그인 시스템을 따로 만들지 않고 /api/login을
+// 호출한 뒤 /api/admin/whoami로 관리자인지 확인한다. 토큰은 게임 클라이언트의
+// localStorage 키와 겹치지 않게 별도 키에 저장한다(이 페이지와 게임을 같은 브라우저에서
+// 같이 열어도 서로 영향이 없게 하려는 것).
+//
+// type="module"로 로드된다 — 게임 클라이언트가 같은 서버에서 서빙하는 /src/ranks.js의
+// 랭크 표·색을 그대로 가져다 쓴다(랭크 포인트 조정 카드), 데이터를 여기 또 옮겨 적어
+// 어긋날 일이 없게 하려는 것이다.
+import { RANK_TIERS, RANK_COLORS, getRankInfo } from "/src/ranks.js";
+
+const TOKEN_KEY = "duels.admin.token";
+const REFRESH_MS = 3000;
+// 관리자 계정이 하나뿐이라 이 계정은 강제 로그아웃 대상에서 제외한다(사용자 확정 —
+// "wkjwjn 계정은 강제 로그아웃 못 시키게") — 서버(3. 서버/server.py의 handle_admin_kick)가
+// 최종적으로 막지만, 여기서도 버튼을 안 보여줘서 헷갈리지 않게 한다.
+const ADMIN_USERNAME = "wkjwjn";
+
+const el = (id) => document.getElementById(id);
+
+let token = null;
+
+function storeToken(t) {
+  token = t;
+  try { localStorage.setItem(TOKEN_KEY, t); } catch { /* 무시 */ }
+}
+function loadStoredToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+function clearStoredToken() {
+  token = null;
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* 무시 */ }
+}
+
+async function request(path, { method = "GET", body } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  let data = null;
+  try { data = await res.json(); } catch { /* 본문 없는 응답 */ }
+  if (!res.ok) throw new Error(data?.error ?? `요청이 실패했습니다 (${res.status})`);
+  return data;
+}
+
+// ── 로그인 ──────────────────────────────────────────────────────────
+// 관리자든 일반 계정이든 로그인만 하면 들어올 수 있다(사용자 요청 — "일반인들은
+// 웹사이트로 로그인시에 접속자 현황만 볼수 있게"). 일시정지·공지·차단·강제 로그아웃
+// 카드(.adminOnly)는 관리자가 아니면 숨긴다 — 실제 조작 권한은 각 API가 서버에서
+// require_admin()으로 다시 검사하므로, 여기서 숨기는 건 화면 정리일 뿐이다.
+let isAdmin = false;
+
+function showLogin() {
+  el("loginScreen").hidden = false;
+  el("dashboard").hidden = true;
+  stopPolling();
+}
+
+function showDashboard(username, admin) {
+  isAdmin = admin;
+  el("loginScreen").hidden = true;
+  el("dashboard").hidden = false;
+  el("whoamiLabel").textContent = admin ? `${username}님 (관리자)` : `${username}님`;
+  el("viewerNotice").hidden = admin;
+  // 좌상단 "관리자" 꼬리표도 일반 계정에겐 숨긴다(사용자 확인 — "왼쪽 상단에 있는
+  // 관리자도 안 뜨게") — 카드뿐 아니라 이 페이지가 관리자 전용 도구라는 표시 자체를
+  // 일반 계정에게는 보이지 않게 한다.
+  el("headerBrandTag").hidden = !admin;
+  document.querySelectorAll(".adminOnly").forEach((card) => { card.hidden = !admin; });
+  startPolling();
+}
+
+async function tryResumeSession() {
+  const stored = loadStoredToken();
+  if (!stored) {
+    showLogin();
+    return;
+  }
+  token = stored;
+  try {
+    const who = await request("/api/admin/whoami");
+    showDashboard(who.username, who.isAdmin);
+  } catch {
+    clearStoredToken();
+    showLogin();
+  }
+}
+
+el("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = el("loginUsername").value.trim();
+  const password = el("loginPassword").value;
+  const errorEl = el("loginError");
+  const button = el("loginButton");
+  errorEl.hidden = true;
+  button.disabled = true;
+  try {
+    const loginResult = await request("/api/login", { method: "POST", body: { username, password } });
+    token = loginResult.token;
+    // 로그인 자체는 모든 계정이 할 수 있다(게임과 같은 API) — 관리자인지는 whoami가
+    // 알려주는 isAdmin으로 판단해서 보여줄 카드만 가른다(위 showDashboard 참고).
+    const who = await request("/api/admin/whoami");
+    storeToken(loginResult.token);
+    showDashboard(who.username, who.isAdmin);
+  } catch (err) {
+    token = null;
+    errorEl.textContent = err.message;
+    errorEl.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el("logoutButton").addEventListener("click", async () => {
+  try { await request("/api/logout", { method: "POST" }); } catch { /* 어차피 로컬 토큰은 지운다 */ }
+  clearStoredToken();
+  showLogin();
+});
+
+// ── 서버 일시정지 ────────────────────────────────────────────────────
+// 배지 안의 점(.dot)은 CSS가 일시정지 중일 때만 깜빡이게 한다(admin.css의 pulseDot) —
+// textContent로 통째로 덮어쓰면 그 점 span까지 같이 지워지므로 innerHTML로 다시 그린다.
+function renderPauseState(state) {
+  const badge = el("pauseBadge");
+  const since = el("pauseSince");
+  if (state.paused) {
+    badge.innerHTML = `<span class="dot"></span>일시정지 중`;
+    badge.className = "badge paused";
+    since.textContent = state.since ? `${new Date(state.since).toLocaleString("ko-KR")}부터 (${state.by ?? "-"})` : "";
+    el("pauseMessageInput").value = state.message ?? "";
+  } else {
+    badge.innerHTML = `<span class="dot"></span>정상 운영 중`;
+    badge.className = "badge ok";
+    since.textContent = "";
+  }
+}
+
+async function refreshPauseState() {
+  try {
+    const state = await request("/api/server-status");
+    renderPauseState(state);
+  } catch (err) {
+    console.error("서버 상태 갱신 실패:", err);
+  }
+}
+
+function setPauseActionStatus(text, kind) {
+  const p = el("pauseActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("pauseStartButton").addEventListener("click", async () => {
+  const message = el("pauseMessageInput").value.trim();
+  try {
+    const state = await request("/api/admin/pause", { method: "POST", body: { paused: true, message } });
+    renderPauseState(state);
+    setPauseActionStatus("서버를 일시정지했습니다 — 접속 중인 유저에게 즉시 알렸습니다.", "ok");
+  } catch (err) {
+    setPauseActionStatus(err.message, "error");
+  }
+});
+
+el("pauseStopButton").addEventListener("click", async () => {
+  try {
+    const state = await request("/api/admin/pause", { method: "POST", body: { paused: false, message: "" } });
+    renderPauseState(state);
+    setPauseActionStatus("서버 일시정지를 해제했습니다.", "ok");
+  } catch (err) {
+    setPauseActionStatus(err.message, "error");
+  }
+});
+
+// ── 접속자 현황 ──────────────────────────────────────────────────────
+const STATUS_LABEL = { menu: "메뉴/상점", queue: "대기열", match: "대전 중" };
+const STATUS_PILL_CLASS = { menu: "pill-menu", queue: "pill-queue", match: "pill-match" };
+
+function renderOnlineUsers({ users, total, queueCount, matchCount }, stats) {
+  el("statOnline").textContent = total;
+  el("statQueue").textContent = queueCount;
+  el("statMatch").textContent = matchCount;
+  if (stats) {
+    el("statTotalAccounts").textContent = stats.totalAccounts;
+    el("statSignupsToday").textContent = stats.signupsToday;
+  }
+
+  const body = el("onlineUsersBody");
+  body.innerHTML = "";
+  el("onlineUsersEmpty").hidden = users.length > 0;
+  for (const u of users) {
+    const tr = document.createElement("tr");
+    const statusText = STATUS_LABEL[u.status] ?? u.status;
+    const pillClass = STATUS_PILL_CLASS[u.status] ?? "pill-menu";
+    const teamLabel = u.teamSize ? ` ${u.teamSize}v${u.teamSize}` : "";
+    tr.innerHTML = `<td>${escapeHtml(u.username)}</td><td><span class="pill ${pillClass}">${statusText}${teamLabel}</span></td><td></td>`;
+    if (isAdmin && u.username !== ADMIN_USERNAME) {
+      const kickBtn = document.createElement("button");
+      kickBtn.type = "button";
+      kickBtn.className = "danger";
+      kickBtn.textContent = "강제 로그아웃";
+      kickBtn.addEventListener("click", () => kickUser(u.username));
+      tr.lastElementChild.appendChild(kickBtn);
+    }
+    body.appendChild(tr);
+  }
+}
+
+// "2026-10-04 00:00" 같은 hour_key를 "10/04 00시"처럼 짧게 보여준다.
+function formatHourLabel(hourKey) {
+  const m = hourKey.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):00$/);
+  if (!m) return hourKey;
+  return `${m[2]}/${m[3]} ${m[4]}시`;
+}
+
+// ── 시간당 평균 동접자 — 꺾은선 그래프(사용자 요청 — "꺽은선그래프로") ────────────
+const SVG_NS = "http://www.w3.org/2000/svg";
+const HOURLY_CHART_W = 640;
+const HOURLY_CHART_H = 170;
+const HOURLY_PAD = { top: 16, right: 54, bottom: 24, left: 34 };
+
+function svgEl(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+// 눈금 간격을 "1/2/5/10의 10의 거듭제곱 배"로 골라 0/5/10처럼 깔끔한 숫자가 되게 한다 —
+// 대략 4~5개 정도의 눈금이 나오도록 목표를 잡는다.
+function niceStep(rawMax) {
+  const target = rawMax / 4 || 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(target)));
+  const norm = target / mag;
+  const step = norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10;
+  return step * mag;
+}
+
+// x축에 시간 라벨을 전부 찍으면 겹치므로, 처음·마지막을 반드시 넣고 나머지는 균등하게
+// maxLabels개만 고른다.
+function pickLabelIndices(n, maxLabels) {
+  if (n <= maxLabels) return [...Array(n).keys()];
+  const idxs = new Set([0, n - 1]);
+  for (let i = 1; i < maxLabels - 1; i++) {
+    idxs.add(Math.round((i * (n - 1)) / (maxLabels - 1)));
+  }
+  return [...idxs].sort((a, b) => a - b);
+}
+
+function renderHourlyChart(hours) {
+  const container = el("hourlyStats");
+  container.innerHTML = "";
+  if (hours.length === 0) {
+    container.innerHTML = `<span class="empty">아직 쌓인 기록이 없습니다 — 1분마다 하나씩 쌓입니다.</span>`;
+    return;
+  }
+
+  const n = hours.length;
+  const rawMax = Math.max(1, ...hours.map((h) => h.average));
+  const step = niceStep(rawMax);
+  const tickCount = Math.max(1, Math.ceil(rawMax / step));
+  const yMax = tickCount * step;
+  const plotW = HOURLY_CHART_W - HOURLY_PAD.left - HOURLY_PAD.right;
+  const plotH = HOURLY_CHART_H - HOURLY_PAD.top - HOURLY_PAD.bottom;
+  const baseline = HOURLY_PAD.top + plotH;
+  const xAt = (i) => HOURLY_PAD.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  const yAt = (v) => HOURLY_PAD.top + plotH - (v / yMax) * plotH;
+
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${HOURLY_CHART_W} ${HOURLY_CHART_H}`,
+    width: "100%",
+    height: String(HOURLY_CHART_H),
+    id: "hourlyChartSvg",
+    preserveAspectRatio: "none",
+  });
+
+  // 가로 그리드 + y축 라벨(깔끔한 숫자) — 마크 스펙: 눈금선은 1px 실선, 눈에 덜 띄게.
+  for (let t = 0; t <= tickCount; t++) {
+    const v = t * step;
+    const y = yAt(v);
+    svg.appendChild(svgEl("line", {
+      class: "hourlyGridLine", x1: HOURLY_PAD.left, x2: HOURLY_CHART_W - HOURLY_PAD.right, y1: y, y2: y,
+    }));
+    const label = svgEl("text", { class: "hourlyAxisLabel", x: HOURLY_PAD.left - 8, y: y + 3, "text-anchor": "end" });
+    label.textContent = String(Math.round(v * 10) / 10);
+    svg.appendChild(label);
+  }
+
+  // x축 시간 라벨
+  for (const i of pickLabelIndices(n, 6)) {
+    const label = svgEl("text", {
+      class: "hourlyAxisLabel", x: String(xAt(i)), y: String(HOURLY_CHART_H - 6), "text-anchor": "middle",
+    });
+    label.textContent = formatHourLabel(hours[i].hourKey);
+    svg.appendChild(label);
+  }
+
+  const points = hours.map((h, i) => [xAt(i), yAt(h.average)]);
+  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${p[1]}`).join(" ");
+  const areaPath = n === 1
+    ? ""
+    : `M${points[0][0]},${baseline} ${points.map((p) => `L${p[0]},${p[1]}`).join(" ")} L${points[n - 1][0]},${baseline} Z`;
+
+  if (areaPath) svg.appendChild(svgEl("path", { class: "hourlyAreaFill", d: areaPath }));
+  svg.appendChild(svgEl("path", { class: "hourlyLinePath", d: linePath }));
+
+  // 마지막 점은 늘 보이는 직접 라벨(마크 스펙 — "Lines -> value at the end.") + 링으로
+  // 선 위에서도 또렷하게 분리해 보인다.
+  const [lastX, lastY] = points[n - 1];
+  svg.appendChild(svgEl("circle", { class: "hourlyEndRing", cx: lastX, cy: lastY, r: 6 }));
+  svg.appendChild(svgEl("circle", { class: "hourlyEndDot", cx: lastX, cy: lastY, r: 4 }));
+  const endLabel = svgEl("text", {
+    class: "hourlyEndLabel", x: String(Math.min(lastX + 8, HOURLY_CHART_W - 6)), y: String(lastY - 10), "text-anchor": "end",
+  });
+  endLabel.textContent = `${hours[n - 1].average}명`;
+  svg.appendChild(endLabel);
+
+  // 크로스헤어(호버 시 가장 가까운 시간으로 스냅) — 기본으로 포함해야 하는 인터랙션.
+  const crosshairLine = svgEl("line", {
+    class: "hourlyCrosshairLine", x1: "0", x2: "0", y1: String(HOURLY_PAD.top), y2: String(baseline), opacity: "0",
+  });
+  const crosshairDot = svgEl("circle", { class: "hourlyCrosshairDot", r: "5", cx: "0", cy: "0", opacity: "0" });
+  svg.appendChild(crosshairLine);
+  svg.appendChild(crosshairDot);
+
+  const hit = svgEl("rect", {
+    class: "hourlyHit", x: String(HOURLY_PAD.left), y: "0", width: String(plotW), height: String(HOURLY_CHART_H),
+  });
+  svg.appendChild(hit);
+  container.appendChild(svg);
+
+  const tooltip = document.createElement("div");
+  tooltip.className = "hourlyTooltip";
+  tooltip.hidden = true;
+  container.appendChild(tooltip);
+
+  function showAt(i) {
+    const [x, y] = points[i];
+    crosshairLine.setAttribute("x1", x);
+    crosshairLine.setAttribute("x2", x);
+    crosshairLine.setAttribute("opacity", "1");
+    crosshairDot.setAttribute("cx", x);
+    crosshairDot.setAttribute("cy", y);
+    crosshairDot.setAttribute("opacity", "1");
+
+    const rectBounds = svg.getBoundingClientRect();
+    tooltip.style.left = `${(x / HOURLY_CHART_W) * rectBounds.width}px`;
+    tooltip.style.top = `${(y / HOURLY_CHART_H) * rectBounds.height - 10}px`;
+    // 값(평균)이 Strong, 시간/샘플 수는 보조 정보 — 툴팁에선 값을 먼저 본다.
+    tooltip.innerHTML = "";
+    const strong = document.createElement("strong");
+    strong.textContent = `${hours[i].average}명`;
+    const meta = document.createElement("span");
+    meta.className = "hourlyTooltipMeta";
+    meta.textContent = `${formatHourLabel(hours[i].hourKey)} · 샘플 ${hours[i].sampleCount}회`;
+    tooltip.appendChild(strong);
+    tooltip.appendChild(meta);
+    tooltip.hidden = false;
+  }
+
+  function hideCrosshair() {
+    crosshairLine.setAttribute("opacity", "0");
+    crosshairDot.setAttribute("opacity", "0");
+    tooltip.hidden = true;
+  }
+
+  hit.addEventListener("pointermove", (e) => {
+    const rectBounds = svg.getBoundingClientRect();
+    const relX = ((e.clientX - rectBounds.left) / rectBounds.width) * HOURLY_CHART_W;
+    const idx = n === 1 ? 0 : Math.round(((relX - HOURLY_PAD.left) / plotW) * (n - 1));
+    showAt(Math.min(n - 1, Math.max(0, idx)));
+  });
+  hit.addEventListener("pointerleave", hideCrosshair);
+}
+
+async function refreshOnlineUsers() {
+  try {
+    const [online, stats] = await Promise.all([
+      request("/api/admin/online-users"),
+      request("/api/admin/stats"),
+    ]);
+    renderOnlineUsers(online, stats);
+  } catch (err) {
+    console.error("접속자 현황 갱신 실패:", err);
+    return; // 다음 주기에 다시 시도
+  }
+  // 차트 렌더링은 따로 try로 감싼다 — 여기서 버그가 나도 위 숫자/목록 갱신은
+  // 계속되게 한다(실제로 겪은 문제: 차트 쪽 예외가 조용히 삼켜져서 전체가 안
+  // 갱신되는 것처럼 보였다).
+  try {
+    const { hours } = await request("/api/admin/online-history");
+    renderHourlyChart(hours);
+  } catch (err) {
+    console.error("시간당 평균 동접자 차트 갱신 실패:", err);
+  }
+}
+
+// ── 전체 공지 ────────────────────────────────────────────────────────
+function renderCurrentAnnouncement(announcement) {
+  const box = el("currentAnnouncement");
+  if (!announcement) {
+    box.innerHTML = `<span class="empty">현재 등록된 공지가 없습니다.</span>`;
+    return;
+  }
+  box.innerHTML = `${escapeHtml(announcement.message)}<span class="meta">${escapeHtml(announcement.createdBy)} · ${new Date(announcement.createdAt).toLocaleString("ko-KR")}</span>`;
+}
+
+function renderAnnouncementHistory(list) {
+  const ul = el("announcementHistory");
+  ul.innerHTML = "";
+  for (const a of list) {
+    const li = document.createElement("li");
+    li.innerHTML = `${escapeHtml(a.message)}<span class="meta">${a.active ? "🟢 현재 공지 · " : ""}${escapeHtml(a.createdBy)} · ${new Date(a.createdAt).toLocaleString("ko-KR")}</span>`;
+    ul.appendChild(li);
+  }
+}
+
+async function refreshAnnouncements() {
+  try {
+    const [{ announcement }, { announcements }] = await Promise.all([
+      request("/api/announcement"),
+      request("/api/admin/announcements"),
+    ]);
+    renderCurrentAnnouncement(announcement);
+    renderAnnouncementHistory(announcements);
+  } catch (err) {
+    console.error("공지 갱신 실패:", err);
+  }
+}
+
+function setAnnouncementActionStatus(text, kind) {
+  const p = el("announcementActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("announcementSubmitButton").addEventListener("click", async () => {
+  const input = el("announcementInput");
+  try {
+    await request("/api/admin/announcement", { method: "POST", body: { message: input.value } });
+    input.value = "";
+    setAnnouncementActionStatus("공지를 등록했습니다.", "ok");
+    refreshAnnouncements();
+  } catch (err) {
+    setAnnouncementActionStatus(err.message, "error");
+  }
+});
+
+el("announcementClearButton").addEventListener("click", async () => {
+  try {
+    await request("/api/admin/announcement/clear", { method: "POST" });
+    setAnnouncementActionStatus("현재 공지를 해제했습니다.", "ok");
+    refreshAnnouncements();
+  } catch (err) {
+    setAnnouncementActionStatus(err.message, "error");
+  }
+});
+
+// ── 강제 로그아웃 ────────────────────────────────────────────────────
+function setKickActionStatus(text, kind) {
+  const p = el("kickActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+async function kickUser(username) {
+  if (username === ADMIN_USERNAME) {
+    setKickActionStatus("관리자 계정은 강제 로그아웃할 수 없습니다.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/kick", { method: "POST", body: { username } });
+    setKickActionStatus(`${username} 계정을 강제 로그아웃했습니다.`, "ok");
+    refreshOnlineUsers();
+  } catch (err) {
+    setKickActionStatus(err.message, "error");
+  }
+}
+
+el("kickButton").addEventListener("click", () => {
+  const username = el("kickUsernameInput").value.trim();
+  if (!username) return;
+  kickUser(username);
+  el("kickUsernameInput").value = "";
+});
+
+// ── 플레이어 차단(기간제, 사용자 요청) ──────────────────────────────────
+// 강제 로그아웃과 달리 끊은 뒤 지정한 기간(분/시간/일을 골라 "원하는 기간") 동안
+// 로그인 자체를 막는다 — 실제 판단은 서버(3. 서버/admin.py의 active_ban)가 한다.
+function setBanActionStatus(text, kind) {
+  const p = el("banActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function formatRemaining(ms) {
+  if (ms <= 0) return "곧 해제";
+  const totalMin = Math.ceil(ms / 60000);
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  const parts = [];
+  if (days) parts.push(`${days}일`);
+  if (hours) parts.push(`${hours}시간`);
+  if (mins || parts.length === 0) parts.push(`${mins}분`);
+  return `${parts.join(" ")} 후 해제`;
+}
+
+function renderBanList(bans) {
+  const ul = el("banList");
+  ul.innerHTML = "";
+  el("banListEmpty").hidden = bans.length > 0;
+  for (const b of bans) {
+    const li = document.createElement("li");
+    const info = document.createElement("div");
+    info.className = "banInfo";
+    const remaining = formatRemaining(b.untilMs - Date.now());
+    const reasonPart = b.reason ? ` · 사유: ${escapeHtml(b.reason)}` : "";
+    info.innerHTML = `<strong>${escapeHtml(b.username)}</strong><span class="meta">${remaining} · ${new Date(b.untilMs).toLocaleString("ko-KR")}까지${reasonPart} · ${escapeHtml(b.bannedBy)}</span>`;
+    li.appendChild(info);
+    const unbanBtn = document.createElement("button");
+    unbanBtn.type = "button";
+    unbanBtn.className = "secondary";
+    unbanBtn.textContent = "해제";
+    unbanBtn.addEventListener("click", () => unbanUser(b.username));
+    li.appendChild(unbanBtn);
+    ul.appendChild(li);
+  }
+}
+
+async function refreshBans() {
+  try {
+    const { bans } = await request("/api/admin/bans");
+    renderBanList(bans);
+  } catch (err) {
+    console.error("차단 목록 갱신 실패:", err);
+  }
+}
+
+async function unbanUser(username) {
+  try {
+    await request("/api/admin/unban", { method: "POST", body: { username } });
+    setBanActionStatus(`${username} 계정의 차단을 해제했습니다.`, "ok");
+    refreshBans();
+  } catch (err) {
+    setBanActionStatus(err.message, "error");
+  }
+}
+
+el("banButton").addEventListener("click", async () => {
+  const username = el("banUsernameInput").value.trim();
+  const duration = Number(el("banDurationInput").value);
+  const unitMinutes = Number(el("banUnitSelect").value);
+  const reason = el("banReasonInput").value.trim();
+  if (!username) {
+    setBanActionStatus("아이디를 입력해 주세요.", "error");
+    return;
+  }
+  if (username === ADMIN_USERNAME) {
+    setBanActionStatus("관리자 계정은 차단할 수 없습니다.", "error");
+    return;
+  }
+  if (!Number.isFinite(duration) || duration <= 0) {
+    setBanActionStatus("기간을 올바르게 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/ban", {
+      method: "POST",
+      body: { username, durationMinutes: duration * unitMinutes, reason },
+    });
+    setBanActionStatus(`${username} 계정을 차단했습니다.`, "ok");
+    el("banUsernameInput").value = "";
+    el("banReasonInput").value = "";
+    refreshBans();
+    refreshOnlineUsers();
+  } catch (err) {
+    setBanActionStatus(err.message, "error");
+  }
+});
+
+// ── 랭크 포인트 조정(관리자 전용, 사용자 요청 — "다른 사람의 티어도 오르락 내리락
+// 하게 할 수 있게") ────────────────────────────────────────────────────────
+// 원래는 관리자(wkjwjn) 자신만 대상이었는데(새 랭크 배지를 매치 없이 미리 보기용) —
+// 지금도 아이디 칸에 wkjwjn을 넣으면 그대로 그 용도로 쓸 수 있다. 서버
+// (3. 서버/server.py의 handle_admin_rank_set/_lookup)가 대상 계정을 body의 username으로
+// 받아 그 계정의 프로필을 바꾼다.
+function setRankAdjustStatus(text, kind) {
+  const p = el("rankAdjustStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function renderRankAdjustCurrent(rankPoints) {
+  const info = getRankInfo(rankPoints);
+  el("rankAdjustCurrent").textContent = `${rankPoints} (${info.label})`;
+  el("rankAdjustInput").value = rankPoints;
+}
+
+function targetUsername(inputEl, statusSetter) {
+  const username = inputEl.value.trim();
+  if (!username) {
+    statusSetter("아이디를 입력해 주세요.", "error");
+    return null;
+  }
+  return username;
+}
+
+async function lookupRank() {
+  const username = targetUsername(el("rankAdjustUsernameInput"), setRankAdjustStatus);
+  if (!username) return;
+  try {
+    const result = await request("/api/admin/rank-lookup", { method: "POST", body: { username } });
+    renderRankAdjustCurrent(result.rankPoints);
+    setRankAdjustStatus(`${username} 계정의 현재 랭크 포인트를 불러왔습니다.`, "ok");
+  } catch (err) {
+    setRankAdjustStatus(err.message, "error");
+  }
+}
+
+async function setRankPoints(rankPoints) {
+  const username = targetUsername(el("rankAdjustUsernameInput"), setRankAdjustStatus);
+  if (!username) return;
+  if (!Number.isFinite(rankPoints) || rankPoints < 0) {
+    setRankAdjustStatus("0 이상의 숫자를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/rank-adjust", { method: "POST", body: { username, rankPoints } });
+    renderRankAdjustCurrent(result.rankPoints);
+    setRankAdjustStatus(`${username} 계정의 랭크 포인트를 ${result.rankPoints}로 설정했습니다 — 게임 탭을 새로고침하면 반영됩니다.`, "ok");
+  } catch (err) {
+    setRankAdjustStatus(err.message, "error");
+  }
+}
+
+// 랭크마다 바로 그 등급(1단계, 프로는 단계 없음)으로 뛰어넘는 버튼 — RANK_TIERS/
+// RANK_COLORS를 그대로 써서 게임의 랭크 표가 바뀌면 이 버튼들도 자동으로 따라간다.
+function buildRankJumpButtons() {
+  const container = el("rankJumpButtons");
+  container.innerHTML = "";
+  const representative = RANK_TIERS.filter((tier) => tier.division === 1 || tier.division === null);
+  for (const tier of representative) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = tier.division ? `${tier.rank} ${tier.division}` : tier.rank;
+    const color = RANK_COLORS[tier.rank];
+    if (color) {
+      btn.style.borderColor = color;
+      btn.style.color = color;
+    }
+    btn.addEventListener("click", () => setRankPoints(tier.min));
+    container.appendChild(btn);
+  }
+}
+
+el("rankAdjustLookupButton").addEventListener("click", lookupRank);
+el("rankAdjustButton").addEventListener("click", () => {
+  setRankPoints(Number(el("rankAdjustInput").value));
+});
+
+buildRankJumpButtons();
+
+// ── 보석 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고") ──────────
+// 설정이 아니라 지급(누적)이다 — 서버(handle_admin_give_gems)가 현재 보유량에 더한다.
+function setGiveGemsStatus(text, kind) {
+  const p = el("giveGemsStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveGemsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
+  if (!username) return;
+  const amount = Number(el("giveGemsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/give-gems", { method: "POST", body: { username, amount } });
+    setGiveGemsStatus(`${username} 계정에 보석 ${amount}개를 지급했습니다 (현재 ${result.gems}개).`, "ok");
+    el("giveGemsAmountInput").value = "";
+  } catch (err) {
+    setGiveGemsStatus(err.message, "error");
+  }
+});
+
+// ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에
+// 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고", "커밋하면 버전이
+// 아래에 떠서 고를 수 있게", "아무것도 안 적으면 10분뒤에 버전업 되게") ─────────────────
+const SCHEDULE_DEFAULT_DELAY_MS = 10 * 60 * 1000;
+let selectedReleaseCommit = null; // null이면 "최신(HEAD)" — 목록에서 고르면 그 커밋으로 바뀐다.
+
+function setReleaseScheduleStatus(text, kind) {
+  const p = el("releaseScheduleStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function renderReleaseSchedule({ scheduled, visibleAt, clean }) {
+  const currentEl = el("releaseScheduleCurrent");
+  if (scheduled) {
+    currentEl.textContent = `예약됨 — ${new Date(visibleAt).toLocaleString("ko-KR")}에 공개됩니다.`;
+  } else if (!clean) {
+    currentEl.textContent = "커밋하지 않은 변경이 있습니다 — 커밋해야 예약할 수 있습니다.";
+  } else {
+    currentEl.textContent = "예약된 공개가 없습니다 — 지금 커밋이 이미 모두에게 보입니다.";
+  }
+}
+
+function renderReleaseVersionList(versions) {
+  const container = el("releaseVersionList");
+  container.innerHTML = "";
+  if (versions.length === 0) {
+    container.innerHTML = `<span class="empty">아직 버전을 올린 커밋이 없습니다.</span>`;
+    return;
+  }
+  // 목록에 없는 커밋을 고른 채로 남아 있으면 혼란스러우니, 매번 다시 그릴 때 유효한
+  // 선택인지 확인한다 — 없으면 "최신"으로 되돌린다.
+  if (selectedReleaseCommit && !versions.some((v) => v.commit === selectedReleaseCommit)) {
+    selectedReleaseCommit = null;
+  }
+  versions.forEach((v, i) => {
+    const row = document.createElement("div");
+    const isSelected = selectedReleaseCommit ? v.commit === selectedReleaseCommit : i === 0;
+    row.className = `releaseVersionRow${isSelected ? " selected" : ""}`;
+    const label = document.createElement("span");
+    label.className = "version";
+    label.textContent = `v${v.version}${i === 0 ? " (최신)" : ""}`;
+    const date = document.createElement("span");
+    date.className = "date";
+    date.textContent = new Date(v.committedAt).toLocaleString("ko-KR");
+    row.appendChild(label);
+    row.appendChild(date);
+    row.addEventListener("click", () => {
+      selectedReleaseCommit = i === 0 ? null : v.commit;
+      renderReleaseVersionList(versions);
+    });
+    container.appendChild(row);
+  });
+}
+
+async function refreshReleaseSchedule() {
+  try {
+    const result = await request("/api/admin/release-schedule");
+    renderReleaseSchedule(result);
+    renderReleaseVersionList(result.versions ?? []);
+  } catch (err) {
+    console.error("공개 예약 조회 실패:", err);
+  }
+}
+
+el("releaseScheduleButton").addEventListener("click", async () => {
+  const raw = el("releaseScheduleInput").value;
+  // 비워 두면 10분 뒤로 기본 적용한다(사용자 요청 — "아무것도 안 적으면 10분뒤에
+  // 버전업 되게") — 매번 정확한 시각을 고르지 않아도 되는 빠른 기본값이다.
+  const visibleAt = raw ? new Date(raw).getTime() : Date.now() + SCHEDULE_DEFAULT_DELAY_MS;
+  if (!Number.isFinite(visibleAt)) {
+    setReleaseScheduleStatus("시각을 올바르게 선택해 주세요.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/schedule-release", {
+      method: "POST",
+      body: { visibleAt, commit: selectedReleaseCommit },
+    });
+    const when = raw ? new Date(raw).toLocaleString("ko-KR") : "10분 뒤";
+    setReleaseScheduleStatus(`공개 시각을 예약했습니다 (${when}).`, "ok");
+    refreshReleaseSchedule();
+  } catch (err) {
+    setReleaseScheduleStatus(err.message, "error");
+  }
+});
+
+el("releaseScheduleClearButton").addEventListener("click", async () => {
+  try {
+    await request("/api/admin/schedule-release/clear", { method: "POST" });
+    setReleaseScheduleStatus("예약을 지웠습니다 — 지금 커밋이 바로 공개됩니다.", "ok");
+    el("releaseScheduleInput").value = "";
+    refreshReleaseSchedule();
+  } catch (err) {
+    setReleaseScheduleStatus(err.message, "error");
+  }
+});
+
+// ── 폴링 ────────────────────────────────────────────────────────────
+let pollTimer = null;
+
+function refreshAll() {
+  // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
+  // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
+  refreshOnlineUsers();
+  if (!isAdmin) return;
+  refreshPauseState();
+  refreshAnnouncements();
+  refreshBans();
+  refreshReleaseSchedule();
+}
+
+function startPolling() {
+  refreshAll();
+  pollTimer = setInterval(refreshAll, REFRESH_MS);
+}
+
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+tryResumeSession();

@@ -9,16 +9,15 @@
 #      (2. 개발/2. 릴리스 절차.md 참고). CHANGELOG.en.md의 [Unreleased] 안에 아직 그
 #      릴리스의 영문 항목이 없으면(깜빡하고 CHANGELOG.md에만 썼으면) 그 사실만 알려주고
 #      계속 진행한다 — 릴리스 자체를 막지는 않는다.
-#   3) `3. 서버/release_state.json` 에 "새 버전 지연 적용" 단계를 하나 이어 붙인다 —
-#      PATCH만 바뀌면 15분, MINOR 이상이면 1시간 뒤에야 일반 사용자에게 보인다(사용자
-#      확정, 2. 개발/2. 릴리스 절차.md "새 버전이 실제 플레이어에게 적용되는 시점" 참고).
-#      아직 공개 안 된 단계가 남아 있으면(예: MINOR 1시간을 기다리는 도중 PATCH를 추가
-#      릴리스) 새로 시작하지 않고 그 뒤에 "다음 단계"로 이어 붙인다(사용자 확정) —
-#      v0.43.0 → (1시간 뒤) v0.44.0 → (그로부터 15분 뒤) v0.44.1 처럼 차례로 보이게
-#      하기 위해서다. 그래서 이 스크립트를 돌리기 전에 지금까지의 변경을 먼저 커밋해
-#      둬야 한다 — 아직 커밋 안 된 이번 변경은 "현재 디스크"로서 그 단계가 될 차례가
-#      오면 그대로 서빙된다.
-#   4) --tag 를 주면 커밋하고 git 태그(vX.Y.Z)까지 찍는다 (기본은 파일만 수정)
+#   3) --tag 를 주면 커밋하고 git 태그(vX.Y.Z)까지 찍는다 (기본은 파일만 수정)
+#
+# 새 버전은 기본적으로 커밋 즉시 모두에게 바로 보인다 — 예전엔 PATCH 15분/MINOR 1시간
+# 자동 지연이 있었는데, 그 대신 관리자가 `/admin` 페이지에서 원하는 시각을 직접 골라
+# 공개를 예약하는 기능으로 바뀌었다(사용자 요청 — "원래있던 15분 뒤랑 1시간 뒤
+# 업데이트 빼고 ... 원하는 시간대에 버전업 할 수 있게"). 이 스크립트는 더 이상
+# `3. 서버/release_state.json`을 건드리지 않는다 — 그 파일은 이제 관리자 페이지가
+# `/api/admin/schedule-release`로 직접 쓴다(server.py의 set_release_schedule 참고,
+# 2. 개발/2. 릴리스 절차.md "새 버전이 실제 플레이어에게 적용되는 시점" 참고).
 #
 # 사용법
 #   bash "2. 개발/scripts/release.sh" patch
@@ -30,7 +29,6 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VERSION_FILE="$REPO_ROOT/1. 게임/src/version.js"
 CHANGELOG="$REPO_ROOT/1. 게임/CHANGELOG.md"
 CHANGELOG_EN="$REPO_ROOT/1. 게임/CHANGELOG.en.md"
-RELEASE_STATE="$REPO_ROOT/3. 서버/release_state.json"
 
 BUMP="${1:-}"
 DO_TAG="no"
@@ -46,14 +44,7 @@ fi
 if [ ! -f "$VERSION_FILE" ]; then echo "버전 파일을 찾을 수 없습니다: $VERSION_FILE" >&2; exit 1; fi
 if [ ! -f "$CHANGELOG" ];    then echo "변경 기록을 찾을 수 없습니다: $CHANGELOG" >&2; exit 1; fi
 
-# 지금 git HEAD(아직 커밋 안 된 이번 변경은 당연히 포함되지 않는다) — 새 사슬을 시작할
-# 때는 이게 baseline(그때까지의 "예전 버전")이 되고, 이미 진행 중인 사슬에 이어 붙일 때는
-# 이전 단계의 commit:null(그 단계가 만들어질 때의 "디스크 그대로")을 이 값으로 확정하는
-# 데 쓰인다 — 그 사이 커밋이 됐을 거라는 전제다. 커밋이 하나도 없는 저장소라면 빈 문자열이
-# 되고, 그러면 서버는 지연 적용 자체를 건너뛴다.
-PREVIOUS_COMMIT="$(cd "$REPO_ROOT" && git rev-parse HEAD 2>/dev/null || echo "")"
-
-read -r NEW_VERSION DELAY_MS <<<"$(BUMP="$BUMP" VERSION_FILE="$VERSION_FILE" python3 - <<'PY'
+NEW_VERSION="$(BUMP="$BUMP" VERSION_FILE="$VERSION_FILE" python3 - <<'PY'
 import io, os, re, sys
 
 path = os.environ["VERSION_FILE"]
@@ -78,10 +69,7 @@ new = f"{major}.{minor}.{patch}"
 io.open(path, "w", encoding="utf-8").write(
     src[: m.start(1) - 1] + f'"{new}"' + src[m.end(3) + 1 :]
 )
-# 몇 번째 자리가 바뀌었는지로 지연 시간을 정한다(사용자 확정) — PATCH만 바뀌면 15분,
-# MINOR 이상(MAJOR도 아직 안 쓰지만 같은 값으로 묶는다)이면 1시간.
-delay_ms = 900_000 if (major, minor) == old[:2] else 3_600_000
-print(new, delay_ms)
+print(new)
 PY
 )"
 
@@ -137,67 +125,7 @@ else:
 PY
 
 echo "버전을 $NEW_VERSION 으로 올렸습니다."
-
-RELEASE_STATE="$RELEASE_STATE" NEW_VERSION="$NEW_VERSION" DELAY_MS="$DELAY_MS" \
-  PREVIOUS_COMMIT="$PREVIOUS_COMMIT" python3 - <<'PY'
-import json, os, time
-
-path = os.environ["RELEASE_STATE"]
-now = int(time.time() * 1000)
-new_delay = int(os.environ["DELAY_MS"])
-fresh_previous_commit = os.environ["PREVIOUS_COMMIT"] or None
-
-existing = None
-try:
-    with open(path, encoding="utf-8") as f:
-        existing = json.load(f)
-except (FileNotFoundError, json.JSONDecodeError):
-    existing = None
-
-if fresh_previous_commit is None:
-    print("git 커밋이 없어 지연 적용을 걸 수 없습니다 — 이번엔 바로 보입니다. "
-          "먼저 커밋한 뒤 다시 릴리스하면 지연이 걸립니다.")
-else:
-    # 기존 단계들을 이어받는다 — commit이 null("그 단계를 만들 때의 디스크 그대로")이면
-    # 그 사이 커밋이 됐을 것이므로 지금 HEAD(fresh_previous_commit)로 확정해 둔다. 그래야
-    # 이번에 새로 디스크에 쓰는 내용(아직 커밋 전)이 옛 단계를 덮어쓰지 않는다.
-    stages = []
-    if existing and existing.get("baseline") and existing.get("stages"):
-        for s in existing["stages"]:
-            stages.append({
-                "commit": s.get("commit") or fresh_previous_commit,
-                "visibleAt": s["visibleAt"],
-            })
-
-    # 아직 공개 안 된(visibleAt이 미래인) 단계가 하나라도 남아 있으면 진행 중인 사슬에
-    # 이어 붙인다(사용자 확정) — baseline은 그대로 얼려 두고, 이번 릴리스를 마지막 단계
-    # 뒤에 "다음 단계"로 추가한다: v0.43.0 → 1시간 뒤 v0.44.0 → 그로부터 15분 뒤 v0.44.1
-    # 처럼 차례로 보이게 하기 위해서다. 남은 단계가 전부 이미 지났으면(사슬이 다 끝났으면)
-    # 새 사슬을 시작한다 — baseline을 지금 HEAD로 옮기고 단계 기록을 비운다.
-    if any(s["visibleAt"] > now for s in stages):
-        baseline = existing["baseline"]
-        anchor = stages[-1]["visibleAt"]
-    else:
-        baseline = fresh_previous_commit
-        stages = []
-        anchor = now
-
-    stages.append({"commit": None, "visibleAt": anchor + new_delay})
-
-    data = {"baseline": baseline, "stages": stages}
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-    lines = [f"새 버전 지연 적용(baseline={baseline[:8]}, 관리자 계정은 항상 최신 디스크):"]
-    for s in stages:
-        label = "현재 디스크(이번 릴리스)" if s["commit"] is None else s["commit"][:8]
-        if s["visibleAt"] <= now:
-            lines.append(f"  - {label}: 이미 공개됨")
-        else:
-            mins = round((s["visibleAt"] - now) / 60000, 1)
-            lines.append(f"  - {label}: {mins}분 뒤 공개")
-    print("\n".join(lines))
-PY
+echo "공개 지연은 자동으로 걸리지 않습니다 — 미루고 싶으면 /admin 페이지에서 공개 시각을 예약하세요."
 
 CHANGELOG_FILES=("1. 게임/src/version.js" "1. 게임/CHANGELOG.md")
 [ -f "$CHANGELOG_EN" ] && CHANGELOG_FILES+=("1. 게임/CHANGELOG.en.md")

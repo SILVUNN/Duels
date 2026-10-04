@@ -40,6 +40,25 @@ export const RANK_TIERS = [
   { rank: "프로", division: null, rankIndex: 9, min: 6000 },
 ];
 
+// 랭크마다 다른 보석/소재 느낌의 고유색(사용자 요청 — "각 랭크마다 구체적이고 더
+// 세련되게") — 3D 배지(src/rankBadge.js)의 재질 색과 랭크전 패널의 점수 바·라벨
+// 색(src/ui.js)이 똑같이 이 값을 쓴다. 한 곳에서만 정의해 둬야 둘이 어긋나지 않는다.
+export const RANK_COLORS = {
+  브론즈: "#8a5a34",
+  실버: "#b9c0c6",
+  골드: "#e8c040",
+  루비: "#d0203a",
+  에메랄드: "#2fae66",
+  다이아: "#5fd0e0",
+  신화: "#9b5fe0",
+  마스터: "#ff7a33",
+  // 원래 골드(#e8c040)와 거의 같은 옅은 금색이었는데, 10개 랭크 색이 서로 구분돼야
+  // 해서(랭크전 패널의 점수 바·라벨도 이 색을 그대로 쓴다) 다이아(청록)·신화(보라)와도
+  // 안 겹치는 짙은 로열 블루로 바꿨다.
+  듀얼: "#4d6bff",
+  프로: "#f2f4ff",
+};
+
 // rp가 속한 단계를 찾는다 — RANK_TIERS가 min 오름차순이라, min <= rp인 마지막 항목이 정답.
 export function getRankInfo(rp) {
   let tierIndex = 0;
@@ -63,8 +82,12 @@ const DELTA_TABLE = {
   [4]: [35, -14], [5]: [40, -12], [6]: [45, -8],
 };
 
+// opponentTierIndex는 2v2/3v3(사용자 요청)에서 "상대 팀 평균 티어"로 들어올 수 있어 정수가
+// 아닐 수 있다(예: 상대 둘이 3·4티어면 평균 3.5) — DELTA_TABLE은 정수 키만 있으니 가장
+// 가까운 정수로 반올림한다. 1v1은 원래부터 정수만 들어와서 Math.round가 그대로 통과시켜
+// 기존 동작과 완전히 같다.
 export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
-  const diff = Math.max(-6, Math.min(6, opponentTierIndex - myTierIndex));
+  const diff = Math.max(-6, Math.min(6, Math.round(opponentTierIndex) - myTierIndex));
   const [winDelta, loseDelta] = DELTA_TABLE[diff];
   return won ? winDelta : loseDelta;
 }

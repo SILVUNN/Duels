@@ -1,0 +1,646 @@
+/* DUELS 관리자 페이지 — 게임 클라이언트(1. 게임/src/style.css)와 같은 색상 팔레트·서체를
+   써서 같은 브랜드로 보이게 하되, 완전히 분리된 파일이다(관리자 페이지는 STATIC_ROOT
+   밖에서 server.py가 직접 서빙한다 — 3. 서버/server.py의 serve_admin_static 참고). */
+:root {
+  --font: "Pretendard", -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-logo: "Rajdhani", var(--font);
+  --bg: #05070a;
+  --text: #eef1f5;
+  --text-dim: #a7b0bd;
+  --text-faint: #8a93a1;
+  --border: #2a303a;
+  --border-hover: #454d58;
+  --panel: rgba(17, 20, 26, 0.74);
+  --panel-raised: rgba(22, 26, 33, 0.9);
+  --accent: #ffd166;
+  --accent-soft: #ffdd8c;
+  --accent-ink: #14181e;
+  --green: #7ee0a1;
+  --cyan: #7ee0ff;
+  --red: #e28080;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --shadow-card: 0 20px 48px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-panel: 0 32px 80px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(120% 120% at 50% -10%, #11161d 0%, #05070a 55%, #030405 100%);
+  font-family: var(--font);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  /* 버전 공개 예약 카드의 datetime-local처럼 브라우저 네이티브 입력 UI(달력 아이콘 등)도
+     어두운 배경에 맞게 그려지도록 한다 — 안 주면 밝은 테마 기준으로 그려져 아이콘이
+     거의 안 보인다. */
+  color-scheme: dark;
+}
+
+h1, h2, h3 { margin: 0; }
+h2 { font-size: 16px; letter-spacing: 0.01em; }
+h3 { font-size: 12px; color: var(--text-faint); margin-top: 22px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+input, textarea, button {
+  font: inherit;
+  color: var(--text);
+}
+
+/* "DUELS" 로고 + "관리자" 꼬리표 — 로그인 화면과 상단 헤더 둘 다 같은 마크업을 쓴다. */
+.brand {
+  font-family: var(--font-logo);
+  font-weight: 700;
+  font-size: 1.35em;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.brandTag {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.14);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+/* ── 로그인 화면 ── */
+#loginScreen {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.loginGlow {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  width: 640px;
+  height: 640px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.1) 0%, rgba(255, 209, 102, 0) 70%);
+  pointer-events: none;
+}
+
+#loginPanel {
+  position: relative;
+  width: 380px;
+  padding: 40px 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: var(--shadow-panel);
+}
+
+#loginPanel h1 { margin-bottom: 6px; }
+
+#loginPanel .sub {
+  margin: 0 0 24px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 15px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.field input, .field textarea {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  resize: vertical;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field input:focus, .field textarea:focus,
+.buttonRow input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.16);
+}
+
+button {
+  padding: 11px 20px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(255, 209, 102, 0.2);
+  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+button:hover { background: var(--accent-soft); transform: translateY(-1px); }
+button:active { transform: translateY(0) scale(0.98); }
+button:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+button.secondary {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-dim);
+  box-shadow: none;
+}
+button.secondary:hover { background: rgba(255, 255, 255, 0.13); }
+
+button.ghost {
+  background: transparent;
+  color: var(--text-dim);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+button.ghost:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--border-hover); }
+
+button.danger { background: var(--red); color: #2a0e0e; box-shadow: 0 10px 22px rgba(226, 128, 128, 0.22); }
+button.danger:hover { background: #ec9b9b; }
+
+#loginButton { width: 100%; margin-top: 6px; }
+
+.error {
+  color: var(--red);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+/* ── 대시보드 ── */
+#topHeader {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 32px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(5, 7, 10, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+#topHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 20px;
+  padding: 28px 32px 56px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.card {
+  padding: 24px 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-card);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cardIcon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 209, 102, 0.1);
+  font-size: 16px;
+}
+
+.cardHead h2 { color: var(--text); }
+.cardSub { margin: 3px 0 0; font-size: 12px; color: var(--text-faint); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.badge .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge.ok { background: rgba(126, 224, 161, 0.16); color: var(--green); }
+.badge.paused { background: rgba(226, 128, 128, 0.18); color: var(--red); }
+.badge.paused .dot { animation: pulseDot 1.4s ease-in-out infinite; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
+
+#pauseStatusRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+.buttonRow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.buttonRow input {
+  flex: 1;
+  min-width: 140px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.3);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.buttonRow select {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* 차단 기간 입력(숫자+단위)은 아이디 입력만큼 넓을 필요가 없다. */
+#banDurationInput { flex: 0 1 90px; min-width: 70px; }
+#banUnitSelect { flex: 0 1 90px; min-width: 70px; }
+
+.status {
+  min-height: 18px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  transition: color 0.15s ease;
+}
+.status.ok { color: var(--green); }
+.status.error { color: var(--red); }
+
+#statTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.statTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.statValue { font-size: 23px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.statLabel { font-size: 10.5px; color: var(--text-faint); text-align: center; letter-spacing: 0.01em; }
+
+#onlineUsersTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+#onlineUsersTable th {
+  text-align: left;
+  padding: 8px 10px;
+  color: var(--text-faint);
+  font-weight: 600;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border);
+}
+
+#onlineUsersTable td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(46, 52, 61, 0.4);
+}
+
+#onlineUsersTable tbody tr {
+  transition: background 0.12s ease;
+}
+#onlineUsersTable tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+
+#onlineUsersTable button {
+  padding: 5px 12px;
+  font-size: 11.5px;
+}
+
+.pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.pill-menu { background: rgba(167, 176, 189, 0.14); color: var(--text-dim); }
+.pill-queue { background: rgba(255, 209, 102, 0.14); color: var(--accent); }
+.pill-match { background: rgba(126, 224, 255, 0.14); color: var(--cyan); }
+
+.empty { color: var(--text-faint); font-size: 13px; }
+
+/* 시간당 평균 동접자(사용자 요청 — "꺽은선그래프로") — SVG 꺾은선 그래프. 막대 대신
+   선으로 바꿔 시간에 따른 추세를 한눈에 보게 한다. */
+#hourlyStats {
+  position: relative;
+}
+
+#hourlyChartSvg {
+  display: block;
+  overflow: visible;
+}
+
+.hourlyGridLine {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1;
+}
+
+.hourlyAxisLabel {
+  fill: var(--text-faint);
+  font-size: 10px;
+  font-family: var(--font);
+}
+
+/* 선 아래 옅은 음영(마크 스펙 — 영역 채우기는 10% 안팎의 washed 톤) */
+.hourlyAreaFill {
+  fill: var(--accent);
+  opacity: 0.12;
+}
+
+/* 선 자체는 2px, 끝이 둥글게(마크 스펙) */
+.hourlyLinePath {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 마지막 점 표시 — 링(서피스색)으로 선과 분리해 또렷하게 보인다 */
+.hourlyEndRing { fill: #11141a; }
+.hourlyEndDot { fill: var(--accent); }
+
+.hourlyEndLabel {
+  fill: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.hourlyCrosshairLine {
+  stroke: var(--border-hover);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.hourlyCrosshairDot {
+  fill: var(--accent);
+  stroke: #11141a;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.hourlyHit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.hourlyTooltip {
+  position: absolute;
+  pointer-events: none;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: rgba(10, 12, 16, 0.95);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  z-index: 2;
+}
+
+.hourlyTooltip strong {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hourlyTooltipMeta {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.currentAnnouncement {
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 209, 102, 0.08);
+  border: 1px solid rgba(255, 209, 102, 0.25);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+#announcementHistory {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+#announcementHistory::-webkit-scrollbar { width: 6px; }
+#announcementHistory::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 999px; }
+#announcementHistory::-webkit-scrollbar-track { background: transparent; }
+
+#announcementHistory li {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(46, 52, 61, 0.4);
+}
+#announcementHistory li:last-child { border-bottom: 0; }
+
+.meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+#banList {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+#banList::-webkit-scrollbar { width: 6px; }
+#banList::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 999px; }
+#banList::-webkit-scrollbar-track { background: transparent; }
+
+#banList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(46, 52, 61, 0.4);
+}
+#banList li:last-child { border-bottom: 0; }
+
+#banList .banInfo { flex: 1; min-width: 0; }
+
+#banList button {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  font-size: 11.5px;
+}
+
+.hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+
+.hint strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 랭크 포인트 조정 카드의 등급 바로가기 버튼(사용자 요청 — "원하는 티어나 랭크를
+   오르락 내리락") — admin.js가 /src/ranks.js의 RANK_COLORS로 버튼마다 그 랭크의
+   색을 입혀 준다. */
+.rankJumpButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.rankJumpButtons button {
+  padding: 7px 14px;
+  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-dim);
+  box-shadow: none;
+  border: 1px solid transparent;
+}
+
+.rankJumpButtons button:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+/* 버전 공개 예약 카드의 "최근 커밋된 버전" 목록(사용자 요청 — "커밋하면 버전이 아래에
+   떠서 고를 수 있게") — 고른 항목만 accent 색 테두리로 표시한다. */
+.releaseVersionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 16px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.releaseVersionList::-webkit-scrollbar { width: 6px; }
+.releaseVersionList::-webkit-scrollbar-thumb { background: var(--border-hover); border-radius: 999px; }
+.releaseVersionList::-webkit-scrollbar-track { background: transparent; }
+
+.releaseVersionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12.5px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.releaseVersionRow:hover { background: rgba(255, 255, 255, 0.07); }
+
+.releaseVersionRow.selected {
+  border-color: var(--accent);
+  background: rgba(255, 209, 102, 0.08);
+  color: var(--text);
+}
+
+.releaseVersionRow .version {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.releaseVersionRow .date {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+/* 일반 계정 로그인 안내(사용자 요청) — 그리드 전체 폭을 차지하는 배너로 맨 위에 둔다. */
+.viewerNotice {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 13px 18px;
+  border-radius: var(--radius-sm);
+  background: rgba(126, 224, 255, 0.08);
+  border: 1px solid rgba(126, 224, 255, 0.25);
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[hidden] { display: none !important; }
