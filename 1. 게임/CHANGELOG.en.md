@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.64.0] — 2026-10-04
+
+### Added
+
+- **Added Hindi (India's standard language) as a language option** (user request —
+  "add India's standard language too"): a "हिन्दी" button now appears in the settings
+  screen's language toggle, and — just like the other languages — the entire UI (including
+  weapon/skin names) is translated into Hindi (`T.hi` in `1. 게임/src/language.js`). For the
+  same reason as Russian and Japanese, patch notes have no dedicated translation and fall
+  back to the English changelog (`CHANGELOG.en.md`).
+
+## [0.63.0] — 2026-10-04
+
+### Added
+
+- **Added Japanese as a language option** (user request): a "日本語" button now appears in
+  the settings screen's language toggle, and — just like the other languages — the entire
+  UI (including weapon/skin names) is translated into Japanese (`T.ja` in
+  `1. 게임/src/language.js`). For the same reason as Russian, patch notes have no dedicated
+  translation and fall back to the English changelog (`CHANGELOG.en.md`).
+
 ## [0.62.0] — 2026-10-04
 
 ### Added

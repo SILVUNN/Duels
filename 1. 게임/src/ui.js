@@ -559,8 +559,8 @@ async function loadPatchNotes() {
   const lang = getLanguage();
   patchNotesBodyEl.textContent = t("loading");
   try {
-    // 러시아어는 전용 CHANGELOG.ru.md가 없어(전체 역사를 새로 번역해야 해서 범위 밖) 영문판으로
-    // 대체한다 — 한국어만 한글 원본을 쓴다.
+    // 러시아어/일본어/힌디어는 전용 CHANGELOG 번역본이 없어(전체 역사를 새로 번역해야 해서
+    // 범위 밖) 영문판으로 대체한다 — 한국어만 한글 원본을 쓴다.
     const file = lang === "ko" ? "./CHANGELOG.md" : "./CHANGELOG.en.md";
     const res = await fetch(file, { cache: "no-store" });
     if (!res.ok) throw new Error(`status ${res.status}`);
