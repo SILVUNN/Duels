@@ -92,15 +92,16 @@ export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
   return won ? winDelta : loseDelta;
 }
 
-// 프로필 UI의 랭크 진행 바용 — 현재 단계 안에서 얼마나 채웠는지. 프로(마지막 단계)는
-// 다음 단계가 없으므로 next를 null로 돌려주고, 바는 항상 꽉 찬 상태로 그린다.
+// 프로필 UI의 랭크 진행 바용. current/needed는 화면에 "700 / 800 RP"처럼 절대 점수로
+// 보여주는 값이라(사용자 요청) current는 현재 RP 그대로, needed는 다음 단계 시작 점수
+// 그대로 돌려준다 — 바 채움 비율(percent)만 현재 단계 안에서의 상대적 진행도로 따로
+// 계산한다. 프로(마지막 단계)는 다음 단계가 없으므로 needed를 null로 돌려주고, 바는
+// 항상 꽉 찬 상태로 그린다.
 export function getRankProgress(rp) {
   const info = getRankInfo(rp);
   const tier = RANK_TIERS[info.tierIndex];
   const nextTier = RANK_TIERS[info.tierIndex + 1];
-  const current = rp - tier.min;
-  if (!nextTier) return { ...info, current, needed: null, percent: 100 };
-  const needed = nextTier.min - tier.min;
-  const percent = Math.max(0, Math.min(100, (current / needed) * 100));
-  return { ...info, current, needed, percent };
+  if (!nextTier) return { ...info, current: rp, needed: null, percent: 100 };
+  const percent = Math.max(0, Math.min(100, ((rp - tier.min) / (nextTier.min - tier.min)) * 100));
+  return { ...info, current: rp, needed: nextTier.min, percent };
 }

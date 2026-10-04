@@ -1029,7 +1029,7 @@ export function syncProfileUI(profile) {
   rankPointsTextEl.textContent =
     rankProgress.needed === null
       ? t("rankMaxTier", rankProgress.rp)
-      : `${rankProgress.current} / ${rankProgress.needed}`;
+      : `${rankProgress.current} / ${rankProgress.needed} RP`;
   // 랭크 라벨·점수 바 색도 지금 랭크에 맞춰 바꾼다(사용자 요청 — "각 랭크마다 구체적이고
   // 더 세련되게") — 3D 배지(rankBadge.js)와 같은 RANK_COLORS를 쓰므로 둘이 항상 같은
   // 색으로 보인다. CSS 변수로 넘기고 실제 칠은 style.css가 한다.

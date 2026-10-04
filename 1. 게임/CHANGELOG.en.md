@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.61.2] — 2026-10-04
+
+### Fixed
+
+- **Changed the rank panel's score display from a tier-relative value to absolute RP**
+  (user request — "if it's 700 points, show it as 700/800 RP"): for example, in Gold 2
+  (700–799) it now shows "700 / 800 RP" instead of "0 / 100," using the current RP and the
+  next tier's starting RP directly. The fill bar still animates based on relative progress
+  within the current tier, so its behavior is unchanged (`getRankProgress` in
+  `1. 게임/src/ranks.js`).
+
 ## [0.61.1] — 2026-10-04
 
 ### Balance
