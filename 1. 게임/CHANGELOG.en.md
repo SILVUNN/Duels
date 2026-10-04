@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.62.0] — 2026-10-04
+
+### Added
+
+- **Added Russian as a language option** (user request): a "Русский" button now appears in
+  the settings screen's language toggle, and — just like Korean/English — the entire UI
+  (buttons, HUD, shops, rank panel, payments, polls, leaderboard, including weapon/skin
+  names) is translated into Russian (`T.ru` in `1. 게임/src/language.js`). Patch notes are
+  the one exception: instead of translating the whole history, Russian shows the English
+  changelog (`CHANGELOG.en.md`) — only Korean uses the Korean original (`CHANGELOG.md`).
+
 ## [0.61.2] — 2026-10-04
 
 ### Fixed

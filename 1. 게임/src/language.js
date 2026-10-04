@@ -1,4 +1,4 @@
-// 언어 설정(한국어/English) — 브라우저 localStorage에 저장한다(사용자 요청, 설정 화면.
+// 언어 설정(한국어/English/Русский) — 브라우저 localStorage에 저장한다(사용자 요청, 설정 화면.
 // keybinds.js와 같은 이유로 계정 진행 상황과는 분리해 이 컴퓨터/브라우저에만 남긴다).
 //
 // 범위(사용자 확정): 화면에 보이는 글씨를 전부 번역한다 — 무기/스킨 이름도 포함이다.
@@ -534,12 +534,249 @@ const T = {
     },
     skinNames: { ak47: "AK47", karambit: "KARAMBIT" },
   },
+
+  ru: {
+    logoutButton: "ВЫХОД",
+    chargeButton: "ПОПОЛНИТЬ",
+    shopButton: "МАГАЗИН ОРУЖИЯ",
+    skinShopButton: "МАГАЗИН СКИНОВ",
+    patchNotesButton: "ПАТЧНОУТ",
+    settingsButton: "НАСТРОЙКИ",
+    rankButton: "РЕЙТИНГ",
+    rouletteButton: "Рулетка",
+
+    close: "Закрыть",
+    loading: "Загрузка…",
+    daysPrefix: (days, rest) => `${days} дн. ${rest}`,
+    musicToggleTitle: "Включить/выключить музыку",
+    documentTitle: (versionLabel) => `DUELS — Прототип ${versionLabel}`,
+
+    openingSoundButton: "🔊 Включить звук",
+
+    authIntro:
+      'Чтобы играть, нужно войти. Если вы здесь впервые, придумайте имя пользователя и пароль и нажмите «Создать аккаунт» — ваш прогресс будет сохранён в этом аккаунте.',
+    authUsernameLabel: "Имя пользователя",
+    authPasswordLabel: "Пароль",
+    authLoginBtn: "Войти",
+    authSignupBtn: "Создать аккаунт",
+    authHint: "Имя пользователя: буквы/цифры/подчёркивание, 3–20 символов. Пароль: не менее 6 символов.",
+    authFillRequired: "Введите имя пользователя и пароль.",
+    webglUnavailable: "Этот браузер не поддерживает WebGL (3D-графику), поэтому игра не может запуститься.",
+    webglUnavailableCta: "Включите аппаратное ускорение в браузере или откройте игру в свежей версии Chrome/Edge/Firefox.",
+
+    pauseTitle: "Сервер на паузе",
+    pauseDefaultMessage: "Администратор временно приостановил сервер. Попробуйте зайти ещё раз через некоторое время.",
+
+    announcementTitle: "Объявление",
+    announcementCloseButton: "ОК",
+
+    menuSub: "Прототип по дизайн-документу · Тренировка (1 на 1 против бота)",
+    onlineCountLabel: "Сейчас в очереди/в бою:",
+    onlineCountSuffix: "",
+    questsLabel: "Ежедневные задания",
+    questResetLabel: "Сброс ежедневных заданий через",
+    weaponQuestsLabel: "Задания на оружие (2 случайных оружия раз в 2 дня)",
+    weaponQuestResetLabel: "Сброс заданий на оружие через",
+    questLabelPlay3: "Сыграть 3 матча",
+    questLabelWin1: "Победить в 1 матче",
+    questLabelHeadshot5: "5 попаданий в голову",
+    questClaim: "Забрать",
+    questComplete: "Готово",
+    questRewardBanner: "Награда за задание получена!",
+    weaponQuestRewardBanner: "Награда за оружейное задание получена!",
+    weaponQuestLabel: (weaponName, goal) => `${weaponName}: ${goal} убийств`,
+    weaponQuestLabelDone: (weaponName) => `${weaponName} (готово)`,
+    pvpFindButton: "Найти матч",
+    lobbyCta: "Или нажмите, чтобы зайти в лобби",
+    pvpPenaltyText: (countdown) => `Штраф за выход — повторная попытка через ${countdown}`,
+
+    healthBarLabel: "Я",
+    hudFps: "FPS",
+    hudPing: "ПИНГ",
+    weaponSelectHint: "1/2/3 — переключение слотов · повторное нажатие той же клавиши меняет оружие в слоте",
+    slotLabel: (n) => `Слот ${n}`,
+    lobbyHintEnter: "Нажмите Enter, чтобы начать матч",
+    lobbyHintWaiting: "Ожидание соперника…",
+    matchStart: "Старт!",
+    reloading: "Перезарядка…",
+    hitMarkerHead: (amount) => `Голова -${amount}`,
+    hitMarkerBackstab: (amount) => `Со спины -${amount}`,
+    hitMarkerBody: (amount) => `-${amount}`,
+
+    mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта" },
+    difficultyLabels: { easy: "Легко", normal: "Нормально", hard: "Сложно" },
+    mapSettingPrefix: "Карта:",
+    difficultySettingPrefix: "Сложность бота:",
+    teamSizeSettingPrefix: "Размер команды в рейтинге:",
+
+    hintLine1: (k) =>
+      `<span class="key">${k.moveForward}</span><span class="key">${k.moveLeft}</span><span class="key">${k.moveBack}</span><span class="key">${k.moveRight}</span> Движение · <span class="key">${k.jump}</span> Прыжок · <span class="key">${k.slide}</span> Подкат (отменяется прыжком) · Мышь — обзор`,
+    hintLine2: (k) =>
+      `<b>Удерживайте <span class="key">${k.fire}</span> для стрельбы</b> · <b><span class="key">${k.aim}</span> — прицеливание (оптика)</b> · <span class="key">${k.reload}</span> Перезарядка · <span class="key">${k.special}</span> Доп. действие`,
+    hintLine3: (k) =>
+      `<span class="key">${k.placeC4}</span> Установка C4 · 1/2/3 — переключение слотов · повторное нажатие той же клавиши до начала раунда меняет оружие в слоте`,
+    hintLine4: 'Нажмите, чтобы сначала зайти в лобби · <b>Enter — начать тренировочный матч против бота</b>',
+    hintLine5: "Каждый раунд начинается после 10 секунд выбора оружия · Esc — разблокировать курсор",
+    hintLine6: "Покупайте оружие за кристаллы в магазине оружия · выполняйте ежедневные задания, чтобы получать кристаллы",
+    hintLine7: 'Управление можно изменить в разделе <b>Настройки</b>',
+
+    matchmakingSearching: "Поиск соперника",
+    matchmakingClickToWait: "Нажмите, чтобы продолжить ожидание.",
+    matchmakingFound: "Соперник найден!",
+    matchmakingFoundSub: (name) => `Вы сыграете против ${name} — нажмите в любом месте, чтобы войти.`,
+    matchEnterButton: "Нажмите, чтобы войти",
+    matchmakingUnavailable: "Не удалось подключиться к серверу подбора игр",
+    matchServerUnreachable: "Не удалось подключиться к игровому серверу.",
+    opponentBanner: (name) => `Соперник: ${name}`,
+    opponentLeft: "Соперник покинул матч",
+
+    shopTitle: "Магазин оружия",
+    shopOwned: "Куплено",
+    shopNotEnoughGems: "Недостаточно кристаллов",
+    shopPurchaseComplete: (name) => `${name} куплено`,
+
+    skinShopTitle: "Магазин скинов",
+    skinEquipped: "Надето",
+    skinEquip: "Надеть",
+    skinEquippedStatus: (name) => `${name} надет`,
+    skinUnequippedStatus: (name) => `${name} снят`,
+    skinPurchaseComplete: (name) => `${name} куплен`,
+
+    patchNotesTitle: "Патчноут",
+    patchNotesLoadFailed: "Не удалось загрузить патчноут.",
+
+    settingsTitle: "Настройки",
+    settingsDesc: "Нажмите кнопку нужного действия, затем нажмите клавишу или кнопку мыши, которую хотите назначить. Esc — отмена.",
+    keybindResetButton: "Сбросить по умолчанию",
+    keybindResetDone: "Сброшено по умолчанию.",
+    keybindListening: "Ожидание ввода…",
+    keybindUnknownAction: "Неизвестное действие.",
+    keybindReserved: "Эта клавиша зарезервирована другой функцией.",
+    keybindMouseNotAllowed: "Это действие нельзя назначить на кнопку мыши.",
+    keybindConflict: (label) => `Эта клавиша уже используется для «${label}».`,
+    keybindUnset: "Не задано",
+    keybindMouseLeft: "ЛКМ",
+    keybindMouseMiddle: "СКМ",
+    keybindMouseRight: "ПКМ",
+    keybindMouseN: (n) => `Мышь${n}`,
+    keybindShift: "Shift",
+    keybindCtrl: "Ctrl",
+    keybindAlt: "Alt",
+    keybindActions: {
+      moveForward: { label: "Движение вперёд", desc: "Двигает персонажа вперёд." },
+      moveLeft: { label: "Движение влево", desc: "Двигает персонажа влево." },
+      moveBack: { label: "Движение назад", desc: "Двигает персонажа назад." },
+      moveRight: { label: "Движение вправо", desc: "Двигает персонажа вправо." },
+      jump: { label: "Прыжок", desc: "Прыжок на месте." },
+      slide: { label: "Подкат", desc: "Подкат на низкой стойке во время движения. Отменяется прыжком." },
+      fire: { label: "Стрельба", desc: "Оружие стреляет, пока зажата кнопка." },
+      aim: { label: "Прицеливание (оптика)", desc: "Прицеливание, пока зажата кнопка. Сужает обзор только у оружия с оптикой." },
+      reload: { label: "Перезарядка", desc: "Перезаряжает текущее оружие." },
+      special: { label: "Доп. действие", desc: "Использует особое действие оружия (рывок косы, точное лечение аптечкой и т.д.)." },
+      placeC4: { label: "Установка C4", desc: "Устанавливает заряд C4." },
+    },
+
+    rankTitle: "Рейтинг",
+    rankMaxTier: (rp) => `${rp} RP (высший ранг)`,
+    rankNames: {
+      브론즈: "Бронза", 실버: "Серебро", 골드: "Золото", 루비: "Рубин", 에메랄드: "Изумруд",
+      다이아: "Алмаз", 신화: "Миф", 마스터: "Мастер", 듀얼: "Дуэль", 프로: "Про",
+    },
+
+    chargeTitle: "Пополнение кристаллов",
+    chargeUnavailable: "Платежи пока не настроены. Попробуйте позже.",
+    creatingOrder: "Создание заказа…",
+    chargePackageBtn: (gems, amountKrw) => `${gems} · ${amountKrw} ₩`,
+    gemsOrderName: (gems) => `${gems} кристаллов`,
+    payButton: "Оплатить",
+
+    chargeCoinsLabel: "Монеты",
+    chargeCoinPackageBtn: (coins, amountKrw) => `${coins} · ${amountKrw} ₩`,
+    coinsOrderName: (coins) => `${coins} монет`,
+
+    rouletteTitle: "Рулетка",
+    rouletteDesc: "Выполните все ежедневные задания, чтобы получить монету, и потратьте её на рулетку, чтобы выиграть кристаллы.",
+    rouletteSpinButton: "Крутить за 1 монету",
+    rouletteNotEnoughCoins: "Недостаточно монет",
+    rouletteResult: (gems) => `Вы получили ${gems} кристаллов!`,
+
+    earlyAccessTitle: "Ранний доступ",
+    earlyAccessDefaultTitle: (name) => `Ранний доступ: ${name}`,
+    earlyAccessStatus: (name, amount) => `${name} · ${amount} ₩`,
+    earlyAccessOrderName: (name) => `Ранний доступ: ${name}`,
+
+    cashPriceWon: (amount) => `${amount} ₩`,
+    cashPurchaseTitle: (name) => `Купить ${name}`,
+    cashPurchaseOrderName: (name) => `Купить ${name}`,
+
+    roundWin: "Раунд выигран",
+    roundLose: "Раунд проигран",
+    roundDraw: "Ничья",
+    matchWin: "Матч выигран!",
+    matchLose: "Матч проигран",
+    restartButton: "Играть снова",
+    restartHint: "Enter также перезапускает матч",
+    endProgressLevelUp: (exp, level, gems) => `+${exp} опыта · Новый уровень! Lv.${level} (+${gems}💎)`,
+    endProgressExp: (exp) => `+${exp} опыта`,
+    endProgressRank: (sign, delta, label) => ` · ${sign}${delta} RP (${label})`,
+
+    serverUnreachable: "Не удалось подключиться к серверу. Убедитесь, что сервер запущен.",
+    requestFailed: (status) => `Запрос не выполнен (${status})`,
+    paymentModuleUnavailable: "Не удалось загрузить платёжный модуль. Проверьте подключение к интернету.",
+
+    chargeResultChecking: "Проверка платежа…",
+    chargeResultWait: "Пожалуйста, подождите.",
+    chargeResultBackLink: "Вернуться в игру",
+    chargeResultCancelled: "Платёж отменён",
+    chargeResultCancelledSub: "Вы закрыли или отменили оплату.",
+    chargeResultFailed: "Не удалось подтвердить платёж",
+    chargeResultMissingInfo: "Не удалось найти сессию входа или данные платежа.",
+    chargeResultDone: "Пополнение завершено!",
+    chargeResultGems: (gems) => `Текущие кристаллы: 💎 ${gems}`,
+    chargeResultCoins: (coins) => `Текущие монеты: 🪙 ${coins}`,
+    chargeResultEarlyAccessDone: "Покупка раннего доступа завершена!",
+    chargeResultEarlyAccessSub: (name) => `Вы можете использовать ${name} прямо сейчас, до официального релиза.`,
+    chargeResultApprovalFailed: "Не удалось подтвердить платёж",
+
+    pollButton: "ГОЛОСОВАНИЕ",
+    pollTitle: "Голосование",
+    pollQuestionPlaceholder: "Введите вопрос",
+    pollOptionPlaceholder: "Вариант",
+    pollCreateSubmit: "Создать голосование",
+    pollCreateComplete: "Голосование создано.",
+    pollNeedTwoOptions: "Введите не менее 2 вариантов.",
+    pollClosePoll: "Завершить",
+    pollCloseComplete: "Голосование завершено.",
+    pollClosedBadge: "Завершено",
+    pollTotalVotes: (n) => `Всего голосов: ${n}`,
+    pollEmpty: "Пока нет голосований.",
+    pollVoteComplete: "Голос засчитан.",
+
+    leaderboardButton: "ТАБЛИЦА ЛИДЕРОВ",
+    leaderboardTitle: "Таблица лидеров",
+    leaderboardTabLevel: "Уровень",
+    leaderboardTabRank: "Рейтинг",
+    leaderboardEmpty: "Пока нет рейтинга.",
+    leaderboardMyRank: (rank, total) => `Ваше место: ${rank} / ${total}`,
+    leaderboardMyRankUnranked: "Вы пока вне рейтинга.",
+    leaderboardLevelCol: (level) => `Ур.${level}`,
+
+    weaponNames: {
+      assaultRifle: "Штурмовая винтовка", burstRifle: "Винтовка очередями", sniper: "Снайперка", rpg: "РПГ",
+      paintballGun: "Пейнтбольное ружьё", flamethrower: "Огнемёт", minigun: "Миниган",
+      handgun: "Пистолет", spray: "Спрей", strongGun: "Мощная пушка",
+      doubleHandgun: "Два пистолета", fist: "Кулаки", scythe: "Коса", knife: "Нож",
+      medkit: "Аптечка", grenade: "Граната", warhorn: "Боевой рог", c4: "C4", spring: "Пружина",
+      shotgun: "Дробовик",
+    },
+    skinNames: { ak47: "АК-47", karambit: "Карамбит" },
+  },
 };
 
 function loadLanguage() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "en" || saved === "ko") return saved;
+    if (saved === "en" || saved === "ko" || saved === "ru") return saved;
   } catch {
     /* 프라이빗 모드 등 */
   }
@@ -587,10 +824,12 @@ export function applyLanguage() {
   for (const el of document.querySelectorAll("[data-i18n-skin]")) {
     el.textContent = translateSkinName(el.getAttribute("data-i18n-skin"));
   }
-  // 대문자 영단어 자간(사용자가 처음 요청했던 7개 버튼 스타일)은 영어일 때만 붙는다.
-  const isEnglish = language === "en";
+  // 대문자 단어 자간(사용자가 처음 요청했던 7개 버튼 스타일)은 영어·러시아어처럼 그
+  // 언어의 버튼 라벨을 대문자로 적은 경우에만 붙인다(한국어·룰렛 버튼은 대문자가 아니라
+  // 글자가 촘촘해 보이지 않아 자간이 필요 없다).
+  const isWideLabel = language === "en" || language === "ru";
   for (const id of ["logoutButton", "chargeButton", "shopButton", "skinShopButton", "patchNotesButton", "settingsButton", "rankButton", "pollButton", "leaderboardButton"]) {
-    document.getElementById(id)?.classList.toggle("enLabel", isEnglish);
+    document.getElementById(id)?.classList.toggle("enLabel", isWideLabel);
   }
 }
 
@@ -598,7 +837,7 @@ export function applyLanguage() {
 // (퀘스트 진행도, 랭크 표시, 맵/난이도 라벨, 조작 안내 문구)은 이 이벤트를 듣는 쪽
 // (main.js/ui.js)이 각자 맡은 함수를 다시 불러 갱신한다.
 export function setLanguage(lang) {
-  if (lang !== "ko" && lang !== "en") return;
+  if (lang !== "ko" && lang !== "en" && lang !== "ru") return;
   language = lang;
   try {
     localStorage.setItem(STORAGE_KEY, lang);
