@@ -8,7 +8,7 @@
 말하고, 금액(개수 × GEM_PRICE_KRW 또는 COIN_PRICE_KRW)은 항상 서버가 계산해 주문(orders)에
 먼저 저장해 둔다. 결제 위젯이 보내는 successUrl의 amount는 그 저장값과 반드시 대조한 뒤에만
 토스 승인 API를 부른다 — 토스 공식 문서가 명시적으로 요구하는 절차다. 코인(사용자 확정 —
-1코인 = 500원)은 보석과 똑같은 흐름을 그대로 타되 kind='coins' 주문으로 구분한다
+1코인 = 1000원)은 보석과 똑같은 흐름을 그대로 타되 kind='coins' 주문으로 구분한다
 (create_coin_order/confirm_order 참고).
 """
 
@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from weapon_prices import WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
-COIN_PRICE_KRW = 500  # 1코인 = 500원 (사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛")
+COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — 가격 2배 인상, 0. 설계/7. 경제 시스템.md "코인과 룰렛")
 
 # 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기) 가격 배율(사용자 확정): 그
 # 무기의 보석 가격 × 50원. 예) 300보석 무기 → 15,000원. 보석을 사서 쓰는 정가(보석 ×

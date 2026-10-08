@@ -1455,7 +1455,7 @@ export function onChargePackageSelect(callback) {
   }
 }
 
-// 코인 패키지(사용자 확정 — 1코인 = 500원). 같은 충전 화면 안, 보석 패키지 바로 아래
+// 코인 패키지(사용자 확정 — 1코인 = 1000원). 같은 충전 화면 안, 보석 패키지 바로 아래
 // 두 번째 묶음이라 화면 요소(위젯 자리·결제 버튼·닫기)는 그대로 공유하고 패키지 목록과
 // 가격 표시만 따로 둔다 — main.js가 kind로 어느 주문인지 구분해 서버에 보낸다.
 export function setChargeCoinPackagePrices(coinPriceKrw) {

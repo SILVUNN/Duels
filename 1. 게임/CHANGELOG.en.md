@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.68.1] — 2026-10-06
+
+### Balance
+
+- **Doubled the coin price**: 1 coin = 500 KRW → **1000 KRW**. How coins are earned
+  (Roulette, clearing all daily quests) is unchanged.
+
 ## [0.68.0] — 2026-10-05
 
 ### Added

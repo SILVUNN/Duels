@@ -69,7 +69,7 @@ export const createChargeOrder = (token, gems) =>
 export const createEarlyAccessOrder = (token, weaponId) =>
   request("/api/charge/early-access/create-order", { method: "POST", token, body: { weaponId } });
 
-// 코인 현질(사용자 확정 — 1코인 = 500원). 보석 현질과 같은 원칙으로 클라이언트는 "몇
+// 코인 현질(사용자 확정 — 1코인 = 1000원). 보석 현질과 같은 원칙으로 클라이언트는 "몇
 // 개" 살지만 말하고 금액은 서버(3. 서버/payments.py)가 계산한다.
 export const createCoinChargeOrder = (token, coins) =>
   request("/api/charge/coin/create-order", { method: "POST", token, body: { coins } });

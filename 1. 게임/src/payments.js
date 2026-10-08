@@ -51,7 +51,7 @@ export async function createEarlyAccessPaymentOrder(token, weaponId) {
   return createEarlyAccessOrder(token, weaponId);
 }
 
-// 코인 현질(사용자 확정 — 1코인 = 500원). 가격은 보석과 마찬가지로 서버가 정한다
+// 코인 현질(사용자 확정 — 1코인 = 1000원). 가격은 보석과 마찬가지로 서버가 정한다
 // (3. 서버/payments.py의 create_coin_order).
 export async function createCoinOrder(token, coins) {
   return createCoinChargeOrder(token, coins);

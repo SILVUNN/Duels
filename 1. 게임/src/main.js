@@ -640,7 +640,7 @@ onChargePackageSelect(async (gems) => {
   }
 });
 
-// 코인 패키지(사용자 확정 — 1코인 = 500원) — 보석 패키지와 같은 위젯 자리·결제 버튼을
+// 코인 패키지(사용자 확정 — 1코인 = 1000원) — 보석 패키지와 같은 위젯 자리·결제 버튼을
 // 쓰되, 주문 생성만 다른 API(createCoinOrder)를 부르고 currentChargeOrder.kind로 어느
 // 쪽 주문인지 기억해 뒀다가 결제 클릭·리다이렉트(extraParams)에서 구분한다.
 onChargeCoinPackageSelect(async (coins) => {
