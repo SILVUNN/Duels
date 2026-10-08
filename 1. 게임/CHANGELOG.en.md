@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.68.0] — 2026-10-05
+
+### Added
+
+- **The admin page can now take gems back, not just give them**: a "Take" button next to
+  "Give Gems" subtracts the same amount from a username (never goes below 0).
+
 ## [0.67.0] — 2026-10-05
 
 ### Added

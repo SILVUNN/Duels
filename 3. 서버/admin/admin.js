@@ -663,28 +663,49 @@ el("rankAdjustButton").addEventListener("click", () => {
 buildRankJumpButtons();
 
 // ── 보석/코인/레벨 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고",
-// "코인이랑 레벨도 보석처럼 지급할 수 있게 해줘") ──────────────────────────────────
-// 설정이 아니라 지급(누적)이다 — 서버(_handle_admin_grant)가 현재 보유량에 더한다.
-// 세 카드가 전부 같은 모양(아이디 입력 + 수량 입력 + 버튼 + 상태줄)이라 공통 함수로
-// 묶었다 — prefix로 DOM id를, field로 결과에서 읽을 응답 키를 받는다.
-function wireGrantCard(prefix, endpoint, field, unitLabel) {
+// "코인이랑 레벨도 보석처럼 지급할 수 있게 해줘") + 보석 제거(사용자 요청 — "보석을
+// 잘못 줬을 때 다시 뺄 수도 있게 해줘") ────────────────────────────────────────────
+// 설정이 아니라 증감(누적)이다 — 서버(_handle_admin_adjust)가 현재 보유량에 더하거나
+// 뺀다. 카드마다 같은 모양(아이디 입력 + 수량 입력 + 버튼 + 상태줄)이라 공통 함수로
+// 묶었다 — prefix로 DOM id를, field로 결과에서 읽을 응답 키를 받는다. 보석만 "제거"
+// 버튼이 하나 더 있어(takeEndpoint) 같은 아이디/수량 입력을 공유한다.
+function wireGrantCard(prefix, endpoint, field, unitLabel, takeEndpoint) {
   function setStatus(text, kind) {
     const p = el(`${prefix}Status`);
     p.textContent = text;
     p.className = `status ${kind ?? ""}`;
   }
 
-  el(`${prefix}Button`).addEventListener("click", async () => {
+  function readTarget() {
     const username = targetUsername(el(`${prefix}UsernameInput`), setStatus);
-    if (!username) return;
+    if (!username) return null;
     const amount = Number(el(`${prefix}AmountInput`).value);
     if (!Number.isInteger(amount) || amount <= 0) {
       setStatus("1 이상의 정수를 입력해 주세요.", "error");
-      return;
+      return null;
     }
+    return { username, amount };
+  }
+
+  el(`${prefix}Button`).addEventListener("click", async () => {
+    const target = readTarget();
+    if (!target) return;
     try {
-      const result = await request(endpoint, { method: "POST", body: { username, amount } });
-      setStatus(`${username} 계정에 ${unitLabel} ${amount}개를 지급했습니다 (현재 ${result[field]}개).`, "ok");
+      const result = await request(endpoint, { method: "POST", body: target });
+      setStatus(`${target.username} 계정에 ${unitLabel} ${target.amount}개를 지급했습니다 (현재 ${result[field]}개).`, "ok");
+      el(`${prefix}AmountInput`).value = "";
+    } catch (err) {
+      setStatus(err.message, "error");
+    }
+  });
+
+  if (!takeEndpoint) return;
+  el(`${prefix}TakeButton`).addEventListener("click", async () => {
+    const target = readTarget();
+    if (!target) return;
+    try {
+      const result = await request(takeEndpoint, { method: "POST", body: target });
+      setStatus(`${target.username} 계정에서 ${unitLabel} ${target.amount}개를 제거했습니다 (현재 ${result[field]}개).`, "ok");
       el(`${prefix}AmountInput`).value = "";
     } catch (err) {
       setStatus(err.message, "error");
@@ -692,7 +713,7 @@ function wireGrantCard(prefix, endpoint, field, unitLabel) {
   });
 }
 
-wireGrantCard("giveGems", "/api/admin/give-gems", "gems", "보석");
+wireGrantCard("giveGems", "/api/admin/give-gems", "gems", "보석", "/api/admin/take-gems");
 wireGrantCard("giveCoins", "/api/admin/give-coins", "coins", "코인");
 wireGrantCard("giveLevels", "/api/admin/give-levels", "level", "레벨");
 

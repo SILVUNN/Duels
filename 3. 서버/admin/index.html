@@ -209,8 +209,9 @@
         <p id="rankAdjustStatus" class="status"></p>
       </section>
 
-      <!-- 특정 계정에 보석 지급(사용자 요청 — "원하는 계정에 보석 줄 수 있고") — 설정이
-           아니라 지급(누적)이다, 현재 보유량에 더해진다. -->
+      <!-- 특정 계정에 보석 지급/제거(사용자 요청 — "원하는 계정에 보석 줄 수 있고",
+           "보석을 잘못 줬을 때 다시 뺄 수도 있게 해줘") — 설정이 아니라 증감(누적)이다,
+           현재 보유량에 더하거나 뺀다. -->
       <section class="card adminOnly" id="giveGemsCard">
         <div class="cardHead">
           <span class="cardIcon">💎</span>
@@ -223,6 +224,7 @@
           <input type="text" id="giveGemsUsernameInput" placeholder="아이디">
           <input type="number" id="giveGemsAmountInput" min="1" step="1" placeholder="보석 수">
           <button type="button" id="giveGemsButton">지급</button>
+          <button type="button" id="giveGemsTakeButton">제거</button>
         </div>
         <p id="giveGemsStatus" class="status"></p>
       </section>

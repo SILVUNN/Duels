@@ -726,6 +726,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_rank_lookup()
         elif self.path == "/api/admin/give-gems":
             self.handle_admin_give_gems()
+        elif self.path == "/api/admin/take-gems":
+            self.handle_admin_take_gems()
         elif self.path == "/api/admin/give-coins":
             self.handle_admin_give_coins()
         elif self.path == "/api/admin/give-levels":
@@ -1242,10 +1244,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 관리자 페이지에서 특정 계정에 보석을 지급한다(사용자 요청 — "원하는 계정에 보석
     # 줄 수 있고"). 랭크 조정과 달리 절대값을 "설정"하지 않고 "더해 준다" — 사용자가
     # "줄 수 있게"라고 표현한 그대로, 지급은 누적이지 덮어쓰기가 아니다.
-    # 보석/코인/레벨 지급 세 버튼이 전부 "아이디 + 수량을 받아 그 필드에 더한다"는 같은
-    # 모양이라(사용자 요청 — "코인이랑 레벨도 보석처럼 지급할 수 있게 해줘") 공통 로직을
-    # 여기 하나로 모았다 — field만 다르다.
-    def _handle_admin_grant(self, field):
+    # 보석/코인/레벨 지급과 보석 제거(사용자 요청 — "보석을 잘못 줬을 때 다시 뺄 수도
+    # 있게 해줘")가 전부 "아이디 + 수량을 받아 그 필드를 더하거나 뺀다"는 같은 모양이라
+    # 공통 로직을 여기 하나로 모았다 — field와 sign(+1/-1)만 다르다. 뺄 때 0 밑으로는
+    # 안 내려간다(음수 보유량을 막는다).
+    def _handle_admin_adjust(self, field, sign):
         username = self.require_admin()
         if username is None:
             return
@@ -1267,7 +1270,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
                 return
             profile = json.loads(row["data"])
-            profile[field] = profile.get(field, 0) + amount
+            profile[field] = max(0, profile.get(field, 0) + sign * amount)
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), target),
@@ -1278,13 +1281,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.send_json(200, {"username": target, field: profile[field]})
 
     def handle_admin_give_gems(self):
-        self._handle_admin_grant("gems")
+        self._handle_admin_adjust("gems", 1)
+
+    def handle_admin_take_gems(self):
+        self._handle_admin_adjust("gems", -1)
 
     def handle_admin_give_coins(self):
-        self._handle_admin_grant("coins")
+        self._handle_admin_adjust("coins", 1)
 
     def handle_admin_give_levels(self):
-        self._handle_admin_grant("level")
+        self._handle_admin_adjust("level", 1)
 
     # 관리자가 고른 시각에 지금 커밋을 공개한다(사용자 요청 — "관리자 페이지에서
     # 원하는 시간대에 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고").
