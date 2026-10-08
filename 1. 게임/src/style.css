@@ -1366,6 +1366,22 @@ canvas { display: block; }
   box-shadow: none;
 }
 
+#rouletteQuickSpinLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+#rouletteQuickSpinLabel input {
+  cursor: pointer;
+}
+
 #shopScreen {
   position: fixed;
   inset: 0;

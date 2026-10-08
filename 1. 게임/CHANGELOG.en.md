@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.67.0] — 2026-10-05
+
+### Added
+
+- **Added a "Quick spin" checkbox to Roulette**: turning it on makes the wheel animation
+  finish much faster — odds and results are unchanged. The setting is saved on your device
+  and stays on next time.
+
 ## [0.66.0] — 2026-10-05
 
 ### Added

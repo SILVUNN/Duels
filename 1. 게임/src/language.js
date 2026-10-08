@@ -209,6 +209,7 @@ const T = {
     rouletteTitle: "룰렛",
     rouletteDesc: "일일 퀘스트를 모두 받으면 생기는 코인 1개로 룰렛을 돌려 보석을 얻습니다.",
     rouletteSpinButton: "코인 1개로 돌리기",
+    rouletteQuickSpin: "빠른 스핀",
     rouletteNotEnoughCoins: "코인이 부족합니다",
     rouletteResult: (gems) => `보석 ${gems}개 획득!`,
 
@@ -460,6 +461,7 @@ const T = {
     rouletteTitle: "Roulette",
     rouletteDesc: "Clear all daily quests to earn a coin, then spend 1 to spin for gems.",
     rouletteSpinButton: "Spin for 1 coin",
+    rouletteQuickSpin: "Quick spin",
     rouletteNotEnoughCoins: "Not enough coins",
     rouletteResult: (gems) => `You got ${gems} gems!`,
 
@@ -697,6 +699,7 @@ const T = {
     rouletteTitle: "Рулетка",
     rouletteDesc: "Выполните все ежедневные задания, чтобы получить монету, и потратьте её на рулетку, чтобы выиграть кристаллы.",
     rouletteSpinButton: "Крутить за 1 монету",
+    rouletteQuickSpin: "Быстрое вращение",
     rouletteNotEnoughCoins: "Недостаточно монет",
     rouletteResult: (gems) => `Вы получили ${gems} кристаллов!`,
 
@@ -934,6 +937,7 @@ const T = {
     rouletteTitle: "ルーレット",
     rouletteDesc: "デイリークエストを全て受け取るとコインがもらえます。コイン1個でルーレットを回してジェムを獲得しましょう。",
     rouletteSpinButton: "コイン1個で回す",
+    rouletteQuickSpin: "クイックスピン",
     rouletteNotEnoughCoins: "コインが不足しています",
     rouletteResult: (gems) => `ジェム${gems}個を獲得!`,
 
@@ -1172,6 +1176,7 @@ const T = {
     rouletteTitle: "रूलेट",
     rouletteDesc: "सभी दैनिक क्वेस्ट पूरी करने पर मिलने वाले 1 सिक्के से रूलेट घुमाएँ और जेम्स पाएँ।",
     rouletteSpinButton: "1 सिक्के से घुमाएँ",
+    rouletteQuickSpin: "तेज़ स्पिन",
     rouletteNotEnoughCoins: "सिक्के कम हैं",
     rouletteResult: (gems) => `${gems} जेम्स मिले!`,
 

@@ -132,6 +132,7 @@ const rouletteWheelEl = el("rouletteWheel");
 const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
 const rouletteCloseButtonEl = el("rouletteCloseButton");
+const rouletteQuickSpinCheckboxEl = el("rouletteQuickSpinCheckbox");
 const earlyAccessScreenEl = el("earlyAccessScreen");
 const earlyAccessTitleEl = el("earlyAccessTitle");
 const earlyAccessStatusEl = el("earlyAccessStatus");
@@ -472,6 +473,17 @@ export function onRouletteClose(callback) {
   });
 }
 
+// 스핀 애니메이션(3.2초)이 매번 반복되면 지겹다는 사용자 요청으로 생긴 "빠른 스핀"
+// 체크박스(사용자 요청 — "룰렛 돌릴때 빠르게 돌아가는 기능도 넣어줘") — localStorage에
+// 저장해 다음에 켜도 그대로 유지된다. 결과 확률·보상에는 전혀 영향이 없고 애니메이션
+// 시간만 줄인다(spinRouletteWheel 참고).
+const QUICK_SPIN_STORAGE_KEY = "duels.roulette.quickSpin";
+
+rouletteQuickSpinCheckboxEl.checked = localStorage.getItem(QUICK_SPIN_STORAGE_KEY) === "1";
+rouletteQuickSpinCheckboxEl.addEventListener("change", () => {
+  localStorage.setItem(QUICK_SPIN_STORAGE_KEY, rouletteQuickSpinCheckboxEl.checked ? "1" : "0");
+});
+
 export function showRoulette() {
   rouletteScreenEl.hidden = false;
   setRouletteStatus("");
@@ -506,12 +518,18 @@ export function onRouletteSpinClick(callback) {
 // (뒤로 튕기지 않고) 돌아간다. 애니메이션(style.css의 transition, 3.2초)이 끝나면 resolve하는
 // Promise를 돌려주므로, main.js는 이 Promise가 끝난 뒤에만 결과 문구를 보여준다.
 const ROULETTE_SEGMENT_ANGLES = [90, 243, 327.6, 354.6];
+// "빠른 스핀"이 켜져 있으면 style.css의 기본 3.2초 대신 이 시간으로 돌린다 — 인라인
+// transition-duration으로 덮어써서 체크박스 상태에 따라 즉시 바뀐다.
+const QUICK_SPIN_DURATION_MS = 500;
+const NORMAL_SPIN_DURATION_MS = 3200;
 let rouletteRotation = 0;
 
 export function spinRouletteWheel(index) {
   const targetMid = ROULETTE_SEGMENT_ANGLES[index];
   const baseSpins = Math.ceil(rouletteRotation / 360) + 5;
   rouletteRotation = baseSpins * 360 + (360 - targetMid);
+  const durationMs = rouletteQuickSpinCheckboxEl.checked ? QUICK_SPIN_DURATION_MS : NORMAL_SPIN_DURATION_MS;
+  rouletteWheelEl.style.transitionDuration = `${durationMs}ms`;
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
   return new Promise((resolve) => {
     const onEnd = () => {
@@ -519,7 +537,7 @@ export function spinRouletteWheel(index) {
       resolve();
     };
     rouletteWheelEl.addEventListener("transitionend", onEnd);
-    setTimeout(resolve, 3400); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
+    setTimeout(resolve, durationMs + 200); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
   });
 }
 
