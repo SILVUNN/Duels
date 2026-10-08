@@ -14,7 +14,10 @@ import sqlite3
 
 import admin
 
-LIMIT = 50
+LEVEL_LIMIT = 50
+# 랭크 리더보드는 레벨보다 넓게 보여준다(사용자 확정 — "리더보드에는 상위 500등까지
+# 들어갈수 있어") — season.py의 LEADERBOARD_RANK_LIMIT과 같은 값으로 유지한다.
+RANK_LIMIT = 500
 
 _db_path = None
 
@@ -30,10 +33,10 @@ def _get_db():
     return conn
 
 
-def _pack(sorted_entries, username, extra_fields):
+def _pack(sorted_entries, username, extra_fields, limit):
     top = [
         {"rank": i + 1, "username": e["username"], **{k: e[k] for k in extra_fields}}
-        for i, e in enumerate(sorted_entries[:LIMIT])
+        for i, e in enumerate(sorted_entries[:limit])
     ]
     my_rank = next((i + 1 for i, e in enumerate(sorted_entries) if e["username"] == username), None)
     return top, my_rank
@@ -72,8 +75,8 @@ def get_leaderboard(username):
     by_level = sorted(entries, key=lambda e: (-e["level"], -e["exp"], e["username"]))
     by_rank = sorted(entries, key=lambda e: (-e["rankPoints"], e["username"]))
 
-    level_top, my_level_rank = _pack(by_level, username, ["level", "exp"])
-    rank_top, my_rank_rank = _pack(by_rank, username, ["rankPoints"])
+    level_top, my_level_rank = _pack(by_level, username, ["level", "exp"], LEVEL_LIMIT)
+    rank_top, my_rank_rank = _pack(by_rank, username, ["rankPoints"], RANK_LIMIT)
 
     return {
         "byLevel": level_top,

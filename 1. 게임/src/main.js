@@ -19,7 +19,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
   syncPvpPenaltyUI,
-  startQuestResetTimer, startWeaponQuestResetTimer, setOnlineCount,
+  startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
@@ -173,6 +173,7 @@ renderVersion();
 startVersionCheck();
 startQuestResetTimer();
 startWeaponQuestResetTimer(() => profile); // profile은 로그인 전엔 null — 타이머 쪽에서 그때는 건너뛴다
+startSeasonCountdownTimer();
 
 // 시작 메뉴의 "지금 1v1 대기/대전 중" 인원수 — 로그인 여부와 무관하게 5초마다 갱신한다.
 // 실패해도(서버 재시작 등) 조용히 넘어가고 다음 주기에 다시 시도한다.

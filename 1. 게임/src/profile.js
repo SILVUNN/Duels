@@ -101,6 +101,9 @@ export function createProfile(token, username, serverProfile) {
     rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
     pvpLeaveCount: serverProfile.pvpLeaveCount ?? 0,
     pvpPenaltyUntil: serverProfile.pvpPenaltyUntil ?? 0,
+    // 랭크전을 한 번이라도 뛰었는지 — 시즌 보상 순위 계산에서 미참가 계정(0판)을 걸러낼
+    // 때만 쓴다(3. 서버/season.py 참고). 이 필드가 없는 계정은 0으로 시작한다.
+    rankMatchesPlayed: serverProfile.rankMatchesPlayed ?? 0,
     unlockedWeapons: [...serverProfile.unlockedWeapons],
     quests: {
       date: serverProfile.quests.date,
@@ -317,6 +320,7 @@ export function createProfile(token, username, serverProfile) {
     const delta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won);
     const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
     state.rankPoints = Math.max(floor, state.rankPoints + delta);
+    state.rankMatchesPlayed += 1;
     save();
     const info = getRankInfo(state.rankPoints);
     return { delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division };
@@ -428,6 +432,7 @@ export function createProfile(token, username, serverProfile) {
     get gems() { return state.gems; },
     get coins() { return state.coins; },
     get rankPoints() { return state.rankPoints; },
+    get rankMatchesPlayed() { return state.rankMatchesPlayed; },
     get rankLabel() { return getRankInfo(state.rankPoints).label; },
     get rankProgress() { return getRankProgress(state.rankPoints); },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },

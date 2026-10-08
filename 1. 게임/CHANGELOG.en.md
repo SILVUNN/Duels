@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.65.0] — 2026-10-05
+
+### Added
+
+- **Started rank Season 0**: the rank panel now shows a countdown to the season's start/end
+  (KST Oct 5 08:00 ~ Nov 5 12:00). When the season ends, rank-point based gem/coin rewards
+  are paid out automatically once, on the next login or leaderboard check (1st place gets
+  150 gems/10 coins, down to 5 gems just for participating — see "0. 설계/4. 랭크 시스템.md").
+- **The rank leaderboard now shows up to the top 500** — separate from the level leaderboard's
+  top 50.
+
+### Changed
+
+- **"Pro" rank is now capped at the top 100 on the leaderboard and season rewards** — your own
+  badge while playing still shows "Pro" based on the 6000-point threshold.
+
 ## [0.64.0] — 2026-10-04
 
 ### Added

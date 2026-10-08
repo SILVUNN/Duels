@@ -32,12 +32,14 @@ import leaderboard
 import match
 import payments
 import polls
+import season
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 STATIC_ROOT = REPO_ROOT / "1. 게임"
 DB_PATH = SCRIPT_DIR / "duels.db"
 RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
+SEASON_STATE_PATH = SCRIPT_DIR / "season_state.json"
 PAUSE_STATE_PATH = SCRIPT_DIR / "pause_state.json"
 # 관리자 페이지(/admin) 정적 파일 — STATIC_ROOT(1. 게임/) 밖에 둬서 "새 버전 지연 적용"
 # (serve_holdback_file_if_needed)의 영향을 받지 않고 항상 최신 파일을 그대로 서빙한다.
@@ -224,6 +226,7 @@ def default_profile():
         "rankPoints": 0,  # 0. 설계/4. 랭크 시스템.md — 브론즈 1 바닥에서 시작
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "교전 중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
+        "rankMatchesPlayed": 0,  # 랭크전 누적 판수 — 시즌 보상 순위에서 미참가 계정을 거른다
         "unlockedWeapons": [],
         # coinClaimed — 오늘치 "일일 퀘스트 올클리어 코인"을 이미 줬는지(profile.js의
         # claimQuest가 판단·지급하고, 여기는 그 값을 그대로 저장만 한다).
@@ -287,6 +290,7 @@ def normalize_profile(data):
         rank_points = int(data.get("rankPoints", 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
         pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
+        rank_matches_played = int(data.get("rankMatchesPlayed", 0))
         unlocked = data.get("unlockedWeapons", [])
         if not isinstance(unlocked, list) or not all(isinstance(w, str) for w in unlocked):
             raise ValueError("unlockedWeapons")
@@ -329,7 +333,10 @@ def normalize_profile(data):
             raise ValueError("equippedSkins")
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
-    if level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0:
+    if (
+        level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0
+        or pvp_penalty_until < 0 or rank_matches_played < 0
+    ):
         return None, "잘못된 프로필 값입니다."
     return {
         "level": level,
@@ -339,6 +346,7 @@ def normalize_profile(data):
         "rankPoints": rank_points,
         "pvpLeaveCount": pvp_leave_count,
         "pvpPenaltyUntil": pvp_penalty_until,
+        "rankMatchesPlayed": rank_matches_played,
         "unlockedWeapons": unlocked,
         "quests": {"date": date, "progress": progress, "claimed": claimed, "coinClaimed": coin_claimed},
         "weaponQuests": {
@@ -828,6 +836,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             username = self.require_auth()
             if username is None:
                 return
+            season.maybe_distribute_rewards()
             self.send_json(200, leaderboard.get_leaderboard(username))
             return
         if self.path == "/api/charge/config":
@@ -948,6 +957,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if ban:
                 self.send_json(403, {"error": ban_message(ban)})
                 return
+            season.maybe_distribute_rewards()
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = apply_daily_reset(json.loads(row["data"]))
             conn.execute(
@@ -1453,6 +1463,7 @@ def main():
     match.init(DB_PATH)
     polls.init(DB_PATH)
     leaderboard.init(DB_PATH)
+    season.init(DB_PATH, SEASON_STATE_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 

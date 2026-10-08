@@ -4,7 +4,7 @@ import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js"
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
-import { getRankInfo, RANK_COLORS } from "./ranks.js";
+import { getRankInfo, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml } from "./currencyIcons.js";
 
 const el = (id) => document.getElementById(id);
@@ -63,6 +63,8 @@ const rankButtonEl = el("rankButton");
 const rankScreenEl = el("rankScreen");
 const rankCloseButtonEl = el("rankCloseButton");
 const rankPanelEl = el("rankPanel");
+const seasonLabelTextEl = el("seasonLabelText");
+const seasonCountdownTimerEl = el("seasonCountdownTimer");
 const pollButtonEl = el("pollButton");
 const pollScreenEl = el("pollScreen");
 const pollStatusEl = el("pollStatus");
@@ -911,6 +913,19 @@ for (const tabBtn of leaderboardTabEls) {
   });
 }
 
+// 리더보드 랭크 탭의 한 행에 보여줄 등급 라벨 — PRO_RANK_CUTOFF(100) 밖인데 RP만 6000
+// 이상이면(사용자 확정 — "상위 100위까지만 프로") 프로 대신 그 바로 아래 단계인 "듀얼
+// 3"으로 눌러 보여준다. 본인 뱃지(getRankInfo 그대로 쓰는 랭크전 패널)는 이 캡을 타지
+// 않는다 — 리더보드/시즌 최종 결과에만 적용하기로 확정했다(ranks.js의 PRO_RANK_CUTOFF
+// 주석 참고).
+function leaderboardRankLabel(rankPoints, position) {
+  const info = getRankInfo(rankPoints);
+  if (info.rank === "프로" && position > PRO_RANK_CUTOFF) {
+    return translateRankLabel("듀얼", 3);
+  }
+  return translateRankLabel(info.rank, info.division);
+}
+
 // data: 서버 GET /api/leaderboard 응답 그대로
 // ({byLevel, myLevelRank, byRank, myRankRank, totalPlayers}). myUsername은 내 행을
 // 강조 표시하는 데만 쓴다.
@@ -934,8 +949,7 @@ function renderLeaderboardTab() {
       if (leaderboardTab === "level") {
         valueHtml = t("leaderboardLevelCol", row.level);
       } else {
-        const info = getRankInfo(row.rankPoints);
-        valueHtml = `${translateRankLabel(info.rank, info.division)} · ${row.rankPoints} RP`;
+        valueHtml = `${leaderboardRankLabel(row.rankPoints, row.rank)} · ${row.rankPoints} RP`;
       }
       return `
         <div class="leaderboardRow${mine ? " mine" : ""}">
@@ -1129,6 +1143,25 @@ export function startWeaponQuestResetTimer(getProfile) {
     const profile = getProfile();
     if (!profile) return;
     weaponQuestResetTimerEl.textContent = formatCountdown(profile.weaponQuestResetAt - Date.now());
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// 랭크전 시즌 카운트다운 — ranks.js의 SEASON(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0
+// 기간")을 기준으로 아직 시작 전이면 "시즌 N 시작까지", 진행 중이면 "시즌 N 종료까지"를
+// 보여준다. 시즌이 몇 주짜리라 하루 넘게 남을 수 있어 formatReleaseCountdown로 일 단위까지
+// 표시한다. 종료 시점의 포인트 소프트 리셋·보상 지급은 아직 구현하지 않아(리셋 폭·보상
+// 내용 미정) 종료 후엔 그냥 00:00:00에 멈춘다 — 랭크전 패널이 닫혀 있어도 다른 카운트다운과
+// 같은 이유로 가볍게 계속 돈다.
+export function startSeasonCountdownTimer() {
+  const startAt = new Date(SEASON.startAt).getTime();
+  const endAt = new Date(SEASON.endAt).getTime();
+  const tick = () => {
+    const now = Date.now();
+    const upcoming = now < startAt;
+    seasonLabelTextEl.textContent = t(upcoming ? "seasonUpcomingLabel" : "seasonEndingLabel", SEASON.number);
+    seasonCountdownTimerEl.textContent = formatReleaseCountdown(upcoming ? startAt - now : endAt - now);
   };
   tick();
   setInterval(tick, 1000);
