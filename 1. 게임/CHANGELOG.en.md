@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.66.0] — 2026-10-05
+
+### Added
+
+- **The admin page can now grant coins and levels too, not just gems**: new "Give Coins" /
+  "Give Levels" cards sit next to "Give Gems" — enter a username and amount to add that much
+  to the account's coins/level (it adds to the current amount, it doesn't set it).
+
 ## [0.65.0] — 2026-10-05
 
 ### Added

@@ -662,30 +662,39 @@ el("rankAdjustButton").addEventListener("click", () => {
 
 buildRankJumpButtons();
 
-// ── 보석 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고") ──────────
-// 설정이 아니라 지급(누적)이다 — 서버(handle_admin_give_gems)가 현재 보유량에 더한다.
-function setGiveGemsStatus(text, kind) {
-  const p = el("giveGemsStatus");
-  p.textContent = text;
-  p.className = `status ${kind ?? ""}`;
+// ── 보석/코인/레벨 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고",
+// "코인이랑 레벨도 보석처럼 지급할 수 있게 해줘") ──────────────────────────────────
+// 설정이 아니라 지급(누적)이다 — 서버(_handle_admin_grant)가 현재 보유량에 더한다.
+// 세 카드가 전부 같은 모양(아이디 입력 + 수량 입력 + 버튼 + 상태줄)이라 공통 함수로
+// 묶었다 — prefix로 DOM id를, field로 결과에서 읽을 응답 키를 받는다.
+function wireGrantCard(prefix, endpoint, field, unitLabel) {
+  function setStatus(text, kind) {
+    const p = el(`${prefix}Status`);
+    p.textContent = text;
+    p.className = `status ${kind ?? ""}`;
+  }
+
+  el(`${prefix}Button`).addEventListener("click", async () => {
+    const username = targetUsername(el(`${prefix}UsernameInput`), setStatus);
+    if (!username) return;
+    const amount = Number(el(`${prefix}AmountInput`).value);
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setStatus("1 이상의 정수를 입력해 주세요.", "error");
+      return;
+    }
+    try {
+      const result = await request(endpoint, { method: "POST", body: { username, amount } });
+      setStatus(`${username} 계정에 ${unitLabel} ${amount}개를 지급했습니다 (현재 ${result[field]}개).`, "ok");
+      el(`${prefix}AmountInput`).value = "";
+    } catch (err) {
+      setStatus(err.message, "error");
+    }
+  });
 }
 
-el("giveGemsButton").addEventListener("click", async () => {
-  const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
-  if (!username) return;
-  const amount = Number(el("giveGemsAmountInput").value);
-  if (!Number.isInteger(amount) || amount <= 0) {
-    setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
-    return;
-  }
-  try {
-    const result = await request("/api/admin/give-gems", { method: "POST", body: { username, amount } });
-    setGiveGemsStatus(`${username} 계정에 보석 ${amount}개를 지급했습니다 (현재 ${result.gems}개).`, "ok");
-    el("giveGemsAmountInput").value = "";
-  } catch (err) {
-    setGiveGemsStatus(err.message, "error");
-  }
-});
+wireGrantCard("giveGems", "/api/admin/give-gems", "gems", "보석");
+wireGrantCard("giveCoins", "/api/admin/give-coins", "coins", "코인");
+wireGrantCard("giveLevels", "/api/admin/give-levels", "level", "레벨");
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에
 // 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고", "커밋하면 버전이

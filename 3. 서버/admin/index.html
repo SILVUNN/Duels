@@ -227,6 +227,42 @@
         <p id="giveGemsStatus" class="status"></p>
       </section>
 
+      <!-- 특정 계정에 코인 지급(사용자 요청 — "코인이랑 레벨도 보석처럼 지급할 수
+           있게 해줘") — 보석 지급과 같은 모양, 지급(누적)이다. -->
+      <section class="card adminOnly" id="giveCoinsCard">
+        <div class="cardHead">
+          <span class="cardIcon">🪙</span>
+          <div>
+            <h2>코인 지급</h2>
+            <p class="cardSub">지정한 계정에 코인을 더해 줍니다</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="giveCoinsUsernameInput" placeholder="아이디">
+          <input type="number" id="giveCoinsAmountInput" min="1" step="1" placeholder="코인 수">
+          <button type="button" id="giveCoinsButton">지급</button>
+        </div>
+        <p id="giveCoinsStatus" class="status"></p>
+      </section>
+
+      <!-- 특정 계정에 레벨 지급(사용자 요청 — "코인이랑 레벨도 보석처럼 지급할 수
+           있게 해줘") — 보석 지급과 같은 모양, 지급(누적)이다. -->
+      <section class="card adminOnly" id="giveLevelsCard">
+        <div class="cardHead">
+          <span class="cardIcon">⭐</span>
+          <div>
+            <h2>레벨 지급</h2>
+            <p class="cardSub">지정한 계정에 레벨을 더해 줍니다</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="giveLevelsUsernameInput" placeholder="아이디">
+          <input type="number" id="giveLevelsAmountInput" min="1" step="1" placeholder="레벨 수">
+          <button type="button" id="giveLevelsButton">지급</button>
+        </div>
+        <p id="giveLevelsStatus" class="status"></p>
+      </section>
+
       <!-- 새 버전 공개 예약(사용자 요청 — "관리자 페이지에서 원하는 시간대에 버전업
            할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고") — 예전엔 release.sh가
            PATCH 15분/MINOR 1시간으로 자동 지연시켰는데, 이제 관리자가 직접 시각을 고른다.
