@@ -10,6 +10,42 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.1] — 2026-10-09
+
+### Changed
+
+- **All 20 weapon models were rebuilt at much higher quality** (user request — "remodel the
+  guns at higher quality too", "not just the guns — remodel all the weapons at higher
+  quality overall", "make it even higher quality, don't forget"): every part used to be a
+  sharp-edged box in one of only two materials, so up close the weapons read as grey LEGO
+  bricks.
+  - **Materials split into eight kinds** — gunmetal, polymer, bare steel, blued steel,
+    rubber, brass, wood and lens glass. Parts now reflect differently, so their edges and
+    boundaries read.
+  - **Chunky parts got rounded profiles and beveled front/back faces**, and curved surfaces
+    went from 6–14 segments to 10–22, so no facets show up close.
+  - **Parts almost every gun was missing are now there** — trigger and trigger guard,
+    picatinny rail, flip-up front and rear sights, muzzle device, charging handle, ejection
+    port, safety selector and magazine release, sling loops, recoil pad. Magazines got ribs,
+    a floorplate and a visible round.
+  - **Per weapon**: the sniper gained a fluted heavy barrel, a sunshade on the scope, a
+    folding bipod and a bolt handle; the burst rifle a dot sight with real glass and a red
+    dot; the minigun a drive motor, cooling fins, a brass ammo belt and a power cable; the
+    flamethrower two tanks, a pressure gauge, a curved hose, a nozzle cage and a shoulder
+    strap; the magnum a fluted cylinder with six chambers and a vent rib; the shotgun a heat
+    shield and spare shells; the RPG a finned rocket and an exhaust bell; the medkit latches,
+    hinges and a folding handle; the warhorn brass trim, a mouthpiece and a leather strap;
+    the knife and karambit a fuller and a wrapped handle — and more besides.
+  - **The hands were rebuilt too** — from three boxes to a palm, four fingers of differing
+    length, nails, a thumb, a wrist and a sleeve cuff.
+  - **A soft fill light from below was added** — with parts this finely divided, the
+    undersides of the guns were going solid black.
+  - The parts the reload animation hooks into and the muzzle positions are unchanged, so
+    nothing about how the weapons behave or feel has changed.
+- **The gun held by third-person characters (practice bot, 1v1 opponent) was rebuilt too**:
+  from a single box into a receiver, barrel, muzzle device, handguard, magazine, grip, stock
+  and scope. Hitboxes are still just the body and head, so damage detection is unaffected.
+
 ## [0.75.0] — 2026-10-09
 
 ### Added

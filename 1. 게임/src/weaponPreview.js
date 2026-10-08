@@ -43,6 +43,11 @@ export function createWeaponPreview(canvas) {
   const rim = new THREE.DirectionalLight(0x88aaff, 0.5);
   rim.position.set(-2, -1, -3);
   scene.add(rim);
+  // 아래에서 올려주는 보조광 — 무기가 돌아가며 밑면이 정면으로 올 때 통째로 검게 보이지
+  // 않게 한다(1인칭 뷰모델에 넣은 것과 같은 이유).
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(0.5, -2, 1.5);
+  scene.add(fill);
 
   // 돌아가는 축. 무기 모델(pivot)은 이 안에 들어가고, 회전은 항상 이 그룹에만 준다.
   const holder = new THREE.Group();

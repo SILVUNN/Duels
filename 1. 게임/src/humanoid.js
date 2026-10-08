@@ -30,8 +30,32 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   headMesh.userData.hitType = "head";
   group.add(headMesh);
 
-  const gunMat = new THREE.MeshStandardMaterial({ color: gunColor });
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 3.2), gunMat);
+  // 3인칭에서 들고 있는 총 — 예전엔 0.5×0.5×3.2 상자 하나여서 멀리서 보면 각목을 든
+  // 것처럼 보였다(사용자 요청 — "모든 무기들을 전체적으로 고퀄로"). 리시버·총열·소염기·
+  // 핸드가드·탄창·그립·개머리판·조준경으로 나눠 소총 실루엣을 만든다. 1인칭 뷰모델
+  // (viewmodel.js)과 달리 여기는 월드 스케일이고 멀리서 보이는 장식이라, 부품 수는
+  // 실루엣이 읽힐 만큼만 둔다. 히트박스는 그대로 몸통·머리뿐이라 판정에는 영향이 없다.
+  const gunMat = new THREE.MeshStandardMaterial({ color: gunColor, roughness: 0.75, metalness: 0.3 });
+  const gunDark = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.5, metalness: 0.5 });
+  const gun = new THREE.Group();
+
+  function gunPart(geo, mat, x, y, z, rotX = 0) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.x = rotX;
+    gun.add(mesh);
+    return mesh;
+  }
+
+  gunPart(new THREE.BoxGeometry(0.44, 0.5, 1.1), gunMat, 0, 0, 0.1); // 리시버
+  gunPart(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 10), gunDark, 0, 0.04, -1.0, -Math.PI / 2); // 총열
+  gunPart(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 10), gunDark, 0, 0.04, -1.5, -Math.PI / 2); // 소염기
+  gunPart(new THREE.BoxGeometry(0.36, 0.34, 0.8), gunMat, 0, 0.04, -0.9); // 핸드가드
+  gunPart(new THREE.BoxGeometry(0.3, 0.7, 0.42), gunDark, 0, -0.45, 0.15, -0.12); // 탄창
+  gunPart(new THREE.BoxGeometry(0.3, 0.6, 0.36), gunMat, 0, -0.4, 0.62, 0.3); // 그립
+  gunPart(new THREE.BoxGeometry(0.36, 0.46, 0.8), gunMat, 0, -0.02, 1.1); // 개머리판
+  gunPart(new THREE.BoxGeometry(0.18, 0.16, 0.6), gunDark, 0, 0.34, 0.0); // 조준경
+
   gun.position.set(CHARACTER.radius * 0.7, CHARACTER.eyeHeight - 1.6, -1.4);
   group.add(gun);
 
