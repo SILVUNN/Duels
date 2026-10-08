@@ -44,6 +44,9 @@ const shopScreenEl = el("shopScreen");
 const shopStatusEl = el("shopStatus");
 const shopBuyButtons = [...document.querySelectorAll(".shopBuyBtn")];
 const shopCloseButtonEl = el("shopCloseButton");
+const shopPreviewNameEl = el("shopPreviewName");
+const shopPreviewStateEl = el("shopPreviewState");
+const shopUnlockBurstEl = el("shopUnlockBurst");
 const skinShopButtonEl = el("skinShopButton");
 const skinShopScreenEl = el("skinShopScreen");
 const skinShopStatusEl = el("skinShopStatus");
@@ -53,6 +56,20 @@ const patchNotesButtonEl = el("patchNotesButton");
 const patchNotesScreenEl = el("patchNotesScreen");
 const patchNotesBodyEl = el("patchNotesBody");
 const patchNotesCloseButtonEl = el("patchNotesCloseButton");
+const rulesButtonEl = el("rulesButton");
+const authRulesLinkEl = el("authRulesLink");
+const rulesScreenEl = el("rulesScreen");
+const rulesBodyEl = el("rulesBody");
+const rulesCloseButtonEl = el("rulesCloseButton");
+const profileButtonEl = el("profileButton");
+const profileScreenEl = el("profileScreen");
+const profileCloseButtonEl = el("profileCloseButton");
+const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
+const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
+const profileStatLevelValueEl = el("profileStatLevelValue");
+const profileStatTotalKillsValueEl = el("profileStatTotalKillsValue");
+const profileStatMaxKillsValueEl = el("profileStatMaxKillsValue");
+const profileStatDeathsValueEl = el("profileStatDeathsValue");
 const settingsButtonEl = el("settingsButton");
 const settingsScreenEl = el("settingsScreen");
 const keybindListEl = el("keybindList");
@@ -129,11 +146,11 @@ const rouletteButtonEl = el("rouletteButton");
 const rouletteScreenEl = el("rouletteScreen");
 const rouletteStatusEl = el("rouletteStatus");
 const rouletteWheelEl = el("rouletteWheel");
+const rouletteOddsListEl = el("rouletteOddsList");
 const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
+const rouletteQuickSpinToggleEl = el("rouletteQuickSpinToggle");
 const rouletteCloseButtonEl = el("rouletteCloseButton");
-const rouletteQuickSpinCheckboxEl = el("rouletteQuickSpinCheckbox");
-const rouletteOddsEl = el("rouletteOdds");
 const earlyAccessScreenEl = el("earlyAccessScreen");
 const earlyAccessTitleEl = el("earlyAccessTitle");
 const earlyAccessStatusEl = el("earlyAccessStatus");
@@ -319,6 +336,10 @@ export function onShopBuyClick(callback) {
   for (const btn of shopBuyButtons) {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
+      // 이미 가진 무기는 눌러도 아무 일도 없다 — 예전엔 button[disabled]로 막았는데,
+      // disabled 요소는 브라우저에 따라 마우스 이벤트를 아예 안 쏴서 "가진 무기는 상점에서
+      // 생김새도 못 본다"가 됐다. 그래서 막는 일은 여기서 하고 hover는 살려 둔다.
+      if (btn.classList.contains("owned")) return;
       callback(btn.dataset.weapon);
     });
   }
@@ -327,10 +348,15 @@ export function onShopBuyClick(callback) {
 export function showShop() {
   shopStatusEl.textContent = "";
   shopScreenEl.hidden = false;
+  // 캔버스 크기는 화면이 보이고 나서야 잴 수 있다 — 그래서 hidden을 푼 다음에 돌린다.
+  shopPreview?.setWeapon(shopPreviewWeapon);
+  renderShopPreviewLabels();
+  shopPreview?.start();
 }
 
 export function hideShop() {
   shopScreenEl.hidden = true;
+  shopPreview?.stop(); // 안 보이는 동안 매 프레임 그리는 낭비를 막는다
 }
 
 export function setShopStatus(text) {
@@ -349,7 +375,7 @@ export function syncShopUI(profile) {
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
     btn.classList.toggle("comingSoon", !owned && !released);
-    btn.disabled = owned;
+    btn.setAttribute("aria-disabled", String(owned));
     const priceEl = btn.querySelector(".price");
     if (owned) {
       priceEl.textContent = t("shopOwned");
@@ -363,6 +389,7 @@ export function syncShopUI(profile) {
       priceEl.innerHTML = gemPriceHtml(def.price);
     }
   }
+  renderShopPreviewLabels();
 }
 
 // "N일 HH:MM:SS" 형태로 남은 시간을 보여준다 — 일일 퀘스트 타이머(하루 이내)와 달리
@@ -387,14 +414,77 @@ function tickShopCountdowns() {
     const priceEl = btn.querySelector(".price");
     if (remaining <= 0) {
       btn.classList.remove("comingSoon");
-      btn.disabled = false;
       priceEl.innerHTML = gemPriceHtml(def.price);
     } else {
       priceEl.textContent = formatReleaseCountdown(remaining);
     }
   }
+  if (!shopScreenEl.hidden) renderShopPreviewLabels();
 }
 setInterval(tickShopCountdowns, 1000);
+
+// ── 무기 상점 3D 미리보기 (사용자 요청 — "인게임에서 나오는 총들 ... 미리보기처럼 무슨
+// 무기인지 겉모습을 보여주고, 보석으로 잠금해제하면 얻는 모션도 넣어줘") ──────────────
+// 실제로 그리는 쪽은 src/weaponPreview.js다 — 랭크 배지와 같은 이유로 WebGL은 main.js가
+// 만들어 attachWeaponPreview()로 넘겨주고, ui.js는 "어느 무기를 보여줄지"와 그 아래 글자만
+// 맡는다. 미리보기가 없어도(넘어오지 않아도) 이름/가격 줄은 그대로 뜬다.
+
+let shopPreview = null;
+let shopPreviewWeapon = shopBuyButtons[0]?.dataset.weapon ?? null;
+let shopUnlockTimer = null;
+
+export function attachWeaponPreview(preview) {
+  shopPreview = preview;
+}
+
+// 미리보기 아래 이름/가격 줄은 목록 버튼을 그대로 거울처럼 비춘다 — 가격·"보유중"·출시
+// 남은 시간을 계산하는 곳이 syncShopUI/tickShopCountdowns 한 곳으로 유지된다.
+function renderShopPreviewLabels() {
+  const btn = shopBuyButtons.find((b) => b.dataset.weapon === shopPreviewWeapon);
+  if (!btn) return;
+  shopPreviewNameEl.textContent = translateWeaponName(shopPreviewWeapon);
+  shopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
+  shopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
+  shopPreviewStateEl.classList.toggle("comingSoon", btn.classList.contains("comingSoon"));
+}
+
+function setShopPreviewWeapon(weaponId) {
+  if (!weaponId || weaponId === shopPreviewWeapon) return;
+  shopPreviewWeapon = weaponId;
+  shopPreview?.setWeapon(weaponId);
+  renderShopPreviewLabels();
+}
+
+// 커서를 올리는 것만으로 바뀐다(누를 필요 없음 — 누르는 건 구매다). 키보드로 탭 이동할
+// 때도 같이 바뀌게 focus도 함께 듣는다.
+for (const btn of shopBuyButtons) {
+  const preview = () => setShopPreviewWeapon(btn.dataset.weapon);
+  btn.addEventListener("mouseenter", preview);
+  btn.addEventListener("focus", preview);
+}
+
+// 보석으로 무기를 해제한 직후 main.js가 부른다 — 해제한 무기를 미리보기에 올리고, 3D 모션
+// (움츠렸다 튀어오르며 빠르게 회전)과 화면 연출(섬광·고리·"잠금 해제!" 글자), 그리고 목록
+// 버튼 반짝임을 동시에 시작한다.
+export function playShopUnlockMotion(weaponId) {
+  setShopPreviewWeapon(weaponId);
+  shopPreview?.playUnlockMotion();
+
+  // display:none → 보이기로 바뀔 때 CSS 애니메이션이 처음부터 다시 돈다. 두 변경이 한
+  // 프레임에 합쳐지면 재시작이 안 되므로 중간에 레이아웃을 한 번 강제로 계산시킨다.
+  const btn = shopBuyButtons.find((b) => b.dataset.weapon === weaponId);
+  shopUnlockBurstEl.hidden = true;
+  btn?.classList.remove("justUnlocked");
+  void shopUnlockBurstEl.offsetWidth;
+  shopUnlockBurstEl.hidden = false;
+  btn?.classList.add("justUnlocked");
+
+  clearTimeout(shopUnlockTimer);
+  shopUnlockTimer = setTimeout(() => {
+    shopUnlockBurstEl.hidden = true;
+    btn?.classList.remove("justUnlocked");
+  }, 1300);
+}
 
 // ── 스킨 상점 (무기 상점과 분리된 별도 화면 — 사용자 확정, 0. 설계/7. 경제 시스템.md
 // "스킨") — 스킨은 스탯에 영향 없는 코스메틱이라 출시 타이머 개념이 없다. ──
@@ -474,27 +564,6 @@ export function onRouletteClose(callback) {
   });
 }
 
-// 스핀 애니메이션(3.2초)이 매번 반복되면 지겹다는 사용자 요청으로 생긴 "빠른 스핀"
-// 체크박스(사용자 요청 — "룰렛 돌릴때 빠르게 돌아가는 기능도 넣어줘") — localStorage에
-// 저장해 다음에 켜도 그대로 유지된다. 결과 확률·보상에는 전혀 영향이 없고 애니메이션
-// 시간만 줄인다(spinRouletteWheel 참고).
-const QUICK_SPIN_STORAGE_KEY = "duels.roulette.quickSpin";
-
-rouletteQuickSpinCheckboxEl.checked = localStorage.getItem(QUICK_SPIN_STORAGE_KEY) === "1";
-rouletteQuickSpinCheckboxEl.addEventListener("change", () => {
-  localStorage.setItem(QUICK_SPIN_STORAGE_KEY, rouletteQuickSpinCheckboxEl.checked ? "1" : "0");
-});
-
-// 칸마다 뭐가 몇 %로 나오는지 보여준다(사용자 요청 — "확률도 보이게 해줘") — config.js의
-// ROULETTE을 그대로 읽어 채우므로 확률표가 바뀌어도 이 목록이 저절로 따라간다. 룰렛을
-// 열 때 한 번만 부르면 된다(ROULETTE은 고정값이라 매 스핀마다 다시 그릴 필요가 없다).
-export function renderRouletteOdds() {
-  rouletteOddsEl.innerHTML = ROULETTE.map((entry) => {
-    const label = entry.skin ? t("rouletteSkinLabel") : t("rouletteGemsLabel", entry.gems);
-    return `<li>${label} ${entry.weight}%</li>`;
-  }).join("");
-}
-
 export function showRoulette() {
   rouletteScreenEl.hidden = false;
   setRouletteStatus("");
@@ -507,6 +576,18 @@ export function hideRoulette() {
 export function setRouletteStatus(text) {
   rouletteStatusEl.textContent = text ?? "";
 }
+
+// 룰렛 칸별 확률을 그대로 보여준다(사용자 요청 — "확률도 아래에 뜨고") — config.js의
+// ROULETTE 배열 하나가 원본이라 숫자를 따로 손댈 필요 없이 항상 실제 확률과 같다.
+// 언어가 바뀌면 다시 그려야 해서(스킨 칸 라벨이 번역 대상) duels:languagechange에서도
+// 부른다.
+function renderRouletteOdds() {
+  rouletteOddsListEl.innerHTML = ROULETTE.map((entry) => {
+    const label = entry.skin ? t("rouletteSkinLabel") : t("rouletteOddsGemsLabel", entry.gems);
+    return `<li><span>${label}</span><span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
+  }).join("");
+}
+renderRouletteOdds();
 
 // 코인 잔액을 보여주고, 코인이 없으면 스핀 버튼을 잠근다. 스핀 애니메이션 도중의 잠금은
 // main.js의 onRouletteSpinClick 핸들러가 spinRouletteWheel()의 Promise가 끝날 때까지
@@ -523,24 +604,47 @@ export function onRouletteSpinClick(callback) {
   });
 }
 
-// index가 가리키는 칸(config.js의 ROULETTE 순서, .rouletteSeg0~3의 각도가 그 순서와
+// 빠른 스핀(사용자 요청 — "룰렛 빠른 스핀 기능 추가좀") — 켜면 회전 애니메이션을 짧게
+// 줄여 결과를 거의 바로 보여준다. keybinds.js/language.js와 같은 이유로 계정 진행
+// 상황과는 분리해 이 컴퓨터/브라우저에만 저장한다.
+const QUICK_SPIN_STORAGE_KEY = "duels.rouletteQuickSpin";
+
+function loadQuickSpinPref() {
+  try {
+    return localStorage.getItem(QUICK_SPIN_STORAGE_KEY) === "1";
+  } catch {
+    return false; // 프라이빗 모드 등 — 이번 세션만 기본값(느린 스핀)으로 동작
+  }
+}
+
+rouletteQuickSpinToggleEl.checked = loadQuickSpinPref();
+rouletteQuickSpinToggleEl.addEventListener("change", () => {
+  try {
+    localStorage.setItem(QUICK_SPIN_STORAGE_KEY, rouletteQuickSpinToggleEl.checked ? "1" : "0");
+  } catch {
+    /* 프라이빗 모드 등 — 저장은 안 되고 이번 세션에서만 적용된다 */
+  }
+});
+
+// index가 가리키는 칸(config.js의 ROULETTE 순서, .rouletteSeg0~4의 각도가 그 순서와
 // 고정으로 맞물려 있다 — style.css 참고)이 맨 위 포인터 아래에 오도록 휠을 돌린다. 매번
 // 지금까지 돈 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로
-// (뒤로 튕기지 않고) 돌아간다. 애니메이션(style.css의 transition, 3.2초)이 끝나면 resolve하는
-// Promise를 돌려주므로, main.js는 이 Promise가 끝난 뒤에만 결과 문구를 보여준다.
-const ROULETTE_SEGMENT_ANGLES = [86.4, 235.8, 320.4, 347.4, 356.4];
-// "빠른 스핀"이 켜져 있으면 style.css의 기본 3.2초 대신 이 시간으로 돌린다 — 인라인
-// transition-duration으로 덮어써서 체크박스 상태에 따라 즉시 바뀐다.
-const QUICK_SPIN_DURATION_MS = 500;
+// (뒤로 튕기지 않고) 돌아간다. 기본 애니메이션(style.css의 transition)은 3.2초인데,
+// 빠른 스핀이 켜져 있으면 그 자리에서 0.3초로 덮어쓴다(빈 문자열로 되돌리면 다시 CSS
+// 기본값을 쓴다). 애니메이션이 끝나면 resolve하는 Promise를 돌려주므로, main.js는 이
+// Promise가 끝난 뒤에만 결과 문구를 보여준다.
+const ROULETTE_SEGMENT_ANGLES = [86.4, 235.8, 316.8, 343.8, 356.4];
+const QUICK_SPIN_DURATION_MS = 300;
 const NORMAL_SPIN_DURATION_MS = 3200;
 let rouletteRotation = 0;
 
 export function spinRouletteWheel(index) {
+  const quick = rouletteQuickSpinToggleEl.checked;
+  const durationMs = quick ? QUICK_SPIN_DURATION_MS : NORMAL_SPIN_DURATION_MS;
+  rouletteWheelEl.style.transitionDuration = quick ? `${QUICK_SPIN_DURATION_MS}ms` : "";
   const targetMid = ROULETTE_SEGMENT_ANGLES[index];
   const baseSpins = Math.ceil(rouletteRotation / 360) + 5;
   rouletteRotation = baseSpins * 360 + (360 - targetMid);
-  const durationMs = rouletteQuickSpinCheckboxEl.checked ? QUICK_SPIN_DURATION_MS : NORMAL_SPIN_DURATION_MS;
-  rouletteWheelEl.style.transitionDuration = `${durationMs}ms`;
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
   return new Promise((resolve) => {
     const onEnd = () => {
@@ -603,6 +707,72 @@ async function loadPatchNotes() {
   }
 }
 
+// ── 규칙(사용자 확정 — "게임 내에서", "로그인/시작 화면에서부터 볼 수 있게") ──────────
+// 패치 노트와 달리 파일을 불러오지 않는다 — 내용이 계속 쌓이는 역사 기록이 아니라 고정된
+// 약관이라, language.js가 들고 있는 번역된 HTML 문자열(rulesBody)을 열 때마다 그대로
+// 집어넣는다. 시작 메뉴(#rulesButton)와 로그인 화면(#authRulesLink) 둘 다 같은
+// 화면을 연다 — 규칙은 프로필/로그인과 무관한 정적 텍스트라 로그인 전에도 그대로
+// 보여줄 수 있다.
+export function onRulesButtonClick(callback) {
+  const handler = (e) => {
+    e.stopPropagation();
+    e.preventDefault(); // authRulesLink는 href="#"가 붙은 <a>라 기본 동작(스크롤 점프)을 막는다
+    callback();
+  };
+  rulesButtonEl.addEventListener("click", handler);
+  authRulesLinkEl.addEventListener("click", handler);
+}
+
+export function onRulesClose(callback) {
+  rulesCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showRules() {
+  rulesBodyEl.innerHTML = t("rulesBody");
+  rulesScreenEl.hidden = false;
+}
+
+export function hideRules() {
+  rulesScreenEl.hidden = true;
+}
+
+// ── 프로필(사용자 요청 — "프로필이라는 걸 만들어서 거기에는 최대랭크 및 현재 랭크,
+// 레벨, 총 킬 수, 1판에 최대 킬수, 죽은 횟수가 뜨게") ────────────────────────────────
+// 규칙 화면과 달리 매번 최신 프로필 값을 반영해야 해서, 열 때마다(showProfileScreen)
+// profile을 받아 그 자리에서 다시 그린다 — 캐시하지 않는다.
+export function onProfileButtonClick(callback) {
+  profileButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onProfileClose(callback) {
+  profileCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showProfileScreen(profile) {
+  const maxRankInfo = profile.maxRankInfo;
+  const current = profile.rankProgress;
+  profileStatMaxRankValueEl.textContent = translateRankLabel(maxRankInfo.rank, maxRankInfo.division);
+  profileStatCurrentRankValueEl.textContent = translateRankLabel(current.rank, current.division);
+  profileStatLevelValueEl.textContent = `Lv.${profile.level}`;
+  profileStatTotalKillsValueEl.textContent = profile.totalKills;
+  profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
+  profileStatDeathsValueEl.textContent = profile.deaths;
+  profileScreenEl.hidden = false;
+}
+
+export function hideProfileScreen() {
+  profileScreenEl.hidden = true;
+}
+
 // ── 설정 (조작 키 변경) ──────────────────────────────────────────────
 // 사용자 요청으로 새로 만든 설정 화면 — 키 저장/충돌 검사는 keybinds.js가 맡고, 여기서는
 // KEYBIND_ACTIONS 목록을 그려 보여주고, 버튼을 누르면 다음 입력 하나를 잡아 반영한다.
@@ -658,6 +828,8 @@ for (const btn of langOptionButtons) {
 window.addEventListener("duels:languagechange", () => {
   syncKeybindHints();
   renderSlotLabels();
+  renderShopPreviewLabels();
+  renderRouletteOdds();
   if (patchNotesLoadedLang && !patchNotesScreenEl.hidden) loadPatchNotes();
 });
 
@@ -942,15 +1114,15 @@ for (const tabBtn of leaderboardTabEls) {
   });
 }
 
-// 리더보드 랭크 탭의 한 행에 보여줄 등급 라벨 — PRO_RANK_CUTOFF(100) 밖인데 RP만 6000
+// 리더보드 랭크 탭의 한 행에 보여줄 등급 라벨 — PRO_RANK_CUTOFF(100) 밖인데 RP만 3600
 // 이상이면(사용자 확정 — "상위 100위까지만 프로") 프로 대신 그 바로 아래 단계인 "듀얼
-// 3"으로 눌러 보여준다. 본인 뱃지(getRankInfo 그대로 쓰는 랭크전 패널)는 이 캡을 타지
-// 않는다 — 리더보드/시즌 최종 결과에만 적용하기로 확정했다(ranks.js의 PRO_RANK_CUTOFF
-// 주석 참고).
+// 5"(듀얼의 마지막 단계, 사용자 확정 — "신화, 마스터, 듀얼은 5티어까지 있어")로 눌러
+// 보여준다. 본인 뱃지(getRankInfo 그대로 쓰는 랭크전 패널)는 이 캡을 타지 않는다 —
+// 리더보드/시즌 최종 결과에만 적용하기로 확정했다(ranks.js의 PRO_RANK_CUTOFF 주석 참고).
 function leaderboardRankLabel(rankPoints, position) {
   const info = getRankInfo(rankPoints);
   if (info.rank === "프로" && position > PRO_RANK_CUTOFF) {
-    return translateRankLabel("듀얼", 3);
+    return translateRankLabel("듀얼", 5);
   }
   return translateRankLabel(info.rank, info.division);
 }
@@ -1466,7 +1638,7 @@ export function onChargePackageSelect(callback) {
   }
 }
 
-// 코인 패키지(사용자 확정 — 1코인 = 1000원). 같은 충전 화면 안, 보석 패키지 바로 아래
+// 코인 패키지(사용자 확정 — 1코인 = 1000원, 원래 500원이었다). 같은 충전 화면 안, 보석 패키지 바로 아래
 // 두 번째 묶음이라 화면 요소(위젯 자리·결제 버튼·닫기)는 그대로 공유하고 패키지 목록과
 // 가격 표시만 따로 둔다 — main.js가 kind로 어느 주문인지 구분해 서버에 보낸다.
 export function setChargeCoinPackagePrices(coinPriceKrw) {

@@ -32,8 +32,12 @@ function box(w, h, d, mat, x = 0, y = 0, z = 0) {
 }
 
 // 총을 쥔 손 + 소매. 총만 떠 있으면 "들고 있는 게 없다"는 느낌이 그대로라서 손을 붙인다.
+// userData.isHand는 무기 상점 미리보기(src/weaponPreview.js)가 "손은 빼고 무기만" 보여줄 때
+// 떼어낼 대상을 찾는 표식이다 — 1인칭에서는 손이 있어야 자연스럽지만, 상점에서 무기 생김새를
+// 볼 때는 손·소매가 총을 가린다.
 function makeHand(x, y, z, rotX = 0) {
   const hand = new THREE.Group();
+  hand.userData.isHand = true;
   hand.add(box(0.085, 0.1, 0.11, SKIN, 0, 0, 0));
   hand.add(box(0.09, 0.05, 0.08, SKIN, 0, 0.055, -0.02));
   hand.add(box(0.1, 0.12, 0.13, SLEEVE, 0, -0.06, 0.11));
@@ -648,6 +652,37 @@ function applyReloadPartAnim(part, reloading, reloadProgress, { axis = "y", dist
   }
 }
 
+// 무기 id(스킨 id 포함) → 그 무기 모델을 새로 만드는 함수. 1인칭 뷰모델(createViewmodel)과
+// 무기 상점의 3D 미리보기(src/weaponPreview.js)가 같은 맵을 읽어 각자 자기 씬에 쓸 인스턴스를
+// 따로 만든다 — three.js 객체 하나를 두 씬이 공유할 수 없어서(부모가 하나뿐이다) 인스턴스가
+// 아니라 "만드는 법"을 공유한다. 덕분에 상점에서 본 생김새가 실제로 손에 드는 생김새와 늘 같다.
+//
+// 수류탄은 아직 전용 3D 모델이 없어 주먹 모델을 대체로 쓴다 — 전용 모델은 추후 교체 대상이다.
+// 나머지 총은 각자 생김새로 뭘 하는 무기인지 알 수 있는 전용 모델을 만들었다.
+export const WEAPON_MODEL_BUILDERS = {
+  assaultRifle: makeRifle,
+  burstRifle: makeBurstRifle,
+  sniper: makeSniper,
+  paintballGun: makePaintballGun,
+  handgun: makeHandgun,
+  spray: makeSpray,
+  rpg: makeRPG,
+  flamethrower: makeFlamethrower,
+  minigun: makeMinigun,
+  shotgun: makeShotgun,
+  strongGun: makeStrongGun,
+  doubleHandgun: makeDoubleHandgun,
+  fist: makeFist,
+  knife: makeKnife,
+  scythe: makeScythe,
+  medkit: makeMedkit,
+  warhorn: makeWarhorn,
+  spring: makeSpring,
+  grenade: makeFist,
+  karambit: makeKarambit, // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
+  ak47: makeAK47, // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
+};
+
 export function createViewmodel(aspect) {
   const scene = new THREE.Scene();
   scene.add(new THREE.AmbientLight(0xffffff, 0.85));
@@ -671,31 +706,8 @@ export function createViewmodel(aspect) {
   holder.add(flash);
   scene.add(holder);
 
-  const models = {
-    assaultRifle: makeRifle(),
-    burstRifle: makeBurstRifle(),
-    sniper: makeSniper(),
-    paintballGun: makePaintballGun(),
-    handgun: makeHandgun(),
-    spray: makeSpray(),
-    rpg: makeRPG(),
-    flamethrower: makeFlamethrower(),
-    minigun: makeMinigun(),
-    shotgun: makeShotgun(),
-    strongGun: makeStrongGun(),
-    doubleHandgun: makeDoubleHandgun(),
-    fist: makeFist(),
-    knife: makeKnife(),
-    scythe: makeScythe(),
-    medkit: makeMedkit(),
-    warhorn: makeWarhorn(),
-    spring: makeSpring(),
-    karambit: makeKarambit(), // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
-    ak47: makeAK47(), // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
-  };
-  // 수류탄은 아직 전용 3D 모델이 없어 주먹 모델을 대체로 쓴다 — 전용 모델은 추후 교체
-  // 대상이다. 나머지 총은 각자 생김새로 뭘 하는 무기인지 알 수 있는 전용 모델을 만들었다.
-  models.grenade = models.fist;
+  const models = {};
+  for (const [id, build] of Object.entries(WEAPON_MODEL_BUILDERS)) models[id] = build();
 
   for (const m of new Set(Object.values(models))) {
     m.group.visible = false;

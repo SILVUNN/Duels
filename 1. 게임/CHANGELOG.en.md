@@ -10,61 +10,239 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
-## [0.69.0] — 2026-10-06
+## [0.74.0] — 2026-10-09
 
 ### Added
 
-- **Roulette now has a tiny chance of awarding a skin**: the wheel has a fifth slot
-  (Skin, 2%) — landing on it grants a random skin you don't already own, for free (no
-  gem cost). If you already own every skin, you get 25 gems instead. The 3-gem slot gave
-  up 2 percentage points so the total still adds up to 100%.
-- **Roulette now shows the odds for each slot.**
-
-## [0.68.1] — 2026-10-06
-
-### Balance
-
-- **Doubled the coin price**: 1 coin = 500 KRW → **1000 KRW**. How coins are earned
-  (Roulette, clearing all daily quests) is unchanged.
-
-## [0.68.0] — 2026-10-05
-
-### Added
-
-- **The admin page can now take gems back, not just give them**: a "Take" button next to
-  "Give Gems" subtracts the same amount from a username (never goes below 0).
-
-## [0.67.0] — 2026-10-05
-
-### Added
-
-- **Added a "Quick spin" checkbox to Roulette**: turning it on makes the wheel animation
-  finish much faster — odds and results are unchanged. The setting is saved on your device
-  and stays on next time.
-
-## [0.66.0] — 2026-10-05
-
-### Added
-
-- **The admin page can now grant coins and levels too, not just gems**: new "Give Coins" /
-  "Give Levels" cards sit next to "Give Gems" — enter a username and amount to add that much
-  to the account's coins/level (it adds to the current amount, it doesn't set it).
-
-## [0.65.0] — 2026-10-05
-
-### Added
-
-- **Started rank Season 0**: the rank panel now shows a countdown to the season's start/end
-  (KST Oct 5 08:00 ~ Nov 5 12:00). When the season ends, rank-point based gem/coin rewards
-  are paid out automatically once, on the next login or leaderboard check (1st place gets
-  150 gems/10 coins, down to 5 gems just for participating — see "0. 설계/4. 랭크 시스템.md").
-- **The rank leaderboard now shows up to the top 500** — separate from the level leaderboard's
-  top 50.
+- **Added a 3D preview to the weapon shop** (user request — "for the weapon shop, you know
+  the guns that show up in-game? show what each weapon looks like, like a preview"): the
+  shop screen is now two columns — the purchase list on the left, the preview on the right.
+  Hover a weapon in the list (keyboard focus works too) and it rotates slowly in the
+  preview, with its name and price / "Owned" / release countdown below it. The model shown
+  is exactly the one you actually hold in first person in-game (the shop's
+  `src/weaponPreview.js` reads the same model builders as `src/viewmodel.js`) — only the
+  hands and sleeves holding the gun are left out. Weapons you already own can be previewed
+  too.
+- **Unlocking a weapon with gems now plays a motion** (user request — "and add a motion for
+  when you unlock it with gems"): the unlocked weapon moves into the preview, shrinks and
+  then springs up oversized while spinning fast, with a gold flash, expanding rings and an
+  "UNLOCKED!" label over it, and its button in the list flashes along with it (about 1.2s).
 
 ### Changed
 
-- **"Pro" rank is now capped at the top 100 on the leaderboard and season rewards** — your own
-  badge while playing still shows "Pro" based on the 6000-point threshold.
+- **Shop buttons for weapons you already own are no longer `disabled`**: browsers do not
+  fire mouse events on `disabled` elements at all, which meant weapons you own could not be
+  previewed in the shop. The click is now ignored in code instead (it never reaches the
+  purchase path) while hovering still works — the button looks exactly as before ("Owned",
+  not clickable).
+
+## [0.73.0] — 2026-10-08
+
+### Added
+
+- **Added "Time Lapse" to the admin page** (user request — "make a 'time lapse' thing
+  that only the wkjwjn admin account can use, a device that lets you go back to any
+  version released so far"): only the wkjwjn account can pick any version from v0.1.0 to
+  now and instantly see just their own screen switch to it. Picking the "current" entry
+  (user confirmed — "clicking 'go back' on the latest version brings you back again")
+  reverts to normal. It has no effect whatsoever on any other account's screen (user
+  confirmed), and nothing about the account itself changes either — gems, coins,
+  unlocked weapons, rank, and so on all stay exactly as they were (user confirmed —
+  "whatever you already owned stays as-is") — no matter which version's code is being
+  shown, it's still reading and writing the same account's same profile.
+
+## [0.72.1] — 2026-10-08
+
+### Changed
+
+- **Moved the "Profile" button next to the nickname** (user request — "put the profile
+  button next to the nickname"): took it out of the row with the weapon shop/patch notes
+  buttons and placed it right beside the nickname, next to the logout button up top.
+
+## [0.72.0] — 2026-10-08
+
+### Added
+
+- **Added a "Profile" screen** (user request — "make a profile that shows peak rank,
+  current rank, level, total kills, best kills in a single match, and death count"):
+  clicking the "Profile" button in the start menu shows your peak rank (a record that
+  doesn't drop even through season-transition demotion), current rank, level, total
+  kills, best kills in one match, and death count. Total kills/deaths accumulate across
+  both practice mode and ranked play, and "best kills in one match" is tracked per match
+  (best-of-N), not per round.
+
+## [0.71.1] — 2026-10-08
+
+### Balance
+
+- **Ruby/Emerald/Diamond now have 4 divisions, and Mythic/Master/Duel have 5** (user
+  request — "Ruby, Emerald, and Diamond have 4 tiers, and Mythic, Master, and Duel go up
+  to 5"): each division is still a uniform 100 points, so Pro's threshold climbed back up
+  from 2700 to 3600 (Ruby/Emerald/Diamond each grew by 400 points, Mythic/Master/Duel by
+  500). The admin's Pro-protection floor (`ADMIN_RANK_POINTS_FLOOR`) moved with it. The
+  season-transition demotion formula (`3. 서버/season.py`) was rewritten to account for
+  each rank having a different number of divisions — if the rank you drop into doesn't
+  have that division (e.g. Ruby 4 drops into Silver, which only goes up to 3), it's capped
+  at that rank's highest division instead.
+
+## [0.71.0] — 2026-10-07
+
+### Balance
+
+- **Made every rank tier a uniform 100 points wide** (user request — "make each tier worth
+  the same 100 points from now on"): Ruby/Emerald used to be 200 points per tier,
+  Diamond/Mythic/Master 300, and Duel 400 — now they're all 100, so Pro's threshold also
+  dropped from 6000 to 2700. The server (`3. 서버/ranks.py`) and client
+  (`1. 게임/src/ranks.js`) tables, and the admin Pro-protection floor
+  (`ADMIN_RANK_POINTS_FLOOR`), were all updated to match.
+
+### Added
+
+- **Everyone's rank points now get demoted when a season ends** (user request/confirmed —
+  "when the season changes, you drop 2 tiers from where you ended (e.g. Diamond 3 -> Ruby
+  3); for balance, Mythic 3 and above all drop to Emerald 3. Points start at that tier and
+  rank's starting score"): once season 0 ends (right after rank rewards are paid out),
+  everyone drops 2 ranks while keeping the same division (Diamond 3 → Ruby 3), and Mythic 3
+  and everything above it (Master/Duel/Pro) all collapse to a single destination: Emerald
+  3. Points reset to that new rank/division's starting value. This runs as a one-time lazy
+  check on login/leaderboard requests, the same pattern as reward payout
+  (`maybe_apply_season_transition` in `3. 서버/season.py`).
+- **Added an "End Season (Test)" button to the admin page** (user confirmed — "add a
+  'season end' feature to the admin page for the wkjwjn admin account, so only the admin
+  account's season ends — other accounts aren't affected, it's just for testing"): clicking
+  it doesn't touch the real season number or progress at all — it just applies the same
+  demotion formula to the admin's own points right away, as a preview (`apply_test_demotion`).
+
+## [0.70.2] — 2026-10-07
+
+### Balance
+
+- **Adjusted the roulette's "10 gems" / "25 gems" odds** (user request — "lower 10 gems
+  from 12% to 10%, and raise 25 gems from 3% to 5%"): 10 gems drops from 12% to 10% and
+  25 gems rises from 3% to 5%, swapping exactly 2% so the total stays at 100% (`ROULETTE`
+  in `1. 게임/src/config.js`). The wheel art's slot boundaries and label angles were
+  recalculated to match.
+
+### Changed
+
+- **Made the roulette screen even flashier** (user request — "widen that window
+  sideways too, and make the roulette fancier"): the panel is wider now (minimum width
+  620px → 760px) and its background got a scattering of subtle sparkle dots. Added a
+  second light ring around the wheel — gold and cyan rings now spin in opposite
+  directions, layered on top of each other.
+
+## [0.70.1] — 2026-10-07
+
+### Changed
+
+- **Made the roulette screen bigger and flashier** (user request — "make the roulette
+  bigger, max out that window's size too, and dress it up with more detail to make it look
+  cooler"): the wheel grew from 200px to 340px (pointer and labels scaled up to match),
+  and the panel grew too — minimum width 380px → 620px, max size 90vw/85vh → 95vw/92vh.
+  Added a gold rim around the wheel, a slowly spinning light ring around it, a star-shaped
+  hub in the center, and a 🎰 next to the title. The odds list rows are now chips with a
+  dot matching each slot's wheel color, so it's easy to see at a glance which slot is
+  which percentage.
+
+## [0.70.0] — 2026-10-07
+
+### Added
+
+- **Added a "Rules" screen to the game** (user request/confirmed — also wanted reachable
+  from the login screen, before signing in): a "Rules" button now appears in the start
+  menu, and the same screen is also linked from the login screen so it's visible before
+  logging in — opening the game's conduct policy — (1) no hacking (aimbot/fly
+  hack/wallhack/etc.) or item duplication (1st offense: 30-day suspension, 2nd: 3-month,
+  3rd: 1-year, 4th: permanent ban — a wrongful suspension is lifted the moment it's found
+  and compensated with coins/gems), (2) no trading accounts for real money (3-month
+  suspension on the first offense, permanent ban on a repeat), (3) no abusive language
+  (5-minute suspension the 1st time, 30 minutes the 2nd, 1 hour from the 3rd on), (4)
+  hacking the game itself gets an immediate permanent ban (losses from a permanent ban are
+  the player's own responsibility), and (5) using the game's music in promotional
+  videos/shorts is fine, but monetizing it requires the developer's approval (30% of that
+  revenue then goes to the developer). Unlike patch notes, this doesn't fetch a file — it
+  shows a fixed, already-translated string (`rulesBody` in `1. 게임/src/language.js`).
+
+## [0.69.0] — 2026-10-04
+
+### Added
+
+- **The roulette now has a 2% chance to award a random skin** (user request — "let the
+  roulette have a 2% chance of giving a random skin"): it picks one of your unowned
+  skins at random and immediately grants and equips it (same effect as buying it in the
+  skin shop) — if you already own every skin, you get gems equal to the skin's price
+  instead. The 2% was carved out of the "3 gems" slot, which used to be 50% (now 48%, the
+  rest unchanged, see `ROULETTE` in `1. 게임/src/config.js`). The wheel art was redrawn
+  with the fifth slot.
+- **The roulette screen now shows the odds for each slot** (user request — "show the
+  odds below too"): 3 gems 48% / 5 gems 35% / 10 gems 12% / 25 gems 3% / random skin 2%
+  are listed below the wheel — the numbers are read straight from the `ROULETTE` config,
+  so this list always matches if the odds ever change (`renderRouletteOdds` in
+  `1. 게임/src/ui.js`).
+
+## [0.68.1] — 2026-10-04
+
+### Balance
+
+- **Doubled the coin purchase price** (user request — "double all coin prices"): 1 coin
+  went from ₩500 to ₩1000. The package sizes (1/5/10/20) stay the same, and since the
+  price has a single source of truth on the server (`COIN_PRICE_KRW` in
+  `3. 서버/payments.py`), changing it there alone updates both the charge screen's
+  displayed price and the actual amount charged. The gem price (1 gem = ₩200) is
+  unchanged.
+
+## [0.68.0] — 2026-10-04
+
+### Added
+
+- **The admin page can now remove gems too** (user request — "make it possible to remove
+  gems too"): added a "Take" button to the "Grant Gems" card — it uses the same
+  username/amount inputs and won't go below 0. Granting and taking share the same shape,
+  so the server handles both with one `_handle_admin_adjust(field, sign)`
+  (`3. 서버/server.py`).
+
+## [0.67.0] — 2026-10-04
+
+### Added
+
+- **Added a "quick spin" option to the roulette** (user request — "add a quick-spin
+  feature to the roulette"): a checkbox on the roulette screen shortens the 3.2-second
+  spin animation to 0.3 seconds, so the result shows up almost instantly. It's a
+  browser-local setting (same pattern as the language/keybind settings), so it carries
+  across accounts and survives a refresh (`1. 게임/src/ui.js`).
+
+## [0.66.0] — 2026-10-04
+
+### Added
+
+- **The admin page can now grant coins and levels too** (user request — "let me give coins
+  and levels from the admin page too"): added "Grant Coins" and "Grant Levels" cards that
+  look exactly like the existing "Grant Gems" card — enter a username and an amount, and
+  it's added directly to that account's coins/level (granting a level doesn't touch exp,
+  just the level number). The server shares one `_handle_admin_give(field)` implementation
+  across all three cards (`3. 서버/server.py`).
+
+## [0.65.0] — 2026-10-04
+
+### Added
+
+- **Locked in Season 0's dates (user confirmed — "make the rank season run from 8 AM KST
+  on Oct 5 to 12 PM KST on Nov 5", "right now it's season 0") and auto-distribute
+  rank-based rewards once it ends**: the rank panel now shows a "Season 0 starts
+  in/ends in" countdown (`SEASON` in `1. 게임/src/ranks.js`, `startSeasonCountdownTimer`
+  in `ui.js`), and once the season ends, a lazy check hooked into login/leaderboard
+  requests distributes rewards to everyone exactly once (`3. 서버/season.py`) — 1st place
+  gets 150 gems + 10 coins, 2nd 100 + 5, 3rd 75 + 3, 4th-10th 50 + 1, 11th-50th 25 gems,
+  51st-500th 10 gems, and anyone who played at least one ranked match but placed outside
+  the top 500 still gets 5 gems (user-confirmed reward table). Accounts that never played a
+  ranked match are excluded from ranking entirely, so they can't land in the top ranks by
+  coincidence at 0 points; a `3. 서버/season_state.json` flag prevents double payouts. The
+  rank leaderboard now shows the top 500 (up from 50, user confirmed), and of those, **only
+  the top 100 are displayed as "Pro"** (user confirmed — "don't forget only the top 100
+  count as Pro") — your own badge (still based on the 6000 RP threshold) is unaffected;
+  only leaderboard rows ranked 101+ get capped down to "Duel 3" for display. A new
+  `rankMatchesPlayed` counter (`1. 게임/src/profile.js`) tracks ranked-match participation
+  for this purpose.
 
 ## [0.64.0] — 2026-10-04
 

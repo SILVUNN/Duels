@@ -662,60 +662,129 @@ el("rankAdjustButton").addEventListener("click", () => {
 
 buildRankJumpButtons();
 
-// ── 보석/코인/레벨 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고",
-// "코인이랑 레벨도 보석처럼 지급할 수 있게 해줘") + 보석 제거(사용자 요청 — "보석을
-// 잘못 줬을 때 다시 뺄 수도 있게 해줘") ────────────────────────────────────────────
-// 설정이 아니라 증감(누적)이다 — 서버(_handle_admin_adjust)가 현재 보유량에 더하거나
-// 뺀다. 카드마다 같은 모양(아이디 입력 + 수량 입력 + 버튼 + 상태줄)이라 공통 함수로
-// 묶었다 — prefix로 DOM id를, field로 결과에서 읽을 응답 키를 받는다. 보석만 "제거"
-// 버튼이 하나 더 있어(takeEndpoint) 같은 아이디/수량 입력을 공유한다.
-function wireGrantCard(prefix, endpoint, field, unitLabel, takeEndpoint) {
-  function setStatus(text, kind) {
-    const p = el(`${prefix}Status`);
-    p.textContent = text;
-    p.className = `status ${kind ?? ""}`;
-  }
-
-  function readTarget() {
-    const username = targetUsername(el(`${prefix}UsernameInput`), setStatus);
-    if (!username) return null;
-    const amount = Number(el(`${prefix}AmountInput`).value);
-    if (!Number.isInteger(amount) || amount <= 0) {
-      setStatus("1 이상의 정수를 입력해 주세요.", "error");
-      return null;
-    }
-    return { username, amount };
-  }
-
-  el(`${prefix}Button`).addEventListener("click", async () => {
-    const target = readTarget();
-    if (!target) return;
-    try {
-      const result = await request(endpoint, { method: "POST", body: target });
-      setStatus(`${target.username} 계정에 ${unitLabel} ${target.amount}개를 지급했습니다 (현재 ${result[field]}개).`, "ok");
-      el(`${prefix}AmountInput`).value = "";
-    } catch (err) {
-      setStatus(err.message, "error");
-    }
-  });
-
-  if (!takeEndpoint) return;
-  el(`${prefix}TakeButton`).addEventListener("click", async () => {
-    const target = readTarget();
-    if (!target) return;
-    try {
-      const result = await request(takeEndpoint, { method: "POST", body: target });
-      setStatus(`${target.username} 계정에서 ${unitLabel} ${target.amount}개를 제거했습니다 (현재 ${result[field]}개).`, "ok");
-      el(`${prefix}AmountInput`).value = "";
-    } catch (err) {
-      setStatus(err.message, "error");
-    }
-  });
+// ── 시즌 종료(테스트, 관리자 전용 — 사용자 확정 "관리자 계정인 wkjwjn 관리자 페이지에
+// 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을 받지
+// 않고, 테스트용이다") — 서버(handle_admin_end_season_test)가 require_admin()으로 확인한
+// 이 계정 하나의 포인트에만 강등 공식을 적용한다. 시즌 번호·다른 계정과는 무관해 아이디
+// 입력 칸도 없다.
+function setEndSeasonStatus(text, kind) {
+  const p = el("endSeasonStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
 }
 
-wireGrantCard("giveGems", "/api/admin/give-gems", "gems", "보석", "/api/admin/take-gems");
-wireGrantCard("giveCoins", "/api/admin/give-coins", "coins", "코인");
-wireGrantCard("giveLevels", "/api/admin/give-levels", "level", "레벨");
+el("endSeasonButton").addEventListener("click", async () => {
+  try {
+    const result = await request("/api/admin/end-season-test", { method: "POST" });
+    const before = getRankInfo(result.before).label;
+    const after = getRankInfo(result.after).label;
+    setEndSeasonStatus(
+      `${before} (${result.before}) → ${after} (${result.after})로 강등했습니다 — 게임 탭을 새로고침하면 반영됩니다.`,
+      "ok",
+    );
+    if (el("rankAdjustUsernameInput").value.trim() === ADMIN_USERNAME) {
+      renderRankAdjustCurrent(result.after);
+    }
+  } catch (err) {
+    setEndSeasonStatus(err.message, "error");
+  }
+});
+
+// ── 보석 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고") ──────────
+// 설정이 아니라 지급(누적)이다 — 서버(handle_admin_give_gems)가 현재 보유량에 더한다.
+function setGiveGemsStatus(text, kind) {
+  const p = el("giveGemsStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveGemsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
+  if (!username) return;
+  const amount = Number(el("giveGemsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/give-gems", { method: "POST", body: { username, amount } });
+    setGiveGemsStatus(`${username} 계정에 보석 ${amount}개를 지급했습니다 (현재 ${result.gems}개).`, "ok");
+    el("giveGemsAmountInput").value = "";
+  } catch (err) {
+    setGiveGemsStatus(err.message, "error");
+  }
+});
+
+// 보석 제거(사용자 요청 — "보석 제거도 가능하게") — 같은 카드의 아이디/수량 입력을
+// 그대로 쓰고, 서버(handle_admin_take_gems)가 0 아래로는 안 내려가게 뺀다.
+el("takeGemsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
+  if (!username) return;
+  const amount = Number(el("giveGemsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/take-gems", { method: "POST", body: { username, amount } });
+    setGiveGemsStatus(`${username} 계정에서 보석 ${amount}개를 제거했습니다 (현재 ${result.gems}개).`, "ok");
+    el("giveGemsAmountInput").value = "";
+  } catch (err) {
+    setGiveGemsStatus(err.message, "error");
+  }
+});
+
+// ── 코인 지급(관리자 전용, 사용자 요청 — "코인이랑 레벨도 관리자 페이지에서 줄 수
+// 있게") — 보석 지급과 완전히 같은 패턴이다(서버의 handle_admin_give_coins가 현재
+// 보유량에 더한다).
+function setGiveCoinsStatus(text, kind) {
+  const p = el("giveCoinsStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveCoinsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveCoinsUsernameInput"), setGiveCoinsStatus);
+  if (!username) return;
+  const amount = Number(el("giveCoinsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveCoinsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/give-coins", { method: "POST", body: { username, amount } });
+    setGiveCoinsStatus(`${username} 계정에 코인 ${amount}개를 지급했습니다 (현재 ${result.coins}개).`, "ok");
+    el("giveCoinsAmountInput").value = "";
+  } catch (err) {
+    setGiveCoinsStatus(err.message, "error");
+  }
+});
+
+// ── 레벨 지급(관리자 전용, 사용자 요청 — "코인이랑 레벨도 관리자 페이지에서 줄 수
+// 있게") — 보석/코인 지급과 같은 패턴으로, 현재 레벨에 그대로 더한다(경험치는 손대지
+// 않는다, 서버의 handle_admin_give_levels 참고).
+function setGiveLevelsStatus(text, kind) {
+  const p = el("giveLevelsStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveLevelsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveLevelsUsernameInput"), setGiveLevelsStatus);
+  if (!username) return;
+  const amount = Number(el("giveLevelsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveLevelsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/give-levels", { method: "POST", body: { username, amount } });
+    setGiveLevelsStatus(`${username} 계정의 레벨을 ${amount}만큼 올렸습니다 (현재 Lv.${result.level}).`, "ok");
+    el("giveLevelsAmountInput").value = "";
+  } catch (err) {
+    setGiveLevelsStatus(err.message, "error");
+  }
+});
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에
 // 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고", "커밋하면 버전이
@@ -815,6 +884,89 @@ el("releaseScheduleClearButton").addEventListener("click", async () => {
   }
 });
 
+// ── 타임립스(관리자 전용, 사용자 요청 — "타임립스라는 걸 관리자 페이지인 wkjwin
+// 계정만 쓸수 있게 하고 이건 지금까지 나온 버전중 아무 버전으로 돌아갈수 있는
+// 장치야. 단 최신버전을 돌아가기를 누르면 다시 돌아가지고, 원래 보유중 이었던
+// 것들은 그대로 남는다", "v0.1.0부터 모든 버전을 ... 다 돌아다닐수 있게",
+// "다른 계정에는 아무런 영향이 없다") — 버전 공개 예약과 달리 "언제 공개할지"가
+// 아니라 "내 화면에 지금 바로 어느 버전을 보여줄지"다. 목록 맨 위에 항상 "현재
+// 버전"(디스크, commit 없음)을 두고, 그 아래로 지금까지 나온 모든 버전을 보여준다.
+// 줄마다 있는 "돌아가기"를 누르면 그 자리에서 바로 전환된다 — 서버
+// (handle_admin_time_travel)가 commit을 null로 받으면 "현재 버전"으로 돌아간 것으로
+// 보고 상태를 지운다. 이 상태는 관리자 쿠키가 있을 때만 적용되므로(server.py의
+// serve_time_travel_file_if_needed) 다른 계정의 화면·데이터에는 전혀 영향이 없다.
+function setTimeTravelStatus(text, kind) {
+  const p = el("timeTravelStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function renderTimeTravelCurrent({ activeCommit, activeVersion, currentVersion }) {
+  el("timeTravelCurrent").textContent = activeCommit
+    ? `지금 v${activeVersion}(옛 버전)을 보고 있습니다 — 다른 계정에는 영향 없습니다.`
+    : `지금 현재 버전(v${currentVersion})을 보고 있습니다.`;
+}
+
+function renderTimeTravelVersionList({ activeCommit, currentVersion, versions }) {
+  const container = el("timeTravelVersionList");
+  container.innerHTML = "";
+
+  const makeRow = (label, dateText, commit, isActive) => {
+    const row = document.createElement("div");
+    row.className = `releaseVersionRow${isActive ? " selected" : ""}`;
+    const labelEl = document.createElement("span");
+    labelEl.className = "version";
+    labelEl.textContent = label;
+    const dateEl = document.createElement("span");
+    dateEl.className = "date";
+    dateEl.textContent = dateText;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "돌아가기";
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      travelTo(commit);
+    });
+    row.append(labelEl, dateEl, btn);
+    return row;
+  };
+
+  container.appendChild(makeRow(`v${currentVersion} (현재)`, "", null, !activeCommit));
+  for (const v of versions) {
+    container.appendChild(makeRow(
+      `v${v.version}`,
+      new Date(v.committedAt).toLocaleString("ko-KR"),
+      v.commit,
+      activeCommit === v.commit,
+    ));
+  }
+}
+
+async function refreshTimeTravel() {
+  try {
+    const result = await request("/api/admin/time-travel");
+    renderTimeTravelCurrent(result);
+    renderTimeTravelVersionList(result);
+  } catch (err) {
+    console.error("타임립스 상태 조회 실패:", err);
+  }
+}
+
+async function travelTo(commit) {
+  try {
+    const result = await request("/api/admin/time-travel", { method: "POST", body: { commit } });
+    setTimeTravelStatus(
+      commit
+        ? `v${result.activeVersion}(으)로 이동했습니다 — 이 탭을 새로고침하면 반영됩니다.`
+        : "현재 버전으로 돌아왔습니다 — 이 탭을 새로고침하면 반영됩니다.",
+      "ok",
+    );
+    refreshTimeTravel();
+  } catch (err) {
+    setTimeTravelStatus(err.message, "error");
+  }
+}
+
 // ── 폴링 ────────────────────────────────────────────────────────────
 let pollTimer = null;
 
@@ -827,6 +979,7 @@ function refreshAll() {
   refreshAnnouncements();
   refreshBans();
   refreshReleaseSchedule();
+  refreshTimeTravel();
 }
 
 function startPolling() {

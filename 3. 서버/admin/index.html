@@ -209,9 +209,29 @@
         <p id="rankAdjustStatus" class="status"></p>
       </section>
 
-      <!-- 특정 계정에 보석 지급/제거(사용자 요청 — "원하는 계정에 보석 줄 수 있고",
-           "보석을 잘못 줬을 때 다시 뺄 수도 있게 해줘") — 설정이 아니라 증감(누적)이다,
-           현재 보유량에 더하거나 뺀다. -->
+      <!-- 시즌 종료 테스트(사용자 확정 — "관리자 계정인 wkjwjn 관리자 페이지에 시즌
+           종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을
+           받지 않고, 테스트용이다") — 실제 시즌 진행(SEASON_NUMBER·season_state.json)과
+           전혀 무관하게, 관리자 자신의 포인트에만 그 자리에서 강등 공식을 적용해 본다. -->
+      <section class="card adminOnly" id="endSeasonCard">
+        <div class="cardHead">
+          <span class="cardIcon">🔄</span>
+          <div>
+            <h2>시즌 종료 (테스트)</h2>
+            <p class="cardSub">내 계정에만 시즌 전환 강등을 미리 적용해 봅니다 — 다른 계정·실제 시즌 진행에는 영향 없음</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <button type="button" id="endSeasonButton">내 계정에 적용</button>
+        </div>
+        <p id="endSeasonStatus" class="status"></p>
+      </section>
+
+      <!-- 특정 계정에 보석/코인/레벨 지급(사용자 요청 — "원하는 계정에 보석 줄 수
+           있고", "코인이랑 레벨도 관리자 페이지에서 줄 수 있게") — 설정이 아니라
+           지급(누적)이다, 현재 보유량/레벨에 더해진다. 보석은 반대로 "제거"도 가능하다
+           (사용자 요청 — "보석 제거도 가능하게") — 같은 아이디/수량 입력을 그대로
+           쓰고, 0 아래로는 안 내려간다. -->
       <section class="card adminOnly" id="giveGemsCard">
         <div class="cardHead">
           <span class="cardIcon">💎</span>
@@ -224,13 +244,11 @@
           <input type="text" id="giveGemsUsernameInput" placeholder="아이디">
           <input type="number" id="giveGemsAmountInput" min="1" step="1" placeholder="보석 수">
           <button type="button" id="giveGemsButton">지급</button>
-          <button type="button" id="giveGemsTakeButton">제거</button>
+          <button type="button" id="takeGemsButton">제거</button>
         </div>
         <p id="giveGemsStatus" class="status"></p>
       </section>
 
-      <!-- 특정 계정에 코인 지급(사용자 요청 — "코인이랑 레벨도 보석처럼 지급할 수
-           있게 해줘") — 보석 지급과 같은 모양, 지급(누적)이다. -->
       <section class="card adminOnly" id="giveCoinsCard">
         <div class="cardHead">
           <span class="cardIcon">🪙</span>
@@ -247,19 +265,17 @@
         <p id="giveCoinsStatus" class="status"></p>
       </section>
 
-      <!-- 특정 계정에 레벨 지급(사용자 요청 — "코인이랑 레벨도 보석처럼 지급할 수
-           있게 해줘") — 보석 지급과 같은 모양, 지급(누적)이다. -->
       <section class="card adminOnly" id="giveLevelsCard">
         <div class="cardHead">
           <span class="cardIcon">⭐</span>
           <div>
             <h2>레벨 지급</h2>
-            <p class="cardSub">지정한 계정에 레벨을 더해 줍니다</p>
+            <p class="cardSub">지정한 계정의 레벨을 올려 줍니다</p>
           </div>
         </div>
         <div class="buttonRow">
           <input type="text" id="giveLevelsUsernameInput" placeholder="아이디">
-          <input type="number" id="giveLevelsAmountInput" min="1" step="1" placeholder="레벨 수">
+          <input type="number" id="giveLevelsAmountInput" min="1" step="1" placeholder="올릴 레벨 수">
           <button type="button" id="giveLevelsButton">지급</button>
         </div>
         <p id="giveLevelsStatus" class="status"></p>
@@ -290,6 +306,25 @@
           <button type="button" id="releaseScheduleClearButton" class="secondary">지금 바로 공개</button>
         </div>
         <p id="releaseScheduleStatus" class="status"></p>
+      </section>
+
+      <!-- 타임립스(사용자 요청 — "타임립스라는 걸 관리자 페이지인 wkjwin 계정만 쓸수
+           있게 하고 이건 지금까지 나온 버전중 아무 버전으로 돌아갈수 있는 장치야. 단
+           최신버전을 돌아가기를 누르면 다시 돌아가지고, 원래 보유중 이었던 것들은
+           그대로 남는다") — 위 "버전 공개 예약"과 반대 방향: 그건 전원에게 보일
+           버전을 나중으로 미루는 것이고, 이건 관리자 혼자만 지금 바로 과거 버전을
+           보는 것이다. 목록 맨 위 "현재"로 돌아가면 시간여행이 풀린다. -->
+      <section class="card adminOnly" id="timeTravelCard">
+        <div class="cardHead">
+          <span class="cardIcon">🕰️</span>
+          <div>
+            <h2>타임립스</h2>
+            <p class="cardSub">내 화면만 과거 버전으로 돌아가 봅니다 — 다른 계정에는 영향 없음</p>
+          </div>
+        </div>
+        <p class="hint" id="timeTravelCurrent">확인 중…</p>
+        <div id="timeTravelVersionList" class="releaseVersionList"></div>
+        <p id="timeTravelStatus" class="status"></p>
       </section>
     </main>
   </div>

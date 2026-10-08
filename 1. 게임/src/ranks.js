@@ -1,9 +1,13 @@
-// 0. 설계/4. 랭크 시스템.md 표를 그대로 옮긴 값이다 — 단계 폭이 100/200/300으로 불균등해서
-// 공식이 아니라 표를 그대로 쓴다. 서버(3. 서버/ranks.py)가 매치메이킹 범위 계산에 쓰는
-// rankIndex도 같은 표를 따로 들고 있다 — 문서가 바뀌면 두 파일을 함께 고친다
-// (STARTING_GEMS/ECONOMY.startingGems와 같은 패턴).
+// 0. 설계/4. 랭크 시스템.md 표를 그대로 옮긴 값이다. 단계 폭은 전부 100점 균일이다
+// (사용자 확정 — "이제부터는 1티어당 동일하게 100점으로 맟춰줘"). 다만 랭크마다 단계
+// "개수"는 균일하지 않다(사용자 확정 — "루비, 에메랄드, 다이아는 4티어가 있고, 신화,
+// 마스터, 듀얼은 5티어까지 있어") — 브론즈/실버/골드는 3단계, 루비/에메랄드/다이아는
+// 4단계, 신화/마스터/듀얼은 5단계, 프로는 단계가 없다. 단계 수가 들쭉날쭉해 공식이
+// 아니라 표 그대로 하드코딩한다. 서버(3. 서버/ranks.py)가 매치메이킹 범위 계산·시즌
+// 전환 강등 계산에 쓰는 표도 이 표와 같은 값을 따로 들고 있다 — 문서가 바뀌면 두 파일을
+// 함께 고친다(STARTING_GEMS/ECONOMY.startingGems와 같은 패턴).
 //
-// tierIndex: 0~27 촘촘한 단계(브론즈1=0 … 프로=27) — 승패 포인트 계산에 쓴다.
+// tierIndex: 0~36 촘촘한 단계(브론즈1=0 … 프로=36) — 승패 포인트 계산에 쓴다.
 // rankIndex: 0~9 랭크 단위(브론즈=0 … 프로=9) — 매치메이킹 범위 계산에 쓴다.
 export const RANK_TIERS = [
   { rank: "브론즈", division: 1, rankIndex: 0, min: 0 },
@@ -15,38 +19,49 @@ export const RANK_TIERS = [
   { rank: "골드", division: 1, rankIndex: 2, min: 600 },
   { rank: "골드", division: 2, rankIndex: 2, min: 700 },
   { rank: "골드", division: 3, rankIndex: 2, min: 800 },
+  // 루비/에메랄드/다이아는 4단계까지 있다(사용자 확정).
   { rank: "루비", division: 1, rankIndex: 3, min: 900 },
-  { rank: "루비", division: 2, rankIndex: 3, min: 1100 },
-  { rank: "루비", division: 3, rankIndex: 3, min: 1300 },
-  { rank: "에메랄드", division: 1, rankIndex: 4, min: 1500 },
-  { rank: "에메랄드", division: 2, rankIndex: 4, min: 1700 },
-  { rank: "에메랄드", division: 3, rankIndex: 4, min: 1900 },
-  { rank: "다이아", division: 1, rankIndex: 5, min: 2100 },
-  { rank: "다이아", division: 2, rankIndex: 5, min: 2400 },
-  { rank: "다이아", division: 3, rankIndex: 5, min: 2700 },
-  { rank: "신화", division: 1, rankIndex: 6, min: 3000 },
-  { rank: "신화", division: 2, rankIndex: 6, min: 3300 },
-  { rank: "신화", division: 3, rankIndex: 6, min: 3600 },
-  { rank: "마스터", division: 1, rankIndex: 7, min: 3900 },
-  { rank: "마스터", division: 2, rankIndex: 7, min: 4200 },
-  { rank: "마스터", division: 3, rankIndex: 7, min: 4500 },
+  { rank: "루비", division: 2, rankIndex: 3, min: 1000 },
+  { rank: "루비", division: 3, rankIndex: 3, min: 1100 },
+  { rank: "루비", division: 4, rankIndex: 3, min: 1200 },
+  { rank: "에메랄드", division: 1, rankIndex: 4, min: 1300 },
+  { rank: "에메랄드", division: 2, rankIndex: 4, min: 1400 },
+  { rank: "에메랄드", division: 3, rankIndex: 4, min: 1500 },
+  { rank: "에메랄드", division: 4, rankIndex: 4, min: 1600 },
+  { rank: "다이아", division: 1, rankIndex: 5, min: 1700 },
+  { rank: "다이아", division: 2, rankIndex: 5, min: 1800 },
+  { rank: "다이아", division: 3, rankIndex: 5, min: 1900 },
+  { rank: "다이아", division: 4, rankIndex: 5, min: 2000 },
+  // 신화/마스터/듀얼은 5단계까지 있다(사용자 확정).
+  { rank: "신화", division: 1, rankIndex: 6, min: 2100 },
+  { rank: "신화", division: 2, rankIndex: 6, min: 2200 },
+  { rank: "신화", division: 3, rankIndex: 6, min: 2300 },
+  { rank: "신화", division: 4, rankIndex: 6, min: 2400 },
+  { rank: "신화", division: 5, rankIndex: 6, min: 2500 },
+  { rank: "마스터", division: 1, rankIndex: 7, min: 2600 },
+  { rank: "마스터", division: 2, rankIndex: 7, min: 2700 },
+  { rank: "마스터", division: 3, rankIndex: 7, min: 2800 },
+  { rank: "마스터", division: 4, rankIndex: 7, min: 2900 },
+  { rank: "마스터", division: 5, rankIndex: 7, min: 3000 },
   // 듀얼은 원래 단계 없는 단일 티어였는데(구 최상위), 프로가 새로 그 위에 생기면서
-  // 다른 랭크와 같은 1/2/3단계 구조로 바뀌었다(사용자가 문서에 직접 반영).
-  { rank: "듀얼", division: 1, rankIndex: 8, min: 4800 },
-  { rank: "듀얼", division: 2, rankIndex: 8, min: 5200 },
-  { rank: "듀얼", division: 3, rankIndex: 8, min: 5600 },
+  // 다른 랭크와 같은 단계 구조로 바뀌었다(사용자가 문서에 직접 반영).
+  { rank: "듀얼", division: 1, rankIndex: 8, min: 3100 },
+  { rank: "듀얼", division: 2, rankIndex: 8, min: 3200 },
+  { rank: "듀얼", division: 3, rankIndex: 8, min: 3300 },
+  { rank: "듀얼", division: 4, rankIndex: 8, min: 3400 },
+  { rank: "듀얼", division: 5, rankIndex: 8, min: 3500 },
   // 프로 — 새 최상위 랭크. 듀얼처럼 단계가 없고 "상위 100위" 개념을 이어받는다
   // (사용자 확정, 0. 설계/4. 랭크 시스템.md).
-  { rank: "프로", division: null, rankIndex: 9, min: 6000 },
+  { rank: "프로", division: null, rankIndex: 9, min: 3600 },
 ];
 
 // 시즌 0 기간(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0 기간") — 한국 표준시(KST,
 // UTC+9 고정, 서머타임 없음) 기준 시각을 ISO 8601에 +09:00 오프셋으로 박아 둔다 — 어느
 // 브라우저 타임존에서 열어도 Date가 같은 절대 시각으로 해석한다. endAt은 `3. 서버/
 // season.py`의 SEASON_END_AT과 반드시 같은 값으로 유지한다 — 종료 시점에 순위별 보석/코인
-// 보상을 지급하는 건 그 서버 모듈이 로그인/리더보드 조회 때 지연 평가로 한다(사용자 확정).
-// 다음 시즌 시작 시의 포인트 소프트 리셋은 아직 시즌 1이 정의되지 않아 범위 밖이다 — 지금은
-// 랭크전 패널의 "시즌 0 시작까지/종료까지" 카운트다운(ui.js)에만 쓴다.
+// 보상을 지급하고(사용자 확정), 이어서 전원의 포인트를 티어 2단계 강등(사용자 확정 —
+// "시즌이 바뀌면 끝난 티어에서 2단계 떨어지게 되고")시키는 것도 그 서버 모듈이 로그인/
+// 리더보드 조회 때 지연 평가로 한다 — `season.py`의 `maybe_apply_season_transition` 참고.
 export const SEASON = {
   number: 0,
   startAt: "2026-10-05T08:00:00+09:00",
@@ -54,11 +69,12 @@ export const SEASON = {
 };
 
 // 리더보드 표시/시즌 최종 결과에서만 "상위 100위까지만 프로"를 적용한다(설계 문서 "프로:
-// 6000 + 상위 100위", 사용자 확정 — "그중에서 상위 100위까지만 프로 잊지 말고"). 지금
-// 플레이 중인 본인 뱃지(getRankInfo, RP 6000 기준)는 리더보드 순위와 무관하게 그대로
+// 3600 + 상위 100위", 사용자 확정 — "그중에서 상위 100위까지만 프로 잊지 말고"). 지금
+// 플레이 중인 본인 뱃지(getRankInfo, RP 3600 기준)는 리더보드 순위와 무관하게 그대로
 // "프로"로 보여준다(사용자 확정 — 범위를 리더보드/시즌 최종 결과로 한정) — 리더보드
-// 목록에서 101위 이후인데 RP가 6000 이상인 행만 ui.js가 이 기준으로 "듀얼 3"으로 눌러
-// 보여준다. `3. 서버/season.py`의 PRO_RANK_CUTOFF와 같은 값으로 유지한다.
+// 목록에서 101위 이후인데 RP가 3600 이상인 행만 ui.js가 이 기준으로 프로 바로 아래
+// 단계인 "듀얼 5"로 눌러 보여준다. `3. 서버/season.py`의 PRO_RANK_CUTOFF와 같은 값으로
+// 유지한다.
 export const PRO_RANK_CUTOFF = 100;
 
 // 랭크마다 다른 보석/소재 느낌의 고유색(사용자 요청 — "각 랭크마다 구체적이고 더

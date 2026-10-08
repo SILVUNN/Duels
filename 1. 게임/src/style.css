@@ -415,6 +415,18 @@ canvas { display: block; }
   color: var(--text-muted);
 }
 
+/* 로그인 전에도 규칙을 볼 수 있게 한 링크(사용자 확정 — "로그인/시작 화면에서부터 볼
+   수 있게") — 폼 버튼들과 섞이지 않도록 작고 수수하게 둔다. */
+.authRulesLink {
+  display: inline-block;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+.authRulesLink:hover { color: var(--text-dim); }
+
 #accountBar {
   display: flex;
   align-items: center;
@@ -423,6 +435,27 @@ canvas { display: block; }
   font-size: 14px;
   color: var(--text-dim);
 }
+
+#accountBarUser {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 닉네임 옆 프로필 버튼(사용자 확정) — 로그아웃 버튼과 같은 크기·톤으로 맞춘다. */
+.profileInlineBtn {
+  padding: 4px 11px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.profileInlineBtn:hover { border-color: var(--border-hover); }
 
 #logoutButton {
   padding: 4px 11px;
@@ -986,6 +1019,7 @@ canvas { display: block; }
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  text-decoration: none; /* 규칙 버튼처럼 <a>로 쓰는 경우도 있다(rules.html을 새 탭으로 연다) */
   box-shadow: var(--shadow-btn);
   transition: transform 0.12s ease, background 0.15s ease;
 }
@@ -1262,76 +1296,179 @@ canvas { display: block; }
   overflow-y: auto;
 }
 
+/* 패널을 양옆으로 더 넓혔다(사용자 요청 — "창은 양옆으로 키워주고") — 최소 폭
+   620px → 760px. position:relative는 아래 ::before 반짝이 레이어의 기준점이다. */
 #roulettePanel {
+  position: relative;
   text-align: center;
-  min-width: 380px;
-  max-width: 90vw;
-  max-height: 85vh;
+  min-width: 760px;
+  max-width: 95vw;
+  max-height: 92vh;
   overflow-y: auto;
-  padding: 40px 48px;
+  padding: 48px 72px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel-strong);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-panel), 0 0 90px rgba(255, 209, 102, 0.22);
+}
+
+/* 패널 전체에 은은하게 뿌려진 반짝이 점들(사용자 요청 — "룰렛을 좀 더 화려하게") —
+   실제 내용(글씨·버튼) 뒤에 깔리도록 ::before로 둬서(::after보다 먼저 그려진다) 클릭을
+   가리지도 않고 글자 위에 겹쳐 보이지도 않는다. */
+#roulettePanel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.8) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 209, 102, 0.75) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 209, 102, 0.6) 1px, transparent 1.6px);
+  background-size: 160px 160px, 220px 220px, 120px 120px, 190px 190px;
+  background-position: 8% 15%, 90% 20%, 15% 88%, 85% 82%;
+  background-repeat: no-repeat;
+  opacity: 0.8;
+}
+
+/* 제목 앞에 슬롯머신 장식 아이콘(사용자 요청 — "좀 더 멋져 보이게 디테일 요소랑 좀 더
+   꾸며줘") — 번역 대상 문구를 건드리지 않고 순수 장식만 ::before로 붙인다. */
+#roulettePanel h2::before {
+  content: "🎰 ";
 }
 
 .rouletteDesc {
-  margin: 0 0 4px;
-  font-size: 14px;
+  margin: 0 0 6px;
+  font-size: 15px;
   color: var(--text-dim);
 }
 
 #rouletteStatus {
-  min-height: 1.4em;
-  margin: 0 0 12px;
-  font-size: 15px;
+  min-height: 1.6em;
+  margin: 0 0 14px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--accent);
 }
 
+/* 룰렛 휠을 한눈에 들어오게 크게 키웠다(사용자 요청 — "룰렛을 좀 더 크게 만들어주고") —
+   200px → 340px. 포인터·라벨 반지름(translateY)·글자 크기도 전부 같은 비율(1.7배)로
+   맞춰 키운다. */
 #rouletteWheelWrap {
   position: relative;
-  width: 200px;
-  height: 200px;
-  margin: 4px auto 22px;
+  width: 340px;
+  height: 340px;
+  margin: 10px auto 30px;
+}
+
+/* 휠 테두리를 따라 도는 장식용 조명 고리(사용자 요청 — "디테일 요소랑 좀 더 꾸며줘") —
+   DOM을 더 안 늘리려고 #rouletteWheelWrap의 ::before 하나로 전구가 점점이 박힌 듯한
+   테두리를 만들고 천천히 돌린다. 실제 요소(휠·포인터) 뒤에 깔리도록 z-index를 가장
+   낮게 둔다. */
+#rouletteWheelWrap::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  z-index: 0;
+  background: repeating-conic-gradient(
+    var(--accent) 0deg 5deg,
+    transparent 5deg 18deg
+  );
+  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.7));
+  animation: rouletteRingSpin 9s linear infinite, rouletteRingPulse 2.6s ease-in-out infinite;
+}
+
+/* 더 화려하게(사용자 요청) 바깥쪽에 한 겹 더 — 청록색 얇은 고리가 반대 방향·다른
+   속도로 돌아 금색 고리와 겹겹이 빛나는 느낌을 더한다. */
+#rouletteWheelWrap::after {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+  z-index: 0;
+  background: repeating-conic-gradient(
+    rgba(126, 224, 255, 0.85) 0deg 3deg,
+    transparent 3deg 14deg
+  );
+  filter: drop-shadow(0 0 9px rgba(126, 224, 255, 0.5));
+  animation: rouletteRingSpin 14s linear infinite reverse;
+}
+
+@keyframes rouletteRingSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rouletteRingPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
 }
 
 #roulettePointer {
   position: absolute;
-  top: -7px;
+  top: -14px;
   left: 50%;
   transform: translateX(-50%);
   width: 0;
   height: 0;
-  border-left: 10px solid transparent;
-  border-right: 10px solid transparent;
-  border-top: 16px solid var(--accent);
-  z-index: 2;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+  border-left: 17px solid transparent;
+  border-right: 17px solid transparent;
+  border-top: 27px solid var(--accent);
+  z-index: 3;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(255, 209, 102, 0.5));
 }
 
-/* 칸 4개의 경계 각도(0/180/306/349.2/360deg)는 config.js ROULETTE의 가중치(50/35/12/3,
-   백분율 그대로 각도로 환산)와 정확히 맞물려 있다 — 확률이 큰 칸일수록 실제로 넓게
-   보인다. transform은 이 CSS 값이 아니라 src/ui.js가 스핀마다 인라인으로 덮어쓴다. */
+/* 칸 5개의 경계 각도(0/172.8/298.8/334.8/352.8/360deg)는 config.js ROULETTE의 가중치
+   (48/35/10/5/2, 백분율 그대로 각도로 환산 — 1% = 3.6deg)와 정확히 맞물려 있다 —
+   확률이 큰 칸일수록 실제로 넓게 보인다. transform은 이 CSS 값이 아니라 src/ui.js가
+   스핀마다 인라인으로 덮어쓴다. 마지막 칸(#ec4899, 2%, 사용자 요청 — "랜덤 스킨")은
+   원래 50%였던 첫 칸에서 2%를 떼어 와 끼워 넣었다(50% → 48%). "보석 10개"/"보석 25개"
+   칸은 이후 사용자 확정으로 12%/3% → 10%/5%로 한 번 더 바뀌었다. 금색 테두리·입체
+   그림자로 꾸며 더 고급스러운 느낌을 낸다(사용자 요청). */
 #rouletteWheel {
   position: absolute;
   inset: 0;
+  z-index: 1;
   border-radius: 50%;
-  border: 3px solid var(--border-hover);
-  /* 각 칸의 폭은 확률 가중치(48/35/12/3/2)를 360도에 그대로 비례 배분한 값이다 —
-     config.js의 DEFAULT_ROULETTE과 반드시 같이 맞춰야 한다. */
+  border: 6px solid var(--accent);
   background: conic-gradient(
     from 0deg,
     #64748b 0deg 172.8deg,
     #22c55e 172.8deg 298.8deg,
-    #3b82f6 298.8deg 342deg,
-    #a855f7 342deg 352.8deg,
-    #f59e0b 352.8deg 360deg
+    #3b82f6 298.8deg 334.8deg,
+    #a855f7 334.8deg 352.8deg,
+    #ec4899 352.8deg 360deg
   );
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.6),
+    0 0 0 3px rgba(0, 0, 0, 0.35) inset,
+    0 0 28px rgba(255, 209, 102, 0.35);
   transition: transform 3.2s cubic-bezier(0.13, 0.71, 0.13, 1);
+}
+
+/* 휠 중심 허브(사용자 요청 — "디테일 요소랑 좀 더 꾸며줘") — 실제 룰렛 휠의 중심 축
+   캡처럼 작은 별 장식을 가운데 얹는다. 라벨(반지름 116px)과 안 겹치는 작은 반지름이라
+   DOM을 늘리지 않고 ::after 하나로 끝낸다. */
+#rouletteWheel::after {
+  content: "★";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6e0, var(--accent) 70%);
+  border: 3px solid rgba(20, 24, 30, 0.5);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  color: var(--accent-ink);
+  font-size: 18px;
+  z-index: 2;
 }
 
 .rouletteLabel {
@@ -1339,30 +1476,91 @@ canvas { display: block; }
   top: 50%;
   left: 50%;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 24px;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
-/* 각 칸의 중심 각도도 위 conic-gradient 경계에서 계산한 값(각 칸 폭의 절반 지점)이라
-   ROULETTE 배열 순서(3/5/10/25보석/스킨)와 반드시 같이 맞춰야 한다. */
-.rouletteSeg0 { transform: translate(-50%, -50%) rotate(86.4deg) translateY(-68px); }
-.rouletteSeg1 { transform: translate(-50%, -50%) rotate(235.8deg) translateY(-68px); }
-.rouletteSeg2 { transform: translate(-50%, -50%) rotate(320.4deg) translateY(-68px); }
-.rouletteSeg3 { transform: translate(-50%, -50%) rotate(347.4deg) translateY(-68px); }
-/* 스킨 칸은 폭이 7.2deg로 좁아 글자가 "스킨"처럼 길면 비좁다 — 글자 크기만 따로 줄인다. */
-.rouletteSeg4 { font-size: 11px; transform: translate(-50%, -50%) rotate(356.4deg) translateY(-68px); }
+/* 각 칸의 중심 각도(86.4/235.8/316.8/343.8/356.4deg)도 위 conic-gradient 경계에서 계산한
+   값이라 ROULETTE 배열 순서(3/5/10/25보석·스킨)와 반드시 같이 맞춰야 한다. 반지름
+   (translateY)은 휠이 200px→340px로 커진 비율(1.7배)에 맞춰 -68px → -116px로 키웠다.
+   스킨 칸은 폭이 7.2deg뿐이라 글자가 옆 칸을 침범하지 않게 라벨 폭을 좁은 글자 크기로
+   줄인다. */
+.rouletteSeg0 { transform: translate(-50%, -50%) rotate(86.4deg) translateY(-116px); }
+.rouletteSeg1 { transform: translate(-50%, -50%) rotate(235.8deg) translateY(-116px); }
+.rouletteSeg2 { transform: translate(-50%, -50%) rotate(316.8deg) translateY(-116px); }
+.rouletteSeg3 { transform: translate(-50%, -50%) rotate(343.8deg) translateY(-116px); }
+.rouletteSeg4 {
+  transform: translate(-50%, -50%) rotate(356.4deg) translateY(-116px);
+  font-size: 14px;
+  white-space: nowrap;
+}
 
-#rouletteOdds {
+/* 확률 목록 한 줄 한 줄을 작은 칩처럼 꾸미고, 각 줄 앞에 휠과 같은 순서·색의 점을 찍어
+   어느 칸이 몇 %인지 한눈에 이어 보이게 한다(사용자 요청 — "디테일 요소랑 좀 더
+   꾸며줘"). 점 색은 #rouletteWheel의 conic-gradient 색과 순서가 반드시 같아야 한다. */
+#rouletteOddsList {
   list-style: none;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 10px;
-  font-size: 12px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
   color: var(--text-dim);
+}
+
+#rouletteOddsList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#rouletteOddsList li span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#rouletteOddsList li span:first-child::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+}
+
+#rouletteOddsList li:nth-child(1) span:first-child::before { background: #64748b; }
+#rouletteOddsList li:nth-child(2) span:first-child::before { background: #22c55e; }
+#rouletteOddsList li:nth-child(3) span:first-child::before { background: #3b82f6; }
+#rouletteOddsList li:nth-child(4) span:first-child::before { background: #a855f7; }
+#rouletteOddsList li:nth-child(5) span:first-child::before { background: #ec4899; }
+
+#rouletteOddsList .rouletteOddsPercent {
+  font-weight: 700;
+  color: var(--text);
+}
+
+#rouletteQuickSpinLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text-dim);
+  cursor: pointer;
+  user-select: none;
+}
+
+#rouletteQuickSpinLabel input {
+  cursor: pointer;
 }
 
 #rouletteCoinBalance {
@@ -1370,8 +1568,8 @@ canvas { display: block; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  margin: 0 0 16px;
-  font-size: 15px;
+  margin: 0 0 18px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--accent);
 }
@@ -1381,22 +1579,6 @@ canvas { display: block; }
   cursor: default;
   transform: none;
   box-shadow: none;
-}
-
-#rouletteQuickSpinLabel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--text-dim);
-  cursor: pointer;
-  user-select: none;
-}
-
-#rouletteQuickSpinLabel input {
-  cursor: pointer;
 }
 
 #shopScreen {
@@ -1413,7 +1595,9 @@ canvas { display: block; }
 
 #shopPanel {
   text-align: center;
-  min-width: 620px;
+  /* 목록 + 미리보기 두 칸이라 넓어야 하지만, min-width는 max-width를 이기므로 화면이
+     좁으면 그만큼만 차지하게 min()으로 묶는다. */
+  min-width: min(860px, 90vw);
   max-width: 90vw;
   max-height: 85vh;
   overflow-y: auto;
@@ -1491,6 +1675,142 @@ canvas { display: block; }
 .shopBuyBtn.comingSoon .price {
   color: var(--purple);
   font-variant-numeric: tabular-nums;
+}
+
+/* 무기 상점 3D 미리보기(사용자 요청 — "미리보기처럼 무슨 무기인지 겉모습을 보여주고") —
+   왼쪽은 기존 구매 목록, 오른쪽은 커서를 올린 무기를 돌려 보여주는 캔버스다.
+   그리는 쪽은 src/weaponPreview.js, 무기를 바꿔 끼우는 쪽은 src/ui.js. */
+#shopBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  text-align: left;
+}
+
+#shopList {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#shopPreview {
+  flex: 0 0 236px;
+  text-align: center;
+}
+
+#shopPreviewStage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(126, 224, 255, 0.1), transparent 62%),
+    rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+}
+
+#shopPreviewCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#shopPreviewName {
+  margin: 12px 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+#shopPreviewState {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+#shopPreviewState.owned { color: var(--text-faint); }
+#shopPreviewState.comingSoon { color: var(--purple); font-variant-numeric: tabular-nums; }
+
+#shopPreviewHint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* 보석으로 잠금 해제한 순간에만 잠깐 켜지는 연출(사용자 요청 — "보석으로 잠금해제하면 얻는
+   모션도 넣어줘"). 금색 섬광 + 퍼져 나가는 고리 두 겹 + 떠오르는 "잠금 해제!" 글자.
+   무기 모델 자체가 움츠렸다 튀어오르며 빠르게 도는 3D 모션은 weaponPreview.js가 맡는다. */
+#shopUnlockBurst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 209, 102, 0.45), transparent 60%);
+  animation: shopUnlockFlash 1.2s ease-out forwards;
+}
+
+.shopUnlockRing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  aspect-ratio: 1 / 1;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.6);
+  animation: shopUnlockRing 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.shopUnlockRing2 { animation-delay: 0.16s; }
+
+.shopUnlockText {
+  position: absolute;
+  left: 50%;
+  bottom: 14%;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-shadow: 0 0 14px rgba(255, 209, 102, 0.75);
+  white-space: nowrap;
+  animation: shopUnlockText 1.2s ease-out forwards;
+}
+
+@keyframes shopUnlockFlash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes shopUnlockRing {
+  0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(2.3); opacity: 0; }
+}
+
+@keyframes shopUnlockText {
+  0% { transform: translate(-50%, 14px) scale(0.6); opacity: 0; }
+  22% { transform: translate(-50%, 0) scale(1.12); opacity: 1; }
+  70% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -16px) scale(1); opacity: 0; }
+}
+
+/* 방금 해제된 무기의 목록 버튼도 같이 한 번 빛난다 — 어느 줄의 무기가 풀린 건지 눈으로
+   따라갈 수 있게. 애니메이션이 끝나면 ui.js가 클래스를 떼서 평소 "보유중" 모양으로 돌아간다. */
+.shopBuyBtn.justUnlocked {
+  animation: shopBtnUnlocked 1.2s ease-out;
+}
+
+@keyframes shopBtnUnlocked {
+  0% { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 rgba(255, 209, 102, 0); }
+  25% { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 22px rgba(255, 209, 102, 0.55); }
+  100% { border-color: var(--border); box-shadow: 0 0 0 rgba(255, 209, 102, 0); }
+}
+
+/* 패널이 좁은 화면(노트북 세로 분할 등)에서는 미리보기를 목록 아래로 내린다. */
+@media (max-width: 900px) {
+  #shopBody { flex-direction: column; }
+  #shopPreview { flex: 0 0 auto; width: 236px; align-self: center; }
 }
 
 
@@ -1623,6 +1943,111 @@ canvas { display: block; }
 }
 
 #patchNotesBody b { color: var(--text); }
+
+/* 규칙 화면 — 패치 노트와 같은 패널 모양을 쓴다(사용자 확정 — "게임 내에서"). 로그인
+   화면(#authGate, z-index 40)에서도 열 수 있어야 해서(사용자 확정 — "로그인/시작
+   화면에서부터 볼 수 있게") 그보다 높은 z-index를 쓴다 — 그래야 로그인 화면 위에
+   제대로 덮인다. */
+#rulesScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#rulesPanel {
+  text-align: center;
+  width: 640px;
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 40px 56px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+#rulesBody {
+  text-align: left;
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+#rulesBody ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+#rulesBody li {
+  margin-bottom: 14px;
+}
+
+#rulesBody b { color: var(--text); }
+
+/* 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...") — 패치노트/규칙과 같은 패널
+   톤이지만, 긴 글 대신 통계 목록 하나뿐이라 더 좁게 잡는다. */
+#profileScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#profilePanel {
+  text-align: center;
+  width: 420px;
+  max-width: 90vw;
+  padding: 40px 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+}
+
+/* 통계 목록 — 룰렛 확률 목록(#rouletteOddsList)과 같은 "왼쪽 라벨·오른쪽 값" 줄 모양을
+   재사용한다. */
+#profileStatsList {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+#profileStatsList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#profileStatsList li span:last-child {
+  font-weight: 700;
+  color: var(--text);
+}
 
 /* 설정(조작 키) 화면 — 다른 상점/패치노트 화면과 같은 오버레이 톤을 쓴다. */
 #settingsScreen {

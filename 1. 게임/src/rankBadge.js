@@ -6,8 +6,9 @@
 // 전에는 10개 랭크가 전부 같은 팔면체에 색만 달랐는데, 이제 보석/소재 이름에 맞는 실제
 // 컷·형태를 쓴다(예: 에메랄드는 에메랄드 컷 육각기둥, 다이아는 브릴리언트 컷 느낌의
 // 쌍원뿔). 색은 src/ranks.js의 RANK_COLORS 하나로 통일해 랭크전 패널의 점수 바·라벨
-// 색(src/ui.js)과도 항상 같게 맞춘다. 1~3단계(division)는 여전히 그 아래 작은 구슬
-// 개수로 표시하고, 최상위 프로만 단계 대신 금색 고리 두 겹을 둘러 구분한다.
+// 색(src/ui.js)과도 항상 같게 맞춘다. 단계(division, 랭크마다 3/4/5단계로 개수가
+// 다르다 — 사용자 확정, ranks.js의 RANK_TIERS 참고)는 여전히 그 아래 작은 구슬 개수로
+// 표시하고, 최상위 프로만 단계 대신 금색 고리 두 겹을 둘러 구분한다.
 import * as THREE from "three";
 import { RANK_COLORS } from "./ranks.js";
 
@@ -157,7 +158,7 @@ export function createRankBadge(canvas) {
       ring2.rotation.y = Math.PI / 4;
       group.add(ring1, ring2);
     } else {
-      // division(1~3)만큼 아래에 작은 구슬을 늘어놓아 단계를 나타낸다.
+      // division 개수(랭크마다 3/4/5로 다르다)만큼 아래에 작은 구슬을 늘어놓아 단계를 나타낸다.
       const count = division ?? 1;
       const pipMat = new THREE.MeshStandardMaterial({
         color: baseColor, emissive: emissiveColor, emissiveIntensity: Math.min(1, mat.emissiveIntensity + 0.25),

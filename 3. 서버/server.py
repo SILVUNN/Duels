@@ -39,8 +39,9 @@ REPO_ROOT = SCRIPT_DIR.parent
 STATIC_ROOT = REPO_ROOT / "1. 게임"
 DB_PATH = SCRIPT_DIR / "duels.db"
 RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
-SEASON_STATE_PATH = SCRIPT_DIR / "season_state.json"
 PAUSE_STATE_PATH = SCRIPT_DIR / "pause_state.json"
+SEASON_STATE_PATH = SCRIPT_DIR / "season_state.json"
+TIME_TRAVEL_STATE_PATH = SCRIPT_DIR / "time_travel_state.json"
 # 관리자 페이지(/admin) 정적 파일 — STATIC_ROOT(1. 게임/) 밖에 둬서 "새 버전 지연 적용"
 # (serve_holdback_file_if_needed)의 영향을 받지 않고 항상 최신 파일을 그대로 서빙한다.
 ADMIN_ROOT = SCRIPT_DIR / "admin"
@@ -205,6 +206,62 @@ def list_recent_version_commits(limit=10):
     return results
 
 
+# ── 타임립스 (설계 결정, 사용자 요청 — "타임립스라는 걸 관리자 페이지인 wkjwin 계정만
+# 쓸수 있게 하고 이건 지금까지 나온 버전중 아무 버전으로 돌아갈수 있는 장치") ──────────
+# 위 "새 버전 공개 예약"과 반대 방향이다 — 그건 "전원"에게 보일 버전을 시간 기준으로
+# 늦추는 것이고, 이건 "관리자 한 명"에게만 과거 어느 버전이든 지금 바로 보여주는 것이다.
+# TIME_TRAVEL_STATE_PATH에 {commit: <sha>}만 담아 둔다 — null/파일 없음이면 평소처럼
+# 디스크(지금 버전)를 그대로 서빙한다. 다른 계정의 화면에는 전혀 영향이 없다(아래
+# serve_time_travel_file_if_needed가 관리자 쿠키가 있을 때만 적용한다). 계정 데이터
+# (보석·코인·언락 등)는 이 기능과 완전히 별개인 DB에 그대로 남아 있으므로, 옛 버전
+# 화면을 보는 동안에도 "원래 보유중이었던 것들은 그대로 남는다"(사용자 확정)가 자연히
+# 성립한다 — 어느 버전의 코드가 그려지든 같은 계정의 같은 프로필을 그대로 읽고 쓴다.
+def read_time_travel_commit():
+    try:
+        state = json.loads(TIME_TRAVEL_STATE_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return None
+    return state.get("commit") if isinstance(state, dict) else None
+
+
+def set_time_travel_commit(commit):
+    TIME_TRAVEL_STATE_PATH.write_text(json.dumps({"commit": commit}, ensure_ascii=False), encoding="utf-8")
+
+
+def clear_time_travel():
+    try:
+        TIME_TRAVEL_STATE_PATH.unlink()
+    except FileNotFoundError:
+        pass
+
+
+# 디스크에 있는(아직 커밋 전일 수도 있는) 지금 버전 — "현재 버전으로 돌아가기"가
+# 가리키는 대상이다. 커밋 기준이 아니라 디스크 기준인 이유: 이 서버가 작업 중인 저장소를
+# 그대로 서빙하므로, 방금 고친 내용이 아직 커밋 전이어도 "지금 버전"은 그 디스크 내용이
+# 맞다 — git 커밋 하나를 "현재"로 고정하면 그 사이의 작업 내용이 통째로 안 보이게 된다.
+def version_at_commit(commit):
+    try:
+        shown = subprocess.run(
+            ["git", "show", f"{commit}:1. 게임/src/version.js"],
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if shown.returncode != 0:
+        return None
+    m = re.search(r'GAME_VERSION\s*=\s*"([\d.]+)"', shown.stdout)
+    return m.group(1) if m else None
+
+
+def current_disk_version():
+    try:
+        text = (STATIC_ROOT / "src" / "version.js").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r'GAME_VERSION\s*=\s*"([\d.]+)"', text)
+    return m.group(1) if m else None
+
+
 def today_kst():
     return datetime.now(KST).strftime("%Y-%m-%d")
 
@@ -224,9 +281,18 @@ def default_profile():
         "gems": STARTING_GEMS,
         "coins": STARTING_COINS,
         "rankPoints": 0,  # 0. 설계/4. 랭크 시스템.md — 브론즈 1 바닥에서 시작
+        # 랭크전(1v1/2v2/3v3) 완료 횟수 — season.py가 시즌 보상 지급 때 "1번이라도
+        # 참여했는지"를 판단하는 데 쓴다(profile.js의 applyRankResult가 매치마다 올린다).
+        "rankMatchesPlayed": 0,
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "교전 중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
-        "rankMatchesPlayed": 0,  # 랭크전 누적 판수 — 시즌 보상 순위에서 미참가 계정을 거른다
+        # 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계.
+        # maxRankPoints는 시즌 전환 강등(season.py)으로 rankPoints가 내려가도 그대로
+        # 남는 역대 최고점이다 — "최대 랭크" 표시에 쓴다.
+        "maxRankPoints": 0,
+        "totalKills": 0,
+        "maxKillsInMatch": 0,
+        "deaths": 0,
         "unlockedWeapons": [],
         # coinClaimed — 오늘치 "일일 퀘스트 올클리어 코인"을 이미 줬는지(profile.js의
         # claimQuest가 판단·지급하고, 여기는 그 값을 그대로 저장만 한다).
@@ -288,9 +354,13 @@ def normalize_profile(data):
         gems = int(data.get("gems", 0))
         coins = int(data.get("coins", 0))
         rank_points = int(data.get("rankPoints", 0))
+        rank_matches_played = int(data.get("rankMatchesPlayed", 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
         pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
-        rank_matches_played = int(data.get("rankMatchesPlayed", 0))
+        max_rank_points = int(data.get("maxRankPoints", 0))
+        total_kills = int(data.get("totalKills", 0))
+        max_kills_in_match = int(data.get("maxKillsInMatch", 0))
+        deaths = int(data.get("deaths", 0))
         unlocked = data.get("unlockedWeapons", [])
         if not isinstance(unlocked, list) or not all(isinstance(w, str) for w in unlocked):
             raise ValueError("unlockedWeapons")
@@ -334,8 +404,9 @@ def normalize_profile(data):
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
-        level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0 or pvp_leave_count < 0
-        or pvp_penalty_until < 0 or rank_matches_played < 0
+        level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0
+        or rank_matches_played < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0
+        or max_rank_points < 0 or total_kills < 0 or max_kills_in_match < 0 or deaths < 0
     ):
         return None, "잘못된 프로필 값입니다."
     return {
@@ -344,9 +415,13 @@ def normalize_profile(data):
         "gems": gems,
         "coins": coins,
         "rankPoints": rank_points,
+        "rankMatchesPlayed": rank_matches_played,
         "pvpLeaveCount": pvp_leave_count,
         "pvpPenaltyUntil": pvp_penalty_until,
-        "rankMatchesPlayed": rank_matches_played,
+        "maxRankPoints": max_rank_points,
+        "totalKills": total_kills,
+        "maxKillsInMatch": max_kills_in_match,
+        "deaths": deaths,
         "unlockedWeapons": unlocked,
         "quests": {"date": date, "progress": progress, "claimed": claimed, "coinClaimed": coin_claimed},
         "weaponQuests": {
@@ -543,6 +618,39 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(result.stdout)
         return True
 
+    # 타임립스(사용자 요청) — 관리자가 time_travel_state.json에 과거 버전을 지정해 뒀으면
+    # 그 커밋의 파일을 그대로 돌려준다. 관리자 본인에게만 적용된다(is_admin_request()) —
+    # 위 serve_holdback_file_if_needed와 반대로, 관리자가 "아니면" 바로 포기한다. 그 버전에
+    # 없던 파일은 404, git 실행 자체가 실패하면(거의 없겠지만) 기본 정적 파일 처리로
+    # 넘긴다. True를 돌려주면 이미 응답을 다 보낸 것이다.
+    def serve_time_travel_file_if_needed(self):
+        if not self.is_admin_request():
+            return False
+        commit = read_time_travel_commit()
+        if not commit:
+            return False
+        url_path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if url_path == "/":
+            url_path = "/index.html"
+        rel_path = url_path.lstrip("/")
+        try:
+            result = subprocess.run(
+                ["git", "show", f"{commit}:1. 게임/{rel_path}"],
+                cwd=REPO_ROOT, capture_output=True, timeout=5,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if result.returncode != 0:
+            self.send_error(404, "Not found in that version")
+            return True
+        content_type = self.guess_type(rel_path)
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(result.stdout)))
+        self.end_headers()
+        self.wfile.write(result.stdout)
+        return True
+
     def read_json_body(self):
         length = int(self.headers.get("Content-Length", 0) or 0)
         if length <= 0:
@@ -676,6 +784,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_api_get()
         elif self.path.startswith("/ws"):
             match.handle(self)
+        elif self.serve_time_travel_file_if_needed():
+            pass  # 관리자가 타임립스로 지정한 옛 버전 파일을 보냈다
         elif self.serve_holdback_file_if_needed():
             pass  # 예전 버전 파일을 이미 응답으로 보냈다
         else:
@@ -732,10 +842,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_coins()
         elif self.path == "/api/admin/give-levels":
             self.handle_admin_give_levels()
+        elif self.path == "/api/admin/end-season-test":
+            self.handle_admin_end_season_test()
         elif self.path == "/api/admin/schedule-release":
             self.handle_admin_schedule_release()
         elif self.path == "/api/admin/schedule-release/clear":
             self.handle_admin_schedule_release_clear()
+        elif self.path == "/api/admin/time-travel":
+            self.handle_admin_time_travel()
         else:
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
 
@@ -823,6 +937,21 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "versions": list_recent_version_commits(),
             })
             return
+        if self.path == "/api/admin/time-travel":
+            username = self.require_admin()
+            if username is None:
+                return
+            commit = read_time_travel_commit()
+            self.send_json(200, {
+                "activeCommit": commit,
+                "activeVersion": version_at_commit(commit) if commit else None,
+                "currentVersion": current_disk_version(),
+                # 사용자 확정 — "v0.1.0부터 모든 버전을 ... 다 돌아다닐수 있게": 최근
+                # 몇 개가 아니라 지금까지 나온 전체 버전이 대상이라 넉넉히 큰 값을 준다
+                # (실제 개수만큼만 돌아오고, 이 수를 넘겨도 에러 없이 그만큼만 돌아온다).
+                "versions": list_recent_version_commits(limit=9999),
+            })
+            return
         if self.path == "/api/admin/bans":
             username = self.require_admin()
             if username is None:
@@ -843,6 +972,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             season.maybe_distribute_rewards()
+            season.maybe_apply_season_transition()
             self.send_json(200, leaderboard.get_leaderboard(username))
             return
         if self.path == "/api/charge/config":
@@ -951,6 +1081,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if error:
             self.send_json(400, {"error": error})
             return
+        # 로그인 시점에 시즌 보상 지급·전환 여부를 확인한다(사용자 확정 — "로그인/리더보드
+        # 조회 시 자동 지급") — 이 로그인이 트리거하는 순간이면, 아래에서 읽는 이 계정의
+        # 프로필에도 바로 반영돼 응답에 실린다. 보상이 강등 전 포인트로 순위를 매겨야
+        # 하므로 반드시 이 순서(보상 먼저, 전환 나중)를 지킨다.
+        season.maybe_distribute_rewards()
+        season.maybe_apply_season_transition()
         conn = get_db()
         try:
             account = conn.execute(
@@ -963,7 +1099,6 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if ban:
                 self.send_json(403, {"error": ban_message(ban)})
                 return
-            season.maybe_distribute_rewards()
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = apply_daily_reset(json.loads(row["data"]))
             conn.execute(
@@ -1241,13 +1376,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
         self.send_json(200, {"username": target, "rankPoints": rank_points})
 
-    # 관리자 페이지에서 특정 계정에 보석을 지급한다(사용자 요청 — "원하는 계정에 보석
-    # 줄 수 있고"). 랭크 조정과 달리 절대값을 "설정"하지 않고 "더해 준다" — 사용자가
-    # "줄 수 있게"라고 표현한 그대로, 지급은 누적이지 덮어쓰기가 아니다.
-    # 보석/코인/레벨 지급과 보석 제거(사용자 요청 — "보석을 잘못 줬을 때 다시 뺄 수도
-    # 있게 해줘")가 전부 "아이디 + 수량을 받아 그 필드를 더하거나 뺀다"는 같은 모양이라
-    # 공통 로직을 여기 하나로 모았다 — field와 sign(+1/-1)만 다르다. 뺄 때 0 밑으로는
-    # 안 내려간다(음수 보유량을 막는다).
+    # 관리자 페이지에서 특정 계정의 보석/코인/레벨을 조정한다(사용자 요청 — "원하는
+    # 계정에 보석 줄 수 있고", "코인이랑 레벨도 관리자 페이지에서 줄 수 있게", "보석
+    # 제거도 가능하게"). 랭크 조정과 달리 절대값을 "설정"하지 않고 현재 값에 "더하거나
+    # 뺀다"(sign=+1/-1) — 0 아래로는 안 내려간다. 핸들러들의 구조가 완전히 같아 공통
+    # 로직을 여기 하나로 모았다.
     def _handle_admin_adjust(self, field, sign):
         username = self.require_admin()
         if username is None:
@@ -1292,6 +1425,23 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def handle_admin_give_levels(self):
         self._handle_admin_adjust("level", 1)
 
+    # 관리자 페이지의 "시즌 종료(테스트)" — 사용자 확정("관리자 계정인 wkjwjn 관리자
+    # 페이지에 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은
+    # 타격을 받지 않고, 테스트용이다. ... 시즌 숫자는 동일하게 시즌 초기화만 적용되게").
+    # require_admin()이 돌려주는 이름은 정의상 항상 ADMIN_USERNAME이라 대상을 따로 받지
+    # 않는다 — season.apply_test_demotion은 SEASON_NUMBER/season_state.json을 전혀
+    # 건드리지 않고 그 계정 하나의 포인트에만 강등 공식을 적용한다(실제 시즌 진행·다른
+    # 계정과 완전히 무관하다).
+    def handle_admin_end_season_test(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        result = season.apply_test_demotion(username)
+        if result is None:
+            self.send_json(404, {"error": "프로필을 찾을 수 없습니다."})
+            return
+        self.send_json(200, result)
+
     # 관리자가 고른 시각에 지금 커밋을 공개한다(사용자 요청 — "관리자 페이지에서
     # 원하는 시간대에 버전업 할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고").
     def handle_admin_schedule_release(self):
@@ -1327,6 +1477,33 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         clear_release_schedule()
         self.send_json(200, {"ok": True})
+
+    # 타임립스(사용자 요청) — body의 commit이 없거나 비어 있으면 "현재 버전으로 돌아가기"
+    # (사용자 확정 — "최신버전을 돌아가기를 누르면 다시 돌아가지고")로 보고 time-travel
+    # 상태를 지운다. commit이 있으면 그 커밋이 실제로 존재하는지만 확인하고(_git_rev_parse)
+    # 그대로 저장한다 — 다른 계정의 화면에는 영향이 없다(serve_time_travel_file_if_needed
+    # 참고).
+    def handle_admin_time_travel(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        commit = data.get("commit") if isinstance(data, dict) else None
+        if not commit:
+            clear_time_travel()
+            self.send_json(200, {"activeCommit": None, "activeVersion": None})
+            return
+        if not isinstance(commit, str):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        resolved = _git_rev_parse(commit)
+        if not resolved:
+            self.send_json(404, {"error": "그 버전(커밋)을 찾을 수 없습니다."})
+            return
+        set_time_travel_commit(resolved)
+        self.send_json(200, {"activeCommit": resolved, "activeVersion": version_at_commit(resolved)})
 
     def handle_charge_create_order(self):
         username = self.require_auth()
@@ -1485,8 +1662,8 @@ def main():
     match.init(DB_PATH)
     polls.init(DB_PATH)
     leaderboard.init(DB_PATH)
-    season.init(DB_PATH, SEASON_STATE_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
+    season.init(DB_PATH, SEASON_STATE_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")

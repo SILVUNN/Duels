@@ -65,8 +65,10 @@ function pickWeaponQuestTargets(username, cycleStart) {
 const ADMIN_USERNAME = "wkjwjn";
 
 // 관리자 계정은 랭크전에서 져서 포인트가 깎이더라도 프로 밑으로는 안 내려간다(문서
-// 미기재 — 사용자 확정, applyRankResult 참고). 6000이 프로의 시작 기준점(0. 설계/
-// 4. 랭크 시스템.md). 원래는 로그인할 때도 이 바닥을 깔아 "항상 최상위 프로"였는데,
+// 미기재 — 사용자 확정, applyRankResult 참고). 3600이 프로의 시작 기준점(0. 설계/
+// 4. 랭크 시스템.md) — 원래 6000이었다가 전체 단계를 100점 균일 폭으로 맞추며 2700으로,
+// 이후 루비/에메랄드/다이아 4단계·신화/마스터/듀얼 5단계가 늘며 다시 3600으로 바뀌었다.
+// 원래는 로그인할 때도 이 바닥을 깔아 "항상 최상위 프로"였는데,
 // 관리자 페이지에 생긴 랭크 포인트 직접 조정 기능(사용자 요청 — "원하는 티어나 랭크를
 // wkjwjn 계정만 어드민 패널을 이용해서 오르락 내리락 할 수 있게")으로 새 배지 디자인을
 // 등급별로 미리 보려면 로그인할 때마다 프로로 되돌려지면 안 돼서, 로그인 시점의 바닥은
@@ -75,13 +77,19 @@ const ADMIN_USERNAME = "wkjwjn";
 // 똑같이 진짜 상대와 겨루므로, 의도치 않게 프로 밑으로 떨어지는 것까지 허용할 이유는
 // 없다. 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
 // (`ranks.js`의 `getRankProgress`).
-const ADMIN_RANK_POINTS_FLOOR = 6000;
+const ADMIN_RANK_POINTS_FLOOR = 3600;
 
 // 랭크전(1v1) 도중 이탈하면 다음 랭크전 큐 참가를 일정 시간 막는다(문서 미기재 — 사용자
 // 확정): 1회차 5분, 2회차 30분, 3회차 1시간, 4회차부터는 계속 2시간. 연습 모드(봇) 이탈은
 // 이 페널티와 무관하다.
 const LEAVE_PENALTY_MS = [5, 30, 60].map((min) => min * 60 * 1000);
 const LEAVE_PENALTY_MAX_MS = 120 * 60 * 1000;
+
+// 룰렛에서 스킨에 당첨됐는데 이미 스킨을 전부 가진 계정이면 이 보석을 대신 준다(사용자
+// 확정 — "만약에 스킨을 다 가지고 있다면 그 대신에 100보석 주는걸로"). 스킨 가격(지금은
+// 둘 다 100보석)과는 별개로 고정된 값이다 — 나중에 스킨 가격이 달라져도 이 보상은
+// 바뀌지 않는다.
+const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 100;
 
 function leavePenaltyDuration(leaveCount) {
   return LEAVE_PENALTY_MS[leaveCount - 1] ?? LEAVE_PENALTY_MAX_MS;
@@ -99,11 +107,26 @@ export function createProfile(token, username, serverProfile) {
     // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
     coins: serverProfile.coins ?? 0,
     rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
+    // 랭크전(1v1/2v2/3v3) 완료 횟수 — 서버(3. 서버/season.py)가 시즌 보상 지급 때 "1번
+    // 이라도 참여했는지" 판단에 쓴다(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0 기간").
+    // 이 필드가 생기기 전 계정은 0으로 시작한다.
+    rankMatchesPlayed: serverProfile.rankMatchesPlayed ?? 0,
     pvpLeaveCount: serverProfile.pvpLeaveCount ?? 0,
     pvpPenaltyUntil: serverProfile.pvpPenaltyUntil ?? 0,
-    // 랭크전을 한 번이라도 뛰었는지 — 시즌 보상 순위 계산에서 미참가 계정(0판)을 걸러낼
-    // 때만 쓴다(3. 서버/season.py 참고). 이 필드가 없는 계정은 0으로 시작한다.
-    rankMatchesPlayed: serverProfile.rankMatchesPlayed ?? 0,
+    // 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계. maxRankPoints는
+    // 랭크 포인트가 오를 때마다(applyRankResult) 같이 갱신되는 "역대 최고점"이라, 시즌
+    // 전환 강등(서버 season.py)으로 현재 rankPoints가 내려가도 이 값은 그대로 남는다 —
+    // "최대 랭크"가 그 역대 최고점 기준으로 표시되는 이유다. 이 필드들이 없는 계정(이
+    // 기능 이전 프로필)은 maxRankPoints만 지금 rankPoints로 시작하고(이미 쌓인 점수를
+    // 0으로 깎지 않으려는 것) 나머지는 0으로 시작한다.
+    maxRankPoints: Math.max(serverProfile.maxRankPoints ?? 0, serverProfile.rankPoints ?? 0),
+    totalKills: serverProfile.totalKills ?? 0,
+    maxKillsInMatch: serverProfile.maxKillsInMatch ?? 0,
+    deaths: serverProfile.deaths ?? 0,
+    // 이번 매치에서 지금까지 쌓은 킬 수 — 매치가 끝날 때(recordMatchKillCount) maxKillsInMatch와
+    // 비교되고 0으로 리셋된다. 서버에 저장하지 않는 세션 전용 값이라 serverProfile에서
+    // 읽어오지 않는다(새로고침하면 진행 중이던 매치 자체가 끊기므로 0으로 시작해도 된다).
+    killsThisMatch: 0,
     unlockedWeapons: [...serverProfile.unlockedWeapons],
     quests: {
       date: serverProfile.quests.date,
@@ -238,15 +261,22 @@ export function createProfile(token, username, serverProfile) {
     return state.equippedSkins[weaponId] ?? null;
   }
 
-  // 스킨 상점(무기 상점과는 분리된 별도 화면, 사용자 확정)에서 산다. 사자마자 바로
-  // 장착된다 — 지금은 무기 하나당 스킨이 최대 1개뿐이라 "사놓고 안 낀" 상태가 어색하다.
+  // 스킨을 보유시키고 바로 장착한다 — 상점 구매(purchaseSkin)와 룰렛 당첨(spinRoulette)이
+  // 둘 다 쓰는 공통 로직이다. 사자마자/뽑자마자 바로 장착되는 이유는 지금은 무기 하나당
+  // 스킨이 최대 1개뿐이라 "가졌는데 안 낀" 상태가 어색해서다(사용자 확정, 상점 쪽에서
+  // 먼저 정한 원칙을 룰렛 당첨에도 그대로 적용한다).
+  function grantSkin(def) {
+    state.ownedSkins.push(def.id);
+    state.equippedSkins[def.weaponId] = def.id;
+  }
+
+  // 스킨 상점(무기 상점과는 분리된 별도 화면, 사용자 확정)에서 산다.
   function purchaseSkin(skinId) {
     if (isSkinOwned(skinId)) return true;
     const def = SKINS.find((s) => s.id === skinId);
     if (!def) return false;
     if (!trySpendGems(def.price)) return false;
-    state.ownedSkins.push(skinId);
-    state.equippedSkins[def.weaponId] = skinId;
+    grantSkin(def);
     save();
     return true;
   }
@@ -321,6 +351,9 @@ export function createProfile(token, username, serverProfile) {
     const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
     state.rankPoints = Math.max(floor, state.rankPoints + delta);
     state.rankMatchesPlayed += 1;
+    // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 전환 강등으로
+    // rankPoints가 내려가도 이 값은 그대로 남는다).
+    if (state.rankPoints > state.maxRankPoints) state.maxRankPoints = state.rankPoints;
     save();
     const info = getRankInfo(state.rankPoints);
     return { delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division };
@@ -353,14 +386,10 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
-  // 이미 가진 스킨밖에 안 남았을 때 스킨 칸 당첨을 대신할 보석 수(사용자 확정 — 가장
-  // 낮은 확률(2%) 칸이니 보석 칸 중 제일 비싼 값과 같게 맞춘다, config.js의 ROULETTE 참고).
-  const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 25;
-
-  // 코인 1개를 써서 룰렛을 돌려 보석(또는 아주 낮은 확률로 스킨 1개)을 얻는다(사용자 확정,
-  // config.js의 ROULETTE 확률표). 코인이 없으면 null. 가중치 누적합 위에 0~100 난수를
-  // 떨어뜨려 등수를 고른다 — 반환하는 index는 화면(src/ui.js)이 룰렛 휠을 실제로 당첨된
-  // 칸에 맞춰 멈추는 애니메이션에 쓴다.
+  // 코인 1개를 써서 룰렛을 돌려 보석(또는 사용자 요청 — "2%의 확률로 랜덤 스킨")을
+  // 얻는다(config.js의 ROULETTE 확률표). 코인이 없으면 null. 가중치 누적합 위에 0~100
+  // 난수를 떨어뜨려 등수를 고른다 — 반환하는 index는 화면(src/ui.js)이 룰렛 휠을 실제로
+  // 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
   function spinRoulette() {
     if (!trySpendCoins(1)) return null;
     const roll = Math.random() * 100;
@@ -375,30 +404,53 @@ export function createProfile(token, username, serverProfile) {
     }
     const entry = ROULETTE[index];
     if (entry.skin) {
-      const unowned = SKINS.filter((s) => !state.ownedSkins.includes(s.id));
-      if (unowned.length > 0) {
-        const won = unowned[Math.floor(Math.random() * unowned.length)];
-        state.ownedSkins.push(won.id);
+      const unowned = SKINS.filter((s) => !isSkinOwned(s.id));
+      if (unowned.length === 0) {
+        // 스킨을 전부 가진 계정(스킨이 2개뿐이라 충분히 있을 수 있다)은 당첨을 그냥
+        // 날리는 대신 고정된 보석을 대신 준다 — "꽝" 취급이 아니라 값어치를 보상해 주는
+        // 셈이다.
+        addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
         save();
-        return { skinId: won.id, index };
+        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null };
       }
-      // 뽑을 스킨이 더 없으면(전부 보유 중) 보석으로 대신 준다.
-      addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
+      const picked = unowned[Math.floor(Math.random() * unowned.length)];
+      grantSkin(picked);
       save();
-      return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinFallback: true };
+      return { gems: 0, index, skinId: picked.id };
     }
     const gems = entry.gems;
     addGems(gems);
     save();
-    return { gems, index };
+    return { gems, index, skinId: null };
   }
 
-  // 상대를 죽였을 때 main.js가 어떤 무기로 죽였는지와 함께 부른다. 그 무기가 이번 무기
-  // 퀘스트 주기에 뽑힌 대상이 아니면 조용히 무시한다.
+  // 상대를 죽였을 때 main.js가 어떤 무기로 죽였는지와 함께 부른다. 총 킬 수·이번 매치
+  // 킬 수(프로필 화면, 사용자 요청)는 무기 종류와 무관하게 항상 올라간다 — 무기 퀘스트
+  // 진행도만 그 무기가 이번 주기에 뽑힌 대상일 때로 한정한다(기존 동작 그대로).
   function addKill(weaponId) {
+    state.totalKills += 1;
+    state.killsThisMatch += 1;
     ensureWeaponQuestReset();
-    if (!state.weaponQuests.weapons.includes(weaponId)) return;
-    state.weaponQuests.progress[weaponId] = (state.weaponQuests.progress[weaponId] ?? 0) + 1;
+    if (state.weaponQuests.weapons.includes(weaponId)) {
+      state.weaponQuests.progress[weaponId] = (state.weaponQuests.progress[weaponId] ?? 0) + 1;
+    }
+    save();
+  }
+
+  // 본인이 죽었을 때 main.js가 부른다(연습 모드·랭크전 공통).
+  function addDeath() {
+    state.deaths += 1;
+    save();
+  }
+
+  // 매치가 끝날 때(승패·이탈·상대 퇴장 전부 포함) main.js가 부른다 — 이번 매치에서 쌓은
+  // 킬 수를 "1판 최대 킬 수"(프로필 화면)와 비교해 갱신하고, 다음 매치를 위해 0으로
+  // 되돌린다.
+  function recordMatchKillCount() {
+    if (state.killsThisMatch > state.maxKillsInMatch) {
+      state.maxKillsInMatch = state.killsThisMatch;
+    }
+    state.killsThisMatch = 0;
     save();
   }
 
@@ -451,9 +503,13 @@ export function createProfile(token, username, serverProfile) {
     get gems() { return state.gems; },
     get coins() { return state.coins; },
     get rankPoints() { return state.rankPoints; },
-    get rankMatchesPlayed() { return state.rankMatchesPlayed; },
     get rankLabel() { return getRankInfo(state.rankPoints).label; },
     get rankProgress() { return getRankProgress(state.rankPoints); },
+    // 프로필 화면(사용자 요청)의 "최대 랭크" — 역대 최고 랭크 포인트 기준이다.
+    get maxRankInfo() { return getRankInfo(state.maxRankPoints); },
+    get totalKills() { return state.totalKills; },
+    get maxKillsInMatch() { return state.maxKillsInMatch; },
+    get deaths() { return state.deaths; },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
@@ -474,6 +530,8 @@ export function createProfile(token, username, serverProfile) {
     applyRankResult,
     addHeadshot,
     addKill,
+    addDeath,
+    recordMatchKillCount,
     questStatus,
     claimQuest,
     weaponQuestStatus,

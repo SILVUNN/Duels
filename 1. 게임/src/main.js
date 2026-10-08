@@ -8,6 +8,7 @@ import { createMultiplayer } from "./multiplayer.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
+import { createWeaponPreview } from "./weaponPreview.js";
 import { createProfile } from "./profile.js";
 import { startVersionCheck } from "./versionCheck.js";
 import { signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
@@ -24,13 +25,16 @@ import {
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
-  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel, renderRouletteOdds,
+  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
+  attachWeaponPreview, playShopUnlockMotion,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
+  onRulesButtonClick, onRulesClose, showRules, hideRules,
+  onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
   onRankButtonClick, onRankClose, showRank, hideRank,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
@@ -148,6 +152,11 @@ viewmodel.setWeapon(player.activeWeapon.def); // 로그인 전이라 스킨 정�
 player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def, profile?.equippedSkinFor(weapon.def.id));
 
 const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
+
+// 무기 상점의 3D 미리보기 — 랭크 배지와 같은 이유로 WebGL은 여기서(위 webglAvailable()
+// 검사를 지난 뒤에) 만들고, 화면을 쥐고 있는 ui.js에 넘겨준다. 열고 닫을 때의 start/stop과
+// "어느 무기를 보여줄지"는 ui.js가 알아서 한다.
+attachWeaponPreview(createWeaponPreview(document.getElementById("shopPreviewCanvas")));
 
 let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는 시작 메뉴 자체가 가려져 있다.
 // pollServerStatus()가 로그인 전부터(관리자 예외 판단용) 참조해야 해서 "로그인" 절의
@@ -429,6 +438,7 @@ onShopBuyClick((weaponId) => {
   syncProfileUI(profile);
   syncShopUI(profile);
   setShopStatus(t("shopPurchaseComplete", translateWeaponName(weaponId)));
+  playShopUnlockMotion(weaponId); // 보석으로 해제한 순간의 연출(사용자 요청)
 });
 
 // ── 스킨 상점 (무기 상점과 분리된 별도 화면 — 사용자 확정, 0. 설계/7. 경제 시스템.md
@@ -467,7 +477,6 @@ onSkinBuyClick((skinId) => {
 let rouletteSpinning = false;
 onRouletteButtonClick(() => {
   syncRouletteUI(profile);
-  renderRouletteOdds();
   showRoulette();
 });
 onRouletteClose(hideRoulette);
@@ -483,10 +492,15 @@ onRouletteSpinClick(async () => {
   syncRouletteUI(profile); // 코인을 바로 깎아 보여준다 — 스핀 도중 중복 클릭도 이걸로 막는다(코인 0 → 버튼 잠김)
   setRouletteStatus("");
   await spinRouletteWheel(result.index);
+  // 스킨 당첨(사용자 요청 — "2%의 확률로 랜덤 스킨")이면 보석 문구 대신 스킨 이름을
+  // 보여준다 — 스킨 상점 구매(onSkinBuyClick)와 같은 이유로, 지금 들고 있는 무기가 이
+  // 스킨 대상이면 1인칭 모델도 바로 갱신한다.
   if (result.skinId) {
+    const skinDef = SKINS.find((s) => s.id === result.skinId);
     setRouletteStatus(t("rouletteResultSkin", translateSkinName(result.skinId)));
-  } else if (result.skinFallback) {
-    setRouletteStatus(t("rouletteResultSkinFallback", result.gems));
+    if (skinDef && player.activeWeapon.def.id === skinDef.weaponId) {
+      viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(skinDef.weaponId));
+    }
   } else {
     setRouletteStatus(t("rouletteResult", result.gems));
   }
@@ -496,6 +510,10 @@ onRouletteSpinClick(async () => {
 
 onPatchNotesButtonClick(showPatchNotes);
 onPatchNotesClose(hidePatchNotes);
+onRulesButtonClick(showRules);
+onRulesClose(hideRules);
+onProfileButtonClick(() => showProfileScreen(profile));
+onProfileClose(hideProfileScreen);
 
 // ── 설정 (조작 키 변경) ──────────────────────────────────────────────
 // 실제 키 읽기/쓰기/저장은 keybinds.js가 다 하고, 여기서는 화면을 여닫기만 한다.
@@ -647,7 +665,7 @@ onChargePackageSelect(async (gems) => {
   }
 });
 
-// 코인 패키지(사용자 확정 — 1코인 = 1000원) — 보석 패키지와 같은 위젯 자리·결제 버튼을
+// 코인 패키지(사용자 확정 — 1코인 = 1000원, 원래 500원이었다) — 보석 패키지와 같은 위젯 자리·결제 버튼을
 // 쓰되, 주문 생성만 다른 API(createCoinOrder)를 부르고 currentChargeOrder.kind로 어느
 // 쪽 주문인지 기억해 뒀다가 결제 클릭·리다이렉트(extraParams)에서 구분한다.
 onChargeCoinPackageSelect(async (coins) => {
@@ -1059,6 +1077,7 @@ const roundManager = new RoundManager({
     firing = false;
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     const progress = profile.addMatchResult(winner === "player");
+    profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
     // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
     // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
@@ -1093,6 +1112,7 @@ function forfeitMatch() {
     ? profile.applyRankResult(false, currentEnemyRankPoints)
     : undefined;
   const progress = profile.addForfeitResult(pvpMode);
+  profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
@@ -1210,6 +1230,7 @@ multiplayer.onOpponentLeft((msg) => {
   const leaverWasEnemy = opponents.some((e) => e.username === msg.username);
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const progress = profile.addMatchResult(leaverWasEnemy);
+  profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
   showBanner(t("opponentLeft"), 1500);
   showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
@@ -1435,16 +1456,28 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead, target: enemy.username });
   } else {
+    // wasAlive로 "방금 죽인 순간"만 잡는다 — 이미 죽은 봇을 또 맞혀도 profile.addKill이
+    // 중복으로 불리지 않게 한다(damageLocalPlayer의 wasAlive와 같은 이유).
+    const wasAlive = enemy.alive;
     enemy.takeDamage(amount);
-    if (!enemy.alive) profile.addKill(weaponId);
+    if (wasAlive && !enemy.alive) profile.addKill(weaponId);
   }
 }
 
 // 반대로 내가 맞았다는 통보(opponent_hit)를 받았을 때 내 체력은 내가 직접 깎는다 — 그게
-// 죽음으로 이어지면 모두에게 death를 보고해 라운드 판정이 어긋나지 않게 한다.
+// 죽음으로 이어지면 모두에게 death를 보고해 라운드 판정이 어긋나지 않게 한다. 프로필
+// 화면의 "사망 횟수"(사용자 요청)는 연습 모드·랭크전 공통으로 여기서 센다 — 이 함수가
+// 로컬 플레이어가 맞는 모든 경로(봇 공격·C4 자해·상대 hit 통보)의 유일한 길목이다.
+// wasAlive로 "방금 죽은 순간"만 잡는다 — takeDamage는 이미 죽은 뒤엔 조용히 무시하지만,
+// 그 뒤에도 이 함수 자체는 또 불릴 수 있어(같은 틱에 여러 hit 등) alive만 보면 죽음을
+// 중복으로 셀 수 있다.
 function damageLocalPlayer(amount) {
+  const wasAlive = player.alive;
   player.takeDamage(amount);
-  if (pvpMode && !player.alive) multiplayer.sendDeath();
+  if (wasAlive && !player.alive) {
+    profile.addDeath();
+    if (pvpMode) multiplayer.sendDeath();
+  }
 }
 
 // 산탄총처럼 def.damageFalloff가 있는 무기 전용 — 거리를 nearDist~farDist 구간에 선형

@@ -27,6 +27,8 @@ const T = {
     shopButton: "무기 상점",
     skinShopButton: "스킨 상점",
     patchNotesButton: "패치 노트",
+    rulesButton: "규칙",
+    profileButton: "프로필",
     settingsButton: "설정",
     rankButton: "랭크전",
     rouletteButton: "룰렛",
@@ -135,6 +137,8 @@ const T = {
     shopOwned: "보유중",
     shopNotEnoughGems: "보석이 부족합니다",
     shopPurchaseComplete: (name) => `${name} 구매 완료`,
+    shopPreviewHint: "무기에 커서를 올리면 생김새를 볼 수 있습니다",
+    shopUnlockMotion: "잠금 해제!",
 
     // 스킨 상점
     skinShopTitle: "스킨 상점",
@@ -147,6 +151,27 @@ const T = {
     // 패치 노트
     patchNotesTitle: "패치 노트",
     patchNotesLoadFailed: "패치 노트를 불러오지 못했습니다.",
+
+    // 규칙(사용자 요청 — "규칙이라는 것도 게임안에 넣어주고...") — 사용자가 불러준 운영
+    // 규정을 그대로 옮겼다. 패치 노트처럼 파일로 안 두고 번역 문자열 하나(HTML)로 바로
+    // 넣는다(ui.js의 showRules 참고).
+    rulesTitle: "규칙",
+    rulesBody: `<ol>
+      <li><b>핵 금지</b> — 아이템 복제뿐 아니라 에임핵·플라이핵·벽뚫핵 등 모든 핵을 허용하지 않습니다. 적발 시 1회는 계정 30일 정지, 2회는 3개월 정지, 3회는 1년 정지, 4회는 영구정지를 당할 수 있습니다. (단, 핵으로 오해받아 억울하게 정지·영구정지를 당했다면 발견 즉시 풀어드리고, 보상으로 코인 또는 보석을 드립니다.)</li>
+      <li><b>계정 거래 금지</b> — 온라인에서 돈을 주고 계정을 사고파는 행위는 허용되지 않습니다. 계정을 사거나 팔다 적발되면 바로 3개월 정지를 당하며, 한 번 더 적발되면 영구정지를 당할 수 있습니다.</li>
+      <li><b>욕설·비하 금지</b> — 게임에서 욕을 쓰거나 상대를 비하하는 말을 쓰면 1회는 5분 정지, 2회는 30분 정지, 3회 이상은 1시간 정지를 받습니다.</li>
+      <li><b>해킹 금지</b> — 이 게임을 해킹하면 걸리는 즉시 시스템에 의해 영구정지를 당하니 시도조차 하지 마세요! (영구정지로 사라진 게임 진척도 또는 게임에 쓴 돈은 이 게임이 책임지지 않습니다 — 오직 본인의 몫입니다.)</li>
+      <li><b>음악 사용</b> — 이 게임의 음악을 써서 홍보용 영상·쇼츠를 만드는 것은 가능하지만, 그 음원으로 수익을 내는 것은 허용되지 않습니다. (개발자의 허락을 받으면 수익을 낼 수 있으며, 이 경우 그 영상·쇼츠 수익의 30%는 개발자가 가져갑니다.)</li>
+    </ol>`,
+
+    // 프로필(사용자 요청 — "프로필이라는 걸 만들어서...")
+    profileTitle: "프로필",
+    profileStatMaxRank: "최대 랭크",
+    profileStatCurrentRank: "현재 랭크",
+    profileStatLevel: "레벨",
+    profileStatTotalKills: "총 킬 수",
+    profileStatMaxKills: "1판 최대 킬 수",
+    profileStatDeaths: "사망 횟수",
 
     // 설정
     settingsTitle: "설정",
@@ -187,6 +212,8 @@ const T = {
       브론즈: "브론즈", 실버: "실버", 골드: "골드", 루비: "루비", 에메랄드: "에메랄드",
       다이아: "다이아", 신화: "신화", 마스터: "마스터", 듀얼: "듀얼", 프로: "프로",
     },
+    seasonUpcomingLabel: (n) => `시즌 ${n} 시작까지`,
+    seasonEndingLabel: (n) => `시즌 ${n} 종료까지`,
 
     // 보석 충전
     chargeTitle: "보석 충전",
@@ -196,7 +223,7 @@ const T = {
     gemsOrderName: (gems) => `보석 ${gems}개`,
     payButton: "결제하기",
 
-    // 코인 충전(사용자 확정 — 1코인 = 1000원). 같은 충전 화면 안에 보석 패키지와 나란히
+    // 코인 충전(사용자 확정 — 1코인 = 1000원, 원래 500원이었다). 같은 충전 화면 안에 보석 패키지와 나란히
     // 있는 두 번째 묶음이라, 화면 제목·주문서/닫기 버튼은 보석 쪽과 공유하고 여기서는
     // 구간 라벨과 패키지 버튼 문구만 따로 둔다.
     chargeCoinsLabel: "코인",
@@ -209,13 +236,14 @@ const T = {
     rouletteTitle: "룰렛",
     rouletteDesc: "일일 퀘스트를 모두 받으면 생기는 코인 1개로 룰렛을 돌려 보석을 얻습니다.",
     rouletteSpinButton: "코인 1개로 돌리기",
-    rouletteQuickSpin: "빠른 스핀",
     rouletteNotEnoughCoins: "코인이 부족합니다",
     rouletteResult: (gems) => `보석 ${gems}개 획득!`,
-    rouletteGemsLabel: (gems) => `보석 ${gems}개`,
+    rouletteResultSkin: (skinName) => `스킨 "${skinName}" 획득!`,
+    // 휠 안의 좁은 칸(7.2도)과 확률 목록에 둘 다 쓰는 짧은 이름 — "랜덤 스킨"처럼 길면
+    // 휠 칸 글자가 옆 칸을 침범한다(style.css의 .rouletteSeg4 참고).
     rouletteSkinLabel: "스킨",
-    rouletteResultSkin: (skinName) => `스킨 "${skinName}"을(를) 획득!`,
-    rouletteResultSkinFallback: (gems) => `이미 모든 스킨을 갖고 있어 대신 보석 ${gems}개를 드립니다!`,
+    rouletteOddsGemsLabel: (gems) => `보석 ${gems}개`,
+    rouletteQuickSpinLabel: "빠른 스핀",
 
     // 얼리액세스
     earlyAccessTitle: "얼리액세스",
@@ -309,6 +337,8 @@ const T = {
     shopButton: "WEAPON SHOP",
     skinShopButton: "SKIN SHOP",
     patchNotesButton: "PATCH NOTE",
+    rulesButton: "RULES",
+    profileButton: "PROFILE",
     settingsButton: "SETTINGS",
     rankButton: "RANK",
     rouletteButton: "ROULETTE",
@@ -402,6 +432,8 @@ const T = {
     shopOwned: "Owned",
     shopNotEnoughGems: "Not enough gems",
     shopPurchaseComplete: (name) => `${name} purchased`,
+    shopPreviewHint: "Hover a weapon to see what it looks like",
+    shopUnlockMotion: "UNLOCKED!",
 
     skinShopTitle: "Skin Shop",
     skinEquipped: "Equipped",
@@ -412,6 +444,23 @@ const T = {
 
     patchNotesTitle: "Patch Notes",
     patchNotesLoadFailed: "Failed to load patch notes.",
+
+    rulesTitle: "Rules",
+    rulesBody: `<ol>
+      <li><b>No hacking</b> — item duplication is not allowed, and neither is any kind of hack (aimbot, fly hack, wallhack, etc.). If you're caught, the 1st offense is a 30-day suspension, the 2nd is a 3-month suspension, the 3rd is a 1-year suspension, and the 4th is a permanent ban. (If you were wrongly suspended or banned after being mistaken for hacking, we'll lift it the moment we find out and compensate you with coins or gems.)</li>
+      <li><b>No account trading</b> — buying or selling accounts for real money online is not allowed. Getting caught buying or selling an account results in an immediate 3-month suspension, and a second offense can get you permanently banned.</li>
+      <li><b>No abusive language</b> — using profanity or insulting your opponent in-game gets you a 5-minute suspension the 1st time, 30 minutes the 2nd time, and 1 hour from the 3rd time onward.</li>
+      <li><b>No hacking the game itself</b> — if you hack this game's systems, you'll be permanently banned by the system the instant you're caught, so don't even try! (Progress or money lost to a permanent ban is not the game's responsibility — it's entirely on you.)</li>
+      <li><b>Using the game's music</b> — you're welcome to use this game's music in your own promotional videos or shorts, but monetizing that footage with this music is not allowed. (With the developer's permission, monetization can be approved — in that case, 30% of the revenue from that video/shorts goes to the developer.)</li>
+    </ol>`,
+
+    profileTitle: "Profile",
+    profileStatMaxRank: "Peak Rank",
+    profileStatCurrentRank: "Current Rank",
+    profileStatLevel: "Level",
+    profileStatTotalKills: "Total Kills",
+    profileStatMaxKills: "Best Kills (1 Match)",
+    profileStatDeaths: "Deaths",
 
     settingsTitle: "Settings",
     settingsDesc: "Press the key button for the action you want to change, then press the key or mouse button you want to use. Press Esc to cancel.",
@@ -450,6 +499,8 @@ const T = {
       브론즈: "Bronze", 실버: "Silver", 골드: "Gold", 루비: "Ruby", 에메랄드: "Emerald",
       다이아: "Diamond", 신화: "Mythic", 마스터: "Master", 듀얼: "Duel", 프로: "Pro",
     },
+    seasonUpcomingLabel: (n) => `Season ${n} starts in`,
+    seasonEndingLabel: (n) => `Season ${n} ends in`,
 
     chargeTitle: "Charge Gems",
     chargeUnavailable: "Payments aren't set up yet. Please try again later.",
@@ -465,13 +516,12 @@ const T = {
     rouletteTitle: "Roulette",
     rouletteDesc: "Clear all daily quests to earn a coin, then spend 1 to spin for gems.",
     rouletteSpinButton: "Spin for 1 coin",
-    rouletteQuickSpin: "Quick spin",
     rouletteNotEnoughCoins: "Not enough coins",
     rouletteResult: (gems) => `You got ${gems} gems!`,
-    rouletteGemsLabel: (gems) => `${gems} gems`,
-    rouletteSkinLabel: "Skin",
     rouletteResultSkin: (skinName) => `You got the "${skinName}" skin!`,
-    rouletteResultSkinFallback: (gems) => `You already own every skin — here's ${gems} gems instead!`,
+    rouletteSkinLabel: "Skin",
+    rouletteOddsGemsLabel: (gems) => `${gems} gems`,
+    rouletteQuickSpinLabel: "Quick spin",
 
     earlyAccessTitle: "Early Access",
     earlyAccessDefaultTitle: (name) => `${name} Early Access`,
@@ -551,6 +601,8 @@ const T = {
     shopButton: "МАГАЗИН ОРУЖИЯ",
     skinShopButton: "МАГАЗИН СКИНОВ",
     patchNotesButton: "ПАТЧНОУТ",
+    rulesButton: "ПРАВИЛА",
+    profileButton: "ПРОФИЛЬ",
     settingsButton: "НАСТРОЙКИ",
     rankButton: "РЕЙТИНГ",
     rouletteButton: "Рулетка",
@@ -644,6 +696,8 @@ const T = {
     shopOwned: "Куплено",
     shopNotEnoughGems: "Недостаточно кристаллов",
     shopPurchaseComplete: (name) => `${name} куплено`,
+    shopPreviewHint: "Наведите курсор на оружие, чтобы увидеть его внешний вид",
+    shopUnlockMotion: "РАЗБЛОКИРОВАНО!",
 
     skinShopTitle: "Магазин скинов",
     skinEquipped: "Надето",
@@ -654,6 +708,23 @@ const T = {
 
     patchNotesTitle: "Патчноут",
     patchNotesLoadFailed: "Не удалось загрузить патчноут.",
+
+    rulesTitle: "Правила",
+    rulesBody: `<ol>
+      <li><b>Запрет читов</b> — запрещено не только дублирование предметов, но и любые читы (аимбот, флай-хак, прохождение сквозь стены и т.д.). При обнаружении: 1-е нарушение — блокировка аккаунта на 30 дней, 2-е — на 3 месяца, 3-е — на 1 год, 4-е — бессрочная блокировка. (Если аккаунт заблокировали по ошибке, приняв вас за читера, мы снимем блокировку сразу же, как только разберёмся, и компенсируем это монетами или кристаллами.)</li>
+      <li><b>Запрет торговли аккаунтами</b> — запрещена покупка и продажа аккаунтов за реальные деньги. При обнаружении покупки или продажи аккаунта — немедленная блокировка на 3 месяца, а при повторном нарушении — бессрочная блокировка.</li>
+      <li><b>Запрет оскорблений</b> — за нецензурную лексику или оскорбления соперника в игре: 1-е нарушение — блокировка на 5 минут, 2-е — на 30 минут, с 3-го — на 1 час.</li>
+      <li><b>Запрет взлома игры</b> — если вы взломаете системы этой игры, вас немедленно заблокируют навсегда в момент обнаружения — даже не пытайтесь! (Прогресс или деньги, потерянные из-за бессрочной блокировки, — не ответственность игры, а целиком на вашей совести.)</li>
+      <li><b>Использование музыки игры</b> — вы можете использовать музыку этой игры в собственных промо-роликах и шортсах, но монетизировать их с этой музыкой нельзя. (С разрешения разработчика монетизация может быть одобрена — в этом случае 30% дохода с этого видео/шортса получает разработчик.)</li>
+    </ol>`,
+
+    profileTitle: "Профиль",
+    profileStatMaxRank: "Пиковый ранг",
+    profileStatCurrentRank: "Текущий ранг",
+    profileStatLevel: "Уровень",
+    profileStatTotalKills: "Всего убийств",
+    profileStatMaxKills: "Рекорд убийств за матч",
+    profileStatDeaths: "Смертей",
 
     settingsTitle: "Настройки",
     settingsDesc: "Нажмите кнопку нужного действия, затем нажмите клавишу или кнопку мыши, которую хотите назначить. Esc — отмена.",
@@ -692,6 +763,8 @@ const T = {
       브론즈: "Бронза", 실버: "Серебро", 골드: "Золото", 루비: "Рубин", 에메랄드: "Изумруд",
       다이아: "Алмаз", 신화: "Миф", 마스터: "Мастер", 듀얼: "Дуэль", 프로: "Про",
     },
+    seasonUpcomingLabel: (n) => `Сезон ${n} начнётся через`,
+    seasonEndingLabel: (n) => `Сезон ${n} закончится через`,
 
     chargeTitle: "Пополнение кристаллов",
     chargeUnavailable: "Платежи пока не настроены. Попробуйте позже.",
@@ -707,13 +780,12 @@ const T = {
     rouletteTitle: "Рулетка",
     rouletteDesc: "Выполните все ежедневные задания, чтобы получить монету, и потратьте её на рулетку, чтобы выиграть кристаллы.",
     rouletteSpinButton: "Крутить за 1 монету",
-    rouletteQuickSpin: "Быстрое вращение",
     rouletteNotEnoughCoins: "Недостаточно монет",
     rouletteResult: (gems) => `Вы получили ${gems} кристаллов!`,
-    rouletteGemsLabel: (gems) => `${gems} кристаллов`,
-    rouletteSkinLabel: "Скин",
     rouletteResultSkin: (skinName) => `Вы получили скин «${skinName}»!`,
-    rouletteResultSkinFallback: (gems) => `У вас уже есть все скины — вот ${gems} кристаллов взамен!`,
+    rouletteSkinLabel: "Скин",
+    rouletteOddsGemsLabel: (gems) => `${gems} кристаллов`,
+    rouletteQuickSpinLabel: "Быстрая прокрутка",
 
     earlyAccessTitle: "Ранний доступ",
     earlyAccessDefaultTitle: (name) => `Ранний доступ: ${name}`,
@@ -793,6 +865,8 @@ const T = {
     shopButton: "武器ショップ",
     skinShopButton: "スキンショップ",
     patchNotesButton: "パッチノート",
+    rulesButton: "ルール",
+    profileButton: "プロフィール",
     settingsButton: "設定",
     rankButton: "ランク戦",
     rouletteButton: "ルーレット",
@@ -886,6 +960,8 @@ const T = {
     shopOwned: "所持中",
     shopNotEnoughGems: "ジェムが不足しています",
     shopPurchaseComplete: (name) => `${name}を購入しました`,
+    shopPreviewHint: "武器にカーソルを合わせると見た目を確認できます",
+    shopUnlockMotion: "アンロック!",
 
     skinShopTitle: "スキンショップ",
     skinEquipped: "装備中",
@@ -896,6 +972,23 @@ const T = {
 
     patchNotesTitle: "パッチノート",
     patchNotesLoadFailed: "パッチノートを読み込めませんでした。",
+
+    rulesTitle: "ルール",
+    rulesBody: `<ol>
+      <li><b>チート禁止</b> — アイテム複製はもちろん、エイムボット・フライハック・壁抜けハックなど、あらゆるチートを禁止します。発覚した場合、1回目はアカウント30日間停止、2回目は3か月停止、3回目は1年停止、4回目は永久停止となることがあります。(ただし、チートと誤認されて不当に停止・永久停止された場合は、判明次第すぐに解除し、お詫びとしてコインまたはジェムを差し上げます。)</li>
+      <li><b>アカウント取引禁止</b> — オンラインでお金を払ってアカウントを売買する行為は禁止されています。アカウントの売買が発覚した場合、即座に3か月停止となり、再度発覚した場合は永久停止となることがあります。</li>
+      <li><b>暴言・誹謗中傷の禁止</b> — ゲーム内で暴言を吐いたり相手を侮辱する発言をした場合、1回目は5分間停止、2回目は30分間停止、3回目以降は1時間停止となります。</li>
+      <li><b>ハッキング禁止</b> — このゲームをハッキングした場合、発覚した瞬間にシステムによって永久停止となりますので、試みることすらしないでください!(永久停止によって失われたゲームの進行状況やゲームに使ったお金について、本ゲームは一切の責任を負いません — すべて自己責任です。)</li>
+      <li><b>音楽の使用について</b> — このゲームの音楽を使って自分の宣伝用動画やショート動画を作ることは可能ですが、その音源で収益を得ることは禁止されています。(開発者の許可を得れば収益化が認められる場合があります。その場合、その動画・ショート動画の収益の30%は開発者が受け取ります。)</li>
+    </ol>`,
+
+    profileTitle: "プロフィール",
+    profileStatMaxRank: "最高ランク",
+    profileStatCurrentRank: "現在のランク",
+    profileStatLevel: "レベル",
+    profileStatTotalKills: "総キル数",
+    profileStatMaxKills: "1試合の最多キル数",
+    profileStatDeaths: "死亡数",
 
     settingsTitle: "設定",
     settingsDesc: "変更したい機能のキーボタンを押した後、使いたいキーまたはマウスボタンを押してください。Escでキャンセルします。",
@@ -934,6 +1027,8 @@ const T = {
       브론즈: "ブロンズ", 실버: "シルバー", 골드: "ゴールド", 루비: "ルビー", 에메랄드: "エメラルド",
       다이아: "ダイヤ", 신화: "ミシカル", 마스터: "マスター", 듀얼: "デュエル", 프로: "プロ",
     },
+    seasonUpcomingLabel: (n) => `シーズン${n} 開始まで`,
+    seasonEndingLabel: (n) => `シーズン${n} 終了まで`,
 
     chargeTitle: "ジェムチャージ",
     chargeUnavailable: "決済機能はまだ準備中です。後でもう一度お試しください。",
@@ -949,13 +1044,12 @@ const T = {
     rouletteTitle: "ルーレット",
     rouletteDesc: "デイリークエストを全て受け取るとコインがもらえます。コイン1個でルーレットを回してジェムを獲得しましょう。",
     rouletteSpinButton: "コイン1個で回す",
-    rouletteQuickSpin: "クイックスピン",
     rouletteNotEnoughCoins: "コインが不足しています",
     rouletteResult: (gems) => `ジェム${gems}個を獲得!`,
-    rouletteGemsLabel: (gems) => `ジェム${gems}個`,
-    rouletteSkinLabel: "スキン",
     rouletteResultSkin: (skinName) => `スキン「${skinName}」を獲得!`,
-    rouletteResultSkinFallback: (gems) => `すでに全てのスキンを持っているため、代わりにジェム${gems}個を獲得しました!`,
+    rouletteSkinLabel: "スキン",
+    rouletteOddsGemsLabel: (gems) => `ジェム${gems}個`,
+    rouletteQuickSpinLabel: "クイックスピン",
 
     earlyAccessTitle: "早期アクセス",
     earlyAccessDefaultTitle: (name) => `${name} 早期アクセス`,
@@ -1036,6 +1130,8 @@ const T = {
     shopButton: "हथियार दुकान",
     skinShopButton: "स्किन दुकान",
     patchNotesButton: "पैच नोट्स",
+    rulesButton: "नियम",
+    profileButton: "प्रोफ़ाइल",
     settingsButton: "सेटिंग्स",
     rankButton: "रैंक मैच",
     rouletteButton: "रूलेट",
@@ -1129,6 +1225,8 @@ const T = {
     shopOwned: "पास में है",
     shopNotEnoughGems: "जेम्स कम हैं",
     shopPurchaseComplete: (name) => `${name} खरीदा गया`,
+    shopPreviewHint: "किसी हथियार पर कर्सर ले जाकर उसका रूप देखें",
+    shopUnlockMotion: "अनलॉक!",
 
     skinShopTitle: "स्किन दुकान",
     skinEquipped: "लगा हुआ है",
@@ -1139,6 +1237,23 @@ const T = {
 
     patchNotesTitle: "पैच नोट्स",
     patchNotesLoadFailed: "पैच नोट्स लोड नहीं हो सके।",
+
+    rulesTitle: "नियम",
+    rulesBody: `<ol>
+      <li><b>हैक प्रतिबंधित</b> — आइटम डुप्लिकेशन के साथ-साथ एमहैक, फ्लाई हैक, वॉल हैक जैसे किसी भी हैक की अनुमति नहीं है। पकड़े जाने पर: पहली बार खाता 30 दिनों के लिए, दूसरी बार 3 महीनों के लिए, तीसरी बार 1 साल के लिए निलंबित किया जा सकता है, और चौथी बार स्थायी रूप से बैन किया जा सकता है। (यदि गलती से हैकर समझकर खाता निलंबित या बैन कर दिया गया हो, तो पता चलते ही तुरंत हटा दिया जाएगा और मुआवज़े के रूप में कॉइन या जेम्स दिए जाएंगे।)</li>
+      <li><b>खाता खरीद-बिक्री प्रतिबंधित</b> — असली पैसों से ऑनलाइन खाता खरीदना या बेचना अनुमति नहीं है। खाता खरीदते या बेचते पकड़े जाने पर तुरंत 3 महीने के लिए निलंबन होगा, और दोबारा पकड़े जाने पर स्थायी बैन हो सकता है।</li>
+      <li><b>गाली-गलौज/अपमान प्रतिबंधित</b> — गेम में गाली देने या प्रतिद्वंद्वी का अपमान करने पर पहली बार 5 मिनट, दूसरी बार 30 मिनट, और तीसरी बार से 1 घंटे के लिए निलंबन होगा।</li>
+      <li><b>हैकिंग प्रतिबंधित</b> — अगर आपने इस गेम को हैक किया, तो पकड़े जाते ही सिस्टम द्वारा तुरंत स्थायी रूप से बैन कर दिया जाएगा, इसलिए कोशिश भी मत कीजिए! (स्थायी बैन के कारण खोई हुई गेम प्रगति या गेम में खर्च किए गए पैसे के लिए यह गेम ज़िम्मेदार नहीं है — यह पूरी तरह आपकी अपनी ज़िम्मेदारी है।)</li>
+      <li><b>संगीत के उपयोग के बारे में</b> — इस गेम के संगीत का उपयोग करके अपने प्रचार वीडियो या शॉर्ट्स बनाना ठीक है, लेकिन इस संगीत से कमाई करना अनुमति नहीं है। (डेवलपर की अनुमति से कमाई की जा सकती है — ऐसी स्थिति में उस वीडियो/शॉर्ट्स की कमाई का 30% डेवलपर को मिलेगा।)</li>
+    </ol>`,
+
+    profileTitle: "प्रोफ़ाइल",
+    profileStatMaxRank: "सर्वोच्च रैंक",
+    profileStatCurrentRank: "वर्तमान रैंक",
+    profileStatLevel: "लेवल",
+    profileStatTotalKills: "कुल किल",
+    profileStatMaxKills: "1 मैच में सबसे ज़्यादा किल",
+    profileStatDeaths: "मृत्यु संख्या",
 
     settingsTitle: "सेटिंग्स",
     settingsDesc: "जो सुविधा बदलनी है उसके बटन को दबाएँ, फिर जो कुंजी या माउस बटन इस्तेमाल करना है उसे दबाएँ। रद्द करने के लिए Esc दबाएँ।",
@@ -1177,6 +1292,8 @@ const T = {
       브론즈: "ब्रॉन्ज़", 실버: "सिल्वर", 골드: "गोल्ड", 루비: "रूबी", 에메랄드: "एमराल्ड",
       다이아: "डायमंड", 신화: "मिथिकल", 마스터: "मास्टर", 듀얼: "ड्यूल", 프로: "प्रो",
     },
+    seasonUpcomingLabel: (n) => `सीज़न ${n} शुरू होने में`,
+    seasonEndingLabel: (n) => `सीज़न ${n} समाप्त होने में`,
 
     chargeTitle: "जेम्स चार्ज करें",
     chargeUnavailable: "पेमेंट सुविधा अभी तैयार नहीं है। बाद में फिर कोशिश करें।",
@@ -1192,13 +1309,12 @@ const T = {
     rouletteTitle: "रूलेट",
     rouletteDesc: "सभी दैनिक क्वेस्ट पूरी करने पर मिलने वाले 1 सिक्के से रूलेट घुमाएँ और जेम्स पाएँ।",
     rouletteSpinButton: "1 सिक्के से घुमाएँ",
-    rouletteQuickSpin: "तेज़ स्पिन",
     rouletteNotEnoughCoins: "सिक्के कम हैं",
     rouletteResult: (gems) => `${gems} जेम्स मिले!`,
-    rouletteGemsLabel: (gems) => `${gems} जेम्स`,
+    rouletteResultSkin: (skinName) => `"${skinName}" स्किन मिली!`,
     rouletteSkinLabel: "स्किन",
-    rouletteResultSkin: (skinName) => `स्किन "${skinName}" मिली!`,
-    rouletteResultSkinFallback: (gems) => `आपके पास पहले से सभी स्किन हैं — इसके बदले ${gems} जेम्स!`,
+    rouletteOddsGemsLabel: (gems) => `${gems} जेम्स`,
+    rouletteQuickSpinLabel: "तेज़ स्पिन",
 
     earlyAccessTitle: "अर्ली एक्सेस",
     earlyAccessDefaultTitle: (name) => `${name} अर्ली एक्सेस`,
@@ -1328,7 +1444,7 @@ export function applyLanguage() {
   // 언어의 버튼 라벨을 대문자로 적은 경우에만 붙인다(한국어·룰렛 버튼은 대문자가 아니라
   // 글자가 촘촘해 보이지 않아 자간이 필요 없다).
   const isWideLabel = language === "en" || language === "ru";
-  for (const id of ["logoutButton", "chargeButton", "shopButton", "skinShopButton", "patchNotesButton", "settingsButton", "rankButton", "pollButton", "leaderboardButton"]) {
+  for (const id of ["logoutButton", "chargeButton", "shopButton", "skinShopButton", "patchNotesButton", "rulesButton", "profileButton", "settingsButton", "rankButton", "pollButton", "leaderboardButton"]) {
     document.getElementById(id)?.classList.toggle("enLabel", isWideLabel);
   }
 }
