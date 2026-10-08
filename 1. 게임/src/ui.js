@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
@@ -133,6 +133,7 @@ const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
 const rouletteCloseButtonEl = el("rouletteCloseButton");
 const rouletteQuickSpinCheckboxEl = el("rouletteQuickSpinCheckbox");
+const rouletteOddsEl = el("rouletteOdds");
 const earlyAccessScreenEl = el("earlyAccessScreen");
 const earlyAccessTitleEl = el("earlyAccessTitle");
 const earlyAccessStatusEl = el("earlyAccessStatus");
@@ -484,6 +485,16 @@ rouletteQuickSpinCheckboxEl.addEventListener("change", () => {
   localStorage.setItem(QUICK_SPIN_STORAGE_KEY, rouletteQuickSpinCheckboxEl.checked ? "1" : "0");
 });
 
+// 칸마다 뭐가 몇 %로 나오는지 보여준다(사용자 요청 — "확률도 보이게 해줘") — config.js의
+// ROULETTE을 그대로 읽어 채우므로 확률표가 바뀌어도 이 목록이 저절로 따라간다. 룰렛을
+// 열 때 한 번만 부르면 된다(ROULETTE은 고정값이라 매 스핀마다 다시 그릴 필요가 없다).
+export function renderRouletteOdds() {
+  rouletteOddsEl.innerHTML = ROULETTE.map((entry) => {
+    const label = entry.skin ? t("rouletteSkinLabel") : t("rouletteGemsLabel", entry.gems);
+    return `<li>${label} ${entry.weight}%</li>`;
+  }).join("");
+}
+
 export function showRoulette() {
   rouletteScreenEl.hidden = false;
   setRouletteStatus("");
@@ -517,7 +528,7 @@ export function onRouletteSpinClick(callback) {
 // 지금까지 돈 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로
 // (뒤로 튕기지 않고) 돌아간다. 애니메이션(style.css의 transition, 3.2초)이 끝나면 resolve하는
 // Promise를 돌려주므로, main.js는 이 Promise가 끝난 뒤에만 결과 문구를 보여준다.
-const ROULETTE_SEGMENT_ANGLES = [90, 243, 327.6, 354.6];
+const ROULETTE_SEGMENT_ANGLES = [86.4, 235.8, 320.4, 347.4, 356.4];
 // "빠른 스핀"이 켜져 있으면 style.css의 기본 3.2초 대신 이 시간으로 돌린다 — 인라인
 // transition-duration으로 덮어써서 체크박스 상태에 따라 즉시 바뀐다.
 const QUICK_SPIN_DURATION_MS = 500;

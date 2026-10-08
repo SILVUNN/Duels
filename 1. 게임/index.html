@@ -301,10 +301,11 @@
   </div>
 
   <!-- 룰렛(사용자 확정) — 일일 퀘스트 3개를 하루 안에 전부 "받기"까지 마치면 코인 1개가
-       생기고, 여기서 코인 1개를 써서 돌리면 보석을 무작위로 준다(0. 설계/7. 경제
-       시스템.md "코인과 룰렛"). 휠의 네 칸(#rouletteWheel 안 span 4개)은 config.js의
-       ROULETTE 배열과 순서·각도가 고정돼 맞물려 있다 — src/ui.js의 spinRouletteWheel
-       참고. 칸 배경(원뿔형 그라디언트)과 각 라벨의 각도는 src/style.css에 있다. -->
+       생기고, 여기서 코인 1개를 써서 돌리면 보석(아주 낮은 확률로 스킨 1개)을 무작위로
+       준다(0. 설계/7. 경제 시스템.md "코인과 룰렛"). 휠의 다섯 칸(#rouletteWheel 안
+       span 5개, 마지막이 스킨 칸)은 config.js의 ROULETTE 배열과 순서·각도가 고정돼
+       맞물려 있다 — src/ui.js의 spinRouletteWheel 참고. 칸 배경(원뿔형 그라디언트)과
+       각 라벨의 각도는 src/style.css에 있다. -->
   <div id="rouletteScreen" hidden>
     <div id="roulettePanel">
       <h2 data-i18n="rouletteTitle">룰렛</h2>
@@ -318,8 +319,14 @@
           <span class="rouletteLabel rouletteSeg1">5</span>
           <span class="rouletteLabel rouletteSeg2">10</span>
           <span class="rouletteLabel rouletteSeg3">25</span>
+          <span class="rouletteLabel rouletteSeg4" data-i18n="rouletteSkinLabel">스킨</span>
         </div>
       </div>
+
+      <!-- 칸마다 뭐가 몇 %로 나오는지 미리 보여주는 목록(사용자 요청 — "확률도 보이게
+           해줘") — src/ui.js의 renderRouletteOdds가 config.js의 ROULETTE을 그대로
+           읽어 채운다, 화면에 수치를 또 따로 적지 않는다. -->
+      <ul id="rouletteOdds"></ul>
 
       <p id="rouletteCoinBalance"></p>
       <label id="rouletteQuickSpinLabel">

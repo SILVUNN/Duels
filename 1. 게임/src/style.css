@@ -1320,12 +1320,15 @@ canvas { display: block; }
   inset: 0;
   border-radius: 50%;
   border: 3px solid var(--border-hover);
+  /* 각 칸의 폭은 확률 가중치(48/35/12/3/2)를 360도에 그대로 비례 배분한 값이다 —
+     config.js의 DEFAULT_ROULETTE과 반드시 같이 맞춰야 한다. */
   background: conic-gradient(
     from 0deg,
-    #64748b 0deg 180deg,
-    #22c55e 180deg 306deg,
-    #3b82f6 306deg 349.2deg,
-    #a855f7 349.2deg 360deg
+    #64748b 0deg 172.8deg,
+    #22c55e 172.8deg 298.8deg,
+    #3b82f6 298.8deg 342deg,
+    #a855f7 342deg 352.8deg,
+    #f59e0b 352.8deg 360deg
   );
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
   transition: transform 3.2s cubic-bezier(0.13, 0.71, 0.13, 1);
@@ -1341,12 +1344,26 @@ canvas { display: block; }
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
-/* 각 칸의 중심 각도(90/243/327.6/354.6deg)도 위 conic-gradient 경계에서 계산한 값이라
-   ROULETTE 배열 순서(3/5/10/25보석)와 반드시 같이 맞춰야 한다. */
-.rouletteSeg0 { transform: translate(-50%, -50%) rotate(90deg) translateY(-68px); }
-.rouletteSeg1 { transform: translate(-50%, -50%) rotate(243deg) translateY(-68px); }
-.rouletteSeg2 { transform: translate(-50%, -50%) rotate(327.6deg) translateY(-68px); }
-.rouletteSeg3 { transform: translate(-50%, -50%) rotate(354.6deg) translateY(-68px); }
+/* 각 칸의 중심 각도도 위 conic-gradient 경계에서 계산한 값(각 칸 폭의 절반 지점)이라
+   ROULETTE 배열 순서(3/5/10/25보석/스킨)와 반드시 같이 맞춰야 한다. */
+.rouletteSeg0 { transform: translate(-50%, -50%) rotate(86.4deg) translateY(-68px); }
+.rouletteSeg1 { transform: translate(-50%, -50%) rotate(235.8deg) translateY(-68px); }
+.rouletteSeg2 { transform: translate(-50%, -50%) rotate(320.4deg) translateY(-68px); }
+.rouletteSeg3 { transform: translate(-50%, -50%) rotate(347.4deg) translateY(-68px); }
+/* 스킨 칸은 폭이 7.2deg로 좁아 글자가 "스킨"처럼 길면 비좁다 — 글자 크기만 따로 줄인다. */
+.rouletteSeg4 { font-size: 11px; transform: translate(-50%, -50%) rotate(356.4deg) translateY(-68px); }
+
+#rouletteOdds {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
 
 #rouletteCoinBalance {
   display: flex;

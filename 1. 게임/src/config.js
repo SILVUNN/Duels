@@ -166,11 +166,17 @@ const DEFAULT_SKINS = [
 // 산다(사용자 확정, 처음엔 "코인으로 스킨을 산다"였다가 논의 끝에 "코인 → 룰렛 → 보석"으로
 // 정리됐다). 확률(사용자 확정 값)의 합은 반드시 100이어야 한다 — profile.js의 spinRoulette가
 // 가중치 그대로 누적합으로 뽑는다.
+//
+// skin: true 칸은 보석이 아니라 무작위 스킨 1개를 준다(사용자 요청 — "룰렛에서 아주 낮은
+// 확률로 스킨도 뽑히게 해줘") — 2%로 가장 낮다. 보석 3개 칸(가장 흔한 칸)에서 2%p를
+// 떼어 와 합을 100으로 맞췄다. 이미 가진 스킨밖에 안 남았으면 profile.js의 spinRoulette가
+// 대신 보석을 준다(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS 참고).
 const DEFAULT_ROULETTE = [
-  { gems: 3, weight: 50 },
+  { gems: 3, weight: 48 },
   { gems: 5, weight: 35 },
   { gems: 10, weight: 12 },
   { gems: 25, weight: 3 },
+  { skin: true, weight: 2 },
 ];
 
 // 조작 키 기본값(사용자 요청으로 새로 만든 설정 화면에서 바꿀 수 있다 — src/keybinds.js

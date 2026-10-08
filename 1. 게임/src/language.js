@@ -212,6 +212,10 @@ const T = {
     rouletteQuickSpin: "빠른 스핀",
     rouletteNotEnoughCoins: "코인이 부족합니다",
     rouletteResult: (gems) => `보석 ${gems}개 획득!`,
+    rouletteGemsLabel: (gems) => `보석 ${gems}개`,
+    rouletteSkinLabel: "스킨",
+    rouletteResultSkin: (skinName) => `스킨 "${skinName}"을(를) 획득!`,
+    rouletteResultSkinFallback: (gems) => `이미 모든 스킨을 갖고 있어 대신 보석 ${gems}개를 드립니다!`,
 
     // 얼리액세스
     earlyAccessTitle: "얼리액세스",
@@ -464,6 +468,10 @@ const T = {
     rouletteQuickSpin: "Quick spin",
     rouletteNotEnoughCoins: "Not enough coins",
     rouletteResult: (gems) => `You got ${gems} gems!`,
+    rouletteGemsLabel: (gems) => `${gems} gems`,
+    rouletteSkinLabel: "Skin",
+    rouletteResultSkin: (skinName) => `You got the "${skinName}" skin!`,
+    rouletteResultSkinFallback: (gems) => `You already own every skin — here's ${gems} gems instead!`,
 
     earlyAccessTitle: "Early Access",
     earlyAccessDefaultTitle: (name) => `${name} Early Access`,
@@ -702,6 +710,10 @@ const T = {
     rouletteQuickSpin: "Быстрое вращение",
     rouletteNotEnoughCoins: "Недостаточно монет",
     rouletteResult: (gems) => `Вы получили ${gems} кристаллов!`,
+    rouletteGemsLabel: (gems) => `${gems} кристаллов`,
+    rouletteSkinLabel: "Скин",
+    rouletteResultSkin: (skinName) => `Вы получили скин «${skinName}»!`,
+    rouletteResultSkinFallback: (gems) => `У вас уже есть все скины — вот ${gems} кристаллов взамен!`,
 
     earlyAccessTitle: "Ранний доступ",
     earlyAccessDefaultTitle: (name) => `Ранний доступ: ${name}`,
@@ -940,6 +952,10 @@ const T = {
     rouletteQuickSpin: "クイックスピン",
     rouletteNotEnoughCoins: "コインが不足しています",
     rouletteResult: (gems) => `ジェム${gems}個を獲得!`,
+    rouletteGemsLabel: (gems) => `ジェム${gems}個`,
+    rouletteSkinLabel: "スキン",
+    rouletteResultSkin: (skinName) => `スキン「${skinName}」を獲得!`,
+    rouletteResultSkinFallback: (gems) => `すでに全てのスキンを持っているため、代わりにジェム${gems}個を獲得しました!`,
 
     earlyAccessTitle: "早期アクセス",
     earlyAccessDefaultTitle: (name) => `${name} 早期アクセス`,
@@ -1179,6 +1195,10 @@ const T = {
     rouletteQuickSpin: "तेज़ स्पिन",
     rouletteNotEnoughCoins: "सिक्के कम हैं",
     rouletteResult: (gems) => `${gems} जेम्स मिले!`,
+    rouletteGemsLabel: (gems) => `${gems} जेम्स`,
+    rouletteSkinLabel: "स्किन",
+    rouletteResultSkin: (skinName) => `स्किन "${skinName}" मिली!`,
+    rouletteResultSkinFallback: (gems) => `आपके पास पहले से सभी स्किन हैं — इसके बदले ${gems} जेम्स!`,
 
     earlyAccessTitle: "अर्ली एक्सेस",
     earlyAccessDefaultTitle: (name) => `${name} अर्ली एक्सेस`,

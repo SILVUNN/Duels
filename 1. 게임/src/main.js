@@ -24,7 +24,7 @@ import {
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
-  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
+  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel, renderRouletteOdds,
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
@@ -467,6 +467,7 @@ onSkinBuyClick((skinId) => {
 let rouletteSpinning = false;
 onRouletteButtonClick(() => {
   syncRouletteUI(profile);
+  renderRouletteOdds();
   showRoulette();
 });
 onRouletteClose(hideRoulette);
@@ -482,7 +483,13 @@ onRouletteSpinClick(async () => {
   syncRouletteUI(profile); // 코인을 바로 깎아 보여준다 — 스핀 도중 중복 클릭도 이걸로 막는다(코인 0 → 버튼 잠김)
   setRouletteStatus("");
   await spinRouletteWheel(result.index);
-  setRouletteStatus(t("rouletteResult", result.gems));
+  if (result.skinId) {
+    setRouletteStatus(t("rouletteResultSkin", translateSkinName(result.skinId)));
+  } else if (result.skinFallback) {
+    setRouletteStatus(t("rouletteResultSkinFallback", result.gems));
+  } else {
+    setRouletteStatus(t("rouletteResult", result.gems));
+  }
   syncRouletteUI(profile); // 애니메이션 중 코인이 바뀌진 않지만, disabled 상태를 다시 한번 확실히 맞춘다
   rouletteSpinning = false;
 });

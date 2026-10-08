@@ -353,9 +353,14 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
-  // 코인 1개를 써서 룰렛을 돌려 보석을 얻는다(사용자 확정, config.js의 ROULETTE 확률표).
-  // 코인이 없으면 null. 가중치 누적합 위에 0~100 난수를 떨어뜨려 등수를 고른다 — 반환하는
-  // index는 화면(src/ui.js)이 룰렛 휠을 실제로 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
+  // 이미 가진 스킨밖에 안 남았을 때 스킨 칸 당첨을 대신할 보석 수(사용자 확정 — 가장
+  // 낮은 확률(2%) 칸이니 보석 칸 중 제일 비싼 값과 같게 맞춘다, config.js의 ROULETTE 참고).
+  const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 25;
+
+  // 코인 1개를 써서 룰렛을 돌려 보석(또는 아주 낮은 확률로 스킨 1개)을 얻는다(사용자 확정,
+  // config.js의 ROULETTE 확률표). 코인이 없으면 null. 가중치 누적합 위에 0~100 난수를
+  // 떨어뜨려 등수를 고른다 — 반환하는 index는 화면(src/ui.js)이 룰렛 휠을 실제로 당첨된
+  // 칸에 맞춰 멈추는 애니메이션에 쓴다.
   function spinRoulette() {
     if (!trySpendCoins(1)) return null;
     const roll = Math.random() * 100;
@@ -368,7 +373,21 @@ export function createProfile(token, username, serverProfile) {
         break;
       }
     }
-    const gems = ROULETTE[index].gems;
+    const entry = ROULETTE[index];
+    if (entry.skin) {
+      const unowned = SKINS.filter((s) => !state.ownedSkins.includes(s.id));
+      if (unowned.length > 0) {
+        const won = unowned[Math.floor(Math.random() * unowned.length)];
+        state.ownedSkins.push(won.id);
+        save();
+        return { skinId: won.id, index };
+      }
+      // 뽑을 스킨이 더 없으면(전부 보유 중) 보석으로 대신 준다.
+      addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
+      save();
+      return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinFallback: true };
+    }
+    const gems = entry.gems;
     addGems(gems);
     save();
     return { gems, index };

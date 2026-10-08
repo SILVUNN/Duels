@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.69.0] — 2026-10-06
+
+### Added
+
+- **Roulette now has a tiny chance of awarding a skin**: the wheel has a fifth slot
+  (Skin, 2%) — landing on it grants a random skin you don't already own, for free (no
+  gem cost). If you already own every skin, you get 25 gems instead. The 3-gem slot gave
+  up 2 percentage points so the total still adds up to 100%.
+- **Roulette now shows the odds for each slot.**
+
 ## [0.68.1] — 2026-10-06
 
 ### Balance
