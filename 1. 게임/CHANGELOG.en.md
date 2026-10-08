@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.0] — 2026-10-09
+
+### Added
+
+- **Added a zoom button to the preview** (user request — "and make the preview something you
+  can see bigger by pressing a zoom button"): the ⤢ button in the top-right corner of the
+  preview blows the same preview up to fill the screen. Press it again, click the dimmed
+  background, or press Esc to close it.
+
+### Changed
+
+- **The gem unlock motion is far more lavish** (user request — "make buying it flashier",
+  1.2s → 1.9s): a flash bursts at the center, three gold rings expand in turn at different
+  angles, thirty gold sparks fly out and fall under gravity, and light rays rotate slowly
+  behind it all. The weapon springs up larger (1.35×) while rising, and the lighting flares
+  with it. The weapon's button in the list now pulses twice instead of once.
+
 ## [0.74.0] — 2026-10-09
 
 ### Added

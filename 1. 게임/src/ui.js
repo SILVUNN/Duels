@@ -44,8 +44,11 @@ const shopScreenEl = el("shopScreen");
 const shopStatusEl = el("shopStatus");
 const shopBuyButtons = [...document.querySelectorAll(".shopBuyBtn")];
 const shopCloseButtonEl = el("shopCloseButton");
+const shopPreviewEl = el("shopPreview");
 const shopPreviewNameEl = el("shopPreviewName");
 const shopPreviewStateEl = el("shopPreviewState");
+const shopPreviewHintEl = el("shopPreviewHint");
+const shopPreviewZoomButtonEl = el("shopPreviewZoomButton");
 const shopUnlockBurstEl = el("shopUnlockBurst");
 const skinShopButtonEl = el("skinShopButton");
 const skinShopScreenEl = el("skinShopScreen");
@@ -356,6 +359,7 @@ export function showShop() {
 
 export function hideShop() {
   shopScreenEl.hidden = true;
+  setShopPreviewZoom(false); // 다음에 열 때는 다시 작은 미리보기부터
   shopPreview?.stop(); // 안 보이는 동안 매 프레임 그리는 낭비를 막는다
 }
 
@@ -446,6 +450,7 @@ function renderShopPreviewLabels() {
   shopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
   shopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   shopPreviewStateEl.classList.toggle("comingSoon", btn.classList.contains("comingSoon"));
+  syncShopPreviewZoomUI();
 }
 
 function setShopPreviewWeapon(weaponId) {
@@ -454,6 +459,46 @@ function setShopPreviewWeapon(weaponId) {
   shopPreview?.setWeapon(weaponId);
   renderShopPreviewLabels();
 }
+
+// 확대(사용자 요청 — "미리보기를 확대버튼을 누르면 더 크게 볼수 있게") — 미리보기 칸 전체가
+// 화면 가운데로 떠오르고 같은 캔버스를 크게 그린다(크기는 CSS가, 캔버스 해상도는
+// weaponPreview.js의 매 프레임 resize가 알아서 맞춘다). 확대 중에는 목록이 가려져 무기를
+// 바꿀 수 없으니, 안내문도 "닫는 방법"으로 바꿔 둔다.
+let shopPreviewZoomed = false;
+
+function setShopPreviewZoom(on) {
+  shopPreviewZoomed = on;
+  shopPreviewEl.classList.toggle("zoomed", on);
+  syncShopPreviewZoomUI();
+}
+
+function syncShopPreviewZoomUI() {
+  shopPreviewZoomButtonEl.textContent = shopPreviewZoomed ? "⤡" : "⤢";
+  const label = t(shopPreviewZoomed ? "shopPreviewZoomOut" : "shopPreviewZoom");
+  shopPreviewZoomButtonEl.title = label;
+  shopPreviewZoomButtonEl.setAttribute("aria-label", label);
+  shopPreviewHintEl.textContent = t(shopPreviewZoomed ? "shopPreviewZoomHint" : "shopPreviewHint");
+}
+
+shopPreviewZoomButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setShopPreviewZoom(!shopPreviewZoomed);
+});
+
+// 확대 중에는 어두운 배경(= 이 칸 자체)을 눌러도 닫힌다 — 버튼을 다시 찾아갈 필요 없이.
+shopPreviewEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (shopPreviewZoomed && e.target === shopPreviewEl) setShopPreviewZoom(false);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && shopPreviewZoomed) {
+    e.stopPropagation();
+    setShopPreviewZoom(false);
+  }
+});
+
+syncShopPreviewZoomUI();
 
 // 커서를 올리는 것만으로 바뀐다(누를 필요 없음 — 누르는 건 구매다). 키보드로 탭 이동할
 // 때도 같이 바뀌게 focus도 함께 듣는다.

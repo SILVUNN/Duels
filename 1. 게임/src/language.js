@@ -139,6 +139,9 @@ const T = {
     shopPurchaseComplete: (name) => `${name} 구매 완료`,
     shopPreviewHint: "무기에 커서를 올리면 생김새를 볼 수 있습니다",
     shopUnlockMotion: "잠금 해제!",
+    shopPreviewZoom: "크게 보기",
+    shopPreviewZoomOut: "작게 보기",
+    shopPreviewZoomHint: "배경을 누르거나 Esc를 눌러 닫습니다",
 
     // 스킨 상점
     skinShopTitle: "스킨 상점",
@@ -434,6 +437,9 @@ const T = {
     shopPurchaseComplete: (name) => `${name} purchased`,
     shopPreviewHint: "Hover a weapon to see what it looks like",
     shopUnlockMotion: "UNLOCKED!",
+    shopPreviewZoom: "View larger",
+    shopPreviewZoomOut: "View smaller",
+    shopPreviewZoomHint: "Click the background or press Esc to close",
 
     skinShopTitle: "Skin Shop",
     skinEquipped: "Equipped",
@@ -698,6 +704,9 @@ const T = {
     shopPurchaseComplete: (name) => `${name} куплено`,
     shopPreviewHint: "Наведите курсор на оружие, чтобы увидеть его внешний вид",
     shopUnlockMotion: "РАЗБЛОКИРОВАНО!",
+    shopPreviewZoom: "Увеличить",
+    shopPreviewZoomOut: "Уменьшить",
+    shopPreviewZoomHint: "Нажмите на фон или Esc, чтобы закрыть",
 
     skinShopTitle: "Магазин скинов",
     skinEquipped: "Надето",
@@ -962,6 +971,9 @@ const T = {
     shopPurchaseComplete: (name) => `${name}を購入しました`,
     shopPreviewHint: "武器にカーソルを合わせると見た目を確認できます",
     shopUnlockMotion: "アンロック!",
+    shopPreviewZoom: "大きく見る",
+    shopPreviewZoomOut: "小さく見る",
+    shopPreviewZoomHint: "背景をクリックするか Esc キーで閉じます",
 
     skinShopTitle: "スキンショップ",
     skinEquipped: "装備中",
@@ -1227,6 +1239,9 @@ const T = {
     shopPurchaseComplete: (name) => `${name} खरीदा गया`,
     shopPreviewHint: "किसी हथियार पर कर्सर ले जाकर उसका रूप देखें",
     shopUnlockMotion: "अनलॉक!",
+    shopPreviewZoom: "बड़ा देखें",
+    shopPreviewZoomOut: "छोटा देखें",
+    shopPreviewZoomHint: "बंद करने के लिए बैकग्राउंड पर क्लिक करें या Esc दबाएँ",
 
     skinShopTitle: "स्किन दुकान",
     skinEquipped: "लगा हुआ है",

@@ -294,10 +294,14 @@
           <div id="shopPreviewStage">
             <canvas id="shopPreviewCanvas"></canvas>
             <div id="shopUnlockBurst" hidden>
+              <span class="shopUnlockRays"></span>
               <span class="shopUnlockRing"></span>
               <span class="shopUnlockRing shopUnlockRing2"></span>
+              <span class="shopUnlockRing shopUnlockRing3"></span>
               <span class="shopUnlockText" data-i18n="shopUnlockMotion">잠금 해제!</span>
             </div>
+            <!-- 확대(사용자 요청 — "미리보기를 확대버튼을 누르면 더 크게 볼수 있게") -->
+            <button type="button" id="shopPreviewZoomButton">⤢</button>
           </div>
           <p id="shopPreviewName"></p>
           <p id="shopPreviewState"></p>
