@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.2] — 2026-10-09
+
+### Changed
+
+- **Buttons were redesigned across the board** (user request — "redesign the buttons at
+  higher quality too"):
+  - **Primary (gold) buttons** went from a flat fill to a gradient with inner top and bottom
+    lines, so they read as having thickness.
+  - **On hover** they rise 2px and **a sheen sweeps across them once**.
+  - **On press they sink 1px** and the shadow tightens — so you never wonder whether the
+    click registered. The smaller buttons (charge packages, shop purchases, poll options,
+    keybinds, music, profile) got the same press feel.
+  - **Secondary buttons** (close/cancel) became glass (translucent plus a border) and inherit
+    exactly the same feel as the primary ones.
+  - **Disabled buttons no longer react to hover or press** — reacting makes people think they
+    are clickable and keep pressing.
+  - **A keyboard focus ring was added** (`:focus-visible`) — it does not appear for mouse
+    clicks, only when navigating by keyboard. Gold buttons use a white ring, since a gold
+    ring on gold is invisible.
+  - Nearly identical styling was written out **twice**, in `.menuAction` and
+    `.matchmakingBtn`; it is now defined once with only the sizes kept separate.
+
 ## [0.76.1] — 2026-10-09
 
 ### Changed

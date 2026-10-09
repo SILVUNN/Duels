@@ -1038,33 +1038,104 @@ canvas { display: block; }
 }
 
 /* 매치 결과창. 배너와 달리 사라지지 않고, 다시 시작할 때까지 남는다. */
-.menuAction {
+/* ── 버튼 (사용자 요청 — "버튼들도 좀 더 고퀄리티로 재디자인좀") ────────────────────
+   .menuAction(시작 메뉴 동작)과 .matchmakingBtn(패널 안의 확인/닫기)은 크기만 다르고
+   성격이 같아서, 모양은 여기 한 군데서 함께 정의하고 아래에서 크기만 따로 준다. 공통으로:
+     - 단색 금색 → 위가 밝고 아래가 어두운 그라디언트 + 위아래 안쪽 선. 단색 면은 평평해
+       보이는데, 이 두 겹만으로 "성형된 버튼"처럼 두께가 생긴다.
+     - 커서를 올리면 광택이 왼쪽에서 오른쪽으로 한 번 쓸고 지나간다(::after).
+     - 누르는 순간 1px 내려앉고 그림자가 줄어든다(:active) — 눌렸다는 촉감.
+     - 키보드 포커스에는 또렷한 흰 테를 둘러(:focus-visible) 마우스 없이도 위치가 보인다
+       (금색 버튼에 금색 테는 안 보여서 흰색을 쓴다).
+   text-decoration: none은 규칙 버튼처럼 <a>로 쓰는 경우를 위해 남겨 둔다. */
+.menuAction,
+.matchmakingBtn {
+  position: relative;
+  isolation: isolate; /* 아래 ::after(z-index:-1) 광택이 버튼 밖으로 새지 않게 */
+  overflow: hidden;
   display: inline-block;
-  margin: 6px 0 12px;
-  padding: 12px 26px;
   font: inherit;
-  font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--accent-ink);
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent) 55%, #e8b84d);
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  text-decoration: none; /* 규칙 버튼처럼 <a>로 쓰는 경우도 있다(rules.html을 새 탭으로 연다) */
-  box-shadow: var(--shadow-btn);
-  transition: transform 0.12s ease, background 0.15s ease;
+  text-decoration: none;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.18) inset,
+    0 6px 18px rgba(255, 209, 102, 0.28),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease, color 0.15s ease;
 }
 
-.menuAction:hover { background: var(--accent-soft); transform: translateY(-1px); }
+.menuAction { margin: 6px 0 12px; padding: 13px 26px; font-size: 16px; }
 
-.menuAction:disabled {
-  opacity: 0.5;
+/* 광택 — 평소에는 버튼 왼쪽 밖에 숨어 있다가 hover 때 오른쪽으로 쓸고 지나간다.
+   음수 z-index라 배경 위·글자 아래에 깔린다. */
+.menuAction::after,
+.matchmakingBtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.5) 48%, transparent 64%);
+  transform: translateX(-130%);
+  transition: transform 0.55s ease;
+}
+
+.menuAction:hover::after,
+.matchmakingBtn:hover::after { transform: translateX(130%); }
+
+.menuAction:hover,
+.matchmakingBtn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.18) inset,
+    0 10px 24px rgba(255, 209, 102, 0.38),
+    0 3px 6px rgba(0, 0, 0, 0.32);
+}
+
+.menuAction:active,
+.matchmakingBtn:active {
+  transform: translateY(1px);
+  filter: brightness(0.96);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.28) inset,
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.menuAction:focus-visible,
+.matchmakingBtn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.menuAction:disabled,
+.matchmakingBtn:disabled {
+  opacity: 0.45;
   cursor: default;
-  transform: none;
+  filter: grayscale(0.25);
   box-shadow: none;
 }
 
-.menuAction:disabled:hover { background: var(--accent); }
+/* 눌릴 수 없는 버튼이 hover/active에 반응하면 "눌리는 줄" 알고 계속 누르게 된다. */
+.menuAction:disabled:hover,
+.matchmakingBtn:disabled:hover,
+.menuAction:disabled:active,
+.matchmakingBtn:disabled:active {
+  transform: none;
+  filter: grayscale(0.25);
+  box-shadow: none;
+}
+
+.menuAction:disabled::after,
+.matchmakingBtn:disabled::after { display: none; }
 
 /* 랭크전 도중 이탈 페널티 카운트다운 — "1v1 대전 찾기" 버튼 바로 아래. */
 .pvpPenaltyText {
@@ -1075,13 +1146,42 @@ canvas { display: block; }
   text-align: center;
 }
 
-.menuAction.secondary {
+/* 보조 버튼(닫기·취소 등) — 금색 대신 유리 느낌. 같은 촉감(광택·누름·포커스 테)은
+   위 공통 규칙을 그대로 물려받고, 색과 테두리만 바꾼다. */
+.menuAction.secondary,
+.matchmakingBtn.secondary {
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
+  border: 1px solid var(--border-hover);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
-.menuAction.secondary:hover { background: rgba(255, 255, 255, 0.14); }
+.menuAction.secondary:hover,
+.matchmakingBtn.secondary:hover {
+  color: var(--text);
+  border-color: var(--text-faint);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.16) inset,
+    0 7px 18px rgba(0, 0, 0, 0.36);
+}
+
+.menuAction.secondary:active,
+.matchmakingBtn.secondary:active {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 2px 5px rgba(0, 0, 0, 0.32);
+}
+
+/* 유리 버튼에서는 광택을 더 옅게 — 금색만큼 세게 쓸면 번쩍여서 튄다. */
+.menuAction.secondary::after,
+.matchmakingBtn.secondary::after {
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.16) 48%, transparent 64%);
+}
+
+.menuAction.secondary:focus-visible,
+.matchmakingBtn.secondary:focus-visible {
+  outline-color: var(--accent);
+}
 
 /* 무기 상점·패치 노트는 위에 나란히, "랭크전"은 그 아래 한 줄로 길게(사용자 요청). */
 .menuActionRow {
@@ -1100,6 +1200,42 @@ canvas { display: block; }
   padding: 16px 26px;
   font-size: 18px;
   letter-spacing: 0.02em;
+}
+
+/* 작은 버튼들도 같은 촉감을 갖게 한다 — 누르면 살짝 내려앉는다. 각자의 색·테두리는
+   자기 규칙에 그대로 두고, 여기서는 "눌리는 느낌"만 공통으로 얹는다. */
+.profileInlineBtn:active,
+.musicBtn:active,
+.chargePackageBtn:active,
+.coinPackageBtn:active,
+.shopBuyBtn:not(.owned):active,
+.skinBuyBtn:active,
+.leaderboardTab:active,
+.pollOptionButton:active,
+.pollAdminCloseButton:active,
+.keybindBtn:active,
+#shopPreviewZoomButton:active,
+#authLoginBtn:active,
+#authSignupBtn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* 커서를 올렸을 때 살짝 떠오르는 버튼들 — 위 :active와 짝이 맞아야 "눌렀다 뗐다"가 된다. */
+.profileInlineBtn:hover,
+.musicBtn:hover,
+.pollAdminCloseButton:hover,
+#shopPreviewZoomButton:hover {
+  transform: translateY(-1px);
+}
+
+/* 키보드 포커스 — 모든 버튼에 공통. :focus-visible이라 마우스로 누를 때는 안 뜬다
+   (마우스 클릭마다 테가 남으면 거슬린다). 금색 버튼만 흰 테를 쓴다(위 공통 규칙). */
+button:focus-visible,
+a.menuAction:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 #matchmakingScreen {
@@ -1143,34 +1279,10 @@ canvas { display: block; }
   color: var(--text-dim);
 }
 
-.matchmakingBtn {
-  display: inline-block;
-  padding: 13px 30px;
-  font: inherit;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  margin: 0 6px;
-  text-decoration: none;
-  box-shadow: var(--shadow-btn);
-  transition: transform 0.12s ease, background 0.15s ease;
-}
-
-.matchmakingBtn:hover { background: var(--accent-soft); transform: translateY(-1px); }
-
-/* 상점·패치노트·설정·랭크·충전 등 여러 화면의 "닫기" 버튼이 공통으로 쓴다(취소 버튼
-   전용이 아니다 — 매칭 취소 버튼을 없앨 때 실수로 같이 지웠다가 복구했다). */
-.matchmakingBtn.secondary {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-dim);
-  box-shadow: none;
-}
-
-.matchmakingBtn.secondary:hover { background: rgba(255, 255, 255, 0.14); }
+/* 모양은 위 ".menuAction, .matchmakingBtn" 공통 규칙에 있고 여기서는 크기만 준다.
+   .secondary(상점·패치노트·설정·랭크·충전 등 여러 화면의 "닫기" 버튼이 공통으로 쓴다 —
+   취소 버튼 전용이 아니다)도 같은 곳에 함께 정의돼 있다. */
+.matchmakingBtn { margin: 0 6px; padding: 14px 30px; font-size: 17px; }
 
 #chargeScreen {
   position: fixed;
