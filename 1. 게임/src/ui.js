@@ -68,6 +68,11 @@ const rulesBodyEl = el("rulesBody");
 const rulesCloseButtonEl = el("rulesCloseButton");
 const profileButtonEl = el("profileButton");
 const profileScreenEl = el("profileScreen");
+const profilePanelEl = el("profilePanel");
+const profileAvatarEl = el("profileAvatar");
+const profileIdentityNameEl = el("profileIdentityName");
+const profileStatExpFillEl = el("profileStatExpFill");
+const profileStatExpTextEl = el("profileStatExpText");
 const profileCloseButtonEl = el("profileCloseButton");
 const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
 const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
@@ -924,12 +929,40 @@ export function onProfileClose(callback) {
   });
 }
 
+// 랭크 색 다이아몬드가 붙은 등급 칩 — 프로필 화면과 리더보드의 랭크전 탭이 함께 쓴다.
+// 색은 3D 배지·랭크전 패널과 같은 RANK_COLORS에서 나오므로 화면끼리 어긋나지 않는다.
+function rankChipHtml(rank, label) {
+  const color = RANK_COLORS[rank] ?? RANK_COLORS.브론즈;
+  return `<span class="rankChip" style="--chip: ${color}">${label}</span>`;
+}
+
+// 보여주는 값은 예전과 같다(최대/현재 랭크·레벨·총 킬·1판 최대 킬·사망) — 배치만 다시
+// 짰다(사용자 요청 — "프로필도 세련되게 꾸며줘"). 랭크 값은 칩으로, 숫자는 큰 글자 카드로,
+// 레벨은 머리글자 원판 옆과 경험치 막대로 옮겼다.
 export function showProfileScreen(profile) {
   const maxRankInfo = profile.maxRankInfo;
   const current = profile.rankProgress;
-  profileStatMaxRankValueEl.textContent = translateRankLabel(maxRankInfo.rank, maxRankInfo.division);
-  profileStatCurrentRankValueEl.textContent = translateRankLabel(current.rank, current.division);
+
+  // 패널 톤(머리글자 원판 테·경험치 막대)을 지금 랭크 색으로 맞춘다 — 랭크전 패널과 같은 방식.
+  const rankColor = RANK_COLORS[current.rank] ?? RANK_COLORS.브론즈;
+  profilePanelEl.style.setProperty("--rank-color", rankColor);
+  profilePanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
+
+  const name = authUsername ?? "";
+  profileIdentityNameEl.textContent = name;
+  // 머리글자 — 한글·영문 모두 첫 글자 하나를 쓴다. 닉네임을 아직 모르면 비워 둔다.
+  profileAvatarEl.textContent = name ? [...name][0].toUpperCase() : "";
+
+  profileStatMaxRankValueEl.innerHTML =
+    rankChipHtml(maxRankInfo.rank, translateRankLabel(maxRankInfo.rank, maxRankInfo.division));
+  profileStatCurrentRankValueEl.innerHTML =
+    rankChipHtml(current.rank, translateRankLabel(current.rank, current.division));
   profileStatLevelValueEl.textContent = `Lv.${profile.level}`;
+
+  const need = profile.expToNext;
+  profileStatExpFillEl.style.width = `${need > 0 ? Math.min(100, (profile.exp / need) * 100) : 0}%`;
+  profileStatExpTextEl.textContent = `${profile.exp} / ${need}`;
+
   profileStatTotalKillsValueEl.textContent = profile.totalKills;
   profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
   profileStatDeathsValueEl.textContent = profile.deaths;
@@ -1367,8 +1400,7 @@ function leaderboardValueHtml(row) {
       `<span class="lbExpFill" style="width: ${pct.toFixed(1)}%"></span></span>`;
   }
   const display = leaderboardRankDisplay(row.rankPoints, row.rank);
-  const color = RANK_COLORS[display.rank] ?? RANK_COLORS.브론즈;
-  return `<span class="lbRankChip" style="--chip: ${color}">${display.label}</span>` +
+  return rankChipHtml(display.rank, display.label) +
     `<span class="lbRp">${row.rankPoints} RP</span>`;
 }
 
@@ -1788,7 +1820,12 @@ export function onAuthSubmit({ onLogin, onSignup }) {
   });
 }
 
+// 프로필 화면이 닉네임과 머리글자에 쓴다 — profile 객체에는 username 게터가 없고(계산에
+// 안 쓰이는 값이라) 로그인할 때 이 함수로만 들어오기 때문에, 여기서 한 번 기억해 둔다.
+let authUsername = null;
+
 export function setAuthUser(username) {
+  authUsername = username ?? null;
   authUserLabelEl.textContent = username ? (getLanguage() === "ko" ? `${username}님` : username) : "";
 }
 

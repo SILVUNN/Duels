@@ -10,6 +10,29 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.5] — 2026-10-09
+
+### Changed
+
+- **The profile screen was redesigned** (user request — "make the profile elegant too (the
+  design)"). **The values shown are unchanged** (peak/current rank, level, total kills, best
+  kills in a match, deaths) — only the layout differs: six "label left, value right" rows
+  became three blocks.
+  - **An identity block** — the first letter of your name inside a ring in your current rank
+    colour (the game has no account pictures, so this stands in for an avatar), your name,
+    and a level chip.
+  - **Level progress** — the experience bar to the next level, in the rank colour, right
+    below the level chip.
+  - **A stat card grid** — small label above, large value below. Two rank cards on the top
+    row, three combat records on the bottom (collapsing to two columns on narrow screens).
+  - **Rank values now use the same chip as the leaderboard** (rank-coloured diamond plus the
+    tier name) — the 3D badge, Rank panel, leaderboard and profile all read from one
+    `RANK_COLORS`.
+  - The panel border and background take a faint wash of the current rank colour, matching
+    the Rank panel.
+  - The leaderboard-only rank chip (`.lbRankChip`) was merged into a shared `.rankChip` used
+    by both screens, so the same thing is not styled twice.
+
 ## [0.75.4] — 2026-10-09
 
 ### Changed
