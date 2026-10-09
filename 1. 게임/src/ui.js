@@ -168,6 +168,11 @@ const rouletteDividersEl = document.querySelector(".rouletteDividers");
 const rouletteBallEl = el("rouletteBall");
 const rouletteWinWedgeEl = el("rouletteWinWedge");
 const rouletteWinBurstEl = el("rouletteWinBurst");
+const rouletteWinFxEl = el("rouletteWinFx");
+const rouletteWinFxRingsEl = rouletteWinFxEl.querySelector(".rwRings");
+const rouletteWinFxConfettiEl = rouletteWinFxEl.querySelector(".rwConfetti");
+const rouletteWinFxBannerEl = rouletteWinFxEl.querySelector(".rwBanner");
+const roulettePanelEl = el("roulettePanel");
 const rouletteOddsListEl = el("rouletteOddsList");
 const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
@@ -754,6 +759,93 @@ rouletteQuickSpinToggleEl.addEventListener("change", () => {
   }
 });
 
+// ── 당첨 연출 (사용자 요청 — "룰렛 졸은거 나오면 이펙트 넣어줘 5,10,25,스킨까지 다
+// 다르게") ───────────────────────────────────────────────────────────────────────
+// 등급이 올라갈수록 조각이 많아지고, 고리가 겹치고, 빛살·글자·패널 흔들림이 차례로 붙는다.
+// 가장 흔한 칸(보석 3개)은 아무것도 붙지 않는다 — 좋은 칸이 나왔을 때의 체감을 만들려면
+// 평소에는 조용해야 한다. 실제로 보이는 모양은 style.css의 #rouletteWinFx[data-tier=...]다.
+const ROULETTE_FX = {
+  gem5: {
+    pieces: 9, rings: 1, ms: 1300, durMs: 1300, banner: false, shake: false,
+    colors: ["#7dd3fc", "#38bdf8"],
+  },
+  gem10: {
+    pieces: 18, rings: 2, ms: 1700, durMs: 1500, banner: true, shake: false,
+    colors: ["#7dd3fc", "#38bdf8", "#0ea5e9"],
+  },
+  gem25: {
+    pieces: 32, rings: 3, ms: 2300, durMs: 1900, banner: true, shake: true,
+    colors: ["#ffd166", "#ffe9a8", "#38bdf8", "#ffffff"],
+  },
+  skin: {
+    pieces: 44, rings: 4, ms: 2900, durMs: 2300, banner: true, shake: true,
+    colors: ["#ff5f6d", "#ffc371", "#7ee0a1", "#7dd3fc", "#b892ff"],
+  },
+};
+
+// 어느 등급 연출을 쓸지 — 보석 개수를 "이상"으로 비교하는 이유는, config.js의 ROULETTE
+// 보상이 조정돼도(예전에 12%/3% → 10%/5%처럼 이미 한 번 바뀌었다) 연출이 따라오게
+// 하려는 것이다. 가장 흔한 칸(보석 3개)은 null — 연출 없음.
+function rouletteWinTier(entry) {
+  if (!entry) return null;
+  if (entry.skin) return "skin";
+  if (entry.gems >= 25) return "gem25";
+  if (entry.gems >= 10) return "gem10";
+  if (entry.gems >= 5) return "gem5";
+  return null;
+}
+
+let rouletteFxTimer = null;
+
+function clearRouletteWinFx() {
+  clearTimeout(rouletteFxTimer);
+  rouletteWinFxEl.hidden = true;
+  rouletteWinFxEl.removeAttribute("data-tier");
+  rouletteWinFxRingsEl.innerHTML = "";
+  rouletteWinFxConfettiEl.innerHTML = "";
+  rouletteWinFxBannerEl.textContent = "";
+  roulettePanelEl.classList.remove("rwShake");
+}
+
+function playRouletteWinFx(entry) {
+  const tier = rouletteWinTier(entry);
+  clearRouletteWinFx();
+  if (!tier) return; // 보석 3개 — 휠 안의 기본 강조만 남는다
+  const fx = ROULETTE_FX[tier];
+
+  rouletteWinFxRingsEl.innerHTML = Array.from({ length: fx.rings }, (_, i) =>
+    `<i style="--c: ${fx.colors[i % fx.colors.length]}; --d: ${(i * 0.16).toFixed(2)}s;` +
+    ` --dur: ${(fx.durMs / 1000).toFixed(2)}s"></i>`).join("");
+
+  // 조각마다 방향·거리·회전·크기·시작 시각을 따로 뽑는다 — 전부 같으면 터지는 게 아니라
+  // 한 덩어리가 커지는 것처럼 보인다. 위로 조금 치우치게(-70) 던져 아래로 떨어지게 한다.
+  rouletteWinFxConfettiEl.innerHTML = Array.from({ length: fx.pieces }, (_, i) => {
+    const angle = (i / fx.pieces) * Math.PI * 2 + Math.random() * 0.5;
+    const dist = 110 + Math.random() * 260;
+    const x = Math.round(Math.cos(angle) * dist);
+    const y = Math.round(Math.sin(angle) * dist - 70);
+    const rot = Math.round(Math.random() * 900 - 450);
+    const w = Math.round(7 + Math.random() * 8);
+    return `<i style="--x: ${x}px; --y: ${y}px; --rot: ${rot}deg; --w: ${w}px;` +
+      ` --c: ${fx.colors[i % fx.colors.length]}; --d: ${(Math.random() * 0.22).toFixed(2)}s;` +
+      ` --dur: ${(fx.durMs / 1000).toFixed(2)}s"></i>`;
+  }).join("");
+
+  if (fx.banner) {
+    rouletteWinFxBannerEl.textContent = entry.skin
+      ? t("rouletteSkinLabel")
+      : t("rouletteOddsGemsLabel", entry.gems);
+  }
+
+  rouletteWinFxEl.dataset.tier = tier;
+  rouletteWinFxEl.hidden = false;
+  if (fx.shake) {
+    roulettePanelEl.classList.add("rwShake");
+    setTimeout(() => roulettePanelEl.classList.remove("rwShake"), 520);
+  }
+  rouletteFxTimer = setTimeout(clearRouletteWinFx, fx.ms);
+}
+
 // index가 가리키는 칸(config.js의 ROULETTE 순서 — 칸 각도는 rouletteSegments()가 그
 // 배열에서 직접 계산한다)이 맨 위 포인터 아래에 오도록 휠을 돌린다. 매번 지금까지 돈
 // 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로(뒤로
@@ -774,10 +866,18 @@ let rouletteRotation = 0;
 let rouletteBallRotation = 0;
 let rouletteWinTimer = null;
 
-function clearRouletteWin() {
+// 휠 안의 당첨 강조(멈춘 칸 + 고리)만 걷는다 — 아래 2.4초 타이머가 이걸 부른다.
+// 등급 연출(#rouletteWinFx)은 등급마다 길이가 1.3~2.9초로 달라 자기 타이머로 따로 걷는다.
+function clearRouletteWinHighlight() {
   clearTimeout(rouletteWinTimer);
   rouletteWinWedgeEl.hidden = true;
   rouletteWinBurstEl.hidden = true;
+}
+
+// 둘 다 즉시 걷는다 — 새 스핀을 시작할 때와 화면을 닫을 때.
+function clearRouletteWin() {
+  clearRouletteWinHighlight();
+  clearRouletteWinFx();
 }
 
 export function spinRouletteWheel(index) {
@@ -819,7 +919,9 @@ export function spinRouletteWheel(index) {
       rouletteWinWedgeEl.style.setProperty("--wedgeArc", `${target.arc.toFixed(2)}deg`);
       rouletteWinWedgeEl.hidden = false;
       rouletteWinBurstEl.hidden = false;
-      rouletteWinTimer = setTimeout(clearRouletteWin, WIN_HIGHLIGHT_MS);
+      rouletteWinTimer = setTimeout(clearRouletteWinHighlight, WIN_HIGHLIGHT_MS);
+      // 좋은 칸이면 그 등급에 맞는 연출을 함께 터뜨린다(보석 3개는 아무것도 안 한다).
+      playRouletteWinFx(target.entry);
 
       resolve();
     };

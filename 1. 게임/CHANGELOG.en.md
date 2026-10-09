@@ -10,6 +10,26 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.0] — 2026-10-09
+
+### Added
+
+- **Landing on a good roulette pocket now sets off an effect, different for each tier** (user
+  request — "add an effect when something good comes up on the roulette, all different for 5,
+  10, 25 and skin"). The most common pocket, **3 gems (48%), gets nothing** — it has to be
+  quiet most of the time for a good result to feel like one.
+  - **5 gems** (35%): 9 cyan shards and one ring (1.3s)
+  - **10 gems** (10%): 18 shards, two rings, a screen flash and the result in text (1.7s)
+  - **25 gems** (5%): 32 gold shards, three rings, a gold flash, rotating light rays, larger
+    text and a panel shake (2.3s)
+  - **Random skin** (2%): 44 rainbow shards, four rings, a white flash, rainbow rays, the
+    largest text with colour flowing through it, and a panel shake (2.9s)
+  - Every shard gets its own direction, distance, spin, size and start time, and is dragged
+    downward at the end. The effect layer ignores clicks, so the buttons stay usable while it
+    plays.
+  - Which tier plays is chosen by comparing gem counts with "at least", so the effects follow
+    along if the rewards are ever retuned.
+
 ## [0.75.5] — 2026-10-09
 
 ### Changed

@@ -390,6 +390,20 @@
       <button type="button" id="rouletteSpinButton" class="matchmakingBtn" data-i18n="rouletteSpinButton">코인 1개로 돌리기</button>
       <button type="button" id="rouletteCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
+
+    <!-- 좋은 칸에 멈췄을 때만 터지는 당첨 연출(사용자 요청 — "룰렛 졸은거 나오면 이펙트
+         넣어줘 5,10,25,스킨까지 다 다르게"). 등급은 data-tier 속성으로 들어오고
+         (gem5 / gem10 / gem25 / skin), 등급마다 쓰는 레이어와 세기·시간이 다르다 —
+         가장 흔한 "보석 3개"는 연출이 붙지 않는다. 조각(.rwConfetti)과 고리(.rwRings)
+         안의 <i>는 src/ui.js의 playRouletteWinFx가 등급에 맞춰 채운다. 패널 위에 깔리지만
+         pointer-events: none이라 닫기·돌리기 버튼을 가리지 않는다. -->
+    <div id="rouletteWinFx" hidden>
+      <span class="rwFlash"></span>
+      <span class="rwRays"></span>
+      <span class="rwRings"></span>
+      <span class="rwConfetti"></span>
+      <span class="rwBanner"></span>
+    </div>
   </div>
 
   <div id="patchNotesScreen" hidden>

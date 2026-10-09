@@ -1708,6 +1708,198 @@ canvas { display: block; }
   100% { transform: translate(-50%, -50%) scale(1.04); opacity: 0; }
 }
 
+/* ── 당첨 연출 (사용자 요청 — "룰렛 졸은거 나오면 이펙트 넣어줘 5,10,25,스킨까지 다
+   다르게") ─────────────────────────────────────────────────────────────────────
+   화면 전체를 덮는 레이어 하나에 조각/고리/빛살/섬광/글자를 모아 두고, 등급(data-tier)에
+   따라 쓰는 레이어와 세기·시간만 다르게 한다. 가장 흔한 "보석 3개"는 아무 연출도 붙지
+   않아서(휠 안의 기존 당첨 강조만) 좋은 칸이 나왔을 때의 체감이 분명해진다.
+     gem5  보석 조각이 조금 + 고리 1겹            (가장 가벼움)
+     gem10 조각이 늘고 + 고리 2겹 + 글자 + 섬광
+     gem25 금색 조각 한가득 + 고리 3겹 + 빛살 + 글자 + 패널 흔들림
+     skin  무지개 조각 + 고리 4겹 + 무지개 빛살 + 가장 크고 오래 남는 글자 (가장 화려함) */
+#rouletteWinFx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 화면 섬광 — 등급이 높을수록 더 밝고 색이 다르다. */
+#rouletteWinFx .rwFlash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+#rouletteWinFx[data-tier="gem10"] .rwFlash {
+  background: radial-gradient(circle at 50% 46%, rgba(126, 224, 255, 0.3), transparent 60%);
+  animation: rwFlash 0.9s ease-out forwards;
+}
+
+#rouletteWinFx[data-tier="gem25"] .rwFlash {
+  background: radial-gradient(circle at 50% 46%, rgba(255, 209, 102, 0.42), transparent 62%);
+  /* 화면 가장자리까지 금빛이 번지게 — 가운데 그라디언트만으로는 "화면이 번쩍"하지 않는다. */
+  box-shadow: inset 0 0 180px rgba(255, 209, 102, 0.35);
+  animation: rwFlash 1.2s ease-out forwards;
+}
+
+#rouletteWinFx[data-tier="skin"] .rwFlash {
+  background: radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.55), transparent 58%);
+  box-shadow: inset 0 0 200px rgba(184, 146, 255, 0.45);
+  animation: rwFlash 1.5s ease-out forwards;
+}
+
+@keyframes rwFlash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 뒤에서 도는 빛살 — 25개와 스킨에만. 스킨은 무지개 색이다. */
+#rouletteWinFx .rwRays {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 150vmax;
+  aspect-ratio: 1 / 1;
+  opacity: 0;
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 7%, #000 16%, #000 42%, transparent 52%);
+  -webkit-mask: radial-gradient(circle, transparent 7%, #000 16%, #000 42%, transparent 52%);
+}
+
+#rouletteWinFx[data-tier="gem25"] .rwRays {
+  background: repeating-conic-gradient(rgba(255, 209, 102, 0.3) 0deg 5deg, transparent 5deg 20deg);
+  animation: rwRays 2.3s linear forwards;
+}
+
+#rouletteWinFx[data-tier="skin"] .rwRays {
+  background: repeating-conic-gradient(
+    rgba(255, 95, 109, 0.3) 0deg 6deg, transparent 6deg 15deg,
+    rgba(255, 195, 113, 0.3) 15deg 21deg, transparent 21deg 30deg,
+    rgba(126, 224, 255, 0.3) 30deg 36deg, transparent 36deg 45deg,
+    rgba(184, 146, 255, 0.3) 45deg 51deg, transparent 51deg 60deg
+  );
+  animation: rwRays 2.9s linear forwards;
+}
+
+@keyframes rwRays {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.35); opacity: 0; }
+  14% { opacity: 1; }
+  72% { opacity: 0.6; }
+  100% { transform: translate(-50%, -50%) rotate(110deg) scale(1); opacity: 0; }
+}
+
+/* 퍼져 나가는 고리 — 개수(ui.js가 만든 <i> 수)와 색이 등급마다 다르다. */
+#rouletteWinFx .rwRings i {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 240px;
+  aspect-ratio: 1 / 1;
+  border: 3px solid var(--c, var(--accent));
+  border-radius: 50%;
+  box-shadow: 0 0 22px var(--c, var(--accent));
+  opacity: 0;
+  animation: rwRing var(--dur, 1.2s) cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0s) forwards;
+}
+
+@keyframes rwRing {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(3.4); opacity: 0; }
+}
+
+/* 사방으로 터지는 조각 — 개수·색·크기·방향은 ui.js가 조각마다 인라인으로 넣는다.
+   끝에서 아래로 120px 끌려 내려가(중력) 그냥 퍼지는 원이 아니라 "터져 흩날린" 느낌이 된다. */
+#rouletteWinFx .rwConfetti i {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: var(--w, 9px);
+  height: calc(var(--w, 9px) * 0.5);
+  background: var(--c, var(--accent));
+  border-radius: 1px;
+  box-shadow: 0 0 8px var(--c, var(--accent));
+  opacity: 0;
+  animation: rwConfetti var(--dur, 1.3s) cubic-bezier(0.15, 0.6, 0.3, 1) var(--d, 0s) forwards;
+}
+
+@keyframes rwConfetti {
+  0% { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  70% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px) + 120px)) scale(1) rotate(var(--rot, 180deg));
+    opacity: 0;
+  }
+}
+
+/* 결과 글자 — 보석 10개부터 뜬다. 등급이 올라갈수록 크고 오래 남는다. */
+#rouletteWinFx .rwBanner {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  opacity: 0;
+  color: var(--cyan);
+  text-shadow: 0 0 14px rgba(126, 224, 255, 0.8), 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+#rouletteWinFx[data-tier="gem10"] .rwBanner { animation: rwBanner 1.7s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+
+#rouletteWinFx[data-tier="gem25"] .rwBanner {
+  font-size: 46px;
+  color: var(--accent);
+  text-shadow: 0 0 18px rgba(255, 209, 102, 0.9), 0 2px 12px rgba(0, 0, 0, 0.75);
+  animation: rwBanner 2.3s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+}
+
+/* 스킨은 가장 희귀한 칸(2%)이라 글자도 무지개로 흐르게 한다. */
+#rouletteWinFx[data-tier="skin"] .rwBanner {
+  font-size: 54px;
+  color: transparent;
+  background: linear-gradient(100deg, #ff5f6d, #ffc371, #7ee0a1, #7dd3fc, #b892ff, #ff5f6d);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 16px rgba(184, 146, 255, 0.75)) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.7));
+  animation:
+    rwBanner 2.9s cubic-bezier(0.2, 1.5, 0.4, 1) forwards,
+    rwBannerHue 1.6s linear infinite;
+}
+
+@keyframes rwBanner {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  14% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+  24% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  76% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -58%) scale(1.05); opacity: 0; }
+}
+
+@keyframes rwBannerHue {
+  from { background-position: 0% 50%; }
+  to { background-position: 300% 50%; }
+}
+
+/* 큰 당첨(25개·스킨)에서는 패널이 짧게 흔들린다 — ui.js가 클래스를 붙였다 뗀다. */
+#roulettePanel.rwShake {
+  animation: rwShake 0.5s ease-out;
+}
+
+@keyframes rwShake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-6px, 3px) rotate(-0.4deg); }
+  30% { transform: translate(5px, -3px) rotate(0.35deg); }
+  45% { transform: translate(-4px, 2px) rotate(-0.25deg); }
+  60% { transform: translate(3px, -2px) rotate(0.18deg); }
+  80% { transform: translate(-1px, 1px) rotate(-0.08deg); }
+}
+
 /* 유리 덮개 반사 — 휠과 함께 돌지 않는 고정 하이라이트라, 돌아가는 색 칸 위로 "유리에
    비친 빛"이 제자리에 남아 깊이가 생긴다. 스핀 중에는 광택이 한 바퀴씩 쓸고 지나간다. */
 #rouletteGlare {
