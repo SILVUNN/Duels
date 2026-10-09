@@ -211,6 +211,9 @@ const T = {
     // 랭크전
     rankTitle: "랭크전",
     rankMaxTier: (rp) => `${rp} RP (최고 단계)`,
+    rankNextHint: (rp) => `다음 단계까지 ${rp} RP`,
+    rankTopTierHint: "최고 랭크에 도달했습니다",
+    rankLadderHint: "랭크에 커서를 올리면 그 랭크의 배지를 봅니다",
     rankNames: {
       브론즈: "브론즈", 실버: "실버", 골드: "골드", 루비: "루비", 에메랄드: "에메랄드",
       다이아: "다이아", 신화: "신화", 마스터: "마스터", 듀얼: "듀얼", 프로: "프로",
@@ -502,6 +505,9 @@ const T = {
 
     rankTitle: "Rank",
     rankMaxTier: (rp) => `${rp} RP (Max Tier)`,
+    rankNextHint: (rp) => `${rp} RP to the next tier`,
+    rankTopTierHint: "You have reached the highest rank",
+    rankLadderHint: "Hover a rank to see its badge",
     rankNames: {
       브론즈: "Bronze", 실버: "Silver", 골드: "Gold", 루비: "Ruby", 에메랄드: "Emerald",
       다이아: "Diamond", 신화: "Mythic", 마스터: "Master", 듀얼: "Duel", 프로: "Pro",
@@ -769,6 +775,9 @@ const T = {
 
     rankTitle: "Рейтинг",
     rankMaxTier: (rp) => `${rp} RP (высший ранг)`,
+    rankNextHint: (rp) => `${rp} RP до следующей ступени`,
+    rankTopTierHint: "Вы достигли высшего ранга",
+    rankLadderHint: "Наведите курсор на ранг, чтобы увидеть его знак",
     rankNames: {
       브론즈: "Бронза", 실버: "Серебро", 골드: "Золото", 루비: "Рубин", 에메랄드: "Изумруд",
       다이아: "Алмаз", 신화: "Миф", 마스터: "Мастер", 듀얼: "Дуэль", 프로: "Про",
@@ -1036,6 +1045,9 @@ const T = {
 
     rankTitle: "ランク戦",
     rankMaxTier: (rp) => `${rp} RP (最高ランク)`,
+    rankNextHint: (rp) => `次のティアまで ${rp} RP`,
+    rankTopTierHint: "最高ランクに到達しました",
+    rankLadderHint: "ランクにカーソルを合わせるとそのバッジを表示します",
     rankNames: {
       브론즈: "ブロンズ", 실버: "シルバー", 골드: "ゴールド", 루비: "ルビー", 에메랄드: "エメラルド",
       다이아: "ダイヤ", 신화: "ミシカル", 마스터: "マスター", 듀얼: "デュエル", 프로: "プロ",
@@ -1304,6 +1316,9 @@ const T = {
 
     rankTitle: "रैंक मैच",
     rankMaxTier: (rp) => `${rp} RP (सर्वोच्च रैंक)`,
+    rankNextHint: (rp) => `अगले टियर तक ${rp} RP`,
+    rankTopTierHint: "आप सर्वोच्च रैंक पर पहुँच गए हैं",
+    rankLadderHint: "किसी रैंक पर कर्सर ले जाकर उसका बैज देखें",
     rankNames: {
       브론즈: "ब्रॉन्ज़", 실버: "सिल्वर", 골드: "गोल्ड", 루비: "रूबी", 에메랄드: "एमराल्ड",
       다이아: "डायमंड", 신화: "मिथिकल", 마스터: "मास्टर", 듀얼: "ड्यूल", 프로: "प्रो",

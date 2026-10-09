@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.3] — 2026-10-09
+
+### Changed
+
+- **The Rank screen and tier badge were fully redesigned** (user request — "design the ranks
+  at higher quality too"). **No rules changed** — points, divisions and matchmaking ranges
+  are all exactly as before; only the presentation is different.
+  - **The rank name is now the focus of the screen** — from a small label beside the points
+    bar to large gradient type flowing from the rank colour into a lighter tint.
+  - **Division pips were added** — one diamond per division of your current rank, filled up
+    to the one you are in (3/4/5 per rank, none for Pro — counted from `RANK_TIERS`).
+  - **The points bar** became a grooved track with a rank-coloured gradient fill and a shine
+    sweeping across it, with "N RP to the next tier" above it (Pro reads "You have reached
+    the highest rank").
+  - **A rank ladder was added** — all ten ranks as small diamonds in a row: ranks you have
+    passed in their own colour, ranks ahead dimmed, your current rank larger and ringed.
+    **Hover a rank to preview its 3D badge** (leave the ladder and it returns to yours).
+  - **Your peak rank** is shown below, and the rank colour now washes faintly down from the
+    top of the panel.
+  - **The badge**: the floating centrepiece now sits on a plinth (two metal discs plus a
+    rank-coloured glowing edge), and the division pips became gems **moved onto the plinth,
+    which does not rotate** — previously they spun with the badge and disappeared around the
+    back. Gem ranks gained a faceted wire shell so their cut edges read, Mythic and above
+    gained a tilted orbit ring, Master and above fourteen orbiting sparkles, and Pro six
+    crown spikes with three gold rings. A rank-coloured point light and a fill light from
+    below were added too.
+
 ## [0.75.2] — 2026-10-09
 
 ### Changed

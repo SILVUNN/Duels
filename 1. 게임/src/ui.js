@@ -4,7 +4,7 @@ import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js"
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
-import { getRankInfo, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml } from "./currencyIcons.js";
 
 const el = (id) => document.getElementById(id);
@@ -109,6 +109,10 @@ const profileCoinsEl = el("profileCoins");
 const rankLabelEl = el("rankLabel");
 const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
+const rankDivisionPipsEl = el("rankDivisionPips");
+const rankProgressNextEl = el("rankNextHint");
+const rankLadderEl = el("rankLadder");
+const rankPeakEl = el("rankPeak");
 const questRows = [...document.querySelectorAll(".questRow")];
 const questResetTimerEl = el("questResetTimer");
 const weaponQuestListEl = el("weaponQuestList");
@@ -1100,6 +1104,62 @@ renderSlotLabels();
 // #rankPointsText는 이 패널 안으로 옮겨졌을 뿐 id는 그대로라 syncProfileUI()의 갱신
 // 로직은 손댈 필요가 없다.
 
+// 랭크 목록과 랭크별 단계 수는 ranks.js의 RANK_TIERS 하나에서 센다(사용자 요청 — "랭크도
+// 좀 더 고퀄로 디자인") — 랭크가 늘거나 단계 수가 바뀌어도(브론즈/실버/골드 3단계,
+// 루비~다이아 4단계, 신화~듀얼 5단계, 프로 단계 없음) 화면이 그대로 따라온다.
+const RANK_ORDER = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
+const RANK_INDEX_OF = new Map(RANK_TIERS.map((tier) => [tier.rank, tier.rankIndex]));
+const DIVISIONS_OF = new Map(
+  RANK_ORDER.map((rank) => [rank, RANK_TIERS.filter((tier) => tier.rank === rank && tier.division).length]),
+);
+
+let rankBadge = null; // main.js가 만들어 넘겨주는 3D 배지(rankBadge.js)
+let currentRankProgress = null; // 사다리에서 커서를 뗄 때 돌아올 "내 랭크"
+
+// 무기 상점 미리보기와 같은 구조 — WebGL은 main.js가 만들고, ui.js는 "어느 티어를 보여줄지"만
+// 정한다. 배지가 없어도(넘어오지 않아도) 사다리·점·글자는 그대로 동작한다.
+export function attachRankBadge(badge) {
+  rankBadge = badge;
+}
+
+// 현재 랭크의 단계 수만큼 점을 찍고, 지금 단계까지 채운다. 프로는 단계가 없어 아무것도
+// 안 그린다(min-height만 남아 레이아웃이 튀지 않는다).
+function renderRankDivisionPips(progress) {
+  const total = DIVISIONS_OF.get(progress.rank) ?? 0;
+  rankDivisionPipsEl.innerHTML = Array.from({ length: total }, (_, i) =>
+    `<span class="rankPip${i < (progress.division ?? 0) ? " filled" : ""}"></span>`).join("");
+}
+
+// 랭크 10개를 작은 다이아몬드로 늘어놓는다 — 지나온 랭크는 제 색, 아직 못 간 랭크는 어둡게,
+// 지금 랭크는 크게 + 테를 둘러. 색은 3D 배지·점수 바와 같은 RANK_COLORS를 쓴다.
+function renderRankLadder(progress) {
+  rankLadderEl.innerHTML = RANK_ORDER.map((rank) => {
+    const rankIndex = RANK_INDEX_OF.get(rank);
+    const state = rankIndex === progress.rankIndex ? " current" : rankIndex > progress.rankIndex ? " locked" : "";
+    const name = translateRankLabel(rank, null);
+    return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}"` +
+      ` data-rank="${rank}" title="${name}" aria-label="${name}"></button>`;
+  }).join("");
+}
+
+// 사다리는 syncProfileUI마다 다시 그려지므로, 개별 버튼이 아니라 컨테이너에 한 번만 건다.
+// 커서를 올린 랭크의 배지를 그 랭크의 최고 단계로 보여주고, 사다리를 벗어나면 내 랭크로
+// 돌아온다.
+rankLadderEl.addEventListener("pointerover", (e) => {
+  const btn = e.target.closest?.(".rankLadderItem");
+  if (!btn || !rankBadge) return;
+  const rank = btn.dataset.rank;
+  rankBadge.setTier({ rank, division: DIVISIONS_OF.get(rank) || null });
+});
+
+rankLadderEl.addEventListener("pointerleave", () => {
+  if (rankBadge && currentRankProgress) rankBadge.setTier(currentRankProgress);
+});
+
+rankLadderEl.addEventListener("click", (e) => {
+  e.stopPropagation(); // 미리보기 전용 — 누르는 것 자체로는 아무 일도 하지 않는다
+});
+
 export function onRankButtonClick(callback) {
   rankButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1413,6 +1473,16 @@ export function syncProfileUI(profile) {
   const rankColor = RANK_COLORS[rankProgress.rank] ?? RANK_COLORS.브론즈;
   rankPanelEl.style.setProperty("--rank-color", rankColor);
   rankPanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
+
+  // 랭크전 패널의 나머지(단계 점·사다리·다음 단계까지 남은 점수·역대 최고 랭크).
+  currentRankProgress = rankProgress;
+  rankProgressNextEl.textContent = rankProgress.needed === null
+    ? t("rankTopTierHint")
+    : t("rankNextHint", rankProgress.needed - rankProgress.current);
+  renderRankDivisionPips(rankProgress);
+  renderRankLadder(rankProgress);
+  const peak = profile.maxRankInfo;
+  rankPeakEl.innerHTML = `${t("profileStatMaxRank")} <b>${translateRankLabel(peak.rank, peak.division)}</b>`;
 
   const statuses = profile.questStatus();
   for (const row of questRows) {

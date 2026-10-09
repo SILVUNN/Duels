@@ -461,16 +461,37 @@
     </div>
   </div>
 
+  <!-- 랭크전 — 3D 티어 배지(src/rankBadge.js) + 지금 랭크/단계 + 점수 바 + 랭크 10개를
+       늘어놓은 사다리(ladder). 단계 점(#rankDivisionPips)과 사다리(#rankLadder)는
+       src/ui.js가 src/ranks.js의 RANK_TIERS/RANK_COLORS에서 그린다 — 랭크나 단계 수가
+       바뀌면 화면도 그대로 따라온다. 사다리의 랭크에 커서를 올리면 그 랭크의 배지를
+       미리 보고, 커서를 떼면 내 랭크로 돌아온다. -->
   <div id="rankScreen" hidden>
     <div id="rankPanel">
       <h2 data-i18n="rankTitle">랭크전</h2>
       <p class="questResetTimer"><span id="seasonLabelText"></span> <span id="seasonCountdownTimer">--:--:--</span></p>
-      <canvas id="rankBadgeCanvas"></canvas>
-      <div id="rankBar">
-        <span id="rankLabel">브론즈 1</span>
-        <div class="rankBarTrack"><div id="rankBarFill" class="rankBarFill"></div></div>
-        <span id="rankPointsText">0 / 100 RP</span>
+
+      <div id="rankBadgeStage">
+        <canvas id="rankBadgeCanvas"></canvas>
       </div>
+
+      <p id="rankLabel">브론즈 1</p>
+      <div id="rankDivisionPips" aria-hidden="true"></div>
+
+      <div id="rankProgressBlock">
+        <div class="rankProgressTop">
+          <span id="rankNextHint"></span>
+          <span id="rankPointsText">0 / 100 RP</span>
+        </div>
+        <div id="rankBar">
+          <div class="rankBarTrack"><div id="rankBarFill" class="rankBarFill"></div></div>
+        </div>
+      </div>
+
+      <div id="rankLadder"></div>
+      <p id="rankLadderHint" data-i18n="rankLadderHint">랭크에 커서를 올리면 그 랭크의 배지를 봅니다</p>
+      <p id="rankPeak"></p>
+
       <button type="button" id="rankCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>

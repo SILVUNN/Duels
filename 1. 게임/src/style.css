@@ -489,42 +489,73 @@ canvas { display: block; }
 #rankBar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 16px;
-  font-size: 14px;
-  color: var(--text-dim);
+  margin: 0;
 }
 
 /* --rank-color/--rank-color-light는 ui.js의 syncProfileUI가 지금 랭크에 맞춰 매번
    #rankPanel에 심어 준다(사용자 요청 — "각 랭크마다 구체적이고 더 세련되게") — 아직
-   한 번도 안 심어졌을 때(패널을 열기 전)는 기존 보라색이 기본값이다. */
+   한 번도 안 심어졌을 때(패널을 열기 전)는 기존 보라색이 기본값이다.
+   랭크 이름은 작은 라벨에서 패널의 주인공으로 키웠다(사용자 요청 — "랭크도 좀 더 고퀄로
+   디자인") — 랭크색에서 밝은 색으로 흐르는 그라디언트 글자다. */
 #rankLabel {
-  flex-shrink: 0;
+  margin: 2px 0 0;
+  font-size: 30px;
   font-weight: 800;
-  color: var(--rank-color, var(--purple));
-  transition: color 0.2s ease;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  background: linear-gradient(180deg, var(--rank-color-light, #c6b0ff), var(--rank-color, var(--purple)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--rank-color, var(--purple)) 45%, transparent));
+  transition: filter 0.2s ease;
 }
 
+/* 점수 바 — 홈이 파인 트랙 + 랭크색 그라디언트 채움 + 채움 위를 천천히 지나가는 광택. */
 .rankBarTrack {
+  position: relative;
   flex: 1;
-  height: 15px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  height: 14px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(255, 255, 255, 0.06)),
+    rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5) inset;
 }
 
 .rankBarFill {
+  position: relative;
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, var(--rank-color-light, #9a72e6), var(--rank-color, var(--purple)));
-  transition: width 0.2s ease-out, background 0.2s ease;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(90deg, var(--rank-color-light, #9a72e6), var(--rank-color, var(--purple)));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rank-color, var(--purple)) 55%, transparent);
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.3, 1), background 0.2s ease;
+}
+
+.rankBarFill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.4) 50%, transparent 65%);
+  animation: rankBarShine 2.8s linear infinite;
+}
+
+@keyframes rankBarShine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 #rankPointsText {
   flex-shrink: 0;
-  color: var(--text-faint);
+  color: var(--text);
   font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .expBar {
@@ -2577,9 +2608,12 @@ canvas { display: block; }
 }
 
 #rankPanel {
+  position: relative;
   text-align: center;
-  width: 420px;
-  max-width: 90vw;
+  width: 460px;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow-y: auto;
   padding: 40px 48px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -2593,18 +2627,185 @@ canvas { display: block; }
   transition: border-top-color 0.2s ease;
 }
 
-#rankBadgeCanvas {
-  width: 220px;
-  height: 220px;
-  margin: 8px auto 18px;
-  /* 배지 뒤로 은은하게 번지는 랭크색 빛 — canvas 자체가 alpha:true라 투명한 부분에
-     이 CSS 배경이 그대로 비친다. */
-  background: radial-gradient(circle, color-mix(in srgb, var(--rank-color, var(--purple)) 35%, transparent) 0%, transparent 72%);
+/* 위쪽에서 아래로 옅게 깔리는 랭크색 — 선 하나만 있던 것보다 패널 전체가 그 랭크의
+   톤으로 물든다(사용자 요청 — "랭크도 좀 더 고퀄로 디자인"). 내용 뒤에 깔리도록
+   ::before로 두고 클릭도 받지 않는다. */
+#rankPanel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rank-color, var(--purple)) 16%, transparent),
+    transparent 46%
+  );
 }
 
-#rankPanel #rankBar {
-  margin: 0 0 24px;
+#rankPanel > * {
+  position: relative; /* 위 ::before 위로 올라오게 */
+}
+
+/* 배지가 놓이는 자리 — 뒤에는 숨쉬듯 번지는 랭크색 후광, 아래에는 받침 그림자를 둬서
+   배지가 허공에 떠 있는 게 아니라 무대 위에 놓인 것처럼 보이게 한다. */
+#rankBadgeStage {
+  position: relative;
+  width: 236px;
+  height: 236px;
+  margin: 12px auto 0;
+}
+
+#rankBadgeStage::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rank-color, var(--purple)) 38%, transparent) 0%, transparent 68%);
+  animation: rankGlowPulse 3.6s ease-in-out infinite;
+}
+
+#rankBadgeStage::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 132px;
+  height: 20px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color, var(--purple)) 55%, transparent), transparent 70%);
+  filter: blur(3px);
+}
+
+@keyframes rankGlowPulse {
+  0%, 100% { opacity: 0.75; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+/* canvas는 alpha:true라 투명한 부분으로 위 후광이 그대로 비친다. */
+#rankBadgeCanvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 단계(division) 점 — 3D 배지 아래의 구슬과 같은 개수를 평면으로도 보여준다. 랭크마다
+   단계 수가 3/4/5로 다르고 프로는 아예 없어서, src/ui.js가 RANK_TIERS에서 세어 그린다. */
+#rankDivisionPips {
+  display: flex;
   justify-content: center;
+  gap: 7px;
+  min-height: 12px;
+  margin: 12px 0 20px;
+}
+
+.rankPip {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.rankPip.filled {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color, var(--purple)) 45%, white), var(--rank-color, var(--purple)));
+  border-color: color-mix(in srgb, var(--rank-color, var(--purple)) 60%, white);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--rank-color, var(--purple)) 60%, transparent);
+}
+
+#rankProgressBlock {
+  margin: 0 0 24px;
+}
+
+.rankProgressTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 7px;
+}
+
+#rankNextHint {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* 랭크 사다리 — 10개 랭크를 작은 다이아몬드로 늘어놓는다. 이미 지나온 랭크는 제 색으로,
+   아직 못 간 랭크는 어둡게. 지금 랭크는 더 크게 + 테를 둘러 표시한다. 커서를 올리면
+   그 랭크의 3D 배지를 미리 본다(src/ui.js). --chip은 ui.js가 RANK_COLORS에서 넣는다. */
+#rankLadder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 0 10px;
+}
+
+.rankLadderItem {
+  position: relative;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.rankLadderItem::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--chip, #888) 50%, white), var(--chip, #888));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rankLadderItem.locked::before {
+  filter: grayscale(0.8) brightness(0.5);
+}
+
+.rankLadderItem.current {
+  width: 36px;
+  height: 36px;
+}
+
+.rankLadderItem.current::before {
+  inset: 3px;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--chip, #888) 75%, white),
+    0 0 18px color-mix(in srgb, var(--chip, #888) 85%, transparent);
+}
+
+.rankLadderItem:hover::before {
+  transform: rotate(45deg) scale(1.16);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 0 16px var(--chip, #888);
+}
+
+#rankLadderHint {
+  margin: 0 0 16px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+#rankPeak {
+  margin: 0 0 22px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+#rankPeak b {
+  color: var(--text-dim);
+  font-weight: 700;
 }
 
 /* 투표(설문, 사용자 확정) — 상점·랭크전과 같은 톤의 모달 화면. */

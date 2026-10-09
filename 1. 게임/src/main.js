@@ -29,7 +29,7 @@ import {
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
-  attachWeaponPreview, playShopUnlockMotion,
+  attachWeaponPreview, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
@@ -157,6 +157,11 @@ const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 // 검사를 지난 뒤에) 만들고, 화면을 쥐고 있는 ui.js에 넘겨준다. 열고 닫을 때의 start/stop과
 // "어느 무기를 보여줄지"는 ui.js가 알아서 한다.
 attachWeaponPreview(createWeaponPreview(document.getElementById("shopPreviewCanvas")));
+
+// 랭크전 패널의 랭크 사다리에서 커서를 올린 랭크의 배지를 미리 보여주려면 ui.js가 이 배지를
+// 쥐고 있어야 한다(무기 상점 미리보기와 같은 구조) — 열고 닫을 때의 start/stop은 그대로
+// 아래 onRankButtonClick/onRankClose가 맡는다.
+attachRankBadge(rankBadge);
 
 let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는 시작 메뉴 자체가 가려져 있다.
 // pollServerStatus()가 로그인 전부터(관리자 예외 판단용) 참조해야 해서 "로그인" 절의
