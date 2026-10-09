@@ -154,6 +154,7 @@ const T = {
     // 패치 노트
     patchNotesTitle: "패치 노트",
     patchNotesLoadFailed: "패치 노트를 불러오지 못했습니다.",
+    patchNotesLatest: "최신",
 
     // 규칙(사용자 요청 — "규칙이라는 것도 게임안에 넣어주고...") — 사용자가 불러준 운영
     // 규정을 그대로 옮겼다. 패치 노트처럼 파일로 안 두고 번역 문자열 하나(HTML)로 바로
@@ -465,6 +466,7 @@ const T = {
 
     patchNotesTitle: "Patch Notes",
     patchNotesLoadFailed: "Failed to load patch notes.",
+    patchNotesLatest: "LATEST",
 
     rulesTitle: "Rules",
     rulesBody: `<ol>
@@ -746,6 +748,7 @@ const T = {
 
     patchNotesTitle: "Патчноут",
     patchNotesLoadFailed: "Не удалось загрузить патчноут.",
+    patchNotesLatest: "НОВОЕ",
 
     rulesTitle: "Правила",
     rulesBody: `<ol>
@@ -1027,6 +1030,7 @@ const T = {
 
     patchNotesTitle: "パッチノート",
     patchNotesLoadFailed: "パッチノートを読み込めませんでした。",
+    patchNotesLatest: "最新",
 
     rulesTitle: "ルール",
     rulesBody: `<ol>
@@ -1309,6 +1313,7 @@ const T = {
 
     patchNotesTitle: "पैच नोट्स",
     patchNotesLoadFailed: "पैच नोट्स लोड नहीं हो सके।",
+    patchNotesLatest: "नवीनतम",
 
     rulesTitle: "नियम",
     rulesBody: `<ol>

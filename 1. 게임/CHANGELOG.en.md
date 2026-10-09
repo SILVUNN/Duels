@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.4] — 2026-10-09
+
+### Changed
+
+- **The patch notes screen was redressed** (user request — "make the patch notes elegant
+  too"):
+  - **Panel 640px → 720px**, with only the body scrolling inside (title and close stay put).
+  - **Version headings stick to the top while scrolling**, so a long entry never leaves you
+    wondering which version you are reading. `[0.76.3] — 2026-10-09` is split into a
+    **version chip plus the date**, and only the newest version carries a "LATEST" badge.
+  - **Categories became coloured chips** — Added=green, Changed=cyan, Balance=purple,
+    Fixed=gold, Removed=red. Both the Korean and English words are mapped, and an unknown
+    category falls back to a plain chip.
+  - **Bullets became diamonds in the category colour**, and each version's content is indented
+    behind a faint left rule so versions separate visually.
+
 ## [0.76.3] — 2026-10-09
 
 ### Changed

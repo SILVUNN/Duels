@@ -2582,13 +2582,17 @@ select:focus-visible {
   -webkit-backdrop-filter: blur(6px);
 }
 
+/* 패널을 넓히고(640 → 720px) 세로를 flex 칼럼으로 짜서, 제목과 닫기 버튼은 제자리에
+   있고 본문만 안에서 스크롤된다(사용자 요청 — "패치노트도 세련되게"). 본문이 스크롤
+   상자여야 버전 머리글을 sticky로 붙일 수 있다. */
 #patchNotesPanel {
+  display: flex;
+  flex-direction: column;
   text-align: center;
-  width: 640px;
-  max-width: 90vw;
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 40px 56px;
+  width: 720px;
+  max-width: 94vw;
+  max-height: 88vh;
+  padding: 36px 40px 30px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel-strong);
@@ -2597,41 +2601,142 @@ select:focus-visible {
   box-shadow: var(--shadow-panel);
 }
 
+#patchNotesPanel h2 { flex-shrink: 0; }
+
 #patchNotesBody {
+  flex: 1 1 auto;
+  min-height: 0; /* flex 자식이 내용만큼 늘어나 스크롤이 안 생기는 걸 막는다 */
+  overflow-y: auto;
   text-align: left;
-  margin: 0 0 24px;
+  margin: 0 -6px 20px;
+  padding: 0 6px;
   font-size: 14px;
   color: var(--text-dim);
-  line-height: 1.6;
+  line-height: 1.65;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
 }
 
+#patchNotesBody::-webkit-scrollbar { width: 9px; }
+#patchNotesBody::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); border-radius: 999px; }
+#patchNotesBody::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.patchEntry {
+  margin: 0 0 6px;
+}
+
+/* 버전 머리글 — 스크롤해도 위에 붙어 있어서, 긴 항목을 읽는 도중에도 "지금 어느 버전을
+   보고 있는지" 늘 보인다. 배경을 깔아야 아래 글이 비쳐 보이지 않는다. */
 .patchVersion {
-  margin: 22px 0 4px;
-  font-size: 17px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 0 8px;
+  background: linear-gradient(180deg, var(--panel-strong) 72%, transparent);
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.patchVersionChip {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 14px;
   font-weight: 800;
-  color: var(--accent);
+  letter-spacing: 0.01em;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  box-shadow: 0 2px 8px rgba(255, 209, 102, 0.3);
 }
 
-#patchNotesBody > .patchVersion:first-child { margin-top: 0; }
-
-.patchCategory {
-  margin: 10px 0 4px;
+.patchDate {
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--text-faint);
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
+/* 가장 새 버전에만 붙는 뱃지. */
+.patchLatest {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--green);
+  background: rgba(126, 224, 161, 0.14);
+  border: 1px solid rgba(126, 224, 161, 0.35);
+}
+
+/* 버전 안의 내용은 왼쪽에 옅은 선을 두고 들여쓴다 — 버전과 버전 사이가 눈으로 갈린다. */
+.patchEntryBody {
+  padding: 0 0 14px 14px;
+  border-left: 1px solid var(--border);
+}
+
+/* 분류(추가/변경/밸런스/수정/제거)를 색 칩으로 — 무엇이 바뀐 종류인지 한눈에 들어온다. */
+.patchCategory {
+  display: inline-block;
+  margin: 12px 0 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+}
+
+.patchCategory.add { color: var(--green); background: rgba(126, 224, 161, 0.13); border-color: rgba(126, 224, 161, 0.32); }
+.patchCategory.change { color: var(--cyan); background: rgba(126, 224, 255, 0.13); border-color: rgba(126, 224, 255, 0.32); }
+.patchCategory.balance { color: var(--purple); background: rgba(184, 146, 255, 0.13); border-color: rgba(184, 146, 255, 0.32); }
+.patchCategory.fix { color: var(--accent); background: rgba(255, 209, 102, 0.13); border-color: rgba(255, 209, 102, 0.32); }
+.patchCategory.remove { color: var(--red); background: rgba(226, 128, 128, 0.13); border-color: rgba(226, 128, 128, 0.32); }
+
+.patchEntryBody > .patchCategory:first-child { margin-top: 0; }
+
+/* 글머리 기호를 분류 색 작은 마름모로 — 기본 점보다 줄 시작이 또렷하다. */
 #patchNotesBody ul {
-  margin: 0 0 4px;
-  padding-left: 18px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
 }
 
 #patchNotesBody li {
-  margin-bottom: 6px;
+  position: relative;
+  margin-bottom: 7px;
+  padding-left: 16px;
 }
 
-#patchNotesBody b { color: var(--text); }
+#patchNotesBody li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--text-muted);
+}
+
+.patchList.add > li::before { background: var(--green); }
+.patchList.change > li::before { background: var(--cyan); }
+.patchList.balance > li::before { background: var(--purple); }
+.patchList.fix > li::before { background: var(--accent); }
+.patchList.remove > li::before { background: var(--red); }
+
+#patchNotesBody b { color: var(--text); font-weight: 800; }
 
 /* 규칙 화면 — 패치 노트와 같은 패널 모양을 쓴다(사용자 확정 — "게임 내에서"). 로그인
    화면(#authGate, z-index 40)에서도 열 수 있어야 해서(사용자 확정 — "로그인/시작

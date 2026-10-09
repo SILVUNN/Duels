@@ -1639,6 +1639,16 @@ function inlineMarkdown(text) {
 
 // CHANGELOG.md를 화면에 그릴 HTML로 옮긴다. "## [미출시]"와 그 위 안내문은 아직 정식
 // 릴리스가 아니라서 플레이어에게 보여줄 게 아니므로, 첫 "## [x.y.z]" 버전 섹션부터만 쓴다.
+// 분류 이름 → 색 클래스(사용자 요청 — "패치노트도 세련되게"). 한글판·영문판 CHANGELOG를
+// 모두 받으므로 양쪽 낱말을 함께 적어 둔다 — 못 찾으면 색 없는 기본 칩으로 뜬다.
+const PATCH_CATEGORY_CLASS = {
+  "추가": "add", "Added": "add",
+  "변경": "change", "Changed": "change",
+  "밸런스": "balance", "Balance": "balance",
+  "수정": "fix", "Fixed": "fix",
+  "제거": "remove", "Removed": "remove",
+};
+
 function renderChangelogHtml(markdown) {
   const firstVersionIdx = markdown.search(/^## \[\d+\.\d+\.\d+\]/m);
   const body = firstVersionIdx >= 0 ? markdown.slice(firstVersionIdx) : markdown;
@@ -1646,6 +1656,9 @@ function renderChangelogHtml(markdown) {
   let html = "";
   let inList = false;
   let currentItem = null; // 지금 짓고 있는 <li> — 들여쓰기로 이어지는 다음 줄들을 이어붙인다
+  let openEntry = false; // 지금 버전 블록(<section>)이 열려 있는지
+  let listClass = ""; // 지금 분류의 색 클래스 — 글머리 기호 색에 쓴다
+  let isFirstVersion = true; // 맨 위(가장 새 버전)에만 "최신" 뱃지를 붙인다
 
   function flushItem() {
     if (currentItem !== null) {
@@ -1660,19 +1673,41 @@ function renderChangelogHtml(markdown) {
       inList = false;
     }
   }
+  function closeEntry() {
+    closeList();
+    if (openEntry) {
+      html += "</div></section>";
+      openEntry = false;
+    }
+  }
 
   for (const rawLine of body.split("\n")) {
     const line = rawLine.trimEnd();
     if (line.startsWith("## ")) {
-      closeList();
-      html += `<h3 class="patchVersion">${escapeHtml(line.slice(3))}</h3>`;
+      closeEntry();
+      // "[0.76.3] — 2026-10-09" → 버전 칩 + 날짜로 나눠 보여준다. 형식이 다르면(옛 기록
+      // 등) 있는 그대로 칩 하나에 넣는다 — 화면이 깨지는 것보다 낫다.
+      const heading = line.slice(3);
+      const matched = /^\[([^\]]+)\]\s*[—-]\s*(.+)$/.exec(heading);
+      const version = matched ? matched[1] : heading.replace(/^\[|\]$/g, "");
+      const date = matched ? matched[2] : "";
+      html += `<section class="patchEntry"><h3 class="patchVersion">` +
+        `<span class="patchVersionChip">v${escapeHtml(version)}</span>` +
+        (date ? `<span class="patchDate">${escapeHtml(date)}</span>` : "") +
+        (isFirstVersion ? `<span class="patchLatest">${escapeHtml(t("patchNotesLatest"))}</span>` : "") +
+        `</h3><div class="patchEntryBody">`;
+      openEntry = true;
+      isFirstVersion = false;
+      listClass = "";
     } else if (line.startsWith("### ")) {
       closeList();
-      html += `<h4 class="patchCategory">${escapeHtml(line.slice(4))}</h4>`;
+      const name = line.slice(4);
+      listClass = PATCH_CATEGORY_CLASS[name] ?? "";
+      html += `<h4 class="patchCategory ${listClass}">${escapeHtml(name)}</h4>`;
     } else if (line.startsWith("- ")) {
       flushItem();
       if (!inList) {
-        html += "<ul>";
+        html += `<ul class="patchList ${listClass}">`;
         inList = true;
       }
       currentItem = inlineMarkdown(line.slice(2));
@@ -1680,7 +1715,7 @@ function renderChangelogHtml(markdown) {
       currentItem += ` ${inlineMarkdown(line.trim())}`;
     }
   }
-  closeList();
+  closeEntry();
   return html;
 }
 
