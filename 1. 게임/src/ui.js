@@ -5,7 +5,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
 import { getRankInfo, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
-import { gemPriceHtml, coinAmountHtml } from "./currencyIcons.js";
+import { gemPriceHtml, coinAmountHtml, gemShapeHtml } from "./currencyIcons.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -148,7 +148,13 @@ const chargeCloseButtonEl = el("chargeCloseButton");
 const rouletteButtonEl = el("rouletteButton");
 const rouletteScreenEl = el("rouletteScreen");
 const rouletteStatusEl = el("rouletteStatus");
+const rouletteWheelWrapEl = el("rouletteWheelWrap");
 const rouletteWheelEl = el("rouletteWheel");
+const rouletteLabelsEl = el("rouletteLabels");
+const rouletteDividersEl = document.querySelector(".rouletteDividers");
+const rouletteBallEl = el("rouletteBall");
+const rouletteWinWedgeEl = el("rouletteWinWedge");
+const rouletteWinBurstEl = el("rouletteWinBurst");
 const rouletteOddsListEl = el("rouletteOddsList");
 const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
@@ -616,10 +622,36 @@ export function showRoulette() {
 
 export function hideRoulette() {
   rouletteScreenEl.hidden = true;
+  clearRouletteWin(); // 지난 당첨 강조가 다음에 열었을 때까지 남지 않게
 }
 
 export function setRouletteStatus(text) {
   rouletteStatusEl.textContent = text ?? "";
+}
+
+// 칸 색 — 휠의 색 칸, 칸 라벨, 확률 목록 앞의 점이 전부 이 배열 하나를 쓴다.
+const ROULETTE_COLORS = ["#64748b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+
+// 휠 라벨 반지름(px). #rouletteWheelWrap이 340px(반지름 170px)이라, 눈금 띠(122~138px)와
+// 허브(39px) 사이에 들어가는 값이다 — 셋 중 하나를 바꾸면 나머지도 같이 봐야 한다.
+const ROULETTE_LABEL_RADIUS = 116;
+// 호 폭이 이보다 좁은 칸은 글자를 줄인다. 반지름 116px에서 1deg는 약 2px이라, 24px 글자
+// (가장 넓은 "25"가 약 27px)가 들어가려면 14deg는 있어야 한다 — 지금은 스킨 칸(2% =
+// 7.2deg = 약 15px)만 여기 걸린다.
+const ROULETTE_NARROW_DEG = 12;
+
+// config.js의 ROULETTE(확률 가중치 합 100)에서 칸의 각도를 계산한다 — 1% = 3.6deg라
+// 확률이 큰 칸이 실제로 그만큼 넓게 보인다. 예전에는 이 각도를 index.html(라벨 transform)·
+// style.css(conic-gradient 경계)·ui.js(멈출 각도) 세 곳에 하드코딩해 두고 "바꿀 때 셋을
+// 같이 고쳐라"는 주석으로 버텼는데, 이제 세 곳 모두 이 함수 하나에서 나온다.
+function rouletteSegments() {
+  let from = 0;
+  return ROULETTE.map((entry, i) => {
+    const arc = entry.weight * 3.6;
+    const seg = { entry, arc, from, to: from + arc, mid: from + arc / 2, color: ROULETTE_COLORS[i % ROULETTE_COLORS.length] };
+    from = seg.to;
+    return seg;
+  });
 }
 
 // 룰렛 칸별 확률을 그대로 보여준다(사용자 요청 — "확률도 아래에 뜨고") — config.js의
@@ -627,12 +659,50 @@ export function setRouletteStatus(text) {
 // 언어가 바뀌면 다시 그려야 해서(스킨 칸 라벨이 번역 대상) duels:languagechange에서도
 // 부른다.
 function renderRouletteOdds() {
-  rouletteOddsListEl.innerHTML = ROULETTE.map((entry) => {
+  rouletteOddsListEl.innerHTML = rouletteSegments().map(({ entry, color }) => {
     const label = entry.skin ? t("rouletteSkinLabel") : t("rouletteOddsGemsLabel", entry.gems);
-    return `<li><span>${label}</span><span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
+    return `<li style="--rouletteDot: ${color}"><span>${label}</span>` +
+      `<span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
   }).join("");
 }
+
+// 휠 안쪽(색 칸·칸 경계 프렛·칸 라벨)을 그린다. 색 칸은 배경 그라디언트, 경계 프렛은 각
+// 경계에 1deg 폭 금색 선, 라벨은 칸 중심 각도로 돌려 반지름만큼 밀어낸 작은 상자다.
+function renderRouletteWheel() {
+  const segs = rouletteSegments();
+
+  rouletteWheelEl.style.background = `conic-gradient(from 0deg, ${
+    segs.map((s) => `${s.color} ${s.from.toFixed(2)}deg ${s.to.toFixed(2)}deg`).join(", ")
+  })`;
+
+  // 경계마다 선 하나. 0deg 경계는 그라디언트의 처음과 끝으로 갈라서 그린다.
+  const LINE = "rgba(255, 233, 168, 0.95)";
+  const stops = [`${LINE} 0deg 0.5deg`];
+  let cursor = 0.5;
+  for (const seg of segs.slice(1)) {
+    const a = Math.max(cursor, seg.from - 0.5);
+    const b = Math.max(a, seg.from + 0.5);
+    stops.push(`transparent ${cursor.toFixed(2)}deg ${a.toFixed(2)}deg`, `${LINE} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);
+    cursor = b;
+  }
+  stops.push(`transparent ${cursor.toFixed(2)}deg 359.5deg`, `${LINE} 359.5deg 360deg`);
+  if (rouletteDividersEl) rouletteDividersEl.style.background = `conic-gradient(from 0deg, ${stops.join(", ")})`;
+
+  rouletteLabelsEl.innerHTML = segs.map((seg) => {
+    const narrow = seg.arc < ROULETTE_NARROW_DEG ? " rouletteLabelNarrow" : "";
+    const inner = seg.entry.skin
+      ? `<span class="rouletteLabelIcon">🎁</span><b>${t("rouletteSkinLabel")}</b>`
+      : `${gemShapeHtml("rouletteLabelGem")}<b>${seg.entry.gems}</b>`;
+    // 좁은 칸은 글자를 한 번 더 90도 돌려 반지름 방향으로 세운다 — 호 폭이 15px뿐인
+    // 스킨 칸에 가로로 눕힌 글자는 아무리 줄여도 옆 칸을 침범한다.
+    const transform = `translate(-50%, -50%) rotate(${seg.mid.toFixed(2)}deg)` +
+      ` translateY(-${ROULETTE_LABEL_RADIUS}px)${narrow ? " rotate(90deg)" : ""}`;
+    return `<span class="rouletteLabel${narrow}" style="transform: ${transform}">${inner}</span>`;
+  }).join("");
+}
+
 renderRouletteOdds();
+renderRouletteWheel();
 
 // 코인 잔액을 보여주고, 코인이 없으면 스핀 버튼을 잠근다. 스핀 애니메이션 도중의 잠금은
 // main.js의 onRouletteSpinClick 핸들러가 spinRouletteWheel()의 Promise가 끝날 때까지
@@ -671,33 +741,77 @@ rouletteQuickSpinToggleEl.addEventListener("change", () => {
   }
 });
 
-// index가 가리키는 칸(config.js의 ROULETTE 순서, .rouletteSeg0~4의 각도가 그 순서와
-// 고정으로 맞물려 있다 — style.css 참고)이 맨 위 포인터 아래에 오도록 휠을 돌린다. 매번
-// 지금까지 돈 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로
-// (뒤로 튕기지 않고) 돌아간다. 기본 애니메이션(style.css의 transition)은 3.2초인데,
-// 빠른 스핀이 켜져 있으면 그 자리에서 0.3초로 덮어쓴다(빈 문자열로 되돌리면 다시 CSS
-// 기본값을 쓴다). 애니메이션이 끝나면 resolve하는 Promise를 돌려주므로, main.js는 이
-// Promise가 끝난 뒤에만 결과 문구를 보여준다.
-const ROULETTE_SEGMENT_ANGLES = [86.4, 235.8, 316.8, 343.8, 356.4];
+// index가 가리키는 칸(config.js의 ROULETTE 순서 — 칸 각도는 rouletteSegments()가 그
+// 배열에서 직접 계산한다)이 맨 위 포인터 아래에 오도록 휠을 돌린다. 매번 지금까지 돈
+// 양보다 최소 5바퀴 더 돌게 시작점을 올려 잡아, 연속으로 스핀해도 항상 앞으로(뒤로
+// 튕기지 않고) 돌아간다. 기본 애니메이션(style.css의 transition)은 3.2초인데, 빠른 스핀이
+// 켜져 있으면 그 자리에서 0.3초로 덮어쓴다(빈 문자열로 되돌리면 다시 CSS 기본값을 쓴다).
+// 애니메이션이 끝나면 resolve하는 Promise를 돌려주므로, main.js는 이 Promise가 끝난 뒤에만
+// 결과 문구를 보여준다.
+//
+// 휠만 도는 게 아니라(사용자 요청 — "룰렛 내부를 더 고퀄하게") 구슬이 실제 룰렛처럼 반대
+// 방향으로 돌다가 멈추며 안쪽 포켓으로 떨어지고, 멈춘 칸이 밝아지고, 금색 고리가 퍼진다.
 const QUICK_SPIN_DURATION_MS = 300;
 const NORMAL_SPIN_DURATION_MS = 3200;
+const BALL_TRACK_RADIUS = 149; // 구슬이 도는 홈(#rouletteTrack)의 반지름
+const BALL_POCKET_RADIUS = 120; // 멈춘 뒤 떨어져 앉는 안쪽 포켓
+const BALL_DROP_MS = 420;
+const WIN_HIGHLIGHT_MS = 2400;
 let rouletteRotation = 0;
+let rouletteBallRotation = 0;
+let rouletteWinTimer = null;
+
+function clearRouletteWin() {
+  clearTimeout(rouletteWinTimer);
+  rouletteWinWedgeEl.hidden = true;
+  rouletteWinBurstEl.hidden = true;
+}
 
 export function spinRouletteWheel(index) {
   const quick = rouletteQuickSpinToggleEl.checked;
   const durationMs = quick ? QUICK_SPIN_DURATION_MS : NORMAL_SPIN_DURATION_MS;
-  rouletteWheelEl.style.transitionDuration = quick ? `${QUICK_SPIN_DURATION_MS}ms` : "";
-  const targetMid = ROULETTE_SEGMENT_ANGLES[index];
+  const segs = rouletteSegments();
+  const target = segs[index] ?? segs[0];
+
+  clearRouletteWin();
+  // 스핀 중에만 미세한 모션 블러와 광택 쓸기 — 빠른 스핀은 0.3초라 넣어도 보이지 않는다.
+  rouletteWheelWrapEl.classList.toggle("spinning", !quick);
+
+  const spinDuration = quick ? `${QUICK_SPIN_DURATION_MS}ms` : "";
+  rouletteWheelEl.style.transitionDuration = spinDuration;
+  rouletteBallEl.style.transitionDuration = spinDuration;
+
   const baseSpins = Math.ceil(rouletteRotation / 360) + 5;
-  rouletteRotation = baseSpins * 360 + (360 - targetMid);
+  rouletteRotation = baseSpins * 360 + (360 - target.mid);
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
+
+  // 구슬은 360의 배수만큼 반대로 돈다 — 그래서 늘 맨 위(포인터 아래 = 당첨 칸)에 멈춘다.
+  rouletteBallRotation -= (quick ? 2 : 7) * 360;
+  rouletteBallEl.style.transform = `rotate(${rouletteBallRotation}deg) translateY(-${BALL_TRACK_RADIUS}px)`;
+
   return new Promise((resolve) => {
-    const onEnd = () => {
-      rouletteWheelEl.removeEventListener("transitionend", onEnd);
+    let done = false;
+    const finish = () => {
+      if (done) return; // transitionend와 아래 안전장치 타이머 둘 다에서 불린다
+      done = true;
+      rouletteWheelEl.removeEventListener("transitionend", finish);
+      rouletteWheelWrapEl.classList.remove("spinning");
+
+      // 구슬이 홈에서 안쪽 포켓으로 톡 떨어진다.
+      rouletteBallEl.style.transitionDuration = `${BALL_DROP_MS}ms`;
+      rouletteBallEl.style.transform = `rotate(${rouletteBallRotation}deg) translateY(-${BALL_POCKET_RADIUS}px)`;
+
+      // 멈춘 칸을 밝히고 금색 고리를 터뜨린다 — 어느 칸에 멈춘 건지 눈으로 바로 잡히게.
+      rouletteWinWedgeEl.style.setProperty("--wedgeFrom", `${(-target.arc / 2).toFixed(2)}deg`);
+      rouletteWinWedgeEl.style.setProperty("--wedgeArc", `${target.arc.toFixed(2)}deg`);
+      rouletteWinWedgeEl.hidden = false;
+      rouletteWinBurstEl.hidden = false;
+      rouletteWinTimer = setTimeout(clearRouletteWin, WIN_HIGHLIGHT_MS);
+
       resolve();
     };
-    rouletteWheelEl.addEventListener("transitionend", onEnd);
-    setTimeout(resolve, durationMs + 200); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
+    rouletteWheelEl.addEventListener("transitionend", finish);
+    setTimeout(finish, durationMs + 200); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
   });
 }
 
@@ -875,6 +989,7 @@ window.addEventListener("duels:languagechange", () => {
   renderSlotLabels();
   renderShopPreviewLabels();
   renderRouletteOdds();
+  renderRouletteWheel();
   if (patchNotesLoadedLang && !patchNotesScreenEl.hidden) loadPatchNotes();
 });
 

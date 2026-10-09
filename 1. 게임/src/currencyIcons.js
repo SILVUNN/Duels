@@ -12,6 +12,13 @@
 export const GEM_ICON_SVG =
   '<svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#gemIconSym"/></svg>';
 
+// 같은 보석 도형을 .currencyIcon 바깥에서 쓰고 싶을 때(룰렛 휠 칸 라벨처럼 크기를 그 자리에
+// 맞춰야 하는 자리). .currencyIcon은 style.css에서 26px로 못 박혀 있어서 — 재화 표시를 한
+// 군데서 키우려고 일부러 그렇게 해 뒀다 — 그 클래스를 빼고 호출한 쪽이 크기를 정하게 한다.
+export function gemShapeHtml(className) {
+  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#gemIconSym"/></svg>`;
+}
+
 export const COIN_ICON_SVG =
   '<svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#coinIconSym"/></svg>';
 

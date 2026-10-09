@@ -10,6 +10,42 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.2] — 2026-10-09
+
+### Changed
+
+- **The inside of the roulette wheel was rebuilt from scratch** (user request — "make the
+  inside of the roulette higher quality", "a bit higher quality still"): from a flat disc of
+  five coloured wedges with bare numbers into something that follows how a real roulette
+  wheel is put together.
+  - **A metal rim** — the single flat gold border became a brushed gold ring whose light and
+    dark facets alternate around it. Unlike the wheel it does not rotate, so the metallic
+    highlights stay put.
+  - **Fret lines** between pockets, an **inner tick band**, **dish shading** (bright in the
+    middle, darkening toward the rim so it reads as a bowl) and a **hub cap** (metal disc,
+    four bolts, star on top).
+  - **A ball was added** — it spins the opposite way to the wheel, like a real roulette,
+    stops under the pointer (the winning pocket) and drops from the outer track into the
+    inner pocket as it settles. The track it rolls in is drawn too.
+  - **Glass glare** — a fixed highlight that does not rotate, plus a shine that sweeps around
+    once per revolution while spinning, and a very slight motion blur on the wheel (not on
+    quick spins, which last only 0.3s).
+  - **Win highlight** — the pocket it landed on pulses a few times and two gold rings expand
+    from the hub out to the rim.
+  - **Gem icons in the pocket labels** — the same gem shape used in the shop and HUD, stacked
+    radially with the number. The skin pocket (2% = 7.2°) stands its text up radially so it
+    no longer spills into its neighbours.
+  - **The pointer** went from a bare CSS triangle to a metal-gradient arrow with a knob.
+
+### Fixed
+
+- **Roulette pocket angles were hardcoded in three places; now they come from one.** Pocket
+  width, fret boundaries, label positions and the angle the wheel stops at are all computed
+  from `ROULETTE` in `config.js` (1% = 3.6°). Previously the same angles were written out
+  separately in `index.html`, `style.css` and `ui.js`, so changing the odds and missing one
+  of them would make the winning pocket and the pocket under the pointer disagree. The dots
+  in the odds list take their colours from the same source.
+
 ## [0.75.1] — 2026-10-09
 
 ### Changed

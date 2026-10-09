@@ -170,8 +170,9 @@ const DEFAULT_SKINS = [
 // 만큼 가장 흔한 "보석 3개" 칸에서 2%를 그대로 떼어 왔다(50% → 48%, 나머지 칸은 그대로).
 // 10개/25개 칸은 이후 사용자 확정으로 한 번 더 조정됐다(12%→10%, 3%→5% — "보석 25개"를
 // 더 자주 나오게) — 둘이 정확히 2%씩 맞바꿔 합이 그대로 100으로 유지된다. 가중치를
-// 바꿀 때는 style.css의 conic-gradient 경계·ui.js의 ROULETTE_SEGMENT_ANGLES도 반드시
-// 함께 고친다(세 곳 모두 같은 각도를 하드코딩해 둔 값이다).
+// 가중치를 바꾸면 휠 모양도 그대로 따라온다 — 칸 폭·칸 경계·라벨 위치·멈출 각도를 전부
+// src/ui.js의 rouletteSegments()가 이 배열에서 계산한다(1% = 3.6deg). 예전에는 같은 각도를
+// index.html·style.css·ui.js 세 곳에 하드코딩해 두고 함께 고치라는 주석으로 버텼다.
 const DEFAULT_ROULETTE = [
   { gems: 3, weight: 48 },
   { gems: 5, weight: 35 },

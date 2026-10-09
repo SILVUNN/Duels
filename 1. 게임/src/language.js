@@ -243,7 +243,8 @@ const T = {
     rouletteResult: (gems) => `보석 ${gems}개 획득!`,
     rouletteResultSkin: (skinName) => `스킨 "${skinName}" 획득!`,
     // 휠 안의 좁은 칸(7.2도)과 확률 목록에 둘 다 쓰는 짧은 이름 — "랜덤 스킨"처럼 길면
-    // 휠 칸 글자가 옆 칸을 침범한다(style.css의 .rouletteSeg4 참고).
+    // 휠 칸 글자가 옆 칸을 침범한다(좁은 칸은 글자를 반지름 방향으로 세우지만 그래도
+    // 짧아야 한다 — style.css의 .rouletteLabelNarrow 참고).
     rouletteSkinLabel: "스킨",
     rouletteOddsGemsLabel: (gems) => `보석 ${gems}개`,
     rouletteQuickSpinLabel: "빠른 스핀",
