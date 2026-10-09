@@ -1139,10 +1139,40 @@ window.addEventListener("duels:languagechange", () => {
 // config.js의 KEYBIND_ACTIONS는 한글 label/desc를 원본(canonical)으로 그대로 들고
 // 있다(서버·설계 문서와 맞추는 다른 값들과 같은 원칙) — 화면에 보여줄 때만 action.id로
 // language.js의 keybindActions 사전을 찾아 지금 언어에 맞는 문구로 바꾼다.
+// 조작 11개를 그냥 한 줄씩 늘어놓으면 찾기 어려워서 묶음 제목을 끼운다(사용자 요청 —
+// "설정을 고퀄하게"). 묶음 안의 순서는 config.js의 KEYBIND_ACTIONS 순서를 그대로 쓰고
+// (그쪽이 원본이다) 여기서는 "어느 묶음인지"만 정한다 — 새 조작이 생겼는데 여기 안 적혀
+// 있으면 마지막 묶음("기타")으로 들어가므로 화면에서 빠지는 일은 없다.
+const KEYBIND_GROUPS = [
+  { id: "move", key: "keybindGroupMove", actions: ["moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide"] },
+  { id: "combat", key: "keybindGroupCombat", actions: ["fire", "aim", "reload"] },
+  { id: "other", key: "keybindGroupOther", actions: ["special", "placeC4"] },
+];
+
+function keybindGroupOf(actionId) {
+  return KEYBIND_GROUPS.find((g) => g.actions.includes(actionId)) ?? KEYBIND_GROUPS[KEYBIND_GROUPS.length - 1];
+}
+
 function renderKeybinds() {
   keybindListEl.innerHTML = "";
   const translated = t("keybindActions");
-  for (const action of KEYBIND_ACTIONS) {
+
+  const grouped = new Map(KEYBIND_GROUPS.map((g) => [g.id, []]));
+  for (const action of KEYBIND_ACTIONS) grouped.get(keybindGroupOf(action.id).id).push(action);
+
+  for (const group of KEYBIND_GROUPS) {
+    const actions = grouped.get(group.id);
+    if (actions.length === 0) continue;
+    const groupLabel = document.createElement("p");
+    groupLabel.className = "keybindGroupLabel";
+    groupLabel.textContent = t(group.key);
+    keybindListEl.appendChild(groupLabel);
+    renderKeybindRows(actions, translated);
+  }
+}
+
+function renderKeybindRows(actions, translated) {
+  for (const action of actions) {
     const row = document.createElement("div");
     row.className = "keybindRow";
 

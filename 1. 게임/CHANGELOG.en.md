@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.3] — 2026-10-09
+
+### Changed
+
+- **The settings screen was redressed** (user request — "make the settings high quality"):
+  - **Panel 460px → 620px**, with only the keybind list scrolling inside (title, language
+    section, hint and footer buttons stay put).
+  - **Controls are grouped** into Movement (6) / Combat (3) / Other (2) — eleven flat rows
+    were hard to scan. Order within a group still comes from `config.js`; a new control that
+    is not listed in a group falls into "Other" so it can never vanish from the screen.
+  - **Key buttons look like real keycaps** (thick bottom edge, inner top highlight). Pressing
+    one sinks it by that thickness, and while it waits for a new key it turns gold and pulses.
+  - **Language buttons carry a language-code chip** (KO/EN/RU/JA/HI) above the native name, so
+    an unfamiliar script is still identifiable. The selected one fills gold.
+  - The hint became a card with a gold stripe down its left edge, and the keybind section got
+    a heading of its own ("Controls").
+
 ## [0.76.2] — 2026-10-09
 
 ### Changed
