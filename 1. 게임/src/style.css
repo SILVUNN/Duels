@@ -2996,61 +2996,186 @@ canvas { display: block; }
   -webkit-backdrop-filter: blur(6px);
 }
 
+/* 패널을 크게 키웠다(사용자 요청 — "리더보드도 크기도 키우고 훨씬 고퀄하게") — 440px →
+   760px. 세로는 flex 칼럼으로 짜서, 머리글·탭·내 순위·닫기는 제자리에 있고 목록만 안에서
+   스크롤된다(예전엔 패널 전체가 흘러서 500등까지 있는 랭크 탭에서 탭과 내 순위가 화면
+   밖으로 밀려났다). */
 #leaderboardPanel {
+  display: flex;
+  flex-direction: column;
   text-align: center;
-  width: 440px;
-  max-width: 90vw;
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 40px 48px;
+  width: 760px;
+  max-width: 94vw;
+  max-height: 90vh;
+  padding: 36px 40px 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel-strong);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-panel), 0 0 80px rgba(255, 209, 102, 0.1);
 }
 
+#leaderboardPanel h2 {
+  flex-shrink: 0;
+}
+
+/* 탭 — 두 버튼이 하나의 칩 안에 들어 있는 세그먼트 컨트롤 모양. */
 .leaderboardTabs {
+  flex-shrink: 0;
   display: flex;
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: 4px;
+  width: 300px;
+  margin: 0 auto 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
 }
 
 .leaderboardTab {
   flex: 1;
-  padding: 8px 14px;
+  padding: 9px 14px;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-hover);
-  border-radius: var(--radius-sm);
+  background: none;
+  border: 0;
+  border-radius: 999px;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
-.leaderboardTab:hover { border-color: var(--accent); color: var(--accent); }
+.leaderboardTab:hover { color: var(--accent); }
 
 .leaderboardTab.active {
   color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  box-shadow: 0 2px 10px rgba(255, 209, 102, 0.35);
 }
 
 #leaderboardStatus {
+  flex-shrink: 0;
   min-height: 1.4em;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: 14px;
   color: var(--accent);
+}
+
+/* ── 시상대(상위 3명) ──────────────────────────────────────────────────
+   1위를 가운데에 가장 크게, 2위 왼쪽·3위 오른쪽. DOM에는 1·2·3 순서로 들어오고
+   order로 자리만 바꾼다 — 스크린리더·키보드 순서는 등수 그대로 유지된다. */
+#leaderboardPodium {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+#leaderboardPodium:empty { display: none; }
+
+.lbPodium {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--medal, var(--border-hover));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.lbPodium.place1 { order: 2; padding-top: 22px; padding-bottom: 20px; }
+.lbPodium.place2 { order: 1; }
+.lbPodium.place3 { order: 3; }
+
+.lbPodium.place1 {
+  background:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--medal) 28%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 28px color-mix(in srgb, var(--medal) 30%, transparent);
+}
+
+.lbPodium.mine {
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent), 0 0 22px rgba(255, 209, 102, 0.3);
+}
+
+/* 메달 — 등수 숫자가 박힌 원판. 금·은·동 색은 ui.js가 --medal로 넣는다. */
+.lbMedal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 800;
+  color: rgba(16, 20, 26, 0.85);
+  background: radial-gradient(circle at 34% 28%, #fff, color-mix(in srgb, var(--medal) 85%, white) 38%, var(--medal));
+  border: 2px solid color-mix(in srgb, var(--medal) 70%, black);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 16px color-mix(in srgb, var(--medal) 45%, transparent);
+}
+
+.lbPodium.place1 .lbMedal {
+  width: 56px;
+  height: 56px;
+  font-size: 23px;
+}
+
+.lbPodiumName {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lbPodium.place1 .lbPodiumName { font-size: 17px; }
+
+.lbPodiumValue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* ── 목록(4위 이하) ───────────────────────────────────────────────────── */
+#leaderboardListWrap {
+  flex: 1 1 auto;
+  min-height: 0; /* flex 자식이 내용만큼 늘어나 스크롤이 안 생기는 걸 막는다 */
+  overflow-y: auto;
+  margin: 0 -6px 14px;
+  padding: 0 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+
+#leaderboardListWrap::-webkit-scrollbar { width: 9px; }
+#leaderboardListWrap::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); border-radius: 999px; }
+#leaderboardListWrap::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 #leaderboardList {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 12px;
   text-align: left;
 }
 
@@ -3058,50 +3183,168 @@ canvas { display: block; }
   color: var(--text-faint);
   font-size: 14px;
   text-align: center;
+  padding: 24px 0;
 }
 
+/* 한 줄 — 등수 / 이름 / 값. 그릴 때 위에서 아래로 차례로 나타난다(--i로 지연을 준다).
+   줄 수가 많아도(랭크 탭 500등) 지연에 상한을 둬서 끝까지 기다리지 않는다. */
 .leaderboardRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 12px;
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   font-size: 14px;
+  animation: lbRowIn 0.3s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 22ms);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.leaderboardRow:nth-child(odd) { background: rgba(255, 255, 255, 0.03); }
+@keyframes lbRowIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
+.leaderboardRow:nth-child(odd) { background: rgba(255, 255, 255, 0.035); }
+
+.leaderboardRow:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--border-hover);
+  transform: translateX(2px);
+}
+
+/* 내 줄 — 왼쪽에 금색 띠를 세우고 배경을 깔아 눈에 바로 걸리게 한다. */
 .leaderboardRow.mine {
-  background: rgba(255, 209, 102, 0.14);
-  outline: 1px solid var(--accent);
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.2), rgba(255, 209, 102, 0.07));
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .leaderboardRank {
   flex-shrink: 0;
-  width: 32px;
+  width: 46px;
   color: var(--text-faint);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .leaderboardName {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text);
   font-weight: 600;
 }
 
+.leaderboardName > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 내 줄임을 글자로도 알려주는 작은 칩 — 색만으로는 색각 이상이 있는 경우 구분이 어렵다. */
+.lbMeChip {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
 .leaderboardValue {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-dim);
   font-size: 13px;
 }
 
-#leaderboardMyRank {
-  margin: 0 0 20px;
-  font-size: 13px;
+/* 레벨 칩 + 다음 레벨까지의 경험치 막대(레벨 탭) — 리더보드 응답에 exp가 함께 오므로
+   "같은 레벨 안에서 누가 더 앞서 있는지"까지 보여줄 수 있다(정렬 기준도 레벨 → 경험치다). */
+.lbLevelChip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--accent);
+  background: rgba(255, 209, 102, 0.14);
+  border: 1px solid rgba(255, 209, 102, 0.35);
+}
+
+.lbExpTrack {
+  width: 86px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) inset;
+}
+
+.lbExpFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent));
+}
+
+/* 랭크 칩(랭크전 탭) — 랭크 색 다이아몬드 + 등급 이름. 색은 3D 배지·랭크전 패널과 같은
+   RANK_COLORS를 ui.js가 --chip으로 넣어 준다. */
+.lbRankChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--chip, #888) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--chip, #888) 45%, transparent);
+}
+
+.lbRankChip::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--chip, #888) 50%, white), var(--chip, #888));
+  box-shadow: 0 0 7px color-mix(in srgb, var(--chip, #888) 60%, transparent);
+}
+
+.lbRp {
+  font-variant-numeric: tabular-nums;
   color: var(--text-faint);
+  font-size: 12px;
+}
+
+/* 내 순위 — 목록 아래에 고정으로 남는 띠. */
+#leaderboardMyRank {
+  flex-shrink: 0;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+#leaderboardPanel > .matchmakingBtn {
+  flex-shrink: 0;
+}
+
+/* 좁은 화면 — 시상대를 한 줄에 셋 다 넣기 어려우면 위아래로 쌓는다. */
+@media (max-width: 720px) {
+  #leaderboardPodium { flex-direction: column; align-items: stretch; }
+  .lbPodium.place1, .lbPodium.place2, .lbPodium.place3 { order: 0; }
 }
 
 #endScreen {

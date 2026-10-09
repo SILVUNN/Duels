@@ -9,7 +9,9 @@ import { saveProfile } from "./api.js";
 import { getRankInfo, computeRankDelta, getRankProgress } from "./ranks.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
-function expToNext(level) {
+// 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
+// 곳에 복사돼 어긋나지 않게 여기 하나만 공개해 쓴다.
+export function expToNext(level) {
   return level * LEVEL.expPerLevelStep;
 }
 

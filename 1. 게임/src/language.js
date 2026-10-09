@@ -323,6 +323,7 @@ const T = {
     leaderboardMyRank: (rank, total) => `내 순위: ${rank} / ${total}`,
     leaderboardMyRankUnranked: "아직 순위권 밖입니다.",
     leaderboardLevelCol: (level) => `Lv.${level}`,
+    leaderboardMe: "나",
 
     // 무기/스킨 이름(config.js의 WEAPONS/SKINS id로 찾는다) — 사용자가 영문 표기를 하나씩
     // 직접 정해 줬다. handgun/fist/karambit 세 개는 목록에 없어 같은 스타일로 유추했다
@@ -596,6 +597,7 @@ const T = {
     leaderboardMyRank: (rank, total) => `Your rank: ${rank} / ${total}`,
     leaderboardMyRankUnranked: "You're not ranked yet.",
     leaderboardLevelCol: (level) => `Lv.${level}`,
+    leaderboardMe: "YOU",
 
     weaponNames: {
       assaultRifle: "RIFLE", burstRifle: "BURST RIFLE", sniper: "SNIPER", rpg: "RPG",
@@ -866,6 +868,7 @@ const T = {
     leaderboardMyRank: (rank, total) => `Ваше место: ${rank} / ${total}`,
     leaderboardMyRankUnranked: "Вы пока вне рейтинга.",
     leaderboardLevelCol: (level) => `Ур.${level}`,
+    leaderboardMe: "Вы",
 
     weaponNames: {
       assaultRifle: "Штурмовая винтовка", burstRifle: "Винтовка очередями", sniper: "Снайперка", rpg: "РПГ",
@@ -1136,6 +1139,7 @@ const T = {
     leaderboardMyRank: (rank, total) => `自分の順位: ${rank} / ${total}`,
     leaderboardMyRankUnranked: "まだ順位外です。",
     leaderboardLevelCol: (level) => `Lv.${level}`,
+    leaderboardMe: "自分",
 
     weaponNames: {
       assaultRifle: "アサルトライフル", burstRifle: "バーストライフル", sniper: "スナイパー", rpg: "RPG",
@@ -1407,6 +1411,7 @@ const T = {
     leaderboardMyRank: (rank, total) => `आपकी रैंक: ${rank} / ${total}`,
     leaderboardMyRankUnranked: "आप अभी रैंक में नहीं हैं।",
     leaderboardLevelCol: (level) => `Lv.${level}`,
+    leaderboardMe: "आप",
 
     weaponNames: {
       assaultRifle: "असॉल्ट राइफल", burstRifle: "बर्स्ट राइफल", sniper: "स्नाइपर", rpg: "RPG",

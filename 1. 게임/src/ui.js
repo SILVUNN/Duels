@@ -6,6 +6,8 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
 import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml } from "./currencyIcons.js";
+// 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
+import { expToNext } from "./profile.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -98,6 +100,8 @@ const leaderboardButtonEl = el("leaderboardButton");
 const leaderboardScreenEl = el("leaderboardScreen");
 const leaderboardTabEls = [...document.querySelectorAll(".leaderboardTab")];
 const leaderboardStatusEl = el("leaderboardStatus");
+const leaderboardPodiumEl = el("leaderboardPodium");
+const leaderboardListWrapEl = el("leaderboardListWrap");
 const leaderboardListEl = el("leaderboardList");
 const leaderboardMyRankEl = el("leaderboardMyRank");
 const leaderboardCloseButtonEl = el("leaderboardCloseButton");
@@ -1334,17 +1338,50 @@ for (const tabBtn of leaderboardTabEls) {
   });
 }
 
-// 리더보드 랭크 탭의 한 행에 보여줄 등급 라벨 — PRO_RANK_CUTOFF(100) 밖인데 RP만 3600
+// 시상대 메달 색(1·2·3위) — 금·은·동.
+const LEADERBOARD_MEDALS = ["#ffd166", "#cfd8e3", "#d08a4a"];
+
+// 리더보드 랭크 탭의 한 행에 보여줄 등급 — PRO_RANK_CUTOFF(100) 밖인데 RP만 3600
 // 이상이면(사용자 확정 — "상위 100위까지만 프로") 프로 대신 그 바로 아래 단계인 "듀얼
 // 5"(듀얼의 마지막 단계, 사용자 확정 — "신화, 마스터, 듀얼은 5티어까지 있어")로 눌러
 // 보여준다. 본인 뱃지(getRankInfo 그대로 쓰는 랭크전 패널)는 이 캡을 타지 않는다 —
 // 리더보드/시즌 최종 결과에만 적용하기로 확정했다(ranks.js의 PRO_RANK_CUTOFF 주석 참고).
-function leaderboardRankLabel(rankPoints, position) {
+// 라벨과 함께 등급 이름도 돌려주는 이유는, 칩 색(RANK_COLORS)이 눌러 보여주는 등급과
+// 어긋나면 안 되기 때문이다 — "듀얼 5"로 눌렸으면 색도 듀얼 색이어야 한다.
+function leaderboardRankDisplay(rankPoints, position) {
   const info = getRankInfo(rankPoints);
   if (info.rank === "프로" && position > PRO_RANK_CUTOFF) {
-    return translateRankLabel("듀얼", 5);
+    return { rank: "듀얼", label: translateRankLabel("듀얼", 5) };
   }
-  return translateRankLabel(info.rank, info.division);
+  return { rank: info.rank, label: translateRankLabel(info.rank, info.division) };
+}
+
+// 한 사람의 "값" 칸 — 레벨 탭은 레벨 칩 + 다음 레벨까지의 경험치 막대, 랭크 탭은 랭크색
+// 다이아몬드가 붙은 등급 칩 + RP. 시상대와 목록이 같은 함수를 쓴다.
+function leaderboardValueHtml(row) {
+  if (leaderboardTab === "level") {
+    const need = expToNext(row.level);
+    const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
+    return `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>` +
+      `<span class="lbExpTrack" title="${row.exp} / ${need}">` +
+      `<span class="lbExpFill" style="width: ${pct.toFixed(1)}%"></span></span>`;
+  }
+  const display = leaderboardRankDisplay(row.rankPoints, row.rank);
+  const color = RANK_COLORS[display.rank] ?? RANK_COLORS.브론즈;
+  return `<span class="lbRankChip" style="--chip: ${color}">${display.label}</span>` +
+    `<span class="lbRp">${row.rankPoints} RP</span>`;
+}
+
+const meChipHtml = () => `<span class="lbMeChip">${t("leaderboardMe")}</span>`;
+
+// 시상대 카드 한 장(1~3위).
+function leaderboardPodiumHtml(row, place, mine) {
+  return `
+    <div class="lbPodium place${place}${mine ? " mine" : ""}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
+      <span class="lbMedal">${place}</span>
+      <span class="lbPodiumName">${escapeHtml(row.username)}${mine ? meChipHtml() : ""}</span>
+      <span class="lbPodiumValue">${leaderboardValueHtml(row)}</span>
+    </div>`;
 }
 
 // data: 서버 GET /api/leaderboard 응답 그대로
@@ -1361,25 +1398,28 @@ function renderLeaderboardTab() {
   const rows = leaderboardTab === "level" ? byLevel : byRank;
   const myRank = leaderboardTab === "level" ? myLevelRank : myRankRank;
 
+  // 상위 3명은 시상대로 따로, 4위 이하는 목록으로(사용자 요청 — "훨씬 고퀄하게").
+  // 3명이 안 되면 있는 사람만 시상대에 세우고 목록은 빈다.
+  leaderboardPodiumEl.innerHTML = rows.slice(0, 3)
+    .map((row, i) => leaderboardPodiumHtml(row, i + 1, row.username === myUsername))
+    .join("");
+
   if (rows.length === 0) {
     leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t("leaderboardEmpty")}</p>`;
   } else {
-    leaderboardListEl.innerHTML = rows.map((row) => {
+    leaderboardListEl.innerHTML = rows.slice(3).map((row, i) => {
       const mine = row.username === myUsername;
-      let valueHtml;
-      if (leaderboardTab === "level") {
-        valueHtml = t("leaderboardLevelCol", row.level);
-      } else {
-        valueHtml = `${leaderboardRankLabel(row.rankPoints, row.rank)} · ${row.rankPoints} RP`;
-      }
+      // --i는 줄이 차례로 나타나는 지연용 — 500등까지 있는 랭크 탭에서 끝까지 기다리지
+      // 않도록 상한을 둔다.
       return `
-        <div class="leaderboardRow${mine ? " mine" : ""}">
+        <div class="leaderboardRow${mine ? " mine" : ""}" style="--i: ${Math.min(i, 14)}">
           <span class="leaderboardRank">#${row.rank}</span>
-          <span class="leaderboardName">${escapeHtml(row.username)}</span>
-          <span class="leaderboardValue">${valueHtml}</span>
+          <span class="leaderboardName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
+          <span class="leaderboardValue">${leaderboardValueHtml(row)}</span>
         </div>`;
     }).join("");
   }
+  leaderboardListWrapEl.scrollTop = 0; // 탭을 바꿨으면 맨 위에서 다시 본다
 
   leaderboardMyRankEl.textContent = myRank
     ? t("leaderboardMyRank", myRank, totalPlayers)

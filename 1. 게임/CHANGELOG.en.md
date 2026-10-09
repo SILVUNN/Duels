@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.75.4] — 2026-10-09
+
+### Changed
+
+- **The leaderboard was made much larger and completely redressed** (user request — "make
+  the leaderboard bigger and much higher quality too"):
+  - **Panel 440px → 760px.** The heading, tabs, "my rank" line and close button now stay
+    put while **only the list scrolls inside** — previously the whole panel scrolled, so on
+    the ranked tab (500 entries) the tabs and your own rank were pushed off screen.
+  - **The top three were split out onto a podium** — first place centred and largest, second
+    to its left and third to its right, each with a gold/silver/bronze medal carrying its
+    place number. Fourth place down forms the list below.
+  - **The level tab gained an experience bar** — since the sort is by level then experience,
+    you can now see who is ahead within the same level.
+  - **Ranked tab entries carry a rank-coloured diamond** before the tier name, using the same
+    colours as the 3D badge and the Rank panel. When a Pro outside the top 100 is displayed
+    as "Duel 5", the colour follows the displayed tier rather than Pro's.
+  - **Your own row is tagged with a "YOU" chip** alongside the gold band — colour alone is
+    not always distinguishable.
+  - The tabs became a segmented control, the list scrollbar was styled to match the panel,
+    and rows now fade in from top to bottom.
+
+### Fixed
+
+- **The design doc stated the wrong leaderboard size**: the ranked tab has shown the top 500
+  since v0.65.0, but the doc still said "top 50" for both tabs (only the level tab is 50).
+
 ## [0.75.3] — 2026-10-09
 
 ### Changed
