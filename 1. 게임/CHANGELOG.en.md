@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.1] — 2026-10-09
+
+### Changed
+
+- **The vote screen was redressed** (user request — "make the polls high quality too"):
+  - **Panel 520px → 600px**, and only the poll list scrolls inside it (title, create form and
+    close button stay put) — the form and close button no longer get pushed away as polls
+    pile up.
+  - **Poll cards** gained a status stripe down the left (gold while open, grey once closed)
+    and a **status badge** ("Open" is new), with **author · date · total votes** on one line
+    below the question (the date follows the selected game language, not the browser locale).
+  - **Each option has its own colour** — the clickable option and its result bar match, so it
+    is obvious which bar belongs to which option.
+  - **Results now show vote counts** alongside the percentage, bars fill up from zero, and
+    chips mark "Your pick" and "Most" (several on a tie, none when there are no votes).
+  - Options you can still vote on carry a **radio-button marker**.
+  - The admin create form became a dashed card with **numbered option rows** and focus rings.
+
 ## [0.76.0] — 2026-10-09
 
 ### Added

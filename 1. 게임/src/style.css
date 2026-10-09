@@ -3166,13 +3166,16 @@ canvas { display: block; }
   -webkit-backdrop-filter: blur(6px);
 }
 
+/* 패널을 넓히고(520 → 600px) 세로를 flex 칼럼으로 짜서, 제목·만들기 폼·닫기 버튼은
+   제자리에 있고 투표 목록만 안에서 스크롤되게 했다(사용자 요청 — "투표도 고퀄하게"). */
 #pollPanel {
+  display: flex;
+  flex-direction: column;
   text-align: center;
-  width: 520px;
-  max-width: 90vw;
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 40px 48px;
+  width: 600px;
+  max-width: 94vw;
+  max-height: 88vh;
+  padding: 36px 40px 30px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel-strong);
@@ -3181,22 +3184,68 @@ canvas { display: block; }
   box-shadow: var(--shadow-panel);
 }
 
+#pollPanel h2 { flex-shrink: 0; }
+
 #pollStatus {
+  flex-shrink: 0;
   min-height: 1.4em;
   margin: 0 0 14px;
   font-size: 14px;
   color: var(--accent);
 }
 
-/* 관리자 전용 새 투표 만들기 폼(profile.isAdmin이 아니면 main.js가 hidden으로 둔다). */
+/* 관리자 전용 새 투표 만들기 폼(profile.isAdmin이 아니면 ui.js가 hidden으로 둔다) —
+   테두리로 묶은 카드로 만들어 아래 투표 목록과 섞이지 않게 한다. */
 #pollCreateForm {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 24px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  text-align: left;
+  border: 1px dashed var(--border-hover);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
 }
+
+.pollFormTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+
+.pollFormOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* 선택지 한 줄 — 번호 뱃지 + 입력칸. 번호가 있으면 "몇 개까지 쓸 수 있는지"가 바로 보인다. */
+.pollFormOption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.pollFormOption > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-faint);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+}
+
+.pollFormOption > input { flex: 1; min-width: 0; }
 
 #pollQuestionInput, .pollOptionInput {
   padding: 10px 14px;
@@ -3206,6 +3255,7 @@ canvas { display: block; }
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 #pollQuestionInput { font-weight: 700; }
@@ -3213,120 +3263,282 @@ canvas { display: block; }
 #pollQuestionInput:focus, .pollOptionInput:focus {
   outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.18);
+}
+
+#pollListWrap {
+  flex: 1 1 auto;
+  min-height: 0; /* flex 자식이 내용만큼 늘어나 스크롤이 안 생기는 걸 막는다 */
+  overflow-y: auto;
+  margin: 0 -6px 16px;
+  padding: 0 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+
+#pollListWrap::-webkit-scrollbar { width: 9px; }
+#pollListWrap::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.25); border-radius: 999px; }
+#pollListWrap::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 #pollList {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: 14px;
   text-align: left;
 }
 
 .pollEmpty {
+  margin: 0;
+  padding: 28px 0;
   color: var(--text-faint);
   font-size: 14px;
   text-align: center;
 }
 
+/* 투표 카드 — 왼쪽에 상태 색 띠(진행 중=금색, 마감=회색)를 세워 목록에서 상태가 바로
+   읽히게 한다. */
 .pollCard {
-  padding: 14px 16px;
+  position: relative;
+  padding: 16px 18px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
 }
 
-.pollCard.closed { opacity: 0.7; }
+.pollCard::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+}
+
+.pollCard.closed {
+  opacity: 0.78;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pollCard.closed::before { background: var(--text-muted); }
+
+.pollCardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 4px;
+}
 
 .pollQuestion {
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 700;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
   color: var(--text);
 }
 
-.pollClosedBadge {
-  margin-left: 6px;
-  padding: 1px 8px;
+.pollBadge {
+  flex-shrink: 0;
+  padding: 3px 9px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pollBadge.open {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.pollBadge.closedBadge {
   color: var(--text-faint);
   background: rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
+  border: 1px solid var(--border);
+}
+
+/* 만든 사람·만든 날짜·총 표수 — 카드 머리글 바로 아래 한 줄. */
+.pollMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pollMeta .dot { opacity: 0.5; }
+
+.pollMetaTotal {
+  font-weight: 700;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .pollOptions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
+/* 아직 투표할 수 있을 때 — 번호가 붙은 누를 수 있는 선택지. */
 .pollOptionButton {
-  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
   font: inherit;
   font-size: 14px;
   text-align: left;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, background 0.15s ease;
 }
 
-.pollOptionButton:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+.pollOptionButton::before {
+  content: "";
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-hover);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
 
-/* 이미 투표했거나 마감된 투표는 버튼 대신 이 비율 바로 보여준다(questBar와 같은 톤). */
+.pollOptionButton:hover {
+  border-color: var(--opt, var(--accent));
+  color: var(--text);
+  background: color-mix(in srgb, var(--opt, var(--accent)) 12%, transparent);
+  transform: translateY(-1px);
+}
+
+.pollOptionButton:hover::before {
+  border-color: var(--opt, var(--accent));
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--opt, var(--accent)) 70%, transparent);
+}
+
+/* 이미 투표했거나 마감된 투표 — 버튼 대신 비율 바. 선택지마다 색이 달라서 어느 줄이
+   어느 선택지인지 눈으로 바로 이어진다. 채움은 0에서 실제 비율까지 애니메이션으로
+   차오른다(--pct는 ui.js가 넣는다). */
 .pollOptionResult {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  padding: 0 10px;
+  gap: 8px;
+  min-height: 34px;
+  padding: 7px 12px;
   overflow: hidden;
   font-size: 13px;
   color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-sm);
 }
 
-.pollOptionResult.myVote { border-color: var(--accent); color: var(--text); }
+.pollOptionResult.myVote {
+  border-color: var(--opt, var(--accent));
+  color: var(--text);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--opt, var(--accent)) 45%, transparent);
+}
 
 .pollOptionResultFill {
   position: absolute;
   inset: 0;
-  width: 0%;
-  background: linear-gradient(90deg, rgba(255, 194, 71, 0.35), rgba(255, 209, 102, 0.5));
-  transition: width 0.2s ease-out;
+  width: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--opt, var(--accent)) 42%, transparent),
+    color-mix(in srgb, var(--opt, var(--accent)) 18%, transparent)
+  );
+  border-right: 1px solid color-mix(in srgb, var(--opt, var(--accent)) 70%, transparent);
+  animation: pollFill 0.65s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 
-.pollOptionResultLabel, .pollOptionResultPct {
+@keyframes pollFill {
+  from { width: 0; }
+  to { width: var(--pct, 0%); }
+}
+
+.pollOptionResultLabel {
   position: relative;
   z-index: 1;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pollMeta {
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--text-faint);
+/* 내 선택·최다 표시 — 색만으로 구분하지 않도록 글자 칩으로도 알려준다. */
+.pollChip {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.pollChip.mine {
+  color: var(--accent-ink);
+  background: var(--opt, var(--accent));
+}
+
+.pollChip.lead {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.pollOptionResultPct {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  min-width: 70px;
+  text-align: right;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.pollOptionResultPct small {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .pollAdminCloseButton {
-  margin-top: 10px;
-  padding: 6px 12px;
+  margin-top: 12px;
+  padding: 7px 13px;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   color: var(--red);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-hover);
+  background: rgba(226, 128, 128, 0.08);
+  border: 1px solid rgba(226, 128, 128, 0.3);
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.pollAdminCloseButton:hover { border-color: var(--red); }
+.pollAdminCloseButton:hover {
+  border-color: var(--red);
+  background: rgba(226, 128, 128, 0.16);
+}
 
 /* 레벨/랭크전 리더보드(사용자 확정) — 상점·투표와 같은 톤의 모달 화면. */
 #leaderboardScreen {

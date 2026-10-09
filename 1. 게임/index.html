@@ -554,16 +554,26 @@
       <h2 data-i18n="pollTitle">투표</h2>
       <p id="pollStatus"></p>
 
+      <!-- 관리자 전용 새 투표 만들기(profile.isAdmin이 아니면 renderPollList가 hidden으로
+           둔다). 선택지 칸은 번호를 붙여 묶었다 — .pollOptionInput 클래스는 ui.js가
+           querySelectorAll로 모아 쓰므로 그대로 둔다. -->
       <div id="pollCreateForm" hidden>
+        <p class="pollFormTitle" data-i18n="pollCreateFormTitle">새 투표 만들기</p>
         <input type="text" id="pollQuestionInput" data-i18n-placeholder="pollQuestionPlaceholder" placeholder="질문을 입력하세요">
-        <input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지">
-        <input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지">
-        <input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지">
-        <input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지">
+        <div class="pollFormOptions">
+          <label class="pollFormOption"><span aria-hidden="true">1</span><input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지"></label>
+          <label class="pollFormOption"><span aria-hidden="true">2</span><input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지"></label>
+          <label class="pollFormOption"><span aria-hidden="true">3</span><input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지"></label>
+          <label class="pollFormOption"><span aria-hidden="true">4</span><input type="text" class="pollOptionInput" data-i18n-placeholder="pollOptionPlaceholder" placeholder="선택지"></label>
+        </div>
         <button type="button" id="pollCreateSubmitButton" class="menuAction" data-i18n="pollCreateSubmit">투표 만들기</button>
       </div>
 
-      <div id="pollList"><!-- ui.js의 renderPolls()가 매번 다시 그린다 --></div>
+      <!-- 투표 목록만 안에서 스크롤된다(리더보드와 같은 구조) — 투표가 여러 개 쌓여도
+           제목·만들기 폼·닫기 버튼이 화면 밖으로 밀려나지 않게. -->
+      <div id="pollListWrap">
+        <div id="pollList"><!-- ui.js의 renderPollList()가 매번 다시 그린다 --></div>
+      </div>
 
       <button type="button" id="pollCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>

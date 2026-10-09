@@ -1373,9 +1373,27 @@ export function clearPollCreateForm() {
   for (const input of pollOptionInputEls) input.value = "";
 }
 
+// 선택지 색(사용자 요청 — "투표도 고퀄하게") — 누를 수 있는 선택지와 비율 바가 같은 색을
+// 써서 어느 줄이 어느 선택지인지 눈으로 바로 이어진다. 만들기 폼은 선택지 4칸이지만 여유를
+// 둬 6개까지 준비해 둔다(서버가 더 많은 선택지를 가진 투표를 돌려줘도 색이 돌아간다).
+const POLL_COLORS = ["#7dd3fc", "#7ee0a1", "#ffd166", "#b892ff", "#ff9f7a", "#f472b6"];
+
+// 만든 날짜 — 지금 고른 언어의 표기법으로 보여준다(브라우저 로캘이 아니라 게임 언어 설정).
+function pollDateText(createdAt) {
+  if (!createdAt) return "";
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "";
+  try {
+    return date.toLocaleDateString(getLanguage(), { year: "numeric", month: "short", day: "numeric" });
+  } catch {
+    return date.toISOString().slice(0, 10); // 아주 드물게 로캘을 못 쓰는 환경
+  }
+}
+
 // pollsData: 서버 GET /api/polls 응답 그대로
 // ({pollId, question, options, counts, total, closed, createdBy, createdAt, myVote}[]).
-// 이미 투표했거나 마감된 투표는 버튼 대신 비율 바로 보여준다.
+// 이미 투표했거나 마감된 투표는 버튼 대신 비율 바로 보여준다 — 그때는 비율만이 아니라 표
+// 수까지 함께 보여주고, 가장 많이 받은 선택지와 내가 고른 선택지를 칩으로 표시한다.
 export function renderPollList(pollsData, isAdmin) {
   if (pollsData.length === 0) {
     pollListEl.innerHTML = `<p class="pollEmpty">${t("pollEmpty")}</p>`;
@@ -1383,28 +1401,50 @@ export function renderPollList(pollsData, isAdmin) {
   }
   pollListEl.innerHTML = pollsData.map((p) => {
     const canVote = !p.closed && p.myVote === null;
+    const leadCount = Math.max(0, ...p.options.map((_, i) => p.counts[i] ?? 0));
+
     const optionsHtml = p.options.map((opt, i) => {
+      const color = POLL_COLORS[i % POLL_COLORS.length];
       if (canVote) {
-        return `<button type="button" class="pollOptionButton" data-poll="${p.pollId}" data-option="${i}">${escapeHtml(opt)}</button>`;
+        return `<button type="button" class="pollOptionButton" style="--opt: ${color}"` +
+          ` data-poll="${p.pollId}" data-option="${i}">${escapeHtml(opt)}</button>`;
       }
       const count = p.counts[i] ?? 0;
       const pct = p.total > 0 ? Math.round((count / p.total) * 100) : 0;
       const mine = p.myVote === i;
+      // 동점이면 여럿이 "최다"가 된다 — 표가 하나도 없으면 아무에게도 안 붙인다.
+      const lead = leadCount > 0 && count === leadCount;
       return `
-        <div class="pollOptionResult${mine ? " myVote" : ""}">
-          <div class="pollOptionResultFill" style="width:${pct}%"></div>
-          <span class="pollOptionResultLabel">${escapeHtml(opt)}${mine ? " ✓" : ""}</span>
-          <span class="pollOptionResultPct">${pct}%</span>
+        <div class="pollOptionResult${mine ? " myVote" : ""}" style="--opt: ${color}">
+          <div class="pollOptionResultFill" style="--pct: ${pct}%"></div>
+          <span class="pollOptionResultLabel">${escapeHtml(opt)}</span>
+          ${mine ? `<span class="pollChip mine">${t("pollMyVoteBadge")}</span>` : ""}
+          ${lead ? `<span class="pollChip lead">${t("pollLeadingBadge")}</span>` : ""}
+          <span class="pollOptionResultPct">${pct}%<small>${t("pollOptionVotes", count)}</small></span>
         </div>`;
     }).join("");
+
     const closeBtn = isAdmin && !p.closed
       ? `<button type="button" class="pollAdminCloseButton" data-poll="${p.pollId}">${t("pollClosePoll")}</button>`
       : "";
+    const badge = p.closed
+      ? `<span class="pollBadge closedBadge">${t("pollClosedBadge")}</span>`
+      : `<span class="pollBadge open">${t("pollOpenBadge")}</span>`;
+    const date = pollDateText(p.createdAt);
+    const meta = [
+      p.createdBy ? t("pollCreatedBy", escapeHtml(p.createdBy)) : "",
+      date,
+      `<span class="pollMetaTotal">${t("pollTotalVotes", p.total)}</span>`,
+    ].filter(Boolean).join(`<span class="dot">·</span>`);
+
     return `
       <div class="pollCard${p.closed ? " closed" : ""}">
-        <p class="pollQuestion">${escapeHtml(p.question)}${p.closed ? ` <span class="pollClosedBadge">${t("pollClosedBadge")}</span>` : ""}</p>
+        <div class="pollCardHead">
+          <p class="pollQuestion">${escapeHtml(p.question)}</p>
+          ${badge}
+        </div>
+        <p class="pollMeta">${meta}</p>
         <div class="pollOptions">${optionsHtml}</div>
-        <p class="pollMeta">${t("pollTotalVotes", p.total)}</p>
         ${closeBtn}
       </div>`;
   }).join("");
