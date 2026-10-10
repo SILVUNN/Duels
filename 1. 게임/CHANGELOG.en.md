@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.7] — 2026-10-10
+
+### Changed
+
+- **Redrew the gem and coin icons to look more polished** (user request — "make the gems and
+  coins a bit more elegant"). Swapped the flat, single-color facets for gradients to add
+  depth — the gem now has a real brilliant-cut structure (table, crown, pavilion) with a flat
+  "table" facet on top plus a glint on the left crown facet, and the coin got a radial
+  gradient that reads as a metal dome, with a star engraved on it matching the roulette
+  wheel's center badge, plus a rim and sheen. The colors reuse the same palette as the
+  roulette wheel's gold rim so every "gold" in the game reads as the same gold
+  (index.html's top SVG sprite).
+  - While doing this, an actual Chrome capture caught a real bug: the hidden wrapper `<svg>`
+    around both symbols used `display:none`, and gradients defined inside it were never
+    painted by `<use>` (flat fills rendered fine, which made it easy to miss) — so as soon as
+    gradients were added, the gem and coin showed only their outlines with nothing inside.
+    Fixed by switching to a hide-without-removing-from-the-render-tree technique
+    (`position:absolute; width:0; height:0; overflow:hidden`).
+
 ## [0.76.6] — 2026-10-10
 
 ### Changed

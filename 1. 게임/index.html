@@ -27,20 +27,62 @@
   <!-- 보석·코인 아이콘 도형을 여기 한 번만 정의해 두고, 화면 곳곳(상점 목록 등)에서는
        <svg><use href="#gemIconSym"/></svg>처럼 짧게 참조만 한다(표준 SVG 스프라이트 기법,
        src/currencyIcons.js 참고). 이모지(<svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>) 대신 직접 그린 아이콘을 쓰는 이유는 그 파일의
-       주석과 같다 — 사용자 요청으로 저작권 걱정 없는 자체 제작 아이콘을 쓴다. -->
-  <svg style="display:none" aria-hidden="true">
+       주석과 같다 — 사용자 요청으로 저작권 걱정 없는 자체 제작 아이콘을 쓴다.
+       숨기는 방법으로 display:none을 쓰면 안 된다 — 그라디언트를 입히면서(아래 defs)
+       실제 Chrome으로 직접 캡처해 확인해 보니 display:none인 조상 아래 정의된
+       linearGradient/radialGradient를 <use>가 전혀 칠하지 못했다(별·반짝임 같은 단색
+       fill은 멀쩡히 보여서 더 헷갈리는 문제였다). 화면에 박스를 만들지 않으면서도
+       렌더 트리에는 남겨 두는 흔한 우회법으로 바꿔 고쳤다. -->
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
     <defs>
+      <!-- 보석·코인에 쓰는 그라디언트. 코인의 금색 단계(#fff6e0/#ffd166/#b8862f)는 룰렛
+           휠 중심 별 배지(style.css #rouletteWheel::after)·테두리(#rouletteRim)와 같은
+           팔레트를 그대로 써서, 이 게임 안의 "금"이 항상 같은 금으로 보이게 맞췄다. -->
+      <linearGradient id="gemTableGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f0fbff"/>
+        <stop offset="100%" stop-color="#bae6fd"/>
+      </linearGradient>
+      <linearGradient id="gemCrownGradL" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#bae6fd"/>
+        <stop offset="100%" stop-color="#38bdf8"/>
+      </linearGradient>
+      <linearGradient id="gemCrownGradR" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#7dd3fc"/>
+        <stop offset="100%" stop-color="#0ea5e9"/>
+      </linearGradient>
+      <linearGradient id="gemPavilionGradL" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0ea5e9"/>
+        <stop offset="100%" stop-color="#075985"/>
+      </linearGradient>
+      <linearGradient id="gemPavilionGradR" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0369a1"/>
+        <stop offset="100%" stop-color="#0c3652"/>
+      </linearGradient>
+      <radialGradient id="coinFaceGrad" cx="35%" cy="30%" r="75%">
+        <stop offset="0%" stop-color="#fff6e0"/>
+        <stop offset="55%" stop-color="#ffd166"/>
+        <stop offset="100%" stop-color="#b8862f"/>
+      </radialGradient>
+      <!-- 보석 — 평평한 사면(색만 다른 폴리곤) 대신 실제 브릴리언트 컷처럼 위쪽에 평평한
+           "테이블" 면을 두고 왕관(위)·파빌리온(아래) 다섯 면 전체에 그라디언트를 입혀
+           입체감을 줬다. 왼쪽 왕관 면의 작은 흰 마름모는 빛이 반사되는 반짝임(글린트). -->
       <symbol id="gemIconSym" viewBox="0 0 16 16">
-        <polygon points="8,1 2,6 8,6" fill="#7dd3fc"/>
-        <polygon points="8,1 14,6 8,6" fill="#38bdf8"/>
-        <polygon points="2,6 8,6 8,15" fill="#0ea5e9"/>
-        <polygon points="14,6 8,6 8,15" fill="#0369a1"/>
-        <polygon points="8,1 14,6 8,15 2,6" fill="none" stroke="#0c4a6e" stroke-width="0.8" stroke-linejoin="round"/>
+        <polygon points="5.5,1 10.5,1 8,3.6" fill="url(#gemTableGrad)"/>
+        <polygon points="5.5,1 8,3.6 8,6 2,6" fill="url(#gemCrownGradL)"/>
+        <polygon points="10.5,1 14,6 8,6 8,3.6" fill="url(#gemCrownGradR)"/>
+        <polygon points="2,6 8,6 8,15" fill="url(#gemPavilionGradL)"/>
+        <polygon points="14,6 8,15 8,6" fill="url(#gemPavilionGradR)"/>
+        <polygon points="5.5,1 10.5,1 14,6 8,15 2,6" fill="none" stroke="#062a40" stroke-width="0.7" stroke-linejoin="round"/>
+        <polygon points="4.1,3.4 4.6,4.2 4.1,5.0 3.6,4.2" fill="#ffffff" opacity="0.85"/>
       </symbol>
+      <!-- 코인 — 단색 원판 대신 금속 돔처럼 보이는 방사형 그라디언트를 쓰고, 룰렛 중심
+           별 배지와 같은 별을 새겨 "이 게임의 금화"라는 걸 한눈에 알아보게 했다. -->
       <symbol id="coinIconSym" viewBox="0 0 16 16">
-        <circle cx="8" cy="8" r="6.5" fill="#fbbf24" stroke="#92400e" stroke-width="0.8"/>
-        <circle cx="8" cy="8" r="4.6" fill="none" stroke="#b45309" stroke-width="0.7"/>
-        <ellipse cx="6" cy="5.8" rx="1.6" ry="0.9" fill="#fde68a" opacity="0.85"/>
+        <circle cx="8" cy="8" r="6.6" fill="url(#coinFaceGrad)"/>
+        <circle cx="8" cy="8" r="6.6" fill="none" stroke="#6b4f17" stroke-width="0.9"/>
+        <circle cx="8" cy="8" r="4.9" fill="none" stroke="#8a6a22" stroke-width="0.55" opacity="0.85"/>
+        <polygon points="8,5.70 8.56,7.23 10.19,7.29 8.90,8.29 9.35,9.86 8,8.95 6.65,9.86 7.10,8.29 5.81,7.29 7.44,7.23" fill="#92400e" opacity="0.9"/>
+        <ellipse cx="5.6" cy="4.7" rx="1.3" ry="0.7" fill="#fff6e0" opacity="0.55" transform="rotate(-20 5.6 4.7)"/>
       </symbol>
     </defs>
   </svg>
