@@ -553,13 +553,23 @@
       </div>
 
       <ul id="profileStatsList">
-        <li class="profileStatCard wide">
-          <span class="profileStatLabel" data-i18n="profileStatMaxRank">최대 랭크</span>
-          <span class="profileStatValue" id="profileStatMaxRankValue"></span>
+        <!-- 랭크 두 칸은 등급을 글자가 아니라 **그림(엠블럼)**으로 보여준다(사용자 요청 —
+             "프로필에도 그 랭크전 누를때 나오는 랭크 있지? 그 랭크가 그림으로 표시되게").
+             엠블럼은 src/rankEmblem.js가 그리는 SVG로, 랭크전 패널의 3D 배지와 같은 방패
+             윤곽(src/rankCrest.js)을 쓰므로 둘이 같은 엠블럼으로 보인다. -->
+        <li class="profileStatCard wide rank">
+          <span class="profileRankEmblem" id="profileMaxRankEmblem" aria-hidden="true"></span>
+          <span class="profileRankText">
+            <span class="profileStatLabel" data-i18n="profileStatMaxRank">최대 랭크</span>
+            <span class="profileStatValue rankName" id="profileStatMaxRankValue"></span>
+          </span>
         </li>
-        <li class="profileStatCard wide">
-          <span class="profileStatLabel" data-i18n="profileStatCurrentRank">현재 랭크</span>
-          <span class="profileStatValue" id="profileStatCurrentRankValue"></span>
+        <li class="profileStatCard wide rank">
+          <span class="profileRankEmblem" id="profileCurrentRankEmblem" aria-hidden="true"></span>
+          <span class="profileRankText">
+            <span class="profileStatLabel" data-i18n="profileStatCurrentRank">현재 랭크</span>
+            <span class="profileStatValue rankName" id="profileStatCurrentRankValue"></span>
+          </span>
         </li>
         <li class="profileStatCard">
           <span class="profileStatLabel" data-i18n="profileStatTotalKills">총 킬 수</span>

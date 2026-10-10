@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.79.0] — 2026-10-11
+
+### Added
+
+- **Your rank now appears as a picture on the profile** (user request — "the profile has that
+  rank you see when you press Ranked, right? make that rank show as a picture"). The "Peak
+  rank" and "Current rank" entries used to be text chips with a small diamond dot; now the
+  **same emblem the ranked panel shows in 3D** stands at 64px on the left with the rank name
+  beside it. Shield outline, gem cut, wings, crown, rays, laurels and the ribbon holding one
+  gem per division all match the 3D badge.
+  - It is drawn as SVG rather than reusing the 3D badge: 3D needs another dedicated WebGL
+    renderer, and the profile shows two ranks, which would make three renderers. That is more
+    than a panel of statistics warrants, and SVG costs no GPU while staying crisp at any size.
+  - The **shape data lives in one place** (`src/rankCrest.js`) that both the 3D and 2D
+    renderers read. Keeping two copies of the coordinates would let one be updated and the
+    two screens drift apart.
+  - A few things differ in 2D so they survive being small: gems are drawn as a top-down
+    outline with facet lines rather than a revolved profile; the wing spread scales with the
+    feather count (a fixed spread left Silver's two feathers looking like a pair of crossed
+    spears); and rays are thinner and fainter. The orbital rings and sparkles, which only mean
+    anything in motion, are left out of the 2D version.
+
 ## [0.78.1] — 2026-10-11
 
 ### Changed

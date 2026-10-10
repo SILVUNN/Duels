@@ -3281,6 +3281,45 @@ select:focus-visible {
 
 .profileStatCard.wide { grid-column: span 3; }
 
+/* 랭크 칸 — 등급을 그림(엠블럼)으로 보여주는 두 칸(최대/현재 랭크, 사용자 요청).
+   다른 통계 카드는 라벨 위 값 아래로 쌓지만, 여기는 왼쪽에 엠블럼을 두고 오른쪽에
+   라벨·등급 이름을 쌓는다. 엠블럼은 src/rankEmblem.js가 그리는 SVG다. */
+.profileStatCard.rank {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.profileRankEmblem {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  line-height: 0; /* 인라인 SVG 아래 생기는 글줄 여백을 없앤다 */
+}
+
+/* SVG 자체에 width/height가 박혀 있지만, 칸이 좁아지면 따라 줄어들도록 한 번 더 건다. */
+.profileRankEmblem .rankEmblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.profileRankText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 등급 이름 — 칩이 사라진 대신 그 랭크 색으로 칠한다(--chip은 ui.js가 넣는다). */
+.profileStatValue.rankName {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--chip, #888) 55%, white);
+}
+
 .profileStatLabel {
   font-size: 11px;
   letter-spacing: 0.02em;

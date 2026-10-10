@@ -30,6 +30,28 @@
 // 밝은 테 / 보석)을 뽑아 쓰기 때문에 단색 덩어리로 보이지 않으면서 랭크색은 그대로다.
 import * as THREE from "three";
 import { RANK_COLORS } from "./ranks.js";
+// 방패 윤곽·랭크별 모양 사양은 2D 엠블럼(rankEmblem.js)과 공유한다 — rankCrest.js 참고.
+import { CRESTS, RANK_SPEC, topEdgeMaxX, topEdgeY } from "./rankCrest.js";
+
+// 재질 느낌(3D 전용) — 랭크마다 다르게 둔다. 금속(브론즈/실버/골드)은 거칠기를 높게,
+// 보석(루비/에메랄드/다이아)은 낮게. 상위 랭크는 기본 발광(glow)을 세게 둬서 "위로
+// 갈수록 빛난다"가 느껴지게 했다(문서 미기재 — 설계 결정). 모양 사양은 rankCrest.js의
+// RANK_SPEC에 있고, 여기엔 셰이딩 값만 둔다.
+//
+// metalness를 0.9 넘게 줄 수 있는 건 이 씬에 환경맵이 있기 때문이다(아래 makeEnvironment)
+// — 환경맵이 없으면 반사할 게 없어 오히려 검게 나오므로 makeMaterials가 0.55로 낮춘다.
+const RANK_FINISH = {
+  브론즈: { metalness: 0.78, roughness: 0.52, gemRoughness: 0.34, glow: 0.22, trimMix: 0.26 },
+  실버: { metalness: 0.92, roughness: 0.26, gemRoughness: 0.14, glow: 0.26, trimMix: 0.40 },
+  골드: { metalness: 0.95, roughness: 0.20, gemRoughness: 0.12, glow: 0.30, trimMix: 0.42 },
+  루비: { metalness: 0.88, roughness: 0.24, gemRoughness: 0.06, glow: 0.38, trimMix: 0.42 },
+  에메랄드: { metalness: 0.88, roughness: 0.24, gemRoughness: 0.06, glow: 0.38, trimMix: 0.42 },
+  다이아: { metalness: 0.90, roughness: 0.18, gemRoughness: 0.04, glow: 0.44, trimMix: 0.48 },
+  신화: { metalness: 0.86, roughness: 0.22, gemRoughness: 0.05, glow: 0.52, trimMix: 0.46 },
+  마스터: { metalness: 0.90, roughness: 0.22, gemRoughness: 0.05, glow: 0.56, trimMix: 0.46 },
+  듀얼: { metalness: 0.94, roughness: 0.18, gemRoughness: 0.05, glow: 0.52, trimMix: 0.46 },
+  프로: { metalness: 0.96, roughness: 0.14, gemRoughness: 0.03, glow: 0.62, trimMix: 0.55 },
+};
 
 const WHITE = new THREE.Color(0xffffff);
 const SHADE = new THREE.Color(0x0d1017); // 그늘 톤을 섞을 기준 어둠
@@ -37,52 +59,6 @@ const SHADE = new THREE.Color(0x0d1017); // 그늘 톤을 섞을 기준 어둠
 const CORE_Y = 0.0;
 const SPARKLE_COUNT = 16;
 const PIP_GAP = 0.26; // 단계 보석 사이 간격 — 리본 폭도 여기서 따라 나온다
-
-// ── 크레스트(방패) 윤곽 ────────────────────────────────────────────────────
-// 오른쪽 절반의 점만 위→아래 순서로 적고, mirroredShape()가 좌우로 펼친다. 양 끝은 x=0
-// (가운데)이고 y는 단조 비증가다 — 이 규칙만 지키면 펼친 다각형이 절대 자기교차하지 않아
-// ExtrudeGeometry의 삼각분할이 깨질 일이 없다(좌표는 작업 때 수치로 검산했다).
-// 위로 솟는 뿔·왕관처럼 이 규칙을 벗어나는 요소는 윤곽에 넣지 않고 따로 붙인다.
-const CRESTS = {
-  // 거친 원석 — 가장 작고, 어깨가 덜 다듬어졌고 아래 꼭지도 뭉툭하다.
-  rough: [[0, 0.90], [0.34, 0.86], [0.60, 0.79], [0.73, 0.60], [0.75, 0.22], [0.65, -0.15], [0.47, -0.49], [0.25, -0.72], [0, -0.84]],
-  // 기본 방패 — 깔끔한 어깨, 뾰족한 아래 꼭지.
-  plain: [[0, 1.00], [0.38, 0.96], [0.66, 0.86], [0.78, 0.68], [0.78, 0.26], [0.70, -0.12], [0.54, -0.52], [0.30, -0.84], [0, -1.04]],
-  // 윗변에 턱(코니스)을 한 단 둔 방패 — 장식이 한 겹 늘었다.
-  cornice: [[0, 1.04], [0.44, 1.02], [0.50, 0.91], [0.74, 0.86], [0.80, 0.70], [0.80, 0.26], [0.72, -0.12], [0.56, -0.52], [0.31, -0.84], [0, -1.06]],
-  // 각이 선 방패 — 어깨를 깎아 면이 생겼다.
-  angular: [[0, 1.06], [0.30, 0.97], [0.58, 0.92], [0.80, 0.73], [0.82, 0.33], [0.74, -0.05], [0.52, -0.50], [0.28, -0.84], [0, -1.08]],
-  // 계단식 옆선 — 에메랄드의 계단 컷(step cut)과 같은 결을 윤곽에도 준다.
-  stepped: [[0, 1.02], [0.40, 0.98], [0.56, 0.92], [0.58, 0.80], [0.78, 0.76], [0.80, 0.34], [0.74, 0.02], [0.60, -0.40], [0.40, -0.69], [0.22, -0.88], [0, -1.04]],
-  // 창끝 — 위아래가 길게 뾰족하다.
-  spear: [[0, 1.16], [0.26, 0.94], [0.56, 0.86], [0.80, 0.66], [0.80, 0.24], [0.70, -0.14], [0.48, -0.58], [0.26, -0.88], [0, -1.12]],
-  // 허리가 안으로 패인 첨탑형.
-  spire: [[0, 1.20], [0.24, 0.95], [0.48, 0.91], [0.67, 0.79], [0.80, 0.55], [0.73, 0.21], [0.80, -0.15], [0.60, -0.52], [0.34, -0.86], [0, -1.10]],
-  // 넓고 두툼한 방패.
-  broad: [[0, 1.02], [0.36, 0.96], [0.68, 0.90], [0.84, 0.70], [0.84, 0.28], [0.76, -0.10], [0.58, -0.54], [0.32, -0.88], [0, -1.10]],
-  // 윗변이 평평하고 넓다 — 가운데 이음선을 넣어 "맞선 둘(듀얼)"로 읽히게 한다.
-  twin: [[0, 1.00], [0.38, 1.00], [0.70, 0.88], [0.86, 0.68], [0.86, 0.26], [0.78, -0.12], [0.58, -0.56], [0.32, -0.90], [0, -1.12]],
-  // 왕관을 얹을 평평한 턱 + 가장 큰 폭.
-  regal: [[0, 1.06], [0.42, 1.05], [0.56, 0.95], [0.80, 0.90], [0.88, 0.70], [0.88, 0.26], [0.80, -0.14], [0.60, -0.58], [0.34, -0.92], [0, -1.16]],
-};
-
-// ── 랭크별 사양 ────────────────────────────────────────────────────────────
-// 아래로 갈수록 값이 커지기만 한다 — "등급이 오르면 한 겹 더 붙는다"가 표에서 바로 보이게.
-// crest: 위 CRESTS 키 / gem: 보석 컷 / wings: 한쪽 깃털 수(0이면 날개 없음) /
-// crown: 윗변 왕관 가시 수 / rays: 뒤에서 뻗는 광선 수 / laurel: 아래 월계수 /
-// blades: 뒤에 교차한 검 / orbit: 궤도 고리 / sparkle: 반짝임 입자.
-const RANK_SPEC = {
-  브론즈:   { crest: "rough",   gem: "raw",        wings: 0, crown: 0, rays: 0,  laurel: false, blades: false, orbit: 0, sparkle: false, metalness: 0.78, roughness: 0.52, gemRoughness: 0.34, glow: 0.22, trimMix: 0.26 },
-  실버:     { crest: "plain",   gem: "cabochon",   wings: 2, crown: 0, rays: 0,  laurel: false, blades: false, orbit: 0, sparkle: false, metalness: 0.92, roughness: 0.26, gemRoughness: 0.14, glow: 0.26, trimMix: 0.40 },
-  골드:     { crest: "cornice", gem: "cushion",    wings: 3, crown: 0, rays: 0,  laurel: true,  blades: false, orbit: 0, sparkle: false, metalness: 0.95, roughness: 0.20, gemRoughness: 0.12, glow: 0.30, trimMix: 0.42 },
-  루비:     { crest: "angular", gem: "oval",       wings: 3, crown: 0, rays: 0,  laurel: true,  blades: false, orbit: 0, sparkle: false, metalness: 0.88, roughness: 0.24, gemRoughness: 0.06, glow: 0.38, trimMix: 0.42 },
-  에메랄드: { crest: "stepped", gem: "step",       wings: 4, crown: 0, rays: 6,  laurel: true,  blades: false, orbit: 0, sparkle: false, metalness: 0.88, roughness: 0.24, gemRoughness: 0.06, glow: 0.38, trimMix: 0.42 },
-  다이아:   { crest: "spear",   gem: "brilliant",  wings: 4, crown: 0, rays: 10, laurel: false, blades: false, orbit: 0, sparkle: false, metalness: 0.90, roughness: 0.18, gemRoughness: 0.04, glow: 0.44, trimMix: 0.48 },
-  신화:     { crest: "spire",   gem: "marquise",   wings: 5, crown: 3, rays: 14, laurel: false, blades: false, orbit: 1, sparkle: false, metalness: 0.86, roughness: 0.22, gemRoughness: 0.05, glow: 0.52, trimMix: 0.46 },
-  마스터:   { crest: "broad",   gem: "pear",       wings: 5, crown: 5, rays: 12, laurel: false, blades: false, orbit: 2, sparkle: true,  metalness: 0.90, roughness: 0.22, gemRoughness: 0.05, glow: 0.56, trimMix: 0.46 },
-  듀얼:     { crest: "twin",    gem: "trillion",   wings: 5, crown: 5, rays: 0,  laurel: false, blades: true,  orbit: 2, sparkle: true,  metalness: 0.94, roughness: 0.18, gemRoughness: 0.05, glow: 0.52, trimMix: 0.46 },
-  프로:     { crest: "regal",   gem: "halo",       wings: 6, crown: 7, rays: 18, laurel: true,  blades: true,  orbit: 3, sparkle: true,  metalness: 0.96, roughness: 0.14, gemRoughness: 0.03, glow: 0.62, trimMix: 0.55 },
-};
 
 // ── 2D 윤곽 만들기 ────────────────────────────────────────────────────────
 
@@ -97,32 +73,6 @@ function mirroredShape(right, scale = 1) {
   return s;
 }
 
-// 윤곽의 "윗변"이 가장 넓어지는 x — 위에서 내려오며 폭이 줄기 시작하는(어깨를 지난)
-// 지점이 그 끝이다. 왕관 가시를 얹을 수 있는 폭을 여기서 얻는다.
-function topEdgeMaxX(outline) {
-  let maxX = 0;
-  for (let i = 1; i < outline.length; i++) {
-    if (outline[i][0] < outline[i - 1][0]) break;
-    maxX = outline[i][0];
-  }
-  return maxX;
-}
-
-// 윤곽의 윗변에서 주어진 x에 해당하는 y. 윗변은 x가 늘어나는 구간이라 그 안에서만
-// 선형보간하면 된다(topEdgeMaxX 이하의 x로만 부른다).
-function topEdgeY(outline, x) {
-  const ax = Math.abs(x);
-  for (let i = 1; i < outline.length; i++) {
-    const [x0, y0] = outline[i - 1];
-    const [x1, y1] = outline[i];
-    if (x1 < x0) break;
-    if (ax <= x1) {
-      const t = x1 === x0 ? 1 : (ax - x0) / (x1 - x0);
-      return y0 + (y1 - y0) * t;
-    }
-  }
-  return outline[0][1];
-}
 
 // 2차/3차 곡선을 점으로 펼친다. 좌우 대칭 윤곽을 mirroredShape로 만들 때 쓴다 —
 // Shape의 curveTo로 시작점까지 되돌아오면 그 점이 중복돼 길이 0인 변이 생기고, 거기서
@@ -434,31 +384,32 @@ export function createRankBadge(canvas) {
   // ── 재질 ────────────────────────────────────────────────────────────────
   // 랭크색 하나에서 네 단계 톤을 뽑는다 — 그늘(뒤판) / 본판 / 밝은 테 / 보석. 색을 새로
   // 정하는 게 아니라 같은 색의 명암만 쓰기 때문에 랭크색은 그대로 유지된다.
-  function makeMaterials(spec, baseColor) {
-    const metalness = hasEnv ? spec.metalness : 0.55;
+  function makeMaterials(rank, spec, baseColor) {
+    const finish = RANK_FINISH[rank] ?? RANK_FINISH.브론즈;
+    const metalness = hasEnv ? finish.metalness : 0.55;
     const frame = new THREE.MeshStandardMaterial({
       color: SHADE.clone().lerp(baseColor, 0.14),
-      roughness: Math.min(0.6, spec.roughness + 0.22), metalness,
+      roughness: Math.min(0.6, finish.roughness + 0.22), metalness,
       envMapIntensity: 0.85,
     });
     const body = new THREE.MeshStandardMaterial({
       color: baseColor.clone().lerp(SHADE, 0.45),
       emissive: baseColor.clone().multiplyScalar(0.12), emissiveIntensity: 0.6,
-      roughness: spec.roughness + 0.1, metalness,
+      roughness: finish.roughness + 0.1, metalness,
       envMapIntensity: 0.95,
     });
     const trim = new THREE.MeshStandardMaterial({
-      color: baseColor.clone().lerp(WHITE, spec.trimMix),
+      color: baseColor.clone().lerp(WHITE, finish.trimMix),
       emissive: baseColor.clone().multiplyScalar(0.16), emissiveIntensity: 0.8,
-      roughness: spec.roughness, metalness,
+      roughness: finish.roughness, metalness,
       envMapIntensity: 1.1,
     });
     // 보석만 MeshPhysicalMaterial — clearcoat(래커 한 겹)가 깎인 면 위에 또렷한 흰
     // 하이라이트를 얹어 준다. flatShading은 컷 면이 뭉개지지 않게 하는 핵심이다.
     const gem = new THREE.MeshPhysicalMaterial({
       color: baseColor.clone(),
-      emissive: baseColor.clone().multiplyScalar(0.3), emissiveIntensity: spec.glow,
-      roughness: spec.gemRoughness, metalness: 0.05,
+      emissive: baseColor.clone().multiplyScalar(0.3), emissiveIntensity: finish.glow,
+      roughness: finish.gemRoughness, metalness: 0.05,
       clearcoat: 1, clearcoatRoughness: 0.06,
       envMapIntensity: hasEnv ? 1.5 : 0.6,
       flatShading: true,
@@ -743,7 +694,7 @@ export function createRankBadge(canvas) {
 
     const spec = RANK_SPEC[rank] ?? RANK_SPEC.브론즈;
     const baseColor = new THREE.Color(RANK_COLORS[rank] ?? RANK_COLORS.브론즈);
-    const m = makeMaterials(spec, baseColor);
+    const m = makeMaterials(rank, spec, baseColor);
     tint.color.copy(baseColor);
 
     // 뒤 → 앞 순서로 쌓는다.

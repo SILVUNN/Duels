@@ -4,6 +4,7 @@ import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js"
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
+import { rankEmblemSvg } from "./rankEmblem.js";
 import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
@@ -84,6 +85,8 @@ const profileStatExpTextEl = el("profileStatExpText");
 const profileCloseButtonEl = el("profileCloseButton");
 const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
 const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
+const profileMaxRankEmblemEl = el("profileMaxRankEmblem");
+const profileCurrentRankEmblemEl = el("profileCurrentRankEmblem");
 const profileStatLevelValueEl = el("profileStatLevelValue");
 const profileStatTotalKillsValueEl = el("profileStatTotalKillsValue");
 const profileStatMaxKillsValueEl = el("profileStatMaxKillsValue");
@@ -1124,10 +1127,16 @@ export function showProfileScreen(profile) {
   // 머리글자 — 한글·영문 모두 첫 글자 하나를 쓴다. 닉네임을 아직 모르면 비워 둔다.
   profileAvatarEl.textContent = name ? [...name][0].toUpperCase() : "";
 
-  profileStatMaxRankValueEl.innerHTML =
-    rankChipHtml(maxRankInfo.rank, translateRankLabel(maxRankInfo.rank, maxRankInfo.division));
-  profileStatCurrentRankValueEl.innerHTML =
-    rankChipHtml(current.rank, translateRankLabel(current.rank, current.division));
+  // 랭크는 글자 칩 대신 엠블럼 그림 + 등급 이름으로 보여준다(사용자 요청). 그림은
+  // 랭크전 패널의 3D 배지와 같은 방패 윤곽을 쓰는 SVG다(src/rankEmblem.js). id 접두사를
+  // 서로 다르게 주는 게 중요하다 — SVG 그라디언트 id는 문서 안에서 유일해야 해서, 같으면
+  // 두 엠블럼 중 하나가 다른 쪽 색을 그대로 가져다 쓴다.
+  profileMaxRankEmblemEl.innerHTML = rankEmblemSvg(maxRankInfo.rank, maxRankInfo.division, { size: 64, id: "pmax" });
+  profileCurrentRankEmblemEl.innerHTML = rankEmblemSvg(current.rank, current.division, { size: 64, id: "pcur" });
+  profileStatMaxRankValueEl.textContent = translateRankLabel(maxRankInfo.rank, maxRankInfo.division);
+  profileStatMaxRankValueEl.style.setProperty("--chip", RANK_COLORS[maxRankInfo.rank] ?? RANK_COLORS.브론즈);
+  profileStatCurrentRankValueEl.textContent = translateRankLabel(current.rank, current.division);
+  profileStatCurrentRankValueEl.style.setProperty("--chip", rankColor);
   profileStatLevelValueEl.textContent = `Lv.${profile.level}`;
 
   const need = profile.expToNext;
