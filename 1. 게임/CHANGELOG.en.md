@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.78.1] — 2026-10-11
+
+### Changed
+
+- **The end-of-match screen is larger and its type was reworked** (user request — "make the
+  text on that EXP screen more refined, and make the screen bigger too"). The panel went from
+  460px to 580px wide with matching interior spacing, and scrolls inside itself on short
+  displays. The type was not merely enlarged — the hierarchy was rebuilt:
+  - **Title** (48px) — gradient lettering running from near-white into the outcome's colour
+    (green for a win, red for a loss, grey for a draw), with the tracking pulled in, since
+    large type set loosely reads as scattered.
+  - **Score** (76px) — tighter tracking still, so the two numerals read as one unit; only the
+    winning side is lit and the losing side is held back.
+  - **EXP earned** (44px) — gold gradient lettering, set in tabular figures so the number does
+    not jitter as it counts up.
+  - **Breakdown lines** — values raised to 16px and right-aligned, so label and value joined by
+    a dotted leader read like an itemised receipt.
+  - **Outcome tag** — flanked by hairline rules, which lets the small tracked label read as a
+    heading rather than stray text.
+  - The EXP bar was widened to the card and thickened (the shared level bar keeps its 240px
+    cap; only the end screen lifts it).
+
 ## [0.78.0] — 2026-10-11
 
 ### Added

@@ -4627,9 +4627,11 @@ select:focus-visible {
 
 #endPanel {
   text-align: center;
-  width: 460px;
-  max-width: 92vw;
-  padding: 36px 44px 32px;
+  width: 580px;
+  max-width: 94vw;
+  max-height: 94vh;
+  overflow-y: auto;
+  padding: 46px 56px 40px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--panel-strong);
@@ -4646,24 +4648,61 @@ select:focus-visible {
 
 /* 제목 위 작은 성과 태그 — "완승" / "접전" / "제한시간 종료". */
 #endOutcomeTag {
-  margin: 0 0 6px;
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
-#endTitle {
-  margin: 0 0 18px;
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+#endOutcomeTag::before,
+#endOutcomeTag::after {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-hover));
 }
 
-#endTitle.win { color: var(--green); }
-#endTitle.lose { color: var(--red); }
-#endTitle.draw { color: var(--text-dim); }
+#endOutcomeTag::after {
+  background: linear-gradient(90deg, var(--border-hover), transparent);
+}
+
+#endTitle {
+  margin: 0 0 22px;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  background: linear-gradient(180deg, #ffffff, var(--text-dim));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#endTitle.win {
+  background: linear-gradient(180deg, #d8ffe8, var(--green));
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 3px 18px rgba(126, 224, 161, 0.3));
+}
+
+#endTitle.lose {
+  background: linear-gradient(180deg, #ffd9d9, var(--red));
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 3px 18px rgba(226, 128, 128, 0.26));
+}
+
+#endTitle.draw {
+  background: linear-gradient(180deg, #e8eef6, var(--text-muted));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 
 /* 스코어 — 두 숫자를 크게 벌려 놓고 가운데에 선을 하나 긋는다. 이긴 쪽 숫자만
    밝아지고(.winner) 진 쪽은 눌러 둬서, 숫자를 읽기 전에 결과가 먼저 보인다. */
@@ -4671,54 +4710,64 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
-  margin: 0 0 22px;
+  gap: 28px;
+  margin: 0 0 28px;
 }
 
 .endScoreNum {
-  font-size: 54px;
+  font-size: 76px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  transition: color 0.2s ease;
+  opacity: 0.55;
+  transition: color 0.2s ease, opacity 0.2s ease;
 }
 
+/* 이긴 쪽 숫자만 밝힌다 — 숫자를 읽기 전에 결과가 먼저 보인다. */
 .endScoreNum.winner {
   color: var(--text);
-  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.22);
+  opacity: 1;
+  text-shadow: 0 3px 24px rgba(255, 255, 255, 0.26);
 }
 
 .endScoreSep {
-  width: 22px;
-  height: 2px;
-  border-radius: 2px;
+  width: 30px;
+  height: 3px;
+  border-radius: 3px;
   background: var(--border-hover);
 }
 
 /* 경험치 카드 — 내역이 들어가는 칸. 패널 안에 한 겹 더 두르면 "정산서"처럼 읽힌다. */
 #endExpCard {
-  padding: 18px 20px 16px;
-  margin: 0 0 24px;
+  padding: 24px 26px 22px;
+  margin: 0 0 28px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.03);
 }
 
+/* 받은 경험치 — 이 화면의 주인공. 큰 글씨라 자간을 좁히고, 숫자가 올라가는 동안 폭이
+   흔들리지 않게 tabular-nums를 쓴다. 밝은 쪽에서 강조색으로 흐르는 그라디언트 글자다. */
 #endExpTotal {
-  margin: 0 0 12px;
-  font-size: 30px;
+  margin: 0 0 16px;
+  font-size: 44px;
   font-weight: 800;
   line-height: 1;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
-  text-shadow: 0 2px 16px rgba(255, 209, 102, 0.3);
+  background: linear-gradient(180deg, #fff3d0, var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 20px rgba(255, 209, 102, 0.32));
 }
 
 /* 내역 줄 — 처음엔 아래에 숨어 있다가 .in이 붙으면서 하나씩 올라온다(src/ui.js가
    시간차로 붙인다). 라벨은 왼쪽, 값은 오른쪽에 점선으로 이어 붙인다. */
 #endExpRows {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   text-align: left;
 }
 
@@ -4729,9 +4778,9 @@ select:focus-visible {
 .endExpRow {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  padding: 4px 0;
-  font-size: 13px;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -4744,6 +4793,7 @@ select:focus-visible {
 
 .endExpRowLabel {
   flex: 1;
+  letter-spacing: 0.01em;
   color: var(--text-dim);
   /* 라벨과 값 사이를 점선으로 이어 "정산서" 느낌을 낸다. */
   border-bottom: 1px dotted rgba(255, 255, 255, 0.14);
@@ -4751,7 +4801,11 @@ select:focus-visible {
 
 .endExpRowValue {
   flex-shrink: 0;
+  min-width: 52px;
+  text-align: right;
+  font-size: 16px;
   font-weight: 800;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
@@ -4762,7 +4816,7 @@ select:focus-visible {
 /* 하한 안내·이탈 안내 — 값 없이 설명만 있는 줄. */
 .endExpRow.muted .endExpRowLabel {
   border-bottom: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-faint);
 }
 
@@ -4771,16 +4825,26 @@ select:focus-visible {
 .endExpBar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 13px;
+  gap: 12px;
+  font-size: 14px;
   color: var(--text-dim);
+}
+
+/* 공용 .expBar는 레벨 바용으로 240px 상한이 걸려 있다(위 .expBar 참고) — 커진 결과창
+   카드에서는 그 상한 때문에 막대만 짧아 보여서 여기서만 푼다. */
+#endExpCard .expBar {
+  max-width: none;
+  height: 18px;
+  border-radius: 10px;
 }
 
 #endExpLevel {
   flex-shrink: 0;
-  min-width: 64px;
+  min-width: 78px;
   text-align: left;
+  font-size: 15px;
   font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--accent);
   transition: color 0.2s ease;
 }
@@ -4793,24 +4857,29 @@ select:focus-visible {
 
 #endExpText {
   flex-shrink: 0;
+  font-size: 14px;
+  letter-spacing: -0.01em;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
 
 #endLevelUpNote {
-  margin: 12px 0 0;
-  font-size: 13px;
-  font-weight: 700;
+  margin: 16px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--green);
 }
 
 /* 랭크 포인트 변동 — 올랐으면 청록, 떨어졌으면 빨강. */
 #endRankLine {
-  margin: 12px 0 0;
-  padding-top: 12px;
+  margin: 16px 0 0;
+  padding-top: 16px;
   border-top: 1px solid var(--border);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
   color: var(--cyan);
 }
 
@@ -4819,10 +4888,11 @@ select:focus-visible {
 }
 
 #restartButton {
-  padding: 13px 30px;
+  padding: 15px 38px;
   font: inherit;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--accent-ink);
   background: var(--accent);
   border: 0;
@@ -4835,8 +4905,9 @@ select:focus-visible {
 #restartButton:hover { background: var(--accent-soft); transform: translateY(-1px); }
 
 #endPanel .hint {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   font-size: 13px;
+  letter-spacing: 0.01em;
   color: var(--text-faint);
 }
 
