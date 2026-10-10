@@ -129,6 +129,9 @@ export function createProfile(token, username, serverProfile) {
     // 비교되고 0으로 리셋된다. 서버에 저장하지 않는 세션 전용 값이라 serverProfile에서
     // 읽어오지 않는다(새로고침하면 진행 중이던 매치 자체가 끊기므로 0으로 시작해도 된다).
     killsThisMatch: 0,
+    // 이번 매치에서 죽은 횟수 — 2v2/3v3 경험치에서 1회당 5씩 깎는 데 쓴다(사용자 확정).
+    // killsThisMatch와 같은 이유로 서버에 저장하지 않는 세션 전용 값이다.
+    deathsThisMatch: 0,
     unlockedWeapons: [...serverProfile.unlockedWeapons],
     quests: {
       date: serverProfile.quests.date,
@@ -306,19 +309,57 @@ export function createProfile(token, username, serverProfile) {
     state.quests.progress[track] = (state.quests.progress[track] ?? 0) + amount;
   }
 
-  // 매치가 끝날 때마다 부른다 — 승패와 무관하게 경험치를 주고, "매치 플레이"/"매치 승리"
-  // 퀘스트 진행도를 함께 올린다.
-  function addMatchResult(won) {
-    const expGained = won ? LEVEL.winExp : LEVEL.lossExp;
-    const { leveledUp, gemsGained } = addExp(expGained);
+  // 매치 성과로 받을 경험치를 계산한다 — 규칙은 0. 설계/3. 레벨 시스템.md "경험치 획득"
+  // (사용자 확정 — "이제부터 받는 EXP는 게임의 성과에 따라 받는다"). 예전엔 승패 두
+  // 가지뿐이었다(승리 50 / 패배 25).
+  //
+  //   1. 기준 경험치는 라운드 스코어로 정한다 — 3:0 완승 100 … 0:3 완패 10.
+  //   2. 10분 제한시간으로 끝났거나(timedOut) 누군가 퇴장해 중단된 매치는 스코어 표를 쓸 수
+  //      없다(3점이 안 나왔으므로) — 라운드 점수가 앞선 쪽 25, 뒤진 쪽 10이고 완전 동점이면
+  //      양쪽 다 25다(사용자 확정).
+  //   3. 2v2/3v3만 처치 +5 / 사망 -5를 더한다(사용자 확정). 다 계산한 뒤에도 minMatchExp(10)
+  //      아래로는 내려가지 않는다 — 사망이 많아도 "기존에 받는 10 EXP 정도 이하로는 떨어지지
+  //      않는다"는 사용자 확정 조건이다.
+  //
+  // 화면에 내역을 그대로 보여줄 수 있도록(결과창의 경험치 내역) 계산 과정을 전부 돌려준다.
+  function matchExpBreakdown({ myScore, oppScore, timedOut, teamMode }) {
+    const scoreKey = `${myScore}:${oppScore}`;
+    const tableExp = timedOut ? undefined : LEVEL.matchExp[scoreKey];
+    // 표에 없는 스코어(제한시간 종료·중도 퇴장)는 우세/열세로 가린다.
+    const base = tableExp ?? (oppScore > myScore ? LEVEL.drawBehindExp : LEVEL.drawAheadExp);
+    const kills = teamMode ? state.killsThisMatch : 0;
+    const deaths = teamMode ? state.deathsThisMatch : 0;
+    const killBonus = kills * LEVEL.killExp;
+    const deathPenalty = deaths * LEVEL.deathExp;
+    const raw = base + killBonus - deathPenalty;
+    const total = Math.max(LEVEL.minMatchExp, raw);
+    return {
+      base, kills, deaths, killBonus, deathPenalty, total, teamMode,
+      byScore: tableExp !== undefined, // 스코어 표로 정한 기준이냐(아니면 우세/열세냐)
+      floored: total > raw, // 하한에 걸려 깎임이 덜 반영됐나 — 결과창에서 안내한다
+    };
+  }
+
+  // 매치가 끝날 때마다 부른다 — 성과만큼 경험치를 주고, "매치 플레이"/"매치 승리" 퀘스트
+  // 진행도를 함께 올린다.
+  //
+  // 반드시 recordMatchKillCount()보다 **먼저** 불러야 한다 — 그쪽이 이번 매치 처치·사망
+  // 수를 0으로 되돌리기 때문에, 순서가 뒤바뀌면 2v2/3v3 가산이 전부 0이 된다.
+  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false }) {
+    const breakdown = matchExpBreakdown({ myScore, oppScore, timedOut, teamMode });
+    const { leveledUp, gemsGained } = addExp(breakdown.total);
     bumpQuestProgress("matches");
     if (won) bumpQuestProgress("wins");
     save();
-    return { leveledUp, level: state.level, expGained, gemsGained, exp: state.exp, expToNext: expToNext(state.level) };
+    return {
+      leveledUp, level: state.level, expGained: breakdown.total, gemsGained,
+      exp: state.exp, expToNext: expToNext(state.level), breakdown,
+    };
   }
 
   // 매치 도중 Esc로 이탈(교전 중일 때만 — main.js의 forfeitMatch 참고)하면 패배로 기록하되
-  // 경험치는 0이다 — 끝까지 싸우고 진 것보다 더 가혹한 페널티를 둬서 이탈을 억제한다.
+  // 경험치는 0이다 — 끝까지 싸우고 진 것(스코어에 따라 10~35)보다 더 가혹한 페널티를 둬서
+  // 이탈을 억제한다. breakdown이 null이라 결과창은 내역 대신 "도중 이탈" 한 줄만 띄운다.
   // "매치 플레이" 퀘스트 진행도는 그대로 올라간다(실제로 매치가 진행되긴 했으므로).
   // isPvp(랭크전 도중 이탈)면 추가로 다음 대전 큐 참가를 일정 시간 막는다 — 연습 모드
   // 이탈은 이 페널티와 무관하다(사용자 확정).
@@ -329,7 +370,10 @@ export function createProfile(token, username, serverProfile) {
       state.pvpPenaltyUntil = Date.now() + leavePenaltyDuration(state.pvpLeaveCount);
     }
     save();
-    return { leveledUp: false, level: state.level, expGained: 0, gemsGained: 0, exp: state.exp, expToNext: expToNext(state.level) };
+    return {
+      leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,
+      exp: state.exp, expToNext: expToNext(state.level), breakdown: null,
+    };
   }
 
   function addHeadshot() {
@@ -442,6 +486,7 @@ export function createProfile(token, username, serverProfile) {
   // 본인이 죽었을 때 main.js가 부른다(연습 모드·랭크전 공통).
   function addDeath() {
     state.deaths += 1;
+    state.deathsThisMatch += 1;
     save();
   }
 
@@ -453,6 +498,7 @@ export function createProfile(token, username, serverProfile) {
       state.maxKillsInMatch = state.killsThisMatch;
     }
     state.killsThisMatch = 0;
+    state.deathsThisMatch = 0;
     save();
   }
 
@@ -519,6 +565,7 @@ export function createProfile(token, username, serverProfile) {
     // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
     // 쿠키가 막 심어졌을 때, 이미 로드된 페이지는 그 전(예약 중이던 예전 버전)일 수
     // 있어서다.
+    get username() { return state.username; },
     get isAdmin() { return state.username === ADMIN_USERNAME; },
     isUnlocked,
     isReleased,

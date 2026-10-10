@@ -20,7 +20,8 @@
     "roundsToWinMatch": 3,
     "countdownTime": 10,
     "roundTransitionTime": 2.5,
-    "drawTransitionTime": 1
+    "drawTransitionTime": 1,
+    "matchTimeLimit": 600
   },
   "MAP": {
     "halfWidth": 60,
@@ -53,8 +54,15 @@
   },
   "LEVEL": {
     "expPerLevelStep": 10,
-    "winExp": 50,
-    "lossExp": 25,
+    "matchExp": {
+      "3:0": 100, "3:1": 75, "3:2": 50,
+      "2:3": 35, "1:3": 20, "0:3": 10
+    },
+    "drawAheadExp": 25,
+    "drawBehindExp": 10,
+    "killExp": 5,
+    "deathExp": 5,
+    "minMatchExp": 10,
     "gemsPerLevelUp": 1
   },
   "DAILY_QUESTS": [

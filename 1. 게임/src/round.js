@@ -2,6 +2,9 @@
 // - 라운드 제한시간 1분, 사망 즉시 라운드 종료(생존측 +1점)
 // - 시간초과 시 체력 높은 쪽 승리, 동률이면 무승부 라운드로 즉시 재시작
 // - 먼저 3점 선취하면 매치 승리
+// - **매치 전체 제한시간 10분** — 무승부 라운드가 반복되면 3점이 영원히 안 나올 수 있어서
+//   둔 상한이다(사용자 확정 — "10분동안 승패가 안 갈라지면 자동으로 게임이 끝나게 되고").
+//   이 시간이 지나면 라운드 점수가 앞선 쪽을 우세로 보고 그 자리에서 매치를 끝낸다.
 //
 // 상태: countdown(시작 대기·무기 선택) → active(교전) → transition(라운드 정산) → 다시
 // countdown, 3점을 먼저 채우면 matchEnd. 라운드마다 카운트다운을 두는 이유는 스폰하자마자
@@ -33,6 +36,9 @@ export class RoundManager {
     this.countdownLeft = MATCH.countdownTime;
     this.state = "countdown"; // countdown | active | transition | matchEnd
     this.transitionTimer = 0;
+    // 매치 전체에 걸쳐 흐르는 시계 — 라운드 시계(timeLeft)와 달리 라운드가 바뀌어도
+    // 이어진다. 카운트다운·정산 시간까지 포함해 "매치에 들어간 실제 시간"을 센다.
+    this.matchTimeLeft = MATCH.matchTimeLimit;
   }
 
   // 이 두 상태에서만 이동·사격이 허용된다 (main.js가 참조한다).
@@ -60,6 +66,22 @@ export class RoundManager {
   }
 
   update(dt) {
+    if (this.state === "matchEnd") return;
+
+    // 매치 제한시간은 어느 상태에서든 흐른다 — 다 쓰면 라운드 중이라도 그 자리에서
+    // 매치가 끝난다(점수가 앞선 쪽이 우세, 같으면 무승부). 경험치는 이때 "우세/열세"
+    // 기준으로 지급된다(0. 설계/3. 레벨 시스템.md).
+    this.matchTimeLeft -= dt;
+    if (this.matchTimeLeft <= 0) {
+      this.matchTimeLeft = 0;
+      this.state = "matchEnd";
+      const winner = this.playerScore === this.botScore
+        ? "draw"
+        : this.playerScore > this.botScore ? "player" : "bot";
+      this.onMatchEnd(winner, this.playerScore, this.botScore, { timedOut: true });
+      return;
+    }
+
     if (this.state === "countdown") {
       this.countdownLeft -= dt;
       if (this.countdownLeft <= 0) {
@@ -112,6 +134,7 @@ export class RoundManager {
         this.playerScore > this.botScore ? "player" : "bot",
         this.playerScore,
         this.botScore,
+        { timedOut: false },
       );
     }
   }
@@ -128,6 +151,7 @@ export class RoundManager {
   resetMatch() {
     this.playerScore = 0;
     this.botScore = 0;
+    this.matchTimeLeft = MATCH.matchTimeLimit;
     this._startRound();
   }
 }

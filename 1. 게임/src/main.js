@@ -134,6 +134,14 @@ let pvpMode = false;
 // 이번 매치에서 내가 배정받은 팀 안 스폰 자리(0~2) — 서버의 matched 메시지가 알려준다.
 // 1v1/연습 모드는 항상 0(가운데 자리, map.js의 teamSpawns 참고).
 let mySlot = 0;
+
+// 2v2/3v3이냐 — 경험치의 처치/사망 가산이 이때만 붙는다(사용자 확정 — "2대2나 3대3인
+// 경우, 상대 처치 횟수 + 기존에 받는 EXP로 계산됨"). 연습 모드(봇 하나)와 랭크 1v1은
+// 둘 다 적이 한 명이고 팀원이 없어서 false가 된다. 팀원이 중간에 나가도(opponents가 2명
+// 이상 그대로) 팀전으로 남는다.
+function isTeamMatch() {
+  return opponents.length > 1 || teammates.length > 0;
+}
 // 무기 퀘스트 킬 판정용 — 적에게 마지막으로 명중시킨 무기 id. 연습 모드는 이 값을 안 쓰고
 // (그 자리에서 바로 opponents[i].alive를 확인할 수 있으므로) PvP에서만 쓴다 — 상대가
 // 죽었다는 death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제
@@ -1083,15 +1091,27 @@ const roundManager = new RoundManager({
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
     showBanner(`${text}  (${playerScore} : ${botScore})`);
   },
-  onMatchEnd: (winner, playerScore, botScore) => {
+  // info는 RoundManager가 넘기는 { timedOut } — 10분 제한시간으로 끝났으면 true이고,
+  // 그때는 winner가 "draw"일 수도 있다(라운드 점수까지 같은 경우).
+  onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-    const progress = profile.addMatchResult(winner === "player");
+    // addMatchResult는 recordMatchKillCount보다 먼저 — 그쪽이 이번 매치 처치·사망 수를
+    // 0으로 되돌린다(profile.js 주석 참고).
+    const progress = profile.addMatchResult({
+      won: winner === "player",
+      myScore: playerScore,
+      oppScore: botScore,
+      timedOut: Boolean(info.timedOut),
+      teamMode: isTeamMatch(),
+    });
     profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
     // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
     // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
-    const rankResult = pvpMode
+    // 봇 연습 매치는 랭크 대상이 아니고, 제한시간 무승부(winner === "draw")도 승패가
+    // 갈리지 않았으니 랭크 포인트를 건드리지 않는다(설계 결정 — 0. 설계/4. 랭크 시스템.md).
+    const rankResult = pvpMode && winner !== "draw"
       ? profile.applyRankResult(winner === "player", currentEnemyRankPoints)
       : undefined;
     showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore);
@@ -1112,7 +1132,8 @@ function restartMatch() {
 
 onRestartClick(restartMatch);
 
-// 교전 중(active) Esc로 이탈하면 패배 처리하고 경험치는 0이다 — 정상 패배(25exp)보다 더
+// 교전 중(active) Esc로 이탈하면 패배 처리하고 경험치는 0이다 — 정상 패배(스코어에 따라
+// 10~35, 0. 설계/3. 레벨 시스템.md)보다 더
 // 가혹하게 둬서 도중 이탈을 억제한다(사용자 확인 완료). 라운드 사이 무기 선택/상점 확인을
 // 위한 Esc는 여기 해당하지 않는다(countdown 상태는 대상이 아님).
 function forfeitMatch() {
@@ -1222,12 +1243,19 @@ function findRemoteByUsername(username) {
 
 multiplayer.onOpponentState((msg) => findRemoteByUsername(msg.from)?.applyNetworkState?.(msg));
 
-multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount)); // 서버가 target(나)에게만 중계하므로 늘 내 얘기다
+// 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
+// 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
+multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from));
 
 multiplayer.onOpponentDeath((msg) => {
   const dead = findRemoteByUsername(msg.from);
   dead?.reportDeath?.();
-  if (opponents.includes(dead)) profile.addKill(lastHitWeaponId); // 적이 죽었을 때만 킬로 집계(근사 판정 — 위 lastHitWeaponId 선언부 주석 참고)
+  // 적이 죽었고 **그 막타가 내 것일 때만** 내 처치로 센다. 예전엔 적이 누구 손에 죽었든
+  // 전부 내 킬로 셌는데(1v1에선 죽일 수 있는 사람이 나뿐이라 결과가 같았다), 2v2/3v3에서는
+  // 팀원이 잡은 적까지 내 처치가 돼 버린다 — 처치 수가 그대로 경험치가 되면서(사용자 확정)
+  // 그냥 둘 수 없는 차이가 됐다. killer는 죽은 사람이 직접 보고한 "날 맞힌 마지막 사람"이다
+  // (multiplayer.js의 sendDeath 참고). killer가 없는 옛 클라이언트/자해 사망은 세지 않는다.
+  if (opponents.includes(dead) && msg.killer === profile.username) profile.addKill(lastHitWeaponId);
 });
 
 multiplayer.onOpponentLeft((msg) => {
@@ -1239,7 +1267,16 @@ multiplayer.onOpponentLeft((msg) => {
   // 있는 사람이 항상 적이라 예전과 똑같이 "상대가 나가면 승리"가 된다.
   const leaverWasEnemy = opponents.some((e) => e.username === msg.username);
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-  const progress = profile.addMatchResult(leaverWasEnemy);
+  // 3점이 나오기 전에 끊긴 매치라 스코어 표(3:0 … 0:3)를 쓸 수 없다 — 제한시간 종료와
+  // 같은 "우세 25 / 열세 10" 기준으로 준다(설계 결정). 남은 쪽이 상대 퇴장만으로 완승
+  // 100을 받으면 고의 퇴장을 악용할 여지가 생긴다.
+  const progress = profile.addMatchResult({
+    won: leaverWasEnemy,
+    myScore: roundManager.playerScore,
+    oppScore: roundManager.botScore,
+    timedOut: true,
+    teamMode: isTeamMatch(),
+  });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
   showBanner(t("opponentLeft"), 1500);
@@ -1481,12 +1518,15 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
 // wasAlive로 "방금 죽은 순간"만 잡는다 — takeDamage는 이미 죽은 뒤엔 조용히 무시하지만,
 // 그 뒤에도 이 함수 자체는 또 불릴 수 있어(같은 틱에 여러 hit 등) alive만 보면 죽음을
 // 중복으로 셀 수 있다.
-function damageLocalPlayer(amount) {
+// attacker는 날 맞힌 사람의 username — 상대의 hit 통보로 들어온 경우에만 있다(봇 공격,
+// C4 자해처럼 상대가 아닌 원인은 null이라 아무에게도 처치가 붙지 않는다).
+function damageLocalPlayer(amount, attacker = null) {
   const wasAlive = player.alive;
   player.takeDamage(amount);
   if (wasAlive && !player.alive) {
     profile.addDeath();
-    if (pvpMode) multiplayer.sendDeath();
+    // 막타를 넣은 사람을 함께 보고한다 — 받는 쪽은 그게 자기 이름일 때만 처치로 센다.
+    if (pvpMode) multiplayer.sendDeath({ killer: attacker });
   }
 }
 

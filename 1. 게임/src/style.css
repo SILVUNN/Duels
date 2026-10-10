@@ -4627,48 +4627,151 @@ select:focus-visible {
 
 #endPanel {
   text-align: center;
-  min-width: 480px;
-  padding: 44px 64px;
+  width: 460px;
+  max-width: 92vw;
+  padding: 36px 44px 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--panel);
+  background: var(--panel-strong);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
   box-shadow: var(--shadow-panel);
+  animation: endPanelIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes endPanelIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 제목 위 작은 성과 태그 — "완승" / "접전" / "제한시간 종료". */
+#endOutcomeTag {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 #endTitle {
-  margin: 0 0 8px;
-  font-size: 38px;
+  margin: 0 0 18px;
+  font-size: 34px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
 }
 
 #endTitle.win { color: var(--green); }
 #endTitle.lose { color: var(--red); }
+#endTitle.draw { color: var(--text-dim); }
 
-#endScore {
-  margin: 0 0 10px;
-  font-size: 48px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-dim);
+/* 스코어 — 두 숫자를 크게 벌려 놓고 가운데에 선을 하나 긋는다. 이긴 쪽 숫자만
+   밝아지고(.winner) 진 쪽은 눌러 둬서, 숫자를 읽기 전에 결과가 먼저 보인다. */
+#endScoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 0 0 22px;
 }
 
-#endProgress {
-  margin: 0 0 14px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--green);
+.endScoreNum {
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  transition: color 0.2s ease;
+}
+
+.endScoreNum.winner {
+  color: var(--text);
+  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.22);
+}
+
+.endScoreSep {
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-hover);
+}
+
+/* 경험치 카드 — 내역이 들어가는 칸. 패널 안에 한 겹 더 두르면 "정산서"처럼 읽힌다. */
+#endExpCard {
+  padding: 18px 20px 16px;
+  margin: 0 0 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#endExpTotal {
+  margin: 0 0 12px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-shadow: 0 2px 16px rgba(255, 209, 102, 0.3);
+}
+
+/* 내역 줄 — 처음엔 아래에 숨어 있다가 .in이 붙으면서 하나씩 올라온다(src/ui.js가
+   시간차로 붙인다). 라벨은 왼쪽, 값은 오른쪽에 점선으로 이어 붙인다. */
+#endExpRows {
+  margin: 0 0 16px;
+  text-align: left;
+}
+
+#endExpRows:empty {
+  display: none;
+}
+
+.endExpRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.endExpRow.in {
+  opacity: 1;
+  transform: none;
+}
+
+.endExpRowLabel {
+  flex: 1;
+  color: var(--text-dim);
+  /* 라벨과 값 사이를 점선으로 이어 "정산서" 느낌을 낸다. */
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.14);
+}
+
+.endExpRowValue {
+  flex-shrink: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.endExpRow.plus .endExpRowValue { color: var(--green); }
+.endExpRow.minus .endExpRowValue { color: var(--red); }
+
+/* 하한 안내·이탈 안내 — 값 없이 설명만 있는 줄. */
+.endExpRow.muted .endExpRowLabel {
+  border-bottom: 0;
+  font-size: 12px;
+  color: var(--text-faint);
 }
 
 /* 결과창의 경험치 바 — profileBar와 같은 막대를 재사용하되, 차오르는 게 눈에 보이도록
-   훨씬 느린 transition을 쓴다(showEndScreen의 2단계 애니메이션과 맞물린다). */
+   훨씬 느린 transition을 쓴다(animateEndExpBar의 2단계 애니메이션과 맞물린다). */
 .endExpBar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 26px;
   font-size: 13px;
   color: var(--text-dim);
 }
@@ -4676,6 +4779,7 @@ select:focus-visible {
 #endExpLevel {
   flex-shrink: 0;
   min-width: 64px;
+  text-align: left;
   font-weight: 800;
   color: var(--accent);
   transition: color 0.2s ease;
@@ -4691,6 +4795,27 @@ select:focus-visible {
   flex-shrink: 0;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
+}
+
+#endLevelUpNote {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+/* 랭크 포인트 변동 — 올랐으면 청록, 떨어졌으면 빨강. */
+#endRankLine {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+#endRankLine.minus {
+  color: var(--red);
 }
 
 #restartButton {
@@ -4710,8 +4835,8 @@ select:focus-visible {
 #restartButton:hover { background: var(--accent-soft); transform: translateY(-1px); }
 
 #endPanel .hint {
-  margin: 16px 0 0;
-  font-size: 14px;
+  margin: 14px 0 0;
+  font-size: 13px;
   color: var(--text-faint);
 }
 

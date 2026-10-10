@@ -43,6 +43,11 @@ const DEFAULT_MATCH = {
   countdownTime: 10, // 라운드 시작 전 대기·무기 선택 시간 (2. 게임 시스템.md "라운드 시작 전 무기 선택")
   roundTransitionTime: 2.5,
   drawTransitionTime: 1, // 6. 맵/0. 기본 맵.md — 동률이면 "즉시 재시작"
+  // 매치 전체 제한시간 10분 (사용자 확정 — "10분동안 승패가 안 갈라지면 자동으로 게임이
+  // 끝나게 되고"). 무승부 라운드가 반복되면 3승이 안 나올 수 있어서 둔 상한이다 —
+  // 이 시간이 지나면 라운드 점수가 앞선 쪽을 "우세"로 보고 매치를 끝낸다
+  // (0. 설계/2. 게임 시스템.md "매치 제한시간과 무승부" 참고).
+  matchTimeLimit: 600,
 };
 
 const DEFAULT_MAP = {
@@ -120,12 +125,32 @@ const DEFAULT_BOT_DIFFICULTY = {
   hard: { fireInterval: 0.4, hitChance: 0.7, headshotChance: 0.25, moveSpeedMult: 0.95 },
 };
 
-// 레벨업 필요 경험치 = 현재 레벨 × 10, 승리 50 / 패배 25 경험치 — 3. 레벨 시스템.md 그대로.
+// 레벨업 필요 경험치 = 현재 레벨 × 10 — 3. 레벨 시스템.md 그대로.
 // gemsPerLevelUp: 레벨업마다 지급하는 보석 — 문서 미기재, 이번에 확정한 값 (설계 결정).
+//
+// 경험치는 "이겼나/졌나"가 아니라 **성과**로 받는다(사용자 확정 — "이제부터 받는 EXP는
+// 게임의 성과에 따라 받는다"). 예전엔 승리 50 / 패배 25 둘뿐이었다.
+// matchExp 키는 `내 라운드 점수:상대 라운드 점수`다 — 매치는 3승 선취라 이 여섯 가지로
+// 끝난다. 0. 설계/3. 레벨 시스템.md "경험치 획득"의 표와 같은 값이어야 한다.
 const DEFAULT_LEVEL = {
   expPerLevelStep: 10,
-  winExp: 50,
-  lossExp: 25,
+  matchExp: {
+    "3:0": 100, // 완승
+    "3:1": 75,
+    "3:2": 50,
+    "2:3": 35,
+    "1:3": 20,
+    "0:3": 10, // 완패
+  },
+  // 10분 제한시간으로 끝난 매치(또는 누군가 퇴장해 중단된 매치) — 라운드 점수가 앞선 쪽이
+  // aheadExp, 뒤진 쪽이 behindExp다. 완전 동점이면 양쪽 다 aheadExp를 받는다(사용자 확정).
+  drawAheadExp: 25,
+  drawBehindExp: 10,
+  // 2v2/3v3 전용 가산 (사용자 확정) — 처치 1회당 +5, 사망 1회당 -5. 1v1·연습 모드에는
+  // 적용하지 않는다. 다 더하고 뺀 뒤에도 minMatchExp 아래로는 내려가지 않는다.
+  killExp: 5,
+  deathExp: 5,
+  minMatchExp: 10,
   gemsPerLevelUp: 1,
 };
 

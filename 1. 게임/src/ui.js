@@ -32,11 +32,16 @@ const blockerEl = el("blocker");
 const countdownEl = el("countdown");
 const endScreenEl = el("endScreen");
 const endTitleEl = el("endTitle");
-const endScoreEl = el("endScore");
-const endProgressEl = el("endProgress");
+const endOutcomeTagEl = el("endOutcomeTag");
+const endScoreMineEl = el("endScoreMine");
+const endScoreTheirsEl = el("endScoreTheirs");
+const endExpTotalEl = el("endExpTotal");
+const endExpRowsEl = el("endExpRows");
 const endExpLevelEl = el("endExpLevel");
 const endExpFillEl = el("endExpFill");
 const endExpTextEl = el("endExpText");
+const endLevelUpNoteEl = el("endLevelUpNote");
+const endRankLineEl = el("endRankLine");
 const mapLabelEl = el("mapLabel");
 const difficultyLabelEl = el("difficultyLabel");
 const teamSizeLabelEl = el("teamSizeLabel");
@@ -1963,42 +1968,151 @@ export function syncWeaponSelectPanel(loadoutIndex, profile) {
 
 // 매치가 끝나면 배너가 아니라 화면을 덮는 결과창을 띄운다. 예전에는 4초짜리
 // 배너만 지나가고 조작이 잠긴 채로 남아 "게임이 안 끝난" 것처럼 보였다.
-// rankResult는 1v1 대전(랭크전)이 끝났을 때만 넘어온다 — 봇 연습 매치는 undefined.
+//
+// 경험치가 성과별로 바뀌면서(사용자 확정 — "이제부터 받는 EXP는 게임의 성과에 따라
+// 받는다") 결과창도 "+50 EXP" 한 줄에서 **내역이 보이는 보상 화면**으로 다시 만들었다
+// (사용자 요청 — "게임 끝나고 얻는 EXP 받는 화면 나오는것도 더 세련되게"). 순서가 있다:
+//   1. 큰 숫자가 0에서 실제 받은 값까지 올라간다
+//   2. 내역(기준 스코어 / 처치 +N / 사망 -N)이 한 줄씩 차례로 들어온다
+//   3. 그 다음 경험치 바가 차오른다(레벨업이면 기존 2단계 연출 그대로)
+//   4. 마지막으로 랭크 포인트 변동 줄이 들어온다
+// 각 줄의 값은 profile.addMatchResult가 돌려준 breakdown 그대로다 — 규칙(config.js의
+// LEVEL)이 바뀌면 화면이 따라오고, 화면에 적힌 숫자와 실제 지급액이 어긋날 수 없다.
+//
+// winner는 "player" | "bot" | "draw"(10분 제한시간 종료에서 라운드 점수까지 같을 때).
+// rankResult는 랭크전이 승패로 끝났을 때만 넘어온다 — 연습 매치와 제한시간 무승부는 undefined.
 // expBefore는 profile.addMatchResult/addForfeitResult를 부르기 "전" 시점의
 // {level, exp, expToNext} 스냅샷 — 경험치 바가 그 자리부터 실제로 차오르는 모션을 보여준다.
 export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore) {
-  endTitleEl.textContent = winner === "player" ? t("matchWin") : t("matchLose");
+  clearEndAnimations();
+
+  const isDraw = winner === "draw";
+  endTitleEl.textContent = isDraw ? t("matchDraw") : winner === "player" ? t("matchWin") : t("matchLose");
   endTitleEl.classList.toggle("win", winner === "player");
-  endTitleEl.classList.toggle("lose", winner !== "player");
-  endScoreEl.textContent = `${playerScore} : ${botScore}`;
-  let text = progress.leveledUp
-    ? t("endProgressLevelUp", progress.expGained, progress.level, progress.gemsGained)
-    : t("endProgressExp", progress.expGained);
+  endTitleEl.classList.toggle("lose", winner === "bot");
+  endTitleEl.classList.toggle("draw", isDraw);
+
+  const tag = outcomeTag(winner, playerScore, botScore, progress.breakdown);
+  endOutcomeTagEl.textContent = tag;
+  endOutcomeTagEl.hidden = !tag;
+
+  endScoreMineEl.textContent = String(playerScore);
+  endScoreTheirsEl.textContent = String(botScore);
+  endScoreMineEl.classList.toggle("winner", playerScore > botScore);
+  endScoreTheirsEl.classList.toggle("winner", botScore > playerScore);
+
+  // 큰 숫자는 0에서 올라가고, 내역은 그 뒤로 한 줄씩 들어온다.
+  endExpTotalEl.textContent = t("endExpTotal", 0);
+  countUpExp(progress.expGained);
+  renderEndExpRows(playerScore, botScore, progress.breakdown);
+
+  endLevelUpNoteEl.hidden = !progress.leveledUp;
+  if (progress.leveledUp) endLevelUpNoteEl.textContent = t("endLevelUpNote", progress.level, progress.gemsGained);
+
   if (rankResult) {
     const sign = rankResult.delta >= 0 ? "+" : "";
-    text += t("endProgressRank", sign, rankResult.delta, translateRankLabel(rankResult.rank, rankResult.division));
+    endRankLineEl.textContent = t("endRankLine", sign, rankResult.delta, translateRankLabel(rankResult.rank, rankResult.division));
+    endRankLineEl.classList.toggle("minus", rankResult.delta < 0);
+    endRankLineEl.hidden = false;
+  } else {
+    endRankLineEl.hidden = true;
   }
-  endProgressEl.textContent = text;
+
   animateEndExpBar(expBefore, progress);
   endScreenEl.hidden = false;
 }
 
-let endExpAnimTimer = null;
+// 제목 위의 작은 성과 태그. 3:0/0:3은 완승·완패, 한 점 차는 접전, 제한시간으로 끝난
+// 매치는 그 사실을 알려준다(byScore가 false면 스코어 표를 못 쓴 매치다).
+function outcomeTag(winner, myScore, oppScore, breakdown) {
+  if (breakdown && !breakdown.byScore) return t("endTagTimeout");
+  if (winner === "player" && oppScore === 0) return t("endTagPerfect");
+  if (winner === "bot" && myScore === 0) return t("endTagShutout");
+  if (Math.abs(myScore - oppScore) === 1) return t("endTagClose");
+  return "";
+}
 
-// before 위치에서 즉시(트랜지션 없이) 시작해, 다음 프레임부터 실제로 얻은 만큼 채워
-// 올라가는 걸 보여준다. 레벨업이 있었으면 100%까지 채우고 → "LEVEL UP!"과 함께 0%로
-// 되돌아간 뒤 → 새 레벨에서 남은 만큼 다시 채우는 2단계로 나눈다.
-function animateEndExpBar(before, progress) {
-  if (endExpAnimTimer !== null) {
-    clearTimeout(endExpAnimTimer);
-    endExpAnimTimer = null;
+// 경험치 내역 줄들. breakdown이 null이면 도중 이탈(경험치 0)이라 그 사실만 한 줄 띄운다.
+function renderEndExpRows(myScore, oppScore, breakdown) {
+  const rows = [];
+  if (!breakdown) {
+    rows.push({ label: t("endExpForfeit"), value: null, tone: "muted" });
+  } else {
+    rows.push({ label: baseLabel(myScore, oppScore, breakdown), value: breakdown.base, tone: "base" });
+    // 처치·사망 가산은 2v2/3v3만 붙는다(사용자 확정) — 1v1에서는 줄 자체를 안 그린다.
+    if (breakdown.teamMode) {
+      rows.push({ label: t("endExpKills", breakdown.kills), value: breakdown.killBonus, tone: "plus" });
+      rows.push({ label: t("endExpDeaths", breakdown.deaths), value: -breakdown.deathPenalty, tone: "minus" });
+    }
+    // 깎임이 하한에 걸려 다 반영되지 않았으면 그 이유를 밝힌다 — 안 적으면 내역의 합과
+    // 큰 숫자가 달라 보여서 버그처럼 읽힌다.
+    if (breakdown.floored) rows.push({ label: t("endExpFloored", breakdown.total), value: null, tone: "muted" });
   }
+
+  endExpRowsEl.innerHTML = rows.map((row) => {
+    const value = row.value === null ? "" :
+      `<span class="endExpRowValue">${row.value > 0 ? "+" : ""}${row.value}</span>`;
+    return `<div class="endExpRow ${row.tone}"><span class="endExpRowLabel">${escapeHtml(row.label)}</span>${value}</div>`;
+  }).join("");
+
+  // 한 줄씩 들어오는 연출 — 클래스를 시간차로 붙인다(CSS가 transition으로 받는다).
+  const items = [...endExpRowsEl.children];
+  items.forEach((item, i) => {
+    endTimers.push(setTimeout(() => item.classList.add("in"), 260 + i * 110));
+  });
+}
+
+function baseLabel(myScore, oppScore, breakdown) {
+  if (breakdown.byScore) return t("endExpBaseScore", `${myScore} : ${oppScore}`);
+  if (myScore === oppScore) return t("endExpBaseDraw");
+  return myScore > oppScore ? t("endExpBaseAhead") : t("endExpBaseBehind");
+}
+
+let endExpAnimTimer = null;
+let endTimers = [];
+let endCountRaf = null;
+
+// 결과창을 다시 띄우거나 닫을 때 진행 중인 연출을 전부 멈춘다 — 안 멈추면 이전 매치의
+// 타이머가 새 결과창의 숫자를 덮어쓴다.
+function clearEndAnimations() {
+  if (endExpAnimTimer !== null) clearTimeout(endExpAnimTimer);
+  endExpAnimTimer = null;
+  endTimers.forEach(clearTimeout);
+  endTimers = [];
+  if (endCountRaf !== null) cancelAnimationFrame(endCountRaf);
+  endCountRaf = null;
+}
+
+// 큰 숫자를 0에서 target까지 올린다. 끝으로 갈수록 느려져(ease-out) 숫자가 "멈추는" 느낌이
+// 난다. 0 EXP(도중 이탈)면 올릴 게 없으니 바로 찍는다.
+function countUpExp(target) {
+  if (target <= 0) {
+    endExpTotalEl.textContent = t("endExpTotal", target);
+    return;
+  }
+  const DURATION = 700;
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / DURATION);
+    const eased = 1 - (1 - p) * (1 - p) * (1 - p);
+    endExpTotalEl.textContent = t("endExpTotal", Math.round(target * eased));
+    if (p < 1) endCountRaf = requestAnimationFrame(step);
+    else endCountRaf = null;
+  };
+  endCountRaf = requestAnimationFrame(step);
+}
+
+// before 위치에서 즉시(트랜지션 없이) 시작해, 실제로 얻은 만큼 채워 올라가는 걸 보여준다.
+// 내역 줄이 다 들어온 뒤에 시작하도록 조금 늦춘다. 레벨업이 있었으면 100%까지 채우고 →
+// "LEVEL UP!"과 함께 0%로 되돌아간 뒤 → 새 레벨에서 남은 만큼 다시 채우는 2단계로 나눈다.
+function animateEndExpBar(before, progress) {
   endExpLevelEl.classList.remove("levelUp");
   endExpLevelEl.textContent = `Lv.${before.level}`;
   setExpFillInstant(Math.min(100, (before.exp / before.expToNext) * 100), before.exp, before.expToNext);
 
   const FILL_MS = 950;
-  requestAnimationFrame(() => {
+  const START_DELAY = 620; // 내역 줄이 들어오는 동안 기다린다
+  endTimers.push(setTimeout(() => {
     if (!progress.leveledUp) {
       setExpFillAnimated(Math.min(100, (progress.exp / progress.expToNext) * 100), progress.exp, progress.expToNext);
       return;
@@ -2016,7 +2130,7 @@ function animateEndExpBar(before, progress) {
         }, FILL_MS);
       });
     }, FILL_MS);
-  });
+  }, START_DELAY));
 }
 
 // transition을 잠깐 꺼서 순간이동시키고, 다음 프레임에 다시 켜야 그 뒤의 애니메이션이
@@ -2035,6 +2149,7 @@ function setExpFillAnimated(percent, expText, expToNextText) {
 }
 
 export function hideEndScreen() {
+  clearEndAnimations();
   endScreenEl.hidden = true;
 }
 

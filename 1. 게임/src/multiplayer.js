@@ -110,7 +110,11 @@ export function createMultiplayer() {
   // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
   // 그대로 전달한다).
   function sendHit({ amount, isHead, target }) { send({ type: "hit", amount, isHead, target }); }
-  function sendDeath() { send({ type: "death" }); }
+  // 죽은 사람이 "누가 날 죽였는지"(killer)를 함께 보고한다 — 2v2/3v3에서 처치를 막타를
+  // 넣은 사람에게만 정확히 붙이려면 이 정보가 필요하다(경험치가 처치 수에 걸려 있다,
+  // 0. 설계/3. 레벨 시스템.md). 피격 통보(opponent_hit)에 서버가 실어 주는 from이 그
+  // 값이고, 서버는 death의 추가 필드를 그대로 복사해 전원에게 뿌린다(3. 서버/match.py).
+  function sendDeath(payload = {}) { send({ type: "death", ...payload }); }
   function leaveMatch() { send({ type: "leave" }); }
 
   // 위치/회전/체력은 매 프레임이 아니라 초당 STATE_HZ회로 쓰로틀한다 — 매 프레임 보내면

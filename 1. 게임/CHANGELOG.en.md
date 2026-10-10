@@ -10,6 +10,55 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.78.0] — 2026-10-11
+
+### Added
+
+- **Matches now have a 10-minute time limit** (confirmed by the user — "if no winner emerges
+  within 10 minutes the game should end automatically"). A drawn round restarts without
+  scoring, so two evenly matched sides could in principle never reach 3 points. When the ten
+  minutes run out the match ends on the spot, even mid-round, and **whichever side leads on
+  rounds counts as ahead** (level rounds means a draw). A match that ends on the clock did
+  not settle a winner, so **rank points are left untouched**.
+
+### Changed
+
+- **EXP is now awarded on performance** (confirmed by the user — "from now on EXP is earned
+  according to how the game went"). There used to be just two values, 50 for a win and 25 for
+  a loss, which made getting swept 0-3 worth the same as fighting to 2-3. The round score now
+  decides it:
+
+  | Score | EXP | | Score | EXP |
+  |---|---|---|---|---|
+  | 3-0 perfect | 100 | | 2-3 | 35 |
+  | 3-1 | 75 | | 1-3 | 20 |
+  | 3-2 | 50 | | 0-3 swept | 10 |
+
+  A match that ended on the clock, or was cut short because someone left, never reached 3
+  points and so cannot use this table — it pays **25 to the side ahead and 10 to the side
+  behind**, and 25 to both if the rounds are level. Leaving mid-fight with Esc still awards
+  no EXP at all.
+- **2v2 and 3v3 add +5 per kill and -5 per death** (confirmed by the user). Your own kills
+  and deaths adjust the base EXP above. However many times you die, the total **never falls
+  below 10 EXP** — the death penalty eats the EXP your kills earned first, then eats into the
+  base, and stops at 10. Neither 1v1 nor bot practice matches get this adjustment.
+- **The end-of-match screen was rebuilt as a reward screen** (user request — "make the screen
+  where you receive EXP after a game more refined too"). Where it used to read "+50 EXP" on
+  one line, it now **itemises where the EXP came from**: a large number counts up from zero,
+  then the breakdown arrives a line at a time (score basis, kills +N, deaths -N), then the EXP
+  bar fills, and the rank-point change lands last. The score is set out as two large numerals
+  with only the winning side lit, and a tag above the title reads "Perfect", "Close one" or
+  "Time up". If the 10-EXP floor swallowed part of the penalty the screen says so — otherwise
+  the itemised lines would not appear to add up to the total.
+
+### Fixed
+
+- **Kills your teammates made in 2v2/3v3 were being counted as yours.** Any enemy death used
+  to credit you with a kill regardless of who landed it, which was harmless in 1v1 where
+  nobody else could land one. With kills now feeding into EXP it mattered — the player who
+  dies reports who last hit them, and only that player gets the kill. Total kills, the
+  most-kills-in-one-match record and weapon-quest progress all get more accurate with it.
+
 ## [0.77.1] — 2026-10-10
 
 ### Changed
