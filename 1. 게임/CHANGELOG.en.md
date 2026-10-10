@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.77.1] — 2026-10-10
+
+### Changed
+
+- **Rank badges were rebuilt as emblems** (user request — "make the ranks more refined too;
+  keep the tier colors exactly as they are and just remodel the shapes, make them look far
+  more refined than now"). **No tier color changed at all** — only the shapes did. Each rank
+  used to be a single geometric solid (tetrahedron, octahedron, dodecahedron, icosahedron,
+  torus knot…) floating and spinning. Now all ten ranks are one emblem family sharing the
+  same skeleton: **a bevelled shield plate, a gemstone set at its centre, and flanking
+  ornament**. The higher the rank, the sharper the shield outline and the more layers of
+  ornament — Bronze is a blunt shield holding nothing but an uncut stone, while Pro carries
+  a crown, wings, laurels, crossed swords and rays around a large stone ringed by ten small
+  ones. Every gem is a **real jeweller's cut** matched to the rank's name (round brilliant,
+  step cut, marquise, pear, trillion, cabochon…), held by a metal bezel and prongs. A small
+  studio environment map is baked at startup so the metal edges actually reflect, and a
+  highlight travels slowly across the bevelled rims. The plinth is gone: the emblem now
+  **faces front** and sways side to side instead of making full turns, so its outline and
+  division markers stay readable at all times.
+- **Divisions now show as gems set into a ribbon** below the shield, instead of beads on a
+  plinth. The count is unchanged — 3, 4 or 5 depending on the rank.
+- **The rank ladder chips and division pips became shields too**, matching the 3D emblem's
+  silhouette instead of being rotated squares, so the flat UI and the emblem read as one
+  family. The current rank now glows in its own colour rather than wearing an outline.
+
 ## [0.77.0] — 2026-10-10
 
 ### Added

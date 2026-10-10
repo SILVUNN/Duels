@@ -24,6 +24,9 @@
   --radius-lg: 20px;
   --shadow-panel: 0 28px 70px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --shadow-btn: 0 10px 24px rgba(255, 209, 102, 0.22);
+  /* 랭크 방패 실루엣 — 랭크전 화면의 사다리 칩과 단계 점이 3D 엠블럼
+     (src/rankBadge.js의 CRESTS)과 같은 생김새로 보이게 쓰는 clip-path다. */
+  --crest-shape: polygon(15% 0, 85% 0, 100% 17%, 100% 52%, 50% 100%, 0 52%, 0 17%);
 }
 
 * { box-sizing: border-box; }
@@ -3662,8 +3665,9 @@ select:focus-visible {
   position: relative; /* 위 ::before 위로 올라오게 */
 }
 
-/* 배지가 놓이는 자리 — 뒤에는 숨쉬듯 번지는 랭크색 후광, 아래에는 받침 그림자를 둬서
-   배지가 허공에 떠 있는 게 아니라 무대 위에 놓인 것처럼 보이게 한다. */
+/* 엠블럼이 놓이는 자리 — 뒤에는 숨쉬듯 번지는 랭크색 후광, 아래에는 빛이 고인 자리를
+   둬서 엠블럼이 배경에서 떠올라 보이게 한다. 3D 쪽 받침(플린스)을 없애고 정면을 보는
+   엠블럼으로 바꾼 뒤로는(src/rankBadge.js) 이 빛무리가 바닥 역할을 한다. */
 #rankBadgeStage {
   position: relative;
   width: 236px;
@@ -3685,14 +3689,14 @@ select:focus-visible {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 10px;
-  width: 132px;
-  height: 20px;
+  bottom: 30px;
+  width: 152px;
+  height: 22px;
   transform: translateX(-50%);
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color, var(--purple)) 55%, transparent), transparent 70%);
-  filter: blur(3px);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color, var(--purple)) 42%, transparent), transparent 72%);
+  filter: blur(5px);
 }
 
 @keyframes rankGlowPulse {
@@ -3708,29 +3712,47 @@ select:focus-visible {
   height: 100%;
 }
 
-/* 단계(division) 점 — 3D 배지 아래의 구슬과 같은 개수를 평면으로도 보여준다. 랭크마다
-   단계 수가 3/4/5로 다르고 프로는 아예 없어서, src/ui.js가 RANK_TIERS에서 세어 그린다. */
+/* 단계(division) 점 — 3D 엠블럼 아래 리본에 박힌 보석과 같은 개수를 평면으로도 보여준다.
+   랭크마다 단계 수가 3/4/5로 다르고 프로는 아예 없어서, src/ui.js가 RANK_TIERS에서 세어
+   그린다.
+   모양은 회전한 사각형(마름모)이었던 걸 3D 엠블럼과 같은 방패 실루엣으로 바꿨다(사용자
+   요청 — "모양만 리모델링"). 윤곽은 최상단 --crest-shape 하나를 사다리 칩과 함께 쓴다.
+   clip-path로 자르면 border와 바깥 box-shadow는 잘려서 안 보이므로, 테는 "밝은 판 +
+   조금 작은 어두운 판" 두 겹으로 내고 그림자는 실루엣을 따라가는 drop-shadow()로 낸다. */
 #rankDivisionPips {
   display: flex;
+  align-items: flex-start;
   justify-content: center;
   gap: 7px;
-  min-height: 12px;
+  min-height: 14px;
   margin: 12px 0 20px;
 }
 
 .rankPip {
+  position: relative;
   width: 11px;
-  height: 11px;
-  border-radius: 2px;
-  transform: rotate(45deg);
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  height: 14px;
+  clip-path: var(--crest-shape);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* 아직 못 올라간 단계는 안쪽만 비워 테처럼 남긴다 — 채운 단계와 한눈에 구분된다. */
+.rankPip::after {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  clip-path: var(--crest-shape);
+  background: #11141b;
 }
 
 .rankPip.filled {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--rank-color, var(--purple)) 45%, white), var(--rank-color, var(--purple)));
-  border-color: color-mix(in srgb, var(--rank-color, var(--purple)) 60%, white);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--rank-color, var(--purple)) 60%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rank-color, var(--purple)) 35%, white), var(--rank-color, var(--purple)));
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--rank-color, var(--purple)) 70%, transparent));
+}
+
+.rankPip.filled::after {
+  inset: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, #0d1017), color-mix(in srgb, var(--rank-color, var(--purple)) 45%, #0d1017));
 }
 
 #rankProgressBlock {
@@ -3750,9 +3772,10 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
-/* 랭크 사다리 — 10개 랭크를 작은 다이아몬드로 늘어놓는다. 이미 지나온 랭크는 제 색으로,
-   아직 못 간 랭크는 어둡게. 지금 랭크는 더 크게 + 테를 둘러 표시한다. 커서를 올리면
-   그 랭크의 3D 배지를 미리 본다(src/ui.js). --chip은 ui.js가 RANK_COLORS에서 넣는다. */
+/* 랭크 사다리 — 10개 랭크를 작은 방패로 늘어놓는다(3D 엠블럼과 같은 실루엣이다). 이미
+   지나온 랭크는 제 색으로, 아직 못 간 랭크는 어둡게. 지금 랭크는 더 크게 + 빛을 둘러
+   표시한다. 커서를 올리면 그 랭크의 3D 엠블럼을 미리 본다(src/ui.js).
+   --chip은 ui.js가 RANK_COLORS에서 넣는다. */
 #rankLadder {
   display: flex;
   align-items: center;
@@ -3763,46 +3786,61 @@ select:focus-visible {
 
 .rankLadderItem {
   position: relative;
-  width: 27px;
-  height: 27px;
+  width: 25px;
+  height: 31px;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
   flex-shrink: 0;
+  align-self: center;
+}
+
+/* 두 겹 — ::before가 밝은 테, ::after가 2px 작은 어두운 면. 실루엣을 따라가는 테를
+   clip-path와 함께 내는 방법이다(border는 잘려서 안 보인다). */
+.rankLadderItem::before,
+.rankLadderItem::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--crest-shape);
+  transition: transform 0.16s ease, filter 0.16s ease;
 }
 
 .rankLadderItem::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border-radius: 3px;
-  transform: rotate(45deg);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--chip, #888) 50%, white), var(--chip, #888));
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 28%, white), var(--chip, #888));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
 
-.rankLadderItem.locked::before {
-  filter: grayscale(0.8) brightness(0.5);
+.rankLadderItem::after {
+  inset: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 80%, #0d1017), color-mix(in srgb, var(--chip, #888) 34%, #0d1017));
+}
+
+/* 아직 못 간 랭크 — 흑백으로 눌러 둔다. filter는 겹쳐지지 않고 덮어쓰기라서, 칩이 아니라
+   버튼 자체에 걸어야 한다 — ::before에 걸면 같은 특이도의 :hover 규칙이 이걸 지우고
+   잠긴 랭크가 호버에서 제 색으로 빛나 버린다. 버튼에 걸면 두 겹과 호버 빛까지 함께 눌린다. */
+.rankLadderItem.locked {
+  filter: grayscale(0.85) brightness(0.45);
 }
 
 .rankLadderItem.current {
-  width: 36px;
-  height: 36px;
+  width: 33px;
+  height: 41px;
 }
 
 .rankLadderItem.current::before {
-  inset: 3px;
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--chip, #888) 75%, white),
-    0 0 18px color-mix(in srgb, var(--chip, #888) 85%, transparent);
+  background: linear-gradient(180deg, white, color-mix(in srgb, var(--chip, #888) 55%, white));
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--chip, #888) 90%, transparent));
+}
+
+.rankLadderItem:hover::before,
+.rankLadderItem:hover::after {
+  transform: scale(1.14);
 }
 
 .rankLadderItem:hover::before {
-  transform: rotate(45deg) scale(1.16);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 0 16px var(--chip, #888);
+  filter: drop-shadow(0 0 8px var(--chip, #888));
 }
 
 #rankLadderHint {

@@ -1356,16 +1356,18 @@ export function attachRankBadge(badge) {
   rankBadge = badge;
 }
 
-// 현재 랭크의 단계 수만큼 점을 찍고, 지금 단계까지 채운다. 프로는 단계가 없어 아무것도
-// 안 그린다(min-height만 남아 레이아웃이 튀지 않는다).
+// 현재 랭크의 단계 수만큼 방패 점을 찍고, 지금 단계까지 채운다(3D 엠블럼 아래 리본에
+// 박힌 보석과 같은 개수다). 프로는 단계가 없어 아무것도 안 그린다(min-height만 남아
+// 레이아웃이 튀지 않는다).
 function renderRankDivisionPips(progress) {
   const total = DIVISIONS_OF.get(progress.rank) ?? 0;
   rankDivisionPipsEl.innerHTML = Array.from({ length: total }, (_, i) =>
     `<span class="rankPip${i < (progress.division ?? 0) ? " filled" : ""}"></span>`).join("");
 }
 
-// 랭크 10개를 작은 다이아몬드로 늘어놓는다 — 지나온 랭크는 제 색, 아직 못 간 랭크는 어둡게,
-// 지금 랭크는 크게 + 테를 둘러. 색은 3D 배지·점수 바와 같은 RANK_COLORS를 쓴다.
+// 랭크 10개를 작은 방패로 늘어놓는다(3D 엠블럼과 같은 실루엣 — style.css의 --crest-shape)
+// — 지나온 랭크는 제 색, 아직 못 간 랭크는 어둡게, 지금 랭크는 크게 + 빛을 둘러. 색은
+// 3D 엠블럼·점수 바와 같은 RANK_COLORS를 쓴다.
 function renderRankLadder(progress) {
   rankLadderEl.innerHTML = RANK_ORDER.map((rank) => {
     const rankIndex = RANK_INDEX_OF.get(rank);
