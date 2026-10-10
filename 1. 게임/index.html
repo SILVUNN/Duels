@@ -75,6 +75,18 @@
         <polygon points="5.5,1 10.5,1 14,6 8,15 2,6" fill="none" stroke="#062a40" stroke-width="0.7" stroke-linejoin="round"/>
         <polygon points="4.1,3.4 4.6,4.2 4.1,5.0 3.6,4.2" fill="#ffffff" opacity="0.85"/>
       </symbol>
+      <!-- 룰렛 "랜덤 스킨" 칸에 쓰는 선물 상자 — 예전엔 🎁 이모지였는데, 보석·코인과
+           같은 이유로(저작권 걱정 없는 자체 제작 + 기기마다 다른 이모지 글꼴에 휘둘리지
+           않게) 직접 그린 도형으로 바꿨다. 색은 코인과 같은 금색 계열이다. -->
+      <symbol id="giftIconSym" viewBox="0 0 16 16">
+        <rect x="2.2" y="6.4" width="11.6" height="7.6" rx="0.9" fill="url(#coinFaceGrad)"/>
+        <rect x="1.3" y="4.1" width="13.4" height="2.9" rx="0.8" fill="#ffd166"/>
+        <rect x="6.9" y="4.1" width="2.2" height="9.9" fill="#8a6420"/>
+        <ellipse cx="6.1" cy="3.1" rx="2" ry="1.5" fill="none" stroke="#ffd166" stroke-width="1.1"/>
+        <ellipse cx="9.9" cy="3.1" rx="2" ry="1.5" fill="none" stroke="#ffd166" stroke-width="1.1"/>
+        <rect x="1.3" y="4.1" width="13.4" height="2.9" rx="0.8" fill="none" stroke="#6b4f17" stroke-width="0.5"/>
+        <rect x="2.2" y="6.4" width="11.6" height="7.6" rx="0.9" fill="none" stroke="#6b4f17" stroke-width="0.5"/>
+      </symbol>
       <!-- 코인 — 단색 원판 대신 금속 돔처럼 보이는 방사형 그라디언트를 쓰고, 룰렛 중심
            별 배지와 같은 별을 새겨 "이 게임의 금화"라는 걸 한눈에 알아보게 했다. -->
       <symbol id="coinIconSym" viewBox="0 0 16 16">
@@ -339,8 +351,8 @@
           </div>
         </div>
 
-        <div id="shopPreview">
-          <div id="shopPreviewStage">
+        <div id="shopPreview" class="shopPreviewCol">
+          <div id="shopPreviewStage" class="shopPreviewStage">
             <canvas id="shopPreviewCanvas"></canvas>
             <div id="shopUnlockBurst" hidden>
               <span class="shopUnlockRays"></span>
@@ -352,9 +364,9 @@
             <!-- 확대(사용자 요청 — "미리보기를 확대버튼을 누르면 더 크게 볼수 있게") -->
             <button type="button" id="shopPreviewZoomButton">⤢</button>
           </div>
-          <p id="shopPreviewName"></p>
-          <p id="shopPreviewState"></p>
-          <p id="shopPreviewHint" data-i18n="shopPreviewHint">무기에 커서를 올리면 생김새를 볼 수 있습니다</p>
+          <p id="shopPreviewName" class="shopPreviewName"></p>
+          <p id="shopPreviewState" class="shopPreviewState"></p>
+          <p id="shopPreviewHint" class="shopPreviewHint" data-i18n="shopPreviewHint">무기에 커서를 올리면 생김새를 볼 수 있습니다</p>
         </div>
       </div>
 
@@ -370,14 +382,29 @@
       <h2 data-i18n="skinShopTitle">스킨 상점</h2>
       <p id="skinShopStatus"></p>
 
-      <div id="skinShopList">
-        <div class="shopGroup">
-          <span class="shopGroupLabel" data-weapon="assaultRifle">돌격소총</span>
-          <button type="button" class="skinBuyBtn" data-skin="ak47"><span data-i18n-skin="ak47">AK47</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+      <!-- 무기 상점(#shopBody)과 같은 "목록 + 3D 미리보기" 두 칸 구성(사용자 요청 —
+           "스킨 상점도 미리보기 나오고"). 미리보기는 같은 src/weaponPreview.js를 한 번 더
+           만들어 쓰고, 스킨 id가 곧 모델 id라(viewmodel.js의 WEAPON_MODEL_BUILDERS에
+           스킨 id로 등록돼 있다) 무기 상점과 완전히 같은 방식으로 돌아간다. -->
+      <div id="skinShopBody">
+        <div id="skinShopList">
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="assaultRifle">돌격소총</span>
+            <button type="button" class="skinBuyBtn" data-skin="ak47"><span data-i18n-skin="ak47">AK47</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="knife">칼</span>
+            <button type="button" class="skinBuyBtn" data-skin="karambit"><span data-i18n-skin="karambit">카람빗</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
         </div>
-        <div class="shopGroup">
-          <span class="shopGroupLabel" data-weapon="knife">칼</span>
-          <button type="button" class="skinBuyBtn" data-skin="karambit"><span data-i18n-skin="karambit">카람빗</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+
+        <div id="skinShopPreview" class="shopPreviewCol">
+          <div class="shopPreviewStage">
+            <canvas id="skinShopPreviewCanvas"></canvas>
+          </div>
+          <p id="skinShopPreviewName" class="shopPreviewName"></p>
+          <p id="skinShopPreviewState" class="shopPreviewState"></p>
+          <p id="skinShopPreviewHint" class="shopPreviewHint" data-i18n="skinShopPreviewHint">스킨에 커서를 올리면 생김새를 볼 수 있습니다</p>
         </div>
       </div>
 
@@ -396,48 +423,68 @@
   <div id="rouletteScreen" hidden>
     <div id="roulettePanel">
       <h2 data-i18n="rouletteTitle">룰렛</h2>
+      <!-- 제목 아래 금색 장식선 — 오프닝 화면의 .openingLine/.openingLineGem과 같은
+           모티프를 재사용해 화면끼리 한 브랜드로 묶는다(사용자 요청 — "룰렛 더 세련되고
+           디테일하게"). 예전엔 제목 앞에 🎰 이모지를 붙여 뒀는데, 보석·코인 아이콘을
+           직접 그린 SVG로 바꾼 것과 같은 이유로 걷어냈다. -->
+      <div class="rouletteRule" aria-hidden="true"><span></span></div>
       <p class="rouletteDesc" data-i18n="rouletteDesc">일일 퀘스트를 모두 받으면 생기는 코인 1개로 룰렛을 돌려 보석을 얻습니다.</p>
-      <p id="rouletteStatus"></p>
 
-      <!-- 휠 내부(색 칸·경계 프렛·눈금·라벨)와 확률 목록은 src/ui.js의 renderRouletteWheel이
-           config.js의 ROULETTE 하나만 보고 그린다 — 예전에는 칸 각도를 index.html(라벨)·
-           style.css(conic-gradient)·ui.js(멈출 각도) 세 곳에 하드코딩하고 "바꿀 때 셋을 같이
-           고쳐라"는 주석으로 버텼다. 여기 남은 요소들은 전부 장식 레이어다:
-             #rouletteRim    금속 테두리 (휠 뒤, 돌지 않는다)
-             .rouletteDividers/.rouletteTicks/.rouletteDish  휠과 함께 도는 내부 레이어
-             .rouletteHub    중심 축 캡
-             #rouletteTrack  구슬이 도는 홈 (돌지 않는다)
-             #rouletteWinWedge 당첨 칸 강조, #rouletteWinBurst 당첨 고리
-             #rouletteGlare  유리 반사, #rouletteBall 구슬 -->
-      <div id="rouletteWheelWrap">
-        <div id="rouletteRim"></div>
-        <div id="roulettePointer"></div>
-        <div id="rouletteWheel">
-          <span class="rouletteDividers"></span>
-          <span class="rouletteTicks"></span>
-          <span class="rouletteDish"></span>
-          <span id="rouletteLabels"></span>
-          <span class="rouletteHub"></span>
+      <!-- 휠(왼쪽) + 확률·조작(오른쪽) 두 칸. 예전에는 760px 패널에 전부 세로로 쌓여
+           있어 아래쪽이 길게 늘어졌다. -->
+      <div id="rouletteBody">
+        <div id="rouletteStage">
+          <!-- 휠 내부(색 칸·경계 프렛·눈금·라벨)와 확률 목록은 src/ui.js의 renderRouletteWheel이
+               config.js의 ROULETTE 하나만 보고 그린다 — 예전에는 칸 각도를 index.html(라벨)·
+               style.css(conic-gradient)·ui.js(멈출 각도) 세 곳에 하드코딩하고 "바꿀 때 셋을 같이
+               고쳐라"는 주석으로 버텼다. 여기 남은 요소들은 전부 장식 레이어다:
+                 #rouletteRim    금속 테두리 (휠 뒤, 돌지 않는다)
+                 .rouletteDividers/.rouletteTicks/.rouletteDish  휠과 함께 도는 내부 레이어
+                 .rouletteHub    중심 축 캡
+                 #rouletteTrack  구슬이 도는 홈 (돌지 않는다)
+                 #rouletteWinWedge 당첨 칸 강조, #rouletteWinBurst 당첨 고리
+                 #rouletteGlare  유리 반사, #rouletteBall 구슬 -->
+          <div id="rouletteWheelWrap">
+            <div id="rouletteRim"></div>
+            <div id="roulettePointer"></div>
+            <div id="rouletteWheel">
+              <span class="rouletteDividers"></span>
+              <span class="rouletteTicks"></span>
+              <span class="rouletteDish"></span>
+              <span id="rouletteLabels"></span>
+              <span class="rouletteHub"></span>
+            </div>
+            <div id="rouletteTrack"></div>
+            <div id="rouletteWinWedge" hidden></div>
+            <div id="rouletteWinBurst" hidden><span></span><span></span></div>
+            <div id="rouletteGlare"></div>
+            <div id="rouletteBall"></div>
+          </div>
+          <p id="rouletteStatus"></p>
         </div>
-        <div id="rouletteTrack"></div>
-        <div id="rouletteWinWedge" hidden></div>
-        <div id="rouletteWinBurst" hidden><span></span><span></span></div>
-        <div id="rouletteGlare"></div>
-        <div id="rouletteBall"></div>
+
+        <div id="rouletteSide">
+          <div class="rouletteCard">
+            <span class="rouletteCardTitle" data-i18n="rouletteOddsTitle">당첨 확률</span>
+            <ul id="rouletteOddsList"></ul>
+          </div>
+
+          <div class="rouletteCard rouletteBalanceCard">
+            <span class="rouletteCardTitle" data-i18n="rouletteBalanceLabel">보유 코인</span>
+            <p id="rouletteCoinBalance"></p>
+          </div>
+
+          <!-- 빠른 스핀(사용자 요청 — "룰렛 빠른 스핀 기능 추가좀") — 켜면 3.2초 회전
+               애니메이션을 0.3초로 줄여 결과를 바로 보여준다. 이 브라우저에만 저장된다
+               (src/ui.js, language.js/keybinds.js와 같은 localStorage 패턴). -->
+          <label id="rouletteQuickSpinLabel">
+            <input type="checkbox" id="rouletteQuickSpinToggle">
+            <span data-i18n="rouletteQuickSpinLabel">빠른 스핀</span>
+          </label>
+          <button type="button" id="rouletteSpinButton" class="matchmakingBtn" data-i18n="rouletteSpinButton">코인 1개로 돌리기</button>
+          <button type="button" id="rouletteCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+        </div>
       </div>
-
-      <ul id="rouletteOddsList"></ul>
-
-      <p id="rouletteCoinBalance"></p>
-      <!-- 빠른 스핀(사용자 요청 — "룰렛 빠른 스핀 기능 추가좀") — 켜면 3.2초 회전
-           애니메이션을 0.3초로 줄여 결과를 바로 보여준다. 이 브라우저에만 저장된다
-           (src/ui.js, language.js/keybinds.js와 같은 localStorage 패턴). -->
-      <label id="rouletteQuickSpinLabel">
-        <input type="checkbox" id="rouletteQuickSpinToggle">
-        <span data-i18n="rouletteQuickSpinLabel">빠른 스핀</span>
-      </label>
-      <button type="button" id="rouletteSpinButton" class="matchmakingBtn" data-i18n="rouletteSpinButton">코인 1개로 돌리기</button>
-      <button type="button" id="rouletteCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
 
     <!-- 좋은 칸에 멈췄을 때만 터지는 당첨 연출(사용자 요청 — "룰렛 졸은거 나오면 이펙트

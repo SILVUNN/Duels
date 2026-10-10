@@ -10,6 +10,58 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.77.0] — 2026-10-10
+
+### Added
+
+- **The skin shop got a 3D preview too** (user request — "give the skin shop a preview as
+  well"). Same two-column layout as the weapon shop — list on the left, preview on the
+  right — and hovering a skin slowly spins that skin in view. The skin's name and its price
+  (or "Equipped" / "Equip") appear underneath. Buying one with gems plays the same unlock
+  motion weapons get; equipping and unequipping don't, since those are just state changes.
+  It's drawn by a second instance of the weapon shop's own `src/weaponPreview.js` — skin
+  models are registered under their skin id, so only the id passed in differs.
+
+### Changed
+
+- **Rebuilt the Karambit skin to match the real thing** (user request — "look up a karambit
+  online and reimplement it"). Earlier feedback that it was "too much like a hook" had led to
+  filling in the whole concave inside, which made it read as a blob rather than a karambit.
+  It's now shaped like an actual karambit: a **hollow tiger-claw (crescent) curved blade**
+  with **the edge on the concave inside** (a hawkbill — it cuts on the pull) and a tip that
+  curls back toward the user. The **finger ring** was reoriented to sit in the same plane as
+  the blade; before, its hole faced front-to-back, so it looked like a ring slipped onto the
+  handle. The blade is kept generously wide so it doesn't read as a thin wire hook.
+- **Repainted both skins so they look like something you paid for** (user request — "make the
+  skins look more refined too"):
+  - **AK47** — the receiver went dark and **only the moving or hand-touched parts are gold
+    plated** (dust cover, selector, charging handle, trigger, muzzle brake, band, rivets,
+    sling loop). A gold engraved plate runs along each side, and the furniture changed from
+    rough military timber to **polished walnut**. Gilding all of it looked like a toy, so the
+    body was deliberately left dark.
+  - **Karambit** — the silver steel blade was hard to tell apart from the base knife at a
+    distance, so it's now a **gold-plated blade**, with the spine groove, bolster, wrap rings
+    and finger ring all matched in gold. It shares the AK47 skin's gold family, so the two
+    skins read as a set.
+  - The gold tone matches the UI's gold (roulette rim, coin icon) so every "gold" in the game
+    reads the same whether it's 2D or 3D. Skin-only materials keep other guns — the shotgun's
+    wooden parts, for instance — untouched.
+- **Redressed the roulette screen** (user request — "make the roulette more elegant", "more
+  elegant and detailed"):
+  - **Two columns now: the wheel on the left, odds and controls on the right** (panel 760px →
+    880px) — everything used to stack vertically, which left the bottom half straggling. On
+    narrow screens it stacks again.
+  - **The odds list became a real table**: each row carries a color strip matching its wheel
+    wedge, **the same reward mark the wheel uses** (gem icon + number, or gift box + "Skin"),
+    and **a bar that fills in proportion to the odds**, so the table alone shows how wide each
+    wedge is. The 2% random-skin row is picked out in gold so it reads as the jackpot.
+  - **Your coin balance** became its own titled card with a larger number.
+  - The **🎰 emoji before the title is gone**, replaced by the **gold rule and diamond** from
+    the opening screen.
+  - The wheel's random-skin wedge **traded its 🎁 emoji for a hand-drawn gift-box SVG** — same
+    reasoning as the gem and coin icons (no dependence on each device's emoji font, and the
+    gold tone matches).
+
 ## [0.76.7] — 2026-10-10
 
 ### Changed

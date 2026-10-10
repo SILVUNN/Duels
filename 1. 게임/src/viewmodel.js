@@ -57,6 +57,27 @@ const PAINT_TANK = new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 
 const WOOD = new THREE.MeshStandardMaterial({ color: 0x7a4a25, roughness: 0.62 });
 const WOOD_DARK = new THREE.MeshStandardMaterial({ color: 0x5a3317, roughness: 0.7 });
 
+// ── 스킨 전용 재질 (사용자 요청 — "스킨들도 더 세련되어 보이게") ─────────────────────
+// 스킨은 돈을 내고 사는 코스메틱이라 기본 무기보다 확실히 "비싸 보여야" 한다. 그래서
+// 기본 무기엔 전혀 안 쓰는 금도금·광택 재질을 여기 따로 둔다 — 공용 재질(WOOD 등)을
+// 고치면 같은 재질을 쓰는 다른 총(산탄총의 목재 부품 등)까지 같이 변해 버린다.
+//
+// 금색은 UI의 금색(style.css --accent #ffd166, 룰렛 테두리·코인 아이콘과 같은 계열)과
+// 톤을 맞췄다 — 게임 안의 "금"이 2D든 3D든 같은 금으로 보이게. 이 씬엔 환경맵이 없어서
+// metalness는 파일 맨 위 주석대로 0.65 아래로 두고 밝기는 색으로 낸다.
+const GOLD = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.22, metalness: 0.62 });
+// 금의 그늘진 면·각인 바닥 — 금 부품끼리 맞닿은 경계가 뭉개지지 않게 한 단 어둡게 쓴다.
+const GOLD_DARK = new THREE.MeshStandardMaterial({ color: 0x8a6420, roughness: 0.38, metalness: 0.55 });
+// 스킨 AK의 목재 — 기본 WOOD보다 깊고 어두운 호두나무 색에 광택(낮은 roughness)을 줘서,
+// 거친 군용 목재가 아니라 기름칠해 광을 낸 고급 목재로 보이게 한다. 색을 더 밝고 붉게
+// (0x8a3f18) 잡아 봤더니 헤드리스 크롬으로 직접 렌더해 보니 나무가 아니라 주황색 플라스틱
+// 장난감처럼 보여서, 채도를 내리고 어둡게 당겼다.
+const WOOD_RICH = new THREE.MeshStandardMaterial({ color: 0x53392a, roughness: 0.45, metalness: 0.06 });
+const WOOD_RICH_DARK = new THREE.MeshStandardMaterial({ color: 0x33211a, roughness: 0.55, metalness: 0.05 });
+// 스킨 칼 손잡이 — 기본 DARK(0x282d34)로 두면 상점 미리보기의 어두운 배경에 묻혀 손가락
+// 고리만 허공에 뜬 것처럼 보인다(렌더해서 확인). 한 단 밝은 회색으로 띄워 둔다.
+const GRIP_GREY = new THREE.MeshStandardMaterial({ color: 0x3e444d, roughness: 0.72, metalness: 0.2 });
+
 // ── 모델링 도우미 ─────────────────────────────────────────────────────────────
 
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
@@ -336,44 +357,59 @@ function makeRifle() {
 // 돌격소총과 달리 목재 개머리판/핸드가드/그립으로 한눈에 구분되고, 아래로 갈수록 앞으로
 // 휘는 바나나 탄창과 짧은 원기둥 앞가늠쇠로 AK 특유의 실루엣을 살렸다. 가스튜브·가스블록·
 // 조정간(셀렉터)·경사 소염기까지 넣어 AK로 읽히는 특징을 모두 챙겼다.
+//
+// 여기에 "돈 주고 산 물건"으로 보이도록 금도금 마감을 더했다(사용자 요청 — "스킨들도 더
+// 세련되어 보이게"). 전부 금칠하면 장난감처럼 보여서, 실제 도금 총기처럼 **움직이거나
+// 손이 닿는 부품**(더스트커버·조정간·장전손잡이·방아쇠·소염기·밴드)에만 금을 쓰고 몸통은
+// 어두운 강재로 남겨 금이 돋보이게 했다. 목재도 거친 군용 WOOD 대신 광을 낸 WOOD_RICH다.
 function makeAK47() {
   const g = new THREE.Group();
 
-  g.add(roundedBox(0.082, 0.082, 0.38, 0.014, METAL, 0, 0.004, -0.1)); // 리시버
-  g.add(box(0.086, 0.016, 0.3, METAL, 0, 0.044, -0.1)); // 더스트커버 능선
-  g.add(box(0.016, 0.03, 0.06, BLUED, 0.046, 0.02, -0.02)); // 조정간(셀렉터)
-  g.add(box(0.026, 0.014, 0.026, STEEL, 0.05, 0.034, -0.06)); // 장전손잡이
+  g.add(roundedBox(0.082, 0.082, 0.38, 0.014, BLUED, 0, 0.004, -0.1)); // 리시버 — 금이 받쳐 보이게 어둡게
+  g.add(box(0.086, 0.016, 0.3, GOLD, 0, 0.044, -0.1)); // 더스트커버 능선(금도금)
+  // 리시버 옆면 금 각인판 — 고급 도금 총기의 상징. 얇게 띄워 붙여 "새긴 판"으로 읽힌다.
+  for (const side of [-0.0425, 0.0425]) {
+    g.add(box(0.003, 0.03, 0.17, GOLD, side, 0.004, -0.1));
+    g.add(box(0.004, 0.012, 0.14, GOLD_DARK, side, 0.004, -0.1)); // 각인 홈
+  }
+  g.add(box(0.016, 0.03, 0.06, GOLD, 0.046, 0.02, -0.02)); // 조정간(셀렉터)
+  g.add(box(0.026, 0.014, 0.026, GOLD, 0.05, 0.034, -0.06)); // 장전손잡이
 
   g.add(cyl(0.013, 0.015, 0.36, BLUED, { y: -0.005, z: -0.42 })); // 총열
-  g.add(cyl(0.008, 0.008, 0.22, BLUED, { y: 0.03, z: -0.36 })); // 가스튜브
+  g.add(cyl(0.008, 0.008, 0.22, GOLD_DARK, { y: 0.03, z: -0.36 })); // 가스튜브
   g.add(box(0.034, 0.04, 0.05, BLUED, 0, 0.022, -0.26)); // 가스블록
-  g.add(roundedBox(0.056, 0.05, 0.17, 0.02, WOOD, 0, -0.026, -0.3)); // 목재 핸드가드
-  g.add(roundedBox(0.05, 0.044, 0.1, 0.018, WOOD, 0, 0.026, -0.42)); // 가스튜브 위 목재 덮개
-  g.add(ring(0.024, 0.007, BLUED, { y: -0.01, z: -0.37, seg: 16 })); // 핸드가드 밴드
+  g.add(roundedBox(0.056, 0.05, 0.17, 0.02, WOOD_RICH, 0, -0.026, -0.3)); // 목재 핸드가드
+  g.add(roundedBox(0.05, 0.044, 0.1, 0.018, WOOD_RICH, 0, 0.026, -0.42)); // 가스튜브 위 목재 덮개
+  g.add(ring(0.024, 0.007, GOLD, { y: -0.01, z: -0.37, seg: 16 })); // 핸드가드 밴드(금)
+  // 핸드가드에 길게 파인 홈 — 밋밋한 나무 덩어리에 결이 생겨 광택이 살아난다.
+  for (const side of [-0.026, 0.026]) g.add(box(0.006, 0.01, 0.13, WOOD_RICH_DARK, side, -0.026, -0.3));
 
-  // 경사로 잘린 소염기 — AK의 상징적인 총구 모양.
-  const brake = cyl(0.021, 0.021, 0.07, BLUED, { y: -0.005, z: -0.58 });
+  // 경사로 잘린 소염기 — AK의 상징적인 총구 모양. 금도금 부품 중 가장 눈에 띄는 자리다.
+  const brake = cyl(0.021, 0.021, 0.07, GOLD, { y: -0.005, z: -0.58 });
   brake.rotation.z = 0.12;
   g.add(brake);
   g.add(cyl(0.012, 0.012, 0.072, DARK, { y: -0.005, z: -0.58 }));
+  g.add(ring(0.021, 0.005, GOLD_DARK, { y: -0.005, z: -0.55, seg: 18 })); // 소염기 뿌리 띠
 
   // 목재 개머리판 — 아래로 살짝 처진 AK 특유의 각도 + 금속 어깨판.
-  const stock = roundedBox(0.058, 0.082, 0.26, 0.02, WOOD, 0, -0.012, 0.28);
+  const stock = roundedBox(0.058, 0.082, 0.26, 0.02, WOOD_RICH, 0, -0.012, 0.28);
   stock.rotation.x = -0.06;
   g.add(stock);
-  g.add(box(0.06, 0.086, 0.014, BLUED, 0, -0.022, 0.408));
-  g.add(box(0.062, 0.016, 0.1, WOOD_DARK, 0, 0.028, 0.22)); // 개머리판 목 부분
+  g.add(box(0.06, 0.086, 0.014, GOLD_DARK, 0, -0.022, 0.408)); // 어깨판
+  g.add(box(0.062, 0.004, 0.016, GOLD, 0, 0.018, 0.401)); // 어깨판 위 금 테
+  g.add(box(0.062, 0.016, 0.1, WOOD_RICH_DARK, 0, 0.028, 0.22)); // 개머리판 목 부분
 
-  g.add(pistolGrip(WOOD, 0, -0.09, 0.08, { w: 0.05, h: 0.14, d: 0.062, tilt: 0.35, grooves: 0 }));
-  g.add(triggerGroup(BLUED, 0, -0.04, 0.03));
+  g.add(pistolGrip(WOOD_RICH, 0, -0.09, 0.08, { w: 0.05, h: 0.14, d: 0.062, tilt: 0.35, grooves: 0 }));
+  g.add(triggerGroup(GOLD, 0, -0.04, 0.03)); // 방아쇠·방아쇠울도 금도금
 
   // 바나나 탄창 — 곡선 지오메트리 대신 아래로 갈수록 앞으로 기운 조각을 이어붙여 특유의
   // 굽은 실루엣을 낸다. reload 애니메이션이 이 그룹째로 빠졌다 꽂힌다(makeRifle과 동일).
+  // 스킨에서는 탄창도 목재로 맞춰 개머리판·핸드가드와 한 벌로 보이게 했다.
   const mag = new THREE.Group();
-  const magTop = roundedBox(0.044, 0.15, 0.058, 0.012, DARK, 0, -0.1, 0);
+  const magTop = roundedBox(0.044, 0.15, 0.058, 0.012, WOOD_RICH_DARK, 0, -0.1, 0);
   mag.add(magTop);
-  for (let i = 0; i < 3; i++) mag.add(box(0.046, 0.007, 0.05, BLUED, 0, -0.05 - i * 0.034, 0));
-  const magCurve = roundedBox(0.04, 0.13, 0.054, 0.012, DARK, 0, -0.21, 0.08);
+  for (let i = 0; i < 3; i++) mag.add(box(0.046, 0.007, 0.05, GOLD_DARK, 0, -0.05 - i * 0.034, 0));
+  const magCurve = roundedBox(0.04, 0.13, 0.054, 0.012, WOOD_RICH_DARK, 0, -0.21, 0.08);
   magCurve.rotation.x = -0.55;
   mag.add(magCurve);
   mag.add(box(0.042, 0.012, 0.056, BRASS, 0, -0.025, 0)); // 위로 보이는 탄
@@ -383,13 +419,14 @@ function makeAK47() {
   g.add(box(0.03, 0.022, 0.03, BLUED, 0, 0.044, -0.24)); // 가늠자 블록
 
   // 리시버 리벳 — AK는 판금을 리벳으로 접어 만든 총이라, 이 점들이 AK다운 질감을 만든다.
+  // 스킨에서는 이 리벳까지 금이라 어두운 리시버 위에 점점이 박힌 금 점으로 보인다.
   for (const [rx, ry, rz] of [[0.042, -0.02, -0.02], [0.042, -0.02, -0.16], [-0.042, -0.02, -0.02], [-0.042, -0.02, -0.16]]) {
-    { const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.005, 12, 10), STEEL); rivet.position.set(rx, ry, rz); g.add(rivet); }
+    { const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.005, 12, 10), GOLD); rivet.position.set(rx, ry, rz); g.add(rivet); }
   }
   g.add(box(0.03, 0.01, 0.07, BLUED, 0, 0.056, -0.24)); // 가늠자 잎
   g.add(cyl(0.004, 0.004, 0.3, STEEL, { y: -0.03, z: -0.4, seg: 10 })); // 총열 아래 꼬질대
   g.add(box(0.022, 0.026, 0.05, BLUED, 0, -0.024, -0.54)); // 총검 고정대
-  g.add(ring(0.012, 0.004, STEEL, { axis: "x", x: -0.032, y: 0.01, z: 0.18, seg: 14 })); // 멜빵 고리
+  g.add(ring(0.012, 0.004, GOLD, { axis: "x", x: -0.032, y: 0.01, z: 0.18, seg: 14 })); // 멜빵 고리
 
   g.add(makeHand(0, -0.1, 0.08, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.05, -0.3, 0.12)); // 핸드가드 잡은 손
@@ -1102,45 +1139,68 @@ function makeScythe() {
 // 영향을 주지 않는 순수 겉모습 교체라, 이 모델도 makeKnife처럼 muzzleZ 없이 근접무기로
 // 취급된다 — models 맵에는 무기 id(knife)가 아니라 스킨 id(karambit)로 등록해서, 장착
 // 중일 때만 setWeapon이 이 모델을 대신 골라 쓴다.
+// 실제 카람빗을 찾아보고 그 형태에 맞춰 다시 만들었다(사용자 요청 — "카람빗 인터넷에
+// 쳐봐, 그거보고 다시 구현좀"). 실물의 핵심은 세 가지다:
+//   1. 호랑이 발톱(초승달) 모양으로 **안이 빈** 굽은 날 — 손잡이에서 앞으로 뻗다가
+//      아래로 말려 들어가고, 촉이 사용자 쪽을 향한다.
+//   2. 날이 **오목한 안쪽**에 있다(hawkbill) — 밀어서가 아니라 당겨서 베는 칼이다.
+//   3. 손잡이 끝의 **손가락 고리** — 날과 같은 평면에 뚫려 있어, 칼을 옆에서 보면
+//      고리 구멍이 동그랗게 보인다.
+// 예전 모델은 "너무 갈고리 같다"는 피드백에 오목한 안쪽을 통째로 메워 뒀었는데, 그러면
+// 카람빗이 아니라 금색 덩어리로 보여서(헤드리스 크롬으로 렌더해 확인) 실물대로 되돌렸다.
+// 대신 날 자체를 두껍게(뿌리~배 폭 0.05 안팎) 잡아 얇은 철사 갈고리처럼 보이지는 않게 했다.
+//
+// 마감은 스킨답게 금도금이다(사용자 요청 — "스킨들도 더 세련되어 보이게") — 은빛 강철로
+// 두면 기본 칼(makeKnife)과 멀리서 구분이 안 되는데, 금색이면 들고만 있어도 다른 칼로
+// 읽히고 AK47 스킨의 금도금과도 한 벌로 보인다.
 function makeKarambit() {
   const g = new THREE.Group();
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xb0b6bd, roughness: 0.16, metalness: 0.9 });
-  const wrapMat = new THREE.MeshStandardMaterial({ color: 0x24242a, roughness: 0.95 });
+  // 날 — 금도금. 거울처럼 반사하도록 GOLD보다 더 매끈하게(roughness를 낮게) 쓴다.
+  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe8b84b, roughness: 0.1, metalness: 0.64 });
+  const wrapMat = new THREE.MeshStandardMaterial({ color: 0x1b1b20, roughness: 0.95 });
 
-  // 굽은 날 — 2D 윤곽을 그려 채운 뒤 압출(extrude)로 두께를 주는 방식이다. 바깥쪽(날)
-  // 곡선만 그리고 뾰족한 끝에서 손잡이로 곧장 되돌아와 닫기 때문에, 갈고리가 감싸는
-  // 오목한 안쪽 공간까지 전부 채워진 두툼한 쐐기 모양이 된다(아래 주석 참고).
+  // 날 윤곽. 2D로 그려 압출(extrude)해 두께를 준다. 이 평면의 +x가 앞(세우고 나면 월드
+  // -Z), +y가 위다. 바깥쪽(등) 곡선으로 앞까지 나갔다가 아래로 말려 촉에서 끝나고,
+  // 안쪽(날) 곡선으로 손잡이까지 되돌아오며 초승달 안쪽을 비운다.
   const bladeShape = new THREE.Shape();
-  // 여태까지는 바깥쪽(날) 곡선과 안쪽(등) 곡선을 따로 그려 그 사이 좁은 띠만 채운
-  // "가느다란 크레센트"였다 — 폭을 아무리 넓혀도 결국 얇은 갈고리 자체로만 보였다
-  // ("너무 갈고리 같잖아" 피드백). 안쪽 곡선을 아예 그리지 않고, 뾰족한 끝에서 손잡이
-  // 쪽으로 곧장 되돌아오게 해서 갈고리가 감싸는 오목한 안쪽 공간까지 통째로 채운
-  // 두툼한 쐐기 모양으로 바꿨다("원래 있던 부분 말고 없던 부분을 채워달라" 피드백).
-  bladeShape.moveTo(0, 0.03); // 손잡이 쪽 — 중심에 가깝게 좁게 시작
-  bladeShape.quadraticCurveTo(0.12, 0.09, 0.2, 0.05); // 바깥쪽(날) 곡선 — 밖으로 부풀며 나간다
-  bladeShape.quadraticCurveTo(0.27, 0.02, 0.25, -0.09);
-  bladeShape.quadraticCurveTo(0.23, -0.17, 0.1, -0.16); // 굽어 들어와 뾰족한 촉
-  bladeShape.lineTo(0, -0.03); // 끝에서 손잡이 쪽으로 곧장 되돌아온다 — 오목한 안쪽을 통째로 채운다
-  bladeShape.lineTo(0, 0.03); // 손잡이 쪽에서 닫는다
+  bladeShape.moveTo(0, 0.045); // 뿌리 위(등 쪽)
+  bladeShape.quadraticCurveTo(0.115, 0.088, 0.196, 0.046); // 등 — 앞으로 뻗으며 위로 부푼다
+  bladeShape.quadraticCurveTo(0.268, -0.006, 0.232, -0.090); // 앞에서 아래로 꺾인다
+  bladeShape.quadraticCurveTo(0.206, -0.142, 0.140, -0.152); // 촉 — 사용자 쪽으로 말려 든다
+  bladeShape.quadraticCurveTo(0.182, -0.082, 0.152, -0.026); // 날(오목한 안쪽) — 되돌아온다
+  bladeShape.quadraticCurveTo(0.118, 0.028, 0, 0.010); // 뿌리 아래까지
+  bladeShape.lineTo(0, 0.045); // 닫는다
   const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.012, bevelEnabled: false });
   bladeGeo.translate(0, 0, -0.006); // 두께 방향으로 중앙 정렬
   const blade = new THREE.Mesh(bladeGeo, bladeMat);
-  blade.rotation.y = Math.PI / 2; // 로컬 X(날 방향)를 월드 -Z(앞쪽)로, 두께(로컬 Z)를 월드 X로 돌린다
+  blade.rotation.y = Math.PI / 2; // 로컬 +X(앞)를 월드 -Z로, 두께(로컬 Z)를 월드 X로 돌린다
   blade.position.set(0, 0, -0.03);
   g.add(blade);
 
-  // 날등을 따라 난 홈 — 압출 단면만으로는 밋밋해서, 어두운 띠를 얹어 두께가 읽히게 한다.
-  g.add(box(0.016, 0.006, 0.12, BLUED, 0, 0.03, -0.1));
+  // 등을 따라 난 홈 — 압출 단면만으로는 밋밋해서 어두운 띠를 얹어 두께가 읽히게 한다.
+  // 날이 굽어 있으니 짧은 조각 몇 개를 등 곡선 위에 각도를 달리해 얹는다.
+  for (const [hz, hy, tilt] of [[-0.07, 0.052, 0.18], [-0.13, 0.062, -0.02], [-0.185, 0.036, -0.5]]) {
+    const groove = box(0.014, 0.005, 0.06, GOLD_DARK, 0, hy, hz);
+    groove.rotation.x = tilt;
+    g.add(groove);
+  }
 
-  // 손잡이 — 곧은 칼보다 짧고 두툼하다. 감은 띠와 끝 손가락 고리를 더했다.
-  g.add(roundedBox(0.024, 0.03, 0.1, 0.01, DARK, 0, -0.01, 0.06));
-  g.add(cyl(0.016, 0.016, 0.07, wrapMat, { y: -0.01, z: 0.06, seg: 16 }));
+  // 손잡이 — 날 뿌리에서 사용자 쪽으로 곧게 뻗는 짧은 자루. 금색 날과 대비되도록 검게
+  // 두고 금속 부품만 금으로 맞춘다.
+  g.add(roundedBox(0.026, 0.034, 0.105, 0.011, GRIP_GREY, 0, -0.012, 0.062));
+  g.add(cyl(0.016, 0.016, 0.075, wrapMat, { y: -0.012, z: 0.06, seg: 16 })); // 감은 띠
   for (let i = 0; i < 4; i++) {
-    const w = ring(0.018, 0.004, BLUED, { y: -0.01, z: 0.035 + i * 0.018, seg: 14 });
+    const w = ring(0.018, 0.004, GOLD, { y: -0.012, z: 0.035 + i * 0.018, seg: 14 });
     w.rotation.y = 0.3;
     g.add(w);
   }
-  g.add(ring(0.032, 0.008, STEEL, { y: -0.01, z: 0.13, seg: 20 })); // 손잡이 끝 손가락 고리
+  g.add(box(0.022, 0.026, 0.016, GOLD, 0, -0.004, 0.004)); // 날과 자루 사이 금 이음쇠
+
+  // 손가락 고리 — 카람빗의 상징. 날과 같은 평면(YZ)에 뚫려야 하므로 구멍 축을 좌우(X)로
+  // 돌린다(axis: "x"). 기본값(z)이면 구멍이 앞뒤로 뚫려 자루에 끼운 반지처럼 보인다.
+  // 자루 끝과 고리 사이를 금 꼭지로 이어 준다 — 안 그러면 고리만 따로 떠 보인다.
+  g.add(roundedBox(0.024, 0.03, 0.03, 0.01, GOLD, 0, -0.016, 0.112));
+  g.add(ring(0.034, 0.0075, GOLD, { axis: "x", y: -0.026, z: 0.128, seg: 24 }));
 
   g.add(makeHand(0, -0.04, 0.1, 0.18));
   return { group: g, muzzleZ: null };

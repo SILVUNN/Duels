@@ -31,7 +31,7 @@ import {
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   attachWeaponPreview, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
-  syncSkinShopUI, setSkinShopStatus,
+  syncSkinShopUI, setSkinShopStatus, attachSkinPreview, playSkinUnlockMotion,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
@@ -157,6 +157,9 @@ const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 // 검사를 지난 뒤에) 만들고, 화면을 쥐고 있는 ui.js에 넘겨준다. 열고 닫을 때의 start/stop과
 // "어느 무기를 보여줄지"는 ui.js가 알아서 한다.
 attachWeaponPreview(createWeaponPreview(document.getElementById("shopPreviewCanvas")));
+// 스킨 상점 미리보기도 같은 모듈을 한 번 더 만들어 쓴다(사용자 요청 — "스킨 상점도
+// 미리보기 나오고") — 스킨은 스킨 id로 모델이 등록돼 있어 넘기는 id만 다르다.
+attachSkinPreview(createWeaponPreview(document.getElementById("skinShopPreviewCanvas")));
 
 // 랭크전 패널의 랭크 사다리에서 커서를 올린 랭크의 배지를 미리 보여주려면 ui.js가 이 배지를
 // 쥐고 있어야 한다(무기 상점 미리보기와 같은 구조) — 열고 닫을 때의 start/stop은 그대로
@@ -463,6 +466,8 @@ onSkinBuyClick((skinId) => {
   }
   syncProfileUI(profile);
   syncSkinShopUI(profile);
+  // 산 순간에만 미리보기에서 잠금 해제 모션을 돌린다(장착/해제는 그냥 상태 변경이다).
+  if (!alreadyOwned) playSkinUnlockMotion(skinId);
   const nowEquipped = profile.equippedSkinFor(def.weaponId) === skinId;
   const skinName = translateSkinName(skinId);
   setSkinShopStatus(

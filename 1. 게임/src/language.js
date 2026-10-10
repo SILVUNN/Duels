@@ -150,6 +150,7 @@ const T = {
     skinEquippedStatus: (name) => `${name} 장착`,
     skinUnequippedStatus: (name) => `${name} 해제`,
     skinPurchaseComplete: (name) => `${name} 구매 완료`,
+    skinShopPreviewHint: "스킨에 커서를 올리면 생김새를 볼 수 있습니다",
 
     // 패치 노트
     patchNotesTitle: "패치 노트",
@@ -256,6 +257,8 @@ const T = {
     rouletteSkinLabel: "스킨",
     rouletteOddsGemsLabel: (gems) => `보석 ${gems}개`,
     rouletteQuickSpinLabel: "빠른 스핀",
+    rouletteOddsTitle: "당첨 확률",
+    rouletteBalanceLabel: "보유 코인",
 
     // 얼리액세스
     earlyAccessTitle: "얼리액세스",
@@ -463,6 +466,7 @@ const T = {
     skinEquippedStatus: (name) => `${name} equipped`,
     skinUnequippedStatus: (name) => `${name} unequipped`,
     skinPurchaseComplete: (name) => `${name} purchased`,
+    skinShopPreviewHint: "Hover a skin to see what it looks like",
 
     patchNotesTitle: "Patch Notes",
     patchNotesLoadFailed: "Failed to load patch notes.",
@@ -552,6 +556,8 @@ const T = {
     rouletteSkinLabel: "Skin",
     rouletteOddsGemsLabel: (gems) => `${gems} gems`,
     rouletteQuickSpinLabel: "Quick spin",
+    rouletteOddsTitle: "Odds",
+    rouletteBalanceLabel: "Your coins",
 
     earlyAccessTitle: "Early Access",
     earlyAccessDefaultTitle: (name) => `${name} Early Access`,
@@ -745,6 +751,7 @@ const T = {
     skinEquippedStatus: (name) => `${name} надет`,
     skinUnequippedStatus: (name) => `${name} снят`,
     skinPurchaseComplete: (name) => `${name} куплен`,
+    skinShopPreviewHint: "Наведите курсор на скин, чтобы увидеть его внешний вид",
 
     patchNotesTitle: "Патчноут",
     patchNotesLoadFailed: "Не удалось загрузить патчноут.",
@@ -834,6 +841,8 @@ const T = {
     rouletteSkinLabel: "Скин",
     rouletteOddsGemsLabel: (gems) => `${gems} кристаллов`,
     rouletteQuickSpinLabel: "Быстрая прокрутка",
+    rouletteOddsTitle: "Шансы",
+    rouletteBalanceLabel: "Ваши монеты",
 
     earlyAccessTitle: "Ранний доступ",
     earlyAccessDefaultTitle: (name) => `Ранний доступ: ${name}`,
@@ -1027,6 +1036,7 @@ const T = {
     skinEquippedStatus: (name) => `${name}を装備`,
     skinUnequippedStatus: (name) => `${name}を解除`,
     skinPurchaseComplete: (name) => `${name}を購入しました`,
+    skinShopPreviewHint: "スキンにカーソルを合わせると見た目を確認できます",
 
     patchNotesTitle: "パッチノート",
     patchNotesLoadFailed: "パッチノートを読み込めませんでした。",
@@ -1116,6 +1126,8 @@ const T = {
     rouletteSkinLabel: "スキン",
     rouletteOddsGemsLabel: (gems) => `ジェム${gems}個`,
     rouletteQuickSpinLabel: "クイックスピン",
+    rouletteOddsTitle: "当選確率",
+    rouletteBalanceLabel: "所持コイン",
 
     earlyAccessTitle: "早期アクセス",
     earlyAccessDefaultTitle: (name) => `${name} 早期アクセス`,
@@ -1310,6 +1322,7 @@ const T = {
     skinEquippedStatus: (name) => `${name} लगाया गया`,
     skinUnequippedStatus: (name) => `${name} हटाया गया`,
     skinPurchaseComplete: (name) => `${name} खरीदा गया`,
+    skinShopPreviewHint: "किसी स्किन पर कर्सर ले जाकर उसका रूप देखें",
 
     patchNotesTitle: "पैच नोट्स",
     patchNotesLoadFailed: "पैच नोट्स लोड नहीं हो सके।",
@@ -1399,6 +1412,8 @@ const T = {
     rouletteSkinLabel: "स्किन",
     rouletteOddsGemsLabel: (gems) => `${gems} जेम्स`,
     rouletteQuickSpinLabel: "तेज़ स्पिन",
+    rouletteOddsTitle: "संभावना",
+    rouletteBalanceLabel: "आपके कॉइन",
 
     earlyAccessTitle: "अर्ली एक्सेस",
     earlyAccessDefaultTitle: (name) => `${name} अर्ली एक्सेस`,

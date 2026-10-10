@@ -23,6 +23,12 @@ export function gemShapeHtml(className) {
 export const COIN_ICON_SVG =
   '<svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#coinIconSym"/></svg>';
 
+// 룰렛의 "랜덤 스킨" 칸을 가리키는 선물 상자. 재화가 아니라 룰렛 전용 표식이라 보석처럼
+// .currencyIcon 크기(26px)에 묶지 않고, 쓰는 쪽이 클래스로 크기를 정한다.
+export function giftShapeHtml(className) {
+  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#giftIconSym"/></svg>`;
+}
+
 // 상점 가격 표시(`💎30` 자리)에 쓰던 문자열을 아이콘+숫자 HTML로 그대로 대체한다.
 export function gemPriceHtml(amount) {
   return `${GEM_ICON_SVG}${amount}`;

@@ -3,9 +3,9 @@ import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE } from "./config.j
 import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
-import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName } from "./language.js";
+import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
-import { gemPriceHtml, coinAmountHtml, gemShapeHtml } from "./currencyIcons.js";
+import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
 
@@ -58,6 +58,8 @@ const skinShopScreenEl = el("skinShopScreen");
 const skinShopStatusEl = el("skinShopStatus");
 const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
 const skinShopCloseButtonEl = el("skinShopCloseButton");
+const skinShopPreviewNameEl = el("skinShopPreviewName");
+const skinShopPreviewStateEl = el("skinShopPreviewState");
 const patchNotesButtonEl = el("patchNotesButton");
 const patchNotesScreenEl = el("patchNotesScreen");
 const patchNotesBodyEl = el("patchNotesBody");
@@ -590,10 +592,15 @@ export function onSkinBuyClick(callback) {
 export function showSkinShop() {
   skinShopStatusEl.textContent = "";
   skinShopScreenEl.hidden = false;
+  // 무기 상점과 같은 이유로 hidden을 푼 다음에 돌린다 — 캔버스 크기는 보이고 나서야 잰다.
+  skinPreview?.setWeapon(skinPreviewSkin);
+  renderSkinPreviewLabels();
+  skinPreview?.start();
 }
 
 export function hideSkinShop() {
   skinShopScreenEl.hidden = true;
+  skinPreview?.stop();
 }
 
 export function setSkinShopStatus(text) {
@@ -616,6 +623,50 @@ export function syncSkinShopUI(profile) {
       priceEl.textContent = equipped ? t("skinEquipped") : t("skinEquip");
     }
   }
+  renderSkinPreviewLabels();
+}
+
+// ── 스킨 상점 3D 미리보기 (사용자 요청 — "스킨 상점도 미리보기 나오고") ───────────────
+// 무기 상점 미리보기(위 attachWeaponPreview)와 똑같은 구조다. 스킨은 viewmodel.js의
+// WEAPON_MODEL_BUILDERS에 스킨 id로 등록돼 있어서, 미리보기 쪽은 "무기냐 스킨이냐"를
+// 구분할 필요 없이 id만 넘기면 된다 — weaponPreview.js를 하나 더 만들어 붙이기만 했다.
+
+let skinPreview = null;
+let skinPreviewSkin = skinBuyButtons[0]?.dataset.skin ?? null;
+
+export function attachSkinPreview(preview) {
+  skinPreview = preview;
+}
+
+// 미리보기 아래 이름/상태 줄은 목록 버튼을 그대로 비춘다(무기 상점과 같은 방식) — 가격·
+// "장착중"·"장착하기"를 정하는 곳이 syncSkinShopUI 한 곳으로 유지된다.
+function renderSkinPreviewLabels() {
+  const btn = skinBuyButtons.find((b) => b.dataset.skin === skinPreviewSkin);
+  if (!btn) return;
+  skinShopPreviewNameEl.textContent = translateSkinName(skinPreviewSkin);
+  skinShopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
+  skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
+  skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));
+}
+
+function setSkinPreviewSkin(skinId) {
+  if (!skinId || skinId === skinPreviewSkin) return;
+  skinPreviewSkin = skinId;
+  skinPreview?.setWeapon(skinId);
+  renderSkinPreviewLabels();
+}
+
+for (const btn of skinBuyButtons) {
+  const preview = () => setSkinPreviewSkin(btn.dataset.skin);
+  btn.addEventListener("mouseenter", preview);
+  btn.addEventListener("focus", preview);
+}
+
+// 보석으로 스킨을 산 직후 main.js가 부른다 — 무기 잠금 해제와 같은 3D 모션을 돌려준다
+// (장착/해제만 한 경우에는 부르지 않는다, 산 순간에만 쓰는 연출이라).
+export function playSkinUnlockMotion(skinId) {
+  setSkinPreviewSkin(skinId);
+  skinPreview?.playUnlockMotion();
 }
 
 // ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") ──────────────────────
@@ -681,9 +732,18 @@ function rouletteSegments() {
 // 언어가 바뀌면 다시 그려야 해서(스킨 칸 라벨이 번역 대상) duels:languagechange에서도
 // 부른다.
 function renderRouletteOdds() {
+  // 가장 큰 칸을 100%로 보고 막대 길이를 정한다 — 2%짜리 스킨 칸이 실제 비율대로면 거의
+  // 안 보이는데, 가장 큰 칸 기준으로 맞추면 "이만큼 드물다"가 한눈에 읽힌다.
+  const max = Math.max(...ROULETTE.map((e) => e.weight));
   rouletteOddsListEl.innerHTML = rouletteSegments().map(({ entry, color }) => {
-    const label = entry.skin ? t("rouletteSkinLabel") : t("rouletteOddsGemsLabel", entry.gems);
-    return `<li style="--rouletteDot: ${color}"><span>${label}</span>` +
+    // 보상은 휠 칸과 똑같은 모양으로 보여준다(보석 아이콘 + 숫자 / 선물 상자 + "스킨") —
+    // 글자로만 적어 두면 표와 휠을 눈으로 이어 보기 어렵다.
+    const reward = entry.skin
+      ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
+      : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
+    return `<li style="--rouletteDot: ${color}; --rouletteBar: ${(entry.weight / max * 100).toFixed(1)}%"` +
+      `${entry.skin ? ' class="rouletteOddsJackpot"' : ""}>` +
+      `<span class="rouletteOddsLabel">${reward}</span>` +
       `<span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
   }).join("");
 }
@@ -713,7 +773,7 @@ function renderRouletteWheel() {
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
     const narrow = seg.arc < ROULETTE_NARROW_DEG ? " rouletteLabelNarrow" : "";
     const inner = seg.entry.skin
-      ? `<span class="rouletteLabelIcon">🎁</span><b>${t("rouletteSkinLabel")}</b>`
+      ? `${giftShapeHtml("rouletteLabelGem")}<b>${t("rouletteSkinLabel")}</b>`
       : `${gemShapeHtml("rouletteLabelGem")}<b>${seg.entry.gems}</b>`;
     // 좁은 칸은 글자를 한 번 더 90도 돌려 반지름 방향으로 세운다 — 호 폭이 15px뿐인
     // 스킨 칸에 가로로 눕힌 글자는 아무리 줄여도 옆 칸을 침범한다.
@@ -1135,6 +1195,7 @@ window.addEventListener("duels:languagechange", () => {
   syncKeybindHints();
   renderSlotLabels();
   renderShopPreviewLabels();
+  renderSkinPreviewLabels();
   renderRouletteOdds();
   renderRouletteWheel();
   if (patchNotesLoadedLang && !patchNotesScreenEl.hidden) loadPatchNotes();
