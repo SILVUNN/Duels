@@ -47,12 +47,19 @@
 
   <div id="openingScreen">
     <div class="openingGlow"></div>
+    <!-- 플래시와 함께 한 번 퍼져 나가는 얇은 고리 — 번쩍임에 깊이를 준다. -->
+    <div class="openingRing"></div>
     <div class="openingContent">
       <h1 class="openingTitle">
         <span style="--i:0">D</span><span style="--i:1">U</span><span style="--i:2">E</span><span style="--i:3">L</span><span style="--i:4">S</span>
+        <!-- 글자 위를 한 번 쓸고 지나가는 광택(계속 흐르는 셔머와 별개) -->
+        <span class="openingSweep" aria-hidden="true"></span>
       </h1>
-      <div class="openingLine"></div>
+      <div class="openingLine"><span class="openingLineGem" aria-hidden="true"></span></div>
+      <p class="openingVersion" id="openingVersion"></p>
     </div>
+    <!-- 화면 네 귀퉁이를 눌러 가운데로 시선을 모으는 비네트 -->
+    <div class="openingVignette"></div>
     <div class="openingFlash"></div>
     <button type="button" id="openingSoundButton" data-i18n="openingSoundButton" hidden>🔊 소리 켜기</button>
   </div>

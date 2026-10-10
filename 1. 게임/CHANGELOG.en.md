@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.5] — 2026-10-10
+
+### Changed
+
+- **The opening screen was refined** (user request — "make the opening screen more elegant"):
+  - **The letters now enter differently** — instead of tumbling in with a spin, they **pull
+    into focus from a blur** and rise, the way a film title would. The old motion was lively
+    but playful.
+  - **A thin ring now expands with the flash** — the flash alone read as flat.
+  - **A vignette was added**, darkening the corners to pull the eye inward; the same letters
+    read much more sharply against it.
+  - **A sheen sweeps across the logo once** (separate from the continuous shimmer), reading as
+    "that's everything in place".
+  - The accent line was thinned to 1px with a **diamond at its centre**, and a **version
+    label** with wide letter-spacing sits below it.
+  - **On exit** the content scales up slightly (1.05×) as it fades, so it feels like a camera
+    pushing in rather than a plain fade.
+
 ## [0.76.4] — 2026-10-09
 
 ### Changed

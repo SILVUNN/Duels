@@ -13,6 +13,7 @@ const el = (id) => document.getElementById(id);
 
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
+const openingVersionEl = el("openingVersion");
 const hudEl = el("hud");
 const lobbyHintEl = el("lobbyHint");
 const hpPlayerEl = el("hpPlayer");
@@ -193,6 +194,9 @@ let bannerTimeout = null;
 // 있다 — 그 경우에만(또는 400ms 안에 결과를 알 수 없으면) 작은 사운드 버튼을 보여준다.
 // 버튼 클릭은 진짜 사용자 동작이라 그 안에서는 항상 재생된다.
 export function startOpeningScreen() {
+  // 타이틀 아래 작은 버전 표기 — 번역이 필요 없는 값이라 renderVersion을 기다리지 않고
+  // (그쪽은 로그인 흐름에서 불린다) 오프닝이 뜨는 지금 바로 채운다.
+  openingVersionEl.textContent = VERSION_LABEL;
   let resolved = false;
   tryAutoplayOpeningSting().then((played) => {
     resolved = true;
