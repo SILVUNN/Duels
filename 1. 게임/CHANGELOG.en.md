@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.76.6] — 2026-10-10
+
+### Changed
+
+- **The lobby and start menu were redressed** (user request — "make the lobby screen elegant
+  too", "a bit more elegant"):
+  - **The lobby hint** ("Press Enter to start a match" in the walkable waiting area) went from
+    a grey box to a **glass pill** that brightens faintly as it breathes — the lobby holds
+    nothing but this hint and the crosshair, so it carries the whole screen.
+  - **The seven control hints became a two-column card grid** (one column on narrow screens),
+    cutting down the wall of stacked text.
+  - **Map · bot difficulty · team size** went from three separate lines to **three chips in a
+    row**.
+  - **The online count** became a chip with a pulsing dot, and **the version** a small chip
+    beside it.
+  - **Quest groups** (daily/weapon) are now cards, with a rule fading out beside each heading.
+  - **Key indicators in the hints** were matched to the keycaps on the settings screen.
+
 ## [0.76.5] — 2026-10-10
 
 ### Changed

@@ -352,16 +352,46 @@ canvas { display: block; }
 }
 
 #menu .ver {
-  margin: 0 0 8px;
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 3px 11px;
+  border-radius: 999px;
   color: var(--text-muted);
-  font-size: 13px;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
 }
 
+/* 지금 접속자 수(사용자 요청 — "로비 화면도 세련되게") — 초록 글씨 한 줄이던 걸, 앞에서
+   맥박처럼 깜빡이는 점이 달린 칩으로 바꿨다. 숫자가 살아 있는 값이라는 게 모양으로 읽힌다. */
 .onlineCount {
+  display: inline-block;
   margin: 0 0 20px;
-  font-size: 14px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 13px;
   color: var(--green);
+  background: rgba(126, 224, 161, 0.1);
+  border: 1px solid rgba(126, 224, 161, 0.28);
+}
+
+.onlineCount::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: onlinePulse 2s ease-in-out infinite;
+}
+
+@keyframes onlinePulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 
 .onlineCount span {
@@ -369,32 +399,61 @@ canvas { display: block; }
   font-variant-numeric: tabular-nums;
 }
 
+/* 조작 안내 — 한 줄씩 길게 늘어선 목록이라 벽처럼 읽혔다. 두 칸 격자에 줄마다 옅은
+   카드를 깔아, 넓은 화면에서 위아래로 끝없이 흐르지 않게 했다. */
 #menu ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
   text-align: left;
   list-style: none;
   padding: 0;
-  margin: 0 0 16px;
-  font-size: 15px;
-  line-height: 2;
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.75;
   color: var(--text-dim);
 }
 
+#menu ul li {
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 900px) {
+  #menu ul { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 맵·봇 난이도·인원 — 각각 한 줄을 차지하던 걸 나란한 칩으로 묶는다. inline-flex라
+   HTML을 건드리지 않고도 한 줄에 늘어서고, 좁으면 알아서 줄바꿈된다. */
 #menu .setting {
-  margin: 6px 0 0;
-  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 3px 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 13px;
   color: var(--text-dim);
-  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
 }
 
+/* 안내문·설정 칩 안의 키 표시 — 설정 화면의 키 버튼(.keybindBtn)과 같은 키캡 모양으로
+   맞췄다. 두 화면에서 같은 키가 같은 모양으로 보여야 "이게 키"라는 게 바로 읽힌다. */
 #menu .key {
   display: inline-block;
-  min-width: 1.5em;
+  min-width: 1.6em;
   padding: 2px 7px;
-  margin-left: 5px;
-  border: 1px solid var(--border-hover);
-  border-radius: 5px;
-  font-size: 13px;
-  font-weight: 600;
+  margin-left: 4px;
+  background: linear-gradient(180deg, #424a53, #252b32);
+  border: 1px solid #4e565f;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--accent);
   text-align: center;
 }
@@ -760,15 +819,30 @@ canvas { display: block; }
 
 #questList, #weaponQuestList {
   margin: 0 0 18px;
+  padding: 14px 16px;
   text-align: left;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.055);
 }
 
 .questsLabel {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-dim);
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+  margin-bottom: 10px;
+}
+
+/* 제목 오른쪽으로 옅게 사라지는 선 — 묶음이 어디서 시작하는지 눈에 걸린다. */
+.questsLabel::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
 }
 
 .questRow {
@@ -1116,18 +1190,31 @@ canvas { display: block; }
 }
 
 /* 로비에서만 보이는 힌트 — 카운트다운 자리와 같은 위치를 쓰되 훨씬 차분하다. */
+/* 로비·대기 중 화면 아래쪽 안내 — 회색 상자였던 걸 유리 알약으로 바꾸고 숨쉬듯 아주
+   약하게 밝아지게 했다(사용자 요청 — "로비 화면도 세련되게"). 로비에는 이 안내와
+   크로스헤어밖에 없어서, 이것만으로도 화면 인상이 달라진다. */
 #lobbyHint {
   position: absolute;
   top: 80%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text-dim);
-  background: rgba(6, 8, 11, 0.6);
-  padding: 9px 18px;
-  border-radius: var(--radius-sm);
+  padding: 10px 22px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(6, 8, 11, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   letter-spacing: 0.02em;
+  animation: lobbyHintBreathe 2.8s ease-in-out infinite;
+}
+
+@keyframes lobbyHintBreathe {
+  0%, 100% { opacity: 0.8; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+  50% { opacity: 1; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 209, 102, 0.18); }
 }
 
 /* 설정 화면의 언어 토글에서 English를 골랐을 때만 src/language.js가 이 클래스를 붙인다
