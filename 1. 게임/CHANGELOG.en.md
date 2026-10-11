@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.7] — 2026-10-11
+
+### Changed
+
+- **The gold dotted ring inside the roulette wheel was removed** (user confirmed — "just take
+  out that yellow dotted line inside"). It was the ring that sat between the pocket band and
+  the wedge labels. Every other decoration — pockets, studs, hub collar, radial brushing,
+  travelling sheen and the stroke on the labels — stays.
+- **The sparkle effect now covers the whole roulette** (user confirmed — "put the sparkle
+  effect on the whole roulette"). Where 22 sparkles sat on two rings inside the wheel, 30 are
+  now spread across the entire thing, **out past the decorative light rings**. They live on
+  the wrapper rather than the wheel, so they **do not turn with it** and simply twinkle in
+  place — spinning sparkles read as streaming dots rather than sparkle.
+
 ## [0.82.6] — 2026-10-11
 
 ### Changed

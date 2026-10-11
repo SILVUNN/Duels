@@ -483,8 +483,6 @@
                    따라온다. 실제 칠은 --pockets/--studs CSS 변수로 들어온다. -->
               <span class="roulettePockets"></span>
               <span class="rouletteBrush"></span>
-              <span class="rouletteFiligree"></span>
-              <span class="rouletteSparkle"></span>
               <span class="rouletteShimmer"></span>
               <span class="rouletteTicks"></span>
               <span class="rouletteDish"></span>
@@ -496,6 +494,10 @@
             <div id="rouletteWinWedge" hidden></div>
             <div id="rouletteWinBurst" hidden><span></span><span></span></div>
             <div id="rouletteGlare"></div>
+            <!-- 반짝임 — 휠 안이 아니라 **룰렛 전체**를 덮는다(사용자 요청 — "반짝이는
+                 효과는 룰렛 전체에 넣어줘"). 휠 바깥 장식 조명 고리까지 포함하도록
+                 래퍼 쪽에 두고, 휠과 함께 돌지 않아 제자리에서 깜빡인다. -->
+            <div class="rouletteSparkle" aria-hidden="true"></div>
             <div id="rouletteBall"></div>
           </div>
           <p id="rouletteStatus"></p>
