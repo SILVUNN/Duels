@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.5] — 2026-10-11
+
+### Changed
+
+- **The inside of the roulette wheel is considerably more ornate** (user request — "make the
+  inside flashier"). The pocket ring added in the previous version used only white and black
+  shading, which left the middle of the wheel looking grey:
+  - **Pockets are now tinted with each wedge's own colour**, giving the plate a second ring of
+    colour. Alternating cells still differ in brightness so the milled look survives.
+  - **A gold filigree ring** of close-set studs runs between the pockets and the labels.
+  - **Twenty-two sparkles** scattered across the inner and outer bands, clear of the label
+    ring, twinkling on two offset rhythms.
+  - **A travelling sheen** sweeps slowly across the plate — and faster during a spin, since it
+    compounds with the wheel's own rotation.
+  - Wedge labels gained a dark stroke: brighter pockets can swallow white text, and the
+    upright labels on the narrow wedges (Skin, Random weapon) cross that band radially.
+
 ## [0.82.4] — 2026-10-11
 
 ### Changed

@@ -803,9 +803,11 @@ function renderRouletteWheel() {
   // 것처럼 보이게 하고, 경계마다 금색 징을 박는다. 경계 각도는 위 segs와 같은 값이라
   // 확률표를 고치면 포켓도 저절로 따라온다.
   if (roulettePocketsEl) {
+    // 포켓은 그 칸 **고유색을 밝힌 색**으로 칠한다 — 흰/검 명암만 쓰면 안쪽이 잿빛으로
+    // 가라앉는데, 칸 색을 그대로 한 겹 더 두르면 색 고리가 하나 더 생겨 훨씬 화려해진다
+    // (사용자 요청 — "안을 더 화려하게"). 한 칸 걸러 밝기를 달리해 깎인 느낌은 유지한다.
     const pockets = segs.map((seg, i) =>
-      `${i % 2 ? "rgba(255, 255, 255, 0.13)" : "rgba(8, 10, 14, 0.3)"}` +
-      ` ${seg.from.toFixed(2)}deg ${seg.to.toFixed(2)}deg`);
+      `${lightenHex(seg.color, i % 2 ? 0.5 : 0.16)} ${seg.from.toFixed(2)}deg ${seg.to.toFixed(2)}deg`);
     roulettePocketsEl.style.setProperty("--pockets", `conic-gradient(from 0deg, ${pockets.join(", ")})`);
 
     // 징 — 칸 **가운데**에 하나씩. 경계에 두면 같은 각도에 이미 칸막이 선(프렛)이 있어

@@ -1970,6 +1970,92 @@ select:focus-visible {
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
 
+/* 금색 당초 고리 — 포켓 띠와 라벨 사이(98~106px)를 두르는 가는 금테에 점을 촘촘히
+   박았다(사용자 요청 — "안을 더 화려하게"). 바깥 눈금 띠와 짝을 이뤄 판이 여러 겹으로
+   보인다. */
+.rouletteFiligree {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(from 0deg,
+      rgba(255, 233, 168, 0.95) 0deg 1.1deg, transparent 1.1deg 4deg),
+    radial-gradient(circle 170px at 50% 50%, transparent 0 99px, rgba(255, 209, 102, 0.55) 100px, transparent 102px);
+  mask: radial-gradient(circle 170px at 50% 50%, transparent 0 98px, #000 99px, #000 106px, transparent 108px);
+  -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 98px, #000 99px, #000 106px, transparent 108px);
+  filter: drop-shadow(0 0 4px rgba(255, 209, 102, 0.55));
+}
+
+/* 반짝임 — 판 위에 흩뿌린 작은 빛점. 위치는 안쪽 고리(62~98px)와 바깥 고리(134~156px)에
+   나눠 뿌려 라벨 띠(104~128px)를 피한다. 두 겹이 서로 다른 박자로 깜빡여 "계속 반짝이는"
+   느낌을 준다. */
+.rouletteSparkle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 2.0px at 71.6% 48.1%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 68.9% 53.7%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 2.0px at 86.3% 69.0%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 62.6% 65.0%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 1.2px at 58.5% 66.7%, rgba(255, 255, 255, 0.95) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle 2.0px at 55.3% 73.4%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 2.0px at 46.1% 74.7%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 29.6% 88.8%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 1.2px at 23.9% 83.4%, rgba(255, 255, 255, 0.95) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle 1.6px at 15.4% 72.0%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 1.6px at 25.7% 59.2%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 2.0px at 8.4% 50.7%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 8.4% 39.2%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 1.2px at 11.8% 29.9%, rgba(255, 255, 255, 0.95) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle 2.0px at 29.7% 30.4%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 30.4% 11.6%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 2.0px at 42.9% 9.0%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.2px at 52.7% 10.3%, rgba(255, 255, 255, 0.95) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle 1.6px at 65.3% 7.3%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 2.0px at 65.8% 34.0%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px),
+    radial-gradient(circle 1.6px at 86.2% 28.5%, rgba(255, 255, 255, 0.95) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle 2.0px at 76.6% 40.1%, rgba(255, 255, 255, 0.95) 0 2.0px, transparent 2.6px);
+  animation: rouletteTwinkle 2.4s ease-in-out infinite;
+}
+
+.rouletteSparkle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  transform: rotate(23deg) scale(0.86);
+  animation: rouletteTwinkle 3.1s ease-in-out infinite reverse;
+}
+
+@keyframes rouletteTwinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+/* 도는 광택 — 판 위를 천천히 지나가는 넓은 빛줄기. 휠 안에 있으므로 스핀 중에는 휠
+   회전과 겹쳐 더 빠르게 흐른다. */
+.rouletteShimmer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 58deg,
+    rgba(255, 255, 255, 0.07) 76deg,
+    rgba(255, 255, 255, 0.17) 90deg,
+    rgba(255, 255, 255, 0.07) 104deg,
+    transparent 122deg 360deg
+  );
+  mask: radial-gradient(circle 170px at 50% 50%, transparent 0 44px, #000 52px, #000 158px, transparent 168px);
+  -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 44px, #000 52px, #000 158px, transparent 168px);
+  animation: rouletteRingSpin 7s linear infinite;
+}
+
 /* 안쪽 눈금 띠 — 가느다란 눈금이 촘촘히 둘러 금속 다이얼처럼 보이게 한다. 휠과 함께 돌기
    때문에 스핀 중에 "빠르게 지나가는 눈금"이 속도감을 준다. */
 .rouletteTicks {
@@ -2382,8 +2468,14 @@ select:focus-visible {
   font-weight: 800;
   font-size: 24px;
   line-height: 1;
+  /* 포켓 띠를 칸 고유색으로 밝히면서(사용자 요청 — "안을 더 화려하게") 밝은 색 칸 위에
+     흰 글자가 묻힐 수 있어, 그림자만으로는 모자라 어두운 테를 한 겹 두른다. 세워 놓은
+     좁은 칸 라벨(스킨·랜덤 무기)은 그 밝은 띠 위를 반지름 방향으로 가로지르기 때문에
+     특히 필요하다. */
   color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 10px rgba(0, 0, 0, 0.4);
+  -webkit-text-stroke: 0.6px rgba(10, 12, 16, 0.75);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.5);
 }
 
 /* 칸 라벨의 아이콘 — 보석 칸은 보석, 랜덤 스킨 칸은 선물 상자가 같은 크기로 들어온다
