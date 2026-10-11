@@ -51,36 +51,11 @@
            hidden을 토글한다. -->
       <p id="viewerNotice" class="viewerNotice" hidden>일반 계정으로 로그인했습니다 — 접속자 현황만 볼 수 있습니다.</p>
 
-      <!-- 서버 일시정지 — "모든 접속자의 일괄 접속 일시 차단"(사용자 요청). 켜면 새 요청은
-           전부 503을 받고, 이미 접속 중인 유저는 웹소켓으로 즉시 알림을 받아 점검 화면으로
-           넘어간다(src/multiplayer.js의 onServerPaused, src/main.js의 pollServerStatus).
-           adminOnly — 관리자가 아니면 admin.js가 통째로 숨긴다. -->
-      <section class="card adminOnly" id="pauseCard">
-        <div class="cardHead">
-          <span class="cardIcon">⏻</span>
-          <div>
-            <h2>서버 상태</h2>
-            <p class="cardSub">모든 접속자의 접속을 한꺼번에 막거나 풉니다</p>
-          </div>
-        </div>
-        <div id="pauseStatusRow">
-          <span id="pauseBadge" class="badge"><span class="dot"></span>확인 중…</span>
-          <span id="pauseSince"></span>
-        </div>
-        <label class="field">
-          <span>점검 사유(플레이어에게 보여줄 메시지)</span>
-          <textarea id="pauseMessageInput" rows="2" placeholder="예: 서버 점검 중입니다. 15분 후 다시 접속해 주세요."></textarea>
-        </label>
-        <div class="buttonRow">
-          <button type="button" id="pauseStartButton" class="danger">일시정지 시작</button>
-          <button type="button" id="pauseStopButton" class="secondary">해제</button>
-        </div>
-        <p id="pauseActionStatus" class="status"></p>
-      </section>
+      <h2 class="groupHead"><span class="groupName">현황</span><span class="groupSub">지금 서버에서 무슨 일이 일어나고 있나</span></h2>
 
       <!-- 접속자 현황판 — 3초마다 갱신한다(완전한 실시간 푸시 대신 폴링, 이 프로젝트가
            WebSocket을 실시간 대전에만 쓰는 것과 같은 이유). -->
-      <section class="card" id="statsCard">
+      <section data-tone="cyan" class="card" id="statsCard">
         <div class="cardHead">
           <span class="cardIcon">👥</span>
           <div>
@@ -107,9 +82,67 @@
         <div id="hourlyStats"></div>
       </section>
 
+      <!-- 총(무기) 통계 — 사용자 요청("관리자 페이지에 총 탭이라고 아래에서 선택할수
+           있게 만든뒤에 총 별로 DPS랑 제일 많이 쓰인총은 쓰인 라운드 수가 표기되고,
+           24시간동안, 3일동안, 7일동안, 1달동안"). 구간 탭을 누르면 그 기간의 합계를
+           다시 불러온다. 값은 라운드가 끝날 때마다 클라이언트가 보고한 것을 서버가
+           시간 단위로 누적해 둔 것이다(3. 서버/admin.py의 weapon_totals). -->
+      <section data-tone="amber" class="card adminOnly" id="weaponStatsCard">
+        <div class="cardHead">
+          <span class="cardIcon">🔫</span>
+          <div>
+            <h2>총</h2>
+            <p class="cardSub">무기별 1초당 최대 피해와 쓰인 횟수 — 많이 쓰인 순</p>
+          </div>
+        </div>
+        <div id="weaponRangeTabs" class="rangeTabs">
+          <button type="button" class="rangeTab active" data-hours="24">24시간</button>
+          <button type="button" class="rangeTab" data-hours="72">3일</button>
+          <button type="button" class="rangeTab" data-hours="168">7일</button>
+          <button type="button" class="rangeTab" data-hours="720">1달</button>
+        </div>
+        <table id="weaponStatsTable">
+          <thead>
+            <tr><th>무기</th><th class="num">1초당 최대 피해</th><th class="num">쓰인 횟수</th></tr>
+          </thead>
+          <tbody id="weaponStatsBody"></tbody>
+        </table>
+        <p id="weaponStatsEmpty" class="empty" hidden>이 기간에 기록된 무기 사용이 없습니다.</p>
+        <p class="hint"><b>1초당 최대 피해</b>는 무기 설정값에서 계산한 이론상 최대치입니다 — 가장 잘 맞혔을 때(헤드샷·백스탭·폭발 중 최대)를 쉬지 않고 넣었다고 봤고 재장전은 빼고 셉니다. 구간과 무관하게 늘 같습니다.<br><b>쓰인 횟수</b>는 그 기간에 그 무기가 쓰인 라운드 수입니다.</p>
+      </section>
+
+      <h2 class="groupHead adminOnly"><span class="groupName">운영</span><span class="groupSub">모든 플레이어에게 바로 영향을 주는 조작</span></h2>
+
+      <!-- 서버 일시정지 — "모든 접속자의 일괄 접속 일시 차단"(사용자 요청). 켜면 새 요청은
+           전부 503을 받고, 이미 접속 중인 유저는 웹소켓으로 즉시 알림을 받아 점검 화면으로
+           넘어간다(src/multiplayer.js의 onServerPaused, src/main.js의 pollServerStatus).
+           adminOnly — 관리자가 아니면 admin.js가 통째로 숨긴다. -->
+      <section data-tone="red" class="card adminOnly" id="pauseCard">
+        <div class="cardHead">
+          <span class="cardIcon">⏻</span>
+          <div>
+            <h2>서버 상태</h2>
+            <p class="cardSub">모든 접속자의 접속을 한꺼번에 막거나 풉니다</p>
+          </div>
+        </div>
+        <div id="pauseStatusRow">
+          <span id="pauseBadge" class="badge"><span class="dot"></span>확인 중…</span>
+          <span id="pauseSince"></span>
+        </div>
+        <label class="field">
+          <span>점검 사유(플레이어에게 보여줄 메시지)</span>
+          <textarea id="pauseMessageInput" rows="2" placeholder="예: 서버 점검 중입니다. 15분 후 다시 접속해 주세요."></textarea>
+        </label>
+        <div class="buttonRow">
+          <button type="button" id="pauseStartButton" class="danger">일시정지 시작</button>
+          <button type="button" id="pauseStopButton" class="secondary">해제</button>
+        </div>
+        <p id="pauseActionStatus" class="status"></p>
+      </section>
+
       <!-- 전체 공지 — 등록하면 모든 클라이언트가 30초 폴링 안에 모달로 한 번 보게 된다
            (src/main.js의 pollAnnouncement). -->
-      <section class="card adminOnly" id="announcementCard">
+      <section data-tone="amber" class="card adminOnly" id="announcementCard">
         <div class="cardHead">
           <span class="cardIcon">📢</span>
           <div>
@@ -133,8 +166,10 @@
         <ul id="announcementHistory"></ul>
       </section>
 
+      <h2 class="groupHead adminOnly"><span class="groupName">계정</span><span class="groupSub">특정 계정에 대한 조치</span></h2>
+
       <!-- 특정 유저 강제 로그아웃 — 문제 유저 대응용(계획 수립 때 추가 제안한 기능). -->
-      <section class="card adminOnly" id="kickCard">
+      <section data-tone="red" class="card adminOnly" id="kickCard">
         <div class="cardHead">
           <span class="cardIcon">🚪</span>
           <div>
@@ -153,7 +188,7 @@
 
       <!-- 기간제 차단(사용자 요청 — "플레이어를 원하는 기간동안 차단할수 있는 기능") —
            강제 로그아웃과 달리 끊은 뒤 지정한 기간 동안 로그인 자체를 막는다. -->
-      <section class="card adminOnly" id="banCard">
+      <section data-tone="red" class="card adminOnly" id="banCard">
         <div class="cardHead">
           <span class="cardIcon">⛔</span>
           <div>
@@ -187,7 +222,7 @@
            하게 할 수 있게") — 아무 계정이나 지정해서 랭크 포인트를 직접 바꾼다. 원래는
            관리자(wkjwjn) 자신만 대상이었다(새 랭크 배지를 매치 없이 미리 보기용) —
            지금도 아이디 칸에 wkjwjn을 넣으면 그대로 쓸 수 있다. -->
-      <section class="card adminOnly" id="rankAdjustCard">
+      <section data-tone="amber" class="card adminOnly" id="rankAdjustCard">
         <div class="cardHead">
           <span class="cardIcon">🏆</span>
           <div>
@@ -213,7 +248,7 @@
            종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을
            받지 않고, 테스트용이다") — 실제 시즌 진행(SEASON_NUMBER·season_state.json)과
            전혀 무관하게, 관리자 자신의 포인트에만 그 자리에서 강등 공식을 적용해 본다. -->
-      <section class="card adminOnly" id="endSeasonCard">
+      <section data-tone="amber" class="card adminOnly" id="endSeasonCard">
         <div class="cardHead">
           <span class="cardIcon">🔄</span>
           <div>
@@ -227,12 +262,14 @@
         <p id="endSeasonStatus" class="status"></p>
       </section>
 
+      <h2 class="groupHead adminOnly"><span class="groupName">지급</span><span class="groupSub">계정에 재화·레벨을 더해 줍니다</span></h2>
+
       <!-- 특정 계정에 보석/코인/레벨 지급(사용자 요청 — "원하는 계정에 보석 줄 수
            있고", "코인이랑 레벨도 관리자 페이지에서 줄 수 있게") — 설정이 아니라
            지급(누적)이다, 현재 보유량/레벨에 더해진다. 보석은 반대로 "제거"도 가능하다
            (사용자 요청 — "보석 제거도 가능하게") — 같은 아이디/수량 입력을 그대로
            쓰고, 0 아래로는 안 내려간다. -->
-      <section class="card adminOnly" id="giveGemsCard">
+      <section data-tone="green" class="card adminOnly" id="giveGemsCard">
         <div class="cardHead">
           <span class="cardIcon">💎</span>
           <div>
@@ -249,7 +286,7 @@
         <p id="giveGemsStatus" class="status"></p>
       </section>
 
-      <section class="card adminOnly" id="giveCoinsCard">
+      <section data-tone="green" class="card adminOnly" id="giveCoinsCard">
         <div class="cardHead">
           <span class="cardIcon">🪙</span>
           <div>
@@ -265,7 +302,7 @@
         <p id="giveCoinsStatus" class="status"></p>
       </section>
 
-      <section class="card adminOnly" id="giveLevelsCard">
+      <section data-tone="green" class="card adminOnly" id="giveLevelsCard">
         <div class="cardHead">
           <span class="cardIcon">⭐</span>
           <div>
@@ -281,11 +318,13 @@
         <p id="giveLevelsStatus" class="status"></p>
       </section>
 
+      <h2 class="groupHead adminOnly"><span class="groupName">배포</span><span class="groupSub">새 버전을 언제 어떻게 보여줄지</span></h2>
+
       <!-- 새 버전 공개 예약(사용자 요청 — "관리자 페이지에서 원하는 시간대에 버전업
            할 수 있게", "원래있던 15분 뒤랑 1시간 뒤 업데이트 빼고") — 예전엔 release.sh가
            PATCH 15분/MINOR 1시간으로 자동 지연시켰는데, 이제 관리자가 직접 시각을 고른다.
            아무것도 예약 안 하면 커밋 즉시 모두에게 바로 보인다(기본값). -->
-      <section class="card adminOnly" id="releaseScheduleCard">
+      <section data-tone="cyan" class="card adminOnly" id="releaseScheduleCard">
         <div class="cardHead">
           <span class="cardIcon">🚀</span>
           <div>
@@ -314,7 +353,7 @@
            그대로 남는다") — 위 "버전 공개 예약"과 반대 방향: 그건 전원에게 보일
            버전을 나중으로 미루는 것이고, 이건 관리자 혼자만 지금 바로 과거 버전을
            보는 것이다. 목록 맨 위 "현재"로 돌아가면 시간여행이 풀린다. -->
-      <section class="card adminOnly" id="timeTravelCard">
+      <section data-tone="cyan" class="card adminOnly" id="timeTravelCard">
         <div class="cardHead">
           <span class="cardIcon">🕰️</span>
           <div>
@@ -326,36 +365,7 @@
         <div id="timeTravelVersionList" class="releaseVersionList"></div>
         <p id="timeTravelStatus" class="status"></p>
       </section>
-
-      <!-- 총(무기) 통계 — 사용자 요청("관리자 페이지에 총 탭이라고 아래에서 선택할수
-           있게 만든뒤에 총 별로 DPS랑 제일 많이 쓰인총은 쓰인 라운드 수가 표기되고,
-           24시간동안, 3일동안, 7일동안, 1달동안"). 구간 탭을 누르면 그 기간의 합계를
-           다시 불러온다. 값은 라운드가 끝날 때마다 클라이언트가 보고한 것을 서버가
-           시간 단위로 누적해 둔 것이다(3. 서버/admin.py의 weapon_totals). -->
-      <section class="card adminOnly" id="weaponStatsCard">
-        <div class="cardHead">
-          <span class="cardIcon">🔫</span>
-          <div>
-            <h2>총</h2>
-            <p class="cardSub">무기별 1초당 최대 피해와 쓰인 횟수 — 많이 쓰인 순</p>
-          </div>
-        </div>
-        <div id="weaponRangeTabs" class="rangeTabs">
-          <button type="button" class="rangeTab active" data-hours="24">24시간</button>
-          <button type="button" class="rangeTab" data-hours="72">3일</button>
-          <button type="button" class="rangeTab" data-hours="168">7일</button>
-          <button type="button" class="rangeTab" data-hours="720">1달</button>
-        </div>
-        <table id="weaponStatsTable">
-          <thead>
-            <tr><th>무기</th><th class="num">1초당 최대 피해</th><th class="num">쓰인 횟수</th></tr>
-          </thead>
-          <tbody id="weaponStatsBody"></tbody>
-        </table>
-        <p id="weaponStatsEmpty" class="empty" hidden>이 기간에 기록된 무기 사용이 없습니다.</p>
-        <p class="hint"><b>1초당 최대 피해</b>는 무기 설정값에서 계산한 이론상 최대치입니다 — 가장 잘 맞혔을 때(헤드샷·백스탭·폭발 중 최대)를 쉬지 않고 넣었다고 봤고 재장전은 빼고 셉니다. 구간과 무관하게 늘 같습니다.<br><b>쓰인 횟수</b>는 그 기간에 그 무기가 쓰인 라운드 수입니다.</p>
-      </section>
-    </main>
+</main>
   </div>
 
   <!-- type="module" — 게임 클라이언트가 서빙하는 /src/ranks.js의 랭크 표를 그대로

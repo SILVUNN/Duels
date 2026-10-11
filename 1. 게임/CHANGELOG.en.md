@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.3] — 2026-10-11
+
+### Changed
+
+- **The admin page was refined throughout** (user request — "make the whole admin page more
+  refined"). Thirteen cards sat in one undifferentiated grid, which read as a pile of
+  controls rather than a page.
+  - **Cards are now grouped into five sections** — Status, Operations, Accounts, Grants and
+    Releases — each with a heading and a one-line description that spans the full grid row so
+    the card flow is never broken. Non-admin viewers see only the Status group.
+  - **Each card carries a tone.** All thirteen icons were the same amber, which flattened the
+    page; the icon tile and a hairline along the card's top edge now follow a colour chosen by
+    purpose: **red** for hard-to-undo actions (pause, kick, ban), **green** for grants, and
+    **cyan** for status and releases.
+  - **The Guns table gained comparison bars** behind the max-damage figures, scaled against
+    the strongest weapon, so the ranking registers before you read a single number. Weapons
+    with no recorded use are dimmed.
+  - Also: cards no longer stretch to match the tallest card in their row, they lift slightly
+    on hover, table headers are held back so values read first, and the stat tiles' numbers
+    are larger and tighter.
+
 ## [0.83.2] — 2026-10-11
 
 ### Fixed

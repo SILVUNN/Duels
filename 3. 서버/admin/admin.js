@@ -1029,12 +1029,17 @@ function renderWeaponStats(weapons) {
 
   empty.hidden = rows.length > 0;
   const topUses = rows[0]?.uses ?? 0;
+  // 막대는 가장 센 무기를 100%로 본다 — 숫자만 늘어놓으면 크기 비교가 머릿속에서
+  // 일어나야 하는데, 막대를 깔면 표를 보는 순간 순위가 눈에 들어온다.
+  const maxDps = Math.max(...rows.map((r) => r.maxDps), 1);
   body.innerHTML = rows.map((r) => {
     // 제일 많이 쓰인 총에만 표를 붙인다 — 아무도 안 쓴 기간이면(전부 0) 붙이지 않는다.
     const top = topUses > 0 && r.uses === topUses;
-    return `<tr${top ? ' class="topWeapon"' : ""}>` +
+    const cls = [top ? "topWeapon" : "", r.uses === 0 ? "unused" : ""].filter(Boolean).join(" ");
+    return `<tr${cls ? ` class="${cls}"` : ""}>` +
       `<td>${top ? '<span class="topMark">최다</span> ' : ""}${escapeHtml(r.def.name ?? r.def.id)}</td>` +
-      `<td class="num">${r.maxDps.toFixed(1)}</td>` +
+      `<td class="num dpsCell" style="--bar: ${(r.maxDps / maxDps * 100).toFixed(1)}%">` +
+        `<span>${r.maxDps.toFixed(1)}</span></td>` +
       `<td class="num">${r.uses.toLocaleString()}</td></tr>`;
   }).join("");
 }
