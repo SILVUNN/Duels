@@ -974,23 +974,55 @@ async function travelTo(commit) {
 let pollTimer = null;
 
 // ── 총(무기) 통계 ─────────────────────────────────────────────────────
-// 구간 탭(24시간/3일/7일/1달)을 누르면 그 기간 합계를 다시 불러온다(사용자 요청).
+// 보여주는 값은 두 가지다(사용자 확정 — "무기별 1초당 넣을수 있는 최대 데미지랑,
+// 쓰인 총의 횟수"):
+//
+//   1초당 최대 피해 — 설정값(/src/config.js의 WEAPONS)에서 **그 자리에서 계산**한다.
+//     실제 플레이와 무관한 이론치라 서버를 거치지 않고, 그래서 무기 수치를 고치면
+//     관리자 페이지가 즉시 따라온다. 구간(24시간/3일/…)과도 무관하다.
+//   쓰인 횟수 — 서버에 쌓인 실제 기록이고, 구간 탭에 따라 달라진다.
 let weaponStatsHours = 24;
+
+// "1초당 넣을 수 있는 최대 데미지" — **가장 잘 맞혔을 때**를 기준으로 한 이론상 최대치다.
+// 한 번에 넣을 수 있는 가장 큰 피해(헤드샷·백스탭·폭발 중 최대) × 한 주기에 나가는 발수
+// ÷ 한 주기 길이. 재장전은 "최대"의 뜻에 맞춰 빼고 본다.
+//
+// 주기가 fireDelay가 아니라 cooldown인 무기(C4)가 있어서 cooldown을 먼저 본다.
+// 피해가 아예 없는 무기(메디킷·워혼)는 null — 표에 "—"로 나온다.
+function maxDpsOf(def) {
+  if (!def) return null;
+  const perHit = Math.max(
+    def.headDamage ?? 0, def.bodyDamage ?? 0,
+    def.backstabDamage ?? 0, def.damage ?? 0, def.explosionDamage ?? 0,
+  );
+  const period = def.cooldown ?? def.fireDelay;
+  if (!perHit || !period) return null;
+  // 점사(burstCount)는 한 주기에 여러 발이 나간다 — 점사소총이 그 하나다.
+  return (perHit * (def.burstCount ?? 1)) / period;
+}
 
 function renderWeaponStats(weapons) {
   const body = document.getElementById("weaponStatsBody");
   const empty = document.getElementById("weaponStatsEmpty");
   if (!body) return;
-  empty.hidden = weapons.length > 0;
-  // 서버가 이미 "쓰인 라운드 수" 많은 순으로 보내므로 첫 줄이 제일 많이 쓰인 총이다 —
-  // 그 줄만 표시를 달리해 한눈에 보이게 한다(사용자 요청 — "제일 많이 쓰인총은").
-  body.innerHTML = weapons.map((w, i) => {
-    const name = WEAPONS[w.weaponId]?.name ?? w.weaponId;
-    return `<tr${i === 0 ? ' class="topWeapon"' : ""}>` +
-      `<td>${i === 0 ? "<span class=\"topMark\">최다</span> " : ""}${escapeHtml(name)}</td>` +
-      `<td class="num">${w.dps.toLocaleString()}</td>` +
-      `<td class="num">${w.rounds.toLocaleString()}</td>` +
-      `<td class="num">${Math.round(w.damage).toLocaleString()}</td></tr>`;
+
+  // 기록이 있든 없든 **모든 무기**를 보여준다 — 1초당 최대 피해는 쓰인 적 없는 무기에도
+  // 있는 값이고, 비교하려면 다 보여야 한다. 쓰인 횟수는 기록에서 채운다.
+  const used = new Map(weapons.map((w) => [w.weaponId, w.rounds]));
+  const rows = Object.values(WEAPONS)
+    .map((def) => ({ def, maxDps: maxDpsOf(def), uses: used.get(def.id) ?? 0 }))
+    .filter((r) => r.maxDps !== null) // 메디킷·워혼처럼 피해가 없는 건 뺀다
+    .sort((a, b) => b.uses - a.uses || b.maxDps - a.maxDps);
+
+  empty.hidden = rows.length > 0;
+  const topUses = rows[0]?.uses ?? 0;
+  body.innerHTML = rows.map((r) => {
+    // 제일 많이 쓰인 총에만 표를 붙인다 — 아무도 안 쓴 기간이면(전부 0) 붙이지 않는다.
+    const top = topUses > 0 && r.uses === topUses;
+    return `<tr${top ? ' class="topWeapon"' : ""}>` +
+      `<td>${top ? '<span class="topMark">최다</span> ' : ""}${escapeHtml(r.def.name ?? r.def.id)}</td>` +
+      `<td class="num">${r.maxDps.toFixed(1)}</td>` +
+      `<td class="num">${r.uses.toLocaleString()}</td></tr>`;
   }).join("");
 }
 

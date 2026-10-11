@@ -10,6 +10,26 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.1] — 2026-10-11
+
+### Changed
+
+- **The admin "Guns" card now shows maximum damage per second instead of measured DPS** (user
+  confirmed — "the maximum damage per second each weapon can deal, and how many times the gun
+  was used"). The previous version measured DPS from real play (damage ÷ time held); what was
+  wanted is the **theoretical maximum from the weapon's own settings**.
+  - **Max damage per second** is computed by the admin page straight from `src/config.js`:
+    `largest single hit (headshot, backstab or explosion) × shots per cycle ÷ cycle length`,
+    with reloads excluded, as "maximum" implies. It never goes through the server, so editing
+    a weapon's numbers updates it immediately, and it does not change with the selected
+    window. Knife reads 250 (backstab), assault rifle 200, RPG 190.5.
+  - **Times used** — the number of rounds the weapon was used in during the window — still
+    comes from the server's records.
+  - **Every weapon is listed**, including ones with no record yet: maximum damage exists for
+    all of them and comparison needs the full set. Only the medkit and war horn, which deal no
+    damage, are left out.
+  - No "most used" badge is shown for a window in which nothing was used.
+
 ## [0.83.0] — 2026-10-11
 
 ### Added
