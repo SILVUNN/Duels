@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.6] — 2026-10-11
+
+### Changed
+
+- **The roulette pocket ring was repainted from light tints to dark recesses** (user report —
+  "hmm, this is a bit much", "redo it"). Tinting each pocket with a lightened version of its
+  wedge colour did not read as rich; it read as **washed out**. The pockets now use a darkened
+  version of the wedge colour, with a heavier shadow on the inner wall and a brighter lip on
+  the outer edge, so the wedge colours stay vivid while the band reads as a genuinely **milled
+  channel**. The gold filigree ring, studs, sparkles and travelling sheen are unchanged.
+
 ## [0.82.5] — 2026-10-11
 
 ### Changed

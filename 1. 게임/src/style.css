@@ -1913,8 +1913,10 @@ select:focus-visible {
   /* 안쪽에 어두운 선, 바깥쪽에 밝은 선을 둘러 띠가 평평한 색이 아니라 **파인 홈**으로
      읽히게 한다. 마스크가 box-shadow까지 잘라내므로 그림자 대신 배경 레이어로 긋는다. */
   background:
-    radial-gradient(circle 170px at 50% 50%, transparent 0 56px, rgba(0, 0, 0, 0.5) 57px, transparent 59px),
-    radial-gradient(circle 170px at 50% 50%, transparent 0 92px, rgba(255, 255, 255, 0.16) 94px, transparent 96px),
+    /* 안쪽 벽 그림자 — 홈이 깊어 보이게 한 겹 더 두껍게. */
+    radial-gradient(circle 170px at 50% 50%, transparent 0 55px, rgba(0, 0, 0, 0.62) 58px, transparent 63px),
+    /* 바깥 턱 하이라이트 — 홈에서 올라오는 모서리에 빛이 걸린다. */
+    radial-gradient(circle 170px at 50% 50%, transparent 0 91px, rgba(255, 255, 255, 0.22) 94px, transparent 97px),
     var(--pockets, none);
   mask: radial-gradient(circle 170px at 50% 50%, transparent 0 56px, #000 58px, #000 96px, transparent 98px);
   -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 56px, #000 58px, #000 96px, transparent 98px);
