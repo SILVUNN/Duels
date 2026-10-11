@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.2] — 2026-10-11
+
+### Fixed
+
+- **Maximum damage per second was wrong for two weapons in the admin "Guns" card** (user
+  question — "is that really the damage that gun can deal in one second?"). The formula had
+  been derived from the config values alone, without checking the actual firing code
+  (`fire()` in `src/weapons.js`).
+  - **Burst rifle 125 → 78.1** — inside a burst the shots come at `burstFireDelay` (0.18s),
+    and the full `fireDelay` (0.6s) is only waited **after the last shot**. One cycle is
+    therefore `(3-1) × 0.18 + 0.6 = 0.96s`, not 0.6s. Treating the cycle as 0.6s overstated it
+    by 60%.
+  - **Spray 19.2 → 76.9** — it has `pelletsPerShot: 4`, firing four projectiles per trigger
+    pull, and was being counted as one. The figure was a quarter of the real value.
+  - Also confirmed that no weapon runs its magazine dry within one second (the only exception,
+    the medkit, deals no damage and is excluded anyway), which is what makes "excluding
+    reloads" a sound assumption.
+
 ## [0.83.1] — 2026-10-11
 
 ### Changed

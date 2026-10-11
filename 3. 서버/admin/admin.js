@@ -984,21 +984,34 @@ let pollTimer = null;
 let weaponStatsHours = 24;
 
 // "1초당 넣을 수 있는 최대 데미지" — **가장 잘 맞혔을 때**를 기준으로 한 이론상 최대치다.
-// 한 번에 넣을 수 있는 가장 큰 피해(헤드샷·백스탭·폭발 중 최대) × 한 주기에 나가는 발수
-// ÷ 한 주기 길이. 재장전은 "최대"의 뜻에 맞춰 빼고 본다.
+// 한 주기에 들어가는 피해 ÷ 한 주기 길이이고, 재장전은 "최대"의 뜻에 맞춰 빼고 본다
+// (1초 안에는 어차피 어느 무기도 탄창이 바닥나지 않는다 — 메디킷만 예외인데 피해가 없어
+// 목록에서 빠진다).
 //
-// 주기가 fireDelay가 아니라 cooldown인 무기(C4)가 있어서 cooldown을 먼저 본다.
-// 피해가 아예 없는 무기(메디킷·워혼)는 null — 표에 "—"로 나온다.
+// 주기 계산이 무기마다 다르다. 실제 발사 코드(1. 게임/src/weapons.js의 fire())를 보고 맞췄다:
+//
+//   일반      fireDelay마다 1발
+//   점사      점사 안에서는 burstFireDelay로 빨리 나가고, 마지막 발을 쏜 뒤에만 fireDelay를
+//             기다린다. 그래서 한 주기 = (발수-1) × burstFireDelay + fireDelay다
+//             — fireDelay만 주기로 보면 점사소총이 실제보다 60% 높게 나온다.
+//   산탄      pelletsPerShot발이 **한 번에** 나간다(스프레이 4발) — 한 번 쏠 때 피해가
+//             그만큼 곱절이 된다. 이걸 빼먹으면 스프레이가 실제의 1/4로 나온다.
+//   쿨다운형  C4처럼 fireDelay가 아니라 cooldown이 주기다.
+//
+// 피해가 아예 없는 무기(메디킷·워혼)는 null — 목록에서 빠진다.
 function maxDpsOf(def) {
   if (!def) return null;
   const perHit = Math.max(
     def.headDamage ?? 0, def.bodyDamage ?? 0,
     def.backstabDamage ?? 0, def.damage ?? 0, def.explosionDamage ?? 0,
   );
-  const period = def.cooldown ?? def.fireDelay;
+  const burst = def.burstCount ?? 1;
+  const pellets = def.pelletsPerShot ?? 1;
+  const period = def.cooldown ?? (burst > 1
+    ? (burst - 1) * (def.burstFireDelay ?? def.fireDelay) + def.fireDelay
+    : def.fireDelay);
   if (!perHit || !period) return null;
-  // 점사(burstCount)는 한 주기에 여러 발이 나간다 — 점사소총이 그 하나다.
-  return (perHit * (def.burstCount ?? 1)) / period;
+  return (perHit * burst * pellets) / period;
 }
 
 function renderWeaponStats(weapons) {
