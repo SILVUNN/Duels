@@ -752,11 +752,6 @@ function bundleDeadlineText(bundle) {
   return t("bundleEndsAt", when);
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
 // 서버가 보낸 상품 목록을 그린다. 하나도 없으면 영역 전체를 숨긴다 — 팔 게 없는데
 // "상품" 머리줄만 덩그러니 남으면 고장처럼 보인다.
 export function renderBundles(bundles) {
@@ -1799,8 +1794,13 @@ export function hideRank() {
   rankScreenEl.hidden = true;
 }
 
+// 사용자가 쓴 글(투표 문항)·관리자가 쓴 글(상품 이름)을 innerHTML에 넣기 전에 막는다.
+// 따옴표까지 이스케이프하는 이유: 상품 목록이 값을 HTML **속성**에 넣기 때문이다
+// (data-bundle="..." — 따옴표가 그대로 들어가면 마크업이 깨진다). 문자열이 아닌 값이
+// 들어와도 터지지 않게 String()으로 감싼다.
 function escapeHtml(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(text).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 // ── 투표(설문) 패널(사용자 확정) ─────────────────────────────────────

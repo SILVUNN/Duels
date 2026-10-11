@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.84.1] — 2026-10-12
+
+### Fixed
+
+- **v0.84.0 froze on the start screen** (user report — "v0.84.0 just freezes on the start
+  screen"). Building the bundle list added an `escapeHtml` function to `src/ui.js`, which
+  already had one of that name. **Declaring a top-level function twice under the same name is a
+  SyntaxError in an ES module** (ordinary scripts allow it), so `ui.js` never parsed, `main.js`
+  — which imports it — never ran, and only the static opening screen was left on screen.
+  - The duplicate is gone and the two are **merged into one.** The surviving implementation
+    escapes **quotes** as well as `&<>` and accepts non-string values, because the bundle list
+    puts bundle names into HTML **attributes** (`data-bundle="…"`), where a raw quote breaks
+    the markup.
+
 ## [0.84.0] — 2026-10-12
 
 ### Added
