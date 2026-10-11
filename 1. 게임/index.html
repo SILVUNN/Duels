@@ -407,7 +407,9 @@
        스킨 이름도 사용자가 정해 준 영문 표기로 번역된다. -->
   <div id="skinShopScreen" hidden>
     <div id="skinShopPanel">
-      <h2 data-i18n="skinShopTitle">스킨 상점</h2>
+      <!-- 제목이 "스킨 상점"이 아니라 "상점"인 이유(사용자 확정): 관리자가 만드는 판매
+           상품이 이 화면의 스킨 목록 아래로 들어오면서, 스킨만 파는 곳이 아니게 됐다. -->
+      <h2 data-i18n="shopScreenTitle">상점</h2>
       <p id="skinShopStatus"></p>
 
       <!-- 무기 상점(#shopBody)과 같은 "목록 + 3D 미리보기" 두 칸 구성(사용자 요청 —
@@ -435,6 +437,17 @@
           <p id="skinShopPreviewHint" class="shopPreviewHint" data-i18n="skinShopPreviewHint">스킨에 커서를 올리면 생김새를 볼 수 있습니다</p>
         </div>
       </div>
+
+      <!-- 관리자가 만든 판매 상품(사용자 요청 — "관리자 페이지에서 돈으로 살수 있는
+           상품 ... 스킨들 아래에서 확인할 수 있다"). 목록은 src/ui.js의 renderBundles가
+           /api/bundles 응답만 보고 매번 새로 그린다 — 상품은 관리자가 수시로 만들고
+           내리므로 index.html에 고정 행을 둘 수 없다. 팔 상품이 하나도 없으면
+           이 영역 전체가 숨는다(#bundleSection.hidden). -->
+      <section id="bundleSection" hidden>
+        <h3 id="bundleTitle" data-i18n="bundleTitle">상품</h3>
+        <p id="bundleStatus" class="shopPreviewState"></p>
+        <div id="bundleList"></div>
+      </section>
 
       <button type="button" id="skinShopCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>

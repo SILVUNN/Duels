@@ -10,6 +10,37 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.84.0] — 2026-10-12
+
+### Added
+
+- **Bundles — products the admin creates and sells** (user request — "a product in the admin
+  page you can buy with money (it can bundle any weapon, or gems and coins), and it should also
+  be possible to make it buyable with gems"). Not a fixed catalogue baked into the code: the
+  admin creates and retires these while the game is live.
+  - **A "Bundles" card in the admin page.** Set the name, the weapons to include (any of them,
+    up to 20 — picked as chips), the gem and coin amounts, whether it costs **cash (KRW) or
+    gems** and how much, the **sale start and end times**, and the **per-account purchase
+    limit** (once only / n times / 0 for unlimited). Registered bundles are listed below with
+    their state (on sale / upcoming / ended / retired) and total units sold.
+  - **In game they appear in the Shop, below the skins.** A gem bundle completes on the spot:
+    **"Purchased"** appears and the weapons, gems and coins arrive immediately. A cash bundle
+    goes through the same payment screen as weapon early access (TossPayments).
+  - A bundle whose limit is used up is **not removed** from the list — it stays dimmed as
+    "Purchased", because a bundle that vanishes leaves no way to tell what you bought.
+
+### Changed
+
+- **The "Skin Shop" is now just "Shop"** (user decision) — bundles live below its skin list, so
+  it no longer sells only skins. The start-menu button and the screen title change in all five
+  languages. The separate "Weapon Shop" screen is unchanged.
+- **Purchase counts and sale periods are decided by the server.** Levels, gems and weapon
+  unlocks are computed by the client with the server only storing them, but bundle purchases are
+  the exception: if the client counted purchases, a refresh or a login from another device would
+  let you re-buy a limited bundle, and a sale window judged by device time could be revived by
+  moving the clock. Deducting the gems and granting the bundle happen in one transaction, so an
+  interruption can neither eat the gems nor hand out the bundle for free.
+
 ## [0.83.6] — 2026-10-12
 
 ### Fixed

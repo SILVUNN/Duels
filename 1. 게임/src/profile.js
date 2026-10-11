@@ -243,6 +243,37 @@ export function createProfile(token, username, serverProfile) {
     return !saveFailed;
   }
 
+  // 서버가 직접 바꾼 프로필을 그대로 받아들인다 — 판매 상품 구매(3. 서버/bundles.py)처럼
+  // **서버가 계산 주체인** 경우에만 쓴다. 이 프로젝트는 보통 클라이언트가 계산하고 서버는
+  // 저장만 하지만, 상품 구매는 판매 기간·1인당 구매 횟수를 서버만 알 수 있어 반대 방향이다.
+  //
+  // 이걸 안 하면 방금 받은 무기·보석이 **클라이언트의 다음 저장에 지워진다** — 저장은
+  // 프로필을 통째로 덮어쓰므로, 메모리에 남은 옛 값이 서버의 새 값을 밀어낸다.
+  //
+  // 손대지 않는 것: killsThisMatch/deathsThisMatch는 서버에 없는 세션 전용 값이고,
+  // quests/weaponQuests는 상품 구매가 건드리지 않는 값이면서 초기화 판단을 클라이언트가
+  // 쥐고 있어(ensureDailyReset/ensureWeaponQuestReset) 덮어쓰면 오히려 어긋난다.
+  // pendingSeasonReset도 같은 이유로 그대로 둔다.
+  //
+  // 저장도 부르지 않는다 — 서버가 이미 가진 값이라 되돌려 보낼 이유가 없다.
+  function adoptServerProfile(serverProfile) {
+    state.level = serverProfile.level;
+    state.exp = serverProfile.exp;
+    state.gems = serverProfile.gems;
+    state.coins = serverProfile.coins ?? 0;
+    state.rankPoints = serverProfile.rankPoints ?? 0;
+    state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
+    state.pvpLeaveCount = serverProfile.pvpLeaveCount ?? 0;
+    state.pvpPenaltyUntil = serverProfile.pvpPenaltyUntil ?? 0;
+    state.maxRankPoints = Math.max(serverProfile.maxRankPoints ?? 0, state.rankPoints);
+    state.totalKills = serverProfile.totalKills ?? 0;
+    state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
+    state.deaths = serverProfile.deaths ?? 0;
+    state.unlockedWeapons = [...serverProfile.unlockedWeapons];
+    state.ownedSkins = [...(serverProfile.ownedSkins ?? [])];
+    state.equippedSkins = { ...(serverProfile.equippedSkins ?? {}) };
+  }
+
   // 이 두 줄은 위 저장 큐 선언보다 **뒤**에 있어야 한다 — 날짜/주기가 바뀌어 있으면
   // 그 자리에서 save()를 부르고, save()는 위의 let saveDirty/saveLoop를 읽기 때문에
   // 선언 전에 부르면 TDZ(초기화 전 접근)로 터진다.
@@ -736,5 +767,7 @@ export function createProfile(token, username, serverProfile) {
     // 매치 종료처럼 "지금 확실히 저장됐는지"가 중요한 곳에서 기다린다 — 다 보냈으면
     // true, 재시도까지 실패했으면 false(위 저장 큐 주석 참고).
     flushSave,
+    // 서버가 주체로 바꾼 프로필을 반영한다(판매 상품 구매) — 위 주석 참고.
+    adoptServerProfile,
   };
 }

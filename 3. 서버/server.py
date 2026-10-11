@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import admin
+import bundles
 import leaderboard
 import match
 import payments
@@ -486,7 +487,9 @@ def init_db():
               payment_key TEXT,
               created_at TEXT NOT NULL,
               kind TEXT NOT NULL DEFAULT 'gems',
-              weapon_id TEXT
+              weapon_id TEXT,
+              -- kind='bundle'(관리자가 만든 판매 상품) 주문이 가리키는 상품
+              bundle_id TEXT
             );
             CREATE TABLE IF NOT EXISTS polls (
               poll_id TEXT PRIMARY KEY,
@@ -538,6 +541,36 @@ def init_db():
               rounds INTEGER NOT NULL DEFAULT 0,
               PRIMARY KEY (hour_key, weapon_id)
             );
+            -- 관리자가 만드는 판매 상품(묶음 상품, 사용자 요청) — 무기·보석·코인을 묶어
+            -- 현금 또는 보석으로 판다. 자세한 규칙은 3. 서버/bundles.py 참고.
+            -- weapons는 무기 id JSON 배열, starts/ends_at_ms가 NULL이면 각각 "지금부터"·
+            -- "무기한", purchase_limit 0은 1인당 무제한 구매다. removed는 내린 상품 —
+            -- 행을 지우지 않는 이유는 이미 팔린 주문이 가리키는 대상이 사라지면 과거
+            -- 결제를 설명할 수 없게 되기 때문이다.
+            CREATE TABLE IF NOT EXISTS bundles (
+              bundle_id TEXT PRIMARY KEY,
+              name TEXT NOT NULL,
+              currency TEXT NOT NULL,
+              price INTEGER NOT NULL,
+              weapons TEXT NOT NULL,
+              gems INTEGER NOT NULL DEFAULT 0,
+              coins INTEGER NOT NULL DEFAULT 0,
+              starts_at_ms REAL,
+              ends_at_ms REAL,
+              purchase_limit INTEGER NOT NULL DEFAULT 1,
+              created_by TEXT NOT NULL,
+              created_at TEXT NOT NULL,
+              removed INTEGER NOT NULL DEFAULT 0
+            );
+            -- 계정별 상품 구매 횟수 — "한 번 구매하면 끝" 상품의 한도를 서버가 센다
+            -- (클라이언트가 세면 새로고침·다른 기기로 얼마든지 다시 살 수 있다).
+            CREATE TABLE IF NOT EXISTS bundle_purchases (
+              bundle_id TEXT NOT NULL,
+              username TEXT NOT NULL,
+              count INTEGER NOT NULL DEFAULT 0,
+              last_at TEXT NOT NULL,
+              PRIMARY KEY (bundle_id, username)
+            );
             """
         )
         conn.commit()
@@ -549,6 +582,9 @@ def init_db():
             conn.execute("ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'gems'")
         if "weapon_id" not in existing_cols:
             conn.execute("ALTER TABLE orders ADD COLUMN weapon_id TEXT")
+        # 판매 상품(bundles.py) 현금 결제가 생기기 전 orders에는 이 컬럼이 없다.
+        if "bundle_id" not in existing_cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN bundle_id TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -839,8 +875,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_charge_coin_create_order()
         elif self.path == "/api/charge/early-access/create-order":
             self.handle_charge_early_access_create_order()
+        elif self.path == "/api/charge/bundle/create-order":
+            self.handle_charge_bundle_create_order()
         elif self.path == "/api/charge/confirm":
             self.handle_charge_confirm()
+        elif self.path == "/api/bundles/buy":
+            self.handle_buy_bundle_with_gems()
+        elif self.path == "/api/admin/bundles":
+            self.handle_admin_create_bundle()
+        elif self.path == "/api/admin/bundles/delete":
+            self.handle_admin_delete_bundle()
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -1000,6 +1044,22 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"bans": admin.list_active_bans()})
+            return
+        # 관리자 페이지의 판매 상품 목록 — 내린 상품까지 전부 보여준다(플레이어가 보는
+        # /api/bundles는 지금 판매 중인 것만).
+        if self.path == "/api/admin/bundles":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"bundles": bundles.list_bundles()})
+            return
+        # 플레이어 상점(스킨 목록 아래)에 띄울 상품 — 지금 판매 기간 안이고 안 내려진
+        # 것만, 내 남은 구매 횟수와 함께 돌려준다.
+        if self.path == "/api/bundles":
+            username = self.require_auth()
+            if username is None:
+                return
+            self.send_json(200, {"bundles": bundles.visible_bundles(username)})
             return
         if self.path == "/api/polls":
             username = self.require_auth()
@@ -1617,6 +1677,78 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
+    # 관리자가 만든 판매 상품(bundles.py)을 현금으로 사는 주문 — 금액은 보내지 않는다,
+    # 서버가 상품 정의에서 직접 읽는다(얼리액세스 주문과 같은 원칙).
+    def handle_charge_bundle_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        bundle_id = data.get("bundleId") if isinstance(data, dict) else None
+        if not isinstance(bundle_id, str) or not bundle_id:
+            self.send_json(400, {"error": "상품을 지정해 주세요."})
+            return
+        order, error = payments.create_bundle_order(username, bundle_id)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
+    # 보석으로 사는 상품 — 결제 중계가 없으니 그 자리에서 보석을 깎고 지급한다.
+    # 지급된 프로필 전체를 돌려주고, 클라이언트는 그걸 자기 상태에 덮어쓴다
+    # (src/profile.js의 adoptServerProfile) — 안 그러면 다음 저장에 지워진다.
+    def handle_buy_bundle_with_gems(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        bundle_id = data.get("bundleId") if isinstance(data, dict) else None
+        if not isinstance(bundle_id, str) or not bundle_id:
+            self.send_json(400, {"error": "상품을 지정해 주세요."})
+            return
+        result, error = bundles.buy_with_gems(username, bundle_id)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, result)
+
+    def handle_admin_create_bundle(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        bundle, error = bundles.create_bundle(username, data)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"bundle": bundle})
+
+    def handle_admin_delete_bundle(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        bundle_id = data.get("bundleId") if isinstance(data, dict) else None
+        if not isinstance(bundle_id, str) or not bundle_id:
+            self.send_json(400, {"error": "상품을 지정해 주세요."})
+            return
+        ok, error = bundles.remove_bundle(bundle_id)
+        if not ok:
+            self.send_json(404, {"error": error})
+            return
+        self.send_json(200, {"ok": True})
+
     def handle_charge_confirm(self):
         username = self.require_auth()
         if username is None:
@@ -1724,6 +1856,7 @@ def main():
     polls.init(DB_PATH)
     leaderboard.init(DB_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
+    bundles.init(DB_PATH)
     season.init(DB_PATH, SEASON_STATE_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 

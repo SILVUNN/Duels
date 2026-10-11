@@ -14,8 +14,9 @@ import { createProfile } from "./profile.js";
 import { getRankInfo } from "./ranks.js";
 import { startVersionCheck } from "./versionCheck.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  fetchBundles, buyBundleWithGems } from "./api.js";
+import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
@@ -36,6 +37,7 @@ import {
   attachWeaponPreview, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview, playSkinUnlockMotion,
+  renderBundles, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
@@ -529,8 +531,68 @@ onShopBuyClick((weaponId) => {
 onSkinShopButtonClick(() => {
   syncSkinShopUI(profile);
   showSkinShop();
+  loadBundles(); // 스킨 목록 아래 "상품"(사용자 요청) — 서버가 지금 판매 중인 것만 보낸다
 });
 onSkinShopClose(hideSkinShop);
+
+// ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ────────────────────────────────
+// 상점을 열 때마다 새로 불러온다 — 관리자가 수시로 만들고 내리고, 판매 기간도 그 사이
+// 끝날 수 있어서 화면에 캐시해 두면 없는 상품을 사려고 누르게 된다.
+// 마지막으로 받은 목록 — 구매 버튼이 누른 상품의 가격·결제 수단·이름을 알아야 해서
+// 들고 있는다(버튼에는 id만 심어 둔다).
+let lastBundles = [];
+
+async function loadBundles() {
+  if (!sessionToken) return;
+  setBundleStatus(t("bundleLoading"));
+  try {
+    const { bundles } = await fetchBundles(sessionToken);
+    lastBundles = bundles;
+    renderBundles(bundles);
+    setBundleStatus("");
+  } catch (err) {
+    // 상품을 못 불러와도 스킨 상점 자체는 쓸 수 있어야 하므로 목록만 비운다.
+    lastBundles = [];
+    renderBundles([]);
+    setBundleStatus(err.message);
+  }
+}
+
+let bundleBuyBusy = false;
+
+onBundleBuyClick(async (bundleId) => {
+  if (!sessionToken || bundleBuyBusy) return;
+  const bundle = lastBundles.find((b) => b.bundleId === bundleId);
+  if (!bundle) return;
+
+  // 현금 상품은 기존 결제 흐름(토스페이먼츠)으로 넘긴다 — 승인·지급은 charge-result.html로
+  // 돌아온 뒤 서버가 처리한다(3. 서버/payments.py의 confirm_order).
+  if (bundle.currency === "cash") {
+    openBundleChargeScreen(bundle);
+    return;
+  }
+
+  bundleBuyBusy = true;
+  setBundleStatus(t("bundleBuying"));
+  try {
+    // 먼저 지금까지의 변화를 다 저장한다 — 서버가 상품을 지급한 프로필을 돌려주면
+    // 그걸 그대로 받아들이므로(adoptServerProfile), 아직 안 올라간 로컬 변화가 있으면
+    // 그 지점에서 사라진다.
+    await profile.flushSave();
+    const { profile: serverProfile } = await buyBundleWithGems(sessionToken, bundleId);
+    profile.adoptServerProfile(serverProfile);
+    syncProfileUI(profile);
+    syncShopUI(profile); // 상품으로 받은 무기가 무기 상점에서 "보유"로 보이게
+    syncSkinShopUI(profile);
+    setBundleStatus(t("bundlePurchaseComplete", bundle.name));
+    await loadBundles(); // 남은 구매 횟수를 다시 받아 "구매 완료"로 바뀌게 한다
+    setBundleStatus(t("bundlePurchaseComplete", bundle.name));
+  } catch (err) {
+    setBundleStatus(err.message);
+  } finally {
+    bundleBuyBusy = false;
+  }
+});
 onSkinBuyClick((skinId) => {
   const def = SKINS.find((s) => s.id === skinId);
   const alreadyOwned = profile.isSkinOwned(skinId);
@@ -833,9 +895,55 @@ async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTit
       methodsSelector: "#earlyAccessMethods",
       agreementSelector: "#earlyAccessAgreement",
     });
-    currentEarlyAccessOrder = { ...order, widgets, orderNameKey };
+    currentEarlyAccessOrder = {
+      ...order,
+      widgets,
+      orderName: t(orderNameKey, weaponName),
+      extraParams: { kind: "earlyaccess", weaponId },
+    };
     showEarlyAccessWidgetArea();
     setEarlyAccessStatus(t("earlyAccessStatus", weaponName, order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+  } finally {
+    setEarlyAccessBusy(false);
+  }
+}
+
+// 관리자가 만든 판매 상품을 현금으로 살 때 — 무기 얼리액세스와 같은 결제 화면
+// (#earlyAccessScreen)을 그대로 쓴다. "한 가지를 돈으로 사고 토스 결제창으로 넘어간다"는
+// 흐름이 완전히 같아서, 화면을 하나 더 만들 이유가 없다(제목·주문명만 다르다).
+async function openBundleChargeScreen(bundle) {
+  showEarlyAccessScreen(bundle.name, "cashPurchaseTitle");
+  setEarlyAccessStatus(t("loading"));
+  try {
+    chargeConfig = chargeConfig ?? await getChargeConfig();
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+    return;
+  }
+  if (!chargeConfig.enabled) {
+    setEarlyAccessStatus(t("chargeUnavailable"));
+    return;
+  }
+  setEarlyAccessBusy(true);
+  try {
+    const order = await createBundlePaymentOrder(sessionToken, bundle.bundleId);
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#earlyAccessMethods",
+      agreementSelector: "#earlyAccessAgreement",
+    });
+    currentEarlyAccessOrder = {
+      ...order,
+      widgets,
+      orderName: t("cashPurchaseOrderName", bundle.name),
+      extraParams: { kind: "bundle", bundleId: bundle.bundleId },
+    };
+    showEarlyAccessWidgetArea();
+    setEarlyAccessStatus(t("earlyAccessStatus", bundle.name, order.amount.toLocaleString("ko-KR")));
   } catch (err) {
     setEarlyAccessStatus(err.message);
   } finally {
@@ -852,11 +960,13 @@ onEarlyAccessPayClick(async () => {
   if (!currentEarlyAccessOrder) return;
   setEarlyAccessBusy(true);
   try {
+    // orderName/extraParams는 화면을 연 쪽이 미리 정해 둔다 — 같은 결제 화면을 무기
+    // 얼리액세스·현질 전용 무기·판매 상품(묶음)이 함께 쓰기 때문이다.
     await requestChargePayment(currentEarlyAccessOrder.widgets, {
       orderId: currentEarlyAccessOrder.orderId,
-      orderName: t(currentEarlyAccessOrder.orderNameKey, translateWeaponName(currentEarlyAccessOrder.weaponId)),
+      orderName: currentEarlyAccessOrder.orderName,
       username: currentUsername,
-      extraParams: { kind: "earlyaccess", weaponId: currentEarlyAccessOrder.weaponId },
+      extraParams: currentEarlyAccessOrder.extraParams,
     });
     // 성공하면 브라우저가 토스 결제창으로 이동한다 — 보통 여기 이후 코드는 실행되지 않는다.
   } catch (err) {

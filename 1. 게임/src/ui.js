@@ -63,6 +63,9 @@ const shopUnlockBurstEl = el("shopUnlockBurst");
 const skinShopButtonEl = el("skinShopButton");
 const skinShopScreenEl = el("skinShopScreen");
 const skinShopStatusEl = el("skinShopStatus");
+const bundleSectionEl = el("bundleSection");
+const bundleListEl = el("bundleList");
+const bundleStatusEl = el("bundleStatus");
 const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
 const skinShopCloseButtonEl = el("skinShopCloseButton");
 const skinShopPreviewNameEl = el("skinShopPreviewName");
@@ -689,6 +692,102 @@ for (const btn of skinBuyButtons) {
 export function playSkinUnlockMotion(skinId) {
   setSkinPreviewSkin(skinId);
   skinPreview?.playUnlockMotion();
+}
+
+// ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ────────────────────────────────
+// "관리자 페이지에서 돈으로 살수 있는 상품 (여기엔 아무 무기 또는 보석 및 코인을 묶어서
+// 판매할수 있다) ... 이건 스킨 상점이랑 묶여져서 이름이 상점으로 바뀌었고, 스킨들 아래에서
+// 확인할 수 있다."
+//
+// 스킨·무기 상점과 달리 목록을 index.html에 고정해 둘 수 없다 — 관리자가 수시로 만들고
+// 내리는 것이라 서버(/api/bundles)가 보낸 것만 보고 매번 새로 그린다. 판매 기간·구매
+// 횟수·가격은 전부 서버가 판단한 값을 그대로 표시한다(3. 서버/bundles.py).
+
+let onBundleBuy = null;
+
+export function onBundleBuyClick(callback) {
+  onBundleBuy = callback;
+}
+
+// 구매 버튼은 목록을 다시 그릴 때마다 사라지므로 개별 요소가 아니라 컨테이너에 한 번만
+// 위임해 받는다(무기 퀘스트 목록과 같은 방식).
+bundleListEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".bundleBuyBtn");
+  if (!btn || btn.disabled) return;
+  e.stopPropagation();
+  onBundleBuy?.(btn.dataset.bundle);
+});
+
+export function setBundleStatus(text) {
+  bundleStatusEl.textContent = text ?? "";
+}
+
+// 상품에 담긴 것(무기 n종 / 보석 / 코인)을 한 줄로 적는다 — 무기는 번역된 이름을 그대로
+// 나열하고, 보석·코인은 재화 아이콘을 붙인다.
+function bundleContentsHtml(bundle) {
+  const parts = [];
+  if (bundle.weapons.length > 0) {
+    parts.push(bundle.weapons.map((id) => escapeHtml(translateWeaponName(id))).join(", "));
+  }
+  if (bundle.gems > 0) parts.push(gemPriceHtml(bundle.gems));
+  if (bundle.coins > 0) parts.push(coinAmountHtml(bundle.coins));
+  return parts.join(' <span class="bundleDot">·</span> ');
+}
+
+// 남은 구매 횟수 안내 — 무제한이면 "횟수 제한 없음", 1회 한정이면 그렇게, 그 밖에는
+// "n회 중 m회 남음". 다 쓴 상품은 아래에서 "구매 완료"로 바뀌므로 여기선 다루지 않는다.
+function bundleLimitText(bundle) {
+  if (bundle.remaining === null) return t("bundleUnlimited");
+  if (bundle.purchaseLimit === 1) return t("bundleOnceOnly");
+  return t("bundleRemaining", bundle.remaining, bundle.purchaseLimit);
+}
+
+// 판매 종료 시각이 있으면 "~까지"를 덧붙인다 — 기기 로캘로 짧게 적는다(서버가 보낸 건
+// epoch ms라 어느 시간대에서 봐도 같은 순간을 가리킨다).
+function bundleDeadlineText(bundle) {
+  if (bundle.endsAtMs == null) return "";
+  const when = new Date(bundle.endsAtMs).toLocaleString(undefined, {
+    month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  return t("bundleEndsAt", when);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// 서버가 보낸 상품 목록을 그린다. 하나도 없으면 영역 전체를 숨긴다 — 팔 게 없는데
+// "상품" 머리줄만 덩그러니 남으면 고장처럼 보인다.
+export function renderBundles(bundles) {
+  bundleSectionEl.hidden = bundles.length === 0;
+  if (bundles.length === 0) {
+    bundleListEl.innerHTML = "";
+    return;
+  }
+  bundleListEl.innerHTML = bundles
+    .map((b) => {
+      const soldOut = b.remaining === 0;
+      const price = b.currency === "cash"
+        ? t("bundlePriceCash", b.price.toLocaleString())
+        : gemPriceHtml(b.price);
+      const deadline = bundleDeadlineText(b);
+      return `
+        <div class="bundleRow${soldOut ? " soldOut" : ""}">
+          <div class="bundleInfo">
+            <span class="bundleName">${escapeHtml(b.name)}</span>
+            <span class="bundleContents">${bundleContentsHtml(b)}</span>
+            <span class="bundleMeta">${escapeHtml(bundleLimitText(b))}${
+              deadline ? ` <span class="bundleDot">·</span> ${escapeHtml(deadline)}` : ""
+            }</span>
+          </div>
+          <button type="button" class="bundleBuyBtn${b.currency === "cash" ? " cash" : ""}"
+                  data-bundle="${escapeHtml(b.bundleId)}" ${soldOut ? "disabled" : ""}>
+            ${soldOut ? escapeHtml(t("bundleSoldOut")) : price}
+          </button>
+        </div>`;
+    })
+    .join("");
 }
 
 // ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") ──────────────────────

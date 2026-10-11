@@ -102,6 +102,23 @@ export const votePoll = (token, pollId, optionIndex) =>
 export const closePoll = (token, pollId) =>
   request(`/api/polls/${encodeURIComponent(pollId)}/close`, { method: "POST", token });
 
+// ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ──────────────────
+// 판매 기간·1인당 구매 횟수·실제 지급은 전부 서버(3. 서버/bundles.py)가 판단한다 —
+// 이 프로젝트의 다른 값들과 달리 클라이언트를 신뢰하지 않는 쪽이다(기기 시계를 돌리거나
+// 새로고침해서 한정 상품을 다시 사는 걸 막아야 해서다, bundles.py 주석 참고).
+
+// 지금 상점에 띄울 상품 목록 — 내 남은 구매 횟수가 함께 온다.
+export const fetchBundles = (token) => request("/api/bundles", { method: "GET", token });
+
+// 보석으로 사는 상품 — 서버가 그 자리에서 보석을 깎고 지급하고, 갱신된 프로필 전체를
+// 돌려준다. 부르는 쪽은 그걸 profile.adoptServerProfile()로 반영해야 한다.
+export const buyBundleWithGems = (token, bundleId) =>
+  request("/api/bundles/buy", { method: "POST", token, body: { bundleId } });
+
+// 현금으로 사는 상품의 결제 주문 — 금액은 서버가 상품 정의에서 직접 읽는다.
+export const createBundleOrder = (token, bundleId) =>
+  request("/api/charge/bundle/create-order", { method: "POST", token, body: { bundleId } });
+
 // ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
 // 레벨/랭크 포인트는 클라이언트가 계산해 저장한 값을 서버가 그대로 정렬해 보여준다 —
 // 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).

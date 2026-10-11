@@ -6,7 +6,7 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder, createBundleOrder } from "./api.js";
 import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
@@ -57,7 +57,14 @@ export async function createCoinOrder(token, coins) {
   return createCoinChargeOrder(token, coins);
 }
 
-// extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스)를 구분해 다른
+// 관리자가 만든 판매 상품(묶음 상품, 사용자 요청)의 현금 결제 주문 — 가격은 서버가 상품
+// 정의에서 직접 읽는다(3. 서버/payments.py의 create_bundle_order). 판매 기간이 끝났거나
+// 구매 한도를 다 쓴 상품이면 주문 자체가 거부되므로 결제창이 열리지 않는다.
+export async function createBundlePaymentOrder(token, bundleId) {
+  return createBundleOrder(token, bundleId);
+}
+
+// extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스/상품)를 구분해 다른
 // 안내를 보여주는 데 쓴다 — 토스가 successUrl/failUrl에 자기 파라미터(orderId 등)를
 // 덧붙여 그대로 리다이렉트하므로, 여기서 미리 넣어 둔 값도 그때 함께 돌아온다.
 export function requestPayment(widgets, { orderId, orderName, gems, username, extraParams = {} }) {

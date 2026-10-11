@@ -46,7 +46,9 @@
       const orderId = params.get("orderId");
       const paymentKey = params.get("paymentKey");
       const amount = Number(params.get("amount"));
-      const kind = params.get("kind"); // "earlyaccess"면 무기 하나, "coins"면 코인, 그 외(기본)는 보석을 준다
+      // "earlyaccess"면 무기 하나, "coins"면 코인, "bundle"이면 관리자가 만든 판매
+      // 상품(무기·보석·코인 묶음)을, 그 외(기본)는 보석을 준다.
+      const kind = params.get("kind");
       const weaponId = params.get("weaponId");
       let token = null;
       try { token = localStorage.getItem(SESSION_KEY); } catch { /* 프라이빗 모드 등 */ }
@@ -58,7 +60,11 @@
 
       try {
         const { profile } = await confirmCharge(token, { orderId, paymentKey, amount });
-        if (kind === "earlyaccess") {
+        if (kind === "bundle") {
+          // 상품 내용(무기·보석·코인)은 서버가 승인과 같은 트랜잭션에서 이미 넣었다
+          // (3. 서버/bundles.py의 grant_paid_bundle) — 여기서는 "구매 완료"만 알린다.
+          finish(t("chargeResultBundleDone"), t("chargeResultBundleSub"));
+        } else if (kind === "earlyaccess") {
           const name = weaponId ? translateWeaponName(weaponId) : "";
           finish(t("chargeResultEarlyAccessDone"), t("chargeResultEarlyAccessSub", name));
         } else if (kind === "coins") {

@@ -19,6 +19,7 @@ import secrets
 import sqlite3
 from datetime import datetime, timezone
 
+import bundles
 from weapon_prices import WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
@@ -158,6 +159,34 @@ def create_early_access_order(username, weapon_id):
     return {"orderId": order_id, "amount": amount, "weaponId": weapon_id}, None
 
 
+def create_bundle_order(username, bundle_id):
+    """관리자가 만든 판매 상품(bundles.py)을 현금으로 사는 주문 — 금액은 클라이언트가
+    말하지 않고 서버가 상품 정의에서 직접 읽는다(보석·얼리액세스 주문과 같은 원칙).
+
+    주문을 만들기 전에 bundles.check_cash_purchasable로 판매 기간·구매 한도를 먼저
+    확인한다 — 기간이 끝났거나 이미 다 산 상품의 결제창이 열리는 것부터 막는다.
+    """
+    bundle, error = bundles.check_cash_purchasable(username, bundle_id)
+    if error:
+        return None, error
+
+    order_id = _new_order_id()
+    amount = int(bundle["price"])
+
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id, bundle_id) "
+            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'bundle', NULL, ?)",
+            (order_id, username, amount, _now_iso(), bundle_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"orderId": order_id, "amount": amount, "bundleId": bundle_id, "name": bundle["name"]}, None
+
+
 def _call_toss_confirm(payment_key, order_id, amount):
     auth = base64.b64encode(f"{_secret_key}:".encode("utf-8")).decode("ascii")
     body = json.dumps({"paymentKey": payment_key, "orderId": order_id, "amount": amount}).encode("utf-8")
@@ -215,7 +244,15 @@ def confirm_order(username, order_id, payment_key, amount):
 
         row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
         profile = json.loads(row["data"])
-        if order["kind"] == "earlyaccess":
+        if order["kind"] == "bundle":
+            # 상품 지급과 구매 횟수 기록은 bundles.py가 한다 — 지금 쥐고 있는 트랜잭션에
+            # 그대로 실어서, 결제 승인과 지급이 따로 커밋되는 일이 없게 한다.
+            granted, grant_error = bundles.grant_paid_bundle(conn, username, order["bundle_id"])
+            if grant_error:
+                conn.rollback()
+                return None, grant_error
+            profile = granted
+        elif order["kind"] == "earlyaccess":
             unlocked = profile.setdefault("unlockedWeapons", [])
             if order["weapon_id"] not in unlocked:
                 unlocked.append(order["weapon_id"])

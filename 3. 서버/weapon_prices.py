@@ -32,3 +32,31 @@ WEAPON_GEM_PRICES = {
 WEAPON_CASH_PRICES_WON = {
     "shotgun": 7_500,
 }
+
+# 전체 무기 id — 관리자가 만드는 판매 상품(bundles.py)에 담긴 무기가 실제로 존재하는지
+# 검증하는 데 쓴다. 가격표(위 두 표)와 달리 **공짜 기본 무기까지 모두** 들어간다:
+# 상품으로 묶어 파는 건 "가격이 있는 무기"가 아니라 아무 무기나 될 수 있어서다(사용자
+# 요청 — "여기엔 아무 무기 ... 묶어서 판매할수 있다"). `1. 게임/src/config.js`의
+# DEFAULT_WEAPONS 키 목록과 같은 순서로 맞춰 둔다 — 무기를 추가하면 두 파일을 함께 고친다.
+ALL_WEAPON_IDS = (
+    "assaultRifle",
+    "burstRifle",
+    "sniper",
+    "rpg",
+    "paintballGun",
+    "flamethrower",
+    "minigun",
+    "shotgun",
+    "handgun",
+    "spray",
+    "strongGun",
+    "doubleHandgun",
+    "fist",
+    "scythe",
+    "knife",
+    "medkit",
+    "grenade",
+    "warhorn",
+    "spring",
+    "c4",
+)

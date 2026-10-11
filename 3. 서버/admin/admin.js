@@ -1061,6 +1061,203 @@ document.getElementById("weaponRangeTabs")?.addEventListener("click", (e) => {
   refreshWeaponStats();
 });
 
+// ── 판매 상품(사용자 요청 — "관리자 페이지에서 돈으로 살수 있는 상품") ───────────────
+// 무기·보석·코인을 묶어 현금 또는 보석으로 파는 상품을 만들고 내린다. 판매 기간·1인당
+// 구매 횟수·실제 지급은 전부 서버(3. 서버/bundles.py)가 판단한다 — 여기는 입력을 모아
+// 보내고 등록된 목록을 보여주기만 한다.
+//
+// 무기 목록은 /src/config.js의 WEAPONS를 그대로 읽어 그린다 — 여기 또 적어 두면 무기가
+// 늘어날 때 관리자 페이지만 옛 목록으로 남는다(이 파일의 다른 카드와 같은 원칙).
+
+function renderBundleWeaponPicker() {
+  el("bundleWeaponPicker").innerHTML = Object.values(WEAPONS)
+    .map(
+      (def) => `
+        <label class="bundleWeaponChip">
+          <input type="checkbox" value="${def.id}">
+          <span>${escapeHtml(def.name)}</span>
+        </label>`,
+    )
+    .join("");
+}
+
+// 칩을 누르면 .on이 붙어 "고른 것"이 그 자리에서 보이게 한다(체크박스 자체는 숨겨 둔다).
+el("bundleWeaponPicker").addEventListener("change", (e) => {
+  const box = e.target.closest("input[type=checkbox]");
+  if (!box) return;
+  box.closest(".bundleWeaponChip").classList.toggle("on", box.checked);
+});
+
+// 결제 수단에 따라 가격 단위 표시를 바꾼다 — "9900"이 원인지 보석인지 헷갈리면
+// 자릿수를 한참 잘못 넣는다.
+el("bundleCurrencySelect").addEventListener("change", () => {
+  el("bundlePriceUnit").textContent = el("bundleCurrencySelect").value === "cash" ? "원" : "보석";
+});
+
+function selectedBundleWeapons() {
+  return [...el("bundleWeaponPicker").querySelectorAll("input[type=checkbox]:checked")].map((b) => b.value);
+}
+
+// <input type="datetime-local">은 "지역 시각 문자열"을 준다(타임존 없음) — new Date()로
+// 파싱하면 브라우저의 지역 시각으로 읽히므로, 관리자가 자기 시계로 고른 그 시각이 그대로
+// epoch ms가 된다. 서버는 epoch ms만 다루므로 시간대 해석이 한 군데로 모인다.
+function localDateTimeToMs(value) {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function resetBundleForm() {
+  el("bundleNameInput").value = "";
+  el("bundlePriceInput").value = "";
+  el("bundleGemsInput").value = "";
+  el("bundleCoinsInput").value = "";
+  el("bundleStartsInput").value = "";
+  el("bundleEndsInput").value = "";
+  el("bundleLimitInput").value = "1";
+  for (const box of el("bundleWeaponPicker").querySelectorAll("input[type=checkbox]")) {
+    box.checked = false;
+    box.closest(".bundleWeaponChip").classList.remove("on");
+  }
+}
+
+el("bundleResetButton").addEventListener("click", () => {
+  resetBundleForm();
+  setBundleFormStatus("", null);
+});
+
+function setBundleFormStatus(text, kind) {
+  const p = el("bundleFormStatus");
+  p.textContent = text;
+  p.className = "status" + (kind ? ` ${kind}` : "");
+}
+
+el("bundleCreateButton").addEventListener("click", async () => {
+  const button = el("bundleCreateButton");
+  // 숫자 칸은 비어 있으면 0으로 본다 — "보석 없음"을 0으로 일일이 적게 할 이유가 없다.
+  const num = (id, fallback = 0) => {
+    const raw = el(id).value.trim();
+    return raw === "" ? fallback : Number(raw);
+  };
+  const body = {
+    name: el("bundleNameInput").value.trim(),
+    currency: el("bundleCurrencySelect").value,
+    price: num("bundlePriceInput"),
+    weapons: selectedBundleWeapons(),
+    gems: num("bundleGemsInput"),
+    coins: num("bundleCoinsInput"),
+    purchaseLimit: num("bundleLimitInput", 1),
+    startsAtMs: localDateTimeToMs(el("bundleStartsInput").value),
+    endsAtMs: localDateTimeToMs(el("bundleEndsInput").value),
+  };
+  // 정수가 아니면 서버가 거부하므로, 소수점이 들어간 경우를 여기서 먼저 잡아 준다.
+  for (const [key, label] of [["price", "가격"], ["gems", "보석"], ["coins", "코인"], ["purchaseLimit", "구매 횟수"]]) {
+    if (!Number.isInteger(body[key])) {
+      setBundleFormStatus(`${label}은(는) 정수로 입력해 주세요.`, "error");
+      return;
+    }
+  }
+  button.disabled = true;
+  setBundleFormStatus("만들고 있습니다…", null);
+  try {
+    const { bundle } = await request("/api/admin/bundles", { method: "POST", body });
+    setBundleFormStatus(`"${bundle.name}" 상품을 만들었습니다.`, "ok");
+    resetBundleForm();
+    await refreshBundles();
+  } catch (err) {
+    setBundleFormStatus(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// 내리기 — 행을 지우지 않고 판매만 멈춘다(이미 팔린 주문이 이 상품을 가리킨다).
+el("bundleAdminList").addEventListener("click", async (e) => {
+  const button = e.target.closest(".bundleRemoveButton");
+  if (!button) return;
+  const name = button.dataset.name;
+  if (!window.confirm(`"${name}" 상품을 내립니까? 플레이어 상점에서 바로 사라집니다.`)) return;
+  button.disabled = true;
+  try {
+    await request("/api/admin/bundles/delete", { method: "POST", body: { bundleId: button.dataset.bundle } });
+    setBundleFormStatus(`"${name}" 상품을 내렸습니다.`, "ok");
+    await refreshBundles();
+  } catch (err) {
+    setBundleFormStatus(err.message, "error");
+    button.disabled = false;
+  }
+});
+
+function bundleStateTag(bundle) {
+  const now = Date.now();
+  if (bundle.removed) return '<span class="bundleStateTag done">내림</span>';
+  if (bundle.startsAtMs != null && now < bundle.startsAtMs) return '<span class="bundleStateTag soon">판매 전</span>';
+  if (bundle.endsAtMs != null && now >= bundle.endsAtMs) return '<span class="bundleStateTag done">종료</span>';
+  return '<span class="bundleStateTag live">판매 중</span>';
+}
+
+function bundlePeriodText(bundle) {
+  const fmt = (ms) => new Date(ms).toLocaleString("ko-KR", {
+    year: "2-digit", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  if (bundle.startsAtMs == null && bundle.endsAtMs == null) return "기간 제한 없음";
+  if (bundle.startsAtMs == null) return `${fmt(bundle.endsAtMs)}까지`;
+  if (bundle.endsAtMs == null) return `${fmt(bundle.startsAtMs)}부터`;
+  return `${fmt(bundle.startsAtMs)} ~ ${fmt(bundle.endsAtMs)}`;
+}
+
+function bundleContentsText(bundle) {
+  const parts = [];
+  if (bundle.weapons.length > 0) {
+    parts.push(bundle.weapons.map((id) => WEAPONS[id]?.name ?? id).join(", "));
+  }
+  if (bundle.gems > 0) parts.push(`보석 ${bundle.gems.toLocaleString("ko-KR")}`);
+  if (bundle.coins > 0) parts.push(`코인 ${bundle.coins.toLocaleString("ko-KR")}`);
+  return parts.join(" + ");
+}
+
+// 3초 폴링이 매번 innerHTML을 갈아끼우면 클릭이 중간에 끊길 수 있어, 내용이 실제로
+// 바뀌었을 때만 다시 그린다.
+let lastBundleListJson = null;
+
+function renderBundleAdminList(bundles) {
+  const json = JSON.stringify(bundles);
+  if (json === lastBundleListJson) return;
+  lastBundleListJson = json;
+
+  if (bundles.length === 0) {
+    el("bundleAdminList").innerHTML = '<p class="empty">아직 만든 상품이 없습니다.</p>';
+    return;
+  }
+  el("bundleAdminList").innerHTML = bundles
+    .map((b) => {
+      const price = b.currency === "cash"
+        ? `${b.price.toLocaleString("ko-KR")}원`
+        : `보석 ${b.price.toLocaleString("ko-KR")}`;
+      const limit = b.purchaseLimit === 0 ? "무제한" : `1인 ${b.purchaseLimit}회`;
+      return `
+        <div class="bundleAdminRow${b.removed ? " removed" : ""}">
+          <div class="bundleAdminInfo">
+            <span class="bundleAdminName">${bundleStateTag(b)}${escapeHtml(b.name)}</span>
+            <span class="bundleAdminDetail">${escapeHtml(price)} · ${escapeHtml(bundleContentsText(b))}</span>
+            <span class="bundleAdminMeta">${escapeHtml(limit)} · ${escapeHtml(bundlePeriodText(b))} · 누적 ${b.sold}회 판매</span>
+          </div>
+          ${b.removed ? "" : `<button type="button" class="bundleRemoveButton secondary"
+             data-bundle="${escapeHtml(b.bundleId)}" data-name="${escapeHtml(b.name)}">내리기</button>`}
+        </div>`;
+    })
+    .join("");
+}
+
+async function refreshBundles() {
+  try {
+    const { bundles } = await request("/api/admin/bundles");
+    renderBundleAdminList(bundles);
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다(다음 주기에 다시 받는다) — 다른 카드와 같다.
+  }
+}
+
 function refreshAll() {
   // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
   // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
@@ -1072,6 +1269,7 @@ function refreshAll() {
   refreshReleaseSchedule();
   refreshTimeTravel();
   refreshWeaponStats();
+  refreshBundles();
 }
 
 function startPolling() {
@@ -1087,5 +1285,9 @@ function stopPolling() {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+// 무기 칩 목록은 한 번만 그린다 — WEAPONS는 고정이라 폴링으로 다시 그릴 이유가 없고,
+// 다시 그리면 관리자가 골라 둔 체크가 풀린다.
+renderBundleWeaponPicker();
 
 tryResumeSession();
