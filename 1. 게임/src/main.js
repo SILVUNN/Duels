@@ -579,14 +579,20 @@ onBundleBuyClick(async (bundleId) => {
     // 그걸 그대로 받아들이므로(adoptServerProfile), 아직 안 올라간 로컬 변화가 있으면
     // 그 지점에서 사라진다.
     await profile.flushSave();
-    const { profile: serverProfile } = await buyBundleWithGems(sessionToken, bundleId);
+    const { profile: serverProfile, granted } = await buyBundleWithGems(sessionToken, bundleId);
     profile.adoptServerProfile(serverProfile);
     syncProfileUI(profile);
     syncShopUI(profile); // 상품으로 받은 무기가 무기 상점에서 "보유"로 보이게
     syncSkinShopUI(profile);
-    setBundleStatus(t("bundlePurchaseComplete", bundle.name));
-    await loadBundles(); // 남은 구매 횟수를 다시 받아 "구매 완료"로 바뀌게 한다
-    setBundleStatus(t("bundlePurchaseComplete", bundle.name));
+    await loadBundles(); // 남은 구매 횟수·보유 무기를 다시 받아 화면을 맞춘다
+    // 이미 가진 무기가 보석으로 바뀌었으면 그 사실까지 알린다(사용자 요청) — 무기를
+    // 기대하고 샀는데 보석이 들어온 이유를 모르면 고장으로 읽힌다. loadBundles()가
+    // 상태 줄을 비우므로 그 뒤에 쓴다.
+    setBundleStatus(
+      granted?.substituteGems
+        ? t("bundlePurchaseCompleteSubstitute", bundle.name, granted.substituted.length, granted.substituteGems)
+        : t("bundlePurchaseComplete", bundle.name),
+    );
   } catch (err) {
     setBundleStatus(err.message);
   } finally {

@@ -3131,6 +3131,30 @@ select:focus-visible {
   vertical-align: -2px;
 }
 
+/* 이미 가진 무기 — 취소선을 그어 "이건 무기로 안 들어온다"를 한눈에 보이게 한다. */
+.bundleOwnedWeapon {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--text-muted);
+}
+
+/* "이미 보유한 n종 대신 💎220" 줄 — 보상이라 보석 색(금색)이 아니라 초록으로 둬서
+   가격(금색)과 헷갈리지 않게 한다. */
+.bundleSubstitute {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.bundleSubstitute .currencyIcon {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
 .bundleMeta {
   font-size: 12px;
   font-weight: 600;

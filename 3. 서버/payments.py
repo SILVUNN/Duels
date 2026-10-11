@@ -20,7 +20,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 import bundles
-from weapon_prices import WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
+from weapon_prices import EARLY_ACCESS_GEM_MULTIPLIER, WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
 COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — "코인 가격을 다 2배로 올려줘",
@@ -29,8 +29,8 @@ COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — "코인 가격�
 # 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기) 가격 배율(사용자 확정): 그
 # 무기의 보석 가격 × 50원. 예) 300보석 무기 → 15,000원. 보석을 사서 쓰는 정가(보석 ×
 # GEM_PRICE_KRW)보다 훨씬 싸다 — 이건 보석을 사는 게 아니라 "기다림을 건너뛰는" 값이라
-# 별도로 정한 값이다.
-EARLY_ACCESS_GEM_MULTIPLIER = 50
+# 별도로 정한 값이다. 정의는 가격표(weapon_prices.py)에 있다 — 판매 상품의 대체 보상
+# (substitute_gems_for)이 같은 배율을 써야 해서 가격 데이터 옆으로 옮겼다.
 
 _db_path = None
 _client_key = None

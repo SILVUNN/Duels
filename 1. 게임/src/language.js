@@ -158,6 +158,9 @@ const T = {
     bundleEndsAt: (when) => `${when}까지`,
     bundleContentsWeapons: "무기",
     bundlePurchaseComplete: (name) => `${name} 구매 완료`,
+    bundleSubstituteNote: (count) => `이미 보유한 ${count}종 대신`,
+    bundlePurchaseCompleteSubstitute: (name, count, gems) =>
+      `${name} 구매 완료 — 이미 가진 무기 ${count}종 대신 보석 ${gems}개를 받았습니다`,
     bundleBuying: "구매 중…",
     skinEquipped: "장착중",
     skinEquip: "장착하기",
@@ -523,6 +526,9 @@ const T = {
     bundleEndsAt: (when) => `Until ${when}`,
     bundleContentsWeapons: "Weapons",
     bundlePurchaseComplete: (name) => `${name} purchased`,
+    bundleSubstituteNote: (count) => `instead of ${count} you already own:`,
+    bundlePurchaseCompleteSubstitute: (name, count, gems) =>
+      `${name} purchased — ${gems} gems instead of ${count} weapon(s) you already owned`,
     bundleBuying: "Purchasing…",
     skinEquipped: "Equipped",
     skinEquip: "Equip",
@@ -849,6 +855,9 @@ const T = {
     bundleEndsAt: (when) => `До ${when}`,
     bundleContentsWeapons: "Оружие",
     bundlePurchaseComplete: (name) => `${name} куплен`,
+    bundleSubstituteNote: (count) => `вместо ${count} уже имеющихся:`,
+    bundlePurchaseCompleteSubstitute: (name, count, gems) =>
+      `${name} куплен — ${gems} кристаллов вместо ${count} уже имеющегося оружия`,
     bundleBuying: "Покупка…",
     skinEquipped: "Надето",
     skinEquip: "Надеть",
@@ -1175,6 +1184,9 @@ const T = {
     bundleEndsAt: (when) => `${when}まで`,
     bundleContentsWeapons: "武器",
     bundlePurchaseComplete: (name) => `${name}を購入しました`,
+    bundleSubstituteNote: (count) => `既に所持の${count}種の代わりに`,
+    bundlePurchaseCompleteSubstitute: (name, count, gems) =>
+      `${name}を購入しました — 既に所持の武器${count}種の代わりにジェム${gems}個を受け取りました`,
     bundleBuying: "購入中…",
     skinEquipped: "装備中",
     skinEquip: "装備する",
@@ -1502,6 +1514,9 @@ const T = {
     bundleEndsAt: (when) => `${when} तक`,
     bundleContentsWeapons: "हथियार",
     bundlePurchaseComplete: (name) => `${name} खरीदा गया`,
+    bundleSubstituteNote: (count) => `आपके पास पहले से ${count} के बदले:`,
+    bundlePurchaseCompleteSubstitute: (name, count, gems) =>
+      `${name} खरीदा गया — पहले से मौजूद ${count} हथियार के बदले ${gems} जेम्स मिले`,
     bundleBuying: "खरीद रहे हैं…",
     skinEquipped: "लगा हुआ है",
     skinEquip: "लगाएं",

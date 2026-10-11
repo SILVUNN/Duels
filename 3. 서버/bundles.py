@@ -35,7 +35,7 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
-from weapon_prices import ALL_WEAPON_IDS
+from weapon_prices import ALL_WEAPON_IDS, FREE_WEAPON_IDS, substitute_gems_for
 
 # 관리자가 오타로 비정상적인 값을 넣어 상품이 사실상 공짜가 되거나 영구히 남는 걸 막는
 # 상한. "상품"으로 쓰기에 충분히 넉넉한 범위다.
@@ -245,10 +245,17 @@ def visible_bundles(username):
 
     이미 구매 한도를 다 쓴 상품도 **빼지 않고** 보낸다(remaining=0) — 화면에 "구매 완료"로
     남겨 두는 게, 산 상품이 목록에서 사라져 "내가 뭘 샀는지" 알 수 없게 되는 것보다 낫다.
+
+    이미 가진 무기는 `ownedWeapons`로 표시하고 그만큼의 대체 보상을 `substituteGems`에
+    담아 보낸다 — 사기 **전에** "이 무기는 이미 있어서 보석으로 받는다"를 보여줄 수 있게
+    하려는 것이다(_grant의 대체 보상 주석 참고). 안 보여주면 무기를 기대하고 샀는데
+    보석이 들어온 이유를 알 수 없다.
     """
     now_ms = _now_ms()
     conn = _get_db()
     try:
+        row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+        unlocked = json.loads(row["data"]).get("unlockedWeapons", []) if row else []
         rows = conn.execute(
             "SELECT * FROM bundles WHERE removed = 0 ORDER BY created_at DESC"
         ).fetchall()
@@ -261,6 +268,9 @@ def visible_bundles(username):
             bundle["purchased"] = purchased
             # 무제한(purchaseLimit 0)은 remaining을 None으로 — 화면이 "횟수 제한 없음"으로 읽는다.
             bundle["remaining"] = None if bundle["purchaseLimit"] == 0 else max(0, bundle["purchaseLimit"] - purchased)
+            owned = [w for w in bundle["weapons"] if owns_weapon(w, unlocked)]
+            bundle["ownedWeapons"] = owned
+            bundle["substituteGems"] = sum(substitute_gems_for(w) for w in owned)
             out.append(bundle)
         return out
     finally:
@@ -287,22 +297,59 @@ def _check_purchasable(conn, bundle_id, username, currency):
     return bundle, None
 
 
+def owns_weapon(weapon_id, unlocked):
+    """그 계정이 이 무기를 이미 가지고 있나 — 기본 무기는 잠금 해제 목록에 없어도 가진
+    것으로 본다(모든 계정이 처음부터 쓸 수 있다, `1. 게임/src/profile.js`의 isUnlocked와
+    같은 규칙)."""
+    return weapon_id in FREE_WEAPON_IDS or weapon_id in unlocked
+
+
 def _grant(conn, username, bundle):
-    """상품 내용을 프로필에 넣는다. 호출하는 쪽이 트랜잭션을 쥐고 있어야 한다."""
+    """상품 내용을 프로필에 넣는다. 호출하는 쪽이 트랜잭션을 쥐고 있어야 한다.
+
+    **이미 가진 무기는 대체 보상으로 바뀐다**(사용자 요청 — "이미 그 무기가 있다면 대체
+    보상으로 그 무기를 사는데 필요한 보석을 대신 지급해줘") — 그 무기를 사는 데 필요한
+    보석을 대신 준다(weapon_prices.substitute_gems_for). 룰렛이 "받을 무기가 안 남았으면
+    보석을 준다"로 처리하는 것과 같은 원칙이고, 다른 점은 고정값이 아니라 **그 무기의
+    가격만큼**이라는 것이다.
+
+    무엇을 줬는지(granted)를 함께 돌려줘서 화면이 "무기 2종 + 이미 가진 1종 대신 보석
+    70"처럼 설명할 수 있게 한다 — 안 그러면 플레이어는 무기를 기대했는데 보석이 들어온
+    이유를 알 수 없다.
+    """
     row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
     if row is None:
         return None, "계정을 찾을 수 없습니다."
     profile = json.loads(row["data"])
     unlocked = profile.setdefault("unlockedWeapons", [])
+
+    granted_weapons = []
+    substituted = []  # [{"weaponId": ..., "gems": ...}] — 이미 가져서 보석으로 바뀐 것
+    substitute_gems = 0
     for weapon_id in bundle["weapons"]:
-        if weapon_id not in unlocked:
-            unlocked.append(weapon_id)
-    if bundle["gems"]:
-        profile["gems"] = profile.get("gems", 0) + bundle["gems"]
+        if owns_weapon(weapon_id, unlocked):
+            gems = substitute_gems_for(weapon_id)
+            substitute_gems += gems
+            substituted.append({"weaponId": weapon_id, "gems": gems})
+            continue
+        unlocked.append(weapon_id)
+        granted_weapons.append(weapon_id)
+
+    total_gems = bundle["gems"] + substitute_gems
+    if total_gems:
+        profile["gems"] = profile.get("gems", 0) + total_gems
     if bundle["coins"]:
         profile["coins"] = profile.get("coins", 0) + bundle["coins"]
     conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
-    return profile, None
+    granted = {
+        "weapons": granted_weapons,
+        "gems": total_gems,
+        "bundleGems": bundle["gems"],
+        "substituteGems": substitute_gems,
+        "substituted": substituted,
+        "coins": bundle["coins"],
+    }
+    return profile, None, granted
 
 
 def _record_purchase(conn, bundle_id, username):
@@ -340,13 +387,13 @@ def buy_with_gems(username, bundle_id):
         profile["gems"] = profile.get("gems", 0) - bundle["price"]
         conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
 
-        profile, error = _grant(conn, username, bundle)
+        profile, error, granted = _grant(conn, username, bundle)
         if error:
             conn.rollback()
             return None, error
         _record_purchase(conn, bundle_id, username)
         conn.commit()
-        return {"profile": profile, "bundle": bundle}, None
+        return {"profile": profile, "bundle": bundle, "granted": granted}, None
     except Exception:
         conn.rollback()
         raise
@@ -376,7 +423,7 @@ def grant_paid_bundle(conn, username, bundle_id):
     if row is None:
         return None, "그 상품을 찾을 수 없습니다."
     bundle = _row_to_dict(row)
-    profile, error = _grant(conn, username, bundle)
+    profile, error, _granted = _grant(conn, username, bundle)
     if error:
         return None, error
     _record_purchase(conn, bundle_id, username)

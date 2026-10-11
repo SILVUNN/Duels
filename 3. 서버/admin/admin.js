@@ -1069,13 +1069,33 @@ document.getElementById("weaponRangeTabs")?.addEventListener("click", (e) => {
 // 무기 목록은 /src/config.js의 WEAPONS를 그대로 읽어 그린다 — 여기 또 적어 두면 무기가
 // 늘어날 때 관리자 페이지만 옛 목록으로 남는다(이 파일의 다른 카드와 같은 원칙).
 
+// 상품에 담긴 무기를 플레이어가 **이미 가지고 있으면** 그 무기를 사는 데 필요한 보석을
+// 대신 준다(사용자 요청, 3. 서버/weapon_prices.py의 substitute_gems_for). 그래서 칩마다
+// 그 금액을 함께 보여준다 — 묶음의 실제 값어치를 가늠하는 데 바로 쓰인다.
+//
+// 보석 가격이 없는 무기는 두 종류로 갈린다.
+//   - 기본 무기(돌격소총·핸드건·주먹·C4): 모든 계정이 처음부터 가져서 **담아도 주는 게
+//     없다**(대체 보상도 0). "기본"으로 표시해 담기 전에 알 수 있게 한다.
+//   - 현금 전용(산탄총): 보석 가격이 없어 현금 가격을 보석으로 환산한 값이 뜬다.
+// 1보석 = 50원 (사용자 확정) — 원본은 3. 서버/weapon_prices.py의
+// EARLY_ACCESS_GEM_MULTIPLIER다. 배율이 바뀌면 두 곳을 함께 고친다(관리자 페이지는
+// 파이썬 상수를 가져올 수 없어 여기 한 줄을 복사해 둔다).
+const GEM_TO_WON = 50;
+
+function bundleWeaponChipNote(def) {
+  if (def.price) return `보석 ${def.price}`;
+  if (def.cashPriceWon) return `보석 ${Math.floor(def.cashPriceWon / GEM_TO_WON)}`;
+  return "기본";
+}
+
 function renderBundleWeaponPicker() {
   el("bundleWeaponPicker").innerHTML = Object.values(WEAPONS)
     .map(
       (def) => `
-        <label class="bundleWeaponChip">
+        <label class="bundleWeaponChip${def.price || def.cashPriceWon ? "" : " free"}">
           <input type="checkbox" value="${def.id}">
           <span>${escapeHtml(def.name)}</span>
+          <span class="bundleChipNote">${escapeHtml(bundleWeaponChipNote(def))}</span>
         </label>`,
     )
     .join("");

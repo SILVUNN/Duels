@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.85.0] — 2026-10-12
+
+### Added
+
+- **A bundle weapon you already own is paid out as gems instead** (user request — "if they
+  already have that weapon, give the gems needed to buy it as a substitute reward"). The amount
+  is **what that weapon costs in gems** — 70 for the sniper, 400 for the minigun.
+  - A **cash-only weapon** (the shotgun) has no gem price at all, so its cash price is converted
+    at the gem-to-cash rate (₩7,500 ÷ 50 = **150 gems**). It still isn't sold for gems;
+    compensating value you already own is a separate matter from selling it.
+  - **Starter weapons** (assault rifle, handgun, fists, C4) cost nothing to buy, so they pay out
+    0. Every account owns them from the start, which means bundling one hands out nothing — the
+    admin weapon chips now label them **"기본"** (starter) so that's visible before picking.
+  - **It is visible before buying** — weapons you already own are struck through in the bundle
+    list, with a line reading "instead of the n you already own: 💎m". The confirmation after
+    buying also says how many weapons became gems. A player who expected a weapon and got gems
+    with no explanation would read it as a bug.
+  - **Both** gem bundles and cash bundles follow the same rule.
+
 ## [0.84.1] — 2026-10-12
 
 ### Fixed

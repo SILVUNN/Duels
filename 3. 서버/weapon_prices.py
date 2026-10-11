@@ -60,3 +60,41 @@ ALL_WEAPON_IDS = (
     "spring",
     "c4",
 )
+
+
+# 보석 가격 ↔ 현금 가격 환산 배율(사용자 확정): 1보석 = 50원. 얼리액세스 금액(payments.py)과
+# 현금 전용 무기의 "보석으로 치면 얼마"(아래 substitute_gems_for)가 같은 배율을 쓰도록
+# 가격표 옆에 둔다 — 예전엔 payments.py에만 있었다.
+EARLY_ACCESS_GEM_MULTIPLIER = 50
+
+# 가격이 아예 없는 무기 — 모든 계정이 처음부터 가지고 있는 기본 무기다(돌격소총·핸드건·
+# 주먹·C4). `1. 게임/src/profile.js`의 isUnlocked()가 "price도 cashPriceWon도 없으면 공짜"로
+# 판단하는 것과 같은 규칙을 서버에서도 쓴다.
+FREE_WEAPON_IDS = tuple(
+    w for w in ALL_WEAPON_IDS if w not in WEAPON_GEM_PRICES and w not in WEAPON_CASH_PRICES_WON
+)
+
+
+def substitute_gems_for(weapon_id):
+    """그 무기를 사는 데 필요한 보석 — 판매 상품에 든 무기를 **이미 가지고 있을 때**
+    대신 지급할 양이다(사용자 요청 — "이미 그 무기가 있다면 대체 보상으로 그 무기를
+    사는데 필요한 보석을 대신 지급해줘").
+
+    세 가지로 갈린다.
+
+      1. 보석 가격이 있는 무기 → 그 가격 그대로. 요청 문장 그대로의 경우다.
+      2. **현금 전용** 무기(산탄총 — 사용자 확정 "보석으로 못 삼") → 보석 가격이 아예
+         없어 "필요한 보석"을 직접 읽을 수 없다. 이미 있는 보석↔현금 배율로 환산한다
+         (7,500원 ÷ 50 = 150보석). 보석으로 **팔지는** 않지만, 이미 가진 값어치를
+         보상하는 것은 그 결정과 어긋나지 않는다(설계 결정).
+      3. **기본 무기**(돌격소총·핸드건·주먹·C4) → 사는 데 필요한 보석이 0이므로 0이다.
+         모든 계정이 처음부터 가지고 있어 상품에 담아도 실제로 주는 게 없다 — 관리자
+         페이지의 무기 선택 칩에 "기본"이라고 표시해 담기 전에 알 수 있게 해 뒀다.
+    """
+    gem_price = WEAPON_GEM_PRICES.get(weapon_id)
+    if gem_price is not None:
+        return gem_price
+    cash_price = WEAPON_CASH_PRICES_WON.get(weapon_id)
+    if cash_price is not None:
+        return cash_price // EARLY_ACCESS_GEM_MULTIPLIER
+    return 0

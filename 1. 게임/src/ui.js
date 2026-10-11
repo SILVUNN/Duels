@@ -724,14 +724,35 @@ export function setBundleStatus(text) {
 
 // 상품에 담긴 것(무기 n종 / 보석 / 코인)을 한 줄로 적는다 — 무기는 번역된 이름을 그대로
 // 나열하고, 보석·코인은 재화 아이콘을 붙인다.
+//
+// 이미 가진 무기는 이름에 취소선을 긋고 받게 될 보석을 옆에 붙인다(사용자 요청 — "이미
+// 그 무기가 있다면 대체 보상으로 그 무기를 사는데 필요한 보석을 대신 지급해줘"). 사기
+// 전에 보여줘야 무기를 기대하고 샀는데 보석이 들어온 이유를 알 수 있다. 서버가
+// ownedWeapons로 어느 무기가 그 대상인지 알려준다(3. 서버/bundles.py의 visible_bundles).
 function bundleContentsHtml(bundle) {
+  const owned = new Set(bundle.ownedWeapons ?? []);
   const parts = [];
   if (bundle.weapons.length > 0) {
-    parts.push(bundle.weapons.map((id) => escapeHtml(translateWeaponName(id))).join(", "));
+    parts.push(
+      bundle.weapons
+        .map((id) => {
+          const name = escapeHtml(translateWeaponName(id));
+          return owned.has(id) ? `<span class="bundleOwnedWeapon">${name}</span>` : name;
+        })
+        .join(", "),
+    );
   }
   if (bundle.gems > 0) parts.push(gemPriceHtml(bundle.gems));
   if (bundle.coins > 0) parts.push(coinAmountHtml(bundle.coins));
   return parts.join(' <span class="bundleDot">·</span> ');
+}
+
+// 이미 가진 무기가 있으면 "이미 보유한 n종 → 보석 m" 한 줄을 덧붙인다. 대체 보상이 0인
+// 경우(기본 무기만 겹칠 때)는 줄을 만들지 않는다 — 받는 게 없는데 알릴 이유가 없다.
+function bundleSubstituteHtml(bundle) {
+  const count = (bundle.ownedWeapons ?? []).length;
+  if (count === 0 || !bundle.substituteGems) return "";
+  return `<span class="bundleSubstitute">${escapeHtml(t("bundleSubstituteNote", count))} ${gemPriceHtml(bundle.substituteGems)}</span>`;
 }
 
 // 남은 구매 횟수 안내 — 무제한이면 "횟수 제한 없음", 1회 한정이면 그렇게, 그 밖에는
@@ -772,6 +793,7 @@ export function renderBundles(bundles) {
           <div class="bundleInfo">
             <span class="bundleName">${escapeHtml(b.name)}</span>
             <span class="bundleContents">${bundleContentsHtml(b)}</span>
+            ${bundleSubstituteHtml(b)}
             <span class="bundleMeta">${escapeHtml(bundleLimitText(b))}${
               deadline ? ` <span class="bundleDot">·</span> ${escapeHtml(deadline)}` : ""
             }</span>
