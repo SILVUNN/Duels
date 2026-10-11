@@ -3890,6 +3890,23 @@ select:focus-visible {
   transform: scale(1.14);
 }
 
+/* 눌러서 고정해 둔 랭크 — 어느 걸 눌렀는지 보이지 않으면 "왜 내 랭크로 안 돌아오지?"가
+   된다. 커서를 떼도 유지돼야 하므로 :hover가 아니라 클래스로 표시한다(src/ui.js). */
+.rankLadderItem.pinned::before,
+.rankLadderItem.pinned::after {
+  transform: scale(1.14);
+}
+
+.rankLadderItem.pinned::before {
+  filter: drop-shadow(0 0 10px var(--chip, #888));
+}
+
+/* 고정 중인 칩은 안쪽 면까지 밝혀 둔다 — 확대만으로는 그냥 호버와 구분이 안 된다
+   (::before/::after를 둘 다 쓰고 있어 점 하나를 더 찍을 자리가 없다). */
+.rankLadderItem.pinned::after {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 95%, white), var(--chip, #888));
+}
+
 .rankLadderItem:hover::before {
   filter: drop-shadow(0 0 8px var(--chip, #888));
 }
@@ -3910,6 +3927,78 @@ select:focus-visible {
 #rankPeak b {
   color: var(--text-dim);
   font-weight: 700;
+}
+
+/* 관리자 전용 — 매치메이킹 화면의 봇 랭크 선택(사용자 확정: 내 랭크 ±2단계까지).
+   고른 차이만큼 승패 점수가 달라지므로, 칩에 차이(-2/=/+2)와 실제 등급 이름을 함께
+   보여준다. 색은 그 등급의 RANK_COLORS다(--chip은 src/ui.js가 넣는다). */
+#matchBotRankRow {
+  margin: 18px 0 10px;
+}
+
+#matchBotRankLabel {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+#matchBotRankOptions {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.botRankOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 72px;
+  padding: 7px 9px;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--chip, #888) 35%, transparent);
+  background: color-mix(in srgb, var(--chip, #888) 12%, transparent);
+  color: var(--text-dim);
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.botRankOption:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--chip, #888) 65%, transparent);
+}
+
+.botRankOption.selected {
+  border-color: color-mix(in srgb, var(--chip, #888) 85%, white);
+  background: color-mix(in srgb, var(--chip, #888) 26%, transparent);
+  color: var(--text);
+}
+
+/* 사다리 끝(브론즈 1 / 프로)이라 더 내려가거나 올라갈 데가 없어 같은 등급이 겹치는 칸 —
+   눌러도 의미가 없으니 잠가 둔다. */
+.botRankOption:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.botRankDiff {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--chip, #888) 55%, white);
+}
+
+.botRankName {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ── 랭크 전환 모션 ──────────────────────────────────────────────────────

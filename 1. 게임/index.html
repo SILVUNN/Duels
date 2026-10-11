@@ -326,6 +326,14 @@
            추가좀"). 상대를 기다리는 동안 눌러 봇과 바로 랭크 매치를 시작한다 — 랭크
            포인트가 실제로 반영돼서 티어업/강등 모션을 혼자서도 시험할 수 있다.
            src/ui.js의 syncMatchmakingAdmin()이 관리자가 아니면 숨긴다. -->
+      <!-- 봇의 랭크를 내 랭크 기준 ±2단계 안에서 고른다(사용자 확정 — "봇 랭크도 관리자는
+           정할수 있게 (단 랭크 차이는 현재 랭크에서 2단계까찌만 가능하다)"). 고른 차이만큼
+           승패 점수가 달라진다 — 0. 설계/4. 랭크 시스템.md의 차이별 증감표 그대로다.
+           칩 목록은 src/ui.js의 syncMatchmakingAdmin()이 내 랭크에 맞춰 매번 다시 그린다. -->
+      <div id="matchBotRankRow" hidden>
+        <p id="matchBotRankLabel" data-i18n="matchmakingBotRankLabel">봇 랭크</p>
+        <div id="matchBotRankOptions"></div>
+      </div>
       <button id="matchBotRankedButton" type="button" class="matchmakingBtn secondary" hidden>
         <span data-i18n="matchmakingBotRanked">봇과 랭크 매치 (관리자)</span>
       </button>

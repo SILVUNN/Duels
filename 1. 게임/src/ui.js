@@ -5,7 +5,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg } from "./rankEmblem.js";
-import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, tierStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
@@ -86,6 +86,8 @@ const profileCloseButtonEl = el("profileCloseButton");
 const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
 const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
 const profileMaxRankEmblemEl = el("profileMaxRankEmblem");
+const matchBotRankRowEl = el("matchBotRankRow");
+const matchBotRankOptionsEl = el("matchBotRankOptions");
 const matchBotRankedButtonEl = el("matchBotRankedButton");
 const matchBotRankedSubEl = el("matchBotRankedSub");
 const rankMotionScreenEl = el("rankMotionScreen");
@@ -1401,13 +1403,56 @@ let rankMotionResolve = null;
 // from/to: ranks.js의 getRankInfo가 돌려주는 { rank, division, label, ... }
 // 돌려주는 Promise는 모션이 끝나면(또는 눌러서 닫으면) 풀린다 — 호출한 쪽이 그 뒤에
 // 다음 화면을 띄울 수 있게.
-// 매치메이킹 화면의 관리자 전용 "봇과 랭크 매치" 버튼을 보이거나 숨긴다 — 관리자가
-// 아니면 애초에 존재하지 않는 것처럼 둔다(사용자 요청: 관리자 계정만).
+// 봇 랭크를 내 랭크에서 몇 단계 떨어뜨릴지 — 사용자 확정으로 ±2단계까지만이다
+// ("단 랭크 차이는 현재 랭크에서 2단계까찌만 가능하다"). 고른 차이만큼 승패 점수가
+// 달라진다(0. 설계/4. 랭크 시스템.md의 차이별 증감표).
+const BOT_RANK_OFFSETS = [-2, -1, 0, 1, 2];
+let botRankOffset = 0;
+
+// 매치메이킹 화면의 관리자 전용 부분(봇 랭크 선택 + "봇과 랭크 매치" 버튼)을 보이거나
+// 숨긴다 — 관리자가 아니면 애초에 존재하지 않는 것처럼 둔다(사용자 요청: 관리자 계정만).
 export function syncMatchmakingAdmin(profile) {
   const show = Boolean(profile?.isAdmin);
   matchBotRankedButtonEl.hidden = !show;
   matchBotRankedSubEl.hidden = !show;
+  matchBotRankRowEl.hidden = !show;
+  if (show) renderBotRankOptions(profile);
 }
+
+// 내 랭크를 기준으로 -2 ~ +2단계의 실제 등급 이름을 칩으로 늘어놓는다. 사다리 끝
+// (브론즈 1 / 프로)에서는 더 내려가거나 올라갈 데가 없어 칸이 겹치는데, 그런 칩은
+// 눌러도 의미가 없으므로 잠가 둔다 — 같은 랭크가 여러 번 뜨면 뭘 고른 건지 알 수 없다.
+function renderBotRankOptions(profile) {
+  const myRp = profile.rankPoints;
+  const seen = new Set();
+  matchBotRankOptionsEl.innerHTML = BOT_RANK_OFFSETS.map((offset) => {
+    const rp = tierStepRp(myRp, offset);
+    const info = getRankInfo(rp);
+    const dup = seen.has(rp);
+    seen.add(rp);
+    const label = translateRankLabel(info.rank, info.division);
+    const cls = `botRankOption${offset === botRankOffset ? " selected" : ""}${dup ? " dup" : ""}`;
+    return `<button type="button" class="${cls}" data-offset="${offset}"${dup ? " disabled" : ""}` +
+      ` style="--chip: ${RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈}">` +
+      `<span class="botRankDiff">${offset > 0 ? `+${offset}` : offset || "="}</span>` +
+      `<span class="botRankName">${escapeHtml(label)}</span></button>`;
+  }).join("");
+}
+
+// 지금 고른 봇 랭크의 랭크 포인트. main.js가 매치를 시작할 때 묻는다.
+export function botRankPointsFor(profile) {
+  return tierStepRp(profile.rankPoints, botRankOffset);
+}
+
+matchBotRankOptionsEl.addEventListener("click", (e) => {
+  e.stopPropagation(); // 매치메이킹 화면 전체에 걸린 "클릭하면 계속 대기"가 같이 걸리지 않게
+  const btn = e.target.closest?.(".botRankOption");
+  if (!btn || btn.disabled) return;
+  botRankOffset = Number(btn.dataset.offset);
+  for (const other of matchBotRankOptionsEl.children) {
+    other.classList.toggle("selected", other === btn);
+  }
+});
 
 export function onBotRankedClick(callback) {
   matchBotRankedButtonEl.addEventListener("click", (e) => {
@@ -1501,25 +1546,66 @@ function renderRankLadder(progress) {
     return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}"` +
       ` data-rank="${rank}" title="${name}" aria-label="${name}"></button>`;
   }).join("");
+  markPinnedLadder(); // innerHTML을 갈아끼웠으니 고정 표시를 다시 입힌다
 }
 
-// 사다리는 syncProfileUI마다 다시 그려지므로, 개별 버튼이 아니라 컨테이너에 한 번만 건다.
-// 커서를 올린 랭크의 배지를 그 랭크의 최고 단계로 보여주고, 사다리를 벗어나면 내 랭크로
-// 돌아온다.
-rankLadderEl.addEventListener("pointerover", (e) => {
-  const btn = e.target.closest?.(".rankLadderItem");
-  if (!btn || !rankBadge) return;
-  const rank = btn.dataset.rank;
+// 사다리에서 고정해 둔 랭크(눌러서 고른 것). null이면 커서를 따라 미리 보여주고, 사다리를
+// 벗어나면 내 랭크로 돌아온다.
+//
+// 누르면 고정되는 길을 따로 둔 이유(사용자 지적 — "미리보기 버튼을 누르고 이동해야지만,
+// 각 랭크별로 어떻게 생겼는지 알 수 있다"): 커서를 올렸다 떼면 곧바로 내 랭크로 돌아가
+// 버려서, 어떤 랭크가 어떻게 생겼는지 **차분히 들여다볼 수가 없었다**. 이제 한 번 누르면
+// 그 랭크에 머물고, 다시 누르거나 패널을 닫으면 내 랭크로 돌아온다.
+let pinnedLadderRank = null;
+
+// 사다리는 syncProfileUI마다 innerHTML째 다시 그려지므로, 개별 버튼이 아니라 컨테이너에
+// 한 번만 건다(다시 그려도 리스너가 살아 있다).
+function previewLadderRank(rank) {
+  if (!rankBadge) return;
+  if (!rank) {
+    if (currentRankProgress) rankBadge.setTier(currentRankProgress);
+    return;
+  }
+  // 그 랭크의 **마지막 단계**를 보여준다 — 장식이 가장 많이 붙은 모습이라 "이 랭크는
+  // 이렇게 생겼다"가 가장 잘 드러난다. 프로는 단계가 없어 null이다.
   rankBadge.setTier({ rank, division: DIVISIONS_OF.get(rank) || null });
+}
+
+// 고정된 칩에 표시를 남긴다 — 어느 걸 눌러 둔 건지 보이지 않으면 "왜 안 돌아오지?"가 된다.
+function markPinnedLadder() {
+  for (const btn of rankLadderEl.children) {
+    btn.classList.toggle("pinned", btn.dataset.rank === pinnedLadderRank);
+  }
+}
+
+rankLadderEl.addEventListener("pointerover", (e) => {
+  if (pinnedLadderRank) return; // 고정 중에는 커서가 지나가도 바뀌지 않는다
+  const btn = e.target.closest?.(".rankLadderItem");
+  if (!btn) return;
+  previewLadderRank(btn.dataset.rank);
 });
 
 rankLadderEl.addEventListener("pointerleave", () => {
-  if (rankBadge && currentRankProgress) rankBadge.setTier(currentRankProgress);
+  if (pinnedLadderRank) return;
+  previewLadderRank(null);
 });
 
 rankLadderEl.addEventListener("click", (e) => {
-  e.stopPropagation(); // 미리보기 전용 — 누르는 것 자체로는 아무 일도 하지 않는다
+  e.stopPropagation();
+  const btn = e.target.closest?.(".rankLadderItem");
+  if (!btn) return;
+  // 같은 걸 다시 누르면 고정을 푼다.
+  pinnedLadderRank = pinnedLadderRank === btn.dataset.rank ? null : btn.dataset.rank;
+  previewLadderRank(pinnedLadderRank);
+  markPinnedLadder();
 });
+
+// 랭크 패널을 닫거나 다시 그릴 때 고정을 푼다 — 다음에 열었을 때 남의 랭크가 떠 있으면
+// "내 랭크가 왜 이래?"가 된다.
+export function clearLadderPin() {
+  pinnedLadderRank = null;
+  markPinnedLadder();
+}
 
 export function onRankButtonClick(callback) {
   rankButtonEl.addEventListener("click", (e) => {

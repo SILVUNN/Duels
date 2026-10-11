@@ -154,6 +154,16 @@ export function rankTransition(beforeRp, afterRp) {
   return { kind: rankChanged ? (up ? "rankUp" : "rankDown") : (up ? "tierUp" : "tierDown"), from, to };
 }
 
+// 지금 단계에서 step칸(양수면 위, 음수면 아래) 떨어진 단계의 시작 점수. 끝(브론즈 1 /
+// 프로)을 넘어가지 않는다. 관리자 전용 봇 랭크 매치가 "한 판에 정확히 한 단계"를 움직이는
+// 데 쓴다(사용자 지적 — "에메랄드 3 에서는 에메랄드 4로 승급해야지") — 진짜 랭크전은
+// 이걸 쓰지 않고 그대로 점수(+22/-19 등)로 오르내린다.
+export function tierStepRp(rp, step) {
+  const i = getRankInfo(rp).tierIndex;
+  const next = Math.max(0, Math.min(RANK_TIERS.length - 1, i + step));
+  return RANK_TIERS[next].min;
+}
+
 export function getRankProgress(rp) {
   const info = getRankInfo(rp);
   const tier = RANK_TIERS[info.tierIndex];

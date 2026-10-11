@@ -219,7 +219,7 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (최고 단계)`,
     rankNextHint: (rp) => `다음 단계까지 ${rp} RP`,
     rankTopTierHint: "최고 랭크에 도달했습니다",
-    rankLadderHint: "랭크에 커서를 올리면 그 랭크의 배지를 봅니다",
+    rankLadderHint: "랭크를 누르면 그 모습으로 고정됩니다 · 커서만 올려도 미리 보입니다",
     // 랭크 전환 모션 제목(사용자 요청 — 티어업/랭크업/강등/시즌 종료).
     // 키 이름은 ui.js가 `rankMotionTitle_${kind}`로 바로 조립해 쓴다.
     rankMotionTitle_tierUp: "티어 업",
@@ -229,6 +229,7 @@ const T = {
     rankMotionTitle_seasonReset: "시즌 종료",
     rankMotionHint: "아무 곳이나 누르면 닫힙니다",
     matchmakingBotRanked: "봇과 랭크 매치 (관리자)",
+    matchmakingBotRankLabel: "봇 랭크",
     matchmakingBotRankedSub: "관리자 전용 테스트 — 랭크 포인트가 실제로 반영됩니다",
     rankNames: {
       브론즈: "브론즈", 실버: "실버", 골드: "골드", 루비: "루비", 에메랄드: "에메랄드",
@@ -559,7 +560,7 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (Max Tier)`,
     rankNextHint: (rp) => `${rp} RP to the next tier`,
     rankTopTierHint: "You have reached the highest rank",
-    rankLadderHint: "Hover a rank to see its badge",
+    rankLadderHint: "Click a rank to keep it on screen · hovering previews it",
     rankMotionTitle_tierUp: "Tier up",
     rankMotionTitle_rankUp: "Rank up",
     rankMotionTitle_tierDown: "Tier down",
@@ -567,6 +568,7 @@ const T = {
     rankMotionTitle_seasonReset: "Season over",
     rankMotionHint: "Click anywhere to close",
     matchmakingBotRanked: "Ranked vs bot (admin)",
+    matchmakingBotRankLabel: "Bot rank",
     matchmakingBotRankedSub: "Admin-only test — rank points really do change",
     rankNames: {
       브론즈: "Bronze", 실버: "Silver", 골드: "Gold", 루비: "Ruby", 에메랄드: "Emerald",
@@ -867,7 +869,7 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (высший ранг)`,
     rankNextHint: (rp) => `${rp} RP до следующей ступени`,
     rankTopTierHint: "Вы достигли высшего ранга",
-    rankLadderHint: "Наведите курсор на ранг, чтобы увидеть его знак",
+    rankLadderHint: "Нажмите на ранг, чтобы закрепить · при наведении — предпросмотр",
     rankMotionTitle_tierUp: "Новый уровень",
     rankMotionTitle_rankUp: "Новый ранг",
     rankMotionTitle_tierDown: "Уровень понижен",
@@ -875,6 +877,7 @@ const T = {
     rankMotionTitle_seasonReset: "Сезон завершён",
     rankMotionHint: "Нажмите в любом месте, чтобы закрыть",
     matchmakingBotRanked: "Рейтинг против бота (админ)",
+    matchmakingBotRankLabel: "Ранг бота",
     matchmakingBotRankedSub: "Тест только для админа — очки ранга меняются по-настоящему",
     rankNames: {
       브론즈: "Бронза", 실버: "Серебро", 골드: "Золото", 루비: "Рубин", 에메랄드: "Изумруд",
@@ -1175,7 +1178,7 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (最高ランク)`,
     rankNextHint: (rp) => `次のティアまで ${rp} RP`,
     rankTopTierHint: "最高ランクに到達しました",
-    rankLadderHint: "ランクにカーソルを合わせるとそのバッジを表示します",
+    rankLadderHint: "ランクを押すと固定されます · カーソルを合わせるだけでもプレビューできます",
     rankMotionTitle_tierUp: "ティアアップ",
     rankMotionTitle_rankUp: "ランクアップ",
     rankMotionTitle_tierDown: "ティアダウン",
@@ -1183,6 +1186,7 @@ const T = {
     rankMotionTitle_seasonReset: "シーズン終了",
     rankMotionHint: "どこかをクリックで閉じます",
     matchmakingBotRanked: "ボットとランクマッチ (管理者)",
+    matchmakingBotRankLabel: "ボットのランク",
     matchmakingBotRankedSub: "管理者専用テスト — ランクポイントが実際に変動します",
     rankNames: {
       브론즈: "ブロンズ", 실버: "シルバー", 골드: "ゴールド", 루비: "ルビー", 에메랄드: "エメラルド",
@@ -1484,7 +1488,7 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (सर्वोच्च रैंक)`,
     rankNextHint: (rp) => `अगले टियर तक ${rp} RP`,
     rankTopTierHint: "आप सर्वोच्च रैंक पर पहुँच गए हैं",
-    rankLadderHint: "किसी रैंक पर कर्सर ले जाकर उसका बैज देखें",
+    rankLadderHint: "किसी रैंक पर क्लिक करके उसे टिकाए रखें · होवर करने पर झलक दिखती है",
     rankMotionTitle_tierUp: "टियर अप",
     rankMotionTitle_rankUp: "रैंक अप",
     rankMotionTitle_tierDown: "टियर डाउन",
@@ -1492,6 +1496,7 @@ const T = {
     rankMotionTitle_seasonReset: "सीज़न समाप्त",
     rankMotionHint: "बंद करने के लिए कहीं भी क्लिक करें",
     matchmakingBotRanked: "बॉट के साथ रैंक मैच (एडमिन)",
+    matchmakingBotRankLabel: "बॉट की रैंक",
     matchmakingBotRankedSub: "केवल एडमिन परीक्षण — रैंक पॉइंट वास्तव में बदलते हैं",
     rankNames: {
       브론즈: "ब्रॉन्ज़", 실버: "सिल्वर", 골드: "गोल्ड", 루비: "रूबी", 에메랄드: "एमराल्ड",

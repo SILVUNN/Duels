@@ -75,10 +75,18 @@ const ADMIN_USERNAME = "wkjwjn";
 // wkjwjn 계정만 어드민 패널을 이용해서 오르락 내리락 할 수 있게")으로 새 배지 디자인을
 // 등급별로 미리 보려면 로그인할 때마다 프로로 되돌려지면 안 돼서, 로그인 시점의 바닥은
 // 뺐다(사용자 확정) — 그래서 createProfile()의 rankPoints는 이제 서버 값을 그대로 쓴다.
-// 대신 실제 매치 결과로 점수가 깎이는 경우는 여전히 보호한다 — 매치메이킹은 관리자도
-// 똑같이 진짜 상대와 겨루므로, 의도치 않게 프로 밑으로 떨어지는 것까지 허용할 이유는
-// 없다. 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
+// 프로는 단계가 없는 마지막 티어라 진행도 바 대신 "RP (최고 단계)"로 표시된다
 // (`ranks.js`의 `getRankProgress`).
+//
+// 이 하한이 지키려는 건 **"프로에 있던 관리자가 진짜 매치에서 의도치 않게 프로 밑으로
+// 떨어지는 것"** 하나뿐이다. 그래서 두 경우에는 적용하지 않는다(아래 applyRankResult):
+//
+//   1. 관리자 전용 봇 랭크 매치 — 적용하면 시험 자체가 불가능하다. 실제로 그랬다:
+//      에메랄드 3으로 내려 두고 한 판 이기면 에메랄드 4가 아니라 **프로로 끌어올려져**,
+//      티어업·강등 모션을 만들어 볼 길이 없었다(사용자 지적 — "에메랄드 3 에서는
+//      에메랄드 4로 승급해야지").
+//   2. 매치 전에 이미 하한 아래였을 때 — 관리자 페이지로 일부러 낮춰 둔 점수를 한 판
+//      했다고 프로로 되돌리면, 그 조정 기능이 무의미해진다.
 const ADMIN_RANK_POINTS_FLOOR = 3600;
 
 // 랭크전(1v1) 도중 이탈하면 다음 랭크전 큐 참가를 일정 시간 막는다(문서 미기재 — 사용자
@@ -404,14 +412,29 @@ export function createProfile(token, username, serverProfile) {
   // vs 상대 팀 평균 티어", 0. 설계/4. 랭크 시스템.md "2v2/3v3 랭크 포인트" 참고). 1v1은
   // 원소 1개짜리 배열이라 평균이 그 한 명의 티어 그대로다. 과거 호출(숫자 하나)도 그대로
   // 배열로 감싸 받아 하위 호환을 유지한다.
-  function applyRankResult(won, opponentRankPointsList) {
+  // testMatch: 관리자 전용 봇 랭크 매치냐(main.js의 botRankedMatch) — 하한을 적용하지 않는다.
+  function applyRankResult(won, opponentRankPointsList, { testMatch = false } = {}) {
     const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
     const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
-    const delta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won);
-    const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
     const before = state.rankPoints;
-    state.rankPoints = Math.max(floor, state.rankPoints + delta);
+
+    // 점수는 **상대와의 티어 차이만큼** 오르내린다 — 0. 설계/4. 랭크 시스템.md의 차이별
+    // 증감표(ranks.js의 DELTA_TABLE) 그대로다. 봇 랭크 매치도 예외가 아니다(사용자 지적 —
+    // "랭크가 차이나는 많큼 오르거나 떨어지게"): 관리자가 봇의 랭크를 ±2단계 안에서 골라
+    // 차이를 만들고, 그 차이에 해당하는 점수를 그대로 받는다.
+    //
+    // 하한만 예외다 — 걸면 어느 단계로 내려 둬도 한 판 만에 프로로 되돌아가 시험 자체가
+    // 불가능하다(위 ADMIN_RANK_POINTS_FLOOR 주석). 진짜 랭크전에서, 그것도 매치 전에
+    // 이미 하한 위였을 때만 건다.
+    const floor =
+      state.username === ADMIN_USERNAME && !testMatch && before >= ADMIN_RANK_POINTS_FLOOR
+        ? ADMIN_RANK_POINTS_FLOOR
+        : 0;
+    state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
+    // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
+    // 다른 숫자가 뜨지 않는다.
+    const delta = state.rankPoints - before;
     state.rankMatchesPlayed += 1;
     // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 전환 강등으로
     // rankPoints가 내려가도 이 값은 그대로 남는다).

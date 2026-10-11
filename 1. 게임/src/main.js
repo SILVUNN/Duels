@@ -21,7 +21,7 @@ import {
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
-  syncMatchmakingAdmin, onBotRankedClick, playRankMotion,
+  syncMatchmakingAdmin, onBotRankedClick, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
@@ -147,6 +147,8 @@ let mySlot = 0;
 // 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
 // 1v1로만 붙는다(모션을 보는 데는 그걸로 충분하다).
 let botRankedMatch = false;
+// 그 매치에서 봇이 가진 랭크 포인트 — 시작할 때 고정한다(관리자가 고른 ±2단계).
+let botRankPoints = 0;
 
 // 이 매치가 랭크 대상이냐 — 실제 대전이거나, 관리자의 봇 랭크 매치이거나.
 function isRankedMatch() {
@@ -583,6 +585,7 @@ onRankButtonClick(() => {
 });
 onRankClose(() => {
   rankBadge.stop();
+  clearLadderPin(); // 다음에 열 때 남의 랭크가 고정된 채로 떠 있지 않게
   hideRank();
 });
 
@@ -1152,7 +1155,8 @@ const roundManager = new RoundManager({
     const rankResult = isRankedMatch() && winner !== "draw"
       ? profile.applyRankResult(
           winner === "player",
-          botRankedMatch ? [profile.rankPoints] : currentEnemyRankPoints,
+          botRankedMatch ? [botRankPoints] : currentEnemyRankPoints,
+          { testMatch: botRankedMatch },
         )
       : undefined;
     player.controls.unlock();
@@ -1186,7 +1190,7 @@ function forfeitMatch() {
   firing = false;
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const rankResult = isRankedMatch()
-    ? profile.applyRankResult(false, botRankedMatch ? [profile.rankPoints] : currentEnemyRankPoints)
+    ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
     : undefined;
   const progress = profile.addForfeitResult(pvpMode);
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
@@ -1289,6 +1293,9 @@ function startBotRankedMatch() {
   hideMatchmaking();
   if (pvpMode) endPvpMatch();
   botRankedMatch = true;
+  // 고른 봇 랭크를 지금 고정한다 — 매치가 끝날 때 다시 물으면 그 사이 바뀐 내 점수를
+  // 기준으로 계산돼 "고른 차이"와 어긋난다.
+  botRankPoints = botRankPointsFor(profile);
   startPracticeMatch();
   player.controls.lock();
 }

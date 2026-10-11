@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.0] — 2026-10-11
+
+### Fixed
+
+- **The admin account was being pulled back up to Pro after every match** (user report —
+  "from Emerald 3 it should promote to Emerald 4"). The admin account has a rank-point floor
+  at Pro, but it applied **unconditionally**: drop yourself to Emerald 3 from the admin page,
+  win one match, and you landed on Pro rather than Emerald 4. That broke the admin rank
+  adjuster, the bot ranked match added just before, and the transition motions all at once.
+  The floor only ever existed to stop an admin sitting at Pro from accidentally slipping below
+  it in a real match, so it now applies **only in real ranked matches, and only when you were
+  already above it before the match**.
+
+### Added
+
+- **The bot's rank can be chosen in a bot ranked match — admin only** (user confirmed — "let
+  the admin set the bot's rank too (but the rank gap can only be up to 2 tiers from the
+  current rank)"). The waiting screen shows `-2 / -1 / = / +1 / +2` chips relative to your own
+  rank, each labelled with the actual tier it means. **Points move by the size of that gap** —
+  straight off the design document's difference table (level gap: +22 win / -19 loss; two
+  tiers above: +27 / -16). Chips that collide at the ends of the ladder are disabled.
+- **Clicking a rank on the ladder now pins it** (user report — "you can only find out what
+  each rank looks like by pressing the preview and moving"). Previously the badge snapped back
+  to your own rank the instant the cursor left, so there was no way to study a rank. Now one
+  click keeps it on screen (the chip brightens so you can see which one you picked), and
+  clicking it again or closing the panel returns to your own rank. Hovering to skim still works.
+
 ## [0.81.0] — 2026-10-11
 
 ### Added
