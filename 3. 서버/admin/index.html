@@ -326,6 +326,35 @@
         <div id="timeTravelVersionList" class="releaseVersionList"></div>
         <p id="timeTravelStatus" class="status"></p>
       </section>
+
+      <!-- 총(무기) 통계 — 사용자 요청("관리자 페이지에 총 탭이라고 아래에서 선택할수
+           있게 만든뒤에 총 별로 DPS랑 제일 많이 쓰인총은 쓰인 라운드 수가 표기되고,
+           24시간동안, 3일동안, 7일동안, 1달동안"). 구간 탭을 누르면 그 기간의 합계를
+           다시 불러온다. 값은 라운드가 끝날 때마다 클라이언트가 보고한 것을 서버가
+           시간 단위로 누적해 둔 것이다(3. 서버/admin.py의 weapon_totals). -->
+      <section class="card adminOnly" id="weaponStatsCard">
+        <div class="cardHead">
+          <span class="cardIcon">🔫</span>
+          <div>
+            <h2>총</h2>
+            <p class="cardSub">무기별 DPS와 쓰인 라운드 수 — 많이 쓰인 순</p>
+          </div>
+        </div>
+        <div id="weaponRangeTabs" class="rangeTabs">
+          <button type="button" class="rangeTab active" data-hours="24">24시간</button>
+          <button type="button" class="rangeTab" data-hours="72">3일</button>
+          <button type="button" class="rangeTab" data-hours="168">7일</button>
+          <button type="button" class="rangeTab" data-hours="720">1달</button>
+        </div>
+        <table id="weaponStatsTable">
+          <thead>
+            <tr><th>무기</th><th class="num">DPS</th><th class="num">쓰인 라운드</th><th class="num">총 피해</th></tr>
+          </thead>
+          <tbody id="weaponStatsBody"></tbody>
+        </table>
+        <p id="weaponStatsEmpty" class="empty" hidden>이 기간에 기록된 무기 사용이 없습니다.</p>
+        <p class="hint">DPS는 <b>그 무기를 들고 교전한 시간</b> 기준입니다 — 들고만 있고 안 쏜 시간도 포함되므로 이론상 최대치가 아니라 실제 전투 효율에 가깝습니다.</p>
+      </section>
     </main>
   </div>
 

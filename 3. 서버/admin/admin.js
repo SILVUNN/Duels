@@ -11,6 +11,9 @@
 // 랭크 표·색을 그대로 가져다 쓴다(랭크 포인트 조정 카드), 데이터를 여기 또 옮겨 적어
 // 어긋날 일이 없게 하려는 것이다.
 import { RANK_TIERS, RANK_COLORS, getRankInfo } from "/src/ranks.js";
+// 무기 이름도 게임 쪽 정의를 그대로 가져다 쓴다 — 여기 또 적어 두면 무기가 늘거나
+// 이름이 바뀔 때 관리자 페이지만 옛 이름으로 남는다.
+import { WEAPONS } from "/src/config.js";
 
 const TOKEN_KEY = "duels.admin.token";
 const REFRESH_MS = 3000;
@@ -970,6 +973,44 @@ async function travelTo(commit) {
 // ── 폴링 ────────────────────────────────────────────────────────────
 let pollTimer = null;
 
+// ── 총(무기) 통계 ─────────────────────────────────────────────────────
+// 구간 탭(24시간/3일/7일/1달)을 누르면 그 기간 합계를 다시 불러온다(사용자 요청).
+let weaponStatsHours = 24;
+
+function renderWeaponStats(weapons) {
+  const body = document.getElementById("weaponStatsBody");
+  const empty = document.getElementById("weaponStatsEmpty");
+  if (!body) return;
+  empty.hidden = weapons.length > 0;
+  // 서버가 이미 "쓰인 라운드 수" 많은 순으로 보내므로 첫 줄이 제일 많이 쓰인 총이다 —
+  // 그 줄만 표시를 달리해 한눈에 보이게 한다(사용자 요청 — "제일 많이 쓰인총은").
+  body.innerHTML = weapons.map((w, i) => {
+    const name = WEAPONS[w.weaponId]?.name ?? w.weaponId;
+    return `<tr${i === 0 ? ' class="topWeapon"' : ""}>` +
+      `<td>${i === 0 ? "<span class=\"topMark\">최다</span> " : ""}${escapeHtml(name)}</td>` +
+      `<td class="num">${w.dps.toLocaleString()}</td>` +
+      `<td class="num">${w.rounds.toLocaleString()}</td>` +
+      `<td class="num">${Math.round(w.damage).toLocaleString()}</td></tr>`;
+  }).join("");
+}
+
+async function refreshWeaponStats() {
+  try {
+    const data = await request(`/api/admin/weapon-stats?hours=${weaponStatsHours}`);
+    renderWeaponStats(data.weapons ?? []);
+  } catch (err) {
+    console.error("무기 통계 조회 실패:", err); // 폴링이라 다음 주기에 다시 시도한다
+  }
+}
+
+document.getElementById("weaponRangeTabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".rangeTab");
+  if (!btn) return;
+  weaponStatsHours = Number(btn.dataset.hours);
+  for (const other of btn.parentElement.children) other.classList.toggle("active", other === btn);
+  refreshWeaponStats();
+});
+
 function refreshAll() {
   // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
   // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
@@ -980,6 +1021,7 @@ function refreshAll() {
   refreshBans();
   refreshReleaseSchedule();
   refreshTimeTravel();
+  refreshWeaponStats();
 }
 
 function startPolling() {

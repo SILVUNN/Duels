@@ -97,3 +97,8 @@ export const closePoll = (token, pollId) =>
 // 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).
 
 export const fetchLeaderboard = (token) => request("/api/leaderboard", { method: "GET", token });
+
+// 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다(관리자 페이지 "총" 탭,
+// 사용자 요청). 실패해도 플레이에 영향이 없어야 하므로 부르는 쪽에서 조용히 무시한다.
+export const reportWeaponStats = (token, weapons) =>
+  request("/api/weapon-stats", { method: "POST", token, body: { weapons } });

@@ -25,6 +25,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import admin
@@ -524,6 +525,19 @@ def init_db():
               sample_sum INTEGER NOT NULL DEFAULT 0,
               sample_count INTEGER NOT NULL DEFAULT 0
             );
+            -- 무기별 사용 기록(관리자 페이지 "총" 탭, 사용자 요청). 라운드가 끝날 때마다
+            -- 클라이언트가 그 라운드에서 무기별로 입힌 피해와 들고 있던 시간을 보고하고,
+            -- 여기에 시간 단위로 누적한다. hourly_stats와 같은 "시간 버킷" 방식이라
+            -- 24시간/3일/7일/1달 같은 구간 합계를 hour_key 문자열 비교로 구할 수 있다
+            -- (형식이 0으로 채워져 있어 사전식 비교가 곧 시간순 비교다).
+            CREATE TABLE IF NOT EXISTS weapon_stats (
+              hour_key TEXT NOT NULL,
+              weapon_id TEXT NOT NULL,
+              damage REAL NOT NULL DEFAULT 0,
+              held_ms INTEGER NOT NULL DEFAULT 0,
+              rounds INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY (hour_key, weapon_id)
+            );
             """
         )
         conn.commit()
@@ -863,6 +877,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_schedule_release()
         elif self.path == "/api/admin/schedule-release/clear":
             self.handle_admin_schedule_release_clear()
+        elif self.path == "/api/weapon-stats":
+            self.handle_report_weapon_stats()
         elif self.path == "/api/admin/time-travel":
             self.handle_admin_time_travel()
         else:
@@ -909,6 +925,18 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"username": username, "isAdmin": username == ADMIN_USERNAME})
+            return
+        if self.path.startswith("/api/admin/weapon-stats"):
+            username = self.require_admin()
+            if username is None:
+                return
+            # hours는 관리자 페이지의 구간 선택(24시간/3일/7일/1달)에서 온다.
+            try:
+                hours = int((parse_qs(urlsplit(self.path).query).get("hours") or ["24"])[0])
+            except ValueError:
+                hours = 24
+            hours = max(1, min(24 * 31, hours))
+            self.send_json(200, {"hours": hours, "weapons": admin.weapon_totals(hours)})
             return
         if self.path == "/api/admin/online-users":
             self.handle_admin_online_users()
@@ -1447,6 +1475,24 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 않는다 — season.apply_test_demotion은 SEASON_NUMBER/season_state.json을 전혀
     # 건드리지 않고 그 계정 하나의 포인트에만 강등 공식을 적용한다(실제 시즌 진행·다른
     # 계정과 완전히 무관하다).
+    # 라운드가 끝날 때마다 클라이언트가 그 라운드의 무기별 피해·사용 시간을 보고한다
+    # (src/main.js의 reportWeaponStats). 다른 값들과 같은 클라이언트 신뢰 모델이라 서버는
+    # 형식만 보고 그대로 누적한다 — 치트 방지는 범위 밖이다(2. 개발/3. 서버 기술 선택.md).
+    # 로그인만 요구하고 관리자 권한은 요구하지 않는다(모든 플레이어가 보내는 값이다).
+    def handle_report_weapon_stats(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        entries = data.get("weapons")
+        if not isinstance(entries, list):
+            self.send_json(400, {"error": "잘못된 형식입니다."})
+            return
+        admin.record_weapon_round(entries)
+        self.send_json(200, {"ok": True})
+
     def handle_admin_end_season_test(self):
         username = self.require_admin()
         if username is None:

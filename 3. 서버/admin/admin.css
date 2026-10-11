@@ -644,3 +644,53 @@ main {
 }
 
 [hidden] { display: none !important; }
+
+/* 구간 선택 탭 — "총" 카드에서 24시간/3일/7일/1달을 고른다(사용자 요청). 다른 카드에서도
+   같은 성격의 선택이 생기면 그대로 쓸 수 있게 일반 이름(.rangeTabs)으로 둔다. */
+.rangeTabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+
+.rangeTab {
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim, #a7b0bd);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rangeTab:hover { background: rgba(255, 255, 255, 0.09); }
+
+.rangeTab.active {
+  color: #14181e;
+  background: var(--accent, #ffd166);
+  border-color: var(--accent, #ffd166);
+}
+
+/* 제일 많이 쓰인 총 — 첫 줄만 눈에 띄게 둔다(사용자 요청). */
+#weaponStatsTable .topWeapon {
+  background: rgba(255, 209, 102, 0.08);
+}
+
+#weaponStatsTable .topWeapon td { font-weight: 700; }
+
+.topMark {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 999px;
+  color: #14181e;
+  background: var(--accent, #ffd166);
+}
+
+#weaponStatsTable .num { text-align: right; font-variant-numeric: tabular-nums; }

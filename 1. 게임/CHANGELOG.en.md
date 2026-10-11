@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.0] — 2026-10-11
+
+### Added
+
+- **A "Guns" card was added to the admin page** (user request — "add a guns tab to the admin
+  page, selectable at the bottom, then show DPS per gun and the number of rounds the most-used
+  gun was used in, over 24 hours, 3 days, 7 days and 1 month"). It sits at the bottom of the
+  page and lets you pick a **24-hour / 3-day / 7-day / 1-month** window.
+  - Each weapon lists **DPS, rounds used and total damage**, ordered by usage, with a "최다"
+    (most used) badge on the top row.
+  - **DPS = damage dealt ÷ time spent holding that weapon in combat.** It is closer to real
+    combat efficiency than a theoretical maximum. Hold time is counted only while a round is
+    actually running, so countdowns and scoring pauses do not dilute it.
+  - The numbers come from the game reporting each round's per-weapon damage and hold time when
+    the round ends; the server accumulates them into hourly buckets. A failed report never
+    affects play.
+  - Weapon names are read from the game's own definitions (`src/config.js`) rather than copied
+    into the admin page, so new or renamed weapons cannot leave stale names behind.
+
 ## [0.82.7] — 2026-10-11
 
 ### Changed

@@ -13,7 +13,8 @@ import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
 import { getRankInfo } from "./ranks.js";
 import { startVersionCheck } from "./versionCheck.js";
-import { signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
+import {
+  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -142,6 +143,39 @@ let mySlot = 0;
 // 경우, 상대 처치 횟수 + 기존에 받는 EXP로 계산됨"). 연습 모드(봇 하나)와 랭크 1v1은
 // 둘 다 적이 한 명이고 팀원이 없어서 false가 된다. 팀원이 중간에 나가도(opponents가 2명
 // 이상 그대로) 팀전으로 남는다.
+// ── 무기별 사용 통계 (관리자 페이지 "총" 탭, 사용자 요청) ──────────────────
+// 라운드마다 "어떤 무기로 얼마나 피해를 줬고 그 무기를 몇 초나 들고 있었는지"를 모아,
+// 라운드가 끝날 때 서버에 한 번 보낸다(3. 서버/admin.py의 record_weapon_round).
+// 관리자 페이지가 이 값으로 무기별 DPS와 쓰인 라운드 수를 보여준다.
+//
+// 라운드 단위로 보내는 이유: 서버가 "그 무기가 쓰인 라운드 수"를 셀 수 있어야 하는데,
+// 매치 단위로 합치면 한 매치에서 몇 라운드를 썼는지가 사라진다.
+//
+// 들고 있던 시간은 **교전 중(active)일 때만** 잰다 — 카운트다운·정산 시간까지 세면
+// 무기와 상관없는 시간이 섞여 DPS가 통째로 낮아진다.
+const roundWeaponStats = new Map(); // weaponId → { damage, heldMs }
+
+function weaponStatFor(weaponId) {
+  let entry = roundWeaponStats.get(weaponId);
+  if (!entry) {
+    entry = { damage: 0, heldMs: 0 };
+    roundWeaponStats.set(weaponId, entry);
+  }
+  return entry;
+}
+
+// 라운드가 끝날 때 한 번 보내고 비운다. 로그인 전이거나 보낼 게 없으면 아무것도 안 한다.
+// 실패해도 조용히 넘어간다 — 통계 때문에 플레이가 끊기면 안 된다.
+function flushWeaponStats() {
+  if (roundWeaponStats.size === 0) return;
+  const weapons = [...roundWeaponStats].map(([weaponId, v]) => ({
+    weaponId, damage: Math.round(v.damage), heldMs: Math.round(v.heldMs),
+  }));
+  roundWeaponStats.clear();
+  if (!sessionToken) return;
+  reportWeaponStats(sessionToken, weapons).catch(() => {});
+}
+
 // 관리자 전용 — 봇과 하는 랭크 매치(사용자 요청 — "관리자 계정만 랭크 매치에 들어갔을때
 // 봇이랑 하기 추가좀"). 켜져 있으면 pvpMode가 아니어도 랭크 포인트가 실제로 반영된다.
 // 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
@@ -1129,6 +1163,7 @@ const roundManager = new RoundManager({
   onRoundEnd: (winner, playerScore, botScore) => {
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
     showBanner(`${text}  (${playerScore} : ${botScore})`);
+    flushWeaponStats(); // 이 라운드의 무기별 피해·사용 시간을 서버에 보낸다
   },
   // info는 RoundManager가 넘기는 { timedOut } — 10분 제한시간으로 끝났으면 true이고,
   // 그때는 winner가 "draw"일 수도 있다(라운드 점수까지 같은 경우).
@@ -1580,6 +1615,8 @@ function isBackstab(enemy) {
 // 받은 적 쪽 클라이언트 자신이다.
 function damageOpponent(enemy, weaponId, amount, isHead) {
   lastHitWeaponId = weaponId;
+  // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
+  weaponStatFor(weaponId).damage += amount;
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead, target: enemy.username });
   } else {
@@ -1845,6 +1882,10 @@ function animate() {
     } else {
       player.activeWeapon.update(dt);
       flameStreamMesh.visible = false; // 교전 중이 아니면(대기·재장전 등) 화염도 안 보여야 한다
+    }
+    // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
+    if (appState === "match" && roundManager.state === "active") {
+      weaponStatFor(player.activeWeapon.def.id).heldMs += dt * 1000;
     }
     if (appState === "match") roundManager.update(dt);
   }

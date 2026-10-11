@@ -295,6 +295,81 @@ def record_online_sample(count):
         conn.close()
 
 
+# ── 무기별 사용 통계 (관리자 페이지 "총" 탭, 사용자 요청) ──────────────────
+# 라운드가 끝날 때마다 클라이언트가 그 라운드에서 무기별로 입힌 피해와 들고 있던 시간을
+# 보고한다. 동접자 통계(hourly_stats)와 같은 "시간 버킷" 방식으로 누적해서, 24시간/3일/
+# 7일/1달 같은 구간 합계를 hour_key 문자열 비교 하나로 구한다.
+#
+# entries: [{"weaponId": "sniper", "damage": 240, "heldMs": 31200}, ...]
+# 한 라운드에 한 무기가 한 번만 들어온다(클라이언트가 라운드 단위로 합쳐 보낸다) —
+# 그래서 rounds는 들어온 항목마다 1씩 올리면 "그 무기가 쓰인 라운드 수"가 된다.
+def record_weapon_round(entries):
+    hour_key = _hour_key()
+    rows = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        weapon_id = entry.get("weaponId")
+        if not isinstance(weapon_id, str) or not weapon_id or len(weapon_id) > 40:
+            continue
+        try:
+            damage = max(0.0, float(entry.get("damage", 0)))
+            held_ms = max(0, int(entry.get("heldMs", 0)))
+        except (TypeError, ValueError):
+            continue
+        # 한 라운드는 길어야 1분이다(0. 설계/2. 게임 시스템.md) — 말도 안 되는 값이
+        # 들어와 평균을 망가뜨리지 않게 상한만 둔다(치트 방지가 아니라 오염 방지).
+        if held_ms > 10 * 60 * 1000 or damage > 100000:
+            continue
+        rows.append((weapon_id, damage, held_ms))
+    if not rows:
+        return
+    conn = _get_db()
+    try:
+        for weapon_id, damage, held_ms in rows:
+            conn.execute(
+                "INSERT OR IGNORE INTO weapon_stats (hour_key, weapon_id) VALUES (?, ?)",
+                (hour_key, weapon_id),
+            )
+            conn.execute(
+                "UPDATE weapon_stats SET damage = damage + ?, held_ms = held_ms + ?, rounds = rounds + 1 "
+                "WHERE hour_key = ? AND weapon_id = ?",
+                (damage, held_ms, hour_key, weapon_id),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# 최근 hours시간의 무기별 합계. rounds(쓰인 라운드 수)가 많은 순으로 돌려주므로 첫 줄이
+# "제일 많이 쓰인 총"이다(사용자 요청). dps는 **그 무기를 들고 있던 시간 기준**이다 —
+# 들고만 있고 안 쏜 시간도 포함되므로, "실제 교전에서 이 총이 초당 얼마나 피해를 내는가"로
+# 읽어야 한다(이론상 최대 DPS가 아니다).
+def weapon_totals(hours=24):
+    cutoff = _hour_key(time.time() - hours * 3600)
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT weapon_id, SUM(damage) AS damage, SUM(held_ms) AS held_ms, SUM(rounds) AS rounds "
+            "FROM weapon_stats WHERE hour_key >= ? GROUP BY weapon_id",
+            (cutoff,),
+        ).fetchall()
+    finally:
+        conn.close()
+    out = []
+    for r in rows:
+        held_s = (r["held_ms"] or 0) / 1000
+        out.append({
+            "weaponId": r["weapon_id"],
+            "damage": round(r["damage"] or 0, 1),
+            "heldSeconds": round(held_s, 1),
+            "rounds": r["rounds"] or 0,
+            "dps": round((r["damage"] or 0) / held_s, 1) if held_s >= 1 else 0,
+        })
+    out.sort(key=lambda w: (-w["rounds"], -w["damage"], w["weaponId"]))
+    return out
+
+
 # 최근 hours시간(지금 진행 중인, 아직 다 안 채워진 시간 포함)의 평균 동접자 수를 오래된
 # 시간부터 순서대로 돌려준다 — 관리자 페이지가 막대 그래프로 그린다(admin.js의
 # renderHourlyStats).
