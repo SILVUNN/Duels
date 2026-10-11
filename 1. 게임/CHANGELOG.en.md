@@ -10,6 +10,35 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.81.0] — 2026-10-11
+
+### Added
+
+- **Rank changes now play a motion** (user request — "add a tier-up motion, a rank-up motion
+  and a demotion motion"). It only appears when your **tier actually changes** — an ordinary
+  match that merely moves points shows nothing. The old rank's emblem, an arrow and the new
+  rank's emblem stand side by side; going up the new emblem rises from below, going down it
+  sinks from above.
+  - **Tier up** (Bronze 1 → Bronze 2) rises; **rank up** (Bronze 3 → Silver 1) bursts in with
+    light rays turning behind it; **tier down** sinks; **demotion** (Silver 1 → Bronze 3) adds
+    a red cast and shakes the screen.
+  - The motion plays **before** the end-of-match screen, which appears once it finishes — show
+    the end screen first and cover it, and the EXP bar quietly finishes filling while hidden.
+    Clicking anywhere dismisses it.
+  - It reuses the same SVG emblem as the profile, so no second WebGL renderer is needed.
+    Viewers who ask for reduced motion get the result without the animation.
+- **The end of a season now announces the rank drop with a motion** (user request — "when the
+  rank season ends, show a motion of the rank dropping"). A season demotion comes from the
+  server rather than from a match, so the server leaves a marker when it drops the points and
+  the client plays the motion **once at the next login**, then clears it. It is the demotion
+  motion, held longer and heavier. The admin page's "End season (test)" triggers it too.
+- **Admin only — ranked matches against a bot** (user request — "let only the admin account
+  play against bots when entering a ranked match"). Press Esc while waiting for an opponent
+  and the admin sees a "Ranked vs bot" button; it drops out of the queue and starts a 1v1
+  ranked match against a bot. **Rank points really do change**, so every tier-up, rank-up and
+  demotion motion can be produced single-handed. The bot is given your own rank points
+  (+22 on a win, -19 on a loss) so the outcome is predictable.
+
 ## [0.80.0] — 2026-10-11
 
 ### Added

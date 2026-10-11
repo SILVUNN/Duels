@@ -203,9 +203,14 @@ def _apply_season_transition():
                 data = json.loads(row["data"])
             except json.JSONDecodeError:
                 continue
-            rank_index, division = ranks.tier_for(int(data.get("rankPoints", 0)))
+            old_rp = int(data.get("rankPoints", 0))
+            rank_index, division = ranks.tier_for(old_rp)
             new_rank_index, new_division = _demoted_tier(rank_index, division)
             data["rankPoints"] = ranks.min_rp_for(new_rank_index, new_division)
+            # 클라이언트가 다음 로그인 때 "시즌 종료 강등" 모션을 띄우고 지우는 표식
+            # (사용자 요청 — "랭크 시즌이 끝날떄, 랭크가 떨어지는 모션이 나오고").
+            # 서버는 남기기만 하고, 지우는 건 모션을 보여준 클라이언트다.
+            data["pendingSeasonReset"] = {"from": old_rp, "to": data["rankPoints"]}
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(data), row["username"]),
@@ -238,6 +243,8 @@ def apply_test_demotion(username):
         new_rank_index, new_division = _demoted_tier(rank_index, division)
         new_rp = ranks.min_rp_for(new_rank_index, new_division)
         data["rankPoints"] = new_rp
+        # 진짜 시즌 전환과 같은 표식 — 관리자가 모션까지 시험할 수 있어야 한다.
+        data["pendingSeasonReset"] = {"from": old_rp, "to": new_rp}
         conn.execute(
             "UPDATE profiles SET data = ? WHERE username = ?",
             (json.dumps(data), username),

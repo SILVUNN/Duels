@@ -86,6 +86,15 @@ const profileCloseButtonEl = el("profileCloseButton");
 const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
 const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
 const profileMaxRankEmblemEl = el("profileMaxRankEmblem");
+const matchBotRankedButtonEl = el("matchBotRankedButton");
+const matchBotRankedSubEl = el("matchBotRankedSub");
+const rankMotionScreenEl = el("rankMotionScreen");
+const rankMotionStageEl = el("rankMotionStage");
+const rankMotionTitleEl = el("rankMotionTitle");
+const rankMotionLabelEl = el("rankMotionLabel");
+const rankMotionHintEl = el("rankMotionHint");
+const rankMotionFromEl = el("rankMotionFrom");
+const rankMotionToEl = el("rankMotionTo");
 const profileCurrentRankEmblemEl = el("profileCurrentRankEmblem");
 const profileStatLevelValueEl = el("profileStatLevelValue");
 const profileStatTotalKillsValueEl = el("profileStatTotalKillsValue");
@@ -1367,6 +1376,87 @@ function renderSlotLabels() {
 }
 renderSlotLabels();
 
+// ── 랭크 전환 모션 ───────────────────────────────────────────────────
+// 티어업/랭크업/강등/시즌 종료를 결과창 위에 덮어 보여준다(사용자 요청 — "랭크 티어업
+// 모션도 넣어주고, 랭크업 모션도 넣어주고, 강등될떄의 모션도 넣어줘", "랭크 시즌이 끝날떄
+// 랭크가 떨어지는 모션").
+//
+// 양옆 엠블럼은 프로필과 같은 rankEmblemSvg로 그린다 — 3D 배지를 또 띄우지 않고도 "무엇이
+// 무엇으로 바뀌었는지"를 그림으로 보여줄 수 있다. 실제 움직임은 style.css의
+// #rankMotionScreen[data-kind=...] 키프레임이고, 여기서는 어느 종류인지만 정해 준다.
+//
+// 종류마다 길이를 다르게 둔다 — 랭크업/강등처럼 드문 일일수록 길게 남는다.
+const RANK_MOTION_MS = {
+  tierUp: 2600,
+  rankUp: 4200,
+  tierDown: 2600,
+  rankDown: 4200,
+  seasonReset: 4600,
+};
+
+let rankMotionTimer = null;
+let rankMotionResolve = null;
+
+// kind: "tierUp" | "rankUp" | "tierDown" | "rankDown" | "seasonReset"
+// from/to: ranks.js의 getRankInfo가 돌려주는 { rank, division, label, ... }
+// 돌려주는 Promise는 모션이 끝나면(또는 눌러서 닫으면) 풀린다 — 호출한 쪽이 그 뒤에
+// 다음 화면을 띄울 수 있게.
+// 매치메이킹 화면의 관리자 전용 "봇과 랭크 매치" 버튼을 보이거나 숨긴다 — 관리자가
+// 아니면 애초에 존재하지 않는 것처럼 둔다(사용자 요청: 관리자 계정만).
+export function syncMatchmakingAdmin(profile) {
+  const show = Boolean(profile?.isAdmin);
+  matchBotRankedButtonEl.hidden = !show;
+  matchBotRankedSubEl.hidden = !show;
+}
+
+export function onBotRankedClick(callback) {
+  matchBotRankedButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function playRankMotion(kind, from, to) {
+  closeRankMotion();
+  rankMotionScreenEl.dataset.kind = kind;
+  rankMotionTitleEl.textContent = t(`rankMotionTitle_${kind}`);
+  rankMotionLabelEl.textContent = translateRankLabel(to.rank, to.division);
+  rankMotionHintEl.textContent = t("rankMotionHint");
+  // id 접두사를 둘로 나눈다 — SVG 그라디언트 id가 겹치면 한쪽이 다른 쪽 색을 가져다 쓴다.
+  rankMotionFromEl.innerHTML = rankEmblemSvg(from.rank, from.division, { size: 132, id: "rmFrom" });
+  rankMotionToEl.innerHTML = rankEmblemSvg(to.rank, to.division, { size: 132, id: "rmTo" });
+  // 새 랭크 색으로 무대 전체를 물들인다(랭크전 패널과 같은 --rank-color 방식).
+  rankMotionStageEl.style.setProperty("--rank-color", RANK_COLORS[to.rank] ?? RANK_COLORS.브론즈);
+  rankMotionScreenEl.hidden = false;
+
+  return new Promise((resolve) => {
+    rankMotionResolve = resolve;
+    rankMotionTimer = setTimeout(closeRankMotion, RANK_MOTION_MS[kind] ?? 3000);
+  });
+}
+
+function closeRankMotion() {
+  clearTimeout(rankMotionTimer);
+  rankMotionTimer = null;
+  rankMotionScreenEl.hidden = true;
+  rankMotionScreenEl.removeAttribute("data-kind");
+  // 다음 재생 때 키프레임이 처음부터 돌도록 내용을 비운다(같은 노드에 같은 애니메이션을
+  // 다시 걸면 브라우저가 "이미 끝난 것"으로 보고 다시 재생하지 않는다).
+  rankMotionFromEl.innerHTML = "";
+  rankMotionToEl.innerHTML = "";
+  if (rankMotionResolve) {
+    const resolve = rankMotionResolve;
+    rankMotionResolve = null;
+    resolve();
+  }
+}
+
+// 다 볼 필요 없는 사람을 위해 아무 데나 누르면 바로 닫힌다.
+rankMotionScreenEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeRankMotion();
+});
+
 // ── 랭크전 패널 ──────────────────────────────────────────────────────
 // 랭크 점수 바는 예전엔 메뉴에 항상 떠 있었는데, 이제 "랭크전" 버튼을 눌러야 보인다 —
 // 그 위에 현재 티어의 3D 모델(rankBadge.js)이 함께 뜬다. #rankLabel/#rankBarFill/
@@ -2180,6 +2270,7 @@ function setExpFillAnimated(percent, expText, expToNextText) {
 
 export function hideEndScreen() {
   clearEndAnimations();
+  closeRankMotion(); // 모션이 떠 있는 채로 다시 시작하면 새 매치 위에 그대로 남는다
   endScreenEl.hidden = true;
 }
 

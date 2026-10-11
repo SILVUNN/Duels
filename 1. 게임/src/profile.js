@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
-import { getRankInfo, computeRankDelta, getRankProgress } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, getRankProgress } from "./ranks.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -132,6 +132,9 @@ export function createProfile(token, username, serverProfile) {
     // 이번 매치에서 지금까지 쌓은 킬 수 — 매치가 끝날 때(recordMatchKillCount) maxKillsInMatch와
     // 비교되고 0으로 리셋된다. 서버에 저장하지 않는 세션 전용 값이라 serverProfile에서
     // 읽어오지 않는다(새로고침하면 진행 중이던 매치 자체가 끊기므로 0으로 시작해도 된다).
+    // 시즌 종료 강등 표식 — 서버(3. 서버/season.py)가 강등하면서 남기고, 클라이언트가
+    // 모션을 한 번 띄운 뒤 지운다(clearSeasonReset). {from, to}는 강등 전/후 랭크 포인트다.
+    pendingSeasonReset: serverProfile.pendingSeasonReset ?? null,
     killsThisMatch: 0,
     // 이번 매치에서 죽은 횟수 — 2v2/3v3 경험치에서 1회당 5씩 깎는 데 쓴다(사용자 확정).
     // killsThisMatch와 같은 이유로 서버에 저장하지 않는 세션 전용 값이다.
@@ -380,6 +383,14 @@ export function createProfile(token, username, serverProfile) {
     };
   }
 
+  // 시즌 종료 강등 모션을 띄운 뒤 부른다 — 표식을 지우고 서버에도 반영해서 다음 로그인
+  // 때 같은 모션이 또 뜨지 않게 한다.
+  function clearSeasonReset() {
+    if (!state.pendingSeasonReset) return;
+    state.pendingSeasonReset = null;
+    save();
+  }
+
   function addHeadshot() {
     bumpQuestProgress("headshots");
     save();
@@ -399,6 +410,7 @@ export function createProfile(token, username, serverProfile) {
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
     const delta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won);
     const floor = state.username === ADMIN_USERNAME ? ADMIN_RANK_POINTS_FLOOR : 0;
+    const before = state.rankPoints;
     state.rankPoints = Math.max(floor, state.rankPoints + delta);
     state.rankMatchesPlayed += 1;
     // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 전환 강등으로
@@ -406,7 +418,12 @@ export function createProfile(token, username, serverProfile) {
     if (state.rankPoints > state.maxRankPoints) state.maxRankPoints = state.rankPoints;
     save();
     const info = getRankInfo(state.rankPoints);
-    return { delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division };
+    // transition은 단계가 실제로 바뀌었을 때만 들어온다(ranks.js의 rankTransition) —
+    // 화면(src/main.js)이 이걸 보고 티어업/랭크업/강등 모션을 띄운다.
+    return {
+      delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division,
+      transition: rankTransition(before, state.rankPoints),
+    };
   }
 
   // 퀘스트 목록 + 진행도 + 수령 가능 여부를 화면에 그대로 그릴 수 있는 형태로 돌려준다.
@@ -600,6 +617,8 @@ export function createProfile(token, username, serverProfile) {
     // 쿠키가 막 심어졌을 때, 이미 로드된 페이지는 그 전(예약 중이던 예전 버전)일 수
     // 있어서다.
     get username() { return state.username; },
+    // 아직 보여주지 않은 시즌 종료 강등이 있으면 {from, to}, 없으면 null.
+    get pendingSeasonReset() { return state.pendingSeasonReset; },
     get isAdmin() { return state.username === ADMIN_USERNAME; },
     isUnlocked,
     isReleased,
@@ -615,6 +634,7 @@ export function createProfile(token, username, serverProfile) {
     addKill,
     addDeath,
     recordMatchKillCount,
+    clearSeasonReset,
     questStatus,
     claimQuest,
     weaponQuestStatus,

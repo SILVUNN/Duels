@@ -396,6 +396,18 @@ def normalize_profile(data):
         # 값은 보통 문자열(스킨 id)이지만, 해제 상태를 null로 보내는 경우도 방어적으로
         # 허용한다(클라이언트는 지금 키 자체를 지우는 쪽을 쓰지만, 다른 값이 와도 프로필
         # 저장 전체가 실패하지 않게 한다).
+        # {"from": 강등 전 RP, "to": 강등 후 RP} 또는 None. 모양이 어긋나면 그냥 버린다 —
+        # 표식 하나 때문에 프로필 저장 전체가 실패하면 안 된다.
+        pending_season_reset = data.get("pendingSeasonReset")
+        if not (
+            pending_season_reset is None
+            or (
+                isinstance(pending_season_reset, dict)
+                and isinstance(pending_season_reset.get("from"), int)
+                and isinstance(pending_season_reset.get("to"), int)
+            )
+        ):
+            pending_season_reset = None
         equipped_skins = data.get("equippedSkins", {})
         if not isinstance(equipped_skins, dict) or not all(
             isinstance(k, str) and (v is None or isinstance(v, str)) for k, v in equipped_skins.items()
@@ -432,6 +444,9 @@ def normalize_profile(data):
         },
         "ownedSkins": owned_skins,
         "equippedSkins": equipped_skins,
+        # 시즌 종료 강등 표식(season.py가 남기고, 모션을 띄운 클라이언트가 지운다).
+        # 이 정규화는 화이트리스트라 여기 적지 않으면 다음 저장 때 조용히 사라진다.
+        "pendingSeasonReset": pending_season_reset,
     }, None
 
 

@@ -322,6 +322,14 @@
       <h2 id="matchmakingTitle">상대를 찾는 중…</h2>
       <p id="matchmakingSub"></p>
       <button id="matchEnterButton" type="button" class="matchmakingBtn" data-i18n="matchEnterButton" hidden>클릭하여 입장</button>
+      <!-- 관리자 전용(사용자 요청 — "관리자 계정만 랭크 매치에 들어갔을때 봇이랑 하기
+           추가좀"). 상대를 기다리는 동안 눌러 봇과 바로 랭크 매치를 시작한다 — 랭크
+           포인트가 실제로 반영돼서 티어업/강등 모션을 혼자서도 시험할 수 있다.
+           src/ui.js의 syncMatchmakingAdmin()이 관리자가 아니면 숨긴다. -->
+      <button id="matchBotRankedButton" type="button" class="matchmakingBtn secondary" hidden>
+        <span data-i18n="matchmakingBotRanked">봇과 랭크 매치 (관리자)</span>
+      </button>
+      <p id="matchBotRankedSub" data-i18n="matchmakingBotRankedSub" hidden></p>
     </div>
   </div>
 
@@ -677,6 +685,26 @@
 
   <!-- 투표(설문, 사용자 확정) — wkjwjn 계정만 만들고 닫을 수 있고, 계정마다 한 투표에
        한 번만 투표한다(부계정 악용 방지는 3. 서버/polls.py가 기기 쿠키·IP로 한다). -->
+  <!-- 랭크 전환 모션(사용자 요청 — "랭크 티어업 모션도 넣어주고, 랭크업 모션도 넣어주고,
+       강등될떄의 모션도 넣어줘", "랭크 시즌이 끝날떄 랭크가 떨어지는 모션"). 결과창 위에
+       덮어 뜨고 잠시 뒤 저절로 사라진다(아무 데나 누르면 바로 닫힌다). 양옆 엠블럼은
+       프로필과 같은 src/rankEmblem.js가 그리는 SVG다 — 오른쪽(새 랭크)이 터지며 들어오고
+       왼쪽(옛 랭크)은 물러난다. 강등·시즌 종료는 방향과 색이 반대로 간다. -->
+  <div id="rankMotionScreen" hidden>
+    <div id="rankMotionStage">
+      <div class="rmGlow" aria-hidden="true"></div>
+      <div class="rmShards" aria-hidden="true"></div>
+      <p id="rankMotionTitle"></p>
+      <div class="rmEmblems">
+        <span class="rmEmblem rmFrom" id="rankMotionFrom" aria-hidden="true"></span>
+        <span class="rmArrow" aria-hidden="true"></span>
+        <span class="rmEmblem rmTo" id="rankMotionTo" aria-hidden="true"></span>
+      </div>
+      <p id="rankMotionLabel"></p>
+      <p id="rankMotionHint"></p>
+    </div>
+  </div>
+
   <div id="pollScreen" hidden>
     <div id="pollPanel">
       <h2 data-i18n="pollTitle">투표</h2>

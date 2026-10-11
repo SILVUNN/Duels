@@ -134,6 +134,26 @@ export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
 // 그대로 돌려준다 — 바 채움 비율(percent)만 현재 단계 안에서의 상대적 진행도로 따로
 // 계산한다. 프로(마지막 단계)는 다음 단계가 없으므로 needed를 null로 돌려주고, 바는
 // 항상 꽉 찬 상태로 그린다.
+// 랭크 포인트가 beforeRp에서 afterRp로 바뀌었을 때 "무슨 일이 일어났는지"를 가린다
+// (사용자 요청 — "랭크 티어업 모션도 넣어주고, 랭크업 모션도 넣어주고, 강등될떄의 모션도").
+// 단계(tierIndex)가 그대로면 null — 점수만 오르내린 평범한 매치라 모션을 띄우지 않는다.
+//
+//   tierUp   단계만 올랐다        (예: 브론즈 1 → 브론즈 2)
+//   rankUp   랭크 자체가 올랐다   (예: 브론즈 3 → 실버 1)
+//   tierDown 단계만 내렸다
+//   rankDown 랭크 자체가 내렸다 = 강등 (예: 실버 1 → 브론즈 3)
+//
+// 시즌 종료 강등은 이 함수로 가리지 않는다 — 한 번에 두 단계가 내려가 랭크가 그대로일
+// 수도, 바뀔 수도 있어서 kind를 따로 "seasonReset"으로 준다(src/main.js 참고).
+export function rankTransition(beforeRp, afterRp) {
+  const from = getRankInfo(beforeRp);
+  const to = getRankInfo(afterRp);
+  if (to.tierIndex === from.tierIndex) return null;
+  const up = to.tierIndex > from.tierIndex;
+  const rankChanged = to.rankIndex !== from.rankIndex;
+  return { kind: rankChanged ? (up ? "rankUp" : "rankDown") : (up ? "tierUp" : "tierDown"), from, to };
+}
+
 export function getRankProgress(rp) {
   const info = getRankInfo(rp);
   const tier = RANK_TIERS[info.tierIndex];

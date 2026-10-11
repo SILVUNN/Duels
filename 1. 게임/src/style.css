@@ -3912,6 +3912,257 @@ select:focus-visible {
   font-weight: 700;
 }
 
+/* ── 랭크 전환 모션 ──────────────────────────────────────────────────────
+   티어업/랭크업/강등/시즌 종료를 결과창 **위에** 덮어 보여준다(z-index 34 — 결과창 30보다
+   위). 종류는 data-kind로 들어오고(src/ui.js의 playRankMotion), 오르는 쪽과 내리는 쪽이
+   방향·색·속도에서 전부 반대로 간다:
+
+     오름(tierUp/rankUp)      새 엠블럼이 아래에서 솟아 터지듯 커진다, 랭크색 빛무리
+     내림(tierDown/rankDown)  새 엠블럼이 위에서 가라앉듯 내려온다, 붉은 기운, 화면 흔들림
+     seasonReset              내림과 같되 더 길고 무겁게 — 한 시즌이 끝났다는 뜻이라서
+
+   --rank-color는 playRankMotion이 **새 랭크** 색으로 심어 준다. */
+#rankMotionScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 45%, rgba(8, 10, 14, 0.82), rgba(4, 5, 8, 0.96));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: rmFadeIn 0.3s ease both;
+}
+
+@keyframes rmFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+#rankMotionStage {
+  position: relative;
+  text-align: center;
+  padding: 10px 24px;
+}
+
+/* 뒤에서 번지는 랭크색 빛무리 — 오름일 때 커지며 밝아진다. */
+.rmGlow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 460px;
+  height: 460px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rank-color, var(--purple)) 42%, transparent) 0%, transparent 66%);
+}
+
+#rankMotionScreen[data-kind="tierUp"] .rmGlow,
+#rankMotionScreen[data-kind="rankUp"] .rmGlow {
+  animation: rmGlowUp 1.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#rankMotionScreen[data-kind="tierDown"] .rmGlow,
+#rankMotionScreen[data-kind="rankDown"] .rmGlow,
+#rankMotionScreen[data-kind="seasonReset"] .rmGlow {
+  background: radial-gradient(circle, rgba(226, 128, 128, 0.3) 0%, transparent 64%);
+  animation: rmGlowDown 1.8s ease-out both;
+}
+
+@keyframes rmGlowUp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); }
+  100% { opacity: 0.75; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes rmGlowDown {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.15); }
+  100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.85); }
+}
+
+/* 랭크업에만 붙는 빛살 — 뒤에서 천천히 도는 원뿔 줄무늬. */
+.rmShards {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 620px;
+  height: 620px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 9deg, color-mix(in srgb, var(--rank-color, var(--purple)) 34%, transparent) 9deg 12deg,
+    transparent 12deg 30deg, color-mix(in srgb, var(--rank-color, var(--purple)) 26%, transparent) 30deg 32deg,
+    transparent 32deg 60deg);
+  background-repeat: repeat;
+  mask-image: radial-gradient(circle, transparent 28%, #000 46%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle, transparent 28%, #000 46%, transparent 72%);
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmShards {
+  animation: rmShards 4.2s linear both;
+}
+
+@keyframes rmShards {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0deg) scale(0.8); }
+  18% { opacity: 1; }
+  100% { opacity: 0.5; transform: translate(-50%, -50%) rotate(140deg) scale(1); }
+}
+
+#rankMotionTitle {
+  position: relative;
+  margin: 0 0 20px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  animation: rmTitleIn 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+#rankMotionScreen[data-kind="rankUp"] #rankMotionTitle,
+#rankMotionScreen[data-kind="tierUp"] #rankMotionTitle {
+  color: color-mix(in srgb, var(--rank-color, var(--purple)) 55%, white);
+}
+
+#rankMotionScreen[data-kind="rankDown"] #rankMotionTitle,
+#rankMotionScreen[data-kind="seasonReset"] #rankMotionTitle {
+  color: var(--red);
+}
+
+@keyframes rmTitleIn {
+  from { opacity: 0; transform: translateY(10px); letter-spacing: 0.5em; }
+  to { opacity: 1; transform: none; letter-spacing: 0.3em; }
+}
+
+/* 옛 랭크 → 화살표 → 새 랭크. */
+.rmEmblems {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+
+.rmEmblem {
+  display: block;
+  width: 132px;
+  height: 132px;
+  line-height: 0;
+}
+
+.rmEmblem .rankEmblem { display: block; width: 100%; height: 100%; }
+
+/* 옛 랭크는 물러난다 — 작아지고 흐려진다. */
+.rmFrom { animation: rmFromOut 1.2s cubic-bezier(0.4, 0, 0.6, 1) both; }
+
+@keyframes rmFromOut {
+  0% { opacity: 1; transform: scale(1); filter: none; }
+  100% { opacity: 0.4; transform: scale(0.82); filter: grayscale(0.7); }
+}
+
+/* 화살표 — 가는 삼각형. 오르면 랭크색, 내리면 붉은색이고 방향이 뒤집힌다. */
+.rmArrow {
+  width: 0;
+  height: 0;
+  border-top: 13px solid transparent;
+  border-bottom: 13px solid transparent;
+  border-left: 20px solid color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white);
+  animation: rmArrowIn 0.5s 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+#rankMotionScreen[data-kind="tierDown"] .rmArrow,
+#rankMotionScreen[data-kind="rankDown"] .rmArrow,
+#rankMotionScreen[data-kind="seasonReset"] .rmArrow {
+  border-left-color: var(--red);
+}
+
+@keyframes rmArrowIn {
+  from { opacity: 0; transform: translateX(-14px) scaleX(0.3); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 새 랭크 — 오름은 아래에서 솟아 터지듯, 내림은 위에서 가라앉듯. */
+#rankMotionScreen[data-kind="tierUp"] .rmTo { animation: rmToUp 1.1s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+#rankMotionScreen[data-kind="rankUp"] .rmTo { animation: rmToUpBig 1.4s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+#rankMotionScreen[data-kind="tierDown"] .rmTo,
+#rankMotionScreen[data-kind="rankDown"] .rmTo,
+#rankMotionScreen[data-kind="seasonReset"] .rmTo { animation: rmToDown 1.3s 0.5s cubic-bezier(0.3, 0, 0.5, 1) both; }
+
+@keyframes rmToUp {
+  0% { opacity: 0; transform: translateY(26px) scale(0.6); }
+  60% { opacity: 1; transform: translateY(0) scale(1.14); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes rmToUpBig {
+  0% { opacity: 0; transform: translateY(40px) scale(0.35) rotate(-14deg); }
+  45% { opacity: 1; transform: translateY(-8px) scale(1.3) rotate(4deg); }
+  70% { transform: translateY(0) scale(0.96) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes rmToDown {
+  0% { opacity: 0; transform: translateY(-30px) scale(1.18); filter: saturate(0.4); }
+  70% { opacity: 1; transform: translateY(4px) scale(0.98); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* 랭크업·강등은 무대 전체를 한 번 흔든다 — 드문 일이라는 체감을 준다. */
+#rankMotionScreen[data-kind="rankUp"] #rankMotionStage { animation: rmPop 0.5s 0.5s ease-out both; }
+#rankMotionScreen[data-kind="rankDown"] #rankMotionStage,
+#rankMotionScreen[data-kind="seasonReset"] #rankMotionStage { animation: rmShake 0.6s 0.5s ease-out both; }
+
+@keyframes rmPop {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.05); }
+}
+
+@keyframes rmShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-11px); }
+  32% { transform: translateX(9px); }
+  52% { transform: translateX(-6px); }
+  74% { transform: translateX(3px); }
+}
+
+#rankMotionLabel {
+  position: relative;
+  margin: 22px 0 0;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, white));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 18px color-mix(in srgb, var(--rank-color, var(--purple)) 45%, transparent));
+  animation: rmLabelIn 0.7s 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes rmLabelIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+#rankMotionHint {
+  position: relative;
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  animation: rmLabelIn 0.6s 1.6s ease both;
+}
+
+/* 움직임을 줄여 달라고 설정한 사용자에게는 애니메이션을 끄고 결과만 보여준다. */
+@media (prefers-reduced-motion: reduce) {
+  #rankMotionScreen,
+  #rankMotionScreen * {
+    animation: none !important;
+  }
+}
+
 /* 투표(설문, 사용자 확정) — 상점·랭크전과 같은 톤의 모달 화면. */
 #pollScreen {
   position: fixed;

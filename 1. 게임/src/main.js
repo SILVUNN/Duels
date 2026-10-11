@@ -10,6 +10,8 @@ import { createViewmodel } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createWeaponPreview } from "./weaponPreview.js";
 import { createProfile } from "./profile.js";
+// 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
+import { getRankInfo } from "./ranks.js";
 import { startVersionCheck } from "./versionCheck.js";
 import { signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
@@ -19,6 +21,7 @@ import {
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
+  syncMatchmakingAdmin, onBotRankedClick, playRankMotion,
   syncPvpPenaltyUI,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
@@ -139,6 +142,17 @@ let mySlot = 0;
 // 경우, 상대 처치 횟수 + 기존에 받는 EXP로 계산됨"). 연습 모드(봇 하나)와 랭크 1v1은
 // 둘 다 적이 한 명이고 팀원이 없어서 false가 된다. 팀원이 중간에 나가도(opponents가 2명
 // 이상 그대로) 팀전으로 남는다.
+// 관리자 전용 — 봇과 하는 랭크 매치(사용자 요청 — "관리자 계정만 랭크 매치에 들어갔을때
+// 봇이랑 하기 추가좀"). 켜져 있으면 pvpMode가 아니어도 랭크 포인트가 실제로 반영된다.
+// 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
+// 1v1로만 붙는다(모션을 보는 데는 그걸로 충분하다).
+let botRankedMatch = false;
+
+// 이 매치가 랭크 대상이냐 — 실제 대전이거나, 관리자의 봇 랭크 매치이거나.
+function isRankedMatch() {
+  return pvpMode || botRankedMatch;
+}
+
 function isTeamMatch() {
   return opponents.length > 1 || teammates.length > 0;
 }
@@ -313,7 +327,23 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   hideAuthGate();
   syncProfileUI(profile);
   syncPvpPenaltyUI(profile);
+  syncMatchmakingAdmin(profile); // 관리자 전용 "봇과 랭크 매치" 버튼 보임/숨김
   showMenu();
+  maybeShowSeasonResetMotion();
+}
+
+// 시즌이 끝나 서버가 랭크를 떨어뜨렸으면(3. 서버/season.py) 로그인 직후 그 사실을 모션으로
+// 알려준다(사용자 요청 — "랭크 시즌이 끝날떄, 랭크가 떨어지는 모션이 나오고"). 표식은
+// 서버가 남기고 여기서 한 번 보여준 뒤 지운다 — 다음 로그인 때 또 뜨면 안 된다.
+//
+// 떨어진 폭이 두 단계라 랭크 자체가 바뀔 수도, 같은 랭크 안에서만 내려갈 수도 있는데
+// 둘 다 "seasonReset" 한 종류로 보여준다 — 플레이어에게 중요한 건 "시즌이 끝나서 내려갔다"
+// 라는 사실이지 몇 칸인지가 아니다.
+function maybeShowSeasonResetMotion() {
+  const reset = profile?.pendingSeasonReset;
+  if (!reset) return;
+  profile.clearSeasonReset();
+  playRankMotion("seasonReset", getRankInfo(reset.from), getRankInfo(reset.to));
 }
 
 // 새로고침 후에도 로그인 상태가 이어지도록, 저장해 둔 세션 토큰으로 먼저 재로그인을 시도한다.
@@ -417,6 +447,7 @@ player.controls.addEventListener("unlock", () => {
   // 바로 이동" 요청과 함께 확정 — 대기열에서 나갈 방법을 안 준다). 매칭은 백그라운드에서
   // 계속되고, 화면에는 "클릭하면 계속 대기" 안내만 뜬다.
   if (appState === "pvpWaiting") {
+    syncMatchmakingAdmin(profile); // 관리자면 여기서 "봇과 랭크 매치"를 고를 수 있다
     showMatchmakingWaiting(() => player.controls.lock());
     return;
   }
@@ -1116,12 +1147,22 @@ const roundManager = new RoundManager({
     // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
     // 봇 연습 매치는 랭크 대상이 아니고, 제한시간 무승부(winner === "draw")도 승패가
     // 갈리지 않았으니 랭크 포인트를 건드리지 않는다(설계 결정 — 0. 설계/4. 랭크 시스템.md).
-    const rankResult = pvpMode && winner !== "draw"
-      ? profile.applyRankResult(winner === "player", currentEnemyRankPoints)
+    // 관리자의 봇 랭크 매치는 상대 랭크 포인트를 내 것과 같게 둬서(티어 차이 0) 승 +22 /
+    // 패 -19가 나오게 한다 — 시험용이라 결과가 예측 가능한 게 낫다.
+    const rankResult = isRankedMatch() && winner !== "draw"
+      ? profile.applyRankResult(
+          winner === "player",
+          botRankedMatch ? [profile.rankPoints] : currentEnemyRankPoints,
+        )
       : undefined;
-    showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore);
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
+    botRankedMatch = false;
+    // 단계가 바뀌었으면 전환 모션을 **먼저** 보여주고, 끝난 뒤에 결과창을 띄운다(사용자
+    // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
+    // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
+    showAfterRankMotion(rankResult, () =>
+      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore));
   },
 });
 
@@ -1144,15 +1185,17 @@ onRestartClick(restartMatch);
 function forfeitMatch() {
   firing = false;
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-  const rankResult = pvpMode
-    ? profile.applyRankResult(false, currentEnemyRankPoints)
+  const rankResult = isRankedMatch()
+    ? profile.applyRankResult(false, botRankedMatch ? [profile.rankPoints] : currentEnemyRankPoints)
     : undefined;
   const progress = profile.addForfeitResult(pvpMode);
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
-  showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
+  botRankedMatch = false;
   syncPvpPenaltyUI(profile);
+  showAfterRankMotion(rankResult, () =>
+    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore));
 }
 
 // ── 1v1/2v2/3v3 실시간 대전(사용자 요청 — "2대2 및 3대3도 추가해줘") ──────────────────
@@ -1227,6 +1270,29 @@ function beginPvpRound(msg) {
 // 그대로 쓴다 — 예전엔 여기서 "basic"을 그대로 박아 둬서, M으로 다른 맵을 골라 로비를
 // 걸어다녀도 실제 매치는 항상 기본 맵에서 시작되는 버그가 있었다(발견 즉시 수정). 연습
 // 모드는 항상 1대1(practiceBot 하나)이다 — 팀 연습은 범위 밖(사용자 요청은 랭크전 2v2/3v3).
+// 랭크 단계가 바뀌었으면 전환 모션을 먼저 재생하고 그 뒤에 show()를 부른다. 안 바뀌었으면
+// 곧바로 부른다 — 평범한 매치마다 모션이 끼어들면 금세 성가셔진다.
+function showAfterRankMotion(rankResult, show) {
+  const tr = rankResult?.transition;
+  if (!tr) {
+    show();
+    return;
+  }
+  playRankMotion(tr.kind, tr.from, tr.to).then(show);
+}
+
+// 관리자가 대기 화면에서 "봇과 랭크 매치"를 누르면 — 대기열에서 빠지고(진짜 상대가
+// 잡히면 둘이 겹친다) 봇 하나와 랭크 매치를 시작한다. 연습 매치와 같은 준비 과정에
+// botRankedMatch만 켜 두는 구조라, 라운드 진행·결과창은 전부 기존 경로를 그대로 탄다.
+function startBotRankedMatch() {
+  if (!profile?.isAdmin) return; // 버튼 자체가 관리자에게만 보이지만 한 번 더 막는다
+  hideMatchmaking();
+  if (pvpMode) endPvpMatch();
+  botRankedMatch = true;
+  startPracticeMatch();
+  player.controls.lock();
+}
+
 function startPracticeMatch() {
   appState = "match";
   opponents = [practiceBot];
@@ -1329,6 +1395,8 @@ multiplayer.onError((message) => {
     player.controls.unlock();
   }
 });
+
+onBotRankedClick(startBotRankedMatch);
 
 onPvpFindClick(() => {
   if (!sessionToken) return;
