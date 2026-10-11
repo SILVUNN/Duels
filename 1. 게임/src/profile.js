@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
-import { getRankInfo, rankTransition, computeRankDelta, getRankProgress } from "./ranks.js";
+import { getRankInfo, rankTransition, tierStepRp, computeRankDelta, getRankProgress } from "./ranks.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -419,19 +419,36 @@ export function createProfile(token, username, serverProfile) {
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
     const before = state.rankPoints;
 
-    // 점수는 **상대와의 티어 차이만큼** 오르내린다 — 0. 설계/4. 랭크 시스템.md의 차이별
-    // 증감표(ranks.js의 DELTA_TABLE) 그대로다. 봇 랭크 매치도 예외가 아니다(사용자 지적 —
-    // "랭크가 차이나는 많큼 오르거나 떨어지게"): 관리자가 봇의 랭크를 ±2단계 안에서 골라
-    // 차이를 만들고, 그 차이에 해당하는 점수를 그대로 받는다.
-    //
-    // 하한만 예외다 — 걸면 어느 단계로 내려 둬도 한 판 만에 프로로 되돌아가 시험 자체가
-    // 불가능하다(위 ADMIN_RANK_POINTS_FLOOR 주석). 진짜 랭크전에서, 그것도 매치 전에
-    // 이미 하한 위였을 때만 건다.
-    const floor =
-      state.username === ADMIN_USERNAME && !testMatch && before >= ADMIN_RANK_POINTS_FLOOR
-        ? ADMIN_RANK_POINTS_FLOOR
-        : 0;
-    state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
+    if (testMatch) {
+      // 관리자 전용 봇 랭크 매치 — **단계가 실제로 바뀌게** 움직인다(사용자 확정 —
+      // "에메랄드 3 에서는 에메랄드 4로 올라야지, 반영이 안되잖아"). 진짜 랭크전처럼
+      // 점수(4~45점)만 주면 100점짜리 단계를 넘는 데 몇 판이 걸려서, 전환 모션을 보려고
+      // 만든 모드인데 정작 모션이 안 뜬다.
+      //
+      // 폭은 고른 **랭크 차이**를 따른다(사용자 확정 — "랭크가 차이나는 많큼 오르거나
+      // 떨어지게"). 센 상대를 이길수록 많이 오르고, 약한 상대에게 질수록 많이 떨어진다:
+      //
+      //   이기면  1 + (봇이 나보다 **위인** 랭크 수) 단계 상승
+      //   지면    1 + (봇이 나보다 **아래인** 랭크 수) 단계 하락
+      //
+      // 그래서 동일 랭크 봇을 이기면 딱 한 단계다(에메랄드 3 → 에메랄드 4).
+      // 이 규칙은 봇 매치 전용이고, 진짜 랭크전은 아래 차이별 증감표 그대로 간다
+      // (사용자 확정 — "관리자 봇 매치에만").
+      const rankDiff = getRankInfo(list[0]).rankIndex - getRankInfo(before).rankIndex;
+      const steps = won ? 1 + Math.max(0, rankDiff) : -(1 + Math.max(0, -rankDiff));
+      state.rankPoints = tierStepRp(before, steps);
+    } else {
+      // 진짜 랭크전 — 점수는 상대와의 티어 차이만큼 오르내린다(0. 설계/4. 랭크 시스템.md의
+      // 차이별 증감표 = ranks.js의 DELTA_TABLE).
+      //
+      // 하한은 "프로에 있던 관리자가 진짜 매치에서 의도치 않게 떨어지는 것"만 막는 장치라
+      // (위 ADMIN_RANK_POINTS_FLOOR 주석), 매치 전에 이미 하한 위였을 때만 건다.
+      const floor =
+        state.username === ADMIN_USERNAME && before >= ADMIN_RANK_POINTS_FLOOR
+          ? ADMIN_RANK_POINTS_FLOOR
+          : 0;
+      state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
+    }
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;

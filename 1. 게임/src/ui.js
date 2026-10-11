@@ -5,7 +5,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg } from "./rankEmblem.js";
-import { getRankInfo, tierStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
@@ -1403,9 +1403,10 @@ let rankMotionResolve = null;
 // from/to: ranks.js의 getRankInfo가 돌려주는 { rank, division, label, ... }
 // 돌려주는 Promise는 모션이 끝나면(또는 눌러서 닫으면) 풀린다 — 호출한 쪽이 그 뒤에
 // 다음 화면을 띄울 수 있게.
-// 봇 랭크를 내 랭크에서 몇 단계 떨어뜨릴지 — 사용자 확정으로 ±2단계까지만이다
-// ("단 랭크 차이는 현재 랭크에서 2단계까찌만 가능하다"). 고른 차이만큼 승패 점수가
-// 달라진다(0. 설계/4. 랭크 시스템.md의 차이별 증감표).
+// 봇 랭크를 내 랭크에서 몇 **랭크**(단계가 아니라 브론즈→실버 같은 랭크 단위) 떨어뜨릴지
+// — 사용자 확정으로 ±2랭크까지다("두 랭크까찌"). 설계 문서의 매칭 범위("최소 0티어 차이
+// ~ 최대 2랭크 차이")와 같은 폭이다. 고른 차이만큼 승패 점수가 달라진다
+// (0. 설계/4. 랭크 시스템.md의 차이별 증감표).
 const BOT_RANK_OFFSETS = [-2, -1, 0, 1, 2];
 let botRankOffset = 0;
 
@@ -1419,19 +1420,30 @@ export function syncMatchmakingAdmin(profile) {
   if (show) renderBotRankOptions(profile);
 }
 
-// 내 랭크를 기준으로 -2 ~ +2단계의 실제 등급 이름을 칩으로 늘어놓는다. 사다리 끝
-// (브론즈 1 / 프로)에서는 더 내려가거나 올라갈 데가 없어 칸이 겹치는데, 그런 칩은
+// 내 랭크를 기준으로 -2 ~ +2랭크의 실제 등급 이름을 칩으로 늘어놓는다. 사다리 끝
+// (브론즈 / 프로)에서는 더 내려가거나 올라갈 데가 없어 칸이 겹치는데, 그런 칩은
 // 눌러도 의미가 없으므로 잠가 둔다 — 같은 랭크가 여러 번 뜨면 뭘 고른 건지 알 수 없다.
 function renderBotRankOptions(profile) {
   const myRp = profile.rankPoints;
-  const seen = new Set();
+  const rpFor = new Map(BOT_RANK_OFFSETS.map((offset) => [offset, rankStepRp(myRp, offset)]));
+
+  // 겹치는 칸을 고를 때는 **0에 가까운 쪽**이 자리를 차지한다. 사다리 끝에서는 여러
+  // 선택이 같은 랭크로 눌려 버리는데(브론즈 1에서는 -2도 -1도 브론즈 1이다), 순서대로
+  // 지우면 "="(동일 랭크)가 잠겨 버린다 — 정작 제일 기본이 되는 선택인데도.
+  const owner = new Map();
+  for (const offset of [...BOT_RANK_OFFSETS].sort((a, b) => Math.abs(a) - Math.abs(b) || a - b)) {
+    const rp = rpFor.get(offset);
+    if (!owner.has(rp)) owner.set(rp, offset);
+  }
+  // 고른 선택이 잠긴 칸이면(랭크가 바뀌어 그렇게 될 수 있다) 동일 랭크로 되돌린다.
+  if (owner.get(rpFor.get(botRankOffset)) !== botRankOffset) botRankOffset = 0;
+
   matchBotRankOptionsEl.innerHTML = BOT_RANK_OFFSETS.map((offset) => {
-    const rp = tierStepRp(myRp, offset);
+    const rp = rpFor.get(offset);
     const info = getRankInfo(rp);
-    const dup = seen.has(rp);
-    seen.add(rp);
+    const dup = owner.get(rp) !== offset;
     const label = translateRankLabel(info.rank, info.division);
-    const cls = `botRankOption${offset === botRankOffset ? " selected" : ""}${dup ? " dup" : ""}`;
+    const cls = `botRankOption${offset === botRankOffset ? " selected" : ""}`;
     return `<button type="button" class="${cls}" data-offset="${offset}"${dup ? " disabled" : ""}` +
       ` style="--chip: ${RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈}">` +
       `<span class="botRankDiff">${offset > 0 ? `+${offset}` : offset || "="}</span>` +
@@ -1441,7 +1453,7 @@ function renderBotRankOptions(profile) {
 
 // 지금 고른 봇 랭크의 랭크 포인트. main.js가 매치를 시작할 때 묻는다.
 export function botRankPointsFor(profile) {
-  return tierStepRp(profile.rankPoints, botRankOffset);
+  return rankStepRp(profile.rankPoints, botRankOffset);
 }
 
 matchBotRankOptionsEl.addEventListener("click", (e) => {

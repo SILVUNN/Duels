@@ -10,6 +10,30 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.1] — 2026-10-11
+
+### Changed
+
+- **An admin bot ranked match now moves you a whole tier per game** (user confirmed — "from
+  Emerald 3 it should go up to Emerald 4, it isn't being reflected"). The previous version
+  awarded the same points a real ranked match does (4–45), but a tier is 100 points, so
+  **winning several games left the rank unchanged** — the mode exists to show the transition
+  motions and the motions never fired. It now moves in tiers rather than points, and the size
+  follows the rank gap you picked (user confirmed — "make it rise and fall by the size of the
+  rank difference"):
+  - A win moves you up `1 + (ranks the bot is above you)` tiers; a loss drops you
+    `1 + (ranks the bot is below you)` tiers. Beating someone stronger gains more; losing to
+    someone weaker costs more.
+  - At Emerald 3: beating a same-rank bot reaches **Emerald 4**, beating a +2-rank bot reaches
+    Diamond 2, and losing to a -2-rank bot drops to Ruby 4 (a demotion).
+  - **Real ranked matches against people are unchanged** and still use the design document's
+    point table (user confirmed — "only in the admin bot match").
+- **The bot rank picker now spans ±2 ranks rather than ±2 tiers** (user confirmed — "up to two
+  ranks"). The unit is a whole rank (Bronze → Silver), matching the matchmaking range in the
+  design document ("up to a 2-rank gap"). The division number carries over where it can
+  (Emerald 3 → Diamond 3) and clamps to the rank's last division where it cannot
+  (Mythic 5 → Diamond 4).
+
 ## [0.82.0] — 2026-10-11
 
 ### Fixed
@@ -26,11 +50,15 @@ Changes not yet released are collected here. They move down into a version secti
 ### Added
 
 - **The bot's rank can be chosen in a bot ranked match — admin only** (user confirmed — "let
-  the admin set the bot's rank too (but the rank gap can only be up to 2 tiers from the
-  current rank)"). The waiting screen shows `-2 / -1 / = / +1 / +2` chips relative to your own
-  rank, each labelled with the actual tier it means. **Points move by the size of that gap** —
-  straight off the design document's difference table (level gap: +22 win / -19 loss; two
-  tiers above: +27 / -16). Chips that collide at the ends of the ladder are disabled.
+  the admin set the bot's rank too", within "up to two ranks"). The unit is a whole **rank**
+  (Bronze → Silver), not a division. The waiting screen shows `-2 / -1 / = / +1 / +2` rank
+  chips relative to your own, each labelled with the tier it actually lands on — the same
+  spread as the matchmaking range in the design document ("up to a 2-rank gap"). **Points move
+  by the size of that gap**, straight off the difference table (same rank: +22 win / -19 loss;
+  two ranks above: +45 / -8). The division number carries over where it can (Emerald 3 →
+  Diamond 3) and clamps to the rank's last division where it cannot (Mythic 5 → Diamond 4).
+  Where the ends of the ladder squash several chips onto the same rank, only the one nearest
+  to zero stays enabled.
 - **Clicking a rank on the ladder now pins it** (user report — "you can only find out what
   each rank looks like by pressing the preview and moving"). Previously the badge snapped back
   to your own rank the instant the cursor left, so there was no way to study a rank. Now one

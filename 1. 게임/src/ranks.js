@@ -154,14 +154,35 @@ export function rankTransition(beforeRp, afterRp) {
   return { kind: rankChanged ? (up ? "rankUp" : "rankDown") : (up ? "tierUp" : "tierDown"), from, to };
 }
 
-// 지금 단계에서 step칸(양수면 위, 음수면 아래) 떨어진 단계의 시작 점수. 끝(브론즈 1 /
-// 프로)을 넘어가지 않는다. 관리자 전용 봇 랭크 매치가 "한 판에 정확히 한 단계"를 움직이는
-// 데 쓴다(사용자 지적 — "에메랄드 3 에서는 에메랄드 4로 승급해야지") — 진짜 랭크전은
-// 이걸 쓰지 않고 그대로 점수(+22/-19 등)로 오르내린다.
+// 지금 자리에서 step **단계**(브론즈 1 → 브론즈 2 같은 한 칸) 떨어진 자리의 시작 점수.
+// 사다리 양 끝을 넘어가지 않는다. 관리자 전용 봇 랭크 매치가 "한 판에 단계가 실제로
+// 바뀌게" 움직이는 데 쓴다(사용자 확정 — "에메랄드 3 에서는 에메랄드 4로 올라야지,
+// 반영이 안되잖아") — 진짜 랭크전은 이걸 쓰지 않고 차이별 증감표(DELTA_TABLE)대로 점수만
+// 오르내린다.
 export function tierStepRp(rp, step) {
   const i = getRankInfo(rp).tierIndex;
-  const next = Math.max(0, Math.min(RANK_TIERS.length - 1, i + step));
-  return RANK_TIERS[next].min;
+  return RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, i + step))].min;
+}
+
+// 랭크 사다리의 마지막 랭크 번호(프로 = 9). RANK_TIERS에서 세므로 랭크가 늘어도 따라온다.
+const MAX_RANK_INDEX = Math.max(...RANK_TIERS.map((t) => t.rankIndex));
+
+// 지금 자리에서 rankStep **랭크**(단계가 아니라 브론즈→실버 같은 랭크 단위) 떨어진 자리의
+// 시작 점수. 관리자 전용 봇 랭크 매치가 상대 랭크를 고르는 데 쓴다 — 사용자 확정으로
+// 범위는 ±2랭크이고(0. 설계/4. 랭크 시스템.md의 "최대 2랭크 차이"와 같은 폭이다),
+// 진짜 랭크전은 이걸 쓰지 않는다.
+//
+// 단계 번호는 되도록 그대로 유지한다(에메랄드 3 → 한 랭크 위면 다이아 3). 다만 랭크마다
+// 단계 수가 3/4/5로 달라서, 그만한 단계가 없으면 그 랭크의 마지막 단계로 맞춘다
+// (신화 5 → 한 랭크 아래면 다이아는 4단계까지라 다이아 4). 사다리 양 끝(브론즈 / 프로)은
+// 넘어가지 않는다.
+export function rankStepRp(rp, rankStep) {
+  const info = getRankInfo(rp);
+  const target = Math.max(0, Math.min(MAX_RANK_INDEX, info.rankIndex + rankStep));
+  const tiers = RANK_TIERS.filter((t) => t.rankIndex === target);
+  // 프로처럼 단계가 없는 랭크에서 내려올 때는 "마지막 단계"에 해당하는 자리로 본다.
+  const wanted = info.division ?? tiers.length;
+  return tiers[Math.min(tiers.length, Math.max(1, wanted)) - 1].min;
 }
 
 export function getRankProgress(rp) {
