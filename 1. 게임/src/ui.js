@@ -187,6 +187,7 @@ const rouletteWheelWrapEl = el("rouletteWheelWrap");
 const rouletteWheelEl = el("rouletteWheel");
 const rouletteLabelsEl = el("rouletteLabels");
 const rouletteDividersEl = document.querySelector(".rouletteDividers");
+const roulettePocketsEl = document.querySelector(".roulettePockets");
 const rouletteBallEl = el("rouletteBall");
 const rouletteWinWedgeEl = el("rouletteWinWedge");
 const rouletteWinBurstEl = el("rouletteWinBurst");
@@ -797,6 +798,32 @@ function renderRouletteWheel() {
   }
   stops.push(`transparent ${cursor.toFixed(2)}deg 359.5deg`, `${LINE} 359.5deg 360deg`);
   if (rouletteDividersEl) rouletteDividersEl.style.background = `conic-gradient(from 0deg, ${stops.join(", ")})`;
+
+  // 포켓 띠 — 칸마다 한 칸씩 파인 자리. 한 칸 걸러 명암을 달리해 금속이 깎여 들어간
+  // 것처럼 보이게 하고, 경계마다 금색 징을 박는다. 경계 각도는 위 segs와 같은 값이라
+  // 확률표를 고치면 포켓도 저절로 따라온다.
+  if (roulettePocketsEl) {
+    const pockets = segs.map((seg, i) =>
+      `${i % 2 ? "rgba(255, 255, 255, 0.13)" : "rgba(8, 10, 14, 0.3)"}` +
+      ` ${seg.from.toFixed(2)}deg ${seg.to.toFixed(2)}deg`);
+    roulettePocketsEl.style.setProperty("--pockets", `conic-gradient(from 0deg, ${pockets.join(", ")})`);
+
+    // 징 — 칸 **가운데**에 하나씩. 경계에 두면 같은 각도에 이미 칸막이 선(프렛)이 있어
+    // 그 선에 묻혀 아무것도 더해지지 않는다(실제로 그려 보고 고쳤다). 폭은 칸 호의 절반을
+    // 넘지 않게 잡아, 1%짜리 좁은 칸(3.6deg)에서도 옆 칸을 넘지 않는다.
+    const studs = [];
+    let cursor = 0;
+    for (const seg of segs) {
+      const half = Math.min(1.6, seg.arc * 0.22);
+      const a = Math.max(cursor, seg.mid - half);
+      const b = Math.min(360, seg.mid + half);
+      if (a > cursor) studs.push(`transparent ${cursor.toFixed(2)}deg ${a.toFixed(2)}deg`);
+      studs.push(`rgba(255, 240, 196, 0.95) ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);
+      cursor = b;
+    }
+    studs.push(`transparent ${cursor.toFixed(2)}deg 360deg`);
+    roulettePocketsEl.style.setProperty("--studs", `conic-gradient(from 0deg, ${studs.join(", ")})`);
+  }
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
     const narrow = seg.arc < ROULETTE_NARROW_DEG

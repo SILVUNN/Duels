@@ -477,8 +477,15 @@
             <div id="roulettePointer"></div>
             <div id="rouletteWheel">
               <span class="rouletteDividers"></span>
+              <!-- 포켓 띠 — 실제 룰렛 휠처럼 칸마다 구슬이 떨어질 자리를 한 칸씩 파 놓은
+                   띠다(사용자 요청 — "룰렛 안을 좀 더 꾸며줘"). 칸 경계는 확률표에서
+                   그대로 나오므로(src/ui.js의 renderRouletteWheel) 확률을 고치면 포켓도
+                   따라온다. 실제 칠은 --pockets/--studs CSS 변수로 들어온다. -->
+              <span class="roulettePockets"></span>
+              <span class="rouletteBrush"></span>
               <span class="rouletteTicks"></span>
               <span class="rouletteDish"></span>
+              <span class="rouletteInnerRing"></span>
               <span id="rouletteLabels"></span>
               <span class="rouletteHub"></span>
             </div>

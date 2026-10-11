@@ -1901,6 +1901,75 @@ select:focus-visible {
   filter: drop-shadow(0 0 2px rgba(255, 209, 102, 0.45));
 }
 
+/* 포켓 띠 — 실제 룰렛 휠처럼 칸마다 구슬이 떨어질 자리를 한 칸씩 파 놓은 띠(사용자 요청 —
+   "룰렛 안을 좀 더 꾸며줘"). 반지름 56~98px 구간이라 라벨(104~128px)·눈금 띠(122~138px)와
+   겹치지 않는다 — 허브(39px)와 라벨 사이의 비어 있던 자리를 채운다.
+   칠은 src/ui.js가 확률표에서 계산해 --pockets/--studs로 넣는다. */
+.roulettePockets {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  /* 안쪽에 어두운 선, 바깥쪽에 밝은 선을 둘러 띠가 평평한 색이 아니라 **파인 홈**으로
+     읽히게 한다. 마스크가 box-shadow까지 잘라내므로 그림자 대신 배경 레이어로 긋는다. */
+  background:
+    radial-gradient(circle 170px at 50% 50%, transparent 0 56px, rgba(0, 0, 0, 0.5) 57px, transparent 59px),
+    radial-gradient(circle 170px at 50% 50%, transparent 0 92px, rgba(255, 255, 255, 0.16) 94px, transparent 96px),
+    var(--pockets, none);
+  mask: radial-gradient(circle 170px at 50% 50%, transparent 0 56px, #000 58px, #000 96px, transparent 98px);
+  -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 56px, #000 58px, #000 96px, transparent 98px);
+}
+
+/* 포켓 띠 바깥 가장자리에 박히는 금색 징 — 칸 경계마다 하나씩. */
+.roulettePockets::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--studs, none);
+  mask: radial-gradient(circle 170px at 50% 50%, transparent 0 90px, #000 92px, #000 97px, transparent 99px);
+  -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 90px, #000 92px, #000 97px, transparent 99px);
+  filter: drop-shadow(0 0 3px rgba(255, 209, 102, 0.6));
+}
+
+/* 방사형 빗살 — 중심에서 뻗는 아주 가는 선. 하나하나는 거의 안 보이지만 전체적으로
+   "깎아 낸 금속판" 질감을 준다. 휠과 함께 도니까 스핀 중에는 결이 흐르는 것처럼 보인다. */
+.rouletteBrush {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0.5;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.05) 0deg 0.35deg,
+    transparent 0.35deg 1.6deg
+  );
+  mask: radial-gradient(circle 170px at 50% 50%, transparent 0 44px, #000 52px, #000 160px, transparent 168px);
+  -webkit-mask: radial-gradient(circle 170px at 50% 50%, transparent 0 44px, #000 52px, #000 160px, transparent 168px);
+}
+
+/* 허브 둘레 금테 — 축 캡(39px)과 포켓 띠(56px) 사이의 틈을 메우는 가는 브러시드 금색 고리.
+   축이 판에 박혀 있는 것처럼 보이게 하는 마감이다. */
+.rouletteInnerRing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 108px;
+  height: 108px;
+  margin: -54px 0 0 -54px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 210deg,
+    #6b4f17, #ffe9a8 12%, #8a6a22 25%, #fff6e0 38%,
+    #6b4f17 52%, #ffd166 66%, #8a6a22 80%, #6b4f17
+  );
+  mask: radial-gradient(circle 54px at 50% 50%, transparent 0 42px, #000 44px, #000 52px, transparent 54px);
+  -webkit-mask: radial-gradient(circle 54px at 50% 50%, transparent 0 42px, #000 44px, #000 52px, transparent 54px);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+
 /* 안쪽 눈금 띠 — 가느다란 눈금이 촘촘히 둘러 금속 다이얼처럼 보이게 한다. 휠과 함께 돌기
    때문에 스핀 중에 "빠르게 지나가는 눈금"이 속도감을 준다. */
 .rouletteTicks {

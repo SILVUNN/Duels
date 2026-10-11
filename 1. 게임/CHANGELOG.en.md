@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.4] — 2026-10-11
+
+### Changed
+
+- **The inside of the roulette wheel is more decorated** (user request — "decorate the inside
+  of the roulette a bit more"). Three layers now fill the empty band between the hub and the
+  wedge labels:
+  - **A pocket ring** — the recessed cells a real roulette wheel drops its ball into, one per
+    wedge. Alternating cells are shaded light and dark, with a dark line on the inner edge and
+    a bright one on the outer so it reads as a milled channel rather than flat colour. **The
+    cell boundaries come straight from the odds table, so changing the odds reshapes the
+    pockets too.**
+  - **Studs** — one gold stud at the centre of each pocket. They were first placed on the
+    wedge boundaries, where the existing fret lines sit at exactly the same angles and
+    swallowed them whole (found by actually rendering it), so they moved to the centres.
+  - **A gold collar around the hub** and a **fine radial brushing** — the collar seats the
+    axle into the plate, and the brushing gives the plate a machined grain that streams while
+    the wheel spins.
+
 ## [0.82.3] — 2026-10-11
 
 ### Changed
