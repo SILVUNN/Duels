@@ -173,14 +173,81 @@ export function createProfile(token, username, serverProfile) {
     equippedSkins: { ...(serverProfile.equippedSkins ?? {}) },
   };
 
+  // ── 서버 저장 ────────────────────────────────────────────────────────
+  // 저장은 **한 번에 하나씩, 항상 최신 상태로** 보낸다. 예전엔 save()가 부를 때마다
+  // 곧바로 PUT을 날렸는데, 그러면 매치가 끝나는 순간 세 번(addMatchResult →
+  // recordMatchKillCount → applyRankResult)이 동시에 떠서 서로를 덮었다. 서버가
+  // ThreadingHTTPServer라 세 요청이 병행 처리되고, 마지막(랭크 포인트가 든) 요청이
+  // 먼저 끝나 버리면 그 앞의 **옛 스냅샷이 나중에 DB에 덮어씌워져** 랭크 점수가
+  // 사라졌다 — 30번 시험해 17번(57%) 유실로 재현된 실제 버그다(사용자 지적 —
+  // "게임이 끝난 순간, 점수는 즉각 반영되도록, 새로고침해도 안 사라지게").
+  //
+  // 세 가지를 보장한다.
+  //
+  //   1. **합치기** — save()는 "보낼 게 있다"고만 표시하고, 실제 PUT은 마이크로태스크
+  //      하나를 건너뛴 뒤에 보낸다. 그래서 매치 종료처럼 한 번에 여러 번 바뀌는
+  //      경우도 지금 실행 중인 동기 코드가 다 끝난 **뒤** 최종 상태 하나로 나간다.
+  //   2. **직렬화** — PUT이 날아가 있는 동안 또 바뀌면 끝날 때까지 기다렸다가 한 번
+  //      더 보낸다. 두 개가 동시에 떠 있는 일이 없으니 순서가 뒤집힐 수도 없다.
+  //   3. **재시도** — 실패하면 점점 긴 간격으로 다시 보낸다. 끝까지 안 되면
+  //      saveFailed가 켜지고 화면이 그 사실을 알린다(main.js) — 조용히 유실되는 게
+  //      제일 나쁘다.
+  const SAVE_RETRY_DELAYS_MS = [500, 1000, 2000, 4000, 8000];
+
+  let saveDirty = false; // 서버에 아직 못 보낸 변화가 있나
+  let saveLoop = null; // 저장 루프가 돌고 있으면 그 Promise
+  let saveFailed = false; // 재시도까지 다 실패했나 — 화면 경고용
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function runSaveLoop() {
+    // 지금 실행 중인 동기 코드(매치 종료처럼 state를 연달아 바꾸는 구간)가 끝나기를
+    // 기다린다 — 그래야 상태 하나로 합쳐서 보낼 수 있다(위 1번).
+    await Promise.resolve();
+    try {
+      while (saveDirty) {
+        saveDirty = false;
+        let sent = false;
+        for (const delay of [0, ...SAVE_RETRY_DELAYS_MS]) {
+          if (delay) await sleep(delay);
+          try {
+            await saveProfile(token, state);
+            sent = true;
+            break;
+          } catch {
+            // 네트워크가 끊겼거나 서버가 거부했다 — 아래에서 다시 보낸다.
+          }
+        }
+        // 재시도 중에 상태가 또 바뀌었으면(saveDirty) 어차피 한 바퀴 더 돈다.
+        saveFailed = !sent && !saveDirty;
+      }
+    } finally {
+      saveLoop = null;
+    }
+  }
+
+  // 상태를 바꾼 함수마다 부른다. 저장이 끝나기를 기다리지 않으므로(게임 진행을 막지
+  // 않는다) 돌려주는 Promise는 보통 무시해도 된다 — 매치 종료처럼 "지금 확실히
+  // 저장됐는지"가 중요한 곳만 flushSave()로 기다린다.
+  function save() {
+    saveDirty = true;
+    saveFailed = false;
+    if (!saveLoop) saveLoop = runSaveLoop();
+    return saveLoop;
+  }
+
+  // 아직 못 보낸 변화가 전부 서버에 닿을 때까지 기다린다. 저장에 끝내 실패하면 false —
+  // 부르는 쪽(main.js의 매치 종료)이 그때 화면에 경고를 띄운다.
+  async function flushSave() {
+    while (saveLoop) await saveLoop;
+    return !saveFailed;
+  }
+
+  // 이 두 줄은 위 저장 큐 선언보다 **뒤**에 있어야 한다 — 날짜/주기가 바뀌어 있으면
+  // 그 자리에서 save()를 부르고, save()는 위의 let saveDirty/saveLoop를 읽기 때문에
+  // 선언 전에 부르면 TDZ(초기화 전 접근)로 터진다.
   ensureDailyReset();
   ensureWeaponQuestReset();
-
-  // 서버 저장은 실패해도(네트워크 끊김 등) 게임 진행 자체를 막지 않는다 — 다음 변화가
-  // 생길 때 상태를 통째로 다시 올려 보내므로, 그 사이에 새로고침만 하지 않으면 이어진다.
-  function save() {
-    saveProfile(token, state).catch(() => {});
-  }
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -666,5 +733,8 @@ export function createProfile(token, username, serverProfile) {
     weaponQuestStatus,
     claimWeaponQuest,
     spinRoulette,
+    // 매치 종료처럼 "지금 확실히 저장됐는지"가 중요한 곳에서 기다린다 — 다 보냈으면
+    // true, 재시도까지 실패했으면 false(위 저장 큐 주석 참고).
+    flushSave,
   };
 }

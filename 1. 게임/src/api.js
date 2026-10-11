@@ -3,14 +3,23 @@
 
 import { t } from "./language.js";
 
-async function request(path, { method = "GET", token, body } = {}) {
+// keepalive: 페이지를 새로고침·이동해도 이 요청만은 끝까지 보내게 한다. 보통 fetch는
+// 페이지가 떠나는 순간 취소되는데, 프로필 저장이 그렇게 끊기면 방금 딴 랭크 점수가
+// 사라진다(사용자 지적 — "새로고침해도 안 사라지게"). 브라우저가 keepalive 요청 본문을
+// 64KB로 제한하지만 프로필 JSON은 그보다 훨씬 작아 문제가 없다.
+async function request(path, { method = "GET", token, body, keepalive = false } = {}) {
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   let res;
   try {
-    res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(path, {
+      method,
+      headers,
+      keepalive,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
   } catch {
     throw new Error(t("serverUnreachable"));
   }
@@ -57,7 +66,8 @@ export const fetchAnnouncement = () => request("/api/announcement", { method: "G
 // 서버 일시정지를 해도 할수 있게"). token이 없으면(로그인 전) 그냥 공개 조회다.
 export const fetchServerStatus = (token) => request("/api/server-status", { method: "GET", token });
 
-export const saveProfile = (token, profile) => request("/api/profile", { method: "PUT", token, body: profile });
+export const saveProfile = (token, profile) =>
+  request("/api/profile", { method: "PUT", token, body: profile, keepalive: true });
 
 // ── 보석 현질(토스페이먼츠) ────────────────────────────────────────────
 

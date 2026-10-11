@@ -43,6 +43,7 @@ const endExpFillEl = el("endExpFill");
 const endExpTextEl = el("endExpText");
 const endLevelUpNoteEl = el("endLevelUpNote");
 const endRankLineEl = el("endRankLine");
+const endSaveWarningEl = el("endSaveWarning");
 const mapLabelEl = el("mapLabel");
 const difficultyLabelEl = el("difficultyLabel");
 const teamSizeLabelEl = el("teamSizeLabel");
@@ -2294,8 +2295,20 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     endRankLineEl.hidden = true;
   }
 
+  // 저장 결과는 아직 모른다 — main.js가 서버 응답을 받고 실패했을 때만
+  // setEndSaveWarning(false)으로 띄운다.
+  endSaveWarningEl.hidden = true;
+
   animateEndExpBar(expBefore, progress);
   endScreenEl.hidden = false;
+}
+
+// 매치 결과를 서버에 저장하지 못했을 때 결과창에 한 줄 띄운다(main.js의
+// commitMatchResult). saved가 true면 아무것도 보여주지 않는다 — 성공이 기본이라
+// 잘 됐다고 따로 알릴 필요는 없다.
+export function setEndSaveWarning(saved) {
+  endSaveWarningEl.hidden = saved;
+  if (!saved) endSaveWarningEl.textContent = t("endSaveFailed");
 }
 
 // 제목 위의 작은 성과 태그. 3:0/0:3은 완승·완패, 한 점 차는 접전, 제한시간으로 끝난

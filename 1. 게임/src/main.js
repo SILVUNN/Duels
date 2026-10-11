@@ -23,7 +23,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
   syncMatchmakingAdmin, onBotRankedClick, botRankPointsFor, playRankMotion, clearLadderPin,
-  syncPvpPenaltyUI,
+  syncPvpPenaltyUI, setEndSaveWarning,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
@@ -1197,11 +1197,14 @@ const roundManager = new RoundManager({
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
     botRankedMatch = false;
+    const saved = commitMatchResult();
     // 단계가 바뀌었으면 전환 모션을 **먼저** 보여주고, 끝난 뒤에 결과창을 띄운다(사용자
     // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
     // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
-    showAfterRankMotion(rankResult, () =>
-      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore));
+    showAfterRankMotion(rankResult, () => {
+      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore);
+      saved.then(setEndSaveWarning);
+    });
   },
 });
 
@@ -1233,8 +1236,11 @@ function forfeitMatch() {
   if (pvpMode) endPvpMatch();
   botRankedMatch = false;
   syncPvpPenaltyUI(profile);
-  showAfterRankMotion(rankResult, () =>
-    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore));
+  const saved = commitMatchResult();
+  showAfterRankMotion(rankResult, () => {
+    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
+    saved.then(setEndSaveWarning);
+  });
 }
 
 // ── 1v1/2v2/3v3 실시간 대전(사용자 요청 — "2대2 및 3대3도 추가해줘") ──────────────────
@@ -1311,6 +1317,25 @@ function beginPvpRound(msg) {
 // 모드는 항상 1대1(practiceBot 하나)이다 — 팀 연습은 범위 밖(사용자 요청은 랭크전 2v2/3v3).
 // 랭크 단계가 바뀌었으면 전환 모션을 먼저 재생하고 그 뒤에 show()를 부른다. 안 바뀌었으면
 // 곧바로 부른다 — 평범한 매치마다 모션이 끼어들면 금세 성가셔진다.
+// 매치가 끝날 때마다(승패·이탈·상대 퇴장 전부) 부른다 — 방금 바뀐 점수를 **그 자리에서**
+// 반영하고, 서버에 실제로 저장됐는지까지 확인한다(사용자 지적 — "게임이 끝난 순간, 점수는
+// 즉각 반영되도록, 새로고침해도 안 사라지게").
+//
+//   - syncProfileUI: 시작 메뉴의 랭크 패널·사다리·경험치 바를 지금 값으로 다시 그린다.
+//     예전엔 결과창을 닫고 Esc로 메뉴에 돌아갈 때까지(main.js의 unlock 처리) 안 갱신돼서,
+//     메뉴에 뜬 랭크가 한 판 전 값으로 남아 있었다.
+//   - flushSave: profile.js의 저장 큐가 이번 매치의 변화를 PUT 하나로 합쳐 보내고, 그게
+//     서버에 닿을 때까지 기다린다. 기다리는 동안 게임은 멈추지 않는다(await 하지 않는다).
+//
+// 저장은 **지금 바로** 시작한다 — 랭크 전환 모션(최대 몇 초)이 끝나기를 기다리면 그
+// 사이에 새로고침한 플레이어가 점수를 잃는다. 반대로 성공/실패를 결과창에 알리는 건
+// 결과창이 뜬 **뒤**여야 한다(showEndScreen이 경고 줄을 다시 숨기므로). 그래서 이 함수는
+// 저장 Promise만 돌려주고, 부르는 쪽이 결과창을 띄운 다음 setEndSaveWarning으로 넘긴다.
+function commitMatchResult() {
+  syncProfileUI(profile);
+  return profile.flushSave();
+}
+
 function showAfterRankMotion(rankResult, show) {
   const tr = rankResult?.transition;
   if (!tr) {
@@ -1393,7 +1418,11 @@ multiplayer.onOpponentLeft((msg) => {
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
   showBanner(t("opponentLeft"), 1500);
+  // 여기는 랭크 전환 모션을 띄우지 않는다(기존 동작 그대로) — 결과창이 바로 뜨므로
+  // 저장 결과도 그 뒤에 바로 반영한다.
+  const saved = commitMatchResult();
   showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
+  saved.then(setEndSaveWarning);
   player.controls.unlock();
   endPvpMatch();
 });

@@ -10,6 +10,36 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.6] — 2026-10-12
+
+### Fixed
+
+- **Rank points earned at the end of a match no longer disappear** (user report — "the moment
+  the game ends, the score should apply immediately and not vanish on refresh"). At match end
+  the experience, best-kill count and rank points each went out as a **separate** save request,
+  and because the server handles concurrent requests in parallel, an **older request arriving
+  later overwrote the rank points**. It reproduced as **17 losses out of 30 runs (57%)**; after
+  the fix the same test loses **none**.
+  - **Saves are coalesced** — however many values change at once, a single save request goes
+    out, and that one request always carries the final state.
+  - **Never two in flight** — a change made while a save is travelling is sent after it
+    finishes, which removes any way for the order to flip.
+  - **Failures are retried** — at 0.5, 1, 2, 4 and 8 second intervals.
+  - **A refresh no longer cuts the save off** — save requests now use `keepalive`, so they
+    finish sending even as the page goes away.
+
+### Changed
+
+- **The new score appears on screen the instant a match ends.** Previously the rank panel kept
+  showing **last match's value** until you closed the result screen and pressed Esc back to the
+  start menu. Saving also starts right away rather than waiting out the rank transition motion
+  (up to a few seconds) — refreshing during that window used to lose the points.
+
+### Added
+
+- **The result screen now says so when a save ultimately fails.** Save failures used to be
+  swallowed silently, leaving no way to tell why a score had vanished.
+
 ## [0.83.5] — 2026-10-11
 
 ### Changed

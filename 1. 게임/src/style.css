@@ -5612,6 +5612,19 @@ select:focus-visible {
   color: var(--red);
 }
 
+/* 서버 저장 실패 경고 — 랭크 변동 줄과 같은 자리·같은 크기지만 빨강으로 띄워,
+   "점수는 올랐는데 저장은 안 됐다"는 걸 한눈에 구분하게 한다. */
+#endSaveWarning {
+  margin: 16px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  color: var(--red);
+}
+
 #restartButton {
   padding: 15px 38px;
   font: inherit;
