@@ -95,6 +95,7 @@ const rankMotionStageEl = el("rankMotionStage");
 const rankMotionTitleEl = el("rankMotionTitle");
 const rankMotionLabelEl = el("rankMotionLabel");
 const rankMotionHintEl = el("rankMotionHint");
+const rankMotionSparksEl = el("rankMotionSparks");
 const rankMotionFromEl = el("rankMotionFrom");
 const rankMotionToEl = el("rankMotionTo");
 const profileCurrentRankEmblemEl = el("profileCurrentRankEmblem");
@@ -1511,16 +1512,34 @@ export function playRankMotion(kind, from, to) {
   rankMotionLabelEl.textContent = translateRankLabel(to.rank, to.division);
   rankMotionHintEl.textContent = t("rankMotionHint");
   // id 접두사를 둘로 나눈다 — SVG 그라디언트 id가 겹치면 한쪽이 다른 쪽 색을 가져다 쓴다.
+  // SVG의 width/height는 자리만 잡고, 실제 크기는 CSS가 화면 크기에 맞춰 늘린다
+  // (.rmEmblem의 clamp(vmin) — 전체 화면에서 더 크게 보여 달라는 요청).
   rankMotionFromEl.innerHTML = rankEmblemSvg(from.rank, from.division, { size: 132, id: "rmFrom" });
   rankMotionToEl.innerHTML = rankEmblemSvg(to.rank, to.division, { size: 132, id: "rmTo" });
   // 새 랭크 색으로 무대 전체를 물들인다(랭크전 패널과 같은 --rank-color 방식).
   rankMotionStageEl.style.setProperty("--rank-color", RANK_COLORS[to.rank] ?? RANK_COLORS.브론즈);
+  renderRankMotionSparks(kind);
   rankMotionScreenEl.hidden = false;
 
   return new Promise((resolve) => {
     rankMotionResolve = resolve;
     rankMotionTimer = setTimeout(closeRankMotion, RANK_MOTION_MS[kind] ?? 3000);
   });
+}
+
+// 사방으로 뻗는 불똥 — 전환 순간에 터진다(사용자 요청 — "좀 더 화려하고"). 랭크가
+// 바뀔 때(rankUp/rankDown)가 더 드문 일이라 수를 늘린다. 각도·길이·시작 시각을 하나씩
+// 다르게 뽑아야 "터지는" 것처럼 보인다 — 전부 같으면 한 덩어리가 커지는 것처럼 보인다.
+function renderRankMotionSparks(kind) {
+  const count = kind === "rankUp" || kind === "rankDown" ? 26 : 14;
+  rankMotionSparksEl.innerHTML = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 360 + (i % 3) * 4;
+    const reach = 34 + (i % 5) * 7;      // 퍼지는 거리(vmin) — 화면이 커지면 같이 커진다
+    const delay = 0.42 + (i % 4) * 0.05; // 엠블럼이 터지는 시점에 맞춘다
+    const len = 7 + (i % 3) * 4;
+    return `<i style="--a: ${angle}deg; --reach: ${reach}vmin; --len: ${len}vmin;` +
+      ` --d: ${delay.toFixed(2)}s"></i>`;
+  }).join("");
 }
 
 function closeRankMotion() {
@@ -1532,6 +1551,7 @@ function closeRankMotion() {
   // 다시 걸면 브라우저가 "이미 끝난 것"으로 보고 다시 재생하지 않는다).
   rankMotionFromEl.innerHTML = "";
   rankMotionToEl.innerHTML = "";
+  rankMotionSparksEl.innerHTML = "";
   if (rankMotionResolve) {
     const resolve = rankMotionResolve;
     rankMotionResolve = null;

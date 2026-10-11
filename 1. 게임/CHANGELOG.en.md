@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.5] — 2026-10-11
+
+### Changed
+
+- **The rank transition motion is showier and now scales with the screen** (user request —
+  "make it flashier, and bigger when in fullscreen").
+  - **Sizes follow the viewport.** The emblems, type and glows moved from fixed pixels to
+    `clamp(min, vmin, max)`. On a 1080p fullscreen the emblem grows from 132 to **227px**, the
+    rank name from 36 to **60px**, and the light rays from 620 to **950px**, while small
+    windows keep the previous sizes as the floor.
+  - **Three rings** now expand from the centre. Going down (demotion, season reset) they are
+    red and **contract inward from outside** instead — the reversed direction is what reads as
+    falling.
+  - **Sparks** shoot out in all directions: 26 of them when the rank changes, 14 for a tier
+    step. Each gets its own angle, reach, length and start time — give them all the same and
+    it reads as one mass growing rather than a burst.
+
 ## [0.83.4] — 2026-10-11
 
 ### Changed

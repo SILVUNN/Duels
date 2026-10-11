@@ -4195,12 +4195,15 @@ select:focus-visible {
 }
 
 /* 뒤에서 번지는 랭크색 빛무리 — 오름일 때 커지며 밝아진다. */
+/* 아래 크기들은 전부 화면 비례(vmin)다 — 고정 px로 두면 전체 화면에서 가운데에 작게
+   뜬다(사용자 요청 — "전체 화면으로 했을떄 더 크게보이게"). clamp로 작은 창에서의
+   최소치와 아주 큰 화면에서의 상한을 함께 둔다. */
 .rmGlow {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: 460px;
-  height: 460px;
+  width: clamp(460px, 64vmin, 900px);
+  height: clamp(460px, 64vmin, 900px);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
@@ -4235,8 +4238,8 @@ select:focus-visible {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: 620px;
-  height: 620px;
+  width: clamp(620px, 88vmin, 1240px);
+  height: clamp(620px, 88vmin, 1240px);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
@@ -4261,10 +4264,94 @@ select:focus-visible {
   100% { opacity: 0.5; transform: translate(-50%, -50%) rotate(140deg) scale(1); }
 }
 
+/* 퍼져 나가는 고리 세 겹 — 전환 순간에 가운데에서 바깥으로 번진다. 크기가 vmin이라
+   전체 화면에서는 화면 끝까지 퍼진다(사용자 요청 — "좀 더 화려하고"). */
+.rmRings {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.rmRings i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(200px, 30vmin, 440px);
+  height: clamp(200px, 30vmin, 440px);
+  margin: calc(clamp(200px, 30vmin, 440px) / -2) 0 0 calc(clamp(200px, 30vmin, 440px) / -2);
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white);
+  opacity: 0;
+}
+
+.rmRings i:nth-child(1) { animation: rmRing 1.9s 0.45s cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+.rmRings i:nth-child(2) { animation: rmRing 1.9s 0.62s cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+.rmRings i:nth-child(3) { animation: rmRing 1.9s 0.79s cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+
+/* 내려가는 쪽은 고리가 바깥에서 안으로 조여든다 — 방향이 반대라야 "떨어진다"로 읽힌다. */
+#rankMotionScreen[data-kind="tierDown"] .rmRings i,
+#rankMotionScreen[data-kind="rankDown"] .rmRings i,
+#rankMotionScreen[data-kind="seasonReset"] .rmRings i {
+  border-color: rgba(226, 128, 128, 0.75);
+  animation-name: rmRingIn;
+}
+
+@keyframes rmRing {
+  0% { opacity: 0.95; transform: scale(0.35); border-width: 3px; }
+  70% { opacity: 0.35; }
+  100% { opacity: 0; transform: scale(2.6); border-width: 1px; }
+}
+
+@keyframes rmRingIn {
+  0% { opacity: 0; transform: scale(2.4); border-width: 1px; }
+  35% { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(0.4); border-width: 3px; }
+}
+
+/* 사방으로 뻗는 불똥 — 각도·거리·길이·시작 시각은 src/ui.js가 하나씩 다르게 넣는다
+   (--a / --reach / --len / --d). 전부 같으면 터지는 게 아니라 한 덩어리가 커져 보인다. */
+.rmSparks {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.rmSparks i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--len, 8vmin);
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rank-color, var(--purple)) 55%, white), #ffffff);
+  opacity: 0;
+  animation: rmSpark 1.3s var(--d, 0.45s) cubic-bezier(0.1, 0.85, 0.3, 1) both;
+}
+
+#rankMotionScreen[data-kind="tierDown"] .rmSparks i,
+#rankMotionScreen[data-kind="rankDown"] .rmSparks i,
+#rankMotionScreen[data-kind="seasonReset"] .rmSparks i {
+  background: linear-gradient(90deg, transparent, rgba(226, 128, 128, 0.9), #ffd9d9);
+}
+
+@keyframes rmSpark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(4vmin) scaleX(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--reach)) scaleX(1); }
+}
+
 #rankMotionTitle {
   position: relative;
-  margin: 0 0 20px;
-  font-size: 16px;
+  margin: 0 0 clamp(20px, 3vmin, 42px);
+  font-size: clamp(16px, 2.1vmin, 30px);
   font-weight: 800;
   letter-spacing: 0.3em;
   text-transform: uppercase;
@@ -4293,13 +4380,13 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+  gap: clamp(26px, 4vmin, 56px);
 }
 
 .rmEmblem {
   display: block;
-  width: 132px;
-  height: 132px;
+  width: clamp(132px, 21vmin, 300px);
+  height: clamp(132px, 21vmin, 300px);
   line-height: 0;
 }
 
@@ -4412,9 +4499,10 @@ select:focus-visible {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 190px;
-  height: 190px;
-  margin: -95px 0 0 -95px;
+  width: clamp(190px, 30vmin, 420px);
+  height: clamp(190px, 30vmin, 420px);
+  margin: 0;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
   background: radial-gradient(circle, #ffffff 0%, color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white) 36%, transparent 68%);
@@ -4465,8 +4553,8 @@ select:focus-visible {
 
 #rankMotionLabel {
   position: relative;
-  margin: 22px 0 0;
-  font-size: 36px;
+  margin: clamp(22px, 3.4vmin, 48px) 0 0;
+  font-size: clamp(36px, 5.6vmin, 86px);
   font-weight: 800;
   letter-spacing: -0.015em;
   background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, white));
@@ -4484,8 +4572,8 @@ select:focus-visible {
 
 #rankMotionHint {
   position: relative;
-  margin: 14px 0 0;
-  font-size: 12px;
+  margin: clamp(14px, 2vmin, 28px) 0 0;
+  font-size: clamp(12px, 1.5vmin, 20px);
   color: var(--text-muted);
   animation: rmLabelIn 0.6s 1.6s ease both;
 }
