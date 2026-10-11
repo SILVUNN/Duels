@@ -513,7 +513,12 @@ onRouletteSpinClick(async () => {
   // 스킨 당첨(사용자 요청 — "2%의 확률로 랜덤 스킨")이면 보석 문구 대신 스킨 이름을
   // 보여준다 — 스킨 상점 구매(onSkinBuyClick)와 같은 이유로, 지금 들고 있는 무기가 이
   // 스킨 대상이면 1인칭 모델도 바로 갱신한다.
-  if (result.skinId) {
+  if (result.weaponId) {
+    // 랜덤 무기 당첨(사용자 요청 — "1%의 확률로 랜덤 무기 1개"). 상점 목록이 바로
+    // "보유"로 바뀌도록 다시 그린다 — 보석으로 산 경우(onWeaponBuyClick)와 같은 처리다.
+    setRouletteStatus(t("rouletteResultWeapon", translateWeaponName(result.weaponId)));
+    syncShopUI(profile);
+  } else if (result.skinId) {
     const skinDef = SKINS.find((s) => s.id === result.skinId);
     setRouletteStatus(t("rouletteResultSkin", translateSkinName(result.skinId)));
     if (skinDef && player.activeWeapon.def.id === skinDef.weaponId) {

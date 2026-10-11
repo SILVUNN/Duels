@@ -2339,6 +2339,18 @@ select:focus-visible {
 
 .rouletteLabelNarrow .rouletteLabelGem { width: 14px; height: 14px; }
 
+/* 가장 좁은 칸(랜덤 무기 1% — 호 폭 약 7px)은 한 단 더 줄인다. 세운 글자라 **글자 길이가
+   곧 반지름 방향 길이**여서, 12px로 두면 가운데 허브(39px)와 바깥 테두리(170px)를 뚫는다.
+   9px이 상한이다 — 라벨이 가장 긴 러시아어("СЛУЧАЙНОЕ ОРУЖИЕ", 17자)가 9px에서 약 99px라
+   반지름 66~166px에 들어오는데, 10px이면 171px까지 나가 테두리를 넘는다. */
+.rouletteLabelXNarrow {
+  gap: 3px;
+  font-size: 9px;
+  letter-spacing: 0.02em;
+}
+
+.rouletteLabelXNarrow .rouletteLabelGem { width: 10px; height: 10px; }
+
 /* 확률표 — 한 줄이 휠의 한 칸이다. 줄마다 (1) 왼쪽에 그 칸 색 띠, (2) 휠 칸과 똑같은
    보상 표시(보석 아이콘+숫자 / 선물 상자+"스킨"), (3) 확률만큼 차오르는 옅은 막대를
    깔아, 표만 봐도 "어느 칸이 얼마나 넓은지"가 휠과 그대로 이어지게 했다(사용자 요청 —

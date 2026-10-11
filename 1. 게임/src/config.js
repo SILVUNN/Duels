@@ -198,12 +198,19 @@ const DEFAULT_SKINS = [
 // 가중치를 바꾸면 휠 모양도 그대로 따라온다 — 칸 폭·칸 경계·라벨 위치·멈출 각도를 전부
 // src/ui.js의 rouletteSegments()가 이 배열에서 계산한다(1% = 3.6deg). 예전에는 같은 각도를
 // index.html·style.css·ui.js 세 곳에 하드코딩해 두고 함께 고치라는 주석으로 버텼다.
+// 가중치 합은 반드시 100이어야 한다 — spinRoulette가 0~100 난수를 누적합 위에 떨어뜨리기
+// 때문에, 합이 100을 넘으면 넘친 만큼의 마지막 칸은 절대 안 걸린다. 칸을 더할 때는 다른
+// 칸에서 그만큼 떼어 와야 한다.
 const DEFAULT_ROULETTE = [
   { gems: 3, weight: 48 },
-  { gems: 5, weight: 35 },
+  // 랜덤 무기 1%는 여기(보석 5개)에서 떼어 왔다(사용자 확정 — "그 1%는 보석 5개에서 뺴").
+  { gems: 5, weight: 34 },
   { gems: 10, weight: 10 },
   { gems: 25, weight: 5 },
   { skin: true, weight: 2 },
+  // 사용자 요청 — "룰렛에서 1%의 확률로 랜덤 무기 1개 얻을 수 있게 (모든 무기가 다 있다면
+  // 걸릴시 대체 보상으로 50보석)". 가장 드문 칸이다.
+  { weapon: true, weight: 1 },
 ];
 
 // 조작 키 기본값(사용자 요청으로 새로 만든 설정 화면에서 바꿀 수 있다 — src/keybinds.js

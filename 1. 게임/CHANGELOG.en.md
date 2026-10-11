@@ -10,6 +10,29 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.80.0] — 2026-10-11
+
+### Added
+
+- **The roulette now has a "Random weapon" wedge** (user request — "let the roulette give a
+  random weapon at 1%"). Land it and one weapon you do not own yet is picked at random and
+  unlocked on the spot, exactly as if you had bought it with gems. The 1% was **taken out of
+  the 5-gem wedge** (user confirmed — "take that 1% out of the 5 gems one", 35% → 34%); every
+  other wedge is unchanged.
+  - The pool is the **15 weapons buyable with gems**. The starting weapons (assault rifle,
+    handgun, fist, C4) are already owned by everyone, and **the shotgun is excluded because it
+    is cash-only** — handing it out through a free roulette would contradict the decision that
+    it cannot be bought with gems. Weapons whose release date has not arrived are excluded too.
+  - So **"owning every weapon" means owning every gem-buyable weapon**, and landing the wedge
+    in that state pays **50 gems** instead (user confirmed). Not having bought the cash-only
+    weapon never locks you out of the fallback.
+  - The wedge reads **"RANDOM WEAPON"** ("랜덤 무기" in Korean, user confirmed), with a new
+    rifle icon to tell it apart from the gift box used for random skins. At 1% the wedge is
+    only about 7px of arc, so its label is stood on end along the radius and shrunk a step
+    further to clear both the hub and the rim.
+  - Being the rarest wedge, it gets the **loudest celebration** — 56 pieces and 5 rings over
+    3.3 seconds, one step beyond the skin wedge's 44 pieces, 4 rings and 2.9 seconds.
+
 ## [0.79.0] — 2026-10-11
 
 ### Added

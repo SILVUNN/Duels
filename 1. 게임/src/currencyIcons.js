@@ -29,6 +29,12 @@ export function giftShapeHtml(className) {
   return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#giftIconSym"/></svg>`;
 }
 
+// 룰렛의 "랜덤 무기" 칸을 가리키는 소총 실루엣. 선물 상자(랜덤 스킨)와 같은 이유로
+// .currencyIcon 크기에 묶지 않고, 쓰는 쪽이 클래스로 크기를 정한다.
+export function weaponShapeHtml(className) {
+  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#weaponIconSym"/></svg>`;
+}
+
 // 상점 가격 표시(`💎30` 자리)에 쓰던 문자열을 아이콘+숫자 HTML로 그대로 대체한다.
 export function gemPriceHtml(amount) {
   return `${GEM_ICON_SVG}${amount}`;

@@ -6,7 +6,7 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg } from "./rankEmblem.js";
 import { getRankInfo, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
-import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml } from "./currencyIcons.js";
+import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
 
@@ -711,15 +711,22 @@ export function setRouletteStatus(text) {
 }
 
 // 칸 색 — 휠의 색 칸, 칸 라벨, 확률 목록 앞의 점이 전부 이 배열 하나를 쓴다.
-const ROULETTE_COLORS = ["#64748b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+// 칸 수만큼 있어야 한다 — 모자라면 ROULETTE_COLORS[i % length]가 돌아서 마지막 칸이
+// 첫 칸과 같은 색이 된다(랜덤 무기 칸이 보석 3개 칸과 같은 회색이 되던 문제).
+const ROULETTE_COLORS = ["#64748b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#f97316"];
 
 // 휠 라벨 반지름(px). #rouletteWheelWrap이 340px(반지름 170px)이라, 눈금 띠(122~138px)와
 // 허브(39px) 사이에 들어가는 값이다 — 셋 중 하나를 바꾸면 나머지도 같이 봐야 한다.
 const ROULETTE_LABEL_RADIUS = 116;
-// 호 폭이 이보다 좁은 칸은 글자를 줄인다. 반지름 116px에서 1deg는 약 2px이라, 24px 글자
-// (가장 넓은 "25"가 약 27px)가 들어가려면 14deg는 있어야 한다 — 지금은 스킨 칸(2% =
-// 7.2deg = 약 15px)만 여기 걸린다.
+// 호 폭이 이보다 좁은 칸은 글자를 줄이고 반지름 방향으로 세운다. 반지름 116px에서 1deg는
+// 약 2px이라, 24px 글자(가장 넓은 "25"가 약 27px)가 들어가려면 14deg는 있어야 한다 —
+// 스킨 칸(2% = 7.2deg = 약 15px)과 랜덤 무기 칸(1% = 3.6deg = 약 7px)이 여기 걸린다.
 const ROULETTE_NARROW_DEG = 12;
+// 그중에서도 이보다 좁은 칸은 한 단 더 줄인다. 세운 글자는 **글자 크기가 곧 옆 칸을
+// 침범하는 폭**이고 **글자 길이가 반지름 방향 길이**가 된다 — 랜덤 무기 칸은 호가 7px뿐인
+// 데다 라벨이 "RANDOM WEAPON"(사용자 지정)으로 길어서, 12px로는 허브와 눈금 띠를 둘 다
+// 뚫고 나간다. 8px로 줄이면 반지름 77~155px 안에 들어와 둘 다 피한다.
+const ROULETTE_XNARROW_DEG = 5;
 
 // config.js의 ROULETTE(확률 가중치 합 100)에서 칸의 각도를 계산한다 — 1% = 3.6deg라
 // 확률이 큰 칸이 실제로 그만큼 넓게 보인다. 예전에는 이 각도를 index.html(라벨 transform)·
@@ -746,11 +753,13 @@ function renderRouletteOdds() {
   rouletteOddsListEl.innerHTML = rouletteSegments().map(({ entry, color }) => {
     // 보상은 휠 칸과 똑같은 모양으로 보여준다(보석 아이콘 + 숫자 / 선물 상자 + "스킨") —
     // 글자로만 적어 두면 표와 휠을 눈으로 이어 보기 어렵다.
-    const reward = entry.skin
-      ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
-      : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
+    const reward = entry.weapon
+      ? `${weaponShapeHtml("rouletteOddsIcon")}<b>${t("rouletteWeaponLabel")}</b>`
+      : entry.skin
+        ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
+        : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
     return `<li style="--rouletteDot: ${color}; --rouletteBar: ${(entry.weight / max * 100).toFixed(1)}%"` +
-      `${entry.skin ? ' class="rouletteOddsJackpot"' : ""}>` +
+      `${entry.skin || entry.weapon ? ' class="rouletteOddsJackpot"' : ""}>` +
       `<span class="rouletteOddsLabel">${reward}</span>` +
       `<span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
   }).join("");
@@ -779,10 +788,14 @@ function renderRouletteWheel() {
   if (rouletteDividersEl) rouletteDividersEl.style.background = `conic-gradient(from 0deg, ${stops.join(", ")})`;
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
-    const narrow = seg.arc < ROULETTE_NARROW_DEG ? " rouletteLabelNarrow" : "";
-    const inner = seg.entry.skin
-      ? `${giftShapeHtml("rouletteLabelGem")}<b>${t("rouletteSkinLabel")}</b>`
-      : `${gemShapeHtml("rouletteLabelGem")}<b>${seg.entry.gems}</b>`;
+    const narrow = seg.arc < ROULETTE_NARROW_DEG
+      ? ` rouletteLabelNarrow${seg.arc < ROULETTE_XNARROW_DEG ? " rouletteLabelXNarrow" : ""}`
+      : "";
+    const inner = seg.entry.weapon
+      ? `${weaponShapeHtml("rouletteLabelGem")}<b>${t("rouletteWeaponLabel")}</b>`
+      : seg.entry.skin
+        ? `${giftShapeHtml("rouletteLabelGem")}<b>${t("rouletteSkinLabel")}</b>`
+        : `${gemShapeHtml("rouletteLabelGem")}<b>${seg.entry.gems}</b>`;
     // 좁은 칸은 글자를 한 번 더 90도 돌려 반지름 방향으로 세운다 — 호 폭이 15px뿐인
     // 스킨 칸에 가로로 눕힌 글자는 아무리 줄여도 옆 칸을 침범한다.
     const transform = `translate(-50%, -50%) rotate(${seg.mid.toFixed(2)}deg)` +
@@ -853,6 +866,11 @@ const ROULETTE_FX = {
     pieces: 44, rings: 4, ms: 2900, durMs: 2300, banner: true, shake: true,
     colors: ["#ff5f6d", "#ffc371", "#7ee0a1", "#7dd3fc", "#b892ff"],
   },
+  // 랜덤 무기 — 1%로 가장 드문 칸이라 스킨보다 한 단계 더 세게 터뜨린다.
+  weapon: {
+    pieces: 56, rings: 5, ms: 3300, durMs: 2600, banner: true, shake: true,
+    colors: ["#f97316", "#ffd166", "#ffffff", "#7dd3fc", "#ff5f6d", "#b892ff"],
+  },
 };
 
 // 어느 등급 연출을 쓸지 — 보석 개수를 "이상"으로 비교하는 이유는, config.js의 ROULETTE
@@ -860,6 +878,7 @@ const ROULETTE_FX = {
 // 하려는 것이다. 가장 흔한 칸(보석 3개)은 null — 연출 없음.
 function rouletteWinTier(entry) {
   if (!entry) return null;
+  if (entry.weapon) return "weapon";
   if (entry.skin) return "skin";
   if (entry.gems >= 25) return "gem25";
   if (entry.gems >= 10) return "gem10";
@@ -904,9 +923,11 @@ function playRouletteWinFx(entry) {
   }).join("");
 
   if (fx.banner) {
-    rouletteWinFxBannerEl.textContent = entry.skin
-      ? t("rouletteSkinLabel")
-      : t("rouletteOddsGemsLabel", entry.gems);
+    rouletteWinFxBannerEl.textContent = entry.weapon
+      ? t("rouletteWeaponLabel")
+      : entry.skin
+        ? t("rouletteSkinLabel")
+        : t("rouletteOddsGemsLabel", entry.gems);
   }
 
   rouletteWinFxEl.dataset.tier = tier;

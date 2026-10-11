@@ -251,10 +251,16 @@ const T = {
     rouletteNotEnoughCoins: "코인이 부족합니다",
     rouletteResult: (gems) => `보석 ${gems}개 획득!`,
     rouletteResultSkin: (skinName) => `스킨 "${skinName}" 획득!`,
+    // 룰렛 랜덤 무기(1%, 사용자 요청). 받을 무기가 안 남은 계정은 대체 보상이라
+    // rouletteResult(보석)로 간다 — 여기 문구는 실제로 무기를 받았을 때만 쓴다.
+    rouletteResultWeapon: (weaponName) => `무기 "${weaponName}" 획득!`,
     // 휠 안의 좁은 칸(7.2도)과 확률 목록에 둘 다 쓰는 짧은 이름 — "랜덤 스킨"처럼 길면
     // 휠 칸 글자가 옆 칸을 침범한다(좁은 칸은 글자를 반지름 방향으로 세우지만 그래도
     // 짧아야 한다 — style.css의 .rouletteLabelNarrow 참고).
     rouletteSkinLabel: "스킨",
+    // 룰렛 "랜덤 무기" 칸 라벨(사용자 확정 — 영어는 "RANDOM WEAPON", 한국어는
+    // "랜덤 무기"). 다른 라벨들과 같이 언어별로 번역한다.
+    rouletteWeaponLabel: "랜덤 무기",
     rouletteOddsGemsLabel: (gems) => `보석 ${gems}개`,
     rouletteQuickSpinLabel: "빠른 스핀",
     rouletteOddsTitle: "당첨 확률",
@@ -568,7 +574,9 @@ const T = {
     rouletteNotEnoughCoins: "Not enough coins",
     rouletteResult: (gems) => `You got ${gems} gems!`,
     rouletteResultSkin: (skinName) => `You got the "${skinName}" skin!`,
+    rouletteResultWeapon: (weaponName) => `You got the "${weaponName}" weapon!`,
     rouletteSkinLabel: "Skin",
+    rouletteWeaponLabel: "RANDOM WEAPON",
     rouletteOddsGemsLabel: (gems) => `${gems} gems`,
     rouletteQuickSpinLabel: "Quick spin",
     rouletteOddsTitle: "Odds",
@@ -866,7 +874,9 @@ const T = {
     rouletteNotEnoughCoins: "Недостаточно монет",
     rouletteResult: (gems) => `Вы получили ${gems} кристаллов!`,
     rouletteResultSkin: (skinName) => `Вы получили скин «${skinName}»!`,
+    rouletteResultWeapon: (weaponName) => `Вы получили оружие «${weaponName}»!`,
     rouletteSkinLabel: "Скин",
+    rouletteWeaponLabel: "СЛУЧАЙНОЕ ОРУЖИЕ",
     rouletteOddsGemsLabel: (gems) => `${gems} кристаллов`,
     rouletteQuickSpinLabel: "Быстрая прокрутка",
     rouletteOddsTitle: "Шансы",
@@ -1164,7 +1174,9 @@ const T = {
     rouletteNotEnoughCoins: "コインが不足しています",
     rouletteResult: (gems) => `ジェム${gems}個を獲得!`,
     rouletteResultSkin: (skinName) => `スキン「${skinName}」を獲得!`,
+    rouletteResultWeapon: (weaponName) => `武器「${weaponName}」を獲得!`,
     rouletteSkinLabel: "スキン",
+    rouletteWeaponLabel: "ランダム武器",
     rouletteOddsGemsLabel: (gems) => `ジェム${gems}個`,
     rouletteQuickSpinLabel: "クイックスピン",
     rouletteOddsTitle: "当選確率",
@@ -1463,7 +1475,9 @@ const T = {
     rouletteNotEnoughCoins: "सिक्के कम हैं",
     rouletteResult: (gems) => `${gems} जेम्स मिले!`,
     rouletteResultSkin: (skinName) => `"${skinName}" स्किन मिली!`,
+    rouletteResultWeapon: (weaponName) => `"${weaponName}" हथियार मिला!`,
     rouletteSkinLabel: "स्किन",
+    rouletteWeaponLabel: "रैंडम हथियार",
     rouletteOddsGemsLabel: (gems) => `${gems} जेम्स`,
     rouletteQuickSpinLabel: "तेज़ स्पिन",
     rouletteOddsTitle: "संभावना",

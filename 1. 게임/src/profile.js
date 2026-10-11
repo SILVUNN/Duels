@@ -93,6 +93,10 @@ const LEAVE_PENALTY_MAX_MS = 120 * 60 * 1000;
 // 바뀌지 않는다.
 const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 100;
 
+// 랜덤 무기에 당첨됐는데 받을 무기가 하나도 안 남은 계정이면 이 보석을 대신 준다
+// (사용자 확정 — "모든 무기가 다 있다면 걸릴시 대체 보상으로 50보석").
+const ROULETTE_ALL_WEAPONS_OWNED_FALLBACK_GEMS = 50;
+
 function leavePenaltyDuration(leaveCount) {
   return LEAVE_PENALTY_MS[leaveCount - 1] ?? LEAVE_PENALTY_MAX_MS;
 }
@@ -432,7 +436,24 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
-  // 코인 1개를 써서 룰렛을 돌려 보석(또는 사용자 요청 — "2%의 확률로 랜덤 스킨")을
+  // 룰렛의 "랜덤 무기" 칸이 줄 수 있는 무기 목록 — 아직 안 가졌고, 이미 출시됐고,
+  // **보석으로 살 수 있는**(price가 있는) 무기만이다.
+  //
+  // price가 없는 무기를 빼는 이유가 둘 있다. 기본 지급 무기(돌격소총·핸드건·주먹·C4)는
+  // 애초에 전부 가지고 있어 줄 게 없고, 산탄총처럼 **현금 전용**(cashPriceWon만 있고
+  // price가 없는, 사용자 확정 — "보석으로 못 삼") 무기는 공짜 룰렛으로 풀면 "보석으로도
+  // 못 사게 해 둔" 결정과 정면으로 어긋난다(설계 결정).
+  //
+  // 그래서 "모든 무기가 다 있다"(= 50보석 대체 보상)의 뜻도 **보석으로 살 수 있는 무기를
+  // 전부 가졌다**가 된다 — 현금 전용 무기를 안 샀다고 영영 대체 보상을 못 받진 않는다.
+  function rouletteWeaponPool() {
+    return Object.values(WEAPONS).filter(
+      (def) => def.price && !isUnlocked(def.id) && isReleased(def.id),
+    );
+  }
+
+  // 코인 1개를 써서 룰렛을 돌려 보석(또는 사용자 요청 — "2%의 확률로 랜덤 스킨",
+  // "1%의 확률로 랜덤 무기")을
   // 얻는다(config.js의 ROULETTE 확률표). 코인이 없으면 null. 가중치 누적합 위에 0~100
   // 난수를 떨어뜨려 등수를 고른다 — 반환하는 index는 화면(src/ui.js)이 룰렛 휠을 실제로
   // 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
@@ -449,6 +470,19 @@ export function createProfile(token, username, serverProfile) {
       }
     }
     const entry = ROULETTE[index];
+    if (entry.weapon) {
+      const pool = rouletteWeaponPool();
+      if (pool.length === 0) {
+        // 받을 무기가 안 남았으면 당첨을 날리는 대신 고정된 보석을 준다(스킨 칸과 같은 방식).
+        addGems(ROULETTE_ALL_WEAPONS_OWNED_FALLBACK_GEMS);
+        save();
+        return { gems: ROULETTE_ALL_WEAPONS_OWNED_FALLBACK_GEMS, index, skinId: null, weaponId: null };
+      }
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      state.unlockedWeapons.push(picked.id);
+      save();
+      return { gems: 0, index, skinId: null, weaponId: picked.id };
+    }
     if (entry.skin) {
       const unowned = SKINS.filter((s) => !isSkinOwned(s.id));
       if (unowned.length === 0) {
@@ -457,17 +491,17 @@ export function createProfile(token, username, serverProfile) {
         // 셈이다.
         addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
         save();
-        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null };
+        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null, weaponId: null };
       }
       const picked = unowned[Math.floor(Math.random() * unowned.length)];
       grantSkin(picked);
       save();
-      return { gems: 0, index, skinId: picked.id };
+      return { gems: 0, index, skinId: picked.id, weaponId: null };
     }
     const gems = entry.gems;
     addGems(gems);
     save();
-    return { gems, index, skinId: null };
+    return { gems, index, skinId: null, weaponId: null };
   }
 
   // 상대를 죽였을 때 main.js가 어떤 무기로 죽였는지와 함께 부른다. 총 킬 수·이번 매치
