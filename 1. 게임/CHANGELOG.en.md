@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.2] — 2026-10-11
+
+### Changed
+
+- **Winning an admin bot ranked match now carries you all the way to the bot's position** —
+  by as much as the gap (user confirmed — "make it rise and fall by the size of the
+  difference"). The previous version counted whole ranks, which was the wrong unit; the terms
+  are now pinned down (user confirmed: Emerald 3 → Emerald 4 is **one tier**, Emerald 3 →
+  Diamond 3 is **one rank**).
+  - A win moves you up **to the bot's tier** (one tier only, if the bot is at or below you).
+    A loss drops you **to the bot's tier** (one tier only, if the bot is at or above you).
+  - At Emerald 3: beating the `=` bot reaches **Emerald 4** (one tier up), beating the
+    `+1 rank` bot (Diamond 3) reaches **Diamond 3** (one rank up), and beating the `+2 rank`
+    bot (Mythic 3) reaches **Mythic 3** (two ranks up). Losing to the `-2 rank` bot (Gold 3)
+    drops you all the way to Gold 3.
+  - Real ranked matches against people still use the design document's point table.
+
 ## [0.82.1] — 2026-10-11
 
 ### Changed

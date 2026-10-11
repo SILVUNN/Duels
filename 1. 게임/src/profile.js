@@ -420,23 +420,27 @@ export function createProfile(token, username, serverProfile) {
     const before = state.rankPoints;
 
     if (testMatch) {
-      // 관리자 전용 봇 랭크 매치 — **단계가 실제로 바뀌게** 움직인다(사용자 확정 —
+      // 관리자 전용 봇 랭크 매치 — **티어가 실제로 바뀌게** 움직인다(사용자 확정 —
       // "에메랄드 3 에서는 에메랄드 4로 올라야지, 반영이 안되잖아"). 진짜 랭크전처럼
-      // 점수(4~45점)만 주면 100점짜리 단계를 넘는 데 몇 판이 걸려서, 전환 모션을 보려고
+      // 점수(4~45점)만 주면 100점짜리 티어를 넘는 데 몇 판이 걸려서, 전환 모션을 보려고
       // 만든 모드인데 정작 모션이 안 뜬다.
       //
-      // 폭은 고른 **랭크 차이**를 따른다(사용자 확정 — "랭크가 차이나는 많큼 오르거나
-      // 떨어지게"). 센 상대를 이길수록 많이 오르고, 약한 상대에게 질수록 많이 떨어진다:
+      // 여기서 "티어"는 에메랄드 3 → 에메랄드 4처럼 **한 칸**을 말한다(사용자 확정 —
+      // "티어(현재 에메랄드 3으로 가정했을떄 에메랄드 4는 1티어 차이)").
       //
-      //   이기면  1 + (봇이 나보다 **위인** 랭크 수) 단계 상승
-      //   지면    1 + (봇이 나보다 **아래인** 랭크 수) 단계 하락
+      // 움직이는 폭은 **봇과의 티어 차이만큼**이다(사용자 확정 — "랭크가 차이나는 많큼
+      // 오르거나 떨어지게"). 결과적으로:
       //
-      // 그래서 동일 랭크 봇을 이기면 딱 한 단계다(에메랄드 3 → 에메랄드 4).
-      // 이 규칙은 봇 매치 전용이고, 진짜 랭크전은 아래 차이별 증감표 그대로 간다
-      // (사용자 확정 — "관리자 봇 매치에만").
-      const rankDiff = getRankInfo(list[0]).rankIndex - getRankInfo(before).rankIndex;
-      const steps = won ? 1 + Math.max(0, rankDiff) : -(1 + Math.max(0, -rankDiff));
-      state.rankPoints = tierStepRp(before, steps);
+      //   이기면  봇의 티어까지 올라간다 (봇이 나보다 아래거나 같으면 한 티어만)
+      //   지면    봇의 티어까지 내려간다 (봇이 나보다 위거나 같으면 한 티어만)
+      //
+      // 그래서 2랭크 위 봇을 이기면 그 봇 자리까지 한 번에 오르고, 동일 티어 봇을 이기면
+      // 딱 한 칸이다(에메랄드 3 → 에메랄드 4). 이 규칙은 봇 매치 전용이고, 진짜 랭크전은
+      // 아래 차이별 증감표 그대로 간다(사용자 확정 — "관리자 봇 매치에만").
+      const myTier = getRankInfo(before).tierIndex;
+      const botTier = getRankInfo(list[0]).tierIndex;
+      const targetTier = won ? Math.max(botTier, myTier + 1) : Math.min(botTier, myTier - 1);
+      state.rankPoints = tierStepRp(before, targetTier - myTier);
     } else {
       // 진짜 랭크전 — 점수는 상대와의 티어 차이만큼 오르내린다(0. 설계/4. 랭크 시스템.md의
       // 차이별 증감표 = ranks.js의 DELTA_TABLE).
