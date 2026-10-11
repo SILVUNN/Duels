@@ -154,16 +154,6 @@ export function rankTransition(beforeRp, afterRp) {
   return { kind: rankChanged ? (up ? "rankUp" : "rankDown") : (up ? "tierUp" : "tierDown"), from, to };
 }
 
-// 지금 자리에서 step **단계**(브론즈 1 → 브론즈 2 같은 한 칸) 떨어진 자리의 시작 점수.
-// 사다리 양 끝을 넘어가지 않는다. 관리자 전용 봇 랭크 매치가 "한 판에 단계가 실제로
-// 바뀌게" 움직이는 데 쓴다(사용자 확정 — "에메랄드 3 에서는 에메랄드 4로 올라야지,
-// 반영이 안되잖아") — 진짜 랭크전은 이걸 쓰지 않고 차이별 증감표(DELTA_TABLE)대로 점수만
-// 오르내린다.
-export function tierStepRp(rp, step) {
-  const i = getRankInfo(rp).tierIndex;
-  return RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, i + step))].min;
-}
-
 // 랭크 사다리의 마지막 랭크 번호(프로 = 9). RANK_TIERS에서 세므로 랭크가 늘어도 따라온다.
 const MAX_RANK_INDEX = Math.max(...RANK_TIERS.map((t) => t.rankIndex));
 

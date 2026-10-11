@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
-import { getRankInfo, rankTransition, tierStepRp, computeRankDelta, getRankProgress } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, getRankProgress } from "./ranks.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -419,40 +419,22 @@ export function createProfile(token, username, serverProfile) {
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
     const before = state.rankPoints;
 
-    if (testMatch) {
-      // 관리자 전용 봇 랭크 매치 — **티어가 실제로 바뀌게** 움직인다(사용자 확정 —
-      // "에메랄드 3 에서는 에메랄드 4로 올라야지, 반영이 안되잖아"). 진짜 랭크전처럼
-      // 점수(4~45점)만 주면 100점짜리 티어를 넘는 데 몇 판이 걸려서, 전환 모션을 보려고
-      // 만든 모드인데 정작 모션이 안 뜬다.
-      //
-      // 여기서 "티어"는 에메랄드 3 → 에메랄드 4처럼 **한 칸**을 말한다(사용자 확정 —
-      // "티어(현재 에메랄드 3으로 가정했을떄 에메랄드 4는 1티어 차이)").
-      //
-      // 움직이는 폭은 **봇과의 티어 차이만큼**이다(사용자 확정 — "랭크가 차이나는 많큼
-      // 오르거나 떨어지게"). 결과적으로:
-      //
-      //   이기면  봇의 티어까지 올라간다 (봇이 나보다 아래거나 같으면 한 티어만)
-      //   지면    봇의 티어까지 내려간다 (봇이 나보다 위거나 같으면 한 티어만)
-      //
-      // 그래서 2랭크 위 봇을 이기면 그 봇 자리까지 한 번에 오르고, 동일 티어 봇을 이기면
-      // 딱 한 칸이다(에메랄드 3 → 에메랄드 4). 이 규칙은 봇 매치 전용이고, 진짜 랭크전은
-      // 아래 차이별 증감표 그대로 간다(사용자 확정 — "관리자 봇 매치에만").
-      const myTier = getRankInfo(before).tierIndex;
-      const botTier = getRankInfo(list[0]).tierIndex;
-      const targetTier = won ? Math.max(botTier, myTier + 1) : Math.min(botTier, myTier - 1);
-      state.rankPoints = tierStepRp(before, targetTier - myTier);
-    } else {
-      // 진짜 랭크전 — 점수는 상대와의 티어 차이만큼 오르내린다(0. 설계/4. 랭크 시스템.md의
-      // 차이별 증감표 = ranks.js의 DELTA_TABLE).
-      //
-      // 하한은 "프로에 있던 관리자가 진짜 매치에서 의도치 않게 떨어지는 것"만 막는 장치라
-      // (위 ADMIN_RANK_POINTS_FLOOR 주석), 매치 전에 이미 하한 위였을 때만 건다.
-      const floor =
-        state.username === ADMIN_USERNAME && before >= ADMIN_RANK_POINTS_FLOOR
-          ? ADMIN_RANK_POINTS_FLOOR
-          : 0;
-      state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
-    }
+    // 상대와의 티어 차이가 하는 일은 **점수를 더(덜) 주는 것 하나뿐**이다(사용자 확정 —
+    // "점수만 더 주는 거지"). 센 상대를 이기면 더 받고 약한 상대에게 지면 더 깎이는 그
+    // 정도가 0. 설계/4. 랭크 시스템.md의 차이별 증감표(= ranks.js의 DELTA_TABLE)다.
+    // 티어가 올라가는 건 그렇게 쌓인 점수가 100점 경계를 넘은 결과이지, 한 판으로 티어를
+    // 건너뛰게 만드는 게 아니다. 관리자 봇 랭크 매치도 이 점에서는 똑같다 — 봇의 랭크를
+    // 골라 차이를 만들면 그만큼 점수를 더 받을 뿐이다.
+    //
+    // testMatch가 하는 일은 아래 하한을 면제하는 것 하나뿐이다. 하한을 걸면 어느 티어로
+    // 내려 두고 시작해도 한 판 만에 프로로 끌어올려져 시험 자체가 불가능하다(위
+    // ADMIN_RANK_POINTS_FLOOR 주석). 진짜 랭크전에서, 그것도 매치 전에 이미 하한 위였을
+    // 때만 건다.
+    const floor =
+      state.username === ADMIN_USERNAME && !testMatch && before >= ADMIN_RANK_POINTS_FLOOR
+        ? ADMIN_RANK_POINTS_FLOOR
+        : 0;
+    state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;

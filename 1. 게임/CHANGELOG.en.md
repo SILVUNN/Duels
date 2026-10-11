@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.82.3] — 2026-10-11
+
+### Changed
+
+- **Bot ranked matches use the design document's point table like everything else — no tier
+  skipping** (user confirmed — "it just gives more points"). Making a single game change your
+  tier, as the previous two versions (v0.82.1 and v0.82.2) did, was an over-reading. Reverted.
+  - The rank gap you pick does exactly one thing: **it changes how many points the result is
+    worth**. At Emerald 3, beating the `=` bot is +22, beating the `+2 rank` bot (Mythic 3) is
+    +45, and losing to the `-2 rank` bot (Gold 3) is -29. A tier is 100 points, so climbing one
+    takes several games.
+  - The only thing an admin bot match does differently is **waive the rank-point floor** —
+    with it applied, starting from any lower tier snapped straight back to Pro after one game,
+    which made the mode untestable.
+  - All **13 rows of the design document's table (opponent 6 tiers below through 6 tiers
+    above) were read straight out of the document** and checked against the code values; every
+    one matches.
+
 ## [0.82.2] — 2026-10-11
 
 ### Changed
