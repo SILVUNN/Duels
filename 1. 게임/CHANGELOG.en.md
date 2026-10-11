@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.83.4] — 2026-10-11
+
+### Changed
+
+- **Only your own rank can be pinned on the ladder** (user confirmed — "a rank you don't
+  belong to cannot be pinned (an Emerald cannot pin Ruby)"). Another rank left pinned on
+  screen reads as though it were yours. Other ranks can still be **previewed by hovering**,
+  and chips that cannot be pinned no longer show a pointer cursor. The hint text was updated
+  to match.
+- **A rank promotion now transforms the emblem in place** (user request — "when the rank goes
+  up, for example Emerald 4 → Diamond 1, add a motion of the tier changing").
+  - A tier step (Emerald 3 → Emerald 4) changes the emblem by a single ribbon gem, so showing
+    the two side by side still reads as "the number went up". A rank change replaces the
+    shield outline and the gem cut outright.
+  - So **only when the rank changes**, the two emblems are stacked in one place (the arrow is
+    hidden): the old one brightens and bursts, a flash fires, and the new one arrives in the
+    same spot. A demotion uses the same transition, settling down from above.
+  - Tier changes and the season reset keep the original side-by-side before/after.
+
 ## [0.83.3] — 2026-10-11
 
 ### Changed

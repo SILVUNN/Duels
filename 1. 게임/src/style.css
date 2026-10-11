@@ -4004,6 +4004,10 @@ select:focus-visible {
   align-self: center;
 }
 
+/* 내 랭크가 아니면 눌러도 고정되지 않으므로(사용자 확정 — "자신이 속하지 않는 랭크는
+   고정 불가능") 손가락 커서를 주지 않는다. 커서를 올려 훑어보는 건 그대로 된다. */
+.rankLadderItem:not(.current) { cursor: default; }
+
 /* 두 겹 — ::before가 밝은 테, ::after가 2px 작은 어두운 면. 실루엣을 따라가는 테를
    clip-path와 함께 내는 방법이다(border는 잘려서 안 보인다). */
 .rankLadderItem::before,
@@ -4372,6 +4376,91 @@ select:focus-visible {
   32% { transform: translateX(9px); }
   52% { transform: translateX(-6px); }
   74% { transform: translateX(3px); }
+}
+
+/* 랭크가 바뀔 때(rankUp/rankDown)는 **같은 자리에서 엠블럼이 바뀌는** 모션을 쓴다
+   (사용자 요청 — "랭크가 올라갈때는 (예를 들어 에메랄드 4 -> 다이아 1로 승급할때)
+   티어가 바뀌는 모션 추가 좀").
+
+   티어만 오르면(에메랄드 3 → 에메랄드 4) 두 엠블럼이 리본 보석 하나 차이라 나란히
+   놓아도 "숫자만 올라간" 것처럼 보인다. 반면 랭크가 바뀌면 방패 윤곽도 보석 컷도 통째로
+   달라지므로, 나란히 비교하는 대신 **한 자리에서 옛 것이 터지며 새 것으로 바뀌게** 해서
+   그 변화를 직접 보여준다. 둘을 같은 그리드 칸에 겹치고 화살표는 숨긴다. */
+#rankMotionScreen[data-kind="rankUp"] .rmEmblems,
+#rankMotionScreen[data-kind="rankDown"] .rmEmblems {
+  display: grid;
+  place-items: center;
+  gap: 0;
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmFrom,
+#rankMotionScreen[data-kind="rankUp"] .rmTo,
+#rankMotionScreen[data-kind="rankDown"] .rmFrom,
+#rankMotionScreen[data-kind="rankDown"] .rmTo {
+  grid-area: 1 / 1;
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmArrow,
+#rankMotionScreen[data-kind="rankDown"] .rmArrow {
+  display: none;
+}
+
+/* 바뀌는 순간의 섬광 — 옛 엠블럼이 가장 밝아진 지점에서 터져 새 엠블럼을 드러낸다. */
+#rankMotionScreen[data-kind="rankUp"] .rmEmblems::after,
+#rankMotionScreen[data-kind="rankDown"] .rmEmblems::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  margin: -95px 0 0 -95px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, #ffffff 0%, color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white) 36%, transparent 68%);
+  animation: rmFlash 1.5s 0.45s ease-out both;
+}
+
+.rmEmblems { position: relative; }
+
+#rankMotionScreen[data-kind="rankUp"] .rmFrom,
+#rankMotionScreen[data-kind="rankDown"] .rmFrom {
+  animation: rmMorphOut 1.5s 0.35s cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmTo {
+  animation: rmMorphIn 1.6s 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 강등은 같은 전환이되 위에서 내려앉고 기세가 반대다. */
+#rankMotionScreen[data-kind="rankDown"] .rmTo {
+  animation: rmMorphInDown 1.6s 0.35s cubic-bezier(0.3, 0, 0.5, 1) both;
+}
+
+@keyframes rmMorphOut {
+  0% { opacity: 1; transform: scale(1); filter: none; }
+  30% { opacity: 1; transform: scale(1.08); filter: brightness(2.2); }
+  42% { opacity: 0; transform: scale(1.32); filter: brightness(3); }
+  100% { opacity: 0; transform: scale(1.32); }
+}
+
+@keyframes rmMorphIn {
+  0%, 34% { opacity: 0; transform: scale(0.28) rotate(-20deg); }
+  58% { opacity: 1; transform: scale(1.2) rotate(6deg); }
+  78% { transform: scale(0.96) rotate(-2deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes rmMorphInDown {
+  0%, 34% { opacity: 0; transform: translateY(-34px) scale(1.25); filter: saturate(0.3); }
+  70% { opacity: 1; transform: translateY(5px) scale(0.97); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes rmFlash {
+  0%, 26% { opacity: 0; transform: scale(0.25); }
+  40% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
 }
 
 #rankMotionLabel {

@@ -1584,6 +1584,8 @@ function renderRankDivisionPips(progress) {
 function renderRankLadder(progress) {
   rankLadderEl.innerHTML = RANK_ORDER.map((rank) => {
     const rankIndex = RANK_INDEX_OF.get(rank);
+    // current(내 랭크)만 눌러서 고정할 수 있다 — 나머지는 누르는 시늉도 하지 않게
+    // 커서를 바꾼다(.rankLadderItem:not(.current)의 cursor, style.css).
     const state = rankIndex === progress.rankIndex ? " current" : rankIndex > progress.rankIndex ? " locked" : "";
     const name = translateRankLabel(rank, null);
     return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}"` +
@@ -1595,10 +1597,13 @@ function renderRankLadder(progress) {
 // 사다리에서 고정해 둔 랭크(눌러서 고른 것). null이면 커서를 따라 미리 보여주고, 사다리를
 // 벗어나면 내 랭크로 돌아온다.
 //
-// 누르면 고정되는 길을 따로 둔 이유(사용자 지적 — "미리보기 버튼을 누르고 이동해야지만,
-// 각 랭크별로 어떻게 생겼는지 알 수 있다"): 커서를 올렸다 떼면 곧바로 내 랭크로 돌아가
-// 버려서, 어떤 랭크가 어떻게 생겼는지 **차분히 들여다볼 수가 없었다**. 이제 한 번 누르면
-// 그 랭크에 머물고, 다시 누르거나 패널을 닫으면 내 랭크로 돌아온다.
+// 누르면 고정되는 길을 둔 이유(사용자 지적 — "미리보기 버튼을 누르고 이동해야지만, 각
+// 랭크별로 어떻게 생겼는지 알 수 있다"): 커서를 올렸다 떼면 곧바로 내 랭크로 돌아가
+// 버려서 차분히 들여다볼 수가 없었다.
+//
+// 다만 **고정은 내가 속한 랭크에만 걸린다**(사용자 확정 — "자신이 속하지 않는 랭크는 고정
+// 불가능 하다 (에메랄드가 루비 고정 X)"). 남의 랭크가 화면에 박혀 있으면 그게 내 랭크처럼
+// 보이기 때문이다 — 다른 랭크는 커서를 올려 훑어보는 것까지만 된다.
 let pinnedLadderRank = null;
 
 // 사다리는 syncProfileUI마다 innerHTML째 다시 그려지므로, 개별 버튼이 아니라 컨테이너에
@@ -1637,6 +1642,8 @@ rankLadderEl.addEventListener("click", (e) => {
   e.stopPropagation();
   const btn = e.target.closest?.(".rankLadderItem");
   if (!btn) return;
+  // 내가 속한 랭크가 아니면 고정하지 않는다(위 pinnedLadderRank 주석).
+  if (btn.dataset.rank !== currentRankProgress?.rank) return;
   // 같은 걸 다시 누르면 고정을 푼다.
   pinnedLadderRank = pinnedLadderRank === btn.dataset.rank ? null : btn.dataset.rank;
   previewLadderRank(pinnedLadderRank);
