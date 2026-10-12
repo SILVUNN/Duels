@@ -1278,6 +1278,69 @@ async function refreshBundles() {
   }
 }
 
+// ── 시험용 봇 계정 (사용자 요청) ───────────────────────────────────────
+// 리더보드·랭크 경계처럼 사람이 많아야 확인되는 것을 시험하려고 계정을 한꺼번에 만들고
+// 한꺼번에 지운다. 봇 판별은 accounts.is_bot 표식이다(3. 서버/bots.py).
+
+function setBotStatus(text, kind) {
+  const el2 = el("botStatus");
+  el2.textContent = text;
+  el2.className = "status" + (kind ? ` ${kind}` : "");
+}
+
+el("botCreateButton").addEventListener("click", async () => {
+  const button = el("botCreateButton");
+  const count = Number(el("botCountInput").value.trim());
+  const rankPoints = Number(el("botRankInput").value.trim());
+  if (!Number.isInteger(count) || count <= 0) {
+    setBotStatus("개수는 1 이상의 정수로 입력해 주세요.", "error");
+    return;
+  }
+  if (!Number.isInteger(rankPoints) || rankPoints < 0) {
+    setBotStatus("랭크 포인트는 0 이상의 정수로 입력해 주세요.", "error");
+    return;
+  }
+  button.disabled = true;
+  setBotStatus("만들고 있습니다…", null);
+  try {
+    const res = await request("/api/admin/bots", { method: "POST", body: { count, rankPoints } });
+    setBotStatus(`봇 ${res.created}개를 만들었습니다 (전체 ${res.total}개).`, "ok");
+    await refreshBots();
+  } catch (err) {
+    setBotStatus(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el("botDeleteButton").addEventListener("click", async () => {
+  const button = el("botDeleteButton");
+  // 지우는 건 되돌릴 수 없으니 개수를 보여주고 한 번 묻는다.
+  const now = el("botCountValue").textContent;
+  if (!window.confirm(`봇 계정 ${now}개를 전부 지웁니다. 되돌릴 수 없습니다. 계속할까요?`)) return;
+  button.disabled = true;
+  setBotStatus("지우고 있습니다…", null);
+  try {
+    const res = await request("/api/admin/bots/delete-all", { method: "POST" });
+    setBotStatus(`봇 계정 ${res.deleted}개를 지웠습니다.`, "ok");
+    await refreshBots();
+  } catch (err) {
+    setBotStatus(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function refreshBots() {
+  try {
+    const res = await request("/api/admin/bots");
+    el("botCountValue").textContent = res.count.toLocaleString("ko-KR");
+    el("botDeleteButton").disabled = res.count === 0;
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다 — 다른 카드와 같다.
+  }
+}
+
 function refreshAll() {
   // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
   // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
@@ -1290,6 +1353,7 @@ function refreshAll() {
   refreshTimeTravel();
   refreshWeaponStats();
   refreshBundles();
+  refreshBots();
 }
 
 function startPolling() {

@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import admin
+import bots
 import bundles
 import leaderboard
 import match
@@ -467,7 +468,11 @@ def init_db():
               username TEXT PRIMARY KEY,
               salt BLOB NOT NULL,
               password_hash BLOB NOT NULL,
-              created_at TEXT NOT NULL
+              created_at TEXT NOT NULL,
+              -- 관리자가 시험용으로 만든 봇 계정이면 1 (3. 서버/bots.py). "봇 모두 제거"가
+              -- 이 표식만 보고 지운다 — 아이디 패턴으로 추측하면 bot_* 로 가입한 실제
+              -- 유저까지 지워진다.
+              is_bot INTEGER NOT NULL DEFAULT 0
             );
             CREATE TABLE IF NOT EXISTS sessions (
               token TEXT PRIMARY KEY,
@@ -585,6 +590,10 @@ def init_db():
         # 판매 상품(bundles.py) 현금 결제가 생기기 전 orders에는 이 컬럼이 없다.
         if "bundle_id" not in existing_cols:
             conn.execute("ALTER TABLE orders ADD COLUMN bundle_id TEXT")
+        # 봇 계정 표식이 생기기 전 accounts에는 이 컬럼이 없다.
+        account_cols = {row[1] for row in conn.execute("PRAGMA table_info(accounts)")}
+        if "is_bot" not in account_cols:
+            conn.execute("ALTER TABLE accounts ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0")
         conn.commit()
     finally:
         conn.close()
@@ -885,6 +894,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_create_bundle()
         elif self.path == "/api/admin/bundles/delete":
             self.handle_admin_delete_bundle()
+        elif self.path == "/api/admin/bots":
+            self.handle_admin_create_bots()
+        elif self.path == "/api/admin/bots/delete-all":
+            self.handle_admin_delete_bots()
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -1060,6 +1073,13 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"bundles": bundles.visible_bundles(username)})
+            return
+        # 지금 몇 개의 봇 계정이 있나 — 관리자 카드가 "봇 모두 제거" 버튼 옆에 보여준다.
+        if self.path == "/api/admin/bots":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"count": bots.count()})
             return
         if self.path == "/api/polls":
             username = self.require_auth()
@@ -1749,6 +1769,36 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, {"ok": True})
 
+    # 시험용 봇 계정 일괄 생성 (사용자 요청) — 리더보드·랭크 경계처럼 사람이 많아야
+    # 확인되는 것을 시험하는 데 쓴다. 자세한 설계는 3. 서버/bots.py 참고.
+    def handle_admin_create_bots(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        result, error = bots.create(
+            data.get("count") if isinstance(data, dict) else None,
+            data.get("rankPoints") if isinstance(data, dict) else None,
+            datetime.now(KST).isoformat(),
+        )
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        # 아이디 목록은 수백 개가 될 수 있어 개수만 돌려준다.
+        self.send_json(200, {"created": result["created"], "total": result["total"]})
+
+    def handle_admin_delete_bots(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        result, error = bots.delete_all()
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, result)
+
     def handle_charge_confirm(self):
         username = self.require_auth()
         if username is None:
@@ -1857,6 +1907,7 @@ def main():
     leaderboard.init(DB_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
     bundles.init(DB_PATH)
+    bots.init(DB_PATH, default_profile)
     season.init(DB_PATH, SEASON_STATE_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 

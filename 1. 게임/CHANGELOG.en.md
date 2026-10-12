@@ -10,6 +10,26 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.88.0] — 2026-10-12
+
+### Added
+
+- **A test-bot card in the admin page** (user request — "create 73 more bot accounts and make
+  them all temporarily Pro (3601 points) ... and put a 'remove all bots' in the admin page so
+  they can all be removed at once"). It is a tool for testing the things that only show up
+  **once there are many players**, such as leaderboards and rank boundaries.
+  - Choose a count and a rank-point value to create them in one go, and **"remove all bots"**
+    deletes them in one go. Names are assigned by finding free numbers (`bot_0001`, …), so more
+    can be added on top of existing ones.
+  - Bots are identified by an **`is_bot` flag in the database, not by a name pattern** — this
+    deletes accounts, so leaving the decision to guesswork would wipe a real user who signed up
+    as something like `bot_test`.
+  - Bots **cannot log in** — random bytes go in the password-hash slot and are never stored
+    anywhere. They **do appear in the leaderboard**, since filling up the ranks is the point.
+  - Removal deletes the account, profile, sessions, orders, votes, bundle purchases and bans in
+    **one transaction** — a partial delete would leave ghosts that are gone as accounts but
+    still listed on the leaderboard.
+
 ## [0.87.2] — 2026-10-12
 
 ### Fixed

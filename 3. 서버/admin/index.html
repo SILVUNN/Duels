@@ -318,6 +318,29 @@
         <p id="giveLevelsStatus" class="status"></p>
       </section>
 
+      <!-- 시험용 봇 계정(사용자 요청 — "봇 계정 73개를 더 만들어주고 ... 관리자 페이지에
+           봇 모두 제거를 넣어서 한꺼번에 다 제거할수 있게"). 리더보드·랭크 경계처럼
+           사람이 많아야 확인되는 것을 시험하는 데 쓴다. 봇 판별은 아이디 패턴이 아니라
+           accounts.is_bot 표식이다 — 지우는 기능이라 추측에 맡기면 안 된다
+           (3. 서버/bots.py 참고). -->
+      <section data-tone="amber" class="card adminOnly" id="botCard">
+        <div class="cardHead">
+          <span class="cardIcon">🤖</span>
+          <div>
+            <h2>봇 계정 (시험용)</h2>
+            <p class="cardSub">리더보드·랭크 경계를 시험할 계정을 한꺼번에 만들고 지웁니다</p>
+          </div>
+        </div>
+        <p class="botCount">현재 봇 계정 <b id="botCountValue">—</b>개</p>
+        <div class="buttonRow">
+          <input type="number" id="botCountInput" min="1" step="1" value="73" placeholder="개수">
+          <input type="number" id="botRankInput" min="0" step="1" value="3601" placeholder="랭크 포인트">
+          <button type="button" id="botCreateButton">만들기</button>
+          <button type="button" id="botDeleteButton" class="danger">봇 모두 제거</button>
+        </div>
+        <p id="botStatus" class="status"></p>
+      </section>
+
       <h2 class="groupHead adminOnly"><span class="groupName">상점</span><span class="groupSub">플레이어에게 팔 상품을 만들고 내립니다</span></h2>
 
       <!-- 판매 상품(사용자 요청 — "돈으로 살수 있는 상품 (여기엔 아무 무기 또는 보석 및
