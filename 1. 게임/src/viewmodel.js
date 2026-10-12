@@ -1241,6 +1241,103 @@ function makeMedkit() {
   return { group: g, muzzleZ: null };
 }
 
+// C4 (3번 슬롯 무기, 사용자 확정 — "C4는 3번 슬롯 무기야, 디자인 부터 리메이크 좀").
+//
+// 예전에는 손에 드는 모델이 **아예 없었고**(G키로 설치만 했다) 바닥에 놓인 폭탄은 빨간
+// 구체 하나였다. 3번 슬롯 무기가 되면서 손에 들고 다니게 됐으므로 제대로 만든다.
+//
+// 모양은 실제 해체용 폭약 묶음을 따른다 — 카키색 점토 블록 두 장을 검은 띠로 묶고, 그
+// 위에 기폭 장치(숫자판 + 빨간 경고등 + 안테나)를 얹었다. 총·칼과 실루엣이 확실히
+// 달라야 3번 슬롯 안에서 눈으로 바로 구분된다.
+//
+// buildC4Block(s)이 블록 자체를 만들고, 손에 드는 모델과 바닥에 놓이는 모델이 그걸
+// 공유한다 — 같은 물건이 손에 있을 때와 놓였을 때 달라 보이면 "내가 놓은 그것"으로
+// 읽히지 않는다. 바닥 쪽은 월드 스케일(캐릭터 키 ≈ 1.8)에 맞춰 훨씬 크게 쓴다.
+const C4_CLAY = new THREE.MeshStandardMaterial({ color: 0x7d7a4e, roughness: 0.95, metalness: 0.02 });
+const C4_WRAP = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.85, metalness: 0.08 });
+const C4_PANEL = new THREE.MeshStandardMaterial({ color: 0x33383f, roughness: 0.55, metalness: 0.35 });
+const C4_SCREEN = new THREE.MeshStandardMaterial({
+  color: 0x0b1a12, emissive: 0x2ad17a, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.1,
+});
+const C4_WIRE_RED = new THREE.MeshStandardMaterial({ color: 0xc23a2a, roughness: 0.8, metalness: 0.05 });
+
+// 경고등 메시를 따로 돌려줘서, 바닥에 놓인 C4가 도화선이 타는 동안 깜빡일 수 있게 한다
+// (main.js의 updateC4).
+function buildC4Block(s = 1) {
+  const g = new THREE.Group();
+
+  // 점토 블록 두 장 — 하나만 있으면 "비누"처럼 보인다.
+  g.add(roundedBox(0.3 * s, 0.075 * s, 0.17 * s, 0.014 * s, C4_CLAY, 0, 0.038 * s, 0, "x"));
+  g.add(roundedBox(0.3 * s, 0.075 * s, 0.17 * s, 0.014 * s, C4_CLAY, 0, 0.113 * s, 0, "x"));
+  g.add(box(0.302 * s, 0.006 * s, 0.172 * s, C4_WRAP, 0, 0.0755 * s, 0)); // 두 장 사이 이음선
+
+  // 묶은 띠 두 줄 + 버클.
+  for (const x of [-0.075 * s, 0.075 * s]) {
+    g.add(box(0.026 * s, 0.158 * s, 0.178 * s, C4_WRAP, x, 0.0755 * s, 0));
+    g.add(box(0.034 * s, 0.022 * s, 0.016 * s, STEEL, x, 0.0755 * s, 0.094 * s));
+  }
+
+  // 기폭 장치 — 블록 위에 얹힌 납작한 상자 + 초록 액정 + 키패드 점 네 개.
+  g.add(roundedBox(0.14 * s, 0.045 * s, 0.1 * s, 0.01 * s, C4_PANEL, 0.055 * s, 0.173 * s, 0, "x"));
+  g.add(box(0.07 * s, 0.026 * s, 0.004 * s, C4_SCREEN, 0.055 * s, 0.18 * s, 0.051 * s));
+  for (const dx of [-0.022, 0.022]) {
+    for (const dz of [-0.02, 0.012]) {
+      g.add(box(0.014 * s, 0.006 * s, 0.014 * s, C4_WRAP, (0.055 + dx) * s, 0.197 * s, dz * s));
+    }
+  }
+
+  // 빨간 경고등 — 바닥에 놓였을 때 폭발이 가까워질수록 빠르게 깜빡인다.
+  const lightMat = new THREE.MeshStandardMaterial({
+    color: 0x3a0a0a, emissive: 0xff2a22, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1,
+  });
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.017 * s, 12, 10), lightMat);
+  light.position.set(-0.055 * s, 0.182 * s, 0.035 * s);
+  g.add(light);
+  g.add(cyl(0.022 * s, 0.024 * s, 0.03 * s, C4_PANEL, { x: -0.055 * s, y: 0.168 * s, z: 0.035 * s, axis: "y", seg: 14 }));
+
+  // 안테나 — 뒤로 비스듬히 선 가는 막대. 실루엣에 "장치"라는 신호를 준다.
+  const ant = cyl(0.004 * s, 0.005 * s, 0.14 * s, C4_WRAP, { x: -0.09 * s, y: 0.245 * s, z: -0.05 * s, axis: "y", seg: 8 });
+  ant.rotation.z = 0.28;
+  ant.rotation.x = -0.18;
+  g.add(ant);
+
+  // 기폭 장치와 블록을 잇는 피복 전선 두 가닥 — 빨강/검정으로 갈라 둔다.
+  for (const [zOff, bend] of [[0.06, 0.05], [-0.055, -0.04]]) {
+    const pts = [
+      new THREE.Vector3(0.02 * s, 0.168 * s, zOff * s),
+      new THREE.Vector3((-0.03 + bend) * s, 0.2 * s, (zOff + bend) * s),
+      new THREE.Vector3(-0.1 * s, 0.155 * s, zOff * 0.6 * s),
+    ];
+    g.add(new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0055 * s, 6, false),
+      zOff > 0 ? C4_WIRE_RED : C4_WRAP,
+    ));
+  }
+
+  return { group: g, light };
+}
+
+// 바닥에 설치된 C4 — main.js의 placeC4가 쓴다. 경고등 재질은 개체마다 복제한다 —
+// 공유하면 깔아 둔 여러 개가 한꺼번에 깜빡인다.
+export function buildC4WorldMesh() {
+  const { group, light } = buildC4Block(3.2);
+  light.material = light.material.clone();
+  group.userData.light = light;
+  return group;
+}
+
+// 손에 드는 C4 — 메디킷과 같은 "두 손으로 든 장비" 구성이다.
+function makeC4() {
+  const g = new THREE.Group();
+  const { group: block } = buildC4Block(1);
+  block.position.set(0, -0.14, -0.1);
+  block.rotation.y = -0.3;
+  g.add(block);
+  g.add(makeHand(0.15, -0.13, 0.02, 0.2));
+  g.add(makeHand(-0.13, -0.11, -0.12, 0.26));
+  return { group: g, muzzleZ: null };
+}
+
 // "이동속도를 +15로 만들어 준다"(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md
 // "워혼") — 입에 대고 부는 굽은 뿔피리 모양으로 총·칼과 뚜렷이 구분되는 실루엣을 준다.
 // 카람빗처럼 Shape+Extrude로 정확한 2D 윤곽을 그리는 대신, 지점 몇 개만 찍으면 나머지는
@@ -1397,6 +1494,7 @@ export const WEAPON_MODEL_BUILDERS = {
   warhorn: makeWarhorn,
   spring: makeSpring,
   grenade: makeFist,
+  c4: makeC4, // 3번 슬롯 무기가 되면서 손에 드는 모델이 필요해졌다(사용자 확정)
   karambit: makeKarambit, // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
   ak47: makeAK47, // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
 };

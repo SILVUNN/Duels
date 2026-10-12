@@ -10,6 +10,47 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.86.0] — 2026-10-12
+
+### Changed
+
+- **C4 is now a slot 3 weapon** (user decision — "C4 is a slot-3 weapon"). It used to sit
+  outside the slots as a gadget every character carried at all times on the G key; now it is a
+  weapon you **have to equip**, exactly like the other slot 3 options.
+
+  | | Before | Now |
+  |---|---|---|
+  | To use it | G key, holding any weapon | Pick C4 in slot 3 |
+  | Placing | G key | Left click |
+  | Price | Free (granted) | **50 gems** |
+
+  - **The G key binding is gone** — it disappears from the settings key list and the control
+    hints in all five languages. A stale binding left in saved settings is ignored silently.
+  - The 15-second reuse delay is unchanged, but it is now counted by the weapon's own fire delay
+    (the same mechanism the warhorn's 30-second wait uses) — the separate cooldown that ran no
+    matter what you were holding is gone.
+  - The price of 50 is a design decision, slotted between grenade 10 / knife 30 / scythe and
+    warhorn 40 / spring 100 / medikit 200. At 100 damage over a radius of 10 it hits harder than
+    the grenade (75), but the three-second fuse makes it a tool for closing off a route rather
+    than hitting a moving target, so it isn't priced with the spring or medikit.
+  - Bundle substitute rewards follow along — already own C4 and you get 50 gems instead.
+
+### Added
+
+- **C4 has a new design** (user request — "remake it starting from the design"). There used to
+  be **no held model at all** (the G key only placed it) and the planted bomb was **a single red
+  sphere**.
+  - Two khaki clay blocks bound by two black straps and buckles, topped with a **detonator**
+    (green display plus a four-key pad), a **red warning light**, an **antenna**, and two
+    **insulated wires** in red and black. Its silhouette is now clearly distinct from the guns
+    and blades sharing slot 3.
+  - The held model and the planted model come from the **same builder** at different scales — if
+    the same object looked different in your hands than on the ground, it wouldn't read as "the
+    one I just put down".
+  - A planted C4's **warning light blinks faster as detonation approaches**, so the three-second
+    fuse is something you can read and step away from. It lies facing whichever way you were
+    looking when you placed it.
+
 ## [0.85.0] — 2026-10-12
 
 ### Added

@@ -1406,7 +1406,7 @@ window.addEventListener("duels:languagechange", () => {
 const KEYBIND_GROUPS = [
   { id: "move", key: "keybindGroupMove", actions: ["moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide"] },
   { id: "combat", key: "keybindGroupCombat", actions: ["fire", "aim", "reload"] },
-  { id: "other", key: "keybindGroupOther", actions: ["special", "placeC4"] },
+  { id: "other", key: "keybindGroupOther", actions: ["special"] },
 ];
 
 function keybindGroupOf(actionId) {
@@ -1496,7 +1496,7 @@ keybindResetButtonEl.addEventListener("click", (e) => {
 // data-i18n으로 충분하다(단, 4/7번엔 <b> 태그가 있어 innerHTML로 넣는다).
 const HINT_KEY_ACTIONS = [
   "moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide",
-  "fire", "aim", "reload", "special", "placeC4",
+  "fire", "aim", "reload", "special",
 ];
 
 function syncKeybindHints() {

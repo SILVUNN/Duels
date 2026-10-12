@@ -115,7 +115,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span>을 누르고 있으면 연사</b> · <b><span class="key">${k.aim}</span>로 조준(스코프)</b> · <span class="key">${k.reload}</span> 재장전 · <span class="key">${k.special}</span> 보조 동작`,
     hintLine3: (k) =>
-      `<span class="key">${k.placeC4}</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다`,
+      `1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다`,
     hintLine4: '클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 봇 연습 매치 시작</b>',
     hintLine5: "라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제",
     hintLine6: "무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다",
@@ -228,7 +228,6 @@ const T = {
       aim: { label: "조준(스코프)", desc: "누르고 있는 동안 조준합니다. 조준 가능한 무기만 시야가 좁아집니다." },
       reload: { label: "재장전", desc: "현재 무기를 재장전합니다." },
       special: { label: "보조 동작", desc: "무기별 보조 동작을 사용합니다(낫의 대쉬, 메디킷의 정밀 치유 등)." },
-      placeC4: { label: "C4 설치", desc: "C4를 설치합니다." },
     },
 
     // 랭크전
@@ -486,7 +485,7 @@ const T = {
     hintLine2: (k) =>
       `<b>Hold <span class="key">${k.fire}</span> to fire</b> · <b><span class="key">${k.aim}</span> to aim (scope)</b> · <span class="key">${k.reload}</span> Reload · <span class="key">${k.special}</span> Secondary action`,
     hintLine3: (k) =>
-      `<span class="key">${k.placeC4}</span> Place C4 · Switch slots with 1/2/3 · pressing the same key again before the round starts cycles the weapon in that slot`,
+      `Switch slots with 1/2/3 · pressing the same key again before the round starts cycles the weapon in that slot`,
     hintLine4: 'Click to walk into the lobby first · <b>Press Enter to start a bot practice match</b>',
     hintLine5: "Each round starts after a 10-second weapon select · Esc unlocks the pointer",
     hintLine6: "Buy weapons with gems in the weapon shop · complete daily quests to earn gems",
@@ -590,7 +589,6 @@ const T = {
       aim: { label: "Aim (Scope)", desc: "Aims while held. Only weapons with a scope narrow their view." },
       reload: { label: "Reload", desc: "Reloads your current weapon." },
       special: { label: "Secondary Action", desc: "Uses each weapon's secondary action (scythe dash, medkit careful heal, etc.)." },
-      placeC4: { label: "Place C4", desc: "Places a C4 charge." },
     },
 
     rankTitle: "Rank",
@@ -815,7 +813,7 @@ const T = {
     hintLine2: (k) =>
       `<b>Удерживайте <span class="key">${k.fire}</span> для стрельбы</b> · <b><span class="key">${k.aim}</span> — прицеливание (оптика)</b> · <span class="key">${k.reload}</span> Перезарядка · <span class="key">${k.special}</span> Доп. действие`,
     hintLine3: (k) =>
-      `<span class="key">${k.placeC4}</span> Установка C4 · 1/2/3 — переключение слотов · повторное нажатие той же клавиши до начала раунда меняет оружие в слоте`,
+      `1/2/3 — переключение слотов · повторное нажатие той же клавиши до начала раунда меняет оружие в слоте`,
     hintLine4: 'Нажмите, чтобы сначала зайти в лобби · <b>Enter — начать тренировочный матч против бота</b>',
     hintLine5: "Каждый раунд начинается после 10 секунд выбора оружия · Esc — разблокировать курсор",
     hintLine6: "Покупайте оружие за кристаллы в магазине оружия · выполняйте ежедневные задания, чтобы получать кристаллы",
@@ -919,7 +917,6 @@ const T = {
       aim: { label: "Прицеливание (оптика)", desc: "Прицеливание, пока зажата кнопка. Сужает обзор только у оружия с оптикой." },
       reload: { label: "Перезарядка", desc: "Перезаряжает текущее оружие." },
       special: { label: "Доп. действие", desc: "Использует особое действие оружия (рывок косы, точное лечение аптечкой и т.д.)." },
-      placeC4: { label: "Установка C4", desc: "Устанавливает заряд C4." },
     },
 
     rankTitle: "Рейтинг",
@@ -1144,7 +1141,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span>を押し続けると連射</b> · <b><span class="key">${k.aim}</span>でエイム(スコープ)</b> · <span class="key">${k.reload}</span> リロード · <span class="key">${k.special}</span> サブアクション`,
     hintLine3: (k) =>
-      `<span class="key">${k.placeC4}</span> C4設置 · 1/2/3キーでスロット切替 · ラウンド開始前に同じキーを再度押すとスロット内の武器が変わります`,
+      `1/2/3キーでスロット切替 · ラウンド開始前に同じキーを再度押すとスロット内の武器が変わります`,
     hintLine4: 'クリックするとまず歩けるロビーに入ります · <b>Enterでボット練習マッチを開始</b>',
     hintLine5: "各ラウンドは10秒の武器選択時間の後に開始 · Escで視点ロック解除",
     hintLine6: "武器ショップでジェムを使って武器を購入できます · デイリークエストをクリアするとジェムがもらえます",
@@ -1248,7 +1245,6 @@ const T = {
       aim: { label: "エイム(スコープ)", desc: "押し続けている間エイムします。スコープがある武器のみ視野が狭くなります。" },
       reload: { label: "リロード", desc: "現在の武器をリロードします。" },
       special: { label: "サブアクション", desc: "武器ごとのサブアクションを使用します(大鎌のダッシュ、メディキットの精密ヒールなど)。" },
-      placeC4: { label: "C4設置", desc: "C4を設置します。" },
     },
 
     rankTitle: "ランク戦",
@@ -1474,7 +1470,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span> दबाकर रखें तो लगातार फायर</b> · <b><span class="key">${k.aim}</span> से निशाना लगाएँ (स्कोप)</b> · <span class="key">${k.reload}</span> रीलोड · <span class="key">${k.special}</span> विशेष क्रिया`,
     hintLine3: (k) =>
-      `<span class="key">${k.placeC4}</span> C4 लगाएँ · 1/2/3 से स्लॉट बदलें · राउंड शुरू होने से पहले वही कुंजी फिर दबाने पर स्लॉट का हथियार बदलता है`,
+      `1/2/3 से स्लॉट बदलें · राउंड शुरू होने से पहले वही कुंजी फिर दबाने पर स्लॉट का हथियार बदलता है`,
     hintLine4: 'क्लिक करने पर पहले घूमने वाली लॉबी में जाएँगे · <b>Enter से बॉट अभ्यास मैच शुरू करें</b>',
     hintLine5: "हर राउंड 10 सेकंड के हथियार चयन के बाद शुरू होता है · Esc से कर्सर अनलॉक करें",
     hintLine6: "हथियार दुकान में जेम्स से हथियार खरीदें · दैनिक क्वेस्ट पूरी करने पर जेम्स मिलते हैं",
@@ -1578,7 +1574,6 @@ const T = {
       aim: { label: "निशाना (स्कोप)", desc: "दबाए रखने पर निशाना लगाता है। केवल स्कोप वाले हथियारों का नज़ारा संकरा होता है।" },
       reload: { label: "रीलोड", desc: "मौजूदा हथियार को रीलोड करता है।" },
       special: { label: "विशेष क्रिया", desc: "हर हथियार की विशेष क्रिया इस्तेमाल करता है (दरांती की डैश, मेडकिट की सटीक हीलिंग आदि)।" },
-      placeC4: { label: "C4 लगाना", desc: "C4 चार्ज लगाता है।" },
     },
 
     rankTitle: "रैंक मैच",

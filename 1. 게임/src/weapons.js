@@ -13,6 +13,7 @@
 // - { dash: n }          : 자기 자신을 조준 방향(쳐다보는 곳)으로 n 세기만큼 튀어 나가게
 //   한다(낫의 "이동기" 특수공격, 사용자 확정). main.js가 카메라 방향을 구해
 //   player.applyDash(n, direction)으로 옮긴다.
+// - { place: true }      : 자기 발 밑에 설치물을 놓는다(C4). main.js가 placeC4()로 옮긴다.
 //
 // 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격("다음 N발 배수 데미지"/"즉시 연사"/
 // "한발 대신 두발"/"일시 무적")은 전부 사용자 확정으로 제거했다(0. 설계/5. 아이템/총기류/
@@ -50,8 +51,8 @@ export function createWeapon(def) {
 
   function canFire() {
     if (state.fireTimer > 0) return false;
-    // 워혼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
-    if (def.melee || def.speedBoost) return true;
+    // 워혼·C4처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
+    if (def.melee || def.speedBoost || def.placeable) return true;
     return !state.reloading && state.ammo > 0;
   }
 
@@ -77,6 +78,13 @@ export function createWeapon(def) {
       state.fireTimer = def.fireDelay;
       state.ammo--;
       return { throw: true };
+    }
+
+    // C4(사용자 확정 — "C4는 3번 슬롯 무기야") — 던지는 게 아니라 자기 발 밑에 놓는다.
+    // 탄약이 없고 재사용 대기시간(fireDelay 15초)만으로 제한되는 점은 워혼과 같다.
+    if (def.placeable) {
+      state.fireTimer = def.fireDelay;
+      return { place: true };
     }
 
     if (def.melee) {

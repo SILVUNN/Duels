@@ -53,7 +53,7 @@ export class Player {
       3: [
         createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade),
         createWeapon(WEAPONS.knife), createWeapon(WEAPONS.warhorn), createWeapon(WEAPONS.scythe),
-        createWeapon(WEAPONS.spring),
+        createWeapon(WEAPONS.spring), createWeapon(WEAPONS.c4),
       ],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };

@@ -6,7 +6,7 @@ import { Bot } from "./bot.js";
 import { RemotePlayer } from "./remotePlayer.js";
 import { createMultiplayer } from "./multiplayer.js";
 import { RoundManager } from "./round.js";
-import { createViewmodel } from "./viewmodel.js";
+import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createWeaponPreview } from "./weaponPreview.js";
 import { createProfile } from "./profile.js";
@@ -981,30 +981,32 @@ onEarlyAccessPayClick(async () => {
   }
 });
 
-let c4Cooldown = 0;
 const activeC4 = [];
 const activeGrenades = [];
 const activeRockets = [];
 const activeExplosions = [];
 
+// C4를 발 밑에 설치한다. 재사용 대기시간은 더 이상 여기서 세지 않는다 — 3번 슬롯 무기가
+// 되면서(사용자 확정) 무기 자신의 fireTimer(def.fireDelay 15초)가 그 역할을 한다.
+// 예전엔 G키로 어느 무기를 들고 있든 쓸 수 있어 별도 c4Cooldown 변수가 필요했다.
 function placeC4() {
-  if (c4Cooldown > 0 || !canPlayerAct()) return;
-  c4Cooldown = WEAPONS.c4.cooldown;
-
-  const geo = new THREE.SphereGeometry(0.8, 12, 12);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x440000 });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = buildC4WorldMesh();
   mesh.position.copy(camera.position);
-  mesh.position.y = 0.8;
+  // 모델의 원점이 바닥이라 y를 그대로 0에 둔다(예전 구체는 반지름만큼 떠 있어야 했다).
+  mesh.position.y = 0;
+  // 설치할 때 보던 방향으로 눕혀 둔다 — 늘 같은 방향을 보고 있으면 "놓았다"는 느낌이 없다.
+  mesh.rotation.y = Math.atan2(
+    camera.getWorldDirection(_forward).x,
+    camera.getWorldDirection(_forward).z,
+  );
   scene.add(mesh);
-  activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime });
+  activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime, light: mesh.userData.light });
 }
 
 // 라운드가 끝나면 남은 폭탄/수류탄/로켓도 같이 치운다 — 안 그러면 다음 라운드 대기 중에 터진다.
 function clearThrowables() {
   for (const bomb of activeC4) scene.remove(bomb.mesh);
   activeC4.length = 0;
-  c4Cooldown = 0;
 
   for (const g of activeGrenades) scene.remove(g.mesh);
   activeGrenades.length = 0;
@@ -1023,11 +1025,17 @@ function clearThrowables() {
 }
 
 function updateC4(dt) {
-  if (c4Cooldown > 0) c4Cooldown -= dt;
-
   for (let i = activeC4.length - 1; i >= 0; i--) {
     const bomb = activeC4[i];
     bomb.timer -= dt;
+    // 폭발이 가까워질수록 경고등이 빨라진다 — 3초라는 도화선을 눈으로 읽을 수 있어야
+    // 피할 기회가 생긴다(터지기 직전엔 거의 깜빡이지 않고 계속 켜져 있다).
+    if (bomb.light) {
+      const left = Math.max(0, bomb.timer);
+      const hz = 2 + (WEAPONS.c4.fuseTime - left) * 3;
+      const on = Math.sin(left * hz * Math.PI * 2) > -0.3;
+      bomb.light.material.emissiveIntensity = on ? 2.6 : 0.25;
+    }
     if (bomb.timer <= 0) {
       detonateC4(bomb);
       activeC4.splice(i, 1);
@@ -1852,6 +1860,13 @@ function resolveAction(weapon, result) {
     return;
   }
 
+  // C4 — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
+  if (result.place) {
+    viewmodel.onFire();
+    placeC4();
+    return;
+  }
+
   if (result.throw) {
     if (weapon.def.id === "grenade") {
       throwGrenade();
@@ -1958,7 +1973,6 @@ document.addEventListener("keydown", (e) => {
   }
   const action = getActionForCode(e.code);
   if (action === "special") handleSpecial();
-  if (action === "placeC4") placeC4();
 
   // 라운드 시작 전 10초(무기 선택 시간) 동안만: 같은 슬롯 숫자를 다시 누르면 그 슬롯 안
   // 무기를 순환한다. Player._onKey가 이미 이 키로 activeSlot을 바꿨으니, 여기서는 "이번에
