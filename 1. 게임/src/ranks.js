@@ -68,14 +68,54 @@ export const SEASON = {
   endAt: "2026-11-05T12:00:00+09:00",
 };
 
-// 리더보드 표시/시즌 최종 결과에서만 "상위 100위까지만 프로"를 적용한다(설계 문서 "프로:
-// 3600 + 상위 100위", 사용자 확정 — "그중에서 상위 100위까지만 프로 잊지 말고"). 지금
-// 플레이 중인 본인 뱃지(getRankInfo, RP 3600 기준)는 리더보드 순위와 무관하게 그대로
-// "프로"로 보여준다(사용자 확정 — 범위를 리더보드/시즌 최종 결과로 한정) — 리더보드
-// 목록에서 101위 이후인데 RP가 3600 이상인 행만 ui.js가 이 기준으로 프로 바로 아래
-// 단계인 "듀얼 5"로 눌러 보여준다. `3. 서버/season.py`의 PRO_RANK_CUTOFF와 같은 값으로
+// "상위 100위까지만 프로"(설계 문서 "프로: 3600 + 상위 100위", 사용자 확정 — "그중에서
+// 상위 100위까지만 프로 잊지 말고"). `3. 서버/season.py`의 PRO_RANK_CUTOFF와 같은 값으로
 // 유지한다.
+//
+// 적용 범위가 넓어졌다: 처음엔 리더보드 목록과 시즌 최종 결과에만 적용했고 **본인 화면은
+// 등수와 무관하게 늘 "프로"** 였는데(사용자 확정), 사용자 지적 — "랭크전 눌렀을떄 랭크도
+// 듀얼 5로 표시가 되야지" — 로 **랭크전 패널(본인 등급)까지** 넓혔다. 아래
+// getDisplayRankInfo가 그 판단을 한 곳에 모은다.
 export const PRO_RANK_CUTOFF = 100;
+
+// 프로 바로 아래 단계(듀얼 5) — 상위 100위 밖인 프로를 눌러 보여줄 대상이다. 티어 표에서
+// 찾아 두므로, 나중에 프로 아래에 랭크가 끼어도 여기를 고칠 필요가 없다.
+const PRO_TIER_INDEX = RANK_TIERS.findIndex((tier) => tier.rank === "프로");
+const BELOW_PRO_TIER = RANK_TIERS[PRO_TIER_INDEX - 1];
+
+// 등수까지 반영한 "보여줄 등급". RP가 프로 기준(3600) 이상이어도 상위 PRO_RANK_CUTOFF위
+// 밖이면 듀얼 5로 눌러 보여준다. position이 null/undefined면(등수를 아직 모르면) 누르지
+// 않는다 — 리더보드를 못 불러왔을 때 멋대로 강등해 보여주면 안 된다.
+//
+// rp는 **실제 점수를 그대로** 들고 간다(설계 결정). 3601점인 사람을 듀얼 5로 보여주더라도
+// 점수를 3599로 깎지는 않는다 — 남이 나를 추월했다고 내 점수가 줄면 안 된다. 그래서
+// proCapped가 true일 때는 화면이 "다음 단계까지 몇 점"이 아니라 "상위 100위 안에 들어야
+// 한다"고 안내한다(ui.js).
+export function getDisplayRankInfo(rp, position) {
+  const info = getRankInfo(rp);
+  if (info.rank !== "프로" || position == null || position <= PRO_RANK_CUTOFF) {
+    return { ...info, proCapped: false };
+  }
+  const label = `${BELOW_PRO_TIER.rank} ${BELOW_PRO_TIER.division}`;
+  return {
+    rp,
+    tierIndex: PRO_TIER_INDEX - 1,
+    rankIndex: BELOW_PRO_TIER.rankIndex,
+    rank: BELOW_PRO_TIER.rank,
+    division: BELOW_PRO_TIER.division,
+    label,
+    proCapped: true,
+  };
+}
+
+// 랭크전 패널의 점수 바·단계 점·사다리가 쓰는 진행도 — 등수에 눌려 듀얼 5로 보이는
+// 경우에는 "점수가 모자라서" 막힌 게 아니므로 바를 꽉 채우고 needed를 null로 둔다.
+// 점수를 더 벌어도 프로가 되지 않는 상태라, 남은 점수를 보여주면 거짓말이 된다.
+export function getDisplayRankProgress(rp, position) {
+  const display = getDisplayRankInfo(rp, position);
+  if (!display.proCapped) return { ...getRankProgress(rp), proCapped: false };
+  return { ...display, current: rp, needed: null, percent: 100 };
+}
 
 // 랭크마다 다른 보석/소재 느낌의 고유색(사용자 요청 — "각 랭크마다 구체적이고 더
 // 세련되게") — 3D 배지(src/rankBadge.js)의 재질 색과 랭크전 패널의 점수 바·라벨

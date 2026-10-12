@@ -5,7 +5,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg } from "./rankEmblem.js";
-import { getRankInfo, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
@@ -66,6 +66,16 @@ const skinShopStatusEl = el("skinShopStatus");
 const bundleSectionEl = el("bundleSection");
 const bundleListEl = el("bundleList");
 const bundleStatusEl = el("bundleStatus");
+
+// 내 랭크 리더보드 등수 — "상위 100위까지만 프로"를 본인 화면에도 적용하려면(사용자 지적
+// "랭크전 눌렀을떄 랭크도 듀얼 5로 표시가 되야지") 점수만으로는 알 수 없어서 서버가 알려준
+// 등수가 필요하다. main.js가 로그인·랭크전 패널 열기·랭크전 종료 때 채워 준다.
+// null이면 "아직 모름" — 그때는 누르지 않고 점수 기준 그대로 보여준다.
+let myRankPosition = null;
+
+export function setMyRankPosition(position) {
+  myRankPosition = typeof position === "number" ? position : null;
+}
 const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
 const skinShopCloseButtonEl = el("skinShopCloseButton");
 const skinShopPreviewNameEl = el("skinShopPreviewName");
@@ -2024,10 +2034,10 @@ const LEADERBOARD_MEDALS = ["#ffd166", "#cfd8e3", "#d08a4a"];
 // 라벨과 함께 등급 이름도 돌려주는 이유는, 칩 색(RANK_COLORS)이 눌러 보여주는 등급과
 // 어긋나면 안 되기 때문이다 — "듀얼 5"로 눌렸으면 색도 듀얼 색이어야 한다.
 function leaderboardRankDisplay(rankPoints, position) {
-  const info = getRankInfo(rankPoints);
-  if (info.rank === "프로" && position > PRO_RANK_CUTOFF) {
-    return { rank: "듀얼", label: translateRankLabel("듀얼", 5) };
-  }
+  // 판단은 ranks.js의 getDisplayRankInfo 한 곳에 모아 둔다 — 예전엔 이 함수가 "프로인데
+  // 100위 밖이면 듀얼 5" 규칙을 따로 들고 있어서, 랭크전 패널에 같은 규칙을 넣을 때
+  // 두 곳이 어긋날 수 있었다.
+  const info = getDisplayRankInfo(rankPoints, position);
   return { rank: info.rank, label: translateRankLabel(info.rank, info.division) };
 }
 
@@ -2207,7 +2217,9 @@ export function syncProfileUI(profile) {
   profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
 
-  const rankProgress = profile.rankProgress;
+  // 점수만 보는 profile.rankProgress 대신 **등수까지 반영한** 진행도를 쓴다 — RP가 3600
+  // 이상이어도 상위 100위 밖이면 듀얼 5로 보여야 한다(사용자 지적).
+  const rankProgress = getDisplayRankProgress(profile.rankPoints, myRankPosition);
   // rankProgress.label은 ranks.js가 한글로 합성해 둔 canonical 값이라(서버·설계 문서와
   // 맞추려고) 화면엔 그대로 안 쓰고 translateRankLabel로 이름만 바꿔서 보여준다.
   rankLabelEl.textContent = translateRankLabel(rankProgress.rank, rankProgress.division);
@@ -2225,9 +2237,14 @@ export function syncProfileUI(profile) {
 
   // 랭크전 패널의 나머지(단계 점·사다리·다음 단계까지 남은 점수·역대 최고 랭크).
   currentRankProgress = rankProgress;
-  rankProgressNextEl.textContent = rankProgress.needed === null
-    ? t("rankTopTierHint")
-    : t("rankNextHint", rankProgress.needed - rankProgress.current);
+  // 등수에 눌려 듀얼 5로 보이는 경우에는 "다음 단계까지 몇 점"이 거짓말이 된다 — 점수를
+  // 더 벌어도 상위 100위에 못 들면 프로가 아니기 때문이다. 그래서 무엇이 막고 있는지를
+  // 그대로 적는다.
+  rankProgressNextEl.textContent = rankProgress.proCapped
+    ? t("rankProCutoffHint", PRO_RANK_CUTOFF, myRankPosition)
+    : rankProgress.needed === null
+      ? t("rankTopTierHint")
+      : t("rankNextHint", rankProgress.needed - rankProgress.current);
   renderRankDivisionPips(rankProgress);
   renderRankLadder(rankProgress);
   const peak = profile.maxRankInfo;
@@ -2244,6 +2261,10 @@ export function syncProfileUI(profile) {
   }
 
   renderWeaponQuests(profile.weaponQuestStatus());
+
+  // 랭크 3D 배지(main.js의 rankBadge)가 같은 값을 쓰도록 돌려준다 — 패널은 듀얼 5인데
+  // 배지만 프로로 남으면 한 화면에서 두 등급이 보인다.
+  return rankProgress;
 }
 
 // 무기 퀘스트는 2일마다 뽑히는 무기 자체가 바뀌어(0. 설계/7. 경제 시스템.md "무기 퀘스트")
@@ -2409,7 +2430,12 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
 
   if (rankResult) {
     const sign = rankResult.delta >= 0 ? "+" : "";
-    endRankLineEl.textContent = t("endRankLine", sign, rankResult.delta, translateRankLabel(rankResult.rank, rankResult.division));
+    // 결과창의 등급도 "상위 100위까지만 프로"를 탄다 — 여기만 프로로 뜨고 랭크전 패널은
+    // 듀얼 5면 한 판 안에서 두 등급이 보인다. 등수는 저장이 끝난 뒤에 받아오므로(main.js의
+    // commitMatchResult) 이 순간에는 **매치 직전 등수**일 수 있는데, 그 값으로 눌러 주는
+    // 편이 등수를 무시하고 프로로 띄우는 것보다 사실에 가깝다.
+    const display = getDisplayRankInfo(rankResult.rankPoints, myRankPosition);
+    endRankLineEl.textContent = t("endRankLine", sign, rankResult.delta, translateRankLabel(display.rank, display.division));
     endRankLineEl.classList.toggle("minus", rankResult.delta < 0);
     endRankLineEl.hidden = false;
   } else {

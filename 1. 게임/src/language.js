@@ -235,6 +235,8 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (최고 단계)`,
     rankNextHint: (rp) => `다음 단계까지 ${rp} RP`,
     rankTopTierHint: "최고 랭크에 도달했습니다",
+    rankProCutoffHint: (cutoff, position) =>
+      `프로는 상위 ${cutoff}위까지입니다 — 현재 ${position}위`,
     rankLadderHint: "커서를 올리면 그 랭크를 미리 봅니다 · 내 랭크를 누르면 고정됩니다",
     // 랭크 전환 모션 제목(사용자 요청 — 티어업/랭크업/강등/시즌 종료).
     // 키 이름은 ui.js가 `rankMotionTitle_${kind}`로 바로 조립해 쓴다.
@@ -595,6 +597,8 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (Max Tier)`,
     rankNextHint: (rp) => `${rp} RP to the next tier`,
     rankTopTierHint: "You have reached the highest rank",
+    rankProCutoffHint: (cutoff, position) =>
+      `Pro is the top ${cutoff} only — you are ${position}th`,
     rankLadderHint: "Hover a rank to preview it · click your own rank to keep it on screen",
     rankMotionTitle_tierUp: "Tier up",
     rankMotionTitle_rankUp: "Rank up",
@@ -923,6 +927,8 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (высший ранг)`,
     rankNextHint: (rp) => `${rp} RP до следующей ступени`,
     rankTopTierHint: "Вы достигли высшего ранга",
+    rankProCutoffHint: (cutoff, position) =>
+      `Про — только топ-${cutoff}; вы на ${position} месте`,
     rankLadderHint: "Наведите на ранг для предпросмотра · нажмите свой ранг, чтобы закрепить",
     rankMotionTitle_tierUp: "Новый уровень",
     rankMotionTitle_rankUp: "Новый ранг",
@@ -1251,6 +1257,8 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (最高ランク)`,
     rankNextHint: (rp) => `次のティアまで ${rp} RP`,
     rankTopTierHint: "最高ランクに到達しました",
+    rankProCutoffHint: (cutoff, position) =>
+      `プロは上位${cutoff}位までです — 現在${position}位`,
     rankLadderHint: "カーソルを合わせるとプレビュー · 自分のランクを押すと固定されます",
     rankMotionTitle_tierUp: "ティアアップ",
     rankMotionTitle_rankUp: "ランクアップ",
@@ -1580,6 +1588,8 @@ const T = {
     rankMaxTier: (rp) => `${rp} RP (सर्वोच्च रैंक)`,
     rankNextHint: (rp) => `अगले टियर तक ${rp} RP`,
     rankTopTierHint: "आप सर्वोच्च रैंक पर पहुँच गए हैं",
+    rankProCutoffHint: (cutoff, position) =>
+      `प्रो केवल शीर्ष ${cutoff} तक — आप ${position}वें स्थान पर हैं`,
     rankLadderHint: "किसी रैंक पर होवर करके झलक देखें · अपनी रैंक पर क्लिक करके उसे टिकाए रखें",
     rankMotionTitle_tierUp: "टियर अप",
     rankMotionTitle_rankUp: "रैंक अप",

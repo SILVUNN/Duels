@@ -24,7 +24,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
   syncMatchmakingAdmin, onBotRankedClick, botRankPointsFor, playRankMotion, clearLadderPin,
-  syncPvpPenaltyUI, setEndSaveWarning,
+  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
@@ -368,6 +368,11 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   syncMatchmakingAdmin(profile); // 관리자 전용 "봇과 랭크 매치" 버튼 보임/숨김
   showMenu();
   maybeShowSeasonResetMotion();
+  // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
+  // 않는다, 받으면 그때 다시 그린다.
+  refreshMyRankPosition().then(() => {
+    if (profile) syncProfileUI(profile);
+  });
 }
 
 // 시즌이 끝나 서버가 랭크를 떨어뜨렸으면(3. 서버/season.py) 로그인 직후 그 사실을 모션으로
@@ -679,11 +684,33 @@ onSettingsButtonClick(showSettings);
 onSettingsClose(hideSettings);
 
 // ── 랭크전 (점수 바 + 티어 모델) ──────────────────────────────────────
-onRankButtonClick(() => {
-  syncProfileUI(profile);
-  rankBadge.setTier(profile.rankProgress);
+// "상위 100위까지만 프로"를 본인 화면에도 적용하려면(사용자 지적 — "랭크전 눌렀을떄 랭크도
+// 듀얼 5로 표시가 되야지") 내 **리더보드 등수**가 필요하다 — 점수만으로는 알 수 없다.
+// 서버가 리더보드 응답에 실어 주는 myRankRank를 받아 ui.js에 넘긴다.
+//
+// 언제 다시 받나: 로그인 직후, 랭크전 패널을 열 때, 랭크전이 끝났을 때. 남이 나를 추월해도
+// 내 등수가 바뀌므로 "패널을 열 때"가 가장 중요하다 — 그 순간이 사용자가 등급을 확인하는
+// 시점이다. 실패하면 등수를 null로 두지 않고 **직전 값을 그대로 유지**한다 — 일시적인
+// 네트워크 오류로 듀얼 5가 프로로 되돌아가 보이면 더 헷갈린다.
+async function refreshMyRankPosition() {
+  if (!sessionToken) return;
+  try {
+    const data = await fetchLeaderboard(sessionToken);
+    setMyRankPosition(data.myRankRank);
+  } catch {
+    // 등수를 못 받았으면 직전 값을 그대로 쓴다.
+  }
+}
+
+onRankButtonClick(async () => {
+  // 먼저 지금 아는 값으로 바로 띄운다 — 네트워크를 기다리느라 패널이 늦게 뜨면 안 된다.
+  rankBadge.setTier(syncProfileUI(profile));
   rankBadge.start();
   showRank();
+  // 등수를 받아 온 뒤 한 번 더 그린다. 패널과 배지가 같은 값을 쓰도록 syncProfileUI가
+  // 돌려준 진행도를 그대로 배지에 넘긴다.
+  await refreshMyRankPosition();
+  rankBadge.setTier(syncProfileUI(profile));
 });
 onRankClose(() => {
   rankBadge.stop();
@@ -1457,7 +1484,13 @@ function beginPvpRound(msg) {
 // 저장 Promise만 돌려주고, 부르는 쪽이 결과창을 띄운 다음 setEndSaveWarning으로 넘긴다.
 function commitMatchResult() {
   syncProfileUI(profile);
-  return profile.flushSave();
+  // 랭크 포인트가 바뀌었으면 등수도 바뀐다 — 저장이 끝난 뒤에 받아야 서버가 새 점수로
+  // 정렬한 등수를 준다. 기다리지 않고, 받으면 그때 다시 그린다.
+  const saved = profile.flushSave();
+  saved.then(() => refreshMyRankPosition()).then(() => {
+    if (profile) syncProfileUI(profile);
+  });
+  return saved;
 }
 
 function showAfterRankMotion(rankResult, show) {

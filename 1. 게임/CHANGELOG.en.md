@@ -10,6 +10,35 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.89.0] — 2026-10-12
+
+### Changed
+
+- **"Pro is the top 100 only" now applies to your own screen too** (user report — "when I press
+  Ranked, the rank should show as Dual 5 as well"). It used to apply only to the leaderboard list
+  and the season result, while **your own rank always read "Pro"** regardless of position — so
+  someone sitting at 101st appeared as Pro to themselves and Dual 5 on the leaderboard.
+  - The **ranked panel and the match result screen** now follow the same rule. With 3600+ RP but
+    outside the top 100, the rank reads **Dual 5**.
+  - **Points are not reduced** — a player on 3601 is *shown* as Dual 5 but keeps the points
+    (someone overtaking you must not cost you points). In that state the bar is filled and,
+    instead of "points to the next tier", it says **"Pro is the top 100 only — you are 101st"**,
+    naming what actually blocks promotion. More points won't promote you without a top-100
+    finish, so showing a points gap would be a lie.
+  - The position comes from the server (`myRankRank` on the leaderboard) and is refreshed **at
+    login, when the ranked panel opens, and after a ranked match** — opening the panel matters
+    most, since someone may have overtaken you since. While the position is **unknown it is not
+    applied**, and a failed refresh keeps the previous value — having Dual 5 flip back to Pro on
+    a transient network error would be more confusing.
+  - The 3D rank badge uses the same value as the panel, so one screen can't show Dual 5 on the
+    panel and Pro on the badge.
+  - The decision lives in **one place**, `getDisplayRankInfo` in `ranks.js`. The leaderboard
+    renderer used to carry its own copy of the rule, which would have drifted once the same rule
+    was needed elsewhere.
+  - **No demotion motion when someone else overtakes you** (design decision) — transition motions
+    still fire only when your own points cross a boundary. A motion playing when you did nothing
+    would be more confusing.
+
 ## [0.88.0] — 2026-10-12
 
 ### Added
