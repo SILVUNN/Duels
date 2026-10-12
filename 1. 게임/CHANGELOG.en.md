@@ -10,6 +10,32 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.91.1] — 2026-10-12
+
+### Fixed
+
+- **The hands never moved** (user report — "the hands should move too"). The arms were joined up
+  **once at build time**, so they rode along when the torso twisted but the hands themselves
+  stayed put.
+  - The **weapon now sways with the gait** — rising twice per stride, with the muzzle nodding
+    and a slight roll. It also rises and falls with breathing while standing still.
+  - The hands are children of the weapon so they move with it, and the **arms are re-joined to
+    the hands every frame** — reusing the geometry and only updating position, direction and
+    length. The gap between arm and hand measured **0.000** throughout a walk cycle.
+- **The weapon was held inside the body** (user report — "and have them hold the gun properly
+  (straight)"). Two things were wrong.
+  - The **right hand's grip sat inside the torso**, which meant the weapon emerged from within
+    the body — it could never read as being held.
+  - The **left hand could not reach the handguard** (2.01 to the shoulder against a 2.10 arm).
+    The rifle is 3.16 long against a 2.10 arm, so pushing it forward to clear the stock from the
+    body only moved the left hand further away.
+  - The left hand's grip point moved **from the handguard to just ahead of the magazine** (a real
+    way to hold a rifle), and the pose was then found **geometrically** to satisfy all of: four
+    key points outside the torso, both hands within 92% of arm reach, and the muzzle pointing
+    straight ahead — the muzzle direction is exactly (0, 0, −1), with reaches of 0.94 and 1.72.
+  - The elbows are also pushed out less: carrying the weapon on the right had spread the right
+    elbow until overall width reached 41% of body height (torso and shoulders alone are 30%).
+
 ## [0.91.0] — 2026-10-12
 
 ### Fixed

@@ -68,6 +68,19 @@ function limbBetween(a, b, radius, mat) {
   return mesh;
 }
 
+// 이미 만들어 둔 캡슐을 두 점 사이에 **다시 맞춘다**. 지오메트리를 새로 만들지 않고
+// 위치·방향·길이(scale.y)만 고쳐 쓰므로 매 프레임 불러도 괜찮다 — 총이 흔들릴 때 팔이
+// 손을 따라가게 하는 데 쓴다(사용자 지적 — "손도 움직여야지").
+function reaimLimb(mesh, a, b, builtLen) {
+  _dir.subVectors(b, a);
+  const len = _dir.length();
+  mesh.position.copy(_mid.addVectors(a, b).multiplyScalar(0.5));
+  if (len > 1e-6) {
+    mesh.quaternion.setFromUnitVectors(_up, _dir.normalize());
+    mesh.scale.y = len / builtLen;
+  }
+}
+
 // 두 관절 역운동학 — 골반 기준 (dy, dz)에 **발목이 정확히 오도록** 허벅지·무릎 각을 구한다.
 //
 // 이게 필요한 이유: 처음엔 허벅지·무릎을 사인파로 흔들었는데, 그러면 발이 바닥에서
@@ -306,11 +319,24 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   gunPart(new THREE.BoxGeometry(0.36, 0.46, 0.8), gunMat, 0, -0.02, 1.1); // 개머리판
   gunPart(new THREE.BoxGeometry(0.18, 0.16, 0.6), gunDark, 0, 0.34, 0.0); // 조준경
 
-  // 총을 쥔 자세: 오른쪽 가슴 앞, 수평, 총구가 캐릭터 정면(-Z). 살짝 안쪽으로 틀고
-  // 총구를 아주 조금 내려 "경계 중" 자세로 둔다.
-  gun.position.set(0.52, SHOULDER_Y - HIP_Y - 0.5, -0.62);
-  gun.rotation.set(-0.06, 0.1, 0.04);
+  // 총을 쥔 자세 — 눈으로 맞추지 않고 **기하로 풀어서** 정했다(사용자 지적 — "총도 들고
+  // 있게 (똑바로)"). 처음 자세는 두 가지가 틀려 있었다.
+  //
+  //   1. 오른손 그립이 **몸통 안에 박혀** 있었다. 총이 몸 속에서 나오는 셈이라 "들고 있다"로
+  //      보일 수가 없었다.
+  //   2. 왼손이 핸드가드에 **닿지 않았다**(어깨까지 2.01인데 팔은 2.10). 소총 길이 3.16이
+  //      팔 길이 2.10보다 길어서, 총을 앞으로 빼 개머리판을 몸에서 꺼내면 왼손이 더 멀어지는
+  //      딜레마였다.
+  //
+  // 그래서 왼손이 잡는 지점을 핸드가드(z -0.92)에서 **탄창 앞(z -0.35)** 으로 당겼다 —
+  // 실제로도 탄창 바로 앞을 잡는 쥐는 법이 있다. 그 조건에서 "그립·개머리판·왼손이 몸통
+  // 밖 + 양손이 팔 길이의 92% 안 + 총구가 정면"을 모두 만족하는 자세를 탐색해 아래 값을
+  // 얻었다: 총구 방향이 정확히 (0, 0, -1)이고 오른손 0.98 / 왼손 1.75로 둘 다 닿는다.
+  gun.position.set(0.68, 1.0, -0.3);
+  gun.rotation.set(0, 0, 0.04);
   chest.add(gun);
+  // 흔들림의 기준이 되는 자세 — update가 여기에 걸음에 따른 흔들림을 얹는다.
+  const gunBase = { y: gun.position.y, rx: gun.rotation.x, rz: gun.rotation.z };
 
   // 손 — 총의 자식이라 손잡이·핸드가드에 **정확히** 올라간다. 총을 옮겨도 떨어지지 않는다.
   const rightHand = new THREE.Group();
@@ -319,32 +345,66 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   addHandMesh(rightHand, 1);
 
   const leftHand = new THREE.Group();
-  leftHand.position.set(0, -0.12, -0.92); // 핸드가드
+  leftHand.position.set(0, -0.14, -0.35); // 탄창 앞 — 핸드가드는 팔이 닿지 않는다(위 주석)
   gun.add(leftHand);
   addHandMesh(leftHand, -1);
 
   // ── 팔 — 어깨에서 손까지 이어 붙인다 ─────────────────────────────────
   // 손 위치는 총이 정하므로, 각도를 손으로 맞추는 대신 어깨·팔꿈치·손을 잇는다.
   // 팔꿈치는 어깨와 손 사이에서 몸 바깥·뒤쪽으로 조금 밀어 "굽은 팔"로 보이게 한다.
-  chest.updateMatrixWorld(true);
   const armRadius = 0.3;
+  const arms = [];
+  // 손이 chest 기준으로 어디 있는지 — 총의 자식이므로 총의 로컬 행렬만 통과시키면 된다
+  // (월드 행렬은 필요 없다, 매 프레임 부르기에 가볍다).
+  const _handPos = new THREE.Vector3();
+  function handPosInChest(hand) {
+    gun.updateMatrix();
+    return _handPos.copy(hand.position).applyMatrix4(gun.matrix);
+  }
+  // 팔꿈치는 어깨와 손 사이에서 몸 바깥·아래·뒤로 밀어 "굽은 팔"로 보이게 한다.
+  // x 오프셋을 0.42 → 0.3으로 줄였다: 총을 오른쪽에 들면서 오른 팔꿈치가 몸 밖으로 많이
+  // 벌어져 전신 너비가 키의 41%까지 늘었다(사람은 25%쯤). 팔꿈치를 몸에 조금 붙인다.
+  function elbowFor(shoulder, handPos, side, out) {
+    out.copy(shoulder).lerp(handPos, 0.55);
+    out.x += side * 0.3;
+    out.y -= 0.46;
+    out.z += 0.3;
+    return out;
+  }
+
   for (const [hand, side] of [[rightHand, 1], [leftHand, -1]]) {
     const shoulder = new THREE.Vector3(side * 0.74, SHOULDER_Y - HIP_Y - 0.1, 0);
-    // 손의 위치를 chest 기준으로 가져온다(총의 회전까지 반영된 값이다).
-    const handPos = hand.getWorldPosition(new THREE.Vector3());
-    chest.worldToLocal(handPos);
+    const handPos = handPosInChest(hand).clone();
+    const elbow = elbowFor(shoulder, handPos, side, new THREE.Vector3());
 
-    const elbow = shoulder.clone().lerp(handPos, 0.55);
-    elbow.x += side * 0.42; // 몸 바깥으로
-    elbow.y -= 0.46; // 아래로 — 팔꿈치가 처져야 사람처럼 보인다
-    elbow.z += 0.3; // 뒤로
-
-    chest.add(limbBetween(shoulder, elbow, armRadius, SUIT));
-    chest.add(limbBetween(elbow, handPos, armRadius * 0.86, SUIT));
+    const upper = limbBetween(shoulder, elbow, armRadius, SUIT);
+    const fore = limbBetween(elbow, handPos, armRadius * 0.86, SUIT);
+    chest.add(upper, fore);
     // 팔꿈치 패드 — 두 캡슐이 만나는 자리가 비어 보이지 않게 덮는다.
-    const padMesh = new THREE.Mesh(new THREE.SphereGeometry(armRadius * 1.05, 10, 8), VEST);
-    padMesh.position.copy(elbow);
-    chest.add(padMesh);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(armRadius * 1.05, 10, 8), VEST);
+    pad.position.copy(elbow);
+    chest.add(pad);
+
+    arms.push({
+      hand, side, shoulder, pad, upper, fore,
+      // 만들 때의 길이 — 매 프레임 scale.y로 늘였다 줄일 기준이다.
+      upperLen: upper.geometry.parameters.length,
+      foreLen: fore.geometry.parameters.length,
+      elbow: new THREE.Vector3(),
+    });
+  }
+
+  // 총이 흔들리면 손도 함께 움직이고(총의 자식이다), 팔은 그 손을 따라 다시 이어 붙인다.
+  // 예전에는 팔을 만들 때 한 번 이어 붙이고 끝이라, 상체가 비틀릴 때 통째로 따라가기만
+  // 하고 손 자체는 제자리였다(사용자 지적 — "손도 움직여야지").
+  function reaimArms() {
+    for (const arm of arms) {
+      const handPos = handPosInChest(arm.hand);
+      elbowFor(arm.shoulder, handPos, arm.side, arm.elbow);
+      reaimLimb(arm.upper, arm.shoulder, arm.elbow, arm.upperLen);
+      reaimLimb(arm.fore, arm.elbow, handPos, arm.foreLen);
+      arm.pad.position.copy(arm.elbow);
+    }
   }
 
   // ── 다리 — 움직이는 부위라 피벗 구조로 둔다 ───────────────────────────
@@ -439,6 +499,12 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
       rig.rotation.z += (0 - rig.rotation.z) * k;
       chest.rotation.x += (Math.sin(breathT) * 0.012 - chest.rotation.x) * k;
       chest.rotation.y += (0 - chest.rotation.y) * k;
+      // 서 있을 때도 총구가 숨결만큼 오르내리고, 팔이 그 손을 따라온다 — 완전히 멈춰
+      // 있으면 마네킹처럼 보인다.
+      gun.position.y = gunBase.y + Math.sin(breathT) * 0.025;
+      gun.rotation.x = gunBase.rx + Math.sin(breathT * 0.9) * 0.018;
+      gun.rotation.z = gunBase.rz;
+      reaimArms();
       return;
     }
 
@@ -508,9 +574,18 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
 
     // 뛸 때 상체를 앞으로 숙인다. 느릴 때는 거의 서 있고, 질주할 때만 분명해진다.
     chest.rotation.x = Math.max(0, gait - 0.45) * 0.17;
-    // 상체가 다리와 반대로 비틀린다 — 두 손으로 총을 쥐어 팔은 흔들 수 없으니, 사람다운
-    // 반동은 이 비틀림이 대신한다. 다리 위상과 반대 부호로 맞춘다.
+    // 상체가 다리와 반대로 비틀린다 — 두 손으로 총을 쥐어 팔을 크게 휘두를 수는 없으니,
+    // 사람다운 반동은 이 비틀림이 대신한다. 다리 위상과 반대 부호로 맞춘다.
     chest.rotation.y = -Math.sin(2 * Math.PI * phase) * 0.075 * Math.min(1, gait);
+
+    // 총이 걸음에 따라 흔들린다 — 위아래로 뜨고(한 걸음에 두 번), 총구가 끄덕이고, 좌우로
+    // 조금 기운다. 손은 총의 자식이라 함께 움직이고, 팔은 아래 reaimArms가 그 손까지 다시
+    // 이어 붙인다. 진폭을 작게 둔 이유: 크게 흔들면 팔이 늘었다 줄었다 하는 게 눈에 띈다.
+    const sway = Math.min(1, gait);
+    gun.position.y = gunBase.y + Math.sin(4 * Math.PI * phase) * 0.07 * sway;
+    gun.rotation.x = gunBase.rx + Math.sin(2 * Math.PI * phase + 0.8) * 0.055 * sway;
+    gun.rotation.z = gunBase.rz + Math.cos(2 * Math.PI * phase) * 0.045 * sway;
+    reaimArms();
   }
 
   return { group, bodyMesh, headMesh, update };
