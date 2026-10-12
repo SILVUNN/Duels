@@ -10,6 +10,44 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.91.0] — 2026-10-12
+
+### Fixed
+
+- **The bot was invisible in ranked matches** (user report). Starting the admin's "ranked match
+  vs bot" **removed the practice bot from the scene**, leaving it invisible for the whole match.
+  - The waiting room only sets `pvpMode` and leaves the opponent list as the practice bot, so
+    when match cleanup (`endPvpMatch`) ran without an opponent having been matched, it removed
+    everything on that list from the scene — and the practice bot is **a single object created
+    once and reused**, so removing it is permanent. The very next line restored the reference,
+    which made the code look fine while the bot was gone from the screen.
+  - The practice bot is no longer removed, and is restored if it had been. Clearing out
+    opponents and teammates when a real ranked match ends is unchanged.
+  - A server pause during matchmaking goes through the same path and is fixed along with it.
+
+### Changed
+
+- **The third-person human design was reworked again** (user request — "remake the human
+  design"), by measuring against human proportions and fixing what was off.
+
+  | Part | Before | Human | After |
+  |---|---|---|---|
+  | Torso depth | 1.64 (100% of width) | 60% of width | **0.99 (62%)** |
+  | Overall width | 2.40 (35% of height) | 25% of height | **2.01 (30%)** |
+
+  - **The torso was a drum** — a circular cross-section made it as deep as it was wide. The
+    width stays and **only the depth was flattened**, with the waist narrowed into a chest that
+    widens upward. A flat plate was added across the chest, since cylinders alone stay round.
+  - **Shoulders** changed from round ball pads to **angled wedges**, and narrowed.
+  - The **head** went from a perfect sphere to an **ovoid** that is taller and tapers to a jaw,
+    with **ears, jaw and eyebrows** added. Its size is unchanged — see below.
+  - **Hands** went from a single ball to a palm plus thumb, and **boots** from one box to a
+    cuff, instep, toe and sole. The belt got a buckle.
+  - **The head could not be made smaller.** It is 2.12× human proportion, but the head *hitbox*
+    is that size (33% of body height), so shrinking the visible head would mean having to shoot
+    empty air above it to land a headshot. Hitboxes drive damage and are not to be changed
+    casually, so the size stayed and the shape did the work.
+
 ## [0.90.2] — 2026-10-12
 
 ### Fixed

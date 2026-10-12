@@ -1433,7 +1433,18 @@ function endPvpMatch() {
   pvpMode = false;
   // 2v2/3v3부터는 매치마다 RemotePlayer를 최대 5개(적 최대 3 + 팀원 최대 2) 새로 만든다 —
   // 참조만 끊고 scene에 남겨두면 매치를 반복할수록 안 보이는 메시가 계속 쌓인다.
-  for (const rp of [...opponents, ...teammates]) scene.remove(rp.group);
+  //
+  // **연습 봇은 빼면 안 된다.** practiceBot은 매치마다 새로 만드는 게 아니라 처음 한 번만
+  // 만들어 계속 쓰는 하나뿐인 객체다. 그런데 대기실(enterPvpWaitingRoom)은 pvpMode만 켜고
+  // opponents는 [practiceBot] 그대로 두므로, 상대가 안 잡힌 상태에서 이 함수가 불리면
+  // (관리자의 "봇과 랭크 매치", 또는 대기 중 서버 일시정지) 연습 봇이 씬에서 빠져 버린다 —
+  // 아래에서 참조는 [practiceBot]으로 되돌려 놓으니 코드는 멀쩡해 보이는데 화면에서만
+  // 사라진다. 실제로 "랭크전에서 봇이 안 보이는" 버그였다(사용자 지적).
+  for (const rp of [...opponents, ...teammates]) {
+    if (rp !== practiceBot) scene.remove(rp.group);
+  }
+  // 혹시 이전 버전에서 이미 빠져 있었더라도 되살린다 — 이미 자식이면 아무 일도 없다.
+  scene.add(practiceBot.group);
   opponents = [practiceBot];
   teammates = [];
   roundManager.setOpponent(opponents);

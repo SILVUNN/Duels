@@ -133,10 +133,22 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     color: base.clone().multiplyScalar(0.58), roughness: 0.68, metalness: 0.14,
   });
   const GEAR = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.72, metalness: 0.2 });
+  const STEEL_GEAR = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.6 });
   const BOOT = new THREE.MeshStandardMaterial({ color: 0x3b3027, roughness: 0.85, metalness: 0.08 });
   const SKIN = new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.62, metalness: 0.03 });
   const HAIR = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9, metalness: 0.02 });
   const EYE = new THREE.MeshStandardMaterial({ color: 0x241c16, roughness: 0.4, metalness: 0.05 });
+
+  // 손 — 공 하나였는데 그러면 주먹이 아니라 구슬을 쥔 것처럼 보인다. 손등(납작한 상자)
+  // 에 엄지를 붙여 "총을 감아 쥔 손"으로 읽히게 한다. side는 엄지가 붙는 방향이다.
+  function addHandMesh(parent, side) {
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.34), SKIN);
+    parent.add(back);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.16, 3, 8), SKIN);
+    thumb.position.set(side * -0.13, 0.06, -0.08);
+    thumb.rotation.z = side * 0.9;
+    parent.add(thumb);
+  }
 
   // ── 애니메이션 리그 ───────────────────────────────────────────────────
   // 걸을 때의 상하 바운스는 이 그룹에만 준다 — 히트박스(bodyMesh/headMesh)는 group에
@@ -149,67 +161,121 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   chest.position.y = HIP_Y;
   rig.add(chest);
 
-  // 골반.
-  chest.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.72, 0.34, 4, 12), PANTS));
+  // ── 몸통 — 앞뒤로 눌러서 "통"이 아니라 "가슴"으로 보이게 한다 ──────────
+  // 사람 비율과 대조해 보니 몸통 **깊이가 1.61배**였다(너비는 거의 맞았다). 원통 단면이라
+  // 앞뒤가 좌우만큼 두꺼워서 통짜 드럼처럼 보였다 — 사람 몸통은 깊이가 너비의 60%쯤이다.
+  // 그래서 좌우 너비는 두고 z만 눌러(DEPTH) 납작하게 만든다. 어깨도 1.41배로 넓었어서
+  // 함께 줄이고, 둥근 패드 대신 **기울어진 삼각 어깨**로 바꿔 각을 만든다.
+  const DEPTH = 0.62; // 앞뒤 눌림 비율
 
-  // 몸통 — 아래로 갈수록 좁아지게 두 겹으로 쌓아 "허리"를 만든다.
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.66, 1.5, 14), SUIT);
-  torso.position.y = 0.88;
+  // 골반.
+  const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.62, 0.3, 4, 12), PANTS);
+  pelvis.scale.z = DEPTH;
+  chest.add(pelvis);
+
+  // 몸통 — 허리(좁다) → 가슴(넓다)으로 벌어지는 사다리꼴. 아래가 좁아야 허리가 생긴다.
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.58, 1.55, 16), SUIT);
+  torso.position.y = 0.9;
+  torso.scale.z = DEPTH;
   chest.add(torso);
-  const upperChest = new THREE.Mesh(new THREE.CapsuleGeometry(0.84, 0.5, 4, 14), SUIT);
-  upperChest.position.y = 1.6;
+  // 가슴 윗면 — 위로 갈수록 다시 좁아져 목으로 이어진다.
+  const upperChest = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.8, 0.42, 16), SUIT);
+  upperChest.position.y = 1.86;
+  upperChest.scale.z = DEPTH;
   chest.add(upperChest);
 
-  // 방탄 조끼 — 몸통보다 조금 크게 덮어 장비를 갖춘 실루엣을 만든다.
-  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.84, 1.15, 14), VEST);
-  vest.position.y = 1.15;
+  // 방탄 조끼 — 몸통을 덮는 판. 같은 비율로 눌러 함께 납작하다.
+  const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.68, 1.2, 16), VEST);
+  vest.position.y = 1.08;
+  vest.scale.z = DEPTH + 0.06;
   chest.add(vest);
-  // 어깨 패드.
+  // 조끼 앞판 — 가슴 앞에 한 겹 더 붙여 평평한 면을 만든다(원통만 있으면 계속 둥글다).
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.0, 0.18), VEST);
+  plate.position.set(0, 1.12, -0.5);
+  chest.add(plate);
+
+  // 어깨 — 몸통에서 바깥·아래로 기울어진 쐐기. 공 모양 패드보다 사람 어깨선에 가깝다.
   for (const side of [-1, 1]) {
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), VEST);
-    pad.position.set(side * 0.78, SHOULDER_Y - HIP_Y - 0.08, 0);
-    chest.add(pad);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.5, 12), VEST);
+    sh.position.set(side * 0.62, SHOULDER_Y - HIP_Y - 0.05, 0);
+    sh.rotation.z = side * 1.05; // 눕혀서 어깨에서 팔로 흐르게
+    sh.scale.z = 0.86;
+    chest.add(sh);
   }
-  // 가슴 탄창 주머니 두 개.
-  for (const side of [-0.34, 0.34]) {
-    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.26), GEAR);
-    pouch.position.set(side, 1.08, -0.78);
+
+  // 가슴 탄창 주머니 두 개 — 납작해진 앞판 위에 얹는다.
+  for (const side of [-0.33, 0.33]) {
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.2), GEAR);
+    pouch.position.set(side, 1.1, -0.64);
     chest.add(pouch);
   }
-  // 허리 벨트.
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.22, 14), GEAR);
-  belt.position.y = 0.2;
+  // 허리 벨트 + 버클.
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.2, 16), GEAR);
+  belt.position.y = 0.22;
+  belt.scale.z = DEPTH;
   chest.add(belt);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.1), STEEL_GEAR);
+  buckle.position.set(0, 0.22, -0.42);
+  chest.add(buckle);
 
-  // 목 + 머리 — 히트박스 머리는 숨겼으니 여기서 실제로 보이는 머리를 그린다.
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.36, 10), SKIN);
-  neck.position.y = SHOULDER_Y - HIP_Y + 0.12;
+  // 목 — 몸통처럼 앞뒤로 살짝 눌러 둔다.
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.4, 12), SKIN);
+  neck.position.y = SHOULDER_Y - HIP_Y + 0.14;
+  neck.scale.z = 0.86;
   chest.add(neck);
 
-  // 얼굴을 가리지 않는다 — 예전엔 어두운 헬멧 + 얼굴을 가로지르는 바이저 띠를 붙였는데
-  // 그게 닌자처럼 보인 주된 원인이었다(사용자 지적). 지금은 맨 얼굴에 머리카락만 얹고,
-  // 멀리서도 앞을 알 수 있게 눈·코를 넣는다.
+  // ── 머리 ──────────────────────────────────────────────────────────────
+  // 머리가 사람 비율의 **2.12배**다. 줄이고 싶지만 줄일 수 없다 — 머리 히트박스(반지름
+  // 1.12, 키의 33%)가 그 크기이고, 보이는 머리를 비율대로 줄이면 머리 위 허공을 쏴야
+  // 헤드샷이 나는 상태가 된다. 히트박스는 데미지 판정이라 함부로 못 건드린다
+  // (0. 설계/1. 캐릭터.md).
+  //
+  // 그래서 **크기는 그대로 두고 모양으로 승부한다**: 완전한 구 대신 위로 길고 턱으로
+  // 좁아지는 달걀형으로 눌러, 같은 자리를 채우면서도 "머리"로 읽히게 한다. 귀·턱·눈썹을
+  // 더해 큰 머리가 실수가 아니라 의도된 양식으로 보이게 했다.
   const head = new THREE.Group();
   head.position.y = CHARACTER.eyeHeight - 0.4 - HIP_Y;
   chest.add(head);
-  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.96, 14, 12), SKIN));
 
-  // 머리카락 — 위쪽만 덮는 모자 모양. 뒤통수가 조금 더 내려와 앞뒤가 구분된다.
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.92, 16, 14), SKIN);
+  skull.scale.set(0.9, 1.08, 1.0); // 좌우로 좁고 위로 길게 — 구보다 사람 두상에 가깝다
+  head.add(skull);
+  // 턱 — 아래쪽을 좁혀 얼굴선을 만든다. 구만 있으면 영원히 공처럼 보인다.
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), SKIN);
+  jaw.scale.set(0.92, 0.72, 0.96);
+  jaw.position.set(0, -0.44, -0.12);
+  head.add(jaw);
+  // 귀 두 개 — 옆에서 봤을 때 머리가 그냥 덩어리가 아니게 한다.
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), SKIN);
+    ear.scale.set(0.45, 1, 0.75);
+    ear.position.set(side * 0.8, 0.0, 0.02);
+    head.add(ear);
+  }
+
+  // 머리카락 — 위를 덮고 뒤통수로 흐른다. 앞머리를 살짝 내려 이마를 만든다.
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(1.0, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), HAIR,
+    new THREE.SphereGeometry(0.97, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), HAIR,
   );
-  hair.position.y = 0.04;
+  hair.scale.set(0.93, 1.1, 1.03);
+  hair.position.y = 0.02;
   head.add(hair);
-  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), HAIR);
-  backHair.position.set(0, 0.02, 0.22);
-  backHair.rotation.x = -0.5;
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), HAIR);
+  backHair.scale.set(0.95, 1, 0.9);
+  backHair.position.set(0, -0.08, 0.3);
+  backHair.rotation.x = -0.55;
   head.add(backHair);
 
-  // 눈 두 개 + 코 — 작지만 이것만 있어도 "사람 얼굴"로 읽히고, 어느 쪽을 보는지 보인다.
-  for (const side of [-0.33, 0.33]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), EYE);
-    eye.position.set(side, 0.12, -0.86);
+  // 눈 + 눈썹 — 눈만 있으면 인형 같고, 눈썹이 붙으면 표정이 생긴다.
+  for (const side of [-0.32, 0.32]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), EYE);
+    eye.scale.set(1.15, 0.85, 0.7);
+    eye.position.set(side, 0.08, -0.84);
     head.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.07, 0.1), HAIR);
+    brow.position.set(side, 0.3, -0.8);
+    brow.rotation.z = side > 0 ? -0.12 : 0.12;
+    head.add(brow);
   }
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 8), SKIN);
   nose.position.set(0, -0.08, -0.92);
@@ -250,12 +316,12 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   const rightHand = new THREE.Group();
   rightHand.position.set(0, -0.3, 0.6); // 그립
   gun.add(rightHand);
-  rightHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), SKIN));
+  addHandMesh(rightHand, 1);
 
   const leftHand = new THREE.Group();
   leftHand.position.set(0, -0.12, -0.92); // 핸드가드
   gun.add(leftHand);
-  leftHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), SKIN));
+  addHandMesh(leftHand, -1);
 
   // ── 팔 — 어깨에서 손까지 이어 붙인다 ─────────────────────────────────
   // 손 위치는 총이 정하므로, 각도를 손으로 맞추는 대신 어깨·팔꿈치·손을 잇는다.
@@ -307,13 +373,22 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     ankle.position.y = -SHIN_LEN;
     knee.add(ankle);
 
-    // 발 — 앞쪽(-Z)으로 길다. 이것만 있어도 "서 있다"가 분명해진다.
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 1.1), BOOT);
-    boot.position.set(0, -0.2, -0.22);
+    // 발 — 앞쪽(-Z)으로 길다. 발목(목이 긴 군화) + 발등 + 앞코 + 바닥창으로 나눠
+    // 상자 하나였을 때의 "벽돌" 느낌을 없앤다.
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.34, 10), BOOT);
+    cuff.position.set(0, -0.04, 0);
+    ankle.add(cuff);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.92), BOOT);
+    boot.position.set(0, -0.26, -0.2);
     ankle.add(boot);
-    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.26), BOOT);
-    toe.position.set(0, -0.24, -0.82);
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.3), BOOT);
+    toe.position.set(0, -0.3, -0.78);
     ankle.add(toe);
+    // 바닥창 — 조금 더 넓고 어둡게 깔아 발이 바닥에 "붙어" 보이게 한다.
+    // 바닥창이 바닥(y=0)을 뚫지 않도록 발목 높이(ANKLE_Y)에서 정확히 멈춘다.
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 1.18), GEAR);
+    sole.position.set(0, -(ANKLE_Y - 0.05), -0.3);
+    ankle.add(sole);
 
     legs.push({ hip, knee, ankle, side });
   }
