@@ -7,6 +7,7 @@ import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, t
 import { rankEmblemSvg } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
+import { playRouletteSpin } from "./uiSound.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
 
@@ -1158,8 +1159,13 @@ export function spinRouletteWheel(index) {
   rouletteBallEl.style.transitionDuration = spinDuration;
 
   const baseSpins = Math.ceil(rouletteRotation / 360) + 5;
+  const prevRotation = rouletteRotation;
   rouletteRotation = baseSpins * 360 + (360 - target.mid);
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
+
+  // 전용 회전음(사용자 요청) — 실제로 돌 각도와 transition 길이를 그대로 넘겨, 눈에 보이는
+  // 감속과 귀에 들리는 틱 간격이 어긋나지 않게 한다(src/uiSound.js 주석 참고).
+  playRouletteSpin({ durationMs, totalDegrees: rouletteRotation - prevRotation });
 
   // 구슬은 360의 배수만큼 반대로 돈다 — 그래서 늘 맨 위(포인터 아래 = 당첨 칸)에 멈춘다.
   rouletteBallRotation -= (quick ? 2 : 7) * 360;

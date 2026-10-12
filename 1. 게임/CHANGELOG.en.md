@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.90.0] — 2026-10-12
+
+### Added
+
+- **A dedicated roulette spin sound** (user request — "add a dedicated sound for spinning the
+  roulette"). The ball clacking past the frets **slows down exactly as the wheel does**.
+  - Ticks are not spread at a fixed interval — the transition easing from `style.css`
+    (`cubic-bezier(0.13, 0.71, 0.13, 1)`) is solved here so that one tick is scheduled **every
+    18 degrees of rotation**. The deceleration you see and the one you hear therefore agree; on
+    a slow spin the gap between ticks widens from **5 ms to 525 ms**.
+  - Every tick is **scheduled in advance**. Emitting them frame by frame would make the sound
+    stutter whenever a frame is late, whereas scheduled times are honoured precisely by the
+    audio side.
+  - Ticks get slightly louder and lower toward the end, and the moment the wheel stops there is
+    a separate **ball-into-pocket** sound — a spin sound that simply cuts out doesn't read as
+    having stopped.
+  - The tick count is capped so a quick spin (0.3 s) doesn't turn to mush.
+- **A button press sound** (user request — "add a button press sound too"): a short high click
+  with a small tone on top.
+  - It is bound once on `document` rather than per button — there are 76 buttons, and some are
+    **drawn later** (bundle list, weapon quests), so per-button wiring would always miss some.
+  - It fires on press (`pointerdown`); `click` happens on release and lands half a beat late.
+    Only the left button triggers it, and disabled buttons stay silent.
+  - Like the existing sounds it uses **no external audio files** and is synthesised on the spot.
+
 ## [0.89.0] — 2026-10-12
 
 ### Changed

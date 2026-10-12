@@ -51,12 +51,17 @@ import {
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
 import { playAssaultRifleShot, playBurstRifleShot } from "./weaponSound.js";
+import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
 
 // WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
 // 일찍 멈추더라도 오프닝 화면이 영원히 덮여 있지 않도록, 다른 초기화보다 먼저 시작해 둔다.
 startOpeningScreen();
+
+// 버튼 누르는 소리(사용자 요청) — document에 한 번 위임해 붙인다. WebGL 체크보다 먼저
+// 붙여 두는 이유: WebGL을 못 쓰는 환경에서도 로그인 화면 버튼은 눌리기 때문이다.
+attachButtonClickSound();
 
 // WebGL을 못 쓰는 환경(하드웨어 가속 꺼짐, 오래된 브라우저, 일부 가상 환경 등)에서는
 // THREE.WebGLRenderer 생성이 그대로 예외를 던져 화면이 아무 반응 없이 멈춘 것처럼 보인다.
