@@ -10,6 +10,39 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.87.1] — 2026-10-12
+
+### Fixed
+
+- **The walk didn't read as human** (user report — "it doesn't walk like a human at all"). The
+  cause was **feet sliding along the ground** (skating): swinging the thigh and knee on a sine
+  wave meant a planted foot simply travelled along with the body.
+  - It is now solved the other way round — the **planted foot is pinned to a point on the
+    ground** and the joint angles are derived **backwards, by inverse kinematics**, so the body
+    passes over it. Foot travel during contact dropped from effectively 100% of the body's
+    movement to **10–15%**.
+  - A **flight phase** was added. This character covers four times its own height per second —
+    a sprint in human terms — so keeping a foot planted the whole time exceeds what the leg can
+    reach. Slow movement keeps both feet overlapping on the ground (contact 0.58); fast movement
+    opens a gap where both feet are airborne (0.22).
+  - Feet now **strike heel-first and push off toe-last**. The knee takes the negative of the two
+    IK solutions, so it bends **backwards only**, like a person's.
+  - The hips sit **lowest at mid-stance** and highest in flight, with vertical travel of **6.8%**
+    of body height at normal speed — the first attempt at 10.6% looked bouncy, and the lower
+    value also slid less.
+- **The character looked like a ninja** (user report — "why does it look like a ninja?"). A dark
+  helmet with a **visor band across the face**, plus a dark vest, gloves and boots, added up to a
+  black silhouette with its face covered.
+
+  | | Before | Now |
+  |---|---|---|
+  | Face | Covered by a dark visor band | **Bare face** with two eyes and a nose |
+  | Head | Dark helmet | Hair (brown) |
+  | Vest | Team colour × 0.34 | Team colour × 0.58 |
+  | Trousers | Team colour × 0.52 | Team colour × 0.74 |
+  | Hands | Black gloves | Bare |
+  | Boots | Black | Brown leather |
+
 ## [0.87.0] — 2026-10-12
 
 ### Added

@@ -68,6 +68,32 @@ function limbBetween(a, b, radius, mat) {
   return mesh;
 }
 
+// 두 관절 역운동학 — 골반 기준 (dy, dz)에 **발목이 정확히 오도록** 허벅지·무릎 각을 구한다.
+//
+// 이게 필요한 이유: 처음엔 허벅지·무릎을 사인파로 흔들었는데, 그러면 발이 바닥에서
+// 미끄러진다(스케이팅). 걷는 것처럼 보이지 않는 가장 큰 원인이 그거였다(사용자 지적 —
+// "너무 사람처럼 안 걷잖아"). 지금은 **접지한 발을 바닥의 한 점에 고정**하고, 몸이 그 위를
+// 지나가도록 관절을 거꾸로 푼다.
+//
+// 팔다리가 -Y로 뻗어 있고 rotation.x 양수가 앞(-Z)으로 흔드는 구조라 YZ 평면 문제가 된다.
+// 무릎은 사람처럼 **뒤로만** 접히므로 두 해 중 음수 쪽(knee < 0)을 고른다 — 그래야 무릎이
+// 앞을 향한다. 닿을 수 없는 거리는 다리를 쭉 편 상태로 잘라낸다(그 구간만 발이 조금
+// 미끄러진다 — 슬라이딩처럼 평속을 크게 넘을 때만 생긴다).
+function solveLegIK(l1, l2, dy, dz) {
+  const a = -dy;
+  const b = -dz;
+  const reach = Math.hypot(a, b);
+  const max = (l1 + l2) * 0.999;
+  const s = reach > max ? max / reach : 1;
+  const a2 = a * s;
+  const b2 = b * s;
+  const d2 = a2 * a2 + b2 * b2;
+  const cosJ = THREE.MathUtils.clamp((d2 - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1);
+  const j = Math.acos(cosJ); // 무릎이 접힌 정도 (0 = 쭉 편 상태)
+  const hip = Math.atan2(b2, a2) + Math.atan2(l2 * Math.sin(j), l1 + l2 * Math.cos(j));
+  return { hip, knee: -j };
+}
+
 export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor = 0x2a2e34 }) {
   const group = new THREE.Group();
 
@@ -95,19 +121,22 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   // ── 재질 ──────────────────────────────────────────────────────────────
   // 팀 색(bodyColor)은 상의에만 쓰고, 바지·장비·장갑은 그 색을 어둡게 깐 파생색으로
   // 둔다 — 전신이 한 색이면 멀리서 색덩어리로만 보여 사람으로 안 읽힌다.
+  // 처음엔 조끼를 팀 색의 0.34배까지 어둡게 깔고 장갑·헬멧·얼굴 바이저까지 전부 검게
+  // 뒀는데, 얼굴을 가린 검은 실루엣이 되어 **닌자처럼 보였다**(사용자 지적 — "왜
+  // 닌자같아?"). 그래서 어두운 쪽을 전부 밝혔고, 얼굴을 가리는 것은 다 걷어냈다.
   const base = new THREE.Color(bodyColor);
   const SUIT = new THREE.MeshStandardMaterial({ color: base, roughness: 0.78, metalness: 0.06 });
   const PANTS = new THREE.MeshStandardMaterial({
-    color: base.clone().multiplyScalar(0.52), roughness: 0.85, metalness: 0.05,
+    color: base.clone().multiplyScalar(0.74), roughness: 0.85, metalness: 0.05,
   });
   const VEST = new THREE.MeshStandardMaterial({
-    color: base.clone().multiplyScalar(0.34), roughness: 0.68, metalness: 0.18,
+    color: base.clone().multiplyScalar(0.58), roughness: 0.68, metalness: 0.14,
   });
-  const GEAR = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.72, metalness: 0.22 });
+  const GEAR = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.72, metalness: 0.2 });
+  const BOOT = new THREE.MeshStandardMaterial({ color: 0x3b3027, roughness: 0.85, metalness: 0.08 });
   const SKIN = new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.62, metalness: 0.03 });
-  const VISOR = new THREE.MeshStandardMaterial({
-    color: 0x10141a, roughness: 0.25, metalness: 0.55, emissive: 0x16222e, emissiveIntensity: 0.5,
-  });
+  const HAIR = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9, metalness: 0.02 });
+  const EYE = new THREE.MeshStandardMaterial({ color: 0x241c16, roughness: 0.4, metalness: 0.05 });
 
   // ── 애니메이션 리그 ───────────────────────────────────────────────────
   // 걸을 때의 상하 바운스는 이 그룹에만 준다 — 히트박스(bodyMesh/headMesh)는 group에
@@ -157,18 +186,35 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   neck.position.y = SHOULDER_Y - HIP_Y + 0.12;
   chest.add(neck);
 
+  // 얼굴을 가리지 않는다 — 예전엔 어두운 헬멧 + 얼굴을 가로지르는 바이저 띠를 붙였는데
+  // 그게 닌자처럼 보인 주된 원인이었다(사용자 지적). 지금은 맨 얼굴에 머리카락만 얹고,
+  // 멀리서도 앞을 알 수 있게 눈·코를 넣는다.
   const head = new THREE.Group();
   head.position.y = CHARACTER.eyeHeight - 0.4 - HIP_Y;
   chest.add(head);
   head.add(new THREE.Mesh(new THREE.SphereGeometry(0.96, 14, 12), SKIN));
-  // 헬멧 — 위쪽 반구만 덮는다.
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(1.04, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), VEST);
-  helmet.position.y = 0.06;
-  head.add(helmet);
-  // 바이저 — 얼굴 앞을 가로지르는 띠. 어느 쪽이 앞인지 한눈에 보이게 한다.
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.34, 0.3), VISOR);
-  visor.position.set(0, 0.1, -0.78);
-  head.add(visor);
+
+  // 머리카락 — 위쪽만 덮는 모자 모양. 뒤통수가 조금 더 내려와 앞뒤가 구분된다.
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(1.0, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.44), HAIR,
+  );
+  hair.position.y = 0.04;
+  head.add(hair);
+  const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), HAIR);
+  backHair.position.set(0, 0.02, 0.22);
+  backHair.rotation.x = -0.5;
+  head.add(backHair);
+
+  // 눈 두 개 + 코 — 작지만 이것만 있어도 "사람 얼굴"로 읽히고, 어느 쪽을 보는지 보인다.
+  for (const side of [-0.33, 0.33]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), EYE);
+    eye.position.set(side, 0.12, -0.86);
+    head.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 8), SKIN);
+  nose.position.set(0, -0.08, -0.92);
+  nose.rotation.x = -Math.PI / 2;
+  head.add(nose);
 
   // ── 총 — 가슴에 "들고 있는 자세"로 붙인다 ────────────────────────────
   // 예전엔 group에 직접 붙은 고정 좌표(몸 옆 공중)였다. 지금은 chest의 자식이라 상체가
@@ -204,12 +250,12 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
   const rightHand = new THREE.Group();
   rightHand.position.set(0, -0.3, 0.6); // 그립
   gun.add(rightHand);
-  rightHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), GEAR));
+  rightHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), SKIN));
 
   const leftHand = new THREE.Group();
   leftHand.position.set(0, -0.12, -0.92); // 핸드가드
   gun.add(leftHand);
-  leftHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), GEAR));
+  leftHand.add(new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), SKIN));
 
   // ── 팔 — 어깨에서 손까지 이어 붙인다 ─────────────────────────────────
   // 손 위치는 총이 정하므로, 각도를 손으로 맞추는 대신 어깨·팔꿈치·손을 잇는다.
@@ -262,10 +308,10 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     knee.add(ankle);
 
     // 발 — 앞쪽(-Z)으로 길다. 이것만 있어도 "서 있다"가 분명해진다.
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 1.1), GEAR);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 1.1), BOOT);
     boot.position.set(0, -0.2, -0.22);
     ankle.add(boot);
-    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.26), GEAR);
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.26), BOOT);
     toe.position.set(0, -0.24, -0.82);
     ankle.add(toe);
 
@@ -274,8 +320,8 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
 
   // ── 걸음 상태 ─────────────────────────────────────────────────────────
   // 여러 명이 한 화면에 있을 때(2v2/3v3, 로비) 전부 같은 발을 내밀지 않도록 시작 위상만
-  // 무작위로 둔다.
-  let phase = Math.random() * Math.PI * 2;
+  // 무작위로 둔다. phase는 0~1 한 바퀴(한 주기 = 양발 각각 한 걸음)다.
+  let phase = Math.random();
   let speed = 0; // 부드럽게 따라가는 수평 속도(월드 단위/초)
   let breathT = Math.random() * Math.PI * 2;
   // 지난 프레임 위치 — **캐릭터마다 따로** 들고 있어야 한다. 모듈 공용으로 두면 2v2/3v3
@@ -301,53 +347,95 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     // 지수 평활 — 네트워크 보간이 프레임마다 들쭉날쭉해도 걸음이 떨리지 않게 한다.
     speed += (measured - speed) * Math.min(1, dt * 9);
 
-    const gait = Math.min(2.2, speed / WALK_SPEED); // 1 = 평속 걷기, 2 이상 = 전력질주
+    const gait = Math.min(2.2, speed / WALK_SPEED); // 1 = 평속, 2 이상 = 슬라이딩·대쉬
     const moving = gait > 0.06;
 
-    // 보폭과 박자 모두 속도를 따라간다 — 빠를수록 크게, 자주. 제자리에서 발만 빨리
-    // 움직이거나(박자만) 느리게 성큼성큼 걷는(보폭만) 어색함을 피한다.
-    const strideHz = 1.35 + gait * 1.15;
-    if (moving) phase += dt * strideHz * Math.PI * 2;
+    if (!moving) {
+      // 서 있을 때 — 다리를 곧게 펴고 숨만 쉰다. 예전엔 가만히 선 채로도 팔다리가
+      // 흔들려 허수아비처럼 보였다.
+      breathT += dt * 1.6;
+      const k = Math.min(1, dt * 7);
+      for (const leg of legs) {
+        leg.hip.rotation.x += (0 - leg.hip.rotation.x) * k;
+        leg.knee.rotation.x += (-0.05 - leg.knee.rotation.x) * k;
+        leg.ankle.rotation.x += (0 - leg.ankle.rotation.x) * k;
+      }
+      rig.position.y += (Math.sin(breathT) * 0.03 - rig.position.y) * k;
+      rig.rotation.z += (0 - rig.rotation.z) * k;
+      chest.rotation.x += (Math.sin(breathT) * 0.012 - chest.rotation.x) * k;
+      chest.rotation.y += (0 - chest.rotation.y) * k;
+      return;
+    }
+
     breathT += dt * 1.6;
 
-    const swing = Math.min(0.95, 0.42 * gait); // 허벅지 진폭(rad)
-    const kneeMax = Math.min(1.5, 0.55 + 0.75 * gait);
+    // ── 접지/비접지 주기 ─────────────────────────────────────────────────
+    // 이 캐릭터는 키 6.8에 평속 28/초, 즉 **1초에 자기 키의 4배**를 간다 — 사람 기준으로
+    // 전력질주다. 그 속도에서 발을 바닥에 붙인 채 보내려면 다리(길이 2.63)가 닿을 수
+    // 있는 거리를 금방 넘기므로, 실제 질주처럼 **공중에 뜨는 구간**을 둬야 한다.
+    //
+    //   contact : 한 발이 바닥에 붙어 있는 주기 비율. 느릴 때 0.58(두 발이 겹쳐 닿는
+    //             걷기), 빠를 때 0.22(양발이 다 뜨는 구간이 생기는 질주).
+    //   stride  : 그 발이 붙어 있는 동안 몸이 나아가는 거리 = 속도 × 접지시간.
+    //             이 거리가 다리 길이를 넘으면 그만큼은 미끄러진다(solveLegIK가 자른다).
+    const cycleHz = 1.3 + Math.min(1.6, gait) * 1.3;
+    phase = (phase + dt * cycleHz) % 1;
+    const contact = THREE.MathUtils.lerp(0.58, 0.22, Math.min(1, gait));
+    const stride = (speed * contact) / cycleHz;
+
+    // 골반 높이 — 디딤 중간에 가장 낮고(무릎으로 충격을 받는다), 떠 있을 때 가장 높다.
+    // 주기당 두 번 오르내리며, 최저점이 디딤 중간(phase = contact/2)에 오도록 위상을 맞춘다.
+    // 진폭은 0.08 + 0.15 × 속도비 — 평속에서 상하 0.46(키의 6.8%)이다. 처음엔 0.36까지
+    // 뒀는데 키의 10.6%나 흔들려 통통 튀어 보였고, 낮춘 쪽이 접지 중 발 미끄러짐도
+    // 더 적었다(13% → 10%). 실제 달리기의 상하 진동이 키의 3~6%쯤이다.
+    const dip = (0.08 + 0.15 * Math.min(1, gait));
+    const hipH = HIP_Y - dip * Math.cos(4 * Math.PI * (phase - contact / 2));
+    rig.position.y = hipH - HIP_Y;
+
+    const lift = 0.3 + 0.55 * Math.min(1, gait); // 유각 중 발이 바닥에서 뜨는 높이
 
     for (const leg of legs) {
       // 두 다리는 반 주기 차이로 번갈아 나간다.
-      const p = phase + (leg.side > 0 ? 0 : Math.PI);
-      const s = Math.sin(p);
+      const q = (phase + (leg.side > 0 ? 0 : 0.5)) % 1;
 
-      if (!moving) {
-        // 서 있을 때 — 다리를 곧게 펴고 숨만 쉰다. 예전처럼 가만히 선 채로 팔다리가
-        // 흔들리면 "허수아비"로 보인다.
-        const idle = Math.sin(breathT) * 0.02;
-        leg.hip.rotation.x += (idle - leg.hip.rotation.x) * Math.min(1, dt * 6);
-        leg.knee.rotation.x += (-0.06 - leg.knee.rotation.x) * Math.min(1, dt * 6);
-        leg.ankle.rotation.x += (0 - leg.ankle.rotation.x) * Math.min(1, dt * 6);
-        continue;
+      let footForward; // 골반 기준 발의 앞뒤 위치(+가 앞)
+      let footHeight; // 바닥에서 발목까지 높이
+      let roll; // 발목 추가 회전(+가 발끝 들림)
+
+      if (q < contact) {
+        // ── 디딤 ── 발은 **바닥의 한 점에 고정**되고, 몸이 그 위를 지나간다.
+        // 그래서 골반 기준으로는 발이 앞에서 뒤로 일정하게 밀려난다 — 이게 "미끄러지지
+        // 않는 걸음"의 전부다.
+        const u = q / contact;
+        footForward = (0.5 - u) * stride;
+        footHeight = ANKLE_Y;
+        // 뒤꿈치로 닿아 발끝으로 밀어내는 흐름(힐 스트라이크 → 토 오프).
+        roll = THREE.MathUtils.lerp(0.24, -0.42, u);
+      } else {
+        // ── 유각 ── 뒤에 남은 발을 앞으로 가져온다. 발을 들어 올리므로 무릎이 많이
+        // 접히고(IK가 알아서 접는다) 바닥에 긁히지 않는다.
+        const v = (q - contact) / (1 - contact);
+        const ease = v * v * (3 - 2 * v); // smoothstep — 끝에서 부드럽게 멈춘다
+        footForward = -stride / 2 + stride * ease;
+        footHeight = ANKLE_Y + Math.sin(Math.PI * v) * lift;
+        roll = 0.18; // 발끝을 살짝 들어 바닥을 긁지 않게
       }
 
-      leg.hip.rotation.x = s * swing;
-      // 무릎은 다리가 앞으로 넘어오는 구간(스윙)에서만 접힌다 — 디딤발이 접히면
-      // 주저앉는 것처럼 보인다. 뒤로만 접히므로 늘 음수다.
-      leg.knee.rotation.x = -kneeMax * Math.max(0, Math.sin(p - 0.7));
-      // 발은 정강이 각도를 상쇄해 바닥과 대충 평행하게 둔다 — 안 하면 발끝이 하늘을 본다.
-      leg.ankle.rotation.x = -leg.hip.rotation.x * 0.45 - leg.knee.rotation.x * 0.5;
+      const { hip, knee } = solveLegIK(THIGH_LEN, SHIN_LEN, footHeight - hipH, -footForward);
+      leg.hip.rotation.x = hip;
+      leg.knee.rotation.x = knee;
+      // 발바닥을 바닥과 평행하게 유지하고(정강이 각도 상쇄) 위의 힐-토 회전을 더한다.
+      leg.ankle.rotation.x = -(hip + knee) + roll;
     }
 
-    // 상하 바운스 — 한 걸음에 두 번 뜬다(양발 각각). 히트박스가 아니라 rig만 움직인다.
-    const bounce = moving ? Math.abs(Math.sin(phase)) * 0.16 * gait : Math.sin(breathT) * 0.025;
-    rig.position.y = bounce;
-    // 좌우 흔들림 — 몸이 디딤발 쪽으로 조금 기운다.
-    rig.rotation.z = moving ? Math.sin(phase) * 0.035 * gait : 0;
+    // 좌우 흔들림 — 몸이 디딤발 쪽으로 조금 기운다. 주기당 한 번이다.
+    rig.rotation.z = Math.sin(2 * Math.PI * phase) * 0.04 * Math.min(1, gait);
 
-    // 뛸 때 상체를 앞으로 숙인다. 평속 이하에서는 거의 서 있고, 질주할 때만 분명해진다.
-    const lean = Math.max(0, gait - 0.55) * 0.14;
-    chest.rotation.x = lean + (moving ? Math.abs(Math.sin(phase * 2)) * 0.012 : Math.sin(breathT) * 0.008);
-    // 상체가 다리와 반대로 아주 조금 비틀린다 — 두 손으로 총을 쥐어 팔은 흔들 수 없으니,
-    // 사람다운 "반동"은 이 비틀림이 대신한다.
-    chest.rotation.y = moving ? -Math.sin(phase) * 0.055 * gait : 0;
+    // 뛸 때 상체를 앞으로 숙인다. 느릴 때는 거의 서 있고, 질주할 때만 분명해진다.
+    chest.rotation.x = Math.max(0, gait - 0.45) * 0.17;
+    // 상체가 다리와 반대로 비틀린다 — 두 손으로 총을 쥐어 팔은 흔들 수 없으니, 사람다운
+    // 반동은 이 비틀림이 대신한다. 다리 위상과 반대 부호로 맞춘다.
+    chest.rotation.y = -Math.sin(2 * Math.PI * phase) * 0.075 * Math.min(1, gait);
   }
 
   return { group, bodyMesh, headMesh, update };
