@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.87.2] — 2026-10-12
+
+### Fixed
+
+- **C4 could not be bought in the weapon shop** (user report — "why can't I buy C4 in the weapon
+  shop?"). Moving C4 into slot 3 (v0.86.0) gave it a price but **never added a button to the
+  shop list** — that list is hard-coded per weapon in `index.html`, so it doesn't follow
+  automatically. C4 now sits in the slot 3 group.
+
+### Balance
+
+- **C4 costs 45 gems instead of 50** (user decision — "the price is 45 gems"). The design docs,
+  the client config and the server price table were all brought into line — the server table
+  feeds early-access pricing and bundle substitute rewards, so someone who already owns C4 now
+  receives 45 gems from a bundle instead of 50.
+
 ## [0.87.1] — 2026-10-12
 
 ### Fixed
