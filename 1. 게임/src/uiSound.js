@@ -81,27 +81,33 @@ function bezierXY(p, t) {
   return 3 * u * u * t * p[0] + 3 * u * t * t * p[1] + t * t * t;
 }
 
-// 진행 비율 y에 도달하는 **시간 비율 x**를 구한다 — 틱은 "각도가 얼마나 돌았나"(=y)로
-// 정해지므로, 필요한 건 y→x 방향이다.
-function easingTimeForProgress(x1, y1, x2, y2, y) {
+// 시간 비율 x에서의 **진행 비율 y** — CSS 이징을 그대로 평가한다. x→t는 닫힌 식이 없어
+// 이분법으로 찾는다.
+function easingProgressAtTime(x1, y1, x2, y2, x) {
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (bezierXY([y1, y2], mid) < y) lo = mid;
+    if (bezierXY([x1, x2], mid) < x) lo = mid;
     else hi = mid;
   }
-  const t = (lo + hi) / 2;
-  return bezierXY([x1, x2], t);
+  return bezierXY([y1, y2], (lo + hi) / 2);
 }
 
 // style.css의 #rouletteWheel transition과 같은 값으로 유지한다.
 const SPIN_EASE = [0.13, 0.71, 0.13, 1];
 // 구슬이 프렛을 지나는 간격(도). 작을수록 틱이 촘촘하다.
 const TICK_DEGREES = 18;
-// 틱 총 개수 상한 — 빠른 스핀(0.3초)에서 100개를 쏟으면 소리가 뭉개지고, 느린 스핀에서도
-// 이보다 많을 이유가 없다. 넘치면 간격을 넓혀 개수를 맞춘다.
-const MAX_TICKS = 130;
+
+// 틱 사이 최소 간격(초). **이게 이 소리의 핵심 수치다.**
+//
+// 사람 귀는 초당 20~30개를 넘는 클릭을 낱개로 분간하지 못한다 — 그보다 촘촘하면 "딱딱"이
+// 아니라 "지이잉" 하는 잡음 한 덩어리로 뭉개진다. 처음 구현은 각도만 보고 틱을 뿌려서
+// 스핀 시작 0.2초에 **초당 185개**를 쏟았고, 그래서 회전음이 아니라 거친 잡음으로 들렸다
+// (사용자 지적 — "룰렛 소리가 좀"). 0.055초 = 초당 18개로 묶는다.
+const MIN_TICK_GAP = 0.055;
+// 안전 상한 — 간격 제한만으로도 충분하지만, 스핀이 아주 길어져도 예약이 무한정 늘지 않게.
+const MAX_TICKS = 80;
 
 // 룰렛을 돌리기 시작할 때 부른다(ui.js의 spinRouletteWheel). totalDegrees는 이번에 실제로
 // 돌 각도, durationMs는 CSS transition 길이다 — 둘을 받아야 눈에 보이는 감속과 틱이 맞는다.
@@ -110,23 +116,40 @@ export function playRouletteSpin({ durationMs, totalDegrees }) {
   if (!ctx) return;
 
   const total = Math.max(1, Math.abs(totalDegrees));
-  const step = Math.max(TICK_DEGREES, total / MAX_TICKS);
-  const ticks = Math.floor(total / step);
   const start = ctx.currentTime;
   const duration = durationMs / 1000;
 
-  for (let i = 1; i <= ticks; i++) {
-    // 이 틱이 울릴 각도 → 진행 비율 → 이징을 거친 시간 비율
-    const x = easingTimeForProgress(...SPIN_EASE, (i * step) / total);
-    const when = start + x * duration;
+  // 시간을 따라 걸어가며 틱을 놓는다. 각 지점에서 **지금 각속도로 TICK_DEGREES를 지나는 데
+  // 걸리는 시간**을 다음 간격으로 쓰고, 그게 MIN_TICK_GAP보다 짧으면 MIN_TICK_GAP을 쓴다.
+  //
+  // 왜 "각도로 다 뽑아 놓고 가까운 걸 버리는" 방식이 아닌가: 그러면 후보 격자가 최소 간격
+  // 과 엇갈리는 중간 구간에서 간격이 55ms와 110ms를 오가며 **박자가 절뚝인다**(실제로
+  // 48ms짜리 들쭉날쭉함이 측정됐다). 이 방식은 빠른 구간은 정확히 MIN_TICK_GAP으로 고르게,
+  // 느려진 뒤로는 휠을 그대로 따라가서 간격이 단조롭게 벌어진다.
+  const h = duration / 1000; // 각속도를 수치 미분으로 구할 때 쓰는 아주 작은 시간
+  const angularVelocity = (tSec) => {
+    const a = easingProgressAtTime(...SPIN_EASE, Math.max(0, (tSec - h) / duration));
+    const b = easingProgressAtTime(...SPIN_EASE, Math.min(1, (tSec + h) / duration));
+    return (total * (b - a)) / (2 * h);
+  };
+
+  const times = [];
+  for (let tSec = 0; tSec < duration && times.length < MAX_TICKS; ) {
+    times.push(tSec);
+    const v = angularVelocity(tSec);
+    const angleGap = v > 1 ? TICK_DEGREES / v : duration; // 거의 멈췄으면 더 놓지 않는다
+    tSec += Math.max(MIN_TICK_GAP, angleGap);
+  }
+
+  for (let i = 0; i < times.length; i++) {
     // 뒤로 갈수록(느려질수록) 조금 더 크고 낮게 — 구슬이 힘을 잃고 프렛에 "턱" 걸리는 느낌.
-    const late = i / ticks;
-    noiseClick(ctx, when, {
+    const late = times.length > 1 ? i / (times.length - 1) : 1;
+    noiseClick(ctx, start + times[i], {
       duration: 0.012 + late * 0.01,
       filterType: "bandpass",
       freq: (2400 - late * 900) * (1 + (Math.random() - 0.5) * 0.12),
       q: 7,
-      peak: 0.08 + late * 0.07,
+      peak: 0.09 + late * 0.07,
     });
   }
 

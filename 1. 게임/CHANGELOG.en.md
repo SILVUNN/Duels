@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.90.1] — 2026-10-12
+
+### Fixed
+
+- **The roulette spin sound came out as noise** (user report — "the roulette sound is a bit…").
+  Ticks were placed purely by angle, which dumped **185 of them per second** over the first
+  0.2 s of the spin. The ear cannot resolve clicks faster than about 20–30 per second, so that
+  stretch read as **one harsh buzz** rather than a clatter.
+  - Ticks are now capped at **18 per second** (a 55 ms minimum gap). A slow spin gets 36 ticks,
+    with the gap widening from 55 ms to 490 ms.
+  - How the cap is applied changed too. The first attempt generated every angle-based tick and
+    dropped the ones falling too close, but where the candidate grid and the minimum gap
+    interleave that made the gaps alternate between 55 ms and 110 ms — an audible **limp** (a
+    48 ms irregularity was measured). It now **walks forward through time**, taking the angular
+    velocity at each point to set the next gap, so the fast stretch is evenly spaced at exactly
+    55 ms and everything after it follows the wheel, with gaps that only ever widen (zero
+    places where a gap narrows).
+
 ## [0.90.0] — 2026-10-12
 
 ### Added
