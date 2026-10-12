@@ -10,6 +10,30 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.90.2] — 2026-10-12
+
+### Fixed
+
+- **Leaving a match could still pay experience** (user request — "no experience for leaving a
+  match at any point"). Pressing Esc mid-combat already gave zero, but Esc during the
+  **pre-round weapon select** was deliberately not treated as leaving (it is how you check the
+  shop) — and if you then stayed in the menu, **the match played itself out and paid full
+  experience.** Experience for doing nothing.
+
+  | When you left | The match | Experience |
+  |---|---|---|
+  | Mid-combat | Instant loss | 0 (unchanged) |
+  | Weapon select etc., **never returned** | Plays out | **0** (the change) |
+  | Weapon select etc., **came back** | Normal | Normal |
+
+  - **Stepping out to the shop is still allowed** — come back and you get full experience,
+    because you actually played.
+  - If the **opponent quits while you are away**, that also pays zero — rewarding someone who
+    had left for their opponent's departure contradicts the rule.
+  - No matchmaking queue penalty is attached: that is a separate punishment for leaving
+    mid-combat, and this request was about experience only.
+  - The "play a match" daily quest still progresses, exactly as with a mid-combat forfeit.
+
 ## [0.90.1] — 2026-10-12
 
 ### Fixed
