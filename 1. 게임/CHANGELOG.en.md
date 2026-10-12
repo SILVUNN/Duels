@@ -10,6 +10,48 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.87.0] — 2026-10-12
+
+### Added
+
+- **Walk and run animation** (user request — "add a walking (running) animation in game, and let
+  the enemy see it", "make it more human"). Limbs used to swing **at a fixed rate regardless of
+  movement** — they swung while standing still, which read as a scarecrow.
+  - The gait is now driven by **the distance actually travelled**. Stand still and the legs
+    straighten and only breathe; the faster you move the longer **and** quicker the stride gets;
+    past normal speed (sliding, dashing, warhorn) the torso leans forward.
+  - Knees bend **backwards only**, like a person's, and only during the swing phase — a planted
+    leg that bends looks like collapsing. The ankle cancels out the shin angle so the sole stays
+    roughly parallel to the ground.
+  - The body bounces twice per stride and leans toward the planted foot. That motion is applied
+    **only to the visible body**, never the hitboxes — judgement that follows the visuals
+    produces "I hit them and it didn't count".
+  - **Opponents see it too.** Positions are already synced at 15 Hz, so the gait is derived from
+    that movement and no animation state was added to the protocol — that would mean more to
+    send and a new way for position and animation to disagree. Bots walk with the same code.
+
+### Changed
+
+- **The third-person character was rebuilt to look human** (user request — "make it more human").
+  The body capsule is a single pill running from the floor to just under the head, leaving no
+  room to draw legs — the old legs stuck out below the floor.
+  - The **hitboxes keep their exact size and position and are simply hidden**, with a body built
+    to human proportions (legs ≈ 48% of height) drawn over them. **Damage detection did not
+    change by a single line** — three.js's Raycaster ignores the `visible` flag of the meshes
+    handed to it (verified directly against 0.169.0).
+  - Added hips, waist, plate carrier, shoulder pads, magazine pouches and belt; thighs, knees,
+    shins and boots; neck, head, helmet and visor. The shirt carries the team colour while
+    trousers and gear use darker derivatives, so at a distance it reads as a person rather than
+    a blob of colour.
+- **The gun is held properly** (user request — "make them hold the gun straight"). It used to
+  **float** at a fixed offset beside the body while the arms hung down and swung independently.
+  - The gun is now attached to the torso in a carry pose, and the **hands are children of the
+    gun**, so they sit exactly on the grip and handguard. The arms are built by joining
+    shoulder → elbow → hand on the spot, so wherever the gun goes, the arms follow.
+  - **Arms no longer swing while walking** — someone holding a rifle in both hands doesn't swing
+    them. The human-looking counter-motion comes from the torso twisting slightly against the
+    legs instead.
+
 ## [0.86.0] — 2026-10-12
 
 ### Changed
