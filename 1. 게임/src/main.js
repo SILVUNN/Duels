@@ -210,18 +210,6 @@ const multiplayer = createMultiplayer();
 // startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
 let appState = "lobby"; // "lobby" | "pvpWaiting" | "match"
 
-// 매치가 돌아가는 중에 포인터락을 풀고 **나가 있는** 상태인가(사용자 요청 — "매치 어느떄에
-// 나가도 경험치 안 주게").
-//
-// 교전 중(active) Esc는 그 자리에서 패배·경험치 0으로 끝난다(forfeitMatch). 문제는 라운드
-// 시작 전 무기 선택 시간이었다 — 그때 Esc는 "상점을 보려고 잠깐 여는 것"이라 이탈로
-// 치지 않는데(0. 설계/2. 게임 시스템.md "교전 중 이탈"), 그대로 메뉴에 머물러 있으면
-// 매치가 혼자 진행돼 끝나면서 **경험치가 들어왔다**. 가만히 있다가 받는 경험치다.
-//
-// 그래서 "상점 보기"는 그대로 두고, **돌아오지 않은 채 매치가 끝나면 경험치를 0으로**
-// 한다. 다시 클릭해 들어오면(lock) 플래그가 풀리므로, 돌아와서 끝까지 한 매치는 정상
-// 경험치를 받는다 — 실제로 플레이했기 때문이다.
-let steppedOutOfMatch = false;
 rebuildMap("lobby");
 setHudMode("lobby");
 
@@ -493,22 +481,26 @@ onMenuClick(() => {
 player.controls.addEventListener("lock", () => {
   hideMenu();
   hideMatchmaking(); // 대기 중 Esc로 띄웠던 "계속 대기/입장" 안내도 다시 잠기면 같이 걷힌다
-  steppedOutOfMatch = false; // 돌아왔다 — 이 매치는 정상 경험치 대상이다
 });
 player.controls.addEventListener("unlock", () => {
-  // 교전 중(active)에 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다 — keydown에서
-  // Escape를 직접 감지하는 방식은 브라우저가 Esc로 포인터락을 풀 때 그 이벤트보다 먼저/
-  // 나중에 처리될지가 보장되지 않아 안 될 때가 있었다. "unlock" 이벤트는 원인과 무관하게
-  // 포인터락이 실제로 풀린 시점을 항상 정확히 알려주므로 여기서 처리한다. 라운드 사이
-  // 무기 선택 시간(countdown)에 상점을 보려고 여는 건 여기 해당하지 않는다(state가 다르다).
-  if (appState === "match" && roundManager.state === "active") {
+  // 매치가 시작된 뒤(무기 선택 시간 포함) 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다
+  // — 사용자 확정: "봇 매치든 사람 매치든 잡히고 총 고르는 순간부터 나가면 지게".
+  //
+  // 예전에는 교전 중(active)에만 패배로 처리하고, 무기 선택 시간(countdown)의 Esc는
+  // "상점을 보려고 여는 것"으로 봐서 그냥 메뉴를 띄웠다. 그러면 불리해 보일 때 라운드
+  // 시작 전에 빠져나가는 길이 남는다 — 그래서 매치 중 어느 상태든 똑같이 패배다.
+  // 상태가 "matchEnd"면 이미 끝난 매치라 해당하지 않는다(round.js가 onMatchEnd를 부르기
+  // **전에** state를 matchEnd로 바꿔 두므로, 매치 종료 때의 unlock은 여기 걸리지 않는다).
+  //
+  // keydown에서 Escape를 직접 감지하지 않는 이유: 브라우저가 Esc로 포인터락을 풀 때 그
+  // 이벤트보다 먼저/나중에 처리될지가 보장되지 않아 안 될 때가 있었다. "unlock" 이벤트는
+  // 원인과 무관하게 포인터락이 실제로 풀린 시점을 항상 정확히 알려준다.
+  //
+  // 무기 자체를 고르는 건 1/2/3 키라 Esc가 필요 없다 — 없어지는 것은 "라운드 사이에 Esc로
+  // 상점을 열어 보는" 길뿐이다(사용자 확정으로 그 편의를 포기한다).
+  if (appState === "match" && roundManager.state !== "matchEnd") {
     forfeitMatch();
     return;
-  }
-  // 교전 중은 아니지만(무기 선택 시간 등) 매치는 아직 돌아가고 있다 — 상점을 보러 나가는
-  // 것 자체는 막지 않되, 돌아오지 않으면 경험치를 주지 않는다(위 steppedOutOfMatch 주석).
-  if (appState === "match" && roundManager.state !== "matchEnd") {
-    steppedOutOfMatch = true;
   }
   // 1v1 상대를 기다리는 중에 Esc를 누르면 정상 메뉴로 돌아가지 않는다("매칭 상관없이
   // 바로 이동" 요청과 함께 확정 — 대기열에서 나갈 방법을 안 준다). 매칭은 백그라운드에서
@@ -1347,18 +1339,15 @@ const roundManager = new RoundManager({
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     // addMatchResult는 recordMatchKillCount보다 먼저 — 그쪽이 이번 매치 처치·사망 수를
     // 0으로 되돌린다(profile.js 주석 참고).
-    // 매치 중에 나가 있었다면(돌아오지 않았다면) 경험치를 주지 않는다 — 가만히 메뉴에
-    // 있는 동안 매치가 혼자 끝나서 경험치가 들어오던 구멍을 막는다(사용자 요청).
-    // 큐 참가 페널티는 붙이지 않는다(false) — 그건 교전 중 이탈에만 붙는 별도 벌칙이다.
-    const progress = steppedOutOfMatch
-      ? profile.addForfeitResult(false)
-      : profile.addMatchResult({
-          won: winner === "player",
-          myScore: playerScore,
-          oppScore: botScore,
-          timedOut: Boolean(info.timedOut),
-          teamMode: isTeamMatch(),
-        });
+    // 매치 중에 나가면 그 자리에서 패배 처리되므로(위 unlock 핸들러의 forfeitMatch) 여기
+    // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다.
+    const progress = profile.addMatchResult({
+      won: winner === "player",
+      myScore: playerScore,
+      oppScore: botScore,
+      timedOut: Boolean(info.timedOut),
+      teamMode: isTeamMatch(),
+    });
     profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
     // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
@@ -1393,7 +1382,6 @@ roundManager.respawnBot();
 
 function restartMatch() {
   firing = false; // 결과창의 "다시 하기" 클릭이 그대로 사격 입력으로 이어지지 않게
-  steppedOutOfMatch = false; // 지난 매치에서 나가 있었던 표식을 새 매치로 끌고 가지 않는다
   hideEndScreen();
   roundManager.resetMatch();
   player.controls.lock();
@@ -1482,7 +1470,6 @@ function beginPvpRound(msg) {
   mySlot = msg.mySlot ?? 0;
   currentEnemyRankPoints = msg.enemyTeam.map((e) => e.rankPoints ?? 0);
   appState = "match";
-  steppedOutOfMatch = false; // 새 매치는 깨끗한 상태로 시작한다
   opponents = msg.enemyTeam.map((e) => {
     const remote = new RemotePlayer(scene);
     remote.username = e.username;
@@ -1561,7 +1548,6 @@ function startBotRankedMatch() {
 
 function startPracticeMatch() {
   appState = "match";
-  steppedOutOfMatch = false; // 새 매치는 깨끗한 상태로 시작한다
   opponents = [practiceBot];
   teammates = [];
   mySlot = 0;
@@ -1608,17 +1594,13 @@ multiplayer.onOpponentLeft((msg) => {
   // 3점이 나오기 전에 끊긴 매치라 스코어 표(3:0 … 0:3)를 쓸 수 없다 — 제한시간 종료와
   // 같은 "우세 25 / 열세 10" 기준으로 준다(설계 결정). 남은 쪽이 상대 퇴장만으로 완승
   // 100을 받으면 고의 퇴장을 악용할 여지가 생긴다.
-  // 내가 나가 있는 동안 상대가 나가서 끝난 경우에도 경험치를 주지 않는다 — 나가 있던
-  // 사람이 상대의 퇴장으로 보상을 받는 건 "나가도 경험치 안 준다"와 어긋난다(사용자 요청).
-  const progress = steppedOutOfMatch
-    ? profile.addForfeitResult(false)
-    : profile.addMatchResult({
-        won: leaverWasEnemy,
-        myScore: roundManager.playerScore,
-        oppScore: roundManager.botScore,
-        timedOut: true,
-        teamMode: isTeamMatch(),
-      });
+  const progress = profile.addMatchResult({
+    won: leaverWasEnemy,
+    myScore: roundManager.playerScore,
+    oppScore: roundManager.botScore,
+    timedOut: true,
+    teamMode: isTeamMatch(),
+  });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
   showBanner(t("opponentLeft"), 1500);

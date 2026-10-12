@@ -287,7 +287,7 @@ def default_profile():
         # 랭크전(1v1/2v2/3v3) 완료 횟수 — season.py가 시즌 보상 지급 때 "1번이라도
         # 참여했는지"를 판단하는 데 쓴다(profile.js의 applyRankResult가 매치마다 올린다).
         "rankMatchesPlayed": 0,
-        "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "교전 중 이탈"
+        "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "매치 도중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
         # 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계.
         # maxRankPoints는 시즌 전환 강등(season.py)으로 rankPoints가 내려가도 그대로

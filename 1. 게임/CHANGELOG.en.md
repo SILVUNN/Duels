@@ -10,6 +10,34 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.92.0] — 2026-10-12
+
+### Changed
+
+- **From the moment you are matched and picking weapons, leaving is a loss** (user decision —
+  "whether it's a bot match or a player match, from the moment you're matched and choosing guns,
+  leaving should be a loss"). The previous version only zeroed the experience for that window,
+  which still left **a way out before the round started when things looked bad**.
+
+  | When you leave | Result |
+  |---|---|
+  | Still matchmaking | Nothing (you stay queued) |
+  | **Weapon select** | **Loss · 0 experience** |
+  | Mid-combat | Loss · 0 experience |
+  | Between rounds | Loss · 0 experience |
+  | After the match ended | Nothing |
+
+  - **Bot matches and player matches are treated the same.** In ranked, the rank points take the
+    loss and the queue penalty applies as well; a bot practice match isn't ranked, so only the
+    loss and the zero experience apply.
+  - **Opening the shop with Esc between rounds is gone.** Choosing weapons itself uses the 1/2/3
+    keys and needs no Esc, so picking guns is unaffected.
+  - The pointer unlock that happens when a match ends normally is not mistaken for leaving — the
+    round manager switches the state to "ended" *before* announcing the end, on all three exit
+    paths.
+  - The previous "away means zero experience" tracking is now unreachable and was removed:
+    leaving ends the match outright, so that state can no longer occur.
+
 ## [0.91.1] — 2026-10-12
 
 ### Fixed
