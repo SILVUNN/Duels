@@ -10,6 +10,36 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.93.1] — 2026-10-13
+
+### Changed
+
+- **DUELS (LAST ONE STANDING) was rewritten — richer harmony, longer and a little faster**
+  (user requests — "make the song more complex, don't just use A minor, mix in more notes", and
+  "also make it longer and a little faster").
+  - **From a four-chord loop to a 16-bar A/B form.** It used to cycle Am-F-Dm-E forever, staying
+    inside A minor and sounding monotonous.
+
+    | Bar | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+    |---|---|---|---|---|---|---|---|---|
+    | **A section** | Am | Fmaj7 | Dm7 | **Bb** | Am | C | **Bb** | **E7** |
+    | **B section** | C | G7 | Am7 | **D7** | G | **Fm** | Dm7 | **E7** |
+
+  - **Three pitch classes from outside A minor are now in play** — Bb (the Neapolitan bII), the
+    G# of E7 (harmonic-minor V), the F# of D7 (a secondary dominant) and the Ab of Fm (borrowed
+    from the parallel minor). Ab and G# are the same pitch, so that's three distinct classes;
+    measured, G# appears 146 times, A#/Bb 96 and F# 38.
+  - **Seventh chords** (Dm7, Am7, E7, D7, G7, Fmaj7) are mixed in — triads alone keep the
+    harmony plain. There are 35 points where four notes sound together.
+  - The A section turns through the Neapolitan and closes on the harmonic-minor V; the B section
+    lifts to C major, brightens for a moment on D7, then darkens again through Fm — so **a single
+    16-bar pass brightens and darkens** instead of staying one colour.
+  - **Length 91 s → 120 s, tempo 84 → 96 BPM**, as 16 bars × 3 passes. To stop two minutes from
+    only ever thickening, the arrangement builds, strips back hard at the ninth four-bar group,
+    then builds again to the end.
+  - Chords are now written as **note names** rather than raw frequencies — numbers can't be read
+    as harmony and hide typos.
+
 ## [0.93.0] — 2026-10-13
 
 ### Added

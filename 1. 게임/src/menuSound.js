@@ -231,21 +231,73 @@ function composeDoom(ctx, g) {
 // 느린 템포에서 비는 공간은 **16분음표 아르페지오**가 메우고, 무게는 **1·3박의 큰 타격**이
 // 만든다 — 느린 곡이 밋밋해지는 건 거의 항상 중간 음역의 잔잔한 움직임이 없기 때문이다.
 
-const S2_BPM = 84;
-const S2_CYCLES = 6; // 6바퀴 × 4마디 ≈ 69초 — 1번 곡(65초)과 비슷한 길이로 맞췄다
+// 템포와 길이는 사용자 요청으로 한 번 올렸다 — "노래를 더 길고 조금만 더 빠르게".
+// 84 → 96 BPM(+14%)으로 하프타임의 무게는 두고 추진력만 조금 더 줬고, 2바퀴(91초) →
+// 3바퀴(120초)로 늘렸다. 1번 곡(132 BPM, 65초)과는 여전히 분명히 다른 템포·길이다.
+const S2_BPM = 96;
+const S2_BARS = 16; // 한 바퀴 16마디 — 4마디 반복이 아니라 A·B 두 부분이 있는 구성이다
+const S2_CYCLES = 3; // 16마디 × 3바퀴 = 정확히 120초
 
-// A단조 i - VI - iv - V. 마지막 V를 **E장조**(G#)로 둔 것이 이 곡의 핵심이다 — 자연단음계
-// 의 v(Em)로 끝내면 맥없이 돌아가는데, 화성단음계 V는 으뜸음으로 강하게 끌어당겨 네 마디
-// 마다 "다시 시작한다"는 추진력이 생긴다.
-const S2_CHORDS = [
-  { pad: [220.0, 261.63, 329.63], bass: 110.0, arp: [220.0, 261.63, 329.63, 440.0], lead: [440.0, 523.25, 659.25] }, // Am
-  { pad: [174.61, 220.0, 261.63], bass: 87.31, arp: [174.61, 220.0, 261.63, 349.23], lead: [349.23, 440.0, 523.25] }, // F
-  { pad: [146.83, 174.61, 220.0], bass: 73.42, arp: [146.83, 174.61, 220.0, 293.66], lead: [293.66, 349.23, 440.0] }, // Dm
-  { pad: [164.81, 207.65, 246.94], bass: 82.41, arp: [164.81, 207.65, 246.94, 329.63], lead: [329.63, 415.3, 493.88] }, // E (G#=207.65)
+// 음이름 → 주파수. 코드를 숫자로 적으면 어떤 화음인지 읽을 수 없고 오타도 안 잡힌다 —
+// "A2"·"G#4" 처럼 적고 여기서 변환한다(A4 = 440Hz 기준 평균율).
+const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function hz(name) {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+  const semis = SEMITONE[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+  const midi = (Number(m[3]) + 1) * 12 + semis;
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+const hzAll = (names) => names.map(hz);
+
+// 16마디 진행 — 사용자 요청("좀 더 노래를 복잡하게 A단조만 쓰지 말고 여러 음을 섞어서")으로
+// 4코드 반복(Am-F-Dm-E)에서 **A·B 두 부분 16마디**로 늘리고, A단조 바깥 음을 네 개 섞었다.
+//
+//   G#  (E7의 3음)      화성단음계 V — 으뜸음으로 끌어당기는 종지
+//   Bb  (bII, 나폴리탄) 4·7마디의 급격한 색 변화. A단조에 없는 음이라 귀에 바로 걸린다
+//   F#  (D7의 3음)      B부분에서 G로 가는 이차 도미넌트 — 한순간 장조로 들린다
+//   Ab  (Fm의 3음)      같은으뜸단조에서 빌려온 iv — B부분 끝에서 다시 어둡게 꺾는다
+//
+// 7음을 쌓은 코드(Dm7·Am7·E7·D7·G7·Fmaj7)를 섞은 것도 "복잡하게"의 일부다 — 3화음만
+// 쓰면 화성이 단순하게 들린다.
+//
+//   A부분  1 Am    2 Fmaj7  3 Dm7  4 Bb    5 Am    6 C     7 Bb    8 E7
+//   B부분  9 C    10 G     11 Am7 12 D7   13 G    14 Fm   15 Dm7  16 E7
+//
+// A부분은 A단조 안에서 나폴리탄(Bb)으로 한 번 틀고 E7로 닫는다. B부분은 C장조(III)로
+// 올라가 D7로 한순간 밝아진 뒤, Fm으로 다시 어둡게 꺾어 E7로 돌아온다 — 같은 16마디
+// 안에서 밝아졌다 어두워지는 굴곡이 생긴다.
+function s2Chord(bassName, padNames, arpNames, leadNames) {
+  return { bass: hz(bassName), pad: hzAll(padNames), arp: hzAll(arpNames), lead: hzAll(leadNames) };
+}
+
+const S2_PROG = [
+  // ── A부분 ──
+  s2Chord("A2", ["A3", "C4", "E4"], ["A3", "C4", "E4", "A4"], ["A4", "C5", "E5"]), // 1 Am
+  s2Chord("F2", ["F3", "A3", "C4", "E4"], ["F3", "A3", "C4", "E4"], ["A4", "C5", "E5"]), // 2 Fmaj7
+  s2Chord("D2", ["D3", "F3", "A3", "C4"], ["D3", "F3", "A3", "C4"], ["D4", "F4", "A4"]), // 3 Dm7
+  s2Chord("Bb2", ["Bb3", "D4", "F4"], ["Bb3", "D4", "F4", "Bb4"], ["Bb4", "D5", "F5"]), // 4 Bb (bII)
+  s2Chord("A2", ["A3", "C4", "E4"], ["A3", "C4", "E4", "A4"], ["A4", "C5", "E5"]), // 5 Am
+  s2Chord("C3", ["C4", "E4", "G4"], ["C4", "E4", "G4", "C5"], ["C5", "E5", "G5"]), // 6 C (III)
+  s2Chord("Bb2", ["Bb3", "D4", "F4"], ["Bb3", "D4", "F4", "Bb4"], ["Bb4", "D5", "F5"]), // 7 Bb (bII)
+  s2Chord("E2", ["E3", "G#3", "B3", "D4"], ["E3", "G#3", "B3", "D4"], ["E4", "G#4", "B4"]), // 8 E7 (V7)
+  // ── B부분 ──
+  s2Chord("C3", ["C4", "E4", "G4"], ["C4", "E4", "G4", "C5"], ["C5", "E5", "G5"]), // 9 C
+  s2Chord("G2", ["G3", "B3", "D4", "F4"], ["G3", "B3", "D4", "F4"], ["B4", "D5", "G5"]), // 10 G7
+  s2Chord("A2", ["A3", "C4", "E4", "G4"], ["A3", "C4", "E4", "G4"], ["A4", "C5", "E5"]), // 11 Am7
+  s2Chord("D3", ["D4", "F#4", "A4", "C5"], ["D4", "F#4", "A4", "C5"], ["D5", "F#4", "A4"]), // 12 D7 (F#)
+  s2Chord("G2", ["G3", "B3", "D4"], ["G3", "B3", "D4", "G4"], ["B4", "D5", "G5"]), // 13 G
+  s2Chord("F2", ["F3", "Ab3", "C4"], ["F3", "Ab3", "C4", "F4"], ["F4", "Ab4", "C5"]), // 14 Fm (Ab)
+  s2Chord("D2", ["D3", "F3", "A3", "C4"], ["D3", "F3", "A3", "C4"], ["D4", "F4", "A4"]), // 15 Dm7
+  s2Chord("E2", ["E3", "G#3", "B3", "D4"], ["E3", "G#3", "B3", "D4"], ["E4", "G#4", "B4"]), // 16 E7
 ];
 
-// 0: 합창 패드만 / 1: +타이코 / 2: +아르페지오 / 3: +금관 스탭 + 찬가 멜로디
-const S2_LEVELS = [0, 1, 2, 3, 2, 3];
+// 4마디 묶음마다 편성 단계 — 16마디 × 3바퀴 = 12묶음. 2분 동안 한 방향으로만 두꺼워지면
+// 지루해지므로, 쌓아 올린 뒤 한 번 크게 덜어내고(9번째 묶음) 다시 끝까지 쌓는다.
+//
+//   1바퀴  0 1 2 3   도입에서 전편성까지 쌓는다
+//   2바퀴  2 3 3 2   절정을 유지하다 끝에서 살짝 덜어낸다
+//   3바퀴  1 2 3 3   거의 비운 데서 다시 쌓아 가장 두껍게 끝낸다
+const S2_LEVELS = [0, 1, 2, 3, 2, 3, 3, 2, 1, 2, 3, 3];
 
 // 합창 패드 — 사인파를 한 음에 3겹(±8센트) 쌓고 아주 느리게 열었다 닫는다. 디튠된 사인
 // 여러 겹은 비브라토가 서로 어긋나며 사람 목소리 떼처럼 뭉친다(톱니 패드는 신스로 들린다).
@@ -332,18 +384,35 @@ function s2Brass(ctx, when, freq, duration, peak) {
   }
 }
 
-// 찬가 멜로디 — 마디당 음이 두 개뿐이고 길게 끈다. 1번 곡의 8분음표 리프와 정반대로,
-// 느린 곡에서는 음을 적게 쓰고 길게 끄는 쪽이 "노래"로 들린다. step/dur은 4분음표 단위다.
+// 찬가 멜로디 — 16마디 전체에 걸쳐 하나의 활을 그린다. 1번 곡의 8분음표 리프와 정반대로,
+// 느린 곡에서는 음을 적게 쓰고 길게 끄는 쪽이 "노래"로 들린다. step/dur은 4분음표 단위이고
+// degree는 그 마디 lead[] 안의 인덱스다(0이 가장 낮은 음).
+//
+// 활의 모양: A부분(1~8)은 낮게 시작해 나폴리탄(4·7마디)에서 한 번씩 치솟고, B부분(9~16)은
+// 가장 높은 음역에서 시작해 D7(12)에서 F#으로 반짝인 뒤 Fm(14)에서 어둡게 내려앉아 E7로
+// 돌아온다. 4마디마다 끝에 쉼을 둬 숨을 만든다 — 쉼이 없으면 찬가가 아니라 연습곡이 된다.
 const S2_MELODY = [
-  [{ step: 0, degree: 2, dur: 2.5 }, { step: 2.5, degree: 1, dur: 1.5 }], // Am — 5도에서 시작해 내려앉는다
-  [{ step: 0, degree: 1, dur: 2 }, { step: 2, degree: 0, dur: 2 }], // F
-  [{ step: 0, degree: 0, dur: 1.5 }, { step: 1.5, degree: 1, dur: 2.5 }], // Dm — 올라가며 긴장을 쌓는다
-  [{ step: 0, degree: 2, dur: 3 }, { step: 3, degree: 1, dur: 1 }], // E — 가장 높은 음을 길게 붙잡는 훅
+  [{ step: 0, degree: 0, dur: 2.5 }, { step: 2.5, degree: 1, dur: 1.2 }], // 1 Am
+  [{ step: 0, degree: 2, dur: 1.5 }, { step: 1.5, degree: 1, dur: 2.2 }], // 2 Fmaj7
+  [{ step: 0, degree: 1, dur: 1 }, { step: 1, degree: 2, dur: 1 }, { step: 2, degree: 1, dur: 1.8 }], // 3 Dm7
+  [{ step: 0, degree: 2, dur: 3.2 }], // 4 Bb — 나폴리탄에서 가장 높은 음을 길게 붙잡는 훅
+  [{ step: 0, degree: 0, dur: 2 }, { step: 2, degree: 1, dur: 1.7 }], // 5 Am
+  [{ step: 0, degree: 1, dur: 1.5 }, { step: 1.5, degree: 2, dur: 2.2 }], // 6 C
+  [{ step: 0, degree: 2, dur: 1 }, { step: 1, degree: 1, dur: 1 }, { step: 2, degree: 2, dur: 1.8 }], // 7 Bb
+  [{ step: 0, degree: 1, dur: 2.6 }], // 8 E7 — G#을 길게 울려 A부분을 닫는다
+  [{ step: 0, degree: 2, dur: 2.2 }, { step: 2.5, degree: 1, dur: 1.2 }], // 9 C — B부분은 높은 데서 시작
+  [{ step: 0, degree: 2, dur: 1.5 }, { step: 1.5, degree: 1, dur: 1 }, { step: 2.5, degree: 0, dur: 1.2 }], // 10 G7
+  [{ step: 0, degree: 1, dur: 2 }, { step: 2, degree: 2, dur: 1.7 }], // 11 Am7
+  [{ step: 0, degree: 1, dur: 3.2 }], // 12 D7 — F#을 길게 끌어 한순간 밝아진다
+  [{ step: 0, degree: 2, dur: 1.5 }, { step: 1.5, degree: 1, dur: 2.2 }], // 13 G
+  [{ step: 0, degree: 1, dur: 2 }, { step: 2, degree: 0, dur: 1.7 }], // 14 Fm — Ab로 어둡게 꺾는다
+  [{ step: 0, degree: 2, dur: 1 }, { step: 1, degree: 1, dur: 1 }, { step: 2, degree: 0, dur: 1.8 }], // 15 Dm7
+  [{ step: 0, degree: 1, dur: 2.8 }], // 16 E7 — 다시 G#으로 닫고 1마디로 돌아간다
 ];
 
 function s2Lead(ctx, barStart, tones, bar, g, echoBus) {
   for (const note of S2_MELODY[bar]) {
-    const freq = tones[note.degree];
+    const freq = tones[note.degree % tones.length];
     const dur = note.dur * g.beat * 0.92;
     const when = barStart + note.step * g.beat;
     // 사각파(몸통) + 삼각파 한 옥타브 위(반짝임)를 겹쳐 두껍게 만든다.
@@ -355,11 +424,13 @@ function s2Lead(ctx, barStart, tones, bar, g, echoBus) {
 function composeLastOneStanding(ctx, g) {
   const echoBus = createEchoBus(ctx, g);
   for (let c = 0; c < S2_CYCLES; c++) {
-    const level = S2_LEVELS[c];
-    for (let b = 0; b < 4; b++) {
-      const chord = S2_CHORDS[b];
+    for (let b = 0; b < S2_BARS; b++) {
+      // 편성 단계는 4마디 묶음 단위다 — 16마디 안에서도 두께가 변해야 한 바퀴가 길어도
+      // 지루해지지 않는다.
+      const level = S2_LEVELS[(c * S2_BARS + b) >> 2];
+      const chord = S2_PROG[b];
       const barStart = c * g.cycle + b * g.bar;
-      s2Choir(ctx, barStart, chord.pad, g, level === 0 ? 0.05 : 0.035);
+      s2Choir(ctx, barStart, chord.pad, g, level === 0 ? 0.05 : 0.033);
       // 베이스는 1·3박 근음 + 4박 5도로 느리게 걷는다.
       playTone(ctx, barStart, chord.bass, g.beat * 1.8, 0.13, "triangle");
       playTone(ctx, barStart + g.beat * 2, chord.bass, g.beat * 1.3, 0.11, "triangle");
@@ -369,8 +440,8 @@ function composeLastOneStanding(ctx, g) {
       if (level >= 3) {
         // 금관은 마디 머리와 3박 뒤에 짧게 찍어 타이코와 함께 무게를 만든다.
         for (const freq of chord.pad) {
-          s2Brass(ctx, barStart, freq, g.beat * 0.9, 0.05);
-          s2Brass(ctx, barStart + g.beat * 2.5, freq, g.beat * 0.6, 0.038);
+          s2Brass(ctx, barStart, freq, g.beat * 0.9, 0.045);
+          s2Brass(ctx, barStart + g.beat * 2.5, freq, g.beat * 0.6, 0.034);
         }
         s2Lead(ctx, barStart, chord.lead, b, g, echoBus);
       }
@@ -383,7 +454,7 @@ function composeLastOneStanding(ctx, g) {
 // 두면 어긋나므로 여기 하나만 둔다(3. 서버/admin/admin.js가 /src/menuSound.js에서 가져간다).
 export const MENU_TRACKS = [
   { id: "doom", name: "DUELS (THE POWER OF DOOM)", bpm: BPM, bars: CYCLE_BARS, cycles: CYCLES, compose: composeDoom },
-  { id: "standing", name: "DUELS (LAST ONE STANDING)", bpm: S2_BPM, bars: 4, cycles: S2_CYCLES, compose: composeLastOneStanding },
+  { id: "standing", name: "DUELS (LAST ONE STANDING)", bpm: S2_BPM, bars: S2_BARS, cycles: S2_CYCLES, compose: composeLastOneStanding },
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";
