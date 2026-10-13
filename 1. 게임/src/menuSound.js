@@ -25,6 +25,20 @@
 // 트는 방식을 쓴다. 이러면 브라우저의 네이티브 루프 재생이라 이음매가 완벽하게 맞고, 재생
 // 중에는 CPU도 거의 안 든다. 렌더링은 메뉴에 처음 들어갈 때 한 번만 하고 그 결과(버퍼)를
 // 재사용한다.
+//
+// 다만 **곡 전체를 다 구운 뒤에 재생을 시작하면 소리가 늦게 난다**(사용자 지적 — "곡이
+// 왜이렇게 늦게 나와. 3초뒤에 나와야지"). 2번 곡은 120초짜리라 굽는 데 몇 초가 걸린다.
+// 그래서 **두 단계로 굽는다**:
+//
+//   1. 앞부분(HEAD_SECONDS초)만 먼저 굽는다 — 렌더링 비용은 길이에 비례하므로 전체의
+//      1/7~1/8이고, 0.5초 안쪽에 끝난다. 이걸 바로 틀어서 소리를 먼저 낸다.
+//   2. 그 소리가 나는 동안 뒤에서 곡 전체를 굽고, 다 구워지면 **앞부분이 끝나는 바로 그
+//      지점**에 전체 버퍼를 이어 붙인다(loop = true). 이음매는 start(when, offset)이
+//      샘플 단위로 정확해서 티가 나지 않는다.
+//
+// 앞부분만 굽는 방법이 중요하다 — 짧은 OfflineAudioContext에 곡 **전체**를 스케줄링하면
+// 컨텍스트 길이를 넘는 음들은 아예 처리되지 않고 잘린다. 즉 같은 compose()를 그대로 쓰고
+// 길이만 줄이면 "곡의 앞 N초"가 정확히 나온다 — 별도의 축약판을 따로 작곡할 필요가 없다.
 
 import { getSharedAudioContext } from "./audioContext.js";
 
@@ -484,21 +498,60 @@ function createEchoBus(ctx, g) {
   return delay;
 }
 
-// 곡 전체를 오프라인으로 한 번 렌더링해 재사용 가능한 AudioBuffer로 만든다 — 페이지 세션당
-// 한 번만 계산하고(Promise를 캐시), 이후 메뉴에 들어올 때마다 같은 버퍼로 새 소스 노드만 만든다.
+// 곡을 오프라인으로 렌더링해 재사용 가능한 AudioBuffer로 만든다 — 페이지 세션당 한 번만
+// 계산하고(Promise를 캐시), 이후 메뉴에 들어올 때마다 같은 버퍼로 새 소스 노드만 만든다.
 // 곡마다 따로 캐시한다 — 관리자가 곡을 바꿔도 이미 구워 둔 쪽은 다시 렌더링하지 않는다.
+//
+// seconds를 주면 **그 길이만큼만** 굽는다(머리말 주석의 2단계 렌더링). compose()는 곡
+// 전체를 스케줄링하지만 컨텍스트 길이를 넘는 부분은 처리되지 않아, 결과는 곡의 앞부분과
+// 샘플 단위로 똑같다.
+function renderTrack(trackId, seconds) {
+  const track = trackById(trackId);
+  const g = gridFor(track);
+  const total = g.cycle * track.cycles;
+  const length = Math.ceil(RENDER_SAMPLE_RATE * Math.min(seconds ?? total, total));
+  const offline = new OfflineAudioContext(2, length, RENDER_SAMPLE_RATE);
+  track.compose(offline, g);
+  return offline.startRendering();
+}
+
+// 먼저 구워 바로 트는 앞부분의 목표 길이. 짧을수록 소리가 빨리 나지만, 전체가 구워지기를
+// 기다리는 시간도 그만큼 짧아진다. 120초짜리 곡을 굽는 데 몇 초면 되므로 16초면 양쪽이
+// 모두 넉넉하다 — 16초를 굽는 건 전체의 1/8 비용이라 0.5초 안쪽에 끝난다.
+const HEAD_TARGET_SECONDS = 16;
+// 이음매에서 앞부분과 전체 버퍼를 겹쳐 넘기는 시간. 두 렌더링은 내용이 같아서(드럼의
+// 잡음만 난수라 다르다) 선형 교차페이드면 음량이 그대로 유지되고 딸깍거림도 안 생긴다.
+const HANDOFF_FADE = 0.04;
+
+function totalSecondsFor(trackId) {
+  const track = trackById(trackId);
+  const g = gridFor(track);
+  return g.cycle * track.cycles;
+}
+
+// 앞부분 길이를 **마디에 맞춰** 끊는다. 앞부분은 loop = true로 트기 때문에(아래
+// startMenuMusic) 전체가 늦게 구워지면 앞부분이 한 번 더 돌 수 있는데, 마디 중간에서
+// 끊기면 그 지점에서 박자가 어긋나 티가 난다. 마디에 맞추면 박은 계속 맞는다.
+function headSecondsFor(trackId) {
+  const track = trackById(trackId);
+  const g = gridFor(track);
+  const bars = Math.max(1, Math.round(HEAD_TARGET_SECONDS / g.bar));
+  return Math.min(totalSecondsFor(trackId), bars * g.bar);
+}
+
 const bufferPromises = new Map();
+const headPromises = new Map();
 
 function getMenuThemeBuffer(trackId) {
-  if (!bufferPromises.has(trackId)) {
-    const track = trackById(trackId);
-    const g = gridFor(track);
-    const total = g.cycle * track.cycles;
-    const offline = new OfflineAudioContext(2, Math.ceil(RENDER_SAMPLE_RATE * total), RENDER_SAMPLE_RATE);
-    track.compose(offline, g);
-    bufferPromises.set(trackId, offline.startRendering());
-  }
+  if (!bufferPromises.has(trackId)) bufferPromises.set(trackId, renderTrack(trackId, null));
   return bufferPromises.get(trackId);
+}
+
+function getMenuHeadBuffer(trackId) {
+  // 앞부분이 곡 전체만큼 긴(= 아주 짧은) 곡이면 나눌 이유가 없다 — 전체를 그대로 쓴다.
+  if (headSecondsFor(trackId) >= totalSecondsFor(trackId)) return getMenuThemeBuffer(trackId);
+  if (!headPromises.has(trackId)) headPromises.set(trackId, renderTrack(trackId, headSecondsFor(trackId)));
+  return headPromises.get(trackId);
 }
 
 // 지금 틀 곡 — 서버가 관리자 설정을 알려주면 main.js가 이걸 바꾼다(기본값은 1번 곡).
@@ -524,9 +577,14 @@ export function getMenuTrack() {
   return currentTrack;
 }
 
-let sourceNode = null;
-let musicGain = null;
+let sourceNode = null;   // 곡 전체(루프) 소스 — 이음매 뒤부터 이게 소리를 낸다
+let headNode = null;     // 먼저 구운 앞부분 소스 — 이음매까지만 소리를 낸다
+let headGain = null;
+let musicGain = null;    // 둘이 함께 지나는 음량 노드 — 페이드인/아웃은 여기서만 한다
 let starting = false;
+// 재생 세대 — 끄고 바로 다시 켜면 앞부분은 새로 트는데 전체 렌더링을 기다리던 예전 호출이
+// 뒤늦게 깨어난다. 그게 새 재생에 엉뚱한 시작 시각으로 끼어들지 않도록 번호로 걸러낸다.
+let playGeneration = 0;
 // "지금 메뉴에 있어서 소리가 나야 하나" — sourceNode(실제로 소리가 나고 있나)와 다르다.
 // 곡을 구워 두는 동안에는 소리가 나야 하는데도 sourceNode가 없다(위 setMenuTrack 주석).
 let wantPlaying = false;
@@ -538,7 +596,7 @@ export async function startMenuMusic() {
   const ctx = getSharedAudioContext();
   if (!ctx) return;
   wantPlaying = true; // 소리가 나야 하는 구간에 들어왔다 — 실제 재생은 아래에서
-  if (sourceNode || starting) return;
+  if (sourceNode || headNode || starting) return;
   starting = true;
   try {
     await ctx.resume();
@@ -550,18 +608,37 @@ export async function startMenuMusic() {
     // 상한에 걸려 빠져나가도 마지막 setMenuTrack이 다시 부른다.
     for (let attempt = 0; attempt < 5; attempt++) {
       const wanted = currentTrack;
-      const buffer = await getMenuThemeBuffer(wanted);
+      // 전체(getMenuThemeBuffer)가 아니라 **앞부분**만 기다린다 — 여기서 전체를 기다리면
+      // 소리가 몇 초 늦게 난다(사용자 지적). 전체는 아래 handOffToFullTrack이 맡는다.
+      const head = await getMenuHeadBuffer(wanted);
       if (!wantPlaying) return; // 그 사이 메뉴를 떠났다
       if (wanted !== currentTrack) continue; // 곡이 바뀌었다 — 새 곡으로 다시
-      if (sourceNode) return; // 기다리는 사이 다른 호출이 이미 틀었다
-      sourceNode = ctx.createBufferSource();
-      sourceNode.buffer = buffer;
-      sourceNode.loop = true;
+      if (sourceNode || headNode) return; // 기다리는 사이 다른 호출이 이미 틀었다
+      const generation = ++playGeneration;
       musicGain = ctx.createGain();
       musicGain.gain.setValueAtTime(0, ctx.currentTime);
       musicGain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
-      sourceNode.connect(musicGain).connect(ctx.destination);
-      sourceNode.start();
+      musicGain.connect(ctx.destination);
+      headGain = ctx.createGain();
+      headGain.connect(musicGain);
+      const node = ctx.createBufferSource();
+      node.buffer = head;
+      // 앞부분도 반복으로 틀어 둔다. 전체를 굽는 데 앞부분보다 오래 걸리는 느린 기기에서도
+      // 소리가 끊기지 않고, 앞부분이 한 번 더 돌고 있는 중에 이어 붙여도 **그 버퍼가 곡의
+      // 앞부분 그 자체**라 전체 버퍼의 같은 위치로 샘플 단위로 정확히 이어진다.
+      node.loop = true;
+      node.connect(headGain);
+      const startedAt = ctx.currentTime + 0.02;
+      node.start(startedAt);
+      const headLength = head.duration;
+      if (headLength >= totalSecondsFor(wanted) - 0.001) {
+        sourceNode = node; // 앞부분이 곧 곡 전체인 짧은 곡 — 이어 붙일 것이 없다
+        return;
+      }
+      headNode = node;
+      // 일부러 await하지 않는다 — 전체가 구워지기를 기다리지 않고 바로 돌려줘야
+      // ui.js의 음악 버튼 표시(🔊)도 소리와 같은 때에 바뀐다.
+      handOffToFullTrack(ctx, wanted, startedAt, headLength, generation);
       return;
     }
   } finally {
@@ -569,29 +646,75 @@ export async function startMenuMusic() {
   }
 }
 
+// 앞부분이 흐르는 동안 곡 전체를 구워, 앞부분이 끝나는 지점에 이어 붙인다.
+//
+// when을 앞부분의 끝(에서 교차페이드만큼 앞)으로 잡고, offset을 "그때 앞부분이 들려주고
+// 있는 위치"로 주면 곡은 끊긴 적 없는 것처럼 그 자리에서 이어진다. 전체를 굽는 데 앞부분
+// 길이보다 오래 걸렸다면 when이 이미 지난 시각이 되어 "지금부터" 이어 붙이는데, 그때도
+// 앞부분이 반복으로 계속 돌고 있으므로(startMenuMusic) 소리는 끊기지 않았고 offset을
+// 앞부분 길이로 나눈 나머지로 잡으면 역시 정확히 그 위치에서 이어진다.
+async function handOffToFullTrack(ctx, trackId, headStartedAt, headLength, generation) {
+  let full;
+  try {
+    full = await getMenuThemeBuffer(trackId);
+  } catch {
+    return; // 전체 렌더링이 실패하면 앞부분만 흐르고 끝난다 — 음악 버튼으로 다시 켤 수 있다
+  }
+  if (generation !== playGeneration || !wantPlaying || !headNode || sourceNode) return;
+  if (trackId !== currentTrack) return; // 그 사이 관리자가 곡을 바꿨다 — setMenuTrack이 다시 튼다
+  const when = Math.max(headStartedAt + headLength - HANDOFF_FADE, ctx.currentTime + 0.05);
+  const offset = (when - headStartedAt) % headLength; // 그 순간 앞부분이 들려주고 있는 위치
+  sourceNode = ctx.createBufferSource();
+  sourceNode.buffer = full;
+  sourceNode.loop = true;
+  const fullGain = ctx.createGain();
+  fullGain.gain.value = 0;
+  fullGain.gain.setValueAtTime(0, when);
+  fullGain.gain.linearRampToValueAtTime(1, when + HANDOFF_FADE);
+  sourceNode.connect(fullGain).connect(musicGain);
+  sourceNode.start(when, offset);
+  headGain.gain.setValueAtTime(1, when);
+  headGain.gain.linearRampToValueAtTime(0, when + HANDOFF_FADE);
+  const node = headNode;
+  headNode = null;
+  headGain = null;
+  const msUntilDone = Math.max(0, (when + HANDOFF_FADE - ctx.currentTime) * 1000) + 100;
+  setTimeout(() => {
+    try { node.stop(); } catch { /* 이미 끝났으면 무시 */ }
+  }, msUntilDone);
+}
+
 // 메뉴를 벗어날 때(src/ui.js의 hideMenu) 또는 음악 버튼으로 끌 때 부른다. 뚝 끊기지 않게
 // 살짝 페이드아웃한 뒤 소스를 멈춘다.
 export function stopMenuMusic() {
   wantPlaying = false;
-  if (!sourceNode) return;
+  playGeneration++; // 전체 렌더링을 기다리던 호출이 뒤늦게 깨어나 끼어들지 않게
+  if (!sourceNode && !headNode) return;
   const ctx = getSharedAudioContext();
-  const node = sourceNode;
+  // 앞부분이 흐르는 동안 끄면 둘 다 소리를 내고 있을 수 있어 함께 멈춘다.
+  const nodes = [sourceNode, headNode].filter(Boolean);
   const gain = musicGain;
   sourceNode = null;
+  headNode = null;
+  headGain = null;
   musicGain = null;
+  const stopAll = () => {
+    for (const node of nodes) {
+      try { node.stop(); } catch { /* 이미 멈췄으면 무시 */ }
+    }
+  };
   if (ctx && gain) {
     gain.gain.cancelScheduledValues(ctx.currentTime);
     gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
-    setTimeout(() => {
-      try { node.stop(); } catch { /* 이미 멈췄으면 무시 */ }
-    }, 450);
+    setTimeout(stopAll, 450);
   } else {
-    try { node.stop(); } catch { /* 이미 멈췄으면 무시 */ }
+    stopAll();
   }
 }
 
-// 지금 재생 중인지 — 음악 버튼의 🔊/🔇 표시에 쓴다.
+// 지금 재생 중인지 — 음악 버튼의 🔊/🔇 표시에 쓴다. 앞부분만 흐르는 동안(전체를 아직
+// 굽고 있는 16초)도 소리가 나고 있으므로 재생 중이다.
 export function isMenuMusicPlaying() {
-  return sourceNode !== null;
+  return sourceNode !== null || headNode !== null;
 }

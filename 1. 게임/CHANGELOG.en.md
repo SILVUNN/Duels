@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.94.1] — 2026-10-13
+
+### Fixed
+
+- **Menu music started late** (user report — "why does the song come out so late, it should come
+  out after 3 seconds"). Playback waited for the whole track (120s for the second one) to be
+  rendered first, leaving the menu silent for those seconds.
+  - Now only a **bar-aligned head of the track is rendered first** (9 bars / 16.4s for track 1,
+    6 bars / 15s for track 2). Render cost scales with length, so that's an eighth of the work,
+    and the music starts the moment it's done.
+  - While it plays, the full track renders in the background and is spliced in **exactly where
+    the head ends** — `start(when, offset)` is sample-accurate, so the seam is inaudible.
+  - The head is also played on loop, so even on a slow machine where the full render outlasts it
+    the music never goes silent; the splice then picks up wherever the looping head is.
+  - The music button (🔊/🔇) now flips at the same moment the sound starts, instead of looking
+    muted until the full render finished.
+
 ## [0.94.0] — 2026-10-13
 
 ### Changed
