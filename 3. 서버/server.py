@@ -45,6 +45,7 @@ RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
 PAUSE_STATE_PATH = SCRIPT_DIR / "pause_state.json"
 SEASON_STATE_PATH = SCRIPT_DIR / "season_state.json"
 TIME_TRAVEL_STATE_PATH = SCRIPT_DIR / "time_travel_state.json"
+MENU_MUSIC_STATE_PATH = SCRIPT_DIR / "menu_music_state.json"
 # 관리자 페이지(/admin) 정적 파일 — STATIC_ROOT(1. 게임/) 밖에 둬서 "새 버전 지연 적용"
 # (serve_holdback_file_if_needed)의 영향을 받지 않고 항상 최신 파일을 그대로 서빙한다.
 ADMIN_ROOT = SCRIPT_DIR / "admin"
@@ -225,6 +226,32 @@ def read_time_travel_commit():
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return None
     return state.get("commit") if isinstance(state, dict) else None
+
+
+# ── 메뉴 배경음악 선택 (사용자 요청) ───────────────────────────────────
+# "그 노래를 선택할수 있는 걸 관리자 페이지에 만들고" — 관리자가 고른 곡 id를
+# MENU_MUSIC_STATE_PATH에 남기고, /api/server-status 응답에 실어 모든 클라이언트에 알린다.
+# 그 응답은 클라이언트가 이미 30초마다 폴링하고 있어(src/main.js의 pollServerStatus) 요청이
+# 하나도 늘지 않는다 — 곡 선택만을 위한 별도 폴링을 만들지 않은 이유다.
+#
+# 곡 목록의 원본은 `1. 게임/src/menuSound.js`의 MENU_TRACKS다. 서버는 "아무 문자열이나
+# 저장되지 않게" 막는 검증용으로만 id를 들고 있다 — 곡을 추가하면 두 곳을 함께 고친다
+# (weapon_prices.py가 무기 가격표를 들고 있는 것과 같은 방식).
+MENU_TRACK_IDS = ("doom", "standing")
+DEFAULT_MENU_TRACK = "doom"
+
+
+def read_menu_track():
+    try:
+        state = json.loads(MENU_MUSIC_STATE_PATH.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return DEFAULT_MENU_TRACK
+    track = state.get("track") if isinstance(state, dict) else None
+    return track if track in MENU_TRACK_IDS else DEFAULT_MENU_TRACK
+
+
+def set_menu_track(track):
+    MENU_MUSIC_STATE_PATH.write_text(json.dumps({"track": track}, ensure_ascii=False), encoding="utf-8")
 
 
 def set_time_travel_commit(commit):
@@ -898,6 +925,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_create_bots()
         elif self.path == "/api/admin/bots/delete-all":
             self.handle_admin_delete_bots()
+        elif self.path == "/api/admin/menu-track":
+            self.handle_admin_set_menu_track()
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -966,6 +995,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "paused": state["paused"],
                 "message": state.get("message", ""),
                 "exempt": self._is_admin_session(),
+                # 관리자가 고른 메뉴 배경음악 — 이 응답을 이미 30초마다 폴링하므로
+                # 여기 실어 보내면 곡 선택을 위한 요청이 따로 들지 않는다.
+                "menuTrack": read_menu_track(),
             })
             return
         if self.path == "/api/announcement":
@@ -1080,6 +1112,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"count": bots.count()})
+            return
+        if self.path == "/api/admin/menu-track":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"track": read_menu_track()})
             return
         if self.path == "/api/polls":
             username = self.require_auth()
@@ -1771,6 +1809,20 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     # 시험용 봇 계정 일괄 생성 (사용자 요청) — 리더보드·랭크 경계처럼 사람이 많아야
     # 확인되는 것을 시험하는 데 쓴다. 자세한 설계는 3. 서버/bots.py 참고.
+    def handle_admin_set_menu_track(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        track = data.get("track") if isinstance(data, dict) else None
+        if track not in MENU_TRACK_IDS:
+            self.send_json(400, {"error": "그런 곡이 없습니다."})
+            return
+        set_menu_track(track)
+        self.send_json(200, {"track": track})
+
     def handle_admin_create_bots(self):
         username = self.require_admin()
         if username is None:

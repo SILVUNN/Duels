@@ -10,6 +10,40 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.93.0] — 2026-10-13
+
+### Added
+
+- **Two menu themes, selectable from the admin page** (user request — "make something in the
+  admin page to choose the song ... and compose one more high-quality song").
+  - The existing theme is now named **DUELS (THE POWER OF DOOM)** (user decision).
+  - **DUELS (LAST ONE STANDING)** is a new composition, written **deliberately as the
+    opposite** of the first — changing only the melody within the same genre would just sound
+    like another take on the same song.
+
+    | | THE POWER OF DOOM | LAST ONE STANDING |
+    |---|---|---|
+    | Tempo | 132 BPM, four-on-the-floor | **84 BPM, half-time and epic** |
+    | Key | E minor i-VI-III-VII | **A minor i-VI-iv-V** |
+    | Harmony | natural minor only | **harmonic-minor V (E major, G#)** |
+    | Rhythm | kick on every beat, offbeat hats | **big hits on 1 and 3, 16th-note arpeggio** |
+    | Timbre | detuned saw lead, square bass | **choir pad, brass stabs, plucked arpeggio** |
+    | Melody | eighth-note zigzag riff | **a hymn of long notes crossing the bar** |
+
+    - Ending each cycle on the **harmonic-minor V (E major)** rather than the natural-minor v
+      (Em) is the heart of this one — it pulls hard toward the tonic, so every four bars gets a
+      sense of starting over with force.
+    - At the slower tempo the space is filled by the **16th-note arpeggio** while the weight
+      comes from **taiko hits on 1 and 3**. The brass uses a **filter envelope** on a sawtooth
+      for a blown attack, and the choir pad stacks three sine voices per note (±8 cents) so they
+      blend like a group of singers.
+  - **A "menu music" card in the admin page** shows each track's tempo and length and which one
+    is playing. Picking one switches **every player within 30 seconds** — even someone sitting
+    in the menu hears it change on the spot.
+  - The track list lives in `src/menuSound.js` alone and the admin page reads it from there —
+    naming the songs in two places would let them drift. The selection rides along on the
+    **already-polled `/api/server-status`** response, so it adds no extra requests.
+
 ## [0.92.1] — 2026-10-13
 
 ### Changed

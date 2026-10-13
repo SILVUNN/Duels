@@ -51,6 +51,7 @@ import {
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
 import { playAssaultRifleShot, playBurstRifleShot } from "./weaponSound.js";
+import { setMenuTrack } from "./menuSound.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
@@ -277,7 +278,11 @@ setInterval(pollOnlineCount, 5000);
 let wasServerPaused = false;
 async function pollServerStatus() {
   try {
-    const { paused, message, exempt } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack } = await fetchServerStatus(sessionToken);
+    // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려
+    // 오므로 요청이 따로 들지 않는다. 메뉴에 머문 채 바뀌면 그 자리에서 곡이 교체된다
+    // (src/menuSound.js의 setMenuTrack).
+    if (menuTrack) setMenuTrack(menuTrack);
     if (paused && !exempt) {
       wasServerPaused = true;
       showPauseOverlay(message);

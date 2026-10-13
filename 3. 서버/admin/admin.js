@@ -14,6 +14,9 @@ import { RANK_TIERS, RANK_COLORS, getRankInfo } from "/src/ranks.js";
 // 무기 이름도 게임 쪽 정의를 그대로 가져다 쓴다 — 여기 또 적어 두면 무기가 늘거나
 // 이름이 바뀔 때 관리자 페이지만 옛 이름으로 남는다.
 import { WEAPONS } from "/src/config.js";
+// 메뉴 배경음악 목록도 게임 쪽 정의를 그대로 가져다 쓴다 — 곡 이름을 여기 또 적어
+// 두면 곡을 바꿀 때 관리자 페이지만 옛 이름으로 남는다.
+import { MENU_TRACKS } from "/src/menuSound.js";
 
 const TOKEN_KEY = "duels.admin.token";
 const REFRESH_MS = 3000;
@@ -1341,6 +1344,52 @@ async function refreshBots() {
   }
 }
 
+// ── 메뉴 배경음악 선택 (사용자 요청) ──────────────────────────────────
+// 고른 곡은 /api/server-status 응답에 실려 모든 접속자에게 30초 안에 퍼진다.
+
+let currentMenuTrack = null;
+
+function renderMenuTracks() {
+  el("menuTrackList").innerHTML = MENU_TRACKS.map((track) => `
+    <button type="button" class="menuTrackBtn${track.id === currentMenuTrack ? " on" : ""}"
+            data-track="${escapeHtml(track.id)}">
+      <span class="menuTrackName">${escapeHtml(track.name)}</span>
+      <span class="menuTrackMeta">${track.bpm} BPM · 약 ${Math.round(track.bars * track.cycles * 4 * 60 / track.bpm)}초</span>
+      <span class="menuTrackState">${track.id === currentMenuTrack ? "재생 중" : "고르기"}</span>
+    </button>`).join("");
+}
+
+el("menuTrackList").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".menuTrackBtn");
+  if (!btn || btn.dataset.track === currentMenuTrack) return;
+  const p = el("menuMusicStatus");
+  p.className = "status";
+  p.textContent = "바꾸는 중…";
+  try {
+    const res = await request("/api/admin/menu-track", { method: "POST", body: { track: btn.dataset.track } });
+    currentMenuTrack = res.track;
+    renderMenuTracks();
+    const name = MENU_TRACKS.find((x) => x.id === res.track)?.name ?? res.track;
+    p.className = "status ok";
+    p.textContent = `"${name}"으로 바꿨습니다 — 접속자들은 30초 안에 적용됩니다.`;
+  } catch (err) {
+    p.className = "status error";
+    p.textContent = err.message;
+  }
+});
+
+async function refreshMenuTrack() {
+  try {
+    const res = await request("/api/admin/menu-track");
+    if (res.track !== currentMenuTrack) {
+      currentMenuTrack = res.track;
+      renderMenuTracks();
+    }
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다 — 다른 카드와 같다.
+  }
+}
+
 function refreshAll() {
   // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
   // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
@@ -1354,6 +1403,7 @@ function refreshAll() {
   refreshWeaponStats();
   refreshBundles();
   refreshBots();
+  refreshMenuTrack();
 }
 
 function startPolling() {
@@ -1373,5 +1423,6 @@ function escapeHtml(s) {
 // 무기 칩 목록은 한 번만 그린다 — WEAPONS는 고정이라 폴링으로 다시 그릴 이유가 없고,
 // 다시 그리면 관리자가 골라 둔 체크가 풀린다.
 renderBundleWeaponPicker();
+renderMenuTracks(); // 곡 목록은 고정이라 한 번만 그린다(선택 표시는 refreshMenuTrack이 갱신)
 
 tryResumeSession();
