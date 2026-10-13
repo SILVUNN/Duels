@@ -72,6 +72,28 @@ function tone(ctx, when, { type = "sine", from, to = from, duration, peak }) {
   osc.stop(when + duration + 0.01);
 }
 
+// 구슬이 프렛(또는 포켓)에 부딪히는 "탁" 한 번 — **순간 타격 + 짧게 울리는 음** 두 겹이다.
+//
+// 예전에는 Q를 7까지 올린 밴드패스 잡음 **한 겹**뿐이었다. 좁은 밴드패스로 걸러낸 잡음은
+// 음정 없이 쉭쉭대는 "쓱"에 가까워서, 딱딱한 타격으로 들리지 않았다(사용자 지적 — "룰렛
+// 돌아가고 끝나는 소리 좀 바꾸줘"). 실제 타격음은 아주 짧은 광대역 어택 뒤에 재질의
+// 고유음이 짧게 울리는 구조라, 그 둘을 나눠 쌓는다.
+//
+//   어택 — 4ms 하이패스 잡음. "부딪혔다"는 순간을 만든다.
+//   몸통 — 삼각파를 28ms 안에 감쇠시킨다. 나무·플라스틱처럼 단단한 질감을 준다.
+//
+// freq를 낮추면 더 둔탁해진다(구슬이 힘을 잃을수록 낮춘다). 매번 음을 ±7% 흔들어 같은
+// 소리가 기계적으로 반복되지 않게 한다.
+function fretTick(ctx, when, freq, peak) {
+  const jitter = 1 + (Math.random() - 0.5) * 0.14;
+  noiseClick(ctx, when, {
+    duration: 0.004, filterType: "highpass", freq: 4200, q: 0.8, peak: peak * 0.8,
+  });
+  tone(ctx, when, {
+    type: "triangle", from: freq * jitter, to: freq * jitter * 0.86, duration: 0.028, peak,
+  });
+}
+
 // ── CSS cubic-bezier를 그대로 푼다 ───────────────────────────────────────
 // CSS의 cubic-bezier(x1,y1,x2,y2)는 (0,0)·(x1,y1)·(x2,y2)·(1,1) 베지어 곡선이고, 시간
 // 비율 x를 넣으면 진행 비율 y가 나온다. x→t는 닫힌 식이 없어 이분법으로 찾는다(틱
@@ -142,22 +164,29 @@ export function playRouletteSpin({ durationMs, totalDegrees }) {
   }
 
   for (let i = 0; i < times.length; i++) {
-    // 뒤로 갈수록(느려질수록) 조금 더 크고 낮게 — 구슬이 힘을 잃고 프렛에 "턱" 걸리는 느낌.
+    // 뒤로 갈수록(느려질수록) 음이 낮아진다 — 구슬이 힘을 잃는 느낌.
     const late = times.length > 1 ? i / (times.length - 1) : 1;
-    noiseClick(ctx, start + times[i], {
-      duration: 0.012 + late * 0.01,
-      filterType: "bandpass",
-      freq: (2400 - late * 900) * (1 + (Math.random() - 0.5) * 0.12),
-      q: 7,
-      peak: 0.09 + late * 0.07,
-    });
+    fretTick(ctx, start + times[i], 1250 - late * 630, 0.055 + late * 0.03);
   }
 
-  // 멈추는 순간 — 구슬이 포켓으로 떨어지는 "톡" + 아래로 훑는 짧은 저역. 회전음이 그냥
-  // 끊기면 "멈췄다"는 느낌이 안 난다.
+  // 멈추는 순간 — 구슬이 포켓에 떨어져 두세 번 튕기고(간격이 벌어진다) 가라앉는다.
+  // 예전엔 420→150Hz로 **아래로 훑는 스윕** 한 줄이었는데, 그 하강 스윕이 만화에서 뭔가
+  // 떨어질 때 쓰는 "뽀잉"처럼 들려 싸구려였다(사용자 지적 — "끝나는 소리 좀 바꾸줘").
+  // 스윕을 걷어내고, 실제 룰렛처럼 **튕김 몇 번 + 낮게 내려앉는 소리**로 바꿨다.
   const end = start + duration;
-  noiseClick(ctx, end, { duration: 0.05, filterType: "lowpass", freq: 900, q: 0.8, peak: 0.22 });
-  tone(ctx, end, { type: "triangle", from: 420, to: 150, duration: 0.14, peak: 0.16 });
+  const bounces = [
+    [0.0, 620, 0.1],
+    [0.045, 470, 0.075],
+    [0.105, 360, 0.05],
+  ];
+  for (const [delay, freq, peak] of bounces) fretTick(ctx, end + delay, freq, peak);
+
+  // 가라앉는 소리 — 음을 훑지 않고 짧게 내려앉기만 한다. 낮은 잡음 한 겹으로 "쿵"의
+  // 몸통을 주고, 사인파 한 줄로 바닥에 닿은 질감을 더한다.
+  // 마지막 튕김(105ms)과 겹치지 않게 조금 띄운다 — 5ms 차이면 두 소리가 한 덩어리로
+  // 뭉쳐서 "튕기다 가라앉았다"로 안 들린다.
+  noiseClick(ctx, end + 0.155, { duration: 0.09, filterType: "lowpass", freq: 320, q: 0.7, peak: 0.2 });
+  tone(ctx, end + 0.155, { type: "sine", from: 132, duration: 0.17, peak: 0.13 });
 }
 
 // 버튼을 누를 때. 짧은 고역 클릭 + 아주 작은 음정 하나로 "딸깍"을 만든다. 메뉴를 빠르게

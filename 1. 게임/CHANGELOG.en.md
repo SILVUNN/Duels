@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.92.1] — 2026-10-13
+
+### Changed
+
+- **The roulette spin and stop sounds were replaced** (user request — "change the roulette
+  spinning and ending sounds").
+  - **Ticks went from a hiss to a clack.** They used to be a **single** layer of noise through a
+    narrow bandpass (Q of 7) — noise filtered that tightly hisses without pitch and never reads
+    as a hard strike. They are now two layers, like a real impact: a **4 ms high-passed noise
+    transient** plus a **28 ms triangle-wave body**. The pitch falls from 1250 Hz to 620 Hz as
+    the ball loses energy, varying ±7% per tick so it never repeats mechanically.
+  - **The cartoon "boing" is gone from the stop.** The old ending swept **downward from 420 Hz to
+    150 Hz**, which sounded like something falling in a cartoon. The sweep is gone, replaced with
+    what a real roulette does: the ball **bounces three times in the pocket** (at 0, 45 and
+    105 ms, with widening gaps) and then **settles low** (155 ms, 132 Hz), with the pitch falling
+    580 → 491 → 378 → 132 Hz.
+
 ## [0.92.0] — 2026-10-12
 
 ### Changed
