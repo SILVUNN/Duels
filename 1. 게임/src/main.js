@@ -25,6 +25,7 @@ import {
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
   syncMatchmakingAdmin, onBotRankedClick, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
+  startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
@@ -1455,6 +1456,7 @@ function enterPvpWaitingRoom() {
   pvpMode = true;
   rebuildMap("basic"); // 모든 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
   setHudMode("pvpWaiting");
+  startMatchWaitTimer(); // 얼마나 기다렸는지 HUD 맨 위에 보여준다(사용자 요청)
   requestFullscreenIfPossible();
   player.controls.lock(); // 이 클릭(사용자 제스처) 안에서 걸어야 브라우저가 허용한다
 }
@@ -1465,6 +1467,7 @@ function leavePvpWaitingRoom() {
   pvpMode = false;
   rebuildMap("lobby");
   setHudMode("lobby");
+  stopMatchWaitTimer();
 }
 
 // 실제로 라운드를 시작한다 — 포인터가 이미 잠긴 상태여야 한다(잠금 자체는 호출부에서
@@ -1489,6 +1492,7 @@ function beginPvpRound(msg) {
   roundManager.setOpponent(opponents);
   roundManager.setMyTeam([player, ...teammates]);
   setHudMode("match");
+  stopMatchWaitTimer(); // 상대를 찾았다 — 대기 시간 표시를 걷는다
   roundManager.resetMatch();
   // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
   // 전원의 이름을 쉼표로 이어 보여준다.
@@ -1542,6 +1546,7 @@ function showAfterRankMotion(rankResult, show) {
 function startBotRankedMatch() {
   if (!profile?.isAdmin) return; // 버튼 자체가 관리자에게만 보이지만 한 번 더 막는다
   hideMatchmaking();
+  stopMatchWaitTimer(); // 기다리기를 그만두고 봇과 시작한다
   if (pvpMode) endPvpMatch();
   botRankedMatch = true;
   // 고른 봇 랭크를 지금 고정한다 — 매치가 끝날 때 다시 물으면 그 사이 바뀐 내 점수를
@@ -2065,6 +2070,10 @@ let fpsElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
+
+  // 랭크전 대기 시간 표시(사용자 요청) — 대기 중이 아니면 이 함수가 그 자리에서 돌아간다.
+  // 포인터가 잠겼든 풀렸든 흘러야 하므로 아래 isLocked 분기 밖에 둔다.
+  updateMatchWaitTimer();
 
   fpsFrameCount++;
   fpsElapsed += dt;

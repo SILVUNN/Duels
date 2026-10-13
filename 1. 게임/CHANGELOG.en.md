@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.94.0] — 2026-10-13
+
+### Changed
+
+- **The "Find Match" button is now "Ranked Match"** (user decision, in all five languages).
+
+### Added
+
+- **While queuing for a ranked match, the time waited is shown at the top of the screen** (user
+  request — "when you go in, show how long you've waited at the top; big text, dress it up (a
+  lot)").
+  - It lives **at the top of the HUD** — while queuing you walk the map with the pointer locked,
+    so anything on the Esc overlay would be invisible. The number is **46px**, with fixed-width
+    digits so it doesn't shift as the seconds tick.
+  - Four layers of decoration: a **breathing glow** behind it, a **corner-bracket** frame, a
+    **sheen** sweeping across, and **three dots** lighting in sequence. Without the dots and
+    sheen a lone number makes the screen look frozen.
+  - **Past one minute it turns from cyan to gold**, the number pulses, and the label changes from
+    "Searching" to "Still searching".
+  - The Esc overlay carries the same time ("waited 0:42 · click to keep waiting"), since that
+    overlay covers the HUD readout.
+  - The readout is cleared when an opponent is found, when the queue is left, and when an admin
+    starts a ranked match against a bot.
+  - Users who prefer reduced motion get no pulse, sheen or dot animation (the number stays).
+
 ## [0.93.2] — 2026-10-13
 
 ### Fixed

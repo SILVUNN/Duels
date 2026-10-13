@@ -228,7 +228,7 @@
         <!-- 행은 src/ui.js의 renderWeaponQuests()가 주기마다 뽑힌 무기에 맞춰 매번 다시 그린다 -->
       </div>
 
-      <button type="button" id="pvpFindButton" class="menuAction" data-i18n="pvpFindButton">대전 찾기</button>
+      <button type="button" id="pvpFindButton" class="menuAction" data-i18n="pvpFindButton">랭크전 매치</button>
       <p id="pvpPenaltyText" class="pvpPenaltyText" hidden></p>
       <p class="cta" data-i18n="lobbyCta">또는 클릭해서 로비 입장</p>
 
@@ -257,6 +257,25 @@
     <div id="topbar">
       <div id="timer">1:00</div>
       <div id="score"><span id="scorePlayer">0</span> : <span id="scoreBot">0</span></div>
+    </div>
+
+    <!-- 랭크전 대기 시간(사용자 요청 — "들어가면 위에 얼마나 기다렸는지 나오게 (글씨는
+         크게, 좀 꾸며주고)"). 대기 중에는 포인터가 잠긴 채 맵을 돌아다니므로
+         (main.js의 enterPvpWaitingRoom) Esc 오버레이가 아니라 HUD 맨 위에 둬야 계속
+         보인다. 실제 표시는 src/ui.js의 updateMatchWaitTimer가 맡는다. -->
+    <div id="waitTimer" hidden>
+      <div class="waitTimerGlow" aria-hidden="true"></div>
+      <div class="waitTimerFrame">
+        <span class="waitTimerCorner tl" aria-hidden="true"></span>
+        <span class="waitTimerCorner tr" aria-hidden="true"></span>
+        <span class="waitTimerCorner bl" aria-hidden="true"></span>
+        <span class="waitTimerCorner br" aria-hidden="true"></span>
+        <p id="waitTimerLabel" class="waitTimerLabel" data-i18n="waitTimerLabel">상대를 찾는 중</p>
+        <p id="waitTimerValue" class="waitTimerValue">0:00</p>
+        <!-- 점 세 개가 차례로 밝아져 "살아 있다"는 느낌을 준다(멈춘 화면처럼 보이지 않게). -->
+        <div class="waitTimerDots" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+      <div class="waitTimerSweep" aria-hidden="true"></div>
     </div>
 
     <!-- 우측 상단 FPS·핑(사용자 요청). 로비를 포함해 게임 화면이 떠 있는 동안 항상

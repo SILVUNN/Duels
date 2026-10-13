@@ -85,7 +85,10 @@ const T = {
     weaponQuestLabelDone: (weaponName) => `${weaponName} (완료)`,
     // "대전 찾기"(사용자 요청 — "2대2 및 3대3도 추가해줘"로 1v1 전용이 아니게 되면서
     // "1v1" 표기를 뺐다 — 실제 인원은 바로 위 "랭크전 인원:" 행(T키)이 알려준다.
-    pvpFindButton: "대전 찾기",
+    pvpFindButton: "랭크전 매치",
+    waitTimerLabel: "상대를 찾는 중",
+    waitTimerLabelLong: "계속 찾고 있습니다",
+    matchmakingWaited: (time) => `${time} 기다림`,
     lobbyCta: "또는 클릭해서 로비 입장",
     pvpPenaltyText: (countdown) => `이탈 페널티 — ${countdown} 후 다시 시도할 수 있습니다`,
 
@@ -459,7 +462,10 @@ const T = {
     weaponQuestRewardBanner: "Weapon quest reward claimed!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName} ${goal} kills`,
     weaponQuestLabelDone: (weaponName) => `${weaponName} (Done)`,
-    pvpFindButton: "Find Match",
+    pvpFindButton: "Ranked Match",
+    waitTimerLabel: "Searching",
+    waitTimerLabelLong: "Still searching",
+    matchmakingWaited: (time) => `waited ${time}`,
     lobbyCta: "Or click to enter the lobby",
     pvpPenaltyText: (countdown) => `Leave penalty — try again in ${countdown}`,
 
@@ -789,7 +795,10 @@ const T = {
     weaponQuestRewardBanner: "Награда за оружейное задание получена!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName}: ${goal} убийств`,
     weaponQuestLabelDone: (weaponName) => `${weaponName} (готово)`,
-    pvpFindButton: "Найти матч",
+    pvpFindButton: "Рейтинговый матч",
+    waitTimerLabel: "Поиск",
+    waitTimerLabelLong: "Поиск продолжается",
+    matchmakingWaited: (time) => `ожидание ${time}`,
     lobbyCta: "Или нажмите, чтобы зайти в лобби",
     pvpPenaltyText: (countdown) => `Штраф за выход — повторная попытка через ${countdown}`,
 
@@ -1119,7 +1128,10 @@ const T = {
     weaponQuestRewardBanner: "武器クエスト報酬を獲得!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName} ${goal}キル`,
     weaponQuestLabelDone: (weaponName) => `${weaponName}(完了)`,
-    pvpFindButton: "対戦相手を探す",
+    pvpFindButton: "ランクマッチ",
+    waitTimerLabel: "探索中",
+    waitTimerLabelLong: "まだ探しています",
+    matchmakingWaited: (time) => `${time} 待機`,
     lobbyCta: "またはクリックしてロビーに入る",
     pvpPenaltyText: (countdown) => `離脱ペナルティ — ${countdown}後に再試行できます`,
 
@@ -1450,7 +1462,10 @@ const T = {
     weaponQuestRewardBanner: "हथियार क्वेस्ट इनाम मिला!",
     weaponQuestLabel: (weaponName, goal) => `${weaponName} ${goal} किल`,
     weaponQuestLabelDone: (weaponName) => `${weaponName} (पूर्ण)`,
-    pvpFindButton: "मैच खोजें",
+    pvpFindButton: "रैंक मैच",
+    waitTimerLabel: "खोज रहे हैं",
+    waitTimerLabelLong: "अभी भी खोज रहे हैं",
+    matchmakingWaited: (time) => `${time} प्रतीक्षा`,
     lobbyCta: "या लॉबी में जाने के लिए क्लिक करें",
     pvpPenaltyText: (countdown) => `छोड़ने का दंड — ${countdown} बाद फिर कोशिश कर सकते हैं`,
 

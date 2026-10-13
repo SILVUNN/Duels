@@ -5888,3 +5888,161 @@ select:focus-visible {
 }
 
 [hidden] { display: none !important; }
+
+/* ── 랭크전 대기 시간 (사용자 요청) ─────────────────────────────────────────────
+   "들어가면 위에 얼마나 기다렸는지 나오게 (글씨는 크게, 좀 꾸며주고, (좀 많이))".
+
+   대기 중에는 포인터가 잠긴 채 맵을 돌아다니므로 HUD 맨 위에 둔다 — Esc 오버레이에 두면
+   돌아다니는 동안 안 보인다. HUD의 lobby-mode가 숨기는 목록(#topbar 등)에는 일부러 넣지
+   않았다. 장식은 네 겹이다: 뒤에서 번지는 빛무리 / 네 귀퉁이 꺾쇠가 달린 테두리 / 위를
+   훑고 지나가는 광택 / 차례로 밝아지는 점 세 개. */
+#waitTimer {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none; /* 조준·사격을 막지 않는다 */
+}
+
+/* 뒤에서 번지는 청록 빛무리 — 패널만 있으면 HUD 위에 떠 있는 느낌이 안 난다. */
+.waitTimerGlow {
+  position: absolute;
+  inset: -40px -70px;
+  background: radial-gradient(ellipse at center, rgba(126, 224, 255, 0.22), transparent 70%);
+  animation: waitGlowPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes waitGlowPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+.waitTimerFrame {
+  position: relative;
+  padding: 14px 52px 12px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(8, 14, 20, 0.88), rgba(8, 14, 20, 0.66));
+  border-top: 2px solid var(--cyan);
+  border-bottom: 2px solid rgba(126, 224, 255, 0.35);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55), 0 0 26px rgba(126, 224, 255, 0.16) inset;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  overflow: hidden;
+}
+
+/* 네 귀퉁이 꺾쇠 — 테두리를 다 두르는 대신 꺾쇠만 두면 HUD처럼 가벼워 보인다. */
+.waitTimerCorner {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--cyan);
+}
+
+.waitTimerCorner.tl { top: 4px; left: 4px; border-right: 0; border-bottom: 0; }
+.waitTimerCorner.tr { top: 4px; right: 4px; border-left: 0; border-bottom: 0; }
+.waitTimerCorner.bl { bottom: 4px; left: 4px; border-right: 0; border-top: 0; }
+.waitTimerCorner.br { bottom: 4px; right: 4px; border-left: 0; border-top: 0; }
+
+.waitTimerLabel {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(126, 224, 255, 0.85);
+  text-shadow: 0 0 10px rgba(126, 224, 255, 0.45);
+}
+
+/* 글씨를 크게 — 숫자가 이 표시의 주인공이다. 자리폭을 고정(tabular-nums)해 초가 바뀔 때
+   좌우로 흔들리지 않는다. */
+.waitTimerValue {
+  margin: 0;
+  font-family: var(--font-logo), var(--font);
+  font-size: 46px;
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #eaf8ff;
+  text-shadow: 0 0 18px rgba(126, 224, 255, 0.7), 0 0 44px rgba(126, 224, 255, 0.3);
+}
+
+/* 1분을 넘기면 숫자가 금색으로 바뀌며 한 번씩 맥박친다 — 오래 기다리고 있다는 신호다. */
+#waitTimer.long .waitTimerValue {
+  color: #fff3d4;
+  text-shadow: 0 0 18px rgba(255, 209, 102, 0.75), 0 0 46px rgba(255, 209, 102, 0.32);
+  animation: waitValuePulse 1.4s ease-in-out infinite;
+}
+
+#waitTimer.long .waitTimerFrame { border-top-color: var(--accent); }
+#waitTimer.long .waitTimerCorner { border-color: var(--accent); }
+#waitTimer.long .waitTimerLabel { color: rgba(255, 209, 102, 0.9); text-shadow: 0 0 10px rgba(255, 209, 102, 0.45); }
+#waitTimer.long .waitTimerGlow { background: radial-gradient(ellipse at center, rgba(255, 209, 102, 0.22), transparent 70%); }
+
+@keyframes waitValuePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+/* 점 세 개가 차례로 밝아진다 — 정지 화면처럼 보이지 않게 하는 가장 값싼 장치다. */
+.waitTimerDots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.waitTimerDots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  opacity: 0.25;
+  animation: waitDot 1.35s ease-in-out infinite;
+}
+
+.waitTimerDots span:nth-child(2) { animation-delay: 0.18s; }
+.waitTimerDots span:nth-child(3) { animation-delay: 0.36s; }
+#waitTimer.long .waitTimerDots span { background: var(--accent); }
+
+@keyframes waitDot {
+  0%, 70%, 100% { opacity: 0.22; transform: scale(0.85); }
+  35% { opacity: 1; transform: scale(1.15); }
+}
+
+/* 위를 훑고 지나가는 광택 — 틀 안쪽(overflow: hidden)에서만 보인다. */
+.waitTimerSweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.waitTimerSweep::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  animation: waitSweep 3.4s ease-in-out infinite;
+}
+
+@keyframes waitSweep {
+  0% { left: -45%; }
+  60%, 100% { left: 105%; }
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 맥박·광택·점 애니메이션을 끈다 — 숫자는 그대로
+   읽힌다(접근성). */
+@media (prefers-reduced-motion: reduce) {
+  .waitTimerGlow,
+  .waitTimerSweep::before,
+  .waitTimerDots span,
+  #waitTimer.long .waitTimerValue {
+    animation: none;
+  }
+}

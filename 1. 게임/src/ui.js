@@ -18,6 +18,9 @@ const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
 const hudEl = el("hud");
 const lobbyHintEl = el("lobbyHint");
+const waitTimerEl = el("waitTimer");
+const waitTimerValueEl = el("waitTimerValue");
+const waitTimerLabelEl = el("waitTimerLabel");
 const hpPlayerEl = el("hpPlayer");
 const timerEl = el("timer");
 const scorePlayerEl = el("scorePlayer");
@@ -258,6 +261,51 @@ export function setHudMode(mode) {
   hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
   lobbyHintEl.hidden = mode === "match";
   lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting") : t("lobbyHintEnter");
+}
+
+// ── 랭크전 대기 시간 (사용자 요청) ────────────────────────────────────
+// "들어가면 위에 얼마나 기다렸는지 나오게". 대기 중에는 포인터가 잠긴 채 맵을 돌아다니므로
+// (main.js의 enterPvpWaitingRoom) Esc 오버레이가 아니라 HUD 맨 위에 둬야 계속 보인다.
+//
+// 시작 시각을 여기서 들고 있는 이유: main.js가 매 프레임 지난 시간을 계산해 넘기게 하면
+// 같은 값을 두 곳에서 세게 된다. 켜는 쪽(startMatchWaitTimer)과 끄는 쪽(stopMatchWaitTimer)만
+// main.js가 부르고, 숫자를 세는 건 이 모듈이 맡는다.
+let waitStartedAt = null;
+
+export function startMatchWaitTimer() {
+  waitStartedAt = performance.now();
+  waitTimerEl.hidden = false;
+  waitTimerEl.classList.remove("long");
+  updateMatchWaitTimer();
+}
+
+export function stopMatchWaitTimer() {
+  waitStartedAt = null;
+  waitTimerEl.hidden = true;
+}
+
+// 게임 루프(main.js의 animate)가 매 프레임 부른다 — 대기 중이 아니면 아무 일도 안 한다.
+export function updateMatchWaitTimer() {
+  if (waitStartedAt === null) return;
+  const seconds = Math.floor((performance.now() - waitStartedAt) / 1000);
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  waitTimerValueEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
+  // 1분을 넘기면 금색으로 바뀌며 맥박친다 — "오래 기다리고 있다"는 신호다(style.css).
+  waitTimerEl.classList.toggle("long", seconds >= 60);
+  // 라벨도 1분 뒤에 바뀐다 — 같은 글씨가 계속 떠 있으면 멈춘 것처럼 보인다.
+  waitTimerLabelEl.textContent = seconds >= 60 ? t("waitTimerLabelLong") : t("waitTimerLabel");
+}
+
+// 지금까지 기다린 시간(초) — Esc 오버레이에서 같은 값을 보여주는 데 쓴다.
+export function matchWaitSeconds() {
+  return waitStartedAt === null ? 0 : Math.floor((performance.now() - waitStartedAt) / 1000);
+}
+
+function formatWaited(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 // 상대 체력은 일부러 표시하지 않는다 — 남은 체력을 정확히 읽고 사격 여부를
@@ -2708,7 +2756,8 @@ export function syncPvpPenaltyUI(profile) {
 // 계속되고, 클릭하면(새 사용자 제스처) 다시 잠그고 대기를 이어간다.
 export function showMatchmakingWaiting(onResume) {
   matchmakingTitleEl.textContent = t("matchmakingSearching");
-  matchmakingSubEl.textContent = t("matchmakingClickToWait");
+  // 기다린 시간을 여기에도 적는다 — HUD 표시는 이 오버레이에 덮여 안 보이기 때문이다.
+  matchmakingSubEl.textContent = `${t("matchmakingWaited", formatWaited(matchWaitSeconds()))} · ${t("matchmakingClickToWait")}`;
   matchEnterButtonEl.hidden = true;
   matchmakingScreenEl.hidden = false;
   matchmakingScreenEl.classList.add("clickToEnter");
