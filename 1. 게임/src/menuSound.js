@@ -504,16 +504,20 @@ function getMenuThemeBuffer(trackId) {
 // 지금 틀 곡 — 서버가 관리자 설정을 알려주면 main.js가 이걸 바꾼다(기본값은 1번 곡).
 let currentTrack = DEFAULT_MENU_TRACK;
 
-// 관리자가 고른 곡을 반영한다. 이미 재생 중이면 그 자리에서 새 곡으로 바꿔 튼다 —
-// 메뉴에 머문 채로 바꿔도 다음에 메뉴를 다시 열 때까지 기다리지 않는다.
+// 관리자가 고른 곡을 반영한다. 메뉴에 머문 채로 바꿔도 그 자리에서 새 곡으로 갈린다.
+//
+// 판단 기준이 sourceNode(지금 소리가 나고 있나)가 아니라 **wantPlaying**(지금 메뉴에 있어서
+// 소리가 나야 하나)인 것이 중요하다. 곡을 구워 두는 데 시간이 걸리므로, "메뉴에 들어왔고
+// 아직 렌더링 중"인 구간에는 sourceNode가 없다 — 그때 sourceNode로 판단하면 아무것도 하지
+// 않고 넘어가고, 먼저 돌던 재생은 곡이 바뀐 것을 보고 스스로 그만둔다. 결국 음악이 아예
+// 안 나는 상태가 됐다(사용자 지적 — "왜 재생이 안되냐").
 export function setMenuTrack(id) {
   const next = trackById(id).id;
   if (next === currentTrack) return;
   currentTrack = next;
-  if (sourceNode) {
-    stopMenuMusic();
-    startMenuMusic();
-  }
+  if (!wantPlaying) return; // 메뉴 밖이면 다음에 열 때 새 곡으로 난다
+  stopMenuMusic();
+  startMenuMusic();
 }
 
 export function getMenuTrack() {
@@ -523,29 +527,43 @@ export function getMenuTrack() {
 let sourceNode = null;
 let musicGain = null;
 let starting = false;
+// "지금 메뉴에 있어서 소리가 나야 하나" — sourceNode(실제로 소리가 나고 있나)와 다르다.
+// 곡을 구워 두는 동안에는 소리가 나야 하는데도 sourceNode가 없다(위 setMenuTrack 주석).
+let wantPlaying = false;
 
 // 메뉴가 뜰 때(src/ui.js의 showMenu) 부른다. 이미 재생 중이거나 준비 중이면 아무 일도 안
 // 한다(멱등). 자동재생이 막혀 있으면(대부분의 첫 방문) 조용히 포기하고 돌아온다 — 그 경우
 // index.html의 음악 버튼(진짜 사용자 클릭)이 다시 이 함수를 부르면 그때는 재생된다.
 export async function startMenuMusic() {
   const ctx = getSharedAudioContext();
-  if (!ctx || sourceNode || starting) return;
+  if (!ctx) return;
+  wantPlaying = true; // 소리가 나야 하는 구간에 들어왔다 — 실제 재생은 아래에서
+  if (sourceNode || starting) return;
   starting = true;
   try {
     await ctx.resume();
     if (ctx.state !== "running") return;
-    const wanted = currentTrack;
-    const buffer = await getMenuThemeBuffer(wanted);
-    if (wanted !== currentTrack) return; // 렌더링 중에 곡이 바뀌었으면 이 재생은 버린다
-    if (sourceNode) return; // 렌더링/재개를 기다리는 사이 다시 불렸을 수 있다 — 중복 방지
-    sourceNode = ctx.createBufferSource();
-    sourceNode.buffer = buffer;
-    sourceNode.loop = true;
-    musicGain = ctx.createGain();
-    musicGain.gain.setValueAtTime(0, ctx.currentTime);
-    musicGain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
-    sourceNode.connect(musicGain).connect(ctx.destination);
-    sourceNode.start();
+    // 곡을 구워 두는 동안 관리자가 곡을 바꿀 수 있다. 예전에는 그러면 이 재생을 그냥
+    // 버렸는데, 그 사이 setMenuTrack도 "아직 소리가 안 나니 할 일 없다"고 넘어가서 음악이
+    // 아예 안 나는 상태가 됐다. 이제는 버리지 않고 **새 곡으로 다시 시도**한다.
+    // 반복 상한을 두는 이유는 곡을 계속 바꾸는 동안 이 루프가 끝나지 않을 수 있어서다 —
+    // 상한에 걸려 빠져나가도 마지막 setMenuTrack이 다시 부른다.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wanted = currentTrack;
+      const buffer = await getMenuThemeBuffer(wanted);
+      if (!wantPlaying) return; // 그 사이 메뉴를 떠났다
+      if (wanted !== currentTrack) continue; // 곡이 바뀌었다 — 새 곡으로 다시
+      if (sourceNode) return; // 기다리는 사이 다른 호출이 이미 틀었다
+      sourceNode = ctx.createBufferSource();
+      sourceNode.buffer = buffer;
+      sourceNode.loop = true;
+      musicGain = ctx.createGain();
+      musicGain.gain.setValueAtTime(0, ctx.currentTime);
+      musicGain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
+      sourceNode.connect(musicGain).connect(ctx.destination);
+      sourceNode.start();
+      return;
+    }
   } finally {
     starting = false;
   }
@@ -554,6 +572,7 @@ export async function startMenuMusic() {
 // 메뉴를 벗어날 때(src/ui.js의 hideMenu) 또는 음악 버튼으로 끌 때 부른다. 뚝 끊기지 않게
 // 살짝 페이드아웃한 뒤 소스를 멈춘다.
 export function stopMenuMusic() {
+  wantPlaying = false;
   if (!sourceNode) return;
   const ctx = getSharedAudioContext();
   const node = sourceNode;

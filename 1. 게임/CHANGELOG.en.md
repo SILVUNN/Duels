@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.93.2] — 2026-10-13
+
+### Fixed
+
+- **Menu music was completely silent whenever the admin had selected anything but the first
+  track** (user report — "why won't it play?"). A race introduced along with track selection in
+  v0.93.0.
+
+  ```
+  1. Page load → the client starts on the default (track 1)
+  2. Entering the menu → it starts rendering track 1 and waits
+  3. The server-status poll reports "track 2" and changes the selection
+     (nothing is playing yet, so it concludes there is nothing to do)
+  4. Track 1 finishes rendering → "the track changed, discard this playback" → returns
+  5. Nobody ever starts playback again → silence forever
+  ```
+
+  - The decision now hinges on **"should sound be playing because we're in the menu"** rather
+    than **"is sound playing right now"**. Rendering takes time, and during that window sound
+    *should* be playing while nothing is — treating that window as "nothing to do" was the bug.
+  - If the track changes mid-render, the playback is **retried with the new track** instead of
+    being discarded.
+  - If the menu is left mid-render, playback is skipped (so music can't start up late after
+    entering a match).
+
 ## [0.93.1] — 2026-10-13
 
 ### Changed
