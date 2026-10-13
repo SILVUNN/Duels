@@ -8,6 +8,9 @@ import { rankEmblemSvg } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 import { playRouletteSpin } from "./uiSound.js";
+// 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
+// 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
+import { TRUST_MAX, pointsToUnlockRanked, pointsToUnlockTeam, TRUST_RANKED_MIN } from "./trust.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
 
@@ -127,6 +130,19 @@ const keybindListEl = el("keybindList");
 const keybindResetButtonEl = el("keybindResetButton");
 const settingsCloseButtonEl = el("settingsCloseButton");
 const langOptionButtons = [...document.querySelectorAll(".langOption")];
+const trustButtonEl = el("trustButton");
+const trustScreenEl = el("trustScreen");
+const trustPanelEl = el("trustPanel");
+const trustCloseButtonEl = el("trustCloseButton");
+const trustValueEl = el("trustValue");
+const trustBarFillEl = el("trustBarFill");
+const trustStatusEl = el("trustStatus");
+const trustNextPenaltyEl = el("trustNextPenalty");
+const trustNextRecoveryEl = el("trustNextRecovery");
+const trustCleanStreakEl = el("trustCleanStreak");
+const trustLeaveCountEl = el("trustLeaveCount");
+const trustLockTextEl = el("trustLockText");
+const endTrustLineEl = el("endTrustLine");
 const rankButtonEl = el("rankButton");
 const rankScreenEl = el("rankScreen");
 const rankCloseButtonEl = el("rankCloseButton");
@@ -2496,6 +2512,18 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     endRankLineEl.hidden = true;
   }
 
+  // 신뢰도 변화 — 끝까지 해서 돌아왔으면 +, 도중 이탈로 깎였으면 -. 둘 다 없으면
+  // (예: 이미 100이라 더 오를 데가 없는 완주) 줄 자체를 띄우지 않는다.
+  const trustLost = progress.trustLost ?? 0;
+  const trustGained = progress.trustGained ?? 0;
+  endTrustLineEl.hidden = trustLost <= 0 && trustGained <= 0;
+  endTrustLineEl.classList.toggle("minus", trustLost > 0);
+  if (trustLost > 0) {
+    endTrustLineEl.textContent = t("trustLostText", trustLost, progress.trust);
+  } else if (trustGained > 0) {
+    endTrustLineEl.textContent = t("trustGained", trustGained);
+  }
+
   // 저장 결과는 아직 모른다 — main.js가 서버 응답을 받고 실패했을 때만
   // setEndSaveWarning(false)으로 띄운다.
   endSaveWarningEl.hidden = true;
@@ -2733,8 +2761,17 @@ let pvpPenaltyTimerId = null;
 
 export function syncPvpPenaltyUI(profile) {
   const remaining = profile.pvpPenaltyRemainingMs;
+  // 랭크전을 막는 이유는 두 가지고(시간이 지나면 풀리는 큐 페널티, 직접 되돌려야 풀리는
+  // 신뢰도) 버튼 하나를 공유한다 — 둘 중 하나라도 걸려 있으면 잠근다. 예전에는 여기서
+  // 큐 페널티가 없으면 무조건 disabled = false로 풀어 버렸으니, 신뢰도 쪽을 따로 적으면
+  // 서로 덮어쓰게 된다.
+  const trustBlocked = !profile.canPlayRanked;
+  trustLockTextEl.hidden = !trustBlocked;
+  if (trustBlocked) {
+    trustLockTextEl.textContent = t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust));
+  }
+  pvpFindButtonEl.disabled = remaining > 0 || trustBlocked;
   if (remaining <= 0) {
-    pvpFindButtonEl.disabled = false;
     pvpPenaltyTextEl.hidden = true;
     if (pvpPenaltyTimerId !== null) {
       clearInterval(pvpPenaltyTimerId);
@@ -2742,12 +2779,59 @@ export function syncPvpPenaltyUI(profile) {
     }
     return;
   }
-  pvpFindButtonEl.disabled = true;
   pvpPenaltyTextEl.hidden = false;
   pvpPenaltyTextEl.textContent = t("pvpPenaltyText", formatCountdown(remaining));
   if (pvpPenaltyTimerId === null) {
     pvpPenaltyTimerId = setInterval(() => syncPvpPenaltyUI(profile), 1000);
   }
+}
+
+// ── 신뢰도 화면(사용자 요청 — "신뢰도 버튼도 넣어줘") ──────────────────────────────
+// 숫자 하나만 보여주면 "왜 깎였고 어떻게 되돌리나"를 알 수 없어서, 막대에 기준치 두 개를
+// 그어 지금 위치를 보여주고 다음 이탈·다음 완주에 움직일 양도 함께 적는다. 상태(괜찮음 /
+// 랭크전 잠김 / 단체전까지 잠김)는 패널 클래스로 색을 갈아 끼운다(src/style.css).
+export function syncTrustUI(profile) {
+  const trust = profile.trust;
+  trustValueEl.textContent = String(trust);
+  trustBarFillEl.style.width = `${(trust / TRUST_MAX) * 100}%`;
+  trustNextPenaltyEl.textContent = `-${profile.nextTrustPenalty}`;
+  trustNextRecoveryEl.textContent = `+${profile.nextTrustRecovery}`;
+  trustCleanStreakEl.textContent = String(profile.trustCleanStreak);
+  trustLeaveCountEl.textContent = String(profile.trustLeaveCount);
+  const lock = profile.trustLock;
+  trustPanelEl.classList.toggle("lockRanked", lock === "ranked");
+  trustPanelEl.classList.toggle("lockTeam", lock === "team");
+  if (lock === "team") {
+    trustStatusEl.textContent = t("trustStatusTeamLocked", pointsToUnlockTeam(trust), pointsToUnlockRanked(trust));
+  } else if (lock === "ranked") {
+    trustStatusEl.textContent = t("trustStatusRankedLocked", pointsToUnlockRanked(trust));
+  } else {
+    trustStatusEl.textContent = t("trustStatusOk", trust - TRUST_RANKED_MIN);
+  }
+  // 신뢰도가 바뀌면 랭크전 버튼의 잠김 여부도 같이 바뀐다.
+  syncPvpPenaltyUI(profile);
+}
+
+export function onTrustButtonClick(callback) {
+  trustButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onTrustClose(callback) {
+  trustCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function showTrust() {
+  trustScreenEl.hidden = false;
+}
+
+export function hideTrust() {
+  trustScreenEl.hidden = true;
 }
 
 // "1v1 대전 찾기"를 누르면 곧바로 대전 맵으로 순간이동해 포인터가 잠긴 채로 기다린다

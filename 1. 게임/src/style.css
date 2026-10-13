@@ -5761,6 +5761,20 @@ select:focus-visible {
   color: var(--red);
 }
 
+/* 신뢰도 변화(0. 설계/8. 신뢰도.md) — 완주로 돌아왔으면 초록, 도중 이탈로 깎였으면 빨강.
+   랭크 변동 줄 바로 아래라 구분선은 다시 긋지 않는다. */
+#endTrustLine {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+
+#endTrustLine.minus {
+  color: var(--red);
+}
+
 /* 서버 저장 실패 경고 — 랭크 변동 줄과 같은 자리·같은 크기지만 빨강으로 띄워,
    "점수는 올랐는데 저장은 안 됐다"는 걸 한눈에 구분하게 한다. */
 #endSaveWarning {
@@ -6045,4 +6059,197 @@ select:focus-visible {
   #waitTimer.long .waitTimerValue {
     animation: none;
   }
+}
+
+/* ── 신뢰도 (사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘") ──
+   규칙은 0. 설계/8. 신뢰도.md, 값 계산은 src/trust.js, 채우는 건 src/ui.js의 syncTrustUI.
+   색은 상태를 그대로 말한다: 기준치를 다 넘었으면 청록, 랭크전이 막혔으면 금색 경고,
+   단체전까지 막혔으면 빨강. 세 상태를 패널 하나에 클래스로 갈아 끼운다. */
+#trustScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+#trustPanel {
+  position: relative;
+  text-align: center;
+  width: 460px;
+  max-width: 92vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 36px 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel-strong);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: var(--shadow-panel);
+  /* 지금 상태 색을 위 테두리에 둬서 패널을 열자마자 "괜찮은지"가 먼저 보이게 한다. */
+  border-top: 2px solid var(--trust-color, var(--cyan));
+  --trust-color: var(--cyan);
+}
+
+#trustPanel.lockRanked { --trust-color: var(--accent); }
+#trustPanel.lockTeam { --trust-color: var(--red); }
+
+#trustPanel h2 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+
+/* 숫자는 크게 — 이 화면의 주인공이다. 자리폭을 고정해(tabular-nums) 100 → 99로 줄 때
+   좌우로 흔들리지 않게 한다. */
+#trustGaugeStage {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+#trustValue {
+  margin: 0;
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 68px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--trust-color);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--trust-color) 45%, transparent);
+}
+
+.trustValueMax {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#trustBar {
+  margin: 0 0 16px;
+}
+
+.trustBarTrack {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.trustBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--trust-color) 55%, transparent), var(--trust-color));
+  transition: width 0.35s ease, background 0.2s ease;
+}
+
+/* 기준치 두 개(50·70)를 막대 위에 그어 둔다 — 지금 값이 어느 쪽에 있는지가 숫자보다
+   빨리 읽힌다. 막대 전체가 0~100이므로 위치가 곧 퍼센트다. */
+.trustMark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.trustMark.team { left: 50%; }
+.trustMark.ranked { left: 70%; }
+
+.trustBarLabels {
+  position: relative;
+  height: 16px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.trustBarLabel {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.trustBarLabel.team { left: 50%; }
+.trustBarLabel.ranked { left: 70%; }
+
+.trustStatus {
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--trust-color);
+}
+
+#trustRows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.trustRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.trustRowLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.trustRowValue {
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.trustRowValue.bad { color: var(--red); }
+.trustRowValue.good { color: var(--green); }
+
+#trustRules {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+#trustRules li {
+  position: relative;
+  margin: 0 0 6px;
+  padding-left: 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+#trustRules li::before {
+  content: "·";
+  position: absolute;
+  left: 4px;
+  color: var(--trust-color);
+}
+
+/* 랭크전 버튼 아래의 잠김 안내 — 큐 페널티 문구와 같은 자리를 쓰지만 색으로 구분한다
+   (큐 페널티는 시간이 지나면 풀리고, 이쪽은 직접 되돌려야 풀린다). */
+.trustLockText {
+  color: var(--accent);
 }

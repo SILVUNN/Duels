@@ -12,6 +12,9 @@ import { createWeaponPreview } from "./weaponPreview.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
 import { getRankInfo } from "./ranks.js";
+// 신뢰도 기준치까지 몇 점 남았는지 — 막는 조건과 안내 문구가 같은 곳에서 나오게 한다
+// (0. 설계/8. 신뢰도.md, src/trust.js).
+import { pointsToUnlockRanked } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
@@ -43,6 +46,7 @@ import {
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
   onRankButtonClick, onRankClose, showRank, hideRank,
+  onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
@@ -376,6 +380,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   }
   hideAuthGate();
   syncProfileUI(profile);
+  syncTrustUI(profile); // 신뢰도 화면 + 랭크전 버튼 잠금(0. 설계/8. 신뢰도.md)
   syncPvpPenaltyUI(profile);
   syncMatchmakingAdmin(profile); // 관리자 전용 "봇과 랭크 매치" 버튼 보임/숨김
   showMenu();
@@ -739,6 +744,14 @@ onRankClose(() => {
   clearLadderPin(); // 다음에 열 때 남의 랭크가 고정된 채로 떠 있지 않게
   hideRank();
 });
+
+// 신뢰도 화면(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘").
+// 값은 전부 프로필에 있으니 네트워크를 기다릴 것이 없다 — 그 자리에서 그리고 띄운다.
+onTrustButtonClick(() => {
+  syncTrustUI(profile);
+  showTrust();
+});
+onTrustClose(hideTrust);
 
 // ── 투표(설문, 사용자 확정) ──────────────────────────────────────────
 // wkjwjn 계정만 만들고 닫을 수 있다 — 서버(3. 서버/polls.py)가 실제 권한을 검사하고,
@@ -1372,6 +1385,9 @@ const roundManager = new RoundManager({
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
     botRankedMatch = false;
+    // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
+    // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
+    syncTrustUI(profile);
     const saved = commitMatchResult();
     // 단계가 바뀌었으면 전환 모션을 **먼저** 보여주고, 끝난 뒤에 결과창을 띄운다(사용자
     // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
@@ -1410,7 +1426,9 @@ function forfeitMatch() {
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
   botRankedMatch = false;
-  syncPvpPenaltyUI(profile);
+  // 신뢰도가 깎여 랭크전이 막혔을 수 있다 — syncTrustUI가 신뢰도 화면과 랭크전 버튼
+  // 잠금(큐 페널티 포함)을 한 번에 갱신한다.
+  syncTrustUI(profile);
   const saved = commitMatchResult();
   showAfterRankMotion(rankResult, () => {
     showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
@@ -1668,6 +1686,14 @@ onBotRankedClick(startBotRankedMatch);
 onPvpFindClick(() => {
   if (!sessionToken) return;
   if (profile.pvpPenaltyRemainingMs > 0) return; // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다
+  // 신뢰도가 기준치(70) 이하면 랭크전에 들어갈 수 없다(사용자 요청, 0. 설계/8. 신뢰도.md).
+  // 버튼도 잠겨 있지만(ui.js의 syncPvpPenaltyUI) 여기서 한 번 더 막고, 왜 막혔는지
+  // 배너로 알려 준다 — 잠긴 버튼만 보면 이유를 알 수 없다.
+  if (!profile.canPlayRanked) {
+    showBanner(t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)), 2200);
+    syncTrustUI(profile);
+    return;
+  }
   enterPvpWaitingRoom();
   // T키로 골라 둔 인원(1v1/2v2/3v3, 사용자 요청)을 큐 참가 시 서버에 알린다 — 서버가 같은
   // 인원을 고른 사람들만 모아 양 팀을 짠다(3. 서버/match.py).
@@ -1722,8 +1748,20 @@ document.addEventListener("keydown", (e) => {
     refreshCycleLabels();
   }
   if (e.code === "KeyT") {
-    // T는 라벨만 바꾼다 — 실제로 몇 명을 모을지는 "대전 찾기"를 누르는 순간(onPvpFindClick)
-    // multiplayer.joinQueue(teamSize)로 서버에 알린다.
+    // T는 라벨만 바꾼다 — 실제로 몇 명을 모을지는 "랭크전 매치"를 누르는 순간
+    // (onPvpFindClick) multiplayer.joinQueue(teamSize)로 서버에 알린다.
+    //
+    // 신뢰도가 50 이하면 단체전(2v2·3v3)을 고를 수조차 없다(사용자 요청 — "신뢰도가 50
+    // 이하로 떨어지게 된다면 2대2, 3대3 등 일반전의 단체전도 못하게 된다",
+    // 0. 설계/8. 신뢰도.md). 지금 빌드에 단체전은 이 선택지로만 있으니 여기서 막고,
+    // 일반전 단체전이 생기면 같은 profile.canPlayTeamMode를 그 입구에도 걸면 된다.
+    // profile은 로그인 전엔 null이다 — 로그인 화면에서 T를 눌러도 터지지 않게 함께 본다.
+    if (profile && !profile.canPlayTeamMode) {
+      teamSizeIndex = 0; // 1v1로 되돌린다 — 막힌 인원이 라벨에 남아 있으면 혼란스럽다
+      refreshCycleLabels();
+      showBanner(t("trustTeamBlocked", profile.trust), 2200);
+      return;
+    }
     teamSizeIndex = (teamSizeIndex + 1) % TEAM_SIZE_CYCLE.length;
     refreshCycleLabels();
   }

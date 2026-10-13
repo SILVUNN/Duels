@@ -66,6 +66,11 @@ STARTING_GEMS = 0  # 사용자 확정 — 원래 50이었다가 지급하지 않
 # 퀘스트 3개를 하루 안에 전부 받거나 현질로만 생긴다.
 STARTING_COINS = 0
 
+# 신뢰도 상한·시작값(0. 설계/8. 신뢰도.md). 깎이고 되돌리는 계산은 전부 클라이언트
+# (1. 게임/src/trust.js의 TRUST_MAX와 같은 값)이 하고, 서버는 이 범위를 벗어난 값이
+# DB에 들어가지 않게만 막는다.
+TRUST_MAX = 100
+
 # 관리자 계정 — 1. 게임/src/profile.js의 ADMIN_USERNAME과 반드시 함께 맞춘다. 이 계정으로
 # 로그인하면 새 버전 지연 적용(아래 "새 버전 지연 적용" 절)을 건너뛴다(사용자 확정).
 ADMIN_USERNAME = "wkjwjn"
@@ -316,6 +321,12 @@ def default_profile():
         "rankMatchesPlayed": 0,
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "매치 도중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
+        # 신뢰도(0. 설계/8. 신뢰도.md) — 100에서 시작해 랭크전 도중 이탈로 깎이고 매치를
+        # 끝까지 해서 되돌린다. 70 이하면 랭크전이, 50 이하면 단체전까지 막힌다. 계산은
+        # 클라이언트(1. 게임/src/trust.js)가 하고 서버는 범위만 검사해 저장한다.
+        "trust": TRUST_MAX,
+        "trustLeaveCount": 0,  # 다음 이탈에 깎일 폭(5씩 커진다)을 정하는 누적 횟수
+        "trustCleanStreak": 0,  # 다음 완주에 돌아올 폭(1→2→3)을 정하는 연속 완주 수
         # 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계.
         # maxRankPoints는 시즌 전환 강등(season.py)으로 rankPoints가 내려가도 그대로
         # 남는 역대 최고점이다 — "최대 랭크" 표시에 쓴다.
@@ -387,6 +398,12 @@ def normalize_profile(data):
         rank_matches_played = int(data.get("rankMatchesPlayed", 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
         pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
+        # 신뢰도 — 이 필드가 없는(이 기능 이전) 프로필은 100으로 본다. 0~100 밖으로
+        # 벗어난 값은 저장을 거부하지 않고 범위 안으로 끌어당긴다: 표시가 깨지는 것보다
+        # 프로필 저장 전체가 실패하는 쪽이 더 나쁘다.
+        trust = max(0, min(TRUST_MAX, int(data.get("trust", TRUST_MAX))))
+        trust_leave_count = int(data.get("trustLeaveCount", 0))
+        trust_clean_streak = int(data.get("trustCleanStreak", 0))
         max_rank_points = int(data.get("maxRankPoints", 0))
         total_kills = int(data.get("totalKills", 0))
         max_kills_in_match = int(data.get("maxKillsInMatch", 0))
@@ -449,6 +466,7 @@ def normalize_profile(data):
         level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0
         or rank_matches_played < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0
         or max_rank_points < 0 or total_kills < 0 or max_kills_in_match < 0 or deaths < 0
+        or trust_leave_count < 0 or trust_clean_streak < 0
     ):
         return None, "잘못된 프로필 값입니다."
     return {
@@ -460,6 +478,9 @@ def normalize_profile(data):
         "rankMatchesPlayed": rank_matches_played,
         "pvpLeaveCount": pvp_leave_count,
         "pvpPenaltyUntil": pvp_penalty_until,
+        "trust": trust,
+        "trustLeaveCount": trust_leave_count,
+        "trustCleanStreak": trust_clean_streak,
         "maxRankPoints": max_rank_points,
         "totalKills": total_kills,
         "maxKillsInMatch": max_kills_in_match,

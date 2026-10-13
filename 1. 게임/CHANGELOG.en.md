@@ -10,6 +10,34 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.95.0] — 2026-10-13
+
+### Added
+
+- **Trust** (user request — "add a trust score to ranked; once it drops to 70 or below you can
+  no longer play ranked"). Rules live in `0. 설계/8. 신뢰도.md`.
+  - **Starts at 100** and never goes above it.
+  - **Leaving a ranked match mid-game costs trust** — 5 more each repeat: -5 → -10 → -15 → …
+    Leaving repeatedly from 100 gives 95 → 85 → **70 (ranked locked)** → **50 (team modes
+    locked too)** → 25.
+  - **Finishing a match restores it** — +1 → +2 → +3 in a row (3 at most). Leaving breaks that
+    streak, so the next finish is back to +1.
+  - **At 70 or below ranked is closed; at 50 or below team modes (2v2/3v3) too.** Crossing the
+    threshold again reopens them immediately.
+  - **Practice mode is always open regardless of trust, and finishing it restores trust** — it
+    is the only way a locked account can dig itself out. Leaving practice costs nothing, same as
+    with the existing queue penalty.
+  - Once trust is **fully restored to 100 the leave count resets** — the next leave costs 5 again.
+  - The start menu has a **TRUST button** (user request): the current value, a bar with both
+    thresholds (50 and 70) marked, what the next leave costs, what the next finish restores, and
+    the finish/leave counts. Its color goes cyan → gold (ranked locked) → red (team locked).
+  - When ranked is locked, **the reason appears under the Ranked Match button** (including how
+    many points are still needed) and the button is disabled. Below 50, T cannot even select
+    2v2/3v3.
+  - The end screen shows **one line for the trust change** ("Finished the match: trust +2",
+    "Left mid-match: trust -10 (85)").
+  - Accounts from before this feature start at 100 — past leaves are not applied retroactively.
+
 ## [0.94.1] — 2026-10-13
 
 ### Fixed

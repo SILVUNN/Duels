@@ -7,6 +7,11 @@
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
 import { getRankInfo, rankTransition, computeRankDelta, getRankProgress } from "./ranks.js";
+import {
+  TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
+  canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
+  normalizeTrust, normalizeCount,
+} from "./trust.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -127,6 +132,14 @@ export function createProfile(token, username, serverProfile) {
     rankMatchesPlayed: serverProfile.rankMatchesPlayed ?? 0,
     pvpLeaveCount: serverProfile.pvpLeaveCount ?? 0,
     pvpPenaltyUntil: serverProfile.pvpPenaltyUntil ?? 0,
+    // 신뢰도(사용자 요청, 0. 설계/8. 신뢰도.md) — 랭크전 도중 이탈로 깎이고 매치를 끝까지
+    // 해서 되돌린다. 70 이하면 랭크전이, 50 이하면 단체전까지 막힌다. 위 pvpPenaltyUntil
+    // (시간이 지나면 저절로 풀리는 큐 페널티)과는 **따로** 돌아간다.
+    // 이 필드들이 없는 계정(이 기능 이전 프로필)은 100 / 0 / 0으로 시작한다 — 이미 이탈한
+    // 적이 있어도 소급해서 깎지 않는다.
+    trust: normalizeTrust(serverProfile.trust ?? TRUST_START),
+    trustLeaveCount: normalizeCount(serverProfile.trustLeaveCount), // 깎인 횟수(다음 이탈의 감점 폭)
+    trustCleanStreak: normalizeCount(serverProfile.trustCleanStreak), // 연속 완주(다음 완주의 회복 폭)
     // 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계. maxRankPoints는
     // 랭크 포인트가 오를 때마다(applyRankResult) 같이 갱신되는 "역대 최고점"이라, 시즌
     // 전환 강등(서버 season.py)으로 현재 rankPoints가 내려가도 이 값은 그대로 남는다 —
@@ -265,6 +278,9 @@ export function createProfile(token, username, serverProfile) {
     state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
     state.pvpLeaveCount = serverProfile.pvpLeaveCount ?? 0;
     state.pvpPenaltyUntil = serverProfile.pvpPenaltyUntil ?? 0;
+    state.trust = normalizeTrust(serverProfile.trust ?? TRUST_START);
+    state.trustLeaveCount = normalizeCount(serverProfile.trustLeaveCount);
+    state.trustCleanStreak = normalizeCount(serverProfile.trustCleanStreak);
     state.maxRankPoints = Math.max(serverProfile.maxRankPoints ?? 0, state.rankPoints);
     state.totalKills = serverProfile.totalKills ?? 0;
     state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
@@ -463,11 +479,25 @@ export function createProfile(token, username, serverProfile) {
     const { leveledUp, gemsGained } = addExp(breakdown.total);
     bumpQuestProgress("matches");
     if (won) bumpQuestProgress("wins");
+    // 끝까지 한 매치는 신뢰도를 되돌려 준다(0. 설계/8. 신뢰도.md). **연습 모드도 센다** —
+    // 신뢰도가 70 이하로 떨어지면 랭크전 자체를 못 돌리니, 랭크전만 완주로 셌다면 한 번
+    // 잠긴 계정은 영원히 풀 길이 없다.
+    const trustGained = gainTrustForCleanMatch();
     save();
     return {
       leveledUp, level: state.level, expGained: breakdown.total, gemsGained,
       exp: state.exp, expToNext: expToNext(state.level), breakdown,
+      trust: state.trust, trustGained,
     };
+  }
+
+  // 매치를 끝까지 했을 때의 신뢰도 회복 — 실제로 오른 양을 돌려준다(상한 100에 걸리면 0).
+  function gainTrustForCleanMatch() {
+    const next = applyTrustCleanMatch(state.trust, state.trustLeaveCount, state.trustCleanStreak);
+    state.trust = next.trust;
+    state.trustLeaveCount = next.leaveCount;
+    state.trustCleanStreak = next.cleanStreak;
+    return next.gained;
   }
 
   // 매치 도중 Esc로 이탈(교전 중일 때만 — main.js의 forfeitMatch 참고)하면 패배로 기록하되
@@ -478,14 +508,27 @@ export function createProfile(token, username, serverProfile) {
   // 이탈은 이 페널티와 무관하다(사용자 확정).
   function addForfeitResult(isPvp) {
     bumpQuestProgress("matches");
+    let trustLost = 0;
     if (isPvp) {
       state.pvpLeaveCount += 1;
       state.pvpPenaltyUntil = Date.now() + leavePenaltyDuration(state.pvpLeaveCount);
+      // 신뢰도는 **랭크전 이탈만** 깎는다 — 연습 모드 이탈은 큐 페널티와 마찬가지로
+      // 대상이 아니고(사용자 확정), 관리자 전용 봇 랭크 매치도 pvpMode가 아니라 안 깎인다
+      // (0. 설계/8. 신뢰도.md "깎이는 규칙").
+      // trustLeaveCount는 **이번 이탈 전까지의 횟수**를 그대로 넘긴다(applyTrustLeave가
+      // +1 해서 돌려준다). 위 pvpLeaveCount처럼 미리 1을 올려 두고 -1을 넘기면 안 된다 —
+      // 그러면 처음에 -1이 들어가 횟수가 0에 머물러 영원히 -5만 깎인다(테스트로 잡았다).
+      const next = applyTrustLeave(state.trust, state.trustLeaveCount);
+      trustLost = next.lost;
+      state.trust = next.trust;
+      state.trustLeaveCount = next.leaveCount;
+      state.trustCleanStreak = next.cleanStreak;
     }
     save();
     return {
       leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,
       exp: state.exp, expToNext: expToNext(state.level), breakdown: null,
+      trust: state.trust, trustLost,
     };
   }
 
@@ -734,6 +777,18 @@ export function createProfile(token, username, serverProfile) {
     get maxKillsInMatch() { return state.maxKillsInMatch; },
     get deaths() { return state.deaths; },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },
+    // 신뢰도(0. 설계/8. 신뢰도.md). 막는 판단은 화면(ui.js)과 참가 지점(main.js)이 모두
+    // 여기를 거치게 해서 기준치를 두 곳에 적지 않는다.
+    get trust() { return state.trust; },
+    get trustMax() { return TRUST_MAX; },
+    get canPlayRanked() { return canPlayRanked(state.trust); },
+    get canPlayTeamMode() { return canPlayTeamMode(state.trust); },
+    get trustLock() { return trustLockLevel(state.trust); },
+    // 다음에 이탈하면 얼마나 깎이나 / 다음에 완주하면 얼마나 돌아오나 — 신뢰도 화면에 쓴다.
+    get nextTrustPenalty() { return leavePenaltyFor(state.trustLeaveCount); },
+    get nextTrustRecovery() { return recoverAmountFor(state.trustCleanStreak); },
+    get trustLeaveCount() { return state.trustLeaveCount; },
+    get trustCleanStreak() { return state.trustCleanStreak; },
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
