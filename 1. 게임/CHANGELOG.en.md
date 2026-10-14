@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.96.0] — 2026-10-14
+
+### Added
+
+- **Anti-idle ranked matches** (user request — stopping players from climbing to a high tier and
+  then parking there so their rank never drops). Rules live in `0. 설계/9. 휴면 방지.md`.
+  - **Diamond and above must play a minimum number of ranked matches per week** — Diamond 3,
+    Mythical 5, Master 10, Duels 20, Pro 30. Emerald and below are exempt.
+  - **Matches left mid-game do not count.** Only ranked matches played to the end do (a timed-out
+    draw counts).
+  - The deadline is **every Monday at 9 AM KST**. Meet it and nothing happens; miss it and **30
+    points are deducted every day** starting that day.
+  - **The first deduction cannot be avoided.** From the second one on, finishing **3 ranked
+    matches** stops it — and those 3 do not count toward the weekly bar (user decision).
+  - **It applies even while offline** — dormant accounts are the whole point, so the server
+    applies it. Two quiet weeks are caught up in one pass on the next request, and no day is ever
+    deducted twice.
+  - If the deductions drop the account **below Diamond the penalty stops** (no requirement in
+    that bracket). Points never go below 0.
+  - The ranked screen gains an **anti-idle bar** under the rank bar (Diamond and above only):
+    matches played vs required, time left until Monday 9 AM, and — while being deducted — how
+    much has been lost and the 3-match progress that stops it. Green when met, red while
+    deducting.
+  - The Pro bracket is taken as **3600+ points**; top-100 placement (the real Pro badge
+    condition) is not consulted when picking the requirement, so a 3600-point account shown as
+    Duels 5 still owes 30 matches.
+
 ## [0.95.0] — 2026-10-13
 
 ### Added

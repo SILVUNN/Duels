@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 import admin
 import bots
 import bundles
+import dormancy
 import leaderboard
 import match
 import payments
@@ -327,6 +328,14 @@ def default_profile():
         "trust": TRUST_MAX,
         "trustLeaveCount": 0,  # 다음 이탈에 깎일 폭(5씩 커진다)을 정하는 누적 횟수
         "trustCleanStreak": 0,  # 다음 완주에 돌아올 폭(1→2→3)을 정하는 연속 완주 수
+        # 휴면 방지 랭크 매치(0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당 요구 판수를
+        # 못 채우면 매주 월요일 09:00 KST부터 매일 30점씩 깎인다. 판수는 클라이언트가
+        # 세고, 경계 판정·차감은 dormancy.py가 한다(접속하지 않는 계정에도 적용돼야 한다).
+        "dormancyMatches": 0,  # 이번 주기에 끝까지 한 랭크전 판수(도중 이탈은 안 센다)
+        "dormancyBoundary": 0,  # 어느 경계(UTC 날짜 번호)까지 처리했는지 — 0이면 아직 시작 전
+        "dormancyPenaltyDays": 0,  # 지금 차감 구간에서 몇 번 깎였는지(0이면 차감 중 아님)
+        "dormancyPenaltyLost": 0,  # 지금 차감 구간에서 깎인 총점(바에 보여준다)
+        "dormancyRecoveryMatches": 0,  # 차감을 멈추려고 돌린 판수(3판이면 멈춘다)
         # 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계.
         # maxRankPoints는 시즌 전환 강등(season.py)으로 rankPoints가 내려가도 그대로
         # 남는 역대 최고점이다 — "최대 랭크" 표시에 쓴다.
@@ -404,6 +413,12 @@ def normalize_profile(data):
         trust = max(0, min(TRUST_MAX, int(data.get("trust", TRUST_MAX))))
         trust_leave_count = int(data.get("trustLeaveCount", 0))
         trust_clean_streak = int(data.get("trustCleanStreak", 0))
+        # 휴면 방지(0. 설계/9. 휴면 방지.md) — 판수·경계는 음수가 될 수 없다.
+        dormancy_matches = int(data.get("dormancyMatches", 0))
+        dormancy_boundary = int(data.get("dormancyBoundary", 0))
+        dormancy_penalty_days = int(data.get("dormancyPenaltyDays", 0))
+        dormancy_penalty_lost = int(data.get("dormancyPenaltyLost", 0))
+        dormancy_recovery = int(data.get("dormancyRecoveryMatches", 0))
         max_rank_points = int(data.get("maxRankPoints", 0))
         total_kills = int(data.get("totalKills", 0))
         max_kills_in_match = int(data.get("maxKillsInMatch", 0))
@@ -467,6 +482,8 @@ def normalize_profile(data):
         or rank_matches_played < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0
         or max_rank_points < 0 or total_kills < 0 or max_kills_in_match < 0 or deaths < 0
         or trust_leave_count < 0 or trust_clean_streak < 0
+        or dormancy_matches < 0 or dormancy_boundary < 0 or dormancy_penalty_days < 0
+        or dormancy_penalty_lost < 0 or dormancy_recovery < 0
     ):
         return None, "잘못된 프로필 값입니다."
     return {
@@ -481,6 +498,11 @@ def normalize_profile(data):
         "trust": trust,
         "trustLeaveCount": trust_leave_count,
         "trustCleanStreak": trust_clean_streak,
+        "dormancyMatches": dormancy_matches,
+        "dormancyBoundary": dormancy_boundary,
+        "dormancyPenaltyDays": dormancy_penalty_days,
+        "dormancyPenaltyLost": dormancy_penalty_lost,
+        "dormancyRecoveryMatches": dormancy_recovery,
         "maxRankPoints": max_rank_points,
         "totalKills": total_kills,
         "maxKillsInMatch": max_kills_in_match,
@@ -1155,6 +1177,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 return
             season.maybe_distribute_rewards()
             season.maybe_apply_season_transition()
+            dormancy.maybe_apply_all() # 휴면 방지 차감 따라잡기(0. 설계/9. 휴면 방지.md)
             self.send_json(200, leaderboard.get_leaderboard(username))
             return
         if self.path == "/api/charge/config":
@@ -1269,6 +1292,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 하므로 반드시 이 순서(보상 먼저, 전환 나중)를 지킨다.
         season.maybe_distribute_rewards()
         season.maybe_apply_season_transition()
+        # 휴면 방지 차감도 같은 지연 평가로 따라잡는다(0. 설계/9. 휴면 방지.md) — 접속하지
+        # 않는 계정의 점수가 깎이려면 다른 사람의 요청이 그 계산을 대신 당겨 줘야 한다.
+        dormancy.maybe_apply_all()
         conn = get_db()
         try:
             account = conn.execute(
@@ -1326,6 +1352,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(400, {"error": error})
             return
         profile = apply_daily_reset(profile)
+        # 저장 직전에 휴면 방지 경계를 따라잡는다(0. 설계/9. 휴면 방지.md). 로그인 때 한 번만
+        # 보면, 메뉴를 열어 둔 채 월요일 09:00을 넘긴 세션이 **차감 전 포인트를 그대로 덮어
+        # 써서** 차감이 사라진다 — 클라이언트는 프로필 전체를 보내기 때문이다. 여기서
+        # 클라이언트가 들고 있던 경계부터 다시 계산하면 그 경우에도 차감이 그대로 남고,
+        # 같은 저장을 두 번 해도 결과가 같다(멱등).
+        dormancy.advance_profile(profile, time.time() * 1000)
         conn = get_db()
         try:
             conn.execute(
@@ -1982,6 +2014,7 @@ def main():
     bundles.init(DB_PATH)
     bots.init(DB_PATH, default_profile)
     season.init(DB_PATH, SEASON_STATE_PATH)
+    dormancy.init(DB_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")

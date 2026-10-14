@@ -130,6 +130,11 @@ const keybindListEl = el("keybindList");
 const keybindResetButtonEl = el("keybindResetButton");
 const settingsCloseButtonEl = el("settingsCloseButton");
 const langOptionButtons = [...document.querySelectorAll(".langOption")];
+const dormancyBlockEl = el("dormancyBlock");
+const dormancyCountEl = el("dormancyCount");
+const dormancyBarFillEl = el("dormancyBarFill");
+const dormancyDeadlineEl = el("dormancyDeadline");
+const dormancyPenaltyEl = el("dormancyPenalty");
 const trustButtonEl = el("trustButton");
 const trustScreenEl = el("trustScreen");
 const trustPanelEl = el("trustPanel");
@@ -2832,6 +2837,55 @@ export function showTrust() {
 
 export function hideTrust() {
   trustScreenEl.hidden = true;
+}
+
+// ── 휴면 방지 랭크 매치 바(사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크 매치라는
+// 바가 생기고") ────────────────────────────────────────────────────────────────────
+// 랭크전 화면을 열 때(main.js의 onRankButtonClick)와 매치가 끝날 때 부른다. 다이아 미만
+// 이면 블록을 통째로 숨긴다. 규칙은 0. 설계/9. 휴면 방지.md.
+//
+// 남은 시간은 1초마다 다시 그린다 — 랭크전 화면이 떠 있는 동안만 타이머를 돌리고
+// (showRank/hideRank), 닫으면 멈춘다.
+let dormancyTimerId = null;
+
+// 기한까지 남은 시간은 최대 7일이라 HH:MM:SS(formatCountdown)로는 "167:59:59"처럼
+// 읽히지 않는다 — 하루 이상이면 "6일 19시간", 하루 안쪽이면 "5시간 12분"으로 적는다.
+function formatDeadlineLeft(ms) {
+  const totalMin = Math.max(0, Math.floor(ms / 60000));
+  const days = Math.floor(totalMin / (60 * 24));
+  const hours = Math.floor((totalMin % (60 * 24)) / 60);
+  const minutes = totalMin % 60;
+  return days > 0 ? t("dormancyTimeDays", days, hours) : t("dormancyTimeHours", hours, minutes);
+}
+
+export function syncDormancyUI(profile) {
+  const d = profile.dormancy;
+  dormancyBlockEl.hidden = !d.applies;
+  if (!d.applies) return;
+  dormancyCountEl.textContent = `${d.matches} / ${d.required}`;
+  dormancyBarFillEl.style.width = `${d.ratio * 100}%`;
+  dormancyBlockEl.classList.toggle("done", d.done && !d.penalized);
+  dormancyBlockEl.classList.toggle("penalized", d.penalized);
+  dormancyDeadlineEl.textContent = d.done
+    ? t("dormancyDoneText", formatDeadlineLeft(d.msLeft))
+    : t("dormancyRemainText", d.remaining, formatDeadlineLeft(d.msLeft));
+  dormancyPenaltyEl.hidden = !d.penalized;
+  if (d.penalized) {
+    dormancyPenaltyEl.textContent = t("dormancyPenaltyText", d.penaltyLost, d.recoveryMatches, d.recoveryNeeded);
+  }
+}
+
+// 랭크전 화면이 떠 있는 동안 남은 시간을 1초마다 갱신한다.
+export function startDormancyTimer(profile) {
+  stopDormancyTimer();
+  dormancyTimerId = setInterval(() => syncDormancyUI(profile), 1000);
+}
+
+export function stopDormancyTimer() {
+  if (dormancyTimerId !== null) {
+    clearInterval(dormancyTimerId);
+    dormancyTimerId = null;
+  }
 }
 
 // "1v1 대전 찾기"를 누르면 곧바로 대전 맵으로 순간이동해 포인터가 잠긴 채로 기다린다

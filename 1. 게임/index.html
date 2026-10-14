@@ -735,6 +735,22 @@
         </div>
       </div>
 
+      <!-- 휴면 방지 랭크 매치 바(사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크
+           매치라는 바가 생기고"). 다이아 미만이면 통째로 숨는다. 값은 src/ui.js의
+           syncDormancyUI가 채우고, 남은 시간은 1초마다 갱신한다. 규칙은
+           0. 설계/9. 휴면 방지.md. -->
+      <div id="dormancyBlock" hidden>
+        <div class="dormancyTop">
+          <span class="dormancyLabel" data-i18n="dormancyLabel">휴면 방지 랭크 매치</span>
+          <span id="dormancyCount" class="dormancyCount">0 / 3</span>
+        </div>
+        <div id="dormancyBar">
+          <div class="dormancyBarTrack"><div id="dormancyBarFill" class="dormancyBarFill"></div></div>
+        </div>
+        <p id="dormancyDeadline" class="dormancyDeadline"></p>
+        <p id="dormancyPenalty" class="dormancyPenalty" hidden></p>
+      </div>
+
       <div id="rankLadder"></div>
       <p id="rankLadderHint" data-i18n="rankLadderHint">랭크에 커서를 올리면 그 랭크의 배지를 봅니다</p>
       <p id="rankPeak"></p>

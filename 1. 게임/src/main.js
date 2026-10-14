@@ -47,6 +47,7 @@ import {
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
   onRankButtonClick, onRankClose, showRank, hideRank,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
+  syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
@@ -733,6 +734,10 @@ onRankButtonClick(async () => {
   // 먼저 지금 아는 값으로 바로 띄운다 — 네트워크를 기다리느라 패널이 늦게 뜨면 안 된다.
   rankBadge.setTier(syncProfileUI(profile));
   rankBadge.start();
+  // 휴면 방지 바(0. 설계/9. 휴면 방지.md) — 다이아 미만이면 스스로 숨는다. 기한까지
+  // 남은 시간을 보여줘야 해서 화면이 떠 있는 동안만 1초 타이머를 돌린다.
+  syncDormancyUI(profile);
+  startDormancyTimer(profile);
   showRank();
   // 등수를 받아 온 뒤 한 번 더 그린다. 패널과 배지가 같은 값을 쓰도록 syncProfileUI가
   // 돌려준 진행도를 그대로 배지에 넘긴다.
@@ -741,6 +746,7 @@ onRankButtonClick(async () => {
 });
 onRankClose(() => {
   rankBadge.stop();
+  stopDormancyTimer();
   clearLadderPin(); // 다음에 열 때 남의 랭크가 고정된 채로 떠 있지 않게
   hideRank();
 });
@@ -1382,6 +1388,11 @@ const roundManager = new RoundManager({
           { testMatch: botRankedMatch },
         )
       : undefined;
+    // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
+    // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은
+    // 한걸로 인정되지 않습니다". 제한시간 무승부도 끝까지 한 판이라 센다.
+    // botRankedMatch를 끄기 **전에** 불러야 isRankedMatch()가 아직 참이다.
+    if (isRankedMatch()) profile.recordRankedMatchForDormancy();
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
     botRankedMatch = false;

@@ -12,6 +12,9 @@ import {
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
   normalizeTrust, normalizeCount,
 } from "./trust.js";
+import {
+  dormancyStatus, DORMANCY_RECOVERY_MATCHES, normalizeCount as normalizeDormancyCount,
+} from "./dormancy.js";
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -140,6 +143,15 @@ export function createProfile(token, username, serverProfile) {
     trust: normalizeTrust(serverProfile.trust ?? TRUST_START),
     trustLeaveCount: normalizeCount(serverProfile.trustLeaveCount), // 깎인 횟수(다음 이탈의 감점 폭)
     trustCleanStreak: normalizeCount(serverProfile.trustCleanStreak), // 연속 완주(다음 완주의 회복 폭)
+    // 휴면 방지 랭크 매치(사용자 요청, 0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당
+    // 요구 판수를 못 채우면 월요일 09:00 KST부터 매일 30점씩 깎인다. **판수를 세는 것만**
+    // 여기서 하고, 경계 판정과 차감은 서버(3. 서버/dormancy.py)가 한다 — 접속하지 않는
+    // 계정에도 적용돼야 하기 때문이다. 그래서 이 값들은 서버가 되돌려 주는 대로 받는다.
+    dormancyMatches: normalizeDormancyCount(serverProfile.dormancyMatches),
+    dormancyBoundary: normalizeDormancyCount(serverProfile.dormancyBoundary),
+    dormancyPenaltyDays: normalizeDormancyCount(serverProfile.dormancyPenaltyDays),
+    dormancyPenaltyLost: normalizeDormancyCount(serverProfile.dormancyPenaltyLost),
+    dormancyRecoveryMatches: normalizeDormancyCount(serverProfile.dormancyRecoveryMatches),
     // 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계. maxRankPoints는
     // 랭크 포인트가 오를 때마다(applyRankResult) 같이 갱신되는 "역대 최고점"이라, 시즌
     // 전환 강등(서버 season.py)으로 현재 rankPoints가 내려가도 이 값은 그대로 남는다 —
@@ -281,6 +293,11 @@ export function createProfile(token, username, serverProfile) {
     state.trust = normalizeTrust(serverProfile.trust ?? TRUST_START);
     state.trustLeaveCount = normalizeCount(serverProfile.trustLeaveCount);
     state.trustCleanStreak = normalizeCount(serverProfile.trustCleanStreak);
+    state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
+    state.dormancyBoundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
+    state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
+    state.dormancyPenaltyLost = normalizeDormancyCount(serverProfile.dormancyPenaltyLost);
+    state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
     state.maxRankPoints = Math.max(serverProfile.maxRankPoints ?? 0, state.rankPoints);
     state.totalKills = serverProfile.totalKills ?? 0;
     state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
@@ -489,6 +506,28 @@ export function createProfile(token, username, serverProfile) {
       exp: state.exp, expToNext: expToNext(state.level), breakdown,
       trust: state.trust, trustGained,
     };
+  }
+
+  // 끝까지 한 랭크전 **한 판**을 휴면 방지에 반영한다(0. 설계/9. 휴면 방지.md). 도중
+  // 이탈한 판은 부르지 않는다(사용자 확정 — "매치 도중에 이탈한 판은 한걸로 인정되지
+  // 않습니다") — main.js의 onMatchEnd에서만 부르고 forfeitMatch에서는 부르지 않는다.
+  //
+  // 차감 중이라면 그 판은 **차감을 멈추기 위한 3판**으로 센다 — 주간 바에는 들어가지
+  // 않는다(사용자 확정 — "그 3판은 휴면 방지 랭크 매치 바에 포함되지 않는다").
+  function recordRankedMatchForDormancy() {
+    if (state.dormancyPenaltyDays > 0) {
+      state.dormancyRecoveryMatches += 1;
+      if (state.dormancyRecoveryMatches >= DORMANCY_RECOVERY_MATCHES) {
+        // 멈춘다 — 다음 날 09:00에 더 깎이지 않는다. 이미 깎인 점수는 돌려주지 않는다
+        // (사용자 확정 — "1번 깍이는건 확정").
+        state.dormancyPenaltyDays = 0;
+        state.dormancyPenaltyLost = 0;
+        state.dormancyRecoveryMatches = 0;
+      }
+    } else {
+      state.dormancyMatches += 1;
+    }
+    save();
   }
 
   // 매치를 끝까지 했을 때의 신뢰도 회복 — 실제로 오른 양을 돌려준다(상한 100에 걸리면 0).
@@ -789,6 +828,17 @@ export function createProfile(token, username, serverProfile) {
     get nextTrustRecovery() { return recoverAmountFor(state.trustCleanStreak); },
     get trustLeaveCount() { return state.trustLeaveCount; },
     get trustCleanStreak() { return state.trustCleanStreak; },
+    // 휴면 방지 바(0. 설계/9. 휴면 방지.md)가 쓰는 한 덩어리 — 요구 판수는 지금 랭크
+    // 구간에서 나오고, 남은 시간은 다음 월요일 09:00 KST까지다.
+    get dormancy() {
+      return dormancyStatus({
+        rankIndex: getRankInfo(state.rankPoints).rankIndex,
+        matches: state.dormancyMatches,
+        penaltyDays: state.dormancyPenaltyDays,
+        penaltyLost: state.dormancyPenaltyLost,
+        recoveryMatches: state.dormancyRecoveryMatches,
+      }, Date.now());
+    },
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
@@ -808,6 +858,7 @@ export function createProfile(token, username, serverProfile) {
     toggleSkin,
     addMatchResult,
     addForfeitResult,
+    recordRankedMatchForDormancy,
     applyRankResult,
     addHeadshot,
     addKill,

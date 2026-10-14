@@ -6253,3 +6253,77 @@ select:focus-visible {
 .trustLockText {
   color: var(--accent);
 }
+
+/* ── 휴면 방지 랭크 매치 바 (사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크 매치라는
+   바가 생기고") ────────────────────────────────────────────────────────────────────
+   랭크전 화면의 랭크 진행 막대 아래에 붙는다. 규칙은 0. 설계/9. 휴면 방지.md.
+   달성하면 초록, 아직이면 청록, 차감 중이면 빨강 — 한눈에 상태가 읽히게 색으로 말한다. */
+#dormancyBlock {
+  margin: 14px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.035);
+  text-align: left;
+  --dormancy-color: var(--cyan);
+}
+
+#dormancyBlock.done { --dormancy-color: var(--green); }
+#dormancyBlock.penalized { --dormancy-color: var(--red); }
+
+.dormancyTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.dormancyLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+}
+
+.dormancyCount {
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dormancy-color);
+}
+
+.dormancyBarTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.dormancyBarFill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--dormancy-color) 55%, transparent), var(--dormancy-color));
+  transition: width 0.3s ease, background 0.2s ease;
+}
+
+.dormancyDeadline {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 차감 중일 때만 뜨는 줄 — 지금까지 깎인 점수와 "3판 돌리면 멈춘다"를 적는다. */
+.dormancyPenalty {
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
