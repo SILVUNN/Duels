@@ -307,6 +307,47 @@ export function createProfile(token, username, serverProfile) {
     state.equippedSkins = { ...(serverProfile.equippedSkins ?? {}) };
   }
 
+  // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
+  // 길이다(사용자 요청 — "새로고침 안해도 바로 반영되게"). 지금은 휴면 방지 차감
+  // (0. 설계/9. 휴면 방지.md)과 시즌 종료 강등이 여기 해당한다.
+  //
+  // adoptServerProfile(상품 구매 뒤)과 달리 보석·레벨·무기처럼 **클라이언트가 계산하는
+  // 값은 절대 건드리지 않는다** — 그쪽을 덮어쓰면 아직 저장되지 않은 방금의 변화가
+  // 사라진다. 그리고 서버가 실제로 경계를 넘겼을 때(dormancyBoundary가 앞설 때)만
+  // 반영한다. 부르는 쪽(main.js의 pollProfile)이 "로비에 있고 저장 중이 아닐 때"만
+  // 부르므로, 그 순간 이 클라이언트의 값과 서버의 값은 같은 지점에서 출발한다.
+  //
+  // 바뀐 게 있으면 true — 부르는 쪽이 그때만 화면을 다시 그린다.
+  function syncServerOwnedState(serverProfile) {
+    let changed = false;
+    const boundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
+    if (boundary > state.dormancyBoundary) {
+      state.dormancyBoundary = boundary;
+      state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
+      state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
+      state.dormancyPenaltyLost = normalizeDormancyCount(serverProfile.dormancyPenaltyLost);
+      state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
+      // 랭크 포인트는 이 경계 처리에서 깎였을 수 있다 — 서버 값이 더 낮을 때만 내린다.
+      // (올리지는 않는다: 올라가는 쪽은 언제나 이 클라이언트가 계산해 올려 보낸 값이다.)
+      const serverRp = serverProfile.rankPoints ?? state.rankPoints;
+      if (serverRp < state.rankPoints) state.rankPoints = serverRp;
+      changed = true;
+    }
+    // 시즌 종료 강등 표식 — 이것도 서버가 남긴다. 받으면 그 자리에서 모션을 띄울 수 있다.
+    if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
+      state.pendingSeasonReset = serverProfile.pendingSeasonReset;
+      state.rankPoints = serverProfile.rankPoints ?? state.rankPoints;
+      changed = true;
+    }
+    return changed;
+  }
+
+  // 아직 서버로 못 보낸 변화가 있나 — 위 syncServerOwnedState를 부를 안전한 때인지
+  // 판단하는 데 쓴다(저장이 날아가는 중이면 서버 값이 한 박자 과거다).
+  function hasPendingSave() {
+    return saveLoop !== null || saveDirty;
+  }
+
   // 이 두 줄은 위 저장 큐 선언보다 **뒤**에 있어야 한다 — 날짜/주기가 바뀌어 있으면
   // 그 자리에서 save()를 부르고, save()는 위의 let saveDirty/saveLoop를 읽기 때문에
   // 선언 전에 부르면 TDZ(초기화 전 접근)로 터진다.
@@ -859,6 +900,8 @@ export function createProfile(token, username, serverProfile) {
     addMatchResult,
     addForfeitResult,
     recordRankedMatchForDormancy,
+    syncServerOwnedState,
+    hasPendingSave,
     applyRankResult,
     addHeadshot,
     addKill,

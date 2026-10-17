@@ -310,6 +310,39 @@ async function pollServerStatus() {
 pollServerStatus();
 setInterval(pollServerStatus, 5000);
 
+// 서버가 혼자 바꾸는 값(휴면 방지 차감 — 0. 설계/9. 휴면 방지.md, 시즌 종료 강등)을
+// **새로고침 없이** 화면에 반영한다(사용자 요청 — "새로고침 안해도 바로 반영되게").
+// 예전에는 다음 로그인 때까지 옛 숫자가 그대로 떠 있었다.
+//
+// 세 가지 조건에서만 조회한다:
+//   - 로그인했고(sessionToken) 프로필이 만들어져 있을 때
+//   - **로비에 있을 때** — 매치/대기 중에는 이 클라이언트가 값을 쥐고 있고, 프레임을
+//     쓰는 중에 굳이 네트워크를 쓸 이유도 없다
+//   - **저장 중이 아닐 때** — 보내는 중이면 서버 값이 한 박자 과거라, 그걸 받아들이면
+//     방금의 변화가 되돌아간다
+//
+// 서버 쪽 GET /api/profile도 이 조회를 받을 때 휴면 경계를 따라잡는다(3. 서버/server.py) —
+// 그래서 로비에 가만히 있어도 월요일 09:00이 지나는 순간 바가 그 자리에서 바뀐다.
+const PROFILE_SYNC_INTERVAL_MS = 5000;
+
+async function pollProfile() {
+  if (!sessionToken || !profile) return;
+  if (appState !== "lobby") return;
+  if (profile.hasPendingSave()) return;
+  try {
+    const { profile: serverProfile } = await fetchProfile(sessionToken);
+    if (!profile.syncServerOwnedState(serverProfile)) return;
+    // 바뀐 것이 있다 — 메뉴·랭크 화면·휴면 바를 그 자리에서 다시 그린다.
+    syncProfileUI(profile);
+    syncDormancyUI(profile);
+    syncTrustUI(profile);
+    maybeShowSeasonResetMotion();
+  } catch {
+    // 네트워크 문제 등 — 다음 주기에 다시 시도한다
+  }
+}
+setInterval(pollProfile, PROFILE_SYNC_INTERVAL_MS);
+
 // ── 관리자 페이지 연동: 전체 공지(사용자 요청) ───────────────────────────────────
 // 새 공지(이전에 확인한 적 없는 id)가 뜨면 모달로 한 번만 보여준다 — 확인한 공지 id를
 // localStorage에 남겨서다(새 공지가 다시 올라오면 id가 달라 또 뜬다).

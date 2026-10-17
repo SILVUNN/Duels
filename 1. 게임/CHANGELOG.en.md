@@ -10,6 +10,21 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.96.1] — 2026-10-17
+
+### Changed
+
+- **Server-side changes now show up without a refresh** (user request). Previously an anti-idle
+  deduction stayed invisible until the next login.
+  - While in the lobby the client polls its profile every 5 seconds, and the server catches that
+    account's anti-idle boundaries up when serving the poll — so the points and the anti-idle bar
+    change the moment Monday 9 AM KST passes, even while just sitting in the menu. The
+    season-reset marker arrives the same way.
+  - **Only values the server alone owns are adopted** — gems, level and weapons (which the client
+    computes) are never overwritten, and rank points are only followed downward. The poll is
+    skipped during a match and whenever a save is still pending, since adopting server state then
+    would roll back what just happened.
+
 ## [0.96.0] — 2026-10-14
 
 ### Added

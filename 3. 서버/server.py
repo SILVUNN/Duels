@@ -1229,7 +1229,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             profile = json.loads(row["data"])
             before = profile["quests"]["date"]
             profile = apply_daily_reset(profile)
-            if profile["quests"]["date"] != before:
+            changed = profile["quests"]["date"] != before
+            # 휴면 방지 경계도 여기서 따라잡는다(0. 설계/9. 휴면 방지.md). 클라이언트가
+            # 로비에 있는 동안 이 조회를 주기적으로 하므로(src/main.js의 pollProfile),
+            # 월요일 09:00을 넘기는 순간 **새로고침 없이** 차감이 바로 내려간다 — 조회가
+            # 이 계산을 당겨 주지 않으면 다음 로그인까지 아무도 깎지 않는다.
+            if dormancy.advance_profile(profile, time.time() * 1000):
+                changed = True
+            if changed:
                 conn.execute(
                     "UPDATE profiles SET data = ? WHERE username = ?",
                     (json.dumps(profile), username),
