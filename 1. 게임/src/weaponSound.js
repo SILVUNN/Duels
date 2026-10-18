@@ -109,3 +109,17 @@ export function playAssaultRifleShot() {
 export function playBurstRifleShot() {
   playGunshot(BURST_RIFLE_PRESET);
 }
+
+// 상대(봇)의 사격음 — 맞든 빗나가든 쏠 때마다 난다(0. 설계/2. 게임 시스템.md "봇 AI").
+// 내 총소리와 같은 크기로 나면 누가 쏘는지 헷갈리므로 거리에 따라 줄인다: 10m 안쪽은
+// 그대로, 멀어질수록 작아져 40m 밖은 거의 안 들린다. 겹(크랙/몸통/꼬리)의 peak만 줄인
+// 복사본을 쓴다 — 음색은 그대로 두고 크기만 바꾸는 게 목적이다.
+export function playEnemyRifleShot(distance = 0) {
+  const volume = Math.max(0.12, Math.min(1, 10 / Math.max(10, distance))) * 0.7;
+  playGunshot({
+    ...ASSAULT_RIFLE_PRESET,
+    crackPeak: ASSAULT_RIFLE_PRESET.crackPeak * volume,
+    bodyPeak: ASSAULT_RIFLE_PRESET.bodyPeak * volume,
+    tailPeak: ASSAULT_RIFLE_PRESET.tailPeak * volume,
+  });
+}

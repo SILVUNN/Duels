@@ -10,6 +10,40 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.97.0] — 2026-10-18
+
+### Changed
+
+- **The bot is much smarter** (user request). Rules in `0. 설계/2. 게임 시스템.md` "봇 AI".
+  The old bot walked straight at you, **stopped, and rolled dice**.
+  - **It no longer stands still in a fight** — it holds a preferred range (14–22m by
+    difficulty) while strafing, and changes direction unpredictably. It also stops crowding you
+    at 4m.
+  - **Reaction time** (0.45/0.3/0.18s) and **aim settling** — it does not shoot perfectly the
+    instant it sees you, so you don't die the moment you round a corner.
+  - **Situational accuracy** — a fast-moving target is harder to hit (up to -35%), so is a
+    distant one, and it shoots worse while moving itself. Standing still makes you easy.
+  - **Magazine and reload** — when it empties a magazine it **retreats behind cover** to
+    reload, giving you a window. It also takes brief cover at low health.
+  - **Every shot is audible, hits and misses alike**, attenuated by distance. Previously the
+    bot fired in complete silence — you only learned it was shooting by taking damage.
+  - **It no longer chases through walls** — losing sight, it goes only to where it last saw you.
+  - Fairness: it never shoots through walls, never knows where you are while unseen, and always
+    makes noise when firing. Difficulty changes only reaction, accuracy and movement.
+
+### Added
+
+- **A casual match against the AI when no human is found** (user request). Previously the only
+  way to face the AI was an admin-only button, so a regular account waited forever in an empty
+  queue.
+  - The waiting screen gains a **"Casual match vs AI"** button, and after **30 seconds** of
+    waiting it starts on its own.
+  - **Rank points are not affected**, and it does not count toward anti-idle matches. Exp,
+    quests and trust recovery work exactly as in practice. The end screen says "Casual match vs
+    AI · rank points unchanged".
+  - **Admins keep** the ranked-vs-bot button (points really move) and are excluded from the
+    automatic switch, so nothing starts under them while they wait.
+
 ## [0.96.1] — 2026-10-17
 
 ### Changed

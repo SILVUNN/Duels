@@ -119,10 +119,32 @@ const DEFAULT_NEON_MAP = {
   ],
 };
 
+// 봇 난이도 — 0. 설계/2. 게임 시스템.md "봇 AI"가 원본이다.
+// 앞의 네 값(fireInterval/hitChance/headshotChance/moveSpeedMult)은 예전부터 있던 것이고,
+// 뒤의 값들은 "봇을 더 똑똑하게"(사용자 요청)로 더한 행동 조절값이다:
+//   reaction        시야가 트인 뒤 첫 발까지 기다리는 시간(초) — 즉사 반응을 막는다
+//   aimSettle       조준이 자리 잡는 시간(초) — 그동안 명중률이 40%에서 100%까지 오른다
+//   strafe          교전 중 좌우로 움직이는 비율(이동 속도 대비 0~1)
+//   preferredRange  유지하려는 거리(m) — 이보다 멀면 붙고 가까우면 물러난다
+//   magazine        한 탄창에 쏘는 발수 — 비우면 reload초 동안 못 쏜다
+//   reload          재장전 시간(초) — 이 동안 엄폐물 뒤로 피한다
+//   coverHp         이 체력 아래로 떨어지면 잠깐 엄폐해 숨을 돌린다
 const DEFAULT_BOT_DIFFICULTY = {
-  easy: { fireInterval: 0.9, hitChance: 0.3, headshotChance: 0.08, moveSpeedMult: 0.55 },
-  normal: { fireInterval: 0.6, hitChance: 0.5, headshotChance: 0.15, moveSpeedMult: 0.75 },
-  hard: { fireInterval: 0.4, hitChance: 0.7, headshotChance: 0.25, moveSpeedMult: 0.95 },
+  easy: {
+    fireInterval: 0.9, hitChance: 0.3, headshotChance: 0.08, moveSpeedMult: 0.55,
+    reaction: 0.45, aimSettle: 1.2, strafe: 0.25, preferredRange: 22,
+    magazine: 8, reload: 2.4, coverHp: 25,
+  },
+  normal: {
+    fireInterval: 0.6, hitChance: 0.5, headshotChance: 0.15, moveSpeedMult: 0.75,
+    reaction: 0.3, aimSettle: 0.8, strafe: 0.55, preferredRange: 18,
+    magazine: 12, reload: 2.0, coverHp: 35,
+  },
+  hard: {
+    fireInterval: 0.4, hitChance: 0.7, headshotChance: 0.25, moveSpeedMult: 0.95,
+    reaction: 0.18, aimSettle: 0.5, strafe: 0.85, preferredRange: 14,
+    magazine: 16, reload: 1.6, coverHp: 45,
+  },
 };
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 — 3. 레벨 시스템.md 그대로.

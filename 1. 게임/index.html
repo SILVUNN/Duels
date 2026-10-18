@@ -364,6 +364,14 @@
         <span data-i18n="matchmakingBotRanked">봇과 랭크 매치 (관리자)</span>
       </button>
       <p id="matchBotRankedSub" data-i18n="matchmakingBotRankedSub" hidden></p>
+      <!-- AI와 일반 매치(사용자 요청 — "관리자 계정빼곤 일반매치로 바꿔주고, AI는 안 잡힘").
+           관리자가 아닌 계정에게 보이고, 누르면 기다리기를 그만두고 AI와 랭크가 아닌
+           일반 매치를 시작한다. 기다리다 보면 저절로도 시작된다(main.js의 AI_FALLBACK_SECONDS).
+           src/ui.js의 syncMatchmakingAdmin()이 보임/숨김을 정한다. -->
+      <button id="matchCasualAiButton" type="button" class="matchmakingBtn secondary" hidden>
+        <span data-i18n="matchmakingCasualAi">AI와 일반 매치</span>
+      </button>
+      <p id="matchCasualAiSub" data-i18n="matchmakingCasualAiSub" hidden></p>
     </div>
   </div>
 

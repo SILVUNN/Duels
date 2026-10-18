@@ -26,7 +26,7 @@ import {
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
-  syncMatchmakingAdmin, onBotRankedClick, botRankPointsFor, playRankMotion, clearLadderPin,
+  syncMatchmakingAdmin, onBotRankedClick, onCasualAiClick, matchWaitSeconds, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
@@ -56,7 +56,7 @@ import {
   updateNetStats,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
-import { playAssaultRifleShot, playBurstRifleShot } from "./weaponSound.js";
+import { playAssaultRifleShot, playBurstRifleShot, playEnemyRifleShot } from "./weaponSound.js";
 import { setMenuTrack } from "./menuSound.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
@@ -195,6 +195,13 @@ function flushWeaponStats() {
 // 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
 // 1v1로만 붙는다(모션을 보는 데는 그걸로 충분하다).
 let botRankedMatch = false;
+// 지금 매치가 "AI와 일반 매치"냐 — 랭크에는 영향이 없고(위 isRankedMatch 참고) 화면에
+// 그렇게 적기 위한 표시다(사용자 요청 — "관리자 계정빼곤 일반매치로").
+let casualAiMatch = false;
+// 이만큼 기다려도 사람이 안 잡히면 AI와 일반 매치로 넘어간다(0. 설계/2. 게임 시스템.md
+// "랭크전 대기 화면"). 너무 짧으면 진짜 상대가 들어올 틈이 없고, 너무 길면 혼자 멍하니
+// 기다리게 된다 — 30초면 대기 시간 표시가 한 번 눈에 들어올 만한 길이다.
+const AI_FALLBACK_SECONDS = 30;
 // 그 매치에서 봇이 가진 랭크 포인트 — 시작할 때 고정한다(관리자가 고른 ±2단계).
 let botRankPoints = 0;
 
@@ -1429,6 +1436,8 @@ const roundManager = new RoundManager({
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
     botRankedMatch = false;
+    const casualAi = casualAiMatch; // 결과창에 쓸 값 — 아래에서 플래그를 끄기 전에 잡아 둔다
+    casualAiMatch = false;
     // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
     // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
     syncTrustUI(profile);
@@ -1437,7 +1446,7 @@ const roundManager = new RoundManager({
     // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
     // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
     showAfterRankMotion(rankResult, () => {
-      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore);
+      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { casualAi });
       saved.then(setEndSaveWarning);
     });
   },
@@ -1470,12 +1479,14 @@ function forfeitMatch() {
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
   botRankedMatch = false;
+  const casualAi = casualAiMatch;
+  casualAiMatch = false;
   // 신뢰도가 깎여 랭크전이 막혔을 수 있다 — syncTrustUI가 신뢰도 화면과 랭크전 버튼
   // 잠금(큐 페널티 포함)을 한 번에 갱신한다.
   syncTrustUI(profile);
   const saved = commitMatchResult();
   showAfterRankMotion(rankResult, () => {
-    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
+    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { casualAi });
     saved.then(setEndSaveWarning);
   });
 }
@@ -1618,6 +1629,26 @@ function startBotRankedMatch() {
   player.controls.lock();
 }
 
+// 상대를 못 찾았을 때 AI와 **일반 매치**를 시작한다(사용자 요청 — "관리자 계정빼곤
+// 일반매치로 바꿔주고, AI는 안 잡힘"). 예전에는 AI와 붙는 길이 관리자 버튼 하나뿐이라,
+// 일반 계정은 아무도 없는 큐에서 하염없이 기다리기만 했다.
+//
+// 관리자의 "봇과 랭크 매치"와 달리 botRankedMatch를 켜지 않는다 — 그래서 랭크 포인트가
+// 움직이지 않고(isRankedMatch()가 거짓), 휴면 방지 판수에도 안 들어간다. 경험치·퀘스트·
+// 신뢰도 회복은 연습 매치와 똑같이 적용된다.
+function startCasualAiMatch({ auto = false } = {}) {
+  if (appState !== "pvpWaiting") return; // 이미 매치 중이면 끼어들지 않는다
+  if (profile?.isAdmin) return; // 관리자는 랭크 봇 매치를 따로 쓴다
+  hideMatchmaking();
+  stopMatchWaitTimer();
+  if (pvpMode) endPvpMatch(); // 대기열에서 빠진다 — 뒤늦게 사람이 잡혀 겹치지 않게
+  botRankedMatch = false;
+  casualAiMatch = true;
+  if (auto) showBanner(t("matchmakingAiStarting"), 2200);
+  startPracticeMatch();
+  player.controls.lock();
+}
+
 function startPracticeMatch() {
   appState = "match";
   opponents = [practiceBot];
@@ -1726,6 +1757,7 @@ multiplayer.onError((message) => {
 });
 
 onBotRankedClick(startBotRankedMatch);
+onCasualAiClick(() => startCasualAiMatch());
 
 onPvpFindClick(() => {
   if (!sessionToken) return;
@@ -2156,6 +2188,13 @@ function animate() {
   // 랭크전 대기 시간 표시(사용자 요청) — 대기 중이 아니면 이 함수가 그 자리에서 돌아간다.
   // 포인터가 잠겼든 풀렸든 흘러야 하므로 아래 isLocked 분기 밖에 둔다.
   updateMatchWaitTimer();
+  // 아무도 안 잡히면 AI와 일반 매치로 넘어간다(사용자 요청 — "AI는 안 잡힘"). 지금 접속자가
+  // 적어 큐에 사람이 안 들어오는 일이 흔한데, 예전에는 일반 계정이 그 자리에서 영원히
+  // 기다릴 수밖에 없었다. 관리자는 제외한다 — 랭크 포인트가 움직이는 봇 매치 버튼을
+  // 따로 쓰므로, 기다리는 중에 멋대로 매치가 시작되면 곤란하다.
+  if (appState === "pvpWaiting" && !profile?.isAdmin && matchWaitSeconds() >= AI_FALLBACK_SECONDS) {
+    startCasualAiMatch({ auto: true });
+  }
 
   fpsFrameCount++;
   fpsElapsed += dt;
@@ -2181,7 +2220,12 @@ function animate() {
       // RemotePlayer.update(dt)는 뒤의 봇 전용 인자(플레이어 위치/피격 콜백)를 그냥 무시한다 —
       // 그래서 여기서 모드 분기 없이 같은 호출로 연습 모드/랭크 대전 둘 다 처리된다. 적
       // 팀은 최대 3명, 팀원(2v2/3v3)은 최대 2명이라 둘 다 루프로 돈다.
-      for (const enemy of opponents) enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg));
+      // 네 번째 인자는 봇이 방아쇠를 당길 때마다(맞든 빗나가든) 부르는 콜백이다 — 예전엔
+      // 봇의 사격이 완전히 무음이라 맞기 전까지 쏘는지도 몰랐다(0. 설계/2. 게임 시스템.md
+      // "봇 AI"). RemotePlayer.update는 이 인자들을 그냥 무시한다.
+      for (const enemy of opponents) {
+        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg), (dist) => playEnemyRifleShot(dist));
+      }
       for (const teammate of teammates) teammate.update(dt);
       if (pvpMode) {
         multiplayer.sendState({

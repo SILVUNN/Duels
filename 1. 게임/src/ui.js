@@ -135,6 +135,8 @@ const dormancyCountEl = el("dormancyCount");
 const dormancyBarFillEl = el("dormancyBarFill");
 const dormancyDeadlineEl = el("dormancyDeadline");
 const dormancyPenaltyEl = el("dormancyPenalty");
+const matchCasualAiButtonEl = el("matchCasualAiButton");
+const matchCasualAiSubEl = el("matchCasualAiSub");
 const trustButtonEl = el("trustButton");
 const trustScreenEl = el("trustScreen");
 const trustPanelEl = el("trustPanel");
@@ -1652,6 +1654,17 @@ export function syncMatchmakingAdmin(profile) {
   matchBotRankedSubEl.hidden = !show;
   matchBotRankRowEl.hidden = !show;
   if (show) renderBotRankOptions(profile);
+  // 관리자가 아닌 계정은 AI와 **일반** 매치를 한다(사용자 요청 — "관리자 계정빼곤
+  // 일반매치로"). 관리자 쪽은 랭크 포인트가 실제로 움직이는 기존 버튼을 그대로 쓴다.
+  matchCasualAiButtonEl.hidden = show;
+  matchCasualAiSubEl.hidden = show;
+}
+
+export function onCasualAiClick(callback) {
+  matchCasualAiButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
 }
 
 // 내 랭크를 기준으로 -2 ~ +2랭크의 실제 등급 이름을 칩으로 늘어놓는다. 사다리 끝
@@ -2477,7 +2490,10 @@ export function syncWeaponSelectPanel(loadoutIndex, profile) {
 // rankResult는 랭크전이 승패로 끝났을 때만 넘어온다 — 연습 매치와 제한시간 무승부는 undefined.
 // expBefore는 profile.addMatchResult/addForfeitResult를 부르기 "전" 시점의
 // {level, exp, expToNext} 스냅샷 — 경험치 바가 그 자리부터 실제로 차오르는 모션을 보여준다.
-export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore) {
+// casualAi: AI와 일반 매치였나(사용자 요청 — "관리자 계정빼곤 일반매치로"). 랭크전 큐에서
+// 들어온 매치인데 랭크 포인트가 안 움직이면 "왜 그대로지?" 싶으므로, 랭크 변동 줄 자리에
+// 그 이유를 한 줄 적는다.
+export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { casualAi = false } = {}) {
   clearEndAnimations();
 
   const isDraw = winner === "draw";
@@ -2512,6 +2528,10 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     const display = getDisplayRankInfo(rankResult.rankPoints, myRankPosition);
     endRankLineEl.textContent = t("endRankLine", sign, rankResult.delta, translateRankLabel(display.rank, display.division));
     endRankLineEl.classList.toggle("minus", rankResult.delta < 0);
+    endRankLineEl.hidden = false;
+  } else if (casualAi) {
+    endRankLineEl.textContent = t("endCasualAiLine");
+    endRankLineEl.classList.remove("minus");
     endRankLineEl.hidden = false;
   } else {
     endRankLineEl.hidden = true;
