@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.101.1] — 2026-10-22
+
+### Reverted
+
+- **The start menu is back to its pre-v0.101.0 single-column layout** (user decision: the old
+  one was better). The three-column rework is fully undone — markup, CSS, translation keys and
+  design doc are all back to the previous state.
+- **The opening title rework (v0.100.0) stays** — only the menu was reverted.
+
 ## [0.101.0] — 2026-10-22
 
 ### Changed

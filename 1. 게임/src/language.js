@@ -42,9 +42,6 @@ const T = {
 
     // 오프닝
     openingTagline: "1v1 · 2v2 · 3v3 건파이트",
-    menuColQuests: "퀘스트",
-    menuColHowTo: "조작법",
-    menuColSetup: "설정",
     openingSoundButton: "🔊 소리 켜기",
 
     // 로그인 화면
@@ -467,9 +464,6 @@ const T = {
     documentTitle: (versionLabel) => `DUELS — Prototype ${versionLabel}`,
 
     openingTagline: "1v1 · 2v2 · 3v3 GUNFIGHT",
-    menuColQuests: "QUESTS",
-    menuColHowTo: "CONTROLS",
-    menuColSetup: "SETUP",
     openingSoundButton: "🔊 Enable Sound",
 
     authIntro:
@@ -835,9 +829,6 @@ const T = {
     documentTitle: (versionLabel) => `DUELS — Прототип ${versionLabel}`,
 
     openingTagline: "1v1 · 2v2 · 3v3 ПЕРЕСТРЕЛКА",
-    menuColQuests: "ЗАДАНИЯ",
-    menuColHowTo: "УПРАВЛЕНИЕ",
-    menuColSetup: "НАСТРОЙКИ",
     openingSoundButton: "🔊 Включить звук",
 
     authIntro:
@@ -1203,9 +1194,6 @@ const T = {
     documentTitle: (versionLabel) => `DUELS — プロトタイプ ${versionLabel}`,
 
     openingTagline: "1v1 · 2v2 · 3v3 ガンファイト",
-    menuColQuests: "クエスト",
-    menuColHowTo: "操作方法",
-    menuColSetup: "設定",
     openingSoundButton: "🔊 サウンドをオンにする",
 
     authIntro:
@@ -1572,9 +1560,6 @@ const T = {
     documentTitle: (versionLabel) => `DUELS — प्रोटोटाइप ${versionLabel}`,
 
     openingTagline: "1v1 · 2v2 · 3v3 गनफाइट",
-    menuColQuests: "क्वेस्ट",
-    menuColHowTo: "नियंत्रण",
-    menuColSetup: "सेटअप",
     openingSoundButton: "🔊 आवाज़ चालू करें",
 
     authIntro:
