@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.104.0] — 2026-10-23
+
+### Added
+
+- **Bow — the arrow actually flies, and a new one is nocked on reload** (user request).
+  - **On release**: the arrow **accelerates** forward and leaves the screen. At constant speed
+    it looks like sliding, not like being shot.
+  - **The string** snaps forward past its rest point and **oscillates back** (damped).
+  - **On reload**: after a shot the **string is empty** (and cannot be drawn in that state);
+    starting a reload slides a new arrow **in from behind** onto the string, becoming visible
+    halfway so it reads as picking one up and nocking it.
+  - A bug caught while building this: without the "empty string" state, the charge handler
+    revived the arrow the instant the release animation ended, so **a new arrow appeared out of
+    thin air the moment you fired** (the test caught it).
+  - Switching weapons and coming back to the bow no longer starts mid-animation or empty.
+
 ## [0.103.1] — 2026-10-23
 
 ### Fixed

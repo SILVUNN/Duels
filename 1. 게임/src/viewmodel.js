@@ -944,12 +944,14 @@ function makeBow() {
 
   // 시위와 화살 — 이 두 개만 당길 때 뒤로 움직인다. 한 그룹에 담아 함께 끌어당긴다.
   const draw = new THREE.Group();
+  draw.name = "bowDraw"; // 시위·화살·당긴 손이 함께 뒤로 끌리는 그룹
   // 시위는 위 끝 → 손가락 → 아래 끝으로 꺾이는 두 선분이라, 당기면 V자가 깊어진다.
   const stringTop = cyl(0.0016, 0.0016, 1, STEEL, { seg: 6 });
   const stringBottom = cyl(0.0016, 0.0016, 1, STEEL, { seg: 6 });
   draw.add(stringTop, stringBottom);
   // 화살 — 샤프트 + 촉 + 깃.
   const arrow = new THREE.Group();
+  arrow.name = "bowArrow"; // 쏘면 앞으로 날아가고, 재장전하면 새로 끼워지는 화살
   arrow.add(cyl(0.004, 0.004, 0.62, WOOD_DARK, { z: -0.31, seg: 8 }));
   arrow.add(cyl(0, 0.009, 0.05, STEEL, { z: -0.645, seg: 10 })); // 촉
   for (let i = 0; i < 3; i++) {
@@ -967,22 +969,123 @@ function makeBow() {
   // 충전 비율(0~1)을 받아 시위·화살·당기는 손을 뒤로 끌어당긴다. 화살촉이 활대를 지나
   // 뒤로 빠지지 않을 만큼만(0.26) 당긴다.
   const maxDraw = 0.26;
-  function setChargeAmount(ratio) {
-    const pull = maxDraw * Math.max(0, Math.min(1, ratio));
-    draw.position.z = pull;
-    // 시위를 양 끝과 손가락 사이에 다시 이어 준다 — 당긴 깊이에 따라 길이·각도가 바뀐다.
+  let releaseTimer = 0; // 0보다 크면 "방금 쏴서 화살이 날아가는 중"이다
+  let nockTimer = 0; // 0보다 크면 "새 화살을 끼우는 중"(재장전)
+  let releasePull = 0; // 쏘는 순간 당겨져 있던 깊이 — 시위가 그 자리에서 튕겨 돌아온다
+  // 지금 시위에 화살이 걸려 있나. 쏘고 나면 **비어 있어야** 하고, 재장전으로 끼울 때
+  // 다시 참이 된다(활은 한 발씩 재어 쏘므로 쏘면 반드시 재장전이 따라온다).
+  // 이 플래그가 없으면 발사 모션이 끝난 직후 setChargeAmount가 화살을 그 자리에
+  // 되살려서, 쏜 순간 새 화살이 공중에서 생겨난 것처럼 보인다(테스트로 잡았다).
+  let hasArrow = true;
+
+  // 시위를 양 끝과 손가락 사이에 이어 준다 — 당긴 깊이에 따라 길이·각도가 바뀐다.
+  function restring(pull) {
     for (const [mesh, tip] of [[stringTop, tips[0]], [stringBottom, tips[1]]]) {
-      const nock = new THREE.Vector3(0, 0, -pull); // draw 그룹 안에서의 손가락 위치
+      const nock = new THREE.Vector3(0, 0, -pull + draw.position.z); // 활대 기준 손가락 위치
       const mid = tip.clone().add(nock).multiplyScalar(0.5);
       mesh.position.copy(mid);
       mesh.scale.set(1, 1, tip.distanceTo(nock));
       mesh.lookAt(tip.x, tip.y, tip.z);
     }
   }
+
+  function setChargeAmount(ratio) {
+    // 쏘는 중·끼우는 중에는 충전 값이 아니라 그 모션이 화살을 쥔다(아래 animate).
+    if (releaseTimer > 0 || nockTimer > 0) return;
+    // 화살이 없으면(쏜 뒤 재장전 전) 당겨지지도 않는다 — 빈 시위만 제자리에 있다.
+    if (!hasArrow) {
+      draw.position.z = 0;
+      arrow.visible = false;
+      drawHand.visible = true;
+      restring(0);
+      return;
+    }
+    const pull = maxDraw * Math.max(0, Math.min(1, ratio));
+    draw.position.z = pull;
+    arrow.visible = true;
+    arrow.position.set(0, 0, 0);
+    drawHand.visible = true;
+    restring(0);
+  }
+
+  // 활을 놓는 순간(사용자 요청 — "활 놓을때 실제로 그 화살이 나가는 모션"). 당겨져 있던
+  // 깊이를 기억해 두고, 그 자리에서 화살을 앞으로 날려 보낸다.
+  function onRelease() {
+    releasePull = draw.position.z;
+    releaseTimer = RELEASE_TIME;
+    nockTimer = 0;
+  }
+
+  // 재장전(사용자 요청 — "재장전 할때는 다시 끼우는것도"). 화살을 뒤에서 가져와 시위에
+  // 끼우는 동작이라, 날아간 화살이 사라진 상태에서 새 화살이 들어온다.
+  function onReloadStart() {
+    nockTimer = NOCK_TIME;
+    releaseTimer = 0;
+  }
+
+  // 무기를 다시 꺼내 들 때 — 쏘다 만 모션이나 빈 시위 상태로 시작하지 않게 되돌린다
+  // (setWeapon이 부른다).
+  function resetBow() {
+    releaseTimer = 0;
+    nockTimer = 0;
+    hasArrow = true;
+    draw.position.z = 0;
+    arrow.position.set(0, 0, 0);
+    arrow.visible = true;
+    drawHand.visible = true;
+    restring(0);
+  }
+
+  const RELEASE_TIME = 0.22; // 화살이 화면을 벗어나기까지
+  const NOCK_TIME = 0.5; // 새 화살을 끼우기까지(실제 재장전 0.7초 안에 끝난다)
+
+  // 매 프레임 — 쏘는 중/끼우는 중일 때만 화살·시위·손을 직접 움직인다.
+  function animate(dt) {
+    if (releaseTimer > 0) {
+      releaseTimer = Math.max(0, releaseTimer - dt);
+      const p = 1 - releaseTimer / RELEASE_TIME; // 0 → 1
+      // 화살은 앞으로 **가속하며** 날아간다(처음이 느리고 뒤가 빠른 p²) — 등속으로 빼면
+      // 미끄러지듯 보이고 "튕겨 나갔다"는 느낌이 안 난다.
+      arrow.visible = p < 0.9; // 끝에서 사라진다(화면 밖으로 나간 셈)
+      arrow.position.z = -p * p * 3.2;
+      // 시위는 쏜 자리에서 **앞으로 튕겼다가 떨리며** 제자리로 돌아온다(감쇠 진동).
+      const snap = Math.cos(p * Math.PI * 3.2) * Math.exp(-p * 4.5);
+      draw.position.z = releasePull * snap * 0.55;
+      // 당긴 손은 시위를 놓았으니 제자리로 돌아간다.
+      drawHand.visible = true;
+      restring(0);
+      if (releaseTimer === 0) {
+        draw.position.z = 0;
+        arrow.visible = false;
+        hasArrow = false; // 다음 화살은 재장전에서 끼운다(setChargeAmount가 이걸 본다)
+        restring(0);
+      }
+      return;
+    }
+
+    if (nockTimer > 0) {
+      nockTimer = Math.max(0, nockTimer - dt);
+      const p = 1 - nockTimer / NOCK_TIME; // 0 → 1
+      // 새 화살이 **뒤에서 앞으로 밀려 들어와** 시위에 걸린다. 절반쯤에서 모습을 드러내
+      // "집어서 끼운다"처럼 보이게 한다.
+      arrow.visible = p > 0.35;
+      arrow.position.z = (1 - Math.min(1, (p - 0.35) / 0.65)) * 0.5;
+      draw.position.z = 0;
+      drawHand.visible = true;
+      restring(0);
+      if (nockTimer === 0) {
+        arrow.position.set(0, 0, 0);
+        arrow.visible = true;
+        hasArrow = true; // 끼웠다 — 이제 다시 당길 수 있다
+      }
+      return;
+    }
+  }
+
   setChargeAmount(0);
 
   // muzzleZ를 null로 둬서 총구 화염이 안 뜨게 한다 — 활은 불이 나지 않는다.
-  return { group: g, muzzleZ: null, setChargeAmount };
+  return { group: g, muzzleZ: null, setChargeAmount, onRelease, onReloadStart, animate, reset: resetBow };
 }
 
 function makeShotgun() {
@@ -1630,6 +1733,7 @@ export function createViewmodel(aspect) {
     for (const m of Object.values(models)) m.group.visible = false;
     current = (skinId && models[skinId]) || models[def.id] || models.fist;
     current.group.visible = true;
+    current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
     recoil = 1; // 무기를 바꾸면 한 번 들어올리는 느낌
     nextBarrel = 0;
     barrelKick = current.barrels ? current.barrels.map(() => 0) : [];
@@ -1638,6 +1742,8 @@ export function createViewmodel(aspect) {
   function onFire() {
     recoil = 1;
     if (!current) return;
+    // 활 — 총구 화염 대신 "화살이 날아가는" 모션을 시작한다(사용자 요청).
+    current.onRelease?.();
     if (current.barrels) {
       // 왼쪽·오른쪽 총구가 번갈아 발사된다 — 이펙트(화염)도 그때그때 쏜 쪽에서 나온다.
       const i = nextBarrel % current.barrels.length;
@@ -1655,7 +1761,9 @@ export function createViewmodel(aspect) {
   function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0 } = {}) {
     recoil = Math.max(0, recoil - dt * 6);
 
-    // 활 — 당긴 정도를 모델에 그대로 옮긴다(시위·화살·당기는 손이 뒤로 끌린다).
+    // 활 — 당긴 정도를 모델에 그대로 옮기고(시위·화살·당기는 손이 뒤로 끌린다), 쏘는
+    // 중·새 화살을 끼우는 중이면 그 모션이 우선한다(makeBow의 animate).
+    current?.animate?.(dt);
     current?.setChargeAmount?.(chargeRatio);
 
     // 라운드 대기·사망 등 "지금 쏠 수 없음" 상태는 기존처럼 은은하게 내려가 있는 포즈다.
@@ -1714,5 +1822,11 @@ export function createViewmodel(aspect) {
     camera.updateProjectionMatrix();
   }
 
-  return { scene, camera, setWeapon, onFire, update, resize };
+  // 재장전이 **시작되는 순간**을 모델에 알린다(활이 새 화살을 끼우는 모션에 쓴다).
+  // reloadProgress만으로는 "시작한 프레임"을 알 수 없어서 따로 둔다 — main.js가 부른다.
+  function onReloadStart() {
+    current?.onReloadStart?.();
+  }
+
+  return { scene, camera, setWeapon, onFire, onReloadStart, update, resize };
 }

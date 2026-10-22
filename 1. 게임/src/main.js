@@ -2241,6 +2241,8 @@ function handleSpecial() {
 // 좌클릭을 누르고 있는 동안 계속 발사한다. 실제 발사 간격은 무기의 fireDelay가 정한다
 // (돌격소총 0.5초 / 핸드건 0.4초 — 설계 문서 수치).
 let firing = false;
+// 직전 프레임에 재장전 중이었나 — 재장전이 "시작된 순간"을 잡는 데만 쓴다(위 animate).
+let wasReloading = false;
 
 // 조준(스코프) 키를 누르고 있으면 조준 상태 — 시야각이 무기별로 좁아져 상대가 더 크게
 // 보인다(0. 설계/5. 아이템/총기류/0. 무기 개요.md "조준(스코프) 확정" 참고). 총이 아닌
@@ -2405,6 +2407,13 @@ function animate() {
   for (const deco of mapDecorations) deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
 
   updateAim(dt);
+
+  // 재장전이 **시작된 프레임**을 잡아 뷰모델에 알린다 — 활이 새 화살을 끼우는 모션에
+  // 쓴다(사용자 요청 — "재장전 할때는 다시 끼우는것도"). reloadProgress만으로는 "시작한
+  // 순간"을 알 수 없고, 재장전은 R키 말고 다른 경로에서도 시작될 수 있어 상태 변화를 본다.
+  const reloadingNow = player.activeWeapon.reloading;
+  if (reloadingNow && !wasReloading) viewmodel.onReloadStart();
+  wasReloading = reloadingNow;
 
   viewmodel.update(dt, {
     moving: player.moving,
