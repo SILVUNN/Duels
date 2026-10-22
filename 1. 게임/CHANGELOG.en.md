@@ -10,6 +10,26 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.101.0] — 2026-10-22
+
+### Changed
+
+- **The start menu was rebuilt as three columns** (user request). Rules in
+  `0. 설계/2. 게임 시스템.md` "시작 메뉴 구성".
+  - It used to be **22 blocks stacked in one scrolling column** — nowhere for the eye to rest
+    and no sense of what mattered. Now it is a **top account bar** plus **quests on the left,
+    logo and play in the center, controls and setup on the right**.
+  - **The center is the hero** — widest, borderless, with a breathing glow and a divider behind
+    the logo (matching the opening screen, so the two read as one brand). The ranked match
+    button is larger.
+  - **Each column scrolls on its own**; scrolling the whole panel used to push the logo and the
+    play button off-screen.
+  - The nine secondary buttons are now a **3-column grid** instead of a wrapped row where only
+    the last line stretched.
+  - The panel rises in slightly, and the three columns stagger in 0.07s apart.
+  - **Below 1180px it folds into one column** with the center (logo and play) on top.
+  - Nothing was removed — only rearranged (every id, button and translation key is intact).
+
 ## [0.100.0] — 2026-10-22
 
 ### Changed
