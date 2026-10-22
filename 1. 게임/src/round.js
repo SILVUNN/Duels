@@ -20,13 +20,17 @@
 import { MATCH } from "./config.js";
 
 export class RoundManager {
-  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, respawnPlayer, respawnBot }) {
+  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, respawnPlayer, respawnBot }) {
     this.player = player; // 배열 — [나] 또는 [나, 팀원...]
     this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
     this.onRoundEnd = onRoundEnd;
     this.onMatchEnd = onMatchEnd;
     this.onRoundStart = onRoundStart;
     this.onCountdownStart = onCountdownStart;
+    // 카운트다운 숫자가 바뀔 때마다(10 → 9 → … → 1) 한 번씩 부른다 — 효과음용
+    // (사용자 요청 — "게임 시작할때 10초 카운트다운에 효과음 넣어줘").
+    this.onCountdownTick = onCountdownTick;
+    this._lastCountdownSecond = null; // 직전 프레임에 보여 주던 초 — 바뀌는 순간만 잡는다
     this.respawnPlayer = respawnPlayer;
     this.respawnBot = respawnBot;
 
@@ -84,8 +88,16 @@ export class RoundManager {
 
     if (this.state === "countdown") {
       this.countdownLeft -= dt;
+      // 화면에 뜨는 숫자(올림)가 바뀌는 바로 그 프레임에만 효과음을 울린다 — dt로 재면
+      // 프레임마다 조금씩 어긋나 소리와 숫자가 따로 논다.
+      const second = Math.ceil(this.countdownLeft);
+      if (second > 0 && second !== this._lastCountdownSecond) {
+        this._lastCountdownSecond = second;
+        this.onCountdownTick?.(second);
+      }
       if (this.countdownLeft <= 0) {
         this.countdownLeft = 0;
+        this._lastCountdownSecond = null;
         this.state = "active";
         this.onRoundStart?.();
       }
@@ -143,6 +155,7 @@ export class RoundManager {
     this.timeLeft = MATCH.roundTimeLimit;
     this.countdownLeft = MATCH.countdownTime;
     this.state = "countdown";
+    this._lastCountdownSecond = null;
     this.respawnPlayer();
     this.respawnBot();
     this.onCountdownStart?.();

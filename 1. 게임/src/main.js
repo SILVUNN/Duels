@@ -57,6 +57,9 @@ import {
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
 import { playAssaultRifleShot, playBurstRifleShot, playEnemyRifleShot } from "./weaponSound.js";
+// 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
+// 효과음 넣어줘. 그리고 적이 죽는 소리도").
+import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
 import { setMenuTrack } from "./menuSound.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
@@ -1392,6 +1395,10 @@ const roundManager = new RoundManager({
     lastDigitSlot = null;
     syncWeaponSelectPanel(player.loadoutIndex, profile);
   },
+  // 10 → 1 숫자가 바뀔 때마다 틱, 0에서 시작음(0. 설계/2. 게임 시스템.md "라운드 시작
+  // 카운트다운"). 소리를 내는 것 말고는 아무것도 하지 않는다.
+  onCountdownTick: (secondsLeft) => playCountdownTick(secondsLeft),
+  onRoundStart: () => playRoundStart(),
   onRoundEnd: (winner, playerScore, botScore) => {
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
     showBanner(`${text}  (${playerScore} : ${botScore})`);
@@ -1677,6 +1684,11 @@ multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from));
 multiplayer.onOpponentDeath((msg) => {
   const dead = findRemoteByUsername(msg.from);
   dead?.reportDeath?.();
+  // 적이 쓰러지는 소리(사용자 요청) — 누가 잡았든 **적이 죽으면** 난다. 내 팀원이 죽은
+  // 것까지 같은 소리를 내면 "잡았다"는 신호로 오해된다.
+  if (dead && opponents.includes(dead)) {
+    playDeathSound(camera.position.distanceTo(dead.group.position));
+  }
   // 적이 죽었고 **그 막타가 내 것일 때만** 내 처치로 센다. 예전엔 적이 누구 손에 죽었든
   // 전부 내 킬로 셌는데(1v1에선 죽일 수 있는 사람이 나뿐이라 결과가 같았다), 2v2/3v3에서는
   // 팀원이 잡은 적까지 내 처치가 돼 버린다 — 처치 수가 그대로 경험치가 되면서(사용자 확정)
@@ -1963,7 +1975,12 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
     // 중복으로 불리지 않게 한다(damageLocalPlayer의 wasAlive와 같은 이유).
     const wasAlive = enemy.alive;
     enemy.takeDamage(amount);
-    if (wasAlive && !enemy.alive) profile.addKill(weaponId);
+    if (wasAlive && !enemy.alive) {
+      profile.addKill(weaponId);
+      // 적이 쓰러지는 소리(사용자 요청). 피격음과 섞이지 않게 아래로 꺾여 내려가는
+      // 소리로 만들어 뒀다 — matchSound.js 참고.
+      playDeathSound(camera.position.distanceTo(enemy.group.position));
+    }
   }
 }
 

@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.98.0] — 2026-10-22
+
+### Added
+
+- **Sound for the 10-second round countdown** (user request). Rather than the same beep ten
+  times, it has three stages — a low quiet tick from 10 down to 4, **three rising beeps at 3-2-1**
+  (A4 → C#5 → E5), and a **start chord** at zero that resolves them an octave higher. You can
+  hear when the round starts without watching the number.
+  - The sound fires **on the exact frame the displayed number changes**; timing it off elapsed
+    time drifts frame by frame and desyncs sound from digits.
+- **An enemy death sound** (user request). Three layers — a pitch falling away (going down), a
+  dull impact, and a short metallic ring — so it is never confused with a gunshot or a hit.
+  - It plays **only when an enemy dies**; the same sound for a teammate would read as "I got
+    one".
+  - It attenuates with distance, and plays in both bot and human matches.
+  - Both sounds are synthesized with the Web Audio API, no external audio files
+    (`src/matchSound.js`).
+
 ## [0.97.0] — 2026-10-18
 
 ### Changed

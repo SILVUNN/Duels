@@ -212,5 +212,6 @@ python3 "3. 서버/server.py" 8080
     openingSound.js   오프닝 화면 효과음 — 외부 음원 없이 Web Audio API로 직접 합성
     menuSound.js       시작 메뉴 배경음악 2곡(직접 작곡) — 관리자 페이지에서 고른다
     uiSound.js         룰렛 회전음 + 버튼 누르는 소리 — 마찬가지로 직접 합성
+    matchSound.js     라운드 시작 카운트다운 + 적 사망 효과음 — 직접 합성
     main.js             전체 연결(씬 구성, 입력, 게임 루프)
 ```
