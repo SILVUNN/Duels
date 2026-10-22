@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.103.1] — 2026-10-23
+
+### Fixed
+
+- **Weapon select jumped to the wrong entry** (user report: with a gun you don't own in the
+  middle, the weapon-select screen skips past).
+  - Cause: when the bow was added it went into the **weapon-select panel (index.html) but not
+    the loadout array in `player.js`**. The panel's `data-index` *is* the array index, so with
+    one side holding 9 entries and the other 8, selection pointed at the wrong slot depending on
+    which weapons you owned.
+  - The bow is now in the loadout array and the two lists match again.
+  - **Added a guard script** (`2. 개발/scripts/check-loadout.mjs`): it checks the loadout array,
+    the weapon-select panel, the shop list and the server price table against each other, that
+    `data-index` runs 0..n-1 with no gaps, and that shop prices match config. Verified it
+    actually catches this bug by reintroducing it.
+  - This was the second incident of its kind (C4 was once missing from the shop list), so
+    `2. 개발/0. 개발 규칙.md` now states that adding a weapon means editing four places.
+
 ## [0.103.0] — 2026-10-23
 
 ### Added

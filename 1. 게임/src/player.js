@@ -40,11 +40,18 @@ export class Player {
     this.slideDir = new THREE.Vector3(); // 슬라이딩 시작 순간의 방향으로 고정된다
 
     // 슬롯마다 여러 무기를 담을 수 있다 — 같은 슬롯 키를 다시 누르면 그 슬롯 안에서 돌아간다.
+    //
+    // **이 배열은 index.html의 무기 선택 창(data-slot/data-index)과 순서까지 같아야 한다.**
+    // 화면의 data-index가 곧 이 배열의 첨자이기 때문이다. 활을 추가할 때 화면에만 넣고
+    // 여기 빼먹어서, 가진 무기 수에 따라 순환이 엉뚱한 칸을 가리키는 버그가 났다
+    // (사용자 지적 — "중간에 총을 얻지 못했다면 총 고르는 화면에서 넘어가는 버그").
+    // 2. 개발/scripts/check-loadout.mjs가 두 목록이 어긋나면 알려 준다.
     this.loadout = {
       1: [
         createWeapon(WEAPONS.assaultRifle), createWeapon(WEAPONS.burstRifle), createWeapon(WEAPONS.sniper),
         createWeapon(WEAPONS.rpg), createWeapon(WEAPONS.paintballGun), createWeapon(WEAPONS.flamethrower),
         createWeapon(WEAPONS.minigun), createWeapon(WEAPONS.shotgun),
+        createWeapon(WEAPONS.bow),
       ],
       2: [
         createWeapon(WEAPONS.handgun), createWeapon(WEAPONS.spray),

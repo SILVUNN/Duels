@@ -17,3 +17,17 @@ DUELS를 **오래 붙잡고 개발하기 위한 운영 문서** 모음입니다.
 - `scripts/release.sh` — 버전을 올리고 CHANGELOG를 확정하는 릴리스 스크립트
 - `scripts/서버-재시작.command` — 더블클릭으로 로컬 서버를 켜거나(꺼져 있을 때) 재시작(떠 있을 때)한다.
   저장소 루트의 `서버-재시작.command`는 이 파일로 가는 바로가기(심볼릭 링크)다.
+- `scripts/check-loadout.mjs` — **무기를 추가·수정한 뒤 반드시 돌린다.** 무기 목록이
+  네 곳(`player.js`의 로드아웃 배열 · `index.html`의 무기 선택 창 · `index.html`의 상점
+  목록 · `3. 서버/weapon_prices.py`)에서 어긋났는지 검사한다. 실제로 두 번 사고가 났다 —
+  C4를 상점 목록에 빼먹어 살 수 없었고(사용자 지적), 활을 로드아웃 배열에 빼먹어 무기
+  선택 창의 인덱스가 어긋났다(사용자 지적 — "중간에 총을 얻지 못했다면 총 고르는 화면에서
+  넘어가는 버그").
+
+  ```bash
+  cd "2. 개발/scripts" && /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc -m check-loadout.mjs
+  ```
+
+  `scripts` 폴더 안에서 돌리는 게 중요하다 — jsc에 한글이 섞인 경로를 **인자로** 넘기면
+  파일을 못 찾는다(jsc 쪽 제약이다). Node가 있는 환경이라면 어디서든
+  `node "2. 개발/scripts/check-loadout.mjs"`로 돌아간다.
