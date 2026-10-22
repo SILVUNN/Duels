@@ -1334,6 +1334,93 @@ el("botDeleteButton").addEventListener("click", async () => {
   }
 });
 
+// ── 안티치트 (사용자 요청 — "핵을 잡는 안티치트 기능을 넣어줘") ──────────────
+// 0. 설계/10. 안티치트.md: 이 구조에서는 차단이 아니라 **탐지**다. 자동 영구 차단은 하지
+// 않으므로 이 목록이 "사람이 판단할 재료"다. 점수가 기준을 넘으면 랭크전만 자동으로 막힌다.
+const ANTICHEAT_SIGNAL_LABELS = {
+  accuracy: "명중률 98% 이상",
+  headshot: "헤드샷 90% 이상",
+  reaction: "반응 80ms 이내",
+  damage: "과도한 피해 거부",
+  speed: "과속·순간이동 거부",
+  fire_rate: "과도한 연사 거부",
+  currency: "재화 비정상 증가",
+  rank_points: "랭크 포인트 비정상 변동",
+};
+
+const ANTICHEAT_LEVEL_TEXT = {
+  watch: { label: "관찰", cls: "neutral" },
+  warn: { label: "경고", cls: "warn" },
+  block: { label: "랭크전 차단", cls: "bad" },
+  ban: { label: "차단 추천", cls: "bad" },
+};
+
+function setAnticheatStatus(text, kind) {
+  const node = el("anticheatStatus");
+  node.textContent = text;
+  node.className = `status ${kind ?? ""}`.trim();
+}
+
+async function refreshAnticheat() {
+  try {
+    const res = await request("/api/admin/anticheat");
+    renderAnticheat(res);
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다 — 다른 카드와 같다.
+  }
+}
+
+function renderAnticheat(res) {
+  const th = res.thresholds ?? {};
+  el("anticheatThresholds").textContent =
+    `경고 ${th.warn ?? "—"}점 · 랭크전 차단 ${th.block ?? "—"}점 · 차단 추천 ${th.banSuggest ?? "—"}점 · 멀쩡히 플레이하면 하루 10점씩 깎입니다`;
+  const list = el("anticheatList");
+  const rows = res.rows ?? [];
+  if (rows.length === 0) {
+    list.innerHTML = `<p class="anticheatEmpty">걸린 계정이 없습니다. 기준이 "사람이 못 하는 값"이라 이게 정상입니다.</p>`;
+    return;
+  }
+  list.innerHTML = rows.map((row) => {
+    const level = ANTICHEAT_LEVEL_TEXT[row.level] ?? ANTICHEAT_LEVEL_TEXT.watch;
+    const signals = Object.entries(row.signals ?? {})
+      .sort((a, b) => b[1] - a[1])
+      .map(([kind, count]) => `<span class="acSignal">${escapeHtml(ANTICHEAT_SIGNAL_LABELS[kind] ?? kind)} <b>${count}</b></span>`)
+      .join("");
+    const when = row.updatedAt ? new Date(row.updatedAt).toLocaleString("ko-KR") : "—";
+    return `
+      <div class="acRow">
+        <div class="acMain">
+          <span class="acName">${escapeHtml(row.username)}</span>
+          <span class="pill ${level.cls}">${level.label}</span>
+          <span class="acScore">${row.score}점</span>
+        </div>
+        <div class="acSignals">${signals}</div>
+        <div class="acFoot">
+          <span class="acWhen">${escapeHtml(when)}</span>
+          <button type="button" class="acReset" data-username="${escapeHtml(row.username)}">기록 초기화</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+// 기록 초기화 — 거짓 양성을 되돌리는 길이다(설계 문서 "관리자 페이지").
+el("anticheatList").addEventListener("click", async (e) => {
+  const button = e.target.closest(".acReset");
+  if (!button) return;
+  const username = button.dataset.username;
+  if (!username) return;
+  button.disabled = true;
+  try {
+    const res = await request("/api/admin/anticheat/reset", { method: "POST", body: { username } });
+    renderAnticheat(res);
+    setAnticheatStatus(`${username} 의심 기록을 지웠습니다.`, "ok");
+  } catch (err) {
+    setAnticheatStatus(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function refreshBots() {
   try {
     const res = await request("/api/admin/bots");
@@ -1403,6 +1490,7 @@ function refreshAll() {
   refreshWeaponStats();
   refreshBundles();
   refreshBots();
+  refreshAnticheat();
   refreshMenuTrack();
 }
 

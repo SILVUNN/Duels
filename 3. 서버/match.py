@@ -30,6 +30,8 @@ import struct
 import threading
 import time
 import uuid
+
+import anticheat
 from urllib.parse import parse_qs, urlsplit
 
 import admin
@@ -348,6 +350,15 @@ def handle(handler):
             mtype = msg.get("type")
 
             if mtype == "queue_join":
+                # 안티치트 — 의심 점수가 기준(BLOCK_SCORE)을 넘은 계정은 랭크전에 들어올 수
+                # 없다(0. 설계/10. 안티치트.md). 영구 차단이 아니라 랭크전만 막는 것이고,
+                # 점수는 시간이 지나면 깎인다. 연습 모드·AI 일반 매치는 그대로 할 수 있다.
+                if anticheat.is_ranked_blocked(username):
+                    conn.send({
+                        "type": "error",
+                        "message": "비정상 플레이 기록으로 랭크전 참가가 제한되었습니다. 문의해 주세요.",
+                    })
+                    continue
                 # teamSize(1/2/3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 생략되거나
                 # 이상한 값이면 1(1v1)로 본다.
                 team_size = msg.get("teamSize")
@@ -374,6 +385,16 @@ def handle(handler):
             # 전부 뿌린다 — 2v2/3v3부터는 모두가 서로의 위치/생사를 알아야 한다. 누구
             # 얘기인지는 from으로 알려준다(src/main.js의 findRemoteByUsername 참고).
             elif mtype in ("state", "death"):
+                # 안티치트 — 위치 보고가 사람이 낼 수 없는 값이면(과속·순간이동) **중계하지
+                # 않는다**(0. 설계/10. 안티치트.md). 그 프레임만 상대 화면에서 예전 자리에
+                # 머물고 다음 정상 보고에서 따라잡으므로, 거부해도 안전한 쪽이다.
+                if mtype == "state":
+                    reason = anticheat.check_state(
+                        username, msg.get("x"), msg.get("y"), msg.get("z")
+                    )
+                    if reason:
+                        anticheat.record_signal(username, "speed")
+                        continue
                 out = dict(msg)
                 out["type"] = "opponent_state" if mtype == "state" else "opponent_death"
                 out["from"] = username
@@ -383,6 +404,14 @@ def handle(handler):
             # hit(피격)은 쏜 사람이 맞힌 적 한 명(target)에게만 간다 — 2v2/3v3부터는 적이
             # 여럿이라 "나머지 전원"이 아니라 "그 한 명"에게만 가야 한다.
             elif mtype == "hit":
+                # 안티치트 — 한 방 피해·초당 피해·초당 횟수 상한을 넘으면 중계하지 않는다.
+                # 맞은 사람의 체력은 "자기 자신"이 최종 권위라(아래 판정 권위 모델), 이
+                # 메시지를 버리면 그 피해는 아예 일어나지 않은 것이 된다.
+                reason = anticheat.check_hit(username, msg.get("amount"))
+                if reason:
+                    kind = "fire_rate" if "횟수" in reason else "damage"
+                    anticheat.record_signal(username, kind)
+                    continue
                 target = msg.get("target")
                 target_conn = _member_conn(username, target) if isinstance(target, str) else None
                 if target_conn:
@@ -391,10 +420,16 @@ def handle(handler):
                     out["from"] = username
                     target_conn.send(out)
 
+            # 매치가 끝날 때 클라이언트가 보내는 통계 — 안티치트의 통계 탐지에만 쓴다
+            # (0. 설계/10. 안티치트.md "통계 탐지"). 중계하지 않는다.
+            elif mtype == "match_stats":
+                anticheat.inspect_match_stats(username, msg.get("stats"))
+
             elif mtype == "leave":
                 break
 
     except (ConnectionError, OSError, struct.error, UnicodeDecodeError):
         pass
     finally:
+        anticheat.forget(username) # 초당 비율 계산용 메모리 기록(계정 점수는 DB에 남는다)
         _cleanup(username)

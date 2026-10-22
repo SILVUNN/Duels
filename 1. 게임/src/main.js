@@ -172,6 +172,73 @@ let mySlot = 0;
 // 무기와 상관없는 시간이 섞여 DPS가 통째로 낮아진다.
 const roundWeaponStats = new Map(); // weaponId → { damage, heldMs }
 
+// 안티치트용 매치 통계(0. 설계/10. 안티치트.md "통계 탐지") — 매치가 끝날 때 서버로 보내고
+// 비운다. 서버는 이 값으로 "사람이 낼 수 없는 숫자"(명중률 98%, 헤드샷 90%, 반응 80ms)를
+// 찾는다. 이 값들도 클라이언트가 보내는 거라 조작될 수 있지만, 조작해서 "사람 같은" 값을
+// 만들면 그건 이미 핵의 이득을 스스로 지운 셈이다 — 공짜로 잡히는 것부터 잡는다.
+let matchStats = { shots: 0, hits: 0, kills: 0, headshotKills: 0, instantReactions: 0 };
+function resetMatchStats() {
+  matchStats = { shots: 0, hits: 0, kills: 0, headshotKills: 0, instantReactions: 0 };
+  enemyVisibleSince.clear();
+}
+
+// 적이 내 화면에 "보이기 시작한" 시각 — 반응 시간을 재는 기준이다. 사람은 적을 알아보고
+// 조준해 쏘기까지 최소 150ms 안팎이 걸리므로, 80ms 안에 맞히는 일이 반복되면 사람이 아니다.
+const enemyVisibleSince = new Map(); // 적 객체 → 보이기 시작한 시각(ms)
+const INSTANT_REACTION_MS = 80;
+
+function noteShotFired() {
+  matchStats.shots += 1;
+}
+
+function noteHitLanded(enemy) {
+  matchStats.hits += 1;
+  const since = enemyVisibleSince.get(enemy);
+  if (since != null && performance.now() - since <= INSTANT_REACTION_MS) {
+    matchStats.instantReactions += 1;
+  }
+}
+
+function noteKill(isHead) {
+  matchStats.kills += 1;
+  if (isHead) matchStats.headshotKills += 1;
+}
+
+// 매치가 끝날 때 한 번 보낸다. 랭크전(pvpMode)만 — 연습·AI 일반 매치는 서버와 연결이 없다.
+// 안티치트의 반응 시간 신호용 — 적이 내 시야(화면 중앙 기준 ±40도) 안에 **처음 들어온
+// 시각**을 기록한다. 시야를 벗어나면 지워서, 다시 들어올 때 새로 재기 시작한다.
+// 가려짐까지 보지는 않는다(매 프레임 레이캐스트는 비싸다) — 그래서 이 값은 "실제로 보인
+// 시간"보다 길게 잡힐 수 있고, 그건 **의심을 덜 사는 쪽**이라 안전한 방향의 오차다.
+const ENEMY_FOV_COS = Math.cos((40 * Math.PI) / 180);
+const _toEnemy = new THREE.Vector3();
+const _viewDir = new THREE.Vector3();
+function trackEnemyVisibility() {
+  camera.getWorldDirection(_viewDir);
+  const now = performance.now();
+  for (const enemy of opponents) {
+    if (!enemy.alive) {
+      enemyVisibleSince.delete(enemy);
+      continue;
+    }
+    _toEnemy.subVectors(enemy.group.position, camera.position);
+    if (_toEnemy.lengthSq() < 0.0001) continue;
+    const inView = _viewDir.dot(_toEnemy.normalize()) >= ENEMY_FOV_COS;
+    if (inView) {
+      if (!enemyVisibleSince.has(enemy)) enemyVisibleSince.set(enemy, now);
+    } else {
+      enemyVisibleSince.delete(enemy);
+    }
+  }
+}
+
+function flushMatchStats() {
+  const stats = matchStats;
+  const wasPvp = pvpMode;
+  resetMatchStats();
+  if (!wasPvp || (stats.shots === 0 && stats.hits === 0)) return;
+  multiplayer.sendMatchStats(stats);
+}
+
 function weaponStatFor(weaponId) {
   let entry = roundWeaponStats.get(weaponId);
   if (!entry) {
@@ -221,6 +288,10 @@ function isTeamMatch() {
 // 죽었다는 death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제
 // 시스템.md "무기 퀘스트" 참고), "죽기 직전 마지막으로 맞힌 무기"로 근사한다.
 let lastHitWeaponId = null;
+// 마지막 명중이 헤드샷이었나 — 사람 상대에서는 "죽었다"는 통보만 오므로(머리였는지는 안
+// 온다) 안티치트 통계의 헤드샷 처치 수를 이 값으로 근사한다(무기 퀘스트가 lastHitWeaponId를
+// 쓰는 것과 같은 방식이다).
+let lastHitWasHead = false;
 let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에서 읽은 적 팀 전원의 랭크
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
@@ -1435,6 +1506,7 @@ const roundManager = new RoundManager({
           { testMatch: botRankedMatch },
         )
       : undefined;
+    flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
     // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
     // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은
     // 한걸로 인정되지 않습니다". 제한시간 무승부도 끝까지 한 판이라 센다.
@@ -1481,6 +1553,7 @@ function forfeitMatch() {
   const rankResult = isRankedMatch()
     ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
     : undefined;
+  flushMatchStats(); // 도중 이탈도 그때까지의 통계는 보낸다(소켓이 닫히기 전에)
   const progress = profile.addForfeitResult(pvpMode);
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   roundManager.forceMatchEnd();
@@ -1694,7 +1767,10 @@ multiplayer.onOpponentDeath((msg) => {
   // 팀원이 잡은 적까지 내 처치가 돼 버린다 — 처치 수가 그대로 경험치가 되면서(사용자 확정)
   // 그냥 둘 수 없는 차이가 됐다. killer는 죽은 사람이 직접 보고한 "날 맞힌 마지막 사람"이다
   // (multiplayer.js의 sendDeath 참고). killer가 없는 옛 클라이언트/자해 사망은 세지 않는다.
-  if (opponents.includes(dead) && msg.killer === profile.username) profile.addKill(lastHitWeaponId);
+  if (opponents.includes(dead) && msg.killer === profile.username) {
+    profile.addKill(lastHitWeaponId);
+    noteKill(lastHitWasHead);
+  }
 });
 
 multiplayer.onOpponentLeft((msg) => {
@@ -1980,6 +2056,7 @@ function spatialFor(position) {
 
 function damageOpponent(enemy, weaponId, amount, isHead) {
   lastHitWeaponId = weaponId;
+  lastHitWasHead = isHead;
   // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
   weaponStatFor(weaponId).damage += amount;
   if (pvpMode) {
@@ -1991,6 +2068,7 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
     enemy.takeDamage(amount);
     if (wasAlive && !enemy.alive) {
       profile.addKill(weaponId);
+      noteKill(isHead);
       // 적이 쓰러지는 소리(사용자 요청). 피격음과 섞이지 않게 아래로 꺾여 내려가는
       // 소리로 만들어 뒀다 — matchSound.js 참고.
       playDeathSound(spatialFor(enemy.group.position));
@@ -2046,6 +2124,7 @@ function applyDamage(weapon, hit, dmg, knockDir) {
     amount = falloffDamage(weapon.def.damageFalloff, distance, isHead);
   }
   damageOpponent(enemy, weapon.def.id, amount, isHead);
+  noteHitLanded(enemy); // 안티치트 통계 — 명중률·반응 시간의 재료
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead) profile.addHeadshot();
   if (weapon.def.knockback) {
@@ -2095,6 +2174,10 @@ function resolveAction(weapon, result) {
   }
 
   viewmodel.onFire();
+  // 안티치트 통계 — 실제로 한 발 나간 순간이다(치유·대쉬·투척은 위에서 이미 return했고,
+  // 탄약이 없어 못 쐈으면 result가 null이라 이 함수 자체가 일찍 돌아간다). 명중률의
+  // 분모가 된다.
+  noteShotFired();
   // 사용자 확정 — 무기 발사음(현재는 돌격소총·점사소총만). 점사소총은 burstCount 덕에 한
   // 트리거에도 weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서
   // 한 번 재생하면 "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고).
@@ -2257,6 +2340,7 @@ function animate() {
       for (const enemy of opponents) {
         enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg), (dist) => playEnemyRifleShot(dist));
       }
+      trackEnemyVisibility();
       for (const teammate of teammates) teammate.update(dt);
       if (pvpMode) {
         multiplayer.sendState({

@@ -1,0 +1,360 @@
+"""안티치트 — 0. 설계/10. 안티치트.md의 사용자 확정 규칙.
+
+**이 파일이 하는 일은 차단이 아니라 탐지다.** 이 게임은 클라이언트가 계산하고 서버는
+저장·중계만 하는 구조라(2. 개발/3. 서버 기술 선택.md "신뢰 모델"), 브라우저에서 자기 쪽
+값을 바꾸는 것 자체를 막을 방법이 없다. 그래서 여기서는 **사람이 낼 수 없는 값**을 잡아
+거부하고, 기록하고, 관리자에게 알린다.
+
+설계 원칙 두 가지가 코드 전체를 지배한다:
+
+1. **거짓 양성이 거짓 음성보다 나쁘다.** 모든 기준은 "잘하는 사람"이 아니라 "사람이 절대
+   못 하는 값"에 둔다. 기준에 걸리는 멀쩡한 플레이어가 있다면 기준이 틀린 것이다.
+2. **거부해도 안전한 것만 거부한다.** 매치 중 메시지(이동·피격)는 하나 버려도 그 프레임만
+   손해다. 반면 프로필 저장은 그 사람의 모든 진행 상황이라, 판단이 틀렸을 때 막으면
+   레벨·보석·무기가 사라진다 — 그래서 프로필 쪽은 **기록만** 한다.
+
+자동 영구 차단도 하지 않는다. 점수가 쌓이면 랭크전만 막고, 최종 차단은 관리자가 사람 눈으로
+보고 기존 차단 기능으로 한다.
+"""
+
+import json
+import sqlite3
+import time
+
+# ── 값 상한 (0. 설계/10. 안티치트.md "값 검증") ──────────────────────────────
+# 1. 게임/src/config.js의 CHARACTER.moveSpeed(100) × moveSpeedScale(0.28) = 28 units/sec가
+# 정상 최고 속도다. 슬라이딩·점프·RPG 넉백을 다 합쳐도 그 1.6배 안에 들어온다.
+MAX_SPEED = 28.0 * 1.6
+# 한 보고 간격에 이만큼 넘게 뛰면 순간이동이다(정상 보고 간격은 50ms 안팎).
+MAX_JUMP_DISTANCE = 40.0
+# 한 사람이 1초에 입힐 수 있는 피해 총량의 상한 — 가장 센 조합보다 넉넉히 위.
+MAX_DAMAGE_PER_SECOND = 600.0
+# 한 방 최대 — 최대 헤드샷 150, 최대 체력 200이라 400이면 충분히 넉넉하다.
+MAX_SINGLE_DAMAGE = 400.0
+# 1초에 보낼 수 있는 피격 메시지 수 — 미니건 연사 + 산탄 알갱이를 다 합쳐도 그 안이다.
+MAX_HITS_PER_SECOND = 30
+
+# 프로필 쪽(기록만 한다)
+MAX_CURRENCY_GAIN_PER_SAVE = 2000
+MAX_RANK_POINT_DELTA_PER_SAVE = 60
+
+# ── 의심 점수 (0. 설계/10. 안티치트.md "통계 탐지") ───────────────────────────
+SIGNAL_WEIGHTS = {
+    "accuracy": 40,       # 20발 이상에서 명중률 98% 이상
+    "headshot": 35,       # 10킬 이상에서 헤드샷 90% 이상
+    "reaction": 45,       # 적이 보인 뒤 80ms 안에 명중이 3회 이상
+    "damage": 30,         # 거부된 과도한 피해
+    "speed": 25,          # 거부된 과속·순간이동
+    "fire_rate": 30,      # 거부된 과도한 연사
+    "currency": 20,       # 프로필에서 재화가 비정상적으로 늘었다
+    "rank_points": 20,    # 프로필에서 랭크 포인트가 비정상적으로 움직였다
+}
+
+WARN_SCORE = 50       # 관리자 페이지에 노란 경고
+BLOCK_SCORE = 120     # 랭크전 차단 + 빨간 경고
+BAN_SUGGEST_SCORE = 200  # 차단 추천 표시
+
+# 멀쩡히 플레이하면 하루 10점씩 깎인다 — 한 번 걸린 게 평생 낙인이 되지 않게.
+DECAY_PER_DAY = 10
+DAY_MS = 24 * 60 * 60 * 1000
+
+_db_path = None
+
+# 초당 비율을 보려면 최근 기록이 필요하다 — DB까지 갈 일이 아니라 메모리에 둔다
+# (서버가 재시작되면 비어도 괜찮다, 비율 검사는 "지금 1초" 얘기다).
+_recent_hits = {}   # username -> [(timestamp, damage), ...]
+_last_state = {}    # username -> (timestamp, x, y, z)
+
+
+def init(db_path):
+    global _db_path
+    _db_path = db_path
+    conn = _get_db()
+    try:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS anticheat_flags (
+                username TEXT PRIMARY KEY,
+                score REAL NOT NULL DEFAULT 0,
+                signals TEXT NOT NULL DEFAULT '{}',
+                updated_at REAL NOT NULL DEFAULT 0,
+                last_decay_at REAL NOT NULL DEFAULT 0
+            )
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _get_db():
+    conn = sqlite3.connect(_db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _now_ms():
+    return time.time() * 1000
+
+
+# ── 의심 점수 쌓기/깎기 ──────────────────────────────────────────────────────
+def record_signal(username, kind, count=1):
+    """신호 하나를 기록하고 의심 점수를 올린다. 올라간 뒤 총점을 돌려준다.
+
+    같은 종류가 여러 번이면 count로 넘긴다 — 한 매치에서 10번 과속한 것과 1번 과속한 것은
+    다르게 봐야 하지만, 한 번에 다 더하면 과하다. 그래서 **제곱근**으로 눌러 담는다:
+    10번이 1번의 10배가 아니라 약 3배가 된다.
+    """
+    if _db_path is None or not username:
+        return 0.0
+    weight = SIGNAL_WEIGHTS.get(kind)
+    if weight is None:
+        return 0.0
+    gain = weight * (max(1, count) ** 0.5)
+    conn = _get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT score, signals, last_decay_at FROM anticheat_flags WHERE username = ?",
+            (username,),
+        ).fetchone()
+        now = _now_ms()
+        if row is None:
+            score, signals, last_decay = 0.0, {}, now
+        else:
+            score = float(row["score"])
+            try:
+                signals = json.loads(row["signals"])
+            except (json.JSONDecodeError, TypeError):
+                signals = {}
+            last_decay = float(row["last_decay_at"] or now)
+            score, last_decay = _decayed(score, last_decay, now)
+        signals[kind] = int(signals.get(kind, 0)) + max(1, count)
+        score += gain
+        conn.execute(
+            """
+            INSERT INTO anticheat_flags (username, score, signals, updated_at, last_decay_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(username) DO UPDATE SET
+                score = excluded.score, signals = excluded.signals,
+                updated_at = excluded.updated_at, last_decay_at = excluded.last_decay_at
+            """,
+            (username, score, json.dumps(signals), now, last_decay),
+        )
+        conn.commit()
+        return score
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _decayed(score, last_decay_at, now):
+    """지난 시간만큼 점수를 깎는다. (새 점수, 새 기준시각)을 돌려준다."""
+    days = (now - last_decay_at) / DAY_MS
+    if days < 1:
+        return score, last_decay_at
+    whole = int(days)
+    return max(0.0, score - DECAY_PER_DAY * whole), last_decay_at + whole * DAY_MS
+
+
+def get_score(username):
+    """지금 의심 점수(깎임을 반영한 값). 기록이 없으면 0."""
+    if _db_path is None or not username:
+        return 0.0
+    conn = _get_db()
+    try:
+        row = conn.execute(
+            "SELECT score, last_decay_at FROM anticheat_flags WHERE username = ?", (username,)
+        ).fetchone()
+        if row is None:
+            return 0.0
+        score, _ = _decayed(float(row["score"]), float(row["last_decay_at"] or _now_ms()), _now_ms())
+        return score
+    finally:
+        conn.close()
+
+
+def is_ranked_blocked(username):
+    """랭크전 참가를 막아야 하나 — 의심 점수가 BLOCK_SCORE 이상이면 막는다."""
+    return get_score(username) >= BLOCK_SCORE
+
+
+# ── 매치 중 값 검증 (거부해도 안전한 쪽) ─────────────────────────────────────
+def check_state(username, x, y, z, now_ms=None):
+    """위치 보고 하나를 검사한다. 받아들일 만하면 None, 아니면 거부 이유 문자열.
+
+    거부하면 부르는 쪽(match.py)이 **그 보고를 중계하지 않는다** — 상대 화면에서 그 프레임만
+    예전 위치에 머물고, 다음 정상 보고에서 따라잡는다.
+    """
+    if now_ms is None:
+        now_ms = _now_ms()
+    try:
+        x, y, z = float(x), float(y), float(z)
+    except (TypeError, ValueError):
+        return "좌표가 숫자가 아님"
+    if not all(abs(v) < 1e6 for v in (x, y, z)):
+        return "좌표가 맵 범위를 완전히 벗어남"
+
+    prev = _last_state.get(username)
+    _last_state[username] = (now_ms, x, y, z)
+    if prev is None:
+        return None
+    pt, px, py, pz = prev
+    dt = (now_ms - pt) / 1000.0
+    if dt <= 0:
+        return None
+    distance = ((x - px) ** 2 + (z - pz) ** 2) ** 0.5  # 수평 거리만 — 낙하·점프는 정상이다
+    if distance > MAX_JUMP_DISTANCE:
+        return f"순간이동({distance:.1f}m)"
+    # 아주 오랜만의 보고(탭 전환 등)는 속도로 보지 않는다 — dt가 커서 속도가 낮게 나오지만,
+    # 반대로 dt가 아주 작을 때 속도가 터무니없이 커지는 쪽을 막아야 한다.
+    if dt < 0.016:
+        return None
+    if distance / dt > MAX_SPEED:
+        return f"과속({distance / dt:.0f} units/s)"
+    return None
+
+
+def check_hit(username, amount, now_ms=None):
+    """피격 보고 하나를 검사한다. 받아들일 만하면 None, 아니면 거부 이유 문자열."""
+    if now_ms is None:
+        now_ms = _now_ms()
+    try:
+        amount = float(amount)
+    except (TypeError, ValueError):
+        return "피해량이 숫자가 아님"
+    if amount < 0:
+        return "피해량이 음수"
+    if amount > MAX_SINGLE_DAMAGE:
+        return f"한 방 피해 과다({amount:.0f})"
+
+    window = _recent_hits.setdefault(username, [])
+    cutoff = now_ms - 1000
+    window[:] = [(t, d) for (t, d) in window if t >= cutoff]
+    if len(window) >= MAX_HITS_PER_SECOND:
+        return f"초당 피격 과다({len(window) + 1}회)"
+    total = sum(d for (_t, d) in window) + amount
+    if total > MAX_DAMAGE_PER_SECOND:
+        return f"초당 피해 과다({total:.0f})"
+    window.append((now_ms, amount))
+    return None
+
+
+def forget(username):
+    """매치가 끝나거나 접속이 끊길 때 메모리 기록을 비운다(계정별 누적 점수는 DB에 남는다)."""
+    _recent_hits.pop(username, None)
+    _last_state.pop(username, None)
+
+
+# ── 프로필 값 검증 (기록만 한다) ─────────────────────────────────────────────
+def inspect_profile_change(username, old, new):
+    """프로필 저장 전후를 비교해 비정상적인 증가를 **기록만** 한다.
+
+    절대 거부하지 않는다 — 저장을 막으면 판단이 틀렸을 때 그 사람의 진행 상황이 사라진다
+    (파일 머리말의 원칙 2). 기록된 신호 종류 목록을 돌려준다.
+    """
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return []
+    found = []
+
+    def num(d, key):
+        try:
+            return float(d.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    gain = (num(new, "gems") - num(old, "gems")) + (num(new, "coins") - num(old, "coins"))
+    if gain >= MAX_CURRENCY_GAIN_PER_SAVE:
+        record_signal(username, "currency")
+        found.append("currency")
+    rp_delta = abs(num(new, "rankPoints") - num(old, "rankPoints"))
+    if rp_delta >= MAX_RANK_POINT_DELTA_PER_SAVE:
+        record_signal(username, "rank_points")
+        found.append("rank_points")
+    return found
+
+
+# ── 매치 통계 (0. 설계/10. 안티치트.md "통계 탐지") ──────────────────────────
+def inspect_match_stats(username, stats):
+    """매치가 끝날 때 클라이언트가 보고한 통계를 본다. 기록된 신호 목록을 돌려준다.
+
+    통계 자체도 클라이언트가 보낸 값이라 조작될 수 있다 — 하지만 **핵을 쓰면서 통계까지
+    위조하는 것**은 한 단계 더 나아간 일이고, 조작한 통계가 "사람 같은" 값이면 그건 이미
+    핵의 이득을 스스로 지운 셈이다. 공짜로 잡히는 것부터 잡는다.
+    """
+    if not isinstance(stats, dict):
+        return []
+    found = []
+
+    def num(key):
+        try:
+            return float(stats.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    shots, hits = num("shots"), num("hits")
+    if shots >= 20 and hits / shots >= 0.98:
+        record_signal(username, "accuracy")
+        found.append("accuracy")
+    kills, headshots = num("kills"), num("headshotKills")
+    if kills >= 10 and headshots / kills >= 0.9:
+        record_signal(username, "headshot")
+        found.append("headshot")
+    if num("instantReactions") >= 3:
+        record_signal(username, "reaction")
+        found.append("reaction")
+    return found
+
+
+# ── 관리자 페이지 ────────────────────────────────────────────────────────────
+def report(limit=50):
+    """의심 점수가 쌓인 계정 목록 — 점수 내림차순. 관리자 페이지가 그대로 그린다."""
+    if _db_path is None:
+        return {"rows": [], "thresholds": _thresholds()}
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT username, score, signals, updated_at, last_decay_at FROM anticheat_flags"
+        ).fetchall()
+    finally:
+        conn.close()
+    now = _now_ms()
+    out = []
+    for row in rows:
+        score, _ = _decayed(float(row["score"]), float(row["last_decay_at"] or now), now)
+        if score <= 0:
+            continue
+        try:
+            signals = json.loads(row["signals"])
+        except (json.JSONDecodeError, TypeError):
+            signals = {}
+        out.append({
+            "username": row["username"],
+            "score": round(score, 1),
+            "signals": signals,
+            "updatedAt": row["updated_at"],
+            "level": ("ban" if score >= BAN_SUGGEST_SCORE
+                      else "block" if score >= BLOCK_SCORE
+                      else "warn" if score >= WARN_SCORE else "watch"),
+        })
+    out.sort(key=lambda r: -r["score"])
+    return {"rows": out[:limit], "thresholds": _thresholds()}
+
+
+def _thresholds():
+    return {"warn": WARN_SCORE, "block": BLOCK_SCORE, "banSuggest": BAN_SUGGEST_SCORE}
+
+
+def reset(username):
+    """한 계정의 의심 기록을 지운다 — 거짓 양성을 되돌리는 길(관리자 전용)."""
+    if _db_path is None or not username:
+        return False
+    conn = _get_db()
+    try:
+        conn.execute("DELETE FROM anticheat_flags WHERE username = ?", (username,))
+        conn.commit()
+        return True
+    finally:
+        conn.close()

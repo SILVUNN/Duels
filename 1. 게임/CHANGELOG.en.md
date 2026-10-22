@@ -10,6 +10,32 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.102.0] — 2026-10-23
+
+### Added
+
+- **Anti-cheat** (user request). Rules and **limits** are in `0. 설계/10. 안티치트.md`.
+  - **Up front**: this game has the client compute everything and the server only store and
+    relay, so **fully blocking cheats is not possible** in this architecture. What landed is
+    not blocking but **detection** — catch values no human can produce, reject them, record
+    them, and tell the admin.
+  - **Rejected** (in-match): speed above 1.6× the legitimate maximum, teleports over 40m per
+    report, single hits over 400, over 600 damage/second, over 30 hits/second. Dropping one
+    message costs only that frame, so rejecting is safe.
+  - **Recorded only** (profile saves): currency jumping 2000+ or rank points moving ±60+ in one
+    save. The save is **never refused** — losing a player's level, gems and weapons to a wrong
+    call is far worse.
+  - **Statistical signals**: 98%+ accuracy (20+ shots), 90%+ headshot ratio (10+ kills), 3+ hits
+    within 80ms of an enemy becoming visible. **Small samples are never judged.**
+  - At **120 suspicion points** ranked play is blocked automatically (practice and casual AI
+    matches still work). **No automatic permanent ban** — a human decides, using the admin page.
+  - Clean play **decays 10 points per day**, so one flag is not a life sentence.
+  - The admin page gained an **anti-cheat card**: flagged accounts, score, **why** they were
+    flagged (per-signal counts), and a **reset** button to undo false positives.
+  - Design rule: **false positives are worse than false negatives.** Every threshold targets
+    "impossible for a human", not "good player" — tests pin that an 8-pellet shotgun blast,
+    movement at 1.5× top speed, and a 62%-accuracy/42%-headshot expert never trip it.
+
 ## [0.101.1] — 2026-10-22
 
 ### Reverted

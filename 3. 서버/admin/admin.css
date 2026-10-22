@@ -1078,3 +1078,94 @@ main {
 }
 
 .menuTrackBtn.on .menuTrackState { color: var(--cyan); }
+
+/* ── 안티치트 (사용자 요청 — "핵을 잡는 안티치트 기능을 넣어줘") ───────────────
+   0. 설계/10. 안티치트.md: 차단이 아니라 탐지다. 그래서 이 목록은 "판단할 재료"로 읽혀야
+   한다 — 점수만 크게 띄우지 않고 **왜 걸렸는지**를 항상 함께 보여준다. */
+.anticheatNote {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.6;
+}
+
+.anticheatList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.anticheatEmpty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.acRow {
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.acMain {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.acName {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.acScore {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 15px;
+}
+
+/* 왜 걸렸는지 — 신호별 횟수. 점수보다 이게 더 중요한 정보다. */
+.acSignals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.acSignal {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.acSignal b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.acFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+}
+
+.acWhen {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.acReset {
+  padding: 5px 11px;
+  font-size: 12px;
+}

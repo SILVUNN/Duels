@@ -110,6 +110,9 @@ export function createMultiplayer() {
   // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
   // 그대로 전달한다).
   function sendHit({ amount, isHead, target }) { send({ type: "hit", amount, isHead, target }); }
+  // 매치가 끝날 때 보내는 안티치트 통계(0. 설계/10. 안티치트.md) — 서버가 "사람이 낼 수
+  // 없는 숫자"를 찾는 데만 쓰고 상대에게 중계하지 않는다.
+  function sendMatchStats(stats) { send({ type: "match_stats", stats }); }
   // 죽은 사람이 "누가 날 죽였는지"(killer)를 함께 보고한다 — 2v2/3v3에서 처치를 막타를
   // 넣은 사람에게만 정확히 붙이려면 이 정보가 필요하다(경험치가 처치 수에 걸려 있다,
   // 0. 설계/3. 레벨 시스템.md). 피격 통보(opponent_hit)에 서버가 실어 주는 from이 그
@@ -147,6 +150,7 @@ export function createMultiplayer() {
     leaveQueue,
     sendState,
     sendHit,
+    sendMatchStats,
     sendDeath,
     leaveMatch,
     getPing,

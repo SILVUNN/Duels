@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import admin
+import anticheat
 import bots
 import bundles
 import dormancy
@@ -968,6 +969,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_create_bots()
         elif self.path == "/api/admin/bots/delete-all":
             self.handle_admin_delete_bots()
+        elif self.path == "/api/admin/anticheat/reset":
+            self.handle_admin_reset_anticheat()
         elif self.path == "/api/admin/menu-track":
             self.handle_admin_set_menu_track()
         elif self.path == "/api/polls":
@@ -1155,6 +1158,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"count": bots.count()})
+            return
+        # 안티치트 현황(0. 설계/10. 안티치트.md "관리자 페이지") — 의심 점수가 쌓인 계정과
+        # 왜 걸렸는지. 자동 차단은 하지 않으므로, 최종 판단은 이 목록을 본 관리자가 한다.
+        if self.path == "/api/admin/anticheat":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, anticheat.report())
             return
         if self.path == "/api/admin/menu-track":
             username = self.require_admin()
@@ -1359,6 +1370,21 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(400, {"error": error})
             return
         profile = apply_daily_reset(profile)
+        # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
+        # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
+        # 판단이 틀렸을 때 막으면 레벨·보석·무기가 사라진다.
+        try:
+            prev_conn = get_db()
+            try:
+                prev_row = prev_conn.execute(
+                    "SELECT data FROM profiles WHERE username = ?", (username,)
+                ).fetchone()
+            finally:
+                prev_conn.close()
+            if prev_row:
+                anticheat.inspect_profile_change(username, json.loads(prev_row["data"]), profile)
+        except (sqlite3.Error, json.JSONDecodeError):
+            pass # 검사 실패가 저장을 막아서는 안 된다
         # 저장 직전에 휴면 방지 경계를 따라잡는다(0. 설계/9. 휴면 방지.md). 로그인 때 한 번만
         # 보면, 메뉴를 열어 둔 채 월요일 09:00을 넘긴 세션이 **차감 전 포인트를 그대로 덮어
         # 써서** 차감이 사라진다 — 클라이언트는 프로필 전체를 보내기 때문이다. 여기서
@@ -1901,6 +1927,22 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 아이디 목록은 수백 개가 될 수 있어 개수만 돌려준다.
         self.send_json(200, {"created": result["created"], "total": result["total"]})
 
+    # 의심 기록 초기화(0. 설계/10. 안티치트.md) — 거짓 양성을 되돌리는 길이다. 기준이
+    # "사람이 못 하는 값"이라 걸릴 일이 없어야 정상이지만, 걸렸다면 되돌릴 수 있어야 한다.
+    def handle_admin_reset_anticheat(self):
+        admin_user = self.require_admin()
+        if admin_user is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username")
+        if not isinstance(target, str) or not target.strip():
+            self.send_json(400, {"error": "계정 이름이 필요합니다."})
+            return
+        anticheat.reset(target.strip())
+        self.send_json(200, anticheat.report())
+
     def handle_admin_delete_bots(self):
         username = self.require_admin()
         if username is None:
@@ -2022,6 +2064,7 @@ def main():
     bots.init(DB_PATH, default_profile)
     season.init(DB_PATH, SEASON_STATE_PATH)
     dormancy.init(DB_PATH)
+    anticheat.init(DB_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")
