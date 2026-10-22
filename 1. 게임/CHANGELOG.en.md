@@ -10,6 +10,36 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.102.1] — 2026-10-23
+
+### Changed
+
+- **Balance patch** (user decision). Both the design docs (`0. 설계/5. 아이템/총기류/`) and
+  `config.js` were updated together.
+
+| Weapon | Buff | Nerf |
+|---|---|---|
+| Assault Rifle | mag 20→**22**, reserve 60→**66** | delay 0.13→**0.15**s, body 13→**11**, head 26→**22** |
+| Burst Rifle | reload 2.3→**2.15**s, burst gap 0.18→**0.17**s | — |
+| Sniper | reload 3.8→**3.25**s, head 150→**175** | delay 1.5→**1.55**s |
+| RPG | reload 2→**1.9**s | delay 0.42→**0.45**s |
+| Bomb Launcher | reload 3→**2.5**s | delay 0.93→**0.95**s |
+| Flamethrower | delay 0.15→**0.13**s | damage 10→**9** |
+| Minigun | reload 5→**3.98**s | body 5→**4** |
+| Paintball Gun | — | ammo 48→**36**, reload 1.3→**1.65**s, body 30→**20** |
+| Shotgun | reload 2.6→**2.5**s, delay 0.85→**0.78**s | ammo 24→**18** |
+| Spray | head 15→**16** | reload 0.6→**0.7**s, delay 0.78→**0.85**s |
+| Warhorn | duration 8→**10**s | cooldown 30→**40**s |
+| Medkit | quick heal 20→**25**HP | — |
+| C4 | blast radius 10→**13** | damage 100→**60**, cooldown 15→**20**s |
+
+  - **The Bomb Launcher is not implemented yet**, so only the design doc changed.
+  - Knock-on effects: assault rifle body DPS drops 100→**73** (-27%) while one magazine now
+    lasts 2.6→**3.3s**. The sniper's 175 headshot is **still not a one-shot kill** (200 HP).
+  - Doc cleanup: a **stale duplicate C4 stat block** at the end of the slot-3 document was
+    removed. It had been left behind when C4 moved to slot 3, and patching the numbers exposed
+    the two places disagreeing — there is one source now.
+
 ## [0.102.0] — 2026-10-23
 
 ### Added

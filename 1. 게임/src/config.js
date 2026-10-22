@@ -284,12 +284,12 @@ const DEFAULT_WEAPONS = {
     id: "assaultRifle",
     name: "돌격소총",
     slot: 1,
-    maxAmmo: 60,
-    reloadChunk: 20,
+    maxAmmo: 66,
+    reloadChunk: 22,
     reloadTime: 2, // 밸런스 결정 — 2.5초에서 버프
-    fireDelay: 0.13, // 밸런스 결정 — 0.3초에서 버프 (그 전엔 0.25초, v0.3.0에서는 0.5초에서 버프했었다)
-    bodyDamage: 13,
-    headDamage: 26,
+    fireDelay: 0.15, // 밸런스 결정 — 0.3초에서 버프 (그 전엔 0.25초, v0.3.0에서는 0.5초에서 버프했었다)
+    bodyDamage: 11,
+    headDamage: 22,
     // 특수공격("다음 8발 데미지 2배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 55, // 문서 미기재 — 조준 확정값 (CAMERA.fov 75˚ 기준)
@@ -300,12 +300,12 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 27,
     reloadChunk: 9,
-    reloadTime: 2.3, // 밸런스 결정 — 2.8초에서 버프
+    reloadTime: 2.15, // 밸런스 결정 — 2.8초에서 버프
     // 문서 "한번에 나오는 발의 수: 3발"을 진짜 점사(따따딱 3발 후 대기)로 구현한다 —
     // burstFireDelay가 점사 "안"의 발과 발 사이 간격, fireDelay는 점사를 다 쏜 뒤 다음
     // 점사까지의 대기시간(문서 미기재 — 설계 결정, 0.6초로 확정).
     burstCount: 3,
-    burstFireDelay: 0.18, // 밸런스 결정 — 0.255초에서 버프 (v0.3.0에서는 0.4초→0.255초로 버프했었다)
+    burstFireDelay: 0.17, // 밸런스 결정 — 0.255초에서 버프 (v0.3.0에서는 0.4초→0.255초로 버프했었다)
     fireDelay: 0.6, // 문서 미기재 — 점사 사이 대기시간 확정값 (설계 결정)
     bodyDamage: 15,
     headDamage: 25,
@@ -320,10 +320,10 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 16,
     reloadChunk: 4,
-    reloadTime: 3.8, // 밸런스 결정 — 4.2초에서 버프
-    fireDelay: 1.5, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
+    reloadTime: 3.25, // 밸런스 결정 — 4.2초에서 버프
+    fireDelay: 1.55, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
     bodyDamage: 60,
-    headDamage: 150,
+    headDamage: 175,
     // 특수공격("다음 1발 데미지 2배, 헤드샷 제외")은 사용자 확정으로 제거했다 — 1번
     // 슬롯 무기들은 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 20, // 문서 미기재 — 조준 확정값. 스코프 배율이 가장 강하다
@@ -335,8 +335,8 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 10,
     reloadChunk: 2,
-    reloadTime: 2,
-    fireDelay: 0.42,
+    reloadTime: 1.9,
+    fireDelay: 0.45,
     bodyDamage: 40,
     headDamage: 80,
     // 히트스캔이 아니라 실제로 날아가다 상대나 바닥에 닿으면 터지는 발사체다 — main.js의
@@ -365,11 +365,11 @@ const DEFAULT_WEAPONS = {
     id: "paintballGun",
     name: "페인트볼 건",
     slot: 1,
-    maxAmmo: 48,
+    maxAmmo: 36,
     reloadChunk: 12,
-    reloadTime: 1.3,
+    reloadTime: 1.65,
     fireDelay: 0.75,
-    bodyDamage: 30,
+    bodyDamage: 20,
     headDamage: 40,
     // 특수공격("다음 1발 데미지 3배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
@@ -384,9 +384,9 @@ const DEFAULT_WEAPONS = {
     // 안 둔다(그래서 resetAmmo가 시작부터 100 꽉 채운 채로 시작하고, 재장전 UI에도
     // "장전/예비"가 아니라 화염 수치 하나만 뜬다).
     maxAmmo: 100,
-    fireDelay: 0.15, // 1화염의 딜레이
-    bodyDamage: 10,
-    headDamage: 10, // 문서에 헤드샷 구분이 없다 — 부위 무관 고정 10데미지(다른 총들과의 의도된 예외)
+    fireDelay: 0.13, // 1화염의 딜레이
+    bodyDamage: 9,
+    headDamage: 9, // 문서에 헤드샷 구분이 없다 — 부위 무관 고정 10데미지(다른 총들과의 의도된 예외)
     // "화염을 발사하는 근접 무기"(사용자 확정, 문서 미기재) — 사거리 제한 없는 히트스캔이
     // 아니라 이 거리 안에서만 맞는다. def.melee는 아니다(탄약 소모·자동 회복은 그대로
     // 필요하다) — main.js의 hitscan(weapon.def.range)이 이 값을 그대로 사거리 상한으로 쓴다.
@@ -423,9 +423,9 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 300,
     reloadChunk: 150,
-    reloadTime: 5,
+    reloadTime: 3.98,
     fireDelay: 0.1,
-    bodyDamage: 5,
+    bodyDamage: 4,
     headDamage: 8,
     price: 400, // 0. 무기 개요.md — 보석 400개
     // "9월 30일 오후 9시 출시"(사용자 확정) — 칼·워혼·낫과 같은 출시 예정 타이머 방식.
@@ -447,10 +447,10 @@ const DEFAULT_WEAPONS = {
     id: "shotgun",
     name: "산탄총",
     slot: 1,
-    maxAmmo: 24,
+    maxAmmo: 18,
     reloadChunk: 6,
-    reloadTime: 2.6, // 문서 미기재 — 설계 결정. 펌프액션 느낌으로 느리게 잡았다
-    fireDelay: 0.85, // 문서 미기재 — 설계 결정. 1번 슬롯 중 가장 느린 연사(미니건 0.1초의 반대편)
+    reloadTime: 2.5, // 문서 미기재 — 설계 결정. 펌프액션 느낌으로 느리게 잡았다
+    fireDelay: 0.78, // 문서 미기재 — 설계 결정. 1번 슬롯 중 가장 느린 연사(미니건 0.1초의 반대편)
     bodyDamage: 70,
     headDamage: 140,
     // 거리 기준(유닛)과 그 기준에서의 몸통/헤드 데미지 — 4유닛(근접) 이내면 near 값
@@ -482,11 +482,11 @@ const DEFAULT_WEAPONS = {
     slot: 2,
     maxAmmo: 60,
     reloadChunk: 20,
-    reloadTime: 0.6,
-    fireDelay: 0.78,
+    reloadTime: 0.7,
+    fireDelay: 0.85,
     pelletsPerShot: 4,
     bodyDamage: 8,
-    headDamage: 15,
+    headDamage: 16,
     price: 5, // 0. 무기 개요.md — 보석 5개
     // zoomFov 없음 — 0. 무기 개요.md "조준(스코프) 확정"에 2번 슬롯 중 핸드건만 조준 대상으로 명시.
   },
@@ -584,7 +584,7 @@ const DEFAULT_WEAPONS = {
     slot: 3,
     heal: true,
     maxAmmo: 1, // 1라운드당 일회용 — 빠른 치유/섬세한 치유 중 하나만 쓸 수 있다
-    quickHeal: 20,
+    quickHeal: 25,
     carefulHeal: 50,
     fireDelay: 0.4,
     price: 200, // 0. 무기 개요.md — 보석 200개
@@ -609,8 +609,8 @@ const DEFAULT_WEAPONS = {
     id: "warhorn",
     name: "워혼",
     slot: 3,
-    speedBoost: { amount: 15, duration: 8 },
-    fireDelay: 30,
+    speedBoost: { amount: 15, duration: 10 },
+    fireDelay: 40,
     price: 40, // 밸런스 결정(사용자 확정) — 원래 50개였다가 하락
     releaseAt: "2026-09-28T22:00:00+09:00",
   },
@@ -658,10 +658,10 @@ const DEFAULT_WEAPONS = {
     slot: 3,
     placeable: true,
     fuseTime: 3,
-    explosionDamage: 100,
-    explosionRadius: 10,
-    cooldown: 15,
-    fireDelay: 15,
+    explosionDamage: 60,
+    explosionRadius: 13,
+    cooldown: 20,
+    fireDelay: 20,
     price: 45,
   },
 };
