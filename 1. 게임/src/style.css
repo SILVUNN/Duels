@@ -47,17 +47,28 @@ canvas { display: block; }
    그려져 있고, 이 화면이 잠깐 덮었다가 걷힌다(사용자 확정, "좀 더 화려하게" 요청으로
    플래시 → 은은한 뒤광 펄스 → 글자별 순차 등장 → 포인트 라인 확장까지 여러 단계로 꾸몄다).
    z-index를 #authGate(40)보다 높게 잡아 무엇 위에서든 항상 맨 위에 뜬다. */
+/* ── 오프닝 타이틀 (사용자 요청 — "처음에 DUELS라 뜨는걸 겁나 고퀄하게, 최선을 다해서")
+   ─────────────────────────────────────────────────────────────────────────────────
+   연출은 **박자**로 짠다(0. 설계/2. 게임 시스템.md "오프닝 타이틀"):
+     0.0s  어둠 + 먼지, 시네마 바가 닫힌다
+     0.2s  글자가 깊은 곳에서 흐릿하게, 색이 어긋난 채로 날아온다(색수차)
+     0.95s **임팩트** — 플래시·충격파·불꽃·화면 흔들림, 색이 제자리로 모인다
+     1.1s  광택이 글자를 쓸고, 라인이 퍼지고, 태그라인·버전이 뜬다
+     3.2s  시네마 바가 열리며 화면이 걷힌다
+   캔버스 층(먼지·광선·충격파·그레인)은 src/openingFx.js가 그린다. */
 #openingScreen {
   position: fixed;
   inset: 0;
-  background: var(--bg);
+  background:
+    /* 가운데가 아주 살짝 밝은 배경 — 완전히 평평한 검정은 화면이 꺼진 것처럼 보인다. */
+    radial-gradient(ellipse at 50% 46%, #15181f 0%, var(--bg) 62%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   z-index: 50;
   opacity: 1;
-  transition: opacity 0.6s ease;
+  transition: opacity 0.7s ease;
 }
 
 #openingScreen.hide {
@@ -65,15 +76,24 @@ canvas { display: block; }
   pointer-events: none;
 }
 
-/* 걷힐 때 내용이 아주 살짝 커지면서 사라진다(사용자 요청 — "오프닝 화면을 더 세련되게")
-   — 그냥 투명해지는 것보다 "카메라가 들어가며 넘어가는" 느낌이 난다. */
+/* 걷힐 때 내용이 아주 살짝 커지면서 사라진다 — 그냥 투명해지는 것보다 "카메라가 들어가며
+   넘어가는" 느낌이 난다. */
 #openingScreen.hide .openingContent {
   opacity: 0;
-  transform: scale(1.05);
+  transform: scale(1.06);
+  filter: blur(6px);
 }
 
-/* 뒤에서 은은하게 숨쉬듯 커졌다 작아지는 빛 — 글자가 다 자리 잡은 뒤에도 화면이
-   멈춰 보이지 않게 한다. */
+/* 캔버스는 배경 위, 글자 아래 — 먼지가 글자를 가리면 읽기 나빠진다. */
+.openingCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 뒤에서 은은하게 숨쉬듯 커졌다 작아지는 빛. */
 .openingGlow {
   position: absolute;
   top: 50%;
@@ -82,17 +102,16 @@ canvas { display: block; }
   height: 62vh;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(255, 209, 102, 0.32) 0%, rgba(255, 209, 102, 0) 70%);
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.3) 0%, rgba(255, 209, 102, 0) 70%);
   animation: openingGlowPulse 2.6s ease-in-out 0.4s infinite;
 }
 
 @keyframes openingGlowPulse {
-  0%, 100% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.9); }
-  50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); }
+  0%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.9); }
+  50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.12); }
 }
 
-/* 플래시와 함께 한 번 퍼져 나가는 얇은 고리 — 번쩍임만 있으면 평면적인데, 고리가
-   같이 퍼지면 "무언가 터져 나온" 깊이가 생긴다. */
+/* 임팩트와 함께 한 번 퍼져 나가는 얇은 고리(캔버스 충격파와 겹쳐 두 겹이 된다). */
 .openingRing {
   position: absolute;
   top: 50%;
@@ -104,46 +123,93 @@ canvas { display: block; }
   box-shadow: 0 0 26px rgba(255, 209, 102, 0.55);
   transform: translate(-50%, -50%) scale(0.2);
   opacity: 0;
-  animation: openingRingOut 1.4s cubic-bezier(0.15, 0.75, 0.25, 1) 0.08s forwards;
+  animation: openingRingOut 1.3s cubic-bezier(0.15, 0.75, 0.25, 1) 0.95s forwards;
 }
 
 @keyframes openingRingOut {
   0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.9; }
-  100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(3.4); opacity: 0; }
 }
 
-/* 네 귀퉁이를 눌러 가운데로 시선을 모으는 비네트 — 같은 글자라도 주변이 어두우면
-   훨씬 또렷하게 읽힌다. */
 .openingVignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, transparent 38%, rgba(0, 0, 0, 0.55) 100%);
+  background: radial-gradient(ellipse at 50% 50%, transparent 36%, rgba(0, 0, 0, 0.62) 100%);
+}
+
+/* 위아래 시네마 바 — 시작할 때 닫히고, 걷힐 때 다시 열린다. 이 하나로 "영화 타이틀"이
+   된다. 높이는 화면의 7%로 2.39:1 느낌만 낸다(진짜로 자르면 글자가 눌린다). */
+.openingBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7vh;
+  background: #000;
+  z-index: 2;
+  animation: openingBarIn 0.9s cubic-bezier(0.16, 0.9, 0.2, 1) forwards;
+}
+
+.openingBar.top { top: 0; transform: translateY(-100%); }
+.openingBar.bottom { bottom: 0; transform: translateY(100%); }
+
+@keyframes openingBarIn {
+  to { transform: translateY(0); }
+}
+
+#openingScreen.hide .openingBar {
+  animation: none;
+  transition: transform 0.6s cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+#openingScreen.hide .openingBar.top { transform: translateY(-100%); }
+#openingScreen.hide .openingBar.bottom { transform: translateY(100%); }
+
+/* 임팩트 순간 화면을 짧게 흔든다 — 내용만 흔들고 배경·비네트는 가만히 둬야 어지럽지 않다.
+   src/ui.js가 .shake를 잠깐 붙였다 뗀다. */
+.openingShake {
+  position: relative;
+  z-index: 1;
+}
+
+.openingShake.shake {
+  animation: openingShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes openingShake {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(-7px, 4px) rotate(-0.25deg); }
+  26% { transform: translate(6px, -5px) rotate(0.2deg); }
+  41% { transform: translate(-5px, -3px) rotate(-0.15deg); }
+  58% { transform: translate(4px, 3px) rotate(0.1deg); }
+  74% { transform: translate(-2px, -2px); }
+  100% { transform: translate(0, 0); }
 }
 
 .openingContent {
   position: relative;
   text-align: center;
-  transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.3, 0, 0.3, 1);
+  transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.3, 0, 0.3, 1), filter 0.6s ease;
 }
 
+/* 글자가 **깊은 곳에서** 날아오게 하려면 원근이 필요하다 — perspective 없이 scale만
+   줄이면 그냥 작아졌다 커지는 것으로 보인다. */
 .openingTitle {
   position: relative;
   margin: 0;
   display: flex;
   justify-content: center;
-  gap: 0.06em; /* 글자가 각자 span이라 letter-spacing 대신 flex gap으로 간격을 준다 */
+  gap: 0.06em;
   font-family: var(--font-logo);
-  font-size: clamp(110px, 19vw, 200px); /* 화면이 좁아도 잘리지 않게 위쪽만 vw로 늘어난다 — 사용자 요청으로 더 키웠다 */
+  font-size: clamp(110px, 19vw, 200px);
   font-weight: 700;
+  perspective: 900px;
+  transform-style: preserve-3d;
 }
 
-/* 글자 하나하나가 흐릿한 상태에서 초점이 맞으며 떠오른다(사용자 요청 — "더 세련되게").
-   예전에는 회전하며 튕겨 떨어졌는데, 그건 역동적이긴 해도 장난스러워서 blur가 풀리며
-   자리 잡는 영화 타이틀식 등장으로 바꿨다. --i로 글자마다 시작 시각을 조금씩 늦춘다.
-   다 자리 잡은 뒤에는 시작 메뉴 로고(#menu h1, logoShimmer 공유)와 같은 다색 셔머가
-   계속 흐른다(사용자 요청 — "DUELS 글씨를 더 화려하게 바꿔줘"). */
-.openingTitle span:not(.openingSweep) {
+/* 글자 본체 — 다 자리 잡은 뒤에는 시작 메뉴 로고와 같은 다색 셔머가 흐른다. */
+.openingLetter {
+  position: relative;
   display: inline-block;
   background: linear-gradient(
     100deg,
@@ -153,35 +219,83 @@ canvas { display: block; }
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)) drop-shadow(0 0 32px rgba(184, 146, 255, 0.28));
+  filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)) drop-shadow(0 0 34px rgba(184, 146, 255, 0.3));
   opacity: 0;
-  animation: openingLetterIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards, logoShimmer 6s linear infinite;
-  animation-delay: calc(0.3s + var(--i) * 0.1s), calc(0.3s + var(--i) * 0.1s);
+  animation:
+    openingLetterIn 0.95s cubic-bezier(0.17, 0.84, 0.25, 1) forwards,
+    logoShimmer 6s linear infinite;
+  animation-delay: calc(0.2s + var(--i) * 0.085s), calc(0.2s + var(--i) * 0.085s);
 }
 
+/* 색수차 — 같은 글자를 빨강·청록으로 한 겹씩 더 깔고, 임팩트 전까지 좌우로 어긋나 있다가
+   제자리로 모인다. 렌즈를 통해 들어온 빛이 초점을 잡는 것처럼 보인다. 본체 뒤에 깔리도록
+   z-index를 낮추고, 클릭·선택 대상에서도 뺀다. */
+.openingLetter::before,
+.openingLetter::after {
+  content: attr(data-letter);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  pointer-events: none;
+  opacity: 0;
+  animation: openingAberration 0.95s cubic-bezier(0.17, 0.84, 0.25, 1) forwards;
+  animation-delay: calc(0.2s + var(--i) * 0.085s);
+}
+
+.openingLetter::before { color: rgba(255, 60, 90, 0.85); }
+.openingLetter::after { color: rgba(60, 230, 255, 0.85); }
+
+@keyframes openingAberration {
+  0% { opacity: 0.9; transform: translateX(0); }
+  40% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateX(0); }
+}
+
+/* 빨강은 왼쪽, 청록은 오른쪽으로 벌어졌다가 0으로 모인다 — 방향이 반대라야 "분리"로 보인다. */
+.openingLetter::before { animation-name: openingAberrationLeft; }
+.openingLetter::after { animation-name: openingAberrationRight; }
+
+@keyframes openingAberrationLeft {
+  0% { opacity: 0.85; transform: translate3d(-22px, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes openingAberrationRight {
+  0% { opacity: 0.85; transform: translate3d(22px, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0); }
+}
+
+/* 깊은 곳(z -520px)에서 흐릿하게 날아와 아주 살짝 지나쳤다가 제자리에 꽂힌다.
+   살짝 지나치는(overshoot) 한 프레임이 "꽂히는" 느낌을 만든다. */
 @keyframes openingLetterIn {
   0% {
     opacity: 0;
-    transform: translateY(26px) scale(1.06);
-    filter: blur(16px) drop-shadow(0 0 20px rgba(255, 209, 102, 0.6));
+    transform: translate3d(0, 34px, -520px) rotateX(28deg);
+    filter: blur(22px) drop-shadow(0 0 20px rgba(255, 209, 102, 0.6));
   }
-  60% { opacity: 1; }
+  55% { opacity: 1; }
+  78% {
+    transform: translate3d(0, -6px, 42px) rotateX(-3deg);
+    filter: blur(0.5px) drop-shadow(0 0 26px rgba(255, 209, 102, 0.75));
+  }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0) drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)) drop-shadow(0 0 32px rgba(184, 146, 255, 0.28));
+    transform: translate3d(0, 0, 0) rotateX(0deg);
+    filter: blur(0) drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)) drop-shadow(0 0 34px rgba(184, 146, 255, 0.3));
   }
 }
 
-/* 글자가 다 자리 잡은 뒤 로고 위를 한 번 쓸고 지나가는 광택. 계속 흐르는 셔머와 달리
-   딱 한 번만 지나가서, "이제 다 떴다"는 마무리로 읽힌다. */
+/* 글자가 다 자리 잡은 뒤 로고 위를 한 번 쓸고 지나가는 광택. */
 .openingSweep {
   position: absolute;
   inset: -10% -20%;
   pointer-events: none;
-  background: linear-gradient(104deg, transparent 38%, rgba(255, 255, 255, 0.5) 50%, transparent 62%);
+  background: linear-gradient(104deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
   transform: translateX(-120%);
-  animation: openingSweep 1.1s cubic-bezier(0.3, 0, 0.3, 1) 1.05s forwards;
+  animation: openingSweep 1.15s cubic-bezier(0.3, 0, 0.3, 1) 1.1s forwards;
 }
 
 @keyframes openingSweep {
@@ -189,8 +303,7 @@ canvas { display: block; }
   100% { transform: translateX(120%); }
 }
 
-/* 글자가 다 내려앉은 뒤 가운데서 양옆으로 퍼지는 포인트 라인 — 1px로 얇게 깎고 가운데에
-   작은 마름모를 얹어 장식선처럼 보이게 했다. */
+/* 글자가 다 내려앉은 뒤 가운데서 양옆으로 퍼지는 포인트 라인. */
 .openingLine {
   position: relative;
   width: 0;
@@ -198,7 +311,7 @@ canvas { display: block; }
   margin: 26px auto 0;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
   box-shadow: 0 0 14px rgba(255, 209, 102, 0.75);
-  animation: openingLineIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.95s forwards;
+  animation: openingLineIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.0s forwards;
 }
 
 .openingLineGem {
@@ -211,7 +324,7 @@ canvas { display: block; }
   background: var(--accent);
   box-shadow: 0 0 10px rgba(255, 209, 102, 0.9);
   transform: translate(-50%, -50%) rotate(45deg) scale(0);
-  animation: openingGemIn 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 1.2s forwards;
+  animation: openingGemIn 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 1.25s forwards;
 }
 
 @keyframes openingLineIn {
@@ -222,36 +335,74 @@ canvas { display: block; }
   to { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
 }
 
-/* 라인 아래 작은 버전 표기 — 글자 간격을 넓게 벌려 타이틀 아래 설명처럼 읽히게 한다
-   (src/ui.js의 renderVersion이 채운다). */
+/* 라인 아래 한 줄 소개 — 제목만 있으면 "무슨 게임인지"가 없다. 글자를 넓게 벌려
+   타이틀 아래 부제처럼 읽히게 한다. */
+.openingTagline {
+  margin: 16px 0 0;
+  font-size: clamp(11px, 1.4vw, 14px);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: var(--text-dim);
+  opacity: 0;
+  animation: openingVersionIn 0.9s ease-out 1.45s forwards;
+}
+
 .openingVersion {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.42em;
-  text-indent: 0.42em; /* letter-spacing이 마지막 글자 뒤에도 붙어 생기는 치우침 보정 */
+  text-indent: 0.42em;
   color: var(--text-muted);
   opacity: 0;
-  animation: openingVersionIn 0.8s ease-out 1.5s forwards;
+  animation: openingVersionIn 0.8s ease-out 1.7s forwards;
 }
 
 @keyframes openingVersionIn {
-  0% { opacity: 0; transform: translateY(6px); }
+  0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
-/* 화면이 뜨는 첫 순간 하얗게 번쩍였다 빠르게 가라앉는 플래시 — 카메라 플래시/총구 화염
-   같은 인상을 준다. 글자 애니메이션이 시작되는 시점과 겹치며 자연스럽게 걷힌다. */
+/* 임팩트 순간의 플래시 — 처음부터 번쩍이는 게 아니라 **글자가 꽂히는 그 순간**에 터진다.
+   그래야 번쩍임이 "무언가 일어난 결과"로 읽힌다. */
 .openingFlash {
   position: absolute;
   inset: 0;
-  background: #fff;
-  opacity: 0.9;
-  animation: openingFlashOut 0.5s ease-out forwards;
+  background: radial-gradient(circle at 50% 50%, #fff 0%, rgba(255, 240, 210, 0.75) 45%, rgba(255, 209, 102, 0) 75%);
+  opacity: 0;
+  pointer-events: none;
+  animation: openingFlashOut 0.6s cubic-bezier(0.1, 0.8, 0.3, 1) 0.93s forwards;
 }
 
 @keyframes openingFlashOut {
-  to { opacity: 0; }
+  0% { opacity: 0; }
+  8% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 날아오기·흔들림·광택·충격파를 모두 끄고 조용히
+   나타나게만 한다 — 글자는 그대로 읽힌다(캔버스도 한 장만 그린다, openingFx.js). */
+@media (prefers-reduced-motion: reduce) {
+  .openingLetter,
+  .openingLetter::before,
+  .openingLetter::after,
+  .openingSweep,
+  .openingRing,
+  .openingGlow,
+  .openingBar,
+  .openingFlash {
+    animation: none;
+  }
+  .openingLetter { opacity: 1; filter: drop-shadow(0 0 20px rgba(255, 209, 102, 0.6)); }
+  .openingLetter::before,
+  .openingLetter::after { opacity: 0; }
+  .openingBar { transform: translateY(0); }
+  .openingShake.shake { animation: none; }
+  .openingLine { width: 320px; animation: none; }
+  .openingLineGem { transform: translate(-50%, -50%) rotate(45deg) scale(1); animation: none; }
+  .openingTagline,
+  .openingVersion { opacity: 1; animation: none; }
 }
 
 /* 브라우저 자동재생 정책상 상호작용 없이는 오프닝 효과음이 막힐 수 있다 — 그럴 때만

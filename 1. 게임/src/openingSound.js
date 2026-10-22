@@ -20,6 +20,7 @@
 // 자동재생이 풀리면 메뉴로 넘어갔을 때 배경음악도 다시 풀 필요 없이 바로 재생될 수 있다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+import { createVoice } from "./audioBus.js";
 
 let played = false;
 
@@ -163,4 +164,66 @@ export function playOpeningStingNow() {
   const ctx = getSharedAudioContext();
   if (!ctx) return;
   attemptPlay(ctx);
+}
+
+
+// 제목 글자가 꽂히는 순간(ui.js의 OPENING_IMPACT_MS)에 터지는 타격음 — 사용자 요청
+// ("겁나 고퀄하게")으로 더한 층이다. 위 팡파르는 "음악"이고 이건 "충격"이라 역할이 다르다:
+// 화면의 플래시·충격파·흔들림과 **같은 시각**에 나야 한 방으로 느껴진다.
+//
+// 네 겹이다 — 아래로 떨어지는 서브베이스(몸으로 느끼는 쿵) + 저역 노이즈 임팩트(공기가
+// 터지는 소리) + 금속성 울림 두 줄(어긋난 비율이라 조성이 없다) + 길게 빠지는 잔향.
+// 공용 버스(audioBus.js)로 보내 큰 공간에서 울리게 한다.
+export function playOpeningImpact() {
+  const ctx = getSharedAudioContext();
+  if (!ctx || ctx.state !== "running") return;
+  const when = ctx.currentTime;
+  const out = createVoice(ctx, { send: 0.55 }); // 가장 넓게 — 경기장 한가운데서 터지는 소리
+
+  // 1) 서브베이스 — 90Hz에서 30Hz로 떨어진다. 소리라기보다 "충격"으로 느껴지는 층.
+  const sub = ctx.createOscillator();
+  sub.type = "sine";
+  sub.frequency.setValueAtTime(90, when);
+  sub.frequency.exponentialRampToValueAtTime(30, when + 0.5);
+  const subGain = ctx.createGain();
+  subGain.gain.setValueAtTime(0.0001, when);
+  subGain.gain.exponentialRampToValueAtTime(0.34, when + 0.012);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.85);
+  sub.connect(subGain).connect(out);
+  sub.start(when);
+  sub.stop(when + 0.9);
+
+  // 2) 공기가 터지는 임팩트 — 저역으로 훑어 내리는 짧은 잡음.
+  const length = Math.ceil(ctx.sampleRate * 0.45);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.2);
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = buffer;
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = "lowpass";
+  noiseFilter.Q.value = 0.8;
+  noiseFilter.frequency.setValueAtTime(2600, when);
+  noiseFilter.frequency.exponentialRampToValueAtTime(220, when + 0.42);
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.3, when);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.45);
+  noiseSrc.connect(noiseFilter).connect(noiseGain).connect(out);
+  noiseSrc.start(when);
+  noiseSrc.stop(when + 0.45);
+
+  // 3) 금속성 울림 두 줄 — 1 : 1.47 비율이라 어느 조성에도 속하지 않는 "쨍"이 난다.
+  for (const [freq, peak, dur] of [[1320, 0.07, 0.9], [1940, 0.045, 0.7]]) {
+    const ring = ctx.createOscillator();
+    ring.type = "sine";
+    ring.frequency.setValueAtTime(freq, when);
+    ring.frequency.exponentialRampToValueAtTime(freq * 0.72, when + dur);
+    const ringGain = ctx.createGain();
+    ringGain.gain.setValueAtTime(0.0001, when);
+    ringGain.gain.exponentialRampToValueAtTime(peak, when + 0.006);
+    ringGain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    ring.connect(ringGain).connect(out);
+    ring.start(when);
+    ring.stop(when + dur + 0.02);
+  }
 }

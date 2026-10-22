@@ -41,6 +41,7 @@ const T = {
     documentTitle: (versionLabel) => `DUELS — 프로토타입 ${versionLabel}`,
 
     // 오프닝
+    openingTagline: "1v1 · 2v2 · 3v3 건파이트",
     openingSoundButton: "🔊 소리 켜기",
 
     // 로그인 화면
@@ -462,6 +463,7 @@ const T = {
     musicToggleTitle: "Toggle background music",
     documentTitle: (versionLabel) => `DUELS — Prototype ${versionLabel}`,
 
+    openingTagline: "1v1 · 2v2 · 3v3 GUNFIGHT",
     openingSoundButton: "🔊 Enable Sound",
 
     authIntro:
@@ -826,6 +828,7 @@ const T = {
     musicToggleTitle: "Включить/выключить музыку",
     documentTitle: (versionLabel) => `DUELS — Прототип ${versionLabel}`,
 
+    openingTagline: "1v1 · 2v2 · 3v3 ПЕРЕСТРЕЛКА",
     openingSoundButton: "🔊 Включить звук",
 
     authIntro:
@@ -1190,6 +1193,7 @@ const T = {
     musicToggleTitle: "BGMのオン/オフ",
     documentTitle: (versionLabel) => `DUELS — プロトタイプ ${versionLabel}`,
 
+    openingTagline: "1v1 · 2v2 · 3v3 ガンファイト",
     openingSoundButton: "🔊 サウンドをオンにする",
 
     authIntro:
@@ -1555,6 +1559,7 @@ const T = {
     musicToggleTitle: "बैकग्राउंड म्यूज़िक ऑन/ऑफ़ करें",
     documentTitle: (versionLabel) => `DUELS — प्रोटोटाइप ${versionLabel}`,
 
+    openingTagline: "1v1 · 2v2 · 3v3 गनफाइट",
     openingSoundButton: "🔊 आवाज़ चालू करें",
 
     authIntro:

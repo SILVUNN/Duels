@@ -1,6 +1,7 @@
 import { VERSION_LABEL } from "./version.js";
 import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE } from "./config.js";
-import { tryAutoplayOpeningSting, playOpeningStingNow } from "./openingSound.js";
+import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
+import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
@@ -19,6 +20,8 @@ const el = (id) => document.getElementById(id);
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
+const openingCanvasEl = el("openingCanvas");
+const openingShakeEl = el("openingShake");
 const hudEl = el("hud");
 const lobbyHintEl = el("lobbyHint");
 const waitTimerEl = el("waitTimer");
@@ -257,17 +260,56 @@ let bannerTimeout = null;
 // openingSound.js가 합성해서 재생하는데, 브라우저 자동재생 정책 때문에 이 시점엔 막힐 수
 // 있다 — 그 경우에만(또는 400ms 안에 결과를 알 수 없으면) 작은 사운드 버튼을 보여준다.
 // 버튼 클릭은 진짜 사용자 동작이라 그 안에서는 항상 재생된다.
+// 오프닝 연출의 **박자**(사용자 요청 — "겁나 고퀄하게"). CSS 애니메이션의 지연 시간과
+// 반드시 같은 값을 쓴다 — 한쪽만 고치면 번쩍임과 글자가 따로 논다(0. 설계/2. 게임
+// 시스템.md "오프닝 타이틀"의 표가 원본이다).
+const OPENING_IMPACT_MS = 950; // 마지막 글자가 꽂히는 순간 — 플래시·충격파·흔들림·타격음
+const OPENING_HIDE_MS = 3200; // 화면이 걷히기 시작하는 시각
+const OPENING_SHAKE_MS = 440; // .shake 클래스를 붙여 두는 시간(CSS 애니메이션 길이와 같게)
+
 export function startOpeningScreen() {
   // 타이틀 아래 작은 버전 표기 — 번역이 필요 없는 값이라 renderVersion을 기다리지 않고
   // (그쪽은 로그인 흐름에서 불린다) 오프닝이 뜨는 지금 바로 채운다.
   openingVersionEl.textContent = VERSION_LABEL;
+
+  // 먼지·광선·충격파·그레인을 그리는 캔버스 층(src/openingFx.js). 화면이 걷힐 때 반드시
+  // stop()을 불러 프레임 루프를 끊는다 — 안 그러면 보이지도 않는 화면을 계속 그린다.
+  // 효과 층이 무슨 이유로든 실패해도 **오프닝과 게임 시작은 막히면 안 된다** — 여기는
+  // main.js가 가장 먼저 부르는 경로라, 여기서 던지면 화면이 영영 안 넘어간다.
+  let fx = { start() {}, impact() {}, stop() {}, resize() {} };
+  try {
+    fx = createOpeningFx(openingCanvasEl);
+    fx.start();
+  } catch {
+    // 캔버스를 못 쓰는 환경 — CSS 층(빛무리·글자·플래시)만으로도 오프닝은 성립한다.
+  }
+  const onResize = () => { try { fx.resize?.(); } catch { /* 무시 */ } };
+  globalThis.addEventListener("resize", onResize);
+
   let resolved = false;
   tryAutoplayOpeningSting().then((played) => {
     resolved = true;
     if (!played) openingSoundButtonEl.hidden = false;
   });
   setTimeout(() => { if (!resolved) openingSoundButtonEl.hidden = false; }, 400);
-  setTimeout(() => openingScreenEl.classList.add("hide"), 3000);
+
+  // 임팩트 — 글자가 꽂히는 그 순간에 캔버스 충격파·불꽃, 화면 흔들림, 타격음이 한꺼번에
+  // 터진다. 세 가지가 **같은 시각**이어야 한 방으로 느껴진다.
+  setTimeout(() => {
+    try { fx.impact(); } catch { /* 효과 층 실패가 연출 전체를 막지 않게 */ }
+    playOpeningImpact();
+    openingShakeEl.classList.add("shake");
+    setTimeout(() => openingShakeEl.classList.remove("shake"), OPENING_SHAKE_MS);
+  }, OPENING_IMPACT_MS);
+
+  setTimeout(() => {
+    openingScreenEl.classList.add("hide");
+    // 걷히는 전환(0.7초)이 끝난 뒤에 멈춘다 — 사라지는 동안에도 먼지는 떠 있어야 한다.
+    setTimeout(() => {
+      try { fx.stop(); } catch { /* 무시 */ }
+      globalThis.removeEventListener("resize", onResize);
+    }, 800);
+  }, OPENING_HIDE_MS);
 }
 
 openingSoundButtonEl.addEventListener("click", (e) => {

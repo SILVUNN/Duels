@@ -10,6 +10,29 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.100.0] — 2026-10-22
+
+### Changed
+
+- **The opening "DUELS" title was rebuilt** (user request: make it as high-quality as possible).
+  Rules in `0. 설계/2. 게임 시스템.md` "오프닝 타이틀".
+  - **Choreographed in beats** — letters start flying in at 0.2s, **impact at 0.95s**, flourish
+    at 1.1s, exit at 3.2s. The difference between a title sequence and a fade-in is
+    tension → impact → settle.
+  - **Four things fire together on impact** — flash, two shockwave rings, 70 sparks, screen
+    shake, plus a **hit sound** (sub-bass, air burst, metallic ring) at the same instant.
+  - **A new canvas layer** (`src/openingFx.js`) — 190 dust motes and embers with
+    depth-dependent speed (parallax), 9 slowly rotating light rays, expanding shockwaves,
+    sparks, and **film grain**. None of this is possible with DOM elements.
+  - **Letters arrive from depth** — real perspective, starting at z -520px out of focus,
+    overshooting slightly before locking in, while **chromatic aberration** (red and cyan split
+    apart) resolves as they focus.
+  - **Cinema bars** close on entry and open on exit, and there's now a **tagline**.
+  - If the canvas layer fails, **the opening and the game still start** — the CSS layers alone
+    carry it.
+  - Users who prefer reduced motion get no fly-in, shake or shockwave, and a single static
+    canvas frame.
+
 ## [0.99.0] — 2026-10-22
 
 ### Changed

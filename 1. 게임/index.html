@@ -111,19 +111,39 @@
     </defs>
   </svg>
 
+  <!-- 오프닝 타이틀(사용자 요청 — "처음에 DUELS라 뜨는걸 겁나 고퀄하게, 최선을 다해서").
+       연출 순서와 각 층이 하는 일은 0. 설계/2. 게임 시스템.md "오프닝 타이틀" 참고.
+       캔버스(먼지·광선·충격파·그레인)는 src/openingFx.js가, 타이밍은 src/ui.js의
+       startOpeningScreen이 맡는다. -->
   <div id="openingScreen">
     <div class="openingGlow"></div>
+    <!-- 먼지·불티·광선·충격파·필름 그레인 — CSS로는 못 만드는 층이라 캔버스로 그린다. -->
+    <canvas id="openingCanvas" class="openingCanvas" aria-hidden="true"></canvas>
     <!-- 플래시와 함께 한 번 퍼져 나가는 얇은 고리 — 번쩍임에 깊이를 준다. -->
     <div class="openingRing"></div>
-    <div class="openingContent">
-      <h1 class="openingTitle">
-        <span style="--i:0">D</span><span style="--i:1">U</span><span style="--i:2">E</span><span style="--i:3">L</span><span style="--i:4">S</span>
-        <!-- 글자 위를 한 번 쓸고 지나가는 광택(계속 흐르는 셔머와 별개) -->
-        <span class="openingSweep" aria-hidden="true"></span>
-      </h1>
-      <div class="openingLine"><span class="openingLineGem" aria-hidden="true"></span></div>
-      <p class="openingVersion" id="openingVersion"></p>
+    <!-- 임팩트 순간 화면을 한 번 흔드는 층(.shake). 내용만 흔들고 배경은 가만히 둬야
+         어지럽지 않다. -->
+    <div id="openingShake" class="openingShake">
+      <div class="openingContent">
+        <h1 class="openingTitle">
+          <!-- 글자마다 세 겹(빨강·청록 분리 + 본체) — 임팩트 전까지 색이 어긋나 있다가
+               제자리로 모인다(색수차). data-letter로 가짜 글자를 CSS가 그린다. -->
+          <span class="openingLetter" style="--i:0" data-letter="D">D</span>
+          <span class="openingLetter" style="--i:1" data-letter="U">U</span>
+          <span class="openingLetter" style="--i:2" data-letter="E">E</span>
+          <span class="openingLetter" style="--i:3" data-letter="L">L</span>
+          <span class="openingLetter" style="--i:4" data-letter="S">S</span>
+          <!-- 글자 위를 한 번 쓸고 지나가는 광택(계속 흐르는 셔머와 별개) -->
+          <span class="openingSweep" aria-hidden="true"></span>
+        </h1>
+        <div class="openingLine"><span class="openingLineGem" aria-hidden="true"></span></div>
+        <p class="openingTagline" data-i18n="openingTagline">1v1 · 2v2 · 3v3 건파이트</p>
+        <p class="openingVersion" id="openingVersion"></p>
+      </div>
     </div>
+    <!-- 위아래 시네마 바 — 들어올 때 닫히고 나갈 때 열린다. 이 한 가지로 "영화"가 된다. -->
+    <div class="openingBar top" aria-hidden="true"></div>
+    <div class="openingBar bottom" aria-hidden="true"></div>
     <!-- 화면 네 귀퉁이를 눌러 가운데로 시선을 모으는 비네트 -->
     <div class="openingVignette"></div>
     <div class="openingFlash"></div>
