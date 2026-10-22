@@ -1687,7 +1687,7 @@ multiplayer.onOpponentDeath((msg) => {
   // 적이 쓰러지는 소리(사용자 요청) — 누가 잡았든 **적이 죽으면** 난다. 내 팀원이 죽은
   // 것까지 같은 소리를 내면 "잡았다"는 신호로 오해된다.
   if (dead && opponents.includes(dead)) {
-    playDeathSound(camera.position.distanceTo(dead.group.position));
+    playDeathSound(spatialFor(dead.group.position));
   }
   // 적이 죽었고 **그 막타가 내 것일 때만** 내 처치로 센다. 예전엔 적이 누구 손에 죽었든
   // 전부 내 킬로 셌는데(1v1에선 죽일 수 있는 사람이 나뿐이라 결과가 같았다), 2v2/3v3에서는
@@ -1964,6 +1964,20 @@ function isBackstab(enemy) {
 // 적에게만 hit 메시지를 보낸다(target으로 누구인지 지정 — 2v2/3v3부터는 적이 여럿이라
 // 서버가 "나한테만" 중계하던 1v1과 달리 꼭 필요하다) — 실제로 체력을 까는 건 그 메시지를
 // 받은 적 쪽 클라이언트 자신이다.
+// 어떤 지점이 내 시야 기준 왼쪽인지 오른쪽인지(-1 ~ 1) — 적 사망음을 그쪽에서 들리게
+// 하는 데 쓴다(사용자 요청 "더 고퀄하게"). 카메라의 오른쪽 벡터와 대상 방향의 내적이
+// 그대로 좌우 성분이다. 거리는 함께 돌려줘 음량에 쓴다.
+const _panRight = new THREE.Vector3();
+const _panTo = new THREE.Vector3();
+function spatialFor(position) {
+  _panTo.subVectors(position, camera.position);
+  const distance = _panTo.length();
+  if (distance < 0.001) return { distance: 0, pan: 0 };
+  _panTo.divideScalar(distance);
+  _panRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  return { distance, pan: THREE.MathUtils.clamp(_panRight.dot(_panTo), -1, 1) };
+}
+
 function damageOpponent(enemy, weaponId, amount, isHead) {
   lastHitWeaponId = weaponId;
   // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
@@ -1979,7 +1993,7 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
       profile.addKill(weaponId);
       // 적이 쓰러지는 소리(사용자 요청). 피격음과 섞이지 않게 아래로 꺾여 내려가는
       // 소리로 만들어 뒀다 — matchSound.js 참고.
-      playDeathSound(camera.position.distanceTo(enemy.group.position));
+      playDeathSound(spatialFor(enemy.group.position));
     }
   }
 }

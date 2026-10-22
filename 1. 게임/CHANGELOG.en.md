@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.99.0] — 2026-10-22
+
+### Changed
+
+- **Sound effects got a quality pass** (user request). What used to be a single oscillator with
+  a volume envelope — a beep, not an instrument — now layers all of the following.
+  - **Space (reverb)** — effects share an output path (`src/audioBus.js`) with a synthesized
+    impulse response (1.1s, independently decaying noise per channel, 2ms pre-delay). Each
+    sound sends a different amount, which creates a sense of distance.
+  - **Stereo** — an enemy death is heard **from the direction it happened**. Farther deaths are
+    quieter *and* more reverberant, the way distant sounds actually behave.
+  - **Unison** — the same note stacked a few cents apart, so it beats and thickens.
+  - **Filter movement** — a lowpass closes over the note so the timbre itself changes; fixed
+    brightness sounds mechanical.
+  - **Jitter** — small random pitch variation so repeats never sound identical.
+  - **Compressor** — a ceiling so overlapping sounds don't clip (threshold -12dB, ratio 6).
+  - The 3-2-1 beeps are now **bells** (unison fundamental + 4th harmonic + low body + transient),
+    the start is a **sweep into a spread chord with bass and shimmer**, and the death sound has
+    **four layers** — falling pitch, impact, gear rustle, metallic ring.
+  - Still no external audio files whatsoever — even the reverb is synthesized.
+
 ## [0.98.0] — 2026-10-22
 
 ### Added
