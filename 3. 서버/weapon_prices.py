@@ -8,6 +8,7 @@
 
 WEAPON_GEM_PRICES = {
     "burstRifle": 35,
+    "bow": 10,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
     "sniper": 70,
     "rpg": 45,
     "paintballGun": 350,
@@ -44,6 +45,7 @@ WEAPON_CASH_PRICES_WON = {
 ALL_WEAPON_IDS = (
     "assaultRifle",
     "burstRifle",
+    "bow",
     "sniper",
     "rpg",
     "paintballGun",

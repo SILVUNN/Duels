@@ -910,6 +910,81 @@ function makeMinigun() {
 // 총열 아래 원통형 튜브 탄창, 목재 펌프 손잡이와 목재 개머리판으로 다른 1번 슬롯 총들과
 // 뚜렷이 구분한다. 근접할수록 세지는 무기라는 컨셉에 맞게 다른 총보다 짧고 뭉툭하게 잡는다.
 // 방열 슈라우드와 홈이 난 펌프, 측면 장전구, 구슬 가늠쇠, 예비 산탄까지 넣었다.
+// 활(사용자 요청 — "활도 넣어줘"). 1인칭 모델이 총과 근본적으로 다르다: **시위를 당기는
+// 동작**이 보여야 하므로, 활대(정적)와 시위·화살(당길 때 뒤로 움직임)을 따로 들고 있다가
+// update()에서 충전 비율만큼 뒤로 끌어당긴다(아래 setChargeAmount).
+//
+// 활대는 상하로 휘는 곡선이라 박스/실린더로는 모양이 안 난다 — CatmullRomCurve3 +
+// TubeGeometry로 만든다(워혼의 굽은 뿔피리와 같은 수법).
+function makeBow() {
+  const g = new THREE.Group();
+
+  // 활대 — 가운데(그립)에서 위아래로 뻗어 바깥으로 휘는 곡선 두 개(상/하 림).
+  const limbPoints = (sign) => [
+    new THREE.Vector3(0, 0.02 * sign, 0),
+    new THREE.Vector3(0.01, 0.16 * sign, -0.02),
+    new THREE.Vector3(0.016, 0.3 * sign, -0.06),
+    new THREE.Vector3(0.01, 0.4 * sign, -0.12), // 끝은 안쪽으로 다시 휜다(리커브)
+  ];
+  const tips = [];
+  for (const sign of [1, -1]) {
+    const curve = new THREE.CatmullRomCurve3(limbPoints(sign));
+    const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.013, 10, false), WOOD_RICH);
+    limb.castShadow = false;
+    g.add(limb);
+    tips.push(curve.getPoint(1));
+  }
+
+  // 그립 — 손이 쥐는 가운데 부분. 가죽을 감은 느낌으로 어두운 띠를 두 줄 얹는다.
+  g.add(roundedBox(0.034, 0.12, 0.036, 0.012, WOOD_RICH_DARK, 0, 0, 0));
+  g.add(box(0.038, 0.016, 0.04, DARK, 0, 0.035, 0));
+  g.add(box(0.038, 0.016, 0.04, DARK, 0, -0.035, 0));
+  // 화살받이(애로우 레스트) — 화살이 얹히는 작은 선반.
+  g.add(box(0.03, 0.006, 0.016, STEEL, 0.022, 0.012, -0.004));
+
+  // 시위와 화살 — 이 두 개만 당길 때 뒤로 움직인다. 한 그룹에 담아 함께 끌어당긴다.
+  const draw = new THREE.Group();
+  // 시위는 위 끝 → 손가락 → 아래 끝으로 꺾이는 두 선분이라, 당기면 V자가 깊어진다.
+  const stringTop = cyl(0.0016, 0.0016, 1, STEEL, { seg: 6 });
+  const stringBottom = cyl(0.0016, 0.0016, 1, STEEL, { seg: 6 });
+  draw.add(stringTop, stringBottom);
+  // 화살 — 샤프트 + 촉 + 깃.
+  const arrow = new THREE.Group();
+  arrow.add(cyl(0.004, 0.004, 0.62, WOOD_DARK, { z: -0.31, seg: 8 }));
+  arrow.add(cyl(0, 0.009, 0.05, STEEL, { z: -0.645, seg: 10 })); // 촉
+  for (let i = 0; i < 3; i++) {
+    const fin = box(0.001, 0.022, 0.05, CROSS_RED, 0, 0, -0.015);
+    fin.rotation.z = (i / 3) * Math.PI * 2;
+    arrow.add(fin);
+  }
+  draw.add(arrow);
+  g.add(draw);
+
+  g.add(makeHand(0.04, -0.02, 0.0, 0.1)); // 활대를 쥔 손
+  const drawHand = makeHand(-0.02, 0, 0.06, -0.2); // 시위를 당기는 손 — 시위와 함께 움직인다
+  draw.add(drawHand);
+
+  // 충전 비율(0~1)을 받아 시위·화살·당기는 손을 뒤로 끌어당긴다. 화살촉이 활대를 지나
+  // 뒤로 빠지지 않을 만큼만(0.26) 당긴다.
+  const maxDraw = 0.26;
+  function setChargeAmount(ratio) {
+    const pull = maxDraw * Math.max(0, Math.min(1, ratio));
+    draw.position.z = pull;
+    // 시위를 양 끝과 손가락 사이에 다시 이어 준다 — 당긴 깊이에 따라 길이·각도가 바뀐다.
+    for (const [mesh, tip] of [[stringTop, tips[0]], [stringBottom, tips[1]]]) {
+      const nock = new THREE.Vector3(0, 0, -pull); // draw 그룹 안에서의 손가락 위치
+      const mid = tip.clone().add(nock).multiplyScalar(0.5);
+      mesh.position.copy(mid);
+      mesh.scale.set(1, 1, tip.distanceTo(nock));
+      mesh.lookAt(tip.x, tip.y, tip.z);
+    }
+  }
+  setChargeAmount(0);
+
+  // muzzleZ를 null로 둬서 총구 화염이 안 뜨게 한다 — 활은 불이 나지 않는다.
+  return { group: g, muzzleZ: null, setChargeAmount };
+}
+
 function makeShotgun() {
   const g = new THREE.Group();
 
@@ -1485,6 +1560,7 @@ export const WEAPON_MODEL_BUILDERS = {
   flamethrower: makeFlamethrower,
   minigun: makeMinigun,
   shotgun: makeShotgun,
+  bow: makeBow, // 활 — 시위를 당기는 모델이라 setChargeAmount로 충전 비율을 받는다
   strongGun: makeStrongGun,
   doubleHandgun: makeDoubleHandgun,
   fist: makeFist,
@@ -1576,8 +1652,11 @@ export function createViewmodel(aspect) {
     }
   }
 
-  function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true } = {}) {
+  function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0 } = {}) {
     recoil = Math.max(0, recoil - dt * 6);
+
+    // 활 — 당긴 정도를 모델에 그대로 옮긴다(시위·화살·당기는 손이 뒤로 끌린다).
+    current?.setChargeAmount?.(chargeRatio);
 
     // 라운드 대기·사망 등 "지금 쏠 수 없음" 상태는 기존처럼 은은하게 내려가 있는 포즈다.
     const loweredTarget = !ready ? 1 : 0;

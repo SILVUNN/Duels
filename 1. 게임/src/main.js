@@ -2193,6 +2193,30 @@ function resolveAction(weapon, result) {
   }
 }
 
+// 활(def.chargeStages)은 누르는 동안 당기고 떼는 순간 쏜다 — 다른 무기와 입력 자체가
+// 다르다(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활"). 누름/뗌을 각각 받아
+// weapons.js의 startCharge/releaseCharge로 옮긴다.
+function handleFirePressed() {
+  if (!canPlayerAct()) return;
+  const weapon = player.activeWeapon;
+  if (weapon.def.chargeStages) {
+    weapon.startCharge();
+    return;
+  }
+  handlePrimaryFire();
+}
+
+function handleFireReleased() {
+  const weapon = player.activeWeapon;
+  if (!weapon.def.chargeStages) return;
+  // 매치가 끝났거나 죽은 뒤에 손을 뗀 경우엔 쏘지 않고 당기던 것만 버린다.
+  if (!canPlayerAct()) {
+    weapon.cancelCharge();
+    return;
+  }
+  resolveAction(weapon, weapon.releaseCharge());
+}
+
 function handlePrimaryFire() {
   if (!canPlayerAct()) return;
   const weapon = player.activeWeapon;
@@ -2233,25 +2257,34 @@ let sniperScopeLocked = false;
 // 물어본다 — 기본값은 각각 좌클릭/X 키라 기존 동작과 동일하다.
 document.addEventListener("mousedown", (e) => {
   const action = getActionForCode(`Mouse${e.button}`);
-  if (action === "fire") firing = true;
+  if (action === "fire") { firing = true; handleFirePressed(); }
   else if (action === "aim" && !sniperScopeLocked) aiming = true;
 });
 document.addEventListener("mouseup", (e) => {
   const action = getActionForCode(`Mouse${e.button}`);
-  if (action === "fire") firing = false;
+  if (action === "fire") { firing = false; handleFireReleased(); }
   else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
 });
 document.addEventListener("keydown", (e) => {
   const action = getActionForCode(e.code);
-  if (action === "fire") firing = true;
+  // 키를 누르고 있으면 keydown이 반복해서 들어온다(자동 반복) — 활은 그때마다 당기기를
+  // 새로 시작하면 충전이 0으로 되돌아간다. e.repeat으로 첫 누름만 받는다.
+  if (action === "fire") { firing = true; if (!e.repeat) handleFirePressed(); }
   else if (action === "aim" && !sniperScopeLocked) aiming = true;
 });
 document.addEventListener("keyup", (e) => {
   const action = getActionForCode(e.code);
-  if (action === "fire") firing = false;
+  if (action === "fire") { firing = false; handleFireReleased(); }
   else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
 });
-window.addEventListener("blur", () => { firing = false; aiming = false; sniperScopeLocked = false; });
+// 창을 벗어나면(알트탭 등) 뗀 것으로 본다 — 활은 당기던 것을 버린다(쏘지 않는다).
+// 손을 뗀 걸 못 받아 영원히 당긴 상태로 남는 것을 막는 안전장치다.
+window.addEventListener("blur", () => {
+  firing = false;
+  aiming = false;
+  sniperScopeLocked = false;
+  player.activeWeapon?.cancelCharge?.();
+});
 
 // 조준/발사를 마우스 우클릭에 배정한 경우, 그 우클릭에 브라우저 컨텍스트 메뉴가 뜨지
 // 않게 막는다 — 포인터가 잠겨 있는 동안(실제 플레이 중)에만 막는다.
@@ -2329,7 +2362,10 @@ function animate() {
       // 점사(burstCount) 무기는 트리거를 한 번만 눌러도(짧게 클릭해도) 마우스를 뗀 뒤까지
       // "따따딱" 나머지 발이 자동으로 마저 나가야 한다 — midBurst가 그동안 계속 참이라
       // firing이 꺼져도 이 프레임 루프가 이어서 fire()를 불러 준다.
-      if (firing || player.activeWeapon.midBurst) handlePrimaryFire();
+      // 활은 누르고 있는 동안 "당기는" 중이라 연사하지 않는다 — 발사는 뗄 때 한 번이다.
+      if (!player.activeWeapon.def.chargeStages && (firing || player.activeWeapon.midBurst)) {
+        handlePrimaryFire();
+      }
       player.update(dt);
       // RemotePlayer.update(dt)는 뒤의 봇 전용 인자(플레이어 위치/피격 콜백)를 그냥 무시한다 —
       // 그래서 여기서 모드 분기 없이 같은 호출로 연습 모드/랭크 대전 둘 다 처리된다. 적
@@ -2375,6 +2411,8 @@ function animate() {
     reloading: player.activeWeapon.reloading,
     reloadProgress: player.activeWeapon.reloadProgress,
     ready: roundManager.state === "active",
+    // 활 — 당긴 정도를 모델에 넘겨 시위·화살이 실제로 뒤로 끌려가게 한다.
+    chargeRatio: player.activeWeapon.chargeRatio ?? 0,
   });
 
   updateHUD({

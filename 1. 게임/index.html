@@ -318,6 +318,18 @@
       </div>
     </div>
 
+    <!-- 활 충전 게이지(사용자 요청 — "활도 넣어줘"). 활은 당긴 시간이 데미지를 정하므로
+         (0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활") 지금 몇 단계인지 안 보이면
+         감으로 쏘게 된다. 단계 눈금이 있는 막대로 보여주고, 활을 안 들었으면 숨는다. -->
+    <div id="chargeGauge" hidden>
+      <div class="chargeTrack">
+        <div id="chargeFill" class="chargeFill"></div>
+        <span class="chargeTick" style="--at:30%"></span>
+        <span class="chargeTick" style="--at:50%"></span>
+      </div>
+      <span id="chargeStageText" class="chargeStageText">0</span>
+    </div>
+
     <div id="weaponInfo">
       <span id="weaponName">돌격소총</span>
       <span id="ammoText">60</span>
@@ -338,6 +350,9 @@
         <span class="weaponSelectOption" data-slot="1" data-index="5" data-weapon="flamethrower">화염방사기</span>
         <span class="weaponSelectOption" data-slot="1" data-index="6" data-weapon="minigun">미니건</span>
         <span class="weaponSelectOption" data-slot="1" data-index="7" data-weapon="shotgun">산탄총</span>
+        <!-- 활(사용자 요청 — "활도 넣어줘"). 충전 발사라 다른 1번 슬롯 총과 발사 방식이
+             다르다(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활"). -->
+        <span class="weaponSelectOption" data-slot="1" data-index="8" data-weapon="bow">활</span>
       </div>
       <div class="weaponSelectGroup">
         <span class="weaponSelectLabel" id="weaponSelectSlotLabel2">2번 슬롯</span>
@@ -415,6 +430,9 @@
             <button type="button" class="shopBuyBtn" data-weapon="flamethrower"><span data-i18n-weapon="flamethrower">화염방사기</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>275</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="minigun"><span data-i18n-weapon="minigun">미니건</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>400</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="shotgun"><span data-i18n-weapon="shotgun">산탄총</span> <span class="price">7,500원</span></button>
+            <!-- 활 — 이 목록은 무기마다 손으로 적는다. 여기 빠뜨리면 config.js에 있어도
+                 상점에서 살 수 없다(C4에서 실제로 그랬다). -->
+            <button type="button" class="shopBuyBtn" data-weapon="bow"><span data-i18n-weapon="bow">활</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>10</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" id="shopSlotLabel2">2번 슬롯</span>

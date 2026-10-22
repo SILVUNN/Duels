@@ -15,6 +15,12 @@
 //   player.applyDash(n, direction)으로 옮긴다.
 // - { place: true }      : 자기 발 밑에 설치물을 놓는다(C4). main.js가 placeC4()로 옮긴다.
 //
+// 활(def.chargeStages)만 **발사 방식 자체가 다르다**: 트리거를 누르는 동안 "당기고"
+// (startCharge/update), 떼는 순간 발사된다(releaseCharge) — 다른 무기처럼 fire()로 쏘지
+// 않는다. 당긴 시간이 길수록 높은 단계의 데미지가 나간다(0. 설계/5. 아이템/총기류/
+// 1. 1번 슬롯 (메인무기).md "활"). 그래서 활은 fire()를 부르면 아무 일도 하지 않고 null을
+// 돌려준다 — main.js가 입력 종류(누름/뗌)로 갈라 불러야 한다.
+//
 // 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격("다음 N발 배수 데미지"/"즉시 연사"/
 // "한발 대신 두발"/"일시 무적")은 전부 사용자 확정으로 제거했다(0. 설계/5. 아이템/총기류/
 // 1. 1번 슬롯 (메인무기).md "특수공격 제거") — 그 특수공격들이 쓰던 instantShots/
@@ -34,6 +40,8 @@ export function createWeapon(def) {
     specialTimer: 0,
     burstIndex: 0, // burstCount 무기 전용 — 지금 점사 안에서 몇 발째인지(0이면 새 점사 시작)
     regenTimer: 0, // autoRegen 무기(화염방사기) 전용 — 안 쏘고 있을 때만 흐르는 회복 타이머
+    charging: false, // 활(chargeStages) 전용 — 지금 시위를 당기고 있나
+    chargeTime: 0, // 당긴 시간(초). 단계는 이 값으로 정해진다(chargeStageAt)
   };
 
   // 라운드 시작 시엔 탄창(reloadChunk)만 꽉 채우고 시작하고, 나머지(maxAmmo - reloadChunk)는
@@ -47,6 +55,8 @@ export function createWeapon(def) {
     state.specialTimer = 0;
     state.burstIndex = 0;
     state.regenTimer = 0;
+    state.charging = false;
+    state.chargeTime = 0;
   }
 
   function canFire() {
@@ -60,7 +70,52 @@ export function createWeapon(def) {
     return { body: def.bodyDamage, head: def.headDamage };
   }
 
+  // ── 활: 충전 발사 (0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활") ──────────
+  // 단계는 "그 시간 이상 당겼으면 그 단계"다. 표의 단계별 충전 시간(0단계 즉시 / 1단계
+  // 0.3초 / 2단계 0.5초 / 3단계 1초)을 그대로 쓴다 — def.chargeStages가 [{time, body,
+  // head}, ...] 꼴로 들고 있고, 뒤에서부터 찾아 "도달한 가장 높은 단계"를 고른다.
+  function chargeStageAt(seconds) {
+    const stages = def.chargeStages ?? [];
+    for (let i = stages.length - 1; i >= 0; i--) {
+      if (seconds >= stages[i].time) return i;
+    }
+    return 0;
+  }
+
+  // 트리거를 누른 순간. 쏠 수 없는 상태(재장전 중·탄약 없음·딜레이 중)면 당기지도 않는다 —
+  // 당기는 동안 조준선이 좁아지는 등 화면 표시가 붙으므로, 못 쏠 때 당겨지면 거짓 정보가 된다.
+  function startCharge() {
+    if (!def.chargeStages || state.charging) return false;
+    if (!canFire()) return false;
+    state.charging = true;
+    state.chargeTime = 0;
+    return true;
+  }
+
+  // 트리거를 뗀 순간 — 여기서 실제로 발사된다. 당긴 시간에 해당하는 단계의 데미지를
+  // 돌려주고(main.js가 그 값으로 판정), 탄약 한 발과 발사 딜레이를 적용한다.
+  function releaseCharge() {
+    if (!def.chargeStages || !state.charging) return null;
+    const seconds = state.chargeTime;
+    state.charging = false;
+    state.chargeTime = 0;
+    if (!canFire()) return null; // 당기는 중에 탄약이 떨어졌거나 재장전이 시작된 경우
+    const stage = def.chargeStages[chargeStageAt(seconds)];
+    state.ammo--;
+    state.fireTimer = def.fireDelay;
+    // stage 번호를 함께 실어 보낸다 — 화면 표시(어느 단계로 쐈나)와 소리에 쓸 수 있다.
+    return [{ body: stage.body, head: stage.head, chargeStage: chargeStageAt(seconds) }];
+  }
+
+  function cancelCharge() {
+    state.charging = false;
+    state.chargeTime = 0;
+  }
+
   function fire() {
+    // 활은 누르는 동안 당기고 떼는 순간 쏜다 — fire()로는 아무 일도 하지 않는다
+    // (main.js가 startCharge/releaseCharge를 부른다).
+    if (def.chargeStages) return null;
     if (!canFire()) return null;
 
     if (def.heal) {
@@ -132,6 +187,8 @@ export function createWeapon(def) {
   }
 
   function startReload() {
+    // 당기던 중에 R을 누르면 당기기는 취소된다(활) — 재장전과 동시에 당길 수는 없다.
+    if (state.charging) cancelCharge();
     // autoRegen(화염방사기)은 안 쏘고 있으면 자동으로 채워져서 수동 재장전 개념이 없다.
     if (def.melee || def.heal || def.throwable || def.autoRegen || def.speedBoost) return;
     if (state.reloading) return;
@@ -192,6 +249,14 @@ export function createWeapon(def) {
         state.ammo = Math.min(def.maxAmmo, state.ammo + def.regenAmount);
       }
     }
+
+    // 활 — 당기고 있는 동안 시간을 센다. 최고 단계에 도달하면 더 세지지 않으므로 그 값에서
+    // 멈춰 둔다(숫자가 끝없이 커지면 화면 표시 계산이 지저분해진다).
+    if (state.charging) {
+      const stages = def.chargeStages ?? [];
+      const maxTime = stages.length ? stages[stages.length - 1].time : 0;
+      state.chargeTime = Math.min(maxTime, state.chargeTime + dt);
+    }
   }
 
   return {
@@ -209,7 +274,20 @@ export function createWeapon(def) {
     // 점사(burstCount) 무기가 아직 점사 중간(따따딱 도중)인지 — true면 main.js가 마우스를
     // 떼도 남은 발이 자동으로 마저 나가게 계속 fire()를 불러 준다.
     get midBurst() { return state.burstIndex > 0; },
+    // 활(충전 발사) — 화면 표시(조준선·게이지)와 입력 분기에 쓴다.
+    get charging() { return state.charging; },
+    get chargeTime() { return state.chargeTime; },
+    get chargeStage() { return def.chargeStages ? chargeStageAt(state.chargeTime) : 0; },
+    // 지금 당긴 정도(0~1) — 최고 단계 도달 시간 기준. 게이지 막대에 그대로 쓴다.
+    get chargeRatio() {
+      const stages = def.chargeStages ?? [];
+      const maxTime = stages.length ? stages[stages.length - 1].time : 0;
+      return maxTime > 0 ? Math.min(1, state.chargeTime / maxTime) : 0;
+    },
     fire,
+    startCharge,
+    releaseCharge,
+    cancelCharge,
     startReload,
     useSpecial,
     update,

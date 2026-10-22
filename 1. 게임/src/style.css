@@ -6478,3 +6478,77 @@ select:focus-visible {
   color: var(--red);
   font-variant-numeric: tabular-nums;
 }
+
+/* ── 활 충전 게이지 (사용자 요청 — "활도 넣어줘") ──────────────────────────────
+   활은 당긴 시간이 데미지를 정한다(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md
+   "활"). 지금 몇 단계인지 안 보이면 감으로 쏘게 되므로, 단계 눈금이 있는 막대로 보여준다.
+   단계마다 색이 바뀌어 "올랐다"가 눈에 들어온다. 활을 안 들면 통째로 숨는다(ui.js). */
+#chargeGauge {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  opacity: 0.55; /* 당기지 않는 동안은 조용히 — 화면을 가리지 않는다 */
+  transition: opacity 0.15s ease;
+  --charge-color: var(--text-dim);
+}
+
+#chargeGauge.charging { opacity: 1; }
+
+/* 단계별 색 — 0단계는 회색(거의 의미 없는 즉시 발사), 올라갈수록 뜨거워진다. */
+#chargeGauge[data-stage="0"] { --charge-color: var(--text-dim); }
+#chargeGauge[data-stage="1"] { --charge-color: var(--cyan); }
+#chargeGauge[data-stage="2"] { --charge-color: var(--accent); }
+#chargeGauge[data-stage="3"] { --charge-color: var(--red); }
+
+.chargeTrack {
+  position: relative;
+  width: 150px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.chargeFill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--charge-color) 55%, transparent), var(--charge-color));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--charge-color) 60%, transparent);
+  /* 당기는 느낌이 그대로 보이게 전환을 아주 짧게만 둔다 — 길면 손과 막대가 따로 논다. */
+  transition: width 0.05s linear, background 0.12s ease;
+}
+
+/* 단계 경계 눈금(1단계 0.3초, 2단계 0.5초 — 최고 1초 기준이라 30%·50% 자리다).
+   3단계는 막대 끝이라 눈금을 따로 찍지 않는다. */
+.chargeTick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: var(--at);
+  width: 1px;
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.chargeStageText {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--charge-color);
+  white-space: nowrap;
+}
+
+/* 움직임을 줄이도록 설정한 사용자에게는 막대가 즉시 따라오게 한다(전환 없음). */
+@media (prefers-reduced-motion: reduce) {
+  .chargeFill { transition: none; }
+}

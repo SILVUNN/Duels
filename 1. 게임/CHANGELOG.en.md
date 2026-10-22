@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.103.0] — 2026-10-23
+
+### Added
+
+- **The Bow** (user request). It existed only in the design docs, deferred because "charged
+  firing is a new firing mechanic" — that mechanic is now built.
+  - **Releases 2026-10-25 21:00 KST** (user decision). Until then it is locked in the shop with
+    a countdown (admin accounts can buy it early).
+  - **The only slot-1 weapon with a different firing mode** — you **hold to draw and release to
+    shoot**. Unlike every other gun, holding does not auto-fire; the shot happens on release.
+  - **Draw time sets the damage** (straight from the design doc): stage 0 instant 10/20,
+    stage 1 at 0.3s 25/40, stage 2 at 0.5s 50/75, stage 3 at 1s 60/80 (body/head).
+  - A **charge gauge** sits at the bottom of the screen with stage ticks at 30% and 50%, and it
+    changes color per stage (grey → cyan → gold → red). Without it you'd be guessing.
+  - **First-person model**: a recurve limb that bends, with the **string, arrow and drawing hand
+    actually pulling back** in proportion to the charge. No muzzle flash.
+  - 20 arrows loaded **one at a time** (0.7s reload per shot), 0.34s between shots, 10 gems.
+  - Starting a reload or losing window focus **cancels the draw** (no shot).
+  - Registered in the weapon shop, the weapon-select panel and the server price table — C4 was
+    once left out of the shop list and became unbuyable, so this time a cross-check that shop
+    prices match config is part of the test suite.
+
 ## [0.102.1] — 2026-10-23
 
 ### Changed

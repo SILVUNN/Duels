@@ -20,6 +20,9 @@ const el = (id) => document.getElementById(id);
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
+const chargeGaugeEl = el("chargeGauge");
+const chargeFillEl = el("chargeFill");
+const chargeStageTextEl = el("chargeStageText");
 const openingCanvasEl = el("openingCanvas");
 const openingShakeEl = el("openingShake");
 const hudEl = el("hud");
@@ -396,6 +399,19 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
       ? `${weapon.ammo} / ${weapon.reserveAmmo}`
       : String(weapon.ammo);
   reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";
+
+  // 활 충전 게이지 — 활을 들었을 때만 보인다. 당긴 비율로 막대를 채우고 지금 단계를
+  // 숫자로 적는다(단계가 올라가는 순간 색이 바뀌어 "올랐다"가 눈에 들어온다).
+  const stages = weapon.def.chargeStages;
+  chargeGaugeEl.hidden = !stages;
+  if (stages) {
+    const ratio = weapon.chargeRatio ?? 0;
+    const stage = weapon.chargeStage ?? 0;
+    chargeFillEl.style.width = `${ratio * 100}%`;
+    chargeGaugeEl.classList.toggle("charging", Boolean(weapon.charging));
+    chargeGaugeEl.dataset.stage = String(stage);
+    chargeStageTextEl.textContent = t("chargeStage", stage, stages.length - 1);
+  }
 
   updateCountdown(state, countdownLeft);
 }
