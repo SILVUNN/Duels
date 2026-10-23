@@ -32,6 +32,21 @@ const LENS = new THREE.MeshStandardMaterial({
   color: 0x2b5c8a, roughness: 0.06, metalness: 0.25, emissive: 0x0b2038, emissiveIntensity: 1,
 });
 
+// **들여다보는** 렌즈 유리 — 사용자 지적("스나이퍼는 그 조준경 사이로 적이 보여야할꺼
+// 아니야")으로 새로 뒀다. 위 LENS는 불투명해서 조준경 안을 막아 버린다(겉에서 볼 때
+// 유리처럼 보이게 만든 재질이다).
+//
+// 뷰모델은 월드를 다 그린 뒤 깊이만 지우고 덧그리므로(main.js의 render), 투명한 면은
+// **이미 그려진 월드와 섞인다** — 그래서 이 유리를 통해 적이 그대로 보인다.
+// depthWrite를 끄는 게 중요하다: 켜 두면 이 유리가 깊이 버퍼를 채워 뒤에 그려지는
+// 조준선(십자선)을 가려 버린다.
+const GLASS_SEE_THROUGH = new THREE.MeshBasicMaterial({
+  color: 0x9fd8ff,
+  transparent: true,
+  opacity: 0.1, // 유리가 있다는 느낌만 — 적을 가리지 않는다
+  depthWrite: false,
+});
+
 // 조준기의 발광 조준선 색 — 붉은 점은 위 DOT_RED를 그대로 쓰고, 그 외 색만 더한다
 // (활 핀 세 가지·페인트볼 청록·RPG 사다리 흰색).
 const PIN_GREEN = new THREE.MeshStandardMaterial({
@@ -242,13 +257,18 @@ function muzzleDevice(r, len, mat, z, ports = 4) {
 }
 
 // 조준경 — 몸통 + 앞뒤 렌즈 + 마운트 고리 두 개 + 조절 터렛. 스나이퍼·RPG가 같이 쓴다.
+// 망원 조준경. **통 안이 들여다보여야 한다**(사용자 지적 — "스나이퍼는 그 조준경 사이로
+// 적이 보여야할꺼 아니야"). 그래서:
+//   - 통(원기둥)은 **뚫린 채로**(open) 만든다. 막힌 원기둥은 뚜껑이 시야를 가린다.
+//   - 양쪽 렌즈는 불투명 LENS가 아니라 **거의 투명한 유리**(GLASS_SEE_THROUGH)다.
+//   - 조준선은 통 안에 있으므로 유리를 통해 그대로 보인다.
 function scopeAssembly(len, r, { x = 0, y = 0, z = 0, lensScale = 1.18 } = {}) {
   const g = new THREE.Group();
-  g.add(cyl(r, r, len, BLUED, { seg: 16 }));
-  g.add(cyl(r * lensScale, r * lensScale, len * 0.16, BLUED, { z: -len / 2, seg: 16 })); // 앞 경통
-  g.add(cyl(r * 1.05, r * 1.05, len * 0.12, BLUED, { z: len / 2, seg: 16 })); // 뒤 접안부
-  g.add(cyl(r * lensScale * 0.92, r * lensScale * 0.92, 0.008, LENS, { z: -len / 2 - 0.008, seg: 16 }));
-  g.add(cyl(r * 0.95, r * 0.95, 0.008, LENS, { z: len / 2 + 0.008, seg: 16 }));
+  g.add(cyl(r, r, len, BLUED, { seg: 16, open: true }));
+  g.add(cyl(r * lensScale, r * lensScale, len * 0.16, BLUED, { z: -len / 2, seg: 16, open: true })); // 앞 경통
+  g.add(cyl(r * 1.05, r * 1.05, len * 0.12, BLUED, { z: len / 2, seg: 16, open: true })); // 뒤 접안부
+  g.add(cyl(r * lensScale * 0.92, r * lensScale * 0.92, 0.008, GLASS_SEE_THROUGH, { z: -len / 2 - 0.008, seg: 16, open: true }));
+  g.add(cyl(r * 0.95, r * 0.95, 0.008, GLASS_SEE_THROUGH, { z: len / 2 + 0.008, seg: 16, open: true }));
   g.add(cyl(0.014, 0.016, 0.03, BLUED, { y: r + 0.01, axis: "y", seg: 10 })); // 상하 조절 터렛
   g.add(cyl(0.012, 0.014, 0.026, BLUED, { x: r + 0.008, axis: "x", seg: 10 })); // 좌우 조절 터렛
   for (const mz of [-len * 0.28, len * 0.28]) {
@@ -281,7 +301,7 @@ function redDotSight({ x = 0, y = 0, z = 0 } = {}) {
   g.add(cyl(r, r, 0.07, BLUED, { seg: 16, open: true })); // 통(뚫려 있다)
   g.add(ring(r, 0.004, DARK, { z: -0.035, seg: 16 }));
   g.add(ring(r, 0.004, DARK, { z: 0.035, seg: 16 }));
-  g.add(cyl(r * 0.92, r * 0.92, 0.004, LENS, { z: -0.03, seg: 16 })); // 앞 렌즈(살짝 푸른 유리)
+  g.add(cyl(r * 0.92, r * 0.92, 0.004, GLASS_SEE_THROUGH, { z: -0.03, seg: 16, open: true })); // 앞 렌즈 — 들여다보인다
   g.add(box(0.05, 0.016, 0.05, DARK, 0, -r - 0.008, 0)); // 레일 마운트
   // 붉은 점 — 렌즈 안쪽에 떠 있다.
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 10, 8), DOT_RED);
@@ -294,7 +314,7 @@ function redDotSight({ x = 0, y = 0, z = 0 } = {}) {
 // 홀로그래픽 사이트 — 네모난 창 + 원형 조준선 + 아래 셰브론.
 function holoSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
-  g.add(box(0.06, 0.05, 0.004, LENS, 0, 0, -0.02)); // 창(유리)
+  g.add(box(0.06, 0.05, 0.004, GLASS_SEE_THROUGH, 0, 0, -0.02)); // 창(유리) — 들여다보인다
   g.add(box(0.064, 0.008, 0.07, DARK, 0, 0.026, 0)); // 위 덮개
   g.add(box(0.008, 0.05, 0.07, DARK, -0.03, 0, 0)); // 좌우 기둥
   g.add(box(0.008, 0.05, 0.07, DARK, 0.03, 0, 0));
@@ -360,7 +380,7 @@ function bracketSight({ x = 0, y = 0, z = 0 } = {}) {
 // 거리 가늠 사다리(RPG) — 세로줄에 가로 눈금이 아래로 갈수록 길어진다.
 function ladderSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
-  g.add(box(0.05, 0.05, 0.003, LENS, 0, 0, 0));
+  g.add(box(0.05, 0.05, 0.003, GLASS_SEE_THROUGH, 0, 0, 0)); // 들여다보이는 창
   g.add(ring(0.027, 0.0025, DARK, { z: 0.002, seg: 20 }));
   g.add(reticleBar(0.0016, 0.042, SIGHT_WHITE, 0, 0, -0.002));
   const rungs = [[0.012, 0.008], [0.004, 0.011], [-0.005, 0.014], [-0.014, 0.017]];

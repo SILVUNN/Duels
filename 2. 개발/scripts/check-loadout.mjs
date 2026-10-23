@@ -42,6 +42,9 @@ const html = readText("1. 게임/index.html");
 const playerSrc = readText("1. 게임/src/player.js");
 const configSrc = readText("1. 게임/src/config.js");
 const pricesSrc = readText("3. 서버/weapon_prices.py");
+// config.json은 config.js를 **덮어쓰는** 파일이다 — 없을 수도 있다.
+let overrideSrc = "{}";
+try { overrideSrc = readText("1. 게임/src/config.json"); } catch { /* 없으면 덮어쓰기 없음 */ }
 
 const problems = [];
 const note = (msg) => problems.push(msg);
@@ -95,8 +98,36 @@ for (const m of weaponBlock.matchAll(/\n  (\w+): \{/g)) {
   if (!allIds.has(m[1])) note(`${m[1]}이 3. 서버/weapon_prices.py의 ALL_WEAPON_IDS에 없다`);
 }
 
+// ── 6. config.json이 옛 수치로 config.js를 덮고 있지 않나 ────────────────────
+// 실제로 그랬다: 밸런스 패치를 config.js에 넣었는데 config.json에 옛 무기 표가 남아 있어
+// **게임에는 반영되지 않았다**(사용자 지적 — "밸랜스 패치가 제대로 안 됬어"). config.js만
+// 보면 멀쩡해 보이므로 이 검사가 필요하다.
+try {
+  const override = JSON.parse(overrideSrc);
+  for (const [section, label] of [["WEAPONS", "무기"], ["BOT_DIFFICULTY", "봇 난이도"]]) {
+    if (override[section]) {
+      note(`config.json에 ${label} 표(${section})가 있다 — config.js의 값을 덮어써서 밸런스 패치가 게임에 반영되지 않는다. 그 항목을 config.json에서 지워라`);
+    }
+  }
+  // 나머지 항목도 기본값과 다르면 알려 준다(의도한 덮어쓰기일 수 있으니 경고만).
+  for (const [section, fields] of Object.entries(override)) {
+    if (!fields || typeof fields !== "object" || Array.isArray(fields)) continue;
+    const block = new RegExp(`const DEFAULT_${section} = \\{([\\s\\S]*?)\\n\\};`).exec(configSrc)?.[1];
+    if (!block) continue;
+    for (const [field, value] of Object.entries(fields)) {
+      if (typeof value !== "number") continue;
+      const m = new RegExp(`\\b${field}:\\s*([\\d.]+)`).exec(block);
+      if (m && Number(m[1]) !== value) {
+        note(`config.json의 ${section}.${field}(${value})가 config.js 기본값(${m[1]})과 다르다 — 의도한 것인지 확인하라`);
+      }
+    }
+  }
+} catch (e) {
+  note(`config.json을 읽을 수 없다(JSON 형식 오류?): ${e}`);
+}
+
 if (problems.length === 0) {
-  say("무기 목록 검사 통과 — 로드아웃·무기 선택 창·상점·서버 가격표가 모두 일치한다");
+  say("무기 검사 통과 — 로드아웃·무기 선택 창·상점·서버 가격표가 일치하고, config.json이 수치를 덮고 있지 않다");
 } else {
   say(`무기 목록 검사 실패 (${problems.length}건)`);
   for (const p of problems) print("  - " + p);

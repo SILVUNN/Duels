@@ -20,6 +20,7 @@ const el = (id) => document.getElementById(id);
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
+const endLobbyButtonEl = el("endLobbyButton");
 const endRankCardEl = el("endRankCard");
 const endRankEmblemEl = el("endRankEmblem");
 const endRankLabelEl = el("endRankLabel");
@@ -2827,6 +2828,14 @@ export function setDifficultyLabel(text) {
 // 거치지 않고 main.js가 그대로 문자열을 만들어 넘긴다(map/difficulty 라벨과 다른 점).
 export function setTeamSizeLabel(text) {
   teamSizeLabelEl.textContent = text;
+}
+
+// 결과창의 "로비로 나가기"(사용자 요청) — 매치를 끝내고 시작 화면으로 돌아간다.
+export function onEndLobbyClick(callback) {
+  endLobbyButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
 }
 
 export function onRestartClick(callback) {

@@ -32,31 +32,72 @@
     "spawnZoneDepth": 20
   },
   "COVER": [
-    { "x": 30, "z": 104, "w": 18, "h": 9, "d": 8 },
-    { "x": 44, "z": 62, "w": 10, "h": 14, "d": 10 },
-    { "x": 20, "z": 46, "w": 8, "h": 6, "d": 8 },
-    { "x": 21, "z": 18, "w": 22, "h": 11, "d": 7 },
-    { "x": 7, "z": 34, "w": 6, "h": 9, "d": 6 }
+    {
+      "x": 30,
+      "z": 104,
+      "w": 18,
+      "h": 9,
+      "d": 8
+    },
+    {
+      "x": 44,
+      "z": 62,
+      "w": 10,
+      "h": 14,
+      "d": 10
+    },
+    {
+      "x": 20,
+      "z": 46,
+      "w": 8,
+      "h": 6,
+      "d": 8
+    },
+    {
+      "x": 21,
+      "z": 18,
+      "w": 22,
+      "h": 11,
+      "d": 7
+    },
+    {
+      "x": 7,
+      "z": 34,
+      "w": 6,
+      "h": 9,
+      "d": 6
+    }
   ],
   "SNIPER_MAP": {
     "halfWidth": 70,
     "halfLength": 220,
     "spawnZoneDepth": 20,
     "cover": [
-      { "x": 14, "z": 70, "w": 10, "h": 5, "d": 10 },
-      { "x": 22, "z": 140, "w": 12, "h": 5, "d": 10 }
+      {
+        "x": 14,
+        "z": 70,
+        "w": 10,
+        "h": 5,
+        "d": 10
+      },
+      {
+        "x": 22,
+        "z": 140,
+        "w": 12,
+        "h": 5,
+        "d": 10
+      }
     ]
-  },
-  "BOT_DIFFICULTY": {
-    "easy": { "fireInterval": 0.9, "hitChance": 0.3, "headshotChance": 0.08, "moveSpeedMult": 0.55 },
-    "normal": { "fireInterval": 0.6, "hitChance": 0.5, "headshotChance": 0.15, "moveSpeedMult": 0.75 },
-    "hard": { "fireInterval": 0.4, "hitChance": 0.7, "headshotChance": 0.25, "moveSpeedMult": 0.95 }
   },
   "LEVEL": {
     "expPerLevelStep": 10,
     "matchExp": {
-      "3:0": 100, "3:1": 75, "3:2": 50,
-      "2:3": 35, "1:3": 20, "0:3": 10
+      "3:0": 100,
+      "3:1": 75,
+      "3:2": 50,
+      "2:3": 35,
+      "1:3": 20,
+      "0:3": 10
     },
     "drawAheadExp": 25,
     "drawBehindExp": 10,
@@ -66,101 +107,26 @@
     "gemsPerLevelUp": 1
   },
   "DAILY_QUESTS": [
-    { "id": "play3", "label": "매치 3회 플레이", "goal": 3, "track": "matches", "reward": 1 },
-    { "id": "win1", "label": "매치 1회 승리", "goal": 1, "track": "wins", "reward": 1 },
-    { "id": "headshot5", "label": "헤드샷 5회", "goal": 5, "track": "headshots", "reward": 1 }
-  ],
-  "WEAPONS": {
-    "assaultRifle": {
-      "id": "assaultRifle",
-      "name": "돌격소총",
-      "slot": 1,
-      "maxAmmo": 60,
-      "reloadChunk": 20,
-      "reloadTime": 2,
-      "fireDelay": 0.13,
-      "bodyDamage": 12,
-      "headDamage": 24,
-      "zoomFov": 55
+    {
+      "id": "play3",
+      "label": "매치 3회 플레이",
+      "goal": 3,
+      "track": "matches",
+      "reward": 1
     },
-    "burstRifle": {
-      "id": "burstRifle",
-      "name": "점사소총",
-      "slot": 1,
-      "maxAmmo": 27,
-      "reloadChunk": 9,
-      "reloadTime": 2.3,
-      "bodyDamage": 15,
-      "headDamage": 25,
-      "zoomFov": 50,
-      "price": 30
+    {
+      "id": "win1",
+      "label": "매치 1회 승리",
+      "goal": 1,
+      "track": "wins",
+      "reward": 1
     },
-    "sniper": {
-      "id": "sniper",
-      "name": "스나이퍼",
-      "slot": 1,
-      "maxAmmo": 16,
-      "reloadChunk": 4,
-      "reloadTime": 3.8,
-      "fireDelay": 1.5,
-      "bodyDamage": 60,
-      "headDamage": 150,
-      "zoomFov": 20,
-      "price": 65
-    },
-    "handgun": {
-      "id": "handgun",
-      "name": "핸드건(권총)",
-      "slot": 2,
-      "maxAmmo": 40,
-      "reloadChunk": 20,
-      "reloadTime": 1.0,
-      "fireDelay": 0.4,
-      "bodyDamage": 9,
-      "headDamage": 15,
-      "zoomFov": 60
-    },
-    "fist": {
-      "id": "fist",
-      "name": "주먹",
-      "slot": 3,
-      "melee": true,
-      "range": 7,
-      "meleeAngle": 45,
-      "fireDelay": 0.6,
-      "bodyDamage": 25,
-      "headDamage": 25
-    },
-    "medkit": {
-      "id": "medkit",
-      "name": "메디킷",
-      "slot": 3,
-      "heal": true,
-      "maxAmmo": 1,
-      "quickHeal": 20,
-      "carefulHeal": 50,
-      "fireDelay": 0.4,
-      "price": 200
-    },
-    "grenade": {
-      "id": "grenade",
-      "name": "수류탄",
-      "slot": 3,
-      "throwable": true,
-      "maxAmmo": 3,
-      "throwSpeed": 70,
-      "damage": 75,
-      "fireDelay": 0.6,
-      "price": 10
-    },
-    "c4": {
-      "id": "c4",
-      "name": "C4",
-      "slot": "utility",
-      "fuseTime": 3,
-      "explosionDamage": 100,
-      "explosionRadius": 10,
-      "cooldown": 15
+    {
+      "id": "headshot5",
+      "label": "헤드샷 5회",
+      "goal": 5,
+      "track": "headshots",
+      "reward": 1
     }
-  }
+  ]
 }

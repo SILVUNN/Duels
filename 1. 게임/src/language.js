@@ -345,6 +345,7 @@ const T = {
     endSaveFailed: "서버에 저장하지 못했습니다 — 연결을 확인하고, 이 점수가 남으려면 새로고침하지 마세요.",
     matchLose: "매치 패배",
     restartButton: "다시 하기",
+    endLobbyButton: "로비로 나가기",
     restartHint: "Enter 를 눌러도 다시 시작합니다",
 
     // 서버 연결 / 결제 공통 에러
@@ -727,6 +728,7 @@ const T = {
     endSaveFailed: "Couldn't save to the server — check your connection, and don't refresh if you want to keep these points.",
     matchLose: "Match Lost",
     restartButton: "Play Again",
+    endLobbyButton: "BACK TO LOBBY",
     restartHint: "Press Enter to restart as well",
 
     serverUnreachable: "Unable to connect to the server. Please check that the server is running.",
@@ -1096,6 +1098,7 @@ const T = {
     endSaveFailed: "Не удалось сохранить на сервере — проверьте соединение и не обновляйте страницу, чтобы сохранить эти очки.",
     matchLose: "Матч проигран",
     restartButton: "Играть снова",
+    endLobbyButton: "В ЛОББИ",
     restartHint: "Enter также перезапускает матч",
 
     serverUnreachable: "Не удалось подключиться к серверу. Убедитесь, что сервер запущен.",
@@ -1465,6 +1468,7 @@ const T = {
     endSaveFailed: "サーバーに保存できませんでした — 接続を確認し、このスコアを残すには再読み込みしないでください。",
     matchLose: "マッチ敗北",
     restartButton: "もう一度プレイ",
+    endLobbyButton: "ロビーへ戻る",
     restartHint: "Enterキーでも再スタートします",
 
     serverUnreachable: "サーバーに接続できません。サーバーが起動しているか確認してください。",
@@ -1835,6 +1839,7 @@ const T = {
     endSaveFailed: "सर्वर पर सहेजा नहीं जा सका — अपना कनेक्शन जाँचें, और ये अंक बनाए रखने के लिए पेज रीफ़्रेश न करें।",
     matchLose: "मैच हारा",
     restartButton: "फिर से खेलें",
+    endLobbyButton: "लॉबी में वापस",
     restartHint: "Enter दबाने पर भी फिर से शुरू होगा",
 
     serverUnreachable: "सर्वर से जुड़ नहीं सके। जांचें कि सर्वर चल रहा है या नहीं।",

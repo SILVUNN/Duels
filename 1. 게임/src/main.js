@@ -45,7 +45,7 @@ import {
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
-  onRankButtonClick, onRankClose, showRank, hideRank,
+  onRankButtonClick, onRankClose, showRank, hideRank, onEndLobbyClick,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
@@ -1542,6 +1542,32 @@ function restartMatch() {
 }
 
 onRestartClick(restartMatch);
+
+// 결과창에서 로비(시작 화면)로 돌아간다(사용자 요청 — "판이 끝나면, 로비(시작 화면)로
+// 돌아가기 버튼도 추가해줘"). 예전에는 결과창에서 나갈 길이 "다시 하기" 하나뿐이라,
+// 상점에 들르거나 랭크를 보려면 또 한 판을 시작했다가 나와야 했다.
+//
+// 포인터를 잠그지 않는다 — 시작 메뉴는 포인터가 풀린 상태에서 보는 화면이다. 그래서
+// 매치 중이던 상태(pvpMode·대기 타이머)를 정리하고 로비 맵으로 되돌린 뒤 메뉴를 띄운다.
+function leaveToLobby() {
+  firing = false;
+  hideEndScreen();
+  if (pvpMode) endPvpMatch(); // 소켓이 남아 있으면 닫는다(이미 끝났으면 아무 일 없음)
+  botRankedMatch = false;
+  casualAiMatch = false;
+  appState = "lobby";
+  pvpMode = false;
+  stopMatchWaitTimer();
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  roundManager.resetMatch(); // 다음에 들어올 때 지난 판 점수가 남아 있지 않게
+  showMenu();
+  syncProfileUI(profile); // 방금 얻은 경험치·보석·랭크를 메뉴에 바로 반영한다
+  syncTrustUI(profile);
+  syncPvpPenaltyUI(profile);
+}
+
+onEndLobbyClick(leaveToLobby);
 
 // 교전 중(active) Esc로 이탈하면 패배 처리하고 경험치는 0이다 — 정상 패배(스코어에 따라
 // 10~35, 0. 설계/3. 레벨 시스템.md)보다 더

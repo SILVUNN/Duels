@@ -5961,6 +5961,38 @@ select:focus-visible {
 
 #restartButton:hover { background: var(--accent-soft); transform: translateY(-1px); }
 
+/* 결과창 버튼 두 개를 나란히 둔다(사용자 요청 — "로비(시작 화면)로 돌아가기 버튼도"). */
+.endButtonRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 로비로 나가기 — 주 동작("다시 하기")보다 조용해야 한다. 유리 느낌의 보조 버튼. */
+.endLobbyBtn {
+  padding: 15px 28px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.endLobbyBtn:hover {
+  color: var(--text);
+  border-color: var(--border-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  transform: translateY(-1px);
+}
+
+.endLobbyBtn:active { transform: translateY(1px); }
+
 #endPanel .hint {
   margin: 16px 0 0;
   font-size: 13px;

@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.107.1] — 2026-10-23
+
+### Fixed
+
+- **The balance patch never reached the game** (user report).
+  - Cause: `src/config.json` was **overriding `config.js` with pre-patch values.** The patch was
+    correctly applied to config.js, but the game reads the merged result — **15 values** (assault
+    rifle damage/ammo, sniper reload/headshot, C4 damage/radius, medkit heal, …) were being
+    reverted at load time.
+  - The bot AI had the same problem: config.json's old difficulty table wiped all 7 new
+    behaviour values, so **the bot was still standing still and shooting.**
+  - Removed the weapon and bot-difficulty tables from config.json (config.js is the source).
+  - **The guard script now checks this** — `scripts/check-loadout.mjs` reports when config.json
+    overrides those tables. Verified by reintroducing the problem.
+- **You couldn't see through the sniper scope** (user report). The tube was a capped cylinder
+  with opaque lenses, so aiming showed the lens cap rather than the view. The tube is now
+  open-ended and the lenses are near-transparent glass, so the enemy is visible through it with
+  the reticle on top.
+
+### Added
+
+- **A "Back to Lobby" button on the result screen** (user request). Previously the only way out
+  was "Play Again", so visiting the shop meant starting a match and leaving with Esc — which
+  counts as abandoning and a loss.
+  - It tears down match state (socket, wait timer, round score), returns to the lobby map and
+    opens the start menu, with freshly earned exp, gems, rank and trust already reflected.
+
 ## [0.107.0] — 2026-10-23
 
 ### Changed
