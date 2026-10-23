@@ -634,11 +634,12 @@ export function createProfile(token, username, serverProfile) {
   // 원소 1개짜리 배열이라 평균이 그 한 명의 티어 그대로다. 과거 호출(숫자 하나)도 그대로
   // 배열로 감싸 받아 하위 호환을 유지한다.
   // testMatch: 관리자 전용 봇 랭크 매치냐(main.js의 botRankedMatch) — 하한을 적용하지 않는다.
-  // **최종 점수 = 범위 점수(티어 차이) + 랭크 보너스(내 랭크)**, 이 둘뿐이다(사용자 확정 —
-  // "점수 더 주는건 랭크 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종 점수야").
-  // computeRankDelta가 둘 다 계산한다. 매치 성과(스코어·처치/사망)는 RP에 반영하지 않는다 —
-  // 한때 배수로 얹었다가 사용자 확정으로 없앴고, 성과는 경험치로만 반영된다.
-  function applyRankResult(won, opponentRankPointsList, { testMatch = false } = {}) {
+  // **최종 점수 = 범위 점수(티어 차이) + 랭크 보너스(내 랭크) + 성과 점수.** 앞의 둘이 큰
+  // 틀을 정하고(사용자 확정 — "랭크 보너스 점수 + 범위 점수가 최종 점수야"), 성과 점수가
+  // 판마다 조금씩 흔든다(사용자 확정 — "그 얻는 점수가 매판 조금씩은 달라져야지").
+  // computeRankDelta가 셋 다 계산한다.
+  // performance: { myScore, oppScore, kills, deaths } — 안 주면 성과 점수 0(예전 동작).
+  function applyRankResult(won, opponentRankPointsList, { testMatch = false, performance = null } = {}) {
     const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
     const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
@@ -661,7 +662,7 @@ export function createProfile(token, username, serverProfile) {
         : 0;
     state.rankPoints = Math.max(
       floor,
-      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won),
+      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance),
     );
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
@@ -677,10 +678,10 @@ export function createProfile(token, username, serverProfile) {
     return {
       delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division,
       transition: rankTransition(before, state.rankPoints),
-      // 결과창에 "브론즈 +10 RP"처럼 왜 그 점수인지 적기 위한 내역(사용자 확정).
-      // 랭크 보너스는 **매치 전** 랭크(myTierIndex)로 판정한다 — 그 판에서 랭크가 바뀌어도
-      // 그 판의 보너스는 들어갈 때의 랭크를 따른다.
-      performance: rankBonusBreakdown(myTierIndex, won),
+      // 결과창에 "브론즈 +10 RP · 라운드 +12 RP"처럼 왜 그 점수인지 적기 위한 내역
+      // (사용자 확정). 랭크 보너스는 **매치 전** 랭크(myTierIndex)로 판정한다 — 그 판에서
+      // 랭크가 바뀌어도 그 판의 보너스는 들어갈 때의 랭크를 따른다.
+      performance: rankBonusBreakdown(myTierIndex, won, performance),
     };
   }
 

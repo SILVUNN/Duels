@@ -161,13 +161,10 @@ const DELTA_TABLE = {
 
 // ── 랭크별 기본 가감점 = "랭크 보너스" (사용자 확정 — "이거는 랭크마다 추가적으로 오르거나
 // 떨어지는 기본적인 점수이다") ──
-// **최종 점수 = 범위 점수(위 DELTA_TABLE) + 랭크 보너스.** 점수를 움직이는 건 이 둘뿐이다
-// (사용자 확정 — "점수 더 주는건 랭크 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종
-// 점수야"). 배수가 아니라 **덧셈**이다.
-// 원본은 0. 설계/4. 랭크 시스템.md "랭크별 기본 가감점"이다.
-//
-// 한때 매치 성과(라운드 스코어·처치/사망)를 배수로 얹었는데 사용자 확정으로 **없앴다** —
-// 성과는 경험치로만 반영된다(0. 설계/3. 레벨 시스템.md "경험치 획득").
+// **최종 점수 = 범위 점수(위 DELTA_TABLE) + 랭크 보너스 + 성과 점수.** 앞의 둘이 큰 틀을
+// 정하고(사용자 확정 — "랭크 보너스 점수 + 범위 점수가 최종 점수야"), 마지막 항이 판마다
+// 조금씩 흔든다(사용자 확정 — "그 얻는 점수가 매판 조금씩은 달라져야지").
+// 셋 다 배수가 아니라 **덧셈**이다. 원본은 0. 설계/4. 랭크 시스템.md.
 //
 // 키는 rankIndex(브론즈=0 … 프로=9)이고 값은 [이겼을 때, 졌을 때]다.
 //
@@ -199,33 +196,83 @@ export function rankBonusFor(myTierIndex, won) {
   return won ? pair[0] : pair[1];
 }
 
-// 화면에 "왜 그 점수인지" 적기 위한 내역 — 결과창의 랭크 카드가 쓴다. 범위 점수에 얹히는
-// 건 **랭크 보너스 하나뿐**이라(사용자 확정) 그 한 줄만 돌려준다. 퍼센트가 아니라 RP
-// 절대값이라 `rp` 필드로 담고, 화면이 "브론즈 +10 RP"로 적는다(src/ui.js).
-// 보너스가 0인 경우(에메랄드 승리, 신화 패배)에는 빈 배열 — 화면에서 줄 자체가 숨는다.
-export function rankBonusBreakdown(myTierIndex, won = true) {
-  if (myTierIndex == null) return [];
-  const bonus = rankBonusFor(myTierIndex, won);
-  if (bonus === 0) return [];
-  const tier = RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, Math.round(myTierIndex)))];
-  return [{ kind: "rank", rp: bonus, rank: tier.rank }];
+// ── 성과 점수 (사용자 확정 — "그 얻는 점수가 매판 조금씩은 달라져야지") ──
+// 같은 상대를 3:0으로 두 번 이겼더니 둘 다 똑같이 +55가 나왔다는 지적에서 나왔다. 범위
+// 점수와 랭크 보너스는 둘 다 **고정표**라, 둘만으로는 티어차와 내 랭크가 같으면 결과가
+// 늘 같은 숫자다.
+//
+// **배수가 아니라 덧셈이다**(앞 버전에서 배수로 했다가 같은 승리의 점수를 예상할 수 없어
+// 없앴다). 덧셈이면 "범위 +45, 보너스 +10, 성과 +11 = +66"처럼 읽히고, 티어차와 랭크가
+// 여전히 큰 틀을 정한다.
+//
+// 두 갈래로 나눠 더한다 — 라운드 수는 거칠게(판당 세 값 중 하나), 처치/사망은 촘촘하게
+// (1킬 단위로 1점씩) 움직여서, 같은 3:0 승리도 **얼마나 잘 싸웠는지에 따라 매판 달라진다.**
+// 폭을 일부러 좁게 잡았다. 사용자 요청은 "매판 **조금씩**은 달라져야지"이고, 크게 흔들면
+// 티어차·랭크 보너스로 정한 큰 틀이 무너진다. 또 안티치트가 한 판 RP 변동을 ±60으로
+// 보고 있어(3. 서버/anticheat.py) 정상 승리가 거기에 닿으면 안 된다 — 가장 큰 경우가
+// 브론즈 vs 프로급 완승(범위 +45, 보너스 +10)이라 성과 폭을 ±10으로 묶으면 최대 +65가
+// 아니라 +59에서 멈춘다.
+const SCORE_RP_PER_ROUND = 2; // 내가 딴 라운드 - 상대가 딴 라운드, 1차당 2점 (3:0이면 +6, 3:2면 +2)
+const KD_RP_PER_NET_KILL = 1; // 처치 - 사망, 1킬당 1점 — 가장 촘촘하게 움직이는 항이다
+const KD_RP_CAP = 4; // 처치/사망으로는 ±4까지만 — 킬만 쌓고 라운드를 내주는 플레이가 이득이면 안 된다
+
+// 라운드 스코어로 받는 점수. 3:0이면 +6, 3:1이면 +4, 3:2면 +2 — **이긴 쪽은 늘 양수**다
+// (적어도 1라운드는 더 땄으니까). 진 쪽은 같은 식이라 음수가 되어 더 깎인다.
+function scoreRp({ myScore = 0, oppScore = 0 }) {
+  return (myScore - oppScore) * SCORE_RP_PER_ROUND;
+}
+
+// 처치/사망으로 받는 점수. 라운드와 달리 **승패와 무관하게 유리하게** 작용한다 — 잘
+// 싸웠으면 이기면 더 받고 **져도 덜 깎인다**. "개인이 얼마나 잘했나"라서 결과와 따로 본다.
+function kdRp({ kills = 0, deaths = 0 }) {
+  const raw = (kills - deaths) * KD_RP_PER_NET_KILL;
+  return Math.max(-KD_RP_CAP, Math.min(KD_RP_CAP, raw));
+}
+
+// 성과로 더해지는 점수 합. performance가 없으면(예전 호출, 도중 이탈) 0 — 고정값만 쓴다.
+export function performanceRp(performance) {
+  if (!performance) return 0;
+  return scoreRp(performance) + kdRp(performance);
+}
+
+// 화면에 "왜 그 점수인지" 적기 위한 내역 — 결과창의 랭크 카드가 쓴다. 전부 퍼센트가 아니라
+// **RP 절대값**이라(덧셈이니까) `rp` 필드로 담고, 화면이 "브론즈 +10 RP · 라운드 +12 RP"
+// 처럼 적는다(src/ui.js). 0인 항목은 빼서 줄이 길어지지 않게 한다.
+export function rankBonusBreakdown(myTierIndex, won = true, performance = null) {
+  const out = [];
+  if (myTierIndex != null) {
+    const bonus = rankBonusFor(myTierIndex, won);
+    if (bonus !== 0) {
+      const tier = RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, Math.round(myTierIndex)))];
+      out.push({ kind: "rank", rp: bonus, rank: tier.rank });
+    }
+  }
+  if (performance) {
+    const score = scoreRp(performance);
+    const kd = kdRp(performance);
+    if (score !== 0) out.push({ kind: "score", rp: score });
+    if (kd !== 0) out.push({ kind: "kd", rp: kd });
+  }
+  return out;
 }
 
 // opponentTierIndex는 2v2/3v3(사용자 요청)에서 "상대 팀 평균 티어"로 들어올 수 있어 정수가
 // 아닐 수 있다(예: 상대 둘이 3·4티어면 평균 3.5) — DELTA_TABLE은 정수 키만 있으니 가장
 // 가까운 정수로 반올림한다.
 //
-// **최종 점수 = 범위 점수 + 랭크 보너스**, 이 둘뿐이다(사용자 확정 — "점수 더 주는건 랭크
-// 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종 점수야").
+// **최종 점수 = 범위 점수 + 랭크 보너스 + 성과 점수.** 앞의 둘이 큰 틀을 정하고(사용자
+// 확정 — "랭크 보너스 점수 + 범위 점수가 최종 점수야"), 성과 점수가 판마다 조금씩 흔든다
+// (사용자 확정 — "그 얻는 점수가 매판 조금씩은 달라져야지"). performance를 안 주면 성과
+// 점수가 0이라 예전처럼 고정값만 나온다.
 //
-// **이기면 최소 +1, 지면 최소 -1**을 보장한다 — 랭크 보너스가 결과 자체를 지울 수는 없다.
-// 브론즈에서 지면 -19 + 20 = +1이라 늘 이 하한에 걸려 -1이 된다(설계 의도대로 — 브론즈는
+// **이기면 최소 +1, 지면 최소 -1**을 보장한다 — 어떤 항도 결과 자체를 지울 수는 없다.
+// 브론즈에서 지면 -19 + 20 = +1이라 대개 이 하한에 걸려 -1이 된다(설계 의도대로 — 브론즈는
 // 떨어지지 않는 구간이다).
-export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
+export function computeRankDelta(myTierIndex, opponentTierIndex, won, performance = null) {
   const diff = Math.max(-6, Math.min(6, Math.round(opponentTierIndex) - myTierIndex));
   const [winDelta, loseDelta] = DELTA_TABLE[diff];
   const base = won ? winDelta : loseDelta;
-  const total = base + rankBonusFor(myTierIndex, won);
+  const total = base + rankBonusFor(myTierIndex, won) + performanceRp(performance);
   if (won) return Math.max(1, total);
   return Math.min(-1, total);
 }

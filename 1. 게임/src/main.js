@@ -1568,8 +1568,9 @@ const roundManager = new RoundManager({
   onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-    // addMatchResult는 recordMatchKillCount보다 먼저 — 그쪽이 이번 매치 처치·사망 수를
-    // 0으로 되돌린다(profile.js 주석 참고).
+    // addMatchResult와 applyRankResult 둘 다 recordMatchKillCount보다 먼저 불러야 한다 —
+    // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
+    // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
     // 매치 중에 나가면 그 자리에서 패배 처리되므로(위 unlock 핸들러의 forfeitMatch) 여기
     // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다.
     const progress = profile.addMatchResult({
@@ -1579,7 +1580,6 @@ const roundManager = new RoundManager({
       timedOut: Boolean(info.timedOut),
       teamMode: isTeamMatch(),
     });
-    profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
     // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
     // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
@@ -1591,12 +1591,24 @@ const roundManager = new RoundManager({
       ? profile.applyRankResult(
           winner === "player",
           botRankedMatch ? [botRankPoints] : currentEnemyRankPoints,
-          // 매치 성과(라운드 스코어·처치/사망)는 RP에 넘기지 않는다 — 사용자 확정으로
-          // **최종 점수 = 범위 점수 + 랭크 보너스**뿐이다(0. 설계/4. 랭크 시스템.md).
-          // 성과는 경험치로만 반영된다(아래 addExp).
-          { testMatch: botRankedMatch },
+          {
+            testMatch: botRankedMatch,
+            // 그 매치에서 어떻게 이기고 졌는지 — 라운드 스코어와 처치/사망이 성과 점수로
+            // 더해져 **판마다 점수가 조금씩 달라진다**(사용자 확정 — "그 얻는 점수가 매판
+            // 조금씩은 달라져야지", 0. 설계/4. 랭크 시스템.md "성과 점수").
+            // recordMatchKillCount()가 이 값을 0으로 되돌리기 **전에** 읽어야 한다.
+            performance: {
+              myScore: playerScore,
+              oppScore: botScore,
+              kills: profile.killsThisMatch,
+              deaths: profile.deathsThisMatch,
+            },
+          },
         )
       : undefined;
+    // 처치·사망 수를 0으로 되돌리는 건 **applyRankResult 뒤**다 — 성과 점수가 이 값을
+    // 읽기 때문이다(위 performance). 앞에서 부르면 K/D 항이 늘 0이 된다.
+    profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
     // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
     // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은

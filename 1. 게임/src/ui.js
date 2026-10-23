@@ -2742,14 +2742,16 @@ function animateEndRankBar(rankResult) {
   const sign = rankResult.delta >= 0 ? "+" : "";
   endRankDeltaEl.textContent = `${sign}${rankResult.delta} RP`;
 
-  // 왜 그 점수인지 — 범위 점수에 얹힌 **랭크 보너스**를 한 줄로 적는다("브론즈 +10 RP").
-  // 퍼센트가 아니라 RP 절대값이다(배수가 아니라 덧셈이라서). 보너스가 0인 랭크
-  // (에메랄드 승리)에서는 내역이 비어 줄 자체가 숨는다.
+  // 왜 그 점수인지 — 범위 점수에 얹힌 항들을 한 줄로 적는다
+  // ("브론즈 +10 RP · 라운드 +12 RP · 처치/사망 +3 RP"). 전부 퍼센트가 아니라 RP
+  // 절대값이다(배수가 아니라 덧셈이라서). 0인 항목은 내역에서 빠져 줄이 짧아진다.
   const perf = rankResult.performance ?? [];
   endRankPerfEl.hidden = perf.length === 0;
   if (perf.length > 0) {
     endRankPerfEl.textContent = perf
-      .map((p) => t("rankPerf_rank", translateRankLabel(p.rank, null), signed(p.rp)))
+      .map((p) => (p.kind === "rank"
+        ? t("rankPerf_rank", translateRankLabel(p.rank, null), signed(p.rp))
+        : t(`rankPerf_${p.kind}`, signed(p.rp))))
       .join(" · ");
   }
   endRankDeltaEl.classList.toggle("minus", rankResult.delta < 0);

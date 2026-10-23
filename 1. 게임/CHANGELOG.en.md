@@ -10,6 +10,59 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.111.0] — 2026-10-23
+
+### Added
+
+- **Performance score — each match now pays out slightly differently** (user decision: "why do
+  the points always go up by the same amount? I'm Bronze, I beat a Gold 3:0 twice and both gave
+  55 points", "the points you get should differ a little each match").
+  Rules: `0. 설계/4. 랭크 시스템.md` "성과 점수".
+  - **Final score = range score (tier difference) + rank bonus (your rank) + performance score
+    (that match's record).** The first two set the overall shape; the performance score nudges
+    it match to match. All three are additions.
+  - The range score and rank bonus are both **fixed tables**, so with only those two the result
+    was always the same number whenever tier difference and your rank matched — a Bronze beating
+    a Gold 3:0 twice gave exactly +55 both times.
+
+    | Term | Formula | Range |
+    |---|---|---|
+    | Rounds | (my rounds − their rounds) × **2** | 3:0 = +6, 3:1 = +4, 3:2 = +2 |
+    | Kills/deaths | (kills − deaths) × **1** | **±4 max** |
+
+  - Together **±10**, deliberately narrow — swinging it wider would wash out the shape set by
+    tier difference and the rank bonus.
+  - **Rounds move coarsely, kills/deaths finely** (per kill), so even the same 3:0 win varies
+    with how well you fought. For a Bronze beating a Gold:
+
+    | That match | Performance | Final |
+    |---|---|---|
+    | 3:0, 9 kills 2 deaths | +6 +4 | **+65** |
+    | 3:0, 6 kills 4 deaths | +6 +2 | +63 |
+    | 3:0, 3 kills 5 deaths | +6 −2 | +59 |
+    | 3:1, 7 kills 4 deaths | +4 +3 | +62 |
+    | 3:2, 5 kills 9 deaths | +2 −4 | **+53** |
+
+  - The kills/deaths term always works **in your favour regardless of the result** — fight well
+    and you gain more on a win and **lose less on a loss.** The rounds term makes a sweep loss
+    cost more than a close one.
+  - Matches ending in a **mid-match leave or an opponent quitting** get a performance score of
+    0 — they weren't played to the end.
+  - The end-screen rank card shows it as **"Bronze +10 RP · Rounds +6 RP · K/D +4 RP"**. Terms
+    worth 0 are omitted.
+
+### Fixed
+
+- **The kill/death counters were reset in the wrong order at the end of a match**, which would
+  have made the performance score's kills/deaths term always 0. `recordMatchKillCount()` ran
+  **before** `applyRankResult()`, so the counters were already zeroed by the time rank points
+  were computed — the reset moved after it.
+- **Raised the anti-cheat rank-point threshold from ±60 to ±80** (`3. 서버/anticheat.py`). With
+  the performance score the legitimate maximum became **+65** (a Bronze sweeping an opponent 6
+  tiers up: range +45 + rank bonus +10 + performance +10), so leaving it at 60 **accumulated
+  suspicion points on legitimate wins.** The signal only records and never blocks, but flagging
+  honest players defeats the detector's purpose.
+
 ## [0.110.0] — 2026-10-23
 
 ### Added
