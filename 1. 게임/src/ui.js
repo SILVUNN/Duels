@@ -2716,6 +2716,11 @@ function countUpExp(target) {
   endCountRaf = requestAnimationFrame(step);
 }
 
+// 랭크 카드의 이유 줄에 쓰는 부호 표기 — 양수에만 +를 붙인다(음수는 자기 부호를 쓴다).
+function signed(n) {
+  return n > 0 ? `+${n}` : String(n);
+}
+
 // before 위치에서 즉시(트랜지션 없이) 시작해, 실제로 얻은 만큼 채워 올라가는 걸 보여준다.
 // 내역 줄이 다 들어온 뒤에 시작하도록 조금 늦춘다. 레벨업이 있었으면 100%까지 채우고 →
 // "LEVEL UP!"과 함께 0%로 되돌아간 뒤 → 새 레벨에서 남은 만큼 다시 채우는 2단계로 나눈다.
@@ -2737,12 +2742,14 @@ function animateEndRankBar(rankResult) {
   const sign = rankResult.delta >= 0 ? "+" : "";
   endRankDeltaEl.textContent = `${sign}${rankResult.delta} RP`;
 
-  // 왜 그 점수인지 — 완승/완패와 처치·사망 보정을 한 줄로 적는다(사용자 확정).
+  // 왜 그 점수인지 — 범위 점수에 얹힌 **랭크 보너스**를 한 줄로 적는다("브론즈 +10 RP").
+  // 퍼센트가 아니라 RP 절대값이다(배수가 아니라 덧셈이라서). 보너스가 0인 랭크
+  // (에메랄드 승리)에서는 내역이 비어 줄 자체가 숨는다.
   const perf = rankResult.performance ?? [];
   endRankPerfEl.hidden = perf.length === 0;
   if (perf.length > 0) {
     endRankPerfEl.textContent = perf
-      .map((p) => t(`rankPerf_${p.kind}`, p.percent > 0 ? `+${p.percent}` : String(p.percent)))
+      .map((p) => t("rankPerf_rank", translateRankLabel(p.rank, null), signed(p.rp)))
       .join(" · ");
   }
   endRankDeltaEl.classList.toggle("minus", rankResult.delta < 0);

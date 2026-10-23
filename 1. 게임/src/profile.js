@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
-import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, performanceBreakdown } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, rankBonusBreakdown } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -634,11 +634,11 @@ export function createProfile(token, username, serverProfile) {
   // 원소 1개짜리 배열이라 평균이 그 한 명의 티어 그대로다. 과거 호출(숫자 하나)도 그대로
   // 배열로 감싸 받아 하위 호환을 유지한다.
   // testMatch: 관리자 전용 봇 랭크 매치냐(main.js의 botRankedMatch) — 하한을 적용하지 않는다.
-  // performance: { myScore, oppScore, kills, deaths } — 그 매치에서 어떻게 이기고 졌는지.
-  // 티어차 기본값에 이걸 배수로 얹는다(사용자 확정 — "어떻게 이기고, 어떻게 지냐에 따라
-  // 점수에 영향을 미치게", 0. 설계/4. 랭크 시스템.md "성과가 RP에 반영된다").
-  // 안 주면 보정 없이 기본값만 쓴다(예전 동작).
-  function applyRankResult(won, opponentRankPointsList, { testMatch = false, performance = null } = {}) {
+  // **최종 점수 = 범위 점수(티어 차이) + 랭크 보너스(내 랭크)**, 이 둘뿐이다(사용자 확정 —
+  // "점수 더 주는건 랭크 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종 점수야").
+  // computeRankDelta가 둘 다 계산한다. 매치 성과(스코어·처치/사망)는 RP에 반영하지 않는다 —
+  // 한때 배수로 얹었다가 사용자 확정으로 없앴고, 성과는 경험치로만 반영된다.
+  function applyRankResult(won, opponentRankPointsList, { testMatch = false } = {}) {
     const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
     const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
@@ -661,7 +661,7 @@ export function createProfile(token, username, serverProfile) {
         : 0;
     state.rankPoints = Math.max(
       floor,
-      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance),
+      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won),
     );
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
@@ -677,8 +677,10 @@ export function createProfile(token, username, serverProfile) {
     return {
       delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division,
       transition: rankTransition(before, state.rankPoints),
-      // 결과창에 "완승 +25% · 처치 +9%"처럼 이유를 적기 위한 내역(사용자 확정).
-      performance: performanceBreakdown(performance, won),
+      // 결과창에 "브론즈 +10 RP"처럼 왜 그 점수인지 적기 위한 내역(사용자 확정).
+      // 랭크 보너스는 **매치 전** 랭크(myTierIndex)로 판정한다 — 그 판에서 랭크가 바뀌어도
+      // 그 판의 보너스는 들어갈 때의 랭크를 따른다.
+      performance: rankBonusBreakdown(myTierIndex, won),
     };
   }
 

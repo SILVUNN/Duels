@@ -10,6 +10,52 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.110.0] — 2026-10-23
+
+### Added
+
+- **Rank bonus — a flat gain/loss attached to each rank** (user decision: "this is the base
+  score that additionally goes up or down per rank"). Rules:
+  `0. 설계/4. 랭크 시스템.md` "랭크별 기본 가감점".
+  - **Final score = range score (tier difference) + rank bonus (your rank).** Both are
+    additions, and these two are the only things that move the score (user decision: "nothing
+    gives extra points except the rank bonus — rank bonus + range score is the final score").
+  - The bonus is determined by **your** rank (not the opponent's) and judged on your
+    **pre-match** rank — if your rank changes during that match, that match still uses the
+    rank you entered with.
+
+    | Rank | Win | Loss | Actual score vs. same tier |
+    |---|---|---|---|
+    | Bronze | +10 | +20 | Win **+32** / Loss **-1** |
+    | Silver | +8 | +15 | Win +30 / Loss -4 |
+    | Gold | +5 | +10 | Win +27 / Loss -9 |
+    | Ruby | +3 | +5 | Win +25 / Loss -14 |
+    | Emerald | 0 | +5 | Win +22 / Loss -14 |
+    | Diamond | -3 | +3 | Win +19 / Loss -16 |
+    | Mythic | -5 | 0 | Win +17 / Loss -19 |
+    | Master | -8 | -5 | Win +14 / Loss -24 |
+    | Duel | -10 | -10 | Win +12 / Loss -29 |
+    | Pro | -15 | -20 | Win **+7** / Loss **-39** |
+
+  - On the loss side a **positive value means "loses less"** — loss points are negative, so
+    Bronze's +20 makes -19 + 20 = +1, which hits the -1 floor. Pro's -20 makes -19 - 20 = -39.
+  - The intent is that **holding your rank gets harder as you climb.** Bronze gains +32 and
+    loses only -1, so it almost only goes up; Pro gains +7 and loses -39, so **five wins don't
+    cover a single loss.**
+  - Tier difference still adds on top — beating an opponent 6 tiers above you gives a +45 range
+    score, so even Pro gains +30.
+  - The end-screen rank card shows it as **"Bronze +10 RP"**. When the bonus is 0 (Emerald win,
+    Mythic loss) the line is hidden.
+
+### Removed
+
+- **Removed the RP multiplier for match performance (round score / kills / deaths)** (user
+  decision: "nothing gives extra points except the rank bonus"). The `Sweep +25%` and
+  `(kills - deaths) × 3%` multipliers added in the previous version (v0.109.0) are all gone —
+  the same win could pay out unpredictably. Performance is now reflected **only in XP**
+  (`0. 설계/3. 레벨 시스템.md` "경험치 획득"). The end-screen "Sweep +25% · K/D +18%" line
+  became a single rank-bonus line.
+
 ## [0.109.0] — 2026-10-23
 
 ### Changed

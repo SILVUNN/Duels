@@ -159,73 +159,75 @@ const DELTA_TABLE = {
   [4]: [35, -14], [5]: [40, -12], [6]: [45, -8],
 };
 
-// ── 성과 보정 (사용자 확정 — "어떻게 이기고, 어떻게 지냐에 따라 점수에 영향을 미치게") ──
-// 예전에는 티어 차이만 봐서 같은 티어끼리는 늘 +22 / -19였다(사용자 지적 — "왜 자꾸 똑같은
-// 수치로 점수가 오르고 깍여"). 이제 티어차 기본값에 **그 매치의 성과를 배수로** 얹는다.
-// 규칙은 0. 설계/4. 랭크 시스템.md "성과가 RP에 반영된다"가 원본이다.
+// ── 랭크별 기본 가감점 = "랭크 보너스" (사용자 확정 — "이거는 랭크마다 추가적으로 오르거나
+// 떨어지는 기본적인 점수이다") ──
+// **최종 점수 = 범위 점수(위 DELTA_TABLE) + 랭크 보너스.** 점수를 움직이는 건 이 둘뿐이다
+// (사용자 확정 — "점수 더 주는건 랭크 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종
+// 점수야"). 배수가 아니라 **덧셈**이다.
+// 원본은 0. 설계/4. 랭크 시스템.md "랭크별 기본 가감점"이다.
+//
+// 한때 매치 성과(라운드 스코어·처치/사망)를 배수로 얹었는데 사용자 확정으로 **없앴다** —
+// 성과는 경험치로만 반영된다(0. 설계/3. 레벨 시스템.md "경험치 획득").
+//
+// 키는 rankIndex(브론즈=0 … 프로=9)이고 값은 [이겼을 때, 졌을 때]다.
+//
+// **졌을 때 값의 부호를 읽는 법**: 패배 RP는 음수다(예: -19). 브론즈의 +20을 더하면
+// -19 + 20 = +1 → 하한(-1)에 걸려 거의 깎이지 않는다. 즉 **양수는 "덜 깎인다"**는 뜻이고,
+// 프로의 -20은 -19 - 20 = -39로 **더 깎인다**는 뜻이다. 사용자 지시("지면은 +20 더 주고")를
+// 그대로 옮긴 값이라, 승리 쪽과 부호의 의미가 반대로 보이는 게 정상이다.
+//
+// 의도는 **올라갈수록 유지가 어려워지는 것**이다 — 낮은 랭크는 빨리 쌓이고 져도 거의 안
+// 깎이지만, 높은 랭크는 승리로 얻는 게 적고 패배로 잃는 게 커서 계속 이겨야 머문다.
+const RANK_BONUS = {
+  0: [10, 20],   // 브론즈 — 많이 받고 거의 안 깎인다
+  1: [8, 15],    // 실버
+  2: [5, 10],    // 골드
+  3: [3, 5],     // 루비
+  4: [0, 5],     // 에메랄드 — 승리는 기준값 그대로
+  5: [-3, 3],    // 다이아 — 여기서부터 승리가 깎인다
+  6: [-5, 0],    // 신화 — 패배가 기준값 그대로
+  7: [-8, -5],   // 마스터 — 여기서부터 패배도 더 깎인다
+  8: [-10, -10], // 듀얼
+  9: [-15, -20], // 프로 — 적게 받고 많이 깎인다
+};
 
-// 라운드 스코어 보정 — 접전(3:2)을 기준 0%로 두고 완승·완패만 더 움직인다. 접전에서
-// 이긴 걸 깎으면 "이겼는데 덜 받는다"가 되고, 접전에서 덜 깎아 주는 것만으로 이미
-// "잘 싸웠다"는 보상이 된다.
-const SCORE_BONUS = { 3: 0.25, 2: 0.1, 1: 0 }; // 스코어 차(3:0→3, 3:1→2, 3:2→1)
-const KD_PER_NET_KILL = 0.03; // 처치-사망 1당 3%
-const KD_BONUS_CAP = 0.2; // ±20%까지만 — 킬만 쌓고 라운드를 내주는 플레이가 이득이면 안 된다
-const MULTIPLIER_RANGE = [0.6, 1.5];
-
-// 처치/사망 보정의 **원래 값**(잘 싸웠으면 양수). 아래에서 승패에 따라 방향을 정한다.
-function rawKdBonus({ kills = 0, deaths = 0 }) {
-  return Math.max(-KD_BONUS_CAP, Math.min(KD_BONUS_CAP, (kills - deaths) * KD_PER_NET_KILL));
+// 내 랭크의 가감점. 적용 기준은 **내 랭크**(상대가 아니다)이고, 판정은 **매치 전** 랭크다.
+export function rankBonusFor(myTierIndex, won) {
+  const tier = RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, Math.round(myTierIndex)))];
+  const pair = RANK_BONUS[tier.rankIndex];
+  if (!pair) return 0;
+  return won ? pair[0] : pair[1];
 }
 
-// performance: { myScore, oppScore, kills, deaths } — 없으면 보정 없이 기본값만 쓴다
-// (예전 호출 방식과 호환).
-//
-// **won이 필요한 이유**: RP 변동은 이기면 +, 지면 -다. 그래서 "배수를 키운다"의 뜻이
-// 승패에 따라 뒤집힌다 — 승리에서는 더 받는 것(유리)이지만 패배에서는 더 깎이는 것(불리)이다.
-//
-// 두 보정은 성격이 달라 방향도 다르게 잡는다:
-//   - **스코어 보정**은 "결과가 얼마나 명확했나"다. 완승은 더 받고 완패는 더 깎이는 게
-//     맞으므로 승패 모두 **배수를 키운다**.
-//   - **처치/사망 보정**은 "개인이 얼마나 잘했나"다. 잘했으면 승패와 무관하게 **유리하게**
-//     작용해야 한다 — 이기면 더 받고, **져도 덜 깎인다**. 그래서 패배에서는 부호를 뒤집는다.
-//     (처음에 이걸 빼먹어서 "잘 싸우고 진 쪽이 더 많이 깎이는" 거꾸로 된 결과가 나왔다 —
-//     테스트로 잡았다.)
-export function performanceMultiplier(performance, won = true) {
-  if (!performance) return 1;
-  const gap = Math.abs((performance.myScore ?? 0) - (performance.oppScore ?? 0));
-  const scoreBonus = SCORE_BONUS[gap] ?? 0;
-  const kd = rawKdBonus(performance);
-  const raw = 1 + scoreBonus + (won ? kd : -kd);
-  return Math.max(MULTIPLIER_RANGE[0], Math.min(MULTIPLIER_RANGE[1], raw));
-}
-
-// 화면에 "왜 그 점수인지" 적기 위한 내역 — 결과창의 랭크 카드가 쓴다. 퍼센트는 **점수에
-// 미친 영향** 그대로다(패배에서 잘 싸웠으면 "처치 -18%" = 18% 덜 깎였다는 뜻).
-export function performanceBreakdown(performance, won = true) {
-  if (!performance) return [];
-  const gap = Math.abs((performance.myScore ?? 0) - (performance.oppScore ?? 0));
-  const scoreBonus = SCORE_BONUS[gap] ?? 0;
-  const kd = rawKdBonus(performance);
-  const applied = won ? kd : -kd;
-  const out = [];
-  if (scoreBonus > 0) out.push({ kind: gap === 3 ? "sweep" : "clear", percent: Math.round(scoreBonus * 100) });
-  if (Math.abs(applied) >= 0.01) out.push({ kind: "kd", percent: Math.round(applied * 100) });
-  return out;
+// 화면에 "왜 그 점수인지" 적기 위한 내역 — 결과창의 랭크 카드가 쓴다. 범위 점수에 얹히는
+// 건 **랭크 보너스 하나뿐**이라(사용자 확정) 그 한 줄만 돌려준다. 퍼센트가 아니라 RP
+// 절대값이라 `rp` 필드로 담고, 화면이 "브론즈 +10 RP"로 적는다(src/ui.js).
+// 보너스가 0인 경우(에메랄드 승리, 신화 패배)에는 빈 배열 — 화면에서 줄 자체가 숨는다.
+export function rankBonusBreakdown(myTierIndex, won = true) {
+  if (myTierIndex == null) return [];
+  const bonus = rankBonusFor(myTierIndex, won);
+  if (bonus === 0) return [];
+  const tier = RANK_TIERS[Math.max(0, Math.min(RANK_TIERS.length - 1, Math.round(myTierIndex)))];
+  return [{ kind: "rank", rp: bonus, rank: tier.rank }];
 }
 
 // opponentTierIndex는 2v2/3v3(사용자 요청)에서 "상대 팀 평균 티어"로 들어올 수 있어 정수가
 // 아닐 수 있다(예: 상대 둘이 3·4티어면 평균 3.5) — DELTA_TABLE은 정수 키만 있으니 가장
 // 가까운 정수로 반올림한다.
 //
-// performance를 주면 성과 배수를 곱한다. **이기면 최소 +1, 지면 최소 -1**을 보장한다 —
-// 성과 보정이 결과 자체를 지울 수는 없다.
-export function computeRankDelta(myTierIndex, opponentTierIndex, won, performance = null) {
+// **최종 점수 = 범위 점수 + 랭크 보너스**, 이 둘뿐이다(사용자 확정 — "점수 더 주는건 랭크
+// 보너스 말고 없고, 랭크 보너스 점수 + 범위 점수가 최종 점수야").
+//
+// **이기면 최소 +1, 지면 최소 -1**을 보장한다 — 랭크 보너스가 결과 자체를 지울 수는 없다.
+// 브론즈에서 지면 -19 + 20 = +1이라 늘 이 하한에 걸려 -1이 된다(설계 의도대로 — 브론즈는
+// 떨어지지 않는 구간이다).
+export function computeRankDelta(myTierIndex, opponentTierIndex, won) {
   const diff = Math.max(-6, Math.min(6, Math.round(opponentTierIndex) - myTierIndex));
   const [winDelta, loseDelta] = DELTA_TABLE[diff];
   const base = won ? winDelta : loseDelta;
-  const scaled = Math.round(base * performanceMultiplier(performance, won));
-  if (won) return Math.max(1, scaled);
-  return Math.min(-1, scaled);
+  const total = base + rankBonusFor(myTierIndex, won);
+  if (won) return Math.max(1, total);
+  return Math.min(-1, total);
 }
 
 // 프로필 UI의 랭크 진행 바용. current/needed는 화면에 "700 / 800 RP"처럼 절대 점수로
