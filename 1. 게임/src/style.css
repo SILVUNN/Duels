@@ -1123,55 +1123,25 @@ canvas { display: block; }
    스코프 렌즈 구멍을 들여다보는 것처럼 보이게 한다. box-shadow를 아주 크게 퍼뜨려 이
    원(#scopeOverlay 자신) 바깥을 전부 검게 칠하는 흔한 트릭이다 — 구멍 크기는 무기마다
    src/ui.js의 setScopeOverlay가 zoomFov에 맞춰 인라인으로 정한다(배율이 강할수록 좁게). */
+/* 접안 비네트 — 망원 조준경(스나이퍼)을 들여다볼 때만 주변 시야가 어두워진다. 조준선과
+   조준기 통은 화면이 아니라 **총 모델**에 있다(사용자 지적 — "그 총에 달려 있는 스코프로
+   보라고"; src/viewmodel.js의 ADS 자세와 각 모델의 3D 조준기). 그래서 이 층은 가운데를
+   뚫는 구멍이 아니라, 화면 바깥쪽으로 서서히 어두워지는 그라디언트다. */
 #scopeOverlay {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  /* 어둡게 덮는 정도는 조준기마다 다르다(--scope-dim) — 스나이퍼는 거의 캄캄하고
-     RPG는 덜하다. src/scopeReticle.js의 maskOpacity가 정한다. */
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, var(--scope-dim, 0.95));
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  /* 렌즈 유리의 옅은 색조(스나이퍼) — 없는 조준기는 transparent라 아무 일도 안 한다. */
-  background: var(--scope-tint, transparent);
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    transparent 24%,
+    rgba(0, 0, 0, calc(var(--scope-dim, 0.82) * 0.55)) 52%,
+    rgba(0, 0, 0, var(--scope-dim, 0.82)) 78%
+  );
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.18s ease;
 }
 
 #scopeOverlay.show { opacity: 1; }
-
-/* 무기별 조준선(사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
-   SVG 한 장을 화면 가운데에 얹는다 — 모양은 src/scopeReticle.js, 어떤 총이 무엇을 쓰는지는
-   config.js의 def.scope다. 도트 사이트·가늠쇠는 위 덮개 없이 이것만 뜬다(실제로 그 조준기는
-   시야를 가리지 않는다). */
-#scopeReticle {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-  /* 밝은 배경에서도 선이 보이게 그림자를 깐다 — 흰 선만 있으면 눈 위에서 사라진다. */
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.85));
-}
-
-#scopeReticle.show { opacity: 1; }
-
-#scopeReticle svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* 조준 중에는 기본 크로스헤어를 숨긴다 — 조준선과 겹쳐 보이면 둘 다 읽기 어렵다. */
-#hud:has(#scopeReticle.show) #crosshair,
-#hud:has(#scopeOverlay.show) #crosshair {
-  opacity: 0;
-}
 
 @keyframes hitPop {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }

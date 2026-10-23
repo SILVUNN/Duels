@@ -278,12 +278,10 @@
   <div id="hud">
     <div id="crosshair">+</div>
     <div id="hitMarker"></div>
-    <!-- 조준기(사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
-         scopeOverlay = 조준경 통 바깥을 덮는 층(렌즈형 조준기만), scopeReticle = 그 총의
-         조준선 SVG. 어느 총이 어떤 조준기를 쓰는지는 config.js의 def.scope, 모양은
-         src/scopeReticle.js에 있다. -->
+    <!-- 접안 비네트 — 망원 조준경(스나이퍼)을 눈에 붙여 들여다볼 때 주변이 어두워지는
+         느낌만 남긴 층이다. 조준선 자체는 화면이 아니라 **총에 달린 조준기**에 있다
+         (사용자 지적 — "그 총에 달려 있는 스코프로 보라고"; src/viewmodel.js 참고). -->
     <div id="scopeOverlay"></div>
-    <div id="scopeReticle" aria-hidden="true"></div>
 
     <div id="topbar">
       <div id="timer">1:00</div>

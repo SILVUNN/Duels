@@ -31,6 +31,24 @@ const BRASS = new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.3, 
 const LENS = new THREE.MeshStandardMaterial({
   color: 0x2b5c8a, roughness: 0.06, metalness: 0.25, emissive: 0x0b2038, emissiveIntensity: 1,
 });
+
+// 조준기의 발광 조준선 색 — 붉은 점은 위 DOT_RED를 그대로 쓰고, 그 외 색만 더한다
+// (활 핀 세 가지·페인트볼 청록·RPG 사다리 흰색).
+const PIN_GREEN = new THREE.MeshStandardMaterial({
+  color: 0x7ee0a1, emissive: 0x4fd98a, emissiveIntensity: 1.8, roughness: 0.4,
+});
+const PIN_AMBER = new THREE.MeshStandardMaterial({
+  color: 0xffd166, emissive: 0xffbe3d, emissiveIntensity: 1.8, roughness: 0.4,
+});
+const PIN_RED = new THREE.MeshStandardMaterial({
+  color: 0xff7a7a, emissive: 0xff5555, emissiveIntensity: 1.8, roughness: 0.4,
+});
+const CYAN_SIGHT = new THREE.MeshStandardMaterial({
+  color: 0x7ee0ff, emissive: 0x4fd0ff, emissiveIntensity: 1.6, roughness: 0.4,
+});
+const SIGHT_WHITE = new THREE.MeshStandardMaterial({
+  color: 0xf2f6ff, emissive: 0xdfe8ff, emissiveIntensity: 0.9, roughness: 0.5,
+});
 // 도트사이트의 조준점 — 작지만 강하게 발광해 어두운 실내에서도 보인다.
 const DOT_RED = new THREE.MeshStandardMaterial({
   color: 0xff3b30, emissive: 0xff2a20, emissiveIntensity: 1.8, roughness: 0.4,
@@ -241,6 +259,120 @@ function scopeAssembly(len, r, { x = 0, y = 0, z = 0, lensScale = 1.18 } = {}) {
   return g;
 }
 
+// ── 총에 달리는 조준기 (사용자 요청 — "그 총에 달려 있는 스코프로 보라고") ──────────
+// 처음에는 화면 위에 조준선 SVG를 덮었는데, 그건 "총에 달린 조준기로 보는 것"이 아니라
+// 화면에 그림을 얹는 것이었다(사용자 지적 — "이게 아니라"). 그래서 조준기를 **총 위에
+// 실제 부품으로** 올리고, 조준하면 그 조준기의 렌즈 중심이 눈높이(카메라 축)에 오도록
+// 총을 끌어올린다(아래 update의 ADS 자세). 그러면 조준선이 화면이 아니라 **총에 붙어**
+// 움직인다 — 총을 흔들면 조준선도 같이 흔들린다.
+//
+// 각 builder는 그룹과 함께 "눈이 들여다보는 점"(렌즈 중심)을 돌려준다. 그 점이 ADS 정렬의
+// 기준이다.
+
+// 조준선 선분 하나 — 아주 얇은 상자로 만든다(3D라서 총과 함께 움직인다).
+function reticleBar(w, h, mat, x, y, z) {
+  return box(w, h, 0.001, mat, x, y, z);
+}
+
+// 적색 도트 사이트 — 열린 통 안에 붉은 점. 시야를 가리지 않는 조준기다.
+function redDotSight({ x = 0, y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  const r = 0.026;
+  g.add(cyl(r, r, 0.07, BLUED, { seg: 16, open: true })); // 통(뚫려 있다)
+  g.add(ring(r, 0.004, DARK, { z: -0.035, seg: 16 }));
+  g.add(ring(r, 0.004, DARK, { z: 0.035, seg: 16 }));
+  g.add(cyl(r * 0.92, r * 0.92, 0.004, LENS, { z: -0.03, seg: 16 })); // 앞 렌즈(살짝 푸른 유리)
+  g.add(box(0.05, 0.016, 0.05, DARK, 0, -r - 0.008, 0)); // 레일 마운트
+  // 붉은 점 — 렌즈 안쪽에 떠 있다.
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 10, 8), DOT_RED);
+  dot.position.set(0, 0, -0.01);
+  g.add(dot);
+  g.position.set(x, y, z);
+  return { group: g, eye: new THREE.Vector3(x, y, z + 0.035) };
+}
+
+// 홀로그래픽 사이트 — 네모난 창 + 원형 조준선 + 아래 셰브론.
+function holoSight({ x = 0, y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  g.add(box(0.06, 0.05, 0.004, LENS, 0, 0, -0.02)); // 창(유리)
+  g.add(box(0.064, 0.008, 0.07, DARK, 0, 0.026, 0)); // 위 덮개
+  g.add(box(0.008, 0.05, 0.07, DARK, -0.03, 0, 0)); // 좌우 기둥
+  g.add(box(0.008, 0.05, 0.07, DARK, 0.03, 0, 0));
+  g.add(box(0.064, 0.014, 0.07, DARK, 0, -0.03, 0)); // 마운트
+  // 조준선 — 원 + 가운데 점 + 셰브론 두 줄.
+  g.add(ring(0.016, 0.0012, DOT_RED, { z: -0.018, seg: 20 }));
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 8, 6), DOT_RED);
+  dot.position.set(0, 0, -0.018);
+  g.add(dot);
+  const left = reticleBar(0.012, 0.0014, DOT_RED, -0.005, -0.009, -0.018);
+  left.rotation.z = 0.7;
+  const right = reticleBar(0.012, 0.0014, DOT_RED, 0.005, -0.009, -0.018);
+  right.rotation.z = -0.7;
+  g.add(left, right);
+  g.position.set(x, y, z);
+  return { group: g, eye: new THREE.Vector3(x, y, z + 0.035) };
+}
+
+// 활 핀 사이트 — 둥근 테 안에 색이 다른 핀 세 개가 수직으로 선다.
+function bowSight({ x = 0, y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  g.add(ring(0.03, 0.0025, DARK, { z: 0, seg: 22 }));
+  const pins = [[0.008, PIN_GREEN], [0, PIN_AMBER], [-0.009, PIN_RED]];
+  for (const [py, mat] of pins) {
+    g.add(reticleBar(0.03, 0.0016, mat, 0, py, 0)); // 가로 핀
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), mat);
+    head.position.set(0, py, 0);
+    g.add(head);
+  }
+  g.position.set(x, y, z);
+  return { group: g, eye: new THREE.Vector3(x, y, z + 0.04) };
+}
+
+// 가늠쇠(핸드건) — 앞 기둥과 뒤 홈. 조준하면 둘이 겹쳐 보인다.
+function ironSights({ frontZ = -0.2, rearZ = 0.02, y = 0.03 } = {}) {
+  const g = new THREE.Group();
+  g.add(box(0.006, 0.02, 0.008, STEEL, 0, y + 0.004, frontZ)); // 앞 가늠쇠 기둥
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), PIN_AMBER);
+  dot.position.set(0, y + 0.012, frontZ);
+  g.add(dot); // 앞 기둥의 발광 점
+  g.add(box(0.008, 0.016, 0.008, STEEL, -0.011, y, rearZ)); // 뒤 가늠자 좌
+  g.add(box(0.008, 0.016, 0.008, STEEL, 0.011, y, rearZ)); // 뒤 가늠자 우
+  return { group: g, eye: new THREE.Vector3(0, y + 0.006, rearZ + 0.02) };
+}
+
+// 꺾쇠 조준기(페인트볼 건) — 네모난 테 네 귀퉁이만 남긴 모양.
+function bracketSight({ x = 0, y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  const half = 0.024;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      g.add(box(0.012, 0.0022, 0.002, CYAN_SIGHT, sx * (half - 0.005), sy * half, 0));
+      g.add(box(0.0022, 0.012, 0.002, CYAN_SIGHT, sx * half, sy * (half - 0.005), 0));
+    }
+  }
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.002, 8, 6), CYAN_SIGHT);
+  g.add(dot);
+  g.add(box(0.055, 0.012, 0.03, DARK, 0, -half - 0.01, 0));
+  g.position.set(x, y, z);
+  return { group: g, eye: new THREE.Vector3(x, y, z + 0.04) };
+}
+
+// 거리 가늠 사다리(RPG) — 세로줄에 가로 눈금이 아래로 갈수록 길어진다.
+function ladderSight({ x = 0, y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  g.add(box(0.05, 0.05, 0.003, LENS, 0, 0, 0));
+  g.add(ring(0.027, 0.0025, DARK, { z: 0.002, seg: 20 }));
+  g.add(reticleBar(0.0016, 0.042, SIGHT_WHITE, 0, 0, -0.002));
+  const rungs = [[0.012, 0.008], [0.004, 0.011], [-0.005, 0.014], [-0.014, 0.017]];
+  for (const [ry, halfW] of rungs) g.add(reticleBar(halfW * 2, 0.0014, SIGHT_WHITE, 0, ry, -0.002));
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), PIN_AMBER);
+  dot.position.set(0, 0.012, -0.002);
+  g.add(dot);
+  g.add(box(0.05, 0.012, 0.03, DARK, 0, -0.031, 0));
+  g.position.set(x, y, z);
+  return { group: g, eye: new THREE.Vector3(x, y, z + 0.045) };
+}
+
 // 접이식 가늠쇠(앞) — 좌우 보호 날개 사이에 기둥이 선 형태.
 function frontSight(mat, x, y, z) {
   const g = new THREE.Group();
@@ -350,7 +482,12 @@ function makeRifle() {
 
   g.add(makeHand(0, -0.11, 0.19, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.09, -0.24, 0.1)); // 총열 잡은 손
-  return { group: g, muzzleZ: -0.66, mag };
+  // 레일에 적색 도트 사이트를 올린다(사용자 요청 — 총에 달린 조준기로 본다).
+  const sight = redDotSight({ y: 0.082, z: -0.12 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.66, mag };
 }
 
 // 돌격소총의 "AK47" 스킨(0. 설계/7. 경제 시스템.md "스킨") — 금속·플라스틱뿐인 기본
@@ -488,7 +625,12 @@ function makeBurstRifle() {
 
   g.add(makeHand(0, -0.1, 0.18, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.09, -0.32, 0.15)); // 전방 손잡이 잡은 손
-  return { group: g, muzzleZ: -0.49, mag };
+  // 홀로그래픽 사이트.
+  const sight = holoSight({ y: 0.082, z: -0.1 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.49, mag };
 }
 
 // 돌격소총보다 총열·개머리판이 길고, 위에 큰 스코프가 얹혀 있어 "저격총"이라는 걸 생김새로
@@ -517,7 +659,19 @@ function makeSniper() {
   g.add(boltKnob);
 
   g.add(rail(0.26, BLUED, 0, 0.044, -0.14, 8));
+  // 이미 달려 있는 망원 조준경 — 그 **뒤 렌즈(접안부) 중심**이 눈이 들여다보는 점이다.
+  // 조준하면 이 점이 카메라 축에 오도록 총을 끌어올린다(update의 ADS 자세).
   g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
+  // 통 안에 십자선을 둔다 — 화면이 아니라 조준경 안에 있으므로 총과 함께 움직인다.
+  const cross = new THREE.Group();
+  cross.add(reticleBar(0.044, 0.0012, SIGHT_WHITE, 0, 0, 0));
+  cross.add(reticleBar(0.0012, 0.044, SIGHT_WHITE, 0, 0, 0));
+  for (const my of [-0.016, -0.011, 0.011, 0.016]) {
+    cross.add(reticleBar(0.0035, 0.0012, SIGHT_WHITE, 0, my, 0));
+  }
+  cross.position.set(0, 0.095, -0.16);
+  g.add(cross);
+  const sight = { eye: new THREE.Vector3(0, 0.095, 0.015) };
 
   const mag = magazine(0.05, 0.15, 0.072, MAG_COL, { ribs: 3 });
   mag.rotation.x = -0.1;
@@ -550,7 +704,8 @@ function makeSniper() {
 
   g.add(makeHand(0, -0.11, 0.2, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.06, -0.36, 0.08)); // 총열 받친 손 (스코프 밑, 더 멀리 뻗는다)
-  return { group: g, muzzleZ: -0.79, mag };
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.79, mag };
 }
 
 // "페인트를 쏘는 총"(사용자 확정) — 밀리터리 소총과 헷갈리지 않도록 통통한 초록 바디에,
@@ -595,7 +750,12 @@ function makePaintballGun() {
 
   g.add(makeHand(0, -0.09, 0.06, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.07, -0.26, 0.1)); // 총열 받친 손
-  return { group: g, muzzleZ: -0.54 };
+  // 꺾쇠 조준기 — 장난감 총이라 정밀 조준기가 아니다.
+  const sight = bracketSight({ y: 0.078, z: -0.1 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.54 };
 }
 
 // 기본 핸드건 — 슬라이드(가로 세레이션·배출구·공이), 프레임, 방아쇠울, 격자무늬 그립,
@@ -641,7 +801,12 @@ function makeHandgun() {
   g.add(ring(0.008, 0.003, STEEL, { axis: "x", y: -0.22, z: 0.12, seg: 14 })); // 끈 고리
 
   g.add(makeHand(0, -0.11, 0.06, 0.28));
-  return { group: g, muzzleZ: -0.32, mag };
+  // 가늠쇠 — 조준경이 아니라 앞 기둥 + 뒤 홈이다.
+  const sight = ironSights({ frontZ: -0.16, rearZ: 0.02, y: 0.028 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.32, mag };
 }
 
 // "스프레이" — 트리거 한 번에 4발이 한꺼번에 나가는 2번 슬롯 보조무기(0. 설계/5. 아이템/
@@ -763,7 +928,12 @@ function makeRPG() {
 
   g.add(makeHand(0, -0.09, 0.08, 0.3)); // 방아쇠 손
   g.add(makeHand(0.11, -0.02, -0.28, 0.05)); // 발사관 받친 손
-  return { group: g, muzzleZ: -0.63, mag: rocket };
+  // 거리 가늠 사다리 조준기.
+  const sight = ladderSight({ y: 0.085, z: -0.05 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.63, mag: rocket };
 }
 
 // 굵고 짧은 연료 탱크 + 호스 + 훨씬 굵은 분사구 + 끝에 빨갛게 달아오른 점화 고리 —
@@ -1085,7 +1255,12 @@ function makeBow() {
   setChargeAmount(0);
 
   // muzzleZ를 null로 둬서 총구 화염이 안 뜨게 한다 — 활은 불이 나지 않는다.
-  return { group: g, muzzleZ: null, setChargeAmount, onRelease, onReloadStart, animate, reset: resetBow };
+  // 핀 사이트 — 활대 위쪽에 단다.
+  const sight = bowSight({ x: 0.03, y: 0.1, z: -0.02 });
+  g.add(sight.group);
+
+  return {
+    sight: sight.eye, group: g, muzzleZ: null, setChargeAmount, onRelease, onReloadStart, animate, reset: resetBow };
 }
 
 function makeShotgun() {
@@ -1721,6 +1896,10 @@ export function createViewmodel(aspect) {
   let flashTimer = 0;
   let bobT = 0;
   let lowered = 0; // 0=정상, 1=완전히 내림 (재장전·라운드 대기)
+  // 0=허리 자세, 1=조준 자세(총의 조준기가 눈앞에 와 있다). 부드럽게 오간다.
+  let ads = 0;
+
+  const lerp = (a, b, k) => a + (b - a) * k;
 
   // 더블 핸드건처럼 def.barrels가 있는 무기 전용 — 다음 발사가 barrels[0]/[1] 중 어느 쪽인지
   // 번갈아 추적하고, 방금 쏜 쪽만 살짝 젖혀지는 반동을 따로 감쇠시킨다.
@@ -1758,7 +1937,7 @@ export function createViewmodel(aspect) {
     }
   }
 
-  function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0 } = {}) {
+  function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0, aiming = false } = {}) {
     recoil = Math.max(0, recoil - dt * 6);
 
     // 활 — 당긴 정도를 모델에 그대로 옮기고(시위·화살·당기는 손이 뒤로 끌린다), 쏘는
@@ -1783,13 +1962,29 @@ export function createViewmodel(aspect) {
     const bobX = moving ? Math.sin(bobT) * 0.012 : 0;
     const bobY = moving ? -Math.abs(Math.cos(bobT)) * 0.01 : 0;
 
+    // ── 조준(ADS) 자세 — 사용자 요청: "그 총에 달려 있는 스코프로 보라고" ──────────
+    // 화면에 조준선을 그리는 게 아니라, **총을 눈앞으로 끌어올려 그 총의 조준기를
+    // 들여다본다**. 조준기의 렌즈 중심(current.sight)이 카메라 축(x=0, y=0)에 오도록
+    // 총 전체를 옮기면, 조준선이 화면 가운데에 저절로 놓이고 총을 흔들면 함께 흔들린다.
+    // 조준 중에는 흔들림(bob)도 거의 없어진다 — 숨을 참고 겨누는 느낌이다.
+    const adsTarget = aiming && current?.sight && ready ? 1 : 0;
+    ads += (adsTarget - ads) * Math.min(1, dt * 11);
+    const sight = current?.sight;
+    const bobScale = 1 - ads * 0.85;
+
+    // 조준 자세에서의 총 위치 — 조준기 렌즈가 원점(=카메라 정면)에 오게 한다.
+    // z는 눈에 너무 붙지 않게 조금 앞(-0.1)에 둔다(접안 거리).
+    const adsX = sight ? -sight.x : 0;
+    const adsY = sight ? -sight.y : 0;
+    const adsZ = sight ? -sight.z - 0.1 : BASE.z;
+
     holder.position.set(
-      BASE.x + bobX,
-      BASE.y + bobY - lowered * 0.22 - reloadDip * 0.08,
-      BASE.z + recoil * 0.05,
+      lerp(BASE.x, adsX, ads) + bobX * bobScale,
+      lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08,
+      lerp(BASE.z, adsZ, ads) + recoil * 0.05,
     );
     holder.rotation.set(
-      -recoil * 0.18 + lowered * 0.7 + reloadDip * 0.18,
+      -recoil * 0.18 * (1 - ads * 0.5) + lowered * 0.7 + reloadDip * 0.18,
       lowered * 0.3,
       reloadDip * 0.1,
     );

@@ -215,6 +215,5 @@ python3 "3. 서버/server.py" 8080
     matchSound.js     라운드 시작 카운트다운 + 적 사망 효과음 — 직접 합성
     audioBus.js       효과음 공용 출력 — 직접 만든 잔향 + 스테레오 + 압축기
     openingFx.js      오프닝 캔버스 층 — 먼지·광선·충격파·불꽃·필름 그레인
-    scopeReticle.js   무기별 조준기(조준선 SVG) — 어느 총이 무엇을 쓰는지는 config.js의 def.scope
     main.js             전체 연결(씬 구성, 입력, 게임 루프)
 ```

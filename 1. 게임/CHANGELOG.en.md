@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.107.0] — 2026-10-23
+
+### Changed
+
+- **Aiming now actually looks through the sight mounted on the gun** (user correction: "not
+  this — look through the scope that's on the gun").
+  - v0.106.0 drew a different reticle per weapon **as an SVG overlay on the screen**. That is a
+    picture on the screen, not a sight on the gun.
+  - Sights are now **real parts of the weapon model** — the red dot's tube, lens and glowing
+    dot, the holographic window and chevron, the bow's three pins, the handgun's front post and
+    rear notch, all in 3D.
+  - **Aiming raises the weapon to the eye** so that sight's lens center aligns with the camera
+    axis. The reticle therefore **moves with the gun** — it sways when the gun sways and kicks
+    with recoil, which a screen-fixed image never does.
+  - Weapon sway nearly stops while aiming (holding your breath).
+  - All that remains on the screen is an **eyepiece vignette**, only for high-magnification
+    optics (the sniper); red dots and iron sights don't obstruct the view.
+  - The screen-space reticle module (`scopeReticle.js`) was deleted.
+
 ## [0.106.0] — 2026-10-23
 
 ### Changed

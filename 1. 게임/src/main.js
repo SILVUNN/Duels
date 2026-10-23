@@ -2424,6 +2424,9 @@ function animate() {
     ready: roundManager.state === "active",
     // 활 — 당긴 정도를 모델에 넘겨 시위·화살이 실제로 뒤로 끌려가게 한다.
     chargeRatio: player.activeWeapon.chargeRatio ?? 0,
+    // 조준 중이면 총을 눈앞으로 끌어올려 **그 총에 달린 조준기**를 들여다보게 한다
+    // (사용자 요청 — "그 총에 달려 있는 스코프로 보라고").
+    aiming: aiming && !!player.activeWeapon.def.zoomFov,
   });
 
   updateHUD({

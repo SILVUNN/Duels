@@ -6,8 +6,6 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg } from "./rankEmblem.js";
-// 무기별 조준기(사용자 요청) — 어떤 총이 어떤 조준선을 쓰는지는 config.js의 def.scope.
-import { scopeFor, reticleSvg } from "./scopeReticle.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 import { playRouletteSpin } from "./uiSound.js";
@@ -22,7 +20,6 @@ const el = (id) => document.getElementById(id);
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
-const scopeReticleEl = el("scopeReticle");
 const endRankCardEl = el("endRankCard");
 const endRankEmblemEl = el("endRankEmblem");
 const endRankLabelEl = el("endRankLabel");
@@ -475,57 +472,22 @@ export function showHitMarker(amount, kind) {
 const SCOPE_ZOOM_FOV_RANGE = [20, 60]; // [배율이 가장 강한 총, 가장 약한 총]의 zoomFov
 const SCOPE_HOLE_VH_RANGE = [28, 58]; // 그에 대응하는 구멍 지름(vh)
 
-// 조준 화면(사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
+// 조준 화면 — 사용자 지적("이게 아니라 그 총에 달려 있는 스코프로 보라고")으로 **화면에
+// 조준선을 그리는 방식을 버렸다**. 지금은 총을 눈앞으로 끌어올려 그 총에 달린 조준기를
+// 들여다본다(src/viewmodel.js의 ADS 자세 + 각 모델에 달린 3D 조준기).
 //
-// 예전에는 일곱 정이 전부 같은 화면이었다 — 가운데만 뚫린 검은 덮개에 구멍 크기만
-// 배율에 따라 달랐다. 이제 총마다 다르다:
-//   - 렌즈형 조준기(스나이퍼·RPG)는 통 바깥이 캄캄해지고,
-//   - 도트/홀로/가늠쇠는 **화면을 가리지 않고** 조준선만 뜬다(그래야 "총에 달린 조준기"다).
-// 어느 총이 무엇을 쓰는지는 config.js의 def.scope, 모양은 src/scopeReticle.js에 있다.
-//
-// def가 없으면(이전 호출 방식) 조준선 없이 예전처럼 덮개만 쓴다.
-let lastScopeKey = null;
+// 여기 남은 일은 하나뿐이다: **접안 비네트**. 망원 조준경(스나이퍼)처럼 통을 눈에 붙여
+// 들여다보는 조준기는 주변 시야가 실제로 어두워진다 — 그 느낌만 화면 가장자리에 얹는다.
+// 도트 사이트·가늠쇠는 시야를 가리지 않으므로 아무것도 하지 않는다.
 export function setScopeOverlay(visible, def) {
   const zoomFov = typeof def === "number" ? def : def?.zoomFov;
-  const scope = typeof def === "number" ? null : scopeFor(def);
-
-  // 조준할 수 없는 무기(주먹·수류탄 등 zoomFov 없음)거나 조준을 푼 상태면 둘 다 끈다.
-  // **이 검사가 먼저여야 한다** — 뒤로 미루면 조준 못 하는 무기로도 검은 덮개가 켜진다
-  // (실제로 그렇게 짰다가 테스트에서 잡혔다. main.js는 그 경우 visible=false로 부르니
-  // 게임에서는 안 드러났을 테지만, 함수 혼자서도 맞아야 한다).
-  if (!visible || !zoomFov) {
-    scopeOverlayEl.classList.remove("show");
-    scopeReticleEl.classList.remove("show");
-    lastScopeKey = null;
-    return;
-  }
-
-  // 렌즈형 조준기(스나이퍼·RPG)만 통 바깥을 덮는다. 도트·가늠쇠는 시야를 가리지 않는다.
-  const lensMask = !scope || scope.mask === "lens";
-  scopeOverlayEl.classList.toggle("show", lensMask);
-  scopeReticleEl.classList.toggle("show", Boolean(scope));
-
-  // 구멍(=조준경 통) 크기는 배율이 강할수록 좁다 — 예전 규칙 그대로다.
-  const [minFov, maxFov] = SCOPE_ZOOM_FOV_RANGE;
-  const [minVh, maxVh] = SCOPE_HOLE_VH_RANGE;
-  const ratio = Math.min(1, Math.max(0, (zoomFov - minFov) / (maxFov - minFov)));
-  const sizeVh = minVh + ratio * (maxVh - minVh);
-  scopeOverlayEl.style.width = `${sizeVh}vh`;
-  scopeOverlayEl.style.height = `${sizeVh}vh`;
-  scopeOverlayEl.style.setProperty("--scope-dim", String(scope?.maskOpacity ?? 0.95));
-  scopeOverlayEl.style.setProperty("--scope-tint", scope?.tint ?? "transparent");
-
-  // 조준선은 조준경 통 안에 꼭 맞게(렌즈형) 또는 화면 가운데 적당한 크기로(도트/가늠쇠).
-  scopeReticleEl.style.width = `${lensMask ? sizeVh : Math.min(sizeVh, 46)}vh`;
-  scopeReticleEl.style.height = scopeReticleEl.style.width;
-
-  // 같은 무기로 계속 조준하는 동안 매 프레임 innerHTML을 다시 만들 이유가 없다 —
-  // 무기(또는 크기)가 바뀔 때만 다시 그린다.
-  const key = `${def?.id ?? "legacy"}:${scopeReticleEl.style.width}`;
-  if (key !== lastScopeKey) {
-    lastScopeKey = key;
-    scopeReticleEl.innerHTML = typeof def === "number" ? "" : reticleSvg(def, 100);
-  }
+  // 조준 중에는 기본 크로스헤어를 숨긴다 — 총에 달린 조준기의 조준선과 겹치면 둘 다
+  // 읽기 어렵다.
+  hudEl.classList.toggle("aiming", Boolean(visible) && Boolean(zoomFov));
+  // 배율이 강한 조준기(FOV 30˚ 이하 = 스나이퍼)만 접안 비네트를 쓴다.
+  const scoped = Boolean(visible) && Boolean(zoomFov) && zoomFov <= 30;
+  scopeOverlayEl.classList.toggle("show", scoped);
+  if (scoped) scopeOverlayEl.style.setProperty("--scope-dim", "0.82");
 }
 
 // 메뉴가 떠 있는 동안만 배경음악(src/menuSound.js)을 틀고, 매치에 들어가면(hideMenu) 멈춘다
