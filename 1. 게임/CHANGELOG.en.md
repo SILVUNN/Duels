@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.108.0] — 2026-10-23
+
+### Changed
+
+- **The grenade was rebuilt properly** (user request: add a throwing motion, release to throw,
+  make it actually hit, and stop it vanishing into the floor).
+  - **Throwing motion** — the hand now **holds a grenade** (it used to render the *fist* model),
+    with a ribbed olive body, safety lever and pin.
+  - **Hold to wind up, release to throw** — holding pulls the arm back behind the head; releasing
+    swings it forward, the held grenade disappears and the real one flies. Same input path as the
+    bow, but **holding longer does not make it stronger** — it's an aiming pose only.
+  - **It hits now** — detection measured distance to the enemy's **feet**, so a grenade passing
+    straight through the chest was 3.4 away against a radius of 3: it **almost never hit**. It
+    now measures from the enemy's **body center** with a human-sized radius.
+  - **It no longer vanishes on the floor** — it used to be deleted on contact. Now it **bounces
+    and rolls to a stop**, then explodes in place when the 3-second fuse ends. Walls and cover
+    bounce it too.
+  - Blast radius set to 9 (undocumented before) — narrower than C4's 13, since C4 is placed and
+    a grenade is thrown.
+  - Caught by a test: without a settle step it micro-bounced every frame forever (140 bounces).
+    It now lies down once slow (3 bounces).
+
 ## [0.107.1] — 2026-10-23
 
 ### Fixed

@@ -85,7 +85,7 @@ export function createWeapon(def) {
   // 트리거를 누른 순간. 쏠 수 없는 상태(재장전 중·탄약 없음·딜레이 중)면 당기지도 않는다 —
   // 당기는 동안 조준선이 좁아지는 등 화면 표시가 붙으므로, 못 쏠 때 당겨지면 거짓 정보가 된다.
   function startCharge() {
-    if (!def.chargeStages || state.charging) return false;
+    if (!(def.chargeStages || def.windup) || state.charging) return false;
     if (!canFire()) return false;
     state.charging = true;
     state.chargeTime = 0;
@@ -95,11 +95,20 @@ export function createWeapon(def) {
   // 트리거를 뗀 순간 — 여기서 실제로 발사된다. 당긴 시간에 해당하는 단계의 데미지를
   // 돌려주고(main.js가 그 값으로 판정), 탄약 한 발과 발사 딜레이를 적용한다.
   function releaseCharge() {
-    if (!def.chargeStages || !state.charging) return null;
+    if (!(def.chargeStages || def.windup) || !state.charging) return null;
     const seconds = state.chargeTime;
     state.charging = false;
     state.chargeTime = 0;
-    if (!canFire()) return null; // 당기는 중에 탄약이 떨어졌거나 재장전이 시작된 경우
+    if (!canFire()) return null; // 겨누는 중에 탄약이 떨어졌거나 재장전이 시작된 경우
+
+    // 수류탄(def.windup) — 세기가 변하지 않으므로 단계 계산 없이 그냥 던진다. 반환
+    // 모양은 기존 투척물과 같은 { throw: true }라, main.js의 처리 경로를 그대로 탄다.
+    if (def.windup) {
+      state.ammo--;
+      state.fireTimer = def.fireDelay;
+      return { throw: true };
+    }
+
     const stage = def.chargeStages[chargeStageAt(seconds)];
     state.ammo--;
     state.fireTimer = def.fireDelay;
@@ -113,9 +122,12 @@ export function createWeapon(def) {
   }
 
   function fire() {
-    // 활은 누르는 동안 당기고 떼는 순간 쏜다 — fire()로는 아무 일도 하지 않는다
+    // 활·수류탄은 누르는 동안 겨누고 떼는 순간 나간다 — fire()로는 아무 일도 하지 않는다
     // (main.js가 startCharge/releaseCharge를 부른다).
-    if (def.chargeStages) return null;
+    //
+    // 활은 당긴 시간이 데미지를 정하지만(chargeStages), 수류탄은 세기가 변하지 않는다
+    // (def.windup) — 그래도 "떼는 순간 나간다"는 입력 구조는 같아서 같은 길을 쓴다.
+    if (def.chargeStages || def.windup) return null;
     if (!canFire()) return null;
 
     if (def.heal) {
@@ -254,7 +266,8 @@ export function createWeapon(def) {
     // 멈춰 둔다(숫자가 끝없이 커지면 화면 표시 계산이 지저분해진다).
     if (state.charging) {
       const stages = def.chargeStages ?? [];
-      const maxTime = stages.length ? stages[stages.length - 1].time : 0;
+      // 수류탄은 단계가 없다 — 와인드업 시간까지만 세어 뷰모델 모션에 쓴다(세기는 그대로).
+      const maxTime = stages.length ? stages[stages.length - 1].time : (def.throwWindup ?? 0.2);
       state.chargeTime = Math.min(maxTime, state.chargeTime + dt);
     }
   }
@@ -281,7 +294,7 @@ export function createWeapon(def) {
     // 지금 당긴 정도(0~1) — 최고 단계 도달 시간 기준. 게이지 막대에 그대로 쓴다.
     get chargeRatio() {
       const stages = def.chargeStages ?? [];
-      const maxTime = stages.length ? stages[stages.length - 1].time : 0;
+      const maxTime = stages.length ? stages[stages.length - 1].time : (def.throwWindup ?? 0);
       return maxTime > 0 ? Math.min(1, state.chargeTime / maxTime) : 0;
     },
     fire,

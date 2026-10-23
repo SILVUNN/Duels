@@ -1244,35 +1244,123 @@ function detonateC4(bomb) {
 
 // 수류탄: 문서상 "맞추면 데미지"만 있고 폭발 반경 규정이 없어, 직격 판정만 한다 (C4처럼 범위
 // 폭발이 아니다). 포물선으로 날아가다 상대에 닿거나, 바닥에 떨어지거나, 일정 시간이 지나면 사라진다.
+// 수류탄 — 사용자 요청("때면은 던져지게. 그리고 맟춰지게. 바닥으로 사라지지 말고")으로
+// 세 가지를 고쳤다(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "던지기"):
+//   1. 떼는 순간 던져진다(입력은 handleFireReleased, 여기는 실제로 날리는 쪽)
+//   2. 적의 **몸 중심**을 기준으로 판정한다 — 예전엔 발밑 기준이라 거의 안 맞았다
+//   3. 바닥·벽에 닿으면 **튕긴다** — 예전엔 그 자리에서 사라졌다. 신관(3초)에 터진다
+const GRENADE_RADIUS = 0.5;
+
 function throwGrenade() {
+  const def = WEAPONS.grenade;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.5, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0x4a5a2a }),
+    new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
   );
-  mesh.position.copy(camera.position);
+  // 눈 바로 앞에서 출발한다 — 카메라 위치에서 그대로 내보내면 자기 몸 안에서 생긴다.
+  mesh.position.copy(camera.position).addScaledVector(dir, 2);
   scene.add(mesh);
-  activeGrenades.push({ mesh, velocity: dir.multiplyScalar(WEAPONS.grenade.throwSpeed), life: 3 });
+  activeGrenades.push({
+    mesh,
+    velocity: dir.clone().multiplyScalar(def.throwSpeed),
+    fuse: def.fuseTime ?? 3,
+    spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3),
+  });
+}
+
+// 적의 **몸 중심** — 발밑(group.position)이 아니라 거기서 눈높이의 절반만큼 올린 지점이다.
+// 예전에는 발밑을 기준으로 재서, 수류탄이 가슴을 정통으로 지나가도 거리가 3을 넘어
+// 판정이 거의 안 걸렸다(사용자 지적 — "그리고 맟춰지게").
+const _bodyCenter = new THREE.Vector3();
+function enemyBodyCenter(enemy) {
+  return _bodyCenter.copy(enemy.group.position).setY(enemy.group.position.y + CHARACTER.eyeHeight * 0.5);
+}
+
+// 수류탄이 터진다 — 반경 안의 적 전원에게 피해를 준다(자기 자신은 전역 규칙상 안 맞는다).
+function explodeGrenade(position) {
+  const def = WEAPONS.grenade;
+  const radius = def.explosionRadius ?? 9;
+  let hitAny = false;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    if (position.distanceTo(enemyBodyCenter(enemy)) > radius) continue;
+    damageOpponent(enemy, "grenade", def.damage, false);
+    hitAny = true;
+  }
+  if (hitAny) showHitMarker(def.damage, "body");
 }
 
 function updateGrenades(dt) {
+  const def = WEAPONS.grenade;
+  const bounce = def.bounce ?? 0.45;
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
     g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
     g.mesh.position.addScaledVector(g.velocity, dt);
-    g.life -= dt;
+    g.fuse -= dt;
+    // 굴러가는 느낌 — 공이 미끄러지듯 움직이면 쇠구슬처럼 보이지 않는다.
+    g.mesh.rotation.x += g.spin.x * dt;
+    g.mesh.rotation.y += g.spin.y * dt;
+    g.mesh.rotation.z += g.spin.z * dt;
 
-    let remove = g.life <= 0 || g.mesh.position.y <= 0.5;
-    for (const enemy of opponents) {
-      if (enemy.alive && g.mesh.position.distanceTo(enemy.group.position) < 3) {
-        damageOpponent(enemy, "grenade", WEAPONS.grenade.damage, false);
-        showHitMarker(WEAPONS.grenade.damage, "body");
-        remove = true;
+    // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
+    if (g.mesh.position.y <= GRENADE_RADIUS) {
+      g.mesh.position.y = GRENADE_RADIUS;
+      if (g.velocity.y < 0) {
+        // 튕길 힘이 남아 있으면 튕기고, 다 죽었으면 **그 자리에 눕힌다**.
+        // 눕히는 처리가 없으면 매 프레임 중력으로 조금 내려갔다 되튕기며 미세하게
+        // 떨리고(테스트에서 "튕김 140회"로 드러났다) 영원히 안 멈춘다.
+        if (-g.velocity.y > 2) {
+          g.velocity.y = -g.velocity.y * bounce;
+          g.velocity.x *= 0.72; // 바닥과의 마찰로 수평도 줄어든다
+          g.velocity.z *= 0.72;
+          g.spin.multiplyScalar(0.7);
+        } else {
+          g.velocity.y = 0;
+          // 구르다 멈춘다 — 수평 속도와 회전을 함께 줄인다.
+          g.velocity.x *= 1 - Math.min(1, dt * 3);
+          g.velocity.z *= 1 - Math.min(1, dt * 3);
+          g.spin.multiplyScalar(1 - Math.min(1, dt * 4));
+        }
       }
     }
 
-    if (remove) {
+    // ── 벽·엄폐물 — 닿으면 튕겨 나온다 ──
+    for (const box of colliders) {
+      if (!box.containsPoint(g.mesh.position)) continue;
+      // 가장 얕게 빠져나갈 수 있는 축으로 밀어내고, 그 축의 속도만 뒤집는다.
+      const toMin = g.mesh.position.clone().sub(box.min);
+      const toMax = box.max.clone().sub(g.mesh.position);
+      const options = [
+        ["x", toMin.x, -1], ["x", toMax.x, 1],
+        ["y", toMin.y, -1], ["y", toMax.y, 1],
+        ["z", toMin.z, -1], ["z", toMax.z, 1],
+      ].sort((a, b) => a[1] - b[1]);
+      const [axis, depth, sign] = options[0];
+      g.mesh.position[axis] += sign * (depth + GRENADE_RADIUS);
+      g.velocity[axis] = -g.velocity[axis] * bounce;
+      break;
+    }
+
+    // ── 적에게 직격하면 그 자리에서 터진다 ──
+    let exploded = false;
+    for (const enemy of opponents) {
+      if (!enemy.alive) continue;
+      if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
+      explodeGrenade(g.mesh.position);
+      exploded = true;
+      break;
+    }
+
+    // ── 신관이 다 되면 놓인 자리에서 터진다 ──
+    if (!exploded && g.fuse <= 0) {
+      explodeGrenade(g.mesh.position);
+      exploded = true;
+    }
+
+    if (exploded) {
       scene.remove(g.mesh);
       activeGrenades.splice(i, 1);
     }
@@ -2224,10 +2312,13 @@ function resolveAction(weapon, result) {
 // 활(def.chargeStages)은 누르는 동안 당기고 떼는 순간 쏜다 — 다른 무기와 입력 자체가
 // 다르다(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활"). 누름/뗌을 각각 받아
 // weapons.js의 startCharge/releaseCharge로 옮긴다.
+// 누르는 동안 겨누고 떼는 순간 나가는 무기(활·수류탄)는 입력이 다르다.
+const holdToRelease = (def) => Boolean(def.chargeStages || def.windup);
+
 function handleFirePressed() {
   if (!canPlayerAct()) return;
   const weapon = player.activeWeapon;
-  if (weapon.def.chargeStages) {
+  if (holdToRelease(weapon.def)) {
     weapon.startCharge();
     return;
   }
@@ -2236,7 +2327,7 @@ function handleFirePressed() {
 
 function handleFireReleased() {
   const weapon = player.activeWeapon;
-  if (!weapon.def.chargeStages) return;
+  if (!holdToRelease(weapon.def)) return;
   // 매치가 끝났거나 죽은 뒤에 손을 뗀 경우엔 쏘지 않고 당기던 것만 버린다.
   if (!canPlayerAct()) {
     weapon.cancelCharge();
@@ -2392,8 +2483,8 @@ function animate() {
       // 점사(burstCount) 무기는 트리거를 한 번만 눌러도(짧게 클릭해도) 마우스를 뗀 뒤까지
       // "따따딱" 나머지 발이 자동으로 마저 나가야 한다 — midBurst가 그동안 계속 참이라
       // firing이 꺼져도 이 프레임 루프가 이어서 fire()를 불러 준다.
-      // 활은 누르고 있는 동안 "당기는" 중이라 연사하지 않는다 — 발사는 뗄 때 한 번이다.
-      if (!player.activeWeapon.def.chargeStages && (firing || player.activeWeapon.midBurst)) {
+      // 활·수류탄은 누르고 있는 동안 "겨누는" 중이라 연사하지 않는다 — 뗄 때 한 번 나간다.
+      if (!holdToRelease(player.activeWeapon.def) && (firing || player.activeWeapon.midBurst)) {
         handlePrimaryFire();
       }
       player.update(dt);

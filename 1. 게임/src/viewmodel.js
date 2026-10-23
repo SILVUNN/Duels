@@ -68,6 +68,10 @@ const SIGHT_WHITE = new THREE.MeshStandardMaterial({
 const DOT_RED = new THREE.MeshStandardMaterial({
   color: 0xff3b30, emissive: 0xff2a20, emissiveIntensity: 1.8, roughness: 0.4,
 });
+// 수류탄 몸통 — 올리브색 금속에 어두운 홈.
+const GRENADE_BODY = new THREE.MeshStandardMaterial({ color: 0x47552a, roughness: 0.72, metalness: 0.25 });
+const GRENADE_DARK = new THREE.MeshStandardMaterial({ color: 0x2b3319, roughness: 0.8 });
+
 const SKIN = new THREE.MeshStandardMaterial({ color: 0xd8a077, roughness: 0.9 });
 const NAIL = new THREE.MeshStandardMaterial({ color: 0xe8c3a4, roughness: 0.6 });
 const SLEEVE = new THREE.MeshStandardMaterial({ color: 0x2f4d7a, roughness: 0.9 });
@@ -1384,6 +1388,107 @@ function makeStrongGun() {
 
 // 기본 근접 — 꽉 쥔 주먹. 손가락 관절과 손등 힘줄, 손목에 감은 붕대까지 넣어 "뭉툭한
 // 상자"에서 벗어나게 했다.
+// 수류탄(사용자 요청 — "수료탄 던지는 모션을 넣어주고, 때면은 던져지게"). 예전에는
+// 손에 주먹 모델이 들려 있었다(grenade: makeFist) — 수류탄이 보이지도 않았다.
+//
+// 세 가지 상태를 그린다:
+//   - 들고 있음: 손에 수류탄이 있다
+//   - 겨눔(누르는 동안): 팔을 머리 뒤로 들어 올린다(와인드업)
+//   - 던짐(떼는 순간): 팔을 앞으로 휘두르고 손의 수류탄이 사라진다
+function makeGrenade() {
+  const g = new THREE.Group();
+
+  // 팔 전체를 한 그룹에 담아 함께 휘두른다.
+  const arm = new THREE.Group();
+
+  // 수류탄 — 홈이 파인 둥근 몸통 + 위 안전 레버와 핀.
+  const bomb = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), GRENADE_BODY);
+  body.scale.set(1, 1.15, 1); // 살짝 길쭉한 파인애플형
+  bomb.add(body);
+  for (let i = 0; i < 3; i++) {
+    bomb.add(ring(0.054, 0.004, GRENADE_DARK, { axis: "y", y: -0.022 + i * 0.022, seg: 16 }));
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    bomb.add(box(0.004, 0.1, 0.004, GRENADE_DARK, Math.cos(a) * 0.052, 0, Math.sin(a) * 0.052));
+  }
+  bomb.add(cyl(0.016, 0.018, 0.028, STEEL, { y: 0.07, axis: "y", seg: 12 })); // 신관 뭉치
+  bomb.add(box(0.012, 0.05, 0.008, STEEL, 0.02, 0.055, 0)); // 안전 레버
+  bomb.add(ring(0.013, 0.0035, STEEL, { axis: "x", x: -0.026, y: 0.072, seg: 14 })); // 안전핀 고리
+  bomb.position.set(0, 0.02, -0.12);
+  arm.add(bomb);
+
+  // 수류탄을 감싼 손 — 주먹보다 느슨하게 쥔 모양.
+  arm.add(roundedBox(0.14, 0.12, 0.13, 0.04, SKIN, 0, -0.03, -0.06));
+  for (let i = 0; i < 4; i++) {
+    const x = -0.05 + i * 0.034;
+    arm.add(roundedBox(0.03, 0.038, 0.075, 0.014, SKIN, x, 0.01, -0.12)); // 감싼 손가락
+  }
+  arm.add(roundedBox(0.036, 0.036, 0.07, 0.014, SKIN, -0.062, -0.02, -0.1)); // 엄지
+  arm.add(cyl(0.062, 0.07, 0.16, SLEEVE, { y: -0.05, z: 0.08, seg: 14 })); // 소매
+  g.add(arm);
+
+  const BASE_POS = new THREE.Vector3(0, 0, 0);
+  let windup = 0; // 0=평소, 1=완전히 들어 올림
+  let throwT = -1; // 0 이상이면 던지는 중(진행도)
+
+  // 겨누기 — 누르는 동안 팔이 머리 뒤로 올라간다. ratio는 weapons.js의 chargeRatio다.
+  function setChargeAmount(ratio) {
+    if (throwT >= 0) return; // 던지는 중에는 그 모션이 우선한다
+    windup = Math.max(0, Math.min(1, ratio));
+    applyPose();
+  }
+
+  // 떼는 순간 — 팔을 앞으로 휘두른다. 손의 수류탄은 바로 사라지고(실제 수류탄이 날아간다)
+  // 빈 손이 휘둘러진 뒤 제자리로 돌아온다.
+  function onRelease() {
+    throwT = 0;
+    bomb.visible = false;
+  }
+
+  function applyPose() {
+    // 겨눌 때: 팔이 뒤(+z)·위(+y)로 가고 몸쪽으로 당겨진다.
+    const back = windup;
+    arm.position.set(BASE_POS.x - back * 0.04, BASE_POS.y + back * 0.1, BASE_POS.z + back * 0.18);
+    arm.rotation.set(-back * 0.9, back * 0.25, 0);
+  }
+
+  function animate(dt) {
+    if (throwT >= 0) {
+      throwT += dt / 0.36; // 0.36초짜리 휘두르기
+      if (throwT >= 1) {
+        throwT = -1;
+        windup = 0;
+        bomb.visible = true; // 다음 수류탄을 다시 쥔다(탄약이 없으면 모델 자체가 안 보인다)
+        applyPose();
+        return;
+      }
+      // 뒤로 젖힌 자리에서 앞으로 쭉 뻗었다가(0~0.45) 천천히 돌아온다(0.45~1).
+      const p = throwT;
+      const swing = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+      arm.position.set(-0.04 + swing * 0.04, 0.1 - swing * 0.26, 0.18 - swing * 0.5);
+      arm.rotation.set(-0.9 + swing * 1.7, 0.25 - swing * 0.25, 0);
+      return;
+    }
+    // 겨누지 않을 때는 천천히 원래 자세로 돌아온다.
+    if (windup > 0) {
+      windup = Math.max(0, windup - dt * 4);
+      applyPose();
+    }
+  }
+
+  function reset() {
+    throwT = -1;
+    windup = 0;
+    bomb.visible = true;
+    applyPose();
+  }
+
+  applyPose();
+  return { group: g, muzzleZ: null, setChargeAmount, onRelease, animate, reset };
+}
+
 function makeFist() {
   const g = new THREE.Group();
   const fist = new THREE.Group();
@@ -1867,7 +1972,7 @@ export const WEAPON_MODEL_BUILDERS = {
   medkit: makeMedkit,
   warhorn: makeWarhorn,
   spring: makeSpring,
-  grenade: makeFist,
+  grenade: makeGrenade, // 손에 수류탄을 들고 던지는 모션이 있다(예전엔 주먹 모델이었다)
   c4: makeC4, // 3번 슬롯 무기가 되면서 손에 드는 모델이 필요해졌다(사용자 확정)
   karambit: makeKarambit, // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
   ak47: makeAK47, // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
