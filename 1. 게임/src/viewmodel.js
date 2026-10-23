@@ -1894,36 +1894,140 @@ function makeKarambit() {
 // 하얀 상자 + 빨간 십자 — 누가 봐도 구급상자로 보이게. 양손으로 들고 있는 모양이라
 // 총처럼 발사할 게 없으니 muzzleZ는 null (총구 화염이 안 뜬다). 모서리를 둥글리고 걸쇠·
 // 경첩·접이 손잡이·측면 띠를 더해 실제 구급상자처럼 다듬었다.
+// 메디킷 — 세련되게(사용자 요청 — "메디킷을 좀 더 세련되게"). 예전엔 흰 상자에 빨간 십자
+// 하나였다. 실물 응급 키트처럼:
+//   - 아래 트레이 + **경첩으로 열리는 뚜껑**(뒤쪽 위가 축)
+//   - 네 모서리 **고무 범퍼** — 험하게 굴리는 장비라는 인상
+//   - 앞면 원형 배지(흰 원판 + 빨간 테) 위 십자, 크롬 걸쇠 두 개, 초록 **상태등**
+//   - 뚜껑 위 손잡이(고무 그립)와 클립에 꽂힌 **자동 주사기**
+//   - 안쪽 붕대 두루마리·약병 — 뚜껑이 열릴 때 보인다
+// 쓰면(onRelease — 뷰모델의 공용 "발사" 훅) 뚜껑이 열리며 안에서 초록빛이 번지고 "+" 표시가
+// 떠오른 뒤 닫힌다(animate). 손 위치는 예전 그대로다.
+const MEDKIT_TRAY = new THREE.MeshStandardMaterial({ color: 0xdfe3e7, roughness: 0.55, metalness: 0.05 });
+const MEDKIT_INNER = new THREE.MeshStandardMaterial({ color: 0x2b3a36, roughness: 0.9 });
+const MEDKIT_LED = new THREE.MeshStandardMaterial({ color: 0x7dffb0, emissive: 0x2bff8a, emissiveIntensity: 1.2, roughness: 0.3 });
+const MEDKIT_ORANGE = new THREE.MeshStandardMaterial({ color: 0xff8a2a, roughness: 0.45 });
+const MEDKIT_BANDAGE = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.95 });
+const MEDKIT_BUMPER = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.85, metalness: 0.05 });
+// 주사기 끝 파랑 — 소매(SLEEVE)와 같은 색을 쓰면 상점 썸네일이 손·소매로 보고 떼어 낸다
+// (weaponPreview.js의 HAND_COLORS) — 그래서 따로 둔다.
+const MEDKIT_BLUE = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 });
+
 function makeMedkit() {
   const g = new THREE.Group();
+  const W = 0.3, H = 0.2, D = 0.16, Z = -0.06;
 
-  g.add(roundedBox(0.3, 0.2, 0.16, 0.03, CASE_WHITE, 0, -0.01, -0.06, "x")); // 몸체
-  g.add(roundedBox(0.306, 0.05, 0.166, 0.022, CASE_WHITE, 0, 0.095, -0.06, "x")); // 뚜껑
-  g.add(box(0.31, 0.012, 0.17, DARK, 0, 0.07, -0.06)); // 뚜껑 이음선
+  // 아래 트레이 — 살짝 회색, 뚜껑보다 조금 좁게 들어가 이음매가 보인다.
+  g.add(roundedBox(W - 0.006, H * 0.62, D - 0.004, 0.026, MEDKIT_TRAY, 0, -0.045, Z, "x"));
+  g.add(box(W - 0.01, 0.008, D - 0.01, DARK, 0, 0.018, Z)); // 이음 고무 패킹
 
-  for (const side of [-0.09, 0.09]) {
-    g.add(box(0.04, 0.03, 0.012, BLUED, side, 0.062, 0.028)); // 걸쇠
-    g.add(box(0.03, 0.018, 0.01, STEEL, side, 0.05, 0.03));
-    g.add(box(0.03, 0.016, 0.01, BLUED, side, 0.082, -0.144)); // 뒤쪽 경첩
+  // 안쪽(뚜껑이 열리면 보인다) — 어두운 바닥 + 붕대 두루마리 + 약병 + 초록빛.
+  g.add(box(W - 0.03, 0.006, D - 0.03, MEDKIT_INNER, 0, 0.02, Z));
+  g.add(cyl(0.028, 0.028, 0.07, MEDKIT_BANDAGE, { x: -0.06, y: 0.045, z: Z, axis: "x", seg: 18 }));
+  g.add(cyl(0.012, 0.012, 0.072, MEDKIT_TRAY, { x: -0.06, y: 0.045, z: Z, axis: "x", seg: 10 }));
+  g.add(cyl(0.016, 0.016, 0.05, GLASS_SEE_THROUGH, { x: 0.05, y: 0.045, z: Z - 0.02, axis: "y", seg: 14 }));
+  g.add(cyl(0.017, 0.017, 0.012, CROSS_RED, { x: 0.05, y: 0.074, z: Z - 0.02, axis: "y", seg: 14 }));
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0x5dffa0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.9, D * 0.9), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.set(0, 0.03, Z);
+  g.add(glow);
+
+  // 뚜껑 — 뒤쪽 위 모서리가 경첩 축이다. 그룹의 원점을 축에 두고 안의 부품을 앞으로 민다.
+  const hingeY = 0.022, hingeZ = Z - D / 2;
+  const lid = new THREE.Group();
+  lid.position.set(0, hingeY, hingeZ);
+  const L = (mesh) => { mesh.position.y -= hingeY; mesh.position.z -= hingeZ; lid.add(mesh); return mesh; };
+  L(roundedBox(W, H * 0.4, D, 0.028, CASE_WHITE, 0, 0.058, Z, "x")); // 뚜껑 몸체
+  // 앞면 원형 배지 — 흰 원판 + 빨간 테 + 십자(카메라 쪽 면에 살짝 돋는다).
+  const badge = new THREE.Group();
+  badge.add(cyl(0.07, 0.07, 0.006, CASE_WHITE, { seg: 32 }));
+  badge.add(ring(0.066, 0.005, CROSS_RED, { seg: 36 }));
+  badge.add(roundedBox(0.09, 0.028, 0.01, 0.006, CROSS_RED, 0, 0, 0.004, "x"));
+  badge.add(roundedBox(0.028, 0.09, 0.01, 0.006, CROSS_RED, 0, 0, 0.004, "x"));
+  badge.position.set(0, -0.03, Z + D / 2 + 0.004);
+  g.add(badge); // 배지는 트레이 앞면 — 뚜껑과 함께 열리지 않는다
+  // 초록 상태등 — 뚜껑 앞 모서리. 쓰는 순간 밝아진다.
+  const ledMat = MEDKIT_LED.clone();
+  L(roundedBox(0.09, 0.008, 0.006, 0.003, ledMat, 0, 0.036, Z + D / 2 + 0.002, "x"));
+  // 손잡이 — 기둥 둘 + 고무 그립.
+  L(box(0.016, 0.03, 0.022, DARK, -0.06, 0.092, Z));
+  L(box(0.016, 0.03, 0.022, DARK, 0.06, 0.092, Z));
+  L(roundedBox(0.13, 0.02, 0.03, 0.009, RUBBER, 0, 0.11, Z, "x"));
+  for (let i = 0; i < 5; i++) L(box(0.003, 0.022, 0.032, DARK, -0.04 + i * 0.02, 0.11, Z));
+  // 자동 주사기 — 뚜껑 위 뒤쪽 클립에 꽂혀 있다(흰 몸통 + 주황 캡 + 파란 끝).
+  L(cyl(0.011, 0.011, 0.11, CASE_WHITE, { x: 0, y: 0.088, z: Z - 0.05, axis: "x", seg: 14 }));
+  L(cyl(0.012, 0.012, 0.022, MEDKIT_ORANGE, { x: 0.064, y: 0.088, z: Z - 0.05, axis: "x", seg: 14 }));
+  L(cyl(0.01, 0.01, 0.014, MEDKIT_BLUE, { x: -0.062, y: 0.088, z: Z - 0.05, axis: "x", seg: 14 }));
+  L(box(0.012, 0.016, 0.018, STEEL, -0.03, 0.082, Z - 0.05)); // 클립
+  L(box(0.012, 0.016, 0.018, STEEL, 0.03, 0.082, Z - 0.05));
+  g.add(lid);
+
+  // 모서리 고무 범퍼 — 세로 모서리 넷을 감싼다. 처음엔 굵고 새까매서 화면 양옆에 검은
+  // 기둥이 선 것처럼 보였다(찍어 보고 줄였다) — 가늘게, 짙은 회색으로, 트레이 높이까지만.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      g.add(roundedBox(0.026, H * 0.66, 0.026, 0.009, MEDKIT_BUMPER, sx * (W / 2 - 0.006), -0.043, Z + sz * (D / 2 - 0.006), "y"));
+    }
   }
+  // 크롬 걸쇠 — 트레이에서 뚜껑으로 걸친다.
+  for (const side of [-0.09, 0.09]) {
+    g.add(roundedBox(0.036, 0.034, 0.012, 0.006, STEEL, side, 0.018, Z + D / 2 + 0.004, "x"));
+    g.add(box(0.024, 0.006, 0.014, BLUED, side, 0.006, Z + D / 2 + 0.006));
+  }
+  // 옆면 띠(손이 쥐는 자리).
+  for (const side of [-0.112, 0.112]) g.add(box(0.012, H * 0.6, D * 0.7, MAG_COL, side, -0.045, Z));
 
-  // 접이 손잡이 — 띠 + 양쪽 기둥.
-  g.add(box(0.12, 0.016, 0.03, DARK, 0, 0.145, -0.06));
-  g.add(box(0.016, 0.04, 0.026, DARK, -0.058, 0.125, -0.06));
-  g.add(box(0.016, 0.04, 0.026, DARK, 0.058, 0.125, -0.06));
-
-  // 십자 — 카메라 쪽 면에 살짝 돋아 있게.
-  g.add(roundedBox(0.16, 0.044, 0.014, 0.008, CROSS_RED, 0, -0.01, 0.026, "x"));
-  g.add(roundedBox(0.044, 0.16, 0.014, 0.008, CROSS_RED, 0, -0.01, 0.026, "x"));
-
-  // 측면 고정 띠.
-  for (const side of [-0.112, 0.112]) {
-    g.add(box(0.012, 0.21, 0.17, MAG_COL, side, -0.01, -0.06));
+  // 쓸 때 떠오르는 "+" 셋 — 평소엔 안 보인다.
+  const plusMat = new THREE.MeshBasicMaterial({
+    color: 0x7dffb0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pluses = [];
+  for (let i = 0; i < 3; i++) {
+    const p = new THREE.Group();
+    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.009), plusMat));
+    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.03), plusMat));
+    p.visible = false;
+    g.add(p);
+    pluses.push({ group: p, x: (i - 1) * 0.06, delay: i * 0.08 });
   }
 
   g.add(makeHand(0.14, -0.1, 0.06, 0.22));
   g.add(makeHand(-0.14, -0.1, 0.06, 0.22));
-  return { group: g, muzzleZ: null };
+
+  const USE_SECONDS = 0.9;
+  let useT = -1;
+  function onRelease() { useT = 0; }
+  function animate(dt) {
+    if (useT < 0) {
+      lid.rotation.x = 0;
+      ledMat.emissiveIntensity = 1.1 + Math.sin(performance.now() / 600) * 0.25; // 대기 중엔 숨쉬듯
+      return;
+    }
+    useT += dt;
+    const t = Math.min(1, useT / USE_SECONDS);
+    // 뚜껑 — 0.15초에 확 열렸다가 0.6초부터 닫힌다.
+    const open = t < 0.17 ? t / 0.17 : t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
+    lid.rotation.x = -0.75 * Math.max(0, open) * (1 - 0.15 * Math.sin(t * Math.PI * 6) * (1 - t));
+    glowMat.opacity = 0.75 * Math.max(0, open);
+    ledMat.emissiveIntensity = 1.2 + 3.5 * Math.max(0, open);
+    for (const p of pluses) {
+      const k = Math.min(1, Math.max(0, (t - p.delay) / 0.7));
+      p.group.visible = k > 0 && k < 1;
+      p.group.position.set(p.x, 0.06 + k * 0.16, Z + 0.02);
+      p.group.scale.setScalar(0.6 + k * 0.6);
+    }
+    plusMat.opacity = Math.max(0, 0.95 * Math.sin(Math.min(1, t / 0.85) * Math.PI));
+    if (t >= 1) {
+      useT = -1;
+      for (const p of pluses) p.group.visible = false;
+      glowMat.opacity = 0;
+      plusMat.opacity = 0;
+    }
+  }
+  return { group: g, muzzleZ: null, onRelease, animate };
 }
 
 // C4 (3번 슬롯 무기, 사용자 확정 — "C4는 3번 슬롯 무기야, 디자인 부터 리메이크 좀").

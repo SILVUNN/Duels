@@ -120,6 +120,10 @@ const profileStatExpTextEl = el("profileStatExpText");
 const profileCloseButtonEl = el("profileCloseButton");
 const profileStatMaxRankValueEl = el("profileStatMaxRankValue");
 const profileStatCurrentRankValueEl = el("profileStatCurrentRankValue");
+const profileStatMaxRankRpEl = el("profileStatMaxRankRp");
+const profileStatCurrentRankRpEl = el("profileStatCurrentRankRp");
+const profileStatCurrentRankFillEl = el("profileStatCurrentRankFill");
+const profileStatCurrentRankNextEl = el("profileStatCurrentRankNext");
 const profileMaxRankEmblemEl = el("profileMaxRankEmblem");
 const matchBotRankRowEl = el("matchBotRankRow");
 const matchBotRankOptionsEl = el("matchBotRankOptions");
@@ -1639,6 +1643,17 @@ export function showProfileScreen(profile) {
   profileStatMaxRankValueEl.style.setProperty("--chip", RANK_COLORS[maxRankInfo.rank] ?? RANK_COLORS.브론즈);
   profileStatCurrentRankValueEl.textContent = translateRankLabel(current.rank, current.division);
   profileStatCurrentRankValueEl.style.setProperty("--chip", rankColor);
+  // 점수(사용자 요청 — "최대 랭크에 최대 점수까지 넣고, 현재 점수까지"). 최대 랭크 칸은 역대
+  // 최고 점수, 현재 랭크 칸은 지금 점수 + 다음 단계까지의 막대와 남은 점수. 프로(마지막
+  // 단계)는 다음 단계가 없어 막대를 꽉 채우고 "최고 단계"라고 적는다.
+  profileStatMaxRankRpEl.textContent = `${maxRankInfo.rp.toLocaleString()} RP`;
+  profileStatCurrentRankRpEl.textContent = `${current.current.toLocaleString()} RP`;
+  profileStatMaxRankRpEl.style.setProperty("--chip", RANK_COLORS[maxRankInfo.rank] ?? RANK_COLORS.브론즈);
+  profileStatCurrentRankRpEl.style.setProperty("--chip", rankColor);
+  profileStatCurrentRankFillEl.style.width = `${Math.max(0, Math.min(100, current.percent)).toFixed(1)}%`;
+  profileStatCurrentRankNextEl.textContent = current.needed == null
+    ? t("profileRankMaxTier")
+    : t("profileRankToNext", (current.needed - current.current).toLocaleString());
   profileStatLevelValueEl.textContent = `Lv.${profile.level}`;
 
   const need = profile.expToNext;

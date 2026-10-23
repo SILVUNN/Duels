@@ -2421,6 +2421,7 @@ function resolveAction(weapon, result) {
   // return하므로 갈래마다 그 자리에서 낸다. 소리는 전부 src/weaponSound.js에 있다.
   if (result.heal) {
     playWeaponFire("medkit");
+    viewmodel.onFire(); // 손의 메디킷이 뚜껑을 열며 초록빛을 낸다(viewmodel.js의 makeMedkit)
     player.heal(result.heal);
     return;
   }

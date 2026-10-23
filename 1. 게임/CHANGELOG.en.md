@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.116.0] — 2026-10-24
+
+### Changed
+
+- **Scores on the profile** (user request: "add the max score to max rank on the profile, and the
+  current score too"). Max rank now shows the **best score** (e.g. 2,140 RP); current rank shows
+  the **current score** plus a **progress bar and points left to the next tier** ("30 RP to next
+  tier"). Pro shows "Top tier".
+- **A more refined MEDIKIT** (user request). The plain white box with a red cross became a proper
+  first-aid kit — hinged lid, rubber corner bumpers, a round badge with the cross, chrome latches,
+  a green status light, a rubber-grip handle, a clipped auto-injector, and a bandage roll and vial
+  inside. **Using it now pops the lid open with a green glow and rising "+" marks** (the held model
+  used to do nothing); the status light breathes while idle.
+
 ## [0.115.0] — 2026-10-24
 
 ### Added

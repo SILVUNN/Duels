@@ -772,6 +772,8 @@
           <span class="profileRankText">
             <span class="profileStatLabel" data-i18n="profileStatMaxRank">최대 랭크</span>
             <span class="profileStatValue rankName" id="profileStatMaxRankValue"></span>
+            <!-- 그 랭크에 올랐을 때의 최고 점수(사용자 요청 — "최대 랭크에 최대 점수까지") -->
+            <span class="profileRankRp" id="profileStatMaxRankRp"></span>
           </span>
         </li>
         <li class="profileStatCard wide rank">
@@ -779,6 +781,10 @@
           <span class="profileRankText">
             <span class="profileStatLabel" data-i18n="profileStatCurrentRank">현재 랭크</span>
             <span class="profileStatValue rankName" id="profileStatCurrentRankValue"></span>
+            <!-- 현재 점수 + 다음 단계까지(사용자 요청 — "현재 점수까지") -->
+            <span class="profileRankRp" id="profileStatCurrentRankRp"></span>
+            <span class="profileRankBar" aria-hidden="true"><span id="profileStatCurrentRankFill"></span></span>
+            <span class="profileRankNext" id="profileStatCurrentRankNext"></span>
           </span>
         </li>
         <li class="profileStatCard">
