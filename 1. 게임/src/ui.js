@@ -20,6 +20,12 @@ const el = (id) => document.getElementById(id);
 const openingScreenEl = el("openingScreen");
 const openingSoundButtonEl = el("openingSoundButton");
 const openingVersionEl = el("openingVersion");
+const endRankCardEl = el("endRankCard");
+const endRankEmblemEl = el("endRankEmblem");
+const endRankLabelEl = el("endRankLabel");
+const endRankDeltaEl = el("endRankDelta");
+const endRankFillEl = el("endRankFill");
+const endRankPointsEl = el("endRankPoints");
 const chargeGaugeEl = el("chargeGauge");
 const chargeFillEl = el("chargeFill");
 const chargeStageTextEl = el("chargeStageText");
@@ -2578,21 +2584,19 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
   if (progress.leveledUp) endLevelUpNoteEl.textContent = t("endLevelUpNote", progress.level, progress.gemsGained);
 
   if (rankResult) {
-    const sign = rankResult.delta >= 0 ? "+" : "";
-    // 결과창의 등급도 "상위 100위까지만 프로"를 탄다 — 여기만 프로로 뜨고 랭크전 패널은
-    // 듀얼 5면 한 판 안에서 두 등급이 보인다. 등수는 저장이 끝난 뒤에 받아오므로(main.js의
-    // commitMatchResult) 이 순간에는 **매치 직전 등수**일 수 있는데, 그 값으로 눌러 주는
-    // 편이 등수를 무시하고 프로로 띄우는 것보다 사실에 가깝다.
-    const display = getDisplayRankInfo(rankResult.rankPoints, myRankPosition);
-    endRankLineEl.textContent = t("endRankLine", sign, rankResult.delta, translateRankLabel(display.rank, display.division));
-    endRankLineEl.classList.toggle("minus", rankResult.delta < 0);
-    endRankLineEl.hidden = false;
+    // 랭크 카드(사용자 요청 — "랭크전 이기면 현재 랭크가 뜨면서 그 바 아래에 랭크 바가
+    // 채워지게"). 예전에는 "+22 RP · 듀얼 5" 한 줄이 전부였다 — 카드가 같은 내용을 더
+    // 분명히 보여주므로 그 줄은 띄우지 않는다(같은 말을 두 번 하지 않게).
+    endRankLineEl.hidden = true;
+    animateEndRankBar(rankResult);
   } else if (casualAi) {
+    endRankCardEl.hidden = true;
     endRankLineEl.textContent = t("endCasualAiLine");
     endRankLineEl.classList.remove("minus");
     endRankLineEl.hidden = false;
   } else {
     endRankLineEl.hidden = true;
+    endRankCardEl.hidden = true;
   }
 
   // 신뢰도 변화 — 끝까지 해서 돌아왔으면 +, 도중 이탈로 깎였으면 -. 둘 다 없으면
@@ -2706,6 +2710,53 @@ function countUpExp(target) {
 // before 위치에서 즉시(트랜지션 없이) 시작해, 실제로 얻은 만큼 채워 올라가는 걸 보여준다.
 // 내역 줄이 다 들어온 뒤에 시작하도록 조금 늦춘다. 레벨업이 있었으면 100%까지 채우고 →
 // "LEVEL UP!"과 함께 0%로 되돌아간 뒤 → 새 레벨에서 남은 만큼 다시 채우는 2단계로 나눈다.
+// 랭크 바(사용자 요청) — 경험치 바와 같은 방식이다: 먼저 **매치 전** 비율을 그려 두고,
+// 내역이 들어온 뒤 얻은(또는 잃은) 만큼 움직인다. 티어가 바뀌었으면 경험치 레벨업처럼
+// 두 단계로 간다 — 승급은 100%까지 찼다가 0%에서 새 티어를 채우고, 강등은 0%까지 비웠다가
+// 100%에서 내려온다. 그래야 "경계를 넘었다"는 게 바 하나로 읽힌다.
+function animateEndRankBar(rankResult) {
+  endRankCardEl.hidden = false;
+  const after = rankResult.rankPoints;
+  const beforeRp = after - rankResult.delta;
+  const beforeProgress = getDisplayRankProgress(beforeRp, myRankPosition);
+  const afterProgress = getDisplayRankProgress(after, myRankPosition);
+  const display = getDisplayRankInfo(after, myRankPosition);
+
+  // 엠블럼·이름은 **매치 뒤** 랭크다(지금 내 랭크가 무엇인지가 중요하다).
+  endRankEmblemEl.innerHTML = rankEmblemSvg(display.rank, display.division, { size: 46, id: "endrank" });
+  endRankLabelEl.textContent = translateRankLabel(display.rank, display.division);
+  const sign = rankResult.delta >= 0 ? "+" : "";
+  endRankDeltaEl.textContent = `${sign}${rankResult.delta} RP`;
+  endRankDeltaEl.classList.toggle("minus", rankResult.delta < 0);
+  endRankCardEl.style.setProperty("--rank-color", RANK_COLORS[display.rank] ?? "var(--accent)");
+
+  const setBar = (percent, progress, animated) => {
+    endRankFillEl.style.transition = animated ? "width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+    endRankFillEl.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    endRankPointsEl.textContent = progress.needed == null
+      ? t("endRankPointsMax", progress.current)
+      : t("endRankPoints", progress.current, progress.needed);
+  };
+
+  setBar(beforeProgress.percent, beforeProgress, false);
+  const tierChanged = beforeProgress.tierIndex !== afterProgress.tierIndex;
+  const promoted = after > beforeRp;
+
+  endTimers.push(setTimeout(() => {
+    if (!tierChanged) {
+      setBar(afterProgress.percent, afterProgress, true);
+      return;
+    }
+    // 1단계 — 경계까지 채우거나 비운다.
+    setBar(promoted ? 100 : 0, beforeProgress, true);
+    // 2단계 — 반대쪽 끝으로 순간이동한 뒤 새 티어의 비율로 움직인다.
+    endTimers.push(setTimeout(() => {
+      setBar(promoted ? 0 : 100, afterProgress, false);
+      endTimers.push(setTimeout(() => setBar(afterProgress.percent, afterProgress, true), 60));
+    }, 950));
+  }, 700)); // 경험치 내역이 들어오는 동안 기다린다(경험치 바와 같은 호흡)
+}
+
 function animateEndExpBar(before, progress) {
   endExpLevelEl.classList.remove("levelUp");
   endExpLevelEl.textContent = `Lv.${before.level}`;

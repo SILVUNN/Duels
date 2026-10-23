@@ -6552,3 +6552,98 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .chargeFill { transition: none; }
 }
+
+/* ── 결과창 랭크 카드 (사용자 요청 — "랭크전 이기면 현재 랭크가 뜨면서 그 바 아래에 랭크
+   바가 채워지게") ───────────────────────────────────────────────────────────────────
+   경험치 바 **아래**에 같은 모양으로 둔다 — 엠블럼 + 랭크 이름 + 증감, 그 아래 채워지는 바.
+   색은 그 랭크의 고유색(--rank-color, ui.js가 RANK_COLORS에서 넣어 준다)이라 3D 배지·
+   랭크전 패널과 같은 톤으로 보인다. */
+#endRankCard {
+  margin: 14px 0 0;
+  padding: 12px 14px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+  /* 위쪽에 그 랭크 색으로 얇은 선 — 카드가 "이 랭크의 것"으로 읽힌다. */
+  border-top: 2px solid var(--rank-color, var(--accent));
+  animation: endRankCardIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s backwards;
+}
+
+@keyframes endRankCardIn {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.endRankHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.endRankEmblem {
+  display: inline-flex;
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+
+.endRankEmblem svg { display: block; }
+
+.endRankLabel {
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--rank-color, var(--accent));
+}
+
+/* 증감(+22 RP / -19 RP) — 오른쪽 끝에 붙인다. 오르면 청록, 내리면 빨강. */
+.endRankDelta {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+}
+
+.endRankDelta.minus { color: var(--red); }
+
+.endRankBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.endRankTrack {
+  position: relative;
+  flex: 1;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+/* 채워지는 바 — 전환은 ui.js가 상황에 따라 켜고 끈다(티어가 바뀔 때는 순간이동이
+   필요해서, 그 프레임만 전환을 끈다). */
+.endRankFill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--rank-color, var(--accent)) 50%, transparent),
+    var(--rank-color, var(--accent)));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--rank-color, var(--accent)) 55%, transparent);
+}
+
+.endRankPoints {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #endRankCard { animation: none; }
+}

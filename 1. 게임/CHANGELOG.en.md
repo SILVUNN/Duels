@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.105.0] — 2026-10-23
+
+### Added
+
+- **A rank card with a filling rank bar on the match result screen** (user request, placed
+  *below* the exp bar as specified).
+  - Emblem + current rank name + delta (+22 RP), with the bar underneath, styled like the exp
+    bar above it.
+  - The bar **starts at the pre-match ratio** and fills by what you gained — a final number
+    alone doesn't convey how much you moved.
+  - **A tier change animates in two stages** (like an exp level-up): promotion fills to 100%
+    then continues from 0% in the new tier; demotion runs the other way.
+  - It uses that rank's signature color, matching the 3D badge and the ranked panel.
+  - **It also appears on a loss** (the bar recedes) — showing it only on wins would read as a
+    bug on losses.
+  - The old single line ("+22 RP · Duels 5") is no longer shown, since the card says the same.
+
 ## [0.104.0] — 2026-10-23
 
 ### Added
