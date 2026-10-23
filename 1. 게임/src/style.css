@@ -1098,6 +1098,7 @@ canvas { display: block; }
   font-size: 20px;
   color: #fff;
   text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+  transition: opacity 0.12s ease; /* 조준에 들어갈 때 조준선과 교차되며 사라진다 */
 }
 
 /* 명중 시 데미지 표시. 몸샷은 흰색, 헤드샷은 주황색 + "헤드샷" 표기로 구분한다.
@@ -1130,13 +1131,47 @@ canvas { display: block; }
   height: 0;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.95);
+  /* 어둡게 덮는 정도는 조준기마다 다르다(--scope-dim) — 스나이퍼는 거의 캄캄하고
+     RPG는 덜하다. src/scopeReticle.js의 maskOpacity가 정한다. */
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, var(--scope-dim, 0.95));
   border: 2px solid rgba(255, 255, 255, 0.12);
+  /* 렌즈 유리의 옅은 색조(스나이퍼) — 없는 조준기는 transparent라 아무 일도 안 한다. */
+  background: var(--scope-tint, transparent);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
 #scopeOverlay.show { opacity: 1; }
+
+/* 무기별 조준선(사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
+   SVG 한 장을 화면 가운데에 얹는다 — 모양은 src/scopeReticle.js, 어떤 총이 무엇을 쓰는지는
+   config.js의 def.scope다. 도트 사이트·가늠쇠는 위 덮개 없이 이것만 뜬다(실제로 그 조준기는
+   시야를 가리지 않는다). */
+#scopeReticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  /* 밝은 배경에서도 선이 보이게 그림자를 깐다 — 흰 선만 있으면 눈 위에서 사라진다. */
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.85));
+}
+
+#scopeReticle.show { opacity: 1; }
+
+#scopeReticle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 조준 중에는 기본 크로스헤어를 숨긴다 — 조준선과 겹쳐 보이면 둘 다 읽기 어렵다. */
+#hud:has(#scopeReticle.show) #crosshair,
+#hud:has(#scopeOverlay.show) #crosshair {
+  opacity: 0;
+}
 
 @keyframes hitPop {
   0% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }

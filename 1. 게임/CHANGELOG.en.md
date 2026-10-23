@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.106.0] — 2026-10-23
+
+### Changed
+
+- **Each gun now aims through its own sight** (user request). Previously all seven scopable
+  weapons shared one screen — a black mask with a round hole, differing only in hole size.
+  - **Sniper** telescopic scope (crosshair + 13 mil-dots + heavy outer posts, dark outside the
+    tube) · **RPG** ranging ladder with distance numbers (lighter mask) · **Assault Rifle** red
+    dot · **Burst Rifle** holographic (ring + chevron) · **Bow** pin sight (green/yellow/red
+    pins) · **Paintball Gun** four brackets · **Handgun** iron sights (front post, rear notch).
+  - **Masking is now per sight type** — only true optics (sniper, RPG) darken the screen around
+    the tube; red dots and iron sights don't obstruct the view. Masking those would turn a gun
+    sight into a telescope.
+  - The default crosshair **hides while aiming**, since overlapping reticles are unreadable.
+  - Reticles are SVG, so they stay crisp at any screen size (`src/scopeReticle.js`).
+  - Caught while building: a non-scopable weapon (fist) could switch the black mask on — a path
+    the game never hits, but the function should be correct on its own. The test caught it.
+
 ## [0.105.0] — 2026-10-23
 
 ### Added

@@ -278,7 +278,12 @@
   <div id="hud">
     <div id="crosshair">+</div>
     <div id="hitMarker"></div>
+    <!-- 조준기(사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
+         scopeOverlay = 조준경 통 바깥을 덮는 층(렌즈형 조준기만), scopeReticle = 그 총의
+         조준선 SVG. 어느 총이 어떤 조준기를 쓰는지는 config.js의 def.scope, 모양은
+         src/scopeReticle.js에 있다. -->
     <div id="scopeOverlay"></div>
+    <div id="scopeReticle" aria-hidden="true"></div>
 
     <div id="topbar">
       <div id="timer">1:00</div>

@@ -1963,7 +1963,9 @@ function updateAim(dt) {
     camera.updateProjectionMatrix();
   }
   player.controls.pointerSpeed = camera.fov / CAMERA.fov;
-  setScopeOverlay(scoped, zoomFov); // 조준 가능한 총(zoomFov 있음)만 원형 스코프 뷰로 덮는다
+  // 무기 def를 그대로 넘긴다 — 그 총에 달린 조준기(def.scope)에 따라 화면이 달라진다
+  // (사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
+  setScopeOverlay(scoped, player.activeWeapon.def);
 }
 
 // 총알 판정: 조준선에서 레이를 쏘되 맵 오브젝트도 함께 검사한다.
