@@ -1473,6 +1473,61 @@ export function hidePatchNotes() {
 // 기억한다(사용자 확정 — 패치 노트도 전부 번역 대상. CHANGELOG.en.md는 릴리스마다
 // CHANGELOG.md와 함께 쓴다, 2. 개발/2. 릴리스 절차.md 참고).
 let patchNotesLoadedLang = null;
+const patchNotesNavListEl = el("patchNotesNavList");
+const patchNotesSearchEl = el("patchNotesSearch");
+
+// 목록에서 버전을 누르면 그 버전을 펼치고 그 자리로 간다.
+patchNotesNavListEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".patchNavItem");
+  if (!btn) return;
+  e.stopPropagation();
+  const entry = patchNotesBodyEl.querySelector(`.patchEntry[data-v="${CSS.escape(btn.dataset.v)}"]`);
+  if (!entry) return;
+  entry.open = true;
+  patchNotesBodyEl.scrollTo({ top: entry.offsetTop - patchNotesBodyEl.offsetTop, behavior: "smooth" });
+  markPatchNav(btn.dataset.v);
+});
+
+function markPatchNav(version) {
+  for (const b of patchNotesNavListEl.children) b.classList.toggle("active", b.dataset.v === version);
+}
+
+// 읽는 자리를 따라 목록의 현재 버전을 밝힌다(스크롤마다 한 프레임에 한 번만).
+let patchNavRaf = 0;
+patchNotesBodyEl.addEventListener("scroll", () => {
+  if (patchNavRaf) return;
+  patchNavRaf = requestAnimationFrame(() => {
+    patchNavRaf = 0;
+    const top = patchNotesBodyEl.scrollTop + patchNotesBodyEl.offsetTop + 24;
+    let current = null;
+    for (const entry of patchNotesBodyEl.querySelectorAll(".patchEntry:not([hidden])")) {
+      if (entry.offsetTop <= top) current = entry.dataset.v;
+      else break;
+    }
+    if (current) markPatchNav(current);
+  });
+});
+
+// 검색 — 낱말이 들어간 버전만 남기고 펼친다. 목록도 같이 거른다. 비우면 처음 모습으로.
+patchNotesSearchEl.addEventListener("keydown", (e) => e.stopPropagation()); // 게임 조작으로 새지 않게
+patchNotesSearchEl.addEventListener("input", () => {
+  const q = patchNotesSearchEl.value.trim().toLowerCase();
+  let shown = 0;
+  const entries = [...patchNotesBodyEl.querySelectorAll(".patchEntry")];
+  entries.forEach((entry, i) => {
+    const hit = !q || entry.textContent.toLowerCase().includes(q);
+    entry.hidden = !hit;
+    if (hit) shown++;
+    entry.open = q ? hit : i < PATCH_OPEN_RECENT;
+  });
+  for (const b of patchNotesNavListEl.children) {
+    const entry = patchNotesBodyEl.querySelector(`.patchEntry[data-v="${CSS.escape(b.dataset.v)}"]`);
+    b.hidden = Boolean(entry?.hidden);
+  }
+  const none = patchNotesBodyEl.querySelector(".patchNoMatch");
+  if (none) none.hidden = shown > 0;
+  patchNotesBodyEl.scrollTop = 0;
+});
 
 export function showPatchNotes() {
   patchNotesScreenEl.hidden = false;
@@ -1489,7 +1544,11 @@ async function loadPatchNotes() {
     const res = await fetch(file, { cache: "no-store" });
     if (!res.ok) throw new Error(`status ${res.status}`);
     const markdown = await res.text();
-    patchNotesBodyEl.innerHTML = renderChangelogHtml(markdown);
+    const { body, nav } = renderChangelog(markdown);
+    patchNotesBodyEl.innerHTML = body;
+    patchNotesNavListEl.innerHTML = nav;
+    patchNotesSearchEl.value = "";
+    patchNotesBodyEl.scrollTop = 0;
     patchNotesLoadedLang = lang;
   } catch {
     patchNotesBodyEl.textContent = t("patchNotesLoadFailed");
@@ -2321,11 +2380,39 @@ function leaderboardValueHtml(row) {
 
 const meChipHtml = () => `<span class="lbMeChip">${t("leaderboardMe")}</span>`;
 
-// 시상대 카드 한 장(1~3위).
+// ── 세련되게 (사용자 요청 — "리더보드랑 패치 노트도 훨씬 더 세련되게") ─────────────
+// 아바타 — 이름 첫 글자를 이름에서 뽑은 색의 원 안에. 사진이 없는 게임이라, 이름만 늘어선
+// 목록보다 사람이 보인다. 색은 이름의 해시라 같은 사람은 언제 봐도 같은 색이다.
+function avatarHtml(username, size = "") {
+  let h = 0;
+  for (const ch of username) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const hue = h % 360;
+  const initial = [...username][0]?.toUpperCase() ?? "?";
+  return `<span class="lbAvatar${size ? ` ${size}` : ""}" style="--hue: ${hue}" aria-hidden="true">${escapeHtml(initial)}</span>`;
+}
+
+// 1위 머리 위의 왕관.
+const LB_CROWN_SVG = `<svg class="lbCrown" viewBox="0 0 40 24" aria-hidden="true">
+  <defs><linearGradient id="lbCrownGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff3c4"/><stop offset="55%" stop-color="#ffd166"/><stop offset="100%" stop-color="#b8862f"/>
+  </linearGradient></defs>
+  <path d="M3 20 L5 6 L13 13 L20 2 L27 13 L35 6 L37 20 Z" fill="url(#lbCrownGrad)" stroke="#7a5512" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="3" y="19" width="34" height="4" rx="1.5" fill="#e8b84d" stroke="#7a5512" stroke-width="1"/>
+  <circle cx="20" cy="2.6" r="2.2" fill="#ff5f7a"/><circle cx="5" cy="6" r="1.8" fill="#7dd3fc"/><circle cx="35" cy="6" r="1.8" fill="#7dd3fc"/>
+</svg>`;
+
+// 시상대 카드 한 장(1~3위). 랭크 탭에서는 메달 옆에 **랭크 엠블럼**(프로필과 같은 그림)을
+// 크게 세운다 — 글자 칩만으로는 "누가 어느 랭크인지"가 한눈에 안 들어왔다.
 function leaderboardPodiumHtml(row, place, mine) {
+  let emblem = "";
+  if (leaderboardTab === "rank") {
+    const info = getDisplayRankInfo(row.rankPoints, row.rank);
+    emblem = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 54 : 44, id: `lbp${place}` })}</span>`;
+  }
   return `
     <div class="lbPodium place${place}${mine ? " mine" : ""}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
-      <span class="lbMedal">${place}</span>
+      ${place === 1 ? LB_CROWN_SVG : ""}
+      <span class="lbPodiumTop">${avatarHtml(row.username, "big")}<span class="lbMedal">${place}</span>${emblem}</span>
       <span class="lbPodiumName">${escapeHtml(row.username)}${mine ? meChipHtml() : ""}</span>
       <span class="lbPodiumValue">${leaderboardValueHtml(row)}</span>
     </div>`;
@@ -2359,8 +2446,9 @@ function renderLeaderboardTab() {
       // --i는 줄이 차례로 나타나는 지연용 — 500등까지 있는 랭크 탭에서 끝까지 기다리지
       // 않도록 상한을 둔다.
       return `
-        <div class="leaderboardRow${mine ? " mine" : ""}" style="--i: ${Math.min(i, 14)}">
-          <span class="leaderboardRank">#${row.rank}</span>
+        <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}" style="--i: ${Math.min(i, 14)}">
+          <span class="leaderboardRank">${row.rank}</span>
+          ${avatarHtml(row.username)}
           <span class="leaderboardName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
           <span class="leaderboardValue">${leaderboardValueHtml(row)}</span>
         </div>`;
@@ -2368,9 +2456,23 @@ function renderLeaderboardTab() {
   }
   leaderboardListWrapEl.scrollTop = 0; // 탭을 바꿨으면 맨 위에서 다시 본다
 
-  leaderboardMyRankEl.textContent = myRank
-    ? t("leaderboardMyRank", myRank, totalPlayers)
-    : t("leaderboardMyRankUnranked");
+  // 내 순위 — 글자 한 줄이던 걸 **내 카드**로(세련되게). 순위·상위 몇 %·내 값을 한 줄에
+  // 모은다. 내가 목록 안에 있으면 그 값을 쓰고, 없으면(순위 밖) 순위 문구만 둔다.
+  const myRow = rows.find((r) => r.username === myUsername);
+  if (myRank && myRow) {
+    const top = Math.max(1, Math.ceil((myRank / Math.max(1, totalPlayers)) * 100));
+    leaderboardMyRankEl.innerHTML =
+      `<span class="lbMyLabel">${escapeHtml(t("leaderboardMyRank", myRank, totalPlayers))}</span>` +
+      `<span class="lbMyTop">${escapeHtml(t("leaderboardTopPercent", top))}</span>` +
+      avatarHtml(myRow.username) +
+      `<span class="leaderboardValue">${leaderboardValueHtml(myRow)}</span>`;
+    leaderboardMyRankEl.classList.add("hasCard");
+  } else {
+    leaderboardMyRankEl.textContent = myRank
+      ? t("leaderboardMyRank", myRank, totalPlayers)
+      : t("leaderboardMyRankUnranked");
+    leaderboardMyRankEl.classList.remove("hasCard");
+  }
 }
 
 // **굵게**와 `코드` 정도만 지원한다 — CHANGELOG.md가 실제로 쓰는 마크다운 문법이 이 둘뿐이다.
@@ -2392,74 +2494,128 @@ const PATCH_CATEGORY_CLASS = {
   "제거": "remove", "Removed": "remove",
 };
 
-function renderChangelogHtml(markdown) {
+// ── CHANGELOG 읽기 (세련되게 — 사용자 요청 "패치 노트도 훨씬 더 세련되게") ─────────────
+// 예전 렌더러는 **한 줄씩** 그렸다. 그래서
+//   - 굵은 글씨가 줄을 건너면(`**박힌 둥근\n전구 28개**`) 별표가 그대로 보였고,
+//   - 들여쓴 하위 항목("  - 보석: …")을 몰라 "- " 글자째 문단에 이어 붙였고,
+//   - 표("| 칸 | 소리 |")를 몰라 세로줄을 글자로 늘어놨다.
+// 이제 먼저 **구조**(버전 → 분류 → 항목 나무 → 글·표)로 읽은 뒤 그린다. 굵게 처리는 항목의
+// 글을 다 모은 다음 한 번에 하므로 줄바꿈과 무관하다.
+function parseChangelog(markdown) {
   const firstVersionIdx = markdown.search(/^## \[\d+\.\d+\.\d+\]/m);
   const body = firstVersionIdx >= 0 ? markdown.slice(firstVersionIdx) : markdown;
+  const versions = [];
+  let version = null;
+  let category = null;
+  let stack = []; // [{ indent, item }] — 들여쓰기로 부모를 찾는다
+  let lastItem = null;
+  let lastWasTable = false;
 
-  let html = "";
-  let inList = false;
-  let currentItem = null; // 지금 짓고 있는 <li> — 들여쓰기로 이어지는 다음 줄들을 이어붙인다
-  let openEntry = false; // 지금 버전 블록(<section>)이 열려 있는지
-  let listClass = ""; // 지금 분류의 색 클래스 — 글머리 기호 색에 쓴다
-  let isFirstVersion = true; // 맨 위(가장 새 버전)에만 "최신" 뱃지를 붙인다
-
-  function flushItem() {
-    if (currentItem !== null) {
-      html += `<li>${currentItem}</li>`;
-      currentItem = null;
-    }
-  }
-  function closeList() {
-    flushItem();
-    if (inList) {
-      html += "</ul>";
-      inList = false;
-    }
-  }
-  function closeEntry() {
-    closeList();
-    if (openEntry) {
-      html += "</div></section>";
-      openEntry = false;
-    }
-  }
+  const newItem = (text) => ({ parts: [{ type: "text", text }], children: [] });
 
   for (const rawLine of body.split("\n")) {
-    const line = rawLine.trimEnd();
+    const line = rawLine.replace(/\s+$/, "");
     if (line.startsWith("## ")) {
-      closeEntry();
-      // "[0.76.3] — 2026-10-09" → 버전 칩 + 날짜로 나눠 보여준다. 형식이 다르면(옛 기록
-      // 등) 있는 그대로 칩 하나에 넣는다 — 화면이 깨지는 것보다 낫다.
       const heading = line.slice(3);
-      const matched = /^\[([^\]]+)\]\s*[—-]\s*(.+)$/.exec(heading);
-      const version = matched ? matched[1] : heading.replace(/^\[|\]$/g, "");
-      const date = matched ? matched[2] : "";
-      html += `<section class="patchEntry"><h3 class="patchVersion">` +
-        `<span class="patchVersionChip">v${escapeHtml(version)}</span>` +
-        (date ? `<span class="patchDate">${escapeHtml(date)}</span>` : "") +
-        (isFirstVersion ? `<span class="patchLatest">${escapeHtml(t("patchNotesLatest"))}</span>` : "") +
-        `</h3><div class="patchEntryBody">`;
-      openEntry = true;
-      isFirstVersion = false;
-      listClass = "";
-    } else if (line.startsWith("### ")) {
-      closeList();
-      const name = line.slice(4);
-      listClass = PATCH_CATEGORY_CLASS[name] ?? "";
-      html += `<h4 class="patchCategory ${listClass}">${escapeHtml(name)}</h4>`;
-    } else if (line.startsWith("- ")) {
-      flushItem();
-      if (!inList) {
-        html += `<ul class="patchList ${listClass}">`;
-        inList = true;
-      }
-      currentItem = inlineMarkdown(line.slice(2));
-    } else if (inList && currentItem !== null && line.trim()) {
-      currentItem += ` ${inlineMarkdown(line.trim())}`;
+      const m = /^\[([^\]]+)\]\s*[—-]\s*(.+)$/.exec(heading);
+      version = { version: m ? m[1] : heading.replace(/^\[|\]$/g, ""), date: m ? m[2] : "", categories: [] };
+      versions.push(version);
+      category = null; stack = []; lastItem = null; lastWasTable = false;
+      continue;
+    }
+    if (!version) continue;
+    if (line.startsWith("### ")) {
+      const name = line.slice(4).trim();
+      category = { name, cls: PATCH_CATEGORY_CLASS[name] ?? "", items: [] };
+      version.categories.push(category);
+      stack = []; lastItem = null; lastWasTable = false;
+      continue;
+    }
+    const li = /^(\s*)[-*] (.*)$/.exec(line);
+    if (li) {
+      if (!category) { category = { name: "", cls: "", items: [] }; version.categories.push(category); }
+      const indent = li[1].length;
+      const item = newItem(li[2]);
+      while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+      if (stack.length) stack[stack.length - 1].item.children.push(item);
+      else category.items.push(item);
+      stack.push({ indent, item });
+      lastItem = item;
+      lastWasTable = false;
+      continue;
+    }
+    const tr = /^\s*\|(.*)\|\s*$/.exec(line);
+    if (tr && lastItem) {
+      const cells = tr[1].split("|").map((c) => c.trim());
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue; // 머리줄 밑 구분선
+      const parts = lastItem.parts;
+      if (lastWasTable && parts[parts.length - 1].type === "table") parts[parts.length - 1].rows.push(cells);
+      else parts.push({ type: "table", rows: [cells] });
+      lastWasTable = true;
+      continue;
+    }
+    if (!line.trim()) { lastWasTable = false; continue; }
+    if (lastItem) {
+      // 이어지는 줄 — 표 다음이면 새 글 덩어리, 아니면 앞 글에 붙인다. 인용(>) 표시는 걷는다.
+      const text = line.trim().replace(/^>\s?/, "");
+      const parts = lastItem.parts;
+      if (parts[parts.length - 1].type === "text" && !lastWasTable) parts[parts.length - 1].text += ` ${text}`;
+      else parts.push({ type: "text", text });
+      lastWasTable = false;
     }
   }
-  closeEntry();
-  return html;
+  return versions;
+}
+
+function renderPatchTable(rows) {
+  const [head, ...rest] = rows;
+  const cell = (tag, c) => `<${tag}>${inlineMarkdown(c)}</${tag}>`;
+  return `<div class="patchTableWrap"><table class="patchTable">` +
+    `<thead><tr>${head.map((c) => cell("th", c)).join("")}</tr></thead>` +
+    `<tbody>${rest.map((r) => `<tr>${r.map((c) => cell("td", c)).join("")}</tr>`).join("")}</tbody>` +
+    `</table></div>`;
+}
+
+function renderPatchItem(item) {
+  const parts = item.parts.map((p) => (p.type === "table"
+    ? renderPatchTable(p.rows)
+    : `<span class="patchText">${inlineMarkdown(p.text)}</span>`)).join("");
+  const kids = item.children.length
+    ? `<ul class="patchSubList">${item.children.map(renderPatchItem).join("")}</ul>` : "";
+  return `<li>${parts}${kids}</li>`;
+}
+
+// 최근 몇 버전만 펼쳐 두고 나머지는 접는다 — 100개가 넘는 버전을 다 펼치면 무엇이 새로운지
+// 묻힌다. 목록에서 고르거나 검색하면 그 버전이 펼쳐진다.
+const PATCH_OPEN_RECENT = 3;
+
+function renderChangelog(markdown) {
+  const versions = parseChangelog(markdown);
+  const body = versions.map((v, i) => {
+    const counts = v.categories.filter((c) => c.name && c.items.length).map((c) =>
+      `<span class="patchCount ${c.cls}">${escapeHtml(c.name)} ${c.items.length}</span>`).join("");
+    const cats = v.categories.map((c) =>
+      (c.name ? `<h4 class="patchCategory ${c.cls}">${escapeHtml(c.name)}</h4>` : "") +
+      `<ul class="patchList ${c.cls}">${c.items.map(renderPatchItem).join("")}</ul>`).join("");
+    return `<details class="patchEntry" data-v="${escapeHtml(v.version)}"${i < PATCH_OPEN_RECENT ? " open" : ""}>` +
+      `<summary class="patchVersion">` +
+      `<span class="patchVersionChip">v${escapeHtml(v.version)}</span>` +
+      (v.date ? `<span class="patchDate">${escapeHtml(v.date)}</span>` : "") +
+      `<span class="patchCounts">${counts}</span>` +
+      (i === 0 ? `<span class="patchLatest">${escapeHtml(t("patchNotesLatest"))}</span>` : "") +
+      `<span class="patchChevron" aria-hidden="true"></span>` +
+      `</summary><div class="patchEntryBody">${cats}</div></details>`;
+  }).join("") + `<p class="patchNoMatch" hidden>${escapeHtml(t("patchNotesNoMatch"))}</p>`;
+
+  // 버전 목록 — 버전마다 가장 큰 분류의 색 점(추가가 있으면 초록 …)으로 성격을 보여준다.
+  const nav = versions.map((v, i) => {
+    const main = v.categories.find((c) => c.cls === "add") ?? v.categories.find((c) => c.cls) ?? null;
+    return `<button type="button" class="patchNavItem${i === 0 ? " active" : ""}" data-v="${escapeHtml(v.version)}">` +
+      `<span class="patchNavDot ${main?.cls ?? ""}"></span>` +
+      `<span class="patchNavVer">v${escapeHtml(v.version)}</span>` +
+      `<span class="patchNavDate">${escapeHtml((v.date || "").slice(5))}</span></button>`;
+  }).join("");
+  return { body, nav };
 }
 
 // RANK_COLORS의 "#rrggbb" 하나로 점수 바 그라디언트의 밝은 쪽 끝을 만든다 — 흰색 쪽으로

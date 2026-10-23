@@ -3607,9 +3607,12 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   text-align: center;
-  width: 720px;
+  /* 왼쪽 버전 목록이 생기면서 넓혔다(세련되게). 높이는 고정 — 버전을 펼치고 접을 때마다
+     창 크기가 출렁이지 않게, 그리고 "닫기"가 창 밖으로 밀려 잘리지 않게(실제로 잘렸다). */
+  width: 1000px;
   max-width: 94vw;
-  max-height: 88vh;
+  height: 86vh;
+  max-height: 86vh;
   padding: 36px 40px 30px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -3620,14 +3623,88 @@ select:focus-visible {
 }
 
 #patchNotesPanel h2 { flex-shrink: 0; }
+/* "닫기"가 세로로 눌려 반쯤 잘리던 문제 — 세로 flex 안에서 버튼도 줄어드는 대상이었다. */
+#patchNotesPanel > .matchmakingBtn { flex-shrink: 0; }
+
+/* 왼쪽 목록 + 오른쪽 본문. */
+#patchNotesLayout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+  margin: 0 0 18px;
+}
+
+#patchNotesNav {
+  flex: 0 0 190px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#patchNotesSearch {
+  flex-shrink: 0;
+  width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+#patchNotesSearch:focus { border-color: var(--accent); }
+#patchNotesNavList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) transparent;
+}
+.patchNavItem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.patchNavItem:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.patchNavItem.active {
+  color: var(--text);
+  background: rgba(255, 209, 102, 0.1);
+  border-color: rgba(255, 209, 102, 0.35);
+}
+.patchNavVer { font-weight: 800; font-variant-numeric: tabular-nums; }
+.patchNavDate { margin-left: auto; font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.patchNavDot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.patchNavDot.add { background: var(--green); }
+.patchNavDot.change { background: var(--cyan); }
+.patchNavDot.balance { background: var(--purple); }
+.patchNavDot.fix { background: var(--accent); }
+.patchNavDot.remove { background: var(--red); }
 
 #patchNotesBody {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0; /* flex 자식이 내용만큼 늘어나 스크롤이 안 생기는 걸 막는다 */
   overflow-y: auto;
   text-align: left;
-  margin: 0 -6px 20px;
-  padding: 0 6px;
+  margin: 0;
+  padding: 0 8px 0 0;
   font-size: 14px;
   color: var(--text-dim);
   line-height: 1.65;
@@ -3644,9 +3721,44 @@ select:focus-visible {
   background-clip: content-box;
 }
 
+/* 버전 한 칸 — 접었다 펼 수 있는 카드(세련되게). */
 .patchEntry {
-  margin: 0 0 6px;
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+  overflow: clip;
 }
+.patchEntry[open] { border-color: var(--border-hover); }
+.patchEntry > summary { list-style: none; cursor: pointer; }
+.patchEntry > summary::-webkit-details-marker { display: none; }
+.patchCounts { display: flex; flex-wrap: wrap; gap: 5px; }
+.patchCount {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+}
+.patchCount.add { color: var(--green); background: rgba(126, 224, 161, 0.1); }
+.patchCount.change { color: var(--cyan); background: rgba(126, 224, 255, 0.1); }
+.patchCount.balance { color: var(--purple); background: rgba(184, 146, 255, 0.1); }
+.patchCount.fix { color: var(--accent); background: rgba(255, 209, 102, 0.1); }
+.patchCount.remove { color: var(--red); background: rgba(226, 128, 128, 0.1); }
+.patchChevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.18s ease;
+}
+.patchEntry[open] .patchChevron { transform: rotate(45deg); }
+.patchLatest + .patchChevron { margin-left: 6px; }
+.patchNoMatch { padding: 30px 0; text-align: center; color: var(--text-faint); }
 
 /* 버전 머리글 — 스크롤해도 위에 붙어 있어서, 긴 항목을 읽는 도중에도 "지금 어느 버전을
    보고 있는지" 늘 보인다. 배경을 깔아야 아래 글이 비쳐 보이지 않는다. */
@@ -3657,12 +3769,13 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 10px;
-  padding: 10px 0 8px;
-  background: linear-gradient(180deg, var(--panel-strong) 72%, transparent);
-  border-bottom: 1px solid var(--border);
+  margin: 0;
+  padding: 11px 14px;
+  background: var(--panel-strong);
   font-size: 15px;
 }
+.patchEntry[open] > .patchVersion { border-bottom: 1px solid var(--border); }
+.patchVersion:hover .patchVersionChip { filter: brightness(1.08); }
 
 .patchVersionChip {
   padding: 3px 11px;
@@ -3697,8 +3810,7 @@ select:focus-visible {
 
 /* 버전 안의 내용은 왼쪽에 옅은 선을 두고 들여쓴다 — 버전과 버전 사이가 눈으로 갈린다. */
 .patchEntryBody {
-  padding: 0 0 14px 14px;
-  border-left: 1px solid var(--border);
+  padding: 12px 16px 14px 18px;
 }
 
 /* 분류(추가/변경/밸런스/수정/제거)를 색 칩으로 — 무엇이 바뀐 종류인지 한눈에 들어온다. */
@@ -3755,6 +3867,41 @@ select:focus-visible {
 .patchList.remove > li::before { background: var(--red); }
 
 #patchNotesBody b { color: var(--text); font-weight: 800; }
+
+/* 하위 항목 — 예전엔 "- " 글자째 문단에 붙었다. 이제 한 단 들여 작은 점으로. */
+#patchNotesBody .patchSubList { margin: 6px 0 2px; }
+#patchNotesBody .patchSubList > li { margin-bottom: 4px; font-size: 13.5px; }
+#patchNotesBody .patchSubList > li::before {
+  width: 5px;
+  height: 5px;
+  top: 0.68em;
+  border-radius: 50%;
+  transform: none;
+  background: var(--border-hover);
+}
+
+/* 표 — 예전엔 세로줄(|)이 글자로 늘어섰다. */
+.patchTableWrap { margin: 8px 0 6px; overflow-x: auto; }
+.patchTable {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-width: 60%;
+}
+.patchTable th, .patchTable td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.patchTable th { color: var(--text); background: rgba(255, 255, 255, 0.05); font-weight: 800; }
+.patchTable tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+
+@media (max-width: 760px) {
+  #patchNotesLayout { flex-direction: column; }
+  #patchNotesNav { flex: 0 0 auto; }
+  #patchNotesNavList { flex-direction: row; overflow-x: auto; max-height: 40px; }
+}
 
 /* 규칙 화면 — 패치 노트와 같은 패널 모양을 쓴다(사용자 확정 — "게임 내에서"). 로그인
    화면(#authGate, z-index 40)에서도 열 수 있어야 해서(사용자 확정 — "로그인/시작
@@ -5600,7 +5747,7 @@ select:focus-visible {
   align-items: flex-end;
   justify-content: center;
   gap: 12px;
-  margin: 0 0 18px;
+  margin: 14px 0 26px; /* 위: 1위 왕관 자리, 아래: 단상 바닥 자리 */
 }
 
 #leaderboardPodium:empty { display: none; }
@@ -5620,9 +5767,84 @@ select:focus-visible {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
 }
 
-.lbPodium.place1 { order: 2; padding-top: 22px; padding-bottom: 20px; }
-.lbPodium.place2 { order: 1; }
-.lbPodium.place3 { order: 3; }
+/* 단상 높이 — 1위가 가장 높고 3위가 가장 낮다(세련되게 — 진짜 시상대처럼). 카드 아래에
+   단상 바닥(::after)을 깔아 "올라서 있는" 느낌을 준다. */
+.lbPodium { position: relative; justify-content: flex-start; }
+.lbPodium.place1 { order: 2; padding-top: 26px; padding-bottom: 16px; min-height: 178px; }
+.lbPodium.place2 { order: 1; min-height: 158px; }
+.lbPodium.place3 { order: 3; min-height: 146px; }
+.lbPodium::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -9px;
+  height: 9px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--medal) 45%, #1a1d22), #0d0f13);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* 1위 왕관 — 카드 윗변에 걸쳐 앉는다. */
+.lbCrown {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  width: 40px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-4deg);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px rgba(255, 209, 102, 0.55));
+  animation: lbCrownFloat 3.2s ease-in-out infinite;
+}
+@keyframes lbCrownFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); }
+  50% { transform: translateX(-50%) translateY(-3px) rotate(3deg); }
+}
+
+/* 아바타 + 메달(+ 랭크 탭에서는 엠블럼)이 한 줄로 선다. 메달은 아바타 오른쪽 아래에 겹친다. */
+.lbPodiumTop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.lbPodiumTop .lbMedal {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: 8px;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+  border-width: 1.5px;
+}
+.lbPodium.place1 .lbPodiumTop .lbMedal { width: 30px; height: 30px; font-size: 15px; }
+.lbPodiumEmblem { display: flex; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5)); }
+
+/* 아바타 — 이름 첫 글자 + 이름에서 뽑은 색(--hue). */
+.lbAvatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(circle at 32% 28%, hsl(var(--hue) 70% 68%), hsl(var(--hue) 55% 38%));
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.lbAvatar.big {
+  width: 54px;
+  height: 54px;
+  font-size: 22px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--medal, #fff) 70%, transparent), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.lbPodium.place1 .lbAvatar.big { width: 64px; height: 64px; font-size: 26px; }
 
 .lbPodium.place1 {
   background:
@@ -5751,11 +5973,15 @@ select:focus-visible {
 
 .leaderboardRank {
   flex-shrink: 0;
-  width: 46px;
+  width: 38px;
   color: var(--text-faint);
-  font-weight: 700;
+  font-weight: 800;
+  font-size: 15px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* 상위 10위 안은 등수를 금빛으로 — 목록 안에서도 "윗자리"가 읽힌다. */
+.leaderboardRow.top10 .leaderboardRank { color: var(--accent); text-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
 
 .leaderboardName {
   flex: 1;
@@ -5865,6 +6091,29 @@ select:focus-visible {
   font-weight: 700;
   color: var(--text-dim);
 }
+
+/* 내 카드(세련되게) — 순위 문구 · 상위 몇 % · 아바타 · 내 값. 금빛 테두리로 목록과 구분한다. */
+#leaderboardMyRank.hasCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  text-align: left;
+  color: var(--text);
+  border-color: rgba(255, 209, 102, 0.45);
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.14), rgba(255, 209, 102, 0.03));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.lbMyLabel { font-size: 14px; font-weight: 800; }
+.lbMyTop {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+}
+#leaderboardMyRank.hasCard .lbAvatar { margin-left: auto; }
 
 #leaderboardPanel > .matchmakingBtn {
   flex-shrink: 0;

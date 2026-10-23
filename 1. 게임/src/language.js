@@ -178,6 +178,8 @@ const T = {
     patchNotesTitle: "패치 노트",
     patchNotesLoadFailed: "패치 노트를 불러오지 못했습니다.",
     patchNotesLatest: "최신",
+    patchNotesSearchPlaceholder: "내용 검색 (예: 룰렛, 스나이퍼)",
+    patchNotesNoMatch: "찾는 내용이 들어간 버전이 없습니다.",
 
     // 규칙(사용자 요청 — "규칙이라는 것도 게임안에 넣어주고...") — 사용자가 불러준 운영
     // 규정을 그대로 옮겼다. 패치 노트처럼 파일로 안 두고 번역 문자열 하나(HTML)로 바로
@@ -466,6 +468,7 @@ const T = {
     leaderboardMyRankUnranked: "아직 순위권 밖입니다.",
     leaderboardLevelCol: (level) => `Lv.${level}`,
     leaderboardMe: "나",
+    leaderboardTopPercent: (p) => `상위 ${p}%`,
 
     // 무기/스킨 이름(config.js의 WEAPONS/SKINS id로 찾는다) — 사용자가 영문 표기를 하나씩
     // 직접 정해 줬다. handgun/fist/karambit 세 개는 목록에 없어 같은 스타일로 유추했다
@@ -622,6 +625,8 @@ const T = {
     patchNotesTitle: "Patch Notes",
     patchNotesLoadFailed: "Failed to load patch notes.",
     patchNotesLatest: "LATEST",
+    patchNotesSearchPlaceholder: "Search (e.g. roulette, sniper)",
+    patchNotesNoMatch: "No version mentions that.",
 
     rulesTitle: "Rules",
     rulesBody: `<ol>
@@ -871,6 +876,7 @@ const T = {
     leaderboardMyRankUnranked: "You're not ranked yet.",
     leaderboardLevelCol: (level) => `Lv.${level}`,
     leaderboardMe: "YOU",
+    leaderboardTopPercent: (p) => `Top ${p}%`,
 
     weaponNames: {
       assaultRifle: "RIFLE", burstRifle: "BURST RIFLE", sniper: "SNIPER", rpg: "RPG",
@@ -1024,6 +1030,8 @@ const T = {
     patchNotesTitle: "Патчноут",
     patchNotesLoadFailed: "Не удалось загрузить патчноут.",
     patchNotesLatest: "НОВОЕ",
+    patchNotesSearchPlaceholder: "Поиск (напр. рулетка)",
+    patchNotesNoMatch: "Ничего не найдено.",
 
     rulesTitle: "Правила",
     rulesBody: `<ol>
@@ -1273,6 +1281,7 @@ const T = {
     leaderboardMyRankUnranked: "Вы пока вне рейтинга.",
     leaderboardLevelCol: (level) => `Ур.${level}`,
     leaderboardMe: "Вы",
+    leaderboardTopPercent: (p) => `Топ ${p}%`,
 
     weaponNames: {
       assaultRifle: "Штурмовая винтовка", burstRifle: "Винтовка очередями", sniper: "Снайперка", rpg: "РПГ",
@@ -1426,6 +1435,8 @@ const T = {
     patchNotesTitle: "パッチノート",
     patchNotesLoadFailed: "パッチノートを読み込めませんでした。",
     patchNotesLatest: "最新",
+    patchNotesSearchPlaceholder: "検索（例：ルーレット）",
+    patchNotesNoMatch: "該当するバージョンがありません。",
 
     rulesTitle: "ルール",
     rulesBody: `<ol>
@@ -1675,6 +1686,7 @@ const T = {
     leaderboardMyRankUnranked: "まだ順位外です。",
     leaderboardLevelCol: (level) => `Lv.${level}`,
     leaderboardMe: "自分",
+    leaderboardTopPercent: (p) => `上位 ${p}%`,
 
     weaponNames: {
       assaultRifle: "アサルトライフル", burstRifle: "バーストライフル", sniper: "スナイパー", rpg: "RPG",
@@ -1829,6 +1841,8 @@ const T = {
     patchNotesTitle: "पैच नोट्स",
     patchNotesLoadFailed: "पैच नोट्स लोड नहीं हो सके।",
     patchNotesLatest: "नवीनतम",
+    patchNotesSearchPlaceholder: "खोजें (जैसे रूलेट)",
+    patchNotesNoMatch: "ऐसा कोई संस्करण नहीं मिला।",
 
     rulesTitle: "नियम",
     rulesBody: `<ol>
@@ -2078,6 +2092,7 @@ const T = {
     leaderboardMyRankUnranked: "आप अभी रैंक में नहीं हैं।",
     leaderboardLevelCol: (level) => `Lv.${level}`,
     leaderboardMe: "आप",
+    leaderboardTopPercent: (p) => `शीर्ष ${p}%`,
 
     weaponNames: {
       assaultRifle: "असॉल्ट राइफल", burstRifle: "बर्स्ट राइफल", sniper: "स्नाइपर", rpg: "RPG",

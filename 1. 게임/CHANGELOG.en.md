@@ -10,6 +10,33 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.115.0] — 2026-10-24
+
+### Added
+
+- **Version list and search in the patch notes** (user request: "make the leaderboard and patch
+  notes much more refined too"). Pick a version on the left to jump to it, or search a word to keep
+  only the versions that mention it. Versions are collapsible cards (the latest 3 open), with
+  per-category counts like "Added 2 · Changed 3" in the header.
+- **Leaderboard avatars, crown and podium steps** — an initial avatar per player (each with its own
+  colour), a crown on #1, podium steps of different heights, and **rank emblems** on the rank tab's
+  podium.
+- **"My rank" card on the leaderboard** — rank, **top X%**, avatar and your value on one row.
+
+### Changed
+
+- Ranks 1–10 in the leaderboard list are shown in gold.
+- The patch notes window is wider (720 → 1000px) with a fixed height.
+
+### Fixed
+
+- **Bold text that wrapped across lines showed its double asterisks in the patch notes**, because
+  the renderer worked line by line — it now reads the structure first and then draws it.
+- **Nested items in the patch notes were glued into the paragraph with a literal "- "** (425 places)
+  — they're indented now. **Tables showed up as rows of "|" characters** (13 places) — they're real
+  tables now.
+- **The patch notes "Close" button was half cut off** at the bottom of the window.
+
 ## [0.114.0] — 2026-10-24
 
 ### Added

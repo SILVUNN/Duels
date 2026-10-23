@@ -705,7 +705,17 @@
   <div id="patchNotesScreen" hidden>
     <div id="patchNotesPanel">
       <h2 data-i18n="patchNotesTitle">패치 노트</h2>
-      <div id="patchNotesBody"></div>
+      <!-- 왼쪽 버전 목록 + 검색, 오른쪽 본문(세련되게 — 사용자 요청). 버전이 100개를 넘어
+           한 줄로 길게 스크롤만 하던 걸, 목록에서 골라 바로 가고 낱말로 찾게 했다. 목록과
+           본문은 src/ui.js의 renderChangelog가 CHANGELOG에서 함께 만든다. -->
+      <div id="patchNotesLayout">
+        <aside id="patchNotesNav">
+          <input id="patchNotesSearch" type="search" spellcheck="false" autocomplete="off"
+                 data-i18n-placeholder="patchNotesSearchPlaceholder" placeholder="내용 검색">
+          <div id="patchNotesNavList"></div>
+        </aside>
+        <div id="patchNotesBody"></div>
+      </div>
       <button type="button" id="patchNotesCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
