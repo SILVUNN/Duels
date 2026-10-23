@@ -33,6 +33,7 @@ import anticheat
 import bots
 import bundles
 import dormancy
+import friends
 import leaderboard
 import match
 import payments
@@ -973,6 +974,20 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_reset_anticheat()
         elif self.path == "/api/admin/menu-track":
             self.handle_admin_set_menu_track()
+        elif self.path == "/api/friends/search":
+            self.handle_friends_search()
+        elif self.path == "/api/friends/request":
+            self._friend_action(friends.request)
+        elif self.path == "/api/friends/accept":
+            self._friend_action(friends.accept)
+        elif self.path == "/api/friends/decline":
+            self._friend_action(friends.decline)
+        elif self.path == "/api/friends/remove":
+            self._friend_action(friends.remove)
+        elif self.path == "/api/friends/suggest":
+            self.handle_friends_suggest()
+        elif self.path == "/api/friends/hide-suggestion":
+            self.handle_friends_hide_suggestion()
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -1049,6 +1064,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/api/announcement":
             # 로그인 여부와 무관하다 — 로그인 화면에도 띄울 수 있어야 한다.
             self.send_json(200, {"announcement": admin.active_announcement()})
+            return
+        if self.path == "/api/friends":
+            self.handle_friends_overview()
             return
         if self.path == "/api/admin/whoami":
             # 관리자 전용이 아니다 — 로그인한 아무 계정이나 쓸 수 있다. "/admin" 화면이
@@ -1414,6 +1432,118 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.send_json(200, {"ok": True})
 
     # 사용자 요청 — "일반인들은 웹사이트로 로그인시에 접속자 현황만 볼수 있게" — 관리자가
+    # ── 친구 (0. 설계/11. 친구.md) ────────────────────────
+    # 지금 접속 중인 아이디 집합 — 친구 목록에 "접속 중"을 표시하는 데 쓴다. 매치 중인
+    # 사람(match.py의 대기열·방)과 메뉴에 있는 사람(admin.py의 하트비트)을 합친다,
+    # handle_admin_online_users와 같은 방식이다.
+    def _online_usernames(self):
+        return admin.online_usernames() | {s["username"] for s in match.active_sessions()}
+
+    # 아이디 목록 → {아이디: 랭크포인트}. 친구 목록에 상대 랭크를 보여주기 위한 것이라
+    # 랭크 "이름"은 보내지 않는다 — 번역은 클라이언트(src/language.js)가 한다.
+    def _rank_points_for(self, names):
+        if not names:
+            return {}
+        conn = get_db()
+        try:
+            marks = ",".join("?" * len(names))
+            rows = conn.execute(
+                f"SELECT username, data FROM profiles WHERE username IN ({marks})",
+                tuple(names),
+            ).fetchall()
+        finally:
+            conn.close()
+        result = {}
+        for row in rows:
+            try:
+                result[row["username"]] = json.loads(row["data"]).get("rankPoints", 0)
+            except (ValueError, TypeError):
+                result[row["username"]] = 0
+        return result
+
+    def handle_friends_overview(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = friends.overview(username, self._online_usernames(), self._rank_points_for)
+        self.send_json(200, data)
+
+    # 친구 관련 POST는 전부 {"username": ...} 하나만 받는다 — 본문을 읽고 그 이름을
+    # 꺼내는 부분이 같아서 한곳에 모았다. 실패하면 응답을 보내고 None을 돌려준다.
+    def _friend_target(self):
+        data = self.read_json_body()
+        if data is None:
+            return None
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target.strip():
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return None
+        return target.strip()
+
+    # 친구 관계를 바꾸는 네 요청(신청/수락/거절/삭제)은 모두 "로그인 확인 → 대상 읽기 →
+    # friends.py 호출 → 오류면 400"이 같다. action만 다르다.
+    def _friend_action(self, action):
+        username = self.require_auth()
+        if username is None:
+            return
+        target = self._friend_target()
+        if target is None:
+            return
+        result = action(username, target)
+        if "error" in result:
+            self.send_json(400, result)
+            return
+        # 바뀐 뒤의 목록을 함께 돌려준다 — 화면이 곧바로 다시 조회하지 않아도 되게 한다
+        # (사용자 확정 "새로고침 안해도 바로 반영되게"와 같은 이유다).
+        result["overview"] = friends.overview(
+            username, self._online_usernames(), self._rank_points_for
+        )
+        self.send_json(200, result)
+
+    def handle_friends_search(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        query = data.get("query") if isinstance(data, dict) else None
+        result = friends.search(
+            username,
+            query if isinstance(query, str) else "",
+            self._online_usernames(),
+            self._rank_points_for,
+        )
+        self.send_json(400 if "error" in result else 200, result)
+
+    def handle_friends_suggest(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        teammates = data.get("teammates") if isinstance(data, dict) else None
+        if not isinstance(teammates, list):
+            self.send_json(400, {"error": "아군 목록이 필요합니다."})
+            return
+        self.send_json(200, friends.suggest(username, teammates))
+
+    def handle_friends_hide_suggestion(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        target = self._friend_target()
+        if target is None:
+            return
+        friends.hide_suggestion(username, target)
+        self.send_json(200, {
+            "ok": True,
+            "overview": friends.overview(
+                username, self._online_usernames(), self._rank_points_for
+            ),
+        })
+
     # 아니어도 로그인만 했으면 볼 수 있다. 일시정지·공지·차단 등 실제 조작은 여전히 각
     # 핸들러가 require_admin()으로 따로 막는다.
     def handle_admin_online_users(self):
@@ -2065,6 +2195,7 @@ def main():
     season.init(DB_PATH, SEASON_STATE_PATH)
     dormancy.init(DB_PATH)
     anticheat.init(DB_PATH)
+    friends.init(DB_PATH)
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")

@@ -126,8 +126,60 @@ try {
   note(`config.json을 읽을 수 없다(JSON 형식 오류?): ${e}`);
 }
 
+// ── 봇이 참조하는 무기 id가 실제로 있는지 ──────────────────────────────────
+// humanoid.js의 GUN_BUILDERS(봇이 든 총 모습)와 main.js의 BOT_WEAPON_POOL(봇이 고르는
+// 무기), weaponSound.js의 PRESET_BY_WEAPON(발사음)은 전부 config.js의 무기 id를 키로
+// 쓴다. 오타가 나면 **조용히 기본값으로 떨어져** 아무 오류 없이 엉뚱한 모습·소리가 난다
+// (실제로 pistol/paintball로 잘못 적어 두 무기가 소총 모습이 됐다).
+const weaponIds = new Set([...configSrc.matchAll(/^    id: "(\w+)",/gm)].map((m) => m[1]));
+const idTables = [
+  ["1. 게임/src/humanoid.js", "GUN_BUILDERS", "봇이 든 총 모습"],
+  ["1. 게임/src/weaponSound.js", "PRESET_BY_WEAPON", "발사음"],
+];
+for (const [file, tableName, label] of idTables) {
+  let src;
+  try {
+    src = readText(file);
+  } catch {
+    continue; // 파일이 없으면 넘어간다(이 검사가 다른 작업을 막지 않게)
+  }
+  // 표의 끝은 **그 표의 들여쓰기와 같은 깊이의 };** 다. 깊이를 안 맞추면 표 밖의 객체까지
+  // 삼켜서 엉뚱한 키(crackPeak 등)를 무기 id로 착각한다(실제로 겪었다). 표가 함수 안에
+  // 있으면(humanoid.js의 GUN_BUILDERS) 들여쓰기가 두 칸이므로 그 깊이를 먼저 읽는다.
+  const declare = new RegExp(`^([ ]*)(?:const |let )?${tableName} = \\{$`, "m").exec(src);
+  if (!declare) {
+    note(`${file}에서 ${tableName} 표를 찾을 수 없다 — 이름이 바뀌었으면 이 검사도 함께 고쳐라`);
+    continue;
+  }
+  const indent = declare[1];
+  const block = new RegExp(`${tableName} = \\{([\\s\\S]*?)\\n${indent}\\};`).exec(src)?.[1];
+  if (!block) {
+    note(`${file}에서 ${tableName} 표를 찾을 수 없다 — 이름이 바뀌었으면 이 검사도 함께 고쳐라`);
+    continue;
+  }
+  for (const m of block.matchAll(/^\s*(\w+):/gm)) {
+    if (!weaponIds.has(m[1])) {
+      note(`${tableName}(${label})의 "${m[1]}"은 config.js에 없는 무기 id다 — 오타면 조용히 기본값으로 떨어진다`);
+    }
+  }
+}
+// main.js의 봇 무기 풀
+try {
+  const mainSrc = readText("1. 게임/src/main.js");
+  const pool = /BOT_WEAPON_POOL = \[([^\]]*)\]/.exec(mainSrc)?.[1];
+  if (pool) {
+    for (const m of pool.matchAll(/"(\w+)"/g)) {
+      if (!weaponIds.has(m[1])) {
+        note(`BOT_WEAPON_POOL의 "${m[1]}"은 config.js에 없는 무기 id다 — 봇이 그 무기를 들 수 없다`);
+      }
+    }
+  }
+} catch {
+  // main.js를 못 읽으면 넘어간다
+}
+
 if (problems.length === 0) {
-  say("무기 검사 통과 — 로드아웃·무기 선택 창·상점·서버 가격표가 일치하고, config.json이 수치를 덮고 있지 않다");
+  say("무기 검사 통과 — 로드아웃·무기 선택 창·상점·서버 가격표가 일치하고, 봇 무기 id도 실제로 있고, config.json이 수치를 덮고 있지 않다");
 } else {
   say(`무기 목록 검사 실패 (${problems.length}건)`);
   for (const p of problems) print("  - " + p);

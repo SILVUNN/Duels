@@ -56,7 +56,7 @@ import {
   updateNetStats,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
-import { playAssaultRifleShot, playBurstRifleShot, playEnemyRifleShot } from "./weaponSound.js";
+import { playAssaultRifleShot, playBurstRifleShot, playSniperShot, playRpgShot, playEnemyShot } from "./weaponSound.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
@@ -1858,9 +1858,16 @@ function startCasualAiMatch({ auto = false } = {}) {
   player.controls.lock();
 }
 
+// 연습 모드 봇이 들 무기 — 매치마다 바꿔서 여러 총을 상대해 보게 한다(사용자 요청 —
+// "실제 총 들고 플레이어 처럼 쏘게"). 손에 든 모습과 발사음까지 그 무기로 바뀐다.
+// 데미지·연사·탄창은 전부 그 무기의 config.js 수치를 그대로 쓴다.
+const BOT_WEAPON_POOL = ["assaultRifle", "burstRifle", "sniper", "shotgun", "spray"];
+
 function startPracticeMatch() {
   appState = "match";
   opponents = [practiceBot];
+  // 매치마다 무기를 새로 골라 준다 — 늘 소총만 상대하지 않게.
+  practiceBot.setWeapon(BOT_WEAPON_POOL[Math.floor(Math.random() * BOT_WEAPON_POOL.length)]);
   teammates = [];
   mySlot = 0;
   roundManager.setOpponent(opponents);
@@ -2299,6 +2306,9 @@ function resolveAction(weapon, result) {
       throwGrenade();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
+      // 사용자 요청 — RPG 발사음. 이 분기는 아래 공용 발사음 코드에 닿기 전에 return하므로
+      // 여기서 직접 낸다(로켓 한 발마다가 아니라 트리거 한 번에 한 번).
+      playRpgShot();
       for (let i = 0; i < result.count; i++) fireRocket();
     }
     return;
@@ -2314,6 +2324,7 @@ function resolveAction(weapon, result) {
   // 한 번 재생하면 "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고).
   if (weapon.def.id === "assaultRifle") playAssaultRifleShot();
   else if (weapon.def.id === "burstRifle") playBurstRifleShot();
+  else if (weapon.def.id === "sniper") playSniperShot(); // 사용자 요청 — 스나이퍼 발사음
   // 스프링("점프력을 더 올려준다" + 허버링) — 명중 여부와 무관하게 휘두를 때마다 뜬다.
   // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
   // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
@@ -2510,7 +2521,11 @@ function animate() {
       // 봇의 사격이 완전히 무음이라 맞기 전까지 쏘는지도 몰랐다(0. 설계/2. 게임 시스템.md
       // "봇 AI"). RemotePlayer.update는 이 인자들을 그냥 무시한다.
       for (const enemy of opponents) {
-        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg), (dist) => playEnemyRifleShot(dist));
+        // 봇이 든 무기의 소리로 낸다(사용자 요청 — 봇이 스나이퍼를 들면 스나이퍼 소리가
+        // 나야 무슨 총에 맞는지 듣고 안다). enemy.weaponId는 RemotePlayer에는 없어서
+        // 그때는 돌격소총으로 돌아간다.
+        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg),
+          (dist) => playEnemyShot(enemy.weaponId ?? "assaultRifle", dist));
       }
       trackEnemyVisibility();
       for (const teammate of teammates) teammate.update(dt);

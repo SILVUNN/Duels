@@ -10,6 +10,84 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.112.0] — 2026-10-23
+
+### Added
+
+- **Friends** (user decision: "make a friends feature where you can search a player's nickname
+  to add them, and teammates from your last match show up as suggested friends"). Design:
+  `0. 설계/11. 친구.md`; server: `3. 서버/friends.py`.
+  - **Nickname search** — partial match (2+ characters, up to 20 results). Players you're
+    already friends with, or have a pending request with, show that state inline. Bot accounts
+    never appear.
+  - **Bidirectional, requires acceptance** (user decision) — request, then the other player
+    accepts, and you appear in each other's lists. Strangers can't add themselves to your list
+    one-sidedly. If you both request each other, you become friends immediately.
+  - **Suggested friends** — teammates from your last match appear automatically and
+    **disappear if you don't send a request within 24 hours** (user decision). Playing with
+    them again restarts the 24 hours. Expiry is evaluated when the list is read (this server
+    has no cron — the same lazy-evaluation pattern as dormancy and season transitions).
+  - Declining, cancelling and removing all delete the relationship — no record of a decline is
+    kept, so you can request again later. Removing a friend removes it **for both sides**.
+  - The list shows **online status**, with online friends sorted first.
+  - **Next up**: creating a room and inviting (up to 3 including the host, joining the
+    matchmaking queue **as one team** — user's choice). This version covers the friendship
+    relationship only.
+
+- **Bots now visibly hold the weapon they use** (user decision: "have them actually hold a real
+  gun and shoot like the player"). Previously the held model was always an assault rifle, so a
+  bot dealing 175 sniper damage still appeared to carry a rifle. There are now six silhouettes:
+  rifle, sniper (large scope), shotgun (short and stubby), minigun (barrel cluster), RPG (tube
+  and warhead) and pistol (shortest). The practice bot picks a new weapon each match.
+
+- **Sniper and RPG fire sounds** (user decision: "add the sniper gun sound, and the RPG too").
+  - **Sniper**: a hard-resonated 1.5kHz "crack" + sawtooth low end + a **0.5s tail** — five
+    times longer than the other guns (0.09s), for a mountain-echo feel. The weapon rests 1.55s
+    between shots, so a long tail never overlaps the next one.
+  - **RPG**: the sharp crack is deliberately removed (lowpass), leaving only low end so it
+    reads as a rocket leaving a tube rather than a gunshot, with a **departing whoosh**
+    (400→1800→320Hz) layered on — you need to hear it to dodge.
+  - Bots also fire with **the sound of the weapon they hold**, so you can hear what's hitting you.
+
+### Changed
+
+- **Bots no longer get stuck on walls** (user decision: "make the AI smarter so it doesn't get
+  wedged in walls"). Previously they simply pushed toward their goal, so a goal behind a wall
+  meant **pushing into that wall forever** (when the goal direction is perpendicular to the
+  wall there is no component left to slide along). Fixed in three stages:
+  - **Look ahead and go around** — if a step ahead is blocked, try turning 35°–180° either way
+    and take the first opening. Each bot has a fixed turn preference so two bots don't tangle.
+  - **Know when it's stuck** — track "time spent not moving" and "time spent moving **without
+    getting closer**" separately. The second matters: circling is normal in a firefight, so
+    judging by movement alone lets a bot trapped inside a cover corner circle forever.
+  - **Detour via a waypoint** — pick the opening that turns most toward the goal, and hold that
+    detour **until the distance to the target actually shrinks**. Ending it on a timer alone
+    sends the bot straight back into the same corner, oscillating indefinitely.
+
+- **Bots now shoot the way the player does** (user decision: "shoot like the player").
+  Previously they **rolled dice** — `Math.random() < hitChance` meant a hit, and damage was
+  always the assault rifle's, so hiding behind a corner didn't help if the roll succeeded.
+  - A ray is cast **from the bot's eye**; a wall in the way means no hit. Hitboxes use the
+    **same dimensions** as when the player shoots.
+  - Damage is **that weapon's own numbers**, and shotgun falloff uses the player's formula.
+  - **Burst and pellet fire are reproduced** — the burst rifle fires 3 shots, spray fires several.
+  - `headshotChance` changed from "chance to hit" to **"how often it aims at the head"** — aiming
+    there can still miss.
+  - Aim wobble is **derived backwards from the desired hit rate** (`e = a / √p`), so `hitChance`
+    means "the share of shots that actually land at that range".
+
+### Fixed
+
+- **The kill/death counters were reset in the wrong order at the end of a match**, which would
+  have made the performance score's kills/deaths term always 0. `recordMatchKillCount()` ran
+  **before** `applyRankResult()`, so the counters were already zeroed — the reset moved after it.
+- **Raised the anti-cheat rank-point threshold from ±60 to ±80** (`3. 서버/anticheat.py`). With
+  the performance score the legitimate maximum became **+65**, so leaving it at 60 **accumulated
+  suspicion points on legitimate wins.**
+- `2. 개발/scripts/check-loadout.mjs` now also checks the **weapon ids the bot code references**.
+  A typo falls through to a default silently, giving the wrong model and sound with no error
+  (`pistol`/`paintball` were wrong, leaving two weapons with a rifle model — this check caught it).
+
 ## [0.111.0] — 2026-10-23
 
 ### Added

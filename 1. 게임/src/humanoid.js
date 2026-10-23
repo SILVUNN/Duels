@@ -307,17 +307,108 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     mesh.position.set(x, y, z);
     mesh.rotation.x = rotX;
     gun.add(mesh);
+    gunParts.push(mesh); // setGunModel이 교체할 때 지울 대상
     return mesh;
   }
 
-  gunPart(new THREE.BoxGeometry(0.44, 0.5, 1.1), gunMat, 0, 0, 0.1); // 리시버
-  gunPart(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 10), gunDark, 0, 0.04, -1.0, -Math.PI / 2); // 총열
-  gunPart(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 10), gunDark, 0, 0.04, -1.5, -Math.PI / 2); // 소염기
-  gunPart(new THREE.BoxGeometry(0.36, 0.34, 0.8), gunMat, 0, 0.04, -0.9); // 핸드가드
-  gunPart(new THREE.BoxGeometry(0.3, 0.7, 0.42), gunDark, 0, -0.45, 0.15, -0.12); // 탄창
-  gunPart(new THREE.BoxGeometry(0.3, 0.6, 0.36), gunMat, 0, -0.4, 0.62, 0.3); // 그립
-  gunPart(new THREE.BoxGeometry(0.36, 0.46, 0.8), gunMat, 0, -0.02, 1.1); // 개머리판
-  gunPart(new THREE.BoxGeometry(0.18, 0.16, 0.6), gunDark, 0, 0.34, 0.0); // 조준경
+  // 들고 있는 무기의 겉모습 — **무기마다 실루엣이 다르다**(사용자 요청 — "실제 총 들고
+  // 플레이어 처럼 쏘게"). 예전에는 무엇을 들었든 돌격소총 하나로 고정이라, 봇이 스나이퍼로
+  // 150 데미지를 넣어도 화면에는 소총이 보였다.
+  //
+  // 1인칭 뷰모델(viewmodel.js)만큼 정교하게 만들지 않는다 — 3인칭에서 몇 유닛 떨어져
+  // 보이는 실루엣이라, "길이·굵기·조준경 유무"로 구분되면 충분하다. 길이를 바꿀 때는
+  // 왼손이 닿는 지점(아래 LEFT_HAND_Z)도 함께 맞춘다.
+  //
+  // 돌려주는 muzzleZ는 총구의 z좌표 — 총구 화염·예광탄을 거기서 띄우기 위한 값이다.
+  const gunParts = [];
+  function buildRifle() {
+    gunPart(new THREE.BoxGeometry(0.44, 0.5, 1.1), gunMat, 0, 0, 0.1); // 리시버
+    gunPart(new THREE.CylinderGeometry(0.11, 0.11, 1.0, 10), gunDark, 0, 0.04, -1.0, -Math.PI / 2); // 총열
+    gunPart(new THREE.CylinderGeometry(0.17, 0.17, 0.32, 10), gunDark, 0, 0.04, -1.5, -Math.PI / 2); // 소염기
+    gunPart(new THREE.BoxGeometry(0.36, 0.34, 0.8), gunMat, 0, 0.04, -0.9); // 핸드가드
+    gunPart(new THREE.BoxGeometry(0.3, 0.7, 0.42), gunDark, 0, -0.45, 0.15, -0.12); // 탄창
+    gunPart(new THREE.BoxGeometry(0.3, 0.6, 0.36), gunMat, 0, -0.4, 0.62, 0.3); // 그립
+    gunPart(new THREE.BoxGeometry(0.36, 0.46, 0.8), gunMat, 0, -0.02, 1.1); // 개머리판
+    gunPart(new THREE.BoxGeometry(0.18, 0.16, 0.6), gunDark, 0, 0.34, 0.0); // 조준경
+    return -1.66;
+  }
+  function buildSniper() {
+    // 가장 길고, 큰 조준경이 얹힌다 — 멀리서도 "저격수"로 읽혀야 한다.
+    gunPart(new THREE.BoxGeometry(0.4, 0.46, 1.3), gunMat, 0, 0, 0.2);
+    gunPart(new THREE.CylinderGeometry(0.1, 0.1, 1.9, 10), gunDark, 0, 0.04, -1.45, -Math.PI / 2); // 긴 총열
+    gunPart(new THREE.BoxGeometry(0.3, 0.26, 0.7), gunMat, 0, 0.02, -0.85); // 핸드가드
+    gunPart(new THREE.BoxGeometry(0.28, 0.5, 0.34), gunDark, 0, -0.34, 0.2, -0.1); // 탄창
+    gunPart(new THREE.BoxGeometry(0.3, 0.6, 0.36), gunMat, 0, -0.4, 0.66, 0.3); // 그립
+    gunPart(new THREE.BoxGeometry(0.34, 0.44, 1.0), gunMat, 0, -0.02, 1.3); // 긴 개머리판
+    gunPart(new THREE.CylinderGeometry(0.17, 0.17, 1.1, 10), gunDark, 0, 0.42, -0.1, -Math.PI / 2); // 큰 조준경
+    gunPart(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 10), gunDark, 0, 0.42, -0.68, -Math.PI / 2); // 대물 렌즈
+    return -2.4;
+  }
+  function buildShotgun() {
+    // 굵은 두 겹 총열 + 펌프 — 짧고 뭉툭하다.
+    gunPart(new THREE.BoxGeometry(0.42, 0.44, 1.0), gunMat, 0, 0, 0.15);
+    gunPart(new THREE.CylinderGeometry(0.15, 0.15, 1.5, 10), gunDark, 0, 0.08, -1.1, -Math.PI / 2);
+    gunPart(new THREE.CylinderGeometry(0.13, 0.13, 1.4, 10), gunDark, 0, -0.12, -1.05, -Math.PI / 2); // 탄창 튜브
+    gunPart(new THREE.BoxGeometry(0.34, 0.3, 0.5), gunMat, 0, -0.1, -0.75); // 펌프
+    gunPart(new THREE.BoxGeometry(0.3, 0.58, 0.36), gunMat, 0, -0.38, 0.6, 0.3); // 그립
+    gunPart(new THREE.BoxGeometry(0.34, 0.5, 0.9), gunMat, 0, -0.04, 1.05); // 개머리판
+    return -1.86;
+  }
+  function buildMinigun() {
+    // 회전 포신 다발 — 가장 굵다.
+    gunPart(new THREE.BoxGeometry(0.56, 0.6, 1.2), gunMat, 0, 0, 0.25);
+    gunPart(new THREE.CylinderGeometry(0.3, 0.3, 1.6, 12), gunDark, 0, 0.02, -1.0, -Math.PI / 2); // 포신 다발
+    gunPart(new THREE.CylinderGeometry(0.34, 0.34, 0.2, 12), gunDark, 0, 0.02, -1.8, -Math.PI / 2);
+    gunPart(new THREE.BoxGeometry(0.5, 0.56, 0.6), gunDark, 0, -0.42, 0.5); // 탄통
+    gunPart(new THREE.BoxGeometry(0.3, 0.6, 0.36), gunMat, 0, -0.42, 0.9, 0.3); // 그립
+    return -1.95;
+  }
+  function buildRpg() {
+    // 굵은 발사관 + 앞쪽 탄두 — 총이 아니라 "통"으로 보여야 한다.
+    gunPart(new THREE.CylinderGeometry(0.26, 0.26, 2.4, 12), gunMat, 0, 0.05, -0.3, -Math.PI / 2); // 발사관
+    gunPart(new THREE.CylinderGeometry(0.34, 0.16, 0.6, 12), gunDark, 0, 0.05, -1.75, -Math.PI / 2); // 탄두
+    gunPart(new THREE.CylinderGeometry(0.3, 0.34, 0.4, 12), gunDark, 0, 0.05, 0.95, -Math.PI / 2); // 후미 노즐
+    gunPart(new THREE.BoxGeometry(0.28, 0.5, 0.34), gunMat, 0, -0.34, 0.1, 0.1); // 그립
+    gunPart(new THREE.BoxGeometry(0.14, 0.3, 0.4), gunDark, 0, 0.36, -0.1); // 조준기
+    return -2.1;
+  }
+  function buildPistol() {
+    gunPart(new THREE.BoxGeometry(0.3, 0.38, 0.7), gunMat, 0, 0, 0);
+    gunPart(new THREE.CylinderGeometry(0.08, 0.08, 0.4, 8), gunDark, 0, 0.04, -0.5, -Math.PI / 2);
+    gunPart(new THREE.BoxGeometry(0.26, 0.5, 0.3), gunDark, 0, -0.38, 0.2, 0.25); // 그립
+    return -0.72;
+  }
+
+  // 무기 id → 만드는 함수. **config.js의 실제 id와 같아야 한다** — 처음에 pistol/paintball
+  // 처럼 없는 이름을 적어 두는 바람에 그 무기들이 소총 모습으로 떨어졌다(테스트가 잡았다).
+  // 1번 슬롯(주무기) 위주로 넣고, 여기 없는 id는 소총 모습으로 둔다(기존 모습 그대로).
+  const GUN_BUILDERS = {
+    assaultRifle: buildRifle,
+    burstRifle: buildRifle,
+    spray: buildRifle,
+    paintballGun: buildRifle,
+    sniper: buildSniper,
+    shotgun: buildShotgun,
+    minigun: buildMinigun,
+    flamethrower: buildMinigun,
+    rpg: buildRpg,
+    handgun: buildPistol,
+    doubleHandgun: buildPistol,
+    strongGun: buildPistol,
+  };
+
+  let muzzleZ = buildRifle();
+
+  // 들고 있는 무기를 바꾼다 — 기존 부품을 모두 버리고 새로 만든다. 라운드가 시작될 때
+  // 한 번 부르는 정도라 매 프레임 비용은 없다.
+  function setGunModel(weaponId) {
+    for (const part of gunParts) {
+      gun.remove(part);
+      part.geometry.dispose();
+    }
+    gunParts.length = 0;
+    muzzleZ = (GUN_BUILDERS[weaponId] ?? buildRifle)();
+  }
 
   // 총을 쥔 자세 — 눈으로 맞추지 않고 **기하로 풀어서** 정했다(사용자 지적 — "총도 들고
   // 있게 (똑바로)"). 처음 자세는 두 가지가 틀려 있었다.
@@ -588,5 +679,11 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     reaimArms();
   }
 
-  return { group, bodyMesh, headMesh, update };
+  // muzzleWorldPosition: 총구의 월드 좌표 — 총구 화염·예광탄을 띄우는 쪽이 쓴다.
+  function muzzleWorldPosition(out) {
+    gun.updateWorldMatrix(true, false);
+    return out.set(0, 0.04, muzzleZ).applyMatrix4(gun.matrixWorld);
+  }
+
+  return { group, bodyMesh, headMesh, update, setGunModel, muzzleWorldPosition };
 }
