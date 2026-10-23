@@ -8,7 +8,7 @@ import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, t
 import { rankEmblemSvg } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
-import { playRouletteSpin } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, pointsToUnlockRanked, pointsToUnlockTeam, TRUST_RANKED_MIN } from "./trust.js";
@@ -561,6 +561,8 @@ export function onShopBuyClick(callback) {
 export function showShop() {
   shopStatusEl.textContent = "";
   shopScreenEl.hidden = false;
+  applyCardThumbnails(shopBuyButtons, (b) => b.dataset.weapon, "weapons");
+  markPreviewing(shopBuyButtons, (b) => b.dataset.weapon === shopPreviewWeapon);
   // 캔버스 크기는 화면이 보이고 나서야 잴 수 있다 — 그래서 hidden을 푼 다음에 돌린다.
   shopPreview?.setWeapon(shopPreviewWeapon);
   renderShopPreviewLabels();
@@ -589,6 +591,8 @@ export function syncShopUI(profile) {
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
     btn.classList.toggle("comingSoon", !owned && !released);
+    // 현금으로만 사는 무기(산탄총) — 카드에 금빛 알약을 쓴다(style.css의 .shopBuyBtn.cash).
+    btn.classList.toggle("cash", !owned && released && Boolean(def.cashPriceWon));
     btn.setAttribute("aria-disabled", String(owned));
     const priceEl = btn.querySelector(".price");
     if (owned) {
@@ -651,6 +655,38 @@ export function attachWeaponPreview(preview) {
   shopPreview = preview;
 }
 
+// 상점 카드 썸네일(세련되게 — 사용자 요청). 그리는 함수는 main.js가 weaponPreview.js의
+// renderWeaponThumbnails를 넘겨준다(WebGL은 ui.js가 직접 만들지 않는다는 규칙 그대로).
+// 상점을 **처음 열 때 한 번만** 찍어 카드 배경(--thumb)으로 넣는다.
+let thumbnailRenderer = null;
+const thumbnailsDone = new Set();
+export function attachThumbnailRenderer(fn) {
+  thumbnailRenderer = fn;
+}
+function applyCardThumbnails(buttons, idOf, key) {
+  if (!thumbnailRenderer || thumbnailsDone.has(key)) return;
+  thumbnailsDone.add(key);
+  // 창을 **먼저** 띄우고 다음 틈에 찍는다 — 찍는 동안(처음 한 번, 모델 수십 개) 창이 늦게
+  // 뜨면 버튼이 안 눌린 것처럼 느껴진다. 다 찍으면 카드 그림이 부드럽게 나타난다(.hasThumb).
+  setTimeout(() => {
+    try {
+      const shots = thumbnailRenderer(buttons.map(idOf));
+      for (const btn of buttons) {
+        const url = shots.get(idOf(btn));
+        if (url) btn.style.setProperty("--thumb", `url("${url}")`);
+        btn.classList.toggle("hasThumb", Boolean(url));
+      }
+    } catch {
+      // 썸네일이 실패해도 카드는 이름·가격만으로 동작한다.
+    }
+  }, 40);
+}
+
+// 지금 미리보기에 올라가 있는 카드를 표시한다 — 오른쪽 그림이 어느 카드인지 이어지게.
+function markPreviewing(buttons, isCurrent) {
+  for (const btn of buttons) btn.classList.toggle("previewing", isCurrent(btn));
+}
+
 // 미리보기 아래 이름/가격 줄은 목록 버튼을 그대로 거울처럼 비춘다 — 가격·"보유중"·출시
 // 남은 시간을 계산하는 곳이 syncShopUI/tickShopCountdowns 한 곳으로 유지된다.
 function renderShopPreviewLabels() {
@@ -666,6 +702,7 @@ function renderShopPreviewLabels() {
 function setShopPreviewWeapon(weaponId) {
   if (!weaponId || weaponId === shopPreviewWeapon) return;
   shopPreviewWeapon = weaponId;
+  markPreviewing(shopBuyButtons, (b) => b.dataset.weapon === weaponId);
   shopPreview?.setWeapon(weaponId);
   renderShopPreviewLabels();
 }
@@ -772,6 +809,8 @@ export function onSkinBuyClick(callback) {
 export function showSkinShop() {
   skinShopStatusEl.textContent = "";
   skinShopScreenEl.hidden = false;
+  applyCardThumbnails(skinBuyButtons, (b) => b.dataset.skin, "skins");
+  markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinPreviewSkin);
   // 무기 상점과 같은 이유로 hidden을 푼 다음에 돌린다 — 캔버스 크기는 보이고 나서야 잰다.
   skinPreview?.setWeapon(skinPreviewSkin);
   renderSkinPreviewLabels();
@@ -832,6 +871,7 @@ function renderSkinPreviewLabels() {
 function setSkinPreviewSkin(skinId) {
   if (!skinId || skinId === skinPreviewSkin) return;
   skinPreviewSkin = skinId;
+  markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinId);
   skinPreview?.setWeapon(skinId);
   renderSkinPreviewLabels();
 }
@@ -1103,21 +1143,52 @@ function renderRouletteWheel() {
   }
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
-    const narrow = seg.arc < ROULETTE_NARROW_DEG
-      ? ` rouletteLabelNarrow${seg.arc < ROULETTE_XNARROW_DEG ? " rouletteLabelXNarrow" : ""}`
+    const isNarrow = seg.arc < ROULETTE_NARROW_DEG;
+    const narrow = isNarrow
+      ? ` rouletteLabelIcon${seg.arc < ROULETTE_XNARROW_DEG ? " rouletteLabelXNarrow" : ""}`
       : "";
-    const inner = seg.entry.weapon
-      ? `${weaponShapeHtml("rouletteLabelGem")}<b>${t("rouletteWeaponLabel")}</b>`
+    const icon = seg.entry.weapon
+      ? weaponShapeHtml("rouletteLabelGem")
       : seg.entry.skin
-        ? `${giftShapeHtml("rouletteLabelGem")}<b>${t("rouletteSkinLabel")}</b>`
-        : `${gemShapeHtml("rouletteLabelGem")}<b>${seg.entry.gems}</b>`;
-    // 좁은 칸은 글자를 한 번 더 90도 돌려 반지름 방향으로 세운다 — 호 폭이 15px뿐인
-    // 스킨 칸에 가로로 눕힌 글자는 아무리 줄여도 옆 칸을 침범한다.
-    const transform = `translate(-50%, -50%) rotate(${seg.mid.toFixed(2)}deg)` +
-      ` translateY(-${ROULETTE_LABEL_RADIUS}px)${narrow ? " rotate(90deg)" : ""}`;
-    return `<span class="rouletteLabel${narrow}" style="transform: ${transform}">${inner}</span>`;
+        ? giftShapeHtml("rouletteLabelGem")
+        : gemShapeHtml("rouletteLabelGem");
+    // 좁은 칸은 **아이콘만** — 예전엔 글자를 90도 세워 넣었는데 호 폭이 7~15px라 글자가 옆
+    // 칸과 겹쳐 읽히지 않았다(세련되게 — 사용자 요청). 무엇인지는 오른쪽 확률표가 알려 준다.
+    // 아이콘은 테두리 쪽(반지름 +22px)에 붙인다 — 칸이 바깥으로 갈수록 넓어지기 때문이다.
+    const label = seg.entry.weapon ? "" : seg.entry.skin ? "" : `<b>${seg.entry.gems}</b>`;
+    const inner = isNarrow ? icon : `${icon}${label}`;
+    const radius = isNarrow ? ROULETTE_LABEL_RADIUS + 22 : ROULETTE_LABEL_RADIUS;
+    return `<span class="rouletteLabel${narrow}" data-mid="${seg.mid.toFixed(2)}" data-radius="${radius}"` +
+      ` style="transform: ${rouletteLabelTransform(seg.mid, radius, 0)}">${inner}</span>`;
   }).join("");
 }
+
+// 칸 라벨이 **늘 똑바로 서 있게**(세련되게 — 사용자 요청). 예전엔 칸 방향대로 돌아가 있어서
+// 휠 아래쪽의 "5"·"10"이 거꾸로 뒤집혀 보였다. 관람차 칸처럼, 휠이 돈 각도(wheelRot)와 칸의
+// 각도(mid)만큼 라벨을 **반대로** 다시 돌린다. 휠과 라벨이 같은 길이·같은 곡선으로 함께
+// 움직이므로(style.css의 .rouletteLabel transition) 도는 동안에도 계속 똑바로 서 있다.
+function rouletteLabelTransform(mid, radius, wheelRot) {
+  return `translate(-50%, -50%) rotate(${mid}deg) translateY(-${radius}px) rotate(${(-mid - wheelRot).toFixed(2)}deg)`;
+}
+
+function updateRouletteLabels(wheelRot, durationCss) {
+  for (const label of rouletteLabelsEl.children) {
+    label.style.transitionDuration = durationCss;
+    label.style.transform = rouletteLabelTransform(Number(label.dataset.mid), Number(label.dataset.radius), wheelRot);
+  }
+}
+
+// 테두리 전구(세련되게 — 사용자 요청). 칸과 무관하게 일정 간격으로 박는다 — 칸 경계에
+// 맞추면 좁은 칸 근처에만 몰려 보인다. --odd는 평소 번갈아 깜빡이는 짝, --i는 돌 때 불빛이
+// 달리는 순서다(style.css의 #rouletteBulbs).
+const ROULETTE_BULB_COUNT = 28;
+function renderRouletteBulbs() {
+  const host = el("rouletteBulbs");
+  if (!host) return;
+  host.innerHTML = Array.from({ length: ROULETTE_BULB_COUNT }, (_, i) =>
+    `<i style="--a: ${((i / ROULETTE_BULB_COUNT) * 360).toFixed(2)}deg; --i: ${i}; --odd: ${i % 2}"></i>`).join("");
+}
+renderRouletteBulbs();
 
 renderRouletteOdds();
 renderRouletteWheel();
@@ -1288,6 +1359,25 @@ function clearRouletteWin() {
   clearRouletteWinFx();
 }
 
+// 당첨 등급별 전구 색 — 확률표·휠 칸의 색 계열과 맞춘다.
+const ROULETTE_WIN_COLORS = {
+  gem3: "#e2e8f0", gem5: "#4ade80", gem10: "#60a5fa", gem25: "#c084fc", skin: "#f472b6", weapon: "#fb923c",
+};
+
+let roulettePointerTimers = [];
+function scheduleRoulettePointerFlicks(times) {
+  for (const id of roulettePointerTimers) clearTimeout(id);
+  roulettePointerTimers = [];
+  const pointer = el("roulettePointer");
+  if (!pointer) return;
+  for (const tSec of times) {
+    roulettePointerTimers.push(setTimeout(() => {
+      pointer.classList.add("flick");
+      setTimeout(() => pointer.classList.remove("flick"), 45);
+    }, tSec * 1000));
+  }
+}
+
 export function spinRouletteWheel(index) {
   const quick = rouletteQuickSpinToggleEl.checked;
   const durationMs = quick ? QUICK_SPIN_DURATION_MS : NORMAL_SPIN_DURATION_MS;
@@ -1306,10 +1396,15 @@ export function spinRouletteWheel(index) {
   const prevRotation = rouletteRotation;
   rouletteRotation = baseSpins * 360 + (360 - target.mid);
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
+  updateRouletteLabels(rouletteRotation, spinDuration);
 
   // 전용 회전음(사용자 요청) — 실제로 돌 각도와 transition 길이를 그대로 넘겨, 눈에 보이는
   // 감속과 귀에 들리는 틱 간격이 어긋나지 않게 한다(src/uiSound.js 주석 참고).
-  playRouletteSpin({ durationMs, totalDegrees: rouletteRotation - prevRotation });
+  const spinArgs = { durationMs, totalDegrees: rouletteRotation - prevRotation };
+  playRouletteSpin(spinArgs);
+  // 바늘 튕김 — 소리의 틱과 **같은 시각표**로 바늘을 튕긴다(눈과 귀가 같은 순간을 본다).
+  scheduleRoulettePointerFlicks(rouletteTickTimes(spinArgs));
+  rouletteWheelWrapEl.classList.remove("won");
 
   // 구슬은 360의 배수만큼 반대로 돈다 — 그래서 늘 맨 위(포인터 아래 = 당첨 칸)에 멈춘다.
   rouletteBallRotation -= (quick ? 2 : 7) * 360;
@@ -1335,6 +1430,13 @@ export function spinRouletteWheel(index) {
       rouletteWinTimer = setTimeout(clearRouletteWinHighlight, WIN_HIGHLIGHT_MS);
       // 좋은 칸이면 그 등급에 맞는 연출을 함께 터뜨린다(보석 3개는 아무것도 안 한다).
       playRouletteWinFx(target.entry);
+      // 테두리 전구가 등급 색으로 번쩍이고, 등급에 맞는 당첨음이 난다(세련되게 — 사용자
+      // 요청). 소리는 구슬이 포켓에 내려앉는 소리(약 0.25초) 뒤에 이어지도록 조금 늦춘다.
+      const tier = rouletteWinTier(target.entry) ?? "gem3";
+      rouletteWheelWrapEl.style.setProperty("--win", ROULETTE_WIN_COLORS[tier]);
+      rouletteWheelWrapEl.classList.add("won");
+      setTimeout(() => rouletteWheelWrapEl.classList.remove("won"), 2200);
+      setTimeout(() => playRouletteWin(tier), quick ? 60 : 280);
 
       resolve();
     };

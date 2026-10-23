@@ -10,6 +10,46 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.114.0] — 2026-10-24
+
+### Added
+
+- **Roulette win sounds** (user request: "make the roulette and its sound much more refined"). There
+  used to be none. The commoner the slot, the quieter — 3 gems: two small bells, 5: three bells,
+  10: an arpeggio + sparkle, 25: a **brass fanfare**, skin/random weapon: a seven-note run + a big
+  brass chord + a **shower of coins** (random weapon adds a low boom).
+- **Shop card thumbnails** — every card in the weapon shop and the shop shows that item's side view,
+  rendered once from the same models as the preview the first time the shop opens.
+
+### Changed
+
+- **More refined gem and coin icons** (user request).
+  - Gem: with only five faces it blurred into a "blue pentagon" at small sizes. Table, crown and
+    pavilion facets are now shaded separately like a brilliant cut, with a sparkle.
+  - Coin: from a flat disc to a gold coin with a **milled edge, bevelled rim, embossed star and gloss**.
+  - Both glow softly; gems and coins in the menu now sit in **currency chips**.
+- **More refined roulette**:
+  - The spiky light bars that stuck out of the rim like sun rays were replaced by **28 round bulbs
+    set into the gold rim** — alternating twinkle when idle, a chase while spinning, a flash in the
+    tier colour on a win.
+  - Slot numbers now **always stand upright** (the "5" and "10" at the bottom used to be upside
+    down) — they counter-rotate with the wheel, even mid-spin.
+  - Narrow slots (skin, random weapon) show **just an icon** instead of overlapping text.
+  - The **pointer flicks** each time the ball passes a fret (the same moment as the tick sound),
+    and has a ruby set in it.
+  - Spin sound: shared reverb path + a **rolling-ball rumble** that drops with the speed + ticks that
+    **pan left/right** with the ball + a launch "whoosh".
+- **More refined weapon shop and shop** (user request): the wall of pill buttons became a **heading
+  row + card grid** per slot. Each card has a thumbnail, name and price pill, with colours per state
+  (gems sky blue, cash gold, coming soon purple, ✓ owned green, ✓ equipped gold), a lift and gold
+  border on hover, and a marker on the card currently in the preview. The weapon shop is wider so
+  5–6 cards fit per row; the shop shows its two skins large, side by side.
+
+### Fixed
+
+- When the weapon shop list overflowed a row, the next row slid under the slot label column.
+- In the roulette's narrow slots, the "SKIN" / "RANDOM WEAPON" text overlapped neighbouring slots.
+
 ## [0.113.0] — 2026-10-24
 
 ### Added

@@ -63,17 +63,55 @@
         <stop offset="55%" stop-color="#ffd166"/>
         <stop offset="100%" stop-color="#b8862f"/>
       </radialGradient>
-      <!-- 보석 — 평평한 사면(색만 다른 폴리곤) 대신 실제 브릴리언트 컷처럼 위쪽에 평평한
-           "테이블" 면을 두고 왕관(위)·파빌리온(아래) 다섯 면 전체에 그라디언트를 입혀
-           입체감을 줬다. 왼쪽 왕관 면의 작은 흰 마름모는 빛이 반사되는 반짝임(글린트). -->
+      <!-- 보석 — 브릴리언트 컷을 정면에서 본 모양(사용자 요청 — "보석이랑 코인도 더 세련되게").
+           예전엔 면이 다섯 개뿐이라 14px에서 "파란 오각형"으로 뭉개졌다. 이제:
+           테이블(맨 위 평면) · 크라운의 연 모양 면 다섯 · 파빌리온(아래) 면 넷을 따로 칠해 빛이
+           왼쪽 위에서 들어오는 명암을 주고, 거들(가장 넓은 허리) 선에 가는 하이라이트, 왼쪽 위에
+           네 갈래 반짝임을 얹었다. 작은 크기에서도 "깎은 보석"으로 읽히도록 면의 명암 차를
+           크게 잡았다. -->
+      <linearGradient id="gemFacetLight" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f4fdff"/>
+        <stop offset="100%" stop-color="#9ee7ff"/>
+      </linearGradient>
+      <linearGradient id="gemFacetMid" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#6fd6ff"/>
+        <stop offset="100%" stop-color="#1aa3e8"/>
+      </linearGradient>
+      <linearGradient id="gemFacetDeep" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1584d6"/>
+        <stop offset="100%" stop-color="#0b4f8f"/>
+      </linearGradient>
+      <linearGradient id="gemFacetDark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0a5ea8"/>
+        <stop offset="100%" stop-color="#062b55"/>
+      </linearGradient>
+      <radialGradient id="gemSparkle" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
       <symbol id="gemIconSym" viewBox="0 0 16 16">
-        <polygon points="5.5,1 10.5,1 8,3.6" fill="url(#gemTableGrad)"/>
-        <polygon points="5.5,1 8,3.6 8,6 2,6" fill="url(#gemCrownGradL)"/>
-        <polygon points="10.5,1 14,6 8,6 8,3.6" fill="url(#gemCrownGradR)"/>
-        <polygon points="2,6 8,6 8,15" fill="url(#gemPavilionGradL)"/>
-        <polygon points="14,6 8,15 8,6" fill="url(#gemPavilionGradR)"/>
-        <polygon points="5.5,1 10.5,1 14,6 8,15 2,6" fill="none" stroke="#062a40" stroke-width="0.7" stroke-linejoin="round"/>
-        <polygon points="4.1,3.4 4.6,4.2 4.1,5.0 3.6,4.2" fill="#ffffff" opacity="0.85"/>
+        <!-- 크라운(위) -->
+        <polygon points="5.5,1.4 10.5,1.4 11.4,3.3 4.6,3.3" fill="url(#gemFacetLight)"/>
+        <polygon points="4.6,1.6 4.6,3.3 1,5.7" fill="url(#gemFacetMid)"/>
+        <polygon points="4.6,3.3 8,5.7 1,5.7" fill="url(#gemFacetLight)"/>
+        <polygon points="4.6,3.3 11.4,3.3 8,5.7" fill="url(#gemFacetMid)"/>
+        <polygon points="11.4,3.3 15,5.7 8,5.7" fill="url(#gemFacetDeep)"/>
+        <polygon points="11.4,1.6 15,5.7 11.4,3.3" fill="url(#gemFacetDeep)"/>
+        <polygon points="4.6,1.6 5.5,1.4 4.6,3.3" fill="url(#gemFacetLight)"/>
+        <polygon points="10.5,1.4 11.4,1.6 11.4,3.3" fill="url(#gemFacetMid)"/>
+        <!-- 파빌리온(아래) -->
+        <polygon points="1,5.7 4.6,5.7 8,14.8" fill="url(#gemFacetMid)"/>
+        <polygon points="4.6,5.7 8,5.7 8,14.8" fill="url(#gemFacetDeep)"/>
+        <polygon points="8,5.7 11.4,5.7 8,14.8" fill="url(#gemFacetDark)"/>
+        <polygon points="11.4,5.7 15,5.7 8,14.8" fill="url(#gemFacetDeep)"/>
+        <!-- 파빌리온 안쪽 반사 줄 — 빛이 보석 속을 지나간 자국 -->
+        <polygon points="3.2,6.4 4.4,6.4 7.4,12.8" fill="#bff1ff" opacity="0.45"/>
+        <!-- 거들 하이라이트 + 외곽선 -->
+        <line x1="1.3" y1="5.7" x2="14.7" y2="5.7" stroke="#e6faff" stroke-width="0.45" opacity="0.85"/>
+        <polygon points="5.5,1.4 10.5,1.4 11.4,1.6 15,5.7 8,14.8 1,5.7 4.6,1.6" fill="none" stroke="#04213f" stroke-width="0.7" stroke-linejoin="round"/>
+        <!-- 반짝임 — 네 갈래 별 + 부드러운 빛 -->
+        <circle cx="4.3" cy="2.9" r="1.9" fill="url(#gemSparkle)" opacity="0.55"/>
+        <path d="M4.3 1.1 L4.75 2.45 L6.1 2.9 L4.75 3.35 L4.3 4.7 L3.85 3.35 L2.5 2.9 L3.85 2.45 Z" fill="#ffffff"/>
       </symbol>
       <!-- 룰렛 "랜덤 스킨" 칸에 쓰는 선물 상자 — 예전엔 🎁 이모지였는데, 보석·코인과
            같은 이유로(저작권 걱정 없는 자체 제작 + 기기마다 다른 이모지 글꼴에 휘둘리지
@@ -99,14 +137,39 @@
         <rect x="1.1" y="6.2" width="11.2" height="1.1" rx="0.5" fill="#d7dde6" opacity="0.75"/>
         <circle cx="7.0" cy="7.7" r="0.75" fill="#3d4450"/>
       </symbol>
-      <!-- 코인 — 단색 원판 대신 금속 돔처럼 보이는 방사형 그라디언트를 쓰고, 룰렛 중심
-           별 배지와 같은 별을 새겨 "이 게임의 금화"라는 걸 한눈에 알아보게 했다. -->
+      <!-- 코인 — 세련되게(사용자 요청): 실제 금화처럼 **톱니 테(밀링)** → 비스듬한 테두리(빛이
+           왼쪽 위에서 들어와 위가 밝고 아래가 어둡다) → 오목한 면 → **돋을새김 별**(그림자 한 겹
+           + 밝은 윗면 한 겹) → 왼쪽 위 광택. 예전엔 평평한 원판에 별을 그려 "스티커"처럼
+           보였다. 금색 단계는 그대로 이 게임의 금(#fff6e0 · #ffd166 · #b8862f)이다. -->
+      <linearGradient id="coinRimGrad" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#fff3c4"/>
+        <stop offset="45%" stop-color="#f0bf4a"/>
+        <stop offset="100%" stop-color="#8a5f17"/>
+      </linearGradient>
+      <radialGradient id="coinDishGrad" cx="62%" cy="68%" r="78%">
+        <stop offset="0%" stop-color="#ffe08a"/>
+        <stop offset="60%" stop-color="#e9ad35"/>
+        <stop offset="100%" stop-color="#b97d1e"/>
+      </radialGradient>
+      <linearGradient id="coinStarGrad" x1="0" y1="0" x2="0.6" y2="1">
+        <stop offset="0%" stop-color="#fffbe8"/>
+        <stop offset="100%" stop-color="#ffcf5c"/>
+      </linearGradient>
       <symbol id="coinIconSym" viewBox="0 0 16 16">
-        <circle cx="8" cy="8" r="6.6" fill="url(#coinFaceGrad)"/>
-        <circle cx="8" cy="8" r="6.6" fill="none" stroke="#6b4f17" stroke-width="0.9"/>
-        <circle cx="8" cy="8" r="4.9" fill="none" stroke="#8a6a22" stroke-width="0.55" opacity="0.85"/>
-        <polygon points="8,5.70 8.56,7.23 10.19,7.29 8.90,8.29 9.35,9.86 8,8.95 6.65,9.86 7.10,8.29 5.81,7.29 7.44,7.23" fill="#92400e" opacity="0.9"/>
-        <ellipse cx="5.6" cy="4.7" rx="1.3" ry="0.7" fill="#fff6e0" opacity="0.55" transform="rotate(-20 5.6 4.7)"/>
+        <circle cx="8" cy="8" r="7.35" fill="#6e4b12"/>
+        <!-- 톱니 테 — 짧은 점선을 원 둘레에 둘러 깎인 홈처럼 -->
+        <circle cx="8" cy="8" r="6.95" fill="none" stroke="#f6d77d" stroke-width="0.75" stroke-dasharray="0.42 0.5"/>
+        <circle cx="8" cy="8" r="6.45" fill="url(#coinRimGrad)"/>
+        <circle cx="8" cy="8" r="5.15" fill="url(#coinDishGrad)"/>
+        <!-- 테두리 안쪽 경사 — 아래쪽만 밝은 띠(오목하게 파인 느낌) -->
+        <path d="M3.3 9.6 A5.1 5.1 0 0 0 12.7 9.6" fill="none" stroke="#fff0b8" stroke-width="0.45" opacity="0.75"/>
+        <circle cx="8" cy="8" r="5.15" fill="none" stroke="#8a5f17" stroke-width="0.4" opacity="0.8"/>
+        <!-- 돋을새김 별 — 아래로 0.45 내린 어두운 별이 그림자, 그 위 밝은 별 -->
+        <polygon transform="translate(0.3 0.45)" points="8,4.6 8.95,6.8 11.3,6.95 9.5,8.45 10.1,10.75 8,9.45 5.9,10.75 6.5,8.45 4.7,6.95 7.05,6.8" fill="#7a4f0e" opacity="0.75"/>
+        <polygon points="8,4.6 8.95,6.8 11.3,6.95 9.5,8.45 10.1,10.75 8,9.45 5.9,10.75 6.5,8.45 4.7,6.95 7.05,6.8" fill="url(#coinStarGrad)" stroke="#b07a1c" stroke-width="0.3" stroke-linejoin="round"/>
+        <!-- 광택 -->
+        <path d="M3.1 5.6 A5.6 5.6 0 0 1 7.2 2.2" fill="none" stroke="#fffdf2" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>
+        <circle cx="12.1" cy="3.6" r="0.55" fill="#ffffff" opacity="0.9"/>
       </symbol>
     </defs>
   </svg>
@@ -568,7 +631,10 @@
                  #rouletteGlare  유리 반사, #rouletteBall 구슬 -->
           <div id="rouletteWheelWrap">
             <div id="rouletteRim"></div>
-            <div id="roulettePointer"></div>
+            <!-- 테두리에 박힌 전구(사용자 요청 — "룰렛을 훨씬더 세련되게"). 전구 자체는
+                 src/ui.js의 renderRouletteBulbs가 만든다. -->
+            <div id="rouletteBulbs" aria-hidden="true"></div>
+            <div id="roulettePointer"><span class="roulettePointerGem"></span></div>
             <div id="rouletteWheel">
               <span class="rouletteDividers"></span>
               <!-- 포켓 띠 — 실제 룰렛 휠처럼 칸마다 구슬이 떨어질 자리를 한 칸씩 파 놓은

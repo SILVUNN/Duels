@@ -8,7 +8,7 @@ import { createMultiplayer } from "./multiplayer.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
-import { createWeaponPreview } from "./weaponPreview.js";
+import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
 import { getRankInfo } from "./ranks.js";
@@ -40,7 +40,7 @@ import {
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
-  attachWeaponPreview, playShopUnlockMotion, attachRankBadge,
+  attachWeaponPreview, attachThumbnailRenderer, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview, playSkinUnlockMotion,
   renderBundles, onBundleBuyClick, setBundleStatus,
@@ -320,6 +320,8 @@ const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 // 검사를 지난 뒤에) 만들고, 화면을 쥐고 있는 ui.js에 넘겨준다. 열고 닫을 때의 start/stop과
 // "어느 무기를 보여줄지"는 ui.js가 알아서 한다.
 attachWeaponPreview(createWeaponPreview(document.getElementById("shopPreviewCanvas")));
+// 상점 카드 썸네일 — 상점을 처음 열 때 한 번만 찍는다(src/weaponPreview.js).
+attachThumbnailRenderer(renderWeaponThumbnails);
 // 스킨 상점 미리보기도 같은 모듈을 한 번 더 만들어 쓴다(사용자 요청 — "스킨 상점도
 // 미리보기 나오고") — 스킨은 스킨 id로 모델이 등록돼 있어 넘기는 id만 다르다.
 attachSkinPreview(createWeaponPreview(document.getElementById("skinShopPreviewCanvas")));

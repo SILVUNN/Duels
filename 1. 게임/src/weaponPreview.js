@@ -264,3 +264,93 @@ export function createWeaponPreview(canvas) {
 
   return { setWeapon, playUnlockMotion, start, stop };
 }
+
+// ── 상점 카드 썸네일 (사용자 요청 — "무기 상점이랑 상점도 더욱 더 세련되게") ────────────────
+// 예전 상점 목록은 이름+가격 알약 버튼뿐이라, 무엇인지는 커서를 올려 오른쪽 미리보기를 봐야
+// 알 수 있었다. 카드마다 그 무기의 **옆모습**을 넣는다 — 미리보기와 같은 모델 빌더라 카드
+// 그림과 실제 생김새가 어긋날 일이 없다.
+//
+// 상점을 처음 열 때 한 번만 찍어 dataURL로 돌려준다(전부 합쳐도 한 순간이다). 전용 렌더러를
+// 잠깐 만들었다 버린다 — 미리보기 캔버스 크기를 건드리면 화면의 미리보기가 깜빡인다.
+// 정사영 카메라로 찍는다: 원근이 있으면 긴 총의 총구 쪽이 작아져 아이콘으로는 어색하다.
+// 손·소매 재질 색(viewmodel.js의 SKIN·NAIL·SLEEVE·SLEEVE_DARK) — three.js는 색을 선형
+// 공간에 저장하므로 getHex()가 아니라 같은 방식으로 만든 Color의 getHex()로 비교한다.
+const HAND_COLORS = new Set([0xd8a077, 0xe8c3a4, 0x2f4d7a, 0x1e3353].map((hex) => new THREE.Color(hex).getHex()));
+
+export function renderWeaponThumbnails(ids, { width = 240, height = 132 } = {}) {
+  const out = new Map();
+  let renderer;
+  try {
+    const canvas = document.createElement("canvas");
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  } catch {
+    return out; // WebGL이 없으면 썸네일 없이(카드는 글자만으로도 동작한다)
+  }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(width, height, false);
+  renderer.setClearColor(0x000000, 0);
+
+  // 조명은 미리보기보다 **밝게** 둔다 — 총 재질이 대부분 어두운 금속·폴리머라, 같은 조명이면
+  // 어두운 카드 위에서 실루엣이 묻혔다(실제로 찍어 보고 올렸다). 위에서 오는 하늘빛 반구광 +
+  // 앞쪽 주광 + 뒤쪽 푸른 윤곽광으로 모서리를 살린다.
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2420, 1.6));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const key = new THREE.DirectionalLight(0xffffff, 2.3);
+  key.position.set(1.5, 3, 4);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xa9ccff, 1.6);
+  rim.position.set(-2, 1.5, -3);
+  scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+  fill.position.set(1, -2, 1);
+  scene.add(fill);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
+
+  for (const id of ids) {
+    const build = WEAPON_MODEL_BUILDERS[id];
+    if (!build) continue;
+    const model = build();
+    const group = model.group;
+    // 손·소매는 뗀다(미리보기와 같은 이유) — 떼면 아무것도 안 남는 모델은 그대로 둔다.
+    // 수류탄처럼 손·소매를 표식(isHand) 없이 **피부·소매 재질**로만 만든 모델도 있어서, 그
+    // 색의 부품도 함께 뗀다(수류탄 카드에 팔이 통째로 찍혔다).
+    const hands = [];
+    group.traverse((obj) => {
+      if (obj.userData.isHand) hands.push(obj);
+      else if (obj.isMesh && HAND_COLORS.has(obj.material?.color?.getHex?.())) hands.push(obj);
+    });
+    const parents = hands.map((h) => h.parent);
+    for (const h of hands) h.removeFromParent();
+    if (new THREE.Box3().setFromObject(group).isEmpty()) hands.forEach((h, i) => parents[i].add(h));
+
+    // 옆에서 살짝 위·앞쪽으로 본 각도 — 총구가 오른쪽을 향한다. 완전한 옆모습은 납작해
+    // 보여서 조금 돌린다.
+    const pivot = new THREE.Group();
+    pivot.add(group);
+    pivot.rotation.set(0.12, -Math.PI / 2 + 0.42, 0);
+    scene.add(pivot);
+    pivot.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(pivot);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    // 카메라는 +Z 쪽에서 원점을 본다 — 화면 가로는 x, 세로는 y. 여백 14%.
+    const aspect = width / height;
+    const halfW = Math.max(size.x / 2, (size.y / 2) * aspect) * 1.14;
+    const halfH = halfW / aspect;
+    camera.left = center.x - halfW;
+    camera.right = center.x + halfW;
+    camera.top = center.y + halfH;
+    camera.bottom = center.y - halfH;
+    camera.position.set(center.x, center.y, center.z + 5);
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    out.set(id, renderer.domElement.toDataURL("image/png"));
+    scene.remove(pivot);
+  }
+  renderer.dispose();
+  renderer.forceContextLoss?.();
+  return out;
+}

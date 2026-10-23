@@ -906,20 +906,45 @@ canvas { display: block; }
   margin-right: 4px;
 }
 
-#profileGems {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  color: var(--cyan);
-  font-weight: 800;
-}
+/* 재화 아이콘의 은은한 빛(사용자 요청 — "보석이랑 코인도 더 세련되게") — 어디에 찍히든
+   (상점 가격·룰렛·결과창) 같은 빛을 띤다. 아래 그림자 한 겹은 밝은 배경에서도 윤곽이
+   흐려지지 않게 한다. */
+.gemIcon { filter: drop-shadow(0 1px 1px rgba(2, 16, 34, 0.6)) drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
+.coinIcon { filter: drop-shadow(0 1px 1px rgba(40, 24, 2, 0.6)) drop-shadow(0 0 4px rgba(255, 209, 102, 0.4)); }
 
+/* 메뉴의 보석·코인 — 숫자가 바닥에 그냥 놓여 있던 걸 **재화 칩**으로 감쌌다. 재화 색으로
+   아주 옅게 물든 알약 + 안쪽 윤곽선 + 아이콘이 칩 왼쪽 끝에 걸쳐 앉는다. 숫자는 자릿수가
+   바뀌어도 폭이 흔들리지 않게 고정폭 숫자(tabular-nums). */
+#profileGems,
 #profileCoins {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  color: var(--accent);
+  gap: 2px;
+  padding: 2px 12px 2px 3px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  border: 1px solid var(--chip-edge);
+  background: linear-gradient(180deg, var(--chip-top), var(--chip-bottom));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+#profileGems .currencyIcon,
+#profileCoins .currencyIcon { margin-right: 3px; }
+
+#profileGems {
+  color: #8fe1ff;
+  --chip-edge: rgba(56, 189, 248, 0.32);
+  --chip-top: rgba(56, 189, 248, 0.16);
+  --chip-bottom: rgba(8, 47, 73, 0.35);
+}
+
+#profileCoins {
+  color: #ffd98a;
+  --chip-edge: rgba(255, 209, 102, 0.34);
+  --chip-top: rgba(255, 209, 102, 0.15);
+  --chip-bottom: rgba(66, 42, 6, 0.35);
 }
 
 /* 메뉴 배경음악 켜기/끄기(src/menuSound.js) — 자동재생이 막힌 브라우저에서는 이 버튼을
@@ -1921,34 +1946,78 @@ select:focus-visible {
    DOM을 더 안 늘리려고 #rouletteWheelWrap의 ::before 하나로 전구가 점점이 박힌 듯한
    테두리를 만들고 천천히 돌린다. 실제 요소(휠·포인터) 뒤에 깔리도록 z-index를 가장
    낮게 둔다. */
+/* (세련되게 — 사용자 요청) 예전엔 여기서 repeating-conic-gradient로 금색·청록 **막대**를
+   두 겹 그려 돌렸는데, 테두리 밖으로 삐죽 튀어나와 햇살처럼 보였다. 조명은 이제 테두리 위에
+   박힌 둥근 전구(#rouletteBulbs)가 맡고, 이 자리는 휠 뒤에서 은은하게 번지는 빛 한 겹뿐이다. */
 #rouletteWheelWrap::before {
   content: "";
   position: absolute;
-  inset: -16px;
+  inset: -34px;
   border-radius: 50%;
   z-index: 0;
-  background: repeating-conic-gradient(
-    var(--accent) 0deg 5deg,
-    transparent 5deg 18deg
-  );
-  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.7));
-  animation: rouletteRingSpin 9s linear infinite, rouletteRingPulse 2.6s ease-in-out infinite;
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.22) 52%, rgba(255, 209, 102, 0.07) 64%, transparent 72%);
+  animation: rouletteRingPulse 3.2s ease-in-out infinite;
 }
 
 /* 더 화려하게(사용자 요청) 바깥쪽에 한 겹 더 — 청록색 얇은 고리가 반대 방향·다른
    속도로 돌아 금색 고리와 겹겹이 빛나는 느낌을 더한다. */
 #rouletteWheelWrap::after {
-  content: "";
+  content: none;
+}
+
+/* ── 전구 — 금 테두리(#rouletteRim, 반지름 170~179px) 띠 한가운데에 박힌다 ──────────
+   한 개당 금 받침(바깥 고리) + 유리알(안쪽). 켜지면 유리알이 밝아지고 빛이 번진다.
+     평소     홀짝이 번갈아 천천히 깜빡인다(살아 있는 기계처럼)
+     돌 때    불빛이 테두리를 따라 빙글빙글 달린다(체이스)
+     당첨     전부 등급 색(--win)으로 세 번 번쩍인다 */
+#rouletteBulbs {
   position: absolute;
-  inset: -30px;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+#rouletteBulbs i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
   border-radius: 50%;
-  z-index: 0;
-  background: repeating-conic-gradient(
-    rgba(126, 224, 255, 0.85) 0deg 3deg,
-    transparent 3deg 14deg
-  );
-  filter: drop-shadow(0 0 9px rgba(126, 224, 255, 0.5));
-  animation: rouletteRingSpin 14s linear infinite reverse;
+  transform: rotate(var(--a)) translateY(-174.5px);
+  background: radial-gradient(circle at 38% 34%, #8a6a2a, #4a3410 70%);
+  box-shadow: 0 0 0 1.5px #c99a3a, 0 0 0 2.5px rgba(40, 26, 6, 0.8), 0 1px 2px rgba(0, 0, 0, 0.6) inset;
+  animation: rouletteBulbIdle 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--odd) * -0.9s);
+}
+#rouletteWheelWrap.spinning #rouletteBulbs i {
+  animation: rouletteBulbChase 0.72s linear infinite;
+  animation-delay: calc(var(--i) * -0.03s);
+}
+#rouletteWheelWrap.won #rouletteBulbs i {
+  animation: rouletteBulbWin 0.34s steps(1, end) 6;
+  animation-delay: 0s;
+}
+@keyframes rouletteBulbIdle {
+  0%, 100% { background: radial-gradient(circle at 38% 34%, #8a6a2a, #4a3410 70%); }
+  50% {
+    background: radial-gradient(circle at 38% 34%, #ffffff, #ffe9a8 35%, #ffc847 75%);
+    box-shadow: 0 0 0 1.5px #ffd166, 0 0 0 2.5px rgba(40, 26, 6, 0.8), 0 0 10px 2px rgba(255, 209, 102, 0.8);
+  }
+}
+@keyframes rouletteBulbChase {
+  0%, 18% {
+    background: radial-gradient(circle at 38% 34%, #ffffff, #fff1c4 35%, #ffd166 75%);
+    box-shadow: 0 0 0 1.5px #ffe9a8, 0 0 0 2.5px rgba(40, 26, 6, 0.8), 0 0 12px 3px rgba(255, 209, 102, 0.9);
+  }
+  19%, 100% { background: radial-gradient(circle at 38% 34%, #8a6a2a, #4a3410 70%); }
+}
+@keyframes rouletteBulbWin {
+  0% {
+    background: radial-gradient(circle at 38% 34%, #ffffff, var(--win, #ffd166) 60%);
+    box-shadow: 0 0 0 1.5px var(--win, #ffd166), 0 0 0 2.5px rgba(40, 26, 6, 0.8), 0 0 14px 4px var(--win, #ffd166);
+  }
+  50% { background: radial-gradient(circle at 38% 34%, #8a6a2a, #4a3410 70%); }
 }
 
 @keyframes rouletteRingSpin {
@@ -1966,7 +2035,7 @@ select:focus-visible {
    자르지 않는다 — 안 그러면 꼭지 구슬(::after)까지 같이 잘려 나간다. */
 #roulettePointer {
   position: absolute;
-  top: -22px;
+  top: -24px;
   left: 50%;
   transform: translateX(-50%);
   width: 36px;
@@ -1988,13 +2057,30 @@ select:focus-visible {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #fff6e0, var(--accent) 68%, #b8862f);
-  border: 1px solid rgba(16, 20, 26, 0.5);
+  background: radial-gradient(circle at 34% 28%, #fff6e0, var(--accent) 62%, #8a6420);
+  border: 1px solid rgba(16, 20, 26, 0.55);
 }
+/* 받침 가운데 박힌 루비 — 포인터를 "장식품"으로 만든다. */
+.roulettePointerGem {
+  position: absolute;
+  top: 4.5px;
+  left: 50%;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd1d6, #ff3b5c 38%, #9b0f2a 80%);
+  box-shadow: 0 0 6px rgba(255, 59, 92, 0.7), 0 0 0 1px rgba(80, 6, 20, 0.6);
+}
+/* 구슬이 칸막이를 지날 때마다 바늘이 살짝 튕긴다 — 소리(src/uiSound.js의 틱)와 같은 순간에
+   src/ui.js가 .flick을 잠깐 붙인다. 바늘 꼭지(위)를 축으로 돌게 기준점을 위에 둔다. */
+#roulettePointer { transform-origin: 50% 9px; transition: transform 0.12s cubic-bezier(0.2, 1.8, 0.4, 1); }
+#roulettePointer.flick { transform: translateX(-50%) rotate(-13deg); transition-duration: 0.03s; }
 
 /* 금속 테두리 — 예전엔 휠에 `border: 6px solid var(--accent)`(단색 금색 테) 하나였다.
    원뿔형 그라디언트로 밝은 면·어두운 면이 번갈아 도는 브러시드 금색 고리를 만들고, 휠
@@ -2613,6 +2699,9 @@ select:focus-visible {
   position: absolute;
   top: 50%;
   left: 50%;
+  /* 휠(#rouletteWheel)과 **같은 길이·같은 곡선** — 그래야 휠이 도는 만큼 라벨이 반대로 돌아
+     상쇄되어 늘 똑바로 서 있다(src/ui.js의 rouletteLabelTransform). */
+  transition: transform 3.2s cubic-bezier(0.13, 0.71, 0.13, 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2663,6 +2752,16 @@ select:focus-visible {
 }
 
 .rouletteLabelXNarrow .rouletteLabelGem { width: 10px; height: 10px; }
+
+/* 좁은 칸(스킨 2% · 랜덤 무기 1%)은 **아이콘만** 둔다(세련되게 — 사용자 요청). 호 폭이
+   7~15px라 아무리 줄여도 글자가 겹쳐 읽히지 않았다. 무엇인지는 오른쪽 확률표가 알려 준다.
+   아이콘은 테두리 쪽에 붙여 두고, 빛을 둘러 "특별한 칸"으로 보이게 한다. */
+.rouletteLabelIcon .rouletteLabelGem {
+  width: 15px;
+  height: 15px;
+  filter: drop-shadow(0 0 4px rgba(255, 233, 168, 0.85)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+.rouletteLabelIcon.rouletteLabelXNarrow .rouletteLabelGem { width: 11px; height: 11px; }
 
 /* 확률표 — 한 줄이 휠의 한 칸이다. 줄마다 (1) 왼쪽에 그 칸 색 띠, (2) 휠 칸과 똑같은
    보상 표시(보석 아이콘+숫자 / 선물 상자+"스킨"), (3) 확률만큼 차오르는 옅은 막대를
@@ -2800,9 +2899,11 @@ select:focus-visible {
   text-align: center;
   /* 목록 + 미리보기 두 칸이라 넓어야 하지만, min-width는 max-width를 이기므로 화면이
      좁으면 그만큼만 차지하게 min()으로 묶는다. */
-  min-width: min(860px, 90vw);
-  max-width: 90vw;
-  max-height: 85vh;
+  /* 카드 격자가 되면서(세련되게) 한 줄에 카드가 4~5장 들어가게 넓혔다 — 860px이면 세 장씩
+     세로로 길어져 3번 슬롯이 스크롤 아래로 잘렸다. */
+  min-width: min(1180px, 94vw);
+  max-width: 94vw;
+  max-height: 88vh;
   overflow-y: auto;
   padding: 40px 56px;
   border: 1px solid var(--border);
@@ -2819,64 +2920,194 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
+/* ── 상점 카드 (사용자 요청 — "무기 상점이랑 상점도 더욱 더 세련되게") ────────────────
+   예전엔 이름+가격 알약 버튼이 벽처럼 늘어섰고, 줄이 넘치면 다음 줄이 슬롯 라벨 칸 아래로
+   밀려 정렬이 깨졌다. 이제 슬롯마다 **제목 줄 + 카드 격자**다:
+     - 카드 위쪽에 그 무기의 옆모습(썸네일, src/weaponPreview.js가 찍는다 — --thumb)
+     - 아래쪽에 이름과 가격 알약. 재화 색(보석 = 하늘, 현금 = 금)으로 칠한다
+     - 마우스를 올리면 살짝 떠오르고 금빛 테두리, 그림이 조금 커진다
+     - 지금 오른쪽 미리보기에 올라간 카드는 .previewing으로 표시한다
+   버튼 안의 구조(이름 span + .price span)는 그대로라 구매·보유 표시 로직은 그대로다. */
 .shopGroup {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   text-align: left;
 }
 
 .shopGroupLabel {
-  width: 68px;
-  flex-shrink: 0;
-  font-size: 14px;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   color: var(--text-dim);
 }
+.shopGroupLabel::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
 
-.shopBuyBtn {
-  padding: 9px 16px;
+.shopBuyBtn,
+.skinBuyBtn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 5px;
+  min-height: 124px;
+  padding: 10px 11px 10px;
   font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+  color: var(--text);
+  /* 썸네일 뒤의 조명 웅덩이 — 어두운 총이 어두운 카드에 묻히지 않게 그림 자리만 밝힌다. */
+  background:
+    radial-gradient(62% 46% at 50% 36%, rgba(160, 190, 230, 0.2), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012));
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: 12px;
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 16px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
 }
 
-.shopBuyBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
-
-.shopBuyBtn .price {
-  margin-left: 5px;
-  color: var(--cyan);
-  font-weight: 700;
+/* 썸네일 — 카드 위쪽. 그림이 없으면(WebGL 없음) 아무것도 안 그려 글자만 남는다. */
+.shopBuyBtn::before,
+.skinBuyBtn::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 12px;
+  right: 12px;
+  top: 11px;
+  bottom: 54px;
+  background: var(--thumb, none) center / contain no-repeat;
+  /* 아래 그림자 + 아주 옅은 밝은 테 — 어두운 총의 윤곽을 한 겹 더 살린다. */
+  filter: drop-shadow(0 0 1px rgba(220, 235, 255, 0.35)) drop-shadow(0 8px 8px rgba(0, 0, 0, 0.55));
+  transition: transform 0.28s cubic-bezier(0.2, 1.4, 0.4, 1), filter 0.2s ease;
 }
 
+.shopBuyBtn.hasThumb::before,
+.skinBuyBtn.hasThumb::before { animation: shopThumbIn 0.45s ease-out; }
+@keyframes shopThumbIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 카드 바닥의 은은한 빛 — 마우스를 올리면 금빛이 번진다. */
+.shopBuyBtn::after,
+.skinBuyBtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: radial-gradient(70% 45% at 50% 58%, rgba(255, 209, 102, 0), transparent 72%);
+  transition: background 0.2s ease;
+}
+
+.shopBuyBtn:hover,
+.skinBuyBtn:hover {
+  color: #fff;
+  border-color: rgba(255, 209, 102, 0.7);
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.22), 0 12px 26px rgba(0, 0, 0, 0.35), 0 0 20px rgba(255, 209, 102, 0.16);
+}
+.shopBuyBtn:hover::before,
+.skinBuyBtn:hover::before { transform: scale(1.08) rotate(-2.5deg); }
+.shopBuyBtn:hover::after,
+.skinBuyBtn:hover::after { background: radial-gradient(70% 45% at 50% 58%, rgba(255, 209, 102, 0.15), transparent 72%); }
+
+/* 지금 오른쪽 미리보기에 올라간 카드. */
+.shopBuyBtn.previewing,
+.skinBuyBtn.previewing {
+  border-color: rgba(255, 209, 102, 0.5);
+  background:
+    radial-gradient(120% 80% at 50% 22%, rgba(255, 209, 102, 0.09), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+}
+
+/* 가격 알약 — 보석 가격은 하늘색. */
+.shopBuyBtn .price,
+.skinBuyBtn .price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 9px 2px 4px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap; /* 남은 시간("1일 18:04:18")이 좁은 카드에서 두 줄로 꺾이지 않게 */
+  color: #8fe1ff;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 999px;
+}
+.shopBuyBtn .price .currencyIcon,
+.skinBuyBtn .price .currencyIcon {
+  width: 17px;
+  height: 17px;
+  margin-right: 1px;
+  vertical-align: 0;
+}
+
+/* 현금 구매 무기(산탄총) — 금색 알약 + 금빛 테두리 한 겹. */
+.shopBuyBtn.cash { border-color: rgba(255, 209, 102, 0.35); }
+.shopBuyBtn.cash .price {
+  padding-left: 9px;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  border-color: transparent;
+}
+
+/* 이미 가진 무기 — 그림을 조금 누르고, 초록 "✓ 보유중" 알약. 눌러도 아무 일 없다. */
 .shopBuyBtn.owned {
-  color: var(--text-faint);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.025);
   cursor: default;
+  box-shadow: none;
 }
-
-.shopBuyBtn.owned:hover { border-color: var(--border); color: var(--text-faint); transform: none; }
+.shopBuyBtn.owned::before { filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.5)) saturate(0.75) brightness(0.8); }
+.shopBuyBtn.owned:hover { border-color: var(--border); color: var(--text-dim); transform: none; box-shadow: none; }
+.shopBuyBtn.owned:hover::before { transform: none; }
+.shopBuyBtn.owned:hover::after { background: none; }
+.shopBuyBtn.owned .price {
+  padding-left: 8px;
+  color: var(--green);
+  background: rgba(126, 224, 161, 0.1);
+  border-color: rgba(126, 224, 161, 0.3);
+}
+.shopBuyBtn.owned .price::before { content: "✓"; margin-right: 4px; }
 
 /* 아직 출시 전인 무기(예: 강력 총, 3일 뒤 출시) — 가격 대신 남은 시간이 뜬다. 눌러도
    보통 구매는 안 되지만, 대신 돈을 내고 바로 받는 얼리액세스 결제 창으로 갈 수 있어
    버튼은 그대로 클릭 가능하다(사용자 확정). */
 .shopBuyBtn.comingSoon {
-  color: var(--text-faint);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  border-color: rgba(184, 146, 255, 0.3);
   cursor: pointer;
 }
-
-.shopBuyBtn.comingSoon:hover { border-color: var(--purple); color: var(--purple); transform: translateY(-1px); }
+.shopBuyBtn.comingSoon::before { filter: drop-shadow(0 0 1px rgba(200, 180, 255, 0.4)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55)) grayscale(0.35) brightness(0.92); }
+.shopBuyBtn.comingSoon:hover { border-color: var(--purple); }
 
 .shopBuyBtn.comingSoon .price {
+  padding-left: 8px;
+  font-size: 12px;
   color: var(--purple);
+  background: rgba(184, 146, 255, 0.1);
+  border-color: rgba(184, 146, 255, 0.3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3142,7 +3373,8 @@ select:focus-visible {
    폭을 함께 키웠다. */
 #skinShopPanel {
   text-align: center;
-  min-width: 620px;
+  /* 스킨 카드 두 장이 나란히 놓일 폭(세련되게). */
+  min-width: min(860px, 94vw);
   max-width: 90vw;
   max-height: 85vh;
   overflow-y: auto;
@@ -3175,36 +3407,37 @@ select:focus-visible {
   min-width: 0;
 }
 
-.skinBuyBtn {
-  padding: 9px 16px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+/* 스킨 카드 — 무기 상점 카드와 같은 모양(위 .shopBuyBtn 규칙을 함께 쓴다). 스킨은 둘뿐이라
+   목록이 휑했다 — 두 칸 격자로 나란히 두고 카드를 더 크게 그린다. */
+#skinShopList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
 }
+#skinShopList .shopGroup { grid-template-columns: 1fr; margin-bottom: 0; }
+.skinBuyBtn { min-height: 168px; }
+.skinBuyBtn::before { bottom: 56px; }
 
-.skinBuyBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
-
-/* 이미 샀지만 지금은 장착 안 한 상태 — 눌러서 다시 장착할 수 있다(밝게, 구매 버튼과는 구분). */
-.skinBuyBtn.owned {
+/* 이미 샀지만 지금은 장착 안 한 상태 — 눌러서 다시 장착할 수 있다(흰 알약). */
+.skinBuyBtn.owned .price {
+  padding-left: 9px;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.08);
   border-color: var(--border-hover);
 }
 
-/* 지금 장착 중 — 눌러서 해제(기본 모양으로)할 수 있다. */
+/* 지금 장착 중 — 금빛 테두리 + 금 알약. 눌러서 해제(기본 모양으로)할 수 있다. */
 .skinBuyBtn.equipped {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
+  border-color: rgba(255, 209, 102, 0.7);
+  box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.25), 0 0 18px rgba(255, 209, 102, 0.18);
 }
-
-.skinBuyBtn.equipped:hover { color: var(--accent-ink); background: var(--accent-soft); }
+.skinBuyBtn.equipped .price {
+  padding-left: 9px;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  border-color: transparent;
+}
+.skinBuyBtn.equipped .price::before { content: "✓"; margin-right: 4px; }
 
 /* ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ────────────────────────────
    상점(#skinShopScreen) 안, 스킨 목록 아래에 붙는다. 스킨 버튼처럼 가로로 늘어놓지 않고
