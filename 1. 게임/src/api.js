@@ -129,3 +129,23 @@ export const fetchLeaderboard = (token) => request("/api/leaderboard", { method:
 // 사용자 요청). 실패해도 플레이에 영향이 없어야 하므로 부르는 쪽에서 조용히 무시한다.
 export const reportWeaponStats = (token, weapons) =>
   request("/api/weapon-stats", { method: "POST", token, body: { weapons } });
+
+// ── 친구 (0. 설계/11. 친구.md, 서버는 3. 서버/friends.py) ──────────────────────────
+// 관계를 바꾸는 요청은 전부 **바뀐 뒤의 목록(overview)**을 함께 돌려준다 — 화면이 곧바로
+// 다시 조회하지 않아도 된다.
+export const fetchFriends = (token) => request("/api/friends", { method: "GET", token });
+export const searchFriends = (token, query) =>
+  request("/api/friends/search", { method: "POST", token, body: { query } });
+export const sendFriendRequest = (token, username) =>
+  request("/api/friends/request", { method: "POST", token, body: { username } });
+export const acceptFriend = (token, username) =>
+  request("/api/friends/accept", { method: "POST", token, body: { username } });
+export const declineFriend = (token, username) =>
+  request("/api/friends/decline", { method: "POST", token, body: { username } });
+export const removeFriend = (token, username) =>
+  request("/api/friends/remove", { method: "POST", token, body: { username } });
+export const hideFriendSuggestion = (token, username) =>
+  request("/api/friends/hide-suggestion", { method: "POST", token, body: { username } });
+// 전판에 같은 팀이던 사람들을 추천 친구로 올린다(매치가 끝날 때).
+export const suggestFriends = (token, teammates) =>
+  request("/api/friends/suggest", { method: "POST", token, body: { teammates } });

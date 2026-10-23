@@ -3267,3 +3267,219 @@ export function onAnnouncementClose(callback) {
     callback();
   });
 }
+
+// ── 친구 (사용자 요청 — "친구 버튼도 만들어줘 프로필 옆에다가", 0. 설계/11. 친구.md) ─────────
+// 서버(3. 서버/friends.py)가 돌려준 목록을 그대로 그린다. 버튼을 누르면 main.js가 넘긴
+// 처리 함수를 부르고, main.js가 서버 응답(바뀐 뒤의 목록)으로 다시 renderFriends를 부른다.
+const friendsButtonEl = el("friendsButton");
+const friendsBadgeEl = el("friendsBadge");
+const friendsScreenEl = el("friendsScreen");
+const friendsCloseButtonEl = el("friendsCloseButton");
+const friendsSearchFormEl = el("friendsSearchForm");
+const friendsSearchInputEl = el("friendsSearchInput");
+const friendsMessageEl = el("friendsMessage");
+const friendsSearchSectionEl = el("friendsSearchSection");
+const friendsSearchListEl = el("friendsSearchList");
+const friendsIncomingSectionEl = el("friendsIncomingSection");
+const friendsIncomingListEl = el("friendsIncomingList");
+const friendsIncomingCountEl = el("friendsIncomingCount");
+const friendsListListEl = el("friendsListList");
+const friendsListCountEl = el("friendsListCount");
+const friendsListEmptyEl = el("friendsListEmpty");
+const friendsSuggestedSectionEl = el("friendsSuggestedSection");
+const friendsSuggestedListEl = el("friendsSuggestedList");
+const friendsOutgoingSectionEl = el("friendsOutgoingSection");
+const friendsOutgoingListEl = el("friendsOutgoingList");
+
+export function onFriendsButtonClick(callback) {
+  friendsButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onFriendsClose(callback) {
+  friendsCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+  // 창 바깥(어두운 배경)을 눌러도 닫힌다.
+  friendsScreenEl.addEventListener("click", (e) => {
+    if (e.target === friendsScreenEl) callback();
+  });
+}
+
+// 검색 — 버튼을 누르거나 Enter. 폼 제출이 페이지를 새로 고치지 않게 막는다.
+export function onFriendsSearch(callback) {
+  friendsSearchFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    callback(friendsSearchInputEl.value.trim());
+  });
+  // 입력창에서 누른 키가 게임 조작(WASD 등)으로 새지 않게 한다.
+  friendsSearchInputEl.addEventListener("keydown", (e) => e.stopPropagation());
+}
+
+export function showFriends() {
+  friendsScreenEl.hidden = false;
+  friendsSearchInputEl.focus();
+}
+
+export function hideFriends() {
+  friendsScreenEl.hidden = true;
+  setFriendsMessage("");
+}
+
+export function isFriendsOpen() {
+  return !friendsScreenEl.hidden;
+}
+
+// 창 위쪽 한 줄 알림 — kind는 "ok" | "error" | ""(빈 글이면 숨긴다).
+export function setFriendsMessage(text, kind = "") {
+  friendsMessageEl.hidden = !text;
+  friendsMessageEl.textContent = text ?? "";
+  friendsMessageEl.classList.toggle("error", kind === "error");
+  friendsMessageEl.classList.toggle("ok", kind === "ok");
+}
+
+// 친구 버튼의 숫자 배지 — 받은 신청 수. 0이면 숨긴다(눌러 보지 않아도 신청이 왔는지 알게).
+export function setFriendsBadge(count) {
+  friendsBadgeEl.hidden = !(count > 0);
+  friendsBadgeEl.textContent = count > 9 ? "9+" : String(count);
+}
+
+// 한 사람의 줄 — 접속 점 · 이름 · 랭크 · 부가 정보 · 버튼들.
+function friendRow(entry, { meta = "", buttons = [] } = {}) {
+  const li = document.createElement("li");
+  li.className = "friendRow";
+  li.classList.toggle("online", Boolean(entry.online));
+
+  const dot = document.createElement("span");
+  dot.className = "friendDot";
+  dot.title = entry.online ? t("friendsOnline") : t("friendsOffline");
+  li.appendChild(dot);
+
+  const name = document.createElement("span");
+  name.className = "friendName";
+  name.textContent = entry.username;
+  li.appendChild(name);
+
+  if (entry.rank != null) {
+    const info = getRankInfo(entry.rank);
+    const rank = document.createElement("span");
+    rank.className = "friendRank";
+    rank.textContent = translateRankLabel(info.rank, info.division);
+    rank.style.setProperty("--rank-color", RANK_COLORS[info.rank] ?? "var(--accent)");
+    li.appendChild(rank);
+  }
+
+  const metaEl = document.createElement("span");
+  metaEl.className = "friendMeta";
+  metaEl.textContent = meta || (entry.online ? t("friendsOnline") : "");
+  li.appendChild(metaEl);
+
+  const actions = document.createElement("span");
+  actions.className = "friendActions";
+  for (const b of buttons) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `friendBtn ${b.kind ?? ""}`;
+    btn.textContent = b.label;
+    btn.disabled = Boolean(b.disabled);
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      // 되돌리기 어려운 동작(친구 삭제)은 두 번 눌러야 한다 — 첫 번째는 "정말?"으로 바뀐다.
+      if (b.confirm && !btn.classList.contains("confirming")) {
+        btn.classList.add("confirming");
+        btn.textContent = b.confirm;
+        setTimeout(() => {
+          if (!btn.isConnected) return;
+          btn.classList.remove("confirming");
+          btn.textContent = b.label;
+        }, 3000);
+        return;
+      }
+      btn.disabled = true; // 응답이 올 때까지 두 번 보내지 않게
+      b.onClick();
+    });
+    actions.appendChild(btn);
+  }
+  li.appendChild(actions);
+  return li;
+}
+
+function fillList(listEl, rows) {
+  listEl.replaceChildren(...rows);
+}
+
+// 남은 시간 — 추천 친구가 사라지기까지("5시간 남음" / "40분 남음").
+function remainingLabel(expiresAtSec) {
+  const ms = expiresAtSec * 1000 - Date.now();
+  if (ms <= 0) return t("friendsExpiresMinutes", 0);
+  const hours = Math.floor(ms / 3600000);
+  return hours >= 1 ? t("friendsExpiresHours", hours) : t("friendsExpiresMinutes", Math.max(1, Math.round(ms / 60000)));
+}
+
+// overview: 서버의 { friends, incoming, outgoing, suggested }.
+// actions: { accept, decline, remove, request, hide, cancel } — 전부 (username) => void.
+export function renderFriends(overview, actions) {
+  const { friends = [], incoming = [], outgoing = [], suggested = [] } = overview ?? {};
+
+  friendsIncomingSectionEl.hidden = incoming.length === 0;
+  friendsIncomingCountEl.textContent = incoming.length ? `(${incoming.length})` : "";
+  fillList(friendsIncomingListEl, incoming.map((f) => friendRow(f, {
+    buttons: [
+      { label: t("friendsAccept"), kind: "primary", onClick: () => actions.accept(f.username) },
+      { label: t("friendsDecline"), onClick: () => actions.decline(f.username) },
+    ],
+  })));
+
+  friendsListCountEl.textContent = friends.length ? `(${friends.length})` : "";
+  friendsListEmptyEl.hidden = friends.length > 0;
+  fillList(friendsListListEl, friends.map((f) => friendRow(f, {
+    meta: f.online ? t("friendsOnline") : t("friendsOffline"),
+    buttons: [
+      { label: t("friendsRemove"), kind: "danger", confirm: t("friendsRemoveConfirm"), onClick: () => actions.remove(f.username) },
+    ],
+  })));
+
+  friendsSuggestedSectionEl.hidden = suggested.length === 0;
+  fillList(friendsSuggestedListEl, suggested.map((f) => friendRow(f, {
+    meta: remainingLabel(f.expiresAt),
+    buttons: [
+      { label: t("friendsAdd"), kind: "primary", onClick: () => actions.request(f.username) },
+      { label: t("friendsHide"), onClick: () => actions.hide(f.username) },
+    ],
+  })));
+
+  friendsOutgoingSectionEl.hidden = outgoing.length === 0;
+  fillList(friendsOutgoingListEl, outgoing.map((f) => friendRow(f, {
+    meta: t("friendsPending"),
+    buttons: [{ label: t("friendsCancel"), onClick: () => actions.cancel(f.username) }],
+  })));
+
+  setFriendsBadge(incoming.length);
+}
+
+// 검색 결과 — 상태에 따라 버튼이 다르다(없음 → 친구 추가, 받은 신청 → 수락, 이미 친구·신청함 → 표시만).
+export function renderFriendSearch(results, actions) {
+  if (results == null) {
+    friendsSearchSectionEl.hidden = true;
+    return;
+  }
+  friendsSearchSectionEl.hidden = false;
+  if (results.length === 0) {
+    const li = document.createElement("li");
+    li.className = "friendsEmpty";
+    li.textContent = t("friendsSearchNone");
+    fillList(friendsSearchListEl, [li]);
+    return;
+  }
+  fillList(friendsSearchListEl, results.map((r) => {
+    const buttons = [];
+    if (r.state === "none") buttons.push({ label: t("friendsAdd"), kind: "primary", onClick: () => actions.request(r.username) });
+    else if (r.state === "incoming") buttons.push({ label: t("friendsAccept"), kind: "primary", onClick: () => actions.accept(r.username) });
+    else buttons.push({ label: r.state === "friend" ? t("friendsStateFriend") : t("friendsPending"), disabled: true, onClick: () => {} });
+    return friendRow(r, { buttons });
+  }));
+}

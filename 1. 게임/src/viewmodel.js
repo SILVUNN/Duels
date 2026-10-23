@@ -47,6 +47,81 @@ const GLASS_SEE_THROUGH = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
+// ── 조준경을 세련되게 만드는 재료 (사용자 요청 — "조준경도 더 세련되게") ──────────
+// 반사 방지 코팅 — 실제 조준경 대물렌즈를 비스듬히 보면 호박색/보라색으로 비친다. 아주 옅게
+// 한 겹 더 얹어 "유리에 코팅이 돼 있다"는 느낌만 준다. 들여다볼 때 적을 가리면 안 되므로
+// 불투명도는 GLASS_SEE_THROUGH보다도 낮다.
+const LENS_COATING = new THREE.MeshBasicMaterial({
+  color: 0xffa65c, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide,
+});
+// 코팅은 **렌즈 테두리에만** 비치게 한다(고리 모양). 원판으로 덮으면 들여다볼 때 가운데가
+// 호박색으로 물들어 적이 덜 보인다(사용자 지적 — "조준경을 했을떄, 적이 안 보이면 어떻게").
+// 실제 코팅도 정면으로 보면 투명하고, 비스듬히 볼 때 가장자리만 빛난다.
+function coatingRing(r, { x = 0, y = 0, z = 0 } = {}) {
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(r * 0.74, r, 32), LENS_COATING);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+// 무광 아노다이징 — 조준경 몸체. BLUED보다 살짝 거칠어 총몸과 재질 차이가 읽힌다.
+const ANODIZED = new THREE.MeshStandardMaterial({ color: 0x1b1f25, roughness: 0.55, metalness: 0.45 });
+// 널링(미끄럼 방지 홈) — 터렛·배율 링의 가는 홈. 몸체보다 밝아야 홈이 보인다.
+const KNURL = new THREE.MeshStandardMaterial({ color: 0x3a414b, roughness: 0.42, metalness: 0.6 });
+// 각인 — 터렛 눈금. 흰색 페인트가 채워진 각인처럼 보이게 살짝만 빛낸다.
+const ENGRAVE = new THREE.MeshStandardMaterial({
+  color: 0xd9dde2, emissive: 0x8a9099, emissiveIntensity: 0.35, roughness: 0.5,
+});
+
+// 발광 조준점 — 단단한 점 하나만 두면 "구슬"처럼 보인다. 실제 레드닷은 점 주위로 빛이
+// 살짝 번진다. 그래서 심(core) + 더 큰 반투명 원(halo)을 겹친다. halo는 **가산 혼합**이라
+// 뒤의 월드를 밝게 물들이기만 하고 가리지 않는다.
+function glowDot(radius, coreMat, haloColor, { x = 0, y = 0, z = 0, halo = 3.2 } = {}) {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), coreMat);
+  g.add(core);
+  const haloMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(radius * halo, 20),
+    new THREE.MeshBasicMaterial({
+      color: haloColor, transparent: true, opacity: 0.22, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  g.add(haloMesh);
+  g.position.set(x, y, z);
+  return g;
+}
+
+// 널링 링 — 원기둥 둘레에 가는 홈을 촘촘히 두른다(터렛·배율 링·조절 다이얼).
+// axis는 cyl과 같다. 홈은 원기둥 바깥으로 아주 조금만 튀어나온다.
+function knurledRing(r, len, mat, { x = 0, y = 0, z = 0, axis = "z", ribs = 18 } = {}) {
+  const g = new THREE.Group();
+  // z축(조준경 통을 감싸는 링)이면 **속이 뚫려 있어야** 한다 — 막힌 원기둥이면 통 안을
+  // 막아 조준할 때 앞이 안 보인다(스나이퍼 배율 링에서 실제로 그랬다, 시야 검사가 잡았다).
+  // 터렛 캡(y·x축)은 조준선 밖이라 막혀 있어도 된다.
+  g.add(cyl(r, r, len, mat, { axis, seg: 24, open: axis === "z" }));
+  for (let i = 0; i < ribs; i++) {
+    const a = (i / ribs) * Math.PI * 2;
+    const rib = box(0.0022, 0.0022, len * 0.96, KNURL);
+    // 리브는 원기둥의 축 방향으로 눕힌다.
+    if (axis === "z") rib.position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+    else if (axis === "y") { rib.rotation.x = Math.PI / 2; rib.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); }
+    else { rib.rotation.y = Math.PI / 2; rib.position.set(0, Math.cos(a) * r, Math.sin(a) * r); }
+    g.add(rib);
+  }
+  g.position.set(x, y, z);
+  return g;
+}
+
+// 피카티니 마운트 — 레일을 무는 아래턱 + 가로 볼트 머리. 조준기 밑에 공통으로 붙인다.
+function opticMount(w, d, { y = 0, z = 0 } = {}) {
+  const g = new THREE.Group();
+  g.add(roundedBox(w, 0.014, d, 0.004, ANODIZED, 0, y, z));
+  g.add(box(w * 1.08, 0.006, d * 0.86, DARK, 0, y - 0.009, z)); // 레일을 무는 턱
+  g.add(cyl(0.005, 0.005, 0.008, STEEL, { x: w / 2 + 0.004, y: y - 0.004, z, axis: "x", seg: 10 })); // 볼트 머리
+  g.add(cyl(0.0035, 0.0035, 0.006, KNURL, { x: -w / 2 - 0.003, y: y - 0.004, z, axis: "x", seg: 8 })); // 너트
+  return g;
+}
+
 // 조준기의 발광 조준선 색 — 붉은 점은 위 DOT_RED를 그대로 쓰고, 그 외 색만 더한다
 // (활 핀 세 가지·페인트볼 청록·RPG 사다리 흰색).
 const PIN_GREEN = new THREE.MeshStandardMaterial({
@@ -267,17 +342,53 @@ function muzzleDevice(r, len, mat, z, ports = 4) {
 //   - 양쪽 렌즈는 불투명 LENS가 아니라 **거의 투명한 유리**(GLASS_SEE_THROUGH)다.
 //   - 조준선은 통 안에 있으므로 유리를 통해 그대로 보인다.
 function scopeAssembly(len, r, { x = 0, y = 0, z = 0, lensScale = 1.18 } = {}) {
+  // 세련되게(사용자 요청) — 실제 망원 조준경의 실루엣을 따른다: **앞이 나팔처럼 벌어진
+  // 대물 벨** → 가는 본체 → 터렛 세 개(상하·좌우·시차) → **배율 링** → 뒤로 벌어지는 접안부.
+  // 예전 모양은 굵기가 같은 원통 하나에 고리 두 개라 "파이프"처럼 보였다.
+  // 통은 여전히 **뚫려 있다**(open) — 들여다볼 때 적이 보여야 한다(사용자 지적).
   const g = new THREE.Group();
-  g.add(cyl(r, r, len, BLUED, { seg: 16, open: true }));
-  g.add(cyl(r * lensScale, r * lensScale, len * 0.16, BLUED, { z: -len / 2, seg: 16, open: true })); // 앞 경통
-  g.add(cyl(r * 1.05, r * 1.05, len * 0.12, BLUED, { z: len / 2, seg: 16, open: true })); // 뒤 접안부
-  g.add(cyl(r * lensScale * 0.92, r * lensScale * 0.92, 0.008, GLASS_SEE_THROUGH, { z: -len / 2 - 0.008, seg: 16, open: true }));
-  g.add(cyl(r * 0.95, r * 0.95, 0.008, GLASS_SEE_THROUGH, { z: len / 2 + 0.008, seg: 16, open: true }));
-  g.add(cyl(0.014, 0.016, 0.03, BLUED, { y: r + 0.01, axis: "y", seg: 10 })); // 상하 조절 터렛
-  g.add(cyl(0.012, 0.014, 0.026, BLUED, { x: r + 0.008, axis: "x", seg: 10 })); // 좌우 조절 터렛
-  for (const mz of [-len * 0.28, len * 0.28]) {
-    g.add(ring(r + 0.006, 0.008, DARK, { z: mz, seg: 14 }));
-    g.add(box(0.03, 0.03, 0.022, DARK, 0, -r - 0.012, mz));
+  const front = -len / 2;
+  const back = len / 2;
+  const bellR = r * lensScale * 1.12;
+
+  g.add(cyl(r, r, len * 0.56, ANODIZED, { seg: 24, open: true })); // 본체(가운데 가는 부분)
+  // 대물 벨 — 앞이 넓고 뒤가 좁은 원뿔대. rTop이 앞쪽 반지름이다(cyl 규약).
+  g.add(cyl(bellR, r, len * 0.26, ANODIZED, { z: front + len * 0.13, seg: 24, open: true }));
+  g.add(ring(bellR, 0.0035, KNURL, { z: front + 0.002, seg: 26 })); // 벨 앞 테두리
+  // 접안 벨 — 뒤로 벌어진다.
+  g.add(cyl(r * 1.02, r * 1.24, len * 0.18, ANODIZED, { z: back - len * 0.09, seg: 24, open: true }));
+  // 배율 링 — 접안부 바로 앞, 널링 + 돌기 하나(손가락 걸이).
+  g.add(knurledRing(r * 1.1, len * 0.07, ANODIZED, { z: back - len * 0.22, ribs: 22 }));
+  g.add(box(0.008, 0.012, len * 0.05, KNURL, 0, r * 1.18, back - len * 0.22)); // 배율 돌기
+  g.add(ring(r * 1.26, 0.003, RUBBER, { z: back - 0.002, seg: 24 })); // 접안 고무 눈받이
+
+  // 렌즈 — 대물·접안 둘 다 들여다보이는 유리 + 대물에만 반사 방지 코팅 한 겹.
+  g.add(cyl(bellR * 0.9, bellR * 0.9, 0.004, GLASS_SEE_THROUGH, { z: front + 0.004, seg: 24, open: true }));
+  g.add(coatingRing(bellR * 0.88, { z: front + 0.008 }));
+  g.add(cyl(r * 1.15, r * 1.15, 0.004, GLASS_SEE_THROUGH, { z: back - 0.004, seg: 24, open: true }));
+
+  // 터렛 — 위(상하), 오른쪽(좌우), 왼쪽(시차). 각각 받침 + 널링 캡 + 눈금 각인.
+  const turretZ = -len * 0.02;
+  g.add(cyl(r * 0.78, r * 0.86, r * 0.5, ANODIZED, { y: r + r * 0.25, z: turretZ, axis: "y", seg: 20 })); // 위 받침
+  g.add(knurledRing(r * 0.62, r * 0.7, ANODIZED, { y: r + r * 0.82, z: turretZ, axis: "y", ribs: 16 }));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI - Math.PI / 2;
+    g.add(box(0.0016, 0.004, 0.0016, ENGRAVE,
+      Math.cos(a) * r * 0.64, r + r * 1.18, turretZ + Math.sin(a) * r * 0.64)); // 위 눈금
+  }
+  g.add(cyl(r * 0.68, r * 0.76, r * 0.42, ANODIZED, { x: r + r * 0.21, z: turretZ, axis: "x", seg: 20 })); // 오른쪽 받침
+  g.add(knurledRing(r * 0.52, r * 0.56, ANODIZED, { x: r + r * 0.66, z: turretZ, axis: "x", ribs: 14 }));
+  // 시차(패럴랙스) 다이얼 — 왼쪽, 지름이 크고 얇다(사이드 포커스 휠).
+  g.add(cyl(r * 0.95, r * 0.95, r * 0.2, KNURL, { x: -r - r * 0.12, z: turretZ, axis: "x", seg: 26 }));
+  g.add(cyl(r * 0.4, r * 0.4, r * 0.26, ANODIZED, { x: -r - r * 0.16, z: turretZ, axis: "x", seg: 16 }));
+
+  // 마운트 링 두 개 — 링 + 위 뚜껑 볼트 + 아래 받침.
+  for (const mz of [-len * 0.22, len * 0.16]) {
+    g.add(ring(r + 0.005, 0.0065, ANODIZED, { z: mz, seg: 22 }));
+    for (const sx of [-1, 1]) {
+      g.add(cyl(0.0032, 0.0032, 0.006, STEEL, { x: sx * (r * 0.7), y: r * 0.72, z: mz, axis: "y", seg: 8 }));
+    }
+    g.add(roundedBox(0.032, 0.02, 0.02, 0.004, ANODIZED, 0, -r - 0.012, mz));
   }
   g.position.set(x, y, z);
   return g;
@@ -299,38 +410,64 @@ function reticleBar(w, h, mat, x, y, z) {
 }
 
 // 적색 도트 사이트 — 열린 통 안에 붉은 점. 시야를 가리지 않는 조준기다.
+// 세련되게(사용자 요청): 앞뒤가 살짝 벌어진 통 + 차양 후드 + 옆 밝기 다이얼 + 위 조절 캡 +
+// 피카티니 마운트. 점은 심+번짐(glowDot)이라 "구슬"이 아니라 빛으로 보인다.
 function redDotSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
   const r = 0.026;
-  g.add(cyl(r, r, 0.07, BLUED, { seg: 16, open: true })); // 통(뚫려 있다)
-  g.add(ring(r, 0.004, DARK, { z: -0.035, seg: 16 }));
-  g.add(ring(r, 0.004, DARK, { z: 0.035, seg: 16 }));
-  g.add(cyl(r * 0.92, r * 0.92, 0.004, GLASS_SEE_THROUGH, { z: -0.03, seg: 16, open: true })); // 앞 렌즈 — 들여다보인다
-  g.add(box(0.05, 0.016, 0.05, DARK, 0, -r - 0.008, 0)); // 레일 마운트
+  g.add(cyl(r * 1.04, r, 0.064, ANODIZED, { seg: 24, open: true })); // 통(앞이 살짝 넓다)
+  g.add(cyl(r * 1.12, r * 1.06, 0.016, ANODIZED, { z: -0.04, seg: 24, open: true })); // 차양 후드
+  g.add(ring(r * 1.12, 0.0026, KNURL, { z: -0.048, seg: 24 }));
+  g.add(ring(r * 1.02, 0.003, KNURL, { z: 0.033, seg: 24 }));
+  // 앞 렌즈 — 들여다보이는 유리 + 코팅(바깥에서 보면 살짝 호박색으로 비친다).
+  g.add(cyl(r * 0.94, r * 0.94, 0.003, GLASS_SEE_THROUGH, { z: -0.03, seg: 24, open: true }));
+  g.add(coatingRing(r * 0.92, { z: -0.033 }));
+  // 옆 밝기 다이얼(오른쪽) + 위 조절 캡.
+  g.add(knurledRing(0.011, 0.012, ANODIZED, { x: r + 0.007, axis: "x", ribs: 12 }));
+  g.add(cyl(0.006, 0.006, 0.002, ENGRAVE, { x: r + 0.0135, axis: "x", seg: 12 }));
+  g.add(cyl(0.008, 0.009, 0.01, ANODIZED, { y: r + 0.005, axis: "y", seg: 14 }));
+  g.add(opticMount(0.042, 0.05, { y: -r - 0.008 }));
   // 붉은 점 — 렌즈 안쪽에 떠 있다.
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 10, 8), DOT_RED);
-  dot.position.set(0, 0, -0.01);
-  g.add(dot);
+  g.add(glowDot(0.0028, DOT_RED, 0xff3030, { z: -0.01 }));
   g.position.set(x, y, z);
   return { group: g, eye: new THREE.Vector3(x, y, z + 0.035) };
 }
 
 // 홀로그래픽 사이트 — 네모난 창 + 원형 조준선 + 아래 셰브론.
+// 세련되게(사용자 요청): 창을 감싸는 **아치형 보호 후드**(실물 홀로 사이트의 상징) + 뒤쪽
+// 버튼 두 개 + 옆 배터리 캡 + 창 테두리 베젤. 조준선은 번짐이 있는 발광선이다.
 function holoSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
-  g.add(box(0.06, 0.05, 0.004, GLASS_SEE_THROUGH, 0, 0, -0.02)); // 창(유리) — 들여다보인다
-  g.add(box(0.064, 0.008, 0.07, DARK, 0, 0.026, 0)); // 위 덮개
-  g.add(box(0.008, 0.05, 0.07, DARK, -0.03, 0, 0)); // 좌우 기둥
-  g.add(box(0.008, 0.05, 0.07, DARK, 0.03, 0, 0));
-  g.add(box(0.064, 0.014, 0.07, DARK, 0, -0.03, 0)); // 마운트
-  // 조준선 — 원 + 가운데 점 + 셰브론 두 줄.
-  g.add(ring(0.016, 0.0012, DOT_RED, { z: -0.018, seg: 20 }));
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0025, 8, 6), DOT_RED);
-  dot.position.set(0, 0, -0.018);
-  g.add(dot);
-  const left = reticleBar(0.012, 0.0014, DOT_RED, -0.005, -0.009, -0.018);
+  g.add(box(0.06, 0.05, 0.003, GLASS_SEE_THROUGH, 0, 0, -0.02)); // 앞 창(유리)
+  g.add(box(0.06, 0.05, 0.003, GLASS_SEE_THROUGH, 0, 0, 0.03)); // 뒤 창
+  // 창 베젤 — 앞 창을 두르는 얇은 테.
+  g.add(box(0.064, 0.004, 0.006, ANODIZED, 0, 0.026, -0.02));
+  g.add(box(0.004, 0.054, 0.006, ANODIZED, -0.032, 0, -0.02));
+  g.add(box(0.004, 0.054, 0.006, ANODIZED, 0.032, 0, -0.02));
+  // 아치형 후드 — 위에서 반원으로 창을 덮는다(반쪽 도넛 두 겹).
+  for (const hz of [-0.016, 0.022]) {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.004, 8, 20, Math.PI), ANODIZED);
+    arch.position.set(0, -0.004, hz);
+    g.add(arch);
+  }
+  g.add(box(0.074, 0.004, 0.044, ANODIZED, 0, 0.032, 0.003)); // 후드 지붕
+  // 몸통 — 창 아래 배터리/회로 상자.
+  g.add(roundedBox(0.064, 0.018, 0.074, 0.004, ANODIZED, 0, -0.034, 0.004));
+  g.add(cyl(0.008, 0.008, 0.012, KNURL, { x: 0.036, y: -0.034, z: 0.0, axis: "x", seg: 14 })); // 배터리 캡
+  for (const bx of [-0.012, 0.012]) {
+    g.add(roundedBox(0.012, 0.008, 0.006, 0.002, RUBBER, bx, -0.03, 0.042)); // 뒤 버튼
+  }
+  g.add(opticMount(0.05, 0.06, { y: -0.05, z: 0.004 }));
+  // 조준선 — 원 + 가운데 점 + 셰브론 두 줄. 원에도 은은한 번짐을 한 겹.
+  g.add(ring(0.016, 0.0011, DOT_RED, { z: -0.018, seg: 32 }));
+  g.add(new THREE.Mesh(
+    new THREE.RingGeometry(0.0145, 0.0175, 32),
+    new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }),
+  ).translateZ(-0.0182));
+  g.add(glowDot(0.0022, DOT_RED, 0xff3030, { z: -0.018 }));
+  const left = reticleBar(0.011, 0.0013, DOT_RED, -0.005, -0.009, -0.018);
   left.rotation.z = 0.7;
-  const right = reticleBar(0.012, 0.0014, DOT_RED, 0.005, -0.009, -0.018);
+  const right = reticleBar(0.011, 0.0013, DOT_RED, 0.005, -0.009, -0.018);
   right.rotation.z = -0.7;
   g.add(left, right);
   g.position.set(x, y, z);
@@ -338,16 +475,23 @@ function holoSight({ x = 0, y = 0, z = 0 } = {}) {
 }
 
 // 활 핀 사이트 — 둥근 테 안에 색이 다른 핀 세 개가 수직으로 선다.
+// 세련되게(사용자 요청): 테를 두툼한 **핀 가드**로 + 핀마다 광섬유 끝이 빛나고 + 아래에
+// 수평 기포(레벨) + 테를 활에 고정하는 팔. 핀은 길이를 다르게 해 거리별로 읽힌다.
 function bowSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
-  g.add(ring(0.03, 0.0025, DARK, { z: 0, seg: 22 }));
-  const pins = [[0.008, PIN_GREEN], [0, PIN_AMBER], [-0.009, PIN_RED]];
-  for (const [py, mat] of pins) {
-    g.add(reticleBar(0.03, 0.0016, mat, 0, py, 0)); // 가로 핀
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), mat);
-    head.position.set(0, py, 0);
-    g.add(head);
+  g.add(ring(0.03, 0.0042, ANODIZED, { z: 0, seg: 32 })); // 핀 가드
+  g.add(ring(0.0272, 0.0012, PIN_GREEN, { z: -0.002, seg: 32 })); // 가드 안쪽 발광 테
+  const pins = [[0.008, PIN_GREEN, 0x55ff99, 0.022], [0, PIN_AMBER, 0xffc040, 0.025], [-0.009, PIN_RED, 0xff5050, 0.028]];
+  for (const [py, mat, glow, len] of pins) {
+    g.add(box(len, 0.0018, 0.0026, ANODIZED, -0.03 + len / 2, py, 0.001)); // 핀 몸체(왼쪽에서 뻗는다)
+    g.add(glowDot(0.0021, mat, glow, { x: -0.03 + len, y: py, z: 0, halo: 2.6 })); // 광섬유 끝
   }
+  // 수평 기포 — 테 아래 작은 유리관 + 기포.
+  g.add(cyl(0.0035, 0.0035, 0.016, GLASS_SEE_THROUGH, { y: -0.024, axis: "x", seg: 12 }));
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), PIN_GREEN).translateY(-0.024));
+  // 활에 붙이는 팔 — 오른쪽으로 뻗는다.
+  g.add(roundedBox(0.03, 0.008, 0.008, 0.002, ANODIZED, 0.044, 0, 0));
+  g.add(knurledRing(0.005, 0.008, ANODIZED, { x: 0.06, axis: "x", ribs: 10 }));
   g.position.set(x, y, z);
   return { group: g, eye: new THREE.Vector3(x, y, z + 0.04) };
 }
@@ -365,34 +509,61 @@ function ironSights({ frontZ = -0.2, rearZ = 0.02, y = 0.03 } = {}) {
 }
 
 // 꺾쇠 조준기(페인트볼 건) — 네모난 테 네 귀퉁이만 남긴 모양.
+// 세련되게(사용자 요청): 장난감 총답게 **둥근 반투명 창 + 청록 발광 꺾쇠**. 꺾쇠에 번짐을
+// 줘 네온처럼 보이고, 창 테두리는 몸통 색(노랑)과 맞춘 둥근 프레임이다.
 function bracketSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
   const half = 0.024;
+  g.add(box(0.056, 0.056, 0.003, GLASS_SEE_THROUGH, 0, 0, -0.002)); // 창
+  // 둥근 프레임 — 노란 호퍼와 같은 색.
+  g.add(roundedBox(0.064, 0.006, 0.012, 0.003, PAINT_HOPPER, 0, half + 0.007, 0));
+  g.add(roundedBox(0.006, 0.062, 0.012, 0.003, PAINT_HOPPER, -half - 0.007, 0, 0));
+  g.add(roundedBox(0.006, 0.062, 0.012, 0.003, PAINT_HOPPER, half + 0.007, 0, 0));
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: 0x33ffee, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
-      g.add(box(0.012, 0.0022, 0.002, CYAN_SIGHT, sx * (half - 0.005), sy * half, 0));
-      g.add(box(0.0022, 0.012, 0.002, CYAN_SIGHT, sx * half, sy * (half - 0.005), 0));
+      g.add(box(0.012, 0.002, 0.002, CYAN_SIGHT, sx * (half - 0.006), sy * (half - 0.002), 0));
+      g.add(box(0.002, 0.012, 0.002, CYAN_SIGHT, sx * (half - 0.002), sy * (half - 0.006), 0));
+      g.add(box(0.015, 0.005, 0.001, haloMat, sx * (half - 0.006), sy * (half - 0.002), -0.0005));
+      g.add(box(0.005, 0.015, 0.001, haloMat, sx * (half - 0.002), sy * (half - 0.006), -0.0005));
     }
   }
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.002, 8, 6), CYAN_SIGHT);
-  g.add(dot);
-  g.add(box(0.055, 0.012, 0.03, DARK, 0, -half - 0.01, 0));
+  g.add(glowDot(0.0019, CYAN_SIGHT, 0x33ffee));
+  g.add(roundedBox(0.05, 0.012, 0.03, 0.004, PAINT_BODY, 0, -half - 0.014, 0)); // 받침
   g.position.set(x, y, z);
   return { group: g, eye: new THREE.Vector3(x, y, z + 0.04) };
 }
 
 // 거리 가늠 사다리(RPG) — 세로줄에 가로 눈금이 아래로 갈수록 길어진다.
+// 세련되게(사용자 요청): 실제 RPG 광학 조준기처럼 **고무 눈받이가 달린 짧은 경통** 안에
+// 사다리를 넣고, 눈금 끝에 거리 숫자 대신 짧은 틱을, 위에는 발광 셰브론을 둔다.
 function ladderSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
-  g.add(box(0.05, 0.05, 0.003, GLASS_SEE_THROUGH, 0, 0, 0)); // 들여다보이는 창
-  g.add(ring(0.027, 0.0025, DARK, { z: 0.002, seg: 20 }));
-  g.add(reticleBar(0.0016, 0.042, SIGHT_WHITE, 0, 0, -0.002));
-  const rungs = [[0.012, 0.008], [0.004, 0.011], [-0.005, 0.014], [-0.014, 0.017]];
-  for (const [ry, halfW] of rungs) g.add(reticleBar(halfW * 2, 0.0014, SIGHT_WHITE, 0, ry, -0.002));
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), PIN_AMBER);
-  dot.position.set(0, 0.012, -0.002);
-  g.add(dot);
-  g.add(box(0.05, 0.012, 0.03, DARK, 0, -0.031, 0));
+  const r = 0.028;
+  g.add(cyl(r, r, 0.05, ANODIZED, { z: 0.01, seg: 24, open: true })); // 짧은 경통
+  g.add(cyl(r * 1.22, r * 1.05, 0.018, RUBBER, { z: 0.04, seg: 24, open: true })); // 고무 눈받이
+  g.add(ring(r, 0.0028, KNURL, { z: -0.015, seg: 24 }));
+  g.add(cyl(r * 0.94, r * 0.94, 0.003, GLASS_SEE_THROUGH, { z: -0.014, seg: 24, open: true }));
+  g.add(coatingRing(r * 0.92, { z: -0.017 }));
+  // 사다리 — 세로줄 + 아래로 갈수록 넓어지는 눈금 + 끝 틱.
+  g.add(reticleBar(0.0014, 0.04, SIGHT_WHITE, 0, -0.002, -0.004));
+  const rungs = [[0.01, 0.007], [0.002, 0.01], [-0.007, 0.013], [-0.016, 0.016]];
+  for (const [ry, halfW] of rungs) {
+    g.add(reticleBar(halfW * 2, 0.0012, SIGHT_WHITE, 0, ry, -0.004));
+    g.add(reticleBar(0.0012, 0.003, SIGHT_WHITE, -halfW, ry - 0.0015, -0.004));
+    g.add(reticleBar(0.0012, 0.003, SIGHT_WHITE, halfW, ry - 0.0015, -0.004));
+  }
+  // 조준점 셰브론(발광).
+  const cl = reticleBar(0.007, 0.0013, PIN_AMBER, -0.0025, 0.0155, -0.004);
+  cl.rotation.z = -0.75;
+  const cr = reticleBar(0.007, 0.0013, PIN_AMBER, 0.0025, 0.0155, -0.004);
+  cr.rotation.z = 0.75;
+  g.add(cl, cr);
+  g.add(glowDot(0.0018, PIN_AMBER, 0xffb030, { y: 0.0135, z: -0.004 }));
+  g.add(knurledRing(0.008, 0.01, ANODIZED, { x: r + 0.006, z: 0.006, axis: "x", ribs: 12 })); // 조명 다이얼
+  g.add(opticMount(0.044, 0.05, { y: -r - 0.008, z: 0.01 }));
   g.position.set(x, y, z);
   return { group: g, eye: new THREE.Vector3(x, y, z + 0.045) };
 }
@@ -477,8 +648,15 @@ function makeRifle() {
   g.add(muzzleDevice(0.019, 0.07, BLUED, -0.63));
 
   g.add(rail(0.3, BLUED, 0, 0.056, -0.11, 9));
-  g.add(frontSight(BLUED, 0, 0.078, -0.24));
-  g.add(rearSight(BLUED, 0, 0.074, 0.0));
+  // 접이식 가늠쇠 — **접은 상태**로 둔다. 펴 두면 앞 기둥이 레드닷 시야 한가운데에
+  // 서서 조준할 때 적을 가린다(시야 검사가 잡았다 — 중앙 광선의 3할이 기둥에 막혔다).
+  // 광학 조준기를 단 실총도 평소엔 이렇게 접어 둔다.
+  const foldedFront = frontSight(BLUED, 0, 0.062, -0.24);
+  foldedFront.rotation.x = -Math.PI / 2;
+  g.add(foldedFront);
+  const foldedRear = rearSight(BLUED, 0, 0.06, 0.0);
+  foldedRear.rotation.x = Math.PI / 2;
+  g.add(foldedRear);
 
   const mag = magazine(0.055, 0.19, 0.085, MAG_COL, { ribs: 4 });
   mag.rotation.x = -0.12;
@@ -591,7 +769,10 @@ function makeAK47() {
 
   g.add(makeHand(0, -0.1, 0.08, 0.3)); // 방아쇠 손
   g.add(makeHand(0, -0.05, -0.3, 0.12)); // 핸드가드 잡은 손
-  return { group: g, muzzleZ: -0.6, mag };
+  // 눈 자리 — 예전엔 없어서 AK47 스킨은 **조준해도 총을 안 들어 올렸다**(조준점이 없으면
+  // ADS 자세가 안 걸린다 — 시야 검사가 "조준기 없음"으로 잡았다). 가늠자 잎(y 0.061) 바로
+  // 위, 가늠쇠 기둥 끝(y 0.065)에 맞춘다 — 기둥 끝에 적을 얹는 가늠쇠 조준이다.
+  return { sight: new THREE.Vector3(0, 0.066, -0.17), group: g, muzzleZ: -0.6, mag };
 }
 
 // 돌격소총보다 몸통·개머리판이 짧은 카빈형 몸체에, 총구 끝에 작은 구멍 3개(3점사라는 걸
@@ -616,12 +797,13 @@ function makeBurstRifle() {
   }
   g.add(box(0.062, 0.03, 0.03, BLUED, 0, 0.005, -0.45)); // 세 총구를 묶는 블록
 
-  // 도트 사이트 — 받침 + 바깥 고리 + 유리창 + 빨간 점.
+  // 홀로 사이트를 얹는 레일.
   g.add(rail(0.14, BLUED, 0, 0.05, -0.1, 5));
-  g.add(box(0.044, 0.034, 0.05, BLUED, 0, 0.072, -0.12));
-  g.add(ring(0.026, 0.006, BLUED, { y: 0.1, z: -0.12, seg: 20 }));
-  g.add(cyl(0.024, 0.024, 0.006, LENS, { y: 0.1, z: -0.12, seg: 20 }));
-  g.add(cyl(0.004, 0.004, 0.004, DOT_RED, { y: 0.1, z: -0.118, seg: 12 }));
+  // 홀로 사이트 받침 — 창 아래까지만 올라오게 낮췄다(예전 높이는 창 한가운데를 가렸다).
+  g.add(box(0.044, 0.02, 0.05, BLUED, 0, 0.046, -0.12));
+  // (예전 내장 조준경의 불투명 렌즈와 테는 뺐다 — 홀로 사이트를 단 뒤에도 남아 있어서
+  //  홀로 창 바로 앞을 막고 있었다. 조준하면 앞이 안 보였던 원인이다, 시야 검사가 잡았다.)
+  // (옛 빨간 점도 뺐다 — 홀로 창 위쪽에 떠서 조준점이 두 개로 보였다.)
 
   const foregrip = roundedBox(0.038, 0.1, 0.038, 0.014, POLY, 0, -0.09, -0.32);
   foregrip.rotation.x = 0.05;
@@ -687,12 +869,22 @@ function makeSniper() {
   // 조준하면 이 점이 카메라 축에 오도록 총을 끌어올린다(update의 ADS 자세).
   g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
   // 통 안에 십자선을 둔다 — 화면이 아니라 조준경 안에 있으므로 총과 함께 움직인다.
+  // 밀도트 십자선(세련되게, 사용자 요청) — 바깥은 **굵은 기둥**, 가운데로 오면 **가는 선**
+  // (정밀 조준), 선 위에 일정 간격의 점(거리·바람 보정용), 정중앙은 발광 점. 예전에는 굵기가
+  // 같은 십자 하나라 장난감 조준경처럼 보였다.
   const cross = new THREE.Group();
-  cross.add(reticleBar(0.044, 0.0012, SIGHT_WHITE, 0, 0, 0));
-  cross.add(reticleBar(0.0012, 0.044, SIGHT_WHITE, 0, 0, 0));
-  for (const my of [-0.016, -0.011, 0.011, 0.016]) {
-    cross.add(reticleBar(0.0035, 0.0012, SIGHT_WHITE, 0, my, 0));
+  const reticleInk = new THREE.MeshBasicMaterial({ color: 0x0b0d10 });
+  for (const sgn of [-1, 1]) {
+    cross.add(reticleBar(0.012, 0.0024, reticleInk, sgn * 0.017, 0, 0)); // 좌우 굵은 기둥
+    cross.add(reticleBar(0.0024, 0.012, reticleInk, 0, sgn * 0.017, 0)); // 상하 굵은 기둥
   }
+  cross.add(reticleBar(0.022, 0.0007, reticleInk, 0, 0, 0)); // 가는 가로선
+  cross.add(reticleBar(0.0007, 0.022, reticleInk, 0, 0, 0)); // 가는 세로선
+  for (const d of [-0.0088, -0.0066, -0.0044, -0.0022, 0.0022, 0.0044, 0.0066, 0.0088]) {
+    cross.add(new THREE.Mesh(new THREE.CircleGeometry(0.00075, 10), reticleInk).translateX(d));
+    cross.add(new THREE.Mesh(new THREE.CircleGeometry(0.00075, 10), reticleInk).translateY(d));
+  }
+  cross.add(glowDot(0.0009, DOT_RED, 0xff2a2a, { z: 0.0005, halo: 3 }));
   cross.position.set(0, 0.095, -0.16);
   g.add(cross);
   const sight = { eye: new THREE.Vector3(0, 0.095, 0.015) };
@@ -749,16 +941,27 @@ function makePaintballGun() {
   g.add(ring(0.026, 0.006, PAINT_BODY, { y: -0.005, z: -0.28, seg: 16 }));
 
   // 호퍼 — 아래로 좁아지는 통 + 뚜껑 + 안에 보이는 페인트볼 알.
-  g.add(cyl(0.056, 0.022, 0.14, PAINT_HOPPER, { y: 0.13, z: -0.05, axis: "y", seg: 18 }));
-  g.add(cyl(0.058, 0.058, 0.014, DARK, { y: 0.2, z: -0.05, axis: "y", seg: 18 }));
-  g.add(cyl(0.02, 0.02, 0.02, PAINT_BODY, { y: 0.212, z: -0.05, axis: "y", seg: 14 }));
+  // **왼쪽 옆에** 단다(사이드 피드). 예전엔 몸통 바로 위 가운데라 조준하면 노란 통이
+  // 시야를 통째로 가렸다(시야 검사 — 중앙 광선 99%가 호퍼에 막혔다). 살짝 바깥으로 눕혀
+  // 조준선에서 더 멀어지게 하고, 몸통과는 짧은 급탄 목으로 잇는다.
+  const hopper = new THREE.Group();
+  hopper.add(cyl(0.056, 0.022, 0.14, PAINT_HOPPER, { y: 0.07, axis: "y", seg: 18 }));
+  hopper.add(cyl(0.058, 0.058, 0.014, DARK, { y: 0.14, axis: "y", seg: 18 }));
+  hopper.add(cyl(0.02, 0.02, 0.02, PAINT_BODY, { y: 0.152, axis: "y", seg: 14 }));
   const ballMats = [CROSS_RED, LENS, PAINT_BODY];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.013, 14, 12), ballMats[i % 3]);
-    ball.position.set(Math.cos(a) * 0.026, 0.178, -0.05 + Math.sin(a) * 0.026);
-    g.add(ball);
+    ball.position.set(Math.cos(a) * 0.026, 0.118, Math.sin(a) * 0.026);
+    hopper.add(ball);
   }
+  hopper.position.set(-0.1, 0.06, -0.05);
+  hopper.rotation.z = 0.32; // 바깥(왼쪽)으로 눕힌다
+  g.add(hopper);
+  // 급탄 목 — 몸통 왼쪽 위에서 호퍼 아래로.
+  const neck = cyl(0.016, 0.016, 0.07, PAINT_BODY, { x: -0.06, y: 0.055, z: -0.05, axis: "x", seg: 12 });
+  neck.rotation.y = 0.35;
+  g.add(neck);
 
   // CO2 탱크 — 몸통 + 목 + 밸브 + 호스.
   const tank = cyl(0.036, 0.036, 0.2, PAINT_TANK, { y: -0.19, z: 0.14, axis: "y", seg: 18 });
@@ -768,7 +971,7 @@ function makePaintballGun() {
   g.add(cyl(0.016, 0.018, 0.04, BRASS, { y: -0.075, z: 0.158, axis: "y", seg: 14 }));
   g.add(cyl(0.008, 0.008, 0.12, BLUED, { y: -0.04, z: 0.1, seg: 12 }));
 
-  g.add(box(0.04, 0.03, 0.026, DARK, 0, 0.062, -0.22)); // 가늠쇠
+  g.add(box(0.04, 0.022, 0.026, DARK, 0, 0.052, -0.22)); // 가늠쇠 — 꺾쇠 창 아래까지만
   g.add(triggerGroup(DARK, 0, -0.04, 0.0));
   g.add(pistolGrip(DARK, 0, -0.1, 0.06, { tilt: 0.3 }));
 
@@ -939,10 +1142,11 @@ function makeRPG() {
   }
   g.add(rocket);
 
-  // 조준경 — 발사관 위 광학 조준기.
-  g.add(box(0.026, 0.05, 0.1, DARK, 0, 0.135, -0.1));
-  g.add(cyl(0.022, 0.022, 0.08, BLUED, { y: 0.16, z: -0.12, seg: 16 }));
-  g.add(cyl(0.02, 0.02, 0.006, LENS, { y: 0.16, z: -0.162, seg: 16 }));
+  // (예전 가운데 광학 부품 — 상자 + 통 + 불투명 렌즈 — 은 뺐다. 사다리 조준기와 겹쳐
+  // 있었고, 그 자리는 발사관·나무 손잡이 높이라 들여다볼 수도 없었다.)
+  // 조준기 받침 팔 — 발사관 왼쪽 옆구리에서 조준기 밑까지.
+  g.add(roundedBox(0.05, 0.022, 0.07, 0.006, DARK, -0.1, 0.042, -0.05));
+  g.add(box(0.014, 0.05, 0.05, DARK, -0.082, 0.03, -0.05));
 
   g.add(triggerGroup(BLUED, 0, -0.04, 0.02));
   g.add(pistolGrip(POLY, 0, -0.1, 0.08, { tilt: 0.3 }));
@@ -952,8 +1156,11 @@ function makeRPG() {
 
   g.add(makeHand(0, -0.09, 0.08, 0.3)); // 방아쇠 손
   g.add(makeHand(0.11, -0.02, -0.28, 0.05)); // 발사관 받친 손
-  // 거리 가늠 사다리 조준기.
-  const sight = ladderSight({ y: 0.085, z: -0.05 });
+  // 거리 가늠 사다리 조준기 — **발사관 왼쪽 옆에** 단다(실제 RPG-7의 광학 조준기 자리).
+  // 예전엔 가운데 y 0.085였는데, 발사관 꼭대기(0.108)와 나무 방열 손잡이(0.075~0.125)
+  // **안에 박혀** 있어 조준하면 눈앞이 통째로 막혔다(시야 검사 — 중앙 광선 100%).
+  // 조준하면 이 점이 카메라 정면에 오므로, 발사관은 화면 오른쪽 아래로 비켜난다.
+  const sight = ladderSight({ x: -0.12, y: 0.082, z: -0.05 });
   g.add(sight.group);
 
   return {

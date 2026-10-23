@@ -18,7 +18,9 @@ import { pointsToUnlockRanked } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
-  fetchBundles, buyBundleWithGems } from "./api.js";
+  fetchBundles, buyBundleWithGems,
+  fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
+  suggestFriends } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -47,6 +49,8 @@ import {
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
   onRankButtonClick, onRankClose, showRank, hideRank, onEndLobbyClick,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
+  onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
+  setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
@@ -56,7 +60,12 @@ import {
   updateNetStats,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
-import { playAssaultRifleShot, playBurstRifleShot, playSniperShot, playRpgShot, playEnemyShot } from "./weaponSound.js";
+import {
+  playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
+  playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops,
+  primeWeaponSounds,
+} from "./weaponSound.js";
+import { createFlameFx, createPaintFx } from "./weaponFx.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
@@ -487,6 +496,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   currentUsername = username;
   storeToken(token);
   sendHeartbeatIfLoggedIn(); // 관리자 현황판에 바로 반영되도록 다음 20초를 기다리지 않고 한 번 더 보낸다
+  refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
   profile = createProfile(token, username, serverProfile);
   setAuthUser(username);
   if (freshLogin && profile.isAdmin) {
@@ -586,6 +596,8 @@ onLogoutClick(async () => {
   currentUsername = null;
   profile = null;
   setAuthUser(null);
+  setFriendsBadge(0);
+  hideFriends();
   hideMenu();
   showAuthGate();
 });
@@ -872,6 +884,87 @@ onTrustButtonClick(() => {
   showTrust();
 });
 onTrustClose(hideTrust);
+
+// ── 친구(사용자 요청 — "친구추가는 어케해? 친구 버튼도 만들어줘 프로필 옆에다가") ──────────
+// 규칙은 0. 설계/11. 친구.md, 판정은 서버(3. 서버/friends.py)가 한다. 관계를 바꾸는 요청은
+// 전부 바뀐 뒤의 목록을 돌려주므로 그걸로 바로 다시 그린다 — 새로고침 없이 반영된다.
+let lastFriendSearch = "";
+
+function applyFriendsOverview(overview) {
+  renderFriends(overview, friendActions);
+  // 검색 결과의 버튼 상태(친구 추가 → 수락 대기 등)도 바뀌었을 수 있다 — 같은 검색을 다시 한다.
+  if (lastFriendSearch) runFriendSearch(lastFriendSearch, { quiet: true });
+}
+
+async function friendAction(call, username, okMessage) {
+  if (!sessionToken) return;
+  try {
+    const res = await call(sessionToken, username);
+    if (res.overview) applyFriendsOverview(res.overview);
+    if (okMessage) setFriendsMessage(okMessage(username, res), "ok");
+  } catch (err) {
+    setFriendsMessage(err.message, "error");
+    refreshFriends(); // 버튼이 눌린 채(비활성) 남지 않게 다시 그린다
+  }
+}
+
+const friendActions = {
+  request: (u) => friendAction(sendFriendRequest, u, (name, res) =>
+    res.state === "friend" ? t("friendsNowFriends", name) : t("friendsRequestSent", name)),
+  accept: (u) => friendAction(acceptFriend, u, (name) => t("friendsNowFriends", name)),
+  decline: (u) => friendAction(declineFriend, u, null),
+  cancel: (u) => friendAction(declineFriend, u, null), // 보낸 신청 취소도 서버에선 같은 "decline"
+  remove: (u) => friendAction(removeFriend, u, (name) => t("friendsRemoved", name)),
+  hide: (u) => friendAction(hideFriendSuggestion, u, null),
+};
+
+async function refreshFriends() {
+  if (!sessionToken) return;
+  try {
+    applyFriendsOverview(await fetchFriends(sessionToken));
+  } catch {
+    if (isFriendsOpen()) setFriendsMessage(t("friendsLoadFailed"), "error");
+  }
+}
+
+async function runFriendSearch(query, { quiet = false } = {}) {
+  if (!sessionToken) return;
+  lastFriendSearch = query;
+  if (!query) {
+    renderFriendSearch(null, friendActions);
+    return;
+  }
+  try {
+    const res = await searchFriends(sessionToken, query);
+    renderFriendSearch(res.results ?? [], friendActions);
+    if (!quiet) setFriendsMessage("");
+  } catch (err) {
+    renderFriendSearch(null, friendActions);
+    if (!quiet) setFriendsMessage(err.message, "error"); // "2글자 이상 입력해 주세요." 등 서버 문구
+  }
+}
+
+onFriendsButtonClick(() => {
+  showFriends();
+  refreshFriends();
+});
+onFriendsClose(hideFriends);
+onFriendsSearch((query) => runFriendSearch(query));
+
+// 친구 버튼의 받은 신청 배지 — 메뉴에 있는 동안 30초마다 확인한다(누가 신청했는지 눌러 보지
+// 않아도 알게). 매치 중에는 화면에 메뉴가 없으니 건너뛴다.
+setInterval(() => {
+  if (sessionToken && appState !== "match") refreshFriends();
+}, 30000);
+
+// 전판에 같은 팀이던 사람을 추천 친구로 올린다(0. 설계/11. 친구.md "추천 친구"). 매치가
+// 끝나는 모든 길(끝까지 한 판·도중 이탈·상대 퇴장)이 endPvpMatch를 지나므로 거기서 부른다.
+function suggestTeammatesAsFriends() {
+  if (!sessionToken) return;
+  const names = teammates.map((tm) => tm.username).filter((n) => n && n !== currentUsername);
+  if (names.length === 0) return; // 1v1·연습 모드는 아군이 없다
+  suggestFriends(sessionToken, names).catch(() => { /* 추천이 안 올라가도 게임에는 지장 없다 */ });
+}
 
 // ── 투표(설문, 사용자 확정) ──────────────────────────────────────────
 // wkjwjn 계정만 만들고 닫을 수 있다 — 서버(3. 서버/polls.py)가 실제 권한을 검사하고,
@@ -1203,7 +1296,8 @@ function clearThrowables() {
   }
   activeExplosions.length = 0;
 
-  flameStreamMesh.visible = false; // Esc 이탈 등으로 갑자기 멈춰도 화염이 안 남게 한다
+  flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
+  paintFx.clear(); // 라운드가 바뀌면 페인트 자국도 지운다
 }
 
 function updateC4(dt) {
@@ -1217,6 +1311,12 @@ function updateC4(dt) {
       const hz = 2 + (WEAPONS.c4.fuseTime - left) * 3;
       const on = Math.sin(left * hz * Math.PI * 2) > -0.3;
       bomb.light.material.emissiveIntensity = on ? 2.6 : 0.25;
+      // 불이 켜지는 순간마다 "삑" — 빨라지는 깜빡임을 귀로도 읽게 한다(터지기 직전엔 높다).
+      if (on && !bomb.wasOn) {
+        const sp = spatialFor(bomb.mesh.position);
+        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan);
+      }
+      bomb.wasOn = on;
     }
     if (bomb.timer <= 0) {
       detonateC4(bomb);
@@ -1227,6 +1327,9 @@ function updateC4(dt) {
 
 function detonateC4(bomb) {
   scene.remove(bomb.mesh);
+  // 수류탄과 마찬가지로 예전엔 소리·효과가 없었다. C4가 가장 크게 터진다.
+  spawnExplosionEffect(bomb.mesh.position);
+  playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
   const radius = WEAPONS.c4.explosionRadius;
 
   // 2v2/3v3(사용자 요청)에서는 폭발 반경 안의 적이 여러 명일 수 있어 전부 돈다 —
@@ -1281,6 +1384,9 @@ function enemyBodyCenter(enemy) {
 // 수류탄이 터진다 — 반경 안의 적 전원에게 피해를 준다(자기 자신은 전역 규칙상 안 맞는다).
 function explodeGrenade(position) {
   const def = WEAPONS.grenade;
+  // 예전엔 수류탄이 터져도 **보이는 것도 들리는 것도 없었다** — 피해만 들어갔다.
+  spawnExplosionEffect(position);
+  playExplosion({ ...spatialFor(position), size: 0.9 });
   const radius = def.explosionRadius ?? 9;
   let hitAny = false;
   for (const enemy of opponents) {
@@ -1313,6 +1419,7 @@ function updateGrenades(dt) {
         // 눕히는 처리가 없으면 매 프레임 중력으로 조금 내려갔다 되튕기며 미세하게
         // 떨리고(테스트에서 "튕김 140회"로 드러났다) 영원히 안 멈춘다.
         if (-g.velocity.y > 2) {
+          playGrenadeBounce(-g.velocity.y);
           g.velocity.y = -g.velocity.y * bounce;
           g.velocity.x *= 0.72; // 바닥과의 마찰로 수평도 줄어든다
           g.velocity.z *= 0.72;
@@ -1442,6 +1549,7 @@ function updateRockets(dt) {
 // 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
 function explodeRocket(position, def, alreadyDamagedEnemies) {
   spawnExplosionEffect(position);
+  playExplosion({ ...spatialFor(position), size: 1 });
 
   for (const enemy of opponents) {
     if (!enemy.alive || position.distanceTo(enemy.group.position) >= def.explosionRadius) continue;
@@ -1487,38 +1595,62 @@ function updateExplosions(dt) {
   }
 }
 
-// 화염방사기 전용 화염 줄기 — 연사 속도(0.15초)가 빨라 발사마다 새로 만들면 여러 개가
-// 겹쳐 지저분해지므로, 하나만 두고 매 프레임 표시 여부·길이·방향만 갱신한다. 총구 쪽은
-// 좁고 먼 쪽은 넓은 원기둥으로 퍼져나가는 화염 느낌을 낸다("불을 발사한다", 사용자 확정).
-// CylinderGeometry(radiusTop, radiusBottom, ...)에서 로컬 +Y가 카메라 방향(dir)으로 회전하고
-// 메쉬 중심이 카메라에서 range/2만큼 앞에 있으므로, radiusTop은 사거리 끝(먼 쪽), radiusBottom은
-// 카메라 바로 앞(거리 0, 총구 쪽)에 온다 — 처음엔 이걸 거꾸로(넓은 쪽을 radiusBottom=카메라
-// 바로 앞) 둬서 화면이 계속 뒤덮였다("화면 전체를 뒤덮지 말라니까"). radiusTop(먼 쪽)을 넓게,
-// radiusBottom(총구 쪽)을 좁게 바로잡았다.
-const flameStreamMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.55, 0.05, 1, 10, 1, true),
-  new THREE.MeshBasicMaterial({
-    color: 0xff7a1a, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
-  }),
-);
-flameStreamMesh.visible = false;
-scene.add(flameStreamMesh);
+// 화염방사기의 불꽃 — 입자로 뿜는다(사용자 요청 — "화염방사기는 불을 내뿜고").
+// 예전엔 반투명 원뿔 하나라 "주황 깔때기"처럼 보였고 벽도 뚫고 나갔다. 이제 불덩이가
+// 커지며 식고, 연기가 피어오르고, 벽에 닿으면 거기서 번진다(src/weaponFx.js).
+// 데미지 판정은 예전 그대로 hitscan이 한다 — 여기는 보이는 것만.
+const flameFx = createFlameFx(scene, () => colliders);
+// 페인트볼 건의 페인트 알·자국·방울(사용자 요청 — "말 그대로 페인트를 발사해서").
+const paintFx = createPaintFx(scene);
+const _flameOrigin = new THREE.Vector3();
+const _flameDir = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _camUp = new THREE.Vector3();
 
-function updateFlameStream() {
+// 총구 자리(월드) — 뷰모델은 따로 그리는 장면이라 월드 좌표가 없다. 화면에서 총이 보이는
+// 자리(오른쪽 아래 앞)에 맞춰 카메라 기준으로 잡는다. 조준 중이면 화면 가운데로 모인다.
+function muzzleWorld(out, forward) {
+  _camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  const aim = aiming ? 1 : 0;
+  return out.copy(camera.position)
+    .addScaledVector(forward, 1.1)
+    .addScaledVector(_camRight, 0.42 * (1 - aim))
+    .addScaledVector(_camUp, -0.34 * (1 - aim) - 0.08 * aim);
+}
+
+let flameActive = false;
+function updateFlameStream(dt) {
   const def = WEAPONS.flamethrower;
-  const activelyFiring = player.activeWeapon.def.id === "flamethrower"
+  flameActive = player.activeWeapon.def.id === "flamethrower"
     && firing && player.activeWeapon.ammo > 0 && canPlayerAct();
-  if (!activelyFiring) {
-    flameStreamMesh.visible = false;
-    return;
+  camera.getWorldDirection(_flameDir);
+  flameFx.update(dt, flameActive, flameActive ? muzzleWorld(_flameOrigin, _flameDir) : null, _flameDir, def.range);
+}
+
+// 페인트볼 — 보이는 알을 쏜다. 판정은 hitscan이 이미 했고, 여기는 **같은 방향·같은
+// 사거리**로 처음 닿는 곳(벽·바닥·사람)을 찾아 그쪽으로 알을 날린다.
+const _paintHitNormal = new THREE.Vector3();
+function firePaintball(def) {
+  camera.getWorldDirection(_flameDir);
+  raycaster.far = def.range ?? 200;
+  raycaster.setFromCamera(_center, camera);
+  const targets = opponents.filter((e) => e.alive).flatMap((e) => e.hittables);
+  const hits = raycaster.intersectObjects([...targets, ...obstacles], false);
+  const hit = hits[0];
+  let target;
+  let normal = null;
+  if (hit) {
+    target = hit.point.clone();
+    // 사람에게 맞으면 자국을 남기지 않는다(움직이는 몸에 붙일 수 없다) — 방울만 튄다.
+    if (!hit.object.userData.hitType && hit.face) {
+      normal = _paintHitNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+    }
+  } else {
+    target = camera.position.clone().addScaledVector(_flameDir, raycaster.far);
   }
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
-  flameStreamMesh.visible = true;
-  flameStreamMesh.scale.set(1, def.range, 1); // 원기둥 기본 길이 1을 사거리(range)만큼 늘린다
-  flameStreamMesh.position.copy(camera.position).addScaledVector(dir, def.range / 2);
-  flameStreamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  flameStreamMesh.material.opacity = 0.2 + Math.random() * 0.16; // 살짝 일렁이는 느낌
+  const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
+  paintFx.fire(origin, target, normal, hit ? (at) => playPaintSplat(spatialFor(at)) : null);
 }
 
 // 라운드 시작 전 10초(countdown 상태) 동안만 쓰는 무기 선택 순환 — 포인터락을 유지한 채
@@ -1556,7 +1688,11 @@ const roundManager = new RoundManager({
   },
   // 10 → 1 숫자가 바뀔 때마다 틱, 0에서 시작음(0. 설계/2. 게임 시스템.md "라운드 시작
   // 카운트다운"). 소리를 내는 것 말고는 아무것도 하지 않는다.
-  onCountdownTick: (secondsLeft) => playCountdownTick(secondsLeft),
+  onCountdownTick: (secondsLeft) => {
+    playCountdownTick(secondsLeft);
+    // 쏘기 전에 무기 소리 재료를 미리 만들어 둔다 — 첫 발이 끊기지 않게(두 번째부터는 바로 돌아온다).
+    primeWeaponSounds();
+  },
   onRoundStart: () => playRoundStart(),
   onRoundEnd: (winner, playerScore, botScore) => {
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
@@ -1707,6 +1843,7 @@ function forfeitMatch() {
 // 메뉴에서 새로 "대전 찾기"를 눌러야 한다(끊긴 소켓으로 이어서 재시작하지 않는다).
 function endPvpMatch() {
   pvpMode = false;
+  suggestTeammatesAsFriends(); // 아군 목록을 비우기 전에 — 추천 친구(0. 설계/11. 친구.md)
   // 2v2/3v3부터는 매치마다 RemotePlayer를 최대 5개(적 최대 3 + 팀원 최대 2) 새로 만든다 —
   // 참조만 끊고 scene에 남겨두면 매치를 반복할수록 안 보이는 메시가 계속 쌓인다.
   //
@@ -2262,6 +2399,7 @@ function applyDamage(weapon, hit, dmg, knockDir) {
     amount = falloffDamage(weapon.def.damageFalloff, distance, isHead);
   }
   damageOpponent(enemy, weapon.def.id, amount, isHead);
+  if (weapon.def.melee) playMeleeImpact(weapon.def.id); // 휘두르는 소리와 따로, 맞았을 때만
   noteHitLanded(enemy); // 안티치트 통계 — 명중률·반응 시간의 재료
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead) profile.addHeadshot();
@@ -2277,12 +2415,16 @@ function applyDamage(weapon, hit, dmg, knockDir) {
 function resolveAction(weapon, result) {
   if (!result) return;
 
+  // 무기 소리(사용자 요청 — "모든 총에 총 소리를 추가해주고") — 결과의 모양마다 따로
+  // return하므로 갈래마다 그 자리에서 낸다. 소리는 전부 src/weaponSound.js에 있다.
   if (result.heal) {
+    playWeaponFire("medkit");
     player.heal(result.heal);
     return;
   }
 
   if (result.speedBoost) {
+    playWeaponFire("warhorn");
     player.applySpeedBoost(result.speedBoost.amount, result.speedBoost.duration);
     return;
   }
@@ -2290,6 +2432,7 @@ function resolveAction(weapon, result) {
   if (result.dash) {
     // "쳐다보는 방향으로 대쉬"(사용자 확정) — 카메라가 지금 보는 3D 방향(피치 포함)을
     // 그대로 player.applyDash에 넘긴다. 위를 보면 위로, 정면을 보면 앞으로 튀어 나간다.
+    playScytheDash();
     player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
     return;
   }
@@ -2297,18 +2440,19 @@ function resolveAction(weapon, result) {
   // C4 — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
   if (result.place) {
     viewmodel.onFire();
+    playWeaponFire("c4");
     placeC4();
     return;
   }
 
   if (result.throw) {
     if (weapon.def.id === "grenade") {
+      playWeaponFire("grenade");
       throwGrenade();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
-      // 사용자 요청 — RPG 발사음. 이 분기는 아래 공용 발사음 코드에 닿기 전에 return하므로
-      // 여기서 직접 낸다(로켓 한 발마다가 아니라 트리거 한 번에 한 번).
-      playRpgShot();
+      // 로켓 한 발마다가 아니라 트리거 한 번에 한 번.
+      playWeaponFire("rpg");
       for (let i = 0; i < result.count; i++) fireRocket();
     }
     return;
@@ -2319,12 +2463,17 @@ function resolveAction(weapon, result) {
   // 탄약이 없어 못 쐈으면 result가 null이라 이 함수 자체가 일찍 돌아간다). 명중률의
   // 분모가 된다.
   noteShotFired();
-  // 사용자 확정 — 무기 발사음(현재는 돌격소총·점사소총만). 점사소총은 burstCount 덕에 한
-  // 트리거에도 weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서
-  // 한 번 재생하면 "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고).
-  if (weapon.def.id === "assaultRifle") playAssaultRifleShot();
-  else if (weapon.def.id === "burstRifle") playBurstRifleShot();
-  else if (weapon.def.id === "sniper") playSniperShot(); // 사용자 요청 — 스나이퍼 발사음
+  // 발사음 — 이제 모든 무기에 있다(사용자 요청). 점사소총은 burstCount 덕에 한 트리거에도
+  // weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서 한 번 재생하면
+  // "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고). 화염방사기는 발 단위가
+  // 아니라 지속음이라 여기서 내지 않는다(updateWeaponLoops). 활은 당긴 정도로 세기가 다르다.
+  if (weapon.def.id !== "flamethrower") {
+    const chargeStage = result[0]?.chargeStage;
+    const stages = weapon.def.chargeStages?.length ?? 1;
+    playWeaponFire(weapon.def.id, chargeStage != null ? { charge: (chargeStage + 1) / stages } : {});
+  }
+  // 페인트볼 — 보이는 페인트 알을 쏜다(판정은 아래 hitscan 그대로).
+  if (weapon.def.id === "paintballGun") firePaintball(weapon.def);
   // 스프링("점프력을 더 올려준다" + 허버링) — 명중 여부와 무관하게 휘두를 때마다 뜬다.
   // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
   // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
@@ -2345,7 +2494,11 @@ function handleFirePressed() {
   if (!canPlayerAct()) return;
   const weapon = player.activeWeapon;
   if (holdToRelease(weapon.def)) {
-    weapon.startCharge();
+    // 당기기 시작한 순간의 소리 — 활은 시위가 휘는 끼익, 수류탄은 안전핀 빠지는 팅.
+    if (weapon.startCharge()) {
+      if (weapon.def.chargeStages) playBowDraw();
+      else if (weapon.def.windup) playGrenadePin();
+    }
     return;
   }
   handlePrimaryFire();
@@ -2525,7 +2678,11 @@ function animate() {
         // 나야 무슨 총에 맞는지 듣고 안다). enemy.weaponId는 RemotePlayer에는 없어서
         // 그때는 돌격소총으로 돌아간다.
         enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg),
-          (dist) => playEnemyShot(enemy.weaponId ?? "assaultRifle", dist));
+          () => {
+            // 쏜 방향에서 들린다 — 거리만이 아니라 좌우도(소리로 위치를 읽을 수 있게).
+            const sp = spatialFor(enemy.group.position);
+            playEnemyShot(enemy.weaponId ?? "assaultRifle", sp.distance, sp.pan);
+          });
       }
       trackEnemyVisibility();
       for (const teammate of teammates) teammate.update(dt);
@@ -2541,11 +2698,14 @@ function animate() {
       updateGrenades(dt);
       updateRockets(dt);
       updateExplosions(dt);
-      updateFlameStream();
+      updateFlameStream(dt);
     } else {
       player.activeWeapon.update(dt);
-      flameStreamMesh.visible = false; // 교전 중이 아니면(대기·재장전 등) 화염도 안 보여야 한다
+      // 교전 중이 아니면(대기·재장전 등) 새 불꽃은 안 나오고, 이미 나온 것만 마저 사라진다.
+      flameActive = false;
+      flameFx.update(dt, false, null, _flameDir, WEAPONS.flamethrower.range);
     }
+    paintFx.update(dt);
     // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
     if (appState === "match" && roundManager.state === "active") {
       weaponStatFor(player.activeWeapon.def.id).heldMs += dt * 1000;
@@ -2557,11 +2717,22 @@ function animate() {
 
   updateAim(dt);
 
+  // 지속음 — 화염방사기의 불꽃 소리, 미니건의 모터 소리(사용자 요청). 켜고 끄는 순간에만
+  // 소리가 바뀐다(src/weaponSound.js의 updateWeaponLoops).
+  const holdingFire = appState === "match" && roundManager.state === "active" && firing && canPlayerAct();
+  updateWeaponLoops({
+    flame: flameActive,
+    minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
+  });
+
   // 재장전이 **시작된 프레임**을 잡아 뷰모델에 알린다 — 활이 새 화살을 끼우는 모션에
   // 쓴다(사용자 요청 — "재장전 할때는 다시 끼우는것도"). reloadProgress만으로는 "시작한
   // 순간"을 알 수 없고, 재장전은 R키 말고 다른 경로에서도 시작될 수 있어 상태 변화를 본다.
   const reloadingNow = player.activeWeapon.reloading;
-  if (reloadingNow && !wasReloading) viewmodel.onReloadStart();
+  if (reloadingNow && !wasReloading) {
+    viewmodel.onReloadStart();
+    if (player.activeWeapon.def.id === "bow") playBowNock();
+  }
   wasReloading = reloadingNow;
 
   viewmodel.update(dt, {

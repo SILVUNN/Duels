@@ -134,7 +134,7 @@ try {
 const weaponIds = new Set([...configSrc.matchAll(/^    id: "(\w+)",/gm)].map((m) => m[1]));
 const idTables = [
   ["1. 게임/src/humanoid.js", "GUN_BUILDERS", "봇이 든 총 모습"],
-  ["1. 게임/src/weaponSound.js", "PRESET_BY_WEAPON", "발사음"],
+  ["1. 게임/src/weaponSound.js", "FIRE_RECIPES", "무기 소리"],
 ];
 for (const [file, tableName, label] of idTables) {
   let src;
@@ -157,9 +157,19 @@ for (const [file, tableName, label] of idTables) {
     note(`${file}에서 ${tableName} 표를 찾을 수 없다 — 이름이 바뀌었으면 이 검사도 함께 고쳐라`);
     continue;
   }
-  for (const m of block.matchAll(/^\s*(\w+):/gm)) {
-    if (!weaponIds.has(m[1])) {
-      note(`${tableName}(${label})의 "${m[1]}"은 config.js에 없는 무기 id다 — 오타면 조용히 기본값으로 떨어진다`);
+  // 키 읽기 — "a: b," 꼴과 한 줄에 여러 개 늘어놓은 줄임 꼴("a, b, c,") 둘 다.
+  const keys = block.split(/[,\n]/).map((t) => t.replace(/\/\/.*$/, "").trim()).filter(Boolean)
+    .map((t) => t.split(":")[0].trim()).filter((k) => /^\w+$/.test(k));
+  for (const key of keys) {
+    if (!weaponIds.has(key)) {
+      note(`${tableName}(${label})의 "${key}"은 config.js에 없는 무기 id다 — 오타면 조용히 기본값으로 떨어진다`);
+    }
+  }
+  // 무기 소리 표는 거꾸로도 본다 — **소리가 빠진 무기**가 없어야 한다(사용자 요청 — "모든
+  // 총에 총 소리를 추가해주고"). 화염방사기는 발 단위가 아니라 지속음(updateWeaponLoops)이라 뺀다.
+  if (tableName === "FIRE_RECIPES") {
+    for (const id of weaponIds) {
+      if (id !== "flamethrower" && !keys.includes(id)) note(`무기 "${id}"에 소리가 없다 — weaponSound.js의 FIRE_RECIPES에 넣어라`);
     }
   }
 }

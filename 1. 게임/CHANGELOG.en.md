@@ -10,6 +10,79 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.113.0] — 2026-10-24
+
+### Added
+
+- **Friends screen** — a **Friends button** right next to your nickname and Profile button (user
+  request: "how do I add friends? make a friends button next to profile"). The previous version
+  shipped the server only and forgot the screen, so there was no way to add friends.
+  - **Search** a nickname → **Add friend**. **Accept/Decline** incoming requests, **Cancel** sent ones.
+  - **Suggested friends** — teammates from your last match, with the time left before they disappear.
+  - The friend list shows **online status** and **rank**, online friends first.
+  - A **number badge** on the Friends button when you have requests (right after login, then every
+    30 seconds while in the menu).
+  - Removing a friend takes **two clicks**. A clicked button stays disabled until the reply arrives.
+  - Teammates are suggested on every way a match ends (finished, left mid-match, opponent quit).
+  - Translated into all 5 languages.
+- **Sounds for every weapon** (user request: "add gun sounds to every gun") — all 21 weapons.
+  - **FLAME THROWER** — a continuous fire sound: ignition "whoomp" → roaring flame + gas hiss +
+    **crackle** (the roar wavers like a flame) → a "pssht" when you stop.
+  - **MINIGUN** — short, tight individual shots plus a spinning **motor whine** (spin-up and spin-down).
+  - **PAINTBALL GUN** — a compressed-air "thwup" + "pop" + balls rolling in the hopper; a **"splat"** on impact.
+  - **SPRING** — a cartoony "boing" (a wobbling rising tone + metallic coil).
+  - **SHOTGUN** pumps "chk-chk", **SNIPER** cycles its bolt after the shot, **POWERGUN** clicks its
+    cylinder, **DOUBLE HANDGUN** alternates left/right, **BOW** twangs harder the further you drew it,
+    creaks while drawing and clicks when nocking, **WARHORN** is a brass horn, plus **MEDIKIT**, **C4**
+    (arming beeps + warning beeps that speed up), **GRENADE** (pin pull + "clink" when bouncing) and
+    **KNIFE/SCYTHE/FIST** (swing + a separate impact sound only on a hit).
+  - **Explosions** — RPG, GRENADE and C4. GRENADE and C4 used to explode **with nothing to see or
+    hear** — explosion effects were added too.
+  - Bots fire with **the sound of the weapon they hold**, heard **from their direction**.
+- **The FLAME THROWER really breathes fire** (user request). It used to be a single translucent cone
+  that went through walls. Now fireballs grow and cool from white-yellow to orange to red, smoke
+  rises, and flames **spread where they hit a wall**, with a flickering glow at the muzzle.
+- **The PAINTBALL GUN fires paint** (user request). A paint ball that changes colour every shot
+  flies out, leaves a **splat** and spatters droplets (up to 90 splats, cleared each round).
+- **Bot pathfinding (A\*)** (user request: "make the bots smarter"). The map is split into a grid
+  and the bot computes a route around walls. Failing to get out of an L-shaped cover corner and
+  reach the opponent went from **15/40 to 0/40**.
+
+### Changed
+
+- **Much more refined weapon sounds** (user request):
+  - Every sound goes through the shared path (reverb, stereo, compressor) — it used to go straight
+    to the speakers.
+  - **Saturation** (slight drive for punch), **stereo width** (long noises split left/right),
+    **slapback** (three echoes returning 70–150 ms later) and **distance** (far shots lose highs first
+    and get more ambience).
+  - Each weapon picks from transient click, sub-bass thump and mechanical layers (bolt, pump, slide).
+  - Noise buffers are created once and sliced at random offsets instead of per shot.
+- **More refined slot-1 sights** (user request — slot 1 weapons only): sniper scope (objective bell,
+  three turrets, parallax dial, magnification ring, mil-dot reticle), red dot (sunshade, brightness
+  dial, glow), holo (arched hood, buttons, battery cap), bow pin sight (pin guard, fiber-optic pins,
+  bubble level), paintball brackets (neon glow), RPG ladder (rubber eyecup, chevron).
+
+### Fixed
+
+- **Bots didn't move** (user report: "why don't the bots move"). The "is the way blocked" check
+  ignored each box's height, so the **ceiling** box covering the whole map counted as a wall in every
+  direction and the bot stood still (a v0.112.0 mistake). Only boxes overlapping the body's height
+  count now, and the bot tests run on all three real maps.
+- **Aiming blocked your view** (user report: "what if you can't see the enemy when scoped").
+  Ray-testing from the aiming pose showed five of seven guns had their centre blocked:
+  - **BURST RIFLE** — the **old scope's opaque lens and red dot** were still in front of the holo
+    sight (two aiming dots). Removed.
+  - **PAINTBALL GUN** — the yellow **hopper** sat right in the line of sight. Moved to the left side.
+  - **RPG** — the sight was **buried inside the launch tube**. Moved to the left side like a real RPG-7.
+  - **RIFLE** — the flip-up iron sight stood in the middle of the red dot. Folded down.
+  - **AK47** skin — had no sight point at all, so aiming didn't raise the gun. Gave it iron sights.
+  - The anti-reflective lens coating now shows only at the rim, so it doesn't tint your view.
+  - All seven now have **0%** of the screen centre blocked by parts.
+- **Bot accuracy bunched at ~80% regardless of difficulty** — aim error was computed from body width
+  only, so shots that missed high or low still landed. Using the body's area, Easy/Normal/Hard now
+  land roughly 25%/35%/40% (at 15 units).
+
 ## [0.112.0] — 2026-10-23
 
 ### Added

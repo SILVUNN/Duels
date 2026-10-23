@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { CHARACTER, MAP, WEAPONS, BOT_DIFFICULTY } from "./config.js";
 import { slideMove } from "./collision.js";
 import { createHumanoidBody } from "./humanoid.js";
+import { buildNavGrid, findPath } from "./navGrid.js";
 
 // 이 거리 안에서만 쏜다(맵 전체가 들어오는 넉넉한 값 — 시야 검사가 실제 판단을 한다).
 const ENGAGE_RANGE = 90;
@@ -37,6 +38,11 @@ const NO_PROGRESS_THRESHOLD = 1.2;
 // 하고, 너무 멀면 상대를 등지고 한참 걸어가 어색하다.
 const WAYPOINT_DISTANCE = 14;
 const WAYPOINT_DURATION = 2.5;
+// 경로를 다시 계산하는 간격(초) — 상대가 움직이므로 경로도 낡는다. 너무 자주 하면 비싸고,
+// 너무 드물면 상대가 이미 딴 데로 간 뒤에도 옛 자리로 간다.
+const PATH_REFRESH = 0.7;
+// 이 거리 안에 들어오면 그 꺾는 점은 지났다고 보고 다음 점으로 간다.
+const PATH_REACH = 1.4;
 
 const _eye = new THREE.Vector3();
 const _boxCenter = new THREE.Vector3();
@@ -68,7 +74,7 @@ function falloffDamage(falloff, distance, isHead) {
 
 // 조준 흔들림의 상한 — 아무리 못 쏘는 봇도 이보다 더 벌어지지는 않는다(허공에 쏘는
 // 수준이 되면 플레이어가 "봇이 날 못 본다"고 느낀다).
-const MAX_AIM_ERROR_DEG = 14;
+const MAX_AIM_ERROR_DEG = 18;
 
 // 봇이 쏘는 광선이 쓰는 플레이어 히트박스 — **humanoid.js의 실제 히트박스와 같은 치수**로
 // 맞춰야 플레이어가 쏠 때와 봇이 쏠 때의 판정이 같다(머리 구 radius*0.7 @ eyeHeight-0.4,
@@ -76,6 +82,12 @@ const MAX_AIM_ERROR_DEG = 14;
 const HEAD_HITBOX_RADIUS = CHARACTER.radius * 0.7;
 const HEAD_HITBOX_Y = CHARACTER.eyeHeight - 0.4;
 const BODY_HITBOX_RADIUS = CHARACTER.radius * 0.6;
+// 조준 오차 계산에 쓰는 "표적 크기" — 몸통 히트박스를 **같은 면적의 원**으로 본 반지름.
+// 처음엔 몸통 반지름(폭)만 썼는데, 몸통은 폭보다 세 배나 길어서 위아래로 빗나간 발도 거의
+// 다 맞았다. 그래서 명중률이 난이도와 무관하게 8할로 몰렸다(보통 0.82 / 어려움 0.81 —
+// 테스트가 잡았다). 면적이 같은 원으로 보면 hitChance가 실제 명중률에 가깝게 맞는다.
+const BODY_HITBOX_HEIGHT = CHARACTER.eyeHeight - 2 + BODY_HITBOX_RADIUS * 2;
+const TARGET_EQUIV_RADIUS = Math.sqrt((BODY_HITBOX_RADIUS * 2 * BODY_HITBOX_HEIGHT) / Math.PI);
 
 export class Bot {
   constructor(scene, colliders) {
@@ -127,6 +139,13 @@ export class Bot {
     this._waypoint = null;
     this._waypointTimer = 0;
     this._detourFromDist = null; // 우회를 시작할 때의 거리 — 효과가 있었는지 비교용
+    // 길찾기(navGrid.js) — 경로, 지금 향하는 꺾는 점, 경로를 계산한 뒤 지난 시간, 경로의 목표.
+    this._path = null;
+    this._pathIdx = 0;
+    this._pathAge = Infinity;
+    this._pathGoal = null;
+    this._onPath = false; // 이번 프레임에 계산된 경로를 따라 걸었나
+    this._nav = null; // { colliders, count, grid } — 맵이 바뀌면 다시 만든다
 
     // ── 사격(플레이어와 같은 방식으로 쏘기, 사용자 요청 — "총도 플레이어처럼 쏘게") ──
     this.weaponId = "assaultRifle"; // 지금 든 무기 — setWeapon으로 바꾼다
@@ -231,6 +250,7 @@ export class Bot {
       _boxCenter.copy(box.min).add(box.max).multiplyScalar(0.5);
       const height = box.max.y - box.min.y;
       if (height < CHARACTER.eyeHeight * 0.6) continue; // 넘겨다보이는 낮은 턱은 엄폐가 안 된다
+      if (box.min.y > CHARACTER.eyeHeight) continue; // 천장은 엄폐물이 아니다
       const dist = _boxCenter.distanceTo(pos);
       if (dist > 40 || dist >= bestDist) continue;
       // 상대 → 박스 방향으로 한 발짝 더 간 자리가 "박스 뒤"다.
@@ -254,9 +274,15 @@ export class Bot {
     const z = fromZ + dirZ * probe;
     const r = CHARACTER.radius;
     if (Math.abs(x) > this.bounds.halfWidth - r || Math.abs(z) > this.bounds.halfLength - r) return true;
+    const footY = this.group.position.y;
     for (const box of this.colliders) {
       // 바닥처럼 낮은 박스는 넘어 다닐 수 있으니 막는 것으로 보지 않는다.
       if (box.max.y - box.min.y < CHARACTER.eyeHeight * 0.35) continue;
+      // **머리 위에 떠 있는 상자(천장)는 벽이 아니다.** 이걸 빼먹어서 맵 전체를 덮는 천장
+      // (높이 30~34)이 사방의 벽으로 잡혔고, 봇이 어느 쪽으로도 못 움직이고 제자리에 서
+      // 있었다(사용자 지적 — "봇이 왜 안 움직이고"). 발밑 높이 기준으로 머리보다 위에서
+      // 시작하는 상자, 발보다 아래에서 끝나는 상자는 몸과 겹치지 않는다.
+      if (box.min.y > footY + CHARACTER.eyeHeight || box.max.y < footY + 0.2) continue;
       if (x > box.min.x - r && x < box.max.x + r && z > box.min.z - r && z < box.max.z + r) return true;
     }
     return false;
@@ -325,6 +351,46 @@ export class Bot {
     // 정말 사방이 막혔다 — 맵 중앙 쪽으로 밀어 본다(맵 밖으로 밀려난 경우의 복구).
     const len = Math.hypot(pos.x, pos.z) || 1;
     return { x: -pos.x / len, z: -pos.z / len };
+  }
+
+  // 지금 맵의 길찾기 격자 — 충돌 상자 배열이 바뀌면(맵 교체) 다시 만든다.
+  _navGrid() {
+    const cols = this.colliders;
+    if (!this._nav || this._nav.colliders !== cols || this._nav.count !== cols.length) {
+      this._nav = {
+        colliders: cols,
+        count: cols.length,
+        grid: buildNavGrid(cols, this.bounds, {
+          cell: 2, radius: CHARACTER.radius, minHeight: CHARACTER.eyeHeight * 0.35, ceilingAbove: CHARACTER.eyeHeight,
+        }),
+      };
+    }
+    return this._nav.grid;
+  }
+
+  // 목표까지 **계산된 경로를 따라** 한 걸음(사용자 요청 — "봇이 더 똑똑하게"). 직선으로
+  // 못 가는 목표(벽 너머)도 벽 끝을 돌아서 간다 — 국소 판단(비껴가기·탈출)으로는 ㄱ자 안쪽
+  // 같은 함정을 원리적으로 못 푼다(navGrid.js 머리 주석). 경로는 PATH_REFRESH마다, 또는
+  // 목표가 크게 움직였을 때 다시 계산한다. 길이 아예 없으면 예전처럼 곧장 간다.
+  _walkPath(goalX, goalZ, speed, dt) {
+    const pos = this.group.position;
+    this._pathAge += dt;
+    const goalMoved = !this._pathGoal || Math.hypot(goalX - this._pathGoal.x, goalZ - this._pathGoal.z) > 3;
+    if (goalMoved || this._pathAge > PATH_REFRESH) {
+      this._path = findPath(this._navGrid(), pos.x, pos.z, goalX, goalZ);
+      this._pathIdx = 0;
+      this._pathAge = 0;
+      this._pathGoal = { x: goalX, z: goalZ };
+    }
+    if (!this._path) return this._step(goalX - pos.x, goalZ - pos.z, speed, dt);
+    while (this._pathIdx < this._path.length - 1) {
+      const wp = this._path[this._pathIdx];
+      if (Math.hypot(wp.x - pos.x, wp.z - pos.z) > PATH_REACH) break;
+      this._pathIdx++;
+    }
+    const wp = this._path[this._pathIdx];
+    this._onPath = true;
+    return this._step(wp.x - pos.x, wp.z - pos.z, speed, dt);
   }
 
   // 수평 이동 한 번 — 맵 밖으로 나가지 않게 경계까지 함께 눌러 담는다.
@@ -440,7 +506,12 @@ export class Bot {
     // 못 찾는 것으로 보고 탈출로 넘긴다(사용자 요청 — "봇이 더 똑똑하게").
     // 교전 거리 안에 잘 들어와 있으면(선호 거리 근처) 맴도는 게 맞으니 세지 않는다.
     const wantRange = this._preferredRange();
-    if (dist > wantRange * 1.3 && Math.abs(dist - this._lastGoalDist) < dt * speed * 0.35) {
+    // 지난 프레임에 경로를 따라 걸었으면 세지 않는다 — 벽을 돌아가느라 거리가 그대로이거나
+    // 늘어나는 건 길을 **찾은** 것이지 못 찾은 게 아니다. 탈출이 끼어들면 오히려 경로에서
+    // 끌어내 모서리로 되돌려 보낸다.
+    const followedPath = this._onPath;
+    this._onPath = false;
+    if (!followedPath && dist > wantRange * 1.3 && Math.abs(dist - this._lastGoalDist) < dt * speed * 0.35) {
       this._noProgressFor += dt;
     } else {
       this._noProgressFor = 0;
@@ -530,21 +601,24 @@ export class Bot {
         this._step(pos.x - playerHeadPosition.x, pos.z - playerHeadPosition.z, speed * 0.8, dt);
         moving = true;
       }
-    } else if (differentHalves && !inGapBand) {
-      this._step(-pos.x, playerHeadPosition.z - pos.z, speed, dt);
+    } else if (differentHalves && !inGapBand && !losClear) {
+      // 맵 반대편 — 예전엔 "가운데 통로(x=0)로 붙는다"는 기본 맵 전용 규칙이었다. 이제
+      // 경로를 계산하므로 어느 맵이든 통로를 스스로 찾는다.
+      this._walkPath(playerHeadPosition.x, playerHeadPosition.z, speed, dt);
       moving = true;
     } else if (!losClear) {
-      // 수색: 마지막으로 본 자리까지만 간다(안 보이는 동안의 위치는 모른다).
+      // 수색: 마지막으로 본 자리까지만 간다(안 보이는 동안의 위치는 모른다). 벽 너머라도
+      // 돌아서 간다(경로).
       const goal = this.lastSeenAt;
       if (goal && this.lostSightFor < 6) {
         const d = Math.hypot(goal.x - pos.x, goal.z - pos.z);
         if (d > 1.2) {
-          this._step(goal.x - pos.x, goal.z - pos.z, speed, dt);
+          this._walkPath(goal.x, goal.z, speed, dt);
           moving = true;
         }
       } else {
         // 한참 못 찾았으면 그냥 상대 쪽으로 — 라운드가 멈춰 있지 않게.
-        this._step(playerHeadPosition.x - pos.x, playerHeadPosition.z - pos.z, speed * 0.9, dt);
+        this._walkPath(playerHeadPosition.x, playerHeadPosition.z, speed * 0.9, dt);
         moving = true;
       }
     } else {
@@ -721,7 +795,7 @@ export class Bot {
     // (예전 구현은 이 값을 그냥 (1 - accuracy)에 비례시켜서, 가까운 거리에서는 흔들림이
     // 표적보다 작아 **무엇을 해도 100% 맞았다** — 난이도도 거리도 무의미해졌다. 테스트가
     // 잡았다.)
-    const bodyHalfAngle = THREE.MathUtils.radToDeg(Math.atan2(BODY_HITBOX_RADIUS, distance));
+    const bodyHalfAngle = THREE.MathUtils.radToDeg(Math.atan2(TARGET_EQUIV_RADIUS, distance));
     // 거리 벌점: 각크기로만 정하면 거리가 **정확히 상쇄되어** 멀어도 똑같이 맞는다.
     // 사람은 멀수록 조준이 어려우니, 선호 거리를 넘는 만큼 오차를 더 벌린다
     // (선호 거리의 3배에서 2배까지 벌어진다).

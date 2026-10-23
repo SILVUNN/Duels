@@ -1,224 +1,900 @@
-// 무기 발사음. 오프닝 효과음(openingSound.js)·메뉴 배경음악(menuSound.js)과 같은 이유로
-// 외부 음원을 전혀 쓰지 않고 Web Audio API로 직접 합성한다(사용자 요청: "저작권 없는거로,
-// 너가 만들어도 좋고" — 그 방침을 발사음에도 그대로 따른다).
+// 무기 소리 — 21개 무기 전부(사용자 요청 — "모든 총에 총 소리를 추가해주고, 이미 있는건 더
+// 세련되게 바꿔주고 ... 화염방사기는 불 내뿜는것 처럼, 페인트볼 건은 페인트 발사하는 소리,
+// 미니건의 소리, 스프링의 소리 등 다 추가해줘"). 규칙의 원본은 0. 설계/2. 게임 시스템.md
+// "무기 소리"다.
 //
-// 지금은 돌격소총·점사소총·스나이퍼·RPG 네 정이다(사용자 확정 — 스나이퍼와 RPG는
-// "스나이퍼 총 소리랑, RPG도 넣어줘"로 뒤에 추가했다). 처음엔 두 무기가 크랙+몸통+꼬리
-// 세 겹을 같은 필터 타입·파형으로 만들고 숫자(주파수·길이)만 다르게 줬는데, "좀 더 소리가
-// 다르게"라는 피드백을 받아 아예 각 겹의 필터 타입과 오실레이터 파형 자체를 다르게 짰다 —
-// 그래야 그냥 피치만 다른 같은 총이 아니라 서로 다른 종류의 총처럼 들린다:
-// - 돌격소총은 그대로 "묵직한 붐" 계열이다. 밴드패스로 공명시킨 크랙(2.6kHz대를 도드라지게
-//   울리는 타격감) + 삼각파로 낮은 데까지 훑어 내리는 몸통(190→55Hz, 두꺼운 저역 쿵) +
-//   로우패스로 거른 꼬리(저역이 남는 잔향)로, 전체적으로 둥글고 저역이 실린 소리다.
-// - 점사소총은 "얇고 금속성 있는 탁" 계열로 완전히 바꿨다. 하이패스로 거른 크랙(저역을 다
-//   들어내 5kHz대 위주로만 남긴, 가볍고 쨍한 타격감) + 사각파로 아주 짧게만 훑는 몸통
-//   (260→140Hz, 저역 없이 딱딱한 기계음) + 몸통에는 없던 금속성 "핑" 층(3.3kHz 사인파 한
-//   줄, 급격히 감쇠)을 더하고 + 꼬리도 로우패스 대신 하이패스로 바꿔(밝고 짧은 히스) 저역이
-//   전혀 남지 않게 했다. 돌격소총과 나란히 들어도 저역/고역이 뒤바뀐 완전히 다른 총성이다.
-// 각 무기의 실제 발사 간격(돌격소총 fireDelay 0.13초, 점사소총 burstFireDelay 0.18초)보다
-// 한참 짧게 끊어야 연사 중에도 소리가 뭉개지지 않고 낱발이 또렷이 들린다. 발사마다 피치를
-// 살짝 랜덤으로 흔들어 연사음이 매번 기계적으로 똑같이 반복되는 느낌을 없앤다.
+// 외부 음원을 전혀 쓰지 않고 Web Audio로 직접 합성한다(저작권 방침 그대로).
+//
+// ── 예전 소리가 "싸게" 들린 이유와 바꾼 것 ───────────────────────────────────────
+//   1. **스피커 직결** — 모든 소리를 ctx.destination에 바로 꽂았다. 공간(잔향)도 좌우도 없고,
+//      여러 발이 겹치면 깨졌다. 이제 audioBus.js의 공용 경로(잔향·패닝·압축기)를 탄다.
+//   2. **세 겹뿐** — 크랙/몸통/꼬리. 실제 총성은 그 밖에 **초고역 순간음**(첫 2ms의 딱),
+//      **초저역 압력**(가슴을 치는 쿵), **기계음**(노리쇠·펌프·볼트)이 있다. 기계음이 빠지면
+//      "총"이 아니라 "폭죽"으로 들린다. 무기마다 필요한 겹을 골라 쌓는다.
+//   3. **발마다 잡음 버퍼를 새로 만들었다** — 연사 무기(미니건 초당 10발)에서 그만큼 메모리를
+//      할당했다. 이제 3초짜리 잡음 네 종류(백색·분홍·갈색·타닥)를 한 번만 만들고 **시작 위치만
+//      무작위로** 잘라 쓴다. 매번 다른 잡음 구간이라 반복감도 줄어든다.
+//   4. **거리** — 멀어지면 음량만 줄였다. 실제로는 고역이 먼저 죽고 잔향 비율이 커진다.
+//      opts.distance가 있으면 저역 통과 + 잔향 비율을 함께 바꾼다.
+//
+//   5. **포화(saturation)** — 실제 총성 녹음은 마이크가 감당 못 할 만큼 커서 늘 살짝
+//      찌그러져 있다. 그 찌그러짐이 "힘"으로 들린다. 몸통·크랙을 tanh 곡선(WaveShaper)에
+//      통과시켜 큰 순간만 둥글게 눌러 배음을 더한다(사용자 요청 — "소리는 훨씬 더 세련되게").
+//   6. **좌우 폭** — 한 줄짜리 잡음은 머리 한가운데서만 난다. 꼬리·크랙 같은 긴 잡음은
+//      좌우에 **서로 다른 잡음 구간**을 따로 깔아 넓게 퍼지게 한다.
+//   7. **반사음(slapback)** — 밖에서 쏜 총소리는 70~150ms 뒤 주변 벽·지형에서 되돌아온다.
+//      잔향(울림)과는 다른, 또렷한 "메아리" 몇 개다. 좌우로 흩어진 짧은 지연 세 개로 만든다.
+//
+// 지속음(화염방사기의 불꽃, 미니건의 모터)은 발 단위가 아니라 **켜고 끄는** 소리라
+// updateWeaponLoops가 따로 맡는다 — main.js가 매 프레임 "지금 쏘고 있나"를 넘긴다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+import { createVoice, destinationFor } from "./audioBus.js";
 
-function fireNoiseBurst(ctx, when, duration, filterType, filterFreq, q, peak) {
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = filterType;
-  filter.frequency.value = filterFreq;
-  filter.Q.value = q;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(peak, when);
-  gain.gain.exponentialRampToValueAtTime(0.001, when + duration);
-  src.connect(filter).connect(gain).connect(ctx.destination);
-  src.start(when);
-  src.stop(when + duration);
-}
+// ── 공용 재료 ─────────────────────────────────────────────────────────────────
 
-// preset의 겹(크랙/몸통/[핑]/꼬리)을 지금 시각 기준으로 한 번 스케줄링한다. ping은
-// 점사소총처럼 금속성 배음을 더하고 싶을 때만 preset에 넣는 선택 층이다.
-function fireGunshot(ctx, preset) {
-  const when = ctx.currentTime;
-  const jitter = 1 + (Math.random() - 0.5) * 0.06;
+// 3초 — 가장 긴 소리(C4 폭발의 웅웅거림 약 1.9초)가 버퍼 끝에서 잘리지 않을 길이.
+const NOISE_SECONDS = 3;
+let noiseCache = null; // { ctx, white, pink, brown, crackle }
 
-  fireNoiseBurst(ctx, when, preset.crackDur, preset.crackFilterType, preset.crackFreq * jitter, preset.crackQ, preset.crackPeak);
-
-  const osc = ctx.createOscillator();
-  osc.type = preset.bodyType;
-  osc.frequency.setValueAtTime(preset.bodyFreqStart * jitter, when);
-  osc.frequency.exponentialRampToValueAtTime(preset.bodyFreqEnd, when + preset.bodyDur * 0.7);
-  const oscGain = ctx.createGain();
-  oscGain.gain.setValueAtTime(preset.bodyPeak, when);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, when + preset.bodyDur);
-  osc.connect(oscGain).connect(ctx.destination);
-  osc.start(when);
-  osc.stop(when + preset.bodyDur + 0.01);
-
-  if (preset.ping) {
-    const pingOsc = ctx.createOscillator();
-    pingOsc.type = "sine";
-    pingOsc.frequency.setValueAtTime(preset.ping.freq * jitter, when);
-    const pingGain = ctx.createGain();
-    pingGain.gain.setValueAtTime(preset.ping.peak, when);
-    pingGain.gain.exponentialRampToValueAtTime(0.001, when + preset.ping.dur);
-    pingOsc.connect(pingGain).connect(ctx.destination);
-    pingOsc.start(when);
-    pingOsc.stop(when + preset.ping.dur + 0.005);
-  }
-
-  fireNoiseBurst(ctx, when + 0.01, preset.tailDur, preset.tailFilterType, preset.tailFreq, preset.tailQ ?? 0.7, preset.tailPeak);
-}
-
-// 무기가 실제로 한 발 나갈 때(src/main.js의 resolveAction)마다 부른다. 자동재생이 아직 안
-// 풀려 있으면(대부분 없을 일이지만) 조용히 포기하고 컨텍스트를 풀기만 시도한다 — 게임 진입
-// 자체가 화면 클릭(포인터 락) 제스처를 거치므로 실전에서는 거의 항상 이미 풀려 있다.
-function playGunshot(preset) {
-  const ctx = getSharedAudioContext();
-  if (!ctx) return;
-  if (ctx.state !== "running") {
-    ctx.resume();
-    return;
-  }
-  fireGunshot(ctx, preset);
-}
-
-// 돌격소총 — 밴드패스 크랙 + 삼각파 저역 몸통 + 로우패스 꼬리. 둥글고 저역이 실린 "붐" 계열.
-const ASSAULT_RIFLE_PRESET = {
-  crackFilterType: "bandpass", crackFreq: 2600, crackQ: 1.1, crackPeak: 0.5, crackDur: 0.045,
-  bodyType: "triangle", bodyFreqStart: 190, bodyFreqEnd: 55, bodyPeak: 0.4, bodyDur: 0.06,
-  tailFilterType: "lowpass", tailFreq: 1200, tailPeak: 0.12, tailDur: 0.09,
-};
-
-// 점사소총 — 하이패스 크랙(저역 없음) + 사각파로 짧게만 훑는 몸통 + 금속성 사인파 핑 +
-// 하이패스 꼬리. 저역이 전혀 남지 않는 얇고 쨍한 "탁" 계열이라 돌격소총과 나란히 들어도
-// 완전히 다른 총으로 들린다.
-const BURST_RIFLE_PRESET = {
-  crackFilterType: "highpass", crackFreq: 5200, crackQ: 0.9, crackPeak: 0.46, crackDur: 0.025,
-  bodyType: "square", bodyFreqStart: 260, bodyFreqEnd: 140, bodyPeak: 0.22, bodyDur: 0.03,
-  ping: { freq: 3300, peak: 0.14, dur: 0.05 },
-  tailFilterType: "highpass", tailFreq: 4000, tailPeak: 0.06, tailDur: 0.045,
-};
-
-// 스나이퍼 — "쾅" 하고 터진 뒤 **길게 울리는** 계열(사용자 요청). 1발당 1.55초나 쉬는
-// 무기라, 다른 총과 달리 꼬리를 길게 끌어도 다음 발과 겹치지 않는다. 그 여유를 그대로
-// 소리에 쓴다:
-//   - 크랙: 밴드패스 1.5kHz를 세게 공명(Q 2.2)시켜 "쾅"의 심지를 만든다. 돌격소총보다
-//     낮은 데를 때려서 더 크고 무거운 총으로 들린다.
-//   - 몸통: 톱니파 120→38Hz. 삼각파보다 배음이 많아 가슴을 치는 저역이 나온다.
-//   - 꼬리: 0.5초 로우패스 — 이게 "산에서 울리는" 느낌의 핵심이다. 다른 총(0.09초)의
-//     다섯 배 길이다.
-const SNIPER_PRESET = {
-  crackFilterType: "bandpass", crackFreq: 1500, crackQ: 2.2, crackPeak: 0.72, crackDur: 0.08,
-  bodyType: "sawtooth", bodyFreqStart: 120, bodyFreqEnd: 38, bodyPeak: 0.5, bodyDur: 0.16,
-  tailFilterType: "lowpass", tailFreq: 760, tailPeak: 0.3, tailDur: 0.5,
-};
-
-// RPG — 총성이 아니라 **발사관에서 로켓이 튀어 나가는** 소리다(사용자 요청). 세 겹으로
-// 짠다: 추진제가 터지는 둔탁한 "펑"(크랙+몸통) + 로켓이 날아가며 끌고 가는 쉿 소리
-// (whoosh — 아래 fireRocketLaunch가 따로 만든다). 다른 총처럼 날카로운 크랙이 없어야
-// "총"이 아니라 "발사체"로 들린다.
-const RPG_PRESET = {
-  crackFilterType: "lowpass", crackFreq: 900, crackQ: 0.8, crackPeak: 0.66, crackDur: 0.12,
-  bodyType: "sawtooth", bodyFreqStart: 90, bodyFreqEnd: 30, bodyPeak: 0.52, bodyDur: 0.22,
-  tailFilterType: "lowpass", tailFreq: 520, tailPeak: 0.26, tailDur: 0.42,
-};
-
-// 로켓이 날아가며 끌고 가는 "쉬이익" — 잡음을 밴드패스로 훑으며 주파수를 올렸다 내린다.
-// 발사음 위에 겹쳐 깔아야 로켓이 **멀어지는** 느낌이 난다.
-function fireRocketWhoosh(ctx, when, volume = 1) {
-  const duration = 0.55;
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * duration), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) {
-    // 뒤로 갈수록 서서히 작아지는 잡음(제곱으로 감쇠) — 멀어지는 소리의 기본형이다.
-    const t = i / data.length;
-    data[i] = (Math.random() * 2 - 1) * (1 - t) * (1 - t);
-  }
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.Q.value = 1.3;
-  // 400Hz에서 치솟았다가 다시 내려온다 — 도플러처럼 들리게 하는 부분이다.
-  filter.frequency.setValueAtTime(400, when);
-  filter.frequency.exponentialRampToValueAtTime(1800, when + 0.12);
-  filter.frequency.exponentialRampToValueAtTime(320, when + duration);
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(0.3 * volume, when + 0.05);
-  gain.gain.exponentialRampToValueAtTime(0.001, when + duration);
-  src.connect(filter).connect(gain).connect(ctx.destination);
-  src.start(when);
-  src.stop(when + duration);
-}
-
-export function playAssaultRifleShot() {
-  playGunshot(ASSAULT_RIFLE_PRESET);
-}
-
-// 스나이퍼 발사음(사용자 요청 — "스나이퍼 총 소리").
-export function playSniperShot() {
-  playGunshot(SNIPER_PRESET);
-}
-
-// RPG 발사음(사용자 요청 — "RPG도 넣어줘"). 발사 "펑" + 로켓이 날아가는 "쉬이익"을
-// 겹친다 — playGunshot과 달리 두 소리를 같이 띄워야 해서 컨텍스트를 직접 다룬다.
-export function playRpgShot() {
-  const ctx = getSharedAudioContext();
-  if (!ctx) return;
-  if (ctx.state !== "running") {
-    ctx.resume();
-    return;
-  }
-  fireGunshot(ctx, RPG_PRESET);
-  fireRocketWhoosh(ctx, ctx.currentTime + 0.02);
-}
-
-export function playBurstRifleShot() {
-  playGunshot(BURST_RIFLE_PRESET);
-}
-
-// 상대(봇)의 사격음 — 맞든 빗나가든 쏠 때마다 난다(0. 설계/2. 게임 시스템.md "봇 AI").
-// 내 총소리와 같은 크기로 나면 누가 쏘는지 헷갈리므로 거리에 따라 줄인다: 10m 안쪽은
-// 그대로, 멀어질수록 작아져 40m 밖은 거의 안 들린다. 겹(크랙/몸통/꼬리)의 peak만 줄인
-// 복사본을 쓴다 — 음색은 그대로 두고 크기만 바꾸는 게 목적이다.
-export function playEnemyRifleShot(distance = 0) {
-  playEnemyShot("assaultRifle", distance);
-}
-
-// 무기 id → 발사음 프리셋. 소리를 따로 만들지 않은 무기는 돌격소총 소리로 대신한다
-// (무음보다 낫다 — 쏘는 걸 들을 수 있어야 공정하다, 0. 설계/2. 게임 시스템.md "봇 AI").
-const PRESET_BY_WEAPON = {
-  assaultRifle: ASSAULT_RIFLE_PRESET,
-  burstRifle: BURST_RIFLE_PRESET,
-  sniper: SNIPER_PRESET,
-  rpg: RPG_PRESET,
-};
-
-// 상대(봇)가 **무엇을 들었든** 그 무기의 소리로, 거리만큼 줄여서 낸다. 봇이 스나이퍼를
-// 들면 스나이퍼 소리가 나야 플레이어가 무슨 총에 맞는지 듣고 알 수 있다.
-export function playEnemyShot(weaponId, distance = 0) {
-  const preset = PRESET_BY_WEAPON[weaponId] ?? ASSAULT_RIFLE_PRESET;
-  const volume = Math.max(0.12, Math.min(1, 10 / Math.max(10, distance))) * 0.7;
-  const scaled = {
-    ...preset,
-    crackPeak: preset.crackPeak * volume,
-    bodyPeak: preset.bodyPeak * volume,
-    tailPeak: preset.tailPeak * volume,
+// 잡음 버퍼 네 종류를 한 번만 만든다.
+//   white  — 모든 대역이 고르다. 크랙·공기 소리.
+//   pink   — 고역이 조금 덜하다. 꼬리·바람.
+//   brown  — 저역이 두껍다. 폭발·불꽃의 웅웅거림.
+//   crackle — 거의 조용한 바탕에 **드문드문 터지는 딱딱 소리**. 불이 타닥거리는 소리다.
+function noiseBuffers(ctx) {
+  if (noiseCache && noiseCache.ctx === ctx) return noiseCache;
+  const len = Math.ceil(ctx.sampleRate * NOISE_SECONDS);
+  const make = (fill) => {
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    fill(buf.getChannelData(0));
+    return buf;
   };
-  if (preset.ping) scaled.ping = { ...preset.ping, peak: preset.ping.peak * volume };
-  if (weaponId === "rpg") {
-    // RPG는 날아가는 소리까지 들려야 피할 수 있다.
-    const ctx = getSharedAudioContext();
-    if (ctx && ctx.state === "running") {
-      fireGunshot(ctx, scaled);
-      fireRocketWhoosh(ctx, ctx.currentTime + 0.02, volume);
-      return;
+  const white = make((d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
+  // 분홍 잡음 — Paul Kellet의 근사 필터(널리 쓰이는 공개 공식).
+  const pink = make((d) => {
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856;
+      b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+      d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
     }
-  }
-  playGunshot(scaled);
+  });
+  // 갈색 잡음 — 백색 잡음을 적분(누적)해 저역을 키운다.
+  const brown = make((d) => {
+    let last = 0;
+    for (let i = 0; i < d.length; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      d[i] = last * 3.5;
+    }
+  });
+  // 타닥거림 — 1초에 30번쯤 아주 짧은 펄스가 무작위 크기로 터진다.
+  const crackle = make((d) => {
+    let i = 0;
+    while (i < d.length) {
+      i += Math.floor(ctx.sampleRate * (0.008 + Math.random() * 0.055));
+      const amp = 0.3 + Math.random() * 0.7;
+      const n = Math.floor(ctx.sampleRate * (0.0006 + Math.random() * 0.0018));
+      for (let k = 0; k < n && i + k < d.length; k++) d[i + k] = (Math.random() * 2 - 1) * amp * (1 - k / n);
+    }
+  });
+  noiseCache = { ctx, white, pink, brown, crackle };
+  return noiseCache;
 }
+
+// 자동재생이 풀린 컨텍스트만 돌려준다. 아직이면 풀기만 시도하고 이번 소리는 포기한다 —
+// 게임 진입이 화면 클릭(포인터 락)을 거치므로 실전에서는 거의 항상 이미 풀려 있다.
+function readyContext() {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  if (ctx.state !== "running") {
+    ctx.resume();
+    return null;
+  }
+  return ctx;
+}
+
+// tanh 포화 곡선 — 작은 소리는 그대로, 큰 순간만 둥글게 눌린다. drive가 클수록 세게.
+const shaperCurves = new Map();
+function shaperCurve(drive) {
+  const key = drive.toFixed(2);
+  if (shaperCurves.has(key)) return shaperCurves.get(key);
+  const n = 2048;
+  const curve = new Float32Array(n);
+  const norm = Math.tanh(drive);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(drive * x) / norm;
+  }
+  shaperCurves.set(key, curve);
+  return curve;
+}
+
+// 반사음 버스 — 컨텍스트마다 한 번만 만든다. [지연(초), 좌우, 저역통과, 크기]. 멀리서
+// 되돌아오는 소리일수록 늦고, 고역이 깎이고, 작다.
+const SLAP_TAPS = [[0.071, -0.55, 2600, 0.5], [0.104, 0.6, 2100, 0.4], [0.153, -0.15, 1500, 0.26]];
+let slapCache = null;
+function slapBus(ctx) {
+  if (slapCache && slapCache.ctx === ctx) return slapCache.input;
+  const input = ctx.createGain();
+  const dest = destinationFor(ctx);
+  for (const [time, pan, cut, gain] of SLAP_TAPS) {
+    const delay = ctx.createDelay(0.5);
+    delay.delayTime.value = time;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = cut;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    let node = input.connect(delay).connect(lp).connect(g);
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      node = node.connect(p);
+    }
+    node.connect(dest);
+  }
+  slapCache = { ctx, input };
+  return input;
+}
+
+// 지금 만드는 소리의 좌우 폭 — playWeaponFire가 무기마다 정해 두면, 그동안 만들어지는 긴
+// 잡음(꼬리·크랙)이 자동으로 좌우로 벌어진다. 소리는 전부 동기적으로 예약되므로 한
+// 함수 안에서 켰다 끄면 다른 소리에 새지 않는다.
+let currentWidth = 0;
+
+// 소리 하나의 출구. 패닝·잔향·거리를 여기서 한 번에 처리한다.
+//   volume   — 전체 크기(0~1)
+//   pan      — -1(왼쪽) ~ 1(오른쪽)
+//   send     — 잔향으로 보내는 비율(무기마다 다르다: 저격총은 크게, 칼은 작게)
+//   distance — 유닛. 주면 멀수록 작아지고, **고역이 먼저 죽고**, 잔향 비율이 커진다.
+//   drive    — 포화 세기(0이면 없음). 총은 1.6~2.8, 근접·유틸리티는 0.
+//   slap     — 반사음으로 보내는 비율. 멀리서 난 소리일수록 반사음 비중이 커진다.
+function output(ctx, { volume = 1, pan = 0, send = 0.18, distance = 0, drive = 0, slap = 0 } = {}) {
+  let vol = volume;
+  let reverb = send;
+  let slapAmount = slap;
+  let cutoff = null;
+  if (distance > 0) {
+    // 10유닛까지는 그대로, 그 밖은 거리에 반비례(아주 멀어도 12%는 남는다).
+    vol *= Math.max(0.12, Math.min(1, 10 / Math.max(10, distance)));
+    reverb = Math.min(0.85, send + distance / 90);
+    slapAmount = Math.min(0.9, slap * (1 + distance / 30));
+    cutoff = Math.max(1400, 18000 - distance * 260);
+  }
+  const voice = createVoice(ctx, { pan, send: reverb });
+  const gain = ctx.createGain();
+  gain.gain.value = vol;
+  let node = gain;
+  if (drive > 0) {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = shaperCurve(drive);
+    shaper.oversample = "2x"; // 찌그러뜨릴 때 생기는 거친 고역(에일리어싱)을 줄인다
+    // 포화 곡선은 작은 소리를 drive/tanh(drive)배 키운다 — 그만큼 되돌려 크기는 그대로,
+    // 큰 순간만 눌린 효과만 남긴다(살짝 더 크게: 1.15배).
+    const makeup = ctx.createGain();
+    makeup.gain.value = (Math.tanh(drive) / drive) * 1.15;
+    node = node.connect(shaper).connect(makeup);
+  }
+  if (cutoff) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = cutoff;
+    lp.Q.value = 0.5;
+    node = node.connect(lp);
+  }
+  node.connect(voice);
+  if (slapAmount > 0) {
+    const send2 = ctx.createGain();
+    send2.gain.value = slapAmount;
+    node.connect(send2).connect(slapBus(ctx));
+  }
+  return gain;
+}
+
+// 음량 봉투 — 0에서 attack 동안 peak까지 올렸다가 dur까지 지수로 꺼진다.
+function envelope(ctx, param, t, peak, attack, dur) {
+  param.setValueAtTime(0.0001, t);
+  param.linearRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+  param.exponentialRampToValueAtTime(0.0001, t + dur);
+}
+
+// 걸러낸 잡음 한 덩어리. sweepTo를 주면 필터 주파수를 그쪽으로 훑는다(불꽃·폭발·바람).
+function noiseHit(ctx, dest, t, opts) {
+  // 좌우 폭 — 긴 잡음(40ms 이상)은 좌우에 서로 다른 잡음 구간을 따로 깔아 넓힌다.
+  const width = opts.width ?? (opts.dur >= 0.04 ? currentWidth : 0);
+  if (width > 0 && ctx.createStereoPanner) {
+    for (const side of [-1, 1]) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = side * width;
+      pan.connect(dest);
+      monoNoiseHit(ctx, pan, t, { ...opts, peak: opts.peak * 0.72 });
+    }
+    return;
+  }
+  monoNoiseHit(ctx, dest, t, opts);
+}
+
+function monoNoiseHit(ctx, dest, t, {
+  dur, kind = "white", type = "bandpass", freq = 2000, q = 1, peak = 0.5,
+  attack = 0.0015, sweepTo = null, sweepTime = null, rate = 1,
+}) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffers(ctx)[kind];
+  src.playbackRate.value = rate;
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.setValueAtTime(freq, t);
+  if (sweepTo) filter.frequency.exponentialRampToValueAtTime(sweepTo, t + (sweepTime ?? dur));
+  filter.Q.value = q;
+  const g = ctx.createGain();
+  envelope(ctx, g.gain, t, peak, attack, dur);
+  src.connect(filter).connect(g).connect(dest);
+  // 버퍼 안에서 시작 위치를 무작위로 — 같은 잡음 구간이 반복돼 들리지 않게 한다.
+  src.start(t, Math.random() * Math.max(0, NOISE_SECONDS - (dur + 0.05) * rate - 0.01), dur + 0.05);
+}
+
+// 오실레이터 한 줄. f1을 주면 glide 비율 동안 그 음으로 미끄러진다(총성의 "쿵"이 내려앉는 것).
+function tone(ctx, dest, t, {
+  type = "sine", f0, f1 = null, dur, peak = 0.4, attack = 0.002, glide = 0.7, detune = 0,
+}) {
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.detune.value = detune;
+  osc.frequency.setValueAtTime(f0, t);
+  if (f1) osc.frequency.exponentialRampToValueAtTime(f1, t + dur * glide);
+  const g = ctx.createGain();
+  envelope(ctx, g.gain, t, peak, attack, dur);
+  osc.connect(g).connect(dest);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+// 초고역 순간음 — 총성 맨 앞의 "딱". 2~4ms짜리 고역 잡음이 없으면 소리가 뭉툭하다.
+function transient(ctx, dest, t, peak = 0.6, freq = 7000) {
+  noiseHit(ctx, dest, t, { dur: 0.004, type: "highpass", freq, q: 0.7, peak, attack: 0.0004 });
+}
+
+// 기계음 하나 — 금속끼리 부딪히는 짧은 "착". 노리쇠·펌프·볼트·장전 손잡이.
+function clack(ctx, dest, t, { freq = 2400, peak = 0.22, dur = 0.022, ring = 0 } = {}) {
+  noiseHit(ctx, dest, t, { dur, type: "bandpass", freq, q: 3.2, peak, attack: 0.0006 });
+  noiseHit(ctx, dest, t, { dur: dur * 0.5, type: "highpass", freq: freq * 2.2, q: 1, peak: peak * 0.6, attack: 0.0004 });
+  // 금속이 잠깐 우는 소리(선택) — 펌프·볼트처럼 큰 부품에만.
+  if (ring) tone(ctx, dest, t, { type: "triangle", f0: ring, dur: 0.05, peak: peak * 0.25, attack: 0.001 });
+}
+
+// 발마다 살짝 다르게 — 피치 ±n%. 같은 소리가 기계적으로 반복되면 그게 곧 "싼 소리"다.
+const jitter = (amount = 0.04) => 1 + (Math.random() - 0.5) * amount;
+
+// ── 무기별 발사음 ─────────────────────────────────────────────────────────────
+// 각 함수는 (ctx, dest, t)를 받아 그 자리에 소리를 쌓는다. dest는 output()이 만든 출구다.
+// 무기끼리 **피치만 다른 같은 소리**가 되지 않게, 겹의 종류와 필터 성격 자체를 다르게 짰다.
+
+// 돌격소총 — 둥글고 묵직한 "탕". 중역 크랙 + 내려앉는 몸통 + 초저역 압력 + 노리쇠 착.
+function assaultRifle(ctx, d, t) {
+  const j = jitter();
+  transient(ctx, d, t, 0.55);
+  noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 2400 * j, q: 1.2, peak: 0.55 });
+  noiseHit(ctx, d, t, { dur: 0.09, kind: "pink", type: "lowpass", freq: 3200, sweepTo: 700, q: 0.7, peak: 0.32 });
+  tone(ctx, d, t, { type: "triangle", f0: 200 * j, f1: 58, dur: 0.075, peak: 0.42 });
+  tone(ctx, d, t, { type: "sine", f0: 72, f1: 40, dur: 0.12, peak: 0.36, attack: 0.003 }); // 초저역 압력
+  clack(ctx, d, t + 0.028, { freq: 2900, peak: 0.08, dur: 0.016 }); // 노리쇠
+}
+
+// 점사소총 — 얇고 쨍한 "탁". 저역을 거의 빼고 고역 크랙 + 금속성 핑.
+function burstRifle(ctx, d, t) {
+  const j = jitter();
+  transient(ctx, d, t, 0.6, 8500);
+  noiseHit(ctx, d, t, { dur: 0.03, type: "highpass", freq: 4800 * j, q: 0.9, peak: 0.5 });
+  noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 3300 * j, q: 2.2, peak: 0.28 });
+  tone(ctx, d, t, { type: "square", f0: 280 * j, f1: 150, dur: 0.035, peak: 0.16 });
+  tone(ctx, d, t, { type: "sine", f0: 3400 * j, dur: 0.06, peak: 0.08, attack: 0.001 }); // 핑
+  tone(ctx, d, t, { type: "sine", f0: 95, f1: 55, dur: 0.07, peak: 0.2 });
+  clack(ctx, d, t + 0.02, { freq: 3600, peak: 0.06, dur: 0.012 });
+}
+
+// 스나이퍼 — 크게 터지고 **길게 울린다**. 1발당 1.55초를 쉬는 무기라 꼬리를 끌어도
+// 다음 발과 겹치지 않는다. 쏜 뒤 0.55초에 **볼트를 당기고 미는 소리**(4동작)가 이어진다 —
+// 이게 "저격총"을 저격총답게 만든다.
+function sniper(ctx, d, t) {
+  const j = jitter(0.03);
+  transient(ctx, d, t, 0.8, 6000);
+  noiseHit(ctx, d, t, { dur: 0.09, type: "bandpass", freq: 1500 * j, q: 2.0, peak: 0.75 });
+  noiseHit(ctx, d, t, { dur: 0.6, kind: "pink", type: "lowpass", freq: 2400, sweepTo: 320, q: 0.6, peak: 0.36, attack: 0.004 });
+  tone(ctx, d, t, { type: "sawtooth", f0: 130 * j, f1: 38, dur: 0.18, peak: 0.42 });
+  tone(ctx, d, t, { type: "sine", f0: 58, f1: 30, dur: 0.35, peak: 0.55, attack: 0.004 }); // 가슴을 치는 저역
+  // 볼트 조작 — 들기(착) · 당기기(스르륵) · 밀기(스르륵) · 잠그기(착).
+  const b = t + 0.55;
+  clack(ctx, d, b, { freq: 2100, peak: 0.16, ring: 1800 });
+  noiseHit(ctx, d, b + 0.07, { dur: 0.09, type: "bandpass", freq: 3800, sweepTo: 2600, q: 2.5, peak: 0.07 });
+  noiseHit(ctx, d, b + 0.22, { dur: 0.08, type: "bandpass", freq: 2600, sweepTo: 3800, q: 2.5, peak: 0.07 });
+  clack(ctx, d, b + 0.32, { freq: 1700, peak: 0.2, ring: 1400 });
+}
+
+// 산탄총 — 넓게 퍼지는 "쾅" + 0.32초 뒤 **펌프 두 번**("척-척"). 펌프 소리가 있어야
+// 산탄총으로 읽힌다.
+function shotgun(ctx, d, t) {
+  const j = jitter(0.03);
+  transient(ctx, d, t, 0.75, 5000);
+  noiseHit(ctx, d, t, { dur: 0.12, type: "lowpass", freq: 4200 * j, sweepTo: 900, q: 0.6, peak: 0.7 });
+  noiseHit(ctx, d, t, { dur: 0.35, kind: "brown", type: "lowpass", freq: 900, sweepTo: 200, q: 0.7, peak: 0.5 });
+  tone(ctx, d, t, { type: "triangle", f0: 110 * j, f1: 40, dur: 0.16, peak: 0.5 });
+  tone(ctx, d, t, { type: "sine", f0: 55, f1: 32, dur: 0.24, peak: 0.45 });
+  clack(ctx, d, t + 0.32, { freq: 1500, peak: 0.2, dur: 0.03, ring: 900 }); // 펌프 당김
+  clack(ctx, d, t + 0.46, { freq: 1900, peak: 0.24, dur: 0.03, ring: 1100 }); // 펌프 밂
+}
+
+// 미니건 — 한 발은 **짧고 단단하게** 끊는다(초당 10발이라 길면 뭉개진다). 회전 모터
+// 소리는 지속음이라 updateWeaponLoops가 따로 낸다 — 둘이 합쳐져 "부우우웅-드르르륵"이 된다.
+function minigun(ctx, d, t) {
+  const j = jitter(0.08);
+  transient(ctx, d, t, 0.4, 7500);
+  noiseHit(ctx, d, t, { dur: 0.028, type: "bandpass", freq: 2900 * j, q: 1.4, peak: 0.4 });
+  tone(ctx, d, t, { type: "square", f0: 150 * j, f1: 70, dur: 0.03, peak: 0.16 });
+  tone(ctx, d, t, { type: "sine", f0: 70, f1: 45, dur: 0.05, peak: 0.22 });
+}
+
+// 페인트볼 건 — 화약이 아니라 **압축 공기**다. "푸웁" 하는 공기 분출 + 작은 "퐁" + 호퍼에서
+// 다음 알이 굴러 떨어지는 "달각". 총성처럼 들리면 안 된다(장난감 총이다).
+function paintballGun(ctx, d, t) {
+  const j = jitter(0.08);
+  noiseHit(ctx, d, t, { dur: 0.06, kind: "pink", type: "bandpass", freq: 1900 * j, sweepTo: 900, q: 1.1, peak: 0.45, attack: 0.002 }); // 공기
+  noiseHit(ctx, d, t, { dur: 0.03, type: "highpass", freq: 5200, q: 0.7, peak: 0.12 }); // 공기 끝 쉿
+  tone(ctx, d, t, { type: "sine", f0: 340 * j, f1: 150, dur: 0.05, peak: 0.32, attack: 0.002 }); // 퐁
+  // 호퍼 — 알 두세 개가 부딪힌다(플라스틱이라 높고 짧다).
+  const n = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < n; i++) {
+    const at = t + 0.07 + i * (0.025 + Math.random() * 0.02);
+    tone(ctx, d, at, { type: "triangle", f0: 1300 + Math.random() * 600, dur: 0.018, peak: 0.05, attack: 0.0008 });
+  }
+}
+
+// 핸드건 — 작고 빠른 "탕". 고역 크랙 위주 + 슬라이드 착.
+function handgun(ctx, d, t) {
+  const j = jitter();
+  transient(ctx, d, t, 0.6, 7500);
+  noiseHit(ctx, d, t, { dur: 0.04, type: "bandpass", freq: 3200 * j, q: 1.1, peak: 0.5 });
+  noiseHit(ctx, d, t, { dur: 0.07, kind: "pink", type: "lowpass", freq: 2600, sweepTo: 800, q: 0.7, peak: 0.2 });
+  tone(ctx, d, t, { type: "triangle", f0: 240 * j, f1: 95, dur: 0.05, peak: 0.32 });
+  clack(ctx, d, t + 0.022, { freq: 3300, peak: 0.07, dur: 0.012 }); // 슬라이드
+}
+
+// 더블 핸드건 — 핸드건보다 가볍고, 좌우 손을 번갈아 쏘므로 **좌우로 번갈아** 들린다.
+let doubleHandgunSide = 1;
+function doubleHandgun(ctx, d, t) {
+  const j = jitter(0.06);
+  transient(ctx, d, t, 0.5, 8000);
+  noiseHit(ctx, d, t, { dur: 0.032, type: "bandpass", freq: 3700 * j, q: 1.2, peak: 0.42 });
+  tone(ctx, d, t, { type: "triangle", f0: 290 * j, f1: 120, dur: 0.04, peak: 0.24 });
+  clack(ctx, d, t + 0.018, { freq: 3800, peak: 0.05, dur: 0.01 });
+}
+
+// 강력 총 — 매그넘 리볼버. 무겁게 터지고 길게 울린 뒤 **실린더가 돌아가는 딸깍**.
+function strongGun(ctx, d, t) {
+  const j = jitter(0.03);
+  transient(ctx, d, t, 0.75, 6000);
+  noiseHit(ctx, d, t, { dur: 0.07, type: "bandpass", freq: 1900 * j, q: 1.6, peak: 0.65 });
+  noiseHit(ctx, d, t, { dur: 0.32, kind: "pink", type: "lowpass", freq: 2200, sweepTo: 350, q: 0.6, peak: 0.3 });
+  tone(ctx, d, t, { type: "sawtooth", f0: 160 * j, f1: 45, dur: 0.12, peak: 0.36 });
+  tone(ctx, d, t, { type: "sine", f0: 62, f1: 34, dur: 0.22, peak: 0.46 });
+  clack(ctx, d, t + 0.3, { freq: 3100, peak: 0.08, dur: 0.012 }); // 실린더 회전
+  clack(ctx, d, t + 0.36, { freq: 2600, peak: 0.1, dur: 0.014 }); // 공이치기
+}
+
+// 스프레이 — 짧은 산탄 한 묶음. 산탄총보다 가볍고 빠른 "파삭".
+function spray(ctx, d, t) {
+  const j = jitter(0.05);
+  transient(ctx, d, t, 0.55, 6500);
+  noiseHit(ctx, d, t, { dur: 0.08, type: "lowpass", freq: 5200 * j, sweepTo: 1400, q: 0.6, peak: 0.5 });
+  // 알갱이가 흩어지는 느낌 — 아주 짧은 크랙 세 개를 몇 ms씩 어긋나게.
+  for (let i = 0; i < 3; i++) {
+    noiseHit(ctx, d, t + i * 0.006, { dur: 0.02, type: "bandpass", freq: 2600 + i * 900, q: 1.6, peak: 0.2 });
+  }
+  tone(ctx, d, t, { type: "triangle", f0: 170 * j, f1: 60, dur: 0.07, peak: 0.3 });
+}
+
+// RPG — 총성이 아니라 **발사관에서 로켓이 튀어 나가는** 소리. 날카로운 크랙을 일부러 빼고
+// 둔탁한 "펑" + 후폭풍 + 날아가는 "쉬이익"을 겹친다. 쉬이익이 들려야 피할 수 있다.
+function rpg(ctx, d, t) {
+  const j = jitter(0.03);
+  noiseHit(ctx, d, t, { dur: 0.14, type: "lowpass", freq: 1100 * j, sweepTo: 300, q: 0.8, peak: 0.7, attack: 0.002 });
+  noiseHit(ctx, d, t, { dur: 0.25, kind: "brown", type: "lowpass", freq: 600, q: 0.7, peak: 0.5 }); // 후폭풍
+  tone(ctx, d, t, { type: "sawtooth", f0: 95 * j, f1: 30, dur: 0.24, peak: 0.45 });
+  tone(ctx, d, t, { type: "sine", f0: 48, f1: 28, dur: 0.3, peak: 0.5 });
+  // 로켓 모터 — 밴드패스를 올렸다 내리며 멀어지는 쉬이익(도플러 느낌).
+  noiseHit(ctx, d, t + 0.02, {
+    dur: 0.7, kind: "pink", type: "bandpass", freq: 450, sweepTo: 2000, sweepTime: 0.14, q: 1.4, peak: 0.34, attack: 0.04,
+  });
+  noiseHit(ctx, d, t + 0.16, { dur: 0.6, kind: "pink", type: "bandpass", freq: 2000, sweepTo: 300, q: 1.4, peak: 0.2, attack: 0.01 });
+}
+
+// 활 — 시위가 튕기는 "퉁" + 화살이 공기를 가르는 "슉". 당긴 정도(0~1)에 따라 세진다.
+function bow(ctx, d, t, charge = 1) {
+  const c = 0.45 + 0.55 * Math.max(0, Math.min(1, charge));
+  const j = jitter(0.05);
+  tone(ctx, d, t, { type: "triangle", f0: 210 * j, f1: 120, dur: 0.14, peak: 0.34 * c, glide: 0.4 }); // 시위
+  tone(ctx, d, t, { type: "sine", f0: 420 * j, f1: 260, dur: 0.09, peak: 0.12 * c });
+  noiseHit(ctx, d, t, { dur: 0.012, type: "bandpass", freq: 1200, q: 2, peak: 0.3 * c }); // 손가락에서 놓이는 순간
+  noiseHit(ctx, d, t + 0.01, { dur: 0.22, type: "bandpass", freq: 3200, sweepTo: 1200, q: 1.8, peak: 0.16 * c, attack: 0.01 }); // 슉
+  // 활대가 떨리는 여운.
+  tone(ctx, d, t + 0.02, { type: "sine", f0: 95, dur: 0.25, peak: 0.08 * c, attack: 0.005 });
+}
+
+// ── 근접 / 유틸리티 ───────────────────────────────────────────────────────────
+
+// 휘두르는 바람 소리 — 무기 크기에 따라 길이·높이가 다르다.
+function swing(ctx, d, t, { freq, to, dur, peak }) {
+  noiseHit(ctx, d, t, { dur, kind: "pink", type: "bandpass", freq, sweepTo: to, q: 1.6, peak, attack: dur * 0.3 });
+}
+
+function fist(ctx, d, t) {
+  swing(ctx, d, t, { freq: 500, to: 1100, dur: 0.14, peak: 0.24 });
+}
+
+function knife(ctx, d, t) {
+  swing(ctx, d, t, { freq: 2200, to: 5200, dur: 0.11, peak: 0.22 });
+  tone(ctx, d, t + 0.02, { type: "sine", f0: 5200, dur: 0.05, peak: 0.03 }); // 칼날의 쉿
+}
+
+// 낫 — 크고 길게 휘두르는 "쉬이익" + 날이 우는 금속음.
+function scythe(ctx, d, t) {
+  swing(ctx, d, t, { freq: 700, to: 2600, dur: 0.3, peak: 0.3 });
+  tone(ctx, d, t + 0.06, { type: "sine", f0: 1760, f1: 1600, dur: 0.35, peak: 0.05, attack: 0.04 });
+  tone(ctx, d, t + 0.06, { type: "sine", f0: 2637, f1: 2400, dur: 0.3, peak: 0.03, attack: 0.04 });
+}
+
+// 낫 특수기(대쉬) — 몸이 튀어 나가는 굵은 바람.
+function scytheDash(ctx, d, t) {
+  noiseHit(ctx, d, t, { dur: 0.45, kind: "pink", type: "bandpass", freq: 300, sweepTo: 2400, sweepTime: 0.2, q: 1.2, peak: 0.42, attack: 0.03 });
+  tone(ctx, d, t, { type: "sine", f0: 90, f1: 180, dur: 0.25, peak: 0.25 });
+}
+
+// 스프링 — 만화처럼 "뾰오옹". 사인파 음높이를 위로 미끄러뜨리면서 **빠르게 떨리게**
+// (비브라토가 시간이 갈수록 줄어든다) + 코일이 우는 금속음 + 튀어 오르는 바람.
+function spring(ctx, d, t) {
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(190, t);
+  osc.frequency.exponentialRampToValueAtTime(720, t + 0.38);
+  const lfo = ctx.createOscillator();
+  lfo.frequency.setValueAtTime(19, t);
+  lfo.frequency.linearRampToValueAtTime(9, t + 0.5);
+  const lfoDepth = ctx.createGain();
+  lfoDepth.gain.setValueAtTime(70, t);
+  lfoDepth.gain.exponentialRampToValueAtTime(4, t + 0.5);
+  lfo.connect(lfoDepth).connect(osc.frequency);
+  const g = ctx.createGain();
+  envelope(ctx, g.gain, t, 0.36, 0.006, 0.55);
+  osc.connect(g).connect(d);
+  osc.start(t); lfo.start(t);
+  osc.stop(t + 0.6); lfo.stop(t + 0.6);
+  // 코일 — 배음이 정수배가 아닌 금속음(1 : 2.76 : 5.4).
+  for (const [ratio, pk] of [[1, 0.08], [2.76, 0.05], [5.4, 0.025]]) {
+    tone(ctx, d, t, { type: "sine", f0: 620 * ratio, f1: 600 * ratio, dur: 0.4, peak: pk, attack: 0.001 });
+  }
+  clack(ctx, d, t, { freq: 1300, peak: 0.16, dur: 0.02 }); // 발판을 차는 순간
+  noiseHit(ctx, d, t + 0.02, { dur: 0.3, kind: "pink", type: "bandpass", freq: 400, sweepTo: 1800, q: 1.2, peak: 0.14, attack: 0.05 });
+}
+
+// 메디킷 — 붕대를 뜯는 "찌익" + 소독 스프레이 "치익" + 회복을 알리는 따뜻한 두 음.
+function medkit(ctx, d, t) {
+  for (let i = 0; i < 5; i++) {
+    noiseHit(ctx, d, t + i * 0.022, { dur: 0.02, type: "bandpass", freq: 1800 + Math.random() * 1400, q: 2.5, peak: 0.12 });
+  }
+  noiseHit(ctx, d, t + 0.13, { dur: 0.28, type: "highpass", freq: 4500, q: 0.6, peak: 0.1, attack: 0.02 });
+  tone(ctx, d, t + 0.32, { type: "sine", f0: 659.25, dur: 0.35, peak: 0.12, attack: 0.01 }); // E5
+  tone(ctx, d, t + 0.42, { type: "sine", f0: 987.77, dur: 0.45, peak: 0.1, attack: 0.01 }); // B5
+  tone(ctx, d, t + 0.42, { type: "triangle", f0: 493.88, dur: 0.45, peak: 0.05, attack: 0.02 });
+}
+
+// 워혼 — 전투 나팔. 디튠한 톱니파 여러 줄을 **포먼트 필터**(사람 목소리처럼 특정 대역만
+// 울리는 필터 두 개)에 통과시키면 금관 소리가 된다. 반음 아래에서 끌어올리며(스쿱) 천천히
+// 부풀고, 길게 울린다. 잔향을 많이 보내 "멀리 퍼지는" 느낌을 준다.
+function warhorn(ctx, d, t) {
+  const formants = [[720, 6, 1], [1180, 7, 0.55], [2600, 8, 0.2]].map(([f, q, g]) => {
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.value = g;
+    bp.connect(gain).connect(d);
+    return bp;
+  });
+  const body = ctx.createGain();
+  envelope(ctx, body.gain, t, 0.55, 0.28, 1.7);
+  for (const bp of formants) body.connect(bp);
+  // 밑에 깔리는 몸통(필터 없이) — 포먼트만 남기면 얇다.
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = 500;
+  const lowGain = ctx.createGain();
+  lowGain.gain.value = 0.35;
+  body.connect(low).connect(lowGain).connect(d);
+  for (const [base, det] of [[110, -8], [110, 7], [165, 4], [55, 0]]) {
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.detune.value = det;
+    osc.frequency.setValueAtTime(base * 0.94, t); // 반음 아래에서
+    osc.frequency.exponentialRampToValueAtTime(base, t + 0.22); // 끌어올린다
+    // 끝에서 살짝 처진다 — 숨이 다하는 느낌.
+    osc.frequency.setValueAtTime(base, t + 1.25);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.97, t + 1.7);
+    const vib = ctx.createOscillator();
+    vib.frequency.value = 5.2;
+    const vibDepth = ctx.createGain();
+    vibDepth.gain.setValueAtTime(0, t);
+    vibDepth.gain.linearRampToValueAtTime(base * 0.012, t + 0.6); // 비브라토는 늦게 들어온다
+    vib.connect(vibDepth).connect(osc.frequency);
+    osc.connect(body);
+    osc.start(t); vib.start(t);
+    osc.stop(t + 1.8); vib.stop(t + 1.8);
+  }
+  noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 1400, q: 2, peak: 0.05, attack: 0.08 }); // 숨소리
+}
+
+// 수류탄 안전핀 — 누르는 순간(던지기 준비). 핀이 빠지는 "팅" + 손잡이가 튕기는 "달칵".
+function grenadePin(ctx, d, t) {
+  tone(ctx, d, t, { type: "sine", f0: 3100, dur: 0.12, peak: 0.07, attack: 0.001 });
+  tone(ctx, d, t, { type: "sine", f0: 4650, dur: 0.08, peak: 0.04, attack: 0.001 });
+  clack(ctx, d, t + 0.06, { freq: 2600, peak: 0.12, dur: 0.016 });
+}
+
+// 던지기 — 팔을 휘두르는 바람.
+function throwSwing(ctx, d, t) {
+  swing(ctx, d, t, { freq: 600, to: 1600, dur: 0.2, peak: 0.22 });
+}
+
+// C4 설치 — 바닥에 "툭" 내려놓고 "삑삑" 무장음.
+function c4Place(ctx, d, t) {
+  noiseHit(ctx, d, t, { dur: 0.06, type: "lowpass", freq: 900, q: 0.8, peak: 0.3 });
+  tone(ctx, d, t, { type: "sine", f0: 120, f1: 70, dur: 0.08, peak: 0.25 });
+  tone(ctx, d, t + 0.14, { type: "square", f0: 2093, dur: 0.06, peak: 0.05, attack: 0.002 });
+  tone(ctx, d, t + 0.24, { type: "square", f0: 2637, dur: 0.09, peak: 0.05, attack: 0.002 });
+}
+
+const FIRE_RECIPES = {
+  assaultRifle, burstRifle, sniper, shotgun, minigun, paintballGun, handgun, doubleHandgun,
+  strongGun, spray, rpg, bow, fist, knife, scythe, spring, medkit, warhorn,
+  grenade: throwSwing, c4: c4Place,
+};
+
+// 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
+const SEND_BY_WEAPON = {
+  sniper: 0.42, strongGun: 0.34, shotgun: 0.32, rpg: 0.38, warhorn: 0.6,
+  assaultRifle: 0.22, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
+  spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08,
+  fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
+};
+
+// 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
+const DRIVE_BY_WEAPON = {
+  sniper: 2.6, strongGun: 2.6, shotgun: 2.8, rpg: 2.2, assaultRifle: 2.2, burstRifle: 1.8,
+  minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
+};
+// 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
+const SLAP_BY_WEAPON = {
+  sniper: 0.55, strongGun: 0.45, shotgun: 0.45, rpg: 0.5, assaultRifle: 0.32, burstRifle: 0.28,
+  minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
+};
+// 좌우 폭(0~1) — 큰 소리일수록 넓게.
+const WIDTH_BY_WEAPON = {
+  sniper: 0.7, strongGun: 0.55, shotgun: 0.65, rpg: 0.7, assaultRifle: 0.45, burstRifle: 0.4,
+  minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
+};
+
+// ── 내보내는 것 ──────────────────────────────────────────────────────────────
+
+// 내가 무기를 쓸 때(src/main.js의 resolveAction 등). opts는 output()과 같다 — 활은
+// opts.charge(0~1)로 당긴 정도를 넘긴다. 소리가 없는 무기 id면 조용히 넘어간다.
+export function playWeaponFire(weaponId, opts = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const recipe = FIRE_RECIPES[weaponId];
+  if (!recipe) return;
+  let pan = opts.pan ?? 0;
+  if (weaponId === "doubleHandgun") {
+    doubleHandgunSide = -doubleHandgunSide;
+    pan += doubleHandgunSide * 0.28; // 왼손·오른손이 번갈아
+  }
+  const dest = output(ctx, {
+    send: SEND_BY_WEAPON[weaponId] ?? 0.18,
+    drive: DRIVE_BY_WEAPON[weaponId] ?? 0,
+    slap: SLAP_BY_WEAPON[weaponId] ?? 0,
+    ...opts,
+    pan,
+  });
+  currentWidth = WIDTH_BY_WEAPON[weaponId] ?? 0;
+  try {
+    recipe(ctx, dest, ctx.currentTime, opts.charge);
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 상대(봇)가 쏠 때 — 그 무기의 소리로, 거리만큼 작고 둔하게, 방향대로. 내 총소리와 같은
+// 크기면 누가 쏘는지 헷갈리므로 조금 더 작게(0.7배) 시작한다.
+export function playEnemyShot(weaponId, distance = 0, pan = 0) {
+  playWeaponFire(FIRE_RECIPES[weaponId] ? weaponId : "assaultRifle", { distance, pan, volume: 0.7 });
+}
+
+// 예전 이름들 — 다른 파일이 아직 부를 수 있어 남겨 둔다.
+export const playAssaultRifleShot = () => playWeaponFire("assaultRifle");
+export const playBurstRifleShot = () => playWeaponFire("burstRifle");
+export const playSniperShot = () => playWeaponFire("sniper");
+export const playRpgShot = () => playWeaponFire("rpg");
+export const playEnemyRifleShot = (distance = 0) => playEnemyShot("assaultRifle", distance);
+
+// 낫 특수기(대쉬).
+export function playScytheDash() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  scytheDash(ctx, output(ctx, { send: 0.12 }), ctx.currentTime);
+}
+
+// 수류탄 핀(누르기 시작할 때).
+export function playGrenadePin() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  grenadePin(ctx, output(ctx, { send: 0.06 }), ctx.currentTime);
+}
+
+// 활 시위를 당기기 시작할 때 — 나무가 휘는 "끼이익"(아주 작게, 당기는 동안 이어진다).
+export function playBowDraw() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.06 });
+  noiseHit(ctx, d, ctx.currentTime, { dur: 0.5, type: "bandpass", freq: 700, sweepTo: 1100, q: 6, peak: 0.07, attack: 0.15 });
+}
+
+// 활 재장전(화살을 다시 끼울 때) — 깃이 스치는 소리 + 오늬가 시위에 끼는 "딸깍".
+export function playBowNock() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.05 });
+  const t = ctx.currentTime;
+  noiseHit(ctx, d, t, { dur: 0.12, kind: "pink", type: "bandpass", freq: 2400, q: 1.5, peak: 0.06, attack: 0.03 });
+  clack(ctx, d, t + 0.14, { freq: 2200, peak: 0.08, dur: 0.012 });
+}
+
+// 근접 공격이 **맞았을 때**(휘두르는 소리와 따로) — 무기마다 맞는 느낌이 다르다.
+export function playMeleeImpact(weaponId) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.08 });
+  const t = ctx.currentTime;
+  if (weaponId === "knife") {
+    noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 900, q: 1.8, peak: 0.32 });
+    tone(ctx, d, t, { type: "sine", f0: 180, f1: 90, dur: 0.07, peak: 0.28 });
+  } else if (weaponId === "scythe") {
+    noiseHit(ctx, d, t, { dur: 0.08, type: "bandpass", freq: 1200, q: 1.4, peak: 0.36 });
+    tone(ctx, d, t, { type: "triangle", f0: 140, f1: 60, dur: 0.12, peak: 0.34 });
+    tone(ctx, d, t, { type: "sine", f0: 2200, dur: 0.2, peak: 0.05 });
+  } else {
+    // 주먹·스프링 등 — 둔탁한 "퍽".
+    noiseHit(ctx, d, t, { dur: 0.06, kind: "brown", type: "lowpass", freq: 700, q: 0.8, peak: 0.5 });
+    tone(ctx, d, t, { type: "sine", f0: 120, f1: 55, dur: 0.1, peak: 0.42 });
+  }
+}
+
+// 폭발(RPG 로켓·수류탄·C4) — 크기(size 0.6~1.6)에 따라 길이와 저역이 달라진다.
+// 첫 "쾅"(크랙) + 저역 압력 + 길게 굴러가는 웅웅거림 + 파편이 떨어지는 소리.
+export function playExplosion({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.45, drive: 2.4, slap: 0.5 });
+  const t = ctx.currentTime;
+  currentWidth = 0.75;
+  try {
+  transient(ctx, d, t, 0.6 * size, 4000);
+  noiseHit(ctx, d, t, { dur: 0.25 * size, type: "lowpass", freq: 3500, sweepTo: 400, q: 0.6, peak: 0.8 });
+  noiseHit(ctx, d, t, { dur: 1.3 * size, kind: "brown", type: "lowpass", freq: 700, sweepTo: 90, q: 0.7, peak: 0.75, attack: 0.006 });
+  tone(ctx, d, t, { type: "sine", f0: 70, f1: 24, dur: 0.6 * size, peak: 0.65 });
+  tone(ctx, d, t, { type: "triangle", f0: 140, f1: 40, dur: 0.25 * size, peak: 0.3 });
+  // 파편 — 폭발 뒤 흩어져 떨어지는 작은 소리들.
+  for (let i = 0; i < 6; i++) {
+    const at = t + 0.25 + Math.random() * 0.7 * size;
+    noiseHit(ctx, d, at, { dur: 0.03, type: "bandpass", freq: 1800 + Math.random() * 2500, q: 3, peak: 0.05 + Math.random() * 0.05 });
+  }
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 수류탄이 튕길 때 — 금속 공이 바닥에 "땡"(세게 부딪힐수록 크다).
+export function playGrenadeBounce(impactSpeed = 10) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const k = Math.max(0.15, Math.min(1, impactSpeed / 18));
+  const d = output(ctx, { send: 0.15 });
+  const t = ctx.currentTime;
+  noiseHit(ctx, d, t, { dur: 0.03, type: "bandpass", freq: 1400, q: 2, peak: 0.25 * k });
+  tone(ctx, d, t, { type: "sine", f0: 1650 * jitter(0.1), dur: 0.12, peak: 0.06 * k, attack: 0.001 });
+  tone(ctx, d, t, { type: "sine", f0: 2900 * jitter(0.1), dur: 0.08, peak: 0.03 * k, attack: 0.001 });
+}
+
+// C4 경고음 — 깜빡일 때마다. urgency(0~1)가 클수록 높아진다(터지기 직전엔 날카롭다).
+export function playC4Beep(urgency = 0, distance = 0, pan = 0) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.08, volume: 0.6 });
+  tone(ctx, d, ctx.currentTime, { type: "square", f0: 1900 + urgency * 1300, dur: 0.05, peak: 0.07, attack: 0.002 });
+}
+
+// 페인트가 터지는 "철퍽" — 젖은 소리는 **필터를 빠르게 닫는** 잡음 + 아래로 꺾이는 음이다.
+export function playPaintSplat({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.1, volume: 0.85 });
+  const t = ctx.currentTime;
+  noiseHit(ctx, d, t, { dur: 0.09, kind: "pink", type: "lowpass", freq: 2600, sweepTo: 260, q: 2.2, peak: 0.42, attack: 0.001 });
+  tone(ctx, d, t, { type: "sine", f0: 520 * jitter(0.15), f1: 140, dur: 0.07, peak: 0.18, glide: 0.5 });
+  // 튀는 방울 — 아주 작은 "똑" 몇 개.
+  for (let i = 0; i < 3; i++) {
+    tone(ctx, d, t + 0.05 + Math.random() * 0.12, { type: "sine", f0: 900 + Math.random() * 700, f1: 500, dur: 0.03, peak: 0.04 });
+  }
+}
+
+// ── 지속음: 화염방사기 · 미니건 모터 ───────────────────────────────────────────
+// 매 프레임 main.js가 { flame, minigun }으로 "지금 그 무기를 쏘고 있나"를 넘긴다.
+// 켜지는 순간 시작음, 켜져 있는 동안 반복음, 꺼지는 순간 끝음을 낸다.
+
+let flameLoop = null; // { ctx, nodes, out }
+let minigunLoop = null;
+
+function stopLoopNodes(loop, fade) {
+  const t = loop.ctx.currentTime;
+  loop.out.gain.cancelScheduledValues(t);
+  loop.out.gain.setValueAtTime(Math.max(0.0001, loop.out.gain.value), t);
+  loop.out.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+  for (const n of loop.nodes) {
+    try { n.stop(t + fade + 0.05); } catch { /* 이미 멈춤 */ }
+  }
+}
+
+// 화염방사기 — "불을 내뿜는 것처럼"(사용자 요청). 세 겹:
+//   1. 점화 — 가스에 불이 붙는 "후웅"(켜는 순간 한 번)
+//   2. 불꽃 — 갈색 잡음의 **웅웅거리는 저역** + 분홍 잡음의 **쉬이익 가스** + 드문드문
+//      **타닥거리는** 소리. 저역 필터를 느린 LFO로 흔들어 불길이 일렁이는 느낌을 준다.
+//   3. 꺼짐 — 남은 가스가 빠지는 짧은 "푸시익"
+function startFlame(ctx) {
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.2 });
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(1, t + 0.08);
+  const { brown, pink, crackle } = noiseBuffers(ctx);
+  const nodes = [];
+  const loopSrc = (buf, filterType, freq, q, gain) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = filterType;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(f).connect(g).connect(out);
+    src.start(t, Math.random() * 1.5);
+    nodes.push(src);
+    return f;
+  };
+  const roar = loopSrc(brown, "lowpass", 520, 0.9, 0.85);
+  loopSrc(pink, "bandpass", 2300, 0.8, 0.18);
+  loopSrc(crackle, "highpass", 1800, 0.7, 0.55);
+  // 일렁임 — 3.3Hz로 불꽃 저역 필터를 흔든다.
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 3.3;
+  const depth = ctx.createGain();
+  depth.gain.value = 190;
+  lfo.connect(depth).connect(roar.frequency);
+  lfo.start(t);
+  nodes.push(lfo);
+  // 점화 "후웅".
+  noiseHit(ctx, out, t, { dur: 0.35, kind: "brown", type: "lowpass", freq: 200, sweepTo: 1600, sweepTime: 0.12, q: 0.8, peak: 0.9, attack: 0.02 });
+  tone(ctx, out, t, { type: "sine", f0: 70, f1: 110, dur: 0.25, peak: 0.3 });
+  return { ctx, nodes, out };
+}
+
+function stopFlame(loop) {
+  const ctx = loop.ctx;
+  // 남은 가스 "푸시익".
+  const d = output(ctx, { send: 0.15 });
+  noiseHit(ctx, d, ctx.currentTime, { dur: 0.3, kind: "pink", type: "bandpass", freq: 1600, sweepTo: 600, q: 1.1, peak: 0.16 });
+  stopLoopNodes(loop, 0.22);
+}
+
+// 미니건 모터 — 포신이 도는 "위이잉". 켜면 0.35초에 걸쳐 회전이 올라가고(스핀업), 끄면
+// 0.9초에 걸쳐 내려간다(스핀다운). 톱니파 + 사각파 두 줄에 기어가 맞물리는 덜덜거림을 얹는다.
+function startMinigun(ctx) {
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.12 });
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.5, t + 0.12);
+  const nodes = [];
+  const oscs = [];
+  for (const [type, mult, gain] of [["sawtooth", 1, 0.16], ["square", 2, 0.06], ["sine", 0.5, 0.22]]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(60 * mult, t);
+    osc.frequency.exponentialRampToValueAtTime(200 * mult, t + 0.35);
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1400;
+    osc.connect(lp).connect(g).connect(out);
+    osc.start(t);
+    nodes.push(osc);
+    oscs.push([osc, mult]);
+  }
+  // 기어 덜덜거림 — 분홍 잡음을 회전수에 맞춰 떨리는 음량으로.
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffers(ctx).pink;
+  src.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 1100;
+  bp.Q.value = 1.4;
+  const trem = ctx.createGain();
+  trem.gain.value = 0.12;
+  const lfo = ctx.createOscillator();
+  lfo.type = "square";
+  lfo.frequency.setValueAtTime(8, t);
+  lfo.frequency.exponentialRampToValueAtTime(36, t + 0.35);
+  const lfoDepth = ctx.createGain();
+  lfoDepth.gain.value = 0.08;
+  lfo.connect(lfoDepth).connect(trem.gain);
+  src.connect(bp).connect(trem).connect(out);
+  src.start(t, Math.random());
+  lfo.start(t);
+  nodes.push(src, lfo);
+  return { ctx, nodes, out, oscs, lfo };
+}
+
+function stopMinigun(loop) {
+  const t = loop.ctx.currentTime;
+  for (const [osc, mult] of loop.oscs) {
+    osc.frequency.cancelScheduledValues(t);
+    osc.frequency.setValueAtTime(osc.frequency.value, t);
+    osc.frequency.exponentialRampToValueAtTime(40 * mult, t + 0.9);
+  }
+  loop.lfo.frequency.cancelScheduledValues(t);
+  loop.lfo.frequency.setValueAtTime(loop.lfo.frequency.value, t);
+  loop.lfo.frequency.exponentialRampToValueAtTime(5, t + 0.9);
+  stopLoopNodes(loop, 0.9);
+}
+
+// main.js가 매 프레임 부른다. 상태가 **바뀔 때만** 소리를 켜거나 끈다.
+export function updateWeaponLoops({ flame = false, minigun = false } = {}) {
+  if (flame && !flameLoop) {
+    const ctx = readyContext();
+    if (ctx) flameLoop = startFlame(ctx);
+  } else if (!flame && flameLoop) {
+    stopFlame(flameLoop);
+    flameLoop = null;
+  }
+  if (minigun && !minigunLoop) {
+    const ctx = readyContext();
+    if (ctx) minigunLoop = startMinigun(ctx);
+  } else if (!minigun && minigunLoop) {
+    stopMinigun(minigunLoop);
+    minigunLoop = null;
+  }
+}
+
+// 미리 데우기 — 잡음 버퍼(3초 × 4종)와 반사음 버스는 처음 쓸 때 만든다. 첫 발에 그걸
+// 만들면 그 한 프레임이 살짝 끊긴다. 라운드 카운트다운(쏘기 전) 때 불러 미리 만들어 둔다.
+export function primeWeaponSounds() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  noiseBuffers(ctx);
+  slapBus(ctx);
+}
+
+// 이 표에 있는 id 목록 — 검사 스크립트(2. 개발/scripts/check-loadout.mjs)가 config.js의
+// 무기 id와 대조한다. 오타가 나면 그 무기만 조용히 무음이 되기 때문이다.
+export const SOUNDED_WEAPONS = Object.keys(FIRE_RECIPES);

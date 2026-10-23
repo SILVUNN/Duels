@@ -193,6 +193,11 @@
           <!-- 프로필 버튼(사용자 확정 — "프로필 버튼은 닉네임 옆에다가 붙여줘") — 원래
                menuActionRow에 있었는데 닉네임 옆으로 옮겼다. -->
           <button type="button" id="profileButton" class="profileInlineBtn" data-i18n="profileButton">프로필</button>
+          <!-- 친구(사용자 요청 — "친구 버튼도 만들어줘 프로필 옆에다가"). 받은 신청이 있으면
+               숫자 배지가 붙는다. 규칙은 0. 설계/11. 친구.md. -->
+          <button type="button" id="friendsButton" class="profileInlineBtn friendsInlineBtn">
+            <span data-i18n="friendsButton">친구</span><span id="friendsBadge" class="friendsBadge" hidden>0</span>
+          </button>
         </div>
         <button type="button" id="logoutButton" data-i18n="logoutButton">로그아웃</button>
       </div>
@@ -864,6 +869,50 @@
       </ul>
 
       <button type="button" id="trustCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+    </div>
+  </div>
+
+  <!-- 친구 창(0. 설계/11. 친구.md) — 위에서부터 검색 · 받은 신청 · 친구 목록 · 추천 친구 ·
+       보낸 신청. 비어 있는 구역은 통째로 숨는다(src/ui.js의 renderFriends). -->
+  <div id="friendsScreen" hidden>
+    <div id="friendsPanel">
+      <h2 data-i18n="friendsTitle">친구</h2>
+
+      <form id="friendsSearchForm" class="friendsSearchRow" autocomplete="off">
+        <input id="friendsSearchInput" type="text" maxlength="24" spellcheck="false"
+               data-i18n-placeholder="friendsSearchPlaceholder" placeholder="닉네임 검색 (2글자 이상)">
+        <button type="submit" id="friendsSearchButton" class="matchmakingBtn" data-i18n="friendsSearchButton">검색</button>
+      </form>
+      <p id="friendsMessage" class="friendsMessage" hidden></p>
+
+      <section id="friendsSearchSection" class="friendsSection" hidden>
+        <h3 data-i18n="friendsSearchResults">검색 결과</h3>
+        <ul id="friendsSearchList" class="friendsList"></ul>
+      </section>
+
+      <section id="friendsIncomingSection" class="friendsSection incoming" hidden>
+        <h3><span data-i18n="friendsIncoming">받은 신청</span> <span id="friendsIncomingCount" class="friendsCount"></span></h3>
+        <ul id="friendsIncomingList" class="friendsList"></ul>
+      </section>
+
+      <section class="friendsSection">
+        <h3><span data-i18n="friendsListTitle">친구 목록</span> <span id="friendsListCount" class="friendsCount"></span></h3>
+        <ul id="friendsListList" class="friendsList"></ul>
+        <p id="friendsListEmpty" class="friendsEmpty" data-i18n="friendsListEmpty">아직 친구가 없습니다 — 위에서 닉네임을 검색해 신청해 보세요.</p>
+      </section>
+
+      <section id="friendsSuggestedSection" class="friendsSection" hidden>
+        <h3 data-i18n="friendsSuggested">추천 친구</h3>
+        <p class="friendsHint" data-i18n="friendsSuggestedHint">전판에 같은 팀이었던 사람 · 24시간 안에 신청하지 않으면 사라집니다</p>
+        <ul id="friendsSuggestedList" class="friendsList"></ul>
+      </section>
+
+      <section id="friendsOutgoingSection" class="friendsSection" hidden>
+        <h3 data-i18n="friendsOutgoing">보낸 신청</h3>
+        <ul id="friendsOutgoingList" class="friendsList"></ul>
+      </section>
+
+      <button type="button" id="friendsCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 
