@@ -1591,7 +1591,18 @@ const roundManager = new RoundManager({
       ? profile.applyRankResult(
           winner === "player",
           botRankedMatch ? [botRankPoints] : currentEnemyRankPoints,
-          { testMatch: botRankedMatch },
+          {
+            testMatch: botRankedMatch,
+            // 그 매치에서 어떻게 이기고 졌는지 — 라운드 스코어와 처치/사망이 RP 배수에
+            // 반영된다(사용자 확정, 0. 설계/4. 랭크 시스템.md "성과가 RP에 반영된다").
+            // recordMatchKillCount()가 이 값을 0으로 되돌리기 **전에** 읽어야 한다.
+            performance: {
+              myScore: playerScore,
+              oppScore: botScore,
+              kills: profile.killsThisMatch,
+              deaths: profile.deathsThisMatch,
+            },
+          },
         )
       : undefined;
     flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다

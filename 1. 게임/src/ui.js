@@ -26,6 +26,7 @@ const endRankEmblemEl = el("endRankEmblem");
 const endRankLabelEl = el("endRankLabel");
 const endRankDeltaEl = el("endRankDelta");
 const endRankFillEl = el("endRankFill");
+const endRankPerfEl = el("endRankPerf");
 const endRankPointsEl = el("endRankPoints");
 const chargeGaugeEl = el("chargeGauge");
 const chargeFillEl = el("chargeFill");
@@ -2735,6 +2736,15 @@ function animateEndRankBar(rankResult) {
   endRankLabelEl.textContent = translateRankLabel(display.rank, display.division);
   const sign = rankResult.delta >= 0 ? "+" : "";
   endRankDeltaEl.textContent = `${sign}${rankResult.delta} RP`;
+
+  // 왜 그 점수인지 — 완승/완패와 처치·사망 보정을 한 줄로 적는다(사용자 확정).
+  const perf = rankResult.performance ?? [];
+  endRankPerfEl.hidden = perf.length === 0;
+  if (perf.length > 0) {
+    endRankPerfEl.textContent = perf
+      .map((p) => t(`rankPerf_${p.kind}`, p.percent > 0 ? `+${p.percent}` : String(p.percent)))
+      .join(" · ");
+  }
   endRankDeltaEl.classList.toggle("minus", rankResult.delta < 0);
   endRankCardEl.style.setProperty("--rank-color", RANK_COLORS[display.rank] ?? "var(--accent)");
 

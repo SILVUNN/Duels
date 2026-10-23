@@ -6684,3 +6684,14 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   #endRankCard { animation: none; }
 }
+
+/* 랭크 점수의 이유(사용자 확정 — "어떻게 이기고, 어떻게 지냐에 따라 점수에 영향을 미치게").
+   점수 자체보다 조용해야 한다 — 왜 그 숫자인지 확인하는 보조 설명이다. */
+.endRankPerf {
+  margin: 7px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

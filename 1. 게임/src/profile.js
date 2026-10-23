@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
-import { getRankInfo, rankTransition, computeRankDelta, getRankProgress } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, performanceBreakdown } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -634,7 +634,11 @@ export function createProfile(token, username, serverProfile) {
   // 원소 1개짜리 배열이라 평균이 그 한 명의 티어 그대로다. 과거 호출(숫자 하나)도 그대로
   // 배열로 감싸 받아 하위 호환을 유지한다.
   // testMatch: 관리자 전용 봇 랭크 매치냐(main.js의 botRankedMatch) — 하한을 적용하지 않는다.
-  function applyRankResult(won, opponentRankPointsList, { testMatch = false } = {}) {
+  // performance: { myScore, oppScore, kills, deaths } — 그 매치에서 어떻게 이기고 졌는지.
+  // 티어차 기본값에 이걸 배수로 얹는다(사용자 확정 — "어떻게 이기고, 어떻게 지냐에 따라
+  // 점수에 영향을 미치게", 0. 설계/4. 랭크 시스템.md "성과가 RP에 반영된다").
+  // 안 주면 보정 없이 기본값만 쓴다(예전 동작).
+  function applyRankResult(won, opponentRankPointsList, { testMatch = false, performance = null } = {}) {
     const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
     const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
@@ -655,7 +659,10 @@ export function createProfile(token, username, serverProfile) {
       state.username === ADMIN_USERNAME && !testMatch && before >= ADMIN_RANK_POINTS_FLOOR
         ? ADMIN_RANK_POINTS_FLOOR
         : 0;
-    state.rankPoints = Math.max(floor, before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won));
+    state.rankPoints = Math.max(
+      floor,
+      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance),
+    );
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;
@@ -670,6 +677,8 @@ export function createProfile(token, username, serverProfile) {
     return {
       delta, rankPoints: state.rankPoints, label: info.label, rank: info.rank, division: info.division,
       transition: rankTransition(before, state.rankPoints),
+      // 결과창에 "완승 +25% · 처치 +9%"처럼 이유를 적기 위한 내역(사용자 확정).
+      performance: performanceBreakdown(performance, won),
     };
   }
 
@@ -855,6 +864,10 @@ export function createProfile(token, username, serverProfile) {
     get maxRankInfo() { return getRankInfo(state.maxRankPoints); },
     get totalKills() { return state.totalKills; },
     get maxKillsInMatch() { return state.maxKillsInMatch; },
+    // 이번 매치의 처치·사망 — RP 성과 보정에 쓴다(사용자 확정). recordMatchKillCount()가
+    // 매치 끝에 0으로 되돌리므로, 그보다 **먼저** 읽어야 한다(main.js의 onMatchEnd).
+    get killsThisMatch() { return state.killsThisMatch; },
+    get deathsThisMatch() { return state.deathsThisMatch; },
     get deaths() { return state.deaths; },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },
     // 신뢰도(0. 설계/8. 신뢰도.md). 막는 판단은 화면(ui.js)과 참가 지점(main.js)이 모두

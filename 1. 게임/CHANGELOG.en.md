@@ -10,6 +10,37 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.109.0] — 2026-10-23
+
+### Changed
+
+- **Rank points now depend on how you won or lost** (user decision: "why do I always gain and
+  lose the same amount — rank should be affected by how you win and how you lose").
+  - Previously **only tier difference** mattered, so same-tier matches were always +22 / -19.
+    The original design left "fixed value vs performance-based" open; it's now performance-based.
+  - **Score margin**: a 3:0 sweep is ±25%, 3:1 is ±10%, a 3:2 nailbiter gets no adjustment.
+    Sweeps gain more; getting swept loses more.
+  - **K/D**: (kills − deaths) × 3%, capped at ±20%. It **always works in your favor** — win and
+    you gain more; **lose and you lose less**.
+
+    | Situation | Same-tier result |
+    |---|---|
+    | Sweep, fought well | **+28 to +32** |
+    | Close win | +22 |
+    | Won but played poorly | +18 |
+    | Lost but fought well | **-16** |
+    | Close loss | -19 |
+    | Swept and played poorly | **-24 to -28** |
+
+  - **The result still dominates** — no performance makes a loss gain points or a win lose them,
+    and the K/D term is capped at ±20% so farming kills while losing rounds never pays.
+  - **Tier difference still sets the base** — sweeping someone 6 tiers below gives +6; a close
+    win against someone 6 tiers above gives +38.
+  - The result screen's rank card now says **why** ("Sweep +25% · K/D +18%").
+  - Flaw caught while building: at first the multiplier was applied to losses as-is, so **fighting
+    well and losing cost you more** (-22 vs -15). RP is negative on a loss, so "bigger multiplier"
+    flips meaning; K/D must always favor the player, so its sign is inverted on losses.
+
 ## [0.108.0] — 2026-10-23
 
 ### Changed
