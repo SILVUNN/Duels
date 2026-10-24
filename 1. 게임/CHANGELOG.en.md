@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.122.0] — 2026-10-25
+
+### Added
+
+- **A third menu track, "DUELS (AFTERGLOW)"** (user request: "make one more song — extremely
+  refined and extremely high quality"). Liquid drum & bass at 174 BPM, about two minutes long. Pick it
+  under "Menu music" on the admin page.
+  - Jazzy F-minor harmony (9th/11th/13th chords) with an electric piano, wide pads, a vocal-like lead
+    singing a syncopated hook, a rolling two-step breakbeat, and sub + reese bass.
+  - Intro → drop → a breakdown where the piano sings the hook at half speed → a second drop with
+    bells and shaker → outro, which flows straight back into the start.
+  - Unlike the first two tracks it has a full mix: room reverb, ping-pong echoes, kick-driven
+    pumping, stereo width and mastering. It is levelled to sound as loud as the other two.
+
 ## [0.121.3] — 2026-10-25
 
 ### Changed

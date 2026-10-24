@@ -41,6 +41,8 @@
 // 길이만 줄이면 "곡의 앞 N초"가 정확히 나온다 — 별도의 축약판을 따로 작곡할 필요가 없다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+// 3번 곡은 믹스 버스까지 따로 짠 큰 곡이라 파일을 나눴다 — 이 파일은 재생 방식만 맡는다.
+import { AFTERGLOW_TRACK } from "./musicAfterglow.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -469,6 +471,9 @@ function composeLastOneStanding(ctx, g) {
 export const MENU_TRACKS = [
   { id: "doom", name: "DUELS (THE POWER OF DOOM)", bpm: BPM, bars: CYCLE_BARS, cycles: CYCLES, compose: composeDoom },
   { id: "standing", name: "DUELS (LAST ONE STANDING)", bpm: S2_BPM, bars: S2_BARS, cycles: S2_CYCLES, compose: composeLastOneStanding },
+  // 3번 — 174 BPM 리퀴드 드럼앤베이스(사용자 요청 — "엄청 세련되고 엄청 고퀄리티하게").
+  // src/musicAfterglow.js 참고.
+  AFTERGLOW_TRACK,
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";
@@ -477,7 +482,7 @@ function trackById(id) {
   return MENU_TRACKS.find((x) => x.id === id) ?? MENU_TRACKS[0];
 }
 
-// BPM에서 리듬 그리드를 뽑는다 — 두 곡이 템포가 달라 모듈 상수를 공유할 수 없다.
+// BPM에서 리듬 그리드를 뽑는다 — 곡마다 템포가 달라 모듈 상수를 공유할 수 없다.
 function gridFor(track) {
   const beat = 60 / track.bpm;
   const bar = beat * 4;
@@ -505,14 +510,38 @@ function createEchoBus(ctx, g) {
 // seconds를 주면 **그 길이만큼만** 굽는다(머리말 주석의 2단계 렌더링). compose()는 곡
 // 전체를 스케줄링하지만 컨텍스트 길이를 넘는 부분은 처리되지 않아, 결과는 곡의 앞부분과
 // 샘플 단위로 똑같다.
-function renderTrack(trackId, seconds) {
+//
+// track.tail(초)이 있는 곡(3번)은 전체를 구울 때 **곡 길이 + tail만큼** 더 굽고, 넘친 꼬리를
+// 곡 앞머리에 겹쳐 넣은 뒤 곡 길이로 자른다. 잔향·딜레이는 곡 끝에서도 몇 초 더 울리는데,
+// 그냥 자르면 반복 이음매에서 잔향이 뚝 끊기고 다음 바퀴 첫머리엔 앞 바퀴의 꼬리가 없다 —
+// 반복은 원래 끝과 처음이 이어진 고리이니 꼬리도 고리를 따라 처음으로 돌려 놓는 것이다.
+// 앞부분만 구울 때는 겹치지 않는다 — 처음 트는 순간엔 앞 바퀴가 없었으니 꼬리가 없는 게
+// 맞고, 앞부분 → 전체로 넘어가는 이음매(16초쯤)는 꼬리(앞 몇 초)와 상관없는 자리라 두
+// 렌더링이 그대로 같다.
+async function renderTrack(trackId, seconds) {
   const track = trackById(trackId);
   const g = gridFor(track);
   const total = g.cycle * track.cycles;
-  const length = Math.ceil(RENDER_SAMPLE_RATE * Math.min(seconds ?? total, total));
+  const full = seconds == null || seconds >= total;
+  const tail = full ? track.tail ?? 0 : 0;
+  const loopLength = Math.ceil(RENDER_SAMPLE_RATE * Math.min(seconds ?? total, total));
+  const length = loopLength + Math.ceil(RENDER_SAMPLE_RATE * tail);
   const offline = new OfflineAudioContext(2, length, RENDER_SAMPLE_RATE);
   track.compose(offline, g);
-  return offline.startRendering();
+  const rendered = await offline.startRendering();
+  return tail ? wrapTail(rendered, loopLength) : rendered;
+}
+
+// 곡 길이(loopLength)를 넘친 샘플을 앞머리에 더해 넣고 곡 길이로 자른다(위 주석).
+function wrapTail(buffer, loopLength) {
+  const out = new AudioBuffer({ length: loopLength, numberOfChannels: buffer.numberOfChannels, sampleRate: buffer.sampleRate });
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const src = buffer.getChannelData(ch);
+    const dst = out.getChannelData(ch);
+    dst.set(src.subarray(0, loopLength));
+    for (let i = loopLength; i < src.length; i++) dst[i - loopLength] += src[i];
+  }
+  return out;
 }
 
 // 먼저 구워 바로 트는 앞부분의 목표 길이. 짧을수록 소리가 빨리 나지만, 전체가 구워지기를
