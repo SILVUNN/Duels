@@ -407,6 +407,15 @@
       <span id="reloadText"></span>
     </div>
 
+    <!-- 재사용 대기 시간(사용자 요청 — "재사용 가능 무기들은 얼마나 남았는지도 뜨게") —
+         장착한 무기 중 대기 중인 것만 칩으로 뜬다(손에 든 무기는 위 탄약 칸에 뜬다). -->
+    <div id="cooldownTray" aria-live="off"></div>
+    <!-- 붕대 감기 진행(메디킷 섬세한 치유, 5초) -->
+    <div id="channelBar" hidden>
+      <span id="channelLabel"></span>
+      <div class="channelTrack"><div id="channelFill"></div></div>
+    </div>
+
     <div id="banner"></div>
     <div id="countdown"></div>
     <div id="weaponSelectPanel">

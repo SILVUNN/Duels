@@ -239,6 +239,11 @@ export class Player {
 
   update(dt) {
     this.activeWeapon.update(dt);
+    // 들고 있지 않은 무기도 재사용 대기 시간은 흐른다(weapons.js의 tickCooldown 주석).
+    const active = this.activeWeapon;
+    for (const list of Object.values(this.loadout)) {
+      for (const w of list) if (w !== active) w.tickCooldown(dt);
+    }
     if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
     if (!this.alive) return;
 

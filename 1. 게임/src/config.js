@@ -626,6 +626,9 @@ const DEFAULT_WEAPONS = {
     maxAmmo: 1, // 1라운드당 일회용 — 빠른 치유/섬세한 치유 중 하나만 쓸 수 있다
     quickHeal: 25,
     carefulHeal: 50,
+    // 섬세한 치유는 붕대를 감는 데 5초가 걸리고, 다 감아야 들어온다(사용자 확정 — "치유까지는
+    // 5초"). 그동안 무기를 바꾸거나 죽으면 취소되고 충전은 남는다.
+    carefulHealTime: 5,
     fireDelay: 0.4,
     price: 200, // 0. 무기 개요.md — 보석 200개
   },

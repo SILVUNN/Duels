@@ -7371,3 +7371,92 @@ select:focus-visible {
   .friendRow { flex-wrap: wrap; }
   .friendMeta { flex-basis: 100%; order: 5; }
 }
+
+/* ── 재사용 대기 시간 · 붕대 감기 진행 ───────────────────────────────────────
+   사용자 요청 — "재사용 가능 무기들은 얼마나 남았는지도 뜨게". 손에 든 무기의 남은 시간은
+   탄약 칸(#ammoText.cooling)에, 손에 들지 않은 장착 무기는 그 위 칩으로 띄운다. */
+#ammoText.cooling { color: var(--text-dim); }
+
+#cooldownTray {
+  position: absolute;
+  right: 26px;
+  bottom: 148px; /* #weaponInfo(무기 이름 + 탄약) 바로 위 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.cooldownChip {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 10px;
+  align-items: baseline;
+  padding: 5px 10px 6px;
+  border-radius: 9px;
+  background: rgba(8, 10, 14, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.cooldownName { color: var(--text-dim); font-weight: 600; }
+.cooldownTime { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+
+.cooldownBar {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.cooldownBar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* 붕대 감기 — 크로스헤어 아래 가운데. 충전 게이지(#chargeGauge)와 같은 알약 모양. */
+#channelBar {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 56px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px 9px;
+  border-radius: 12px;
+  background: rgba(8, 10, 14, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+#channelLabel {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.channelTrack {
+  width: 180px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+#channelFill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2fae5f, #5fe08e);
+  box-shadow: 0 0 10px rgba(95, 224, 142, 0.55);
+}
+
+#hud.lobby-mode #cooldownTray,
+#hud.lobby-mode #channelBar { display: none; }

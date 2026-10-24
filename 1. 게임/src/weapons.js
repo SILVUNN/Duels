@@ -218,6 +218,11 @@ export function createWeapon(def) {
   function useSpecial() {
     if (def.heal) {
       if (state.ammo <= 0) return null;
+      // 섬세한 치유는 **붕대를 감는 시간(carefulHealTime, 5초)** 뒤에 들어온다(사용자 요청 —
+      // "메디킷에서 붕대를 꺼내면서 감는 모션 (치유까지는 5초)"). 여기서는 시작만 알리고
+      // 일회용 충전은 쓰지 않는다 — 다 감았을 때 main.js가 consumeHeal()로 쓴다. 중간에
+      // 무기를 바꾸거나 죽으면 취소되고, 그때는 충전이 그대로 남는다.
+      if (def.carefulHealTime) return { carefulHeal: { amount: def.carefulHeal, seconds: def.carefulHealTime } };
       state.ammo--;
       state.fireTimer = def.fireDelay;
       return { heal: def.carefulHeal };
@@ -236,6 +241,22 @@ export function createWeapon(def) {
     }
 
     return null;
+  }
+
+  // 붕대를 다 감았을 때 — 충전을 쓰고 치유량을 돌려준다(남은 충전이 없으면 0).
+  function consumeHeal() {
+    if (!def.heal || state.ammo <= 0) return 0;
+    state.ammo--;
+    state.fireTimer = def.fireDelay;
+    return def.carefulHeal;
+  }
+
+  // 들고 있지 않은 무기도 **대기 시간만은** 흐른다(player.js가 매 프레임 부른다). 예전엔
+  // 손에 든 무기만 update()를 받아서, 워혼을 쓰고 총으로 바꾸면 워혼의 40초가 멈춰 있다가
+  // 다시 들어야 흘렀다. 재장전은 여기서 진행하지 않는다 — 손에서 놓으면 멈추는 게 맞다.
+  function tickCooldown(dt) {
+    if (state.fireTimer > 0) state.fireTimer -= dt;
+    if (state.specialTimer > 0) state.specialTimer -= dt;
   }
 
   function update(dt) {
@@ -284,6 +305,10 @@ export function createWeapon(def) {
       return 1 - Math.max(0, state.reloadTimer) / (def.reloadTime || 1);
     },
     get specialReady() { return state.specialTimer <= 0; },
+    // 재사용 대기 시간(초) — HUD의 "남은 시간" 표시에 쓴다(사용자 요청 — "재사용 가능
+    // 무기들은 얼마나 남았는지도 뜨게").
+    get cooldownLeft() { return Math.max(0, state.fireTimer); },
+    get specialCooldownLeft() { return Math.max(0, state.specialTimer); },
     // 점사(burstCount) 무기가 아직 점사 중간(따따딱 도중)인지 — true면 main.js가 마우스를
     // 떼도 남은 발이 자동으로 마저 나가게 계속 fire()를 불러 준다.
     get midBurst() { return state.burstIndex > 0; },
@@ -303,6 +328,8 @@ export function createWeapon(def) {
     cancelCharge,
     startReload,
     useSpecial,
+    consumeHeal,
+    tickCooldown,
     update,
     resetAmmo,
   };

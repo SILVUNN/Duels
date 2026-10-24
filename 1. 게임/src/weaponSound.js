@@ -660,6 +660,27 @@ export function playBowNock() {
   clack(ctx, d, t + 0.14, { freq: 2200, peak: 0.08, dur: 0.012 });
 }
 
+// 붕대 감기(메디킷 섬세한 치유, 사용자 요청) — stage: "start"(뚜껑 열고 붕대를 꺼내 찢는
+// "찌익") | "wrap"(팔에 한 바퀴 감는 천 스치는 소리). 완료음은 메디킷 소리(playWeaponFire)가 낸다.
+export function playBandage(stage) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.06 });
+  const t = ctx.currentTime;
+  if (stage === "start") {
+    clack(ctx, d, t, { freq: 1800, peak: 0.12, dur: 0.02 }); // 걸쇠 탁
+    noiseHit(ctx, d, t + 0.05, { dur: 0.08, type: "lowpass", freq: 900, q: 0.7, peak: 0.08 }); // 뚜껑
+    // 접착 붕대를 떼어 내는 "찌이익" — 짧은 띠 잡음 여러 개가 빠르게 이어진다.
+    for (let i = 0; i < 9; i++) {
+      noiseHit(ctx, d, t + 0.32 + i * 0.026, { dur: 0.024, type: "bandpass", freq: 1500 + Math.random() * 1600, q: 2.6, peak: 0.09 });
+    }
+  } else {
+    // 천이 팔을 스치며 감기는 소리 — 부드러운 분홍 잡음이 부풀었다 잦아든다.
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 1300, sweepTo: 2300, q: 1.2, peak: 0.07, attack: 0.15 });
+    noiseHit(ctx, d, t + 0.05, { dur: 0.3, type: "highpass", freq: 5200, q: 0.6, peak: 0.02, attack: 0.1 });
+  }
+}
+
 // 근접 공격이 **맞았을 때**(휘두르는 소리와 따로) — 무기마다 맞는 느낌이 다르다.
 export function playMeleeImpact(weaponId) {
   const ctx = readyContext();

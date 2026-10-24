@@ -46,6 +46,10 @@ const fpsValueEl = el("fpsValue");
 const pingValueEl = el("pingValue");
 const weaponNameEl = el("weaponName");
 const ammoTextEl = el("ammoText");
+const cooldownTrayEl = el("cooldownTray");
+const channelBarEl = el("channelBar");
+const channelLabelEl = el("channelLabel");
+const channelFillEl = el("channelFill");
 const reloadTextEl = el("reloadText");
 const bannerEl = el("banner");
 const hitMarkerEl = el("hitMarker");
@@ -390,7 +394,24 @@ function formatWaited(seconds) {
 
 // 상대 체력은 일부러 표시하지 않는다 — 남은 체력을 정확히 읽고 사격 여부를
 // 계산하는 것보다, 감으로 싸우는 편을 택한 설계 결정이다.
-export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, state, countdownLeft }) {
+// 재사용 대기 중인지 — { left, total } 또는 null. 대기 시간이 2초 이상인 무기(스프링 2.4 ·
+// C4 20 · 워혼 40초)와 특수기 대기(낫 대쉬 3초)만 친다 — 총의 연사 간격(0.1~1.5초)까지 띄우면
+// 화면이 시끄럽다.
+function cooldownOf(weapon) {
+  const d = weapon.def;
+  if (d.special?.cooldown && weapon.specialCooldownLeft > 0.05) {
+    return { left: weapon.specialCooldownLeft, total: d.special.cooldown };
+  }
+  if ((d.fireDelay ?? 0) >= 2 && weapon.cooldownLeft > 0.05) {
+    return { left: weapon.cooldownLeft, total: d.fireDelay };
+  }
+  return null;
+}
+const isReusable = (d) => Boolean(d.special?.cooldown) || (d.fireDelay ?? 0) >= 2;
+const fmtCooldown = (sec) => (sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1));
+
+let lastTrayKey = "";
+export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, state, countdownLeft, channel = null, equipped = [] }) {
   const playerPct = Math.max(0, (playerHP / CHARACTER.maxHP) * 100);
   hpPlayerEl.style.width = `${playerPct}%`;
 
@@ -405,11 +426,39 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
   // 워혼은 탄약이 아니라 대기시간(fireDelay 30초)만으로 무제한 사용하는 유틸리티라
   // 근접무기와 같은 자리에 "—"를 보여준다 — 탄약 수(항상 0)를 그대로 보여주면 "못 쓴다"는
   // 오해를 준다.
-  ammoTextEl.textContent = weapon.def.melee || weapon.def.speedBoost
-    ? "—"
-    : weapon.def.reloadChunk != null
-      ? `${weapon.ammo} / ${weapon.reserveAmmo}`
-      : String(weapon.ammo);
+  // 재사용 무기는 탄약 칸에 **남은 시간**을 띄운다(사용자 요청 — "재사용 가능 무기들은 얼마나
+  // 남았는지도 뜨게"). 준비됐으면 "준비됨". 예전엔 근접·워혼이 늘 "—"라 언제 다시 쓸 수 있는지
+  // 알 수 없었다.
+  const activeCd = cooldownOf(weapon);
+  ammoTextEl.classList.toggle("cooling", Boolean(activeCd));
+  ammoTextEl.textContent = activeCd
+    ? t("cooldownLeft", fmtCooldown(activeCd.left))
+    : isReusable(weapon.def) && !weapon.def.maxAmmo // 탄약 없이 대기 시간만 있는 무기(워혼·C4·스프링·낫)
+      ? t("cooldownReady")
+      : weapon.def.melee || weapon.def.speedBoost
+        ? "—"
+        : weapon.def.reloadChunk != null
+          ? `${weapon.ammo} / ${weapon.reserveAmmo}`
+          : String(weapon.ammo);
+
+  // 손에 들지 않은 장착 무기 중 대기 중인 것 — 칩(이름 · 남은 초 · 줄어드는 막대).
+  const tray = equipped.filter((w) => w !== weapon).map((w) => ({ w, cd: cooldownOf(w) })).filter((x) => x.cd);
+  const trayKey = tray.map((x) => `${x.w.def.id}:${fmtCooldown(x.cd.left)}`).join("|");
+  if (trayKey !== lastTrayKey) { // 글자가 바뀔 때만 다시 그린다(매 프레임 DOM을 갈지 않게)
+    lastTrayKey = trayKey;
+    cooldownTrayEl.innerHTML = tray.map(({ w, cd }) =>
+      `<span class="cooldownChip"><span class="cooldownName">${translateWeaponName(w.def.id)}</span>` +
+      `<span class="cooldownTime">${t("cooldownLeft", fmtCooldown(cd.left))}</span>` +
+      `<span class="cooldownBar"><span style="width:${((cd.left / cd.total) * 100).toFixed(1)}%"></span></span></span>`).join("");
+  }
+
+  // 붕대 감기 진행 막대.
+  channelBarEl.hidden = !channel;
+  if (channel) {
+    const left = Math.max(0, channel.seconds - channel.t);
+    channelLabelEl.textContent = t("channelBandage", left.toFixed(1));
+    channelFillEl.style.width = `${Math.min(100, (channel.t / channel.seconds) * 100).toFixed(1)}%`;
+  }
   reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";
 
   // 활 충전 게이지 — 활을 들었을 때만 보인다. 당긴 비율로 막대를 채우고 지금 단계를

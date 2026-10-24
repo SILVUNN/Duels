@@ -10,6 +10,42 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.117.0] — 2026-10-24
+
+### Added
+
+- **Time left on reusable weapons** (user request: "also show how much time is left on reusable
+  weapons"). Weapons that need a wait after each use — WARHORN (40s), C4 (20s), SPRING (2.4s) and
+  the SCYTHE dash (3s) — now show the **seconds left** in the ammo slot while held, and **"READY"**
+  once charged (it used to always say "—"). Equipped weapons you're not holding show a small chip
+  with **name · seconds left · a draining bar** while they recharge.
+- **Bandage-wrapping animation for the MEDIKIT careful heal** (user request: "take a bandage out
+  of the medikit and wrap it"). The lid opens, a bandage roll comes out, and it circles the arm
+  that slides into view — layers build up one by one, and when it's done the arm pulls away with a
+  green glow. Tearing and wrapping sounds included. **"Bandaging · n s" and a progress bar** appear
+  under the crosshair.
+
+### Balance
+
+- **MEDIKIT careful heal now takes 5 seconds** (user confirmed: "5 seconds until it heals"). The
+  50 HP lands after the bandage is fully wrapped, not on the click. **Switching weapons, dying or
+  the round ending cancels it**, and the one-time charge is kept. Quick heal (25 HP) is still
+  instant.
+
+### Changed
+
+- **A realistic FLAME THROWER** (user request: "make the flame thrower design look real"). Olive
+  drab body, a pressure gauge with a moving needle, a red valve wheel, a front grip and fuel lever,
+  a perforated heat shield with hazard stripes, an open brass nozzle, a pilot tube with a
+  flickering blue pilot flame, a red propane bottle, and a braided hose running to the backpack
+  tank. Firing makes the nozzle glow and the pilot flame grow.
+
+### Fixed
+
+- **Cooldowns froze on weapons you weren't holding.** Blowing the WARHORN and switching to a gun
+  froze its 40-second wait until you held it again. It now keeps counting down (reloading still
+  pauses when you put the weapon away, as before).
+
 ## [0.116.0] — 2026-10-24
 
 ### Changed

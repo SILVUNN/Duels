@@ -63,7 +63,7 @@ import {
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
   playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops,
-  primeWeaponSounds,
+  primeWeaponSounds, playBandage,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx } from "./weaponFx.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -1280,6 +1280,12 @@ function placeC4() {
   activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime, light: mesh.userData.light });
 }
 
+// 섬세한 치유(붕대 감기) 진행 상태 — { weapon, t, seconds, amount, nextWrap } 또는 null.
+// 함수들은 아래 startBandage 쪽에 있지만, 선언은 여기 둔다: 첫 라운드 준비(respawnPlayer →
+// clearThrowables → cancelBandage)가 모듈을 읽는 도중에 불려서, 더 아래 선언하면 "선언 전에
+// 접근" 예외가 난다.
+let bandage = null;
+
 // 라운드가 끝나면 남은 폭탄/수류탄/로켓도 같이 치운다 — 안 그러면 다음 라운드 대기 중에 터진다.
 function clearThrowables() {
   for (const bomb of activeC4) scene.remove(bomb.mesh);
@@ -1299,6 +1305,7 @@ function clearThrowables() {
   activeExplosions.length = 0;
 
   flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
+  cancelBandage();
   paintFx.clear(); // 라운드가 바뀌면 페인트 자국도 지운다
 }
 
@@ -2419,6 +2426,12 @@ function resolveAction(weapon, result) {
 
   // 무기 소리(사용자 요청 — "모든 총에 총 소리를 추가해주고") — 결과의 모양마다 따로
   // return하므로 갈래마다 그 자리에서 낸다. 소리는 전부 src/weaponSound.js에 있다.
+  // 섬세한 치유 — 바로 들어오지 않고 붕대를 감기 시작한다(5초 뒤 치유, 아래 updateBandage).
+  if (result.carefulHeal) {
+    startBandage(weapon, result.carefulHeal);
+    return;
+  }
+
   if (result.heal) {
     playWeaponFire("medkit");
     viewmodel.onFire(); // 손의 메디킷이 뚜껑을 열며 초록빛을 낸다(viewmodel.js의 makeMedkit)
@@ -2520,6 +2533,7 @@ function handleFireReleased() {
 
 function handlePrimaryFire() {
   if (!canPlayerAct()) return;
+  if (bandage) return; // 붕대를 감는 중엔 빠른 치유도 못 쓴다
   const weapon = player.activeWeapon;
   const result = weapon.fire();
   // 스나이퍼는 조준 중 한 발을 쏘면 반동으로 스코프가 풀린다("스코프 킥", 사용자 확정) —
@@ -2533,8 +2547,51 @@ function handlePrimaryFire() {
   resolveAction(weapon, result);
 }
 
+// ── 섬세한 치유 — 붕대 감기(사용자 요청 — "메디킷에서 붕대를 꺼내면서 감는 모션 (치유까지는
+// 5초)") ─────────────────────────────────────────────────────────────────────────────────
+// 감는 동안 메디킷으로는 아무것도 못 한다(빠른 치유도). **무기를 바꾸거나, 죽거나, 라운드가
+// 끝나면 취소**되고 그때는 일회용 충전이 그대로 남는다 — 5초를 버티는 게 대가라, 다 못 감았는데
+// 충전만 날리면 억울하다. 맞아도 취소되지는 않는다(이미 5초라는 긴 틈이 대가다).
+// 진행 상태 `bandage`는 위 clearThrowables() 바로 앞에 선언해 뒀다(그 자리 주석 참고).
+
+function startBandage(weapon, info) {
+  if (bandage) return;
+  bandage = { weapon, t: 0, seconds: info.seconds, amount: info.amount, nextWrap: 0.8 };
+  viewmodel.startBandage(info.seconds);
+  playBandage("start");
+}
+
+function cancelBandage() {
+  if (!bandage) return;
+  bandage = null;
+  viewmodel.cancelBandage();
+}
+
+function updateBandage(dt) {
+  if (!bandage) return;
+  if (player.activeWeapon !== bandage.weapon || !player.alive || roundManager.state !== "active") {
+    cancelBandage();
+    return;
+  }
+  bandage.t += dt;
+  // 감는 소리 — 한 바퀴(0.75초)마다. 끝나기 직전엔 내지 않는다(완료음과 겹친다).
+  if (bandage.t >= bandage.nextWrap && bandage.t < bandage.seconds - 0.4) {
+    playBandage("wrap");
+    bandage.nextWrap += 0.75;
+  }
+  if (bandage.t >= bandage.seconds) {
+    const amount = bandage.weapon.consumeHeal();
+    bandage = null;
+    if (amount > 0) {
+      player.heal(amount);
+      playWeaponFire("medkit");
+    }
+  }
+}
+
 function handleSpecial() {
   if (!canPlayerAct()) return;
+  if (bandage) return; // 붕대를 감는 중
   const weapon = player.activeWeapon;
   resolveAction(weapon, weapon.useSpecial?.());
 }
@@ -2702,7 +2759,9 @@ function animate() {
       updateRockets(dt);
       updateExplosions(dt);
       updateFlameStream(dt);
+      updateBandage(dt);
     } else {
+      cancelBandage(); // 교전이 끝났으면(라운드 종료·대기) 감던 붕대는 취소
       player.activeWeapon.update(dt);
       // 교전 중이 아니면(대기·재장전 등) 새 불꽃은 안 나오고, 이미 나온 것만 마저 사라진다.
       flameActive = false;
@@ -2758,6 +2817,9 @@ function animate() {
     weapon: player.activeWeapon,
     state: roundManager.state,
     countdownLeft: roundManager.countdownLeft,
+    // 붕대 감기 진행(없으면 null)과, 지금 장착한 세 무기 — 재사용 대기 시간 표시에 쓴다.
+    channel: bandage ? { t: bandage.t, seconds: bandage.seconds } : null,
+    equipped: [1, 2, 3].map((slot) => player.loadout[slot][player.loadoutIndex[slot]]).filter(Boolean),
   });
 
   renderer.render(scene, camera);
