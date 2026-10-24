@@ -6209,146 +6209,341 @@ select:focus-visible {
   .lbPodium.place1, .lbPodium.place2, .lbPodium.place3 { order: 0; }
 }
 
+/* ── 결과창 — 이겼을 때·졌을 때(사용자 요청 — "이길때 나오는 화면이랑 질때 나오는 화면도 훨씬
+   세련되게") ────────────────────────────────────────────────────────────────────────────────
+   예전엔 승리·패배가 제목 색만 다르고 나머지가 똑같았다. 이제 결과에 따라 화면 전체의 분위기가
+   바뀐다 — data-outcome(win/lose/draw, src/ui.js의 showEndScreen)이 색 변수를 정한다:
+     승리  금빛 — 위에서 쏟아지는 빛살이 천천히 돌고, 색종이가 떨어지고, 큰 글자에 빛이 한 번 쓸고 간다
+     패배  붉은빛 — 뒤 게임 화면이 잿빛으로 바래고, 재·불씨가 천천히 떠오르고, 글자가 무겁게 떨어진다
+     무승부 은빛 — 먼지가 조용히 떠다닌다
+   순서: 배경 → 큰 결과 글자(한 자씩) → 스코어 → 정산(경험치·랭크, 0.65초 늦게 — ui.js END_INTRO_MS). */
 #endScreen {
+  --oc: #ffd166;
+  --oc2: #fff3d0;
+  --ocGlow: rgba(255, 196, 84, 0.42);
   position: fixed;
   inset: 0;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 5, 8, 0.85);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  background: rgba(4, 5, 8, 0.8);
+  backdrop-filter: blur(7px) saturate(1.15);
+  -webkit-backdrop-filter: blur(7px) saturate(1.15);
+  animation: endScreenIn 0.35s ease both;
+}
+#endScreen[data-outcome="lose"] {
+  --oc: #ff5f5f;
+  --oc2: #ffd6d6;
+  --ocGlow: rgba(214, 44, 54, 0.4);
+  background: rgba(6, 4, 5, 0.84);
+  /* 진 판은 뒤 게임 화면에서 색이 빠진다 — 이긴 판과 눈으로 바로 갈린다. */
+  backdrop-filter: blur(7px) grayscale(0.75) brightness(0.8);
+  -webkit-backdrop-filter: blur(7px) grayscale(0.75) brightness(0.8);
+}
+#endScreen[data-outcome="draw"] {
+  --oc: #c3cfdd;
+  --oc2: #f1f5fa;
+  --ocGlow: rgba(160, 182, 212, 0.3);
+  backdrop-filter: blur(7px) grayscale(0.35);
+  -webkit-backdrop-filter: blur(7px) grayscale(0.35);
+}
+@keyframes endScreenIn { from { opacity: 0; } to { opacity: 1; } }
+
+#endFx { position: absolute; inset: 0; pointer-events: none; }
+#endFx > div { position: absolute; inset: 0; }
+
+/* 위에서 내려오는 결과 색 빛 — 패널 뒤를 환하게(패배는 아래쪽에서 붉게 끓어오른다). */
+.endFxGlow {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -6%, var(--ocGlow), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 50% 112%, color-mix(in srgb, var(--ocGlow) 50%, transparent), transparent 70%);
+  animation: endGlowPulse 4.5s ease-in-out infinite;
+}
+#endScreen[data-outcome="lose"] .endFxGlow {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% -10%, color-mix(in srgb, var(--ocGlow) 60%, transparent), transparent 70%),
+    radial-gradient(ellipse 80% 55% at 50% 118%, var(--ocGlow), transparent 72%);
+}
+@keyframes endGlowPulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+
+/* 빛살 — 승리에만. 화면 위 가운데에서 부채꼴로 퍼지며 아주 천천히 돈다. 판을 통째로 돌리면 빛이
+   나오는 점(위 가운데)까지 원을 그리며 돌아 빛살이 한쪽에서만 비뚤게 나왔다(찍어 보고 고쳤다) —
+   그래서 판은 그대로 두고 **빛살의 각도(--rayAngle)만** 돌린다. */
+@property --rayAngle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.endFxRays {
+  opacity: 0;
+  background: repeating-conic-gradient(from var(--rayAngle) at 50% -8%,
+    color-mix(in srgb, var(--oc) 22%, transparent) 0deg 4deg, transparent 4deg 14deg);
+  mask: radial-gradient(ellipse 75% 85% at 50% -8%, #000 10%, transparent 72%);
+  -webkit-mask: radial-gradient(ellipse 75% 85% at 50% -8%, #000 10%, transparent 72%);
+}
+#endScreen[data-outcome="win"] .endFxRays {
+  animation: endRaysIn 1.2s ease 0.1s forwards, endRaysSpin 60s linear infinite;
+}
+@keyframes endRaysIn { to { opacity: 0.8; } }
+@keyframes endRaysSpin {
+  from { --rayAngle: 0deg; }
+  to { --rayAngle: 360deg; }
+}
+
+/* 가장자리를 눌러 패널로 시선을 모은다 — 패배는 더 무겁게. */
+.endFxVignette { background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.55) 100%); }
+#endScreen[data-outcome="lose"] .endFxVignette { background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.78) 100%); }
+
+/* 입자 — 승리: 위에서 떨어지며 도는 색종이 / 패배: 아래에서 떠오르는 재·불씨 / 무승부: 먼지. */
+.endFxParticles i {
+  position: absolute;
+  left: var(--x);
+  top: -4vh;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+  animation: endConfetti var(--d) cubic-bezier(0.25, 0.4, 0.6, 1) var(--delay) 2 both;
+}
+@keyframes endConfetti {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) rotateX(0deg); }
+  6% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift), 108vh, 0) rotate(var(--rot)) rotateX(720deg); }
+}
+.endFxParticles[data-kind="lose"] i,
+.endFxParticles[data-kind="draw"] i {
+  top: auto;
+  bottom: -3vh;
+  border-radius: 50%;
+  animation: endAsh var(--d) linear var(--delay) infinite both;
+}
+.endFxParticles[data-kind="lose"] i { box-shadow: 0 0 6px color-mix(in srgb, var(--c) 70%, transparent); }
+@keyframes endAsh {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  15% { opacity: 0.85; }
+  80% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate3d(var(--drift), -70vh, 0); }
 }
 
 #endPanel {
+  position: relative;
   text-align: center;
-  width: 580px;
+  width: 600px;
   max-width: 94vw;
   max-height: 94vh;
   overflow-y: auto;
-  padding: 46px 56px 40px;
-  border: 1px solid var(--border);
+  padding: 28px 50px 26px;
+  border: 1px solid color-mix(in srgb, var(--oc) 22%, var(--border));
+  border-top: 2px solid color-mix(in srgb, var(--oc) 75%, transparent);
   border-radius: var(--radius-lg);
-  background: var(--panel-strong);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--oc) 9%, transparent), transparent 34%),
+    var(--panel-strong);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel);
-  animation: endPanelIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  box-shadow: var(--shadow-panel), 0 0 80px -20px var(--ocGlow);
+  animation: endPanelIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) 0.08s both;
 }
 
 @keyframes endPanelIn {
-  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  from { opacity: 0; transform: translateY(22px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
 
-/* 제목 위 작은 성과 태그 — "완승" / "접전" / "제한시간 종료". */
+/* ── 큰 결과 글자 ── */
+#endHero { margin: 0 0 14px; }
+
+/* 성과 태그 — "완승" / "접전" / "제한시간 종료". 결과 색 테두리의 알약. */
 #endOutcomeTag {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 0 0 10px;
-  font-size: 12px;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 5px 14px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.26em;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--oc2);
+  border: 1px solid color-mix(in srgb, var(--oc) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oc) 10%, transparent);
+  animation: endFadeUp 0.4s ease 0.45s both;
 }
+#endOutcomeTag[hidden] { display: none; }
 
-#endOutcomeTag::before,
-#endOutcomeTag::after {
-  content: "";
-  width: 34px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-hover));
+#endHeroWord {
+  display: flex;
+  justify-content: center;
+  font-family: var(--font-logo);
+  font-size: 86px;
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: 0.06em;
+  filter: drop-shadow(0 6px 28px var(--ocGlow));
 }
-
-#endOutcomeTag::after {
-  background: linear-gradient(90deg, var(--border-hover), transparent);
-}
-
-#endTitle {
-  margin: 0 0 22px;
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.02em;
-  background: linear-gradient(180deg, #ffffff, var(--text-dim));
+#endHeroWord span {
+  display: inline-block;
+  /* 두 겹 — 위는 한 번 지나가는 빛줄기, 아래는 결과 색 그라디언트. 글자 모양으로만 칠한다. */
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.95) 50%, transparent 62%) -160% 0 / 250% 100% no-repeat,
+    linear-gradient(180deg, var(--oc2) 8%, var(--oc) 62%, color-mix(in srgb, var(--oc) 55%, #000) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: endLetterIn 0.62s cubic-bezier(0.2, 1.35, 0.35, 1) calc(0.12s + var(--i) * 0.055s) both;
+}
+#endScreen[data-outcome="win"] #endHeroWord span {
+  animation:
+    endLetterIn 0.62s cubic-bezier(0.2, 1.35, 0.35, 1) calc(0.12s + var(--i) * 0.055s) both,
+    endLetterShine 1.1s ease-in-out 0.95s both;
+}
+@keyframes endLetterIn {
+  from { opacity: 0; transform: translateY(30px) scale(1.45); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes endLetterShine {
+  from { background-position: -160% 0, 0 0; }
+  to { background-position: 260% 0, 0 0; }
+}
+/* 패배 — 위에서 무겁게 떨어져 "쿵" 하고 앉는다(튕기지 않는다). 다 앉으면 글자 줄이 한 번 흔들린다. */
+#endScreen[data-outcome="lose"] #endHeroWord span {
+  animation: endLetterDrop 0.5s cubic-bezier(0.55, 0, 0.9, 0.4) calc(0.1s + var(--i) * 0.06s) both;
+}
+#endScreen[data-outcome="lose"] #endHeroWord { animation: endHeroShake 0.42s ease 0.62s both; }
+@keyframes endLetterDrop {
+  from { opacity: 0; transform: translateY(-70px) rotate(-6deg); }
+  70% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+@keyframes endHeroShake {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-6px, 2px); }
+  40% { transform: translate(5px, -1px); }
+  60% { transform: translate(-3px, 1px); }
+  80% { transform: translate(2px, 0); }
 }
 
-#endTitle.win {
-  background: linear-gradient(180deg, #d8ffe8, var(--green));
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 3px 18px rgba(126, 224, 161, 0.3));
+/* 그 언어의 결과 문구("매치 승리!") — 큰 글자 아래에 조용히. */
+#endTitle {
+  margin: 10px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--oc2) 80%, var(--text-dim));
+  animation: endFadeUp 0.4s ease 0.55s both;
+}
+@keyframes endFadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
-#endTitle.lose {
-  background: linear-gradient(180deg, #ffd9d9, var(--red));
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 3px 18px rgba(226, 128, 128, 0.26));
-}
-
-#endTitle.draw {
-  background: linear-gradient(180deg, #e8eef6, var(--text-muted));
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-/* 스코어 — 두 숫자를 크게 벌려 놓고 가운데에 선을 하나 긋는다. 이긴 쪽 숫자만
-   밝아지고(.winner) 진 쪽은 눌러 둬서, 숫자를 읽기 전에 결과가 먼저 보인다. */
+/* 스코어 — 누구 점수인지 · 큰 숫자 · 3선승 칸. 이긴 쪽만 결과 색으로 빛난다(.winner/.lead). */
 #endScoreboard {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 28px;
-  margin: 0 0 28px;
+  gap: 26px;
+  margin: 0 0 20px;
+  animation: endFadeUp 0.45s ease 0.6s both;
 }
+.endSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 128px;
+}
+.endSideLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--text-muted);
+}
+.endSide.lead .endSideLabel { color: var(--oc); }
 
 .endScoreNum {
+  font-family: var(--font-logo);
   font-size: 76px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 0.95;
-  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  opacity: 0.55;
-  transition: color 0.2s ease, opacity 0.2s ease;
+  opacity: 0.5;
 }
-
 /* 이긴 쪽 숫자만 밝힌다 — 숫자를 읽기 전에 결과가 먼저 보인다. */
 .endScoreNum.winner {
-  color: var(--text);
+  color: var(--oc2);
   opacity: 1;
-  text-shadow: 0 3px 24px rgba(255, 255, 255, 0.26);
+  text-shadow: 0 0 34px var(--ocGlow);
+}
+
+.endPips { display: flex; gap: 6px; margin-top: 4px; }
+.endPips i {
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.endPips i.on {
+  background: rgba(255, 255, 255, 0.55);
+  animation: endPipOn 0.3s ease calc(0.75s + var(--i) * 0.09s) both;
+}
+.endSide.lead .endPips i.on {
+  background: var(--oc);
+  box-shadow: 0 0 10px var(--ocGlow);
+}
+@keyframes endPipOn {
+  from { transform: scaleX(0.2); opacity: 0.3; }
+  to { transform: none; opacity: 1; }
 }
 
 .endScoreSep {
-  width: 30px;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--border-hover);
+  font-family: var(--font-logo);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #endScreen, #endPanel, #endHeroWord, #endHeroWord span, #endOutcomeTag, #endTitle, #endScoreboard, .endPips i.on { animation: none !important; }
+  .endFxParticles, .endFxRays { display: none; }
+}
+
+@media (max-width: 560px) {
+  #endHeroWord { font-size: 64px; }
+  .endScoreNum { font-size: 64px; }
+  .endSide { min-width: 96px; }
 }
 
 /* 경험치 카드 — 내역이 들어가는 칸. 패널 안에 한 겹 더 두르면 "정산서"처럼 읽힌다. */
 #endExpCard {
-  padding: 24px 26px 22px;
-  margin: 0 0 28px;
+  padding: 18px 24px 18px;
+  margin: 0 0 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.03);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: endFadeUp 0.45s ease 0.72s both; /* 결과 글자·스코어 다음에 정산이 올라온다 */
+}
+.endButtonRow { animation: endFadeUp 0.4s ease 0.9s both; }
+@media (prefers-reduced-motion: reduce) {
+  #endExpCard, .endButtonRow { animation: none; }
 }
 
 /* 받은 경험치 — 이 화면의 주인공. 큰 글씨라 자간을 좁히고, 숫자가 올라가는 동안 폭이
    흔들리지 않게 tabular-nums를 쓴다. 밝은 쪽에서 강조색으로 흐르는 그라디언트 글자다. */
 #endExpTotal {
-  margin: 0 0 16px;
-  font-size: 44px;
+  margin: 0 0 12px;
+  font-size: 40px;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.025em;
@@ -7169,7 +7364,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.03);
   /* 위쪽에 그 랭크 색으로 얇은 선 — 카드가 "이 랭크의 것"으로 읽힌다. */
   border-top: 2px solid var(--rank-color, var(--accent));
-  animation: endRankCardIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s backwards;
+  animation: endRankCardIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 1.1s backwards; /* 정산이 시작된 뒤(ui.js END_INTRO_MS) */
 }
 
 @keyframes endRankCardIn {

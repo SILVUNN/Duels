@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
@@ -57,6 +57,12 @@ const scopeOverlayEl = el("scopeOverlay");
 const blockerEl = el("blocker");
 const countdownEl = el("countdown");
 const endScreenEl = el("endScreen");
+const endHeroWordEl = el("endHeroWord");
+const endSideMineEl = el("endSideMine");
+const endSideTheirsEl = el("endSideTheirs");
+const endPipsMineEl = el("endPipsMine");
+const endPipsTheirsEl = el("endPipsTheirs");
+const endFxParticlesEl = el("endFxParticles");
 const endTitleEl = el("endTitle");
 const endOutcomeTagEl = el("endOutcomeTag");
 const endScoreMineEl = el("endScoreMine");
@@ -2935,10 +2941,18 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
   clearEndAnimations();
 
   const isDraw = winner === "draw";
+  const outcome = isDraw ? "draw" : winner === "player" ? "win" : "lose";
+  // 결과에 따라 화면 전체의 색·빛·입자가 바뀐다(style.css의 #endScreen[data-outcome]).
+  endScreenEl.dataset.outcome = outcome;
   endTitleEl.textContent = isDraw ? t("matchDraw") : winner === "player" ? t("matchWin") : t("matchLose");
   endTitleEl.classList.toggle("win", winner === "player");
   endTitleEl.classList.toggle("lose", winner === "bot");
   endTitleEl.classList.toggle("draw", isDraw);
+  // 큰 결과 글자 — 글자마다 따로 들어오게 한 글자씩 감싼다(--i가 들어오는 순서). 영어 한 단어로
+  // 통일한다: 어느 언어에서든 한눈에 읽히는 상징이고, 그 아래 제목(endTitle)이 그 언어로 풀어 준다.
+  const word = END_HERO_WORDS[outcome];
+  endHeroWordEl.innerHTML = [...word].map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join("");
+  spawnEndParticles(outcome);
 
   const tag = outcomeTag(winner, playerScore, botScore, progress.breakdown);
   endOutcomeTagEl.textContent = tag;
@@ -2948,10 +2962,18 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
   endScoreTheirsEl.textContent = String(botScore);
   endScoreMineEl.classList.toggle("winner", playerScore > botScore);
   endScoreTheirsEl.classList.toggle("winner", botScore > playerScore);
+  endSideMineEl.textContent = progress.breakdown?.teamMode ? t("endSideTeam") : t("endSideMe");
+  endSideTheirsEl.textContent = t("endSideEnemy");
+  endSideMineEl.parentElement?.classList.toggle("lead", playerScore > botScore);
+  endSideTheirsEl.parentElement?.classList.toggle("lead", botScore > playerScore);
+  // 3선승 칸 — 이긴 라운드만큼 켜진다(제한시간으로 끝난 판은 3을 못 채운 채로 남는다).
+  const pips = (n) => Array.from({ length: MATCH.roundsToWinMatch }, (_, i) => `<i class="${i < n ? "on" : ""}" style="--i:${i}"></i>`).join("");
+  endPipsMineEl.innerHTML = pips(playerScore);
+  endPipsTheirsEl.innerHTML = pips(botScore);
 
-  // 큰 숫자는 0에서 올라가고, 내역은 그 뒤로 한 줄씩 들어온다.
+  // 큰 숫자는 0에서 올라가고, 내역은 그 뒤로 한 줄씩 들어온다 — 결과 글자가 다 들어온 뒤(END_INTRO_MS)에.
   endExpTotalEl.textContent = t("endExpTotal", 0);
-  countUpExp(progress.expGained);
+  endTimers.push(setTimeout(() => countUpExp(progress.expGained), END_INTRO_MS));
   renderEndExpRows(playerScore, botScore, progress.breakdown);
 
   endLevelUpNoteEl.hidden = !progress.leveledUp;
@@ -2991,6 +3013,37 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
 
   animateEndExpBar(expBefore, progress);
   endScreenEl.hidden = false;
+}
+
+// 결과 글자 — 언어와 무관한 상징(아래 제목이 그 언어로 풀어 준다).
+const END_HERO_WORDS = { win: "VICTORY", lose: "DEFEAT", draw: "DRAW" };
+// 결과 글자·스코어가 다 들어오기까지 — 정산(경험치 숫자·내역·바·랭크 바)은 이만큼 늦게 시작한다.
+// 한꺼번에 움직이면 눈이 어디를 봐야 할지 모른다: 결과 → 스코어 → 보상 순서로 읽히게 한다.
+const END_INTRO_MS = 650;
+
+// 결과 입자 — 승리는 위에서 떨어지는 색종이, 패배는 아래에서 천천히 떠오르는 재·불씨, 무승부는
+// 조용히 떠다니는 먼지. 자리·크기·박자를 무작위로 흩어 매번 다르게 보인다(CSS 변수로 넘긴다).
+function spawnEndParticles(outcome) {
+  const kinds = {
+    win: { n: 80, colors: ["#ffd166", "#fff3d0", "#e8b14a", "#7ee0ff", "#7ee0a1", "#ffffff"] },
+    lose: { n: 30, colors: ["#5a5250", "#3a3434", "#ff6a3a", "#8a3030", "#2c2828"] },
+    draw: { n: 18, colors: ["#cfd8e4", "#9aa6b6", "#ffffff"] },
+  };
+  const k = kinds[outcome];
+  endFxParticlesEl.dataset.kind = outcome;
+  const r = (a, b) => a + Math.random() * (b - a);
+  endFxParticlesEl.innerHTML = Array.from({ length: k.n }, () => {
+    const c = k.colors[Math.floor(Math.random() * k.colors.length)];
+    const big = outcome === "win" ? r(9, 16) : r(2, 6);
+    const style = [
+      `--x:${r(0, 100).toFixed(1)}%`, `--c:${c}`, `--w:${big.toFixed(1)}px`,
+      `--h:${(outcome === "win" ? big * r(0.35, 0.6) : big).toFixed(1)}px`,
+      `--d:${r(outcome === "win" ? 3.2 : 7, outcome === "win" ? 6 : 13).toFixed(2)}s`,
+      `--delay:${r(outcome === "win" ? 0.2 : 0, outcome === "win" ? 2.2 : 6).toFixed(2)}s`,
+      `--drift:${r(-120, 120).toFixed(0)}px`, `--rot:${r(-900, 900).toFixed(0)}deg`,
+    ].join(";");
+    return `<i style="${style}"></i>`;
+  }).join("");
 }
 
 // 매치 결과를 서버에 저장하지 못했을 때 결과창에 한 줄 띄운다(main.js의
@@ -3037,7 +3090,7 @@ function renderEndExpRows(myScore, oppScore, breakdown) {
   // 한 줄씩 들어오는 연출 — 클래스를 시간차로 붙인다(CSS가 transition으로 받는다).
   const items = [...endExpRowsEl.children];
   items.forEach((item, i) => {
-    endTimers.push(setTimeout(() => item.classList.add("in"), 260 + i * 110));
+    endTimers.push(setTimeout(() => item.classList.add("in"), END_INTRO_MS + 260 + i * 110));
   });
 }
 
@@ -3146,7 +3199,7 @@ function animateEndRankBar(rankResult) {
       setBar(promoted ? 0 : 100, afterProgress, false);
       endTimers.push(setTimeout(() => setBar(afterProgress.percent, afterProgress, true), 60));
     }, 950));
-  }, 700)); // 경험치 내역이 들어오는 동안 기다린다(경험치 바와 같은 호흡)
+  }, END_INTRO_MS + 700)); // 경험치 내역이 들어오는 동안 기다린다(경험치 바와 같은 호흡)
 }
 
 function animateEndExpBar(before, progress) {
@@ -3155,7 +3208,7 @@ function animateEndExpBar(before, progress) {
   setExpFillInstant(Math.min(100, (before.exp / before.expToNext) * 100), before.exp, before.expToNext);
 
   const FILL_MS = 950;
-  const START_DELAY = 620; // 내역 줄이 들어오는 동안 기다린다
+  const START_DELAY = END_INTRO_MS + 620; // 결과 글자와 내역 줄이 들어오는 동안 기다린다
   endTimers.push(setTimeout(() => {
     if (!progress.leveledUp) {
       setExpFillAnimated(Math.min(100, (progress.exp / progress.expToNext) * 100), progress.exp, progress.expToNext);

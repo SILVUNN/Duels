@@ -1175,15 +1175,38 @@
        profile.addMatchResult가 돌려준 breakdown으로 매번 그린다 — 규칙이 바뀌면 화면도
        따라온다. 숫자가 올라가고 내역이 한 줄씩 들어온 뒤 경험치 바가 차는 순서다. -->
   <div id="endScreen" hidden>
+    <!-- 결과의 분위기(사용자 요청 — "이길때 나오는 화면이랑 질때 나오는 화면도 훨씬 세련되게").
+         #endScreen의 data-outcome(win/lose/draw)에 따라 색·빛살·입자가 바뀐다 — 승리는 금빛 빛살과
+         떨어지는 색종이, 패배는 잿빛으로 바랜 배경과 떠오르는 재, 무승부는 은빛 먼지. 입자는
+         src/ui.js의 spawnEndParticles가 넣는다. 클릭을 받지 않는다. -->
+    <div id="endFx" aria-hidden="true">
+      <div class="endFxGlow"></div>
+      <div class="endFxRays"></div>
+      <div class="endFxParticles" id="endFxParticles"></div>
+      <div class="endFxVignette"></div>
+    </div>
     <div id="endPanel">
-      <p id="endOutcomeTag"></p>
-      <h2 id="endTitle">매치 종료</h2>
+      <!-- 큰 결과 글자(VICTORY/DEFEAT/DRAW — 글자마다 따로 들어온다) + 그 아래 이 언어의 결과 문구. -->
+      <div id="endHero">
+        <p id="endOutcomeTag"></p>
+        <div id="endHeroWord" aria-hidden="true"></div>
+        <h2 id="endTitle">매치 종료</h2>
+      </div>
 
-      <!-- 스코어 — 이긴 쪽 숫자에 .winner가 붙어 밝아진다. -->
+      <!-- 스코어 — 이긴 쪽 숫자에 .winner가 붙어 밝아진다. 숫자 위엔 누구 점수인지, 아래엔 3선승
+           칸(이긴 라운드만큼 켜진다). -->
       <div id="endScoreboard">
-        <span class="endScoreNum" id="endScoreMine">0</span>
-        <span class="endScoreSep" aria-hidden="true"></span>
-        <span class="endScoreNum" id="endScoreTheirs">0</span>
+        <div class="endSide mine">
+          <span class="endSideLabel" id="endSideMine">나</span>
+          <span class="endScoreNum" id="endScoreMine">0</span>
+          <span class="endPips" id="endPipsMine"></span>
+        </div>
+        <span class="endScoreSep" aria-hidden="true">:</span>
+        <div class="endSide theirs">
+          <span class="endSideLabel" id="endSideTheirs">상대</span>
+          <span class="endScoreNum" id="endScoreTheirs">0</span>
+          <span class="endPips" id="endPipsTheirs"></span>
+        </div>
       </div>
 
       <div id="endExpCard">

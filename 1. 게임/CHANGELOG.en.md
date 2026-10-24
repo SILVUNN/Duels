@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.121.1] — 2026-10-24
+
+### Changed
+
+- **Far more polished victory and defeat screens** (user request: "make the screens you see when
+  you win and when you lose much more refined"). The whole screen's mood now follows the result.
+  - Victory: gold — a big **VICTORY** pops in letter by letter with a shine sweep, light rays pour
+    down from above and confetti falls.
+  - Defeat: red — a heavy **DEFEAT** drops in and shakes, the game behind fades to grey, and ash
+    and embers drift up.
+  - Draw: a silver **DRAW** with quietly floating dust.
+  - "YOU / YOUR TEAM · ENEMY" above the score, first-to-3 round pips below it, and angular
+    numerals. The EXP and rank breakdown slides in after the result and score have landed.
+
 ## [0.121.0] — 2026-10-24
 
 ### Balance
