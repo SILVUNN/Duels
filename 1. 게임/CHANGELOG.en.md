@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.119.0] — 2026-10-24
+
+### Changed
+
+- **Every map is far more detailed and polished** (user request: "make the maps very detailed and
+  refined"). Walls, cover, platforms and spawns are **exactly where they were** — only the visuals
+  changed.
+  - **Basic map** — a white arena on a clear day: tiled floor, panel walls with LED pillars and team
+    color bands (red on the red half, blue on the blue half), corner guards and team bands on cover,
+    a "MID" gate and hazard stripes over the center passage, anti-slip strips on the stairs, and
+    grandstands, a roof, big screens, floodlight towers and a blue sky outside the walls.
+  - **Sniper map** — a desert range at sunset: concrete slab floor, blast walls with lamps on top,
+    sandbag cover, yellow lanes and sector numbers (A1–A5 / B1–B5), red mesas, watchtowers and a
+    blinking radio mast on the horizon, a sunset sky.
+  - **Neon map** — a glowing grid floor, walls with glowing seams, neon-edged cover, arrows flowing
+    along the center lane, holographic screens, a lit-up skyline with rooftop neon signs outside the
+    walls, a starry night sky.
+  - **Lobby** — dark tiled floor, panel walls and LED pillars.
+  - All maps: **shadows** (walls, cover and characters), their own sky, fog and lighting, and spawn
+    zones with borders, spawn pads, team names and a team banner on the back wall.
+
 ## [0.118.0] — 2026-10-24
 
 ### Added

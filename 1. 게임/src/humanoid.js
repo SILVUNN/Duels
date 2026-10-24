@@ -408,6 +408,7 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     }
     gunParts.length = 0;
     muzzleZ = (GUN_BUILDERS[weaponId] ?? buildRifle)();
+    castShadows(gun);
   }
 
   // 총을 쥔 자세 — 눈으로 맞추지 않고 **기하로 풀어서** 정했다(사용자 지적 — "총도 들고
@@ -685,5 +686,15 @@ export function createHumanoidBody({ bodyColor, headColor = 0xffcc99, gunColor =
     return out.set(0, 0.04, muzzleZ).applyMatrix4(gun.matrixWorld);
   }
 
+  // 맵의 해가 그림자를 드리우므로(사용자 요청 — "맵이 엄청 디테일 하고 세련되게") 몸과 총도
+  // 바닥·벽에 그림자를 떨어뜨린다. 판정용으로 숨겨 둔 메시(visible = false)는 그림자에도 안 나온다.
+  castShadows(group);
+
   return { group, bodyMesh, headMesh, update, setGunModel, muzzleWorldPosition };
+}
+
+function castShadows(root) {
+  root.traverse((obj) => {
+    if (obj.isMesh) obj.castShadow = true;
+  });
 }

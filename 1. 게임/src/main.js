@@ -111,16 +111,29 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0a0d12);
 scene.fog = new THREE.Fog(0x0a0d12, 120, 320);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+// 조명은 맵마다 다르다(맵이 돌려주는 env — 아래 applyMapEnv). 여기 값은 맵을 짓기 전의 기본값이다.
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(ambientLight);
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffffff, 0.8);
 sun.position.set(60, 120, 40);
+// 그림자(사용자 요청 — "맵이 엄청 디테일 하고 세련되게") — 해 하나만 그림자를 드리운다. 그림자
+// 카메라는 맵 크기에 맞춰 applyMapEnv가 넓힌다.
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.6;
 scene.add(sun);
+scene.add(sun.target);
 
 const camera = new THREE.PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, 0.1, 1000);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 // 맵 전용 그룹 — 맵을 바꿀 때 이 그룹만 통째로 지우고 다시 짓는다.
@@ -133,11 +146,53 @@ let spawns = null;
 // 쓴다(map.js의 buildLobby 참고) — 전투 맵은 안 써서 항상 빈 배열이다.
 let mapDecorations = [];
 
+// 맵이 돌려준 분위기(하늘·안개·조명·그림자 범위)를 장면에 적용한다(src/map.js의 env).
+function applyMapEnv(env) {
+  if (!env) return;
+  scene.background = new THREE.Color(env.background);
+  scene.fog = new THREE.Fog(env.fog[0], env.fog[1], env.fog[2]);
+  ambientLight.intensity = env.ambient;
+  if (env.hemi) {
+    hemiLight.color.set(env.hemi[0]);
+    hemiLight.groundColor.set(env.hemi[1]);
+    hemiLight.intensity = env.hemi[2];
+  } else {
+    hemiLight.intensity = 0;
+  }
+  sun.color.set(env.sun.color);
+  sun.intensity = env.sun.intensity;
+  const dir = new THREE.Vector3(...env.sun.dir).normalize();
+  const r = env.shadowRadius ?? 160;
+  // 그림자 카메라 — 맵 전체를 덮는 정사각형. 해를 맵 반지름보다 멀리 두어 담 꼭대기까지 들어오게 한다.
+  sun.position.copy(dir.multiplyScalar(r + 120));
+  sun.target.position.set(0, 0, 0);
+  const cam = sun.shadow.camera;
+  cam.left = -r;
+  cam.right = r;
+  cam.top = r;
+  cam.bottom = -r;
+  cam.near = 1;
+  cam.far = (r + 120) * 2 + 60;
+  cam.updateProjectionMatrix();
+}
+
+// 맵을 바꿀 때 예전 맵의 지오메트리·재질을 GPU에서 내린다 — 꾸밈이 많아진 뒤로 지우지 않으면 맵을
+// 오갈 때마다 쌓인다. 텍스처는 src/mapArt.js가 캐시해 다음에 또 쓰므로 여기서 버리지 않는다.
+function disposeMapGroup(group) {
+  group.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const m of mats) m.dispose();
+  });
+}
+
 function rebuildMap(mapId) {
   scene.remove(mapGroup);
+  disposeMapGroup(mapGroup);
   mapGroup = new THREE.Group();
   const result = buildMap(mapGroup, mapId);
   scene.add(mapGroup);
+  applyMapEnv(result.env);
 
   colliders = result.colliders;
   obstacles = result.obstacles;
@@ -3015,7 +3070,12 @@ function animate() {
     if (appState === "match") roundManager.update(dt);
   }
 
-  for (const deco of mapDecorations) deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
+  // 맵 장식 — 깜빡이는 등·흐르는 화살표처럼 스스로 움직이는 것(userData.animate)은 그걸 부르고,
+  // 나머지(떠 있는 보석)는 천천히 돌린다.
+  for (const deco of mapDecorations) {
+    if (deco.userData.animate) deco.userData.animate(dt);
+    else deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
+  }
 
   updateAim(dt);
 
