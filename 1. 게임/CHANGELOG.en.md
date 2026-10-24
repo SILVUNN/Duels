@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.121.3] — 2026-10-25
+
+### Changed
+
+- **Rank points now vary from match to match** (user request: "why do my points always drop by the
+  same amount? Within the range — e.g. 2 ranks or higher → random from 40 to 50, plus kill points,
+  plus the rank bonus"). The base points set by the tier difference used to be the middle of each
+  range (beating someone 2+ ranks above always gave 45); they are now **rolled at random within the
+  range** (40–50 for that win, -5 to -10 for that loss). The performance points (rounds and
+  kills/deaths) and the rank bonus are still added on top.
+
 ## [0.121.2] — 2026-10-24
 
 ### Changed
