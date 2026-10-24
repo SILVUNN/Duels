@@ -66,7 +66,7 @@ import {
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
   playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops,
-  primeWeaponSounds, playBandage,
+  primeWeaponSounds, playBandage, playReloadSound,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx } from "./weaponFx.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -369,6 +369,8 @@ rebuildMap("lobby");
 setHudMode("lobby");
 
 const viewmodel = createViewmodel(window.innerWidth / window.innerHeight);
+// 재장전 모션의 각 동작(탄창 멈치·빠짐·꽂힘·노리쇠…)이 지나갈 때 그 소리를 낸다(src/reloadAnim.js).
+viewmodel.onReloadEvent((name, weaponId) => playReloadSound(name, weaponId));
 viewmodel.setWeapon(player.activeWeapon.def); // 로그인 전이라 스킨 정보가 없다 — 기본 모양으로 시작
 player.onSlotChange = (weapon) => viewmodel.setWeapon(weapon.def, profile?.equippedSkinFor(weapon.def.id));
 

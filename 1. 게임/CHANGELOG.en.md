@@ -10,6 +10,38 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.120.0] — 2026-10-24
+
+### Added
+
+- **Magazine-swap reload animations** (user request: "add a motion of pulling out and inserting the
+  magazine for every weapon except the BOW and throwables (C4, FIST, etc.) — detailed and
+  refined"). All 11 weapons that reload (including the AK47 skin) now show real hand motions step
+  by step.
+  - ASSAULT RIFLE · AK47 · BURST RIFLE: the left hand grabs the magazine, hits the release, pulls it
+    out, rocks in a fresh one, then racks the charging handle.
+  - SNIPER: after the magazine swap, the bolt goes up, back, forward and down.
+  - HANDGUN: the gun turns sideways and the empty magazine drops free; the left hand slaps in a new
+    one and racks the slide.
+  - DOUBLE HANDGUN: both magazines drop, the guns dip to load fresh ones, and the slides snap
+    shut.
+  - POWERGUN: the cylinder swings out, the case is ejected, a fresh round goes in, and the
+    cylinder closes and clicks round.
+  - RPG: a new rocket is brought up and pushed into the front of the tube. MINIGUN: the ammo box is
+    swapped and the belt fed in link by link.
+  - SHOTGUN: shells are pushed into the loading port one by one, then it pumps. SPRAY: the barrel
+    breaks open, a shell goes in, and it snaps shut.
+  - PAINTBALL GUN: the hopper lid flips open and a paint pod is poured in.
+  - Every step has its own **reload sound** (mag release click, mag clack, bolt snap, cylinder
+    ratchet, pump chk-chk…), pitched to the weight of the gun.
+  - The gun isn't lifted up — it just cants in place to show the magazine well. Aiming is released
+    while reloading.
+
+### Changed
+
+- HANDGUN and DOUBLE HANDGUN magazines are now full-length magazines inside the grip (only the
+  base plate shows) instead of a stub under the grip.
+
 ## [0.119.0] — 2026-10-24
 
 ### Changed

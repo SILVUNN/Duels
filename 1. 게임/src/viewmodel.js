@@ -5,6 +5,7 @@
 // 덕분에 뷰모델 크기를 월드 스케일과 무관하게 잡을 수 있다.
 
 import * as THREE from "three";
+import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
 // 부품을 금속/폴리머/강재/흑연처리강/고무/목재/황동/유리로 갈라 거칠기·금속성을 다르게
@@ -163,6 +164,8 @@ const MAG_COL = new THREE.MeshStandardMaterial({ color: 0x5c6350, roughness: 0.7
 const PAINT_BODY = new THREE.MeshStandardMaterial({ color: 0x2a6b4a, roughness: 0.45, metalness: 0.2 });
 const PAINT_HOPPER = new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.35, metalness: 0.1 });
 const PAINT_TANK = new THREE.MeshStandardMaterial({ color: 0x8a8f94, roughness: 0.3, metalness: 0.6 });
+// 페인트볼 통(재장전 때 호퍼에 붓는 팟) — 안의 알이 비쳐 보이는 반투명 플라스틱.
+const POD_SHELL = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.45, depthWrite: false });
 // 돌격소총의 "AK47" 스킨 전용 — 금속·플라스틱뿐인 다른 총들과 달리 목재 개머리판/
 // 핸드가드/그립으로 실루엣부터 구분한다. 나뭇결 느낌을 내려고 밝은 목재와 짙은 목재
 // 두 가지를 섞어 쓴다(산탄총의 목재 부품도 같은 재질을 쓴다).
@@ -595,6 +598,15 @@ function rearSight(mat, x, y, z) {
 // userData.isHand는 무기 상점 미리보기(src/weaponPreview.js)가 "손은 빼고 무기만" 보여줄 때
 // 떼어낼 대상을 찾는 표식이다 — 1인칭에서는 손이 있어야 자연스럽지만, 상점에서 무기 생김새를
 // 볼 때는 손·소매가 총을 가린다.
+// 재장전 동안만 보이는 소품(새로 꺼내는 산탄·탄·페인트볼 통, 재장전 때만 들어오는 왼손 등) —
+// 평소엔 숨겨 두고, 무기 상점 미리보기(src/weaponPreview.js)는 이 표식이 붙은 것을 떼어 낸다
+// (숨겨 둔 물체도 크기 계산에는 들어가서 미리보기 화면 구도가 틀어진다).
+function reloadProp(obj) {
+  obj.visible = false;
+  obj.userData.reloadProp = true;
+  return obj;
+}
+
 function makeHand(x, y, z, rotX = 0) {
   const hand = new THREE.Group();
   hand.userData.isHand = true;
@@ -636,7 +648,8 @@ function makeRifle() {
   g.add(roundedBox(0.07, 0.056, 0.26, 0.016, POLY, 0, -0.026, 0.05)); // 로워 리시버
   g.add(box(0.072, 0.03, 0.12, POLY, 0, 0.004, 0.03)); // 두 리시버 이음부
   g.add(box(0.018, 0.026, 0.05, BLUED, 0.044, 0.03, -0.02)); // 탄피 배출구 덮개
-  g.add(box(0.03, 0.014, 0.03, STEEL, 0.05, 0.05, 0.08)); // 장전손잡이
+  const chargingHandle = box(0.03, 0.014, 0.03, STEEL, 0.05, 0.05, 0.08); // 장전손잡이 — 재장전 끝에 당겼다 놓는다
+  g.add(chargingHandle);
 
   g.add(cyl(0.013, 0.016, 0.44, STEEL, { y: 0.012, z: -0.44 })); // 총열
   g.add(roundedBox(0.054, 0.052, 0.24, 0.022, POLY, 0, 0.012, -0.32)); // 핸드가드
@@ -683,13 +696,22 @@ function makeRifle() {
   g.add(cyl(0.006, 0.006, 0.008, DOT_RED, { x: -0.044, y: 0.014, z: -0.338, seg: 12 }));
 
   g.add(makeHand(0, -0.11, 0.19, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.09, -0.24, 0.1)); // 총열 잡은 손
+  const support = makeHand(0, -0.09, -0.24, 0.1); // 총열 잡은 손 — 재장전 때 탄창을 바꾸는 손
+  g.add(support);
   // 레일에 적색 도트 사이트를 올린다(사용자 요청 — 총에 달린 조준기로 본다).
   const sight = redDotSight({ y: 0.082, z: -0.12 });
   g.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.66, mag };
+    sight: sight.eye, group: g, muzzleZ: -0.66,
+    // 재장전(src/reloadAnim.js의 magazine) — 탄창 앞쪽 아래를 쥔 손 자리와 장전손잡이. 장전손잡이는
+    // 손이 총 **아래에서** 올라와 옆에서 걸어 당긴다 — 위로 넘어가 잡게 했더니 카메라에 너무 가까운
+    // 자리라 소매가 화면을 덮었다(찍어 보고 바꿨다).
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.05, -0.09], gripRot: [1.15, 0, 0.1],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.055], boltHand: [0.088, 0.034, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
 }
 
 // 돌격소총의 "AK47" 스킨(0. 설계/7. 경제 시스템.md "스킨") — 금속·플라스틱뿐인 기본
@@ -712,7 +734,8 @@ function makeAK47() {
     g.add(box(0.004, 0.012, 0.14, GOLD_DARK, side, 0.004, -0.1)); // 각인 홈
   }
   g.add(box(0.016, 0.03, 0.06, GOLD, 0.046, 0.02, -0.02)); // 조정간(셀렉터)
-  g.add(box(0.026, 0.014, 0.026, GOLD, 0.05, 0.034, -0.06)); // 장전손잡이
+  const chargingHandle = box(0.026, 0.014, 0.026, GOLD, 0.05, 0.034, -0.06); // 장전손잡이 — 재장전 끝에 당긴다
+  g.add(chargingHandle);
 
   g.add(cyl(0.013, 0.015, 0.36, BLUED, { y: -0.005, z: -0.42 })); // 총열
   g.add(cyl(0.008, 0.008, 0.22, GOLD_DARK, { y: 0.03, z: -0.36 })); // 가스튜브
@@ -768,11 +791,20 @@ function makeAK47() {
   g.add(ring(0.012, 0.004, GOLD, { axis: "x", x: -0.032, y: 0.01, z: 0.18, seg: 14 })); // 멜빵 고리
 
   g.add(makeHand(0, -0.1, 0.08, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.05, -0.3, 0.12)); // 핸드가드 잡은 손
+  const support = makeHand(0, -0.05, -0.3, 0.12); // 핸드가드 잡은 손 — 재장전 때 탄창을 바꾸는 손
+  g.add(support);
   // 눈 자리 — 예전엔 없어서 AK47 스킨은 **조준해도 총을 안 들어 올렸다**(조준점이 없으면
   // ADS 자세가 안 걸린다 — 시야 검사가 "조준기 없음"으로 잡았다). 가늠자 잎(y 0.061) 바로
   // 위, 가늠쇠 기둥 끝(y 0.065)에 맞춘다 — 기둥 끝에 적을 얹는 가늠쇠 조준이다.
-  return { sight: new THREE.Vector3(0, 0.066, -0.17), group: g, muzzleZ: -0.6, mag };
+  return {
+    sight: new THREE.Vector3(0, 0.066, -0.17), group: g, muzzleZ: -0.6,
+    // AK 탄창은 앞을 먼저 걸고 뒤로 젖혀 잠그는(rock-in) 방식이라 비스듬히 크게 기울여 넣는다.
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.15, -0.075], gripRot: [1.1, 0, 0.1],
+      pre: [0, -0.07, -0.035], preRot: [-0.42, 0, 0.04],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.075], boltHand: [0.088, 0.02, -0.058], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
 }
 
 // 돌격소총보다 몸통·개머리판이 짧은 카빈형 몸체에, 총구 끝에 작은 구멍 3개(3점사라는 걸
@@ -785,7 +817,8 @@ function makeBurstRifle() {
   g.add(roundedBox(0.074, 0.078, 0.36, 0.018, POLY, 0, 0.006, -0.02)); // 몸통(돌격소총보다 짧다)
   g.add(roundedBox(0.066, 0.05, 0.2, 0.016, POLY, 0, -0.03, 0.06)); // 로워 리시버
   g.add(box(0.016, 0.024, 0.044, BLUED, 0.042, 0.03, 0.0)); // 탄피 배출구
-  g.add(box(0.026, 0.012, 0.024, STEEL, 0.046, 0.046, 0.08)); // 장전손잡이
+  const chargingHandle = box(0.026, 0.012, 0.024, STEEL, 0.046, 0.046, 0.08); // 장전손잡이 — 재장전 끝에 당긴다
+  g.add(chargingHandle);
 
   g.add(cyl(0.018, 0.02, 0.26, BLUED, { y: 0.005, z: -0.34 })); // 짧고 굵은 총열 슈라우드
   g.add(vents(3, DARK, { y: 0.026, z: -0.34, step: 0.05, w: 0.022 }));
@@ -830,13 +863,19 @@ function makeBurstRifle() {
   g.add(ring(0.012, 0.004, STEEL, { axis: "x", x: 0.034, y: -0.02, z: 0.2, seg: 14 })); // 멜빵 고리
 
   g.add(makeHand(0, -0.1, 0.18, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.09, -0.32, 0.15)); // 전방 손잡이 잡은 손
+  const support = makeHand(0, -0.09, -0.32, 0.15); // 전방 손잡이 잡은 손 — 재장전 때 탄창을 바꾸는 손
+  g.add(support);
   // 홀로그래픽 사이트.
   const sight = holoSight({ y: 0.082, z: -0.1 });
   g.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.49, mag };
+    sight: sight.eye, group: g, muzzleZ: -0.49,
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.045, -0.085], gripRot: [1.15, 0, 0.1],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.05], boltHand: [0.083, 0.03, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
 }
 
 // 돌격소총보다 총열·개머리판이 길고, 위에 큰 스코프가 얹혀 있어 "저격총"이라는 걸 생김새로
@@ -859,10 +898,14 @@ function makeSniper() {
   g.add(muzzleDevice(0.024, 0.08, BLUED, -0.78, 3));
 
   // 볼트 손잡이 — 오른쪽으로 꺾여 나온 막대 + 구슬 손잡이.
-  g.add(cyl(0.008, 0.008, 0.05, STEEL, { x: 0.05, y: 0.02, z: 0.02, axis: "x", seg: 14 }));
+  // 재장전 때 들어 올렸다 당기는 부품이라, 총열 중심선(노리쇠 축)을 원점으로 하는 그룹에 담는다.
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.008, 0.008, 0.05, STEEL, { x: 0.05, axis: "x", seg: 14 }));
   const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 12), STEEL);
-  boltKnob.position.set(0.078, 0.02, 0.02);
-  g.add(boltKnob);
+  boltKnob.position.set(0.078, 0, 0);
+  bolt.add(boltKnob);
+  g.add(bolt);
 
   g.add(rail(0.26, BLUED, 0, 0.044, -0.14, 8));
   // 이미 달려 있는 망원 조준경 — 그 **뒤 렌즈(접안부) 중심**이 눈이 들여다보는 점이다.
@@ -919,16 +962,23 @@ function makeSniper() {
   g.add(ring(0.013, 0.004, STEEL, { axis: "x", x: -0.03, y: -0.05, z: -0.4, seg: 14 })); // 앞쪽 멜빵 고리
 
   g.add(makeHand(0, -0.11, 0.2, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.06, -0.36, 0.08)); // 총열 받친 손 (스코프 밑, 더 멀리 뻗는다)
+  const support = makeHand(0, -0.06, -0.36, 0.08); // 총열 받친 손 (스코프 밑, 더 멀리 뻗는다)
+  g.add(support);
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.79, mag };
+    sight: sight.eye, group: g, muzzleZ: -0.79,
+    // 탄창을 바꾼 뒤 노리쇠를 들고 → 당기고 → 밀고 → 내린다(src/reloadAnim.js의 magazine, bolt).
+    reload: {
+      style: "magazine", boltStyle: "bolt", support, mag, grip: [0, -0.04, -0.08], gripRot: [1.15, 0, 0.1],
+      bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
 }
 
 // "페인트를 쏘는 총"(사용자 확정) — 밀리터리 소총과 헷갈리지 않도록 통통한 초록 바디에,
 // 페인트볼을 위에서 채워 넣는 노란 호퍼와 그립 뒤로 늘어진 은색 CO2 탱크로 한눈에
 // 페인트볼 마커임을 알 수 있게 한다. 호퍼는 낱개 페인트볼을 중력으로 흘려보내는 구조라
-// 탈부착식 탄창이 아니다 — 그래서 다른 총들과 달리 mag(재장전 애니메이션용 부품)을 두지
-// 않는다(화염방사기와 같은 이유). 호퍼 안에 들어 있는 페인트볼 알과 탱크 밸브·호스까지 넣었다.
+// 탈부착식 탄창이 아니다 — 재장전은 호퍼 뚜껑을 젖히고 페인트볼 통(팟)을 부어 채운다
+// (src/reloadAnim.js의 hopper). 호퍼 안에 들어 있는 페인트볼 알과 탱크 밸브·호스까지 넣었다.
 function makePaintballGun() {
   const g = new THREE.Group();
 
@@ -946,14 +996,20 @@ function makePaintballGun() {
   // 조준선에서 더 멀어지게 하고, 몸통과는 짧은 급탄 목으로 잇는다.
   const hopper = new THREE.Group();
   hopper.add(cyl(0.056, 0.022, 0.14, PAINT_HOPPER, { y: 0.07, axis: "y", seg: 18 }));
-  hopper.add(cyl(0.058, 0.058, 0.014, DARK, { y: 0.14, axis: "y", seg: 18 }));
-  hopper.add(cyl(0.02, 0.02, 0.02, PAINT_BODY, { y: 0.152, axis: "y", seg: 14 }));
+  // 뚜껑 — 바깥쪽 가장자리의 경첩을 원점으로 하는 그룹. 재장전 때 젖혀 열린다.
+  const lid = new THREE.Group();
+  lid.position.set(-0.058, 0.147, 0);
+  lid.add(cyl(0.058, 0.058, 0.014, DARK, { x: 0.058, y: -0.007, axis: "y", seg: 18 }));
+  lid.add(cyl(0.02, 0.02, 0.02, PAINT_BODY, { x: 0.058, y: 0.005, axis: "y", seg: 14 }));
+  hopper.add(lid);
   const ballMats = [CROSS_RED, LENS, PAINT_BODY];
+  const balls = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.013, 14, 12), ballMats[i % 3]);
     ball.position.set(Math.cos(a) * 0.026, 0.118, Math.sin(a) * 0.026);
     hopper.add(ball);
+    balls.push(ball);
   }
   hopper.position.set(-0.1, 0.06, -0.05);
   hopper.rotation.z = 0.32; // 바깥(왼쪽)으로 눕힌다
@@ -976,13 +1032,36 @@ function makePaintballGun() {
   g.add(pistolGrip(DARK, 0, -0.1, 0.06, { tilt: 0.3 }));
 
   g.add(makeHand(0, -0.09, 0.06, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.07, -0.26, 0.1)); // 총열 받친 손
+  const support = makeHand(0, -0.07, -0.26, 0.1); // 총열 받친 손 — 재장전 때 호퍼를 채운다
+  g.add(support);
   // 꺾쇠 조준기 — 장난감 총이라 정밀 조준기가 아니다.
   const sight = bracketSight({ y: 0.078, z: -0.1 });
   g.add(sight.group);
 
+  // 재장전 소품 — 페인트볼이 든 반투명 통(팟) + 뚜껑.
+  const pod = new THREE.Group();
+  pod.add(cyl(0.028, 0.028, 0.13, POD_SHELL, { axis: "y", seg: 16 }));
+  pod.add(cyl(0.03, 0.03, 0.016, DARK, { y: -0.068, axis: "y", seg: 16 }));
+  for (let i = 0; i < 4; i++) {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), ballMats[i % 3]);
+    ball.position.set((i % 2 ? 1 : -1) * 0.008, -0.04 + i * 0.026, 0);
+    pod.add(ball);
+  }
+  reloadProp(pod);
+  g.add(pod);
+  // 호퍼 입구 위(모델 좌표) — 호퍼 그룹(-0.1, 0.06, -0.05, z축 0.32 기울임) 안의 (0, 0.14, 0).
+  const hopperTop = new THREE.Vector3(0, 0.14, 0).applyEuler(hopper.rotation).add(hopper.position);
+
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.54 };
+    sight: sight.eye, group: g, muzzleZ: -0.54,
+    reload: {
+      style: "hopper", support, lid, lidOpen: 1.9, balls, pod, above: hopperTop.toArray(),
+      // 손은 전부 **왼쪽 옆에서** 들어온다(팔이 화면 가운데 쪽으로 눕는다) — 호퍼가 총 위 왼쪽에 높이
+      // 있어서, 아래나 뒤에서 오게 하면 소매 끝이 카메라를 향해 화면을 덮었다(찍어 보고 바꿨다).
+      lidHand: [hopperTop.x + 0.03, hopperTop.y + 0.045, hopperTop.z], lidHandRot: [0.5, -1.3, 3.14],
+      podInHand: [-0.04, -0.03, 0.0], pourHandOffset: [-0.03, 0.0, 0.0], podHandRot: [0.5, -1.3, 0],
+    },
+  };
 }
 
 // 기본 핸드건 — 슬라이드(가로 세레이션·배출구·공이), 프레임, 방아쇠울, 격자무늬 그립,
@@ -990,11 +1069,14 @@ function makePaintballGun() {
 function makeHandgun() {
   const g = new THREE.Group();
 
-  g.add(roundedBox(0.062, 0.062, 0.26, 0.014, METAL, 0, 0.012, -0.06)); // 슬라이드
+  // 슬라이드 — 재장전 끝에 당겼다 놓는다(가늠쇠·가늠자도 슬라이드에 붙어 함께 움직인다).
+  const slide = new THREE.Group();
+  slide.add(roundedBox(0.062, 0.062, 0.26, 0.014, METAL, 0, 0.012, -0.06)); // 슬라이드
   for (let i = 0; i < 5; i++) {
-    g.add(box(0.064, 0.006, 0.008, BLUED, 0, 0.012, 0.03 + i * 0.014)); // 슬라이드 세레이션
+    slide.add(box(0.064, 0.006, 0.008, BLUED, 0, 0.012, 0.03 + i * 0.014)); // 슬라이드 세레이션
   }
-  g.add(box(0.016, 0.022, 0.05, BLUED, 0.032, 0.022, -0.03)); // 탄피 배출구
+  slide.add(box(0.016, 0.022, 0.05, BLUED, 0.032, 0.022, -0.03)); // 탄피 배출구
+  g.add(slide);
   g.add(cyl(0.013, 0.013, 0.1, BLUED, { y: 0.004, z: -0.22 })); // 총구
   g.add(cyl(0.008, 0.008, 0.104, DARK, { y: 0.004, z: -0.22, seg: 14 }));
   g.add(box(0.02, 0.024, 0.014, BLUED, 0, 0.036, 0.07)); // 공이(해머)
@@ -1002,9 +1084,9 @@ function makeHandgun() {
   g.add(roundedBox(0.056, 0.05, 0.16, 0.012, POLY, 0, -0.03, 0.0)); // 프레임
   g.add(rail(0.07, BLUED, 0, -0.05, -0.1, 3)); // 총구 아래 액세서리 레일
 
-  g.add(box(0.03, 0.03, 0.02, BLUED, 0, 0.05, -0.15)); // 앞 가늠쇠 받침
-  g.add(box(0.008, 0.016, 0.012, STEEL, 0, 0.062, -0.16));
-  g.add(rearSight(BLUED, 0, 0.052, 0.04));
+  slide.add(box(0.03, 0.03, 0.02, BLUED, 0, 0.05, -0.15)); // 앞 가늠쇠 받침
+  slide.add(box(0.008, 0.016, 0.012, STEEL, 0, 0.062, -0.16));
+  slide.add(rearSight(BLUED, 0, 0.052, 0.04));
 
   g.add(triggerGroup(BLUED, 0, -0.056, 0.02));
 
@@ -1017,10 +1099,13 @@ function makeHandgun() {
   }
   g.add(grip);
 
-  const mag = magazine(0.044, 0.07, 0.07, MAG_COL, { ribs: 1 });
+  // 탄창 — 그립 속에 통째로 들어 있는 긴 탄창(바닥판만 그립 아래로 살짝 보인다). 예전엔 그립
+  // 아래로 튀어나온 바닥 조각만 따로 있어서, 재장전 때 짧은 토막이 빠졌다 들어왔다. 이제 그립과
+  // 같은 기울기로 그립 축 위에 놓여, 빠질 때 탄창 전체가 그립에서 미끄러져 나온다.
+  const mag = magazine(0.044, 0.17, 0.068, MAG_COL, { ribs: 4 });
   mag.rotation.x = 0.28;
-  mag.position.set(0, -0.225, 0.08);
-  g.add(mag); // 그립 아래로 살짝 튀어나온 탄창 바닥 — 재장전 때 이게 빠졌다 새로 꽂힌다
+  mag.position.set(0, -0.149, 0.0445); // 그립 중심(0, −0.13, 0.05)에서 그립 축을 따라 0.02 아래
+  g.add(mag);
 
   g.add(box(0.012, 0.012, 0.04, BLUED, -0.032, -0.012, 0.0)); // 슬라이드 멈치 레버
   g.add(cyl(0.006, 0.006, 0.016, BLUED, { x: -0.03, y: -0.05, z: 0.02, axis: "x", seg: 12 })); // 탄창 멈치
@@ -1028,31 +1113,47 @@ function makeHandgun() {
   g.add(ring(0.008, 0.003, STEEL, { axis: "x", y: -0.22, z: 0.12, seg: 14 })); // 끈 고리
 
   g.add(makeHand(0, -0.11, 0.06, 0.28));
+  // 재장전 때만 화면 아래에서 올라오는 왼손 — 새 탄창을 들고 와 꽂고 슬라이드를 당긴다.
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
   // 가늠쇠 — 조준경이 아니라 앞 기둥 + 뒤 홈이다.
   const sight = ironSights({ frontZ: -0.16, rearZ: 0.02, y: 0.028 });
-  g.add(sight.group);
+  slide.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.32, mag };
+    sight: sight.eye, group: g, muzzleZ: -0.32,
+    reload: {
+      style: "pistol", mag, slide, reloadHand, grip: [-0.004, -0.112, -0.022], gripRot: [0.95, 0, 0.2],
+      // 슬라이드는 왼쪽 옆에서 손바닥으로 감싸 쥐고 당긴다(팔은 왼쪽 아래로 빠진다 — 위에서 덮어 쥐게 하면
+      // 소매가 카메라를 향해 화면을 덮었다).
+      rackHand: [-0.06, 0.028, 0.07], rackHandRot: [1.0, -0.305, -1.571], slideTravel: 0.045,
+    },
+  };
 }
 
 // "스프레이" — 트리거 한 번에 4발이 한꺼번에 나가는 2번 슬롯 보조무기(0. 설계/5. 아이템/
 // 총기류/2. 2번 슬롯 (보조무기).md "한번에 발사되는 발의 수:4발"). 이름처럼 "흩뿌리는"
 // 느낌을 주려고 톱아웃(sawed-off) 샷건 모양으로 만들었다 — 가늘고 긴 핸드건류 슬라이드와
 // 달리 짧고 뭉툭한 몸통에 굵은 단일 총열 하나를 준다(처음엔 총열 두 개짜리로 만들었는데
-// "홀이 두 개는 아니다" 피드백으로 하나로 합쳤다). 탈부착식 탄창이 아니라 mag 부품을
-// 안 둔다(호퍼가 있는 페인트볼 건·자동회복인 화염방사기와 같은 이유 — 재장전은
-// applyReloadPartAnim의 기본 "살짝 숙였다 드는" 동작만 탄다).
+// "홀이 두 개는 아니다" 피드백으로 하나로 합쳤다). 탈부착식 탄창이 없는 꺾어 여는(브레이크
+// 액션) 총이라, 재장전은 총열을 경첩에서 아래로 꺾어 열고 → 빈 탄피가 튀고 → 새 탄을 꽂고 →
+// 손목을 튕겨 닫는다(src/reloadAnim.js의 break).
 function makeSpray() {
   const g = new THREE.Group();
 
   g.add(roundedBox(0.12, 0.096, 0.16, 0.024, METAL, 0, 0, -0.05)); // 뭉툭한 몸통
   g.add(box(0.124, 0.02, 0.1, BLUED, 0, 0.042, -0.05)); // 몸통 위 능선
-  g.add(cyl(0.032, 0.034, 0.26, BLUED, { y: 0.01, z: -0.18 })); // 굵은 단일 총열
-  g.add(cyl(0.024, 0.024, 0.264, DARK, { y: 0.01, z: -0.18, seg: 16 })); // 총구 안쪽
-  g.add(ring(0.038, 0.008, METAL, { y: 0.01, z: -0.08, seg: 18 })); // 총열 밴드
-  g.add(ring(0.036, 0.007, METAL, { y: 0.01, z: -0.26, seg: 18 }));
-  g.add(box(0.014, 0.014, 0.012, STEEL, 0, 0.046, -0.29)); // 끝 구슬 가늠쇠
+  // 총열 — 몸통 앞 아래의 경첩(0, −0.03, −0.12)을 원점으로 하는 그룹. 재장전 때 아래로 꺾여 열린다.
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.12);
+  barrel.add(cyl(0.032, 0.034, 0.26, BLUED, { y: 0.04, z: -0.06 })); // 굵은 단일 총열
+  barrel.add(cyl(0.024, 0.024, 0.264, DARK, { y: 0.04, z: -0.06, seg: 16 })); // 총구 안쪽
+  barrel.add(ring(0.038, 0.008, METAL, { y: 0.04, z: 0.04, seg: 18 })); // 총열 밴드
+  barrel.add(ring(0.036, 0.007, METAL, { y: 0.04, z: -0.14, seg: 18 }));
+  barrel.add(box(0.014, 0.014, 0.012, STEEL, 0, 0.076, -0.17)); // 끝 구슬 가늠쇠
+  g.add(barrel);
+  // 경첩 핀 — 꺾일 때 이 점을 축으로 돈다는 게 보이게.
+  g.add(cyl(0.012, 0.012, 0.124, STEEL, { y: -0.03, z: -0.12, axis: "x", seg: 14 }));
 
   // 몸통 옆에 꽂힌 예비 탄 네 발 — "한 번에 4발"이라는 특징을 생김새로 보여준다.
   for (let i = 0; i < 4; i++) {
@@ -1062,7 +1163,19 @@ function makeSpray() {
   g.add(triggerGroup(BLUED, 0, -0.058, -0.01));
   g.add(pistolGrip(DARK, 0, -0.14, 0.06, { w: 0.07, h: 0.16, d: 0.09, tilt: 0.3 }));
   g.add(makeHand(0, -0.1, 0.07, 0.3));
-  return { group: g, muzzleZ: -0.31 };
+
+  // 재장전 소품 — 빠졌다 들어가는 산탄 한 발(빨간 몸통 + 황동 뇌관), 그걸 집어 오는 왼손.
+  const shell = new THREE.Group();
+  shell.add(cyl(0.021, 0.021, 0.06, CROSS_RED, { seg: 16 }));
+  shell.add(cyl(0.023, 0.023, 0.014, BRASS, { z: 0.034, seg: 16 }));
+  reloadProp(shell);
+  g.add(shell);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  return {
+    group: g, muzzleZ: -0.31,
+    reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+  };
 }
 
 // 핸드건 한 자루(손 없이)를 x축으로 offset만큼 밀어 만든다 — 더블 핸드건이 똑같은 걸
@@ -1071,22 +1184,27 @@ function makeSpray() {
 // 조금 작게 잡되 세레이션·배출구·가늠쇠 같은 디테일은 같이 가져간다.
 function makePistolBody(offsetX) {
   const g = new THREE.Group();
-  g.add(roundedBox(0.052, 0.054, 0.22, 0.012, METAL, offsetX, 0, -0.05));
+  g.position.x = offsetX; // 총 한 자루의 중심 — 재장전 때 이 점을 축으로 기울고 내려간다
+  const slide = new THREE.Group();
+  slide.add(roundedBox(0.052, 0.054, 0.22, 0.012, METAL, 0, 0, -0.05));
   for (let i = 0; i < 4; i++) {
-    g.add(box(0.054, 0.005, 0.007, BLUED, offsetX, 0, 0.018 + i * 0.013));
+    slide.add(box(0.054, 0.005, 0.007, BLUED, 0, 0, 0.018 + i * 0.013));
   }
-  g.add(box(0.014, 0.018, 0.04, BLUED, offsetX + 0.027, 0.01, -0.03)); // 배출구
-  g.add(cyl(0.011, 0.011, 0.08, BLUED, { x: offsetX, y: -0.006, z: -0.19 }));
-  g.add(cyl(0.007, 0.007, 0.084, DARK, { x: offsetX, y: -0.006, z: -0.19, seg: 14 }));
-  g.add(box(0.016, 0.02, 0.012, BLUED, offsetX, 0.03, 0.06)); // 해머
-  g.add(box(0.008, 0.014, 0.01, STEEL, offsetX, 0.038, -0.13)); // 가늠쇠
-  g.add(triggerGroup(BLUED, offsetX, -0.05, 0.0, 0.85));
-  g.add(pistolGrip(POLY, offsetX, -0.12, 0.04, { w: 0.048, h: 0.15, d: 0.075, tilt: 0.28 }));
-  const mag = magazine(0.036, 0.06, 0.062, MAG_COL, { ribs: 1 });
+  slide.add(box(0.014, 0.018, 0.04, BLUED, 0.027, 0.01, -0.03)); // 배출구
+  slide.add(box(0.008, 0.014, 0.01, STEEL, 0, 0.038, -0.13)); // 가늠쇠
+  g.add(slide);
+  g.add(cyl(0.011, 0.011, 0.08, BLUED, { y: -0.006, z: -0.19 }));
+  g.add(cyl(0.007, 0.007, 0.084, DARK, { y: -0.006, z: -0.19, seg: 14 }));
+  g.add(box(0.016, 0.02, 0.012, BLUED, 0, 0.03, 0.06)); // 해머
+  g.add(triggerGroup(BLUED, 0, -0.05, 0.0, 0.85));
+  g.add(pistolGrip(POLY, 0, -0.12, 0.04, { w: 0.048, h: 0.15, d: 0.075, tilt: 0.28 }));
+  // 그립 속 긴 탄창(바닥판만 살짝 보인다) — 핸드건과 같은 이유로 바닥 조각에서 바꿨다.
+  const mag = magazine(0.036, 0.14, 0.058, MAG_COL, { ribs: 3 });
   mag.rotation.x = 0.28;
-  mag.position.set(offsetX, -0.2, 0.06);
+  mag.position.set(0, -0.1344, 0.0359);
   g.add(mag);
-  return { group: g, mag };
+  g.add(makeHand(0, -0.1, 0.05, 0.28)); // 이 총을 쥔 손 — 총과 함께 움직인다
+  return { group: g, mag, slide };
 }
 
 // "쌍권총" — 작은 핸드건 두 자루를 양손에 하나씩 쥔 모양으로, 한 손으로 드는 핸드건과
@@ -1098,8 +1216,6 @@ function makeDoubleHandgun() {
   const right = makePistolBody(0.1);
   g.add(left.group);
   g.add(right.group);
-  g.add(makeHand(-0.1, -0.1, 0.05, 0.28));
-  g.add(makeHand(0.1, -0.1, 0.05, 0.28));
   return {
     group: g,
     muzzleZ: -0.29,
@@ -1107,7 +1223,7 @@ function makeDoubleHandgun() {
       { group: left.group, muzzle: { x: -0.1, y: 0.01, z: -0.29 } },
       { group: right.group, muzzle: { x: 0.1, y: 0.01, z: -0.29 } },
     ],
-    mags: [left.mag, right.mag],
+    reload: { style: "dual", pistols: [left, right] },
   };
 }
 
@@ -1127,16 +1243,19 @@ function makeRPG() {
 
   // 로켓(몸체+코+꼬리날개)을 한 그룹으로 묶는다 — 재장전 때 이 그룹째로 발사관 뒤로
   // 빠졌다가 새 로켓이 다시 앞으로 밀려 들어오는 걸 표현한다.
+  // 그룹의 원점은 로켓 몸통 한가운데(0, 0.02, −0.46) — 재장전 때 들고 와 비스듬히 기울이므로
+  // 자기 중심으로 돌아야 한다.
   const rocket = new THREE.Group();
-  rocket.add(cyl(0.05, 0.05, 0.22, METAL, { y: 0.02, z: -0.46, seg: 18 }));
-  rocket.add(cyl(0.052, 0.042, 0.04, BLUED, { y: 0.02, z: -0.35, seg: 18 }));
-  rocket.add(cone(0.05, 0.14, ROCKET_RED, { y: 0.02, z: -0.63 }));
-  rocket.add(ring(0.046, 0.006, BLUED, { y: 0.02, z: -0.56, seg: 18 }));
+  rocket.position.set(0, 0.02, -0.46);
+  rocket.add(cyl(0.05, 0.05, 0.22, METAL, { seg: 18 }));
+  rocket.add(cyl(0.052, 0.042, 0.04, BLUED, { z: 0.11, seg: 18 }));
+  rocket.add(cone(0.05, 0.14, ROCKET_RED, { z: -0.17 }));
+  rocket.add(ring(0.046, 0.006, BLUED, { z: -0.1, seg: 18 }));
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const fin = box(0.004, 0.05, 0.07, BLUED, 0, 0.02, -0.33);
+    const fin = box(0.004, 0.05, 0.07, BLUED, 0, 0, 0.13);
     fin.position.x = Math.cos(a) * 0.05;
-    fin.position.y = 0.02 + Math.sin(a) * 0.05;
+    fin.position.y = Math.sin(a) * 0.05;
     fin.rotation.z = a + Math.PI / 2;
     rocket.add(fin);
   }
@@ -1155,7 +1274,8 @@ function makeRPG() {
   g.add(foreGrip);
 
   g.add(makeHand(0, -0.09, 0.08, 0.3)); // 방아쇠 손
-  g.add(makeHand(0.11, -0.02, -0.28, 0.05)); // 발사관 받친 손
+  const support = makeHand(0.11, -0.02, -0.28, 0.05); // 발사관 받친 손 — 재장전 때 새 로켓을 들고 온다
+  g.add(support);
   // 거리 가늠 사다리 조준기 — **발사관 왼쪽 옆에** 단다(실제 RPG-7의 광학 조준기 자리).
   // 예전엔 가운데 y 0.085였는데, 발사관 꼭대기(0.108)와 나무 방열 손잡이(0.075~0.125)
   // **안에 박혀** 있어 조준하면 눈앞이 통째로 막혔다(시야 검사 — 중앙 광선 100%).
@@ -1164,7 +1284,9 @@ function makeRPG() {
   g.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.63, mag: rocket };
+    sight: sight.eye, group: g, muzzleZ: -0.63,
+    reload: { style: "rocket", rocket, support, holdOffset: [0.012, -0.09, 0.03], holdRot: [0.35, 0, 0] },
+  };
 }
 
 // 굵고 짧은 연료 탱크 + 호스 + 훨씬 굵은 분사구 + 끝에 빨갛게 달아오른 점화 고리 —
@@ -1385,18 +1507,22 @@ function makeMinigun() {
   g.add(box(0.13, 0.02, 0.12, BLUED, 0, 0.062, -0.05)); // 몸통 위 손잡이 받침
   g.add(roundedBox(0.03, 0.04, 0.14, 0.012, POLY, 0, 0.095, -0.05)); // 운반 손잡이
 
+  // 탄약통 — 원점이 통 한가운데라 재장전 때 제자리에서 기울며 떨어져 나간다.
   const ammoBox = new THREE.Group();
-  ammoBox.add(roundedBox(0.13, 0.11, 0.1, 0.018, MAG_COL, -0.11, -0.09, 0.03));
-  ammoBox.add(box(0.134, 0.014, 0.104, BLUED, -0.11, -0.03, 0.03)); // 뚜껑
-  ammoBox.add(box(0.05, 0.012, 0.05, BLUED, -0.11, -0.025, 0.03)); // 걸쇠
+  ammoBox.position.set(-0.11, -0.09, 0.03);
+  ammoBox.add(roundedBox(0.13, 0.11, 0.1, 0.018, MAG_COL));
+  ammoBox.add(box(0.134, 0.014, 0.104, BLUED, 0, 0.06, 0)); // 뚜껑
+  ammoBox.add(box(0.05, 0.012, 0.05, BLUED, 0, 0.065, 0)); // 걸쇠
   g.add(ammoBox); // 옆에 붙은 탄약통
 
-  // 탄약통에서 몸통으로 올라가는 황동 탄띠.
+  // 탄약통에서 몸통으로 올라가는 황동 탄띠 — 재장전 때 끝에서부터 걷히고, 처음부터 한 칸씩 물린다.
+  const beltLinks = [];
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
     const link = box(0.022, 0.016, 0.01, BRASS, -0.105 + t * 0.055, -0.03 + t * 0.045, 0.03);
     link.rotation.z = -0.6;
     g.add(link);
+    beltLinks.push(link);
   }
 
   g.add(triggerGroup(BLUED, 0, -0.08, 0.06));
@@ -1416,8 +1542,15 @@ function makeMinigun() {
   }
 
   g.add(makeHand(0, -0.1, 0.1, 0.28)); // 방아쇠 손
-  g.add(makeHand(0.12, -0.06, -0.1, 0.1)); // 무거운 총열을 받친 손
-  return { group: g, muzzleZ: -0.68, mag: ammoBox };
+  const support = makeHand(0.12, -0.06, -0.1, 0.1); // 무거운 총열을 받친 손 — 재장전 때 탄약통을 바꾼다
+  g.add(support);
+  return {
+    group: g, muzzleZ: -0.68,
+    reload: {
+      style: "box", box: ammoBox, support, links: beltLinks, holdOffset: [-0.09, -0.004, 0.002], holdRot: [0.1, 0, -1.45],
+      feed: [-0.09, -0.01, 0.03], feedRot: [0.3, 0, -0.9],
+    },
+  };
 }
 
 // 산탄총(현질 전용 무기, 사용자 확정 — 현금 7,500원으로만 산다) — 펌프액션 실루엣: 두꺼운
@@ -1652,8 +1785,18 @@ function makeShotgun() {
   g.add(ring(0.013, 0.004, STEEL, { axis: "x", x: -0.026, y: -0.05, z: -0.46, seg: 14 })); // 앞 멜빵 고리
 
   g.add(makeHand(0, -0.1, 0.1, 0.3)); // 방아쇠 손
-  g.add(makeHand(0, -0.07, -0.22, 0.05)); // 펌프 쥔 손
-  return { group: g, muzzleZ: -0.55, pump };
+  const support = makeHand(0, -0.07, -0.22, 0.05); // 펌프 쥔 손 — 재장전 때 산탄을 한 발씩 밀어 넣는다
+  g.add(support);
+  // 재장전 소품 — 손에 들려 장전구로 들어가는 산탄 한 발.
+  const shell = new THREE.Group();
+  shell.add(cyl(0.012, 0.012, 0.055, CROSS_RED, { seg: 14 }));
+  shell.add(cyl(0.013, 0.013, 0.016, BRASS, { z: 0.026, seg: 14 }));
+  reloadProp(shell);
+  g.add(shell);
+  return {
+    group: g, muzzleZ: -0.55, pump,
+    reload: { style: "shells", support, pump, shell, port: [0, -0.05, -0.06], shellInHand: [0, -0.044, 0.036], holdRot: [0.85, 0, 0.15] },
+  };
 }
 
 // 리볼버 실린더가 드러난 두껍고 긴 총열 + 양손으로 받쳐 든 자세 — "한손 핸드건"보다
@@ -1678,13 +1821,16 @@ function makeStrongGun() {
   // 리볼버 실린더 — 홈이 파인 원기둥에 약실 여섯 개. 다른 총의 탈부착식 탄창과 달리
   // 재장전 때 옆으로 젖혀졌다 돌아온다.
   const cylinder = new THREE.Group();
+  const cases = []; // 약실에 꽂힌 탄(뒤 끝) — 재장전 때 추출봉에 밀려 나왔다 들어간다
   cylinder.add(cyl(0.062, 0.062, 0.09, METAL, { seg: 22 }));
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const cx = Math.cos(a) * 0.038;
     const cy = Math.sin(a) * 0.038;
     cylinder.add(cyl(0.015, 0.015, 0.094, DARK, { x: cx, y: cy, seg: 14 })); // 약실
-    cylinder.add(cyl(0.013, 0.013, 0.02, BRASS, { x: cx, y: cy, z: 0.04, seg: 14 })); // 꽂힌 탄
+    const caseMesh = cyl(0.013, 0.013, 0.02, BRASS, { x: cx, y: cy, z: 0.04, seg: 14 }); // 꽂힌 탄
+    cylinder.add(caseMesh);
+    cases.push(caseMesh);
     cylinder.add(box(0.008, 0.008, 0.07, BLUED, Math.cos(a + 0.52) * 0.056, Math.sin(a + 0.52) * 0.056, 0)); // 홈
   }
   cylinder.position.set(0, 0.005, -0.06);
@@ -1702,8 +1848,23 @@ function makeStrongGun() {
   { const medal = new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 10), BRASS); medal.position.set(0, -0.14, 0.025); g.add(medal); } // 그립 메달
 
   g.add(makeHand(0, -0.12, 0.08, 0.28)); // 방아쇠 손
-  g.add(makeHand(0.1, -0.08, -0.1, 0.15)); // 받침 손 — 묵직해서 양손으로 든다
-  return { group: g, muzzleZ: -0.42, cylinder };
+  const support = makeHand(0.1, -0.08, -0.1, 0.15); // 받침 손 — 묵직해서 양손으로 든다(재장전 때 새 탄을 넣는다)
+  g.add(support);
+  // 재장전 소품 — 새로 넣는 탄 한 발(황동 탄피 + 납빛 탄두).
+  const round = new THREE.Group();
+  round.add(cyl(0.013, 0.013, 0.045, BRASS, { seg: 14 }));
+  round.add(cyl(0.0145, 0.0145, 0.004, BRASS, { z: 0.0225, seg: 14 })); // 테두리(림)
+  round.add(cone(0.0115, 0.022, STEEL, { z: -0.033, seg: 14 }));
+  reloadProp(round);
+  g.add(round);
+  return {
+    group: g, muzzleZ: -0.42, cylinder,
+    reload: {
+      style: "revolver", cylinder, support, round, cases, cranePivot: [-0.05, -0.05, 0], chamber: [0.038, 0, 0.045],
+      roundHandOffset: [0.012, -0.04, 0.055], roundHandRot: [0.6, 0, 0.4],
+      closeHandOffset: [-0.075, -0.012, 0.0], closeHandRot: [0.2, 0, 1.3],
+    },
+  };
 }
 
 // 기본 근접 — 꽉 쥔 주먹. 손가락 관절과 손등 힘줄, 손목에 감은 붕대까지 넣어 "뭉툭한
@@ -2452,33 +2613,6 @@ function makeSpring() {
   return { group: g, muzzleZ: null }; // 근접/이동기 무기라 총구 화염 없음
 }
 
-// 재장전 중인 부품(탈부착식 탄창·RPG 로켓·리볼버 실린더) 하나에 공통 동작을 입힌다.
-// reloadProgress(0→1)를 3구간으로 나눈다: 처음 35%는 부품이 빠지며 이동, 가운데 30%는
-// (hide=true인 탈부착식 탄창류만) 완전히 안 보였다가, 마지막 35%는 다시 제자리로 돌아온다.
-// hide=false(리볼버 실린더처럼 총에서 떨어져 나가지 않는 부품)는 계속 보이면서 왕복만 한다.
-// base 위치는 처음 호출될 때 그 시점의 위치를 그대로 기준점으로 기억해 둔다.
-function applyReloadPartAnim(part, reloading, reloadProgress, { axis = "y", distance = 0.3, hide = true } = {}) {
-  if (!part) return;
-  if (part.userData.reloadBase === undefined) part.userData.reloadBase = part.position[axis];
-  const base = part.userData.reloadBase;
-  if (!reloading) {
-    part.visible = true;
-    part.position[axis] = base;
-    return;
-  }
-  const p = Math.min(1, reloadProgress);
-  if (p < 0.35) {
-    part.visible = true;
-    part.position[axis] = base - (p / 0.35) * distance;
-  } else if (p < 0.65) {
-    part.visible = !hide;
-    part.position[axis] = base - distance;
-  } else {
-    part.visible = true;
-    part.position[axis] = base - (1 - (p - 0.65) / 0.35) * distance;
-  }
-}
-
 // 무기 id(스킨 id 포함) → 그 무기 모델을 새로 만드는 함수. 1인칭 뷰모델(createViewmodel)과
 // 무기 상점의 3D 미리보기(src/weaponPreview.js)가 같은 맵을 읽어 각자 자기 씬에 쓸 인스턴스를
 // 따로 만든다 — three.js 객체 하나를 두 씬이 공유할 수 없어서(부모가 하나뿐이다) 인스턴스가
@@ -2547,7 +2681,11 @@ export function createViewmodel(aspect) {
   for (const m of new Set(Object.values(models))) {
     m.group.visible = false;
     holder.add(m.group);
+    // 탄창을 뺐다 넣는 재장전 모션(src/reloadAnim.js) — 모델이 reload 부품을 알려 준 무기만.
+    m.reloadAnim = createReloadAnimator(m);
   }
+  let currentWeaponId = null;
+  let reloadEventHandler = null;
 
   const BASE = new THREE.Vector3(0.26, -0.22, -0.62);
   let current = null;
@@ -2568,7 +2706,10 @@ export function createViewmodel(aspect) {
   // skinId가 있고(장착된 스킨) 그 스킨의 모델이 있으면 무기 기본 모델 대신 그걸 쓴다
   // (0. 설계/7. 경제 시스템.md "스킨" — src/profile.js의 equippedSkinFor가 넘겨준다).
   function setWeapon(def, skinId) {
+    // 재장전하다 무기를 바꿨으면 그 총의 부품(빠져 있던 탄창 등)을 제자리로 돌려 둔다.
+    for (const m of Object.values(models)) m.reloadAnim?.restore();
     for (const m of Object.values(models)) m.group.visible = false;
+    currentWeaponId = def.id;
     current = (skinId && models[skinId]) || models[def.id] || models.fist;
     current.group.visible = true;
     current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
@@ -2615,7 +2756,15 @@ export function createViewmodel(aspect) {
     // 들어올리는 거야"라고 지적해 되돌렸다. 이제는 총을 살짝 내려다보듯 숙이는 정도의
     // 작은 동작만 남기고, 탄창/로켓/실린더가 실제로 화면 안에 다 들어오는지는 더 이상
     // 강제하지 않는다(아래 mag/cylinder 애니메이션은 원래 위치에서 그대로 빠졌다 들어온다).
-    const reloadDip = reloading ? Math.sin(Math.min(1, reloadProgress) * Math.PI) : 0;
+    // 탄창을 뺐다 넣는 모션이 있는 총은 그쪽이 총의 자세(살짝 비틀기)를 정한다(src/reloadAnim.js) —
+    // 옛 "살짝 숙였다 드는" 동작은 그런 모션이 없는 무기(활)만 탄다.
+    const rel = current?.reloadAnim?.update(reloading, reloadProgress) ?? null;
+    if (rel?.events.length && reloadEventHandler) {
+      for (const name of rel.events) reloadEventHandler(name, currentWeaponId);
+    }
+    const rigPos = rel?.rig.pos ?? null;
+    const rigRot = rel?.rig.rot ?? null;
+    const reloadDip = reloading && !rel ? Math.sin(Math.min(1, reloadProgress) * Math.PI) : 0;
 
     bobT += moving ? dt * 9 : -bobT * Math.min(1, dt * 6);
     const bobX = moving ? Math.sin(bobT) * 0.012 : 0;
@@ -2626,7 +2775,8 @@ export function createViewmodel(aspect) {
     // 들여다본다**. 조준기의 렌즈 중심(current.sight)이 카메라 축(x=0, y=0)에 오도록
     // 총 전체를 옮기면, 조준선이 화면 가운데에 저절로 놓이고 총을 흔들면 함께 흔들린다.
     // 조준 중에는 흔들림(bob)도 거의 없어진다 — 숨을 참고 겨누는 느낌이다.
-    const adsTarget = aiming && current?.sight && ready ? 1 : 0;
+    // 재장전 중엔 조준 자세를 풀어 둔다 — 탄창을 바꾸며 조준경을 들여다볼 수는 없다.
+    const adsTarget = aiming && current?.sight && ready && !reloading ? 1 : 0;
     ads += (adsTarget - ads) * Math.min(1, dt * 11);
     const sight = current?.sight;
     const bobScale = 1 - ads * 0.85;
@@ -2638,14 +2788,14 @@ export function createViewmodel(aspect) {
     const adsZ = sight ? -sight.z - 0.1 : BASE.z;
 
     holder.position.set(
-      lerp(BASE.x, adsX, ads) + bobX * bobScale,
-      lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08,
-      lerp(BASE.z, adsZ, ads) + recoil * 0.05,
+      lerp(BASE.x, adsX, ads) + bobX * bobScale + (rigPos ? rigPos[0] : 0),
+      lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08 + (rigPos ? rigPos[1] : 0),
+      lerp(BASE.z, adsZ, ads) + recoil * 0.05 + (rigPos ? rigPos[2] : 0),
     );
     holder.rotation.set(
-      -recoil * 0.18 * (1 - ads * 0.5) + lowered * 0.7 + reloadDip * 0.18,
-      lowered * 0.3,
-      reloadDip * 0.1,
+      -recoil * 0.18 * (1 - ads * 0.5) + lowered * 0.7 + reloadDip * 0.18 + (rigRot ? rigRot[0] : 0),
+      lowered * 0.3 + (rigRot ? rigRot[1] : 0),
+      reloadDip * 0.1 + (rigRot ? rigRot[2] : 0),
     );
 
     if (flashTimer > 0) {
@@ -2663,12 +2813,6 @@ export function createViewmodel(aspect) {
       });
     }
 
-    // 실제 총 재장전처럼 보이게: 탈부착식 탄창은 아래로 빠졌다 안 보였다가 새로 꽂히고,
-    // RPG는 로켓이 발사관 뒤로 빠졌다 새 로켓이 밀려들어오고, 강력 총은 실린더가 옆으로
-    // 젖혀졌다 돌아온다. 이 부품이 없는 무기(화염방사기 등)는 기존 전신 숙임 동작만 남는다.
-    applyReloadPartAnim(current?.mag, reloading, reloadProgress, { axis: "y", distance: 0.32, hide: true });
-    current?.mags?.forEach((m) => applyReloadPartAnim(m, reloading, reloadProgress, { axis: "y", distance: 0.28, hide: true }));
-    applyReloadPartAnim(current?.cylinder, reloading, reloadProgress, { axis: "x", distance: 0.1, hide: false });
   }
 
   function resize(nextAspect) {
@@ -2686,5 +2830,8 @@ export function createViewmodel(aspect) {
   function startBandage(seconds) { current?.startBandage?.(seconds); }
   function cancelBandage() { current?.cancelBandage?.(); }
 
-  return { scene, camera, setWeapon, onFire, onReloadStart, update, resize, startBandage, cancelBandage };
+  // 재장전 소리 사건(탄창 멈치·빠짐·꽂힘·노리쇠…)을 받을 곳 — main.js가 소리를 낸다.
+  function onReloadEvent(fn) { reloadEventHandler = fn; }
+
+  return { scene, camera, setWeapon, onFire, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent };
 }

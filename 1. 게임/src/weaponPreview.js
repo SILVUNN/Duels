@@ -107,7 +107,7 @@ export function createWeaponPreview(canvas) {
   function stripHands(group) {
     const hands = [];
     group.traverse((obj) => {
-      if (obj.userData.isHand) hands.push(obj);
+      if (obj.userData.isHand || obj.userData.reloadProp) hands.push(obj); // 재장전 소품도 뗀다(숨겨 둬도 크기 계산에 들어간다)
     });
     const parents = hands.map((h) => h.parent);
     for (const h of hands) h.removeFromParent();
@@ -318,7 +318,7 @@ export function renderWeaponThumbnails(ids, { width = 240, height = 132 } = {}) 
     // 색의 부품도 함께 뗀다(수류탄 카드에 팔이 통째로 찍혔다).
     const hands = [];
     group.traverse((obj) => {
-      if (obj.userData.isHand) hands.push(obj);
+      if (obj.userData.isHand || obj.userData.reloadProp) hands.push(obj);
       else if (obj.isMesh && HAND_COLORS.has(obj.material?.color?.getHex?.())) hands.push(obj);
     });
     const parents = hands.map((h) => h.parent);

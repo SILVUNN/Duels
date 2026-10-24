@@ -660,6 +660,167 @@ export function playBowNock() {
   clack(ctx, d, t + 0.14, { freq: 2200, peak: 0.08, dur: 0.012 });
 }
 
+// 재장전 소리(사용자 요청 — "탄창을 뺐다 넣는 모션 추가해줘. 디테일하고 세련되게") — 모션의
+// 각 동작이 지나가는 순간 src/reloadAnim.js가 사건 이름을 내고(viewmodel → main.js), 여기서 그
+// 동작에 맞는 기계음을 낸다. 같은 "탄창 꽂힘"이라도 총의 무게에 따라 높낮이가 다르다(무거운 총은
+// 낮고 굵게, 권총은 높고 짧게). 페인트볼 건은 금속이 아니라 플라스틱이라 둔하게.
+const RELOAD_PITCH = {
+  assaultRifle: 1, burstRifle: 1.08, sniper: 0.82, minigun: 0.7, rpg: 0.72,
+  handgun: 1.22, doubleHandgun: 1.28, strongGun: 1.1, shotgun: 0.86, spray: 0.9, paintballGun: 0.62,
+};
+
+// 짧은 딸깍 여러 개 — 탄띠가 걸리는 소리, 실린더가 한 칸씩 도는 소리, 페인트볼이 쏟아지는 소리.
+function rattle(ctx, d, t, { count, span, freq, spread = 0.4, peak, dur = 0.008 }) {
+  for (let i = 0; i < count; i++) {
+    const at = t + (span * i) / count + Math.random() * (span / count) * 0.6;
+    clack(ctx, d, at, { freq: freq * (1 - spread / 2 + Math.random() * spread), peak: peak * (0.6 + Math.random() * 0.4), dur });
+  }
+}
+
+export function playReloadSound(name, weaponId) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.07 });
+  const t = ctx.currentTime;
+  const k = (RELOAD_PITCH[weaponId] ?? 1) * jitter(0.05);
+  switch (name) {
+    case "magRelease": // 탄창 멈치 — 작은 "딸깍"
+      clack(ctx, d, t, { freq: 3600 * k, peak: 0.07, dur: 0.01 });
+      break;
+    case "magOut": // 탄창이 탄창 우물에서 쓸리며 빠진다
+      noiseHit(ctx, d, t, { dur: 0.11, type: "bandpass", freq: 1700 * k, sweepTo: 950 * k, q: 2.2, peak: 0.07, attack: 0.012 });
+      clack(ctx, d, t + 0.08, { freq: 2000 * k, peak: 0.05, dur: 0.014 });
+      break;
+    case "magDrop": // 떨어뜨린 빈 탄창이 바닥에 "탁… 탁" — 멀리서, 작게
+      clack(ctx, d, t, { freq: 1300 * k, peak: 0.035, dur: 0.02 });
+      clack(ctx, d, t + 0.1, { freq: 1500 * k, peak: 0.016, dur: 0.014 });
+      break;
+    case "magIn": // 새 탄창이 "철컥" 걸려 잠긴다 — 날카로운 순간음 + 금속 울림 + 손바닥으로 친 둔한 쿵
+      transient(ctx, d, t, 0.14, 5200);
+      noiseHit(ctx, d, t, { dur: 0.03, type: "bandpass", freq: 2200 * k, q: 3, peak: 0.17 });
+      tone(ctx, d, t, { type: "triangle", f0: 950 * k, f1: 640 * k, dur: 0.045, peak: 0.06 });
+      tone(ctx, d, t, { type: "sine", f0: 150 * k, f1: 90 * k, dur: 0.06, peak: 0.09 });
+      break;
+    case "boltBack": // 장전손잡이(노리쇠)를 끝까지 당긴다 — 쓸리는 소리 끝에 걸리는 소리
+      noiseHit(ctx, d, t, { dur: 0.07, type: "bandpass", freq: 2700 * k, sweepTo: 1700 * k, q: 2, peak: 0.08, attack: 0.006 });
+      clack(ctx, d, t + 0.06, { freq: 2300 * k, peak: 0.1, dur: 0.016, ring: 1400 * k });
+      break;
+    case "boltForward": // 놓으면 스프링이 노리쇠를 앞으로 "착" — 재장전의 마침표라 가장 크다
+      transient(ctx, d, t, 0.2, 6000);
+      clack(ctx, d, t, { freq: 2600 * k, peak: 0.2, dur: 0.02, ring: 1700 * k });
+      tone(ctx, d, t, { type: "sine", f0: 190 * k, f1: 110 * k, dur: 0.05, peak: 0.08 });
+      break;
+    case "boltUp": // 노리쇠 손잡이를 들어 올린다(저격총)
+      clack(ctx, d, t, { freq: 1900 * k, peak: 0.06, dur: 0.014 });
+      break;
+    case "boltDown":
+      clack(ctx, d, t, { freq: 2100 * k, peak: 0.09, dur: 0.016, ring: 1200 * k });
+      break;
+    case "slideBack": // 권총 슬라이드를 당긴다
+      noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 3100 * k, q: 2.4, peak: 0.06, attack: 0.004 });
+      clack(ctx, d, t + 0.045, { freq: 2800 * k, peak: 0.08, dur: 0.012 });
+      break;
+    case "slideForward":
+      transient(ctx, d, t, 0.16, 6500);
+      clack(ctx, d, t, { freq: 3000 * k, peak: 0.17, dur: 0.016, ring: 2100 * k });
+      break;
+    case "cylOpen": // 리볼버 실린더가 젖혀진다 — 래치 딸깍 + 크레인이 도는 짧은 쓸림
+      clack(ctx, d, t, { freq: 2700 * k, peak: 0.08, dur: 0.012 });
+      noiseHit(ctx, d, t + 0.015, { dur: 0.05, type: "bandpass", freq: 2000 * k, q: 2, peak: 0.04 });
+      break;
+    case "caseEject": // 황동 탄피가 튀어 바닥에 떨어진다 — 높은 "팅" 몇 번(점점 작고 빨라진다)
+      for (const [dt, f, pk] of [[0, 4300, 0.05], [0.13, 5100, 0.03], [0.2, 4700, 0.018]]) {
+        tone(ctx, d, t + dt, { type: "sine", f0: f * k, dur: 0.07, peak: pk, attack: 0.001 });
+        tone(ctx, d, t + dt, { type: "sine", f0: f * k * 1.47, dur: 0.05, peak: pk * 0.5, attack: 0.001 });
+      }
+      break;
+    case "roundIn": // 탄 한 발이 약실에 들어간다
+      noiseHit(ctx, d, t - 0.03, { dur: 0.035, type: "bandpass", freq: 2600 * k, q: 2, peak: 0.04 });
+      clack(ctx, d, t, { freq: 2500 * k, peak: 0.07, dur: 0.012 });
+      break;
+    case "cylClose": // 손목을 꺾어 실린더를 닫는다 — 묵직한 "철컥"
+      transient(ctx, d, t, 0.15, 5000);
+      clack(ctx, d, t, { freq: 2200 * k, peak: 0.18, dur: 0.02, ring: 1500 * k });
+      tone(ctx, d, t, { type: "sine", f0: 160, f1: 100, dur: 0.05, peak: 0.07 });
+      break;
+    case "cylSpin": // 실린더가 한 칸 돌며 멈춤쇠에 걸린다 — 잘게 "드르륵"
+      rattle(ctx, d, t, { count: 5, span: 0.12, freq: 3300 * k, spread: 0.2, peak: 0.035 });
+      break;
+    case "rocketGrab": // 새 로켓을 집어 든다 — 장갑과 금속이 스치는 둔한 소리
+      noiseHit(ctx, d, t, { dur: 0.1, kind: "pink", type: "lowpass", freq: 900, q: 0.7, peak: 0.07, attack: 0.02 });
+      break;
+    case "rocketSlide": // 로켓이 발사관 안으로 길게 쓸려 들어간다
+      noiseHit(ctx, d, t, { dur: 0.32, type: "bandpass", freq: 760, sweepTo: 430, q: 1.6, peak: 0.08, attack: 0.04 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 300, q: 0.7, peak: 0.08, attack: 0.05 });
+      break;
+    case "rocketLock": // 끝까지 들어가 걸쇠에 걸린다 — 둔하고 무거운 "쿵-철"
+      tone(ctx, d, t, { type: "sine", f0: 130, f1: 70, dur: 0.13, peak: 0.2 });
+      clack(ctx, d, t + 0.01, { freq: 1300, peak: 0.15, dur: 0.024, ring: 650 });
+      break;
+    case "boxUnlatch": // 탄약통 걸쇠 두 개를 푼다
+      clack(ctx, d, t, { freq: 2200 * k, peak: 0.1, dur: 0.014 });
+      clack(ctx, d, t + 0.05, { freq: 1900 * k, peak: 0.08, dur: 0.014 });
+      break;
+    case "beltOut": // 탄띠를 걷어 낸다 — 황동 고리들이 차르륵
+      rattle(ctx, d, t, { count: 7, span: 0.14, freq: 3400, spread: 0.5, peak: 0.04 });
+      break;
+    case "boxOff": // 빈 탄약통이 떨어져 나간다
+      noiseHit(ctx, d, t, { dur: 0.14, kind: "pink", type: "lowpass", freq: 900, q: 0.8, peak: 0.08, attack: 0.01 });
+      clack(ctx, d, t + 0.02, { freq: 1100, peak: 0.07, dur: 0.02 });
+      break;
+    case "boxOn": // 새 탄약통이 자리에 걸린다
+      noiseHit(ctx, d, t, { dur: 0.06, type: "bandpass", freq: 1100, q: 1.5, peak: 0.06 });
+      tone(ctx, d, t + 0.03, { type: "sine", f0: 160, f1: 100, dur: 0.06, peak: 0.08 });
+      break;
+    case "boxLatch":
+      clack(ctx, d, t, { freq: 2000 * k, peak: 0.17, dur: 0.018, ring: 900 });
+      break;
+    case "beltFeed": // 탄띠를 한 칸씩 물린다
+      rattle(ctx, d, t, { count: 8, span: 0.22, freq: 3000, spread: 0.4, peak: 0.045 });
+      break;
+    case "motorWhir": // 다 물리고 모터가 한 번 웅 돈다
+      tone(ctx, d, t, { type: "sawtooth", f0: 80, f1: 260, dur: 0.34, peak: 0.035, attack: 0.03, glide: 0.8 });
+      noiseHit(ctx, d, t, { dur: 0.3, type: "bandpass", freq: 1800, sweepTo: 3200, q: 1.5, peak: 0.025, attack: 0.04 });
+      break;
+    case "shellIn": // 산탄 한 발이 장전구로 "착" 밀려 들어간다(플라스틱 몸통 + 금속 멈춤쇠)
+      noiseHit(ctx, d, t - 0.02, { dur: 0.03, type: "bandpass", freq: 1800 * k, q: 2, peak: 0.035 });
+      clack(ctx, d, t, { freq: 1600 * k, peak: 0.1, dur: 0.02, ring: 900 * k });
+      break;
+    case "pumpBack": // 펌프를 당긴다 — "척"
+      noiseHit(ctx, d, t, { dur: 0.06, type: "bandpass", freq: 1500, sweepTo: 950, q: 1.8, peak: 0.08 });
+      clack(ctx, d, t + 0.05, { freq: 1700, peak: 0.16, dur: 0.02, ring: 720 });
+      break;
+    case "pumpForward": // 민다 — "척"
+      transient(ctx, d, t, 0.14, 5200);
+      clack(ctx, d, t, { freq: 1950, peak: 0.2, dur: 0.02, ring: 820 });
+      break;
+    case "breakOpen": // 총열을 꺾어 연다 — 래치 + 경첩
+      clack(ctx, d, t, { freq: 1800, peak: 0.14, dur: 0.018, ring: 620 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.08, type: "bandpass", freq: 1200, q: 1.6, peak: 0.04 });
+      break;
+    case "breakClose": // 손목을 튕겨 닫는다 — 묵직한 "철컥"
+      transient(ctx, d, t, 0.2, 5000);
+      clack(ctx, d, t, { freq: 2100, peak: 0.22, dur: 0.022, ring: 900 });
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 90, dur: 0.06, peak: 0.09 });
+      break;
+    case "lidOpen": // 플라스틱 호퍼 뚜껑 — 둔한 "딱"
+      clack(ctx, d, t, { freq: 1200, peak: 0.08, dur: 0.026 });
+      break;
+    case "lidClose":
+      clack(ctx, d, t, { freq: 1000, peak: 0.1, dur: 0.03 });
+      break;
+    case "podGrab": // 페인트볼 통을 집는다
+      noiseHit(ctx, d, t, { dur: 0.08, kind: "pink", type: "lowpass", freq: 1200, q: 0.7, peak: 0.05, attack: 0.01 });
+      break;
+    case "pour": // 알이 호퍼로 쏟아진다 — 작은 플라스틱 알들이 우르르
+      rattle(ctx, d, t, { count: 22, span: 0.32, freq: 1300, spread: 0.6, peak: 0.05, dur: 0.01 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 1500, q: 0.9, peak: 0.025, attack: 0.05 });
+      break;
+    default:
+      break;
+  }
+}
+
 // 붕대 감기(메디킷 섬세한 치유, 사용자 요청) — stage: "start"(뚜껑 열고 붕대를 꺼내 찢는
 // "찌익") | "wrap"(팔에 한 바퀴 감는 천 스치는 소리). 완료음은 메디킷 소리(playWeaponFire)가 낸다.
 export function playBandage(stage) {
