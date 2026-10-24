@@ -10,6 +10,30 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.121.2] — 2026-10-24
+
+### Changed
+
+- **Far more polished rank emblems** (user request: "make the rank tier designs much more
+  refined"). Rank colours and each rank's make-up (shield shape, gem cut, ornaments) are unchanged;
+  the craftsmanship is new.
+  - Polished metal frames with a light edge; inside the shield, dark enamel with the rank colour
+    glowing behind the gem and a sunburst pattern.
+  - Gems are painted facet by facet like real cuts, with a sparkle on top, held by a thin bezel that
+    follows the gem's shape.
+  - Two-layered wings, a laurel with a stem, a crown with a band and orbs, and swords with guards and grips.
+  - The division ribbon now has one socket per division of that rank, with a gem in each one you
+    have reached (Gold 2 = 2 of 3).
+  - Emblems on the profile, leaderboard and match result screens now show their orbit rings and sparkles too.
+  - The rank ladder and leaderboard chips now show each rank's small emblem.
+  - The 3D emblem in the ranked panel appears a little larger.
+
+### Fixed
+
+- Some gems on the ranked panel's 3D emblem (Silver, Ruby, Diamond, Pro and the division ribbon)
+  were inside out and looked like **black holes**.
+- The inner face of the 3D emblem's shield was hidden behind its frame.
+
 ## [0.121.1] — 2026-10-24
 
 ### Changed

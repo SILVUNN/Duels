@@ -24,8 +24,9 @@
   --radius-lg: 20px;
   --shadow-panel: 0 28px 70px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --shadow-btn: 0 10px 24px rgba(255, 209, 102, 0.22);
-  /* 랭크 방패 실루엣 — 랭크전 화면의 사다리 칩과 단계 점이 3D 엠블럼
-     (src/rankBadge.js의 CRESTS)과 같은 생김새로 보이게 쓰는 clip-path다. */
+  /* 랭크 방패 실루엣 — 랭크전 화면의 단계 점이 3D 엠블럼(src/rankCrest.js의 CRESTS)과
+     같은 생김새로 보이게 쓰는 clip-path다. 사다리 칩은 이제 엠블럼 SVG(mini 판)를 직접
+     그려서 이걸 쓰지 않는다. */
   --crest-shape: polygon(15% 0, 85% 0, 100% 17%, 100% 52%, 50% 100%, 0 52%, 0 17%);
 }
 
@@ -4693,7 +4694,8 @@ select:focus-visible {
    랭크마다 단계 수가 3/4/5로 다르고 프로는 아예 없어서, src/ui.js가 RANK_TIERS에서 세어
    그린다.
    모양은 회전한 사각형(마름모)이었던 걸 3D 엠블럼과 같은 방패 실루엣으로 바꿨다(사용자
-   요청 — "모양만 리모델링"). 윤곽은 최상단 --crest-shape 하나를 사다리 칩과 함께 쓴다.
+   요청 — "모양만 리모델링"). 윤곽은 최상단 --crest-shape 하나다(사다리 칩도 예전엔 이걸
+   같이 썼는데, 지금은 엠블럼 SVG를 직접 그린다).
    clip-path로 자르면 border와 바깥 box-shadow는 잘려서 안 보이므로, 테는 "밝은 판 +
    조금 작은 어두운 판" 두 겹으로 내고 그림자는 실루엣을 따라가는 drop-shadow()로 낸다. */
 #rankDivisionPips {
@@ -4749,21 +4751,23 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
-/* 랭크 사다리 — 10개 랭크를 작은 방패로 늘어놓는다(3D 엠블럼과 같은 실루엣이다). 이미
-   지나온 랭크는 제 색으로, 아직 못 간 랭크는 어둡게. 지금 랭크는 더 크게 + 빛을 둘러
-   표시한다. 커서를 올리면 그 랭크의 3D 엠블럼을 미리 본다(src/ui.js).
-   --chip은 ui.js가 RANK_COLORS에서 넣는다. */
+/* 랭크 사다리 — 10개 랭크를 그 랭크의 작은 엠블럼(src/rankEmblem.js의 mini 판 — 방패
+   윤곽·왕관·보석 컷)으로 늘어놓는다. 예전엔 모든 칩이 같은 방패(--crest-shape)에 색만
+   달랐는데, 이제 위로 갈수록 엠블럼이 화려해지는 게 사다리에서 바로 보인다(사용자 요청 —
+   "랭크 티어들도 디자인을 훨씬 더 세련되게"). 이미 지나온 랭크는 제 색으로, 아직 못 간
+   랭크는 어둡게. 지금 랭크는 더 크게 + 빛을 둘러 표시한다. 커서를 올리면 그 랭크의 3D
+   엠블럼을 미리 본다(src/ui.js). --chip은 ui.js가 RANK_COLORS에서 넣는다. */
 #rankLadder {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 2px;
   margin: 0 0 10px;
 }
 
 .rankLadderItem {
   position: relative;
-  width: 25px;
+  width: 31px;
   height: 31px;
   padding: 0;
   border: 0;
@@ -4777,68 +4781,54 @@ select:focus-visible {
    고정 불가능") 손가락 커서를 주지 않는다. 커서를 올려 훑어보는 건 그대로 된다. */
 .rankLadderItem:not(.current) { cursor: default; }
 
-/* 두 겹 — ::before가 밝은 테, ::after가 2px 작은 어두운 면. 실루엣을 따라가는 테를
-   clip-path와 함께 내는 방법이다(border는 잘려서 안 보인다). */
-.rankLadderItem::before,
-.rankLadderItem::after {
-  content: "";
-  position: absolute;
-  clip-path: var(--crest-shape);
+/* 엠블럼 — SVG에 박힌 크기(40px)를 칩 크기에 맞춰 줄인다. 확대·빛은 SVG에 건다. */
+.rankLadderItem .rankEmblem {
+  display: block;
+  width: 100%;
+  height: 100%;
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 
-.rankLadderItem::before {
-  inset: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 28%, white), var(--chip, #888));
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-}
-
-.rankLadderItem::after {
-  inset: 2px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 80%, #0d1017), color-mix(in srgb, var(--chip, #888) 34%, #0d1017));
-}
-
-/* 아직 못 간 랭크 — 흑백으로 눌러 둔다. filter는 겹쳐지지 않고 덮어쓰기라서, 칩이 아니라
-   버튼 자체에 걸어야 한다 — ::before에 걸면 같은 특이도의 :hover 규칙이 이걸 지우고
-   잠긴 랭크가 호버에서 제 색으로 빛나 버린다. 버튼에 걸면 두 겹과 호버 빛까지 함께 눌린다. */
+/* 아직 못 간 랭크 — 흑백으로 눌러 둔다. filter는 겹쳐지지 않고 덮어쓰기라서, SVG가 아니라
+   버튼 자체에 걸어야 한다 — SVG에 걸면 같은 특이도의 :hover 규칙이 이걸 지우고 잠긴
+   랭크가 호버에서 제 색으로 빛나 버린다. 버튼에 걸면 호버 빛까지 함께 눌린다. */
 .rankLadderItem.locked {
-  filter: grayscale(0.85) brightness(0.45);
+  filter: grayscale(0.85) brightness(0.5);
 }
 
 .rankLadderItem.current {
-  width: 33px;
-  height: 41px;
+  width: 42px;
+  height: 42px;
 }
 
-.rankLadderItem.current::before {
-  background: linear-gradient(180deg, white, color-mix(in srgb, var(--chip, #888) 55%, white));
-  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--chip, #888) 90%, transparent));
+.rankLadderItem.current .rankEmblem {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--chip, #888) 85%, transparent));
 }
 
-.rankLadderItem:hover::before,
-.rankLadderItem:hover::after {
-  transform: scale(1.14);
+.rankLadderItem:hover .rankEmblem {
+  transform: scale(1.16) translateY(-1px);
+  filter: drop-shadow(0 0 6px var(--chip, #888));
 }
 
 /* 눌러서 고정해 둔 랭크 — 어느 걸 눌렀는지 보이지 않으면 "왜 내 랭크로 안 돌아오지?"가
-   된다. 커서를 떼도 유지돼야 하므로 :hover가 아니라 클래스로 표시한다(src/ui.js). */
-.rankLadderItem.pinned::before,
-.rankLadderItem.pinned::after {
-  transform: scale(1.14);
-}
-
-.rankLadderItem.pinned::before {
+   된다. 커서를 떼도 유지돼야 하므로 :hover가 아니라 클래스로 표시한다(src/ui.js). 확대만으로는
+   그냥 호버와 구분이 안 되므로 아래에 랭크색 점을 하나 찍는다. */
+.rankLadderItem.pinned .rankEmblem {
+  transform: scale(1.16) translateY(-1px);
   filter: drop-shadow(0 0 10px var(--chip, #888));
 }
 
-/* 고정 중인 칩은 안쪽 면까지 밝혀 둔다 — 확대만으로는 그냥 호버와 구분이 안 된다
-   (::before/::after를 둘 다 쓰고 있어 점 하나를 더 찍을 자리가 없다). */
 .rankLadderItem.pinned::after {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--chip, #888) 95%, white), var(--chip, #888));
-}
-
-.rankLadderItem:hover::before {
-  filter: drop-shadow(0 0 8px var(--chip, #888));
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: var(--chip, #888);
+  box-shadow: 0 0 6px var(--chip, #888);
 }
 
 #rankLadderHint {
@@ -5160,6 +5150,24 @@ select:focus-visible {
 }
 
 .rmEmblem .rankEmblem { display: block; width: 100%; height: 100%; }
+
+/* 랭크 엠블럼(src/rankEmblem.js)의 반짝임 별 — 마스터 이상. 별마다 animation-delay를 달리
+   줘서(SVG 안의 style) 한꺼번에가 아니라 하나씩 깜빡인다. SVG 도형은 기준점이 그림 전체의
+   원점이라, 제 자리에서 커지고 작아지게 fill-box를 기준으로 삼는다. */
+.rankEmblem .reTwinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reTwinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes reTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.1) rotate(45deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rankEmblem .reTwinkle { animation: none; }
+}
 
 /* 옛 랭크는 물러난다 — 작아지고 흐려진다. */
 .rmFrom { animation: rmFromOut 1.2s cubic-bezier(0.4, 0, 0.6, 1) both; }
@@ -6146,15 +6154,14 @@ select:focus-visible {
   border: 1px solid color-mix(in srgb, var(--chip, #888) 45%, transparent);
 }
 
-.rankChip::before {
-  content: "";
-  width: 9px;
-  height: 9px;
+/* 칩 앞의 작은 엠블럼(mini 판) — 예전엔 랭크색 마름모 하나였다. 칩 높이를 키우지 않게
+   위아래로 조금 삐져나오게 둔다. */
+.rankChip .rankEmblem {
+  display: block;
   flex-shrink: 0;
-  border-radius: 2px;
-  transform: rotate(45deg);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--chip, #888) 50%, white), var(--chip, #888));
-  box-shadow: 0 0 7px color-mix(in srgb, var(--chip, #888) 60%, transparent);
+  width: 20px;
+  height: 20px;
+  margin: -4px -2px -4px -4px;
 }
 
 .lbRp {

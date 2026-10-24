@@ -5,7 +5,7 @@ import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
-import { rankEmblemSvg } from "./rankEmblem.js";
+import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
@@ -1709,9 +1709,37 @@ export function onProfileClose(callback) {
 
 // 랭크 색 다이아몬드가 붙은 등급 칩 — 프로필 화면과 리더보드의 랭크전 탭이 함께 쓴다.
 // 색은 3D 배지·랭크전 패널과 같은 RANK_COLORS에서 나오므로 화면끼리 어긋나지 않는다.
+// 칩 앞에는 그 랭크의 작은 엠블럼(방패·왕관·보석만 그린 mini 판)을 붙인다(사용자 요청 —
+// "랭크 티어들도 디자인을 훨씬 더 세련되게") — 예전엔 랭크색 마름모 하나라 색으로만 등급을
+// 구분했다. 리더보드 목록은 500줄까지 가므로 줄마다 SVG 전체(10KB 남짓)를 넣지 않는다 —
+// 랭크마다 한 번만 그려 문서에 <symbol>로 심어 두고, 칩은 <use>로 가리키기만 한다(한 줄에
+// 100바이트 남짓). 사다리 칩도 같은 그림을 쓴다.
+let rankSpriteReady = false;
+function ensureRankSprite() {
+  if (rankSpriteReady || !document.body?.appendChild) return;
+  rankSpriteReady = true;
+  // display:none이면 안 된다 — 숨긴 SVG 안의 그라디언트·필터를 <use>가 가져다 쓰지 못한다.
+  // 크기 0인 상자에 넣어 자리만 차지하지 않게 한다.
+  const holder = document.createElement("div");
+  holder.setAttribute("aria-hidden", "true");
+  holder.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+  holder.innerHTML = `<svg width="0" height="0" focusable="false">` +
+    RANK_ORDER.map((rank, i) => rankEmblemSymbol(rank, `rankMini${i}`)).join("") + `</svg>`;
+  document.body.appendChild(holder);
+}
+
+function rankMiniEmblemHtml(rank, size) {
+  ensureRankSprite();
+  const i = Math.max(0, RANK_ORDER.indexOf(rank));
+  // 바깥 SVG엔 viewBox를 두지 않는다 — 두면 <use>가 그 좌표계의 (0,0)부터 그려 그림이
+  // 오른쪽 아래로 밀린다. <use>가 SVG 전체를 채우면 <symbol>이 제 viewBox를 거기 맞춘다.
+  return `<svg class="rankEmblem" width="${size}" height="${size}" aria-hidden="true" focusable="false">` +
+    `<use href="#rankMini${i}" width="100%" height="100%"/></svg>`;
+}
+
 function rankChipHtml(rank, label) {
   const color = RANK_COLORS[rank] ?? RANK_COLORS.브론즈;
-  return `<span class="rankChip" style="--chip: ${color}">${label}</span>`;
+  return `<span class="rankChip" style="--chip: ${color}">${rankMiniEmblemHtml(rank, 20)}${label}</span>`;
 }
 
 // 보여주는 값은 예전과 같다(최대/현재 랭크·레벨·총 킬·1판 최대 킬·사망) — 배치만 다시
@@ -2160,9 +2188,11 @@ function renderRankDivisionPips(progress) {
     `<span class="rankPip${i < (progress.division ?? 0) ? " filled" : ""}"></span>`).join("");
 }
 
-// 랭크 10개를 작은 방패로 늘어놓는다(3D 엠블럼과 같은 실루엣 — style.css의 --crest-shape)
-// — 지나온 랭크는 제 색, 아직 못 간 랭크는 어둡게, 지금 랭크는 크게 + 빛을 둘러. 색은
-// 3D 엠블럼·점수 바와 같은 RANK_COLORS를 쓴다.
+// 랭크 10개를 그 랭크의 작은 엠블럼으로 늘어놓는다 — 지나온 랭크는 제 색, 아직 못 간 랭크는
+// 어둡게, 지금 랭크는 크게 + 빛을 둘러. 예전엔 모든 칩이 같은 방패 모양(style.css의
+// --crest-shape)에 색만 달랐는데, 이제 3D 엠블럼과 같은 랭크별 방패 윤곽·왕관·보석 컷을
+// 그린 mini 판이라(사용자 요청 — "랭크 티어들도 디자인을 훨씬 더 세련되게") 사다리만 봐도
+// 위로 갈수록 엠블럼이 화려해지는 게 보인다. 색은 3D 엠블럼·점수 바와 같은 RANK_COLORS다.
 function renderRankLadder(progress) {
   rankLadderEl.innerHTML = RANK_ORDER.map((rank) => {
     const rankIndex = RANK_INDEX_OF.get(rank);
@@ -2171,7 +2201,7 @@ function renderRankLadder(progress) {
     const state = rankIndex === progress.rankIndex ? " current" : rankIndex > progress.rankIndex ? " locked" : "";
     const name = translateRankLabel(rank, null);
     return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}"` +
-      ` data-rank="${rank}" title="${name}" aria-label="${name}"></button>`;
+      ` data-rank="${rank}" title="${name}" aria-label="${name}">${rankMiniEmblemHtml(rank, 40)}</button>`;
   }).join("");
   markPinnedLadder(); // innerHTML을 갈아끼웠으니 고정 표시를 다시 입힌다
 }
