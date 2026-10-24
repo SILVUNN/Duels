@@ -26,11 +26,14 @@
 // 10번을 똑같이 "삑" 하면 시계 소리일 뿐이고, 언제 시작하는지도 알 수 없다. 세 단계다
 // (0. 설계/2. 게임 시스템.md "라운드 시작 카운트다운 소리"):
 //
-//   10~4초 — 낮고 짧은 **틱**. 무기를 고르는 동안 방해되지 않게 작게 깔린다.
-//    3~1초 — 한 단계씩 **높아지는 종소리**(A4 → C#5 → E5, A장조 3화음). 음이 올라가니
-//            숫자를 안 봐도 "이제 곧"이라는 게 귀로 들린다.
-//       0초 — **시작음**: 위 3화음을 한 옥타브 위에서 펼쳐 울리고, 아래를 저음이 받치며
-//            짧은 휘몰이(노이즈 스윕)가 앞을 때린다.
+//   10~4초 — 정밀한 시계의 **틱-톡**(두 음이 번갈아, 좌우로도 살짝). 무기를 고르는 동안 방해되지
+//            않게 작게, 남은 시간이 줄수록 조금씩 또렷해진다.
+//    3~1초 — 한 단계씩 **높아지는 종소리**(A4 → C#5 → E5, A장조 3화음)를 FM 종으로 + 저음 "쿵".
+//            음이 올라가니 숫자를 안 봐도 "이제 곧"이라는 게 귀로 들린다. 1에서는 0초를 향해
+//            빨려 들어가는 역방향 휘몰이가 붙는다.
+//       0초 — **시작음**: 저음 "쾅" + 필터가 확 열렸다 닫히는 A장조 화음 + 꼭대기의 종.
+//   그리고 10초 내내 아주 작은 **긴장 상승음**이 깔린다(낮은 A에서 한 옥타브 위로, 점점 밝게).
+//   (사용자 요청 — "카운트다운 소리도 세련되게")
 //
 // ## 적이 죽는 소리 — 내가 죽인 건지 알 수 있어야 한다
 //
@@ -115,6 +118,64 @@ function unison(ctx, out, when, opts, spreadCents = 7, voices = 2) {
   }
 }
 
+// FM 종 — 운반파에 **비정수 배** 변조파를 걸고 변조 깊이를 빠르게 줄인다. 처음엔 금속을 때린 듯
+// 거칠고 밝다가 금세 맑은 울림만 남는다 — 실제 종·트라이앵글이 그렇게 운다(사용자 요청 — "카운트다운
+// 소리도 세련되게"). 예전 3·2·1은 삼각파 "삐"에 배음 한 겹이라 전자음 티가 났다.
+function fmBell(ctx, out, when, { freq, duration, peak, ratio = 2.76, index = 2.4 }) {
+  const car = ctx.createOscillator();
+  car.type = "sine";
+  car.frequency.setValueAtTime(freq, when);
+  const mod = ctx.createOscillator();
+  mod.type = "sine";
+  mod.frequency.setValueAtTime(freq * ratio, when);
+  const depth = ctx.createGain();
+  depth.gain.setValueAtTime(freq * index, when);
+  depth.gain.exponentialRampToValueAtTime(Math.max(1, freq * 0.04), when + duration * 0.5);
+  mod.connect(depth).connect(car.frequency);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(SILENT, when);
+  gain.gain.exponentialRampToValueAtTime(peak, when + 0.003);
+  gain.gain.exponentialRampToValueAtTime(SILENT, when + duration);
+  car.connect(gain).connect(out);
+  car.start(when);
+  mod.start(when);
+  car.stop(when + duration + 0.02);
+  mod.stop(when + duration + 0.02);
+}
+
+// 긴장 상승음 — 10초에서 0초까지 이어지는 아주 작은 바탕음. 낮은 A(55Hz)에서 한 옥타브 위까지
+// 올라가며 필터가 열려 점점 밝아진다. 한 번에 10초짜리를 틀면 카운트다운이 중간에 끊겨도(이탈 등)
+// 끝까지 울리므로, **1초 조각씩** 이어 붙인다(조각 끝을 50ms 겹쳐 이음매가 안 들린다).
+const riserFreq = (s) => 55 * 2 ** ((10 - s) / 10);
+const riserCut = (s) => 260 * (2600 / 260) ** ((10 - s) / 10);
+const riserVol = (s) => 0.01 + 0.032 * ((10 - s) / 9);
+function riserSegment(ctx, out, when, secondsLeft) {
+  const s0 = secondsLeft;
+  const s1 = Math.max(0, secondsLeft - 1);
+  const dur = 1.05;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.Q.value = 2.2;
+  filter.frequency.setValueAtTime(riserCut(s0), when);
+  filter.frequency.exponentialRampToValueAtTime(riserCut(s1), when + 1);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(SILENT, when);
+  gain.gain.exponentialRampToValueAtTime(riserVol(s0), when + 0.05);
+  gain.gain.exponentialRampToValueAtTime(riserVol(s1), when + 1);
+  gain.gain.exponentialRampToValueAtTime(SILENT, when + dur);
+  filter.connect(gain).connect(out);
+  for (const [type, mult, det] of [["sawtooth", 1, -6], ["sawtooth", 1, 6], ["triangle", 2, 0]]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.detune.value = det;
+    osc.frequency.setValueAtTime(riserFreq(s0) * mult, when);
+    osc.frequency.exponentialRampToValueAtTime(riserFreq(s1) * mult, when + 1);
+    osc.connect(filter);
+    osc.start(when);
+    osc.stop(when + dur + 0.02);
+  }
+}
+
 // 3·2·1에서 한 단계씩 올라가는 음(A장조 3화음) — 숫자를 안 봐도 남은 초가 들린다.
 const COUNTDOWN_PITCHES = { 3: 440.0, 2: 554.37, 1: 659.25 }; // A4 · C#5 · E5
 
@@ -124,61 +185,96 @@ export function playCountdownTick(secondsLeft) {
   if (!ctx) return;
   const when = ctx.currentTime;
   const pitch = COUNTDOWN_PITCHES[secondsLeft];
+  if (secondsLeft >= 1 && secondsLeft <= 10) riserSegment(ctx, createVoice(ctx, { send: 0.25 }), when, secondsLeft);
 
   if (pitch) {
-    // 3·2·1 — 종에 가까운 소리. 기음 + 2옥타브 위 배음(종 특유의 금속성) + 아주 짧은
-    // 타격음을 겹치고, 잔향을 넉넉히 보내 넓은 공간에서 울리게 한다.
-    const voice = createVoice(ctx, { send: 0.3 });
-    const jitter = 1 + (Math.random() - 0.5) * 0.004; // 매번 똑같지 않게 아주 살짝
-    unison(ctx, voice, when, {
-      type: "triangle", from: pitch * jitter, duration: 0.5, peak: 0.19,
-      attack: 0.004, cutoff: 5200, cutoffTo: 1500,
-    }, 6, 2);
-    // 배음 한 겹 — 기음보다 훨씬 작고 빨리 사라진다. 이게 "삐"를 "댕"으로 바꾼다.
-    tone(ctx, voice, when, { type: "sine", from: pitch * 4.02, duration: 0.18, peak: 0.035, attack: 0.002 });
-    // 울림 아래를 받치는 낮은 몸통 — 소리에 무게를 준다.
-    tone(ctx, voice, when, { type: "sine", from: pitch / 2, duration: 0.3, peak: 0.05, attack: 0.004 });
-    noise(ctx, voice, when, { duration: 0.016, filterType: "highpass", freq: 3800, q: 0.8, peak: 0.055 });
+    // 3·2·1 — FM 종 두 겹(기음 + 한 옥타브 위 반짝임) + 가슴을 치는 저음 "쿵" + 아주 짧은 타격음.
+    const voice = createVoice(ctx, { send: 0.34 });
+    const jitter = 1 + (Math.random() - 0.5) * 0.003;
+    fmBell(ctx, voice, when, { freq: pitch * jitter, duration: 1.1, peak: 0.13, ratio: 2.76, index: 2.2 });
+    fmBell(ctx, voice, when, { freq: pitch * 2 * jitter, duration: 0.55, peak: 0.035, ratio: 1.41, index: 1.4 });
+    tone(ctx, voice, when, { type: "sine", from: 92, to: 50, duration: 0.26, peak: 0.16, attack: 0.003 });
+    noise(ctx, voice, when, { duration: 0.014, filterType: "highpass", freq: 4200, q: 0.7, peak: 0.05 });
+    if (secondsLeft === 1) {
+      // 1 → 0 — 시작 순간을 향해 빨려 들어가는 역방향 휘몰이. 소리가 점점 커지며 밝아지다가 0초에
+      // 딱 끊기고, 그 자리를 시작음이 받는다.
+      const swell = ctx.createBufferSource();
+      const len = Math.ceil(ctx.sampleRate * 0.5);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      swell.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 0.9;
+      bp.frequency.setValueAtTime(500, when + 0.48);
+      bp.frequency.exponentialRampToValueAtTime(5200, when + 0.97);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(SILENT, when + 0.48);
+      g.gain.exponentialRampToValueAtTime(0.085, when + 0.96);
+      g.gain.exponentialRampToValueAtTime(SILENT, when + 0.985);
+      swell.connect(bp).connect(g).connect(createVoice(ctx, { send: 0.3 }));
+      swell.start(when + 0.48);
+      swell.stop(when + 0.99);
+    }
     return;
   }
 
-  // 10~4초 — 낮고 작은 틱. 무기를 고르는 동안 거슬리지 않을 만큼만, 잔향도 거의 없이.
-  const voice = createVoice(ctx, { send: 0.08 });
-  const jitter = 1 + (Math.random() - 0.5) * 0.02;
-  tone(ctx, voice, when, {
-    type: "sine", from: 300 * jitter, to: 232, duration: 0.07, peak: 0.05,
-    attack: 0.003, cutoff: 1400, cutoffTo: 700,
-  });
-  noise(ctx, voice, when, { duration: 0.012, filterType: "bandpass", freq: 1900, q: 1.4, peak: 0.03 });
+  // 10~4초 — 정밀한 시계의 "틱-톡". 두 음이 번갈아 울리고(좌우로도 살짝 번갈아) 남은 시간이 줄수록
+  // 조금씩 또렷해진다. 무기를 고르는 동안 거슬리지 않게 작게, 잔향은 조금만.
+  const tock = secondsLeft % 2 === 0;
+  const k = Math.max(0, Math.min(1, (10 - secondsLeft) / 6));
+  const voice = createVoice(ctx, { send: 0.1, pan: tock ? -0.16 : 0.16 });
+  const jitter = 1 + (Math.random() - 0.5) * 0.01;
+  const lift = 0.8 + 0.4 * k;
+  noise(ctx, voice, when, { duration: 0.016, filterType: "bandpass", freq: (tock ? 2700 : 3500) * jitter, q: 4.5, peak: 0.06 * lift });
+  tone(ctx, voice, when, { type: "sine", from: (tock ? 880 : 1175) * jitter, duration: 0.05, peak: 0.022 * lift, attack: 0.002 });
+  tone(ctx, voice, when, { type: "sine", from: tock ? 150 : 175, to: 110, duration: 0.06, peak: 0.03 * lift, attack: 0.002 });
 }
 
-// 카운트다운이 끝나 라운드가 시작되는 순간. 3·2·1에서 쌓아 올린 A장조 3화음을 한 옥타브
-// 위에서 펼쳐 울린다 — 앞의 세 음이 여기서 해결되는 구조라 "출발"로 읽힌다.
+// 카운트다운이 끝나 라운드가 시작되는 순간. 3·2·1에서 쌓아 올린 A장조 3화음이 여기서 해결된다 —
+// 저음 "쾅" + 필터가 확 열렸다 서서히 닫히는 화음(A장조를 두 옥타브에 걸쳐 펼친다) + 꼭대기의 종 +
+// 공기를 가르는 휘몰이. 가장 넓은 잔향으로 경기장 전체에 울린다.
 export function playRoundStart() {
   const ctx = readyContext();
   if (!ctx) return;
   const when = ctx.currentTime;
-  const voice = createVoice(ctx, { send: 0.42 }); // 가장 넓게 — 경기장에서 울리는 신호음
+  const voice = createVoice(ctx, { send: 0.46 });
 
-  // 휘몰이 — 화음 직전에 밝은 쪽에서 어두운 쪽으로 훑고 지나가며 "지금이다"를 만든다.
-  noise(ctx, voice, when, {
-    duration: 0.16, filterType: "bandpass", freq: 900, sweepTo: 5200, q: 1.1, peak: 0.1,
-  });
-  noise(ctx, voice, when + 0.14, { duration: 0.06, filterType: "bandpass", freq: 2400, q: 0.7, peak: 0.14 });
+  noise(ctx, voice, when, { duration: 0.32, filterType: "lowpass", freq: 3200, sweepTo: 220, q: 0.6, peak: 0.16 }); // "훅"
+  noise(ctx, voice, when, { duration: 0.012, filterType: "highpass", freq: 4500, q: 0.7, peak: 0.08 }); // 타격의 "딱"
+  tone(ctx, voice, when, { type: "sine", from: 112, to: 38, duration: 0.65, peak: 0.22, attack: 0.003 }); // 저음 "쾅"
 
-  // 화음 — 한꺼번에 때리지 않고 18ms씩 펼쳐 쌓아 "펼쳐지는" 느낌을 준다.
-  [880.0, 1108.73, 1318.51].forEach((freq, i) => {
-    unison(ctx, voice, when + 0.14 + i * 0.018, {
-      type: "triangle", from: freq, duration: 0.62, peak: 0.15,
-      attack: 0.005, cutoff: 6000, cutoffTo: 2200,
-    }, 8, 2);
+  // 화음 — 톱니파 두 겹씩, 로우패스가 0.08초 만에 확 열렸다가 1초에 걸쳐 닫힌다(브라스 같은 "빠-").
+  const chordOut = ctx.createBiquadFilter();
+  chordOut.type = "lowpass";
+  chordOut.Q.value = 1.4;
+  chordOut.frequency.setValueAtTime(500, when);
+  chordOut.frequency.exponentialRampToValueAtTime(5200, when + 0.08);
+  chordOut.frequency.exponentialRampToValueAtTime(900, when + 1.1);
+  const chordGain = ctx.createGain();
+  chordGain.gain.setValueAtTime(SILENT, when);
+  chordGain.gain.exponentialRampToValueAtTime(0.11, when + 0.02);
+  chordGain.gain.exponentialRampToValueAtTime(0.05, when + 0.4);
+  chordGain.gain.exponentialRampToValueAtTime(SILENT, when + 1.25);
+  chordOut.connect(chordGain).connect(voice);
+  [220, 277.18, 329.63, 440, 554.37, 659.25].forEach((freq, i) => {
+    for (const det of [-7, 7]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.detune.value = det;
+      osc.frequency.setValueAtTime(freq, when + i * 0.006);
+      const g = ctx.createGain();
+      g.gain.value = 0.16;
+      osc.connect(g).connect(chordOut);
+      osc.start(when + i * 0.006);
+      osc.stop(when + 1.3);
+    }
   });
-  // 아래를 받치는 저음 — 신호에 무게를 준다. 살짝 떨어지며 "쿵".
-  tone(ctx, voice, when + 0.14, {
-    type: "sine", from: 220, to: 146.83, duration: 0.42, peak: 0.14, attack: 0.004,
-  });
-  // 가장 위에 얹는 반짝임 — 아주 작게. 고역이 조금 있어야 "맑다"고 느낀다.
-  tone(ctx, voice, when + 0.16, { type: "sine", from: 2637, duration: 0.3, peak: 0.03, attack: 0.003 });
+  // 꼭대기의 종 두 개 — 화음 위에서 맑게 반짝인다.
+  fmBell(ctx, voice, when + 0.01, { freq: 1318.51, duration: 1.3, peak: 0.06, ratio: 2.76, index: 1.8 });
+  fmBell(ctx, voice, when + 0.03, { freq: 1760, duration: 0.9, peak: 0.03, ratio: 1.41, index: 1.2 });
+  tone(ctx, voice, when + 0.02, { type: "sine", from: 2637, duration: 0.45, peak: 0.018, attack: 0.003 });
 }
 
 // 적(또는 팀원)이 죽었을 때.

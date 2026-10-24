@@ -10,6 +10,38 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.121.0] — 2026-10-24
+
+### Balance
+
+- **RPG blast radius 6 → 11** (user request: "widen the RPG's range"). Inside the old radius (6) it
+  still deals 40; beyond that it falls off to 20 at the edge (knockback and launch scale the same
+  way). Nothing got weaker — the blast just reaches further.
+- **RPG rockets no longer pass through walls and cover** — they explode on the surface they hit,
+  and walls shield you from the blast (both the rocket and the blast used to go straight through).
+
+### Added
+
+- **A more realistic RPG** (user request: "make it more realistic, a bigger explosion and a
+  better sound").
+  - Rockets leave the launcher on your shoulder toward the crosshair, start slow and speed up as
+    the motor kicks in, spin in flight with an exhaust flame, a smoke trail and a glow, and their
+    whoosh follows them.
+  - Much bigger explosions — a flash that lights up the area, a billowing fireball, a shockwave
+    ring, flying sparks, a dust ring, thick smoke that rises for 3–4 seconds, scorch marks on
+    floors and walls, and camera shake that's stronger up close.
+  - A new explosion sound — a sharp shockwave crack, the boom, two layers of sub-bass, a rumbling
+    tail, falling debris and ear ringing up close. Distant blasts are heard a moment after the
+    flash. The launch now has a backblast hiss.
+
+### Changed
+
+- GRENADE and C4 use the new explosion effect and sound too (just at different sizes).
+- **A more refined countdown** (user request: "make the countdown sound refined too"). 10–4 s is a
+  precise tick-tock, 3·2·1 are FM bells that ring like real bells with a low thump (with a swell
+  pulling into 0 on the last one), the start is a deep hit, an opening brass-like chord and a
+  bell, and a quiet riser builds underneath for the whole 10 seconds.
+
 ## [0.120.0] — 2026-10-24
 
 ### Added

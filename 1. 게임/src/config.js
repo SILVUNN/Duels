@@ -382,8 +382,20 @@ const DEFAULT_WEAPONS = {
     // 로직에 영향을 주지 않는다). 직격(직격 판정 반경 안)이면 body/headDamage, 그 밖에도
     // explosionRadius 안이면 스플래시로 bodyDamage를 받는다(문서 미기재 — 설계 결정).
     projectile: true,
-    explosionRadius: 6, // 문서 미기재 — 설계 결정
-    rocketSpeed: 120, // 문서 미기재 — 설계 결정. 수류탄(70)보다 빠르고 거의 일직선으로 날아간다
+    // 폭발 반경(사용자 요청 — "RPG 범위를 넓혀주고") — 6에서 11로. 대신 **거리에 따라 줄어든다**:
+    // 예전 반경(6) 안은 예전과 똑같이 몸통 데미지 그대로, 그 밖은 바깥 끝(11)에서 절반이 될 때까지
+    // 고르게 준다(splashFullRadius·splashEdgeRatio). 그래서 예전에 맞던 거리에서 약해지는 곳은 없고,
+    // 맞는 범위만 넓어진다. 벽·엄폐물 뒤에 있으면 폭발이 가려져 안 맞는다(더 리얼하게 — 같은 요청).
+    explosionRadius: 11,
+    splashFullRadius: 6,
+    splashEdgeRatio: 0.5,
+    // 로켓 비행(더 리얼하게 — 같은 요청) — 발사관을 떠날 땐 느리다가(launch) 추진기가 붙으며
+    // boostTime 동안 순항 속도(rocketSpeed)까지 붙는다. 예전 등속 120과 100유닛을 가는 시간이 거의
+    // 같다(약 0.81초 ↔ 0.83초). 수명은 저격 맵(길이 440)도 가로지르게 3초에서 4.5초로.
+    rocketLaunchSpeed: 80,
+    rocketSpeed: 135,
+    rocketBoostTime: 0.35,
+    rocketLife: 4.5,
     // 특수공격("한발 대신 두발이 나간다")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다). 폭발 자체의 넉백·띄우기(아래
     // knockback/launchStrength)는 특수공격이 아니라 로켓 폭발 자체의 상시 효과라 그대로 둔다.

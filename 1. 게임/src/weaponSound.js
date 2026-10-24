@@ -400,6 +400,8 @@ function spray(ctx, d, t) {
 // 둔탁한 "펑" + 후폭풍 + 날아가는 "쉬이익"을 겹친다. 쉬이익이 들려야 피할 수 있다.
 function rpg(ctx, d, t) {
   const j = jitter(0.03);
+  transient(ctx, d, t, 0.4, 3800); // 점화 — 추진제가 터지는 첫 순간
+  noiseHit(ctx, d, t + 0.01, { dur: 0.38, type: "highpass", freq: 3200, sweepTo: 1100, q: 0.6, peak: 0.2, attack: 0.004 }); // 뒤로 뿜는 후폭풍 "쉬익"
   noiseHit(ctx, d, t, { dur: 0.14, type: "lowpass", freq: 1100 * j, sweepTo: 300, q: 0.8, peak: 0.7, attack: 0.002 });
   noiseHit(ctx, d, t, { dur: 0.25, kind: "brown", type: "lowpass", freq: 600, q: 0.7, peak: 0.5 }); // 후폭풍
   tone(ctx, d, t, { type: "sawtooth", f0: 95 * j, f1: 30, dur: 0.24, peak: 0.45 });
@@ -862,28 +864,97 @@ export function playMeleeImpact(weaponId) {
   }
 }
 
-// 폭발(RPG 로켓·수류탄·C4) — 크기(size 0.6~1.6)에 따라 길이와 저역이 달라진다.
-// 첫 "쾅"(크랙) + 저역 압력 + 길게 굴러가는 웅웅거림 + 파편이 떨어지는 소리.
+// 폭발(RPG 로켓·수류탄·C4 — size로 크기를 나눈다: 수류탄 0.9, RPG 1.35, C4 1.45). 사용자 요청 —
+// "터지는것도 더 크고 더 소리 좋게". 실제 폭발음의 층을 따로 쌓는다:
+//   1. 충격파의 "딱"  — 첫 수 밀리초의 날카로운 순간음(가까울수록 크다 — 멀면 고역이 먼저 죽는다)
+//   2. 몸통 "쾅"      — 넓은 잡음이 빠르게 닫힌다
+//   3. 초저역 두 겹   — 가슴을 치는 펀치 + 길게 내려앉는 쿵
+//   4. 우르릉 꼬리    — 갈색 잡음이 2초 남짓 가라앉는다(주변 지형에 메아리 — slap을 크게)
+//   5. 파편 비        — 흙·자갈이 후드득 떨어지는 자잘한 소리
+//   6. 귀 울림        — 아주 가까이서 터지면 높은 "삐—"가 잠깐 남는다
+// 그리고 **소리는 빛보다 늦다** — 멀리서 터지면 섬광 뒤 조금 늦게 들린다(1유닛 ≈ 0.27m, 음속 343m/s,
+// 최대 0.6초).
 export function playExplosion({ distance = 0, pan = 0, size = 1 } = {}) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { distance, pan, send: 0.45, drive: 2.4, slap: 0.5 });
-  const t = ctx.currentTime;
-  currentWidth = 0.75;
+  const delay = Math.min(0.6, (distance * 0.27) / 343);
+  const t = ctx.currentTime + delay;
+  const near = Math.max(0, 1 - distance / 60);
+  const d = output(ctx, { distance, pan, send: 0.5, drive: 2.8, slap: 0.75 });
+  currentWidth = 0.85;
   try {
-  transient(ctx, d, t, 0.6 * size, 4000);
-  noiseHit(ctx, d, t, { dur: 0.25 * size, type: "lowpass", freq: 3500, sweepTo: 400, q: 0.6, peak: 0.8 });
-  noiseHit(ctx, d, t, { dur: 1.3 * size, kind: "brown", type: "lowpass", freq: 700, sweepTo: 90, q: 0.7, peak: 0.75, attack: 0.006 });
-  tone(ctx, d, t, { type: "sine", f0: 70, f1: 24, dur: 0.6 * size, peak: 0.65 });
-  tone(ctx, d, t, { type: "triangle", f0: 140, f1: 40, dur: 0.25 * size, peak: 0.3 });
-  // 파편 — 폭발 뒤 흩어져 떨어지는 작은 소리들.
-  for (let i = 0; i < 6; i++) {
-    const at = t + 0.25 + Math.random() * 0.7 * size;
-    noiseHit(ctx, d, at, { dur: 0.03, type: "bandpass", freq: 1800 + Math.random() * 2500, q: 3, peak: 0.05 + Math.random() * 0.05 });
-  }
+    transient(ctx, d, t, (0.5 + 0.5 * near) * size, 5200);
+    noiseHit(ctx, d, t, { dur: 0.05, type: "highpass", freq: 2400, q: 0.7, peak: 0.55 * size * (0.4 + near * 0.6) });
+    noiseHit(ctx, d, t, { dur: 0.42 * size, type: "lowpass", freq: 4200, sweepTo: 260, q: 0.6, peak: 0.85 });
+    noiseHit(ctx, d, t + 0.005, { dur: 0.3 * size, type: "bandpass", freq: 900, sweepTo: 220, q: 0.9, peak: 0.45 });
+    tone(ctx, d, t, { type: "sine", f0: 95, f1: 38, dur: 0.32 * size, peak: 0.7, glide: 0.6 });
+    tone(ctx, d, t, { type: "sine", f0: 58, f1: 21, dur: 1.1 * size, peak: 0.6, attack: 0.004, glide: 0.9 });
+    tone(ctx, d, t, { type: "triangle", f0: 160, f1: 45, dur: 0.22 * size, peak: 0.28 });
+    noiseHit(ctx, d, t + 0.04, { dur: Math.min(2.6, 2.2 * size), kind: "brown", type: "lowpass", freq: 620, sweepTo: 70, q: 0.7, peak: 0.7, attack: 0.02 });
+    for (let i = 0; i < 12; i++) {
+      const at = t + 0.28 + Math.random() * 1.3 * size;
+      noiseHit(ctx, d, at, { dur: 0.02 + Math.random() * 0.03, type: "bandpass", freq: 1500 + Math.random() * 3000, q: 3, peak: (0.03 + Math.random() * 0.05) * size });
+    }
+    noiseHit(ctx, d, t + 0.35, { dur: Math.min(2, 1.1 * size), kind: "crackle", type: "bandpass", freq: 2600, q: 0.8, peak: 0.16 * size, attack: 0.15 });
+    if (distance < 14) {
+      tone(ctx, d, t + 0.05, { type: "sine", f0: 5200, dur: 1.6, peak: 0.035 * (1 - distance / 14), attack: 0.1 });
+    }
   } finally {
     currentWidth = 0;
   }
+}
+
+// 날아가는 로켓의 "쉬이익"(사용자 요청 — "더 리얼하게") — 로켓 하나마다 켜고, main.js가 매 프레임
+// 로켓 자리(거리·좌우)를 넘겨 소리가 로켓을 따라간다. 멀어질수록 작고 먹먹해지고(고역 차단),
+// 추진기가 붙을수록(boost) 음이 올라간다. 터지거나 사라지면 stop.
+export function startRocketLoop() {
+  const ctx = readyContext();
+  if (!ctx) return null;
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.22 });
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.3, t + 0.06);
+  const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 9000;
+  const sources = [];
+  for (const [kind, type, freq, q, level] of [["pink", "bandpass", 1100, 0.9, 1], ["brown", "lowpass", 280, 0.7, 0.9]]) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffers(ctx)[kind];
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    src.connect(f).connect(g).connect(lp);
+    src.start(t, Math.random() * (NOISE_SECONDS - 0.5));
+    sources.push({ src, f, type });
+  }
+  if (panner) lp.connect(gain).connect(panner).connect(out);
+  else lp.connect(gain).connect(out);
+  let stopped = false;
+  return {
+    update(distance = 0, pan = 0, boost = 1) {
+      if (stopped) return;
+      const now = ctx.currentTime;
+      const vol = 0.34 * Math.max(0.05, Math.min(1, 10 / Math.max(10, distance)));
+      gain.gain.setTargetAtTime(vol, now, 0.05);
+      if (panner) panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.05);
+      lp.frequency.setTargetAtTime(Math.max(900, 9000 - distance * 55), now, 0.08);
+      sources[0].f.frequency.setTargetAtTime(800 + boost * 700, now, 0.08);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      const now = ctx.currentTime;
+      gain.gain.setTargetAtTime(0.0001, now, 0.03);
+      for (const s of sources) s.src.stop(now + 0.25);
+    },
+  };
 }
 
 // 수류탄이 튕길 때 — 금속 공이 바닥에 "땡"(세게 부딪힐수록 크다).

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
@@ -65,10 +65,12 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops,
+  playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx } from "./weaponFx.js";
+import { createExplosionFx } from "./explosionFx.js";
+import { segmentClosest, boxFaceNormal, blastFalloff } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
@@ -1549,7 +1551,6 @@ onEarlyAccessPayClick(async () => {
 const activeC4 = [];
 const activeGrenades = [];
 const activeRockets = [];
-const activeExplosions = [];
 
 // C4를 발 밑에 설치한다. 재사용 대기시간은 더 이상 여기서 세지 않는다 — 3번 슬롯 무기가
 // 되면서(사용자 확정) 무기 자신의 fireTimer(def.fireDelay 15초)가 그 역할을 한다.
@@ -1582,15 +1583,12 @@ function clearThrowables() {
   for (const g of activeGrenades) scene.remove(g.mesh);
   activeGrenades.length = 0;
 
-  for (const r of activeRockets) scene.remove(r.mesh);
-  activeRockets.length = 0;
-
-  for (const e of activeExplosions) {
-    scene.remove(e.mesh);
-    e.mesh.geometry.dispose();
-    e.mesh.material.dispose();
+  for (const r of activeRockets) {
+    scene.remove(r.mesh);
+    r.whoosh?.stop();
   }
-  activeExplosions.length = 0;
+  activeRockets.length = 0;
+  explosionFx.clear(); // 남은 불덩이·연기·그을음도 라운드가 바뀌면 지운다
 
   flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
   cancelBandage();
@@ -1625,8 +1623,9 @@ function updateC4(dt) {
 function detonateC4(bomb) {
   scene.remove(bomb.mesh);
   // 수류탄과 마찬가지로 예전엔 소리·효과가 없었다. C4가 가장 크게 터진다.
-  spawnExplosionEffect(bomb.mesh.position);
+  explosionFx.explode(bomb.mesh.position, { size: 1.3 });
   playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  shakeCamera(bomb.mesh.position, 1.3, WEAPONS.c4.explosionRadius);
   const radius = WEAPONS.c4.explosionRadius;
 
   // 2v2/3v3(사용자 요청)에서는 폭발 반경 안의 적이 여러 명일 수 있어 전부 돈다 —
@@ -1682,8 +1681,9 @@ function enemyBodyCenter(enemy) {
 function explodeGrenade(position) {
   const def = WEAPONS.grenade;
   // 예전엔 수류탄이 터져도 **보이는 것도 들리는 것도 없었다** — 피해만 들어갔다.
-  spawnExplosionEffect(position);
+  explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
   playExplosion({ ...spatialFor(position), size: 0.9 });
+  shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   const radius = def.explosionRadius ?? 9;
   let hitAny = false;
   for (const enemy of opponents) {
@@ -1771,72 +1771,178 @@ function updateGrenades(dt) {
   }
 }
 
-// RPG 로켓: 히트스캔이 아니라 실제로 날아가다 상대에 직격하거나 바닥에 닿으면 터진다
-// (0. 설계/5. 아이템/총기류/0. 무기 개요.md "RPG·페인트볼 건 구현"). 수류탄과 달리 거의
-// 중력 없이 일직선으로 날아간다.
+// RPG 로켓: 히트스캔이 아니라 실제로 날아가는 발사체다(0. 설계/5. 아이템/총기류/0. 무기 개요.md
+// "RPG·페인트볼 건 구현", "RPG — 더 크고 리얼하게"). 더 리얼하게(사용자 요청 — "RPG 범위를 넓혀주고
+// 더 리얼하게. 터지는것도 더 크고 더 소리 좋게"):
+//   - 눈 한가운데가 아니라 **어깨의 발사관 끝**에서 나가 조준점(크로스헤어가 가리키는 곳)으로 날아간다.
+//   - 발사관을 떠날 땐 느리다가 추진기가 붙으며 빨라진다(config.js의 rocketLaunchSpeed → rocketSpeed).
+//   - 예전엔 벽·엄폐물을 **그냥 통과**했다. 이제 맞은 면에서 터진다.
+//   - 프레임마다 점 하나가 아니라 **지나온 구간 전체**로 판정한다 — 빨라진 로켓이 한 프레임에 2.5유닛씩
+//     움직여, 점 판정이면 사람·얇은 벽을 건너뛸 수 있다.
+//   - 날아가는 동안 꼬리 불꽃·연기 줄·불빛, 지나가는 "쉬이익"(소리가 로켓을 따라간다).
+const explosionFx = createExplosionFx(scene);
+const _rocketRay = new THREE.Ray();
+const _rocketHit = new THREE.Vector3();
+const _segA = new THREE.Vector3();
+const _segB = new THREE.Vector3();
+const _feet = new THREE.Vector3();
+const _headTop = new THREE.Vector3();
+const _rocketRight = new THREE.Vector3();
+const _rocketUp = new THREE.Vector3();
+const ROCKET_HIT_RADIUS = 1.9; // 몸통 축에서 이 거리 안을 지나가면 직격(예전 "2유닛 이내"와 같은 크기)
+
+// 맵의 투명 천장(담 높이에 깐 판정용 상자)은 로켓을 막지 않는다 — 하늘로 쏜 로켓이 허공에서 터지면
+// 이상하다. 담 위로 넘어간 로켓은 수명이 다하면 조용히 사라진다.
+function rocketBlockers() {
+  return colliders.filter((box) => box.min.y < MAP.wallHeight - 0.01);
+}
+
+// 조준점 — 크로스헤어가 가리키는 첫 장애물(없으면 멀리). 발사관이 어깨에 있어 눈과 어긋나므로,
+// 로켓은 발사관 끝에서 **이 점을 향해** 나간다(그래야 크로스헤어에 맞는다).
+function aimPoint(dir) {
+  _rocketRay.set(camera.position, dir);
+  let best = 400;
+  for (const box of rocketBlockers()) {
+    if (box.containsPoint(camera.position)) continue;
+    if (_rocketRay.intersectBox(box, _rocketHit)) {
+      const d = _rocketHit.distanceTo(camera.position);
+      if (d < best) best = d;
+    }
+  }
+  if (dir.y < -0.01) best = Math.min(best, camera.position.y / -dir.y); // 바닥
+  return camera.position.clone().addScaledVector(dir, best);
+}
+
 function fireRocket() {
   const def = WEAPONS.rpg;
-  const dir = new THREE.Vector3();
-  camera.getWorldDirection(dir);
+  const look = new THREE.Vector3();
+  camera.getWorldDirection(look);
+  _rocketRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  _rocketUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  // 발사관 끝 — 눈에서 오른쪽 아래 앞(1인칭 모델의 발사관과 같은 자리).
+  const start = camera.position.clone()
+    .addScaledVector(_rocketRight, 0.55).addScaledVector(_rocketUp, -0.32).addScaledVector(look, 1.6);
+  // 벽에 바짝 붙어 쏘면 발사관 끝이 벽 속이다 — 그대로 내보내면 "출발한 상자는 안 막는다" 규칙 때문에
+  // 로켓이 벽을 뚫고 나간다. 눈에서 발사관 끝까지 사이에 벽(또는 바닥)이 있으면 그 면에서 바로 터진다.
+  const muzzleDist = start.distanceTo(camera.position) + 0.2;
+  let blockedNear = Infinity;
+  _rocketRay.set(camera.position, look);
+  for (const box of rocketBlockers()) {
+    if (box.containsPoint(camera.position)) continue;
+    if (_rocketRay.intersectBox(box, _rocketHit)) blockedNear = Math.min(blockedNear, _rocketHit.distanceTo(camera.position));
+  }
+  if (look.y < -0.01) blockedNear = Math.min(blockedNear, camera.position.y / -look.y);
+  if (blockedNear <= muzzleDist) {
+    const at = camera.position.clone().addScaledVector(look, Math.max(0.4, blockedNear - 0.3));
+    explodeRocket(at, def, new Set(), look.clone().negate(), true);
+    return;
+  }
+  const target = aimPoint(look);
+  const dir = target.clone().sub(start);
+  // 코앞(발사관보다 가까운 곳)을 겨눴으면 그냥 시선 방향으로 — 뒤로 쏘는 일이 없게.
+  if (dir.dot(look) < 0.5) dir.copy(look);
+  dir.normalize();
 
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.12, 0.12, 0.5, 10),
-    new THREE.MeshStandardMaterial({ color: 0x33383f }),
-  );
-  body.rotation.x = Math.PI / 2;
-  group.add(body);
-  const nose = new THREE.Mesh(
-    new THREE.ConeGeometry(0.12, 0.3, 10),
-    new THREE.MeshStandardMaterial({ color: 0xaa2222 }),
-  );
-  nose.rotation.x = -Math.PI / 2;
-  nose.position.z = -0.4;
-  group.add(nose);
-
-  group.position.copy(camera.position);
-  group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
-  scene.add(group);
+  const mesh = explosionFx.buildRocket();
+  mesh.position.copy(start);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+  scene.add(mesh);
+  explosionFx.muzzleSmoke(start, dir);
   activeRockets.push({
-    mesh: group,
+    mesh,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
-    velocity: dir.multiplyScalar(def.rocketSpeed),
-    life: 3,
+    age: 0,
+    life: def.rocketLife ?? 4.5,
+    whoosh: startRocketLoop(),
   });
 }
 
 function updateRockets(dt) {
   const def = WEAPONS.rpg;
+  const blockers = rocketBlockers();
   for (let i = activeRockets.length - 1; i >= 0; i--) {
     const r = activeRockets[i];
-    r.mesh.position.addScaledVector(r.velocity, dt);
+    r.age += dt;
     r.life -= dt;
+    // 추진 — 발사 속도에서 순항 속도로(처음엔 느리고 점점 붙는다).
+    const boost = Math.min(1, r.age / (def.rocketBoostTime ?? 0.35));
+    const speed = (def.rocketLaunchSpeed ?? def.rocketSpeed) + (def.rocketSpeed - (def.rocketLaunchSpeed ?? def.rocketSpeed)) * boost * boost;
+    const step = speed * dt;
+    _segA.copy(r.mesh.position);
+    _segB.copy(_segA).addScaledVector(r.direction, step);
 
-    const groundHit = r.mesh.position.y <= 0.3; // "땅에 닿으면 바로 폭발"
-    // 2v2/3v3(사용자 요청)에서는 로켓이 적 여러 명 사이를 지날 수 있어, "이미 직격으로
-    // 맞은 적" 집합을 기록해 둔다 — explodeRocket의 스플래시가 그 적에게는 중복 지급하지
-    // 않게 하려는 것(아래 explodeRocket 주석 참고).
-    const directHitEnemies = new Set();
-
-    for (const enemy of opponents) {
-      if (!enemy.alive) continue;
-      const distToBody = r.mesh.position.distanceTo(enemy.group.position);
-      const headPos = enemy.headMesh?.getWorldPosition(new THREE.Vector3());
-      const distToHead = headPos ? r.mesh.position.distanceTo(headPos) : Infinity;
-      if (distToHead < 2 || distToBody < 2) {
-        directHitEnemies.add(enemy);
-        const isHead = distToHead < distToBody;
-        const dmg = isHead ? def.headDamage : def.bodyDamage;
-        applyDamage({ def }, { hitType: isHead ? "head" : "body", enemy }, { body: dmg, head: dmg }, r.direction);
+    // 이번 구간에서 가장 먼저 닿는 것 — 벽·엄폐물 / 바닥 / 사람. along은 구간 안의 비율(0~1).
+    let hit = null;
+    _rocketRay.set(_segA, r.direction);
+    for (const box of blockers) {
+      if (box.containsPoint(_segA)) continue; // 상자 안에서 출발(맵 가장자리에 붙어 쏜 경우) — 안 막는다
+      if (_rocketRay.intersectBox(box, _rocketHit)) {
+        const d = _rocketHit.distanceTo(_segA);
+        if (d <= step && (!hit || d / step < hit.along)) {
+          hit = { along: d / step, kind: "wall", normal: boxFaceNormal(box, _rocketHit) };
+        }
       }
     }
+    if (_segB.y <= 0.15 && _segA.y > 0.15) {
+      const along = (_segA.y - 0.15) / (_segA.y - _segB.y);
+      if (!hit || along < hit.along) hit = { along, kind: "ground", normal: new THREE.Vector3(0, 1, 0) };
+    }
+    const directHitEnemies = new Set();
+    const blockedAt = hit ? hit.along : Infinity; // 벽·바닥에 먼저 닿는 지점 — 그 너머의 사람은 못 맞힌다
+    for (const enemy of opponents) {
+      if (!enemy.alive) continue;
+      _feet.copy(enemy.group.position);
+      _headTop.copy(_feet).setY(_feet.y + CHARACTER.height);
+      const c = segmentClosest(_segA, _segB, _feet, _headTop);
+      if (c.distSq > ROCKET_HIT_RADIUS * ROCKET_HIT_RADIUS || c.s > blockedAt) continue;
+      directHitEnemies.add(enemy);
+      // 머리 높이(눈높이 근처)를 지나가며 맞았으면 머리 직격.
+      const isHead = c.t * CHARACTER.height > CHARACTER.eyeHeight - 0.9;
+      const dmg = isHead ? def.headDamage : def.bodyDamage;
+      applyDamage({ def }, { hitType: isHead ? "head" : "body", enemy }, { body: dmg, head: dmg }, r.direction);
+      if (!hit || c.s < hit.along) hit = { along: c.s, kind: "enemy", normal: r.direction.clone().negate() };
+    }
 
-    if (directHitEnemies.size > 0 || groundHit || r.life <= 0) {
-      explodeRocket(r.mesh.position, def, directHitEnemies);
-      scene.remove(r.mesh);
-      activeRockets.splice(i, 1);
+    if (hit) {
+      // 맞은 자리 — 면에서 살짝 앞으로 당긴다(폭발 중심이 벽 속에 박히면 차폐 검사가 어긋난다).
+      const at = _segA.clone().addScaledVector(r.direction, Math.max(0, hit.along * step - 0.3));
+      r.mesh.position.copy(at);
+      explodeRocket(at, def, directHitEnemies, hit.normal, hit.kind !== "enemy");
+      removeRocket(i);
+      continue;
+    }
+    r.mesh.position.copy(_segB);
+    // 꼬리(노즐) 자리 — 로켓 중심에서 진행 방향 반대로 0.6.
+    explosionFx.updateRocket(r.mesh, dt, _segA.addScaledVector(r.direction, -0.6), _segB.clone().addScaledVector(r.direction, -0.6), boost);
+    const sp = spatialFor(r.mesh.position);
+    r.whoosh?.update(sp.distance, sp.pan, boost);
+    if (r.life <= 0) {
+      // 수명이 다했다 — 아직 경기장 안(담 높이 아래)이면 그 자리에서 터지고, 담 위로 넘어갔으면 조용히 사라진다.
+      if (r.mesh.position.y < MAP.wallHeight) explodeRocket(r.mesh.position.clone(), def, directHitEnemies, new THREE.Vector3(0, 1, 0), false);
+      removeRocket(i);
     }
   }
+}
+
+function removeRocket(index) {
+  const r = activeRockets[index];
+  scene.remove(r.mesh);
+  r.whoosh?.stop();
+  activeRockets.splice(index, 1);
+  if (activeRockets.length === 0) explosionFx.rocketGone();
+}
+
+// 폭발 중심에서 사람까지 가로막는 벽·엄폐물이 있나 — 있으면 폭발이 가려진다(더 리얼하게). 사람
+// 바로 앞(0.6)까지만 본다 — 그 사람이 서 있는 발판·벽에 붙어 있어도 가려지지 않게.
+function blastBlocked(from, to) {
+  const dist = from.distanceTo(to);
+  if (dist < 0.6) return false;
+  _rocketRay.set(from, to.clone().sub(from).divideScalar(dist));
+  for (const box of rocketBlockers()) {
+    if (box.containsPoint(from) || box.containsPoint(to)) continue;
+    if (_rocketRay.intersectBox(box, _rocketHit) && _rocketHit.distanceTo(from) < dist - 0.6) return true;
+  }
+  return false;
 }
 
 // 로켓이 터지는 자리에서 한 번에 처리한다: 이펙트 + (직격이 아니었다면) 스플래시 데미지 +
@@ -1844,53 +1950,46 @@ function updateRockets(dt) {
 // updateRockets가 모아 둔 alreadyDamagedEnemies)에게는 위에서 이미 데미지를 줬으니
 // 스플래시로 중복 지급하지 않는다. "자기가 쏜 발에는 데미지가 안 닳는다"는 원래 규칙대로
 // 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
-function explodeRocket(position, def, alreadyDamagedEnemies) {
-  spawnExplosionEffect(position);
-  playExplosion({ ...spatialFor(position), size: 1 });
+// 스플래시·넉백·띄우기는 거리에 따라 줄고(blastFalloff), 벽·엄폐물 뒤에 있으면 가려진다(blastBlocked).
+function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.Vector3(0, 1, 0), scorch = true) {
+  explosionFx.explode(position, { normal, size: 1.15, scorch });
+  playExplosion({ ...spatialFor(position), size: 1.35 });
+  shakeCamera(position, 1.15, def.explosionRadius);
 
   for (const enemy of opponents) {
-    if (!enemy.alive || position.distanceTo(enemy.group.position) >= def.explosionRadius) continue;
+    if (!enemy.alive) continue;
+    const center = enemyBodyCenter(enemy);
+    const d = position.distanceTo(center);
+    if (d >= def.explosionRadius || blastBlocked(position, center)) continue;
+    const power = blastFalloff(def, d);
     if (!alreadyDamagedEnemies.has(enemy)) {
-      applyDamage({ def }, { hitType: "body", enemy }, { body: def.bodyDamage, head: def.bodyDamage });
+      const dmg = Math.max(1, Math.round(def.bodyDamage * power));
+      applyDamage({ def }, { hitType: "body", enemy }, { body: dmg, head: dmg });
     }
-    const dir = enemy.group.position.clone().sub(position).normalize(); // 폭발점 → 적 방향
-    enemy.applyKnockback?.(dir.x * def.knockback, dir.z * def.knockback);
-    enemy.applyLaunch?.(def.launchStrength);
+    const dir = enemy.group.position.clone().sub(position).setY(0).normalize(); // 폭발점 → 적 방향
+    enemy.applyKnockback?.(dir.x * def.knockback * power, dir.z * def.knockback * power);
+    enemy.applyLaunch?.(def.launchStrength * power);
   }
 
-  if (player.alive && position.distanceTo(camera.position) < def.explosionRadius) {
-    player.applyLaunch(def.launchStrength);
+  const myD = position.distanceTo(camera.position);
+  if (player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
+    player.applyLaunch(def.launchStrength * blastFalloff(def, myD));
   }
 }
 
-// 짧게 커지면서 옅어지는 주황 구체 하나로 폭발을 표현한다 — 프로젝트 전반의 단순한
-// 스타일(파티클 시스템 없이 기본 지오메트리)에 맞춘다.
-function spawnExplosionEffect(position) {
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 12, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffaa33, transparent: true, opacity: 0.9 }),
-  );
-  mesh.position.copy(position);
-  mesh.scale.setScalar(0.25);
-  scene.add(mesh);
-  activeExplosions.push({ mesh, life: 0.3, maxLife: 0.3 });
-}
-
-function updateExplosions(dt) {
-  for (let i = activeExplosions.length - 1; i >= 0; i--) {
-    const e = activeExplosions[i];
-    e.life -= dt;
-    const t = 1 - Math.max(0, e.life) / e.maxLife;
-    e.mesh.scale.setScalar(0.25 + t * 2.5);
-    e.mesh.material.opacity = 0.9 * (1 - t);
-    if (e.life <= 0) {
-      scene.remove(e.mesh);
-      e.mesh.geometry.dispose();
-      e.mesh.material.dispose();
-      activeExplosions.splice(i, 1);
-    }
+// 화면 흔들림 — 폭발이 가까울수록 세게, 0.6초에 걸쳐 잦아든다(그리기 직전에만 카메라를 살짝
+// 옮겼다가 그린 뒤 되돌린다 — 조준·판정에 쓰는 카메라 위치는 그대로다).
+let shakeAmp = 0;
+let shakeTime = 0;
+function shakeCamera(position, size, radius) {
+  const d = position.distanceTo(camera.position);
+  const amp = size * Math.max(0, 1 - d / (radius * 4)) * 0.32;
+  if (amp > shakeAmp * Math.max(0, 1 - shakeTime / 0.6)) {
+    shakeAmp = amp;
+    shakeTime = 0;
   }
 }
+const _shakeOffset = new THREE.Vector3();
 
 // 화염방사기의 불꽃 — 입자로 뿜는다(사용자 요청 — "화염방사기는 불을 내뿜고").
 // 예전엔 반투명 원뿔 하나라 "주황 깔때기"처럼 보였고 벽도 뚫고 나갔다. 이제 불덩이가
@@ -3054,7 +3153,6 @@ function animate() {
       updateC4(dt);
       updateGrenades(dt);
       updateRockets(dt);
-      updateExplosions(dt);
       updateFlameStream(dt);
       updateBandage(dt);
     } else {
@@ -3065,6 +3163,7 @@ function animate() {
       flameFx.update(dt, false, null, _flameDir, WEAPONS.flamethrower.range);
     }
     paintFx.update(dt);
+    explosionFx.update(dt); // 폭발 연기는 라운드가 끝난 뒤에도 마저 흩어진다
     // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
     if (appState === "match" && roundManager.state === "active") {
       weaponStatFor(player.activeWeapon.def.id).heldMs += dt * 1000;
@@ -3124,7 +3223,22 @@ function animate() {
     equipped: [1, 2, 3].map((slot) => player.loadout[slot][player.loadoutIndex[slot]]).filter(Boolean),
   });
 
+  // 폭발 화면 흔들림 — 그리는 동안만 카메라를 옮긴다(src/explosionFx.js와 함께, explodeRocket 참고).
+  let shaken = false;
+  if (shakeAmp > 0) {
+    shakeTime += dt;
+    const k = Math.max(0, 1 - shakeTime / 0.6);
+    if (k <= 0) {
+      shakeAmp = 0;
+    } else {
+      const a = shakeAmp * k * k;
+      _shakeOffset.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a * 0.5);
+      camera.position.add(_shakeOffset);
+      shaken = true;
+    }
+  }
   renderer.render(scene, camera);
+  if (shaken) camera.position.sub(_shakeOffset);
 
   // 뷰모델은 월드를 다 그린 뒤 깊이만 지우고 덧그린다 — 벽에 파고들지 않게.
   renderer.autoClear = false;
