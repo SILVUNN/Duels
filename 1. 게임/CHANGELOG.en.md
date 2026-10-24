@@ -10,6 +10,30 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.117.1] — 2026-10-24
+
+### Changed
+
+- **A much more polished roulette interior** (user request: "make the inside of the roulette much
+  more refined").
+  - Cells are no longer flat: each sweeps from a light face to a dark one like a **cut gem**, and
+    the 3-gem cell is silver sapphire instead of dull grey. The shading that muddied the colors is
+    gone.
+  - The ball track is now a glossy **navy ring with two gold lines** that frames the wheel. The
+    heavy tick marks that looked like scratches are now fine **bezel ticks** at the edge.
+  - The center cap is a gold ring with eight bolts and an **always-upright gem** (the old "★"
+    spun with the wheel and stopped at random angles). It glows in the tier color on a win.
+  - Sparkles are **four-point glints** that twinkle one at a time instead of white dots that
+    looked like dust (still across the whole roulette).
+  - Numbers use the same angular font as the logo; the skin and random weapon icons are larger.
+
+### Fixed
+
+- **The stopped ball covered the winning cell's number.** It now drops into the inner pocket ring.
+- **The skin and random weapon cells were hidden under the pointer when the screen opened.** The
+  wheel now starts at an angle where every cell is visible.
+- Removed the gold studs on the pocket ring, which looked like scattered yellow crumbs.
+
 ## [0.117.0] — 2026-10-24
 
 ### Added

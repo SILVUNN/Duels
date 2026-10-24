@@ -1091,10 +1091,23 @@ export function setRouletteStatus(text) {
 // 칸 색 — 휠의 색 칸, 칸 라벨, 확률 목록 앞의 점이 전부 이 배열 하나를 쓴다.
 // 칸 수만큼 있어야 한다 — 모자라면 ROULETTE_COLORS[i % length]가 돌아서 마지막 칸이
 // 첫 칸과 같은 색이 된다(랜덤 무기 칸이 보석 3개 칸과 같은 회색이 되던 문제).
-const ROULETTE_COLORS = ["#64748b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#f97316"];
+const ROULETTE_COLORS = ["#6f7f9e", "#1fb36a", "#3874f0", "#9550f0", "#ec4899", "#f97316"];
+// 칸 하나를 칠하는 세 단(밝은 면 · 기본 · 어두운 면) — 칸 안에서 밝은 면에서 어두운 면으로
+// 쓸려 내려가 부채꼴 날개가 비스듬히 빛을 받는 것처럼 보인다(사용자 요청 — "룰렛 내부를 훨씬
+// 더 세련되게"). 이웃 칸의 밝은 면과 맞닿는 경계가 또렷해져 칸이 깎아 낸 보석 면처럼 선다.
+// 가운데 값이 위 ROULETTE_COLORS와 같다. 보석 3개 칸은 예전의 칙칙한 회색 대신 은빛 사파이어.
+const ROULETTE_FACETS = [
+  ["#a3b2cc", "#6f7f9e", "#46536f"],
+  ["#5ae6a2", "#1fb36a", "#0d7444"],
+  ["#78afff", "#3874f0", "#1d42a8"],
+  ["#c995ff", "#9550f0", "#6327b8"],
+  ["#ff86c1", "#ec4899", "#b0216a"],
+  ["#ffb866", "#f97316", "#b84c0a"],
+];
 
-// 휠 라벨 반지름(px). #rouletteWheelWrap이 340px(반지름 170px)이라, 눈금 띠(122~138px)와
-// 허브(39px) 사이에 들어가는 값이다 — 셋 중 하나를 바꾸면 나머지도 같이 봐야 한다.
+// 휠 라벨 반지름(px). #rouletteWheelWrap이 340px(반지름 170px)이고, 라벨이 들어가는 색 칸 띠는
+// 포켓 띠(50~88px) 바깥에서 구슬 홈(#rouletteTrack, 141px~) 안쪽까지다 — 그 가운데 값이다.
+// 띠 경계(style.css의 .roulettePockets·#rouletteTrack)를 바꾸면 이 값도 같이 봐야 한다.
 const ROULETTE_LABEL_RADIUS = 116;
 // 호 폭이 이보다 좁은 칸은 글자를 줄이고 반지름 방향으로 세운다. 반지름 116px에서 1deg는
 // 약 2px이라, 24px 글자(가장 넓은 "25"가 약 27px)가 들어가려면 14deg는 있어야 한다 —
@@ -1114,7 +1127,11 @@ function rouletteSegments() {
   let from = 0;
   return ROULETTE.map((entry, i) => {
     const arc = entry.weight * 3.6;
-    const seg = { entry, arc, from, to: from + arc, mid: from + arc / 2, color: ROULETTE_COLORS[i % ROULETTE_COLORS.length] };
+    const seg = {
+      entry, arc, from, to: from + arc, mid: from + arc / 2,
+      color: ROULETTE_COLORS[i % ROULETTE_COLORS.length],
+      facet: ROULETTE_FACETS[i % ROULETTE_FACETS.length],
+    };
     from = seg.to;
     return seg;
   });
@@ -1148,8 +1165,13 @@ function renderRouletteOdds() {
 function renderRouletteWheel() {
   const segs = rouletteSegments();
 
+  // 칸마다 밝은 면 → 기본 → 어두운 면으로 쓸려 내려간다(위 ROULETTE_FACETS). 다음 칸은 다시
+  // 밝은 면에서 시작하므로 경계에서 색이 딱 끊겨 칸막이(프렛)가 또렷해진다.
   rouletteWheelEl.style.background = `conic-gradient(from 0deg, ${
-    segs.map((s) => `${s.color} ${s.from.toFixed(2)}deg ${s.to.toFixed(2)}deg`).join(", ")
+    segs.map((s) => {
+      const [light, base, dark] = s.facet;
+      return `${light} ${s.from.toFixed(2)}deg, ${base} ${s.mid.toFixed(2)}deg, ${dark} ${s.to.toFixed(2)}deg`;
+    }).join(", ")
   })`;
 
   // 경계마다 선 하나. 0deg 경계는 그라디언트의 처음과 끝으로 갈라서 그린다.
@@ -1165,35 +1187,23 @@ function renderRouletteWheel() {
   stops.push(`transparent ${cursor.toFixed(2)}deg 359.5deg`, `${LINE} 359.5deg 360deg`);
   if (rouletteDividersEl) rouletteDividersEl.style.background = `conic-gradient(from 0deg, ${stops.join(", ")})`;
 
-  // 포켓 띠 — 칸마다 한 칸씩 파인 자리. 한 칸 걸러 명암을 달리해 금속이 깎여 들어간
-  // 것처럼 보이게 하고, 경계마다 금색 징을 박는다. 경계 각도는 위 segs와 같은 값이라
-  // 확률표를 고치면 포켓도 저절로 따라온다.
+  // 포켓 띠 — 칸마다 한 칸씩 파인 자리. 칸 **고유색을 어둡게 누른 색**으로 칠한다. 밝히는
+  // 쪽도 해 봤는데(실제로 그려서 나란히 비교했다) 안쪽이 화사해지는 게 아니라 **색이 바랜
+  // 것처럼** 보였다 — 어둡게 누르면 칸 색이 선명하게 살아 있으면서 진짜 파인 홈처럼 읽힌다.
+  // 경계 각도는 위 segs와 같은 값이라 확률표를 고치면 포켓도 저절로 따라온다.
+  // 예전엔 칸 가운데에 금색 징(짧은 막대)을 박았는데, 찍어 보니 휠 위에 흩어진 노란 부스러기처럼
+  // 보여 뺐다(세련되게 — 사용자 요청). 홈의 깊이는 style.css의 안쪽 그림자·바깥 턱이 맡는다.
   if (roulettePocketsEl) {
-    // 포켓은 그 칸 **고유색을 어둡게 누른 색**으로 칠한다. 밝히는 쪽도 해 봤는데(실제로
-    // 그려서 나란히 비교했다) 안쪽이 화사해지는 게 아니라 **색이 바랜 것처럼** 보였다 —
-    // 어둡게 누르면 칸 색이 선명하게 살아 있으면서 진짜 파인 홈처럼 읽힌다.
-    // 한 칸 걸러 깊이를 달리해 칸마다 구분되게 한다.
-    const pockets = segs.map((seg, i) =>
-      `color-mix(in srgb, ${seg.color} ${i % 2 ? 52 : 72}%, #05070a)` +
-      ` ${seg.from.toFixed(2)}deg ${seg.to.toFixed(2)}deg`);
+    const pockets = segs.map((seg) =>
+      `color-mix(in srgb, ${seg.facet[1]} 78%, #04060a) ${seg.from.toFixed(2)}deg, ` +
+      `color-mix(in srgb, ${seg.facet[2]} 74%, #04060a) ${seg.to.toFixed(2)}deg`);
     roulettePocketsEl.style.setProperty("--pockets", `conic-gradient(from 0deg, ${pockets.join(", ")})`);
-
-    // 징 — 칸 **가운데**에 하나씩. 경계에 두면 같은 각도에 이미 칸막이 선(프렛)이 있어
-    // 그 선에 묻혀 아무것도 더해지지 않는다(실제로 그려 보고 고쳤다). 폭은 칸 호의 절반을
-    // 넘지 않게 잡아, 1%짜리 좁은 칸(3.6deg)에서도 옆 칸을 넘지 않는다.
-    const studs = [];
-    let cursor = 0;
-    for (const seg of segs) {
-      const half = Math.min(1.6, seg.arc * 0.22);
-      const a = Math.max(cursor, seg.mid - half);
-      const b = Math.min(360, seg.mid + half);
-      if (a > cursor) studs.push(`transparent ${cursor.toFixed(2)}deg ${a.toFixed(2)}deg`);
-      studs.push(`rgba(255, 240, 196, 0.95) ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);
-      cursor = b;
-    }
-    studs.push(`transparent ${cursor.toFixed(2)}deg 360deg`);
-    roulettePocketsEl.style.setProperty("--studs", `conic-gradient(from 0deg, ${studs.join(", ")})`);
   }
+
+  // 가운데 축 캡의 보석 — 휠과 함께 돌지 않는 자리(#rouletteCenter)에 박아 늘 똑바로 서 있다.
+  // 예전엔 돌아가는 휠 위에 글자 "★"를 얹어서, 멈출 때마다 별이 아무 각도로나 기울어 있었다.
+  const centerEl = el("rouletteCenter");
+  if (centerEl && !centerEl.firstChild) centerEl.innerHTML = gemShapeHtml("rouletteCenterGem");
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
     const isNarrow = seg.arc < ROULETTE_NARROW_DEG;
@@ -1207,10 +1217,11 @@ function renderRouletteWheel() {
         : gemShapeHtml("rouletteLabelGem");
     // 좁은 칸은 **아이콘만** — 예전엔 글자를 90도 세워 넣었는데 호 폭이 7~15px라 글자가 옆
     // 칸과 겹쳐 읽히지 않았다(세련되게 — 사용자 요청). 무엇인지는 오른쪽 확률표가 알려 준다.
-    // 아이콘은 테두리 쪽(반지름 +22px)에 붙인다 — 칸이 바깥으로 갈수록 넓어지기 때문이다.
+    // 아이콘은 테두리 쪽(반지름 +12px — 바로 바깥이 구슬 홈이다)에 붙인다 — 칸이 바깥으로
+    // 갈수록 넓어지기 때문이다.
     const label = seg.entry.weapon ? "" : seg.entry.skin ? "" : `<b>${seg.entry.gems}</b>`;
     const inner = isNarrow ? icon : `${icon}${label}`;
-    const radius = isNarrow ? ROULETTE_LABEL_RADIUS + 22 : ROULETTE_LABEL_RADIUS;
+    const radius = isNarrow ? ROULETTE_LABEL_RADIUS + 12 : ROULETTE_LABEL_RADIUS;
     return `<span class="rouletteLabel${narrow}" data-mid="${seg.mid.toFixed(2)}" data-radius="${radius}"` +
       ` style="transform: ${rouletteLabelTransform(seg.mid, radius, 0)}">${inner}</span>`;
   }).join("");
@@ -1242,6 +1253,26 @@ function renderRouletteBulbs() {
     `<i style="--a: ${((i / ROULETTE_BULB_COUNT) * 360).toFixed(2)}deg; --i: ${i}; --odd: ${i % 2}"></i>`).join("");
 }
 renderRouletteBulbs();
+
+// 반짝임(사용자 확정 — "반짝이는 효과는 룰렛 전체에 넣어줘") — 휠 안팎 전체(테두리·전구 고리
+// 포함)에 흩어 둔 **십자 빛** 18개가 하나씩 따로 반짝 켜졌다 꺼진다. 예전엔 흰 점 30개가 두 겹으로
+// 한꺼번에 밝아졌다 어두워져서, 반짝임이라기보다 휠 위에 앉은 먼지·눈송이처럼 보였다(세련되게 —
+// 사용자 요청). 자리·크기·박자는 고정값이다(열 때마다 달라질 이유가 없다).
+// [x%, y%, 크기px, 시작 지연s, 주기s] — 래퍼(#rouletteWheelWrap)보다 30px 넓은 .rouletteSparkle 기준.
+const ROULETTE_GLINTS = [
+  [18, 30, 15, 0.0, 3.6], [80, 22, 12, 0.7, 4.2], [88, 62, 16, 1.6, 3.9], [70, 86, 11, 2.4, 4.6],
+  [26, 80, 14, 1.1, 4.1], [9, 52, 10, 3.0, 4.8], [52, 6, 13, 2.0, 4.4], [37, 18, 9, 3.4, 3.7],
+  [64, 38, 10, 0.4, 5.0], [33, 62, 9, 2.8, 4.3], [58, 70, 12, 1.9, 4.7], [76, 46, 8, 3.7, 3.8],
+  [44, 92, 10, 0.9, 4.9], [93, 36, 9, 2.6, 4.0], [14, 70, 8, 1.4, 5.2], [61, 15, 8, 3.1, 4.5],
+  [24, 44, 8, 4.0, 4.4], [84, 78, 10, 0.2, 5.1],
+];
+function renderRouletteSparkles() {
+  const host = document.querySelector(".rouletteSparkle");
+  if (!host) return;
+  host.innerHTML = ROULETTE_GLINTS.map(([x, y, size, delay, period]) =>
+    `<i style="left: ${x}%; top: ${y}%; --s: ${size}px; --d: ${delay}s; --t: ${period}s"></i>`).join("");
+}
+renderRouletteSparkles();
 
 renderRouletteOdds();
 renderRouletteWheel();
@@ -1390,12 +1421,24 @@ function playRouletteWinFx(entry) {
 // 방향으로 돌다가 멈추며 안쪽 포켓으로 떨어지고, 멈춘 칸이 밝아지고, 금색 고리가 퍼진다.
 const QUICK_SPIN_DURATION_MS = 300;
 const NORMAL_SPIN_DURATION_MS = 3200;
-const BALL_TRACK_RADIUS = 149; // 구슬이 도는 홈(#rouletteTrack)의 반지름
-const BALL_POCKET_RADIUS = 120; // 멈춘 뒤 떨어져 앉는 안쪽 포켓
+const BALL_TRACK_RADIUS = 152; // 구슬이 도는 홈(#rouletteTrack, 141~163px)의 가운데
+// 멈춘 뒤 떨어져 앉는 안쪽 포켓 띠(.roulettePockets, 50~88px). 예전엔 120px이라 구슬이 당첨 칸의
+// 라벨(116px) 바로 위에 내려앉아 숫자를 가렸다(찍어 보고 고쳤다).
+const BALL_POCKET_RADIUS = 70;
 const BALL_DROP_MS = 420;
 const WIN_HIGHLIGHT_MS = 2400;
 let rouletteRotation = 0;
 let rouletteBallRotation = 0;
+
+// 처음 열었을 때의 자세 — 가장 넓은 칸(보석 3개)의 가운데가 맨 아래로 가게 돌려 둔다. 0도
+// 그대로면 가장 좁은 두 칸(스킨 2% · 랜덤 무기 1%)이 하필 포인터 바로 밑이라 포인터에 가려
+// 보이지 않았다. 스핀은 지금 각도에서 이어서 돌므로(spinRouletteWheel) 이 값과 무관하게 맞는다.
+{
+  const widest = rouletteSegments().reduce((a, b) => (b.arc > a.arc ? b : a));
+  rouletteRotation = 180 - widest.mid;
+  rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
+  updateRouletteLabels(rouletteRotation, "0s");
+}
 let rouletteWinTimer = null;
 
 // 휠 안의 당첨 강조(멈춘 칸 + 고리)만 걷는다 — 아래 2.4초 타이머가 이걸 부른다.
