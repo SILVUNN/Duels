@@ -20,7 +20,9 @@ import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
-  suggestFriends } from "./api.js";
+  suggestFriends,
+  pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
+  startPartySearch, cancelPartySearch } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -51,6 +53,7 @@ import {
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
   setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
+  renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
@@ -501,6 +504,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
   profile = createProfile(token, username, serverProfile);
   setAuthUser(username);
+  startPartyPolling(); // 방 초대·"함께 입장"을 받으려면 메뉴에 있는 동안 계속 물어야 한다
   if (freshLogin && profile.isAdmin) {
     location.reload();
     return;
@@ -591,8 +595,10 @@ onAuthSubmit({
 
 onLogoutClick(async () => {
   if (sessionToken) {
+    try { await leaveParty(sessionToken); } catch { /* 20초 응답이 없으면 서버가 알아서 뺀다 */ }
     try { await logout(sessionToken); } catch { /* 어차피 로컬 세션은 지운다 */ }
   }
+  stopPartyPolling();
   clearStoredToken();
   sessionToken = null;
   currentUsername = null;
@@ -918,6 +924,7 @@ const friendActions = {
   cancel: (u) => friendAction(declineFriend, u, null), // 보낸 신청 취소도 서버에선 같은 "decline"
   remove: (u) => friendAction(removeFriend, u, (name) => t("friendsRemoved", name)),
   hide: (u) => friendAction(hideFriendSuggestion, u, null),
+  invite: (u) => partyAction(inviteToParty, u, (name) => t("partyInviteSent", name)), // 방 초대(아래 "방(파티)")
 };
 
 async function refreshFriends() {
@@ -967,6 +974,230 @@ function suggestTeammatesAsFriends() {
   if (names.length === 0) return; // 1v1·연습 모드는 아군이 없다
   suggestFriends(sessionToken, names).catch(() => { /* 추천이 안 올라가도 게임에는 지장 없다 */ });
 }
+
+// ── 방(파티)과 초대 (사용자 확정 — "친구 탭에서는 친추하면 친구를 초대할 수도 있어 (온라인인
+// 얘만)", 0. 설계/11. 친구.md "초대와 방", 서버는 3. 서버/party.py) ─────────────────────────
+// 메뉴에 있을 땐 실시간 연결이 없어서 3초마다 서버에 묻는다(partyPoll). 그 응답 하나로
+//   - 친구 창의 "내 방" 카드와 친구 줄의 "초대" 버튼을 다시 그리고,
+//   - 받은 초대가 있으면 화면 위에 알림을 띄우고,
+//   - 방장이 매치를 찾기 시작했으면 팀원에게 "함께 입장"을 띄운다.
+// 같이 찾는 흐름: 방장이 랭크전 매치 → 서버가 방을 "찾는 중"으로 → 팀원이 "함께 입장"(클릭
+// 또는 Y) → 각자 웹소켓으로 들어오면 서버가 다 모인 뒤 **한 묶음(같은 팀)**으로 대기열에 넣는다.
+const PARTY_POLL_MS = 3000;
+const PARTY_FOLLOW_SECONDS = 30; // 팀원이 "함께 입장"을 누를 시간 — 지나면 거절로 본다
+let partyState = { party: null, invites: [] };
+let partyPollTimer = null;
+let partySearch = null; // 지금 방으로 같이 찾는 중 — { partyId, searchId, teamSize }
+let handledSearchId = null; // 이미 따라 들어갔거나 거절한 방장의 찾기 번호(같은 걸 두 번 띄우지 않게)
+const declinedInvites = new Set(); // 알림에서 거절한 초대(같은 초대가 만료 전 poll로 다시 와도 안 띄운다)
+
+// 지금 방장과 같이 매치를 찾을 수 있나 — 서버가 방장의 "랭크전 매치"를 이 값으로 막는다.
+function isPartyReady() {
+  return Boolean(profile) && appState === "lobby" && profile.canPlayRanked && profile.canPlayTeamMode
+    && !(profile.pvpPenaltyRemainingMs > 0);
+}
+
+const partyActions = {
+  leave: () => partyAction(leaveParty, null, () => t("partyLeft")),
+  kick: (u) => partyAction(kickFromParty, u, null),
+  cancelInvite: (u) => partyAction(cancelPartyInvite, u, null),
+  acceptInvite: (from) => acceptInvite(from),
+  declineInvite: (from) => declineInvite(from),
+};
+
+async function partyAction(call, arg, okMessage) {
+  if (!sessionToken) return;
+  try {
+    const res = arg == null ? await call(sessionToken) : await call(sessionToken, arg);
+    applyPartyState(res);
+    if (okMessage) setFriendsMessage(okMessage(arg, res), "ok");
+  } catch (err) {
+    setFriendsMessage(err.message, "error");
+    partyPoll(); // 버튼이 눌린 채(비활성) 남지 않게 다시 그린다
+  }
+}
+
+async function acceptInvite(from) {
+  if (!sessionToken) return;
+  try {
+    applyPartyState(await acceptPartyInvite(sessionToken, from));
+    showBanner(t("partyJoined", from), 1800);
+    setFriendsMessage(t("partyJoined", from), "ok");
+  } catch (err) {
+    showBanner(err.message, 1800);
+    setFriendsMessage(err.message, "error");
+    partyPoll();
+  }
+}
+
+function declineInvite(from) {
+  if (!sessionToken) return;
+  declinedInvites.add(from);
+  declinePartyInvite(sessionToken, from).then(applyPartyState).catch(() => {});
+}
+
+async function partyPoll() {
+  if (!sessionToken) return;
+  try {
+    applyPartyState(await pollParty(sessionToken, isPartyReady()));
+  } catch { /* 한 번 놓쳐도 3초 뒤에 다시 묻는다 */ }
+}
+
+function startPartyPolling() {
+  stopPartyPolling();
+  partyPoll();
+  partyPollTimer = setInterval(partyPoll, PARTY_POLL_MS);
+}
+
+function stopPartyPolling() {
+  if (partyPollTimer) clearInterval(partyPollTimer);
+  partyPollTimer = null;
+  partyState = { party: null, invites: [] };
+  hidePartyToast();
+}
+
+function applyPartyState(res) {
+  if (!res || !currentUsername) return;
+  partyState = { party: res.party ?? null, invites: res.invites ?? [] };
+  const { party, invites } = partyState;
+  renderParty(partyState, currentUsername, partyActions);
+  setFriendsPartyContext(currentUsername, party);
+
+  // 방장이 찾기를 접었거나(팀원 거절 등) 방이 사라졌으면 띄워 둔 "함께 입장"도 걷는다.
+  const toastKey = partyToastKey();
+  if (toastKey?.startsWith("follow:") && !(party?.status === "searching" && toastKey === `follow:${party.searchId}`)) {
+    hidePartyToast();
+  }
+
+  // 방장이 매치를 찾기 시작했다 — 팀원에게 "함께 입장".
+  if (party && party.status === "searching" && party.host !== currentUsername
+      && party.searchId !== handledSearchId && !partySearch) {
+    showPartyToast({
+      key: `follow:${party.searchId}`,
+      kind: "follow",
+      title: t("partyFollowTitle", party.host, `${party.teamSize}v${party.teamSize}`),
+      sub: t("partyFollowSub"),
+      acceptLabel: t("partyFollowAccept"),
+      seconds: PARTY_FOLLOW_SECONDS,
+      onAccept: () => followPartySearch(party),
+      onDecline: () => {
+        handledSearchId = party.searchId;
+        cancelPartySearch(sessionToken).then(applyPartyState).catch(() => {});
+      },
+    });
+    return;
+  }
+
+  // 받은 초대 — 가장 먼저 온 것 하나만 위에 띄운다(나머지는 친구 창의 "받은 초대"에 있다).
+  const invite = invites.find((i) => !declinedInvites.has(i.from));
+  if (invite && !partyToastKey()?.startsWith("follow:")) {
+    const seconds = Math.max(1, Math.round(invite.expiresAt - Date.now() / 1000));
+    showPartyToast({
+      key: `invite:${invite.partyId}`,
+      kind: "invite",
+      title: t("partyInviteTitle", invite.from),
+      sub: t("partyInviteSub", invite.size, 3),
+      acceptLabel: t("partyAcceptKey"),
+      seconds,
+      onAccept: () => acceptInvite(invite.from),
+      onDecline: () => declineInvite(invite.from),
+    });
+  } else if (!invite && partyToastKey()?.startsWith("invite:")) {
+    hidePartyToast(); // 초대가 만료됐거나 다른 곳(친구 창)에서 처리했다
+  }
+}
+
+// 방장이 시작한 찾기를 따라 들어간다 — "함께 입장"(클릭이나 Y 키) 안에서 불려야 포인터 잠금이 된다.
+function followPartySearch(party) {
+  handledSearchId = party.searchId;
+  if (!isPartyReady()) {
+    showBanner(t("partyCannotFollow"), 2000);
+    cancelPartySearch(sessionToken).then(applyPartyState).catch(() => {});
+    return;
+  }
+  partySearch = { partyId: party.id, searchId: party.searchId, teamSize: party.teamSize };
+  hideFriends();
+  enterPvpWaitingRoom();
+  showBanner(t("partyFollowing", party.host), 1800);
+  connectAndQueue(party.teamSize, partySearch);
+}
+
+function connectAndQueue(teamSize, partyInfo = null) {
+  multiplayer.connect(sessionToken)
+    .then(() => multiplayer.joinQueue(teamSize, partyInfo))
+    .catch(() => {
+      showBanner(t("matchmakingUnavailable"), 1800);
+      if (partyInfo) cancelPartySearch(sessionToken).catch(() => {});
+      partySearch = null;
+      leavePvpWaitingRoom();
+      player.controls.unlock();
+    });
+}
+
+// 방장 — "랭크전 매치"를 누르면 방 사람들과 같은 팀으로 찾는다. 인원보다 작은 판(2명 방의
+// 1v1)은 못 하므로, 고른 인원이 모자라면 방 인원에 맞춰 올린다.
+function startPartyMatchmaking(party) {
+  // 방으로 찾는 판은 늘 단체전(2v2·3v3)이라, 단체전이 막힌 신뢰도(0. 설계/8. 신뢰도.md)면 못 찾는다.
+  if (!profile.canPlayTeamMode) {
+    showBanner(t("trustTeamBlocked", profile.trust), 2200);
+    return;
+  }
+  let teamSize = TEAM_SIZE_CYCLE[teamSizeIndex];
+  if (teamSize < party.members.length) {
+    teamSizeIndex = TEAM_SIZE_CYCLE.indexOf(party.members.length);
+    teamSize = TEAM_SIZE_CYCLE[teamSizeIndex];
+    refreshCycleLabels();
+  }
+  hideFriends();
+  enterPvpWaitingRoom(); // 클릭(사용자 제스처) 안에서 — 서버 응답을 기다리면 포인터 잠금이 거부된다
+  startPartySearch(sessionToken, teamSize)
+    .then((res) => {
+      applyPartyState(res);
+      partySearch = { partyId: res.party.id, searchId: res.party.searchId, teamSize };
+      handledSearchId = res.party.searchId;
+      showBanner(t("partySearchStarted", `${teamSize}v${teamSize}`), 2200);
+      connectAndQueue(teamSize, partySearch);
+    })
+    .catch((err) => {
+      showBanner(err.message, 2600);
+      leavePvpWaitingRoom();
+      player.controls.unlock();
+    });
+}
+
+// 같이 찾던 중 누가 거절하거나 나갔다 — 서버(match.py)가 묶음을 대기열에서 뺐다.
+function abortPartySearch(message) {
+  partySearch = null;
+  hidePartyToast();
+  if (appState !== "pvpWaiting") return;
+  multiplayer.disconnect();
+  hideMatchmaking();
+  leavePvpWaitingRoom();
+  if (player.controls.isLocked) player.controls.unlock();
+  showBanner(message, 2600);
+  partyPoll();
+}
+
+multiplayer.onPartyWaiting((msg) => {
+  if (appState === "pvpWaiting") showBanner(t("partyWaitingMembers", msg.joined.length, msg.total), 1600);
+});
+multiplayer.onPartyQueued(() => {
+  if (appState === "pvpWaiting") showBanner(t("partyAllJoined"), 1800);
+});
+multiplayer.onPartyCancel((msg) => {
+  abortPartySearch(msg.message
+    ?? (msg.reason === "left" && msg.username ? t("partyCancelLeft", msg.username) : t("partyCancelDeclined")));
+});
+
+// 알림이 떠 있을 때 Y — 로비를 걷는 중(포인터 잠금)에는 알림의 버튼을 누를 수 없다. 이 키가
+// 조작 키로 쓰이고 있으면(설정에서 Y에 무언가를 묶었으면) 가로채지 않는다.
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "KeyY" || e.repeat || !partyToastKey()) return;
+  if (getActionForCode("KeyY")) return;
+  if (e.target instanceof HTMLInputElement) return;
+  e.preventDefault();
+  acceptPartyToast();
+});
 
 // ── 투표(설문, 사용자 확정) ──────────────────────────────────────────
 // wkjwjn 계정만 만들고 닫을 수 있다 — 서버(3. 서버/polls.py)가 실제 권한을 검사하고,
@@ -2107,6 +2338,8 @@ multiplayer.onServerPaused((msg) => {
 // 잠금이 풀려 있던 드문 경우에만 "상대를 찾았습니다 — 클릭하면 입장" 화면을 잠깐 보여준다
 // (그 클릭이 requestPointerLock에 필요한 새 사용자 제스처 역할을 한다).
 multiplayer.onMatched((msg) => {
+  partySearch = null; // 방으로 찾던 중이었다면 찾기는 여기서 끝난다(방은 남는다)
+  hidePartyToast();
   if (player.controls.isLocked) {
     beginPvpRound(msg);
   } else {
@@ -2118,6 +2351,7 @@ multiplayer.onMatched((msg) => {
 });
 
 multiplayer.onError((message) => {
+  partySearch = null;
   showBanner(message, 1800);
   hideMatchmaking();
   if (appState === "pvpWaiting") {
@@ -2140,16 +2374,20 @@ onPvpFindClick(() => {
     syncTrustUI(profile);
     return;
   }
+  // 친구와 방에 있으면(2명 이상) 방장만 찾을 수 있고, 방 사람들과 같은 팀으로 찾는다.
+  const party = partyState.party;
+  if (party && party.members.length > 1) {
+    if (party.host !== currentUsername) {
+      showBanner(t("partyHostStarts", party.host), 2200);
+      return;
+    }
+    startPartyMatchmaking(party);
+    return;
+  }
   enterPvpWaitingRoom();
   // T키로 골라 둔 인원(1v1/2v2/3v3, 사용자 요청)을 큐 참가 시 서버에 알린다 — 서버가 같은
   // 인원을 고른 사람들만 모아 양 팀을 짠다(3. 서버/match.py).
-  multiplayer.connect(sessionToken)
-    .then(() => multiplayer.joinQueue(TEAM_SIZE_CYCLE[teamSizeIndex]))
-    .catch(() => {
-      showBanner(t("matchmakingUnavailable"), 1800);
-      leavePvpWaitingRoom();
-      player.controls.unlock();
-    });
+  connectAndQueue(TEAM_SIZE_CYCLE[teamSizeIndex]);
 });
 
 // 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
@@ -2699,7 +2937,9 @@ function animate() {
   // 적어 큐에 사람이 안 들어오는 일이 흔한데, 예전에는 일반 계정이 그 자리에서 영원히
   // 기다릴 수밖에 없었다. 관리자는 제외한다 — 랭크 포인트가 움직이는 봇 매치 버튼을
   // 따로 쓰므로, 기다리는 중에 멋대로 매치가 시작되면 곤란하다.
-  if (appState === "pvpWaiting" && !profile?.isAdmin && matchWaitSeconds() >= AI_FALLBACK_SECONDS) {
+  // 친구와 방으로 찾는 중이면 넘어가지 않는다 — AI 일반 매치는 1인용이라, 넘어가는 순간 방
+  // 사람들이 제각각 흩어진다.
+  if (appState === "pvpWaiting" && !profile?.isAdmin && !partySearch && matchWaitSeconds() >= AI_FALLBACK_SECONDS) {
     startCasualAiMatch({ auto: true });
   }
 

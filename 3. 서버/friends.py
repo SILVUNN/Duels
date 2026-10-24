@@ -376,6 +376,16 @@ def hide_suggestion(me, other):
 
 
 # 받은 신청 수 — 시작 메뉴의 친구 버튼에 붙는 배지용(0. 설계/11. 친구.md "화면").
+def are_friends(me, other):
+    """서로 친구(수락까지 끝난 관계)인가 — 방 초대(party.py)는 친구에게만 보낼 수 있다."""
+    conn = _connect()
+    try:
+        row = _relation(conn, me, other)
+    finally:
+        conn.close()
+    return bool(row) and row["status"] == "accepted"
+
+
 def incoming_count(me, now=None):
     conn = _connect()
     try:

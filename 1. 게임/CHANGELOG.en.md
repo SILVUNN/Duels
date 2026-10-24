@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.118.0] — 2026-10-24
+
+### Added
+
+- **Friend invites and parties** (user request: "in the friends tab, you can invite friends too —
+  only online ones"). Press **"Invite" next to an online friend** to create a party (up to 3
+  including you).
+  - The invited player gets a prompt at the top of the screen and **must accept** to join (button or
+    the Y key, within a minute).
+  - When the leader presses **Ranked Match**, members get a "Join (Y)" prompt, and once everyone is
+    in, the party searches **as one team** (2 players: 2v2 or 3v3, 3 players: 3v3).
+  - **"My party"** at the top of the friends panel shows the leader, members and pending invites,
+    with cancel invite, kick and leave. If the leader leaves, the next member becomes leader. The
+    party stays together after a match.
+  - If a member declines or anyone leaves mid-search, the search is cancelled for everyone. Party
+    searches never fall back to a casual AI match.
+
+### Fixed
+
+- When ranked was locked, the server's message never appeared and the game just kept waiting.
+
 ## [0.117.1] — 2026-10-24
 
 ### Changed

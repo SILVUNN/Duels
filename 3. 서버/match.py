@@ -13,11 +13,12 @@ read/write를 직접 구현한다(2. 개발/3. 서버 기술 선택.md 참고).
 끝날 때까지(몇 분) 그 스레드를 블로킹 루프로 붙들고 있는다 — `daemon_threads`가 기본 True라
 다른 접속을 막지 않는다.
 
-팀 매치메이킹(0. 설계/2. 게임 시스템.md "팀전 매치메이킹" 참고): 친구와 파티를 맺는
-기능이 없어 1v1과 같은 혼자 큐 들어가기 방식이다. teamSize(1/2/3)별로 큐를 따로 두고,
-같은 teamSize로 큐에 들어온 사람이 2×teamSize명 모이면 랭크로 정렬해 한 명씩 번갈아
-두 팀에 나눠 담는다(스네이크 드래프트 — 짝수 인덱스가 A팀, 홀수 인덱스가 B팀) — 정확히
-균등하진 않아도 양 팀 평균 랭크가 비슷하게 갈린다. 랭크 포인트 산정(개인 티어 vs 상대
+팀 매치메이킹(0. 설계/2. 게임 시스템.md "팀전 매치메이킹" 참고): teamSize(1/2/3)별로 큐를
+따로 두고, 큐에는 **묶음** 단위로 들어간다 — 혼자 들어온 사람은 1명짜리 묶음, 친구와 방을
+만들어 같이 들어온 사람들은(0. 설계/11. 친구.md "초대와 방", party.py) 2~3명짜리 묶음이다.
+묶음은 **절대 쪼개지지 않고 같은 팀**이 된다. 묶음들의 인원 합이 2×teamSize가 되고 두 팀으로
+정확히 나눠지는 조합을 먼저 온 순서대로 찾고, 나누는 방법이 여럿이면 양 팀 랭크 포인트
+합이 가장 비슷한 쪽을 고른다(_split_teams). 랭크 포인트 산정(개인 티어 vs 상대
 팀 평균 티어)은 클라이언트(src/ranks.js의 computeRankDelta, src/profile.js의
 applyRankResult)가 한다 — 서버는 매칭 시점의 랭크 포인트만 속일 수 없게 알려줄 뿐이다.
 """
@@ -35,6 +36,7 @@ import anticheat
 from urllib.parse import parse_qs, urlsplit
 
 import admin
+import party
 import ranks
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -56,9 +58,18 @@ _db_path = None
 # "teams": {username: "A"/"B"}}), 유저 -> 방 매핑. 락은 이 dict/list들을 건드리는 짧은
 # 구간에만 걸고, 실제 소켓 전송(블로킹 I/O)은 락 밖에서 한다.
 _lock = threading.Lock()
-_waiting = {1: [], 2: [], 3: []}  # teamSize -> [(username, _Conn, rank_index, rank_points), ...]
+# teamSize -> [묶음, ...]. 묶음 = {"members": [(username, _Conn, rank_index, rank_points), ...],
+#   "rank_index": 묶음에서 가장 높은 랭크 단계, "party": 방 id 또는 None, "search_id": 방의 찾기 번호}
+_waiting = {1: [], 2: [], 3: []}
 _rooms = {}  # room_id -> {"members": {username: _Conn}, "teams": {username: "A"|"B"}}
 _player_room = {}  # username -> room_id
+# 방(파티)으로 찾는 중인데 아직 팀원이 다 웹소켓으로 들어오지 않은 묶음 — 다 모여야 대기열에
+# 들어간다. party_id -> {"teamSize", "searchId", "members": {username: (_Conn, rank_index, rank_points)}}
+_party_pending = {}
+
+# 묶음 매칭에서 "몇 개 묶음까지 조합을 따져 볼지" — 대기열 앞쪽 12개면 2^12 = 4096가지라
+# 순식간이고, 그보다 뒤에 선 묶음은 앞 묶음이 빠지면 자연히 앞으로 온다.
+_PICK_WINDOW = 12
 
 
 def init(db_path):
@@ -72,9 +83,10 @@ def init(db_path):
 # 확인한 범위).
 def online_count():
     with _lock:
-        waiting_count = sum(len(bucket) for bucket in _waiting.values())
+        waiting_count = sum(len(g["members"]) for bucket in _waiting.values() for g in bucket)
+        pending_count = sum(len(p["members"]) for p in _party_pending.values())
         room_count = sum(len(room["members"]) for room in _rooms.values())
-        return waiting_count + room_count
+        return waiting_count + pending_count + room_count
 
 
 # 관리자 현황판(/api/admin/online-users)용 — 지금 대기열/방에 있는 유저 이름과 상태를
@@ -84,8 +96,12 @@ def active_sessions():
     with _lock:
         result = []
         for team_size, bucket in _waiting.items():
-            for (username, _conn, _rank_index, _rank_points) in bucket:
-                result.append({"username": username, "status": "queue", "teamSize": team_size})
+            for group in bucket:
+                for (username, _conn, _rank_index, _rank_points) in group["members"]:
+                    result.append({"username": username, "status": "queue", "teamSize": team_size})
+        for pending in _party_pending.values():
+            for username in pending["members"]:
+                result.append({"username": username, "status": "queue", "teamSize": pending["teamSize"]})
         for room in _rooms.values():
             for username in room["members"]:
                 result.append({"username": username, "status": "match", "teamSize": None})
@@ -103,7 +119,10 @@ def broadcast_pause(message):
     with _lock:
         conns = []
         for bucket in _waiting.values():
-            conns.extend(w[1] for w in bucket if w[0] != ADMIN_USERNAME)
+            for group in bucket:
+                conns.extend(m[1] for m in group["members"] if m[0] != ADMIN_USERNAME)
+        for pending in _party_pending.values():
+            conns.extend(c for name, (c, _ri, _rp) in pending["members"].items() if name != ADMIN_USERNAME)
         for room in _rooms.values():
             conns.extend(c for name, c in room["members"].items() if name != ADMIN_USERNAME)
     for c in conns:
@@ -231,14 +250,53 @@ def _member_conn(username, target_username):
         return room["members"].get(target_username)
 
 
+def _pull_group_locked(username):
+    """username이 든 묶음(대기열) 또는 모이는 중인 방 묶음을 통째로 빼낸다(락 안에서).
+    같이 빠지는 **다른** 팀원들의 소켓과 방 id를 돌려준다 — 묶음은 쪼개지지 않으므로 한 명이
+    나가면 그 묶음은 대기열에 남을 수 없다."""
+    for bucket in _waiting.values():
+        for group in bucket:
+            if any(m[0] == username for m in group["members"]):
+                bucket.remove(group)
+                others = [m[1] for m in group["members"] if m[0] != username]
+                return others, group.get("party"), group.get("search_id")
+    for party_id, pending in list(_party_pending.items()):
+        if username in pending["members"]:
+            _party_pending.pop(party_id)
+            others = [c for name, (c, _ri, _rp) in pending["members"].items() if name != username]
+            return others, party_id, pending["searchId"]
+    return [], None, None
+
+
+def _cancel_party_search(party_id, reason):
+    """party.py가 부른다 — 찾는 도중 팀원이 거절·이탈해 방의 찾기가 취소됐을 때. 이미
+    대기열(또는 모이는 중)에 들어가 있는 팀원 전원에게 party_cancel을 보내 대기실에서
+    빼낸다(src/main.js의 onPartyCancel)."""
+    conns = []
+    with _lock:
+        pending = _party_pending.pop(party_id, None)
+        if pending:
+            conns.extend(c for (c, _ri, _rp) in pending["members"].values())
+        for bucket in _waiting.values():
+            for group in list(bucket):
+                if group.get("party") == party_id:
+                    bucket.remove(group)
+                    conns.extend(m[1] for m in group["members"])
+    for c in conns:
+        c.send({"type": "party_cancel", "reason": reason})
+
+
+party.on_search_cancelled = _cancel_party_search
+
+
 def _cleanup(username):
     """모든 teamSize 대기열/방에서 정리하고, 방에 있었다면 남은 전원(팀원+적)에게
     opponent_left를 알린다 — 누가 나갔는지는 username 필드로 알려준다(main.js가 그 사람이
-    적인지 내 팀원인지 판단한다)."""
+    적인지 내 팀원인지 판단한다). 방(파티) 묶음으로 기다리던 중이었으면 같은 묶음의 팀원들도
+    대기열에서 빠지고 party_cancel을 받는다."""
     remaining = []
     with _lock:
-        for bucket in _waiting.values():
-            bucket[:] = [w for w in bucket if w[0] != username]
+        group_others, party_id, search_id = _pull_group_locked(username)
         room_id = _player_room.pop(username, None)
         if room_id and room_id in _rooms:
             room = _rooms.pop(room_id)
@@ -247,37 +305,82 @@ def _cleanup(username):
                     continue
                 _player_room.pop(name, None)
                 remaining.append(c)
+    if party_id:
+        party.end_search(party_id, search_id)
+    for c in group_others:
+        c.send({"type": "party_cancel", "reason": "left", "username": username})
     for c in remaining:
         c.send({"type": "opponent_left", "username": username})
 
 
-def _try_form_room(username, conn, team_size, my_rank_index, my_rank_points):
-    """대기열에 넣거나, 조건이 맞으면 그 자리에서 방을 만든다. 방이 만들어졌으면 각
+def _split_teams(groups, team_size):
+    """묶음들을 쪼개지 않고 두 팀(각 team_size명)으로 나눈다. 나누는 방법이 여럿이면 양 팀의
+    랭크 포인트 합이 가장 비슷한 쪽을 고른다 — 혼자 온 사람만 있으면 예전 스네이크 드래프트처럼
+    양 팀 평균이 비슷하게 갈린다. 나눌 수 없으면 None."""
+    best = None
+    n = len(groups)
+    for mask in range(1 << n):
+        team_a = [g for i, g in enumerate(groups) if mask >> i & 1]
+        team_b = [g for i, g in enumerate(groups) if not mask >> i & 1]
+        if sum(len(g["members"]) for g in team_a) != team_size:
+            continue
+        if sum(len(g["members"]) for g in team_b) != team_size:
+            continue
+        gap = abs(
+            sum(m[3] for g in team_a for m in g["members"])
+            - sum(m[3] for g in team_b for m in g["members"])
+        )
+        if best is None or gap < best[0]:
+            best = (gap, team_a, team_b)
+    if best is None:
+        return None
+    return [m for g in best[1] for m in g["members"]], [m for g in best[2] for m in g["members"]]
+
+
+def _pick_groups(candidates, group, team_size):
+    """대기열 앞쪽 묶음(candidates, 먼저 온 순서) 중 새 묶음(group)과 함께 두 팀을 정확히
+    채우는 조합을 찾는다 — 먼저 온 묶음이 들어간 조합을 우선한다(순번 합이 작은 쪽). 찾으면
+    (고른 묶음들, A팀, B팀), 없으면 None."""
+    need = team_size * 2 - len(group["members"])
+    window = candidates[:_PICK_WINDOW]
+    best = None
+    for mask in range(1, 1 << len(window)):
+        chosen = [g for i, g in enumerate(window) if mask >> i & 1]
+        if sum(len(g["members"]) for g in chosen) != need:
+            continue
+        order = sum(i for i in range(len(window)) if mask >> i & 1)
+        if best is not None and order >= best[0]:
+            continue
+        split = _split_teams(chosen + [group], team_size)
+        if split:
+            best = (order, chosen, split)
+    if best is None:
+        return None
+    return best[1], best[2][0], best[2][1]
+
+
+def _try_form_room(group, team_size):
+    """묶음을 대기열에 넣거나, 조건이 맞으면 그 자리에서 방을 만든다. 방이 만들어졌으면 각
     플레이어에게 보낼 matched 메시지 목록 [(conn, payload), ...]을 돌려주고, 아니면
     (대기열에 들어갔을 뿐) None을 돌려준다. 실제 전송은 락 밖에서 한다."""
+    names = {m[0] for m in group["members"]}
     with _lock:
         bucket = _waiting[team_size]
-        already_waiting = any(w[0] == username for w in bucket)
-        if username in _player_room or already_waiting:
+        already_waiting = any(m[0] in names for g in bucket for m in g["members"])
+        if any(n in _player_room for n in names) or already_waiting:
             return None  # 이미 대기/매치 중 — 중복 참가는 조용히 무시한다
 
-        eligible_idxs = [i for i, w in enumerate(bucket) if abs(w[2] - my_rank_index) <= MAX_RANK_GAP]
-        needed = team_size * 2 - 1
-        if len(eligible_idxs) < needed:
-            bucket.append((username, conn, my_rank_index, my_rank_points))
+        # 랭크 범위는 묶음의 **가장 높은** 랭크 단계로 잰다 — 높은 친구가 낮은 친구와 묶여
+        # 낮은 판에 내려가 쉽게 이기는 길을 막는다(설계 결정).
+        candidates = [g for g in bucket if abs(g["rank_index"] - group["rank_index"]) <= MAX_RANK_GAP]
+        picked = _pick_groups(candidates, group, team_size)
+        if picked is None:
+            bucket.append(group)
             return None
-
-        chosen_idxs = eligible_idxs[:needed]
-        chosen = [bucket[i] for i in chosen_idxs]
-        for i in sorted(chosen_idxs, reverse=True):
-            bucket.pop(i)
-
-        all_players = chosen + [(username, conn, my_rank_index, my_rank_points)]
-        # 랭크로 정렬한 뒤 한 명씩 번갈아 두 팀에 나눠 담는다(스네이크 드래프트) — 1v1은
-        # 이 배열이 길이 2라 그냥 한 명씩 각 팀이 된다(기존 동작과 동일).
-        all_players.sort(key=lambda p: p[2])
-        team_a = all_players[0::2]
-        team_b = all_players[1::2]
+        chosen, team_a, team_b = picked
+        for g in chosen:
+            bucket.remove(g)
+        all_players = team_a + team_b
 
         room_id = str(uuid.uuid4())
         _rooms[room_id] = {
@@ -286,6 +389,11 @@ def _try_form_room(username, conn, team_size, my_rank_index, my_rank_points):
         }
         for p in all_players:
             _player_room[p[0]] = room_id
+        finished_parties = [(g["party"], g.get("search_id")) for g in chosen + [group] if g.get("party")]
+
+    # 방(파티)의 찾기는 여기서 끝난다 — 방 자체는 남아 다음 판도 같이 찾을 수 있다.
+    for party_id, search_id in finished_parties:
+        party.end_search(party_id, search_id)
 
     start_at = time.time() + 2.0
     messages = []
@@ -302,6 +410,52 @@ def _try_form_room(username, conn, team_size, my_rank_index, my_rank_points):
             "enemyTeam": [{"username": e[0], "rankPoints": e[3]} for e in enemy_team],
         }))
     return messages
+
+
+def _party_conns(party_id, username, conn):
+    """대기열에 막 들어간 방 묶음의 소켓 전부(방금 들어온 사람 포함)."""
+    with _lock:
+        for bucket in _waiting.values():
+            for g in bucket:
+                if g.get("party") == party_id:
+                    return [m[1] for m in g["members"]]
+    return [conn]
+
+
+def _solo_group(username, conn, rank_index, rank_points):
+    return {"members": [(username, conn, rank_index, rank_points)], "rank_index": rank_index, "party": None}
+
+
+def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_id, search_id):
+    """방(파티)으로 찾는 팀원 한 명이 웹소켓으로 들어왔을 때 — 방의 찾기가 지금 유효한지
+    확인하고 모이는 자리에 넣는다. 팀원이 다 모이면 한 묶음으로 대기열에 넣는다.
+    돌려주는 값: ("error", 메시지) | ("waiting", (소켓들, 들어온 이름들, 정원)) |
+    ("messages", [...]) | ("queued", None)."""
+    snap = party.party_of(username)
+    if (not snap or snap["id"] != party_id or snap["status"] != "searching"
+            or snap["searchId"] != search_id or snap["teamSize"] != team_size):
+        return ("error", "방의 매치 찾기가 이미 끝났거나 취소되었습니다.")
+    with _lock:
+        pending = _party_pending.get(party_id)
+        if not pending or pending["searchId"] != search_id:
+            pending = {"teamSize": team_size, "searchId": search_id, "members": {}}
+            _party_pending[party_id] = pending
+        pending["members"][username] = (conn, rank_index, rank_points)
+        if set(pending["members"]) != set(snap["members"]):
+            # 아직 다 안 모였다 — 들어와 있는 사람들에게 "몇 명 들어왔는지"를 알린다.
+            conns = [c for (c, _ri, _rp) in pending["members"].values()]
+            return ("waiting", (conns, sorted(pending["members"]), len(snap["members"])))
+        _party_pending.pop(party_id, None)
+        # 방장이 앞에 오도록 방의 순서대로 — 팀 안 자리(mySlot) 순서가 방 순서와 같아진다.
+        members = [(name, *pending["members"][name]) for name in snap["members"]]
+    group = {
+        "members": members,
+        "rank_index": max(m[2] for m in members),
+        "party": party_id,
+        "search_id": search_id,
+    }
+    messages = _try_form_room(group, team_size)
+    return ("messages", messages) if messages else ("queued", None)
 
 
 def handle(handler):
@@ -364,15 +518,43 @@ def handle(handler):
                 team_size = msg.get("teamSize")
                 if team_size not in (1, 2, 3):
                     team_size = 1
-                messages = _try_form_room(username, conn, team_size, my_rank_index, my_rank_points)
+                party_id = msg.get("partyId")
+                if isinstance(party_id, str) and party_id:
+                    # 방(파티)으로 같이 찾기 — 0. 설계/11. 친구.md "초대와 방".
+                    kind, value = _join_party_queue(
+                        username, conn, team_size, my_rank_index, my_rank_points,
+                        party_id, msg.get("searchId"),
+                    )
+                    if kind == "error":
+                        conn.send({"type": "party_cancel", "reason": "stale", "message": value})
+                    elif kind == "waiting":
+                        conns, joined, total = value
+                        for member_conn in conns:
+                            member_conn.send({"type": "party_waiting", "joined": joined, "total": total})
+                    elif kind == "messages":
+                        for target_conn, payload_out in value:
+                            target_conn.send(payload_out)
+                    elif kind == "queued":
+                        # 팀원이 다 모였다 — 모두에게 "이제 상대를 찾는다"를 알린다.
+                        for member_conn in _party_conns(party_id, username, conn):
+                            member_conn.send({"type": "party_queued"})
+                    continue
+                if party.in_multi_party(username):
+                    # 친구와 방에 있는 동안 혼자 찾으면 방장이 같이 찾을 때 묶음이 깨진다.
+                    conn.send({"type": "error", "message": "방에 있는 동안은 방장이 매치를 찾습니다."})
+                    continue
+                messages = _try_form_room(_solo_group(username, conn, my_rank_index, my_rank_points), team_size)
                 if messages:
                     for target_conn, payload_out in messages:
                         target_conn.send(payload_out)
 
             elif mtype == "queue_leave":
                 with _lock:
-                    for bucket in _waiting.values():
-                        bucket[:] = [w for w in bucket if w[0] != username]
+                    others, party_id, search_id = _pull_group_locked(username)
+                if party_id:
+                    party.end_search(party_id, search_id)
+                for c in others:
+                    c.send({"type": "party_cancel", "reason": "left", "username": username})
 
             # 핑(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록"): 상대에게 중계하지 않고
             # 서버가 받은 즉시 그대로 돌려준다 — 클라이언트가 보낸 시각(t)을 그대로 실어

@@ -28,6 +28,9 @@ export function createMultiplayer() {
     opponentLeft: null,
     serverPaused: null,
     error: null,
+    partyWaiting: null,
+    partyQueued: null,
+    partyCancel: null,
   };
 
   function connect(token) {
@@ -70,6 +73,12 @@ export function createMultiplayer() {
           // 관리자가 서버를 일시정지하면(3. 서버/match.py의 broadcast_pause) 지금 대기열/
           // 방에 있는 모든 연결이 받는다 — main.js가 매치를 정리하고 점검 화면을 띄운다.
           case "server_paused": handlers.serverPaused?.(msg); break;
+          // 방(파티)으로 같이 찾을 때(3. 서버/match.py) — 팀원이 몇 명 들어왔는지 / 다 모여
+          // 대기열에 들어갔는지 / 누가 거절하거나 나가서 취소됐는지.
+          case "party_waiting": handlers.partyWaiting?.(msg); break;
+          case "party_queued": handlers.partyQueued?.(msg); break;
+          case "party_cancel": handlers.partyCancel?.(msg); break;
+          case "error": handlers.error?.(msg.message ?? t("matchmakingUnavailable")); break;
           case "pong": handlePong(msg); break;
           default: break;
         }
@@ -104,7 +113,11 @@ export function createMultiplayer() {
 
   // teamSize(1/2/3, 사용자 요청 — "2대2 및 3대3도 추가해줘")가 몇 명을 모을지 서버에
   // 알린다 — 생략하면 서버가 1(1v1)로 본다(3. 서버/match.py).
-  function joinQueue(teamSize) { send({ type: "queue_join", teamSize }); }
+  // party: 친구와 방으로 같이 찾을 때 { partyId, searchId } — 서버가 팀원이 다 들어올 때까지
+  // 모았다가 한 묶음(같은 팀)으로 대기열에 넣는다(0. 설계/11. 친구.md "초대와 방").
+  function joinQueue(teamSize, party = null) {
+    send({ type: "queue_join", teamSize, ...(party ? { partyId: party.partyId, searchId: party.searchId } : {}) });
+  }
   function leaveQueue() { send({ type: "queue_leave" }); }
   // target은 이 데미지를 받아야 할 상대의 username이다 — 2v2/3v3부터는 적이 한 명이 아니라
   // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
@@ -161,5 +174,8 @@ export function createMultiplayer() {
     onOpponentLeft: (cb) => { handlers.opponentLeft = cb; },
     onServerPaused: (cb) => { handlers.serverPaused = cb; },
     onError: (cb) => { handlers.error = cb; },
+    onPartyWaiting: (cb) => { handlers.partyWaiting = cb; },
+    onPartyQueued: (cb) => { handlers.partyQueued = cb; },
+    onPartyCancel: (cb) => { handlers.partyCancel = cb; },
   };
 }

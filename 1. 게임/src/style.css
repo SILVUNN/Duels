@@ -7314,7 +7314,7 @@ select:focus-visible {
 .friendsSearchRow {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  margin: 14px 0 10px; /* 위의 내 방·받은 초대 상자와 붙지 않게 */
 }
 .friendsSearchRow input {
   flex: 1;
@@ -7510,3 +7510,132 @@ select:focus-visible {
 
 #hud.lobby-mode #cooldownTray,
 #hud.lobby-mode #channelBar { display: none; }
+
+/* ── 방(파티)과 초대 (0. 설계/11. 친구.md "초대와 방") ─────────────────────────────────────
+   친구 창 맨 위의 "내 방" — 세 자리가 가로로 늘어선다(사람 · 초대 중 · 빈 자리). 방장 자리엔
+   금색 테와 "방장" 표시, 내 자리는 살짝 밝게. 초대 중인 자리는 점선 테로 "아직 비어 있다"를 보인다. */
+.partySection {
+  margin-top: 4px;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+.partySlots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.partySlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 64px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.partySlot.filled { color: inherit; }
+.partySlot.me { background: rgba(255, 255, 255, 0.07); }
+.partySlot.host {
+  border-color: rgba(255, 209, 102, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.15), 0 0 14px rgba(255, 209, 102, 0.08);
+}
+.partySlot.pending { border-style: dashed; border-color: rgba(126, 224, 255, 0.5); }
+.partySlot.empty { border-style: dashed; opacity: 0.6; }
+.partySlotName {
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.partySlotTag { font-size: 11px; color: var(--text-dim); }
+.partySlot.host .partySlotTag { color: var(--accent); font-weight: 700; }
+.partySlot.pending .partySlotTag { color: var(--cyan); }
+.partySlot .friendBtn { margin-top: 3px; padding: 3px 9px; font-size: 11px; }
+.partySection .friendsHint { margin: 0; }
+.partyFoot { display: flex; justify-content: flex-end; margin-top: 6px; }
+.partyFoot .friendBtn[hidden] { display: none; }
+/* 친구 줄의 "초대" — 친구 추가 버튼(금색)과 헷갈리지 않게 청록. */
+.friendBtn.primary.invite { color: #062a33; background: var(--cyan); border-color: var(--cyan); }
+
+/* 화면 위 알림 — 초대가 오거나 방장이 매치를 찾기 시작하면 위에서 내려온다. 다른 화면(메뉴·친구
+   창·로비)보다 위에 떠야 한다. */
+#partyToast {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid rgba(126, 224, 255, 0.45);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(20, 28, 40, 0.97), rgba(12, 16, 24, 0.97));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 24px rgba(126, 224, 255, 0.12);
+  transform: translateX(-50%);
+  animation: partyToastIn 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+#partyToast[hidden] { display: none; }
+#partyToast[data-kind="follow"] { border-color: rgba(255, 209, 102, 0.6); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 26px rgba(255, 209, 102, 0.16); }
+@keyframes partyToastIn {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+/* 사람 둘이 겹친 그림 — 이모지 대신 CSS로(다른 아이콘들과 같은 이유). */
+.partyToastIcon {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgba(126, 224, 255, 0.22), rgba(126, 224, 255, 0.06));
+  border: 1px solid rgba(126, 224, 255, 0.35);
+}
+.partyToastIcon::before, .partyToastIcon::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 18px;
+  top: 9px;
+  border-radius: 6px 6px 3px 3px;
+  background:
+    radial-gradient(circle 4px at 50% 4px, var(--cyan) 0 3.6px, transparent 4px),
+    linear-gradient(var(--cyan), var(--cyan)) 50% 100% / 100% 9px no-repeat;
+}
+.partyToastIcon::before { left: 9px; opacity: 0.6; }
+.partyToastIcon::after { left: 17px; }
+#partyToast[data-kind="follow"] .partyToastIcon { border-color: rgba(255, 209, 102, 0.45); background: radial-gradient(circle at 50% 35%, rgba(255, 209, 102, 0.22), rgba(255, 209, 102, 0.06)); }
+#partyToast[data-kind="follow"] .partyToastIcon::before,
+#partyToast[data-kind="follow"] .partyToastIcon::after {
+  background:
+    radial-gradient(circle 4px at 50% 4px, var(--accent) 0 3.6px, transparent 4px),
+    linear-gradient(var(--accent), var(--accent)) 50% 100% / 100% 9px no-repeat;
+}
+.partyToastBody { flex: 1; min-width: 0; text-align: left; }
+#partyToastTitle { margin: 0; font-size: 15px; font-weight: 800; }
+#partyToastSub { margin: 2px 0 7px; font-size: 12px; color: var(--text-dim); }
+.partyToastTimer { height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+#partyToastTimerFill { display: block; height: 100%; width: 100%; background: var(--cyan); border-radius: 999px; }
+#partyToast[data-kind="follow"] #partyToastTimerFill { background: var(--accent); }
+.partyToastActions { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.partyToastActions .matchmakingBtn { margin: 0; padding: 7px 14px; font-size: 13px; white-space: nowrap; }
+
+@media (max-width: 480px) {
+  #partyToast { flex-wrap: wrap; }
+  .partyToastActions { flex-direction: row; width: 100%; }
+  .partyToastActions .matchmakingBtn { flex: 1; }
+}

@@ -149,3 +149,18 @@ export const hideFriendSuggestion = (token, username) =>
 // 전판에 같은 팀이던 사람들을 추천 친구로 올린다(매치가 끝날 때).
 export const suggestFriends = (token, teammates) =>
   request("/api/friends/suggest", { method: "POST", token, body: { teammates } });
+
+// ── 방(파티)과 초대 (0. 설계/11. 친구.md "초대와 방", 서버는 3. 서버/party.py) ──────────────
+// 전부 POST /api/party/<동작> 하나의 모양이다. 성공하면 바뀐 뒤의 { party, invites }가 온다.
+// poll은 메뉴에 있는 동안 3초마다 — 초대가 왔는지, 방장이 매치를 찾기 시작했는지 여기서 안다.
+const partyCall = (token, action, body = {}) =>
+  request(`/api/party/${action}`, { method: "POST", token, body });
+export const pollParty = (token, ready) => partyCall(token, "poll", { ready });
+export const inviteToParty = (token, username) => partyCall(token, "invite", { username });
+export const cancelPartyInvite = (token, username) => partyCall(token, "cancel-invite", { username });
+export const acceptPartyInvite = (token, from) => partyCall(token, "accept", { from });
+export const declinePartyInvite = (token, from) => partyCall(token, "decline", { from });
+export const leaveParty = (token) => partyCall(token, "leave");
+export const kickFromParty = (token, username) => partyCall(token, "kick", { username });
+export const startPartySearch = (token, teamSize) => partyCall(token, "search", { teamSize });
+export const cancelPartySearch = (token) => partyCall(token, "search-cancel");

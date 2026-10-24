@@ -3785,9 +3785,40 @@ function remainingLabel(expiresAtSec) {
   return hours >= 1 ? t("friendsExpiresHours", hours) : t("friendsExpiresMinutes", Math.max(1, Math.round(ms / 60000)));
 }
 
+// 친구 목록을 다시 그릴 때 쓰려고 마지막 목록·처리 함수·방 상태를 들고 있는다 — 방 상태는
+// 3초마다 바뀔 수 있는데(setFriendsPartyContext) 그때마다 서버에 친구 목록을 다시 물을 이유가 없다.
+let lastFriendsOverview = null;
+let lastFriendsActions = null;
+let friendsPartyCtx = { me: null, party: null };
+let friendsPartyKey = "";
+
+// 친구 한 명 줄의 "초대" 버튼(사용자 확정 — "친추하면 친구를 초대할 수도 있어 (온라인인 얘만)").
+// 접속 중인 친구에게만 붙는다. 이미 같은 방이면 "같은 방", 초대해 뒀으면 "초대함"으로 표시만 한다.
+// 방이 없을 때 누르면 그 자리에서 방이 만들어진다(3. 서버/party.py의 invite).
+function partyInviteButton(f, actions) {
+  if (!f.online || !actions.invite) return null;
+  const { me, party } = friendsPartyCtx;
+  if (party?.members.some((m) => m.username === f.username)) {
+    return { label: t("partyInSameRoom"), disabled: true, onClick: () => {} };
+  }
+  if (party?.invites.some((i) => i.username === f.username)) {
+    return { label: t("partyInvited"), disabled: true, onClick: () => {} };
+  }
+  const full = party && party.members.length + party.invites.length >= PARTY_MAX;
+  const blocked = party && (party.host !== me || party.status === "searching");
+  return {
+    label: t("partyInvite"),
+    kind: "primary invite",
+    disabled: Boolean(full || blocked),
+    onClick: () => actions.invite(f.username),
+  };
+}
+
 // overview: 서버의 { friends, incoming, outgoing, suggested }.
-// actions: { accept, decline, remove, request, hide, cancel } — 전부 (username) => void.
+// actions: { accept, decline, remove, request, hide, cancel, invite } — 전부 (username) => void.
 export function renderFriends(overview, actions) {
+  lastFriendsOverview = overview;
+  lastFriendsActions = actions;
   const { friends = [], incoming = [], outgoing = [], suggested = [] } = overview ?? {};
 
   friendsIncomingSectionEl.hidden = incoming.length === 0;
@@ -3804,8 +3835,9 @@ export function renderFriends(overview, actions) {
   fillList(friendsListListEl, friends.map((f) => friendRow(f, {
     meta: f.online ? t("friendsOnline") : t("friendsOffline"),
     buttons: [
+      partyInviteButton(f, actions),
       { label: t("friendsRemove"), kind: "danger", confirm: t("friendsRemoveConfirm"), onClick: () => actions.remove(f.username) },
-    ],
+    ].filter(Boolean),
   })));
 
   friendsSuggestedSectionEl.hidden = suggested.length === 0;
@@ -3823,8 +3855,185 @@ export function renderFriends(overview, actions) {
     buttons: [{ label: t("friendsCancel"), onClick: () => actions.cancel(f.username) }],
   })));
 
-  setFriendsBadge(incoming.length);
+  setFriendsBadge(incoming.length + partyInviteCount);
 }
+
+// ── 방(파티) — 0. 설계/11. 친구.md "초대와 방", 서버는 3. 서버/party.py ─────────────────────
+const PARTY_MAX = 3; // 방장 포함(사용자 확정 — "1명에서 최대 2명까지 초대")
+const partySlotsEl = el("partySlots");
+const partyCountEl = el("partyCount");
+const partyHintEl = el("partyHint");
+const partyLeaveButtonEl = el("partyLeaveButton");
+const partyInvitesSectionEl = el("partyInvitesSection");
+const partyInvitesListEl = el("partyInvitesList");
+let partyInviteCount = 0;
+let partyLeaveHandler = null;
+
+partyLeaveButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  partyLeaveButtonEl.disabled = true;
+  partyLeaveHandler?.();
+});
+
+// 방 상태가 바뀌면 친구 목록의 "초대" 버튼도 바뀌어야 한다 — 바뀐 경우에만 다시 그린다(3초마다
+// 목록을 새로 지으면 "정말 삭제?"로 바뀐 버튼이 그 사이에 되돌아간다).
+export function setFriendsPartyContext(me, party) {
+  friendsPartyCtx = { me, party };
+  const key = JSON.stringify([me, party?.host, party?.status, party?.members.map((m) => m.username),
+    party?.invites.map((i) => i.username)]);
+  if (key === friendsPartyKey) return;
+  friendsPartyKey = key;
+  if (lastFriendsOverview && lastFriendsActions) renderFriends(lastFriendsOverview, lastFriendsActions);
+}
+
+// state: 서버의 { party, invites }. actions: { leave, kick, cancelInvite, acceptInvite, declineInvite }.
+export function renderParty(state, me, actions) {
+  const party = state?.party ?? null;
+  const invites = state?.invites ?? [];
+  partyLeaveHandler = actions.leave;
+  const isHost = party?.host === me;
+
+  const slots = [];
+  const members = party?.members ?? [{ username: me }];
+  for (const m of members) {
+    const li = document.createElement("li");
+    li.className = "partySlot filled";
+    li.classList.toggle("host", (party?.host ?? me) === m.username);
+    li.classList.toggle("me", m.username === me);
+    const name = document.createElement("span");
+    name.className = "partySlotName";
+    name.textContent = m.username;
+    li.appendChild(name);
+    const tag = document.createElement("span");
+    tag.className = "partySlotTag";
+    tag.textContent = (party?.host ?? me) === m.username ? t("partyHost") : m.username === me ? t("partyMe") : "";
+    li.appendChild(tag);
+    if (isHost && m.username !== me && party.status !== "searching") {
+      li.appendChild(partySlotButton(t("partyKick"), "danger", () => actions.kick(m.username)));
+    }
+    slots.push(li);
+  }
+  for (const inv of party?.invites ?? []) {
+    const li = document.createElement("li");
+    li.className = "partySlot pending";
+    const name = document.createElement("span");
+    name.className = "partySlotName";
+    name.textContent = inv.username;
+    li.appendChild(name);
+    const tag = document.createElement("span");
+    tag.className = "partySlotTag";
+    tag.textContent = t("partyInvitePending", Math.max(0, Math.round(inv.expiresAt - Date.now() / 1000)));
+    li.appendChild(tag);
+    if (isHost) li.appendChild(partySlotButton(t("friendsCancel"), "", () => actions.cancelInvite(inv.username)));
+    slots.push(li);
+  }
+  while (slots.length < PARTY_MAX) {
+    const li = document.createElement("li");
+    li.className = "partySlot empty";
+    li.textContent = t("partyEmptySlot");
+    slots.push(li);
+  }
+  partySlotsEl.replaceChildren(...slots);
+  partyCountEl.textContent = `(${members.length}/${PARTY_MAX})`;
+
+  partyHintEl.textContent = !party || members.length < 2
+    ? t("partyHintEmpty")
+    : party.status === "searching"
+      ? t("partyHintSearching", party.teamSize)
+      : isHost ? t("partyHintHost") : t("partyHintMember", party.host);
+  partyLeaveButtonEl.hidden = !party;
+  partyLeaveButtonEl.disabled = false;
+
+  // 받은 초대 — 화면 위 알림(partyToast)과 별개로, 친구 창 안에서도 수락·거절할 수 있다.
+  partyInviteCount = invites.length;
+  partyInvitesSectionEl.hidden = invites.length === 0;
+  fillList(partyInvitesListEl, invites.map((inv) => friendRow({ username: inv.from, online: true }, {
+    meta: t("partyInviteMeta", inv.size, PARTY_MAX),
+    buttons: [
+      { label: t("partyAccept"), kind: "primary", onClick: () => actions.acceptInvite(inv.from) },
+      { label: t("partyDecline"), onClick: () => actions.declineInvite(inv.from) },
+    ],
+  })));
+  if (lastFriendsOverview) setFriendsBadge((lastFriendsOverview.incoming?.length ?? 0) + partyInviteCount);
+}
+
+function partySlotButton(label, kind, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `friendBtn ${kind}`;
+  btn.textContent = label;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    btn.disabled = true;
+    onClick();
+  });
+  return btn;
+}
+
+// ── 화면 위 알림 — 방 초대 / 방장이 매치를 찾기 시작함("함께 입장") ──────────────────────────
+// 친구 창을 열지 않아도, 로비를 걷는 중에도 보여야 한다. 남은 시간이 다 되면 onTimeout을 부른다.
+const partyToastEl = el("partyToast");
+const partyToastTitleEl = el("partyToastTitle");
+const partyToastSubEl = el("partyToastSub");
+const partyToastTimerFillEl = el("partyToastTimerFill");
+const partyToastAcceptEl = el("partyToastAccept");
+const partyToastDeclineEl = el("partyToastDecline");
+let partyToastCurrent = null; // { key, onAccept, onDecline, timer }
+
+export function showPartyToast({ key, kind, title, sub, acceptLabel, seconds, onAccept, onDecline }) {
+  if (partyToastCurrent?.key === key) return; // 같은 알림이 3초마다 다시 오는 것 — 그대로 둔다
+  hidePartyToast();
+  partyToastEl.dataset.kind = kind;
+  partyToastTitleEl.textContent = title;
+  partyToastSubEl.textContent = sub;
+  partyToastAcceptEl.textContent = acceptLabel;
+  partyToastAcceptEl.disabled = false;
+  partyToastDeclineEl.disabled = false;
+  // 남은 시간 막대 — 길이를 CSS 전환으로 줄인다(매 프레임 손으로 줄이지 않는다).
+  partyToastTimerFillEl.style.transition = "none";
+  partyToastTimerFillEl.style.width = "100%";
+  partyToastEl.hidden = false;
+  void partyToastTimerFillEl.offsetWidth;
+  partyToastTimerFillEl.style.transition = `width ${seconds}s linear`;
+  partyToastTimerFillEl.style.width = "0%";
+  const timer = setTimeout(() => {
+    if (partyToastCurrent?.key !== key) return;
+    hidePartyToast();
+    onDecline({ timedOut: true });
+  }, seconds * 1000);
+  partyToastCurrent = { key, onAccept, onDecline, timer };
+}
+
+export function hidePartyToast() {
+  if (partyToastCurrent) clearTimeout(partyToastCurrent.timer);
+  partyToastCurrent = null;
+  partyToastEl.hidden = true;
+}
+
+export function partyToastKey() {
+  return partyToastCurrent?.key ?? null;
+}
+
+// 수락(버튼 또는 Y 키) — 수락 처리 함수가 포인터 잠금을 다시 걸 수 있게 사용자 입력 안에서 부른다.
+export function acceptPartyToast() {
+  const cur = partyToastCurrent;
+  if (!cur) return false;
+  hidePartyToast();
+  cur.onAccept();
+  return true;
+}
+
+partyToastAcceptEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  acceptPartyToast();
+});
+partyToastDeclineEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const cur = partyToastCurrent;
+  if (!cur) return;
+  hidePartyToast();
+  cur.onDecline({ timedOut: false });
+});
 
 // 검색 결과 — 상태에 따라 버튼이 다르다(없음 → 친구 추가, 받은 신청 → 수락, 이미 친구·신청함 → 표시만).
 export function renderFriendSearch(results, actions) {

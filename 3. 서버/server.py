@@ -36,6 +36,7 @@ import dormancy
 import friends
 import leaderboard
 import match
+import party
 import payments
 import polls
 import season
@@ -988,6 +989,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_friends_suggest()
         elif self.path == "/api/friends/hide-suggestion":
             self.handle_friends_hide_suggestion()
+        elif self.path.startswith("/api/party/"):
+            self.handle_party(self.path[len("/api/party/"):])
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -1543,6 +1546,54 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 username, self._online_usernames(), self._rank_points_for
             ),
         })
+
+    # ── 방(파티)과 초대 (0. 설계/11. 친구.md "초대와 방", 3. 서버/party.py) ──────────
+    # 경로 하나에 동작 이름만 바뀌는 POST 묶음이다. 본문은 {"username"}·{"from"}·{"teamSize"}·
+    # {"ready"} 중 그 동작에 필요한 것만 쓴다. poll은 메뉴에 있는 동안 3초마다 와서 하트비트도
+    # 겸한다(접속 중 표시가 끊기지 않게).
+    def handle_party(self, action):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            data = {}
+
+        def text(key):
+            value = data.get(key)
+            return value.strip() if isinstance(value, str) else ""
+
+        online = self._online_usernames
+        if action == "poll":
+            admin.touch(username)
+            result = party.poll(username, bool(data.get("ready")))
+        elif action == "create":
+            result = party.create(username)
+        elif action == "invite":
+            result = party.invite(
+                username, text("username"), friends.are_friends, lambda name: name in online()
+            )
+        elif action == "cancel-invite":
+            result = party.cancel_invite(username, text("username"))
+        elif action == "accept":
+            result = party.accept(username, text("from"))
+        elif action == "decline":
+            result = party.decline(username, text("from"))
+        elif action == "leave":
+            result = party.leave(username)
+        elif action == "kick":
+            result = party.kick(username, text("username"))
+        elif action == "search":
+            team_size = data.get("teamSize")
+            result = party.start_search(username, team_size if isinstance(team_size, int) else 0)
+        elif action == "search-cancel":
+            result = party.cancel_search(username, "declined")
+        else:
+            self.send_json(404, {"error": "없는 요청입니다."})
+            return
+        self.send_json(400 if "error" in result else 200, result)
 
     # 아니어도 로그인만 했으면 볼 수 있다. 일시정지·공지·차단 등 실제 조작은 여전히 각
     # 핸들러가 require_admin()으로 따로 막는다.

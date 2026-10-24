@@ -965,11 +965,28 @@
     </div>
   </div>
 
-  <!-- 친구 창(0. 설계/11. 친구.md) — 위에서부터 검색 · 받은 신청 · 친구 목록 · 추천 친구 ·
-       보낸 신청. 비어 있는 구역은 통째로 숨는다(src/ui.js의 renderFriends). -->
+  <!-- 친구 창(0. 설계/11. 친구.md) — 위에서부터 내 방 · 받은 초대 · 검색 · 받은 신청 · 친구 목록 ·
+       추천 친구 · 보낸 신청. 비어 있는 구역은 통째로 숨는다(src/ui.js의 renderFriends). -->
   <div id="friendsScreen" hidden>
     <div id="friendsPanel">
       <h2 data-i18n="friendsTitle">친구</h2>
+
+      <!-- 내 방(사용자 확정 — "친구 탭에서는 친추하면 친구를 초대할 수도 있어 (온라인인 얘만)",
+           "방을 만들면 1명에서 최대 2명까지 초대 가능하다"). 세 자리 — 사람 · 초대 중 · 빈 자리.
+           친구 목록의 "초대"를 누르면 방이 저절로 만들어진다(src/ui.js의 renderParty). -->
+      <section id="partySection" class="friendsSection partySection">
+        <h3><span data-i18n="partyTitle">내 방</span> <span id="partyCount" class="friendsCount"></span></h3>
+        <ul id="partySlots" class="partySlots"></ul>
+        <p id="partyHint" class="friendsHint"></p>
+        <div class="partyFoot">
+          <button type="button" id="partyLeaveButton" class="friendBtn danger" data-i18n="partyLeave" hidden>방 나가기</button>
+        </div>
+      </section>
+
+      <section id="partyInvitesSection" class="friendsSection incoming" hidden>
+        <h3 data-i18n="partyInvitesTitle">받은 초대</h3>
+        <ul id="partyInvitesList" class="friendsList"></ul>
+      </section>
 
       <form id="friendsSearchForm" class="friendsSearchRow" autocomplete="off">
         <input id="friendsSearchInput" type="text" maxlength="24" spellcheck="false"
@@ -1006,6 +1023,22 @@
       </section>
 
       <button type="button" id="friendsCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+    </div>
+  </div>
+
+  <!-- 방 초대 · "함께 입장" 알림 — 친구 창을 열지 않아도, 로비를 걸어다니는 중에도 보이게 화면
+       위쪽에 뜬다. 포인터가 잠긴 채(로비를 걷는 중)에는 버튼을 누를 수 없어 Y 키로도 수락한다
+       (src/main.js의 partyToast). 남은 시간 막대가 다 줄면 저절로 거절된다. -->
+  <div id="partyToast" hidden>
+    <div class="partyToastIcon" aria-hidden="true"></div>
+    <div class="partyToastBody">
+      <p id="partyToastTitle"></p>
+      <p id="partyToastSub"></p>
+      <div class="partyToastTimer"><span id="partyToastTimerFill"></span></div>
+    </div>
+    <div class="partyToastActions">
+      <button type="button" id="partyToastAccept" class="matchmakingBtn"></button>
+      <button type="button" id="partyToastDecline" class="matchmakingBtn secondary" data-i18n="partyDecline">거절</button>
     </div>
   </div>
 
