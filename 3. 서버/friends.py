@@ -109,12 +109,14 @@ def _purge_expired(conn, now):
 
 # ── 조회 ────────────────────────────────────────────────────────────────────
 
-def overview(me, online_usernames, rank_lookup, now=None):
+def overview(me, online_usernames, rank_lookup, now=None, status_lookup=None):
     """친구 화면이 필요한 네 목록을 한 번에 돌려준다 — 화면을 열 때 요청이 네 번 나가지
     않게 한다(0. 설계/11. 친구.md "API").
 
     online_usernames: 지금 접속 중인 아이디 집합(server.py가 모아서 넘긴다).
     rank_lookup: 아이디 목록을 받아 {아이디: 랭크표시} 를 돌려주는 함수.
+    status_lookup: 아이디 목록 → {아이디: {"status": "queue"|"match", "live": {...}}}. 친구 줄에
+      "매치 찾는 중"·"대전 중(스코어, 관전)"을 보여 주는 데 쓴다(0. 설계/12. 전적과 관전.md).
     """
     now = time.time() if now is None else now
     conn = _connect()
@@ -159,9 +161,18 @@ def overview(me, online_usernames, rank_lookup, now=None):
     for entry in friends + incoming + outgoing + suggested:
         entry["online"] = entry["username"] in online_usernames
         entry["rank"] = ranks_by_name.get(entry["username"])
+    # 친구만 — 대전 중인지·매치를 찾는 중인지(받은/보낸 신청·추천에는 할 수 있는 게 없다).
+    statuses = status_lookup([f["username"] for f in friends]) if status_lookup and friends else {}
+    for entry in friends:
+        st = statuses.get(entry["username"])
+        entry["status"] = st["status"] if st else ("online" if entry["online"] else "offline")
+        if st and st.get("live"):
+            entry["live"] = st["live"]
 
-    # 친구 목록은 접속 중인 사람이 위로 — 초대할 수 있는 상대를 먼저 보여준다.
-    friends.sort(key=lambda e: (not e["online"], e["username"]))
+    # 친구 목록은 대전 중 → 매치 찾는 중 → 접속 중 → 오프라인 순 — 관전·초대할 수 있는 상대를
+    # 먼저 보여 준다. 같은 상태끼리는 이름순.
+    order = {"match": 0, "queue": 1, "online": 2, "offline": 3}
+    friends.sort(key=lambda e: (order.get(e.get("status"), 3), e["username"]))
     return {
         "friends": friends,
         "incoming": incoming,

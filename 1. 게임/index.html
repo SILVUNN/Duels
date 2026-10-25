@@ -261,6 +261,9 @@
           <button type="button" id="friendsButton" class="profileInlineBtn friendsInlineBtn">
             <span data-i18n="friendsButton">친구</span><span id="friendsBadge" class="friendsBadge" hidden>0</span>
           </button>
+          <!-- 전적(사용자 요청 — "전적이라는걸 만들어서 누구랑 몇대몇으로 이기거나 졌는지 볼 수
+               있고"). 설계는 0. 설계/12. 전적과 관전.md. -->
+          <button type="button" id="historyButton" class="profileInlineBtn" data-i18n="historyButton">전적</button>
         </div>
         <button type="button" id="logoutButton" data-i18n="logoutButton">로그아웃</button>
       </div>
@@ -970,7 +973,10 @@
        추천 친구 · 보낸 신청. 비어 있는 구역은 통째로 숨는다(src/ui.js의 renderFriends). -->
   <div id="friendsScreen" hidden>
     <div id="friendsPanel">
-      <h2 data-i18n="friendsTitle">친구</h2>
+      <div class="fpHead">
+        <h2 data-i18n="friendsTitle">친구</h2>
+        <p id="friendsSummary" class="fpSummary"></p>
+      </div>
 
       <!-- 내 방(사용자 확정 — "친구 탭에서는 친추하면 친구를 초대할 수도 있어 (온라인인 얘만)",
            "방을 만들면 1명에서 최대 2명까지 초대 가능하다"). 세 자리 — 사람 · 초대 중 · 빈 자리.
@@ -990,6 +996,7 @@
       </section>
 
       <form id="friendsSearchForm" class="friendsSearchRow" autocomplete="off">
+        <svg class="fpSearchIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
         <input id="friendsSearchInput" type="text" maxlength="24" spellcheck="false"
                data-i18n-placeholder="friendsSearchPlaceholder" placeholder="닉네임 검색 (2글자 이상)">
         <button type="submit" id="friendsSearchButton" class="matchmakingBtn" data-i18n="friendsSearchButton">검색</button>
@@ -1030,6 +1037,63 @@
   <!-- 방 초대 · "함께 입장" 알림 — 친구 창을 열지 않아도, 로비를 걸어다니는 중에도 보이게 화면
        위쪽에 뜬다. 포인터가 잠긴 채(로비를 걷는 중)에는 버튼을 누를 수 없어 Y 키로도 수락한다
        (src/main.js의 partyToast). 남은 시간 막대가 다 줄면 저절로 거절된다. -->
+  <!-- 전적(0. 설계/12. 전적과 관전.md) — 그 사람의 요약(승률 고리·최근 흐름·연승), 지금 하고 있는
+       매치(관전 버튼), 끝난 매치 카드 목록. 내 것뿐 아니라 친구·리더보드·매치 카드의 이름을 눌러
+       다른 사람 것도 연다. 내용은 src/ui.js의 renderHistory가 그린다. -->
+  <div id="historyScreen" hidden>
+    <div id="historyPanel">
+      <header id="historyHead"></header>
+      <section id="historyLive" hidden></section>
+      <nav id="historyFilter" class="historyFilter" role="tablist">
+        <button type="button" class="historyTab on" data-kind="all" data-i18n="historyFilterAll">전체</button>
+        <button type="button" class="historyTab" data-kind="pvp" data-i18n="historyFilterPvp">랭크전</button>
+        <button type="button" class="historyTab" data-kind="ai" data-i18n="historyFilterAi">AI 매치</button>
+      </nav>
+      <div id="historyListWrap">
+        <ol id="historyList"></ol>
+        <p id="historyEmpty" class="historyEmpty" hidden></p>
+      </div>
+      <div class="historyFoot">
+        <button type="button" id="historyBackButton" class="matchmakingBtn secondary" data-i18n="historyBack" hidden>← 내 전적</button>
+        <button type="button" id="historyCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관전 화면(0. 설계/12. 전적과 관전.md) — 서버가 5초 늦춰 보내 주는 중계를 그린다
+       (src/spectator.js). 위: LIVE·지연 배지와 A/B 스코어판, 양옆: 팀 선수 카드, 오른쪽 위: 처치
+       기록, 아래: 지금 보는 선수와 조작 안내. 머리 위 이름표는 #spectateTags에 그린다. -->
+  <div id="spectateHud" hidden>
+    <div id="spectateTags" aria-hidden="true"></div>
+    <div class="specTop">
+      <div class="specLive"><span class="specLiveDot"></span><span data-i18n="spectateLive">관전 중</span><span id="spectateDelay" class="specDelay"></span></div>
+      <div id="spectateBoard" class="specBoard">
+        <div class="specTeam a"><span class="specTeamName">RED</span><span id="spectateScoreA" class="specScore">0</span></div>
+        <div class="specMid"><span id="spectatePhase" class="specPhase"></span><span id="spectateClock" class="specClock"></span></div>
+        <div class="specTeam b"><span id="spectateScoreB" class="specScore">0</span><span class="specTeamName">BLUE</span></div>
+      </div>
+      <button type="button" id="spectateExitButton" class="specExit" data-i18n="spectateExit">나가기 (Esc)</button>
+    </div>
+    <div id="spectateRosterA" class="specRoster a"></div>
+    <div id="spectateRosterB" class="specRoster b"></div>
+    <ol id="spectateFeed" class="specFeed"></ol>
+    <div class="specBottom">
+      <button type="button" id="spectatePrevButton" class="specNav" aria-label="이전 선수">‹</button>
+      <div class="specFocus"><span id="spectateViewLabel" class="specViewLabel"></span><span id="spectateFocusName" class="specFocusName"></span><span id="spectateFocusWeapon" class="specFocusWeapon"></span></div>
+      <button type="button" id="spectateNextButton" class="specNav" aria-label="다음 선수">›</button>
+      <button type="button" id="spectateViewButton" class="specView" data-i18n="spectateViewButton">시점 (V)</button>
+    </div>
+    <p class="specHint" data-i18n="spectateHint">← → 선수 바꾸기 · V 시점 · 끌어서 전체 시점 돌리기 · Esc 나가기</p>
+    <div id="spectateEnd" class="specEnd" hidden>
+      <div class="specEndCard">
+        <p id="spectateEndTitle" class="specEndTitle"></p>
+        <p id="spectateEndScore" class="specEndScore"></p>
+        <p id="spectateEndSub" class="specEndSub"></p>
+        <button type="button" id="spectateEndButton" class="matchmakingBtn" data-i18n="spectateEndButton">로비로</button>
+      </div>
+    </div>
+  </div>
+
   <div id="partyToast" hidden>
     <div class="partyToastIcon" aria-hidden="true"></div>
     <div class="partyToastBody">

@@ -10,6 +10,53 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.123.0] — 2026-10-25
+
+### Added
+
+- **Match history** (user request: "see who you beat or lost to, and by what score"). Open it from the
+  new [History] button on the start menu, the history icon in the Friends tab, or by clicking a name on the
+  leaderboard.
+  - The top shows a win-rate ring, W/L/D, current streak, form over the last 10 games and kills/deaths; below
+    it, match cards (opponent and their rank, the score, rank-point change, your kills/deaths and how it
+    ended — score, time-out, forfeit or left) stack up newest first.
+  - All / Ranked / AI matches filters. Casual AI matches and AI ranked matches are recorded too (solo
+    practice is not).
+  - The server opens each PvP record itself when the room forms, so a match still shows up as "left" or
+    "abandoned" if someone quits or the server goes down mid-game.
+- **Spectating, 5 seconds behind** (user request: "others can spectate — with about a 5-second delay so
+  nobody can call out positions"). Join from the [Spectate] button on a friend who is in a match, or the LIVE
+  card on their history page.
+  - The **server** enforces the delay: spectators only receive movement that is at least 5 seconds old, so
+    real-time callouts are impossible. You start watching immediately from "5 seconds ago".
+  - Three views (V to switch): third-person behind a player, first-person, and an orbiting overview of
+    the arena (drag to rotate). ←/→ changes which player you follow. Nameplates with HP and weapon, the scoreboard,
+    the kill feed and gunshot sounds are all shown. Esc to leave.
+  - Up to 10 spectators per match, and players in that match cannot spectate it.
+
+### Changed
+
+- **Redesigned Friends tab** (user request: "make the Friends tab much more refined"). Initial-letter avatars
+  with a status dot (pulsing red while in a match), a mini rank emblem, a LIVE badge with the running score
+  such as "In match · 3 : 2", icon buttons (spectate, history, invite, remove) and an "Online n · In match n"
+  summary at the top. Friends are sorted in match → in queue → online → offline, and the party invite button
+  is hidden for friends who are in a match or queue. Party slots now show avatars, with a "+" for empty slots.
+- **Rebuilt the three big roulette win sounds** (user request: "redo the sounds for the 25 gems, skin and
+  random weapon wins").
+  - 25 gems: an inhaled swell bursts into a glass-bell chord, then gem sparkles roll down from left to right.
+  - Skin: a rising wind ends in a two-octave harp sweep with a wide, open chord and high chimes.
+  - Random weapon: two "chk-chk" reloads → a floor-shaking impact → a brass fanfare climbing over timpani.
+  - The three are now level-matched (the rarer the slot, the slightly louder).
+
+### Fixed
+
+- **Both players started from the same (red) spawn in 1v1 matches.** The server now assigns each player a
+  side when the match forms.
+- **Opponent positions were not relayed in PvP since 0.102.0.** The anti-cheat was reading the old position
+  format and rejecting every movement. While fixing it, the teleport right after a respawn no longer counts
+  as a speed violation.
+- **The opponent's facing direction was skewed while they looked up or down.**
+
 ## [0.122.1] — 2026-10-25
 
 ### Balance

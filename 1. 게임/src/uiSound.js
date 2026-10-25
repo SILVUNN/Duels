@@ -34,7 +34,8 @@ import { createVoice, destinationFor } from "./audioBus.js";
 //     크기가 함께 내려간다. 이게 없으면 틱이 허공에서 따로 논다.
 //   - **좌우** — 구슬이 휠을 도는 위치대로 틱이 왼쪽·오른쪽으로 움직인다.
 //   - **당첨음** — 예전엔 없었다. 등급(보석 3·5·10·25·스킨·랜덤 무기)마다 다르다 — 흔한
-//     칸은 작은 종소리 두 개, 드문 칸일수록 화음이 쌓이고 금관 팡파르·동전 쏟아지는 소리까지.
+//     칸은 작은 종소리 두 개, 드문 칸일수록 화음이 쌓인다. 큰 당첨 셋(25보석·스킨·랜덤 무기)은
+//     뒤에 다시 짜 성격이 전부 다르다(아래 playRouletteWin 앞의 주석).
 
 // 소리를 낼 수 있는 상태의 컨텍스트만 돌려준다. 자동재생이 아직 안 풀렸으면 풀기만
 // 시도하고 이번 소리는 포기한다(weaponSound.js와 같은 방식).
@@ -326,6 +327,137 @@ function coinShower(ctx, when, count, span, dest) {
 
 const NOTE = { C5: 523.25, E5: 659.25, G5: 783.99, A5: 880, C6: 1046.5, D6: 1174.66, E6: 1318.51, G6: 1567.98, C7: 2093 };
 
+// ── 큰 당첨 세 가지(25보석 · 스킨 · 랜덤 무기) — 다시 짬 ─────────────────────────────────────
+// 사용자 요청 — "룰렛에 25보석, 스킨, 랜덤 무기 걸릴때의 소리 다시 짜줘". 예전엔 스킨과 무기가 같은
+// "잭팟" 소리를 나눠 썼고(무기만 저음 한 방이 더 붙었다), 25보석은 그 축소판이라 셋이 한 소리의
+// 크기 차이로만 들렸다. 이제 **셋의 성격을 아예 다르게** 짠다 — 무엇을 탔는지 소리만 듣고도 안다.
+//
+//   25보석   유리 보석이 쏟아진다 — 짧게 빨려 들어가는 숨 뒤에 유리 종(FM) 화음이 터지고, 보석
+//            알갱이가 왼쪽에서 오른쪽으로 굴러가며 반짝인다(5음 음계 폭포). 맑고 가볍다.
+//   스킨     베일을 걷는다 — 바람이 올라가는 소리(휘익) 끝에 하프가 두 옥타브를 훑고, 넓게 퍼지는
+//            화음(Dmaj9)과 높은 차임이 열린다. 우아하고 부드럽다.
+//   랜덤 무기 가장 드문 칸 — 총을 장전하는 "철컥" 두 번, 바닥을 울리는 충격, 팀파니가 구르는 위로
+//            금관이 bVI → bVII → I(Ab → Bb → C)로 세 번 올라가며 영웅처럼 끝난다. 묵직하다.
+//
+// 모든 소리는 audioBus.js의 잔향을 타고(createVoice의 send), 좌우로 흩어지는 부분은 그 자리마다
+// 패너를 따로 둔다.
+
+// 유리 종 — 사인파의 높이를 3.5배(정수배가 아닌) 높이의 사인파로 흔든다(FM). 배음이 어긋나 유리·
+// 크리스털처럼 맑고 차갑게 울린다. 흔드는 세기를 빨리 줄여 "팅" 하는 어택만 반짝이게 한다.
+function glassBell(ctx, when, freq, peak, dest, decay = 1.2, ratio = 3.5) {
+  const carrier = ctx.createOscillator();
+  carrier.frequency.value = freq;
+  const mod = ctx.createOscillator();
+  mod.frequency.value = freq * ratio;
+  const depth = ctx.createGain();
+  depth.gain.setValueAtTime(freq * 1.6, when);
+  depth.gain.exponentialRampToValueAtTime(freq * 0.04, when + 0.25);
+  mod.connect(depth).connect(carrier.frequency);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, when);
+  amp.gain.exponentialRampToValueAtTime(peak, when + 0.003);
+  amp.gain.exponentialRampToValueAtTime(0.0001, when + decay);
+  carrier.connect(amp).connect(dest);
+  for (const osc of [carrier, mod]) {
+    osc.start(when);
+    osc.stop(when + decay + 0.02);
+  }
+}
+
+// 좌우 자리 하나 — 그 자리로 보내면 그쪽에서 들린다.
+function panned(ctx, dest, pan) {
+  if (!ctx.createStereoPanner) return dest;
+  const p = ctx.createStereoPanner();
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  p.connect(dest);
+  return p;
+}
+
+// 빨려 들어가는 숨 — 잡음이 점점 커지며 높아지다가 when + dur에서 뚝 끊긴다(그 끊긴 자리에 당첨음이
+// 터진다). 시간을 거꾸로 돌린 심벌 같은 소리다.
+function suckIn(ctx, when, dur, peak, dest, from = 500, to = 7000) {
+  const length = Math.ceil(ctx.sampleRate * dur);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.Q.value = 1.2;
+  band.frequency.setValueAtTime(from, when);
+  band.frequency.exponentialRampToValueAtTime(to, when + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + dur * 0.96);
+  g.gain.linearRampToValueAtTime(0, when + dur);
+  src.connect(band).connect(g).connect(dest);
+  src.start(when);
+  src.stop(when + dur);
+}
+
+// 넓게 퍼지는 화음 — 음마다 삼각파 둘을 ±9센트로 벌려 좌우에 두고 느리게 열었다 닫는다.
+function widePad(ctx, when, freqs, dur, peak, dest) {
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(1400, when);
+  lp.frequency.linearRampToValueAtTime(4200, when + dur * 0.4);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.linearRampToValueAtTime(peak, when + 0.12);
+  g.gain.setValueAtTime(peak, when + dur * 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  lp.connect(g).connect(dest);
+  freqs.forEach((f, i) => {
+    for (const [det, pan] of [[-9, -0.6], [9, 0.6]]) {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.value = f;
+      osc.detune.value = det + (i % 2 ? 2 : -2);
+      osc.connect(panned(ctx, lp, pan));
+      osc.start(when);
+      osc.stop(when + dur + 0.02);
+    }
+  });
+}
+
+// 하프 한 줄 — 삼각파를 뜯고 빠르게 줄인다. 위 배음(2배) 하나를 짧게 얹어 줄이 튕기는 소리를 낸다.
+function harpPluck(ctx, when, freq, peak, dest) {
+  tone(ctx, when, { type: "triangle", from: freq, duration: 0.9, peak, dest });
+  tone(ctx, when, { type: "sine", from: freq * 2, duration: 0.25, peak: peak * 0.4, dest });
+}
+
+// 바람이 올라가는 휘익 — 대역 잡음이 위로 쓸려 올라가며 커졌다가 사라진다.
+function whooshUp(ctx, when, dur, peak, dest) {
+  suckIn(ctx, when, dur, peak, dest, 260, 5200);
+}
+
+// 총 장전 "철컥" — 짧은 쇳소리 타격(고역 잡음) + 금속이 맞물리는 낮은 타격 + 아주 짧은 쇠 울림.
+function cockClack(ctx, when, dest, pitch = 1) {
+  noiseClick(ctx, when, { duration: 0.035, filterType: "bandpass", freq: 3400 * pitch, q: 2.2, peak: 0.32, dest });
+  noiseClick(ctx, when + 0.004, { duration: 0.06, filterType: "lowpass", freq: 900 * pitch, q: 1.4, peak: 0.25, dest });
+  tone(ctx, when, { type: "square", from: 1850 * pitch, to: 1500 * pitch, duration: 0.05, peak: 0.03, dest });
+}
+
+// 바닥을 울리는 충격 — 사인파가 70Hz에서 32Hz로 떨어지고, 그 위에 넓은 잡음 한 겹(쾅).
+function impactBoom(ctx, when, peak, dest) {
+  tone(ctx, when, { type: "sine", from: 78, to: 32, duration: 0.9, peak, dest });
+  noiseClick(ctx, when, { duration: 0.5, filterType: "lowpass", freq: 1600, q: 0.7, peak: peak * 0.55, dest });
+  noiseClick(ctx, when, { duration: 1.4, filterType: "highpass", freq: 5200, q: 0.6, peak: peak * 0.16, dest });
+}
+
+// 팀파니 — 낮은 북이 빠르게 구르며 커진다(롤). 음높이를 조금씩 흔들어 손으로 치는 느낌을 낸다.
+function timpaniRoll(ctx, when, dur, freq, peak, dest) {
+  const hits = Math.round(dur / 0.045);
+  for (let i = 0; i < hits; i++) {
+    const t = when + i * 0.045;
+    const k = (i + 1) / hits;
+    tone(ctx, t, { type: "sine", from: freq * (1.04 + Math.random() * 0.03), to: freq, duration: 0.22, peak: peak * (0.25 + 0.75 * k * k), dest });
+  }
+}
+
+const HZ = (semi) => 440 * Math.pow(2, semi / 12); // A4에서 반음 몇 개
+
 // tier: "gem3" | "gem5" | "gem10" | "gem25" | "skin" | "weapon" (ui.js의 rouletteWinTier)
 export function playRouletteWin(tier) {
   const ctx = readyContext();
@@ -342,23 +474,71 @@ export function playRouletteWin(tier) {
     [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6].forEach((f, i) => bell(ctx, t + i * 0.065, f, 0.06, d, 1));
     sparkle(ctx, t + 0.3, 10, 0.6, 0.03, d);
   } else if (tier === "gem25") {
-    brassChord(ctx, t, [NOTE.C5 / 2, NOTE.E5 / 2, NOTE.G5 / 2], 0.22, 0.05, d);
-    brassChord(ctx, t + 0.24, [NOTE.C5 / 2, NOTE.E5 / 2, NOTE.G5 / 2, NOTE.C5], 0.9, 0.06, d);
-    [NOTE.C6, NOTE.E6, NOTE.G6, NOTE.C7].forEach((f, i) => bell(ctx, t + 0.24 + i * 0.06, f, 0.05, d, 1.2));
-    sparkle(ctx, t + 0.4, 18, 1, 0.035, d);
+    playGemCascade(ctx, t);
+  } else if (tier === "skin") {
+    playSkinReveal(ctx, t);
   } else {
-    // 잭팟(스킨·랜덤 무기) — 빠르게 치솟는 아르페지오 + 금관 화음 + 동전이 쏟아진다.
-    const run = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E6, NOTE.G6, NOTE.C7];
-    run.forEach((f, i) => bell(ctx, t + i * 0.05, f, 0.05, d, 0.9));
-    const hit = t + run.length * 0.05;
-    brassChord(ctx, hit, [NOTE.C5 / 2, NOTE.G5 / 2, NOTE.C5, NOTE.E5, NOTE.G5], tier === "weapon" ? 1.6 : 1.3, 0.07, d);
-    if (tier === "weapon") {
-      // 가장 드문 칸 — 바닥을 울리는 저음 한 방을 더한다.
-      tone(ctx, hit, { type: "sine", from: 90, to: 45, duration: 0.6, peak: 0.25, dest: d });
-    }
-    coinShower(ctx, hit + 0.05, tier === "weapon" ? 46 : 34, 1.3, d);
-    sparkle(ctx, hit, 26, 1.4, 0.04, d);
+    playWeaponUnlock(ctx, t);
   }
+}
+
+// 25보석 — 유리 보석이 쏟아진다(약 2.2초).
+// 세 소리의 크기는 구워서 RMS를 재 맞췄다 — 드문 칸일수록 크다(25보석 < 스킨 < 무기), 그리고
+// 예전 당첨음과 비슷한 크기로 들린다(VOICE_GAIN).
+const VOICE_GAIN = { gem25: 2.0, skin: 1.6, weapon: 0.85 };
+
+function playGemCascade(ctx, t) {
+  const wet = createVoice(ctx, { send: 0.5 });
+  wet.gain.value = VOICE_GAIN.gem25;
+  suckIn(ctx, t, 0.24, 0.08, wet);
+  const hit = t + 0.24;
+  // 터지는 화음 — Cmaj7(C6 E6 G6 B6)을 30ms씩 흩어 꽃이 피듯.
+  [NOTE.C6, NOTE.E6, NOTE.G6, HZ(26)].forEach((f, i) => glassBell(ctx, hit + i * 0.03, f, 0.05, panned(ctx, wet, -0.3 + i * 0.2), 1.6));
+  tone(ctx, hit, { type: "sine", from: 140, to: 70, duration: 0.3, peak: 0.12, dest: wet }); // 가벼운 "톡" 무게
+  // 보석 알갱이 폭포 — 5음 음계로 두 옥타브를 올라가며 왼쪽에서 오른쪽으로 굴러간다.
+  const run = [NOTE.C6, NOTE.D6, NOTE.E6, NOTE.G6, NOTE.A5 * 2, NOTE.C7, NOTE.D6 * 2, NOTE.E6 * 2];
+  run.forEach((f, i) => glassBell(ctx, hit + 0.16 + i * 0.055, f, 0.035, panned(ctx, wet, -0.8 + (i / (run.length - 1)) * 1.6), 0.9, 4.1));
+  widePad(ctx, hit + 0.05, [NOTE.C5, NOTE.E5, NOTE.G5, HZ(14)], 1.9, 0.022, wet);
+  sparkle(ctx, hit + 0.3, 22, 1.3, 0.03, wet);
+}
+
+// 스킨 — 베일을 걷는다(약 2.4초).
+function playSkinReveal(ctx, t) {
+  const wet = createVoice(ctx, { send: 0.55 });
+  wet.gain.value = VOICE_GAIN.skin;
+  whooshUp(ctx, t, 0.5, 0.07, wet);
+  const open = t + 0.5;
+  // 하프 글리산도 — D 장조 9화음(D F# A C# E)을 두 옥타브 위로 훑는다.
+  const gliss = [HZ(-7), HZ(-3), HZ(0), HZ(4), HZ(7), HZ(9), HZ(12), HZ(16), HZ(19), HZ(21), HZ(24)];
+  gliss.forEach((f, i) => harpPluck(ctx, open - 0.36 + i * 0.033, f, 0.045, panned(ctx, wet, -0.7 + i * 0.14)));
+  widePad(ctx, open, [HZ(-7), HZ(-3), HZ(0), HZ(4), HZ(7)], 2.0, 0.035, wet); // D4 F#4 A4 C#5 E5
+  glassBell(ctx, open, HZ(31), 0.045, panned(ctx, wet, 0.25), 1.8, 2.76); // 높은 차임(E7)
+  glassBell(ctx, open + 0.12, HZ(28), 0.03, panned(ctx, wet, -0.25), 1.5, 2.76);
+  sparkle(ctx, open + 0.05, 26, 1.6, 0.03, wet);
+}
+
+// 랜덤 무기 — 장전, 충격, 영웅 팡파르(약 2.6초).
+function playWeaponUnlock(ctx, t) {
+  const dry = createVoice(ctx, { send: 0.22 });
+  const wet = createVoice(ctx, { send: 0.42 });
+  dry.gain.value = VOICE_GAIN.weapon;
+  wet.gain.value = VOICE_GAIN.weapon;
+  cockClack(ctx, t, dry, 1);
+  cockClack(ctx, t + 0.13, dry, 0.82);
+  const hit = t + 0.34;
+  impactBoom(ctx, hit, 0.26, dry);
+  // 금관 bVI → bVII → I : Ab → Bb → C. 앞의 둘은 짧게, 마지막은 길게 버틴다.
+  const C3 = HZ(-21);
+  const chord = (root) => [root, root * 1.5, root * 2, root * 2.5198, root * 3];
+  brassChord(ctx, hit, chord(C3 * Math.pow(2, 8 / 12) / 2), 0.2, 0.06, wet); // Ab
+  brassChord(ctx, hit + 0.21, chord(C3 * Math.pow(2, 10 / 12) / 2), 0.2, 0.065, wet); // Bb
+  brassChord(ctx, hit + 0.42, chord(C3), 1.7, 0.075, wet); // C
+  timpaniRoll(ctx, hit + 0.02, 0.4, 65.4, 0.2, dry);
+  tone(ctx, hit + 0.42, { type: "sine", from: 65.4, to: 60, duration: 1.1, peak: 0.24, dest: dry }); // 마지막 화음 밑의 큰 북
+  glassBell(ctx, hit + 0.44, NOTE.C7, 0.045, panned(ctx, wet, 0.2), 1.6);
+  glassBell(ctx, hit + 0.5, NOTE.G6, 0.035, panned(ctx, wet, -0.2), 1.4);
+  coinShower(ctx, hit + 0.5, 30, 1.3, wet);
+  sparkle(ctx, hit + 0.45, 24, 1.5, 0.035, wet);
 }
 
 // 버튼을 누를 때. 짧은 고역 클릭 + 아주 작은 음정 하나로 "딸깍"을 만든다. 메뉴를 빠르게

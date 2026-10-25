@@ -164,3 +164,14 @@ export const leaveParty = (token) => partyCall(token, "leave");
 export const kickFromParty = (token, username) => partyCall(token, "kick", { username });
 export const startPartySearch = (token, teamSize) => partyCall(token, "search", { teamSize });
 export const cancelPartySearch = (token) => partyCall(token, "search-cancel");
+
+// ── 전적 (0. 설계/12. 전적과 관전.md) ──────────────────────────────────────────
+// 그 사람의 끝난 매치·요약·지금 하고 있는 매치(관전용). kind: "all" | "pvp" | "ai".
+export function fetchMatchHistory(token, username, kind = "all") {
+  return request(`/api/matches?username=${encodeURIComponent(username)}&kind=${encodeURIComponent(kind)}`, { token });
+}
+
+// AI 일반 매치·봇 랭크 매치의 결과 — 실시간 대전과 달리 서버를 거치지 않아 끝난 뒤 따로 보낸다.
+export function recordAiMatch(token, result) {
+  return request("/api/matches/ai", { method: "POST", token, body: { result } });
+}

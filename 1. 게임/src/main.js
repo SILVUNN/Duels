@@ -5,6 +5,7 @@ import { Player } from "./player.js";
 import { Bot } from "./bot.js";
 import { RemotePlayer } from "./remotePlayer.js";
 import { createMultiplayer } from "./multiplayer.js";
+import { createSpectator } from "./spectator.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
@@ -22,7 +23,7 @@ import {
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
-  startPartySearch, cancelPartySearch } from "./api.js";
+  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -61,6 +62,11 @@ import {
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard,
   setLeaderboardStatus, renderLeaderboard,
   updateNetStats,
+  onLeaderboardPlayerClick,
+  onHistoryButtonClick, onHistoryClose, onHistoryBack, setHistoryHandlers, showHistory, hideHistory,
+  setHistoryLoading, setHistoryError, renderHistory,
+  showSpectateHud, hideSpectateHud, updateSpectateHud, updateSpectateTags, addSpectateFeed, showSpectateEnd,
+  showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
 } from "./ui.js";
 import {
@@ -357,6 +363,15 @@ function isTeamMatch() {
 // 죽었다는 death 메시지에는 어떤 무기로 죽였는지가 안 담겨 오기 때문에(0. 설계/7. 경제
 // 시스템.md "무기 퀘스트" 참고), "죽기 직전 마지막으로 맞힌 무기"로 근사한다.
 let lastHitWeaponId = null;
+// 실시간 대전에서 내 팀이 서는 스폰 — 서버 matched의 side(A 빨강 · B 파랑). 연습 모드는 늘 빨강.
+// 예전엔 이 값이 없어 양 팀 모두 자기를 빨간 스폰에 세워 같은 자리에서 시작했다.
+let mySide = "red";
+// 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다)와
+// 지금까지 쏜 횟수(관전 화면이 발사음을 낸다).
+let spawnSeq = 0;
+let shotSeq = 0;
+let statusTimer = 0; // 스코어·라운드 단계 보고(초당 4번) 간격
+let aiMatchStartedAt = 0; // AI 일반 매치·봇 랭크 매치의 시작 시각 — 전적의 경기 시간
 // 마지막 명중이 헤드샷이었나 — 사람 상대에서는 "죽었다"는 통보만 오므로(머리였는지는 안
 // 온다) 안티치트 통계의 헤드샷 처치 수를 이 값으로 근사한다(무기 퀘스트가 lastHitWeaponId를
 // 쓰는 것과 같은 방식이다).
@@ -365,7 +380,7 @@ let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
 // startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
-let appState = "lobby"; // "lobby" | "pvpWaiting" | "match"
+let appState = "lobby"; // "lobby" | "pvpWaiting" | "match" | "spectate"(남의 매치를 관전 중)
 
 rebuildMap("lobby");
 setHudMode("lobby");
@@ -984,6 +999,12 @@ const friendActions = {
   remove: (u) => friendAction(removeFriend, u, (name) => t("friendsRemoved", name)),
   hide: (u) => friendAction(hideFriendSuggestion, u, null),
   invite: (u) => partyAction(inviteToParty, u, (name) => t("partyInviteSent", name)), // 방 초대(아래 "방(파티)")
+  // 대전 중인 친구 관전(5초 지연) · 친구의 전적(0. 설계/12. 전적과 관전.md)
+  spectate: (u) => startSpectating(u),
+  history: (u) => {
+    hideFriends();
+    openHistory(u);
+  },
 };
 
 async function refreshFriends() {
@@ -2073,11 +2094,12 @@ const roundManager = new RoundManager({
     clearThrowables();
     // mySlot(사용자 요청 — "2대2 및 3대3도 추가해줘")은 1v1/연습 모드에선 항상 0이라
     // 예전과 같은 가운데 자리에 선다.
-    player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight, mySlot));
+    player.spawnAt(getSpawnPoint(spawns, mySide, CHARACTER.eyeHeight, mySlot));
+    spawnSeq++;
   },
   // 적 팀 전원을 각자 다른 자리(인덱스)에 스폰한다 — 연습 모드는 opponents가 [practiceBot]
   // 하나뿐이라 예전과 같은 자리(인덱스 0) 한 군데에만 선다.
-  respawnBot: () => opponents.forEach((enemy, i) => enemy.spawnAt(getSpawnPoint(spawns, "blue", 0, i))),
+  respawnBot: () => opponents.forEach((enemy, i) => enemy.spawnAt(getSpawnPoint(spawns, mySide === "red" ? "blue" : "red", 0, i))),
   onCountdownStart: () => {
     lastDigitSlot = null;
     syncWeaponSelectPanel(player.loadoutIndex, profile);
@@ -2100,6 +2122,9 @@ const roundManager = new RoundManager({
   onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
+    // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
+    const matchKills = profile.killsThisMatch;
+    const matchDeaths = profile.deathsThisMatch;
     // addMatchResult와 applyRankResult 둘 다 recordMatchKillCount보다 먼저 불러야 한다 —
     // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
     // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
@@ -2142,6 +2167,12 @@ const roundManager = new RoundManager({
     // 읽기 때문이다(위 performance). 앞에서 부르면 K/D 항이 늘 0이 된다.
     profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
+    // 전적 — 이것도 소켓이 닫히기 전에(AI 매치는 HTTP로). botRankedMatch·casualAiMatch를 끄기 전이다.
+    reportMatchResult({
+      myScore: playerScore, oppScore: botScore, rankResult, kills: matchKills, deaths: matchDeaths,
+      reason: info.timedOut ? "timeout" : "score",
+      outcome: winner === "player" ? "win" : winner === "bot" ? "loss" : "draw",
+    });
     // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
     // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은
     // 한걸로 인정되지 않습니다". 제한시간 무승부도 끝까지 한 판이라 센다.
@@ -2215,6 +2246,10 @@ function forfeitMatch() {
     ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
     : undefined;
   flushMatchStats(); // 도중 이탈도 그때까지의 통계는 보낸다(소켓이 닫히기 전에)
+  reportMatchResult({
+    myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
+    kills: profile.killsThisMatch, deaths: profile.deathsThisMatch, reason: "forfeit", outcome: "loss",
+  });
   const progress = profile.addForfeitResult(pvpMode);
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   roundManager.forceMatchEnd();
@@ -2231,6 +2266,131 @@ function forfeitMatch() {
     saved.then(setEndSaveWarning);
   });
 }
+
+// ── 전적 (0. 설계/12. 전적과 관전.md) ─────────────────────────────────────────────
+// 끝난 매치를 서버에 남긴다. 실시간 대전은 같은 웹소켓으로 보낸다 — 서버가 방 명단으로 내 팀을
+// 알아 스코어를 A/B로 돌려 적는다. AI 일반 매치·봇 랭크 매치는 서버를 거치지 않으니 HTTP로 한 줄.
+// 혼자 하는 연습 모드는 남기지 않는다(전적이 아니라 연습이다).
+function matchStatusPayload() {
+  return {
+    sc: [roundManager.playerScore, roundManager.botScore],
+    ph: roundManager.state,
+    cd: Math.round(roundManager.countdownLeft * 10) / 10,
+    mt: Math.round(roundManager.matchTimeLeft),
+  };
+}
+
+function reportMatchResult({ myScore, oppScore, reason, outcome, rankResult, kills, deaths }) {
+  const result = { myScore, oppScore, kills, deaths, rpDelta: rankResult?.delta ?? null, reason, outcome };
+  if (pvpMode) {
+    multiplayer.sendStatus(matchStatusPayload()); // 관전 화면의 마지막 스코어
+    multiplayer.sendMatchResult(result);
+    return;
+  }
+  if ((casualAiMatch || botRankedMatch) && sessionToken) {
+    recordAiMatch(sessionToken, {
+      ...result,
+      kind: botRankedMatch ? "botRanked" : "ai",
+      difficulty: DIFFICULTY_CYCLE[difficultyIndex].id,
+      botRankPoints: botRankedMatch ? botRankPoints : null,
+      durationSec: Math.round((performance.now() - aiMatchStartedAt) / 1000),
+    }).catch(() => { /* 전적이 안 남아도 게임에는 지장 없다 */ });
+  }
+}
+
+// 전적 화면 — 내 것, 그리고 친구·리더보드·매치 카드에서 고른 다른 사람 것.
+let historyViewing = null;
+let historyKind = "all";
+async function openHistory(username = currentUsername, kind = "all") {
+  if (!sessionToken || !username) return;
+  historyViewing = username;
+  historyKind = kind;
+  setHistoryLoading(username, username === currentUsername);
+  showHistory();
+  try {
+    const data = await fetchMatchHistory(sessionToken, username, kind);
+    if (historyViewing !== username || historyKind !== kind) return; // 그 사이 다른 걸 열었다
+    renderHistory(data, currentUsername, kind);
+  } catch (err) {
+    setHistoryError(err.message);
+  }
+}
+
+setHistoryHandlers({
+  openUser: (u) => openHistory(u),
+  spectate: (u) => startSpectating(u),
+  filter: (kind) => openHistory(historyViewing, kind),
+});
+onHistoryButtonClick(() => openHistory(currentUsername));
+onHistoryClose(hideHistory);
+onHistoryBack(() => openHistory(currentUsername));
+onLeaderboardPlayerClick((u) => {
+  hideLeaderboard();
+  openHistory(u);
+});
+
+// ── 관전 (0. 설계/12. 전적과 관전.md) ──────────────────────────────────────────────
+// 친구 목록·전적 화면의 "관전"에서 들어온다. 메뉴(로비)에서만 들어갈 수 있고, 들어가면 실시간
+// 대전과 같은 basic 맵을 지어 그 위에서 선수들을 그린다. 지연(5초)은 서버가 건다.
+const spectator = createSpectator({
+  scene,
+  camera,
+  dom: renderer.domElement,
+  getSpawns: () => spawns,
+  ui: {
+    show: showSpectateHud,
+    hide: hideSpectateHud,
+    update: updateSpectateHud,
+    tags: updateSpectateTags,
+    feed: addSpectateFeed,
+    end: showSpectateEnd,
+    lost: showSpectateLost,
+  },
+});
+let spectateReturn = null; // 관전 전 카메라 자리·연습 봇이 보였는지 — 나올 때 되돌린다
+
+async function startSpectating(username) {
+  if (!sessionToken || appState !== "lobby" || spectator.active || player.controls.isLocked) return;
+  hideFriends();
+  hideHistory();
+  hideMenu();
+  spectateReturn = { pos: camera.position.clone(), quat: camera.quaternion.clone(), botVisible: practiceBot.group.visible };
+  appState = "spectate";
+  rebuildMap("basic");
+  practiceBot.group.visible = false;
+  setHudMode("spectate");
+  try {
+    await spectator.start(sessionToken, username);
+  } catch (err) {
+    stopSpectating();
+    const errors = t("spectateErrors") ?? {};
+    showBanner(errors[err.message] ?? errors.not_live, 2600);
+  }
+}
+
+function stopSpectating() {
+  if (appState !== "spectate") return;
+  spectator.stop();
+  appState = "lobby";
+  rebuildMap("lobby");
+  if (spectateReturn) {
+    camera.position.copy(spectateReturn.pos);
+    camera.quaternion.copy(spectateReturn.quat);
+    practiceBot.group.visible = spectateReturn.botVisible;
+  }
+  spectateReturn = null;
+  setHudMode("lobby");
+  showMenu();
+  if (profile) syncProfileUI(profile);
+}
+
+onSpectateExit(stopSpectating);
+onSpectatePrev(() => spectator.prev());
+onSpectateNext(() => spectator.next());
+onSpectateView(() => spectator.cycleView());
+window.addEventListener("keydown", (e) => {
+  if (appState === "spectate" && e.code === "Escape") stopSpectating();
+});
 
 // ── 1v1/2v2/3v3 실시간 대전(사용자 요청 — "2대2 및 3대3도 추가해줘") ──────────────────
 // 매치메이킹 성공 시 opponents(적 팀)·teammates(내 편의 다른 사람들)를 RemotePlayer로
@@ -2256,6 +2416,7 @@ function endPvpMatch() {
   scene.add(practiceBot.group);
   opponents = [practiceBot];
   teammates = [];
+  mySide = "red";
   roundManager.setOpponent(opponents);
   roundManager.setMyTeam([player]);
   multiplayer.disconnect();
@@ -2291,6 +2452,8 @@ function leavePvpWaitingRoom() {
 // enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
 function beginPvpRound(msg) {
   mySlot = msg.mySlot ?? 0;
+  mySide = msg.side === "B" ? "blue" : "red";
+  shotSeq = 0;
   currentEnemyRankPoints = msg.enemyTeam.map((e) => e.rankPoints ?? 0);
   appState = "match";
   opponents = msg.enemyTeam.map((e) => {
@@ -2398,6 +2561,8 @@ const BOT_WEAPON_POOL = ["assaultRifle", "burstRifle", "sniper", "shotgun", "spr
 
 function startPracticeMatch() {
   appState = "match";
+  mySide = "red";
+  aiMatchStartedAt = performance.now();
   opponents = [practiceBot];
   // 매치마다 무기를 새로 골라 준다 — 늘 소총만 상대하지 않게.
   practiceBot.setWeapon(BOT_WEAPON_POOL[Math.floor(Math.random() * BOT_WEAPON_POOL.length)]);
@@ -2451,6 +2616,8 @@ multiplayer.onOpponentLeft((msg) => {
   // 있는 사람이 항상 적이라 예전과 똑같이 "상대가 나가면 승리"가 된다.
   const leaverWasEnemy = opponents.some((e) => e.username === msg.username);
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
+  const matchKills = profile.killsThisMatch;
+  const matchDeaths = profile.deathsThisMatch;
   // 3점이 나오기 전에 끊긴 매치라 스코어 표(3:0 … 0:3)를 쓸 수 없다 — 제한시간 종료와
   // 같은 "우세 25 / 열세 10" 기준으로 준다(설계 결정). 남은 쪽이 상대 퇴장만으로 완승
   // 100을 받으면 고의 퇴장을 악용할 여지가 생긴다.
@@ -2463,6 +2630,11 @@ multiplayer.onOpponentLeft((msg) => {
   });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
+  // 전적 — 서버가 이미 "이탈"로 닫아 뒀다(match.py의 _cleanup). 스코어와 내 처치·RP만 채운다.
+  reportMatchResult({
+    myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
+    kills: matchKills, deaths: matchDeaths, reason: "left", outcome: leaverWasEnemy ? "win" : "loss",
+  });
   showBanner(t("opponentLeft"), 1500);
   // 여기는 랭크 전환 모션을 띄우지 않는다(기존 동작 그대로) — 결과창이 바로 뜨므로
   // 저장 결과도 그 뒤에 바로 반영한다.
@@ -2861,6 +3033,7 @@ function resolveAction(weapon, result) {
       throwGrenade();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
+      shotSeq++;
       // 로켓 한 발마다가 아니라 트리거 한 번에 한 번.
       playWeaponFire("rpg");
       for (let i = 0; i < result.count; i++) fireRocket();
@@ -2873,6 +3046,7 @@ function resolveAction(weapon, result) {
   // 탄약이 없어 못 쐈으면 result가 null이라 이 함수 자체가 일찍 돌아간다). 명중률의
   // 분모가 된다.
   noteShotFired();
+  shotSeq++; // 관전 화면이 이 숫자가 늘 때마다 발사음을 낸다
   // 발사음 — 이제 모든 무기에 있다(사용자 요청). 점사소총은 burstCount 덕에 한 트리거에도
   // weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서 한 번 재생하면
   // "따따딱" 세 발이 각각 소리난다(src/weapons.js의 burstIndex 참고). 화염방사기는 발 단위가
@@ -3074,6 +3248,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 const clock = new THREE.Clock();
+const _lookEuler = new THREE.Euler(0, 0, 0, "YXZ");
 
 // FPS·핑 표시(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록"). FPS는 매 프레임 갱신하면
 // 숫자가 너무 빨리 바뀌어 읽기 힘들어서, 0.5초마다 그 구간의 평균만 화면에 반영한다.
@@ -3085,6 +3260,18 @@ let fpsElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
+
+  // 관전 중 — 내 캐릭터·무기·HUD는 멈추고, 관전 카메라로 남의 매치만 그린다(src/spectator.js).
+  if (appState === "spectate") {
+    spectator.update(dt);
+    for (const deco of mapDecorations) {
+      if (deco.userData.animate) deco.userData.animate(dt);
+      else deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
+    }
+    explosionFx.update(dt);
+    renderer.render(scene, camera);
+    return;
+  }
 
   // 랭크전 대기 시간 표시(사용자 요청) — 대기 중이 아니면 이 함수가 그 자리에서 돌아간다.
   // 포인터가 잠겼든 풀렸든 흘러야 하므로 아래 isLocked 분기 밖에 둔다.
@@ -3143,11 +3330,18 @@ function animate() {
       trackEnemyVisibility();
       for (const teammate of teammates) teammate.update(dt);
       if (pvpMode) {
+        // 시선은 YXZ 순서로 풀어 보낸다 — camera.rotation(기본 XYZ 순서)의 y는 위·아래를 보거나
+        // 뒤를 돌면 실제 좌우 각도와 어긋나(상대 화면에서 엉뚱한 쪽을 봤다) 쓸 수 없다.
+        _lookEuler.setFromQuaternion(camera.quaternion, "YXZ");
         multiplayer.sendState({
           pos: [camera.position.x, Math.max(0, player.feetY), camera.position.z],
-          rotY: camera.rotation.y,
+          rotY: _lookEuler.y,
+          rotX: Math.round(_lookEuler.x * 1000) / 1000,
           hp: player.hp,
           alive: player.alive,
+          w: player.activeWeapon.def.id,
+          f: shotSeq,
+          rs: spawnSeq,
         });
       }
       updateC4(dt);
@@ -3169,6 +3363,14 @@ function animate() {
       weaponStatFor(player.activeWeapon.def.id).heldMs += dt * 1000;
     }
     if (appState === "match") roundManager.update(dt);
+    // 관전 화면용 스코어·라운드 단계 — 위치(state)는 교전 중에만 나가므로 따로 초당 4번 보낸다.
+    if (pvpMode && appState === "match") {
+      statusTimer -= dt;
+      if (statusTimer <= 0) {
+        statusTimer = 0.25;
+        multiplayer.sendStatus(matchStatusPayload());
+      }
+    }
   }
 
   // 맵 장식 — 깜빡이는 등·흐르는 화살표처럼 스스로 움직이는 것(userData.animate)은 그걸 부르고,

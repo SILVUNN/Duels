@@ -360,6 +360,8 @@ openingSoundButtonEl.addEventListener("click", (e) => {
 // 무기·카운트다운)를 숨기고 크로스헤어와 안내 힌트만 보여준다. 힌트 문구만 상황에 맞게
 // 바뀐다("Enter를 눌러 매치 시작" vs "상대를 기다리는 중…").
 export function setHudMode(mode) {
+  // 관전 중엔 내 전투 HUD(체력·무기·조준점)가 뜰 이유가 없다 — 관전 화면(#spectateHud)이 대신한다.
+  hudEl.hidden = mode === "spectate";
   hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
   lobbyHintEl.hidden = mode === "match";
   lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting") : t("lobbyHintEnter");
@@ -2565,7 +2567,7 @@ function leaderboardPodiumHtml(row, place, mine) {
     emblem = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 54 : 44, id: `lbp${place}` })}</span>`;
   }
   return `
-    <div class="lbPodium place${place}${mine ? " mine" : ""}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
+    <div class="lbPodium place${place}${mine ? " mine" : ""}" data-user="${escapeHtml(row.username)}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
       ${place === 1 ? LB_CROWN_SVG : ""}
       <span class="lbPodiumTop">${avatarHtml(row.username, "big")}<span class="lbMedal">${place}</span>${emblem}</span>
       <span class="lbPodiumName">${escapeHtml(row.username)}${mine ? meChipHtml() : ""}</span>
@@ -2601,7 +2603,7 @@ function renderLeaderboardTab() {
       // --i는 줄이 차례로 나타나는 지연용 — 500등까지 있는 랭크 탭에서 끝까지 기다리지
       // 않도록 상한을 둔다.
       return `
-        <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}" style="--i: ${Math.min(i, 14)}">
+        <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}" data-user="${escapeHtml(row.username)}" style="--i: ${Math.min(i, 14)}">
           <span class="leaderboardRank">${row.rank}</span>
           ${avatarHtml(row.username)}
           <span class="leaderboardName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
@@ -3750,6 +3752,7 @@ const friendsSuggestedSectionEl = el("friendsSuggestedSection");
 const friendsSuggestedListEl = el("friendsSuggestedList");
 const friendsOutgoingSectionEl = el("friendsOutgoingSection");
 const friendsOutgoingListEl = el("friendsOutgoingList");
+const friendsSummaryEl = el("friendsSummary");
 
 export function onFriendsButtonClick(callback) {
   friendsButtonEl.addEventListener("click", (e) => {
@@ -3809,53 +3812,117 @@ export function setFriendsBadge(count) {
 }
 
 // 한 사람의 줄 — 접속 점 · 이름 · 랭크 · 부가 정보 · 버튼들.
+// ── 세련되게 다시 짬 (사용자 요청 — "친구 탭도 훨씬 세련되게") ─────────────────────────────
+// 한 줄 = 아바타(이름 첫 글자, 이름에서 뽑은 색 — 리더보드와 같다) + 이름·랭크(작은 엠블럼) +
+// 상태 줄 + 버튼. 상태 줄은 접속 중 / 매치 찾는 중 / **대전 중(스코어, LIVE)** / 오프라인이고,
+// 대전 중인 친구는 줄 전체가 빨갛게 맥박치며 "관전" 버튼이 붙는다(0. 설계/12. 전적과 관전.md).
+// 버튼 중 아이콘만 있는 것(전적·삭제)은 title로 뜻을 알려 준다.
+const FRIEND_ICONS = {
+  spectate: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>',
+  invite: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c.6-3.6 3.3-5.8 6.5-5.8s5.9 2.2 6.5 5.8M19 8v6M16 11h6"/></svg>',
+  history: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>',
+  remove: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/></svg>',
+};
+
+function hueOf(username) {
+  let h = 0;
+  for (const ch of String(username)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return h % 360;
+}
+
+function friendAvatar(username) {
+  const av = document.createElement("span");
+  av.className = "fAvatar";
+  av.style.setProperty("--hue", String(hueOf(username)));
+  av.setAttribute("aria-hidden", "true");
+  const letter = document.createElement("span");
+  letter.className = "fAvatarText";
+  letter.textContent = [...String(username)][0]?.toUpperCase() ?? "?";
+  av.appendChild(letter);
+  const dot = document.createElement("span");
+  dot.className = "friendDot";
+  av.appendChild(dot);
+  return av;
+}
+
+// 상태 줄의 글과 종류 — entry.status는 서버의 "match"|"queue"|"online"|"offline"(친구 목록만 있다).
+function friendStatusOf(entry) {
+  const status = entry.status ?? (entry.online ? "online" : "offline");
+  if (status === "match" && entry.live) {
+    const live = entry.live;
+    const mine = live.myTeam === "B" ? live.score?.b : live.score?.a;
+    const theirs = live.myTeam === "B" ? live.score?.a : live.score?.b;
+    return { status, text: t("friendsStatusMatch", live.teamSize, mine ?? 0, theirs ?? 0) };
+  }
+  if (status === "match") return { status, text: t("friendsStatusMatchPlain") };
+  if (status === "queue") return { status, text: t("friendsStatusQueue") };
+  return { status, text: status === "online" ? t("friendsOnline") : t("friendsOffline") };
+}
+
 function friendRow(entry, { meta = "", buttons = [] } = {}) {
   const li = document.createElement("li");
   li.className = "friendRow";
-  li.classList.toggle("online", Boolean(entry.online));
+  const st = friendStatusOf(entry);
+  li.classList.toggle("online", st.status !== "offline");
+  li.dataset.status = st.status;
+  li.title = st.status === "offline" ? t("friendsOffline") : t("friendsOnline");
 
-  const dot = document.createElement("span");
-  dot.className = "friendDot";
-  dot.title = entry.online ? t("friendsOnline") : t("friendsOffline");
-  li.appendChild(dot);
+  li.appendChild(friendAvatar(entry.username));
 
+  const main = document.createElement("span");
+  main.className = "fMain";
+  const top = document.createElement("span");
+  top.className = "fTop";
   const name = document.createElement("span");
   name.className = "friendName";
   name.textContent = entry.username;
-  li.appendChild(name);
-
+  top.appendChild(name);
   if (entry.rank != null) {
     const info = getRankInfo(entry.rank);
     const rank = document.createElement("span");
     rank.className = "friendRank";
-    rank.textContent = translateRankLabel(info.rank, info.division);
     rank.style.setProperty("--rank-color", RANK_COLORS[info.rank] ?? "var(--accent)");
-    li.appendChild(rank);
+    rank.innerHTML = rankMiniEmblemHtml(info.rank, 16);
+    rank.appendChild(document.createTextNode(translateRankLabel(info.rank, info.division)));
+    top.appendChild(rank);
   }
-
+  main.appendChild(top);
   const metaEl = document.createElement("span");
   metaEl.className = "friendMeta";
-  metaEl.textContent = meta || (entry.online ? t("friendsOnline") : "");
-  li.appendChild(metaEl);
+  if (st.status === "match") {
+    const badge = document.createElement("span");
+    badge.className = "fLiveBadge";
+    badge.textContent = t("friendsLive");
+    metaEl.appendChild(badge);
+  }
+  metaEl.appendChild(document.createTextNode(meta || st.text));
+  main.appendChild(metaEl);
+  li.appendChild(main);
 
   const actions = document.createElement("span");
   actions.className = "friendActions";
   for (const b of buttons) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `friendBtn ${b.kind ?? ""}`;
-    btn.textContent = b.label;
+    btn.className = `friendBtn ${b.kind ?? ""}${b.icon && !b.showLabel ? " iconOnly" : ""}`;
+    const setFace = (label) => {
+      btn.innerHTML = b.icon ? FRIEND_ICONS[b.icon] : "";
+      if (!b.icon || b.showLabel) btn.appendChild(document.createTextNode(label));
+    };
+    setFace(b.label);
+    if (b.icon) btn.title = b.label;
     btn.disabled = Boolean(b.disabled);
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       // 되돌리기 어려운 동작(친구 삭제)은 두 번 눌러야 한다 — 첫 번째는 "정말?"으로 바뀐다.
       if (b.confirm && !btn.classList.contains("confirming")) {
         btn.classList.add("confirming");
+        btn.innerHTML = "";
         btn.textContent = b.confirm;
         setTimeout(() => {
           if (!btn.isConnected) return;
           btn.classList.remove("confirming");
-          btn.textContent = b.label;
+          setFace(b.label);
         }, 3000);
         return;
       }
@@ -3892,6 +3959,8 @@ let friendsPartyKey = "";
 // 방이 없을 때 누르면 그 자리에서 방이 만들어진다(3. 서버/party.py의 invite).
 function partyInviteButton(f, actions) {
   if (!f.online || !actions.invite) return null;
+  // 대전 중·매치를 찾는 중인 친구는 지금 방에 들어올 수 없다 — 메뉴에 있는 친구에게만 붙인다.
+  if (f.status === "match" || f.status === "queue") return null;
   const { me, party } = friendsPartyCtx;
   if (party?.members.some((m) => m.username === f.username)) {
     return { label: t("partyInSameRoom"), disabled: true, onClick: () => {} };
@@ -3903,6 +3972,8 @@ function partyInviteButton(f, actions) {
   const blocked = party && (party.host !== me || party.status === "searching");
   return {
     label: t("partyInvite"),
+    icon: "invite",
+    showLabel: true,
     kind: "primary invite",
     disabled: Boolean(full || blocked),
     onClick: () => actions.invite(f.username),
@@ -3927,11 +3998,18 @@ export function renderFriends(overview, actions) {
 
   friendsListCountEl.textContent = friends.length ? `(${friends.length})` : "";
   friendsListEmptyEl.hidden = friends.length > 0;
+  const onlineCount = friends.filter((f) => (f.status ?? (f.online ? "online" : "offline")) !== "offline").length;
+  friendsSummaryEl.textContent = friends.length ? t("friendsSummary", onlineCount, friends.length) : "";
   fillList(friendsListListEl, friends.map((f) => friendRow(f, {
-    meta: f.online ? t("friendsOnline") : t("friendsOffline"),
     buttons: [
+      // 대전 중인 친구 — 관전(5초 지연). 관전 인원이 꽉 찼으면 누를 수 없다.
+      f.status === "match" && f.live && actions.spectate
+        ? { label: t("friendsSpectate"), icon: "spectate", showLabel: true, kind: "live",
+            disabled: f.live.spectatable === false, onClick: () => actions.spectate(f.username) }
+        : null,
       partyInviteButton(f, actions),
-      { label: t("friendsRemove"), kind: "danger", confirm: t("friendsRemoveConfirm"), onClick: () => actions.remove(f.username) },
+      actions.history ? { label: t("friendsHistory"), icon: "history", onClick: () => actions.history(f.username) } : null,
+      { label: t("friendsRemove"), icon: "remove", kind: "danger", confirm: t("friendsRemoveConfirm"), onClick: () => actions.remove(f.username) },
     ].filter(Boolean),
   })));
 
@@ -3995,6 +4073,7 @@ export function renderParty(state, me, actions) {
     li.className = "partySlot filled";
     li.classList.toggle("host", (party?.host ?? me) === m.username);
     li.classList.toggle("me", m.username === me);
+    li.appendChild(friendAvatar(m.username));
     const name = document.createElement("span");
     name.className = "partySlotName";
     name.textContent = m.username;
@@ -4011,6 +4090,7 @@ export function renderParty(state, me, actions) {
   for (const inv of party?.invites ?? []) {
     const li = document.createElement("li");
     li.className = "partySlot pending";
+    li.appendChild(friendAvatar(inv.username));
     const name = document.createElement("span");
     name.className = "partySlotName";
     name.textContent = inv.username;
@@ -4025,7 +4105,15 @@ export function renderParty(state, me, actions) {
   while (slots.length < PARTY_MAX) {
     const li = document.createElement("li");
     li.className = "partySlot empty";
-    li.textContent = t("partyEmptySlot");
+    const plus = document.createElement("span");
+    plus.className = "partySlotPlus";
+    plus.setAttribute("aria-hidden", "true");
+    plus.textContent = "+";
+    li.appendChild(plus);
+    const label = document.createElement("span");
+    label.className = "partySlotName";
+    label.textContent = t("partyEmptySlot");
+    li.appendChild(label);
     slots.push(li);
   }
   partySlotsEl.replaceChildren(...slots);
@@ -4151,4 +4239,418 @@ export function renderFriendSearch(results, actions) {
     else buttons.push({ label: r.state === "friend" ? t("friendsStateFriend") : t("friendsPending"), disabled: true, onClick: () => {} });
     return friendRow(r, { buttons });
   }));
+}
+
+
+// 리더보드에서 사람(시상대·목록 줄)을 누르면 그 사람의 전적을 연다(0. 설계/12. 전적과 관전.md).
+export function onLeaderboardPlayerClick(callback) {
+  for (const container of [leaderboardPodiumEl, leaderboardListEl]) {
+    container.addEventListener("click", (e) => {
+      const row = e.target.closest?.("[data-user]");
+      if (!row) return;
+      e.stopPropagation();
+      callback(row.dataset.user);
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 전적 (사용자 요청 — "전적이라는걸 만들어서 누구랑 몇대몇으로 이기거나 졌는지 볼 수 있고")
+// ═══════════════════════════════════════════════════════════════════════════
+// 위: 그 사람의 엠블럼·이름·랭크 + 승률 고리, 승·패·무·K/D·연승, 최근 10판 흐름.
+// 가운데: 지금 대전 중이면 LIVE 카드(스코어 + 관전하기 — 5초 지연 중계).
+// 아래: 끝난 매치 카드 — 승패 색 띠, 모드, 우리 팀 vs 상대(이름을 누르면 그 사람 전적), 큰 스코어,
+// 내 처치/사망, RP 변동, 언제·얼마나, 끝난 이유(제한시간·이탈).
+// 데이터는 서버의 GET /api/matches(3. 서버/matches.py) 그대로다.
+const historyScreenEl = el("historyScreen");
+const historyHeadEl = el("historyHead");
+const historyLiveEl = el("historyLive");
+const historyFilterEl = el("historyFilter");
+const historyListEl = el("historyList");
+const historyEmptyEl = el("historyEmpty");
+const historyBackButtonEl = el("historyBackButton");
+let historyHandlers = { openUser: null, spectate: null, filter: null };
+
+export function onHistoryButtonClick(callback) {
+  el("historyButton").addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onHistoryClose(callback) {
+  el("historyCloseButton").addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onHistoryBack(callback) {
+  historyBackButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function setHistoryHandlers(handlers) {
+  historyHandlers = { ...historyHandlers, ...handlers };
+}
+
+export function showHistory() {
+  historyScreenEl.hidden = false;
+}
+
+export function hideHistory() {
+  historyScreenEl.hidden = true;
+}
+
+export function isHistoryOpen() {
+  return !historyScreenEl.hidden;
+}
+
+historyFilterEl.addEventListener("click", (e) => {
+  const tab = e.target.closest?.(".historyTab");
+  if (!tab) return;
+  e.stopPropagation();
+  for (const b of historyFilterEl.children) b.classList.toggle("on", b === tab);
+  historyHandlers.filter?.(tab.dataset.kind);
+});
+
+export function setHistoryFilter(kind) {
+  for (const b of historyFilterEl.children) b.classList.toggle("on", b.dataset.kind === kind);
+}
+
+// 매치 카드·LIVE 카드의 사람 이름 — 누르면 그 사람 전적.
+historyScreenEl.addEventListener("click", (e) => {
+  const who = e.target.closest?.("[data-history-user]");
+  if (who) {
+    e.stopPropagation();
+    historyHandlers.openUser?.(who.dataset.historyUser);
+    return;
+  }
+  const spectate = e.target.closest?.("[data-spectate]");
+  if (spectate && !spectate.disabled) {
+    e.stopPropagation();
+    historyHandlers.spectate?.(spectate.dataset.spectate);
+  }
+});
+
+// 불러오는 동안 — 이름은 먼저 보여 주고 카드 자리는 반짝이는 빈 칸으로.
+export function setHistoryLoading(username, isMe) {
+  historyHeadEl.innerHTML = `<div class="hHero loading"><span class="hEmblem skeleton"></span>
+    <div class="hWho"><p class="hKicker">${escapeHtml(isMe ? t("historyMine") : t("historyTitle"))}</p>
+    <h2 class="hName">${escapeHtml(username)}</h2><p class="hRank skeletonLine"></p></div></div>`;
+  historyLiveEl.hidden = true;
+  historyListEl.innerHTML = Array.from({ length: 4 }, () => '<li class="hMatch skeleton"></li>').join("");
+  historyEmptyEl.hidden = true;
+  historyBackButtonEl.hidden = isMe;
+}
+
+export function setHistoryError(message) {
+  historyListEl.innerHTML = "";
+  historyEmptyEl.hidden = false;
+  historyEmptyEl.textContent = message || t("historyLoadFailed");
+}
+
+function agoLabel(sec) {
+  const d = Math.max(0, Date.now() / 1000 - sec);
+  if (d < 60) return t("historyAgoNow");
+  if (d < 3600) return t("historyAgoMin", Math.floor(d / 60));
+  if (d < 86400) return t("historyAgoHour", Math.floor(d / 3600));
+  return t("historyAgoDay", Math.floor(d / 86400));
+}
+
+function durationLabel(sec) {
+  if (!(sec >= 0)) return "";
+  const m = Math.floor(sec / 60);
+  return `${m}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+}
+
+function historyPlayerChip(m, { me, clickable = true } = {}) {
+  if (m.ai) {
+    const diff = m.difficulty ? t("difficultyLabels")?.[m.difficulty] ?? "" : "";
+    return `<span class="hPlayer ai"><span class="hPlayerAi" aria-hidden="true">AI</span>${escapeHtml(diff ? t("historyAiNamed", diff) : t("historyAi"))}</span>`;
+  }
+  const info = getRankInfo(m.rankPoints ?? 0);
+  const isMe = m.username === me;
+  const tag = clickable && !isMe ? "button" : "span";
+  return `<${tag} ${tag === "button" ? 'type="button" ' : ""}class="hPlayer${isMe ? " me" : ""}"` +
+    `${tag === "button" ? ` data-history-user="${escapeHtml(m.username)}"` : ""} title="${escapeHtml(translateRankLabel(info.rank, info.division))}">` +
+    `${rankMiniEmblemHtml(info.rank, 18)}<span class="hPlayerName">${escapeHtml(m.username)}</span></${tag}>`;
+}
+
+function historyModeLabel(match) {
+  if (match.kind === "ai") return t("historyModeAi");
+  if (match.kind === "botRanked") return t("historyModeBotRanked");
+  return t("historyModeRanked", match.teamSize);
+}
+
+function historyReasonTag(match, me) {
+  if (match.reason === "timeout") return `<span class="hTag">${escapeHtml(t("historyReasonTimeout"))}</span>`;
+  if (match.reason === "forfeit" || match.reason === "left") {
+    const who = match.leaver;
+    if (!who) return `<span class="hTag warn">${escapeHtml(t("historyReasonLeftPlain"))}</span>`;
+    return `<span class="hTag warn">${escapeHtml(who === me ? t("historyReasonMeLeft") : t("historyReasonLeft", who))}</span>`;
+  }
+  if (match.outcome === "abandoned") return `<span class="hTag">${escapeHtml(t("historyReasonAbandoned"))}</span>`;
+  return "";
+}
+
+function historyMatchHtml(match, i, viewing) {
+  const outcome = match.outcome;
+  const label = { win: t("historyWin"), loss: t("historyLoss"), draw: t("historyDraw"), abandoned: t("historyAbandoned") }[outcome] ?? t("historyUnknown");
+  const me = match.me ?? {};
+  const rp = me.rpDelta;
+  const rpHtml = typeof rp === "number" && rp !== 0
+    ? `<span class="hRp ${rp > 0 ? "up" : "down"}">${rp > 0 ? "+" : ""}${rp} RP</span>` : "";
+  const kd = me.kills != null && me.deaths != null
+    ? `<span class="hKd"><b>${me.kills}</b><i>/</i><b>${me.deaths}</b><small>${escapeHtml(t("historyKdShort"))}</small></span>` : "";
+  const score = (v) => (v == null ? "–" : String(v));
+  // 경기 시간 — 10초도 안 되면(바로 끊긴 판) 숫자가 오히려 이상해 보여 적지 않는다.
+  const seconds = match.endedAt && match.startedAt ? match.endedAt - match.startedAt : 0;
+  const duration = seconds >= 10 ? durationLabel(seconds) : "";
+  return `
+    <li class="hMatch ${outcome}" style="--i: ${Math.min(i, 12)}">
+      <div class="hResult"><span class="hResultLabel">${escapeHtml(label)}</span><span class="hMode">${escapeHtml(historyModeLabel(match))}</span></div>
+      <div class="hVersus">
+        <div class="hSide mine">${match.myTeam.map((m) => historyPlayerChip(m, { me: viewing })).join("")}</div>
+        <div class="hScore"><b>${score(match.myScore)}</b><span>:</span><b>${score(match.theirScore)}</b></div>
+        <div class="hSide theirs">${match.enemyTeam.map((m) => historyPlayerChip(m, { me: viewing })).join("")}</div>
+      </div>
+      <div class="hMeta">${kd}${rpHtml}${historyReasonTag(match, viewing)}
+        <span class="hTime">${escapeHtml(agoLabel(match.startedAt))}${duration ? ` · ${duration}` : ""}</span></div>
+    </li>`;
+}
+
+function historyLiveHtml(data, me) {
+  const live = data.live;
+  const side = live.myTeam === "B" ? "B" : "A";
+  const other = side === "A" ? "B" : "A";
+  const mine = side === "A" ? live.score.a : live.score.b;
+  const theirs = side === "A" ? live.score.b : live.score.a;
+  const minutes = Math.max(0, Math.floor((Date.now() / 1000 - live.startedAt) / 60));
+  const inIt = [...live.teams.A, ...live.teams.B].some((m) => m.username === me);
+  const disabled = !data.canSpectate;
+  const reason = inIt ? t("historyLiveYou") : !live.spectatable ? t("historyLiveFull") : "";
+  return `
+    <div class="hLiveCard">
+      <div class="hLiveTop"><span class="hLiveBadge"><i></i>LIVE</span>
+        <span class="hLiveMode">${escapeHtml(t("historyModeRanked", live.teamSize))} · ${escapeHtml(t("historyLiveMinutes", minutes))}</span>
+        <span class="hLiveWatch">${live.spectators ? escapeHtml(t("historyLiveSpectators", live.spectators)) : ""}</span></div>
+      <div class="hVersus live">
+        <div class="hSide mine">${live.teams[side].map((m) => historyPlayerChip(m, { me })).join("")}</div>
+        <div class="hScore"><b>${mine}</b><span>:</span><b>${theirs}</b></div>
+        <div class="hSide theirs">${live.teams[other].map((m) => historyPlayerChip(m, { me })).join("")}</div>
+      </div>
+      <div class="hLiveFoot">
+        <span class="hLiveNote">${escapeHtml(reason || t("historyLiveDelay"))}</span>
+        <button type="button" class="matchmakingBtn hSpectateBtn" data-spectate="${escapeHtml(data.username)}"${disabled ? " disabled" : ""}>${FRIEND_ICONS.spectate}<span>${escapeHtml(t("historyLiveSpectate"))}</span></button>
+      </div>
+    </div>`;
+}
+
+// data: GET /api/matches 응답. me: 로그인한 내 이름. kind: 지금 고른 분류(all|pvp|ai).
+export function renderHistory(data, me, kind = "all") {
+  const isMe = data.username === me;
+  const info = getRankInfo(data.rankPoints ?? 0);
+  const color = RANK_COLORS[info.rank] ?? "#888";
+  const sum = data.summary ?? {};
+  const rate = sum.winRate;
+  const kd = sum.deaths ? (sum.kills / sum.deaths).toFixed(2) : sum.kills ? String(sum.kills) : "–";
+  const streak = sum.streak
+    ? `<span class="hStreak ${sum.streak.kind}">${escapeHtml(sum.streak.kind === "win" ? t("historyStreakWin", sum.streak.count) : t("historyStreakLoss", sum.streak.count))}</span>` : "";
+  const form = (sum.form ?? []).map((o) => `<i class="${o}" title="${escapeHtml({ win: t("historyWin"), loss: t("historyLoss"), draw: t("historyDraw") }[o] ?? "")}"></i>`).join("");
+  historyScreenEl.style.setProperty("--rank-color", color);
+  historyHeadEl.innerHTML = `
+    <div class="hHero">
+      <span class="hEmblem">${rankEmblemSvg(info.rank, info.division, { size: 86, id: "hist" })}</span>
+      <div class="hWho">
+        <p class="hKicker">${escapeHtml(isMe ? t("historyMine") : t("historyTitle"))}</p>
+        <h2 class="hName">${escapeHtml(data.username)}${data.live ? '<span class="hNameLive">LIVE</span>' : data.online ? '<span class="hNameOnline" aria-hidden="true"></span>' : ""}</h2>
+        <p class="hRank">${escapeHtml(translateRankLabel(info.rank, info.division))} · ${data.rankPoints ?? 0} RP</p>
+      </div>
+      <div class="hRing${rate == null ? " empty" : ""}" style="--p: ${rate ?? 0}">
+        <span class="hRingValue">${rate == null ? "–" : `${rate}%`}</span>
+        <span class="hRingLabel">${escapeHtml(t("historyWinRate"))}</span>
+      </div>
+    </div>
+    <div class="hStats">
+      <div class="hStat win"><b>${sum.wins ?? 0}</b><span>${escapeHtml(t("historyStatWins"))}</span></div>
+      <div class="hStat loss"><b>${sum.losses ?? 0}</b><span>${escapeHtml(t("historyStatLosses"))}</span></div>
+      <div class="hStat"><b>${sum.draws ?? 0}</b><span>${escapeHtml(t("historyStatDraws"))}</span></div>
+      <div class="hStat"><b>${kd}</b><span>K/D</span></div>
+      <div class="hStat form"><span class="hFormDots">${form || `<em>${escapeHtml(t("historyNoForm"))}</em>`}</span><span>${escapeHtml(t("historyRecent"))}${streak ? " · " : ""}${streak}</span></div>
+    </div>`;
+  historyLiveEl.hidden = !data.live;
+  historyLiveEl.innerHTML = data.live ? historyLiveHtml(data, me) : "";
+  const matches = data.matches ?? [];
+  historyListEl.innerHTML = matches.map((m, i) => historyMatchHtml(m, i, data.username)).join("");
+  historyEmptyEl.hidden = matches.length > 0;
+  historyEmptyEl.textContent = kind === "all" ? t("historyEmpty") : t("historyEmptyFilter");
+  historyBackButtonEl.hidden = isMe;
+  setHistoryFilter(kind);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 관전 화면 (src/spectator.js가 매 프레임 model을 넘긴다)
+// ═══════════════════════════════════════════════════════════════════════════
+const spectateHudEl = el("spectateHud");
+const spectateTagsEl = el("spectateTags");
+const spectateScoreAEl = el("spectateScoreA");
+const spectateScoreBEl = el("spectateScoreB");
+const spectatePhaseEl = el("spectatePhase");
+const spectateClockEl = el("spectateClock");
+const spectateDelayEl = el("spectateDelay");
+const spectateRosterAEl = el("spectateRosterA");
+const spectateRosterBEl = el("spectateRosterB");
+const spectateFeedEl = el("spectateFeed");
+const spectateViewLabelEl = el("spectateViewLabel");
+const spectateFocusNameEl = el("spectateFocusName");
+const spectateFocusWeaponEl = el("spectateFocusWeapon");
+const spectateEndEl = el("spectateEnd");
+let spectateRosterKey = "";
+let spectateLastScore = "";
+const spectateTagPool = [];
+
+function bindSpectateButton(id, callback) {
+  el(id).addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+export function onSpectateExit(callback) {
+  bindSpectateButton("spectateExitButton", callback);
+  bindSpectateButton("spectateEndButton", callback);
+}
+export function onSpectatePrev(callback) { bindSpectateButton("spectatePrevButton", callback); }
+export function onSpectateNext(callback) { bindSpectateButton("spectateNextButton", callback); }
+export function onSpectateView(callback) { bindSpectateButton("spectateViewButton", callback); }
+
+export function showSpectateHud(meta) {
+  spectateHudEl.hidden = false;
+  spectateEndEl.hidden = true;
+  spectateFeedEl.innerHTML = "";
+  spectateRosterKey = "";
+  spectateLastScore = "";
+  spectateDelayEl.textContent = t("spectateDelay", Math.round(meta?.delay ?? 5));
+  spectateScoreAEl.textContent = "0";
+  spectateScoreBEl.textContent = "0";
+}
+
+export function hideSpectateHud() {
+  spectateHudEl.hidden = true;
+  spectateTagsEl.innerHTML = "";
+  spectateTagPool.length = 0;
+}
+
+function spectateRosterCard(p, followed) {
+  return `<div class="specCard${p.alive ? "" : " dead"}${followed ? " followed" : ""}" data-name="${escapeHtml(p.username)}">
+    <span class="specCardName">${escapeHtml(p.username)}</span>
+    <span class="specCardWeapon">${p.alive ? escapeHtml(p.weapon ? translateWeaponName(p.weapon) : "") : escapeHtml(t("spectateDead"))}</span>
+    <span class="specHp"><i style="width: ${Math.max(0, Math.min(100, p.hp / CHARACTER.maxHP * 100)).toFixed(0)}%"></i></span>
+  </div>`;
+}
+
+export function updateSpectateHud(model) {
+  const scoreKey = `${model.a}:${model.b}`;
+  if (scoreKey !== spectateLastScore) {
+    // 점수가 오른 쪽 숫자가 한 번 튀어 오른다(style.css의 .specScore.bump).
+    const [pa, pb] = spectateLastScore ? spectateLastScore.split(":").map(Number) : [model.a, model.b];
+    spectateScoreAEl.textContent = String(model.a);
+    spectateScoreBEl.textContent = String(model.b);
+    for (const [elx, up] of [[spectateScoreAEl, model.a > pa], [spectateScoreBEl, model.b > pb]]) {
+      if (!up) continue;
+      elx.classList.remove("bump");
+      void elx.offsetWidth;
+      elx.classList.add("bump");
+    }
+    spectateLastScore = scoreKey;
+  }
+  const phases = t("spectatePhases") ?? {};
+  spectatePhaseEl.textContent = model.phase === "countdown" && model.cd != null
+    ? t("spectateCountdown", Math.ceil(model.cd))
+    : phases[model.phase] ?? t("spectateConnecting");
+  spectateClockEl.textContent = model.mt != null ? durationLabel(model.mt) || "0:00" : "";
+
+  // 선수 카드 — 명단·생사·지금 보는 사람이 바뀔 때만 다시 그리고, 체력은 매번 너비만 고친다.
+  const key = JSON.stringify(model.players.map((p) => [p.username, p.alive, p.weapon])) + model.followed;
+  if (key !== spectateRosterKey) {
+    spectateRosterKey = key;
+    spectateRosterAEl.innerHTML = model.players.filter((p) => p.team === "A").map((p) => spectateRosterCard(p, p.username === model.followed)).join("");
+    spectateRosterBEl.innerHTML = model.players.filter((p) => p.team === "B").map((p) => spectateRosterCard(p, p.username === model.followed)).join("");
+  } else {
+    for (const p of model.players) {
+      const card = (p.team === "A" ? spectateRosterAEl : spectateRosterBEl).querySelector?.(`[data-name="${CSS.escape(p.username)}"] .specHp i`);
+      if (card) card.style.width = `${Math.max(0, Math.min(100, p.hp / CHARACTER.maxHP * 100)).toFixed(0)}%`;
+    }
+  }
+  const focus = model.players.find((p) => p.username === model.followed);
+  spectateViewLabelEl.textContent = (t("spectateViews") ?? {})[model.view] ?? "";
+  spectateFocusNameEl.textContent = model.view === "overview" ? "" : focus?.username ?? "";
+  spectateFocusNameEl.dataset.team = focus?.team ?? "";
+  spectateFocusWeaponEl.textContent = model.view !== "overview" && focus?.weapon ? translateWeaponName(focus.weapon) : "";
+}
+
+// 머리 위 이름표 — 같은 div를 다시 쓴다(매 프레임 만들고 지우지 않게).
+export function updateSpectateTags(tags) {
+  while (spectateTagPool.length < tags.length) {
+    const d = document.createElement("div");
+    d.className = "specTag";
+    d.innerHTML = '<span class="specTagName"></span><span class="specTagHp"><i></i></span>';
+    spectateTagsEl.appendChild(d);
+    spectateTagPool.push(d);
+  }
+  spectateTagPool.forEach((d, i) => {
+    const tag = tags[i];
+    if (!tag) {
+      d.hidden = true;
+      return;
+    }
+    d.hidden = false;
+    d.dataset.team = tag.team;
+    d.classList.toggle("followed", tag.followed);
+    // 멀수록 작게 — 너무 작아지면 안 읽히니 하한을 둔다.
+    const scale = Math.max(0.62, Math.min(1, 18 / Math.max(1, tag.dist)));
+    d.style.transform = `translate(${tag.x.toFixed(0)}px, ${tag.y.toFixed(0)}px) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
+    const name = d.firstChild;
+    if (name.textContent !== tag.username) name.textContent = tag.username;
+    d.lastChild.firstChild.style.width = `${Math.max(0, Math.min(100, tag.hp / CHARACTER.maxHP * 100)).toFixed(0)}%`;
+  });
+}
+
+// 처치 기록 — 위에서부터 쌓이고 6초 뒤 사라진다(최대 5줄).
+export function addSpectateFeed({ killer, killerTeam, victim, victimTeam, weapon }) {
+  const li = document.createElement("li");
+  li.className = "specFeedRow";
+  li.innerHTML = (killer
+    ? `<span class="specFeedName" data-team="${killerTeam ?? ""}">${escapeHtml(killer)}</span>` +
+      `<span class="specFeedWeapon">${escapeHtml(weapon ? translateWeaponName(weapon) : "")}</span>`
+    : "") +
+    '<span class="specFeedArrow" aria-hidden="true">✕</span>' +
+    `<span class="specFeedName" data-team="${victimTeam ?? ""}">${escapeHtml(victim)}</span>`;
+  spectateFeedEl.prepend(li);
+  while (spectateFeedEl.children.length > 5) spectateFeedEl.lastElementChild.remove();
+  setTimeout(() => li.classList.add("out"), 5400);
+  setTimeout(() => li.remove(), 6000);
+}
+
+// 매치 종료 카드 — 이긴 팀·스코어·끝난 이유. result: 서버의 spectate_end + teams.
+export function showSpectateEnd(result) {
+  spectateEndEl.hidden = false;
+  const a = result.a ?? 0, b = result.b ?? 0;
+  const winner = result.winner ?? (a === b ? "draw" : a > b ? "A" : "B");
+  spectateEndEl.dataset.winner = winner;
+  el("spectateEndTitle").textContent = winner === "draw" ? t("spectateEndDraw") : t("spectateEndWin", winner === "A" ? "RED" : "BLUE");
+  el("spectateEndScore").innerHTML = `<b class="a">${a}</b><span>:</span><b class="b">${b}</b>`;
+  const sub = result.reason === "timeout" ? t("spectateEndTimeout")
+    : (result.reason === "left" || result.reason === "forfeit") && result.leaver ? t("spectateEndLeft", result.leaver) : "";
+  el("spectateEndSub").textContent = sub;
+}
+
+export function showSpectateLost() {
+  spectateEndEl.hidden = false;
+  spectateEndEl.dataset.winner = "lost";
+  el("spectateEndTitle").textContent = t("spectateLost");
+  el("spectateEndScore").innerHTML = "";
+  el("spectateEndSub").textContent = "";
 }

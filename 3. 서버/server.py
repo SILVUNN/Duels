@@ -36,6 +36,7 @@ import dormancy
 import friends
 import leaderboard
 import match
+import matches
 import party
 import payments
 import polls
@@ -987,6 +988,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self._friend_action(friends.remove)
         elif self.path == "/api/friends/suggest":
             self.handle_friends_suggest()
+        elif self.path == "/api/matches/ai":
+            self.handle_record_ai_match()
         elif self.path == "/api/friends/hide-suggestion":
             self.handle_friends_hide_suggestion()
         elif self.path.startswith("/api/party/"):
@@ -1070,6 +1073,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path == "/api/friends":
             self.handle_friends_overview()
+            return
+        if self.path.startswith("/api/matches"):
+            self.handle_matches_history()
             return
         if self.path == "/api/admin/whoami":
             # 관리자 전용이 아니다 — 로그인한 아무 계정이나 쓸 수 있다. "/admin" 화면이
@@ -1464,12 +1470,89 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 result[row["username"]] = 0
         return result
 
+    # 아이디 목록 → {아이디: {"status": "queue"|"match", "live": {...}}} — 친구 목록에 "매치 찾는
+    # 중"·"대전 중(스코어)"을 보여 주고 관전 버튼을 붙이기 위한 것이다(0. 설계/12. 전적과 관전.md).
+    # 메뉴에만 있는 사람은 여기 없고 online으로만 잡힌다.
+    def _status_for(self, names):
+        wanted = set(names)
+        result = {}
+        for s in match.active_sessions():
+            if s["username"] in wanted and s["username"] not in result:
+                result[s["username"]] = {"status": s["status"]}
+        for name, entry in result.items():
+            if entry["status"] == "match":
+                entry["live"] = match.live_info(name)
+        return result
+
     def handle_friends_overview(self):
         username = self.require_auth()
         if username is None:
             return
-        data = friends.overview(username, self._online_usernames(), self._rank_points_for)
+        data = friends.overview(username, self._online_usernames(), self._rank_points_for,
+                                status_lookup=self._status_for)
         self.send_json(200, data)
+
+    # ── 전적 (0. 설계/12. 전적과 관전.md) ───────────────────────────────
+    # GET /api/matches?username=<이름>&kind=all|pvp|ai — 그 사람의 끝난 매치·요약·지금 하고 있는
+    # 매치(관전용). 리더보드처럼 누구의 전적이든 볼 수 있다(닉네임·스코어·처치 수뿐이다).
+    def handle_matches_history(self):
+        me = self.require_auth()
+        if me is None:
+            return
+        query = parse_qs(urlsplit(self.path).query)
+        target = ((query.get("username") or [me])[0] or me).strip()[:40]
+        kind = (query.get("kind") or ["all"])[0]
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT a.username, p.data FROM accounts a LEFT JOIN profiles p ON p.username = a.username"
+                " WHERE a.username = ?",
+                (target,),
+            ).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            self.send_json(404, {"error": "그런 플레이어가 없습니다."})
+            return
+        try:
+            rank_points = json.loads(row["data"] or "{}").get("rankPoints", 0)
+        except (ValueError, TypeError):
+            rank_points = 0
+        data = matches.history(target, kind=kind if kind in ("pvp", "ai") else None)
+        live = match.live_info(target)
+        self.send_json(200, {
+            "username": target,
+            "rankPoints": rank_points,
+            "online": target in self._online_usernames(),
+            "live": live,
+            "canSpectate": bool(live and live["spectatable"] and target != me
+                                and me not in {m["username"] for t in live["teams"].values() for m in t}),
+            **data,
+        })
+
+    # POST /api/matches/ai — AI 일반 매치·관리자 봇 랭크 매치는 서버를 거치지 않으므로 끝난 뒤
+    # 클라이언트가 한 줄을 남긴다. 혼자 하는 연습 모드는 보내지 않는다.
+    def handle_record_ai_match(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+        finally:
+            conn.close()
+        try:
+            rank_points = json.loads(row["data"]).get("rankPoints", 0) if row else 0
+        except (ValueError, TypeError):
+            rank_points = 0
+        match_id = matches.record_ai(username, data.get("result") if isinstance(data, dict) else None, rank_points)
+        if not match_id:
+            self.send_json(400, {"error": "기록할 수 없는 결과입니다."})
+            return
+        self.send_json(200, {"id": match_id})
 
     # 친구 관련 POST는 전부 {"username": ...} 하나만 받는다 — 본문을 읽고 그 이름을
     # 꺼내는 부분이 같아서 한곳에 모았다. 실패하면 응답을 보내고 None을 돌려준다.
@@ -2247,6 +2330,11 @@ def main():
     dormancy.init(DB_PATH)
     anticheat.init(DB_PATH)
     friends.init(DB_PATH)
+    matches.init(DB_PATH)
+    # 지난번 실행에서 끝나지 못한(서버가 꺼질 때 진행 중이던) 매치를 "중단됨"으로 닫는다.
+    stale = matches.close_stale()
+    if stale:
+        print(f"끝나지 못한 매치 {stale}개를 전적에 '중단됨'으로 남겼습니다")
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
     env = payments.load_env(SCRIPT_DIR / ".env")

@@ -24,6 +24,7 @@ applyRankResult)가 한다 — 서버는 매칭 시점의 랭크 포인트만 �
 """
 
 import base64
+import collections
 import hashlib
 import json
 import sqlite3
@@ -36,6 +37,7 @@ import anticheat
 from urllib.parse import parse_qs, urlsplit
 
 import admin
+import matches
 import party
 import ranks
 
@@ -66,6 +68,17 @@ _player_room = {}  # username -> room_id
 # 방(파티)으로 찾는 중인데 아직 팀원이 다 웹소켓으로 들어오지 않은 묶음 — 다 모여야 대기열에
 # 들어간다. party_id -> {"teamSize", "searchId", "members": {username: (_Conn, rank_index, rank_points)}}
 _party_pending = {}
+
+# ── 관전 (0. 설계/12. 전적과 관전.md) ─────────────────────────────────────────
+# 관전자는 방 안에서 오가는 중계(위치·사망·스코어)를 **서버에서 5초 늦춰** 받는다(사용자 확정 —
+# "다른 사람이 관전할때는 5초 정도의 딜레이가 있다. 이는 미리 알려주는것을 방지하기 위해"). 지연을
+# 클라이언트에 맡기면 코드를 고쳐 실시간으로 볼 수 있으므로 서버가 강제한다 — 관전 소켓에는 5초가
+# 지난 메시지만 나간다.
+SPECTATE_DELAY = 5.0
+# 방마다 최근 이만큼의 중계를 들고 있는다 — 관전자가 막 들어왔을 때 "5초 전 그 순간"부터 바로
+# 보여 주려면, 들어온 시각보다 앞선 메시지가 필요하다(없으면 5초 동안 빈 화면이다).
+SPECTATE_HISTORY = SPECTATE_DELAY + 1.5
+MAX_SPECTATORS = 10  # 한 방의 관전자 수 상한 — 관전자마다 초당 수십 개 메시지를 따로 보낸다
 
 # 묶음 매칭에서 "몇 개 묶음까지 조합을 따져 볼지" — 대기열 앞쪽 12개면 2^12 = 4096가지라
 # 순식간이고, 그보다 뒤에 선 묶음은 앞 묶음이 빠지면 자연히 앞으로 온다.
@@ -220,6 +233,9 @@ class _Conn:
     def __init__(self, wfile):
         self.wfile = wfile
         self._send_lock = threading.Lock()
+        # 이 연결이 들어간 방(= 전적 기록 id). 첫 사람이 나가면 방이 통째로 지워지므로
+        # (_cleanup), 그 뒤에 도착하는 남은 사람의 결과 보고도 기록을 찾을 수 있게 따로 둔다.
+        self.room_id = None
 
     def send(self, obj):
         try:
@@ -295,16 +311,26 @@ def _cleanup(username):
     적인지 내 팀원인지 판단한다). 방(파티) 묶음으로 기다리던 중이었으면 같은 묶음의 팀원들도
     대기열에서 빠지고 party_cancel을 받는다."""
     remaining = []
+    ended_room = None
     with _lock:
         group_others, party_id, search_id = _pull_group_locked(username)
         room_id = _player_room.pop(username, None)
         if room_id and room_id in _rooms:
             room = _rooms.pop(room_id)
+            ended_room = (room_id, room)
             for name, c in room["members"].items():
                 if name == username:
                     continue
                 _player_room.pop(name, None)
                 remaining.append(c)
+    if ended_room:
+        # 전적 — 아직 결과 보고가 없었으면 "이탈"로 닫는다(나간 사람의 팀이 진다). 남은 사람에게
+        # opponent_left를 보내기 **전에** 해야 한다 — 그 사람의 결과 보고가 이 뒤에 온다.
+        try:
+            matches.mark_left(ended_room[0], username)
+        except Exception as err:
+            print(f"[match] 전적을 닫지 못했습니다: {err}")
+        _end_spectators(ended_room[1])
     if party_id:
         party.end_search(party_id, search_id)
     for c in group_others:
@@ -384,16 +410,37 @@ def _try_form_room(group, team_size):
 
         room_id = str(uuid.uuid4())
         _rooms[room_id] = {
+            "id": room_id,
             "members": {p[0]: p[1] for p in all_players},
             "teams": {**{p[0]: "A" for p in team_a}, **{p[0]: "B" for p in team_b}},
+            "teamSize": team_size,
+            "startedAt": time.time(),
+            "roster": {
+                "A": [{"username": p[0], "rankPoints": p[3]} for p in team_a],
+                "B": [{"username": p[0], "rankPoints": p[3]} for p in team_b],
+            },
+            # 관전 — 최근 중계(시각, 메시지)와 관전자들, 마지막으로 보고된 스코어(A/B 기준).
+            "history": collections.deque(),
+            "spectators": [],
+            "status": None,
         }
         for p in all_players:
             _player_room[p[0]] = room_id
+            p[1].room_id = room_id
         finished_parties = [(g["party"], g.get("search_id")) for g in chosen + [group] if g.get("party")]
 
     # 방(파티)의 찾기는 여기서 끝난다 — 방 자체는 남아 다음 판도 같이 찾을 수 있다.
     for party_id, search_id in finished_parties:
         party.end_search(party_id, search_id)
+
+    # 전적 기록을 연다 — 누가 어느 팀이었고 그때 랭크 포인트가 얼마였는지는 서버가 DB에서 읽은
+    # 값이라 속일 수 없다(matches.py). 결과는 끝날 때 각자 보고한다.
+    try:
+        room = _rooms.get(room_id)
+        if room:
+            matches.create(room_id, team_size, room["roster"]["A"], room["roster"]["B"], room["startedAt"])
+    except Exception as err:  # 전적이 안 남는다고 매치를 못 하면 안 된다
+        print(f"[match] 전적 기록을 열지 못했습니다: {err}")
 
     start_at = time.time() + 2.0
     messages = []
@@ -405,6 +452,10 @@ def _try_form_room(group, team_size):
         messages.append((p_conn, {
             "type": "matched",
             "startAt": start_at,
+            "matchId": room_id,
+            # 내 팀이 A인지 B인지 — A는 빨간 스폰, B는 파란 스폰에 선다(src/main.js). 예전엔 이
+            # 값이 없어 **양 팀 모두 자기를 빨간 스폰에 세웠다**(같은 자리에서 시작하던 버그).
+            "side": "A" if my_team is team_a else "B",
             "mySlot": my_slot,
             "teammates": [{"username": m[0], "rankPoints": m[3]} for m in my_team if m[0] != name],
             "enemyTeam": [{"username": e[0], "rankPoints": e[3]} for e in enemy_team],
@@ -458,6 +509,199 @@ def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_
     return ("messages", messages) if messages else ("queued", None)
 
 
+# ── 관전 ────────────────────────────────────────────────────────────────────
+# 방 안의 중계를 시각과 함께 쌓아 두고(history), 관전자마다 자기 줄(queue)에 넣는다. 관전자
+# 연결마다 작은 펌프 스레드가 돌며 **5초가 지난 것만** 보낸다(_pump). 막 들어온 관전자에게는
+# 방의 최근 6.5초를 줄에 먼저 넣어 줘서, 5초 전 그 순간부터 곧바로 화면이 채워진다.
+
+class _Spectator:
+    def __init__(self, conn, username):
+        self.conn = conn
+        self.username = username
+        self.queue = collections.deque()
+        self.lock = threading.Lock()
+        self.closed = False
+
+    def push(self, t, msg):
+        with self.lock:
+            self.queue.append((t, msg))
+
+
+def _pump(spec):
+    while not spec.closed:
+        cutoff = time.time() - SPECTATE_DELAY
+        due = []
+        with spec.lock:
+            while spec.queue and spec.queue[0][0] <= cutoff:
+                due.append(spec.queue.popleft()[1])
+        for msg in due:
+            spec.conn.send(msg)
+            if msg.get("type") == "spectate_end":
+                spec.closed = True
+                break
+        time.sleep(0.03)
+
+
+def _record_for_spectators(username, msg, now=None):
+    """username이 든 방의 최근 중계에 msg를 남기고, 그 방 관전자들의 줄에도 넣는다."""
+    now = time.time() if now is None else now
+    with _lock:
+        room_id = _player_room.get(username)
+        room = _rooms.get(room_id) if room_id else None
+        if not room:
+            return
+        history = room["history"]
+        history.append((now, msg))
+        cutoff = now - SPECTATE_HISTORY
+        while history and history[0][0] < cutoff:
+            history.popleft()
+        specs = list(room["spectators"])
+    for spec in specs:
+        spec.push(now, msg)
+
+
+def _clamp_num(v, lo, hi):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return max(lo, min(hi, v))
+
+
+def _record_status(username, msg):
+    """클라이언트가 2초에 네 번 보내는 스코어·라운드 단계. 각자 "내 팀 : 상대" 기준으로 보내므로
+    서버가 그 사람의 팀(A/B)에 맞춰 돌려 적는다. 다른 선수에게는 중계하지 않는다(관전 전용)."""
+    sc = msg.get("sc")
+    if not (isinstance(sc, list) and len(sc) == 2):
+        return
+    mine, theirs = _clamp_num(sc[0], 0, 99), _clamp_num(sc[1], 0, 99)
+    if mine is None or theirs is None:
+        return
+    phase = msg.get("ph") if msg.get("ph") in ("countdown", "active", "transition", "matchEnd") else None
+    with _lock:
+        room_id = _player_room.get(username)
+        room = _rooms.get(room_id) if room_id else None
+        if not room:
+            return
+        team = room["teams"].get(username)
+        a, b = (int(mine), int(theirs)) if team == "A" else (int(theirs), int(mine))
+        status = {"a": a, "b": b, "phase": phase,
+                  "cd": _clamp_num(msg.get("cd"), 0, 60), "mt": _clamp_num(msg.get("mt"), 0, 3600)}
+        room["status"] = status
+    _record_for_spectators(username, {"type": "spec_status", "from": username, **status})
+
+
+def _end_spectators(room):
+    """방이 깨졌다 — 관전자들 줄 끝에 "매치 종료"를 넣는다(이것도 5초 뒤에 도착한다)."""
+    specs = list(room.get("spectators") or [])
+    if not specs:
+        return
+    try:
+        final = matches.result_of(room["id"])
+    except Exception:
+        final = None
+    status = room.get("status") or {}
+    msg = {"type": "spectate_end", "a": status.get("a"), "b": status.get("b")}
+    if final:
+        msg.update(final)
+    now = time.time()
+    for spec in specs:
+        spec.push(now, msg)
+
+
+def _delayed_status(room, now=None):
+    """관전 화면과 같은 시점(5초 전)의 스코어 — 친구 목록·전적 화면의 "대전 중" 표시에 쓴다.
+    실시간 스코어를 바로 보여 주면 관전 지연과 어긋나고, 지연을 둔 뜻도 흐려진다."""
+    now = time.time() if now is None else now
+    cutoff = now - SPECTATE_DELAY
+    for t, msg in reversed(room["history"]):
+        if t <= cutoff and msg.get("type") == "spec_status":
+            return msg
+    return None
+
+
+def live_info(username):
+    """username이 지금 대전 중이면 그 방의 요약(관전 버튼·친구 목록용), 아니면 None."""
+    with _lock:
+        room_id = _player_room.get(username)
+        room = _rooms.get(room_id) if room_id else None
+        if not room:
+            return None
+        st = _delayed_status(room) or {}
+        return {
+            "matchId": room_id,
+            "teamSize": room["teamSize"],
+            "startedAt": room["startedAt"],
+            "myTeam": room["teams"].get(username),
+            "teams": room["roster"],
+            "score": {"a": st.get("a", 0), "b": st.get("b", 0)},
+            "phase": st.get("phase"),
+            "spectators": len(room["spectators"]),
+            "spectatable": len(room["spectators"]) < MAX_SPECTATORS,
+        }
+
+
+def _serve_spectator(handler, conn, username, target):
+    """관전 연결 하나를 끝까지 붙든다(handle()과 같은 연결당 스레드 모델)."""
+    spec = None
+    start = None
+    error = None
+    with _lock:
+        room_id = _player_room.get(target)
+        room = _rooms.get(room_id) if room_id else None
+        if not room:
+            error = "not_live"
+        elif username in room["members"]:
+            error = "in_match"
+        elif len(room["spectators"]) >= MAX_SPECTATORS:
+            error = "full"
+        else:
+            spec = _Spectator(conn, username)
+            for t, msg in room["history"]:
+                spec.queue.append((t, msg))
+            room["spectators"].append(spec)
+            start = {
+                "type": "spectate_start",
+                "matchId": room_id,
+                "delay": SPECTATE_DELAY,
+                "teamSize": room["teamSize"],
+                "startedAt": room["startedAt"],
+                "teams": room["roster"],
+                "target": target,
+                "map": "basic",
+            }
+    if error:
+        conn.send({"type": "spectate_error", "reason": error})
+        return
+    conn.send(start)
+    threading.Thread(target=_pump, args=(spec,), daemon=True).start()
+    try:
+        while True:
+            opcode, payload = _read_frame(handler.rfile)
+            if opcode == 0x8:
+                break
+            if opcode != 0x1:
+                continue
+            try:
+                msg = json.loads(payload.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("type") == "ping":
+                conn.send({"type": "pong", "t": msg.get("t")})
+            elif msg.get("type") == "leave":
+                break
+    except (ConnectionError, OSError, struct.error, UnicodeDecodeError):
+        pass
+    finally:
+        spec.closed = True
+        with _lock:
+            for room in _rooms.values():
+                if spec in room["spectators"]:
+                    room["spectators"].remove(spec)
+
+
 def handle(handler):
     """server.py DuelsHandler.do_GET 에서 경로가 /ws 일 때 호출한다."""
     query = parse_qs(urlsplit(handler.path).query)
@@ -482,10 +726,16 @@ def handle(handler):
     handler.close_connection = True
 
     conn = _Conn(handler.wfile)
+    # 관전 연결 — /ws?token=..&spectate=<보고 싶은 사람>. 대기열·방과 무관한 별도 흐름이다.
+    spectate_target = (query.get("spectate") or [None])[0]
+    if isinstance(spectate_target, str) and spectate_target:
+        _serve_spectator(handler, conn, username, spectate_target[:40])
+        return
     # 연결이 유지되는 동안 랭크는 안 바뀐다(같은 소켓으로 매치메이킹 중엔 다른 매치를 못
     # 뛴다) — 큐에 들어갈 때마다 DB를 다시 안 읽게 접속 시점에 한 번만 조회해 둔다.
     my_rank_points = _lookup_rank_points(username)
     my_rank_index = ranks.rank_index_for(my_rank_points)
+    last_respawn_seq = None  # 위치 보고의 리스폰 번호(rs) — 바뀌면 리스폰 순간이동이다
 
     try:
         while True:
@@ -571,9 +821,20 @@ def handle(handler):
                 # 않는다**(0. 설계/10. 안티치트.md). 그 프레임만 상대 화면에서 예전 자리에
                 # 머물고 다음 정상 보고에서 따라잡으므로, 거부해도 안전한 쪽이다.
                 if mtype == "state":
-                    reason = anticheat.check_state(
-                        username, msg.get("x"), msg.get("y"), msg.get("z")
-                    )
+                    # 클라이언트는 위치를 pos: [x, y, z]로 보낸다(src/main.js). 예전엔 여기서
+                    # x/y/z 필드를 읽어 **모든 위치 보고가 "좌표가 숫자가 아님"으로 거부**됐다 —
+                    # 상대가 화면에서 움직이지 않고, 보낼 때마다 과속 신호가 쌓였다(v0.102.0부터).
+                    pos = msg.get("pos")
+                    if isinstance(pos, list) and len(pos) >= 3:
+                        x, y, z = pos[0], pos[1], pos[2]
+                    else:
+                        x, y, z = msg.get("x"), msg.get("y"), msg.get("z")
+                    # 리스폰 번호가 바뀌었으면 스폰 자리로 돌아간 순간이동이다(anticheat.note_respawn).
+                    respawn_seq = msg.get("rs")
+                    if respawn_seq is not None and respawn_seq != last_respawn_seq:
+                        last_respawn_seq = respawn_seq
+                        anticheat.note_respawn(username)
+                    reason = anticheat.check_state(username, x, y, z)
                     if reason:
                         anticheat.record_signal(username, "speed")
                         continue
@@ -582,6 +843,20 @@ def handle(handler):
                 out["from"] = username
                 for member_conn in _other_members(username):
                     member_conn.send(out)
+                _record_for_spectators(username, {**out, "type": "spec_state" if mtype == "state" else "spec_death"})
+
+            # 스코어·라운드 단계 — 관전 화면 전용(다른 선수에게는 보내지 않는다).
+            elif mtype == "status":
+                _record_status(username, msg)
+
+            # 매치가 끝날 때 각자 보내는 결과 — 전적에 남긴다(matches.py). 방이 이미 지워졌어도
+            # (먼저 나간 사람이 있으면 방이 통째로 사라진다) 이 연결이 들어갔던 방 id로 찾는다.
+            elif mtype == "match_result":
+                if conn.room_id:
+                    try:
+                        matches.report(conn.room_id, username, msg.get("result"))
+                    except Exception as err:
+                        print(f"[match] 결과를 남기지 못했습니다: {err}")
 
             # hit(피격)은 쏜 사람이 맞힌 적 한 명(target)에게만 간다 — 2v2/3v3부터는 적이
             # 여럿이라 "나머지 전원"이 아니라 "그 한 명"에게만 가야 한다.

@@ -70,6 +70,25 @@ _db_path = None
 # (서버가 재시작되면 비어도 괜찮다, 비율 검사는 "지금 1초" 얘기다).
 _recent_hits = {}   # username -> [(timestamp, damage), ...]
 _last_state = {}    # username -> (timestamp, x, y, z)
+_last_respawn = {}  # username -> 마지막으로 리스폰을 받아 준 시각(ms)
+
+# 리스폰(라운드 시작 때 스폰 자리로 돌아감)은 수십 미터 순간이동이라 그대로 두면 매 라운드
+# "순간이동"으로 잡힌다. 클라이언트가 리스폰 번호를 바꿔 보내면 다음 보고 한 번은 거리 검사를
+# 건너뛴다 — 다만 라운드는 짧아도 정산 3초 + 카운트다운 10초라, 그보다 자주 오는 "리스폰"은
+# 받아 주지 않는다(순간이동 치트가 이 길로 새지 않게).
+RESPAWN_MIN_GAP_MS = 8000
+
+
+def note_respawn(username, now_ms=None):
+    """리스폰을 알렸다 — 받아 줬으면 True(다음 위치 보고 하나는 거리 검사를 건너뛴다)."""
+    if now_ms is None:
+        now_ms = _now_ms()
+    last = _last_respawn.get(username)
+    if last is not None and now_ms - last < RESPAWN_MIN_GAP_MS:
+        return False
+    _last_respawn[username] = now_ms
+    _last_state.pop(username, None)
+    return True
 
 
 def init(db_path):
@@ -252,6 +271,7 @@ def forget(username):
     """매치가 끝나거나 접속이 끊길 때 메모리 기록을 비운다(계정별 누적 점수는 DB에 남는다)."""
     _recent_hits.pop(username, None)
     _last_state.pop(username, None)
+    _last_respawn.pop(username, None)
 
 
 # ── 프로필 값 검증 (기록만 한다) ─────────────────────────────────────────────

@@ -131,6 +131,11 @@ export function createMultiplayer() {
   // 0. 설계/3. 레벨 시스템.md). 피격 통보(opponent_hit)에 서버가 실어 주는 from이 그
   // 값이고, 서버는 death의 추가 필드를 그대로 복사해 전원에게 뿌린다(3. 서버/match.py).
   function sendDeath(payload = {}) { send({ type: "death", ...payload }); }
+  // 스코어·라운드 단계(초당 4번) — 서버가 관전자에게만 5초 늦게 보낸다(다른 선수에게는 안 간다).
+  // { sc: [내 팀, 상대], ph, cd, mt } — 0. 설계/12. 전적과 관전.md.
+  function sendStatus(status) { send({ type: "status", ...status }); }
+  // 끝난 매치의 내 쪽 결과 — 서버가 전적에 남긴다(3. 서버/matches.py).
+  function sendMatchResult(result) { send({ type: "match_result", result }); }
   function leaveMatch() { send({ type: "leave" }); }
 
   // 위치/회전/체력은 매 프레임이 아니라 초당 STATE_HZ회로 쓰로틀한다 — 매 프레임 보내면
@@ -165,6 +170,8 @@ export function createMultiplayer() {
     sendHit,
     sendMatchStats,
     sendDeath,
+    sendStatus,
+    sendMatchResult,
     leaveMatch,
     getPing,
     onMatched: (cb) => { handlers.matched = cb; },
