@@ -395,8 +395,9 @@
     <div id="chargeGauge" hidden>
       <div class="chargeTrack">
         <div id="chargeFill" class="chargeFill"></div>
-        <span class="chargeTick" style="--at:30%"></span>
-        <span class="chargeTick" style="--at:50%"></span>
+        <!-- 단계 눈금 자리(--at)는 src/ui.js가 config.js의 충전 시간에서 계산해 넣는다. -->
+        <span class="chargeTick"></span>
+        <span class="chargeTick"></span>
       </div>
       <span id="chargeStageText" class="chargeStageText">0</span>
     </div>

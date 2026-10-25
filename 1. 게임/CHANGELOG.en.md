@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.122.1] — 2026-10-25
+
+### Balance
+
+- **BOW**: charge time for stage 1 0.3s → 0.5s, stage 2 0.5s → 0.8s, stage 3 1s → 1.3s. Reload wait 0.7s → 0.55s.
+  The stage marks on the charge gauge moved to match the new times.
+
 ## [0.122.0] — 2026-10-25
 
 ### Added

@@ -330,16 +330,17 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 20,
     reloadChunk: 1, // 한 발씩 재어 쏜다 — 한 발 쏘면 바로 재장전이 필요하다
-    reloadTime: 0.7,
+    reloadTime: 0.55, // 사용자 확정 — 0.7초에서 단축
     fireDelay: 0.34,
     bodyDamage: 60, // = 3단계(최고) 몸통
     headDamage: 80, // = 3단계(최고) 얼굴
     // 단계별 충전 시간과 데미지(설계 확정) — time은 "이 시간 이상 당기면 이 단계"다.
+    // 충전 시간은 사용자 확정으로 늘렸다(0.3 · 0.5 · 1초 → 0.5 · 0.8 · 1.3초).
     chargeStages: [
       { time: 0, body: 10, head: 20 },    // 0단계 — 충전 없이 즉시 발사
-      { time: 0.3, body: 25, head: 40 },  // 1단계
-      { time: 0.5, body: 50, head: 75 },  // 2단계
-      { time: 1.0, body: 60, head: 80 },  // 3단계(최고)
+      { time: 0.5, body: 25, head: 40 },  // 1단계
+      { time: 0.8, body: 50, head: 75 },  // 2단계
+      { time: 1.3, body: 60, head: 80 },  // 3단계(최고)
     ],
     zoomFov: 45, // 문서 미기재 — 조준 확정값. 스나이퍼(20)보다 약하고 돌격소총(55)보다 강하다
     scope: "bowsight", // 핀 사이트 — 수직으로 늘어선 핀 세 개

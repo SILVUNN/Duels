@@ -72,7 +72,7 @@ export function createWeapon(def) {
 
   // ── 활: 충전 발사 (0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활") ──────────
   // 단계는 "그 시간 이상 당겼으면 그 단계"다. 표의 단계별 충전 시간(0단계 즉시 / 1단계
-  // 0.3초 / 2단계 0.5초 / 3단계 1초)을 그대로 쓴다 — def.chargeStages가 [{time, body,
+  // 0.5초 / 2단계 0.8초 / 3단계 1.3초)을 그대로 쓴다 — def.chargeStages가 [{time, body,
   // head}, ...] 꼴로 들고 있고, 뒤에서부터 찾아 "도달한 가장 높은 단계"를 고른다.
   function chargeStageAt(seconds) {
     const stages = def.chargeStages ?? [];

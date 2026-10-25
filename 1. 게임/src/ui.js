@@ -29,6 +29,18 @@ const endRankFillEl = el("endRankFill");
 const endRankPerfEl = el("endRankPerf");
 const endRankPointsEl = el("endRankPoints");
 const chargeGaugeEl = el("chargeGauge");
+// 충전 게이지의 단계 눈금 — 1단계·2단계에 도달하는 자리를 "최고 단계까지 당긴 시간" 대비
+// 비율로 놓는다. 예전엔 index.html에 30%·50%로 박혀 있어서 충전 시간을 바꾸면 눈금만 옛
+// 자리에 남았다(사용자 확정으로 0.5 · 0.8 · 1.3초가 되며 고쳤다).
+{
+  const stages = WEAPONS.bow.chargeStages;
+  const full = stages[stages.length - 1].time;
+  chargeGaugeEl.querySelectorAll(".chargeTick").forEach((tick, i) => {
+    const stage = stages[i + 1];
+    if (stage && i + 1 < stages.length - 1) tick.style.setProperty("--at", `${((stage.time / full) * 100).toFixed(1)}%`);
+    else tick.hidden = true;
+  });
+}
 const chargeFillEl = el("chargeFill");
 const chargeStageTextEl = el("chargeStageText");
 const openingCanvasEl = el("openingCanvas");
