@@ -35,6 +35,7 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
+import currency
 from weapon_prices import ALL_WEAPON_IDS, FREE_WEAPON_IDS, substitute_gems_for
 
 # 관리자가 오타로 비정상적인 값을 넣어 상품이 사실상 공짜가 되거나 영구히 남는 걸 막는
@@ -337,9 +338,9 @@ def _grant(conn, username, bundle):
 
     total_gems = bundle["gems"] + substitute_gems
     if total_gems:
-        profile["gems"] = profile.get("gems", 0) + total_gems
+        profile["gems"] = currency.clamp(profile.get("gems", 0) + total_gems)
     if bundle["coins"]:
-        profile["coins"] = profile.get("coins", 0) + bundle["coins"]
+        profile["coins"] = currency.clamp(profile.get("coins", 0) + bundle["coins"])
     conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
     granted = {
         "weapons": granted_weapons,

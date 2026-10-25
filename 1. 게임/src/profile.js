@@ -6,6 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
 import { saveProfile } from "./api.js";
+import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, rankBonusBreakdown } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
@@ -123,11 +124,13 @@ export function createProfile(token, username, serverProfile) {
     username,
     level: serverProfile.level,
     exp: serverProfile.exp,
-    gems: serverProfile.gems,
+    // 보석·코인은 BigInt다 — 16자리를 넘어도 끝자리가 틀어지지 않게(src/currency.js,
+    // 0. 설계/7. 경제 시스템.md "보유 한도"). 서버는 큰 값을 문자열로 보낸다.
+    gems: toCurrency(serverProfile.gems),
     // 코인(사용자 요청으로 새로 만든 재화) — 일일 퀘스트 3개를 하루 안에 전부 받으면 1개
     // 생기고, 룰렛을 돌려 보석으로 바꾸는 데만 쓴다(0. 설계/7. 경제 시스템.md "코인과
     // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
-    coins: serverProfile.coins ?? 0,
+    coins: toCurrency(serverProfile.coins ?? 0),
     rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
     // 랭크전(1v1/2v2/3v3) 완료 횟수 — 서버(3. 서버/season.py)가 시즌 보상 지급 때 "1번
     // 이라도 참여했는지" 판단에 쓴다(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0 기간").
@@ -284,8 +287,8 @@ export function createProfile(token, username, serverProfile) {
   function adoptServerProfile(serverProfile) {
     state.level = serverProfile.level;
     state.exp = serverProfile.exp;
-    state.gems = serverProfile.gems;
-    state.coins = serverProfile.coins ?? 0;
+    state.gems = toCurrency(serverProfile.gems);
+    state.coins = toCurrency(serverProfile.coins ?? 0);
     state.rankPoints = serverProfile.rankPoints ?? 0;
     state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
     state.pvpLeaveCount = serverProfile.pvpLeaveCount ?? 0;
@@ -391,23 +394,27 @@ export function createProfile(token, username, serverProfile) {
     return { leveledUp: levelsGained > 0, gemsGained };
   }
 
+  // 보석·코인은 BigInt, amount는 보통 숫자다 — BigInt끼리만 더하고 뺄 수 있어 바꿔서 쓴다.
+  // 더한 결과는 보유 한도(30자리)에서 멈춘다 — 넘친 만큼은 사라진다.
   function addGems(amount) {
-    state.gems += amount;
+    state.gems = toCurrency(state.gems + toCurrency(amount));
   }
 
   function trySpendGems(amount) {
-    if (state.gems < amount) return false;
-    state.gems -= amount;
+    const cost = toCurrency(amount);
+    if (state.gems < cost) return false;
+    state.gems -= cost;
     return true;
   }
 
   function addCoins(amount) {
-    state.coins += amount;
+    state.coins = toCurrency(state.coins + toCurrency(amount));
   }
 
   function trySpendCoins(amount) {
-    if (state.coins < amount) return false;
-    state.coins -= amount;
+    const cost = toCurrency(amount);
+    if (state.coins < cost) return false;
+    state.coins -= cost;
     return true;
   }
 

@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.123.1] — 2026-10-25
+
+### Changed
+
+- **Gems and coins can now go up to 30 digits each** (user request: "make it bigger"). Before, anything
+  past 16 digits (9,007,199,254,740,991) lost its last digits, and from 22 digits it showed as `1e+21`. Now
+  up to 30 digits (thirty 9s) are calculated, saved and shown exactly, and anything beyond that stops at
+  the cap.
+  - On a normal PC window, both gems and coins at 30 digits still fit on one menu line. In narrower
+    windows they move to a second line instead of spilling out.
+  - The admin page's give/remove gems and coins fields also accept up to 30 digits.
+
 ## [0.123.0] — 2026-10-25
 
 ### Added

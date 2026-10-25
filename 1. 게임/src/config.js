@@ -235,6 +235,13 @@ const DEFAULT_ROULETTE = [
   { weapon: true, weight: 1 },
 ];
 
+// 보석·코인 보유 한도 — 각각 이 자릿수까지(10^30 - 1) 가진다(사용자 요청 — "최대 표시 가능한
+// 보석 및 코인의 수는 몇자리까지야?" → "더 늘려봐"). 0. 설계/7. 경제 시스템.md "보유 한도".
+// 예전엔 브라우저 숫자(배정밀도 실수)로 다뤄 16자리를 넘으면 끝자리가 틀어졌다 — 지금은
+// BigInt로 다룬다(src/currency.js). 서버(3. 서버/currency.py의 MAX_DIGITS)도 같은 값으로
+// 자르므로 config.json으로 덮어쓰지 않는다.
+export const CURRENCY_MAX_DIGITS = 30;
+
 // 조작 키 기본값(사용자 요청으로 새로 만든 설정 화면에서 바꿀 수 있다 — src/keybinds.js
 // 참고). 코드 형식은 KeyboardEvent.code 문자열이거나, 마우스 버튼은 "Mouse0"(좌클릭)/
 // "Mouse1"(휠클릭)/"Mouse2"(우클릭)이다. 슬롯 전환(1/2/3)·맵/난이도 순환(M/N)·Enter는

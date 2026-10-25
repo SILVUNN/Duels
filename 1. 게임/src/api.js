@@ -2,6 +2,7 @@
 // 서버가 정적 파일과 API를 같은 오리진에서 함께 서비스하므로 상대 경로로 호출한다.
 
 import { t } from "./language.js";
+import { jsonReplacer } from "./currency.js";
 
 // keepalive: 페이지를 새로고침·이동해도 이 요청만은 끝까지 보내게 한다. 보통 fetch는
 // 페이지가 떠나는 순간 취소되는데, 프로필 저장이 그렇게 끊기면 방금 딴 랭크 점수가
@@ -18,7 +19,8 @@ async function request(path, { method = "GET", token, body, keepalive = false } 
       method,
       headers,
       keepalive,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      // 보석·코인은 BigInt다 — 16자리를 넘으면 문자열로 보낸다(src/currency.js)
+      body: body !== undefined ? JSON.stringify(body, jsonReplacer) : undefined,
     });
   } catch {
     throw new Error(t("serverUnreachable"));

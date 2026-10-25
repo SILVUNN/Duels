@@ -20,6 +20,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 import bundles
+import currency
 from weapon_prices import EARLY_ACCESS_GEM_MULTIPLIER, WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
@@ -257,9 +258,9 @@ def confirm_order(username, order_id, payment_key, amount):
             if order["weapon_id"] not in unlocked:
                 unlocked.append(order["weapon_id"])
         elif order["kind"] == "coins":
-            profile["coins"] = profile.get("coins", 0) + int(order["gems"])
+            profile["coins"] = currency.clamp(profile.get("coins", 0) + int(order["gems"]))
         else:
-            profile["gems"] = profile.get("gems", 0) + int(order["gems"])
+            profile["gems"] = currency.clamp(profile.get("gems", 0) + int(order["gems"]))
         conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
 
         conn.commit()

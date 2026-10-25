@@ -696,6 +696,16 @@ el("endSeasonButton").addEventListener("click", async () => {
   }
 });
 
+// 보석·코인 수량 입력 — 보유 한도가 30자리라(0. 설계/7. 경제 시스템.md "보유 한도") 16자리를
+// 넘는 수도 넣을 수 있다. 그런 수는 JS 숫자로 바꾸는 순간 끝자리가 틀어지므로 숫자 문자열
+// 그대로 보낸다 — 서버(3. 서버/currency.py의 parse_amount)가 둘 다 정수로 읽는다. 1 이상의
+// 정수가 아니면 null.
+function currencyAmount(raw) {
+  const digits = String(raw).trim().replace(/^0+(?=[0-9])/, "");
+  if (!/^[0-9]+$/.test(digits) || digits === "0") return null;
+  return digits.length <= 15 ? Number(digits) : digits;
+}
+
 // ── 보석 지급(관리자 전용, 사용자 요청 — "원하는 계정에 보석 줄 수 있고") ──────────
 // 설정이 아니라 지급(누적)이다 — 서버(handle_admin_give_gems)가 현재 보유량에 더한다.
 function setGiveGemsStatus(text, kind) {
@@ -707,8 +717,8 @@ function setGiveGemsStatus(text, kind) {
 el("giveGemsButton").addEventListener("click", async () => {
   const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
   if (!username) return;
-  const amount = Number(el("giveGemsAmountInput").value);
-  if (!Number.isInteger(amount) || amount <= 0) {
+  const amount = currencyAmount(el("giveGemsAmountInput").value);
+  if (amount === null) {
     setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
     return;
   }
@@ -726,8 +736,8 @@ el("giveGemsButton").addEventListener("click", async () => {
 el("takeGemsButton").addEventListener("click", async () => {
   const username = targetUsername(el("giveGemsUsernameInput"), setGiveGemsStatus);
   if (!username) return;
-  const amount = Number(el("giveGemsAmountInput").value);
-  if (!Number.isInteger(amount) || amount <= 0) {
+  const amount = currencyAmount(el("giveGemsAmountInput").value);
+  if (amount === null) {
     setGiveGemsStatus("1 이상의 정수를 입력해 주세요.", "error");
     return;
   }
@@ -752,8 +762,8 @@ function setGiveCoinsStatus(text, kind) {
 el("giveCoinsButton").addEventListener("click", async () => {
   const username = targetUsername(el("giveCoinsUsernameInput"), setGiveCoinsStatus);
   if (!username) return;
-  const amount = Number(el("giveCoinsAmountInput").value);
-  if (!Number.isInteger(amount) || amount <= 0) {
+  const amount = currencyAmount(el("giveCoinsAmountInput").value);
+  if (amount === null) {
     setGiveCoinsStatus("1 이상의 정수를 입력해 주세요.", "error");
     return;
   }

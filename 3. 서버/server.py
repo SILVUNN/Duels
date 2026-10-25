@@ -32,6 +32,7 @@ import admin
 import anticheat
 import bots
 import bundles
+import currency
 import dormancy
 import friends
 import leaderboard
@@ -405,8 +406,11 @@ def normalize_profile(data):
     try:
         level = int(data.get("level", 1))
         exp = float(data.get("exp", 0))
-        gems = int(data.get("gems", 0))
-        coins = int(data.get("coins", 0))
+        # 보석·코인은 16자리를 넘으면 문자열로 온다 — 3. 서버/currency.py
+        gems = currency.parse_amount(data.get("gems", 0))
+        coins = currency.parse_amount(data.get("coins", 0))
+        if gems is None or coins is None:
+            raise ValueError("gems/coins")
         rank_points = int(data.get("rankPoints", 0))
         rank_matches_played = int(data.get("rankMatchesPlayed", 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
@@ -493,8 +497,8 @@ def normalize_profile(data):
     return {
         "level": level,
         "exp": exp,
-        "gems": gems,
-        "coins": coins,
+        "gems": currency.clamp(gems),
+        "coins": currency.clamp(coins),
         "rankPoints": rank_points,
         "rankMatchesPlayed": rank_matches_played,
         "pvpLeaveCount": pvp_leave_count,
@@ -690,7 +694,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 두 개(관리자 쿠키 + 기기 쿠키) 심어야 할 때 "Set-Cookie" 헤더가 두 번 나와야 하는데,
     # dict는 같은 key를 두 번 못 담기 때문이다.
     def send_json(self, status, payload, extra_headers=None):
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        # 16자리를 넘는 정수(보석·코인)는 문자열로 — 브라우저가 끝자리를 잃지 않게(currency.py)
+        body = json.dumps(currency.js_safe(payload), ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -1900,11 +1905,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if data is None:
             return
         target = data.get("username") if isinstance(data, dict) else None
-        amount = data.get("amount") if isinstance(data, dict) else None
+        # 수량은 16자리를 넘으면 문자열로 온다(admin.js) — 3. 서버/currency.py
+        amount = currency.parse_amount(data.get("amount")) if isinstance(data, dict) else None
         if not isinstance(target, str) or not target:
             self.send_json(400, {"error": "아이디를 입력해 주세요."})
             return
-        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+        if amount is None or amount <= 0:
             self.send_json(400, {"error": "1 이상의 정수를 입력해 주세요."})
             return
         conn = get_db()
@@ -1914,7 +1920,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
                 return
             profile = json.loads(row["data"])
-            profile[field] = max(0, profile.get(field, 0) + sign * amount)
+            # 0 아래로도, 보유 한도(30자리) 위로도 넘지 않는다
+            profile[field] = currency.clamp(int(profile.get(field, 0)) + sign * min(amount, currency.MAX))
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), target),

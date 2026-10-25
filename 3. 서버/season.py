@@ -23,6 +23,7 @@ import sqlite3
 from datetime import datetime
 
 import admin
+import currency
 import ranks
 
 SEASON_NUMBER = 0
@@ -169,8 +170,8 @@ def _distribute_rewards():
             reward = _reward_for_rank(rank)
             gems, coins = reward if reward else PARTICIPATION_REWARD
             data = parsed[entry["username"]]
-            data["gems"] = int(data.get("gems", 0)) + gems
-            data["coins"] = int(data.get("coins", 0)) + coins
+            data["gems"] = currency.clamp(int(data.get("gems", 0)) + gems)
+            data["coins"] = currency.clamp(int(data.get("coins", 0)) + coins)
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(data), entry["username"]),
