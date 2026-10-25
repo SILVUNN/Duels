@@ -207,12 +207,13 @@ const DEFAULT_DAILY_QUESTS = [
 // 문서 미기재 — 0. 설계/7. 경제 시스템.md "무기 퀘스트"에 확정해 옮긴 값(사용자 확정).
 // 일일 퀘스트와 별개로 2일마다 무기 2종을 무작위로 뽑아 그 무기로 킬을 쌓으면 4단계로
 // 보상을 받는다. 한 번에 한 단계씩만 보여준다 — 실제 선택/진행도 로직은 profile.js.
+// 보상은 1 / 2 / 3 / 5다(사용자 확정 — 2026-10, 예전 1 / 5 / 10 / 25에서 낮춤).
 const DEFAULT_WEAPON_QUEST_CYCLE_DAYS = 2;
 const DEFAULT_WEAPON_QUEST_TIERS = [
   { goal: 5, reward: 1 },
-  { goal: 10, reward: 5 },
-  { goal: 25, reward: 10 },
-  { goal: 50, reward: 25 },
+  { goal: 10, reward: 2 },
+  { goal: 25, reward: 3 },
+  { goal: 50, reward: 5 },
 ];
 
 // 문서에 없던 스킨 시스템 — 사용자 요청으로 이번에 새로 만들며 확정한 값(설계 결정).

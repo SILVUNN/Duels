@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.126.2] — 2026-10-25
+
+### Balance
+
+- Lowered weapon quest rewards — 5 kills: 1 gem / 10 kills: 2 / 25 kills: 3 / 50 kills: 5 (previously 1 / 5 / 10 / 25). Completing one weapon now gives 11 gems, a full cycle (2 weapons) 22.
+
 ## [0.126.1] — 2026-10-25
 
 ### Balance
