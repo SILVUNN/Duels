@@ -43,3 +43,17 @@ export function gemPriceHtml(amount) {
 export function coinAmountHtml(amount) {
   return `${COIN_ICON_SVG}${amount}`;
 }
+
+// 루비(패스 로얄을 사는 재화, 0. 설계/13. 패스.md) — 보석·코인과 같은 스프라이트 방식(#rubyIconSym).
+export const RUBY_ICON_SVG =
+  '<svg class="currencyIcon rubyIcon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#rubyIconSym"/></svg>';
+
+export function rubyAmountHtml(amount) {
+  return `${RUBY_ICON_SVG}${amount}`;
+}
+
+// 보석·코인·루비·패스 토큰 도형을 .currencyIcon(26px 고정) 바깥에서 쓰고 싶을 때 — 패스 트랙 칸처럼
+// 크기를 그 자리에 맞춰야 하는 곳. 크기는 className으로 쓰는 쪽이 정한다(gemShapeHtml과 같다).
+export function symbolShapeHtml(symbolId, className) {
+  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#${symbolId}"/></svg>`;
+}

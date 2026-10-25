@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.127.0] — 2026-10-26
+
+### Added
+
+- Added the **Pass**: a 100-level track that resets on the 1st of every month at 00:00 KST, with a free track below and a Royal track above. Rewards are gems and coins (up to level 100: free 80 gems · 10 coins, Royal 400 gems · 12 coins). Every 10 tokens raise the level by one; tokens come from matches (win 3 · loss 1, 0 for leaving mid-match) and daily pass quests.
+- 25 daily pass quests (5 each for EASY · NORMAL · HARD · EXTREME · IMPOSSIBLE); every day one per grade is drawn, 5 in total. Completing one immediately grants 3 / 5 / 10 / 15 / 20 tokens, and quests that need a weapon you don't own are never drawn.
+- The Royal track opens for the month for ₩20,000 or 5 rubies. Rubies are a new currency from the pass screen's ruby draw (10 gems · 1 ruby 25% / nothing 70% / 10 gems back 5%) and show in the currency bar.
+- A pass card (level · token bar · claimable rewards) sits at the top of the start menu's quest column, and the result screen shows this match's pass tokens, the level bar and completed pass quests. Unclaimed rewards are granted automatically when the month changes.
+
 ## [0.126.2] — 2026-10-25
 
 ### Balance

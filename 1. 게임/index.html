@@ -171,6 +171,45 @@
         <path d="M3.1 5.6 A5.6 5.6 0 0 1 7.2 2.2" fill="none" stroke="#fffdf2" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>
         <circle cx="12.1" cy="3.6" r="0.55" fill="#ffffff" opacity="0.9"/>
       </symbol>
+      <!-- 루비(패스 로얄을 사는 재화, 0. 설계/13. 패스.md) — 보석(브릴리언트 컷 · 하늘색)과 한눈에
+           갈리도록 **스텝 컷 팔각형**에 붉은 면을 입혔다: 가운데 넓은 테이블 → 네 방향 경사면(빛이 왼쪽
+           위에서 와서 위·왼쪽이 밝다) → 모서리 면 → 외곽선 → 반짝임. -->
+      <linearGradient id="rubyTableGrad" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#ffb3c0"/>
+        <stop offset="55%" stop-color="#ff4d6d"/>
+        <stop offset="100%" stop-color="#c9183f"/>
+      </linearGradient>
+      <linearGradient id="rubyEdgeGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ff7d93"/>
+        <stop offset="100%" stop-color="#7a0b25"/>
+      </linearGradient>
+      <symbol id="rubyIconSym" viewBox="0 0 16 16">
+        <polygon points="5,1.4 11,1.4 14.6,5 14.6,11 11,14.6 5,14.6 1.4,11 1.4,5" fill="url(#rubyEdgeGrad)"/>
+        <polygon points="5,1.4 11,1.4 9.7,4.3 6.3,4.3" fill="#ff9aac"/>
+        <polygon points="1.4,5 4.3,6.3 4.3,9.7 1.4,11" fill="#f2536f"/>
+        <polygon points="14.6,5 14.6,11 11.7,9.7 11.7,6.3" fill="#a3122f"/>
+        <polygon points="5,14.6 6.3,11.7 9.7,11.7 11,14.6" fill="#6e0a21"/>
+        <polygon points="1.4,5 5,1.4 6.3,4.3 4.3,6.3" fill="#ffc2cd"/>
+        <polygon points="11,1.4 14.6,5 11.7,6.3 9.7,4.3" fill="#e0405e"/>
+        <polygon points="14.6,11 11,14.6 9.7,11.7 11.7,9.7" fill="#7d0c26"/>
+        <polygon points="5,14.6 1.4,11 4.3,9.7 6.3,11.7" fill="#b0193a"/>
+        <polygon points="6.3,4.3 9.7,4.3 11.7,6.3 11.7,9.7 9.7,11.7 6.3,11.7 4.3,9.7 4.3,6.3" fill="url(#rubyTableGrad)"/>
+        <polygon points="6.3,4.3 9.7,4.3 11.7,6.3 11.7,9.7 9.7,11.7 6.3,11.7 4.3,9.7 4.3,6.3" fill="none" stroke="#ffd5dc" stroke-width="0.35" opacity="0.7"/>
+        <polygon points="5,1.4 11,1.4 14.6,5 14.6,11 11,14.6 5,14.6 1.4,11 1.4,5" fill="none" stroke="#3d0613" stroke-width="0.7" stroke-linejoin="round"/>
+        <path d="M5.6 5.1 L6.6 5.1 L5.1 7.6 Z" fill="#ffffff" opacity="0.75"/>
+        <path d="M4.4 1.6 L4.85 2.9 L6.15 3.35 L4.85 3.8 L4.4 5.1 L3.95 3.8 L2.65 3.35 L3.95 2.9 Z" fill="#ffffff"/>
+      </symbol>
+      <!-- 패스 토큰 — 보라색 육각 칩. 패스 레벨을 올리는 단위라 재화(보석·코인·루비)와 다른 모양이다. -->
+      <linearGradient id="passTokenGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stop-color="#e9dcff"/>
+        <stop offset="50%" stop-color="#a78bfa"/>
+        <stop offset="100%" stop-color="#5b3fc4"/>
+      </linearGradient>
+      <symbol id="passTokenSym" viewBox="0 0 16 16">
+        <polygon points="8,0.9 14.2,4.45 14.2,11.55 8,15.1 1.8,11.55 1.8,4.45" fill="url(#passTokenGrad)" stroke="#2b1a6b" stroke-width="0.7" stroke-linejoin="round"/>
+        <polygon points="8,3.1 12.3,5.55 12.3,10.45 8,12.9 3.7,10.45 3.7,5.55" fill="none" stroke="#f3ecff" stroke-width="0.55" opacity="0.7"/>
+        <path d="M5.4 7.1 L8 5.5 L10.6 7.1 M5.4 9.6 L8 8 L10.6 9.6" fill="none" stroke="#ffffff" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -287,6 +326,7 @@
         <span id="profileExpText">0 / 10</span>
         <span id="profileGems"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg> 0</span>
         <span id="profileCoins"><svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true"><use href="#coinIconSym"/></svg> 0</span>
+        <span id="profileRubies"><svg class="currencyIcon rubyIcon" width="14" height="14" aria-hidden="true"><use href="#rubyIconSym"/></svg> 0</span>
         <button type="button" id="menuMusicButton" class="musicBtn" data-i18n-title="musicToggleTitle" title="배경음악 켜기/끄기">🔊</button>
         <button type="button" id="chargeButton" class="chargeBtn" data-i18n="chargeButton">충전</button>
       </div>
@@ -353,6 +393,23 @@
         </section>
 
         <aside class="mSide">
+          <!-- 패스(사용자 요청 — "이제는 패스라는 거를 만들어줘", 0. 설계/13. 패스.md) — 지금 레벨 · 다음 레벨까지
+               토큰 · 로얄 여부 · 받을 보상 수. 누르면 패스 창(#passScreen). 이전 디자인에서는 큰 "패스" 버튼이 된다. -->
+          <button type="button" id="passCard" class="mPassCard">
+            <span class="mPassBadgeNum" id="menuPassBadge" hidden>0</span>
+            <span class="mPassLv"><small>LV</small><b id="menuPassLevel">0</b></span>
+            <span class="mPassBody">
+              <span class="mPassTop">
+                <span class="mPassEyebrow">PASS</span>
+                <span class="mPassName" data-i18n="passTitle">패스</span>
+                <span id="menuPassRoyal" class="mPassRoyal" hidden>ROYAL</span>
+              </span>
+              <span class="mPassTrack"><span id="menuPassFill" class="mPassFill"></span></span>
+              <span class="mPassMeta"><span id="menuPassTokens">0 / 10</span><span id="menuPassQuests"></span></span>
+            </span>
+            <span class="mPassGo" aria-hidden="true">›</span>
+            <span class="mPassClassic" data-i18n="passButton">패스</span>
+          </button>
           <div class="mHead"><span class="mEyebrow">QUESTS</span><h2 data-i18n="menuQuestsTitle">퀘스트</h2></div>
           <p class="questResetTimer"><span data-i18n="questResetLabel">일일 퀘스트 초기화까지</span> <span id="questResetTimer">--:--:--</span></p>
       <div id="questList">
@@ -1029,6 +1086,96 @@
        "신뢰도도 더 세련되게 바꿔줘"). 위에서부터: 기준치 눈금이 박힌 고리와 큰 숫자 · 지금 할 수
        있는 매치 세 칸(일반 1v1 / 단체전 / 랭크전 — 잠겼으면 "몇 점 더 · 완주 몇 판") · 다음 이탈과
        다음 완주에 움직일 양 · 규칙. 값은 전부 src/ui.js의 syncTrustUI가 profile에서 읽어 채운다. -->
+  <!-- 패스 창(0. 설계/13. 패스.md) — 위: 이번 달 · 남은 기간 · 패스 레벨과 토큰 바. 가운데: 100칸 트랙(위 로얄 ·
+       아래 무료, 사용자 확정 — "위에 로얄 트랙"). 아래: 오늘의 패스 퀘스트 5개(등급마다 하나)와 로얄·루비 상자.
+       트랙 칸과 퀘스트 줄은 src/ui.js의 syncPassUI가 그린다. -->
+  <div id="passScreen" hidden>
+    <div id="passPanel">
+      <div class="psAura" aria-hidden="true"></div>
+      <header class="psHead">
+        <div class="psTitleBox">
+          <span class="psEyebrow">BATTLE PASS</span>
+          <h2><span data-i18n="passTitle">패스</span> <span id="passMonthLabel" class="psMonth"></span></h2>
+          <p class="psSub"><span data-i18n="passEndsIn">이번 패스 종료까지</span> <b id="passEndsIn">-</b></p>
+        </div>
+        <div class="psLevelBox">
+          <div class="psLevelGem">
+            <span class="psLevelCap">LEVEL</span>
+            <b id="passLevel">0</b>
+            <span class="psLevelMax">/ 100</span>
+          </div>
+          <div class="psTokenInfo">
+            <div class="psTokenTop">
+              <span class="psTokenLabel"><svg class="psTokenIcon" aria-hidden="true"><use href="#passTokenSym"/></svg><span data-i18n="passNextLevel">다음 레벨까지</span></span>
+              <b id="passTokenText">0 / 10</b>
+            </div>
+            <div class="psTokenBar"><div id="passTokenFill" class="psTokenFill"></div><div class="psTokenTicks" aria-hidden="true"></div></div>
+            <span class="psTokenRule" data-i18n="passTokenRule">승리 +3 · 패배 +1 · 일일 패스 퀘스트 · 레벨당 토큰 10개</span>
+          </div>
+        </div>
+        <button type="button" id="passCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      </header>
+
+      <section class="psTrackWrap">
+        <div class="psRail" aria-hidden="true">
+          <div class="psRailCell royal"><svg class="psCrownSm" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/></svg><b>ROYAL</b><span id="passRoyalRail"></span></div>
+          <div class="psRailCell lv">LV</div>
+          <div class="psRailCell free"><b data-i18n="passFreeTrack">무료</b></div>
+        </div>
+        <div id="passTrack" class="psTrack" tabindex="0"></div>
+      </section>
+      <div class="psTrackFoot">
+        <button type="button" id="passJumpButton" class="psGhostBtn" data-i18n="passJumpToMe">지금 레벨로</button>
+        <span id="passStatus" class="psStatus" role="status"></span>
+        <button type="button" id="passClaimAllButton" class="psClaimAll"><span data-i18n="passClaimAll">모두 받기</span> <span id="passClaimCount" class="psClaimCount">0</span></button>
+      </div>
+
+      <div class="psLower">
+        <section class="psQuests">
+          <div class="psSecHead">
+            <h3 data-i18n="passQuestsTitle">오늘의 패스 퀘스트</h3>
+            <span class="psReset"><span data-i18n="passQuestReset">새 퀘스트까지</span> <b id="passQuestReset">--:--:--</b></span>
+          </div>
+          <div id="passQuestList"></div>
+          <p class="psQuestNote" data-i18n="passQuestNote">다 채우면 토큰이 바로 들어옵니다 · 매일 0시(한국 시간)에 등급마다 하나씩 새로 뽑힙니다</p>
+        </section>
+
+        <section id="passRoyalBox" class="psRoyalBox">
+          <div class="psRoyalHero">
+            <svg class="psCrown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/><path d="M5.6 20h12.8"/></svg>
+            <div>
+              <h3 data-i18n="passRoyalName">로얄 패스</h3>
+              <p id="passRoyalDesc" class="psRoyalDesc"></p>
+            </div>
+          </div>
+          <p id="passRoyalOwned" class="psRoyalOwned" hidden></p>
+          <div id="passRoyalBuy" class="psRoyalBuy">
+            <button type="button" id="passBuyRubiesButton" class="psBuyBtn ruby">
+              <svg class="psBuyIcon" aria-hidden="true"><use href="#rubyIconSym"/></svg>
+              <span class="psBuyText"><b data-i18n="passBuyWithRubies">루비로 열기</b><small id="passBuyRubiesPrice">루비 5개</small></span>
+            </button>
+            <button type="button" id="passBuyCashButton" class="psBuyBtn cash">
+              <span class="psBuyWon">₩</span>
+              <span class="psBuyText"><b data-i18n="passBuyWithCash">결제로 열기</b><small id="passBuyCashPrice">20,000원</small></span>
+            </button>
+          </div>
+          <div class="psRuby">
+            <div class="psRubyTop">
+              <span class="psRubyHave"><svg class="psRubyIcon" aria-hidden="true"><use href="#rubyIconSym"/></svg><span data-i18n="passRubyTitle">루비</span> <b id="passRubyCount">0</b><small id="passRubyNeed">/ 5</small></span>
+              <button type="button" id="passRubyDrawButton" class="psRubyDraw"><span data-i18n="passRubyDraw">루비 뽑기</span><span class="psRubyCost"><svg class="psRubyCostIcon" aria-hidden="true"><use href="#gemIconSym"/></svg>10</span></button>
+            </div>
+            <div class="psRubyOdds">
+              <span class="odd win"><i></i><span data-i18n="passOddRuby">루비 1개</span> <b>25%</b></span>
+              <span class="odd miss"><i></i><span data-i18n="passOddNothing">꽝</span> <b>70%</b></span>
+              <span class="odd back"><i></i><span data-i18n="passOddRefund">10보석 돌려받기</span> <b>5%</b></span>
+            </div>
+            <div id="passRubyResult" class="psRubyResult" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div id="trustScreen" hidden>
     <div id="trustPanel" data-lock="none">
       <div class="tGlow" aria-hidden="true"></div>
@@ -1455,6 +1602,9 @@
         <!-- 신뢰도 변화(0. 설계/8. 신뢰도.md) — 완주로 돌아온 양, 또는 도중 이탈로 깎인
              양을 한 줄로 알려 준다. 숫자가 조용히 움직이면 규칙을 알 수 없다. -->
         <p id="endTrustLine" hidden></p>
+        <!-- 패스(0. 설계/13. 패스.md) — 이번 판 토큰(승리 3 · 패배 1)과 이 판에 끝낸 일일 패스 퀘스트,
+             그리고 패스 레벨 바. src/ui.js의 renderEndPass가 그린다. -->
+        <div id="endPass" hidden></div>
         <!-- 서버 저장이 끝내 실패했을 때만 뜬다(src/main.js의 commitMatchResult) —
              점수가 조용히 사라지는 대신 "저장 못 했다"고 알린다. -->
         <p id="endSaveWarning" hidden></p>

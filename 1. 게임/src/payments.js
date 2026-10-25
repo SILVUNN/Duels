@@ -6,7 +6,7 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder, createBundleOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder, createBundleOrder, createPassOrder } from "./api.js";
 import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
@@ -62,6 +62,12 @@ export async function createCoinOrder(token, coins) {
 // 구매 한도를 다 쓴 상품이면 주문 자체가 거부되므로 결제창이 열리지 않는다.
 export async function createBundlePaymentOrder(token, bundleId) {
   return createBundleOrder(token, bundleId);
+}
+
+// 로얄 패스(이번 달)의 현금 결제 주문(사용자 확정 — "로얄 트랙은 20000원 으로 살수 있어"). 금액은 서버가
+// 정하고(3. 서버/battle_pass.py), 이미 이번 달 로얄이면 주문 자체가 거부된다.
+export async function createPassPaymentOrder(token) {
+  return createPassOrder(token);
 }
 
 // extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스/상품)를 구분해 다른

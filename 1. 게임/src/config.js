@@ -255,6 +255,96 @@ const DEFAULT_ROULETTE = [
   { weapon: true, weight: 1 },
 ];
 
+// 패스(사용자 요청 — "패스라는 거를 만들어줘", 0. 설계/13. 패스.md가 원본). 무료 트랙(공짜)과 그
+// 위의 로얄 트랙(20,000원 또는 루비 5개)이 있고, 매달 1일 0시(KST)에 리셋된다. 토큰 10개마다 패스
+// 레벨이 하나 오르고 100레벨까지 있다(사용자 확정). 토큰은 매치(승리 3 / 패배 1)와 일일 패스
+// 퀘스트(등급마다 1개씩 하루 5개)로 얻는다.
+//
+// 로얄 가격의 **실제 값은 서버**(3. 서버/battle_pass.py의 ROYAL_PRICE_KRW / ROYAL_PRICE_RUBIES)다 —
+// 여기 숫자는 화면 표시용이라 둘을 같이 고친다(무기의 cashPriceWon ↔ weapon_prices.py와 같은 관계).
+//
+// rewards: 트랙마다 규칙을 위에서부터 보고, 레벨이 every로 나누어떨어지는 **첫 규칙**의 보상을 준다.
+// 맞는 규칙이 없으면 그 칸은 비어 있다(무료 트랙의 홀수 레벨). 보상은 보석·코인만이다(사용자 확정 —
+// "안에 있는건 보석이랑 코인"). 양은 설계 결정이다 — 100레벨을 다 채우면 무료 80보석 + 10코인,
+// 로얄 400보석 + 12코인(13. 패스.md "보상표").
+const DEFAULT_PASS = {
+  levels: 100,
+  tokensPerLevel: 10,
+  winTokens: 3, // 사용자 확정 — "이기면 3토큰 주고"
+  lossTokens: 1, // 사용자 확정 — "지면 1토큰을 주고" (제한시간 무승부도 1)
+  // 일일 패스 퀘스트 등급별 토큰(사용자 확정 — "이지는 3토큰, 노멀은 5토큰, 하드는 10토큰,
+  // 익스트림은 15토큰, 임파시블은 20토큰"). 하루 5개를 다 깨면 53토큰이다.
+  questTokens: { easy: 3, normal: 5, hard: 10, extreme: 15, impossible: 20 },
+  royalCashPriceWon: 20000,
+  royalRubyPrice: 5,
+  // 루비 뽑기(사용자 확정 — "10보석으로 얻을 수 있는 기회가 있는데, 1개가 나올 확률은 25%, 안 나올
+  // 확률은 70%, 나머지 5%는 10보석 돌려주기"). 가중치 합은 100이어야 한다.
+  rubyDraw: { costGems: 10, rubyWeight: 25, nothingWeight: 70, refundWeight: 5 },
+  rewards: {
+    free: [
+      { every: 100, gems: 10, coins: 1 },
+      { every: 10, coins: 1 },
+      { every: 5, gems: 3 },
+      { every: 2, gems: 1 },
+    ],
+    royal: [
+      { every: 100, gems: 50, coins: 3 },
+      { every: 10, gems: 10, coins: 1 },
+      { every: 5, gems: 10 },
+      { every: 1, gems: 2 },
+    ],
+  },
+};
+
+// 일일 패스 퀘스트 풀 — 등급마다 5개씩 25개(사용자 확정 — "한 등급당 5개씩, 나오는건 각 등급별로
+// 1개씩, 리셋은 매일"). 이 중 넷은 사용자가 직접 정했다(n_matchDamage500 · h_noDeathMatch ·
+// x_clutchKill · i_sniperHeadshots10), 나머지 21개는 설계 결정이다. 문구는 language.js의
+// passQuest_<id>, 판정은 profile.js의 passQuestEvent가 metric으로 한다.
+//   - scope "best": 한 판 안의 값이다 — 오늘 판 중 가장 높았던 값이 진행도다(한 판 딜량 500 등).
+//   - weapon: 그 무기를 가진 계정에게만 뽑힌다 — 안 가진 무기의 퀘스트는 깰 수 없다.
+//   - 라운드 퀘스트(fastRoundWin · healthyRoundWin · untouchedRoundWin)는 **그 라운드에 직접 1명
+//     이상 처치**해야 센다 — 2v2/3v3에서 숨어 있다가 팀원이 이긴 라운드로 깨지 않게(설계 결정).
+const DEFAULT_PASS_QUESTS = [
+  // 이지 (3토큰)
+  { id: "e_play1", grade: "easy", metric: "matchesCompleted", goal: 1 },
+  { id: "e_damage300", grade: "easy", metric: "damage", goal: 300 },
+  { id: "e_kills2", grade: "easy", metric: "kills", goal: 2 },
+  { id: "e_headshots3", grade: "easy", metric: "headshots", goal: 3 },
+  { id: "e_rounds2", grade: "easy", metric: "roundsWon", goal: 2 },
+  // 노멀 (5토큰)
+  { id: "n_matchDamage500", grade: "normal", metric: "matchDamage", goal: 500, scope: "best" },
+  { id: "n_win1", grade: "normal", metric: "wins", goal: 1 },
+  { id: "n_headshotKills2", grade: "normal", metric: "headshotKills", goal: 2 },
+  { id: "n_meleeKill", grade: "normal", metric: "meleeKills", goal: 1 },
+  { id: "n_kills6", grade: "normal", metric: "kills", goal: 6 },
+  // 하드 (10토큰)
+  { id: "h_noDeathMatch", grade: "hard", metric: "noDeathMatch", goal: 1 },
+  { id: "h_wins3", grade: "hard", metric: "wins", goal: 3 },
+  { id: "h_fastRound", grade: "hard", metric: "fastRoundWin", goal: 1 },
+  { id: "h_damage3000", grade: "hard", metric: "damage", goal: 3000 },
+  { id: "h_healthyRound", grade: "hard", metric: "healthyRoundWin", goal: 1 },
+  // 익스트림 (15토큰)
+  { id: "x_clutchKill", grade: "extreme", metric: "clutchKill", goal: 1 },
+  { id: "x_winStreak3", grade: "extreme", metric: "winStreak", goal: 3, scope: "best" },
+  { id: "x_matchDamage1500", grade: "extreme", metric: "matchDamage", goal: 1500, scope: "best" },
+  { id: "x_longKill", grade: "extreme", metric: "longKill", goal: 1 },
+  { id: "x_kills20", grade: "extreme", metric: "kills", goal: 20 },
+  // 임파시블 (20토큰)
+  { id: "i_sniperHeadshots10", grade: "impossible", metric: "sniperHeadshots", goal: 10, weapon: "sniper" },
+  { id: "i_untouchedRound", grade: "impossible", metric: "untouchedRoundWin", goal: 1 },
+  { id: "i_fistKill", grade: "impossible", metric: "fistKills", goal: 1 },
+  { id: "i_winStreak5", grade: "impossible", metric: "winStreak", goal: 5, scope: "best" },
+  { id: "i_matchHeadshotKills3", grade: "impossible", metric: "matchHeadshotKills", goal: 3, scope: "best" },
+];
+
+// 퀘스트 판정에 쓰는 기준값 — 문구(language.js)에 같은 숫자가 적혀 있으니 같이 고친다.
+const DEFAULT_PASS_QUEST_RULES = {
+  fastRoundSeconds: 20, // h_fastRound — 라운드 시작(교전 시작)부터 20초 안에 이기기
+  healthyRoundHp: 150, // h_healthyRound — 체력 150 이상(최대 200) 남기고 라운드 이기기
+  clutchHp: 10, // x_clutchKill — 체력 10 이하로 살아남은 채 처치(사용자 확정 — "피 10 이하 남기고")
+  longKillDistance: 60, // x_longKill — 60m 넘게 떨어진 적 처치
+};
+
 // 보석·코인 보유 한도 — 각각 이 자릿수까지(10^30 - 1) 가진다(사용자 요청 — "최대 표시 가능한
 // 보석 및 코인의 수는 몇자리까지야?" → "더 늘려봐"). 0. 설계/7. 경제 시스템.md "보유 한도".
 // 예전엔 브라우저 숫자(배정밀도 실수)로 다뤄 16자리를 넘으면 끝자리가 틀어졌다 — 지금은
@@ -800,4 +890,7 @@ export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFA
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
+export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
+export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
+export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

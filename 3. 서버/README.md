@@ -53,6 +53,8 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/bundles` | 토큰 | 지금 판매 중인 상품 목록 + 내 남은 구매 횟수 (`bundles.py`) |
 | POST | `/api/bundles/buy` | 토큰 | `{bundleId}` → **보석** 상품을 그 자리에서 구매·지급, 갱신된 프로필 반환 |
 | POST | `/api/charge/bundle/create-order` | 토큰 | `{bundleId}` → **현금** 상품의 결제 주문 생성 (금액은 서버가 상품 정의에서 읽는다) |
+| POST | `/api/charge/pass/create-order` | 토큰 | 이번 달 **로얄 패스** 현금(20,000원) 결제 주문 생성 — 이미 로얄이면 거부 (`battle_pass.py`, 0. 설계/13. 패스.md) |
+| POST | `/api/pass/royal/buy-rubies` | 토큰 | 루비 5개로 이번 달 로얄 패스 구매 — 서버가 루비를 깎고 로얄을 켠 프로필 반환. 로얄 소유(`passRoyalMonth`)는 프로필 저장으로 못 바꾼다 |
 | GET/POST | `/api/admin/bots` | 토큰(관리자) | GET은 봇 계정 수, POST `{count, rankPoints}`는 시험용 봇 계정 일괄 생성 (`bots.py`) |
 | GET | `/api/admin/anticheat` | 토큰(관리자) | 의심 점수가 쌓인 계정 목록과 왜 걸렸는지 (`anticheat.py`) |
 | POST | `/api/admin/anticheat/reset` | 토큰(관리자) | `{username}` 계정의 의심 기록 초기화 |

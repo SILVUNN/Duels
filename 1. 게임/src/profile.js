@@ -4,7 +4,11 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, PASS, PASS_QUEST_RULES } from "./config.js";
+import {
+  PASS_MAX_TOKENS, passRewardFor, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
+  pickPassQuests, passQuestById, normalizePass,
+} from "./pass.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, rankBonusBreakdown } from "./ranks.js";
@@ -202,7 +206,21 @@ export function createProfile(token, username, serverProfile) {
     // equippedSkins는 무기 id → 그 무기에 지금 장착된 스킨 id(안 샀거나 해제했으면 없음).
     ownedSkins: [...(serverProfile.ownedSkins ?? [])],
     equippedSkins: { ...(serverProfile.equippedSkins ?? {}) },
+    // 패스(0. 설계/13. 패스.md) — 토큰·수령·일일 패스 퀘스트는 여기서 계산해 저장한다(다른 진행
+    // 상황과 같은 신뢰 모델). passRoyalMonth(로얄을 산 달)만은 서버가 쥔다 — 저장할 때 서버가 이
+    // 값을 버리고 자기 값을 지키며, 바뀌는 건 결제 승인·루비 결제 응답(adoptServerProfile)뿐이다.
+    rubies: normalizeCount(serverProfile.rubies),
+    pass: normalizePass(serverProfile.pass),
+    passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
   };
+
+  // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
+  // "한 판" 퀘스트(한 판 딜량 500 등)의 재료이고, startTokens는 결과창이 "Lv.12 → 13"을 그릴 출발점이다.
+  let passMatch = { damage: 0, headshotKills: 0, startTokens: state.pass.tokens };
+  // 이번 매치 동안 끝낸 일일 패스 퀘스트 — 결과창이 한 줄씩 보여 주고 비운다(settlePassMatch).
+  let passNotices = [];
+  // 달이 바뀌며 지난달의 받지 않은 보상을 자동으로 받았을 때 — 메뉴가 한 번 알려 주고 비운다.
+  let passCarryover = null;
 
   // ── 서버 저장 ────────────────────────────────────────────────────────
   // 저장은 **한 번에 하나씩, 항상 최신 상태로** 보낸다. 예전엔 save()가 부를 때마다
@@ -245,6 +263,9 @@ export function createProfile(token, username, serverProfile) {
             const res = await saveProfile(token, state);
             // 관리자가 그 사이 신뢰도를 바꿨으면 서버가 그 값을 지켜 응답에 돌려준다 — 받아들인다.
             if (res?.profile) applyServerTrust(res.profile);
+            // 로얄 패스 소유도 서버 값이 정답이다(다른 탭에서 결제했을 수 있다) — 서버는 이 값이 다른
+            // 저장의 루비를 "로얄 구매 전 값"으로 보고 깎으므로, 바로 맞춰 둬야 다음 저장부터 루비가 온전하다.
+            if (typeof res?.profile?.passRoyalMonth === "string") state.passRoyalMonth = res.profile.passRoyalMonth;
             sent = true;
             break;
           } catch {
@@ -314,6 +335,10 @@ export function createProfile(token, username, serverProfile) {
     state.unlockedWeapons = [...serverProfile.unlockedWeapons];
     state.ownedSkins = [...(serverProfile.ownedSkins ?? [])];
     state.equippedSkins = { ...(serverProfile.equippedSkins ?? {}) };
+    // 루비·로얄 소유 — 루비로 로얄을 사면 서버가 루비를 깎고 로얄을 켠 프로필을 돌려준다. 패스 진행
+    // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
+    state.rubies = normalizeCount(serverProfile.rubies);
+    if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
   }
 
   // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
@@ -342,6 +367,11 @@ export function createProfile(token, username, serverProfile) {
       if (serverRp < state.rankPoints) state.rankPoints = serverRp;
       changed = true;
     }
+    // 로얄 패스 — 다른 탭·기기에서 산 로얄도 새로고침 없이 켜진다(이 값은 서버만 바꾼다).
+    if (typeof serverProfile.passRoyalMonth === "string" && serverProfile.passRoyalMonth !== state.passRoyalMonth) {
+      state.passRoyalMonth = serverProfile.passRoyalMonth;
+      changed = true;
+    }
     // 시즌 종료 강등 표식 — 이것도 서버가 남긴다. 받으면 그 자리에서 모션을 띄울 수 있다.
     if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
       state.pendingSeasonReset = serverProfile.pendingSeasonReset;
@@ -362,6 +392,8 @@ export function createProfile(token, username, serverProfile) {
   // 선언 전에 부르면 TDZ(초기화 전 접근)로 터진다.
   ensureDailyReset();
   ensureWeaponQuestReset();
+  ensurePassReset();
+  ensurePassDaily();
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -551,7 +583,9 @@ export function createProfile(token, username, serverProfile) {
   // 보상은 랭크 포인트이고, 경험치는 일반 매치에서 번다. 내역(breakdown)은 그대로 계산해 둔다 —
   // 결과창의 성과 태그(완승·접전·제한시간)와 "내 팀" 표기가 그 값을 쓴다. 퀘스트·신뢰도 회복은
   // 랭크전도 똑같이 받는다.
-  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false, ranked = false }) {
+  // opponentLeft: 누가 나가서 끝난 판(main.js의 onOpponentLeft) — 패스 퀘스트 "한 판 동안 한 번도 안
+  // 죽기"는 끝까지 간 판만 센다(상대가 일찍 나가 준 판으로 깨면 의미가 없다).
+  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false, ranked = false, opponentLeft = false }) {
     const computed = matchExpBreakdown({ myScore, oppScore, timedOut, teamMode });
     const breakdown = ranked ? { ...computed, total: 0, ranked: true } : computed;
     const { leveledUp, gemsGained } = ranked ? { leveledUp: false, gemsGained: 0 } : addExp(breakdown.total);
@@ -561,11 +595,13 @@ export function createProfile(token, username, serverProfile) {
     // 신뢰도가 70 이하로 떨어지면 랭크전 자체를 못 돌리니, 랭크전만 완주로 셌다면 한 번
     // 잠긴 계정은 영원히 풀 길이 없다.
     const trustGained = gainTrustForCleanMatch();
+    // 패스 — 랭크전·일반 매치·봇 매치 모두 승리 3 / 패배 1토큰(사용자 확정, 0. 설계/13. 패스.md).
+    const pass = settlePassMatch({ won, completed: true, noDeath: !opponentLeft && state.deathsThisMatch === 0 });
     save();
     return {
       leveledUp, level: state.level, expGained: breakdown.total, gemsGained,
       exp: state.exp, expToNext: expToNext(state.level), breakdown,
-      trust: state.trust, trustGained,
+      trust: state.trust, trustGained, pass,
     };
   }
 
@@ -647,11 +683,13 @@ export function createProfile(token, username, serverProfile) {
       state.trustLeaveCount = next.leaveCount;
       state.trustCleanStreak = next.cleanStreak;
     }
+    // 도중 이탈은 패스 토큰도 없다 — 끝까지 한 판만 센다. 그 판 도중에 이미 끝낸 퀘스트는 그대로 남는다.
+    const pass = settlePassMatch({ won: false, completed: false });
     save();
     return {
       leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,
       exp: state.exp, expToNext: expToNext(state.level), breakdown: null,
-      trust: state.trust, trustLost, trustExempt,
+      trust: state.trust, trustLost, trustExempt, pass,
     };
   }
 
@@ -892,6 +930,282 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
+  // ── 패스(0. 설계/13. 패스.md) ─────────────────────────────────────────────
+  // 무료 트랙 + 로얄 트랙, 100레벨, 토큰 10개마다 1레벨, 매달 1일 0시(KST) 리셋(사용자 확정).
+
+  function passLevel() {
+    return passLevelFor(state.pass.tokens);
+  }
+
+  function passRoyalActive() {
+    return state.passRoyalMonth !== "" && state.passRoyalMonth === state.pass.month;
+  }
+
+  // 토큰을 더한다 — 100레벨(1000토큰)에서 멈춘다. 실제로 더해진 양을 돌려준다.
+  function addPassTokens(amount) {
+    const before = state.pass.tokens;
+    state.pass.tokens = Math.min(PASS_MAX_TOKENS, before + Math.max(0, amount));
+    return state.pass.tokens - before;
+  }
+
+  // 달이 바뀌었으면 새 패스로 넘어간다. 그 전에 **지난달에 받지 않은 보상을 자동으로 넣어 준다**
+  // (설계 결정 — 도달한 레벨의 보상은 이미 번 것이다. 수령 버튼을 안 눌렀다고 사라지면 억울하다).
+  // 로얄 보상은 지난달에 로얄이었을 때만 — passRoyalMonth가 지난달 값으로 남아 있어 알 수 있다.
+  // 일일 패스 퀘스트는 날짜 단위라 여기서 건드리지 않는다.
+  function ensurePassReset() {
+    const month = kstMonthKey();
+    if (state.pass.month === month) return;
+    if (state.pass.month) {
+      const lastLevel = passLevelFor(state.pass.tokens);
+      const wasRoyal = state.passRoyalMonth === state.pass.month;
+      let gems = 0;
+      let coins = 0;
+      for (let level = 1; level <= lastLevel; level++) {
+        const free = !state.pass.claimedFree.includes(level) && passRewardFor("free", level);
+        const royal = wasRoyal && !state.pass.claimedRoyal.includes(level) && passRewardFor("royal", level);
+        for (const r of [free, royal]) {
+          if (r) { gems += r.gems; coins += r.coins; }
+        }
+      }
+      if (gems > 0) addGems(gems);
+      if (coins > 0) addCoins(coins);
+      if (gems > 0 || coins > 0) passCarryover = { month: state.pass.month, gems, coins };
+    }
+    state.pass = { ...normalizePass(null), month, daily: state.pass.daily };
+    passMatch.startTokens = 0;
+    save();
+  }
+
+  // 날짜가 바뀌었으면 오늘의 일일 패스 퀘스트 5개(등급마다 하나)를 새로 뽑는다. 연승 기록도
+  // 그날 것이라 같이 0으로 돌아간다.
+  function ensurePassDaily() {
+    const today = kstDateKey();
+    const daily = state.pass.daily;
+    if (daily.date === today && daily.ids.length > 0) return;
+    state.pass.daily = {
+      date: today,
+      ids: pickPassQuests(state.username, today, isUnlocked),
+      progress: {},
+      done: [],
+      streak: 0,
+    };
+    save();
+  }
+
+  // 일일 패스 퀘스트 진행 — metric이 같은 오늘의 퀘스트를 올린다. scope가 "best"인 퀘스트(한 판
+  // 딜량 · 연승 등)는 value가 "지금까지의 최고값"이라 더하지 않고 큰 쪽을 남긴다. 다 채우면 그
+  // 자리에서 등급만큼 토큰을 넣고(받기 버튼 없이) 결과창에 보여 줄 알림을 쌓는다. 저장은 부르는
+  // 쪽이 한다 — 맞힐 때마다 저장하면 연사 무기 한 탄창에 요청이 수십 번 나간다.
+  function passQuestEvent(metric, value) {
+    if (!(value > 0)) return false;
+    ensurePassDaily();
+    const daily = state.pass.daily;
+    let completed = false;
+    for (const id of daily.ids) {
+      const quest = passQuestById(id);
+      if (!quest || quest.metric !== metric || daily.done.includes(id)) continue;
+      const before = daily.progress[id] ?? 0;
+      const next = quest.scope === "best" ? Math.max(before, value) : before + value;
+      daily.progress[id] = Math.min(quest.goal, next);
+      if (next >= quest.goal) {
+        daily.done.push(id);
+        const tokens = PASS.questTokens[quest.grade] ?? 0;
+        addPassTokens(tokens);
+        passNotices.push({ id, grade: quest.grade, tokens });
+        completed = true;
+      }
+    }
+    return completed;
+  }
+
+  // 적에게 피해를 넣었을 때(main.js의 damageOpponent) — 봇·사람 공통.
+  function passOnDamage(amount, weaponId, isHead) {
+    if (!(amount > 0)) return;
+    passMatch.damage += amount;
+    let completed = passQuestEvent("damage", amount);
+    completed = passQuestEvent("matchDamage", passMatch.damage) || completed;
+    if (isHead) {
+      completed = passQuestEvent("headshots", 1) || completed;
+      if (weaponId === "sniper") completed = passQuestEvent("sniperHeadshots", 1) || completed;
+    }
+    if (completed) save();
+  }
+
+  // 내가 적을 처치했을 때(main.js — 봇은 damageOpponent, 사람은 onOpponentDeath). myHp는 그 순간
+  // 내 체력, distance는 나와 쓰러진 적 사이 거리(m)다.
+  function passOnKill({ weaponId, isHead = false, alive = true, myHp = 0, distance = 0 }) {
+    passQuestEvent("kills", 1);
+    if (isHead) {
+      passQuestEvent("headshotKills", 1);
+      passMatch.headshotKills += 1;
+      passQuestEvent("matchHeadshotKills", passMatch.headshotKills);
+    }
+    if (WEAPONS[weaponId]?.melee) passQuestEvent("meleeKills", 1);
+    if (weaponId === "fist") passQuestEvent("fistKills", 1);
+    if (alive && myHp > 0 && myHp <= PASS_QUEST_RULES.clutchHp) passQuestEvent("clutchKill", 1);
+    if (distance > PASS_QUEST_RULES.longKillDistance) passQuestEvent("longKill", 1);
+    save();
+  }
+
+  // 라운드가 끝났을 때 — won은 내 팀이 이겼나, seconds는 교전 시작부터 걸린 시간, kills는 그
+  // 라운드에 내가 직접 잡은 수, damageTaken은 그 라운드에 내가 받은 피해다.
+  function passOnRoundEnd({ won, seconds, alive, hp, damageTaken, kills }) {
+    if (!won) return;
+    passQuestEvent("roundsWon", 1);
+    if (kills >= 1) {
+      if (seconds <= PASS_QUEST_RULES.fastRoundSeconds) passQuestEvent("fastRoundWin", 1);
+      if (alive && hp >= PASS_QUEST_RULES.healthyRoundHp) passQuestEvent("healthyRoundWin", 1);
+      if (alive && damageTaken === 0) passQuestEvent("untouchedRoundWin", 1);
+    }
+    save();
+  }
+
+  // 매치가 끝났을 때 패스를 정산한다 — 끝까지 한 판(completed)이면 승리 3 / 패배 1토큰(사용자 확정),
+  // 도중 이탈이면 0이다(addForfeitResult). 결과창에 그릴 한 덩어리를 돌려주고 이번 판 기록을 비운다.
+  function settlePassMatch({ won, completed, noDeath = false }) {
+    ensurePassReset();
+    ensurePassDaily();
+    const levelBefore = passLevelFor(passMatch.startTokens);
+    let matchTokens = 0;
+    if (completed) {
+      matchTokens = addPassTokens(won ? PASS.winTokens : PASS.lossTokens);
+      passQuestEvent("matchesCompleted", 1);
+      if (won) passQuestEvent("wins", 1);
+      if (noDeath) passQuestEvent("noDeathMatch", 1);
+    }
+    // 연승은 오늘 끝까지 이긴 판이 이어진 수 — 지거나 비기거나 나가면 0으로 돌아간다.
+    state.pass.daily.streak = completed && won ? state.pass.daily.streak + 1 : 0;
+    passQuestEvent("winStreak", state.pass.daily.streak);
+    const quests = passNotices;
+    passNotices = [];
+    passMatch = { damage: 0, headshotKills: 0, startTokens: state.pass.tokens };
+    const level = passLevel();
+    return {
+      matchTokens,
+      quests,
+      levelBefore,
+      level,
+      tokens: state.pass.tokens,
+      intoLevel: level >= PASS.levels ? PASS.tokensPerLevel : state.pass.tokens - level * PASS.tokensPerLevel,
+      tokensPerLevel: PASS.tokensPerLevel,
+      maxed: level >= PASS.levels,
+    };
+  }
+
+  // 받을 수 있는 트랙 보상 개수 — 메뉴의 패스 카드 숫자 배지.
+  function passClaimableCount() {
+    ensurePassReset();
+    const level = passLevel();
+    const royal = passRoyalActive();
+    let count = 0;
+    for (let lv = 1; lv <= level; lv++) {
+      if (passRewardFor("free", lv) && !state.pass.claimedFree.includes(lv)) count++;
+      if (royal && passRewardFor("royal", lv) && !state.pass.claimedRoyal.includes(lv)) count++;
+    }
+    return count;
+  }
+
+  // 트랙 보상 하나를 받는다. 못 받으면(아직 도달 못 함·이미 받음·로얄 아님·빈 칸) null.
+  function claimPassReward(track, level) {
+    ensurePassReset();
+    if (track !== "free" && track !== "royal") return null;
+    if (track === "royal" && !passRoyalActive()) return null;
+    if (!Number.isInteger(level) || level < 1 || level > passLevel()) return null;
+    const list = track === "free" ? state.pass.claimedFree : state.pass.claimedRoyal;
+    if (list.includes(level)) return null;
+    const reward = passRewardFor(track, level);
+    if (!reward) return null;
+    list.push(level);
+    if (reward.gems > 0) addGems(reward.gems);
+    if (reward.coins > 0) addCoins(reward.coins);
+    save();
+    return reward;
+  }
+
+  // 받을 수 있는 걸 전부 받는다 — 합계를 돌려준다(아무것도 없으면 count 0).
+  function claimAllPassRewards() {
+    ensurePassReset();
+    const level = passLevel();
+    const royal = passRoyalActive();
+    const total = { gems: 0, coins: 0, count: 0 };
+    for (let lv = 1; lv <= level; lv++) {
+      for (const track of royal ? ["free", "royal"] : ["free"]) {
+        const list = track === "free" ? state.pass.claimedFree : state.pass.claimedRoyal;
+        const reward = passRewardFor(track, lv);
+        if (!reward || list.includes(lv)) continue;
+        list.push(lv);
+        total.gems += reward.gems;
+        total.coins += reward.coins;
+        total.count += 1;
+      }
+    }
+    if (total.gems > 0) addGems(total.gems);
+    if (total.coins > 0) addCoins(total.coins);
+    if (total.count > 0) save();
+    return total;
+  }
+
+  // 루비 뽑기 — 10보석을 내고 25% 루비 1개 / 70% 꽝 / 5% 10보석 돌려받기(사용자 확정). 보석이
+  // 모자라면 null. 룰렛(spinRoulette)과 같은 신뢰 모델로 여기서 굴린다.
+  function drawRuby() {
+    const draw = PASS.rubyDraw;
+    if (!trySpendGems(draw.costGems)) return null;
+    const total = draw.rubyWeight + draw.nothingWeight + draw.refundWeight;
+    const roll = Math.random() * total;
+    let outcome = "nothing";
+    if (roll < draw.rubyWeight) {
+      outcome = "ruby";
+      state.rubies += 1;
+    } else if (roll >= draw.rubyWeight + draw.nothingWeight) {
+      outcome = "refund";
+      addGems(draw.costGems);
+    }
+    save();
+    return { outcome, rubies: state.rubies };
+  }
+
+  // 패스 화면이 그대로 그릴 수 있는 한 덩어리.
+  function passStatus() {
+    ensurePassReset();
+    ensurePassDaily();
+    const p = state.pass;
+    const level = passLevel();
+    const maxed = level >= PASS.levels;
+    return {
+      month: p.month,
+      resetAt: passResetAt(p.month),
+      dailyResetAt: passDailyResetAt(p.daily.date),
+      level,
+      maxLevel: PASS.levels,
+      tokens: p.tokens,
+      tokensPerLevel: PASS.tokensPerLevel,
+      intoLevel: maxed ? PASS.tokensPerLevel : p.tokens - level * PASS.tokensPerLevel,
+      maxed,
+      royal: passRoyalActive(),
+      rubies: state.rubies,
+      claimedFree: new Set(p.claimedFree),
+      claimedRoyal: new Set(p.claimedRoyal),
+      claimable: passClaimableCount(),
+      streak: p.daily.streak,
+      quests: p.daily.ids.map((id) => {
+        const quest = passQuestById(id);
+        if (!quest) return null;
+        return {
+          ...quest,
+          progress: Math.min(quest.goal, p.daily.progress[id] ?? 0),
+          done: p.daily.done.includes(id),
+          tokens: PASS.questTokens[quest.grade] ?? 0,
+        };
+      }).filter(Boolean),
+    };
+  }
+
+  function takePassCarryover() {
+    const value = passCarryover;
+    passCarryover = null;
+    return value;
+  }
+
   // 다음 무기 퀘스트 초기화 시각(epoch ms) — 카운트다운 표시용.
   function weaponQuestResetAt() {
     ensureWeaponQuestReset();
@@ -941,6 +1255,10 @@ export function createProfile(token, username, serverProfile) {
       }, Date.now());
     },
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
+    get rubies() { return state.rubies; },
+    get passRoyal() { return passRoyalActive(); },
+    get passLevel() { return passLevel(); },
+    get passClaimable() { return passClaimableCount(); },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
     // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
@@ -977,6 +1295,14 @@ export function createProfile(token, username, serverProfile) {
     weaponQuestStatus,
     claimWeaponQuest,
     spinRoulette,
+    passStatus,
+    passOnDamage,
+    passOnKill,
+    passOnRoundEnd,
+    claimPassReward,
+    claimAllPassRewards,
+    drawRuby,
+    takePassCarryover,
     // 매치 종료처럼 "지금 확실히 저장됐는지"가 중요한 곳에서 기다린다 — 다 보냈으면
     // true, 재시도까지 실패했으면 false(위 저장 큐 주석 참고).
     flushSave,

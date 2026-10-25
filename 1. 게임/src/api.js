@@ -121,6 +121,18 @@ export const buyBundleWithGems = (token, bundleId) =>
 export const createBundleOrder = (token, bundleId) =>
   request("/api/charge/bundle/create-order", { method: "POST", token, body: { bundleId } });
 
+// ── 패스(0. 설계/13. 패스.md) ──────────────────────────────────────────
+// 로얄 트랙 소유만 서버가 판단한다(3. 서버/battle_pass.py) — 돈이나 루비를 내고 사는 것이라서다.
+
+// 루비 5개로 이번 달 로얄을 산다 — 서버가 루비를 깎고 로얄을 켠 프로필 전체를 돌려준다. 부르는 쪽은
+// 먼저 저장을 끝까지 보내고(flushSave), 받은 프로필을 profile.adoptServerProfile()로 반영해야 한다.
+export const buyRoyalPassWithRubies = (token) =>
+  request("/api/pass/royal/buy-rubies", { method: "POST", token, body: {} });
+
+// 로얄을 현금(20,000원)으로 사는 결제 주문 — 금액은 서버가 정한다.
+export const createPassOrder = (token) =>
+  request("/api/charge/pass/create-order", { method: "POST", token, body: {} });
+
 // ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
 // 레벨/랭크 포인트는 클라이언트가 계산해 저장한 값을 서버가 그대로 정렬해 보여준다 —
 // 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).

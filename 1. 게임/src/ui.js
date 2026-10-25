@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
@@ -7,7 +7,8 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
-import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml } from "./currencyIcons.js";
+import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
+import { passRewardFor, passTrackTotals } from "./pass.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -229,6 +230,7 @@ const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
 const profileGemsEl = el("profileGems");
 const profileCoinsEl = el("profileCoins");
+const profileRubiesEl = el("profileRubies");
 const rankLabelEl = el("rankLabel");
 const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
@@ -2818,6 +2820,9 @@ export function syncProfileUI(profile) {
   profileExpTextEl.textContent = `${profile.exp} / ${profile.expToNext}`;
   profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
+  profileRubiesEl.innerHTML = rubyAmountHtml(profile.rubies);
+  // 패스 — 메뉴 카드(레벨·토큰·받을 보상 수)와, 열려 있으면 패스 창까지 같은 값으로 다시 그린다.
+  syncPassUI(profile);
 
   // 점수만 보는 profile.rankProgress 대신 **등수까지 반영한** 진행도를 쓴다 — RP가 3600
   // 이상이어도 상위 100위 밖이면 듀얼 5로 보여야 한다(사용자 지적).
@@ -3095,6 +3100,8 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     endTrustLineEl.classList.remove("minus");
     endTrustLineEl.textContent = t("trustAdminExempt");
   }
+
+  renderEndPass(progress.pass, !progress.breakdown);
 
   // 저장 결과는 아직 모른다 — main.js가 서버 응답을 받고 실패했을 때만
   // setEndSaveWarning(false)으로 띄운다.
@@ -3732,6 +3739,340 @@ export function showTrust() {
 
 export function hideTrust() {
   trustScreenEl.hidden = true;
+}
+
+// ── 패스(사용자 요청 — "이제는 패스라는 거를 만들어줘", 0. 설계/13. 패스.md) ──────────────────────
+// 시작 메뉴의 패스 카드와 패스 창. 값은 전부 profile.passStatus() 한 덩어리에서 온다 — 트랙 100칸은
+// 처음 한 번만 만들고(보상표는 config.js의 PASS.rewards에서 바로 계산), 그 뒤엔 칸의 상태만 바꾼다.
+const passCardEl = el("passCard");
+const menuPassLevelEl = el("menuPassLevel");
+const menuPassFillEl = el("menuPassFill");
+const menuPassTokensEl = el("menuPassTokens");
+const menuPassQuestsEl = el("menuPassQuests");
+const menuPassRoyalEl = el("menuPassRoyal");
+const menuPassBadgeEl = el("menuPassBadge");
+const passScreenEl = el("passScreen");
+const passPanelEl = el("passPanel");
+const passCloseButtonEl = el("passCloseButton");
+const passMonthLabelEl = el("passMonthLabel");
+const passEndsInEl = el("passEndsIn");
+const passLevelEl = el("passLevel");
+const passTokenTextEl = el("passTokenText");
+const passTokenFillEl = el("passTokenFill");
+const passTrackEl = el("passTrack");
+const passRoyalRailEl = el("passRoyalRail");
+const passJumpButtonEl = el("passJumpButton");
+const passStatusEl = el("passStatus");
+const passClaimAllButtonEl = el("passClaimAllButton");
+const passClaimCountEl = el("passClaimCount");
+const passQuestListEl = el("passQuestList");
+const passQuestResetEl = el("passQuestReset");
+const passRoyalDescEl = el("passRoyalDesc");
+const passRoyalOwnedEl = el("passRoyalOwned");
+const passRoyalBuyEl = el("passRoyalBuy");
+const passBuyRubiesButtonEl = el("passBuyRubiesButton");
+const passBuyCashButtonEl = el("passBuyCashButton");
+const passBuyRubiesPriceEl = el("passBuyRubiesPrice");
+const passBuyCashPriceEl = el("passBuyCashPrice");
+const passRubyCountEl = el("passRubyCount");
+const passRubyNeedEl = el("passRubyNeed");
+const passRubyDrawButtonEl = el("passRubyDrawButton");
+const passRubyResultEl = el("passRubyResult");
+const endPassEl = el("endPass");
+
+const PASS_GRADE_KEYS = {
+  easy: "passGradeEasy", normal: "passGradeNormal", hard: "passGradeHard",
+  extreme: "passGradeExtreme", impossible: "passGradeImpossible",
+};
+
+let lastPassStatus = null; // 마지막으로 그린 상태 — 남은 시간 타이머와 "지금 레벨로"가 다시 읽는다
+let passTimer = null;
+let passTrackInnerEl = null;
+let passBusy = false;
+let passRubyResultTimer = null;
+
+function passRewardHtml(reward) {
+  if (!reward) return "";
+  const parts = [];
+  if (reward.gems > 0) parts.push(`<span class="psRw gem">${symbolShapeHtml("gemIconSym", "psRwIcon")}<b>${reward.gems}</b></span>`);
+  if (reward.coins > 0) parts.push(`<span class="psRw coin">${symbolShapeHtml("coinIconSym", "psRwIcon")}<b>${reward.coins}</b></span>`);
+  return parts.join("");
+}
+
+// 트랙 100칸 — 한 칸(열)은 위 로얄 · 가운데 레벨 숫자 · 아래 무료다. 10레벨마다 큰 칸(milestone).
+function buildPassTrack() {
+  const cols = [];
+  for (let lv = 1; lv <= PASS.levels; lv++) {
+    const royal = passRewardFor("royal", lv);
+    const free = passRewardFor("free", lv);
+    cols.push(
+      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}" data-level="${lv}">` +
+        `<button type="button" class="psCell royal${royal ? "" : " empty"}" data-track="royal" data-level="${lv}">${passRewardHtml(royal)}<span class="psCellState"></span></button>` +
+        `<div class="psLv"><span>${lv}</span></div>` +
+        `<button type="button" class="psCell free${free ? "" : " empty"}" data-track="free" data-level="${lv}">${passRewardHtml(free)}<span class="psCellState"></span></button>` +
+      `</div>`,
+    );
+  }
+  passTrackEl.innerHTML = `<div class="psTrackInner"><div class="psLine"><div class="psLineFill"></div></div>${cols.join("")}</div>`;
+  passTrackInnerEl = passTrackEl.firstElementChild;
+}
+
+function updatePassTrack(status) {
+  if (!passTrackInnerEl) buildPassTrack();
+  for (const cell of passTrackInnerEl.querySelectorAll(".psCell")) {
+    const lv = Number(cell.dataset.level);
+    const track = cell.dataset.track;
+    let state;
+    if (cell.classList.contains("empty")) state = lv <= status.level ? "reached" : "locked";
+    else if ((track === "free" ? status.claimedFree : status.claimedRoyal).has(lv)) state = "claimed";
+    else if (lv > status.level) state = "locked";
+    else if (track === "royal" && !status.royal) state = "royalLocked";
+    else state = "claimable";
+    cell.dataset.state = state;
+    cell.disabled = state !== "claimable";
+    cell.querySelector(".psCellState").textContent = state === "claimable" ? t("passClaim") : "";
+  }
+  // 다음에 닿을 레벨에 표시를 단다 — 100레벨을 다 채웠으면 100에.
+  const next = Math.min(status.maxLevel, status.level + 1);
+  for (const col of passTrackInnerEl.querySelectorAll(".psCol")) {
+    const lv = Number(col.dataset.level);
+    col.classList.toggle("reached", lv <= status.level);
+    col.classList.toggle("next", !status.maxed && lv === next);
+  }
+  // 레벨 숫자를 잇는 줄 — 지금 레벨 칸의 가운데까지, 다음 레벨 쪽으로는 모은 토큰만큼 더 찬다.
+  const partial = status.maxed ? 0 : status.intoLevel / status.tokensPerLevel;
+  const reach = status.maxed ? status.maxLevel : Math.max(0, status.level - 0.5 + partial);
+  passTrackInnerEl.querySelector(".psLineFill").style.width = `${(reach / status.maxLevel) * 100}%`;
+}
+
+function passQuestProgressText(q) {
+  if (q.done) return t("passQuestDone");
+  const fmt = (n) => Math.floor(n).toLocaleString("ko-KR");
+  // "한 판" 퀘스트와 연승은 오늘 가장 높았던 값이라 그 사실을 적는다 — 판이 끝나면 0으로 돌아가는데
+  // 진행도가 그대로 남아 있으면 쌓이는 줄로 읽힌다.
+  return q.scope === "best" ? t("passQuestBest", fmt(q.progress), fmt(q.goal)) : `${fmt(q.progress)} / ${fmt(q.goal)}`;
+}
+
+function renderPassQuests(status) {
+  passQuestListEl.innerHTML = status.quests.map((q) => {
+    const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
+    return (
+      `<div class="psQuest g-${q.grade}${q.done ? " done" : ""}">` +
+        `<span class="psGrade">${escapeHtml(t(PASS_GRADE_KEYS[q.grade]))}</span>` +
+        `<div class="psQuestBody">` +
+          `<span class="psQuestLabel">${escapeHtml(t(`passQuest_${q.id}`))}</span>` +
+          `<div class="psQuestBar"><i style="width:${pct}%"></i></div>` +
+        `</div>` +
+        `<span class="psQuestProg">${escapeHtml(passQuestProgressText(q))}</span>` +
+        `<span class="psQuestReward">${symbolShapeHtml("passTokenSym", "psQuestTok")}+${q.tokens}</span>` +
+      `</div>`
+    );
+  }).join("");
+}
+
+function passMonthText(month) {
+  const [y, m] = month.split("-");
+  return y && m ? `${y}.${m}` : "";
+}
+
+function formatPassTimeLeft(ms) {
+  const totalMin = Math.max(0, Math.floor(ms / 60000));
+  const d = Math.floor(totalMin / 1440);
+  const h = Math.floor((totalMin % 1440) / 60);
+  const m = totalMin % 60;
+  return t("passTimeLeft", d, h, m);
+}
+
+function updatePassTimes() {
+  if (!lastPassStatus) return;
+  const now = Date.now();
+  passEndsInEl.textContent = formatPassTimeLeft(lastPassStatus.resetAt - now);
+  passQuestResetEl.textContent = formatCountdown(lastPassStatus.dailyResetAt - now);
+}
+
+function syncMenuPassCard(status) {
+  menuPassLevelEl.textContent = String(status.level);
+  menuPassFillEl.style.width = `${status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100}%`;
+  menuPassTokensEl.textContent = status.maxed ? t("passMaxed") : t("passCardTokens", status.intoLevel, status.tokensPerLevel);
+  const done = status.quests.filter((q) => q.done).length;
+  menuPassQuestsEl.textContent = t("passCardQuests", done, status.quests.length);
+  menuPassRoyalEl.hidden = !status.royal;
+  passCardEl.classList.toggle("royal", status.royal);
+  menuPassBadgeEl.hidden = status.claimable === 0;
+  menuPassBadgeEl.textContent = status.claimable > 99 ? "99+" : String(status.claimable);
+}
+
+export function syncPassUI(profile) {
+  if (!profile) return;
+  const status = profile.passStatus();
+  lastPassStatus = status;
+  syncMenuPassCard(status);
+
+  passPanelEl.dataset.royal = status.royal ? "true" : "false";
+  passMonthLabelEl.textContent = passMonthText(status.month);
+  passLevelEl.textContent = String(status.level);
+  passTokenTextEl.textContent = status.maxed ? t("passMaxed") : `${status.intoLevel} / ${status.tokensPerLevel}`;
+  passTokenFillEl.style.width = `${status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100}%`;
+  passRoyalRailEl.textContent = status.royal ? t("passRoyalActive") : t("passRoyalLocked");
+  passClaimCountEl.textContent = String(status.claimable);
+  passClaimAllButtonEl.disabled = status.claimable === 0;
+  passClaimAllButtonEl.classList.toggle("ready", status.claimable > 0);
+  updatePassTrack(status);
+  renderPassQuests(status);
+
+  const totals = passTrackTotals("royal");
+  passRoyalDescEl.textContent = t("passRoyalDesc", totals.gems, totals.coins);
+  passRoyalOwnedEl.hidden = !status.royal;
+  passRoyalOwnedEl.textContent = t("passRoyalOwnedText", passMonthText(status.month));
+  passRoyalBuyEl.hidden = status.royal;
+  passBuyRubiesPriceEl.textContent = t("passRubyPrice", PASS.royalRubyPrice);
+  passBuyCashPriceEl.textContent = t("passCashPrice", PASS.royalCashPriceWon.toLocaleString("ko-KR"));
+  const enoughRubies = status.rubies >= PASS.royalRubyPrice;
+  passBuyRubiesButtonEl.disabled = passBusy || !enoughRubies;
+  passBuyRubiesButtonEl.classList.toggle("ready", enoughRubies);
+  passBuyCashButtonEl.disabled = passBusy;
+  passRubyCountEl.textContent = String(status.rubies);
+  passRubyNeedEl.textContent = status.royal ? "" : `/ ${PASS.royalRubyPrice}`;
+  updatePassTimes();
+}
+
+// 지금 레벨(다음에 닿을 칸)이 트랙 가운데에 오게 굴린다.
+function scrollPassToCurrent(smooth) {
+  if (!lastPassStatus || !passTrackInnerEl) return;
+  const target = Math.min(lastPassStatus.maxLevel, Math.max(1, lastPassStatus.level + (lastPassStatus.maxed ? 0 : 1)));
+  const col = passTrackInnerEl.querySelector(`.psCol[data-level="${target}"]`);
+  if (!col) return;
+  const left = col.offsetLeft - passTrackEl.clientWidth / 2 + col.offsetWidth / 2;
+  passTrackEl.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+}
+
+export function showPass() {
+  passScreenEl.hidden = false;
+  updatePassTimes();
+  clearInterval(passTimer);
+  passTimer = setInterval(updatePassTimes, 1000);
+  requestAnimationFrame(() => scrollPassToCurrent(false));
+}
+
+export function hidePass() {
+  passScreenEl.hidden = true;
+  clearInterval(passTimer);
+  passTimer = null;
+}
+
+export function isPassOpen() {
+  return !passScreenEl.hidden;
+}
+
+export function setPassStatus(text, isError = false) {
+  passStatusEl.textContent = text;
+  passStatusEl.classList.toggle("error", Boolean(isError) && Boolean(text));
+}
+
+export function setPassBusy(busy) {
+  passBusy = busy;
+  passBuyCashButtonEl.disabled = busy;
+  passBuyRubiesButtonEl.disabled = busy || !lastPassStatus || lastPassStatus.rubies < PASS.royalRubyPrice;
+}
+
+// 루비 뽑기 결과 — 루비는 붉게 터지고, 돌려받기는 하늘색, 꽝은 조용히 흐려진다.
+export function playRubyDrawResult(outcome) {
+  clearTimeout(passRubyResultTimer);
+  passRubyResultEl.className = "psRubyResult";
+  void passRubyResultEl.offsetWidth; // 같은 결과가 연달아 나와도 연출이 다시 걸리게
+  passRubyResultEl.classList.add("show", outcome);
+  const keys = { ruby: "passRubyResultRuby", refund: "passRubyResultRefund", nothing: "passRubyResultNothing" };
+  const icon = outcome === "ruby" ? symbolShapeHtml("rubyIconSym", "psRubyResultIcon")
+    : outcome === "refund" ? symbolShapeHtml("gemIconSym", "psRubyResultIcon") : "";
+  passRubyResultEl.innerHTML = `${icon}<span>${escapeHtml(t(keys[outcome] ?? keys.nothing, PASS.rubyDraw.costGems))}</span>`;
+  if (outcome === "ruby") playRouletteWin("gem10");
+  else if (outcome === "refund") playRouletteWin("gem3");
+  passRubyResultTimer = setTimeout(() => passRubyResultEl.classList.remove("show"), 2600);
+}
+
+function clickHandler(target, callback) {
+  target.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onPassCardClick(callback) { clickHandler(passCardEl, callback); }
+export function onPassClaimAll(callback) { clickHandler(passClaimAllButtonEl, callback); }
+export function onRubyDraw(callback) { clickHandler(passRubyDrawButtonEl, callback); }
+export function onRoyalBuyRubies(callback) { clickHandler(passBuyRubiesButtonEl, callback); }
+export function onRoyalBuyCash(callback) { clickHandler(passBuyCashButtonEl, callback); }
+
+export function onPassClose(callback) {
+  clickHandler(passCloseButtonEl, callback);
+  // 바깥 어두운 곳을 누르면 닫는다(인원 고르기 창과 같다).
+  passScreenEl.addEventListener("click", (e) => {
+    if (e.target === passScreenEl) callback();
+  });
+}
+
+// 트랙 — 마우스 휠은 가로로 굴리고, 끌어서도 넘긴다. 끌다가 놓은 건 "받기" 클릭으로 치지 않는다.
+let passDrag = null;
+let passDragMoved = false;
+passTrackEl.addEventListener("wheel", (e) => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  passTrackEl.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
+passTrackEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  passDrag = { x: e.clientX, left: passTrackEl.scrollLeft };
+  passDragMoved = false;
+});
+window.addEventListener("pointermove", (e) => {
+  if (!passDrag) return;
+  const dx = e.clientX - passDrag.x;
+  if (Math.abs(dx) > 6) passDragMoved = true;
+  if (passDragMoved) passTrackEl.scrollLeft = passDrag.left - dx;
+});
+window.addEventListener("pointerup", () => { passDrag = null; });
+passJumpButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  scrollPassToCurrent(true);
+});
+
+export function onPassClaim(callback) {
+  passTrackEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (passDragMoved) return;
+    const cell = e.target.closest(".psCell");
+    if (!cell || cell.dataset.state !== "claimable") return;
+    cell.classList.remove("pop");
+    void cell.offsetWidth;
+    cell.classList.add("pop");
+    callback(cell.dataset.track, Number(cell.dataset.level));
+  });
+}
+
+// 결과창의 패스 줄 — 이번 판 토큰(승리 3 · 패배 1, 도중 이탈은 0) + 이 판에 끝낸 패스 퀘스트 + 레벨 바.
+function renderEndPass(pass, forfeited) {
+  if (!pass) {
+    endPassEl.hidden = true;
+    return;
+  }
+  const questTokens = pass.quests.reduce((sum, q) => sum + q.tokens, 0);
+  const total = pass.matchTokens + questTokens;
+  const pct = pass.maxed ? 100 : (pass.intoLevel / pass.tokensPerLevel) * 100;
+  const matchText = forfeited ? t("endPassForfeit") : pass.matchTokens > 0 ? t("endPassMatch", pass.matchTokens) : "";
+  const quests = pass.quests.map((q) =>
+    `<span class="epQuest g-${q.grade}"><b>${escapeHtml(t(PASS_GRADE_KEYS[q.grade]))}</b><span>${escapeHtml(t(`passQuest_${q.id}`))}</span><em>+${q.tokens}</em></span>`,
+  ).join("");
+  endPassEl.innerHTML =
+    `<div class="epHead">` +
+      `<span class="epEyebrow">PASS</span>` +
+      `<span class="epGain${total > 0 ? "" : " zero"}">${symbolShapeHtml("passTokenSym", "epTok")}+${total}</span>` +
+      (matchText ? `<span class="epMatch">${escapeHtml(matchText)}</span>` : "") +
+    `</div>` +
+    `<div class="epBar"><span class="epLv">Lv.${pass.level}</span><div class="epTrack"><i style="--w:${pct}%"></i></div>` +
+      `<span class="epTokText">${pass.maxed ? escapeHtml(t("passMaxed")) : `${pass.intoLevel} / ${pass.tokensPerLevel}`}</span></div>` +
+    (pass.level > pass.levelBefore ? `<p class="epLevelUp">${escapeHtml(t("endPassLevelUp", pass.levelBefore, pass.level))}</p>` : "") +
+    (quests ? `<div class="epQuests">${quests}</div>` : "");
+  endPassEl.hidden = false;
 }
 
 // ── 휴면 방지 랭크 매치 바(사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크 매치라는

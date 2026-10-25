@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 import admin
 import anticheat
+import battle_pass
 import bots
 import bundles
 import currency
@@ -365,6 +366,12 @@ def default_profile():
         # 그대로 저장만 한다(다른 값들과 같은 신뢰 모델).
         "ownedSkins": [],
         "equippedSkins": {},
+        # 패스(0. 설계/13. 패스.md) — 토큰·레벨·보상 수령·일일 패스 퀘스트는 클라이언트가 계산하고
+        # (battle_pass.normalize_pass가 모양만 본다), 로얄 소유(passRoyalMonth)만 서버가 쥔다 — 돈이나
+        # 루비를 내고 사는 것이라 저장 때 클라이언트 값을 버린다(handle_save_profile).
+        "rubies": 0,
+        "pass": battle_pass.default_pass(),
+        "passRoyalMonth": "",
     }
 
 
@@ -487,6 +494,12 @@ def normalize_profile(data):
             isinstance(k, str) and (v is None or isinstance(v, str)) for k, v in equipped_skins.items()
         ):
             raise ValueError("equippedSkins")
+        # 루비(패스 로얄을 사는 재화, 0. 설계/13. 패스.md) — 10보석 뽑기로만 생기고 개수가 작아
+        # 보석·코인 같은 큰 수 처리(currency.py)는 쓰지 않는다. 음수는 0으로 끌어올린다.
+        rubies = max(0, min(1_000_000, int(data.get("rubies", 0) or 0)))
+        pass_state = battle_pass.normalize_pass(data.get("pass"))
+        # 클라이언트가 보낸 로얄 소유 값 — handle_save_profile이 DB 값으로 다시 덮는다(위 default_profile).
+        pass_royal_month = data.get("passRoyalMonth") if isinstance(data.get("passRoyalMonth"), str) else ""
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -533,6 +546,9 @@ def normalize_profile(data):
         # 시즌 종료 강등 표식(season.py가 남기고, 모션을 띄운 클라이언트가 지운다).
         # 이 정규화는 화이트리스트라 여기 적지 않으면 다음 저장 때 조용히 사라진다.
         "pendingSeasonReset": pending_season_reset,
+        "rubies": rubies,
+        "pass": pass_state,
+        "passRoyalMonth": pass_royal_month[:7],
     }, None
 
 
@@ -970,6 +986,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_charge_early_access_create_order()
         elif self.path == "/api/charge/bundle/create-order":
             self.handle_charge_bundle_create_order()
+        elif self.path == "/api/charge/pass/create-order":
+            self.handle_charge_pass_create_order()
+        elif self.path == "/api/pass/royal/buy-rubies":
+            self.handle_pass_buy_royal_rubies()
         elif self.path == "/api/charge/confirm":
             self.handle_charge_confirm()
         elif self.path == "/api/bundles/buy":
@@ -1239,6 +1259,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "clientKey": payments.client_key(),
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
                 "coinPriceKrw": payments.COIN_PRICE_KRW,
+                "passRoyalPriceKrw": battle_pass.ROYAL_PRICE_KRW,
             })
             return
         if self.path == "/api/release-state":
@@ -1430,6 +1451,15 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 for key in ("trust", "trustLeaveCount", "trustCleanStreak", "trustRev"):
                     if key in prev:
                         profile[key] = prev[key]
+        # 로얄 패스 소유는 서버만 바꾼다(결제 승인·루비 결제, battle_pass.py) — 클라이언트가 보낸 값은
+        # 언제나 버리고 DB 값을 지킨다. 안 그러면 프로필을 고쳐 보내는 것만으로 로얄이 켜진다.
+        server_royal_month = (prev or {}).get("passRoyalMonth", "") or ""
+        if prev and profile["passRoyalMonth"] != server_royal_month:
+            # 이 클라이언트는 아직 서버의 로얄 구매를 모른다(구매 응답을 받기 전에 떠난 저장) — 그
+            # 루비 개수는 루비를 깎기 전 값일 수 있다. 큰 쪽을 믿으면 쓴 루비가 되살아나므로 작은 쪽을 쓴다.
+            profile["rubies"] = min(profile["rubies"], max(0, int(prev.get("rubies", 0) or 0)))
+        profile["passRoyalMonth"] = server_royal_month
+        if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
             # 판단이 틀렸을 때 막으면 레벨·보석·무기가 사라진다.
@@ -2224,6 +2254,32 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
+    # 로얄 패스를 현금(20,000원)으로 사는 주문 — 금액은 클라이언트가 말하지 않는다(battle_pass.py).
+    def handle_charge_pass_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        order, error = payments.create_pass_order(username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
+    # 로얄 패스를 루비 5개로 산다 — 서버가 그 자리에서 루비를 깎고 로얄을 켠 프로필 전체를 돌려준다.
+    # 클라이언트는 그걸 받아들인다(src/profile.js의 adoptServerProfile — 보석 상품 구매와 같은 길).
+    def handle_pass_buy_royal_rubies(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        profile, error = battle_pass.buy_royal_with_rubies(username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"profile": profile})
+
     # 보석으로 사는 상품 — 결제 중계가 없으니 그 자리에서 보석을 깎고 지급한다.
     # 지급된 프로필 전체를 돌려주고, 클라이언트는 그걸 자기 상태에 덮어쓴다
     # (src/profile.js의 adoptServerProfile) — 안 그러면 다음 저장에 지워진다.
@@ -2442,6 +2498,7 @@ def main():
     leaderboard.init(DB_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
     bundles.init(DB_PATH)
+    battle_pass.init(DB_PATH)
     bots.init(DB_PATH, default_profile)
     season.init(DB_PATH, SEASON_STATE_PATH)
     dormancy.init(DB_PATH)

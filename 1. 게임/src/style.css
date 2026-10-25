@@ -925,12 +925,14 @@ canvas { display: block; }
    흐려지지 않게 한다. */
 .gemIcon { filter: drop-shadow(0 1px 1px rgba(2, 16, 34, 0.6)) drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
 .coinIcon { filter: drop-shadow(0 1px 1px rgba(40, 24, 2, 0.6)) drop-shadow(0 0 4px rgba(255, 209, 102, 0.4)); }
+.rubyIcon { filter: drop-shadow(0 1px 1px rgba(40, 2, 12, 0.6)) drop-shadow(0 0 4px rgba(255, 77, 109, 0.45)); }
 
 /* 메뉴의 보석·코인 — 숫자가 바닥에 그냥 놓여 있던 걸 **재화 칩**으로 감쌌다. 재화 색으로
    아주 옅게 물든 알약 + 안쪽 윤곽선 + 아이콘이 칩 왼쪽 끝에 걸쳐 앉는다. 숫자는 자릿수가
    바뀌어도 폭이 흔들리지 않게 고정폭 숫자(tabular-nums). */
 #profileGems,
-#profileCoins {
+#profileCoins,
+#profileRubies {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -945,7 +947,8 @@ canvas { display: block; }
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 #profileGems .currencyIcon,
-#profileCoins .currencyIcon { margin-right: 3px; }
+#profileCoins .currencyIcon,
+#profileRubies .currencyIcon { margin-right: 3px; }
 
 #profileGems {
   color: #8fe1ff;
@@ -959,6 +962,14 @@ canvas { display: block; }
   --chip-edge: rgba(255, 209, 102, 0.34);
   --chip-top: rgba(255, 209, 102, 0.15);
   --chip-bottom: rgba(66, 42, 6, 0.35);
+}
+
+/* 루비(패스 로얄을 사는 재화, 0. 설계/13. 패스.md) — 보석·코인 칩과 같은 모양에 붉은색. */
+#profileRubies {
+  color: #ff9aac;
+  --chip-edge: rgba(255, 77, 109, 0.34);
+  --chip-top: rgba(255, 77, 109, 0.15);
+  --chip-bottom: rgba(70, 6, 20, 0.35);
 }
 
 /* 메뉴 배경음악 켜기/끄기(src/menuSound.js) — 자동재생이 막힌 브라우저에서는 이 버튼을
@@ -9762,3 +9773,1043 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   #blocker[data-layout="classic"] .menuActionRow { gap: 8px; }
   #blocker[data-layout="classic"] .mNav { padding: 11px 16px; font-size: 14px; }
 }
+
+/* ── 패스(사용자 요청 — "이제는 패스라는 거를 만들어줘", 0. 설계/13. 패스.md) ──────────────────────────
+   색: 패스 자체는 보라(토큰 색), 로얄 트랙은 금색, 무료 트랙은 청록. 퀘스트 등급은 쉬운 것부터
+   초록 → 하늘 → 보라 → 주황 → 빨강으로 점점 뜨거워진다. */
+.g-easy { --g: #7ee0a1; }
+.g-normal { --g: #7ee0ff; }
+.g-hard { --g: #b892ff; }
+.g-extreme { --g: #ffa94d; }
+.g-impossible { --g: #ff5c7a; }
+
+/* 시작 메뉴의 패스 카드 — 퀘스트 칸 맨 위. 육각 레벨 칩 + 다음 레벨까지 토큰 바. */
+.mPassCard {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 11px 14px 11px 11px;
+  overflow: hidden;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 14px;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(167, 139, 250, 0.24), transparent 62%),
+    linear-gradient(180deg, rgba(42, 30, 86, 0.6), rgba(16, 12, 34, 0.66));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 10px 26px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+/* 지나가는 빛 — 몇 초에 한 번 카드를 훑는다. 받을 보상이 있다는 걸 숫자 배지 말고도 알린다. */
+.mPassCard::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.1) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: mPassSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes mPassSweep {
+  0%, 62% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+.mPassCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(196, 181, 253, 0.6);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 14px 30px rgba(0, 0, 0, 0.4), 0 0 30px rgba(167, 139, 250, 0.22);
+}
+
+.mPassCard:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.mPassCard.royal {
+  border-color: rgba(255, 209, 102, 0.45);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(255, 209, 102, 0.22), transparent 62%),
+    linear-gradient(180deg, rgba(74, 52, 12, 0.58), rgba(24, 17, 6, 0.66));
+}
+
+.mPassCard.royal:hover { border-color: rgba(255, 227, 154, 0.7); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 14px 30px rgba(0, 0, 0, 0.4), 0 0 30px rgba(255, 209, 102, 0.22); }
+
+.mPassLv {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 56px;
+  height: 62px;
+  color: #fff;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  background: linear-gradient(160deg, #d9ccff 0%, #8b6cf2 45%, #4b2fb8 100%);
+  text-shadow: 0 1px 2px rgba(20, 8, 60, 0.6);
+}
+
+.mPassLv small { font-family: var(--font-logo); font-size: 9.5px; font-weight: 700; letter-spacing: 0.24em; margin-right: -0.24em; opacity: 0.85; }
+.mPassLv b { font-family: var(--font-logo); font-size: 24px; line-height: 1; }
+
+.mPassCard.royal .mPassLv {
+  color: #2a1d00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  background: linear-gradient(160deg, #fff6d8 0%, #ffd166 45%, #c98a1e 100%);
+}
+
+.mPassBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mPassTop { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+
+.mPassEyebrow {
+  font-family: var(--font-logo);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  color: #c4b5fd;
+}
+
+.mPassCard.royal .mPassEyebrow { color: var(--accent); }
+.mPassName { font-size: 16px; font-weight: 800; }
+
+.mPassRoyal {
+  margin-left: auto;
+  padding: 1px 8px;
+  font-family: var(--font-logo);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #2a1d00;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe39a, #ffc94a);
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.4);
+}
+
+.mPassTrack { display: block; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+
+.mPassFill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c4dff, #c4b5fd);
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.6);
+  transition: width 0.5s ease;
+}
+
+.mPassCard.royal .mPassFill { background: linear-gradient(90deg, #e8a93a, #ffe39a); box-shadow: 0 0 10px rgba(255, 209, 102, 0.5); }
+
+.mPassMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.mPassGo { font-size: 26px; line-height: 1; color: var(--text-faint); transition: transform 0.15s ease, color 0.15s ease; }
+.mPassCard:hover .mPassGo { transform: translateX(3px); color: #fff; }
+
+.mPassBadgeNum {
+  position: absolute;
+  top: 5px;
+  left: 50px;
+  z-index: 2;
+  min-width: 20px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  color: #fff;
+  border-radius: 999px;
+  background: #ff4d6d;
+  box-shadow: 0 0 0 2px rgba(16, 12, 34, 0.9), 0 0 12px rgba(255, 77, 109, 0.6);
+  animation: mPassBadge 1.8s ease-in-out infinite;
+}
+
+@keyframes mPassBadge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+.mPassClassic { display: none; }
+
+/* 이전 디자인 — 큰 "랭크전" 버튼 바로 아래 같은 모양의 큰 "패스" 버튼. */
+#blocker[data-layout="classic"] .mPassCard {
+  order: 7;
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 16px 26px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #ede9fe;
+  border: 1px solid rgba(167, 139, 250, 0.5);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.26), rgba(91, 63, 196, 0.16));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+#blocker[data-layout="classic"] .mPassCard::after,
+#blocker[data-layout="classic"] .mPassLv,
+#blocker[data-layout="classic"] .mPassBody,
+#blocker[data-layout="classic"] .mPassGo { display: none; }
+#blocker[data-layout="classic"] .mPassClassic { display: inline; }
+#blocker[data-layout="classic"] .mPassBadgeNum { top: 50%; left: auto; right: 18px; transform: translateY(-50%); animation: none; }
+
+/* ── 패스 창 ── */
+#passScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(30, 18, 64, 0.6), rgba(3, 3, 8, 0.92) 72%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: npFade 0.22s ease;
+}
+
+#passPanel {
+  --cell-h: 100px;
+  --ps-c: #a78bfa;
+  position: relative;
+  isolation: isolate;
+  width: min(1200px, 96vw);
+  max-height: 94vh;
+  overflow: hidden auto;
+  padding: 22px 26px 22px;
+  word-break: keep-all;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(124, 77, 255, 0.16), transparent 70%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 80px rgba(124, 77, 255, 0.12);
+  animation: psRise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+#passPanel[data-royal="true"] {
+  border-color: rgba(255, 209, 102, 0.35);
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(255, 209, 102, 0.13), transparent 70%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 80px rgba(255, 209, 102, 0.1);
+}
+
+@keyframes psRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.psAura {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -180px;
+  width: 760px;
+  height: 360px;
+  margin-left: -380px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(167, 139, 250, 0.22), transparent);
+  filter: blur(10px);
+  pointer-events: none;
+  animation: tGlowBreath 6s ease-in-out infinite;
+}
+
+#passPanel[data-royal="true"] .psAura { background: radial-gradient(closest-side, rgba(255, 209, 102, 0.2), transparent); }
+
+.psHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+  align-items: center;
+  gap: 22px;
+}
+
+.psEyebrow {
+  font-family: var(--font-logo);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.46em;
+  color: #c4b5fd;
+}
+
+#passPanel[data-royal="true"] .psEyebrow { color: var(--accent); }
+
+.psHead h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 2px 0 4px;
+  font-size: 28px;
+  letter-spacing: 0.02em;
+}
+
+.psMonth {
+  font-family: var(--font-logo);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+
+.psSub { margin: 0; font-size: 13px; color: var(--text-muted); }
+.psSub b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.psLevelBox {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px 12px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.psLevelGem {
+  flex: none;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 84px;
+  height: 94px;
+  color: #fff;
+  clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%);
+  background:
+    radial-gradient(60% 40% at 35% 20%, rgba(255, 255, 255, 0.45), transparent 70%),
+    linear-gradient(160deg, #d9ccff 0%, #8b6cf2 45%, #3f249e 100%);
+  text-shadow: 0 1px 3px rgba(20, 8, 60, 0.6);
+}
+
+.psLevelGem b { font-family: var(--font-logo); font-size: 38px; line-height: 0.95; }
+.psLevelCap { font-family: var(--font-logo); font-size: 10px; font-weight: 700; letter-spacing: 0.3em; margin-right: -0.3em; opacity: 0.85; }
+.psLevelMax { font-family: var(--font-logo); font-size: 11px; font-weight: 700; opacity: 0.75; }
+
+#passPanel[data-royal="true"] .psLevelGem {
+  color: #2a1d00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  background:
+    radial-gradient(60% 40% at 35% 20%, rgba(255, 255, 255, 0.6), transparent 70%),
+    linear-gradient(160deg, #fff6d8 0%, #ffd166 45%, #b37514 100%);
+}
+
+.psTokenInfo { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+
+.psTokenTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-dim); }
+.psTokenTop b { font-size: 16px; color: #ede9fe; font-variant-numeric: tabular-nums; }
+.psTokenLabel { display: flex; align-items: center; gap: 6px; }
+.psTokenIcon { width: 20px; height: 20px; filter: drop-shadow(0 0 4px rgba(167, 139, 250, 0.6)); }
+
+.psTokenBar {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) inset;
+}
+
+.psTokenFill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent) 0 0 / 40% 100% no-repeat,
+    linear-gradient(90deg, #7c4dff, #c4b5fd);
+  box-shadow: 0 0 14px rgba(167, 139, 250, 0.7);
+  transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: psShine 2.4s linear infinite;
+}
+
+#passPanel[data-royal="true"] .psTokenFill {
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent) 0 0 / 40% 100% no-repeat,
+    linear-gradient(90deg, #e8a93a, #ffe39a);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.6);
+}
+
+@keyframes psShine {
+  from { background-position: -60% 0, 0 0; }
+  to { background-position: 160% 0, 0 0; }
+}
+
+/* 토큰 10칸 눈금 — 바를 열 칸으로 나눠 "토큰 하나 = 한 칸"이 보이게. */
+.psTokenTicks {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(6, 4, 16, 0.55) calc(10% - 1px) 10%);
+  pointer-events: none;
+}
+
+.psTokenRule { font-size: 11.5px; color: var(--text-muted); }
+
+.psClose {
+  align-self: start;
+  width: 38px;
+  height: 38px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text-dim);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.psClose:hover { color: #fff; background: rgba(255, 255, 255, 0.1); transform: rotate(90deg); }
+
+/* 트랙 — 왼쪽 고정 이름표(로얄 · LV · 무료) + 가로로 굴러가는 100칸. */
+.psTrackWrap {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.psRail {
+  display: grid;
+  grid-template-rows: var(--cell-h) 34px var(--cell-h);
+  gap: 6px;
+  padding: 12px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.psRailCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.psRailCell b { font-family: var(--font-logo); font-size: 13px; letter-spacing: 0.16em; margin-right: -0.16em; }
+.psRailCell.royal { color: var(--accent); background: linear-gradient(90deg, rgba(255, 209, 102, 0.12), transparent); }
+.psRailCell.royal span { color: var(--text-muted); font-size: 11px; }
+#passPanel[data-royal="true"] .psRailCell.royal span { color: var(--accent-soft); }
+.psRailCell.lv { font-family: var(--font-logo); letter-spacing: 0.2em; }
+.psRailCell.free { color: #5eead4; background: linear-gradient(90deg, rgba(94, 234, 212, 0.1), transparent); }
+.psCrownSm { width: 24px; height: 24px; fill: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 209, 102, 0.5)); }
+
+.psTrack {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 0;
+  cursor: grab;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, 0.45) transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.psTrack:active { cursor: grabbing; }
+.psTrack::-webkit-scrollbar { height: 8px; }
+.psTrack::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(167, 139, 250, 0.45); }
+
+.psTrackInner {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  padding: 0 14px;
+}
+
+/* 레벨 숫자를 잇는 줄 — 지금까지 온 만큼 보라로 찬다. */
+.psLine {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: calc(var(--cell-h) + 6px + 15px);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.psLineFill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c4dff, #c4b5fd);
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.7);
+  transition: width 0.6s ease;
+}
+
+.psCol {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  grid-template-rows: var(--cell-h) 34px var(--cell-h);
+  gap: 6px;
+  width: 82px;
+}
+
+.psCol.milestone { width: 100px; }
+
+.psCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 4px;
+  font: inherit;
+  color: var(--text);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  transition: transform 0.15s ease, opacity 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.psCell:disabled { cursor: inherit; }
+
+.psCell.royal {
+  border-color: rgba(255, 209, 102, 0.2);
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.12), rgba(255, 209, 102, 0.03));
+}
+
+.psCell.free {
+  border-color: rgba(94, 234, 212, 0.16);
+  background: linear-gradient(180deg, rgba(94, 234, 212, 0.09), rgba(94, 234, 212, 0.02));
+}
+
+.psCol.milestone .psCell.royal {
+  border-color: rgba(255, 209, 102, 0.42);
+  background:
+    radial-gradient(90% 70% at 50% 30%, rgba(255, 209, 102, 0.24), transparent 70%),
+    linear-gradient(180deg, rgba(255, 209, 102, 0.16), rgba(255, 209, 102, 0.04));
+}
+
+.psCol.milestone .psCell.free {
+  border-color: rgba(94, 234, 212, 0.36);
+  background:
+    radial-gradient(90% 70% at 50% 30%, rgba(94, 234, 212, 0.2), transparent 70%),
+    linear-gradient(180deg, rgba(94, 234, 212, 0.12), rgba(94, 234, 212, 0.03));
+}
+
+.psCell.empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.06); background: transparent; }
+
+.psRw {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.psRw.gem b { color: #8fe1ff; }
+.psRw.coin b { color: #ffd98a; }
+.psRwIcon { width: 24px; height: 24px; }
+.psRw.gem .psRwIcon { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
+.psRw.coin .psRwIcon { filter: drop-shadow(0 0 4px rgba(255, 209, 102, 0.4)); }
+.psCol.milestone .psRwIcon { width: 28px; height: 28px; }
+.psCol.milestone .psRw { font-size: 16px; }
+/* 보석과 코인이 같이 든 칸은 두 줄이 된다 — 줄 사이를 좁혀 "받기" 알약까지 칸 안에 들어오게. */
+.psCell:has(.psRw + .psRw) { gap: 1px; }
+
+.psCellState { min-height: 0; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; }
+
+.psCell[data-state="locked"] { opacity: 0.42; filter: saturate(0.55); }
+.psCell.empty[data-state="locked"] { opacity: 0.3; }
+
+/* 도달했는데 로얄이 없어 못 받는 칸 — 자물쇠. */
+.psCell[data-state="royalLocked"] { opacity: 0.62; filter: saturate(0.7); }
+.psCell[data-state="royalLocked"]::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='7' width='10' height='7.5' rx='1.6' fill='%23ffd166'/%3E%3Cpath d='M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7' fill='none' stroke='%23ffd166' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+
+/* 받을 수 있는 칸 — 숨 쉬듯 빛나고 아래에 "받기" 알약이 붙는다. */
+.psCell[data-state="claimable"] {
+  cursor: pointer;
+  transform: translateY(-2px);
+  animation: psClaimGlow 1.6s ease-in-out infinite;
+}
+
+.psCell.free[data-state="claimable"] { --glow: 94, 234, 212; border-color: rgba(94, 234, 212, 0.75); }
+.psCell.royal[data-state="claimable"] { --glow: 255, 209, 102; border-color: rgba(255, 209, 102, 0.85); }
+.psCell[data-state="claimable"]:hover { transform: translateY(-4px) scale(1.04); }
+
+.psCell[data-state="claimable"] .psCellState {
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #10131a;
+  background: rgb(var(--glow));
+}
+
+@keyframes psClaimGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--glow), 0.0), 0 0 14px rgba(var(--glow), 0.25); }
+  50% { box-shadow: 0 0 0 3px rgba(var(--glow), 0.18), 0 0 22px rgba(var(--glow), 0.5); }
+}
+
+.psCell[data-state="claimed"] { opacity: 0.5; }
+.psCell[data-state="claimed"]::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.2' fill='%237ee0a1'/%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.8' fill='none' stroke='%2304210f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.psCell.pop { animation: psPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+
+@keyframes psPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); box-shadow: 0 0 30px rgba(255, 255, 255, 0.35); }
+  100% { transform: scale(1); }
+}
+
+.psLv { display: grid; place-items: center; }
+
+.psLv span {
+  min-width: 30px;
+  height: 24px;
+  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-logo);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-faint);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #12151c;
+}
+
+.psCol.reached .psLv span {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(180deg, #a78bfa, #6d4fd8);
+}
+
+.psCol.next .psLv span {
+  color: #fff;
+  border-color: #c4b5fd;
+  background: #1d1540;
+  animation: psNextRing 1.6s ease-in-out infinite;
+}
+
+@keyframes psNextRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(167, 139, 250, 0); }
+}
+
+.psCol.milestone .psLv span { height: 28px; padding: 0 10px; font-size: 16px; }
+
+.psTrackFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.psGhostBtn {
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+
+.psGhostBtn:hover { color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+
+.psStatus { flex: 1; min-height: 1em; font-size: 13px; font-weight: 700; text-align: center; color: #c4b5fd; }
+.psStatus.error { color: var(--red); }
+
+.psClaimAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: #170b3a;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ddd2ff, #a78bfa);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.psClaimAll.ready { box-shadow: 0 0 22px rgba(167, 139, 250, 0.45); }
+.psClaimAll:hover:not(:disabled) { transform: translateY(-1px); }
+.psClaimAll:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.psClaimCount {
+  min-width: 22px;
+  padding: 1px 7px;
+  font-size: 12px;
+  color: #fff;
+  border-radius: 999px;
+  background: #4b2fb8;
+}
+
+.psLower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.psQuests,
+.psRoyalBox {
+  padding: 14px 16px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+}
+
+.psSecHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.psSecHead h3 { margin: 0; font-size: 15px; }
+.psReset { font-size: 12px; color: var(--text-muted); }
+.psReset b { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.psQuest {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 7px;
+  padding: 9px 12px 9px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 3px solid var(--g);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--g) 8%, transparent), rgba(255, 255, 255, 0.02) 40%);
+}
+
+.psGrade {
+  padding: 3px 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: var(--g);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g) 40%, transparent);
+  background: color-mix(in srgb, var(--g) 13%, transparent);
+}
+
+/* 임파시블은 이름표가 천천히 타오른다 — 다른 등급과 한눈에 갈린다. */
+.psQuest.g-impossible .psGrade {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(90deg, #ff2d55, #ff7a45, #ff2d55) 0 0 / 200% 100%;
+  box-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
+  animation: psBurn 3s linear infinite;
+}
+
+@keyframes psBurn { to { background-position: 200% 0; } }
+
+.psQuestBody { min-width: 0; }
+.psQuestLabel { display: block; font-size: 13.5px; font-weight: 700; color: var(--text); }
+
+.psQuestBar {
+  height: 5px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.psQuestBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--g);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--g) 60%, transparent);
+  transition: width 0.5s ease;
+}
+
+.psQuestProg { min-width: 72px; font-size: 12px; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.psQuestReward {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 52px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #c4b5fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.psQuestTok { width: 18px; height: 18px; }
+
+.psQuest.done { background: linear-gradient(90deg, color-mix(in srgb, var(--g) 16%, transparent), rgba(255, 255, 255, 0.02) 60%); }
+.psQuest.done .psQuestLabel { color: var(--text-dim); }
+.psQuest.done .psQuestProg { color: var(--g); font-weight: 800; }
+.psQuest.done .psQuestReward { opacity: 0.5; }
+
+.psQuestNote { margin: 8px 0 0; font-size: 11.5px; color: var(--text-muted); }
+
+.psRoyalBox {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255, 209, 102, 0.2);
+  background:
+    radial-gradient(90% 60% at 100% 0%, rgba(255, 209, 102, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+}
+
+.psRoyalHero { display: flex; align-items: center; gap: 12px; }
+
+.psCrown {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  fill: url(#coinRimGrad) #ffd166;
+  stroke: #ffe39a;
+  stroke-width: 1;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.45));
+}
+
+.psRoyalHero h3 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  background: linear-gradient(180deg, #fff6d8, #ffc94a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.psRoyalDesc { margin: 0; font-size: 12.5px; color: var(--text-dim); }
+
+.psRoyalOwned {
+  margin: 12px 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #2a1d00;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffe39a, #ffc94a);
+  box-shadow: 0 0 22px rgba(255, 209, 102, 0.3);
+}
+
+.psRoyalBuy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+
+.psBuyBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.psBuyBtn:hover:not(:disabled) { transform: translateY(-2px); }
+.psBuyBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.psBuyBtn.ruby {
+  color: #ffd5dc;
+  border: 1px solid rgba(255, 77, 109, 0.42);
+  background: linear-gradient(180deg, rgba(255, 77, 109, 0.22), rgba(110, 8, 32, 0.32));
+}
+
+.psBuyBtn.ruby.ready:not(:disabled) { box-shadow: 0 0 22px rgba(255, 77, 109, 0.4); }
+
+.psBuyBtn.cash {
+  color: #2a1d00;
+  border: 0;
+  background: linear-gradient(180deg, #ffe39a, #ffc94a);
+  box-shadow: 0 6px 18px rgba(255, 209, 102, 0.25);
+}
+
+.psBuyIcon { flex: none; width: 30px; height: 30px; filter: drop-shadow(0 0 5px rgba(255, 77, 109, 0.55)); }
+
+.psBuyWon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-weight: 800;
+  border-radius: 50%;
+  background: rgba(42, 29, 0, 0.14);
+}
+
+.psBuyText { display: flex; flex-direction: column; min-width: 0; }
+.psBuyText b { font-size: 14px; }
+.psBuyText small { font-size: 12px; opacity: 0.8; font-variant-numeric: tabular-nums; }
+
+.psRuby {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 77, 109, 0.16);
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.psRubyTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.psRubyHave { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-dim); }
+.psRubyHave b { font-size: 22px; color: #ff9aac; font-variant-numeric: tabular-nums; }
+.psRubyHave small { font-size: 13px; color: var(--text-muted); }
+.psRubyIcon { width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(255, 77, 109, 0.55)); }
+
+.psRubyDraw {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff6f8a, #d61f4a);
+  box-shadow: 0 6px 18px rgba(214, 31, 74, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.psRubyDraw:hover { transform: translateY(-1px); }
+.psRubyDraw:active { transform: translateY(1px) scale(0.98); }
+
+.psRubyCost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px 2px 4px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.psRubyCostIcon { width: 18px; height: 18px; }
+
+.psRubyOdds { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11.5px; color: var(--text-muted); }
+.psRubyOdds .odd { display: inline-flex; align-items: center; gap: 5px; }
+.psRubyOdds .odd b { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.psRubyOdds .odd i { width: 8px; height: 8px; border-radius: 50%; }
+.psRubyOdds .win i { background: #ff4d6d; box-shadow: 0 0 6px #ff4d6d; }
+.psRubyOdds .miss i { background: #5b6270; }
+.psRubyOdds .back i { background: #7ee0ff; }
+
+/* 뽑기 결과 — 자리는 늘 잡아 두고(아래가 흔들리지 않게) 보였다 사라지게만 한다. */
+.psRubyResult {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.psRubyResult.show { opacity: 1; transform: none; }
+.psRubyResult.ruby { color: #ff9aac; text-shadow: 0 0 14px rgba(255, 77, 109, 0.7); }
+.psRubyResult.ruby.show { animation: psRubyBurst 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+.psRubyResult.refund { color: #8fe1ff; }
+.psRubyResult.nothing { color: var(--text-muted); }
+.psRubyResultIcon { width: 30px; height: 30px; }
+.psRubyResult.ruby .psRubyResultIcon { filter: drop-shadow(0 0 10px rgba(255, 77, 109, 0.8)); }
+
+@keyframes psRubyBurst {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 980px) {
+  .psHead { grid-template-columns: minmax(0, 1fr) auto; }
+  .psLevelBox { grid-column: 1 / -1; grid-row: 2; }
+  .psLower { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  #passPanel { padding: 16px; --cell-h: 80px; }
+  .psQuest { grid-template-columns: minmax(0, 1fr) auto; }
+  .psGrade { grid-column: 1 / -1; justify-self: start; padding: 3px 10px; }
+  .psRoyalBuy { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 결과창의 패스 줄 — 이번 판 토큰 + 레벨 바 + 이 판에 끝낸 퀘스트. */
+#endPass {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid rgba(167, 139, 250, 0.26);
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.12), rgba(167, 139, 250, 0.04));
+}
+
+.epHead { display: flex; align-items: center; gap: 10px; }
+.epEyebrow { font-family: var(--font-logo); font-size: 11px; font-weight: 700; letter-spacing: 0.4em; color: #c4b5fd; }
+.epGain { display: inline-flex; align-items: center; gap: 4px; font-size: 18px; font-weight: 800; color: #ede9fe; font-variant-numeric: tabular-nums; }
+.epGain.zero { opacity: 0.55; }
+.epTok { width: 20px; height: 20px; filter: drop-shadow(0 0 5px rgba(167, 139, 250, 0.6)); }
+.epMatch { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--text-dim); }
+
+.epBar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.epLv { font-size: 13px; font-weight: 800; color: #ede9fe; }
+.epTrack { flex: 1; height: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+
+.epTrack i {
+  display: block;
+  height: 100%;
+  width: var(--w);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7c4dff, #c4b5fd);
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.6);
+  animation: epGrow 1s 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes epGrow { from { width: 0; } }
+
+.epTokText { min-width: 52px; font-size: 12px; text-align: right; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.epLevelUp { margin: 8px 0 0; font-size: 13px; font-weight: 800; color: #c4b5fd; text-shadow: 0 0 12px rgba(167, 139, 250, 0.6); }
+
+.epQuests { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.epQuest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g) 40%, transparent);
+  background: color-mix(in srgb, var(--g) 8%, transparent);
+}
+
+.epQuest b { padding: 1px 7px; font-size: 10.5px; color: var(--g); border-radius: 999px; background: color-mix(in srgb, var(--g) 16%, transparent); }
+.epQuest em { font-style: normal; font-weight: 800; color: #c4b5fd; }

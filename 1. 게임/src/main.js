@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
@@ -23,8 +23,8 @@ import {
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
-  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies } from "./api.js";
+import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
@@ -68,6 +68,8 @@ import {
   showSpectateHud, hideSpectateHud, updateSpectateHud, updateSpectateTags, addSpectateFeed, showSpectateEnd,
   showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
+  onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
+  onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, setPassBusy, playRubyDrawResult,
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
@@ -386,6 +388,10 @@ let aiMatchStartedAt = 0; // AI 일반 매치·봇 랭크 매치의 시작 시�
 // 온다) 안티치트 통계의 헤드샷 처치 수를 이 값으로 근사한다(무기 퀘스트가 lastHitWeaponId를
 // 쓰는 것과 같은 방식이다).
 let lastHitWasHead = false;
+// 이번 라운드의 패스 퀘스트 재료(0. 설계/13. 패스.md) — 내가 직접 잡은 수와 내가 받은 피해. 라운드가
+// 시작될 때(onRoundStart) 0으로 돌리고, 끝날 때(onRoundEnd) profile.passOnRoundEnd로 넘긴다.
+let roundKills = 0;
+let roundDamageTaken = 0;
 let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에서 읽은 적 팀 전원의 랭크
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
@@ -618,6 +624,9 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   syncPlayModes(profile); // 봇 매치(연습 모드)는 관리자만 — 일반 계정은 로비 Enter가 일반 매치 찾기다
   showMenu();
   maybeShowSeasonResetMotion();
+  // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
+  const carryover = profile.takePassCarryover();
+  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins), 3600);
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
@@ -994,6 +1003,108 @@ onTrustButtonClick(() => {
   showTrust();
 });
 onTrustClose(hideTrust);
+
+// ── 패스(사용자 요청 — "이제는 패스라는 거를 만들어줘", 0. 설계/13. 패스.md) ─────────────────────
+// 진행 상황은 전부 프로필에 있어 그 자리에서 그린다. 로얄 구매만 서버를 거친다 — 루비 결제는 서버가
+// 루비를 깎고 로얄을 켠 프로필을 돌려주고, 현금 결제는 토스 결제창(무기 얼리액세스와 같은 화면)으로 간다.
+function refreshPass() {
+  syncPassUI(profile);
+  syncProfileUI(profile); // 받은 보석·코인·루비를 재화 줄에도 바로
+}
+
+onPassCardClick(() => {
+  if (!profile) return;
+  setPassStatus("");
+  syncPassUI(profile);
+  showPass();
+});
+onPassClose(hidePass);
+
+onPassClaim((track, level) => {
+  const reward = profile.claimPassReward(track, level);
+  if (!reward) return;
+  setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins));
+  refreshPass();
+});
+
+onPassClaimAll(() => {
+  const total = profile.claimAllPassRewards();
+  setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins) : t("passNothingToClaim"));
+  refreshPass();
+});
+
+onRubyDraw(() => {
+  const result = profile.drawRuby();
+  if (!result) {
+    setPassStatus(t("passRubyNoGems"), true);
+    return;
+  }
+  playRubyDrawResult(result.outcome);
+  refreshPass();
+});
+
+let royalBuyBusy = false;
+
+onRoyalBuyRubies(async () => {
+  if (!sessionToken || royalBuyBusy || profile.passRoyal) return;
+  royalBuyBusy = true;
+  setPassBusy(true);
+  setPassStatus(t("passRoyalBuying"));
+  try {
+    // 서버는 저장된 루비 개수로 판단한다 — 방금 뽑은 루비가 아직 안 올라갔으면 먼저 보낸다(보석 상품 구매와 같다).
+    await profile.flushSave();
+    const { profile: serverProfile } = await buyRoyalPassWithRubies(sessionToken);
+    profile.adoptServerProfile(serverProfile);
+    setPassStatus(t("passRoyalBought"));
+    refreshPass();
+  } catch (err) {
+    setPassStatus(err.message, true);
+  } finally {
+    royalBuyBusy = false;
+    setPassBusy(false);
+  }
+});
+
+// 현금(20,000원)은 무기 얼리액세스·현금 상품과 같은 결제 화면(#earlyAccessScreen)을 쓴다 — 패스 창을 닫고 연다.
+onRoyalBuyCash(async () => {
+  if (!sessionToken || profile.passRoyal) return;
+  hidePass();
+  showEarlyAccessScreen(t("passRoyalName"), "passRoyalCashTitle");
+  setEarlyAccessStatus(t("loading"));
+  try {
+    chargeConfig = chargeConfig ?? await getChargeConfig();
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+    return;
+  }
+  if (!chargeConfig.enabled) {
+    setEarlyAccessStatus(t("chargeUnavailable"));
+    return;
+  }
+  setEarlyAccessBusy(true);
+  try {
+    const order = await createPassPaymentOrder(sessionToken);
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#earlyAccessMethods",
+      agreementSelector: "#earlyAccessAgreement",
+    });
+    currentEarlyAccessOrder = {
+      ...order,
+      widgets,
+      orderName: t("passRoyalOrderName", order.month),
+      extraParams: { kind: "pass" },
+    };
+    showEarlyAccessWidgetArea();
+    setEarlyAccessStatus(t("earlyAccessStatus", t("passRoyalName"), order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setEarlyAccessStatus(err.message);
+  } finally {
+    setEarlyAccessBusy(false);
+  }
+});
 
 // ── 친구(사용자 요청 — "친구추가는 어케해? 친구 버튼도 만들어줘 프로필 옆에다가") ──────────
 // 규칙은 0. 설계/11. 친구.md, 판정은 서버(3. 서버/friends.py)가 한다. 관계를 바꾸는 요청은
@@ -2146,11 +2257,25 @@ const roundManager = new RoundManager({
     // 쏘기 전에 무기 소리 재료를 미리 만들어 둔다 — 첫 발이 끊기지 않게(두 번째부터는 바로 돌아온다).
     primeWeaponSounds();
   },
-  onRoundStart: () => playRoundStart(),
+  onRoundStart: () => {
+    roundKills = 0;
+    roundDamageTaken = 0;
+    playRoundStart();
+  },
   onRoundEnd: (winner, playerScore, botScore) => {
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
     showBanner(`${text}  (${playerScore} : ${botScore})`);
     flushWeaponStats(); // 이 라운드의 무기별 피해·사용 시간을 서버에 보낸다
+    // 패스 라운드 퀘스트(20초 안에 이기기 · 체력 150 이상 · 한 대도 안 맞고) — 걸린 시간은 라운드
+    // 제한시간에서 남은 시간을 뺀 값이다(게임 시계라 탭을 잠깐 내려도 어긋나지 않는다).
+    profile?.passOnRoundEnd({
+      won: winner === "player",
+      seconds: MATCH.roundTimeLimit - roundManager.timeLeft,
+      alive: player.alive,
+      hp: player.hp,
+      damageTaken: roundDamageTaken,
+      kills: roundKills,
+    });
   },
   // info는 RoundManager가 넘기는 { timedOut } — 10분 제한시간으로 끝났으면 true이고,
   // 그때는 winner가 "draw"일 수도 있다(라운드 점수까지 같은 경우).
@@ -2646,6 +2771,14 @@ multiplayer.onOpponentDeath((msg) => {
   if (opponents.includes(dead) && msg.killer === profile.username) {
     profile.addKill(lastHitWeaponId);
     noteKill(lastHitWasHead);
+    roundKills += 1;
+    profile.passOnKill({
+      weaponId: lastHitWeaponId,
+      isHead: lastHitWasHead,
+      alive: player.alive,
+      myHp: player.hp,
+      distance: dead.group ? camera.position.distanceTo(dead.group.position) : 0,
+    });
   }
 });
 
@@ -2687,6 +2820,7 @@ multiplayer.onOpponentLeft((msg) => {
     timedOut: true,
     teamMode: isTeamMatch(),
     ranked: isRankedMatch(),
+    opponentLeft: true,
   });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const matchKind = currentMatchKind();
@@ -3012,6 +3146,8 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
   lastHitWasHead = isHead;
   // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
   weaponStatFor(weaponId).damage += amount;
+  // 패스 퀘스트(피해량·한 판 딜량·헤드샷) — 사람 상대에서는 "내 화면에서 맞혔다"는 기준이다(위 통계와 같다).
+  profile.passOnDamage(amount, weaponId, isHead);
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead, target: enemy.username });
   } else {
@@ -3022,6 +3158,11 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
     if (wasAlive && !enemy.alive) {
       profile.addKill(weaponId);
       noteKill(isHead);
+      roundKills += 1;
+      profile.passOnKill({
+        weaponId, isHead, alive: player.alive, myHp: player.hp,
+        distance: camera.position.distanceTo(enemy.group.position),
+      });
       // 적이 쓰러지는 소리(사용자 요청). 피격음과 섞이지 않게 아래로 꺾여 내려가는
       // 소리로 만들어 뒀다 — matchSound.js 참고.
       playDeathSound(spatialFor(enemy.group.position));
@@ -3040,6 +3181,7 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
 // C4 자해처럼 상대가 아닌 원인은 null이라 아무에게도 처치가 붙지 않는다).
 function damageLocalPlayer(amount, attacker = null) {
   const wasAlive = player.alive;
+  if (wasAlive && amount > 0) roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
   player.takeDamage(amount);
   if (wasAlive && !player.alive) {
     profile.addDeath();
