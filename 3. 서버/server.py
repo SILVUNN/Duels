@@ -1523,7 +1523,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             rank_points = json.loads(row["data"] or "{}").get("rankPoints", 0)
         except (ValueError, TypeError):
             rank_points = 0
-        data = matches.history(target, kind=kind if kind in ("pvp", "ai") else None)
+        data = matches.history(target, kind=kind if kind in ("pvp", "normal", "ai") else None)
         live = match.live_info(target)
         self.send_json(200, {
             "username": target,
@@ -1656,7 +1656,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         online = self._online_usernames
         if action == "poll":
             admin.touch(username)
-            result = party.poll(username, bool(data.get("ready")))
+            # rankedReady — 랭크전까지 같이 찾을 수 있나(신뢰도·이탈 페널티). 없으면 ready를 그대로 쓴다.
+            ranked_ready = data.get("rankedReady")
+            result = party.poll(username, bool(data.get("ready")),
+                                None if ranked_ready is None else bool(ranked_ready))
         elif action == "create":
             result = party.create(username)
         elif action == "invite":
@@ -1675,7 +1678,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             result = party.kick(username, text("username"))
         elif action == "search":
             team_size = data.get("teamSize")
-            result = party.start_search(username, team_size if isinstance(team_size, int) else 0)
+            result = party.start_search(username, team_size if isinstance(team_size, int) else 0,
+                                        data.get("mode") if data.get("mode") in ("ranked", "normal") else "ranked")
         elif action == "search-cancel":
             result = party.cancel_search(username, "declined")
         else:

@@ -58,11 +58,11 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/anticheat/reset` | 토큰(관리자) | `{username}` 계정의 의심 기록 초기화 |
 | POST | `/api/admin/bots/delete-all` | 토큰(관리자) | `is_bot` 표식이 붙은 계정 전부와 그 흔적을 지운다 |
 | GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고 |
-| POST | `/api/party/poll` | 토큰 | `{ready}` → 내 방·받은 초대 (`party.py`, 메뉴에 있는 동안 3초마다 — 하트비트를 겸한다) |
+| POST | `/api/party/poll` | 토큰 | `{ready, rankedReady}` → 내 방·받은 초대 (`party.py`, 메뉴에 있는 동안 3초마다 — 하트비트를 겸한다) |
 | POST | `/api/party/invite` · `cancel-invite` · `kick` | 토큰 | `{username}` — 접속 중인 친구 초대(방이 없으면 만든다) / 초대 취소 / 내보내기(방장만) |
 | POST | `/api/party/accept` · `decline` | 토큰 | `{from}` — 받은 초대 수락(그 방으로 옮긴다) / 거절 |
 | POST | `/api/party/leave` | 토큰 | 방에서 나간다 — 방장이 나가면 다음 사람이 방장이 된다 |
-| POST | `/api/party/search` · `search-cancel` | 토큰 | `{teamSize}` 방장이 같은 팀으로 찾기 시작 / 팀원이 거절해 취소 |
+| POST | `/api/party/search` · `search-cancel` | 토큰 | `{teamSize, mode}` 방장이 같은 팀으로 찾기 시작(`mode`: `ranked` 랭크전 · `normal` 일반 매치 — 랭크전은 팀원 전원이 `rankedReady`여야 한다) / 팀원이 거절해 취소 |
 | GET | `/api/matches?username=&kind=` | 토큰 | 그 사람의 전적(끝난 매치 30판·요약)과 지금 대전 중이면 관전 정보 (`matches.py`, `0. 설계/12. 전적과 관전.md`) |
 | POST | `/api/matches/ai` | 토큰 | `{result}` AI 일반 매치·봇 랭크 매치 결과 한 줄 |
 | GET | `/ws?token=<토큰>&spectate=<이름>` | 토큰(쿼리) | 웹소켓 — 그 사람의 매치를 **5초 늦게** 관전 |
@@ -141,7 +141,7 @@ WebSocket API가 커스텀 헤더를 못 보내 쿼리 스트링으로 받는다
     판단이 틀렸을 때 그 사람의 진행 상황이 사라지므로 절대 거부하지 않습니다.
   - **통계 탐지**: 매치가 끝날 때 클라이언트가 `match_stats`로 보고하는 명중률·헤드샷
     비율·즉시 반응 횟수를 봅니다. 표본이 적으면(20발/10킬 미만) 판단하지 않습니다.
-  - 점수가 **120점**을 넘으면 랭크전 참가가 자동으로 막히고(연습·AI 일반 매치는 가능),
+  - 점수가 **120점**을 넘으면 랭크전 참가가 자동으로 막히고(일반 매치는 가능),
     **영구 차단은 하지 않습니다** — 관리자 페이지 목록을 보고 사람이 기존 차단 기능으로
     합니다. 멀쩡히 플레이하면 하루 10점씩 깎입니다.
   - 관리자 API: `GET /api/admin/anticheat`(목록), `POST /api/admin/anticheat/reset`
@@ -239,3 +239,7 @@ WebSocket API가 커스텀 헤더를 못 보내 쿼리 스트링으로 받는다
   그 매치 선수는 관전할 수 없습니다. 스코어·라운드 단계는 선수들이 따로 보내는 `status`(관전자 전용)로
   받습니다. 자세한 건 `0. 설계/12. 전적과 관전.md`.
 - `matched`에 `side`(A/B — A 빨간 스폰, B 파란 스폰)와 `matchId`가 실립니다.
+- **매치 종류** — `queue_join`의 `mode`가 `"ranked"`(랭크전, 생략하면 이것)나 `"normal"`(일반 매치 —
+  랭크 포인트가 안 움직인다)입니다. 대기열은 (종류, 인원)마다 따로라 서로 안 잡히고, 일반 매치는
+  랭크 범위(±2랭크)를 보지 않습니다. `matched`·관전 정보에도 `mode`가 실리고, 전적에는 `kind`가
+  `pvp`/`normal`로 남습니다(`0. 설계/2. 게임 시스템.md` "일반 매치").

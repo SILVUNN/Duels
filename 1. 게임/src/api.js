@@ -157,14 +157,15 @@ export const suggestFriends = (token, teammates) =>
 // poll은 메뉴에 있는 동안 3초마다 — 초대가 왔는지, 방장이 매치를 찾기 시작했는지 여기서 안다.
 const partyCall = (token, action, body = {}) =>
   request(`/api/party/${action}`, { method: "POST", token, body });
-export const pollParty = (token, ready) => partyCall(token, "poll", { ready });
+// ready — 일반 매치를 같이 찾을 수 있나, rankedReady — 랭크전까지(신뢰도·이탈 페널티까지 통과).
+export const pollParty = (token, ready, rankedReady) => partyCall(token, "poll", { ready, rankedReady });
 export const inviteToParty = (token, username) => partyCall(token, "invite", { username });
 export const cancelPartyInvite = (token, username) => partyCall(token, "cancel-invite", { username });
 export const acceptPartyInvite = (token, from) => partyCall(token, "accept", { from });
 export const declinePartyInvite = (token, from) => partyCall(token, "decline", { from });
 export const leaveParty = (token) => partyCall(token, "leave");
 export const kickFromParty = (token, username) => partyCall(token, "kick", { username });
-export const startPartySearch = (token, teamSize) => partyCall(token, "search", { teamSize });
+export const startPartySearch = (token, teamSize, mode = "ranked") => partyCall(token, "search", { teamSize, mode });
 export const cancelPartySearch = (token) => partyCall(token, "search-cancel");
 
 // ── 전적 (0. 설계/12. 전적과 관전.md) ──────────────────────────────────────────

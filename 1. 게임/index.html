@@ -246,7 +246,7 @@
   <div id="blocker" hidden>
     <div id="menu">
       <h1>DUELS</h1>
-      <p class="sub" data-i18n="menuSub">설계 문서 기반 프로토타입 · 연습 모드 (봇 상대 1v1)</p>
+      <p class="sub" data-i18n="menuSub">랭크전 · 일반 매치 — 1v1 · 2v2 · 3v3</p>
       <p class="ver"><span id="menuVersion"></span><span id="menuUpdateCountdown" class="updateCountdown" hidden></span></p>
       <p class="onlineCount"><span data-i18n="onlineCountLabel">지금 대기/대전 중:</span> <span id="onlineCount">-</span><span data-i18n="onlineCountSuffix">명</span></p>
 
@@ -289,7 +289,7 @@
         <button type="button" id="leaderboardButton" class="menuAction secondary" data-i18n="leaderboardButton">리더보드</button>
         <!-- 신뢰도(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도
              넣어줘"). 규칙은 0. 설계/8. 신뢰도.md, 계산은 src/trust.js. -->
-        <button type="button" id="trustButton" class="menuAction secondary" data-i18n="trustButton">신뢰도</button>
+        <button type="button" id="trustButton" class="menuAction secondary trustMenuBtn"><span data-i18n="trustButton">신뢰도</span><span id="trustButtonValue" class="trustChip">100</span></button>
       </div>
       <button type="button" id="rankButton" class="menuAction secondary rankButtonBig" data-i18n="rankButton">랭크전</button>
 
@@ -322,7 +322,19 @@
         <!-- 행은 src/ui.js의 renderWeaponQuests()가 주기마다 뽑힌 무기에 맞춰 매번 다시 그린다 -->
       </div>
 
-      <button type="button" id="pvpFindButton" class="menuAction" data-i18n="pvpFindButton">랭크전 매치</button>
+      <!-- 사람과 붙는 매치 두 가지 — 일반 매치(랭크 포인트가 안 움직인다)와 랭크전. 봇과 하는 매치는
+           관리자 전용이 됐다(사용자 요청 — "다른 계정들을 봇 매치 못함. 일반 매치로 대체되서 사람
+           잡힘", 0. 설계/2. 게임 시스템.md "일반 매치"). -->
+      <div class="findRow">
+        <button type="button" id="normalFindButton" class="menuAction findBtn normal">
+          <span class="findBtnLabel" data-i18n="normalFindButton">일반 매치</span>
+          <span class="findBtnSub" data-i18n="normalFindSub">랭크 포인트 변화 없음</span>
+        </button>
+        <button type="button" id="pvpFindButton" class="menuAction findBtn">
+          <span class="findBtnLabel" data-i18n="pvpFindButton">랭크전 매치</span>
+          <span class="findBtnSub" data-i18n="pvpFindSub">랭크 포인트가 걸린 대전</span>
+        </button>
+      </div>
       <p id="pvpPenaltyText" class="pvpPenaltyText" hidden></p>
       <!-- 신뢰도가 기준치 이하라 랭크전이 막혔을 때의 이유(0. 설계/8. 신뢰도.md). 위
            pvpPenaltyText(시간이 지나면 풀리는 큐 페널티)와는 다른 제재라 따로 적는다. -->
@@ -333,16 +345,18 @@
         <li id="hintLine1"><span class="key" id="hintKeyForward">W</span><span class="key" id="hintKeyLeft">A</span><span class="key" id="hintKeyBack">S</span><span class="key" id="hintKeyRight">D</span> 이동 · <span class="key" id="hintKeyJump">Space</span> 점프 · <span class="key" id="hintKeySlide">Shift</span> 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
         <li id="hintLine2"><b><span class="key" id="hintKeyFire">좌클릭</span>을 누르고 있으면 연사</b> · <b><span class="key" id="hintKeyAim">X</span>로 조준(스코프)</b> · <span class="key" id="hintKeyReload">R</span> 재장전 · <span class="key" id="hintKeySpecial">F</span> 보조 동작</li>
         <li id="hintLine3"><span class="key" id="hintKeyC4">G</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
-        <li id="hintLine4">클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 봇 연습 매치 시작</b></li>
+        <li id="hintLine4">클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 일반 매치 찾기</b></li>
         <li id="hintLine5">라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제</li>
         <li id="hintLine6">무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다</li>
         <li id="hintLine7">조작 키는 <b>설정</b> 화면에서 바꿀 수 있습니다</li>
       </ul>
-      <p class="setting"><span data-i18n="mapSettingPrefix">맵:</span> <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
-      <p class="setting"><span data-i18n="difficultySettingPrefix">봇 난이도:</span> <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
-      <!-- 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘"). 연습 모드와는
-           무관하다 — "대전 찾기"로 큐에 들어갈 때만 이 값을 서버에 알린다. -->
-      <p class="setting"><span data-i18n="teamSizeSettingPrefix">랭크전 인원:</span> <span id="teamSizeLabel">1v1</span> <span class="key">T</span></p>
+      <!-- 맵·봇 난이도는 봇 연습 매치에만 쓰인다(대전은 늘 기본 맵) — 봇 매치가 관리자 전용이
+           되면서 이 두 줄도 관리자에게만 보인다(src/ui.js의 syncPlayModes). -->
+      <p class="setting practiceOnly" hidden><span data-i18n="mapSettingPrefix">맵:</span> <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
+      <p class="setting practiceOnly" hidden><span data-i18n="difficultySettingPrefix">봇 난이도:</span> <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
+      <!-- 매치 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘"). 랭크전·일반 매치 둘 다
+           이 값으로 찾는다 — 큐에 들어갈 때만 서버에 알린다. -->
+      <p class="setting"><span data-i18n="teamSizeSettingPrefix">매치 인원:</span> <span id="teamSizeLabel">1v1</span> <span class="key">T</span></p>
     </div>
   </div>
 
@@ -371,6 +385,7 @@
         <span class="waitTimerCorner bl" aria-hidden="true"></span>
         <span class="waitTimerCorner br" aria-hidden="true"></span>
         <p id="waitTimerLabel" class="waitTimerLabel" data-i18n="waitTimerLabel">상대를 찾는 중</p>
+        <p id="waitTimerMode" class="waitTimerMode"></p>
         <p id="waitTimerValue" class="waitTimerValue">0:00</p>
         <!-- 점 세 개가 차례로 밝아져 "살아 있다"는 느낌을 준다(멈춘 화면처럼 보이지 않게). -->
         <div class="waitTimerDots" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -483,14 +498,6 @@
         <span data-i18n="matchmakingBotRanked">봇과 랭크 매치 (관리자)</span>
       </button>
       <p id="matchBotRankedSub" data-i18n="matchmakingBotRankedSub" hidden></p>
-      <!-- AI와 일반 매치(사용자 요청 — "관리자 계정빼곤 일반매치로 바꿔주고, AI는 안 잡힘").
-           관리자가 아닌 계정에게 보이고, 누르면 기다리기를 그만두고 AI와 랭크가 아닌
-           일반 매치를 시작한다. 기다리다 보면 저절로도 시작된다(main.js의 AI_FALLBACK_SECONDS).
-           src/ui.js의 syncMatchmakingAdmin()이 보임/숨김을 정한다. -->
-      <button id="matchCasualAiButton" type="button" class="matchmakingBtn secondary" hidden>
-        <span data-i18n="matchmakingCasualAi">AI와 일반 매치</span>
-      </button>
-      <p id="matchCasualAiSub" data-i18n="matchmakingCasualAiSub" hidden></p>
     </div>
   </div>
 
@@ -910,59 +917,91 @@
     </div>
   </div>
 
-  <!-- 신뢰도 화면(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도
-       넣어줘"). 숫자 하나만 있으면 "왜 깎였고 어떻게 되돌리는지"를 알 수 없어서, 기준치
-       두 개를 막대 위에 표시하고 다음 이탈/다음 완주에 얼마가 움직이는지도 함께 적는다.
-       값은 전부 src/ui.js의 syncTrustUI가 profile에서 읽어 채운다. -->
+  <!-- 신뢰도 화면(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘",
+       "신뢰도도 더 세련되게 바꿔줘"). 위에서부터: 기준치 눈금이 박힌 고리와 큰 숫자 · 지금 할 수
+       있는 매치 세 칸(일반 1v1 / 단체전 / 랭크전 — 잠겼으면 "몇 점 더 · 완주 몇 판") · 다음 이탈과
+       다음 완주에 움직일 양 · 규칙. 값은 전부 src/ui.js의 syncTrustUI가 profile에서 읽어 채운다. -->
   <div id="trustScreen" hidden>
-    <div id="trustPanel">
-      <h2 data-i18n="trustTitle">신뢰도</h2>
+    <div id="trustPanel" data-lock="none">
+      <div class="tGlow" aria-hidden="true"></div>
+      <header class="tHead">
+        <span class="tEyebrow">TRUST</span>
+        <h2 data-i18n="trustTitle">신뢰도</h2>
+        <p class="tSub" data-i18n="trustSub">끝까지 하면 오르고, 도중에 나가면 깎입니다</p>
+      </header>
 
-      <div id="trustGaugeStage">
-        <p id="trustValue">100</p>
-        <p id="trustValueMax" class="trustValueMax">/ 100</p>
+      <!-- 270° 고리 — 0에서 시작해 지금 값까지 차오른다. 기준치(50·70) 눈금과 숫자는 src/ui.js가
+           고리 위 정확한 각도에 그린다. -->
+      <div class="tHero">
+        <svg class="tGauge" viewBox="0 0 240 240" aria-hidden="true">
+          <defs>
+            <linearGradient id="tGaugeGrad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" class="tStopA"/>
+              <stop offset="1" class="tStopB"/>
+            </linearGradient>
+          </defs>
+          <circle class="tTrack" cx="120" cy="120" r="96" pathLength="100"/>
+          <circle id="trustArcGlow" class="tArcGlow" cx="120" cy="120" r="96" pathLength="100"/>
+          <circle id="trustArc" class="tArc" cx="120" cy="120" r="96" pathLength="100"/>
+          <g id="trustTicks"></g>
+        </svg>
+        <div class="tCore">
+          <span id="trustValue" class="tValue">100</span>
+          <span class="tMax">/ 100</span>
+          <span id="trustState" class="tState">양호</span>
+        </div>
       </div>
 
-      <div id="trustBar">
-        <div class="trustBarTrack">
-          <div id="trustBarFill" class="trustBarFill"></div>
-          <!-- 기준치 두 개를 막대 위에 금으로 그어 둔다 — 지금 값이 어디에 있는지를
-               숫자보다 한눈에 보여준다. 위치(50%, 70%)는 style.css에 고정돼 있다. -->
-          <span class="trustMark team" aria-hidden="true"></span>
-          <span class="trustMark ranked" aria-hidden="true"></span>
+      <p id="trustStatus" class="tStatus"></p>
+
+      <section class="tSection">
+        <h3 class="tSectionTitle" data-i18n="trustGatesLabel">할 수 있는 매치</h3>
+        <div class="tGates">
+          <div class="tGate" id="trustGateNormal">
+            <span class="tGateIcon" aria-hidden="true"></span>
+            <span class="tGateName" data-i18n="trustGateNormal">일반 매치</span>
+            <span class="tGateReq">1v1 · 언제나</span>
+            <span class="tGateState"></span>
+          </div>
+          <div class="tGate" id="trustGateTeam">
+            <span class="tGateIcon" aria-hidden="true"></span>
+            <span class="tGateName" data-i18n="trustGateTeam">단체전</span>
+            <span class="tGateReq"></span>
+            <span class="tGateState"></span>
+          </div>
+          <div class="tGate" id="trustGateRanked">
+            <span class="tGateIcon" aria-hidden="true"></span>
+            <span class="tGateName" data-i18n="trustGateRanked">랭크전</span>
+            <span class="tGateReq"></span>
+            <span class="tGateState"></span>
+          </div>
         </div>
-        <div class="trustBarLabels">
-          <span class="trustBarLabel team" data-i18n="trustTeamMark">50 단체전</span>
-          <span class="trustBarLabel ranked" data-i18n="trustRankedMark">70 랭크전</span>
+      </section>
+
+      <div class="tForecast">
+        <div class="tCast bad">
+          <span class="tCastLabel" data-i18n="trustNextPenaltyLabel">다음 도중 이탈</span>
+          <b id="trustNextPenalty" class="tCastValue">-5</b>
+          <span id="trustPenaltyNote" class="tCastNote"></span>
+        </div>
+        <div class="tCast good">
+          <span class="tCastLabel" data-i18n="trustNextRecoveryLabel">다음 완주</span>
+          <b id="trustNextRecovery" class="tCastValue">+1</b>
+          <span class="tStreak" id="trustStreakPips" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="trustStreakNote" class="tCastNote"></span>
         </div>
       </div>
 
-      <p id="trustStatus" class="trustStatus"></p>
-
-      <div id="trustRows">
-        <div class="trustRow">
-          <span class="trustRowLabel" data-i18n="trustNextPenaltyLabel">다음 도중 이탈</span>
-          <span id="trustNextPenalty" class="trustRowValue bad">-5</span>
-        </div>
-        <div class="trustRow">
-          <span class="trustRowLabel" data-i18n="trustNextRecoveryLabel">다음 완주</span>
-          <span id="trustNextRecovery" class="trustRowValue good">+1</span>
-        </div>
-        <div class="trustRow">
-          <span class="trustRowLabel" data-i18n="trustCleanStreakLabel">연속 완주</span>
-          <span id="trustCleanStreak" class="trustRowValue">0</span>
-        </div>
-        <div class="trustRow">
-          <span class="trustRowLabel" data-i18n="trustLeaveCountLabel">도중 이탈</span>
-          <span id="trustLeaveCount" class="trustRowValue">0</span>
-        </div>
+      <div class="tRecord">
+        <span><span data-i18n="trustLeaveCountLabel">이탈 기록</span> <b id="trustLeaveCount">0</b></span>
+        <span class="tRecordNote" data-i18n="trustLeaveRecordNote">100이 되면 0으로</span>
       </div>
 
       <ul id="trustRules">
-        <li data-i18n="trustRule1">랭크전 도중에 나가면 신뢰도가 깎입니다 · 반복할수록 5씩 더 깎입니다</li>
-        <li data-i18n="trustRule2">매치를 끝까지 하면 되돌아옵니다 · 연달아 할수록 1 → 2 → 3 (최대 3)</li>
-        <li data-i18n="trustRule3">70 이하면 랭크전을, 50 이하면 단체전(2v2·3v3)까지 할 수 없습니다</li>
-        <li data-i18n="trustRule4">연습 모드는 신뢰도와 무관하게 언제나 할 수 있습니다 · 완주하면 되돌아옵니다</li>
+        <li class="leave" data-i18n="trustRule1">어느 매치든(랭크전·일반 매치·봇 매치) 도중에 나가면 깎입니다 · 반복할수록 5씩 더 깎입니다</li>
+        <li class="finish" data-i18n="trustRule2">매치를 끝까지 하면 되돌아옵니다 · 연달아 할수록 1 → 2 → 3 (최대 3)</li>
+        <li class="lock" data-i18n="trustRule3">70 이하면 랭크전을, 50 이하면 단체전(2v2·3v3)까지 할 수 없습니다</li>
+        <li class="open" data-i18n="trustRule4">1v1 일반 매치는 신뢰도와 무관하게 언제나 할 수 있습니다 · 100까지 돌아오면 이탈 기록이 0이 됩니다</li>
       </ul>
 
       <button type="button" id="trustCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
@@ -1047,6 +1086,7 @@
       <nav id="historyFilter" class="historyFilter" role="tablist">
         <button type="button" class="historyTab on" data-kind="all" data-i18n="historyFilterAll">전체</button>
         <button type="button" class="historyTab" data-kind="pvp" data-i18n="historyFilterPvp">랭크전</button>
+        <button type="button" class="historyTab" data-kind="normal" data-i18n="historyFilterNormal">일반 매치</button>
         <button type="button" class="historyTab" data-kind="ai" data-i18n="historyFilterAi">AI 매치</button>
       </nav>
       <div id="historyListWrap">

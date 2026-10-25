@@ -11,7 +11,7 @@ import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeH
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
-import { TRUST_MAX, pointsToUnlockRanked, pointsToUnlockTeam, TRUST_RANKED_MIN } from "./trust.js";
+import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
 
@@ -50,6 +50,7 @@ const lobbyHintEl = el("lobbyHint");
 const waitTimerEl = el("waitTimer");
 const waitTimerValueEl = el("waitTimerValue");
 const waitTimerLabelEl = el("waitTimerLabel");
+const waitTimerModeEl = el("waitTimerMode");
 const hpPlayerEl = el("hpPlayer");
 const timerEl = el("timer");
 const scorePlayerEl = el("scorePlayer");
@@ -175,18 +176,27 @@ const dormancyCountEl = el("dormancyCount");
 const dormancyBarFillEl = el("dormancyBarFill");
 const dormancyDeadlineEl = el("dormancyDeadline");
 const dormancyPenaltyEl = el("dormancyPenalty");
-const matchCasualAiButtonEl = el("matchCasualAiButton");
-const matchCasualAiSubEl = el("matchCasualAiSub");
 const trustButtonEl = el("trustButton");
+const trustButtonValueEl = el("trustButtonValue");
 const trustScreenEl = el("trustScreen");
 const trustPanelEl = el("trustPanel");
 const trustCloseButtonEl = el("trustCloseButton");
 const trustValueEl = el("trustValue");
-const trustBarFillEl = el("trustBarFill");
+const trustStateEl = el("trustState");
+const trustArcEl = el("trustArc");
+const trustArcGlowEl = el("trustArcGlow");
+const trustTicksEl = el("trustTicks");
 const trustStatusEl = el("trustStatus");
+const trustGateEls = {
+  normal: el("trustGateNormal"),
+  team: el("trustGateTeam"),
+  ranked: el("trustGateRanked"),
+};
 const trustNextPenaltyEl = el("trustNextPenalty");
+const trustPenaltyNoteEl = el("trustPenaltyNote");
 const trustNextRecoveryEl = el("trustNextRecovery");
-const trustCleanStreakEl = el("trustCleanStreak");
+const trustStreakPipsEl = el("trustStreakPips");
+const trustStreakNoteEl = el("trustStreakNote");
 const trustLeaveCountEl = el("trustLeaveCount");
 const trustLockTextEl = el("trustLockText");
 const endTrustLineEl = el("endTrustLine");
@@ -246,6 +256,7 @@ const authSignupBtnEl = el("authSignupBtn");
 const authUserLabelEl = el("authUserLabel");
 const logoutButtonEl = el("logoutButton");
 const pvpFindButtonEl = el("pvpFindButton");
+const normalFindButtonEl = el("normalFindButton");
 const pvpPenaltyTextEl = el("pvpPenaltyText");
 const matchmakingScreenEl = el("matchmakingScreen");
 const matchmakingTitleEl = el("matchmakingTitle");
@@ -364,7 +375,20 @@ export function setHudMode(mode) {
   hudEl.hidden = mode === "spectate";
   hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
   lobbyHintEl.hidden = mode === "match";
-  lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting") : t("lobbyHintEnter");
+  // 로비의 Enter는 관리자면 봇 연습 매치, 그 외 계정이면 일반 매치 찾기다(syncPlayModes).
+  lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting")
+    : practiceAllowed ? t("lobbyHintEnter") : t("lobbyHintEnterNormal");
+}
+
+// 봇과 붙는 매치(연습 모드·봇 랭크 매치)는 관리자 전용이다(사용자 요청 — "다른 계정들을 봇 매치
+// 못함. 일반 매치로 대체되서 사람 잡힘", 0. 설계/2. 게임 시스템.md "일반 매치"). 로그인할 때
+// main.js가 부른다 — 연습 모드에만 쓰이는 설정(맵·봇 난이도)을 숨기고, 로비 Enter 안내를 바꾼다.
+let practiceAllowed = false;
+
+export function syncPlayModes(profile) {
+  practiceAllowed = Boolean(profile?.isAdmin);
+  for (const row of document.querySelectorAll(".practiceOnly")) row.hidden = !practiceAllowed;
+  syncKeybindHints();
 }
 
 // ── 랭크전 대기 시간 (사용자 요청) ────────────────────────────────────
@@ -376,8 +400,11 @@ export function setHudMode(mode) {
 // main.js가 부르고, 숫자를 세는 건 이 모듈이 맡는다.
 let waitStartedAt = null;
 
-export function startMatchWaitTimer() {
+// modeText: 무엇을 찾는 중인지 — "일반 매치 · 1v1"처럼(main.js의 enterPvpWaitingRoom).
+export function startMatchWaitTimer(modeText = "") {
   waitStartedAt = performance.now();
+  waitTimerModeEl.textContent = modeText;
+  waitTimerModeEl.hidden = !modeText;
   waitTimerEl.hidden = false;
   waitTimerEl.classList.remove("long");
   updateMatchWaitTimer();
@@ -1981,7 +2008,7 @@ function syncKeybindHints() {
   el("hintLine1").innerHTML = t("hintLine1", k);
   el("hintLine2").innerHTML = t("hintLine2", k);
   el("hintLine3").innerHTML = t("hintLine3", k);
-  el("hintLine4").innerHTML = t("hintLine4");
+  el("hintLine4").innerHTML = practiceAllowed ? t("hintLine4") : t("hintLine4Normal");
   el("hintLine5").textContent = t("hintLine5");
   el("hintLine6").textContent = t("hintLine6");
   el("hintLine7").innerHTML = t("hintLine7");
@@ -2043,17 +2070,6 @@ export function syncMatchmakingAdmin(profile) {
   matchBotRankedSubEl.hidden = !show;
   matchBotRankRowEl.hidden = !show;
   if (show) renderBotRankOptions(profile);
-  // 관리자가 아닌 계정은 AI와 **일반** 매치를 한다(사용자 요청 — "관리자 계정빼곤
-  // 일반매치로"). 관리자 쪽은 랭크 포인트가 실제로 움직이는 기존 버튼을 그대로 쓴다.
-  matchCasualAiButtonEl.hidden = show;
-  matchCasualAiSubEl.hidden = show;
-}
-
-export function onCasualAiClick(callback) {
-  matchCasualAiButtonEl.addEventListener("click", (e) => {
-    e.stopPropagation();
-    callback();
-  });
 }
 
 // 내 랭크를 기준으로 -2 ~ +2랭크의 실제 등급 이름을 칩으로 늘어놓는다. 사다리 끝
@@ -2978,11 +2994,14 @@ export function syncWeaponSelectPanel(loadoutIndex, profile) {
 // rankResult는 랭크전이 승패로 끝났을 때만 넘어온다 — 연습 매치와 제한시간 무승부는 undefined.
 // expBefore는 profile.addMatchResult/addForfeitResult를 부르기 "전" 시점의
 // {level, exp, expToNext} 스냅샷 — 경험치 바가 그 자리부터 실제로 차오르는 모션을 보여준다.
-// casualAi: AI와 일반 매치였나(사용자 요청 — "관리자 계정빼곤 일반매치로"). 랭크전 큐에서
-// 들어온 매치인데 랭크 포인트가 안 움직이면 "왜 그대로지?" 싶으므로, 랭크 변동 줄 자리에
-// 그 이유를 한 줄 적는다.
-export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { casualAi = false } = {}) {
+// matchKind: 방금 끝난 매치의 종류 — "ranked" | "normal" | "practice" | "botRanked"(main.js의
+// currentMatchKind). 일반 매치는 랭크 포인트가 안 움직이므로 랭크 변동 줄 자리에 그 이유를 한 줄
+// 적는다. "다시 하기"는 사람과 한 매치면 같은 종류로 "한 판 더 찾기"가 된다.
+export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind = null } = {}) {
   clearEndAnimations();
+  const restartEl = el("restartButton");
+  restartEl.dataset.i18n = matchKind === "ranked" || matchKind === "normal" ? "restartButtonFind" : "restartButton";
+  restartEl.textContent = t(restartEl.dataset.i18n);
 
   const isDraw = winner === "draw";
   const outcome = isDraw ? "draw" : winner === "player" ? "win" : "lose";
@@ -3029,9 +3048,9 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     // 분명히 보여주므로 그 줄은 띄우지 않는다(같은 말을 두 번 하지 않게).
     endRankLineEl.hidden = true;
     animateEndRankBar(rankResult);
-  } else if (casualAi) {
+  } else if (matchKind === "normal") {
     endRankCardEl.hidden = true;
-    endRankLineEl.textContent = t("endCasualAiLine");
+    endRankLineEl.textContent = t("endNormalLine");
     endRankLineEl.classList.remove("minus");
     endRankLineEl.hidden = false;
   } else {
@@ -3379,7 +3398,16 @@ export function onLogoutClick(callback) {
 
 export function onPvpFindClick(callback) {
   pvpFindButtonEl.addEventListener("click", (e) => {
-    e.stopPropagation(); // 메뉴 클릭(=봇 연습 시작)으로 번지지 않게
+    e.stopPropagation(); // 메뉴 클릭(=로비 입장)으로 번지지 않게
+    callback();
+  });
+}
+
+// 일반 매치 — 사람과 붙지만 랭크 포인트가 움직이지 않는다. 신뢰도·이탈 페널티로 잠기지 않는다
+// (1v1은 언제나 할 수 있다 — 0. 설계/8. 신뢰도.md).
+export function onNormalFindClick(callback) {
+  normalFindButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
     callback();
   });
 }
@@ -3417,21 +3445,64 @@ export function syncPvpPenaltyUI(profile) {
   }
 }
 
-// ── 신뢰도 화면(사용자 요청 — "신뢰도 버튼도 넣어줘") ──────────────────────────────
-// 숫자 하나만 보여주면 "왜 깎였고 어떻게 되돌리나"를 알 수 없어서, 막대에 기준치 두 개를
-// 그어 지금 위치를 보여주고 다음 이탈·다음 완주에 움직일 양도 함께 적는다. 상태(괜찮음 /
-// 랭크전 잠김 / 단체전까지 잠김)는 패널 클래스로 색을 갈아 끼운다(src/style.css).
+// ── 신뢰도 화면(사용자 요청 — "신뢰도 버튼도 넣어줘", "신뢰도도 더 세련되게 바꿔줘") ──────────
+// 숫자 하나만 보여주면 "왜 깎였고 어떻게 되돌리나"를 알 수 없다. 그래서
+//   - 270° 고리에 기준치(50·70) 눈금을 박아 지금 위치를 보여주고,
+//   - 지금 할 수 있는 매치 세 칸(일반 1v1 · 단체전 · 랭크전)에 잠겼으면 "몇 점 더 · 완주 몇 판"을,
+//   - 다음 이탈·다음 완주에 움직일 양과 연속 완주 칸(1 → 2 → 3)을 적는다.
+// 상태(완벽·양호 / 랭크전 잠김 / 단체전까지 잠김)는 패널의 data-lock이 색을 갈아 끼운다(src/style.css).
+const TRUST_ARC = 75; // 고리가 원의 몇 %인가 — 270°(아래가 비어 있다)
+const TRUST_ARC_START = 135; // 고리가 시작하는 각도(SVG 기준, 오른쪽 0° · 시계 방향) — 왼쪽 아래
+
+function trustArcPoint(fraction, radius) {
+  const angle = ((TRUST_ARC_START + 270 * fraction) * Math.PI) / 180;
+  return [120 + radius * Math.cos(angle), 120 + radius * Math.sin(angle)];
+}
+
+// 기준치 눈금 — 고리를 가로지르는 짧은 선과 바깥쪽 숫자. 값이 안 바뀌므로 한 번만 그린다.
+(function drawTrustTicks() {
+  const marks = [
+    { value: TRUST_TEAM_MIN, cls: "team" },
+    { value: TRUST_RANKED_MIN, cls: "ranked" },
+  ];
+  trustTicksEl.innerHTML = marks.map(({ value, cls }) => {
+    const f = value / TRUST_MAX;
+    const [x1, y1] = trustArcPoint(f, 84);
+    const [x2, y2] = trustArcPoint(f, 108);
+    const [tx, ty] = trustArcPoint(f, 118);
+    return `<line class="tTick ${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`
+      + `<text class="tTickLabel ${cls}" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${value}</text>`;
+  }).join("");
+})();
+
+const GATE_ICON_OPEN = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
+const GATE_ICON_LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+
+function setTrustGate(gateEl, { open, req, need }) {
+  gateEl.classList.toggle("open", open);
+  gateEl.classList.toggle("locked", !open);
+  gateEl.querySelector(".tGateIcon").innerHTML = open ? GATE_ICON_OPEN : GATE_ICON_LOCK;
+  if (req != null) gateEl.querySelector(".tGateReq").textContent = req;
+  gateEl.querySelector(".tGateState").textContent = open ? t("trustGateOpen") : need;
+}
+
 export function syncTrustUI(profile) {
   const trust = profile.trust;
-  trustValueEl.textContent = String(trust);
-  trustBarFillEl.style.width = `${(trust / TRUST_MAX) * 100}%`;
-  trustNextPenaltyEl.textContent = `-${profile.nextTrustPenalty}`;
-  trustNextRecoveryEl.textContent = `+${profile.nextTrustRecovery}`;
-  trustCleanStreakEl.textContent = String(profile.trustCleanStreak);
-  trustLeaveCountEl.textContent = String(profile.trustLeaveCount);
+  const streak = profile.trustCleanStreak;
   const lock = profile.trustLock;
-  trustPanelEl.classList.toggle("lockRanked", lock === "ranked");
-  trustPanelEl.classList.toggle("lockTeam", lock === "team");
+  trustPanelEl.dataset.lock = lock;
+  trustPanelEl.classList.toggle("perfect", trust >= TRUST_MAX);
+  trustValueEl.textContent = String(trust);
+  // 메뉴의 신뢰도 버튼에도 지금 값을 작은 칩으로 — 잠겼으면 색이 바뀐다.
+  trustButtonValueEl.textContent = String(trust);
+  trustButtonValueEl.dataset.lock = lock;
+
+  const fill = (TRUST_ARC * trust) / TRUST_MAX;
+  for (const arc of [trustArcEl, trustArcGlowEl]) arc.style.strokeDasharray = `${fill} 100`;
+  trustStateEl.textContent = lock === "team" ? t("trustStateTeam")
+    : lock === "ranked" ? t("trustStateRanked")
+    : trust >= TRUST_MAX ? t("trustStatePerfect") : t("trustStateGood");
+
   if (lock === "team") {
     trustStatusEl.textContent = t("trustStatusTeamLocked", pointsToUnlockTeam(trust), pointsToUnlockRanked(trust));
   } else if (lock === "ranked") {
@@ -3439,6 +3510,30 @@ export function syncTrustUI(profile) {
   } else {
     trustStatusEl.textContent = t("trustStatusOk", trust - TRUST_RANKED_MIN);
   }
+
+  // 할 수 있는 매치 — 1v1 일반 매치는 언제나 열려 있다(완주해서 신뢰도를 되돌릴 길이 늘 남아야 한다).
+  setTrustGate(trustGateEls.normal, { open: true, req: `1v1 · ${t("trustGateAlways")}` });
+  setTrustGate(trustGateEls.team, {
+    open: lock !== "team",
+    req: `2v2·3v3 · ${t("trustGateReq", TRUST_TEAM_MIN)}`,
+    need: t("trustGateNeed", pointsToUnlockTeam(trust), matchesToExceed(trust, streak, TRUST_TEAM_MIN)),
+  });
+  setTrustGate(trustGateEls.ranked, {
+    open: lock === "none",
+    req: t("trustGateReq", TRUST_RANKED_MIN),
+    need: t("trustGateNeed", pointsToUnlockRanked(trust), matchesToExceed(trust, streak, TRUST_RANKED_MIN)),
+  });
+
+  trustNextPenaltyEl.textContent = `-${profile.nextTrustPenalty}`;
+  trustPenaltyNoteEl.textContent = t("trustPenaltyNote", profile.trustLeaveCount + 1);
+  trustNextRecoveryEl.textContent = `+${profile.nextTrustRecovery}`;
+  // 연속 완주 칸 — 다음 완주가 몇 번째 칸(+1/+2/+3)인지 켠다. 이미 100이면 더 오를 데가 없다.
+  [...trustStreakPipsEl.children].forEach((pip, i) => {
+    pip.classList.toggle("on", i < Math.min(streak, 3));
+    pip.classList.toggle("next", i === Math.min(streak, 2) && trust < TRUST_MAX);
+  });
+  trustStreakNoteEl.textContent = t("trustStreakNote", streak);
+  trustLeaveCountEl.textContent = String(profile.trustLeaveCount);
   // 신뢰도가 바뀌면 랭크전 버튼의 잠김 여부도 같이 바뀐다.
   syncPvpPenaltyUI(profile);
 }
@@ -3457,8 +3552,36 @@ export function onTrustClose(callback) {
   });
 }
 
+// 열 때마다 고리가 0에서 지금 값까지 차오르고, 가운데 숫자도 같이 올라간다 — 숫자만 툭 떠 있는
+// 것보다 "얼마나 찼는지"가 먼저 눈에 들어온다. 움직임을 줄이도록 설정한 사용자에게는 바로 보여준다.
+let trustCountRaf = 0;
+
 export function showTrust() {
   trustScreenEl.hidden = false;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const target = Number(trustValueEl.textContent) || 0;
+  const dash = trustArcEl.style.strokeDasharray;
+  const arcs = [trustArcEl, trustArcGlowEl];
+  for (const arc of arcs) {
+    arc.style.transition = "none";
+    arc.style.strokeDasharray = "0 100";
+  }
+  void trustArcEl.getBoundingClientRect(); // 0에서 시작한 상태를 한 번 그려 둬야 전환이 걸린다
+  requestAnimationFrame(() => {
+    for (const arc of arcs) {
+      arc.style.transition = "";
+      arc.style.strokeDasharray = dash;
+    }
+  });
+  cancelAnimationFrame(trustCountRaf);
+  const startedAt = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - startedAt) / 1000);
+    const eased = 1 - (1 - k) ** 3;
+    trustValueEl.textContent = String(Math.round(target * eased));
+    if (k < 1) trustCountRaf = requestAnimationFrame(step);
+  };
+  trustCountRaf = requestAnimationFrame(step);
 }
 
 export function hideTrust() {
@@ -4382,6 +4505,7 @@ function historyPlayerChip(m, { me, clickable = true } = {}) {
 function historyModeLabel(match) {
   if (match.kind === "ai") return t("historyModeAi");
   if (match.kind === "botRanked") return t("historyModeBotRanked");
+  if (match.kind === "normal") return t("historyModeNormal", match.teamSize);
   return t("historyModeRanked", match.teamSize);
 }
 
@@ -4435,7 +4559,7 @@ function historyLiveHtml(data, me) {
   return `
     <div class="hLiveCard">
       <div class="hLiveTop"><span class="hLiveBadge"><i></i>LIVE</span>
-        <span class="hLiveMode">${escapeHtml(t("historyModeRanked", live.teamSize))} · ${escapeHtml(t("historyLiveMinutes", minutes))}</span>
+        <span class="hLiveMode">${escapeHtml(t(live.mode === "normal" ? "historyModeNormal" : "historyModeRanked", live.teamSize))} · ${escapeHtml(t("historyLiveMinutes", minutes))}</span>
         <span class="hLiveWatch">${live.spectators ? escapeHtml(t("historyLiveSpectators", live.spectators)) : ""}</span></div>
       <div class="hVersus live">
         <div class="hSide mine">${live.teams[side].map((m) => historyPlayerChip(m, { me })).join("")}</div>
@@ -4532,7 +4656,9 @@ export function showSpectateHud(meta) {
   spectateFeedEl.innerHTML = "";
   spectateRosterKey = "";
   spectateLastScore = "";
-  spectateDelayEl.textContent = t("spectateDelay", Math.round(meta?.delay ?? 5));
+  const n = meta?.teamSize ?? 1;
+  const modeLabel = t(meta?.mode === "normal" ? "historyModeNormal" : "historyModeRanked", n);
+  spectateDelayEl.textContent = `${modeLabel} · ${t("spectateDelay", Math.round(meta?.delay ?? 5))}`;
   spectateScoreAEl.textContent = "0";
   spectateScoreBEl.textContent = "0";
 }

@@ -587,30 +587,30 @@ export function createProfile(token, username, serverProfile) {
     return next.gained;
   }
 
-  // 매치 도중 Esc로 이탈(교전 중일 때만 — main.js의 forfeitMatch 참고)하면 패배로 기록하되
-  // 경험치는 0이다 — 끝까지 싸우고 진 것(스코어에 따라 10~35)보다 더 가혹한 페널티를 둬서
-  // 이탈을 억제한다. breakdown이 null이라 결과창은 내역 대신 "도중 이탈" 한 줄만 띄운다.
-  // "매치 플레이" 퀘스트 진행도는 그대로 올라간다(실제로 매치가 진행되긴 했으므로).
-  // isPvp(랭크전 도중 이탈)면 추가로 다음 대전 큐 참가를 일정 시간 막는다 — 연습 모드
-  // 이탈은 이 페널티와 무관하다(사용자 확정).
-  function addForfeitResult(isPvp) {
+  // 매치 도중 Esc로 이탈하면(main.js의 forfeitMatch) 패배로 기록하되 경험치는 0이다 — 끝까지
+  // 싸우고 진 것(스코어에 따라 10~35)보다 더 가혹한 페널티를 둬서 이탈을 억제한다. breakdown이
+  // null이라 결과창은 내역 대신 "도중 이탈" 한 줄만 띄운다. "매치 플레이" 퀘스트 진행도는 그대로
+  // 올라간다(실제로 매치가 진행되긴 했으므로).
+  //
+  // 신뢰도는 **어느 매치에서든** 깎는다 — 랭크전·일반 매치·봇 매치(관리자의 연습·봇 랭크 매치)
+  // 전부(사용자 확정 — "나가면 신뢰도가 깍이게 (봇 매치도)", "연습 모드도 깎음",
+  // 0. 설계/8. 신뢰도.md "깎이는 규칙"). 예전엔 랭크전 이탈만 깎았다.
+  // queuePenalty(랭크전 이탈)면 추가로 다음 **랭크전** 큐 참가를 일정 시간 막는다 — 시간이
+  // 지나면 풀리는 단기 제재라 일반 매치는 막지 않는다. 그 동안 일반 매치로 신뢰도를 되돌린다.
+  function addForfeitResult({ queuePenalty = false } = {}) {
     bumpQuestProgress("matches");
-    let trustLost = 0;
-    if (isPvp) {
+    if (queuePenalty) {
       state.pvpLeaveCount += 1;
       state.pvpPenaltyUntil = Date.now() + leavePenaltyDuration(state.pvpLeaveCount);
-      // 신뢰도는 **랭크전 이탈만** 깎는다 — 연습 모드 이탈은 큐 페널티와 마찬가지로
-      // 대상이 아니고(사용자 확정), 관리자 전용 봇 랭크 매치도 pvpMode가 아니라 안 깎인다
-      // (0. 설계/8. 신뢰도.md "깎이는 규칙").
-      // trustLeaveCount는 **이번 이탈 전까지의 횟수**를 그대로 넘긴다(applyTrustLeave가
-      // +1 해서 돌려준다). 위 pvpLeaveCount처럼 미리 1을 올려 두고 -1을 넘기면 안 된다 —
-      // 그러면 처음에 -1이 들어가 횟수가 0에 머물러 영원히 -5만 깎인다(테스트로 잡았다).
-      const next = applyTrustLeave(state.trust, state.trustLeaveCount);
-      trustLost = next.lost;
-      state.trust = next.trust;
-      state.trustLeaveCount = next.leaveCount;
-      state.trustCleanStreak = next.cleanStreak;
     }
+    // trustLeaveCount는 **이번 이탈 전까지의 횟수**를 그대로 넘긴다(applyTrustLeave가
+    // +1 해서 돌려준다). 위 pvpLeaveCount처럼 미리 1을 올려 두고 -1을 넘기면 안 된다 —
+    // 그러면 처음에 -1이 들어가 횟수가 0에 머물러 영원히 -5만 깎인다(테스트로 잡았다).
+    const next = applyTrustLeave(state.trust, state.trustLeaveCount);
+    const trustLost = next.lost;
+    state.trust = next.trust;
+    state.trustLeaveCount = next.leaveCount;
+    state.trustCleanStreak = next.cleanStreak;
     save();
     return {
       leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,

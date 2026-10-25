@@ -40,7 +40,7 @@ def init(db_path):
             """
             CREATE TABLE IF NOT EXISTS matches (
               id         TEXT PRIMARY KEY,
-              kind       TEXT NOT NULL,      -- 'pvp' | 'ai' | 'botRanked'
+              kind       TEXT NOT NULL,      -- 'pvp'(랭크전) | 'normal'(일반 매치) | 'ai' | 'botRanked'
               team_size  INTEGER NOT NULL,
               started_at REAL NOT NULL,
               ended_at   REAL,
@@ -307,7 +307,8 @@ def _view(row, me, team):
 
 
 def history(username, limit=DEFAULT_LIMIT, kind=None):
-    """그 사람의 끝난 매치(최근 것부터)와 요약. kind: None(전체) | 'pvp' | 'ai'(AI·봇 랭크)."""
+    """그 사람의 끝난 매치(최근 것부터)와 요약. kind: None(전체) | 'pvp'(랭크전) | 'normal'(일반 매치)
+    | 'ai'(AI·봇 랭크 — 이제는 관리자만 하지만, 예전 기록이 남아 있다)."""
     limit = max(1, min(MAX_LIMIT, int(limit or DEFAULT_LIMIT)))
     conn = _connect()
     try:
@@ -320,10 +321,10 @@ def history(username, limit=DEFAULT_LIMIT, kind=None):
         conn.close()
     views = [_view(r, username, r["my_team"]) for r in rows]
     summary = _summary(views)
-    if kind == "pvp":
-        views = [v for v in views if v["kind"] == "pvp"]
+    if kind in ("pvp", "normal"):
+        views = [v for v in views if v["kind"] == kind]
     elif kind == "ai":
-        views = [v for v in views if v["kind"] != "pvp"]
+        views = [v for v in views if v["kind"] in ("ai", "botRanked")]
     return {"summary": summary, "matches": views[:limit]}
 
 

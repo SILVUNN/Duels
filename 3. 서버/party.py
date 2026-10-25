@@ -32,7 +32,9 @@ _lock = threading.Lock()
 _parties = {}  # party_id -> 방 (아래 _new_party 모양)
 _member_party = {}  # username -> party_id
 _last_poll = {}  # username -> 마지막 poll 시각
-_ready = {}  # username -> (준비됨 여부, 알린 시각)
+# username -> (일반 매치 준비됨, 랭크전까지 준비됨, 알린 시각). 랭크전은 신뢰도 70 초과·이탈
+# 페널티 없음이 더 필요해서 따로 받는다(0. 설계/8. 신뢰도.md).
+_ready = {}
 
 # 방이 매치를 찾는 도중 누가 빠지거나 거절하면, 이미 대기열에 들어가 있는 팀원들을 match.py가
 # 빼내야 한다. match.py가 이 모듈을 가져다 쓰는 쪽이라(순환 참조를 피하려고) 반대 방향은
@@ -48,6 +50,7 @@ def _new_party(host):
         "invites": {},  # 초대받은 아이디 -> 만료 시각
         "status": "idle",  # "idle" | "searching"
         "teamSize": None,  # 찾는 중인 인원(2/3)
+        "mode": None,  # 찾는 중인 종류 — "ranked"(랭크전) | "normal"(일반 매치)
         "searchId": 0,  # 찾기를 시작할 때마다 1씩 — 팀원이 같은 찾기를 두 번 따라 들어가지 않게
     }
 
@@ -57,7 +60,7 @@ def _snapshot(party, now):
         "id": party["id"],
         "host": party["host"],
         "members": [
-            {"username": m, "ready": _is_ready(m, now)}
+            {"username": m, "ready": _is_ready(m, now), "rankedReady": _is_ready(m, now, "ranked")}
             for m in party["members"]
         ],
         "invites": [
@@ -65,13 +68,16 @@ def _snapshot(party, now):
         ],
         "status": party["status"],
         "teamSize": party["teamSize"],
+        "mode": party["mode"],
         "searchId": party["searchId"],
     }
 
 
-def _is_ready(username, now):
-    ready, at = _ready.get(username, (False, 0))
-    return bool(ready) and now - at <= READY_FRESH_SEC
+def _is_ready(username, now, mode="normal"):
+    ready, ranked_ok, at = _ready.get(username, (False, False, 0))
+    if now - at > READY_FRESH_SEC:
+        return False
+    return bool(ranked_ok) if mode == "ranked" else bool(ready)
 
 
 def _remove_member_locked(username, now, reason):
@@ -86,6 +92,7 @@ def _remove_member_locked(username, now, reason):
     if party["status"] == "searching":
         party["status"] = "idle"
         party["teamSize"] = None
+        party["mode"] = None
         cancelled = (party_id, reason)
     if not party["members"]:
         _parties.pop(party_id, None)
@@ -142,12 +149,15 @@ def _ok(me, now):
 # ── 조회 ──────────────────────────────────────────────────────────────
 
 
-def poll(me, ready, now=None):
-    """3초마다 — "아직 있다"와 "지금 매치를 같이 찾을 수 있다(ready)"를 알리고 상태를 받는다."""
+def poll(me, ready, ranked_ready=None, now=None):
+    """3초마다 — "아직 있다"와 "지금 매치를 같이 찾을 수 있다(ready — 일반 매치, ranked_ready —
+    랭크전까지)"를 알리고 상태를 받는다. ranked_ready를 안 보내는 예전 클라이언트는 ready를 그대로
+    랭크전 준비로도 본다(예전엔 ready가 곧 랭크전 준비였다)."""
     now = now or time.time()
+    ranked_ready = ready if ranked_ready is None else ranked_ready
     with _lock:
         _last_poll[me] = now
-        _ready[me] = (bool(ready), now)
+        _ready[me] = (bool(ready), bool(ready) and bool(ranked_ready), now)
         cancelled = _purge_locked(now)
         state = _state_locked(me, now)
     _fire_cancels(cancelled)
@@ -167,6 +177,7 @@ def party_of(username):
             "members": list(party["members"]),
             "status": party["status"],
             "teamSize": party["teamSize"],
+            "mode": party["mode"],
             "searchId": party["searchId"],
         }
 
@@ -295,10 +306,12 @@ def kick(me, target, now=None):
 # ── 같이 매치 찾기 ────────────────────────────────────────────────────
 
 
-def start_search(me, team_size, now=None):
-    """방장이 "랭크전 매치"를 누르면 — 방을 찾는 중으로 바꾼다. 팀원들의 poll이 이걸 보고
-    "함께 입장"을 띄운다(src/main.js). 실제 묶음 매칭은 각자 웹소켓으로 들어와야 시작된다."""
+def start_search(me, team_size, mode="ranked", now=None):
+    """방장이 "랭크전 매치"나 "일반 매치"를 누르면 — 방을 찾는 중으로 바꾼다. 팀원들의 poll이
+    이걸 보고 "함께 입장"을 띄운다(src/main.js). 실제 묶음 매칭은 각자 웹소켓으로 들어와야
+    시작된다."""
     now = now or time.time()
+    mode = mode if mode in ("ranked", "normal") else "ranked"
     with _lock:
         _purge_locked(now)
         party = _parties.get(_member_party.get(me))
@@ -312,8 +325,15 @@ def start_search(me, team_size, now=None):
         not_ready = [m for m in party["members"] if m != me and not _is_ready(m, now)]
         if not_ready:
             return {"error": f"{', '.join(not_ready)} 님이 아직 준비되지 않았습니다(매치 중이거나 메뉴 밖).", "notReady": not_ready}
+        if mode == "ranked":
+            # 메뉴에는 있지만 신뢰도·이탈 페널티로 랭크전만 막힌 팀원 — 일반 매치는 같이 할 수 있다.
+            blocked = [m for m in party["members"] if m != me and not _is_ready(m, now, "ranked")]
+            if blocked:
+                return {"error": f"{', '.join(blocked)} 님은 지금 랭크전을 할 수 없습니다(신뢰도·이탈 페널티) — 일반 매치는 같이 할 수 있습니다.",
+                        "notReady": blocked}
         party["status"] = "searching"
         party["teamSize"] = team_size
+        party["mode"] = mode
         party["searchId"] += 1
         party["invites"].clear()  # 찾는 동안엔 사람이 바뀌면 안 된다
         return _ok(me, now)
@@ -328,6 +348,7 @@ def cancel_search(me, reason="declined", now=None):
         if party and party["status"] == "searching":
             party["status"] = "idle"
             party["teamSize"] = None
+            party["mode"] = None
             cancelled.append((party["id"], reason))
         result = _ok(me, now)
     _fire_cancels(cancelled)
@@ -341,6 +362,7 @@ def end_search(party_id, search_id=None):
         if party and (search_id is None or party["searchId"] == search_id):
             party["status"] = "idle"
             party["teamSize"] = None
+            party["mode"] = None
 
 
 def reset_for_tests():

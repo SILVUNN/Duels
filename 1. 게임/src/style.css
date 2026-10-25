@@ -1514,6 +1514,53 @@ canvas { display: block; }
 .menuAction:disabled::after,
 .matchmakingBtn:disabled::after { display: none; }
 
+/* 사람과 붙는 매치 두 가지 — 일반 매치(청록)와 랭크전(금색). 0. 설계/2. 게임 시스템.md "일반 매치".
+   버튼마다 아래에 한 줄로 무엇이 걸린 매치인지 적는다. */
+.findRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 6px 0 12px;
+}
+
+.findRow .menuAction.findBtn {
+  margin: 0;
+  min-width: 210px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 10px 26px 9px;
+}
+
+.findBtnLabel { font-size: 16px; }
+
+.findBtnSub {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.72;
+}
+
+.menuAction.findBtn.normal {
+  color: #04201c;
+  background: linear-gradient(180deg, #b4f6ea, #5eead4 55%, #2cc7b0);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.18) inset,
+    0 6px 18px rgba(94, 234, 212, 0.26),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.menuAction.findBtn.normal:hover {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.18) inset,
+    0 10px 24px rgba(94, 234, 212, 0.36),
+    0 3px 6px rgba(0, 0, 0, 0.32);
+}
+
 /* 랭크전 도중 이탈 페널티 카운트다운 — "1v1 대전 찾기" 버튼 바로 아래. */
 .pvpPenaltyText {
   margin: -6px 0 12px;
@@ -6921,6 +6968,15 @@ select:focus-visible {
 .waitTimerCorner.bl { bottom: 4px; left: 4px; border-right: 0; border-top: 0; }
 .waitTimerCorner.br { bottom: 4px; right: 4px; border-left: 0; border-top: 0; }
 
+/* 무엇을 찾는 중인지 — "일반 매치 · 1v1". */
+.waitTimerMode {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(238, 241, 245, 0.62);
+}
+
 .waitTimerLabel {
   margin: 0 0 2px;
   font-size: 12px;
@@ -7021,10 +7077,11 @@ select:focus-visible {
   }
 }
 
-/* ── 신뢰도 (사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘") ──
+/* ── 신뢰도 (사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘",
+   "신뢰도도 더 세련되게 바꿔줘") ──
    규칙은 0. 설계/8. 신뢰도.md, 값 계산은 src/trust.js, 채우는 건 src/ui.js의 syncTrustUI.
-   색은 상태를 그대로 말한다: 기준치를 다 넘었으면 청록, 랭크전이 막혔으면 금색 경고,
-   단체전까지 막혔으면 빨강. 세 상태를 패널 하나에 클래스로 갈아 끼운다. */
+   색은 상태를 그대로 말한다 — 패널의 data-lock 하나가 --t-c/--t-c2(고리 그라디언트·빛·강조색)를
+   갈아 끼운다: 양호 청록 → 랭크전 잠김 금색 → 단체전까지 잠김 빨강, 100이면 초록. */
 #trustScreen {
   position: fixed;
   inset: 0;
@@ -7038,155 +7095,394 @@ select:focus-visible {
 }
 
 #trustPanel {
+  --t-c: #5eead4;
+  --t-c2: #38bdf8;
   position: relative;
+  isolation: isolate;
+  overflow: hidden auto;
   text-align: center;
-  width: 460px;
-  max-width: 92vw;
-  max-height: 92vh;
-  overflow-y: auto;
-  padding: 36px 44px;
-  border: 1px solid var(--border);
+  width: 560px;
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 26px 34px 22px;
+  word-break: keep-all; /* 한국어는 어절 단위로 줄을 바꾼다 — "12판"이 "1"/"2판"으로 갈리지 않게 */
+  border: 1px solid color-mix(in srgb, var(--t-c) 24%, var(--border));
   border-radius: var(--radius-lg);
-  background: var(--panel-strong);
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--t-c) 11%, transparent), transparent 62%),
+    var(--panel-strong);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel);
-  /* 지금 상태 색을 위 테두리에 둬서 패널을 열자마자 "괜찮은지"가 먼저 보이게 한다. */
-  border-top: 2px solid var(--trust-color, var(--cyan));
-  --trust-color: var(--cyan);
+  box-shadow: var(--shadow-panel), 0 0 60px color-mix(in srgb, var(--t-c) 8%, transparent);
+  transition: border-color 0.4s ease;
 }
 
-#trustPanel.lockRanked { --trust-color: var(--accent); }
-#trustPanel.lockTeam { --trust-color: var(--red); }
+#trustPanel.perfect { --t-c: #7ee0a1; --t-c2: #5eead4; }
+#trustPanel[data-lock="ranked"] { --t-c: #ffd166; --t-c2: #f59e0b; }
+#trustPanel[data-lock="team"] { --t-c: #ff7a7a; --t-c2: #f43f5e; }
 
-#trustPanel h2 {
-  margin: 0 0 18px;
-  font-size: 22px;
+/* 고리 뒤에서 천천히 숨 쉬는 빛 — 상태 색으로 물든다. */
+.tGlow {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 96px;
+  width: 320px;
+  height: 320px;
+  margin-left: -160px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--t-c) 20%, transparent), transparent);
+  filter: blur(8px);
+  pointer-events: none;
+  animation: tGlowBreath 5.5s ease-in-out infinite;
+}
+
+@keyframes tGlowBreath {
+  0%, 100% { opacity: 0.65; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+.tHead h2 {
+  margin: 2px 0 4px;
+  font-size: 24px;
   letter-spacing: 0.04em;
+}
+
+.tEyebrow {
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.46em;
+  margin-right: -0.46em;
+  color: var(--t-c);
+}
+
+.tSub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* 고리 — 270°(아래가 비어 있다). 원은 SVG에서 3시 방향부터 그려지므로 135° 돌려 왼쪽 아래에서
+   시작하게 한다. pathLength=100이라 dasharray가 곧 퍼센트다(트랙 75 = 270°). */
+.tHero {
+  position: relative;
+  width: 226px;
+  height: 226px;
+  margin: 8px auto -8px;
+}
+
+.tGauge {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tTrack,
+.tArc,
+.tArcGlow {
+  fill: none;
+  stroke-linecap: round;
+  transform: rotate(135deg);
+  transform-origin: 120px 120px;
+}
+
+.tTrack {
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 14;
+  stroke-dasharray: 75 100;
+}
+
+.tArc {
+  stroke: url(#tGaugeGrad);
+  stroke-width: 14;
+  stroke-dasharray: 0 100;
+  transition: stroke-dasharray 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tArcGlow {
+  stroke: var(--t-c);
+  stroke-width: 24;
+  stroke-dasharray: 0 100;
+  opacity: 0.2;
+  filter: blur(7px);
+  transition: stroke-dasharray 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tStopA { stop-color: var(--t-c2); }
+.tStopB { stop-color: var(--t-c); }
+
+/* 기준치 눈금(50·70) — 넘어선 눈금은 상태 색으로 밝아진다. */
+.tTick {
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.tTickLabel {
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text-muted);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+#trustPanel[data-lock="none"] .tTick,
+#trustPanel[data-lock="ranked"] .tTick.team { stroke: rgba(255, 255, 255, 0.85); }
+#trustPanel[data-lock="none"] .tTickLabel,
+#trustPanel[data-lock="ranked"] .tTickLabel.team { fill: var(--t-c); }
+
+.tCore {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
 }
 
 /* 숫자는 크게 — 이 화면의 주인공이다. 자리폭을 고정해(tabular-nums) 100 → 99로 줄 때
    좌우로 흔들리지 않게 한다. */
-#trustGaugeStage {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-#trustValue {
-  margin: 0;
+.tValue {
   font-family: "Rajdhani", "Pretendard", sans-serif;
-  font-size: 68px;
+  font-size: 74px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 0.9;
   font-variant-numeric: tabular-nums;
-  color: var(--trust-color);
-  text-shadow: 0 0 24px color-mix(in srgb, var(--trust-color) 45%, transparent);
+  color: #fff;
+  text-shadow: 0 0 30px color-mix(in srgb, var(--t-c) 55%, transparent);
 }
 
-.trustValueMax {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+.tMax {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
-#trustBar {
-  margin: 0 0 16px;
-}
-
-.trustBarTrack {
-  position: relative;
-  height: 12px;
+.tState {
+  margin-top: 12px;
+  padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-}
-
-.trustBarFill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--trust-color) 55%, transparent), var(--trust-color));
-  transition: width 0.35s ease, background 0.2s ease;
-}
-
-/* 기준치 두 개(50·70)를 막대 위에 그어 둔다 — 지금 값이 어느 쪽에 있는지가 숫자보다
-   빨리 읽힌다. 막대 전체가 0~100이므로 위치가 곧 퍼센트다. */
-.trustMark {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 2px;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-.trustMark.team { left: 50%; }
-.trustMark.ranked { left: 70%; }
-
-.trustBarLabels {
-  position: relative;
-  height: 16px;
-  margin-top: 5px;
   font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--t-c);
+  background: color-mix(in srgb, var(--t-c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t-c) 36%, transparent);
+}
+
+.tStatus {
+  max-width: 440px;
+  margin: 0 auto 16px;
+  text-wrap: balance; /* 마지막 줄에 한 글자만 남지 않게 */
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.tSection {
+  margin: 0 0 10px;
+  text-align: left;
+}
+
+.tSectionTitle {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
   color: var(--text-muted);
 }
 
-.trustBarLabel {
-  position: absolute;
-  transform: translateX(-50%);
+/* 할 수 있는 매치 세 칸 — 열린 칸은 초록 체크, 잠긴 칸은 자물쇠와 "몇 점 더 · 완주 몇 판". */
+.tGates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tGate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+
+.tGateIcon {
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.tGateIcon svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tGate.open .tGateIcon {
+  color: #07140e;
+  background: linear-gradient(180deg, #a6f4c5, #3fcf8e);
+  box-shadow: 0 0 14px rgba(63, 207, 142, 0.45);
+}
+
+.tGate.locked .tGateIcon {
+  color: var(--t-c);
+  background: color-mix(in srgb, var(--t-c) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-c) 35%, transparent) inset;
+}
+
+.tGate.locked {
+  border-color: color-mix(in srgb, var(--t-c) 32%, var(--border));
+  background: color-mix(in srgb, var(--t-c) 5%, rgba(255, 255, 255, 0.02));
+}
+
+.tGateName {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.trustBarLabel.team { left: 50%; }
-.trustBarLabel.ranked { left: 70%; }
-
-.trustStatus {
-  margin: 0 0 18px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--trust-color);
+.tGateReq {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
-#trustRows {
+.tGateState {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.tGate.open .tGateState { color: var(--green); letter-spacing: 0.1em; }
+.tGate.locked .tGateState { color: var(--t-c); }
+
+/* 다음 이탈 / 다음 완주 — 왼쪽 색 띠로 나쁨·좋음을 먼저 말한다. */
+.tForecast {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-bottom: 16px;
+  margin: 0 0 8px;
 }
 
-.trustRow {
+.tCast {
+  position: relative;
+  overflow: hidden;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px 11px 16px;
+  border-radius: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.035);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cast-c) 9%, transparent), rgba(255, 255, 255, 0.02) 60%);
+  text-align: left;
 }
 
-.trustRowLabel {
-  font-size: 12px;
+.tCast::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--cast-c);
+  box-shadow: 0 0 10px var(--cast-c);
+}
+
+.tCast.bad { --cast-c: #ff7a7a; }
+.tCast.good { --cast-c: #7ee0a1; }
+
+.tCastLabel {
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
-.trustRowValue {
+.tCastValue {
   font-family: "Rajdhani", "Pretendard", sans-serif;
-  font-size: 18px;
+  font-size: 34px;
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  color: var(--cast-c);
 }
 
-.trustRowValue.bad { color: var(--red); }
-.trustRowValue.good { color: var(--green); }
+.tCastNote {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* 연속 완주 칸 — +1 / +2 / +3. 다음 완주가 채울 칸이 깜빡인다. */
+.tStreak {
+  display: flex;
+  gap: 4px;
+  margin: 5px 0 3px;
+}
+
+.tStreak i {
+  width: 24px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tStreak i.on { background: #7ee0a1; }
+.tStreak i.next:not(.on) { animation: tPipPulse 1.4s ease-in-out infinite; }
+
+@keyframes tPipPulse {
+  0%, 100% { background: rgba(126, 224, 161, 0.18); }
+  50% { background: rgba(126, 224, 161, 0.65); }
+}
+
+.tRecord {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.09);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.tRecord b {
+  margin-left: 4px;
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 17px;
+  color: var(--text);
+}
+
+.tRecordNote {
+  font-size: 11px;
+  color: var(--text-muted);
+}
 
 #trustRules {
-  margin: 0 0 20px;
+  display: grid;
+  gap: 6px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
   text-align: left;
@@ -7194,19 +7490,73 @@ select:focus-visible {
 
 #trustRules li {
   position: relative;
-  margin: 0 0 6px;
-  padding-left: 14px;
+  padding-left: 25px;
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--text-dim);
 }
 
 #trustRules li::before {
-  content: "·";
+  content: var(--glyph);
   position: absolute;
-  left: 4px;
-  color: var(--trust-color);
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--rule-c);
+  background: color-mix(in srgb, var(--rule-c) 15%, transparent);
 }
+
+#trustRules li.leave { --rule-c: #ff7a7a; --glyph: "−"; }
+#trustRules li.finish { --rule-c: #7ee0a1; --glyph: "+"; }
+#trustRules li.lock { --rule-c: #ffd166; --glyph: "!"; }
+#trustRules li.open { --rule-c: #5eead4; --glyph: "✓"; }
+
+@media (max-width: 560px) {
+  #trustPanel { padding: 24px 18px 20px; }
+  .tGates { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tGlow, .tStreak i.next:not(.on) { animation: none; }
+  .tArc, .tArcGlow { transition: none; }
+}
+
+/* 메뉴의 신뢰도 버튼 — 지금 값을 작은 칩으로 붙인다. 잠겼으면 색이 바뀐다. */
+.trustMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap; /* 칩 때문에 "신뢰 / 도"로 줄이 갈리지 않게 */
+}
+
+.menuActionRow .menuAction.trustMenuBtn {
+  flex: 1.25; /* 칩 자리만큼 조금 넓게 */
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.trustChip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: #062019;
+  background: linear-gradient(180deg, #a7f3e4, #5eead4);
+}
+
+.trustChip[data-lock="ranked"] { color: #2a1d00; background: linear-gradient(180deg, #ffe39a, #ffd166); }
+.trustChip[data-lock="team"] { color: #2a0505; background: linear-gradient(180deg, #ffb0b0, #ff7a7a); }
 
 /* 랭크전 버튼 아래의 잠김 안내 — 큐 페널티 문구와 같은 자리를 쓰지만 색으로 구분한다
    (큐 페널티는 시간이 지나면 풀리고, 이쪽은 직접 되돌려야 풀린다). */

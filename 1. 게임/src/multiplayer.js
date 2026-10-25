@@ -115,8 +115,10 @@ export function createMultiplayer() {
   // 알린다 — 생략하면 서버가 1(1v1)로 본다(3. 서버/match.py).
   // party: 친구와 방으로 같이 찾을 때 { partyId, searchId } — 서버가 팀원이 다 들어올 때까지
   // 모았다가 한 묶음(같은 팀)으로 대기열에 넣는다(0. 설계/11. 친구.md "초대와 방").
-  function joinQueue(teamSize, party = null) {
-    send({ type: "queue_join", teamSize, ...(party ? { partyId: party.partyId, searchId: party.searchId } : {}) });
+  // mode: "ranked"(랭크전) | "normal"(일반 매치 — 랭크 포인트가 움직이지 않는다). 서버가 종류마다
+  // 대기열을 따로 둔다(3. 서버/match.py).
+  function joinQueue(teamSize, party = null, mode = "ranked") {
+    send({ type: "queue_join", teamSize, mode, ...(party ? { partyId: party.partyId, searchId: party.searchId } : {}) });
   }
   function leaveQueue() { send({ type: "queue_leave" }); }
   // target은 이 데미지를 받아야 할 상대의 username이다 — 2v2/3v3부터는 적이 한 명이 아니라

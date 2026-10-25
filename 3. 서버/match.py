@@ -21,6 +21,12 @@ read/write를 직접 구현한다(2. 개발/3. 서버 기술 선택.md 참고).
 합이 가장 비슷한 쪽을 고른다(_split_teams). 랭크 포인트 산정(개인 티어 vs 상대
 팀 평균 티어)은 클라이언트(src/ranks.js의 computeRankDelta, src/profile.js의
 applyRankResult)가 한다 — 서버는 매칭 시점의 랭크 포인트만 속일 수 없게 알려줄 뿐이다.
+
+매치 종류(mode)는 둘이다 — **랭크전**("ranked")과 **일반 매치**("normal", 사용자 요청 — "다른
+계정들을 봇 매치 못함. 일반 매치로 대체되서 사람 잡힘", 0. 설계/2. 게임 시스템.md "일반 매치").
+대기열은 (종류, 인원)마다 따로다. 일반 매치는 랭크 포인트가 움직이지 않으므로 랭크 범위
+(MAX_RANK_GAP)를 보지 않고 먼저 온 사람끼리 바로 잡는다 — 팀을 나눌 때 양 팀 점수 합을
+비슷하게 맞추는 것(_split_teams)은 똑같이 한다.
 """
 
 import base64
@@ -60,13 +66,14 @@ _db_path = None
 # "teams": {username: "A"/"B"}}), 유저 -> 방 매핑. 락은 이 dict/list들을 건드리는 짧은
 # 구간에만 걸고, 실제 소켓 전송(블로킹 I/O)은 락 밖에서 한다.
 _lock = threading.Lock()
-# teamSize -> [묶음, ...]. 묶음 = {"members": [(username, _Conn, rank_index, rank_points), ...],
+# (종류, teamSize) -> [묶음, ...]. 묶음 = {"members": [(username, _Conn, rank_index, rank_points), ...],
 #   "rank_index": 묶음에서 가장 높은 랭크 단계, "party": 방 id 또는 None, "search_id": 방의 찾기 번호}
-_waiting = {1: [], 2: [], 3: []}
+_waiting = {("ranked", 1): [], ("ranked", 2): [], ("ranked", 3): [],
+            ("normal", 1): [], ("normal", 2): [], ("normal", 3): []}
 _rooms = {}  # room_id -> {"members": {username: _Conn}, "teams": {username: "A"|"B"}}
 _player_room = {}  # username -> room_id
 # 방(파티)으로 찾는 중인데 아직 팀원이 다 웹소켓으로 들어오지 않은 묶음 — 다 모여야 대기열에
-# 들어간다. party_id -> {"teamSize", "searchId", "members": {username: (_Conn, rank_index, rank_points)}}
+# 들어간다. party_id -> {"teamSize", "mode", "searchId", "members": {username: (_Conn, rank_index, rank_points)}}
 _party_pending = {}
 
 # ── 관전 (0. 설계/12. 전적과 관전.md) ─────────────────────────────────────────
@@ -79,6 +86,15 @@ SPECTATE_DELAY = 5.0
 # 보여 주려면, 들어온 시각보다 앞선 메시지가 필요하다(없으면 5초 동안 빈 화면이다).
 SPECTATE_HISTORY = SPECTATE_DELAY + 1.5
 MAX_SPECTATORS = 10  # 한 방의 관전자 수 상한 — 관전자마다 초당 수십 개 메시지를 따로 보낸다
+
+MODES = ("ranked", "normal")
+MODE_KIND = {"ranked": "pvp", "normal": "normal"}  # 전적(matches.py)에 남기는 kind
+
+
+def _mode(value):
+    """클라이언트가 보낸 종류 — 없거나 이상하면 랭크전(예전 클라이언트는 이 값을 안 보낸다)."""
+    return value if value in MODES else "ranked"
+
 
 # 묶음 매칭에서 "몇 개 묶음까지 조합을 따져 볼지" — 대기열 앞쪽 12개면 2^12 = 4096가지라
 # 순식간이고, 그보다 뒤에 선 묶음은 앞 묶음이 빠지면 자연히 앞으로 온다.
@@ -108,16 +124,18 @@ def online_count():
 def active_sessions():
     with _lock:
         result = []
-        for team_size, bucket in _waiting.items():
+        for (mode, team_size), bucket in _waiting.items():
             for group in bucket:
                 for (username, _conn, _rank_index, _rank_points) in group["members"]:
-                    result.append({"username": username, "status": "queue", "teamSize": team_size})
+                    result.append({"username": username, "status": "queue", "teamSize": team_size, "mode": mode})
         for pending in _party_pending.values():
             for username in pending["members"]:
-                result.append({"username": username, "status": "queue", "teamSize": pending["teamSize"]})
+                result.append({"username": username, "status": "queue", "teamSize": pending["teamSize"],
+                               "mode": pending.get("mode", "ranked")})
         for room in _rooms.values():
             for username in room["members"]:
-                result.append({"username": username, "status": "match", "teamSize": None})
+                result.append({"username": username, "status": "match", "teamSize": None,
+                               "mode": room.get("mode", "ranked")})
         return result
 
 
@@ -385,20 +403,24 @@ def _pick_groups(candidates, group, team_size):
     return best[1], best[2][0], best[2][1]
 
 
-def _try_form_room(group, team_size):
+def _try_form_room(group, team_size, mode="ranked"):
     """묶음을 대기열에 넣거나, 조건이 맞으면 그 자리에서 방을 만든다. 방이 만들어졌으면 각
     플레이어에게 보낼 matched 메시지 목록 [(conn, payload), ...]을 돌려주고, 아니면
     (대기열에 들어갔을 뿐) None을 돌려준다. 실제 전송은 락 밖에서 한다."""
     names = {m[0] for m in group["members"]}
     with _lock:
-        bucket = _waiting[team_size]
-        already_waiting = any(m[0] in names for g in bucket for m in g["members"])
+        bucket = _waiting[(mode, team_size)]
+        # 다른 종류·인원의 대기열에 서 있어도 중복이다 — 두 줄에 동시에 서면 두 방에 잡힌다.
+        already_waiting = any(m[0] in names for b in _waiting.values() for g in b for m in g["members"])
         if any(n in _player_room for n in names) or already_waiting:
             return None  # 이미 대기/매치 중 — 중복 참가는 조용히 무시한다
 
         # 랭크 범위는 묶음의 **가장 높은** 랭크 단계로 잰다 — 높은 친구가 낮은 친구와 묶여
-        # 낮은 판에 내려가 쉽게 이기는 길을 막는다(설계 결정).
-        candidates = [g for g in bucket if abs(g["rank_index"] - group["rank_index"]) <= MAX_RANK_GAP]
+        # 낮은 판에 내려가 쉽게 이기는 길을 막는다(설계 결정). 일반 매치는 범위를 보지 않는다.
+        if mode == "ranked":
+            candidates = [g for g in bucket if abs(g["rank_index"] - group["rank_index"]) <= MAX_RANK_GAP]
+        else:
+            candidates = list(bucket)
         picked = _pick_groups(candidates, group, team_size)
         if picked is None:
             bucket.append(group)
@@ -414,6 +436,7 @@ def _try_form_room(group, team_size):
             "members": {p[0]: p[1] for p in all_players},
             "teams": {**{p[0]: "A" for p in team_a}, **{p[0]: "B" for p in team_b}},
             "teamSize": team_size,
+            "mode": mode,
             "startedAt": time.time(),
             "roster": {
                 "A": [{"username": p[0], "rankPoints": p[3]} for p in team_a],
@@ -438,7 +461,8 @@ def _try_form_room(group, team_size):
     try:
         room = _rooms.get(room_id)
         if room:
-            matches.create(room_id, team_size, room["roster"]["A"], room["roster"]["B"], room["startedAt"])
+            matches.create(room_id, team_size, room["roster"]["A"], room["roster"]["B"], room["startedAt"],
+                           kind=MODE_KIND[mode])
     except Exception as err:  # 전적이 안 남는다고 매치를 못 하면 안 된다
         print(f"[match] 전적 기록을 열지 못했습니다: {err}")
 
@@ -453,6 +477,8 @@ def _try_form_room(group, team_size):
             "type": "matched",
             "startAt": start_at,
             "matchId": room_id,
+            # 랭크전이냐 일반 매치냐 — 클라이언트는 랭크전일 때만 랭크 포인트를 매긴다.
+            "mode": mode,
             # 내 팀이 A인지 B인지 — A는 빨간 스폰, B는 파란 스폰에 선다(src/main.js). 예전엔 이
             # 값이 없어 **양 팀 모두 자기를 빨간 스폰에 세웠다**(같은 자리에서 시작하던 버그).
             "side": "A" if my_team is team_a else "B",
@@ -477,19 +503,20 @@ def _solo_group(username, conn, rank_index, rank_points):
     return {"members": [(username, conn, rank_index, rank_points)], "rank_index": rank_index, "party": None}
 
 
-def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_id, search_id):
+def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_id, search_id, mode="ranked"):
     """방(파티)으로 찾는 팀원 한 명이 웹소켓으로 들어왔을 때 — 방의 찾기가 지금 유효한지
     확인하고 모이는 자리에 넣는다. 팀원이 다 모이면 한 묶음으로 대기열에 넣는다.
     돌려주는 값: ("error", 메시지) | ("waiting", (소켓들, 들어온 이름들, 정원)) |
     ("messages", [...]) | ("queued", None)."""
     snap = party.party_of(username)
     if (not snap or snap["id"] != party_id or snap["status"] != "searching"
-            or snap["searchId"] != search_id or snap["teamSize"] != team_size):
+            or snap["searchId"] != search_id or snap["teamSize"] != team_size
+            or snap.get("mode", "ranked") != mode):
         return ("error", "방의 매치 찾기가 이미 끝났거나 취소되었습니다.")
     with _lock:
         pending = _party_pending.get(party_id)
         if not pending or pending["searchId"] != search_id:
-            pending = {"teamSize": team_size, "searchId": search_id, "members": {}}
+            pending = {"teamSize": team_size, "mode": mode, "searchId": search_id, "members": {}}
             _party_pending[party_id] = pending
         pending["members"][username] = (conn, rank_index, rank_points)
         if set(pending["members"]) != set(snap["members"]):
@@ -505,7 +532,7 @@ def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_
         "party": party_id,
         "search_id": search_id,
     }
-    messages = _try_form_room(group, team_size)
+    messages = _try_form_room(group, team_size, mode)
     return ("messages", messages) if messages else ("queued", None)
 
 
@@ -631,6 +658,7 @@ def live_info(username):
         return {
             "matchId": room_id,
             "teamSize": room["teamSize"],
+            "mode": room.get("mode", "ranked"),
             "startedAt": room["startedAt"],
             "myTeam": room["teams"].get(username),
             "teams": room["roster"],
@@ -665,6 +693,7 @@ def _serve_spectator(handler, conn, username, target):
                 "matchId": room_id,
                 "delay": SPECTATE_DELAY,
                 "teamSize": room["teamSize"],
+                "mode": room.get("mode", "ranked"),
                 "startedAt": room["startedAt"],
                 "teams": room["roster"],
                 "target": target,
@@ -754,10 +783,11 @@ def handle(handler):
             mtype = msg.get("type")
 
             if mtype == "queue_join":
+                mode = _mode(msg.get("mode"))
                 # 안티치트 — 의심 점수가 기준(BLOCK_SCORE)을 넘은 계정은 랭크전에 들어올 수
                 # 없다(0. 설계/10. 안티치트.md). 영구 차단이 아니라 랭크전만 막는 것이고,
-                # 점수는 시간이 지나면 깎인다. 연습 모드·AI 일반 매치는 그대로 할 수 있다.
-                if anticheat.is_ranked_blocked(username):
+                # 점수는 시간이 지나면 깎인다. 일반 매치는 그대로 할 수 있다.
+                if mode == "ranked" and anticheat.is_ranked_blocked(username):
                     conn.send({
                         "type": "error",
                         "message": "비정상 플레이 기록으로 랭크전 참가가 제한되었습니다. 문의해 주세요.",
@@ -773,7 +803,7 @@ def handle(handler):
                     # 방(파티)으로 같이 찾기 — 0. 설계/11. 친구.md "초대와 방".
                     kind, value = _join_party_queue(
                         username, conn, team_size, my_rank_index, my_rank_points,
-                        party_id, msg.get("searchId"),
+                        party_id, msg.get("searchId"), mode,
                     )
                     if kind == "error":
                         conn.send({"type": "party_cancel", "reason": "stale", "message": value})
@@ -793,7 +823,7 @@ def handle(handler):
                     # 친구와 방에 있는 동안 혼자 찾으면 방장이 같이 찾을 때 묶음이 깨진다.
                     conn.send({"type": "error", "message": "방에 있는 동안은 방장이 매치를 찾습니다."})
                     continue
-                messages = _try_form_room(_solo_group(username, conn, my_rank_index, my_rank_points), team_size)
+                messages = _try_form_room(_solo_group(username, conn, my_rank_index, my_rank_points), team_size, mode)
                 if messages:
                     for target_conn, payload_out in messages:
                         target_conn.send(payload_out)

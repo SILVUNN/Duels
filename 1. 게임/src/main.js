@@ -31,7 +31,7 @@ import {
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
-  syncMatchmakingAdmin, onBotRankedClick, onCasualAiClick, matchWaitSeconds, botRankPointsFor, playRankMotion, clearLadderPin,
+  syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
@@ -340,19 +340,29 @@ function flushWeaponStats() {
 // 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
 // 1v1로만 붙는다(모션을 보는 데는 그걸로 충분하다).
 let botRankedMatch = false;
-// 지금 매치가 "AI와 일반 매치"냐 — 랭크에는 영향이 없고(위 isRankedMatch 참고) 화면에
-// 그렇게 적기 위한 표시다(사용자 요청 — "관리자 계정빼곤 일반매치로").
-let casualAiMatch = false;
-// 이만큼 기다려도 사람이 안 잡히면 AI와 일반 매치로 넘어간다(0. 설계/2. 게임 시스템.md
-// "랭크전 대기 화면"). 너무 짧으면 진짜 상대가 들어올 틈이 없고, 너무 길면 혼자 멍하니
-// 기다리게 된다 — 30초면 대기 시간 표시가 한 번 눈에 들어올 만한 길이다.
-const AI_FALLBACK_SECONDS = 30;
+// 사람과 하는 매치의 종류 — "ranked"(랭크전) | "normal"(일반 매치, 랭크 포인트가 안 움직인다).
+// 대기열에 들어갈 때 정하고, 서버의 matched가 한 번 더 확정해 준다(3. 서버/match.py).
+//
+// 일반 매치는 예전 "AI와 일반 매치"를 대신한다(사용자 요청 — "다른 계정들을 봇 매치 못함.
+// 일반 매치로 대체되서 사람 잡힘"). 이제 봇과 붙는 매치(연습 모드·봇 랭크 매치)는 전부
+// 관리자 전용이고, 일반 계정은 사람과만 붙는다 — 0. 설계/2. 게임 시스템.md "일반 매치".
+let pvpMatchMode = "ranked";
+// 결과창의 "다시 하기"가 무엇을 다시 할지 — 방금 끝난 매치의 종류.
+// "practice"(관리자 연습) | "botRanked" | "ranked" | "normal"
+let lastMatchKind = null;
 // 그 매치에서 봇이 가진 랭크 포인트 — 시작할 때 고정한다(관리자가 고른 ±2단계).
 let botRankPoints = 0;
 
-// 이 매치가 랭크 대상이냐 — 실제 대전이거나, 관리자의 봇 랭크 매치이거나.
+// 이 매치가 랭크 대상이냐 — 사람과 하는 랭크전이거나, 관리자의 봇 랭크 매치이거나.
+// 일반 매치는 랭크 포인트도 휴면 방지 판수도 움직이지 않는다.
 function isRankedMatch() {
-  return pvpMode || botRankedMatch;
+  return (pvpMode && pvpMatchMode === "ranked") || botRankedMatch;
+}
+
+// 지금 매치의 종류 — 결과창·"다시 하기"에 쓴다. endPvpMatch가 pvpMode를 끄기 **전에** 불러야 한다.
+function currentMatchKind() {
+  if (pvpMode) return pvpMatchMode;
+  return botRankedMatch ? "botRanked" : "practice";
 }
 
 function isTeamMatch() {
@@ -588,6 +598,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   syncTrustUI(profile); // 신뢰도 화면 + 랭크전 버튼 잠금(0. 설계/8. 신뢰도.md)
   syncPvpPenaltyUI(profile);
   syncMatchmakingAdmin(profile); // 관리자 전용 "봇과 랭크 매치" 버튼 보임/숨김
+  syncPlayModes(profile); // 봇 매치(연습 모드)는 관리자만 — 일반 계정은 로비 Enter가 일반 매치 찾기다
   showMenu();
   maybeShowSeasonResetMotion();
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
@@ -1071,10 +1082,13 @@ let partySearch = null; // 지금 방으로 같이 찾는 중 — { partyId, sea
 let handledSearchId = null; // 이미 따라 들어갔거나 거절한 방장의 찾기 번호(같은 걸 두 번 띄우지 않게)
 const declinedInvites = new Set(); // 알림에서 거절한 초대(같은 초대가 만료 전 poll로 다시 와도 안 띄운다)
 
-// 지금 방장과 같이 매치를 찾을 수 있나 — 서버가 방장의 "랭크전 매치"를 이 값으로 막는다.
-function isPartyReady() {
-  return Boolean(profile) && appState === "lobby" && profile.canPlayRanked && profile.canPlayTeamMode
-    && !(profile.pvpPenaltyRemainingMs > 0);
+// 지금 방장과 같이 매치를 찾을 수 있나 — 서버가 방장의 찾기를 이 값으로 막는다. 방으로 찾는
+// 판은 늘 단체전이라 신뢰도 50 초과가 필요하고, 랭크전은 거기에 신뢰도 70 초과·이탈 페널티
+// 없음까지 필요하다(0. 설계/8. 신뢰도.md). mode를 안 주면 일반 매치 기준.
+function isPartyReady(mode = "normal") {
+  const ready = Boolean(profile) && appState === "lobby" && profile.canPlayTeamMode;
+  if (mode !== "ranked") return ready;
+  return ready && profile.canPlayRanked && !(profile.pvpPenaltyRemainingMs > 0);
 }
 
 const partyActions = {
@@ -1119,7 +1133,7 @@ function declineInvite(from) {
 async function partyPoll() {
   if (!sessionToken) return;
   try {
-    applyPartyState(await pollParty(sessionToken, isPartyReady()));
+    applyPartyState(await pollParty(sessionToken, isPartyReady("normal"), isPartyReady("ranked")));
   } catch { /* 한 번 놓쳐도 3초 뒤에 다시 묻는다 */ }
 }
 
@@ -1155,7 +1169,7 @@ function applyPartyState(res) {
     showPartyToast({
       key: `follow:${party.searchId}`,
       kind: "follow",
-      title: t("partyFollowTitle", party.host, `${party.teamSize}v${party.teamSize}`),
+      title: t("partyFollowTitle", party.host, `${party.teamSize}v${party.teamSize} ${t(party.mode === "normal" ? "modeNormal" : "modeRanked")}`),
       sub: t("partyFollowSub"),
       acceptLabel: t("partyFollowAccept"),
       seconds: PARTY_FOLLOW_SECONDS,
@@ -1190,21 +1204,23 @@ function applyPartyState(res) {
 // 방장이 시작한 찾기를 따라 들어간다 — "함께 입장"(클릭이나 Y 키) 안에서 불려야 포인터 잠금이 된다.
 function followPartySearch(party) {
   handledSearchId = party.searchId;
-  if (!isPartyReady()) {
+  const mode = party.mode === "normal" ? "normal" : "ranked";
+  if (!isPartyReady(mode)) {
     showBanner(t("partyCannotFollow"), 2000);
     cancelPartySearch(sessionToken).then(applyPartyState).catch(() => {});
     return;
   }
-  partySearch = { partyId: party.id, searchId: party.searchId, teamSize: party.teamSize };
+  partySearch = { partyId: party.id, searchId: party.searchId, teamSize: party.teamSize, mode };
+  pvpMatchMode = mode;
   hideFriends();
   enterPvpWaitingRoom();
   showBanner(t("partyFollowing", party.host), 1800);
-  connectAndQueue(party.teamSize, partySearch);
+  connectAndQueue(party.teamSize, partySearch, mode);
 }
 
-function connectAndQueue(teamSize, partyInfo = null) {
+function connectAndQueue(teamSize, partyInfo = null, mode = "ranked") {
   multiplayer.connect(sessionToken)
-    .then(() => multiplayer.joinQueue(teamSize, partyInfo))
+    .then(() => multiplayer.joinQueue(teamSize, partyInfo, mode))
     .catch(() => {
       showBanner(t("matchmakingUnavailable"), 1800);
       if (partyInfo) cancelPartySearch(sessionToken).catch(() => {});
@@ -1214,13 +1230,13 @@ function connectAndQueue(teamSize, partyInfo = null) {
     });
 }
 
-// 방장 — "랭크전 매치"를 누르면 방 사람들과 같은 팀으로 찾는다. 인원보다 작은 판(2명 방의
-// 1v1)은 못 하므로, 고른 인원이 모자라면 방 인원에 맞춰 올린다.
-function startPartyMatchmaking(party) {
+// 방장 — "랭크전 매치"나 "일반 매치"를 누르면 방 사람들과 같은 팀으로 찾는다. 인원보다 작은
+// 판(2명 방의 1v1)은 못 하므로, 고른 인원이 모자라면 방 인원에 맞춰 올린다.
+function startPartyMatchmaking(party, mode = "ranked") {
   // 방으로 찾는 판은 늘 단체전(2v2·3v3)이라, 단체전이 막힌 신뢰도(0. 설계/8. 신뢰도.md)면 못 찾는다.
   if (!profile.canPlayTeamMode) {
     showBanner(t("trustTeamBlocked", profile.trust), 2200);
-    return;
+    return false;
   }
   let teamSize = TEAM_SIZE_CYCLE[teamSizeIndex];
   if (teamSize < party.members.length) {
@@ -1229,20 +1245,22 @@ function startPartyMatchmaking(party) {
     refreshCycleLabels();
   }
   hideFriends();
+  pvpMatchMode = mode;
   enterPvpWaitingRoom(); // 클릭(사용자 제스처) 안에서 — 서버 응답을 기다리면 포인터 잠금이 거부된다
-  startPartySearch(sessionToken, teamSize)
+  startPartySearch(sessionToken, teamSize, mode)
     .then((res) => {
       applyPartyState(res);
-      partySearch = { partyId: res.party.id, searchId: res.party.searchId, teamSize };
+      partySearch = { partyId: res.party.id, searchId: res.party.searchId, teamSize, mode };
       handledSearchId = res.party.searchId;
-      showBanner(t("partySearchStarted", `${teamSize}v${teamSize}`), 2200);
-      connectAndQueue(teamSize, partySearch);
+      showBanner(t("partySearchStarted", `${teamSize}v${teamSize} ${t(mode === "normal" ? "modeNormal" : "modeRanked")}`), 2200);
+      connectAndQueue(teamSize, partySearch, mode);
     })
     .catch((err) => {
       showBanner(err.message, 2600);
       leavePvpWaitingRoom();
       player.controls.unlock();
     });
+  return true;
 }
 
 // 같이 찾던 중 누가 거절하거나 나갔다 — 서버(match.py)가 묶음을 대기열에서 뺐다.
@@ -2121,6 +2139,7 @@ const roundManager = new RoundManager({
   // 그때는 winner가 "draw"일 수도 있다(라운드 점수까지 같은 경우).
   onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
+    const matchKind = currentMatchKind(); // endPvpMatch가 pvpMode를 끄기 전에 잡아 둔다
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
     const matchKills = profile.killsThisMatch;
@@ -2167,7 +2186,7 @@ const roundManager = new RoundManager({
     // 읽기 때문이다(위 performance). 앞에서 부르면 K/D 항이 늘 0이 된다.
     profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
     flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
-    // 전적 — 이것도 소켓이 닫히기 전에(AI 매치는 HTTP로). botRankedMatch·casualAiMatch를 끄기 전이다.
+    // 전적 — 이것도 소켓이 닫히기 전에(봇 랭크 매치는 HTTP로). botRankedMatch를 끄기 전이다.
     reportMatchResult({
       myScore: playerScore, oppScore: botScore, rankResult, kills: matchKills, deaths: matchDeaths,
       reason: info.timedOut ? "timeout" : "score",
@@ -2181,8 +2200,7 @@ const roundManager = new RoundManager({
     player.controls.unlock();
     if (pvpMode) endPvpMatch();
     botRankedMatch = false;
-    const casualAi = casualAiMatch; // 결과창에 쓸 값 — 아래에서 플래그를 끄기 전에 잡아 둔다
-    casualAiMatch = false;
+    lastMatchKind = matchKind;
     // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
     // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
     syncTrustUI(profile);
@@ -2191,7 +2209,7 @@ const roundManager = new RoundManager({
     // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
     // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
     showAfterRankMotion(rankResult, () => {
-      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { casualAi });
+      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind });
       saved.then(setEndSaveWarning);
     });
   },
@@ -2200,8 +2218,23 @@ const roundManager = new RoundManager({
 roundManager.respawnPlayer();
 roundManager.respawnBot();
 
+// "다시 하기" — 방금 한 것과 같은 걸 한 판 더. 사람과 한 매치(랭크전·일반 매치)였으면 같은
+// 종류로 다시 **찾는다**. 예전엔 여기서 늘 봇 연습 매치가 다시 시작됐는데, 이제 봇 매치는
+// 관리자 전용이다(사용자 요청 — "다른 계정들을 봇 매치 못함"). 다시 찾을 수 없으면(신뢰도가
+// 깎여 랭크전이 막혔거나, 방장이 아니라 직접 못 찾는 경우) 로비로 돌아간다 — 이유는 배너로.
 function restartMatch() {
   firing = false; // 결과창의 "다시 하기" 클릭이 그대로 사격 입력으로 이어지지 않게
+  if (lastMatchKind === "ranked" || lastMatchKind === "normal") {
+    hideEndScreen();
+    // 판 초기화는 상대가 잡혔을 때 beginPvpRound가 한다 — 여기서 미리 하면 대기실로 옮기기 전
+    // 한 프레임 동안 연습 봇과의 판이 시작될 수 있다.
+    if (!findMatch(lastMatchKind)) leaveToLobby();
+    return;
+  }
+  if (!profile?.isAdmin) {
+    leaveToLobby();
+    return;
+  }
   hideEndScreen();
   roundManager.resetMatch();
   player.controls.lock();
@@ -2220,7 +2253,6 @@ function leaveToLobby() {
   hideEndScreen();
   if (pvpMode) endPvpMatch(); // 소켓이 남아 있으면 닫는다(이미 끝났으면 아무 일 없음)
   botRankedMatch = false;
-  casualAiMatch = false;
   appState = "lobby";
   pvpMode = false;
   stopMatchWaitTimer();
@@ -2241,6 +2273,7 @@ onEndLobbyClick(leaveToLobby);
 // 위한 Esc는 여기 해당하지 않는다(countdown 상태는 대상이 아님).
 function forfeitMatch() {
   firing = false;
+  const matchKind = currentMatchKind();
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const rankResult = isRankedMatch()
     ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
@@ -2250,19 +2283,22 @@ function forfeitMatch() {
     myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
     kills: profile.killsThisMatch, deaths: profile.deathsThisMatch, reason: "forfeit", outcome: "loss",
   });
-  const progress = profile.addForfeitResult(pvpMode);
+  // 신뢰도는 **어느 매치에서든** 나가면 깎인다 — 랭크전·일반 매치·봇 매치(관리자 연습 포함,
+  // 사용자 확정 — "나가면 신뢰도가 깍이게 (봇 매치도)", "연습 모드도 깎음"). 시간이 지나면
+  // 풀리는 큐 페널티는 예전처럼 랭크전 이탈에만 건다 — 그 동안에도 일반 매치로 신뢰도를
+  // 되돌릴 수 있어야 한다(0. 설계/8. 신뢰도.md).
+  const progress = profile.addForfeitResult({ queuePenalty: matchKind === "ranked" });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
   botRankedMatch = false;
-  const casualAi = casualAiMatch;
-  casualAiMatch = false;
+  lastMatchKind = matchKind;
   // 신뢰도가 깎여 랭크전이 막혔을 수 있다 — syncTrustUI가 신뢰도 화면과 랭크전 버튼
   // 잠금(큐 페널티 포함)을 한 번에 갱신한다.
   syncTrustUI(profile);
   const saved = commitMatchResult();
   showAfterRankMotion(rankResult, () => {
-    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { casualAi });
+    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { matchKind });
     saved.then(setEndSaveWarning);
   });
 }
@@ -2287,7 +2323,8 @@ function reportMatchResult({ myScore, oppScore, reason, outcome, rankResult, kil
     multiplayer.sendMatchResult(result);
     return;
   }
-  if ((casualAiMatch || botRankedMatch) && sessionToken) {
+  // 봇 매치는 이제 관리자만 한다 — 연습 모드는 예전처럼 남기지 않고, 봇 랭크 매치만 남긴다.
+  if (botRankedMatch && sessionToken) {
     recordAiMatch(sessionToken, {
       ...result,
       kind: botRankedMatch ? "botRanked" : "ai",
@@ -2395,8 +2432,8 @@ window.addEventListener("keydown", (e) => {
 // ── 1v1/2v2/3v3 실시간 대전(사용자 요청 — "2대2 및 3대3도 추가해줘") ──────────────────
 // 매치메이킹 성공 시 opponents(적 팀)·teammates(내 편의 다른 사람들)를 RemotePlayer로
 // 채우고, 매치가 끝나면(승패든 누군가 이탈이든) 다시 연습 모드(practiceBot 하나, 팀원
-// 없음)로 되돌린다 — "다시 하기"/Enter는 항상 연습 모드를 재시작하고, 랭크전은 매번
-// 메뉴에서 새로 "대전 찾기"를 눌러야 한다(끊긴 소켓으로 이어서 재시작하지 않는다).
+// 없음)로 되돌린다 — 결과창의 "다시 하기"/Enter는 같은 종류의 매치를 **새로 찾는다**(restartMatch,
+// 끊긴 소켓으로 이어서 재시작하지 않는다).
 function endPvpMatch() {
   pvpMode = false;
   suggestTeammatesAsFriends(); // 아군 목록을 비우기 전에 — 추천 친구(0. 설계/11. 친구.md)
@@ -2432,7 +2469,9 @@ function enterPvpWaitingRoom() {
   pvpMode = true;
   rebuildMap("basic"); // 모든 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
   setHudMode("pvpWaiting");
-  startMatchWaitTimer(); // 얼마나 기다렸는지 HUD 맨 위에 보여준다(사용자 요청)
+  // 얼마나 기다렸는지 HUD 맨 위에 보여준다(사용자 요청) — 무엇을 찾는 중인지도 함께.
+  const size = partySearch?.teamSize ?? TEAM_SIZE_CYCLE[teamSizeIndex];
+  startMatchWaitTimer(`${t(pvpMatchMode === "normal" ? "modeNormal" : "modeRanked")} · ${size}v${size}`);
   requestFullscreenIfPossible();
   player.controls.lock(); // 이 클릭(사용자 제스처) 안에서 걸어야 브라우저가 허용한다
 }
@@ -2451,6 +2490,7 @@ function leavePvpWaitingRoom() {
 // 서버의 matched 메시지 그대로다: { mySlot, teammates: [{username, rankPoints}, ...],
 // enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
 function beginPvpRound(msg) {
+  if (msg.mode === "ranked" || msg.mode === "normal") pvpMatchMode = msg.mode;
   mySlot = msg.mySlot ?? 0;
   mySide = msg.side === "B" ? "blue" : "red";
   shotSeq = 0;
@@ -2534,32 +2574,15 @@ function startBotRankedMatch() {
   player.controls.lock();
 }
 
-// 상대를 못 찾았을 때 AI와 **일반 매치**를 시작한다(사용자 요청 — "관리자 계정빼곤
-// 일반매치로 바꿔주고, AI는 안 잡힘"). 예전에는 AI와 붙는 길이 관리자 버튼 하나뿐이라,
-// 일반 계정은 아무도 없는 큐에서 하염없이 기다리기만 했다.
-//
-// 관리자의 "봇과 랭크 매치"와 달리 botRankedMatch를 켜지 않는다 — 그래서 랭크 포인트가
-// 움직이지 않고(isRankedMatch()가 거짓), 휴면 방지 판수에도 안 들어간다. 경험치·퀘스트·
-// 신뢰도 회복은 연습 매치와 똑같이 적용된다.
-function startCasualAiMatch({ auto = false } = {}) {
-  if (appState !== "pvpWaiting") return; // 이미 매치 중이면 끼어들지 않는다
-  if (profile?.isAdmin) return; // 관리자는 랭크 봇 매치를 따로 쓴다
-  hideMatchmaking();
-  stopMatchWaitTimer();
-  if (pvpMode) endPvpMatch(); // 대기열에서 빠진다 — 뒤늦게 사람이 잡혀 겹치지 않게
-  botRankedMatch = false;
-  casualAiMatch = true;
-  if (auto) showBanner(t("matchmakingAiStarting"), 2200);
-  startPracticeMatch();
-  player.controls.lock();
-}
-
 // 연습 모드 봇이 들 무기 — 매치마다 바꿔서 여러 총을 상대해 보게 한다(사용자 요청 —
 // "실제 총 들고 플레이어 처럼 쏘게"). 손에 든 모습과 발사음까지 그 무기로 바뀐다.
 // 데미지·연사·탄창은 전부 그 무기의 config.js 수치를 그대로 쓴다.
 const BOT_WEAPON_POOL = ["assaultRifle", "burstRifle", "sniper", "shotgun", "spray"];
 
 function startPracticeMatch() {
+  // 봇과 붙는 매치는 관리자 전용이다(사용자 요청 — "다른 계정들을 봇 매치 못함"). 부르는 쪽
+  // (로비 Enter·봇 랭크 매치·다시 하기)이 이미 가려 부르지만 한 번 더 막는다.
+  if (!profile?.isAdmin) return;
   appState = "match";
   mySide = "red";
   aiMatchStartedAt = performance.now();
@@ -2610,6 +2633,22 @@ multiplayer.onOpponentDeath((msg) => {
 multiplayer.onOpponentLeft((msg) => {
   if (!pvpMode) return;
   firing = false;
+  // 아직 들어가기 전(포인터가 풀려 있어 "상대를 찾았습니다 — 클릭하면 입장"이 떠 있던 중)에 누가
+  // 나갔다 — 판이 시작되지도 않았으니 승패·랭크 포인트를 매기지 않고 취소만 한다. 예전엔 여기서도
+  // 아래 결과 처리를 그대로 타서, 들어가 보지도 못한 판이 패배(랭크전이면 점수 하락)로 남았다.
+  if (appState !== "match") {
+    hideMatchmaking();
+    endPvpMatch();
+    leavePvpWaitingRoom();
+    if (!player.controls.isLocked) showMenu();
+    showBanner(t("matchCancelledBeforeStart"), 2200);
+    return;
+  }
+  // 판을 "끝남"으로 먼저 못 박는다 — 아래 player.controls.unlock()이 포인터 잠금을 풀면 "unlock"
+  // 처리(위)가 appState가 "match"이고 판이 안 끝났으면 **도중 이탈(forfeitMatch)**로 본다. 예전엔
+  // 이걸 안 해서, 상대가 나가 이긴 사람의 결과창이 곧바로 "패배 · 경험치 0"으로 뒤집혔다 —
+  // 이제는 어느 매치든 이탈하면 신뢰도가 깎이니 남은 사람의 신뢰도까지 깎였을 것이다.
+  roundManager.forceMatchEnd();
   // 2v2/3v3부터는 "상대"가 아니라 적이든 내 팀원이든 누구나 나갈 수 있다 — 단순화를 위해
   // 누구든 한 명이라도 나가면 그 자리에서 매치를 끝낸다(인원이 모자란 채로 계속하는
   // 처리는 범위 밖). 나간 사람이 적이면 승리, 내 팀원이면 패배로 본다 — 1v1에서는 나갈 수
@@ -2629,7 +2668,8 @@ multiplayer.onOpponentLeft((msg) => {
     teamMode: isTeamMatch(),
   });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
-  const rankResult = profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints);
+  const matchKind = currentMatchKind();
+  const rankResult = isRankedMatch() ? profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints) : undefined;
   // 전적 — 서버가 이미 "이탈"로 닫아 뒀다(match.py의 _cleanup). 스코어와 내 처치·RP만 채운다.
   reportMatchResult({
     myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
@@ -2639,7 +2679,8 @@ multiplayer.onOpponentLeft((msg) => {
   // 여기는 랭크 전환 모션을 띄우지 않는다(기존 동작 그대로) — 결과창이 바로 뜨므로
   // 저장 결과도 그 뒤에 바로 반영한다.
   const saved = commitMatchResult();
-  showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore);
+  lastMatchKind = matchKind;
+  showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { matchKind });
   saved.then(setEndSaveWarning);
   player.controls.unlock();
   endPvpMatch();
@@ -2689,34 +2730,56 @@ multiplayer.onError((message) => {
 });
 
 onBotRankedClick(startBotRankedMatch);
-onCasualAiClick(() => startCasualAiMatch());
 
-onPvpFindClick(() => {
-  if (!sessionToken) return;
-  if (profile.pvpPenaltyRemainingMs > 0) return; // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다
-  // 신뢰도가 기준치(70) 이하면 랭크전에 들어갈 수 없다(사용자 요청, 0. 설계/8. 신뢰도.md).
-  // 버튼도 잠겨 있지만(ui.js의 syncPvpPenaltyUI) 여기서 한 번 더 막고, 왜 막혔는지
-  // 배너로 알려 준다 — 잠긴 버튼만 보면 이유를 알 수 없다.
-  if (!profile.canPlayRanked) {
-    showBanner(t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)), 2200);
-    syncTrustUI(profile);
-    return;
+// 사람과 매치를 찾는다 — mode: "ranked"(랭크전) | "normal"(일반 매치, 랭크 포인트가 안 움직인다).
+// 시작 메뉴의 두 버튼, 로비의 Enter(일반 계정), 결과창의 "다시 하기"가 전부 여기로 온다.
+// 사용자 제스처(클릭·키) 안에서 불려야 한다 — 대기실로 옮기며 포인터를 잠근다.
+// 찾기를 시작했으면 true, 막혔으면(이유는 배너로) false.
+function findMatch(mode) {
+  if (!sessionToken || !profile) return false;
+  if (mode === "ranked") {
+    // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다. 큐 페널티는 랭크전만
+    // 막는다 — 그 동안에도 일반 매치로 신뢰도를 되돌릴 수 있어야 한다(0. 설계/8. 신뢰도.md).
+    if (profile.pvpPenaltyRemainingMs > 0) {
+      showBanner(t("pvpPenaltyBanner"), 2200);
+      return false;
+    }
+    // 신뢰도가 기준치(70) 이하면 랭크전에 들어갈 수 없다(사용자 요청, 0. 설계/8. 신뢰도.md).
+    // 버튼도 잠겨 있지만(ui.js의 syncPvpPenaltyUI) 여기서 한 번 더 막고, 왜 막혔는지
+    // 배너로 알려 준다 — 잠긴 버튼만 보면 이유를 알 수 없다.
+    if (!profile.canPlayRanked) {
+      showBanner(t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)), 2200);
+      syncTrustUI(profile);
+      return false;
+    }
   }
   // 친구와 방에 있으면(2명 이상) 방장만 찾을 수 있고, 방 사람들과 같은 팀으로 찾는다.
   const party = partyState.party;
   if (party && party.members.length > 1) {
     if (party.host !== currentUsername) {
       showBanner(t("partyHostStarts", party.host), 2200);
-      return;
+      return false;
     }
-    startPartyMatchmaking(party);
-    return;
+    return startPartyMatchmaking(party, mode);
   }
+  // 신뢰도 50 이하면 단체전(2v2·3v3)은 랭크전이든 일반 매치든 못 한다 — T키에서도 막지만, 골라
+  // 둔 뒤에 신뢰도가 깎였을 수 있다. 1v1로 되돌리고 알린다(1v1 일반 매치는 언제나 할 수 있다).
+  if (TEAM_SIZE_CYCLE[teamSizeIndex] > 1 && !profile.canPlayTeamMode) {
+    teamSizeIndex = 0;
+    refreshCycleLabels();
+    showBanner(t("trustTeamBlocked", profile.trust), 2200);
+    return false;
+  }
+  pvpMatchMode = mode;
   enterPvpWaitingRoom();
   // T키로 골라 둔 인원(1v1/2v2/3v3, 사용자 요청)을 큐 참가 시 서버에 알린다 — 서버가 같은
-  // 인원을 고른 사람들만 모아 양 팀을 짠다(3. 서버/match.py).
-  connectAndQueue(TEAM_SIZE_CYCLE[teamSizeIndex]);
-});
+  // 종류·인원을 고른 사람들만 모아 양 팀을 짠다(3. 서버/match.py).
+  connectAndQueue(TEAM_SIZE_CYCLE[teamSizeIndex], null, mode);
+  return true;
+}
+
+onPvpFindClick(() => findMatch("ranked"));
+onNormalFindClick(() => findMatch("normal"));
 
 // 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
 // 도중 바뀌면 위치·시야 판정이 애매해지므로, 맵을 바꾸는 즉시 매치를 새로 시작한다.
@@ -3227,9 +3290,12 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!player.controls.isLocked) return;
-  // 로비를 걷다가 Enter를 누르면 봇 연습 매치를 시작한다.
+  // 로비를 걷다가 Enter — 관리자는 봇 연습 매치, 그 외 계정은 **일반 매치 찾기**(사람과 붙는다).
+  // 봇 매치는 관리자 전용이다(사용자 요청 — "다른 계정들을 봇 매치 못함. 일반 매치로 대체되서
+  // 사람 잡힘").
   if (e.code === "Enter" && appState === "lobby") {
-    startPracticeMatch();
+    if (profile?.isAdmin) startPracticeMatch();
+    else findMatch("normal");
     return;
   }
   const action = getActionForCode(e.code);
@@ -3276,15 +3342,9 @@ function animate() {
   // 랭크전 대기 시간 표시(사용자 요청) — 대기 중이 아니면 이 함수가 그 자리에서 돌아간다.
   // 포인터가 잠겼든 풀렸든 흘러야 하므로 아래 isLocked 분기 밖에 둔다.
   updateMatchWaitTimer();
-  // 아무도 안 잡히면 AI와 일반 매치로 넘어간다(사용자 요청 — "AI는 안 잡힘"). 지금 접속자가
-  // 적어 큐에 사람이 안 들어오는 일이 흔한데, 예전에는 일반 계정이 그 자리에서 영원히
-  // 기다릴 수밖에 없었다. 관리자는 제외한다 — 랭크 포인트가 움직이는 봇 매치 버튼을
-  // 따로 쓰므로, 기다리는 중에 멋대로 매치가 시작되면 곤란하다.
-  // 친구와 방으로 찾는 중이면 넘어가지 않는다 — AI 일반 매치는 1인용이라, 넘어가는 순간 방
-  // 사람들이 제각각 흩어진다.
-  if (appState === "pvpWaiting" && !profile?.isAdmin && !partySearch && matchWaitSeconds() >= AI_FALLBACK_SECONDS) {
-    startCasualAiMatch({ auto: true });
-  }
+  // 예전엔 30초를 기다려도 사람이 안 잡히면 AI와 일반 매치로 넘어갔다. 이제는 넘어가지 않는다 —
+  // 일반 계정은 사람과만 붙는다(사용자 요청 — "다른 계정들을 봇 매치 못함. 일반 매치로
+  // 대체되서 사람 잡힘"). 대신 랭크 범위를 보지 않는 일반 매치 큐가 사람을 더 빨리 잡는다.
 
   fpsFrameCount++;
   fpsElapsed += dt;

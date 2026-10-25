@@ -10,6 +10,55 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.124.0] — 2026-10-25
+
+### Added
+
+- **Normal matches** (user request: "other accounts can't play bot matches — replace them with normal
+  matches against people"). Player-vs-player matches where rank points don't change. Start one with the new
+  **[Normal Match]** button next to Ranked Match on the start menu, with Enter in the lobby, or with "Find
+  Another" on the results screen.
+  - 1v1, 2v2 and 3v3 all work, and you can search together with friends in a party.
+  - Rank range is ignored, so whoever is waiting gets matched right away — people are found faster. The
+    queue is separate from ranked, so the two never mix.
+  - EXP, quests and trust recovery work the same as ranked, and the results screen shows "Normal match ·
+    rank points unchanged".
+  - 1v1 Normal matches are always open, whatever your trust or leave penalty.
+  - Match history has a new "Normal" filter, and the waiting and spectate screens show what is being played
+    ("Normal · 1v1").
+
+### Changed
+
+- **Matches against bots are now admin-only** (user confirmed — practice mode included). Every other
+  account plays against people only.
+  - The 30-second fallback to a casual match against the AI and the "Casual match vs AI" button are gone
+    (old AI match records still show).
+  - Enter in the lobby now finds a Normal match, and "Play Again" on the results screen becomes "Find
+    Another" for the same kind of match.
+  - The map and bot difficulty settings, used only for bot practice, are shown to admins only. "Ranked Team
+    Size" is now "Team Size".
+- **Leaving any match mid-game now costs trust** (user request: "lower trust when you leave — bot matches
+  too"). Before, only leaving ranked did. The timed leave penalty still applies only to ranked leaves and only
+  blocks ranked — you can keep restoring trust with Normal matches meanwhile.
+- **Redesigned the TRUST screen** (user request: "make trust much more refined too").
+  - A ring with the 50 and 70 thresholds marked fills from 0 to your value each time it opens, with a big
+    number and a status in the middle (PERFECT, GOOD, RANKED LOCKED, TEAM LOCKED). The whole screen takes on
+    the status color.
+  - **What you can play** — three tiles (Normal, Team, Ranked). Locked tiles say how far away they are, such
+    as "+6 · 3 finishes".
+  - The next leave's penalty and the next finish's recovery (with +1 → +2 → +3 steps), your leave record,
+    and four short rules.
+  - The TRUST button on the start menu now carries your current value as a small chip that changes color
+    when something is locked.
+
+### Fixed
+
+- **Winning because the opponent left flipped the results screen to "Defeat · 0 EXP" a moment later.** The
+  pointer unlock was being treated as the remaining player leaving mid-game (now that leaving costs trust, it
+  would also have cost that player trust).
+- **If the opponent left while "Opponent found — click to enter" was showing, the match you never entered
+  was recorded as a loss.** It is now cancelled with no result.
+
 ## [0.123.1] — 2026-10-25
 
 ### Changed

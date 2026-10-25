@@ -85,6 +85,21 @@ export function pointsToUnlockTeam(trust) {
   return canPlayTeamMode(trust) ? 0 : TRUST_TEAM_MIN + 1 - trust;
 }
 
+// 기준치를 넘기려면(= threshold **초과**) 지금부터 완주를 몇 판 더 해야 하나 — 신뢰도 화면의
+// "랭크전까지 완주 N판" 안내에 쓴다. 연속 완주가 이어진다고 보고 1 → 2 → 3(최대) 순으로 더한다.
+// 이미 넘었으면 0.
+export function matchesToExceed(trust, cleanStreakBefore, threshold) {
+  let value = trust;
+  let streak = Math.max(0, cleanStreakBefore);
+  let matches = 0;
+  while (value <= threshold && value < TRUST_MAX) {
+    value = clampTrust(value + recoverAmountFor(streak));
+    streak = Math.min(streak + 1, TRUST_RECOVER_MAX);
+    matches += 1;
+  }
+  return matches;
+}
+
 // 서버에서 읽은 값을 상태로 들일 때 — 모양이 깨진 값(문자열·NaN·범위 밖)은 시작값으로
 // 되돌린다. 이 필드가 없는 기존 계정도 같은 길로 100이 된다.
 export function normalizeTrust(value) {
