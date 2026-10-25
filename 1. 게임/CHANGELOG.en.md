@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.125.0] — 2026-10-25
+
+### Added
+
+- **Adjust trust from the admin page** (user request: "let me adjust trust on the admin page"). The new "Trust"
+  card looks up an account (trust, status, leave record, finish streak) and sets trust to any value from 0 to
+  100, or resets it to 100 (leave record and finish streak back to 0 as well). Quick buttons jump right above
+  or below the thresholds (100 · 71 · 70 · 51 · 50 · 0).
+  - Takes effect within 20 seconds even if that player is online ("An admin set your trust to N"), and their
+    next save no longer overwrites the admin's change with the old value.
+
+### Changed
+
+- **The admin account no longer loses trust for leaving a match** (user request: "only the admin account
+  shouldn't lose trust when leaving"). The results screen says "Admin account — leaving doesn't cost trust".
+
 ## [0.124.0] — 2026-10-25
 
 ### Added

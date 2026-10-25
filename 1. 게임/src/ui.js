@@ -3068,6 +3068,11 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
     endTrustLineEl.textContent = t("trustLostText", trustLost, progress.trust);
   } else if (trustGained > 0) {
     endTrustLineEl.textContent = t("trustGained", trustGained);
+  } else if (progress.trustExempt) {
+    // 관리자 계정은 나가도 안 깎인다 — 시험하다가 "왜 안 깎이지?" 하지 않게 이유를 한 줄 적는다.
+    endTrustLineEl.hidden = false;
+    endTrustLineEl.classList.remove("minus");
+    endTrustLineEl.textContent = t("trustAdminExempt");
   }
 
   // 저장 결과는 아직 모른다 — main.js가 서버 응답을 받고 실패했을 때만

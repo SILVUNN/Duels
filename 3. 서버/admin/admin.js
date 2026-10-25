@@ -11,6 +11,7 @@
 // 랭크 표·색을 그대로 가져다 쓴다(랭크 포인트 조정 카드), 데이터를 여기 또 옮겨 적어
 // 어긋날 일이 없게 하려는 것이다.
 import { RANK_TIERS, RANK_COLORS, getRankInfo } from "/src/ranks.js";
+import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, trustLockLevel } from "/src/trust.js";
 // 무기 이름도 게임 쪽 정의를 그대로 가져다 쓴다 — 여기 또 적어 두면 무기가 늘거나
 // 이름이 바뀔 때 관리자 페이지만 옛 이름으로 남는다.
 import { WEAPONS } from "/src/config.js";
@@ -667,6 +668,85 @@ el("rankAdjustButton").addEventListener("click", () => {
 });
 
 buildRankJumpButtons();
+
+// ── 신뢰도 조정(관리자 전용, 사용자 요청 — "관리자 페이지에서 신뢰도 조정할 수 있게") ──────
+// 0. 설계/8. 신뢰도.md "관리자 조정". 값을 **바꾼다**(더하기가 아니다). "100으로 초기화"는 이탈
+// 기록·연속 완주까지 0으로 — 처음 상태 그대로. 접속 중인 계정에도 20초 안에 반영된다(서버의
+// trustRev, src/main.js의 하트비트). 기준치는 게임과 같은 src/trust.js에서 읽는다.
+function setTrustAdjustStatus(text, kind) {
+  const p = el("trustAdjustStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+const TRUST_LOCK_LABELS = { none: "양호", ranked: "랭크전 잠김", team: "단체전까지 잠김" };
+
+function renderTrustAdjustCurrent(r) {
+  el("trustAdjustCurrent").textContent =
+    `${r.trust} (${TRUST_LOCK_LABELS[trustLockLevel(r.trust)]}) · 이탈 기록 ${r.trustLeaveCount} · 연속 완주 ${r.trustCleanStreak}`;
+  el("trustAdjustInput").value = r.trust;
+}
+
+async function lookupTrust() {
+  const username = targetUsername(el("trustAdjustUsernameInput"), setTrustAdjustStatus);
+  if (!username) return;
+  try {
+    renderTrustAdjustCurrent(await request("/api/admin/trust-lookup", { method: "POST", body: { username } }));
+    setTrustAdjustStatus(`${username} 계정의 신뢰도를 불러왔습니다.`, "ok");
+  } catch (err) {
+    setTrustAdjustStatus(err.message, "error");
+  }
+}
+
+async function setTrust(body) {
+  const username = targetUsername(el("trustAdjustUsernameInput"), setTrustAdjustStatus);
+  if (!username) return;
+  if (!body.reset && !(Number.isFinite(body.trust) && body.trust >= 0 && body.trust <= TRUST_MAX)) {
+    setTrustAdjustStatus(`0~${TRUST_MAX} 사이의 숫자를 입력해 주세요.`, "error");
+    return;
+  }
+  try {
+    const result = await request("/api/admin/set-trust", { method: "POST", body: { username, ...body } });
+    renderTrustAdjustCurrent(result);
+    setTrustAdjustStatus(
+      `${username} 계정의 신뢰도를 바꿨습니다: ${result.before} → ${result.trust}${body.reset ? " (이탈 기록·연속 완주도 0)" : ""} — 접속 중이면 20초 안에 게임에도 반영됩니다.`,
+      "ok",
+    );
+  } catch (err) {
+    setTrustAdjustStatus(err.message, "error");
+  }
+}
+
+// 기준치 바로 위·아래로 뛰는 버튼 — 잠김/풀림을 시험하기 좋게.
+function buildTrustJumpButtons() {
+  const container = el("trustJumpButtons");
+  container.innerHTML = "";
+  const jumps = [
+    { value: TRUST_MAX, label: `${TRUST_MAX} · 최고`, color: "#7ee0a1" },
+    { value: TRUST_RANKED_MIN + 1, label: `${TRUST_RANKED_MIN + 1} · 랭크전 가능`, color: "#5eead4" },
+    { value: TRUST_RANKED_MIN, label: `${TRUST_RANKED_MIN} · 랭크전 잠김`, color: "#ffd166" },
+    { value: TRUST_TEAM_MIN + 1, label: `${TRUST_TEAM_MIN + 1} · 단체전 가능`, color: "#ffb86b" },
+    { value: TRUST_TEAM_MIN, label: `${TRUST_TEAM_MIN} · 단체전 잠김`, color: "#ff7a7a" },
+    { value: 0, label: "0", color: "#e28080" },
+  ];
+  for (const jump of jumps) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = jump.label;
+    btn.style.borderColor = jump.color;
+    btn.style.color = jump.color;
+    btn.addEventListener("click", () => setTrust({ trust: jump.value }));
+    container.appendChild(btn);
+  }
+}
+
+el("trustAdjustLookupButton").addEventListener("click", lookupTrust);
+el("trustAdjustButton").addEventListener("click", () => {
+  const raw = el("trustAdjustInput").value.trim();
+  setTrust({ trust: raw === "" ? NaN : Number(raw) }); // 빈칸이 0으로 읽혀 신뢰도가 0이 되면 안 된다
+});
+el("trustResetButton").addEventListener("click", () => setTrust({ reset: true }));
+buildTrustJumpButtons();
 
 // ── 시즌 종료(테스트, 관리자 전용 — 사용자 확정 "관리자 계정인 wkjwjn 관리자 페이지에
 // 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을 받지

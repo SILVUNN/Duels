@@ -45,7 +45,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/profile` | 토큰 | 현재 프로필 조회 (KST 자정이 지났으면 일일 퀘스트 초기화 — 무기 퀘스트의 2일 주기 초기화는 서버가 아니라 클라이언트가 판단한다) |
 | PUT | `/api/profile` | 토큰 | 프로필 전체를 덮어쓴다 (클라이언트가 계산한 값을 그대로 저장) |
 | GET | `/ws?token=<토큰>` | 토큰(쿼리) | 웹소켓 업그레이드 — 1v1 실시간 대전 매치메이킹/중계 |
-| POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) |
+| POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) → `{ok, trustRev}` — 관리자가 신뢰도를 바꿨으면 클라이언트가 이 번호로 알아챈다 |
 | GET | `/api/server-status` | — | `{paused, message}` — 서버 일시정지 여부 |
 | GET | `/api/announcement` | — | `{announcement}` — 현재 활성 공지(없으면 null) |
 | POST | `/api/weapon-stats` | 토큰 | 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다 (관리자 "총" 탭용) |
@@ -58,6 +58,8 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/anticheat/reset` | 토큰(관리자) | `{username}` 계정의 의심 기록 초기화 |
 | POST | `/api/admin/bots/delete-all` | 토큰(관리자) | `is_bot` 표식이 붙은 계정 전부와 그 흔적을 지운다 |
 | GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고 |
+| POST | `/api/admin/trust-lookup` | 토큰(관리자) | `{username}` → 그 계정의 신뢰도·이탈 기록·연속 완주 |
+| POST | `/api/admin/set-trust` | 토큰(관리자) | `{username, trust}` 신뢰도를 0~100 값으로 바꾼다 · `{username, reset: true}` 100/0/0으로 초기화. 접속 중인 클라이언트가 덮지 못하게 `trustRev`를 올린다(`0. 설계/8. 신뢰도.md` "관리자 조정") |
 | POST | `/api/party/poll` | 토큰 | `{ready, rankedReady}` → 내 방·받은 초대 (`party.py`, 메뉴에 있는 동안 3초마다 — 하트비트를 겸한다) |
 | POST | `/api/party/invite` · `cancel-invite` · `kick` | 토큰 | `{username}` — 접속 중인 친구 초대(방이 없으면 만든다) / 초대 취소 / 내보내기(방장만) |
 | POST | `/api/party/accept` · `decline` | 토큰 | `{from}` — 받은 초대 수락(그 방으로 옮긴다) / 거절 |

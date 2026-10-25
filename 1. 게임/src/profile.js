@@ -146,6 +146,9 @@ export function createProfile(token, username, serverProfile) {
     trust: normalizeTrust(serverProfile.trust ?? TRUST_START),
     trustLeaveCount: normalizeCount(serverProfile.trustLeaveCount), // 깎인 횟수(다음 이탈의 감점 폭)
     trustCleanStreak: normalizeCount(serverProfile.trustCleanStreak), // 연속 완주(다음 완주의 회복 폭)
+    // 관리자가 신뢰도를 바꾼 횟수 — 서버가 이보다 큰 번호를 들고 있으면 저장 때 서버 쪽 신뢰도를
+    // 지키고 돌려준다(applyServerTrust, 3. 서버/server.py의 handle_admin_set_trust).
+    trustRev: normalizeCount(serverProfile.trustRev),
     // 휴면 방지 랭크 매치(사용자 요청, 0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당
     // 요구 판수를 못 채우면 월요일 09:00 KST부터 매일 30점씩 깎인다. **판수를 세는 것만**
     // 여기서 하고, 경계 판정과 차감은 서버(3. 서버/dormancy.py)가 한다 — 접속하지 않는
@@ -239,7 +242,9 @@ export function createProfile(token, username, serverProfile) {
         for (const delay of [0, ...SAVE_RETRY_DELAYS_MS]) {
           if (delay) await sleep(delay);
           try {
-            await saveProfile(token, state);
+            const res = await saveProfile(token, state);
+            // 관리자가 그 사이 신뢰도를 바꿨으면 서버가 그 값을 지켜 응답에 돌려준다 — 받아들인다.
+            if (res?.profile) applyServerTrust(res.profile);
             sent = true;
             break;
           } catch {
@@ -296,6 +301,7 @@ export function createProfile(token, username, serverProfile) {
     state.trust = normalizeTrust(serverProfile.trust ?? TRUST_START);
     state.trustLeaveCount = normalizeCount(serverProfile.trustLeaveCount);
     state.trustCleanStreak = normalizeCount(serverProfile.trustCleanStreak);
+    state.trustRev = normalizeCount(serverProfile.trustRev);
     state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
     state.dormancyBoundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
     state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
@@ -578,6 +584,23 @@ export function createProfile(token, username, serverProfile) {
     save();
   }
 
+  // 관리자가 바꾼 신뢰도(관리자 페이지 "신뢰도 조정")를 받아들인다 — 서버 프로필의 조정 번호가 내
+  // 것보다 클 때만. 클라이언트는 프로필을 통째로 저장하므로 이걸 안 하면 다음 저장이 관리자 조정을
+  // 옛 값으로 덮는다(서버도 막지만, 화면이 바뀐 값을 보여줘야 한다). 바뀌었으면 true —
+  // main.js가 신뢰도 화면·랭크전 버튼을 다시 그린다(onServerTrustChange).
+  let onServerTrustChange = null;
+
+  function applyServerTrust(serverProfile) {
+    const rev = normalizeCount(serverProfile?.trustRev);
+    if (rev <= state.trustRev) return false;
+    state.trust = normalizeTrust(serverProfile.trust ?? TRUST_START);
+    state.trustLeaveCount = normalizeCount(serverProfile.trustLeaveCount);
+    state.trustCleanStreak = normalizeCount(serverProfile.trustCleanStreak);
+    state.trustRev = rev;
+    onServerTrustChange?.();
+    return true;
+  }
+
   // 매치를 끝까지 했을 때의 신뢰도 회복 — 실제로 오른 양을 돌려준다(상한 100에 걸리면 0).
   function gainTrustForCleanMatch() {
     const next = applyTrustCleanMatch(state.trust, state.trustLeaveCount, state.trustCleanStreak);
@@ -603,19 +626,25 @@ export function createProfile(token, username, serverProfile) {
       state.pvpLeaveCount += 1;
       state.pvpPenaltyUntil = Date.now() + leavePenaltyDuration(state.pvpLeaveCount);
     }
-    // trustLeaveCount는 **이번 이탈 전까지의 횟수**를 그대로 넘긴다(applyTrustLeave가
-    // +1 해서 돌려준다). 위 pvpLeaveCount처럼 미리 1을 올려 두고 -1을 넘기면 안 된다 —
-    // 그러면 처음에 -1이 들어가 횟수가 0에 머물러 영원히 -5만 깎인다(테스트로 잡았다).
-    const next = applyTrustLeave(state.trust, state.trustLeaveCount);
-    const trustLost = next.lost;
-    state.trust = next.trust;
-    state.trustLeaveCount = next.leaveCount;
-    state.trustCleanStreak = next.cleanStreak;
+    // 관리자 계정은 나가도 신뢰도가 깎이지 않는다(사용자 요청 — "관리자 계정만 나가도 신뢰도가
+    // 안 깍인다") — 기능을 시험하느라 판을 자주 끊기 때문이다. 연속 완주 기록도 그대로 둔다.
+    const trustExempt = state.username === ADMIN_USERNAME;
+    let trustLost = 0;
+    if (!trustExempt) {
+      // trustLeaveCount는 **이번 이탈 전까지의 횟수**를 그대로 넘긴다(applyTrustLeave가
+      // +1 해서 돌려준다). 위 pvpLeaveCount처럼 미리 1을 올려 두고 -1을 넘기면 안 된다 —
+      // 그러면 처음에 -1이 들어가 횟수가 0에 머물러 영원히 -5만 깎인다(테스트로 잡았다).
+      const next = applyTrustLeave(state.trust, state.trustLeaveCount);
+      trustLost = next.lost;
+      state.trust = next.trust;
+      state.trustLeaveCount = next.leaveCount;
+      state.trustCleanStreak = next.cleanStreak;
+    }
     save();
     return {
       leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,
       exp: state.exp, expToNext: expToNext(state.level), breakdown: null,
-      trust: state.trust, trustLost,
+      trust: state.trust, trustLost, trustExempt,
     };
   }
 
@@ -914,6 +943,10 @@ export function createProfile(token, username, serverProfile) {
     // 아직 보여주지 않은 시즌 종료 강등이 있으면 {from, to}, 없으면 null.
     get pendingSeasonReset() { return state.pendingSeasonReset; },
     get isAdmin() { return state.username === ADMIN_USERNAME; },
+    get trustRev() { return state.trustRev; },
+    applyServerTrust,
+    // 관리자 조정으로 신뢰도가 바뀌었을 때 부를 함수 — main.js가 화면을 다시 그리는 데 쓴다.
+    set onServerTrustChange(fn) { onServerTrustChange = fn; },
     isUnlocked,
     isReleased,
     purchaseWeapon,

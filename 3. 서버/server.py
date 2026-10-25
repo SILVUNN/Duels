@@ -327,12 +327,15 @@ def default_profile():
         "rankMatchesPlayed": 0,
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "매치 도중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
-        # 신뢰도(0. 설계/8. 신뢰도.md) — 100에서 시작해 랭크전 도중 이탈로 깎이고 매치를
+        # 신뢰도(0. 설계/8. 신뢰도.md) — 100에서 시작해 매치 도중 이탈로 깎이고 매치를
         # 끝까지 해서 되돌린다. 70 이하면 랭크전이, 50 이하면 단체전까지 막힌다. 계산은
         # 클라이언트(1. 게임/src/trust.js)가 하고 서버는 범위만 검사해 저장한다.
         "trust": TRUST_MAX,
         "trustLeaveCount": 0,  # 다음 이탈에 깎일 폭(5씩 커진다)을 정하는 누적 횟수
         "trustCleanStreak": 0,  # 다음 완주에 돌아올 폭(1→2→3)을 정하는 연속 완주 수
+        # 관리자가 신뢰도를 바꾼 횟수(handle_admin_set_trust) — 접속 중인 클라이언트가 아직 모르는
+        # 조정을 옛 값으로 덮어쓰지 못하게 저장 때 비교한다(handle_save_profile).
+        "trustRev": 0,
         # 휴면 방지 랭크 매치(0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당 요구 판수를
         # 못 채우면 매주 월요일 09:00 KST부터 매일 30점씩 깎인다. 판수는 클라이언트가
         # 세고, 경계 판정·차감은 dormancy.py가 한다(접속하지 않는 계정에도 적용돼야 한다).
@@ -421,6 +424,7 @@ def normalize_profile(data):
         trust = max(0, min(TRUST_MAX, int(data.get("trust", TRUST_MAX))))
         trust_leave_count = int(data.get("trustLeaveCount", 0))
         trust_clean_streak = int(data.get("trustCleanStreak", 0))
+        trust_rev = max(0, int(data.get("trustRev", 0)))
         # 휴면 방지(0. 설계/9. 휴면 방지.md) — 판수·경계는 음수가 될 수 없다.
         dormancy_matches = int(data.get("dormancyMatches", 0))
         dormancy_boundary = int(data.get("dormancyBoundary", 0))
@@ -506,6 +510,7 @@ def normalize_profile(data):
         "trust": trust,
         "trustLeaveCount": trust_leave_count,
         "trustCleanStreak": trust_clean_streak,
+        "trustRev": trust_rev,
         "dormancyMatches": dormancy_matches,
         "dormancyBoundary": dormancy_boundary,
         "dormancyPenaltyDays": dormancy_penalty_days,
@@ -1021,6 +1026,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_rank_set()
         elif self.path == "/api/admin/rank-lookup":
             self.handle_admin_rank_lookup()
+        elif self.path == "/api/admin/trust-lookup":
+            self.handle_admin_trust_lookup()
+        elif self.path == "/api/admin/set-trust":
+            self.handle_admin_set_trust()
         elif self.path == "/api/admin/give-gems":
             self.handle_admin_give_gems()
         elif self.path == "/api/admin/take-gems":
@@ -1402,9 +1411,6 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(400, {"error": error})
             return
         profile = apply_daily_reset(profile)
-        # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
-        # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
-        # 판단이 틀렸을 때 막으면 레벨·보석·무기가 사라진다.
         try:
             prev_conn = get_db()
             try:
@@ -1413,10 +1419,24 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 ).fetchone()
             finally:
                 prev_conn.close()
-            if prev_row:
-                anticheat.inspect_profile_change(username, json.loads(prev_row["data"]), profile)
+            prev = json.loads(prev_row["data"]) if prev_row else None
         except (sqlite3.Error, json.JSONDecodeError):
-            pass # 검사 실패가 저장을 막아서는 안 된다
+            prev = None  # 비교 실패가 저장을 막아서는 안 된다
+        if prev:
+            # 관리자가 신뢰도를 바꿨는데(handle_admin_set_trust) 이 클라이언트는 아직 모른다 — 클라이언트는
+            # 프로필을 통째로 보내므로 그대로 두면 관리자 조정이 옛 값으로 덮인다. 신뢰도 묶음만 서버 값을
+            # 지키고, 응답의 profile로 클라이언트가 새 값을 받아 간다(src/profile.js).
+            if int(prev.get("trustRev", 0) or 0) > profile["trustRev"]:
+                for key in ("trust", "trustLeaveCount", "trustCleanStreak", "trustRev"):
+                    if key in prev:
+                        profile[key] = prev[key]
+            # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
+            # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
+            # 판단이 틀렸을 때 막으면 레벨·보석·무기가 사라진다.
+            try:
+                anticheat.inspect_profile_change(username, prev, profile)
+            except Exception:
+                pass  # 검사 실패가 저장을 막아서는 안 된다
         # 저장 직전에 휴면 방지 경계를 따라잡는다(0. 설계/9. 휴면 방지.md). 로그인 때 한 번만
         # 보면, 메뉴를 열어 둔 채 월요일 09:00을 넘긴 세션이 **차감 전 포인트를 그대로 덮어
         # 써서** 차감이 사라진다 — 클라이언트는 프로필 전체를 보내기 때문이다. 여기서
@@ -1443,7 +1463,20 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if username is None:
             return
         admin.touch(username)
-        self.send_json(200, {"ok": True})
+        # 관리자가 신뢰도를 바꿨으면 메뉴에 가만히 있는 사람도 20초 안에 알 수 있게 조정 번호를 같이
+        # 준다 — 클라이언트가 자기 번호보다 크면 프로필을 다시 받아 신뢰도만 바꾼다(src/main.js).
+        trust_rev = 0
+        try:
+            conn = get_db()
+            try:
+                row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+            finally:
+                conn.close()
+            if row:
+                trust_rev = int(json.loads(row["data"]).get("trustRev", 0) or 0)
+        except (sqlite3.Error, json.JSONDecodeError, TypeError, ValueError):
+            pass
+        self.send_json(200, {"ok": True, "trustRev": trust_rev})
 
     # 사용자 요청 — "일반인들은 웹사이트로 로그인시에 접속자 현황만 볼수 있게" — 관리자가
     # ── 친구 (0. 설계/11. 친구.md) ────────────────────────
@@ -1862,6 +1895,79 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         profile = json.loads(row["data"])
         self.send_json(200, {"username": target, "rankPoints": profile.get("rankPoints", 0)})
+
+    # ── 신뢰도 조정(사용자 요청 — "관리자 페이지에서 신뢰도 조정할 수 있게") ──────────────
+    # 0. 설계/8. 신뢰도.md "관리자 조정". 조회는 지금 값 셋(신뢰도·이탈 기록·연속 완주)을, 설정은
+    # 신뢰도를 0~100 사이 값으로 **바꾼다**(더하기가 아니다 — 랭크 포인트 조정과 같은 방식).
+    def _admin_trust_view(self, target, profile):
+        return {
+            "username": target,
+            "trust": int(profile.get("trust", TRUST_MAX)),
+            "trustLeaveCount": int(profile.get("trustLeaveCount", 0) or 0),
+            "trustCleanStreak": int(profile.get("trustCleanStreak", 0) or 0),
+        }
+
+    def handle_admin_trust_lookup(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+        finally:
+            conn.close()
+        if not row:
+            self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+            return
+        self.send_json(200, self._admin_trust_view(target, json.loads(row["data"])))
+
+    # {username, trust, reset}. reset이면 100으로 되돌리면서 이탈 기록·연속 완주까지 0으로 —
+    # 처음 상태 그대로다. trust만 주면 그 값으로 바꾸고, 100이 되면 게임 규칙("100까지 돌아오면
+    # 이탈 기록이 0")과 같게 이탈 기록도 0으로 둔다. 접속 중인 사람의 클라이언트가 옛 값으로
+    # 덮지 못하게 trustRev를 올린다(handle_save_profile).
+    def handle_admin_set_trust(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        reset = bool(data.get("reset")) if isinstance(data, dict) else False
+        value = TRUST_MAX if reset else (data.get("trust") if isinstance(data, dict) else None)
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not (0 <= value <= TRUST_MAX):
+            self.send_json(400, {"error": f"0~{TRUST_MAX} 사이의 숫자를 입력해 주세요."})
+            return
+        value = int(round(value))
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+            if not row:
+                self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+                return
+            profile = json.loads(row["data"])
+            before = int(profile.get("trust", TRUST_MAX))
+            profile["trust"] = value
+            if reset or value >= TRUST_MAX:
+                profile["trustLeaveCount"] = 0
+            if reset:
+                profile["trustCleanStreak"] = 0
+            profile["trustRev"] = int(profile.get("trustRev", 0) or 0) + 1
+            conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), target))
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {**self._admin_trust_view(target, profile), "before": before})
 
     def handle_admin_rank_set(self):
         username = self.require_admin()

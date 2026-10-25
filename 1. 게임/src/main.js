@@ -571,8 +571,20 @@ function clearStoredToken() {
 // 관리자 페이지의 접속자 현황판(사용자 요청)에 "지금 메뉴/상점 등에 머물고 있다"를
 // 알린다 — 대기열/대전 중이면 match.py가 이미 세고 있어 겹쳐도 상관없다(서버가 하트비트와
 // 합쳐서 보여준다). 실패해도(네트워크 문제 등) 조용히 넘어가고 다음 주기에 다시 시도한다.
+// 하트비트 응답에는 관리자가 신뢰도를 바꾼 횟수(trustRev)가 실려 온다 — 내가 아는 것보다 크면
+// 관리자 페이지에서 내 신뢰도를 조정한 것이니 프로필을 다시 받아 신뢰도만 바꾼다(메뉴에 가만히
+// 있어 저장할 일이 없는 사람도 20초 안에 반영된다, 0. 설계/8. 신뢰도.md "관리자 조정").
 function sendHeartbeatIfLoggedIn() {
-  if (sessionToken) sendHeartbeat(sessionToken).catch(() => {});
+  if (!sessionToken) return;
+  const token = sessionToken;
+  sendHeartbeat(token)
+    .then((res) => {
+      if (!profile || token !== sessionToken || !(res?.trustRev > profile.trustRev)) return null;
+      return fetchProfile(token).then((data) => {
+        if (profile && token === sessionToken) profile.applyServerTrust(data?.profile ?? data);
+      });
+    })
+    .catch(() => {});
 }
 setInterval(sendHeartbeatIfLoggedIn, 20000);
 
@@ -587,6 +599,11 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   sendHeartbeatIfLoggedIn(); // 관리자 현황판에 바로 반영되도록 다음 20초를 기다리지 않고 한 번 더 보낸다
   refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
   profile = createProfile(token, username, serverProfile);
+  // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
+  profile.onServerTrustChange = () => {
+    syncTrustUI(profile);
+    showBanner(t("trustAdjustedByAdmin", profile.trust), 2600);
+  };
   setAuthUser(username);
   startPartyPolling(); // 방 초대·"함께 입장"을 받으려면 메뉴에 있는 동안 계속 물어야 한다
   if (freshLogin && profile.isAdmin) {

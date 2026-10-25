@@ -244,6 +244,31 @@
         <p id="rankAdjustStatus" class="status"></p>
       </section>
 
+      <!-- 신뢰도 조정(사용자 요청 — "관리자 페이지에서 신뢰도 조정할 수 있게"). 규칙은 0. 설계/
+           8. 신뢰도.md "관리자 조정". 0~100 사이 값으로 바꾸고(더하기가 아니다), 접속 중인 계정에도
+           20초 안에(하트비트) 반영된다 — 옛 값으로 덮이지 않게 서버가 조정 번호(trustRev)를 둔다. -->
+      <section data-tone="amber" class="card adminOnly" id="trustAdjustCard">
+        <div class="cardHead">
+          <span class="cardIcon">🛡️</span>
+          <div>
+            <h2>신뢰도 조정</h2>
+            <p class="cardSub">지정한 계정의 신뢰도를 0~100 사이로 바꿉니다 · 관리자 계정은 나가도 깎이지 않습니다</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="trustAdjustUsernameInput" placeholder="아이디">
+          <button type="button" id="trustAdjustLookupButton" class="secondary">조회</button>
+        </div>
+        <p class="hint">현재: <strong id="trustAdjustCurrent">-</strong></p>
+        <div id="trustJumpButtons" class="rankJumpButtons"></div>
+        <div class="buttonRow">
+          <input type="number" id="trustAdjustInput" min="0" max="100" step="1" placeholder="신뢰도(0~100)">
+          <button type="button" id="trustAdjustButton">설정</button>
+          <button type="button" id="trustResetButton" class="secondary">100으로 초기화</button>
+        </div>
+        <p id="trustAdjustStatus" class="status"></p>
+      </section>
+
       <!-- 시즌 종료 테스트(사용자 확정 — "관리자 계정인 wkjwjn 관리자 페이지에 시즌
            종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을
            받지 않고, 테스트용이다") — 실제 시즌 진행(SEASON_NUMBER·season_state.json)과
