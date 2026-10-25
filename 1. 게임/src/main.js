@@ -2165,13 +2165,15 @@ const roundManager = new RoundManager({
     // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
     // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
     // 매치 중에 나가면 그 자리에서 패배 처리되므로(위 unlock 핸들러의 forfeitMatch) 여기
-    // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다.
+    // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다. 단 랭크전(봇 랭크 매치
+    // 포함)은 경험치를 주지 않는다(사용자 확정 — "랭크를 할때엔 경험치를 주지 않는다").
     const progress = profile.addMatchResult({
       won: winner === "player",
       myScore: playerScore,
       oppScore: botScore,
       timedOut: Boolean(info.timedOut),
       teamMode: isTeamMatch(),
+      ranked: isRankedMatch(),
     });
     // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
     // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
@@ -2677,12 +2679,14 @@ multiplayer.onOpponentLeft((msg) => {
   // 3점이 나오기 전에 끊긴 매치라 스코어 표(3:0 … 0:3)를 쓸 수 없다 — 제한시간 종료와
   // 같은 "우세 25 / 열세 10" 기준으로 준다(설계 결정). 남은 쪽이 상대 퇴장만으로 완승
   // 100을 받으면 고의 퇴장을 악용할 여지가 생긴다.
+  // 랭크전이면 경험치는 없다(위 onMatchEnd와 같은 규칙) — endPvpMatch 전이라 isRankedMatch()가 아직 맞다.
   const progress = profile.addMatchResult({
     won: leaverWasEnemy,
     myScore: roundManager.playerScore,
     oppScore: roundManager.botScore,
     timedOut: true,
     teamMode: isTeamMatch(),
+    ranked: isRankedMatch(),
   });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const matchKind = currentMatchKind();

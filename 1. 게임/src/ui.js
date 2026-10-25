@@ -3154,10 +3154,14 @@ function outcomeTag(winner, myScore, oppScore, breakdown) {
 }
 
 // 경험치 내역 줄들. breakdown이 null이면 도중 이탈(경험치 0)이라 그 사실만 한 줄 띄운다.
+// breakdown.ranked면 랭크전이라 경험치가 없다(사용자 확정) — 내역 대신 그 이유를 한 줄 적는다.
+// 안 적으면 끝까지 이긴 판인데 "+0 EXP"만 떠서 버그처럼 보인다.
 function renderEndExpRows(myScore, oppScore, breakdown) {
   const rows = [];
   if (!breakdown) {
     rows.push({ label: t("endExpForfeit"), value: null, tone: "muted" });
+  } else if (breakdown.ranked) {
+    rows.push({ label: t("endExpRanked"), value: null, tone: "muted" });
   } else {
     rows.push({ label: baseLabel(myScore, oppScore, breakdown), value: breakdown.base, tone: "base" });
     // 처치·사망 가산은 2v2/3v3만 붙는다(사용자 확정) — 1v1에서는 줄 자체를 안 그린다.

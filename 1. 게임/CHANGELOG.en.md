@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.126.1] — 2026-10-25
+
+### Balance
+
+- Ranked matches no longer give EXP — win or lose, and also when they end on the time limit or because someone left, you get 0 and only rank points change. EXP (and level-up gems) now comes from normal matches. Daily quests and trust recovery still count in ranked. The result screen shows a "Ranked matches give no EXP" line, and the two match cards on the start menu now read "Rank points only · no EXP" / "Earn EXP · no rank points".
+
 ## [0.126.0] — 2026-10-25
 
 ### Added

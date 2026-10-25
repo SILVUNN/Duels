@@ -171,6 +171,8 @@ const DEFAULT_BOT_DIFFICULTY = {
 // 게임의 성과에 따라 받는다"). 예전엔 승리 50 / 패배 25 둘뿐이었다.
 // matchExp 키는 `내 라운드 점수:상대 라운드 점수`다 — 매치는 3승 선취라 이 여섯 가지로
 // 끝난다. 0. 설계/3. 레벨 시스템.md "경험치 획득"의 표와 같은 값이어야 한다.
+// 이 표는 일반 매치·관리자 연습에만 쓴다 — 랭크전은 경험치가 없다(사용자 확정 — "랭크를 할때엔
+// 경험치를 주지 않는다", profile.js의 addMatchResult).
 const DEFAULT_LEVEL = {
   expPerLevelStep: 10,
   matchExp: {

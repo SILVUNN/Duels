@@ -545,9 +545,16 @@ export function createProfile(token, username, serverProfile) {
   //
   // 반드시 recordMatchKillCount()보다 **먼저** 불러야 한다 — 그쪽이 이번 매치 처치·사망
   // 수를 0으로 되돌리기 때문에, 순서가 뒤바뀌면 2v2/3v3 가산이 전부 0이 된다.
-  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false }) {
-    const breakdown = matchExpBreakdown({ myScore, oppScore, timedOut, teamMode });
-    const { leveledUp, gemsGained } = addExp(breakdown.total);
+  //
+  // ranked(랭크전 — 관리자의 봇 랭크 매치 포함)면 경험치를 주지 않는다(사용자 확정 — "랭크를
+  // 할때엔 경험치를 주지 않는다", 0. 설계/3. 레벨 시스템.md "랭크전은 경험치가 없다"). 랭크전의
+  // 보상은 랭크 포인트이고, 경험치는 일반 매치에서 번다. 내역(breakdown)은 그대로 계산해 둔다 —
+  // 결과창의 성과 태그(완승·접전·제한시간)와 "내 팀" 표기가 그 값을 쓴다. 퀘스트·신뢰도 회복은
+  // 랭크전도 똑같이 받는다.
+  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false, ranked = false }) {
+    const computed = matchExpBreakdown({ myScore, oppScore, timedOut, teamMode });
+    const breakdown = ranked ? { ...computed, total: 0, ranked: true } : computed;
+    const { leveledUp, gemsGained } = ranked ? { leveledUp: false, gemsGained: 0 } : addExp(breakdown.total);
     bumpQuestProgress("matches");
     if (won) bumpQuestProgress("wins");
     // 끝까지 한 매치는 신뢰도를 되돌려 준다(0. 설계/8. 신뢰도.md). **연습 모드도 센다** —
