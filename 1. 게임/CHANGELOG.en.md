@@ -10,6 +10,41 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.126.0] — 2026-10-25
+
+### Added
+
+- **New map "Universe"** (user request: "make one more map, call it Universe"). Fight on a space-station deck
+  floating in deep space. There are no walls — only a low railing and a faint force field — so space is open
+  in every direction (the boundary is still blocked by invisible walls in the same place as other maps).
+  - A black hole with a spinning accretion disk above the center, a ringed gas giant filling one side of the
+    sky, a moon, nebulae, a spiral galaxy and an asteroid belt tumbling around the deck.
+  - Five kinds of cover (20 in total, mirrored), each with its own glowing edges. It joins the M-key map list.
+- **Team size picker for Normal matches** (user request: "let me pick 1v1, 2v2 or 3v3 when I press Normal
+  match — tall cards with proper proportions, really high quality"). Pressing [Normal Match] opens three tall
+  cards (1v1 · 2v2 · 3v3), each showing your team and the enemy team facing off across a VS, a big size number,
+  a name and a short description. Press 1 · 2 · 3 to choose, Esc to close. With trust 50 or below, 2v2 and 3v3
+  are locked; in a party, sizes smaller than the party are locked.
+- **Settings → Menu screen: New design / Classic** (user request: "let people switch the menu screen between
+  this one and the old one in settings"). Classic is exactly the previous start menu, and your choice is
+  remembered in this browser.
+
+### Changed
+
+- **Redesigned the 3D lobby** (user request: "make the lobby much more refined too"). An esports waiting hall —
+  a hologram on a round stage in the middle (crystal, wireframe shell, three rings spinning on different axes,
+  a light column up to the ceiling and rising particles), **weapon showcases** in the four corners (the real
+  SNIPER, MINIGUN, RPG and BOW models slowly turning in glass cases), DUELS · ENTER · NORMAL · RANKED signs on
+  the walls, and a ring of light with spoke lights on the ceiling.
+- **Redesigned the start menu** as a full-screen dashboard (user request: "fill the whole screen"). The lobby
+  behind it is no longer visible while you are in the menu.
+  - Top: logo, version and players online, plus your account row with an initial avatar. Below it, level and
+    currency.
+  - Middle left, PLAY: big [Normal Match] and [Ranked Match] cards, ranked team size buttons (1v1/2v2/3v3) and a
+    **My rank** card (emblem, tier and points bar). Middle right: quests.
+  - Bottom: a nine-icon menu and collapsible controls.
+  - Ranked team size can now be picked right from the menu (T still works).
+
 ## [0.125.0] — 2026-10-25
 
 ### Added

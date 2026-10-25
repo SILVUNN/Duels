@@ -362,6 +362,188 @@ export function textTexture({ key, text, w = 1024, h = 256, color = 0xffffff, al
   });
 }
 
+// ── 로비 전용(사용자 요청 — "로비도 훨씬 세련되게") ─────────────────────────────────────
+// 흰색으로 그리고 재질 color로 물들인다 — 같은 텍스처 하나로 여러 색을 쓴다.
+
+// 가운데가 밝고 바깥으로 사라지는 원 — 바닥의 빛 웅덩이, 천장 등의 번짐.
+export function radialGlowTexture({ key = "radial", stops = [[0, 1], [0.35, 0.45], [1, 0]] } = {}) {
+  return canvasTexture(`radial:${key}`, 256, 256, (g, w, h) => {
+    const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    for (const [at, a] of stops) grad.addColorStop(at, `rgba(255,255,255,${a})`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  });
+}
+
+// 아래가 밝고 위로 갈수록 사라지는 빛기둥 — 원통 옆면에 감는다(v가 높이). 가는 가로 주사선을
+// 겹쳐 홀로그램처럼 보이게 한다.
+export function beamTexture({ key = "beam" } = {}) {
+  return canvasTexture(`beam:${key}`, 64, 256, (g, w, h) => {
+    const grad = g.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, "rgba(255,255,255,0.95)");
+    grad.addColorStop(0.25, "rgba(255,255,255,0.45)");
+    grad.addColorStop(0.7, "rgba(255,255,255,0.12)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "destination-out";
+    for (let y = 0; y < h; y += 4) {
+      g.fillStyle = "rgba(0,0,0,0.35)";
+      g.fillRect(0, y, w, 1);
+    }
+  });
+}
+
+// 벽에 거는 큰 간판 — 제목(굵은 로고체) + 아래 작은 부제 + 가는 밑줄. 로고 글꼴(Rajdhani, 웹폰트)이
+// 아직 안 받아졌으면 일단 대체 글꼴로 그리고, 받아지는 대로 한 번 다시 그린다.
+export function signTexture({ key, title, sub = "", color = 0xffffff, glowColor = color, w = 2048, h = 512 }) {
+  const cacheKey = `sign:${key}`;
+  const cached = textureCache.get(cacheKey);
+  if (cached) return cached;
+  const draw = (g) => {
+    g.clearRect(0, 0, w, h);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `700 ${Math.round(h * 0.56)}px "Rajdhani", "Arial Black", sans-serif`;
+    g.shadowColor = css(glowColor, 0.95);
+    g.shadowBlur = h * 0.08;
+    g.fillStyle = css(color);
+    const titleY = sub ? h * 0.42 : h * 0.5;
+    if ("letterSpacing" in g) g.letterSpacing = `${Math.round(h * 0.03)}px`;
+    g.fillText(title, w / 2, titleY);
+    g.fillText(title, w / 2, titleY); // 두 번 — 번짐을 더 짙게
+    if (sub) {
+      if ("letterSpacing" in g) g.letterSpacing = `${Math.round(h * 0.022)}px`;
+      g.shadowBlur = h * 0.03;
+      g.font = `700 ${Math.round(h * 0.13)}px "Rajdhani", "Arial", sans-serif`;
+      g.fillStyle = css(color, 0.82);
+      g.fillText(sub, w / 2, h * 0.84);
+      g.shadowBlur = h * 0.05;
+      g.fillStyle = css(glowColor, 0.9);
+      g.fillRect(w * 0.3, h * 0.72, w * 0.4, Math.max(2, h * 0.008));
+    }
+  };
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  draw(g);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  textureCache.set(cacheKey, tex);
+  if (typeof document !== "undefined" && document.fonts?.load) {
+    document.fonts.load('700 120px "Rajdhani"').then(() => {
+      draw(g);
+      tex.needsUpdate = true;
+    }).catch(() => {});
+  }
+  return tex;
+}
+
+// ── 유니버스 맵 전용(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스") ───────────────────
+
+// 가스 행성 — 가로 띠 여러 겹 + 띠 사이 소용돌이 얼룩. colors는 위에서 아래로 번갈아 쓴다.
+export function planetTexture({ key, colors }) {
+  return canvasTexture(`planet:${key}`, 1024, 512, (g, w, h, r) => {
+    let y = 0;
+    let i = 0;
+    while (y < h) {
+      const band = 10 + r() * 46;
+      const grad = g.createLinearGradient(0, y, 0, y + band);
+      const c0 = colors[i % colors.length];
+      const c1 = colors[(i + 1) % colors.length];
+      grad.addColorStop(0, css(c0));
+      grad.addColorStop(1, css(c1));
+      g.fillStyle = grad;
+      g.fillRect(0, y, w, band + 1);
+      y += band;
+      i++;
+    }
+    // 띠를 따라 흐르는 결 — 얇은 가로 줄을 흔들며 겹친다.
+    for (let k = 0; k < 220; k++) {
+      const yy = r() * h;
+      g.strokeStyle = r() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.07)";
+      g.lineWidth = 1 + r() * 3;
+      g.beginPath();
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.01 + k) * (2 + r() * 4));
+      g.stroke();
+    }
+    // 큰 소용돌이 하나(대적점 같은)
+    const sx = w * 0.62;
+    const sy = h * 0.6;
+    const spot = g.createRadialGradient(sx, sy, 0, sx, sy, 46);
+    spot.addColorStop(0, "rgba(255,190,150,0.55)");
+    spot.addColorStop(1, "rgba(255,190,150,0)");
+    g.fillStyle = spot;
+    g.beginPath();
+    g.ellipse(sx, sy, 70, 30, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
+// 행성 고리 — 가운데가 비고 바깥으로 갈수록 여러 겹의 띠(밝고 어두운 틈). RingGeometry의 uv는
+// 가로가 반지름 방향이라(아래 universe 맵에서 uv를 다시 깐다) 1D 띠로 그린다.
+export function ringBandTexture({ key, color }) {
+  return canvasTexture(`ringband:${key}`, 512, 8, (g, w, h, r) => {
+    const [cr, cg, cb] = rgbOf(color);
+    for (let x = 0; x < w; x++) {
+      const t = x / w;
+      let a = 0.15 + 0.55 * Math.abs(Math.sin(t * 34 + r() * 0.4)) * (0.6 + 0.4 * r());
+      if (t > 0.42 && t < 0.47) a *= 0.12; // 큰 틈
+      a *= Math.min(1, t * 6) * Math.min(1, (1 - t) * 5);
+      g.fillStyle = `rgba(${cr},${cg},${cb},${a.toFixed(3)})`;
+      g.fillRect(x, 0, 1, h);
+    }
+  });
+}
+
+// 달 — 회색 표면에 크고 작은 구덩이.
+export function moonTexture({ key = "moon" } = {}) {
+  return canvasTexture(`moon:${key}`, 512, 256, (g, w, h, r) => {
+    g.fillStyle = "#8d8f98";
+    g.fillRect(0, 0, w, h);
+    speckle(g, w, h, r, 9000, 0x55575f, 0xb8bac2, 0.5);
+    for (let i = 0; i < 70; i++) {
+      const x = r() * w;
+      const y = r() * h;
+      const rad = 3 + r() * r() * 26;
+      const grad = g.createRadialGradient(x - rad * 0.2, y - rad * 0.2, rad * 0.2, x, y, rad);
+      grad.addColorStop(0, "rgba(60,62,70,0.55)");
+      grad.addColorStop(0.8, "rgba(70,72,80,0.35)");
+      grad.addColorStop(1, "rgba(220,222,230,0.25)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, rad, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+// 나선 은하 — 밝은 중심 + 팔 두 개를 따라 뿌린 별빛. 흰색으로 그리고 재질 색으로 물들인다.
+export function galaxyTexture({ key = "galaxy" } = {}) {
+  return canvasTexture(`galaxy:${key}`, 512, 512, (g, w, h, r) => {
+    const cx = w / 2;
+    const cy = h / 2;
+    const core = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.22);
+    core.addColorStop(0, "rgba(255,255,255,0.95)");
+    core.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = core;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) {
+      const arm = i % 2;
+      const t = Math.pow(r(), 0.7);
+      const angle = t * 7.2 + arm * Math.PI + (r() - 0.5) * 0.55;
+      const rad = t * w * 0.46;
+      const x = cx + Math.cos(angle) * rad + (r() - 0.5) * 10;
+      const y = cy + Math.sin(angle) * rad * 0.92 + (r() - 0.5) * 10;
+      g.fillStyle = `rgba(255,255,255,${(0.15 + r() * 0.5) * (1 - t * 0.7)})`;
+      const s = r() < 0.04 ? 2.2 : 1.1;
+      g.fillRect(x, y, s, s);
+    }
+  });
+}
+
 // 관중석 — 좌석 줄. 줄마다 의자 등받이가 늘어서고, 색은 seats 중에서 섞인다.
 export function seatTexture({ key, seats, base }) {
   return canvasTexture(`seats:${key}`, 512, 128, (g, w, h, r) => {

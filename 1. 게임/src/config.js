@@ -119,6 +119,23 @@ const DEFAULT_NEON_MAP = {
   ],
 };
 
+// 유니버스 맵(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스", 0. 설계/6. 맵/3. 유니버스 맵.md).
+// 우주에 떠 있는 정거장 갑판. 네온 맵처럼 가운데를 막는 벽이 없는 구조라 봇 길찾기를 그대로 쓴다.
+// 담 대신 낮은 난간 + 투명한 역장(충돌은 다른 맵의 담과 같은 높이)이라 사방으로 우주가 보인다.
+// 엄폐물은 스폰에서 가운데로 갈수록 낮은 것·높은 것이 번갈아 서는 다섯 종(대칭으로 20개).
+const DEFAULT_UNIVERSE_MAP = {
+  halfWidth: 60,
+  halfLength: 140,
+  spawnZoneDepth: 20,
+  cover: [
+    { x: 18, z: 104, w: 12, h: 6, d: 6 },
+    { x: 36, z: 72, w: 8, h: 12, d: 8 },
+    { x: 12, z: 50, w: 16, h: 5, d: 6 },
+    { x: 42, z: 24, w: 10, h: 8, d: 10 },
+    { x: 9, z: 14, w: 6, h: 10, d: 6 },
+  ],
+};
+
 // 봇 난이도 — 0. 설계/2. 게임 시스템.md "봇 AI"가 원본이다.
 // 앞의 네 값(fireInterval/hitChance/headshotChance/moveSpeedMult)은 예전부터 있던 것이고,
 // 뒤의 값들은 "봇을 더 똑똑하게"(사용자 요청)로 더한 행동 조절값이다:
@@ -772,6 +789,7 @@ export const COVER = overrides.COVER ?? DEFAULT_COVER;
 export const RAMP = mergeOverride(DEFAULT_RAMP, overrides.RAMP);
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);
 export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
+export const UNIVERSE_MAP = mergeOverride(DEFAULT_UNIVERSE_MAP, overrides.UNIVERSE_MAP);
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;

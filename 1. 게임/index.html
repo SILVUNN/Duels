@@ -244,14 +244,26 @@
   </div>
 
   <div id="blocker" hidden>
+    <!-- 시작 메뉴 — 대시보드(사용자 요청 — "로비도 훨씬 세련되게"). 위: 로고·버전·접속자 | 계정.
+         그 아래 레벨·재화 줄, 가운데 두 칸: 왼쪽 PLAY(매치 찾기 카드 둘·랭크전 인원·내 랭크),
+         오른쪽 퀘스트. 아래에 아이콘 메뉴, 맨 아래 접히는 조작법. 화면 아무 데나 클릭하면 로비로
+         들어가는 동작은 그대로다(버튼들은 클릭이 번지지 않게 막는다). 뒤로 3D 로비가 비친다. -->
     <div id="menu">
-      <h1>DUELS</h1>
-      <p class="sub" data-i18n="menuSub">랭크전 · 일반 매치 — 1v1 · 2v2 · 3v3</p>
-      <p class="ver"><span id="menuVersion"></span><span id="menuUpdateCountdown" class="updateCountdown" hidden></span></p>
-      <p class="onlineCount"><span data-i18n="onlineCountLabel">지금 대기/대전 중:</span> <span id="onlineCount">-</span><span data-i18n="onlineCountSuffix">명</span></p>
-
-      <div id="accountBar">
+      <div class="mAura" aria-hidden="true"></div>
+      <header class="mTop">
+        <div class="mBrand">
+          <h1>DUELS</h1>
+          <div class="mBrandMeta">
+            <p class="sub" data-i18n="menuSub">랭크전 · 일반 매치 — 1v1 · 2v2 · 3v3</p>
+            <div class="mBadges">
+              <p class="ver"><span id="menuVersion"></span><span id="menuUpdateCountdown" class="updateCountdown" hidden></span></p>
+              <p class="onlineCount"><span data-i18n="onlineCountLabel">지금 대기/대전 중:</span> <span id="onlineCount">-</span><span data-i18n="onlineCountSuffix">명</span></p>
+            </div>
+          </div>
+        </div>
+        <div id="accountBar">
         <div id="accountBarUser">
+          <span id="authUserAvatar" class="mAvatar" aria-hidden="true"></span>
           <span id="authUserLabel"></span>
           <!-- 프로필 버튼(사용자 확정 — "프로필 버튼은 닉네임 옆에다가 붙여줘") — 원래
                menuActionRow에 있었는데 닉네임 옆으로 옮겼다. -->
@@ -267,6 +279,7 @@
         </div>
         <button type="button" id="logoutButton" data-i18n="logoutButton">로그아웃</button>
       </div>
+      </header>
 
       <div id="profileBar">
         <span id="profileLevel">Lv.1</span>
@@ -278,22 +291,70 @@
         <button type="button" id="chargeButton" class="chargeBtn" data-i18n="chargeButton">충전</button>
       </div>
 
-      <div class="menuActionRow">
-        <button type="button" id="shopButton" class="menuAction" data-i18n="shopButton">무기 상점</button>
-        <button type="button" id="skinShopButton" class="menuAction secondary" data-i18n="skinShopButton">스킨 상점</button>
-        <button type="button" id="rouletteButton" class="menuAction secondary" data-i18n="rouletteButton">룰렛</button>
-        <button type="button" id="patchNotesButton" class="menuAction secondary" data-i18n="patchNotesButton">패치 노트</button>
-        <button type="button" id="rulesButton" class="menuAction secondary" data-i18n="rulesButton">규칙</button>
-        <button type="button" id="settingsButton" class="menuAction secondary" data-i18n="settingsButton">설정</button>
-        <button type="button" id="pollButton" class="menuAction secondary" data-i18n="pollButton">투표</button>
-        <button type="button" id="leaderboardButton" class="menuAction secondary" data-i18n="leaderboardButton">리더보드</button>
-        <!-- 신뢰도(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도
-             넣어줘"). 규칙은 0. 설계/8. 신뢰도.md, 계산은 src/trust.js. -->
-        <button type="button" id="trustButton" class="menuAction secondary trustMenuBtn"><span data-i18n="trustButton">신뢰도</span><span id="trustButtonValue" class="trustChip">100</span></button>
-      </div>
-      <button type="button" id="rankButton" class="menuAction secondary rankButtonBig" data-i18n="rankButton">랭크전</button>
+      <div class="mGrid">
+        <section class="mPlay">
+          <div class="mHead"><span class="mEyebrow">PLAY</span><h2 data-i18n="menuPlayTitle">매치 찾기</h2></div>
+          <!-- 사람과 붙는 매치 두 가지 — 일반 매치(랭크 포인트가 안 움직인다)와 랭크전. 봇과 하는 매치는
+               관리자 전용이 됐다(사용자 요청 — "다른 계정들을 봇 매치 못함. 일반 매치로 대체되서 사람
+               잡힘", 0. 설계/2. 게임 시스템.md "일반 매치"). 일반 매치는 누르면 인원 고르기 창이 뜬다
+               (#normalPicker, 사용자 요청 — "1대1, 2대2, 3대3은 일반매치 누르면은 고를수 있게"). -->
+          <div class="findRow">
+            <button type="button" id="normalFindButton" class="modeCard normal">
+              <span class="modeArt"><svg viewBox="10 14 76 40" aria-hidden="true"><g class="me" transform="translate(24 36)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="foe" transform="translate(72 36)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><path class="vs" d="M42 26l12 12M54 26L42 38"/></svg></span>
+              <span class="modeText">
+                <span class="findBtnLabel" data-i18n="normalFindButton">일반 매치</span>
+                <span class="findBtnSub" data-i18n="normalFindSub">랭크 포인트 변화 없음</span>
+              </span>
+              <span class="modeChip" data-i18n="normalFindPick">1v1 · 2v2 · 3v3</span>
+            </button>
+            <button type="button" id="pvpFindButton" class="modeCard ranked">
+              <span class="modeArt"><svg viewBox="0 0 96 64" aria-hidden="true"><path class="crown" d="M28 44l-4-22 12 9 12-15 12 15 12-9-4 22z"/><path class="crownBase" d="M30 49h36"/><circle class="gemDot" cx="48" cy="33" r="3.4"/></svg></span>
+              <span class="modeText">
+                <span class="findBtnLabel" data-i18n="pvpFindButton">랭크전 매치</span>
+                <span class="findBtnSub" data-i18n="pvpFindSub">랭크 포인트가 걸린 대전</span>
+              </span>
+              <span class="modeChip" id="pvpFindSize">1v1</span>
+            </button>
+          </div>
+          <!-- 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘"). 칸을 누르거나 T. 일반
+               매치는 버튼을 누르면 뜨는 창에서 따로 고른다. 큐에 들어갈 때만 서버에 알린다. -->
+          <div class="mSizeRow">
+            <span class="mSizeLabel" data-i18n="teamSizeSettingPrefix">랭크전 인원</span>
+            <div id="teamSizeSeg" class="mSeg" role="group">
+              <button type="button" data-size="1">1v1</button>
+              <button type="button" data-size="2">2v2</button>
+              <button type="button" data-size="3">3v3</button>
+            </div>
+            <span class="key">T</span>
+            <span id="teamSizeLabel" hidden>1v1</span>
+          </div>
+          <p id="pvpPenaltyText" class="pvpPenaltyText" hidden></p>
+      <!-- 신뢰도가 기준치 이하라 랭크전이 막혔을 때의 이유(0. 설계/8. 신뢰도.md). 위
+           pvpPenaltyText(시간이 지나면 풀리는 큐 페널티)와는 다른 제재라 따로 적는다. -->
+      <p id="trustLockText" class="pvpPenaltyText trustLockText" hidden></p>
+          <button type="button" id="rankButton" class="mRankCard">
+            <span id="menuRankEmblem" class="mRankEmblem" aria-hidden="true"></span>
+            <span class="mRankText">
+              <span class="mRankKicker" data-i18n="menuMyRank">내 랭크</span>
+              <b id="menuRankLabel">-</b>
+              <span class="mRankBar"><i id="menuRankFill"></i></span>
+              <span id="menuRankPoints" class="mRankPoints"></span>
+            </span>
+            <span class="mRankGo" aria-hidden="true">›</span>
+            <span class="mRankClassic" data-i18n="rankButton">랭크전</span>
+          </button>
+          <!-- 맵·봇 난이도는 봇 연습 매치에만 쓰인다(대전은 늘 기본 맵) — 봇 매치가 관리자 전용이
+               되면서 이 두 줄도 관리자에게만 보인다(src/ui.js의 syncPlayModes). -->
+          <div class="mPracticeRow">
+            <p class="setting practiceOnly" hidden><span data-i18n="mapSettingPrefix">맵:</span> <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
+      <p class="setting practiceOnly" hidden><span data-i18n="difficultySettingPrefix">봇 난이도:</span> <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
+          </div>
+          <p class="cta" data-i18n="lobbyCta">또는 클릭해서 로비 입장</p>
+        </section>
 
-      <p class="questResetTimer"><span data-i18n="questResetLabel">일일 퀘스트 초기화까지</span> <span id="questResetTimer">--:--:--</span></p>
+        <aside class="mSide">
+          <div class="mHead"><span class="mEyebrow">QUESTS</span><h2 data-i18n="menuQuestsTitle">퀘스트</h2></div>
+          <p class="questResetTimer"><span data-i18n="questResetLabel">일일 퀘스트 초기화까지</span> <span id="questResetTimer">--:--:--</span></p>
       <div id="questList">
         <span class="questsLabel" data-i18n="questsLabel">일일 퀘스트</span>
         <div class="questRow" data-quest="play3">
@@ -321,27 +382,26 @@
         <span class="questsLabel" data-i18n="weaponQuestsLabel">무기 퀘스트 (2일마다 무기 2종 무작위)</span>
         <!-- 행은 src/ui.js의 renderWeaponQuests()가 주기마다 뽑힌 무기에 맞춰 매번 다시 그린다 -->
       </div>
-
-      <!-- 사람과 붙는 매치 두 가지 — 일반 매치(랭크 포인트가 안 움직인다)와 랭크전. 봇과 하는 매치는
-           관리자 전용이 됐다(사용자 요청 — "다른 계정들을 봇 매치 못함. 일반 매치로 대체되서 사람
-           잡힘", 0. 설계/2. 게임 시스템.md "일반 매치"). -->
-      <div class="findRow">
-        <button type="button" id="normalFindButton" class="menuAction findBtn normal">
-          <span class="findBtnLabel" data-i18n="normalFindButton">일반 매치</span>
-          <span class="findBtnSub" data-i18n="normalFindSub">랭크 포인트 변화 없음</span>
-        </button>
-        <button type="button" id="pvpFindButton" class="menuAction findBtn">
-          <span class="findBtnLabel" data-i18n="pvpFindButton">랭크전 매치</span>
-          <span class="findBtnSub" data-i18n="pvpFindSub">랭크 포인트가 걸린 대전</span>
-        </button>
+        </aside>
       </div>
-      <p id="pvpPenaltyText" class="pvpPenaltyText" hidden></p>
-      <!-- 신뢰도가 기준치 이하라 랭크전이 막혔을 때의 이유(0. 설계/8. 신뢰도.md). 위
-           pvpPenaltyText(시간이 지나면 풀리는 큐 페널티)와는 다른 제재라 따로 적는다. -->
-      <p id="trustLockText" class="pvpPenaltyText trustLockText" hidden></p>
-      <p class="cta" data-i18n="lobbyCta">또는 클릭해서 로비 입장</p>
 
-      <ul>
+      <nav class="menuActionRow" aria-label="menu">
+        <button type="button" id="shopButton" class="mNav accent"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span data-i18n="shopButton">무기 상점</span></button>
+        <button type="button" id="skinShopButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l-1.2 11.2a1.6 1.6 0 0 1-1.6 1.4H8.3a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg><span data-i18n="skinShopButton">상점</span></button>
+        <button type="button" id="rouletteButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3.4v6.2M12 14.4v6.2M3.4 12h6.2M14.4 12h6.2M5.9 5.9l4.4 4.4M13.7 13.7l4.4 4.4M18.1 5.9l-4.4 4.4M10.3 13.7l-4.4 4.4"/></svg><span data-i18n="rouletteButton">룰렛</span></button>
+        <button type="button" id="patchNotesButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19M9.8 12h6.4M9.8 15.4h6.4M9.8 8.8h2.6"/></svg><span data-i18n="patchNotesButton">패치 노트</span></button>
+        <button type="button" id="rulesButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9.5M9 8.5h5"/></svg><span data-i18n="rulesButton">규칙</span></button>
+        <button type="button" id="settingsButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></svg><span data-i18n="settingsButton">설정</span></button>
+        <button type="button" id="pollButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5h16"/><rect x="5.5" y="11" width="3" height="7" rx="0.8"/><rect x="10.5" y="5.5" width="3" height="12.5" rx="0.8"/><rect x="15.5" y="8.5" width="3" height="9.5" rx="0.8"/></svg><span data-i18n="pollButton">투표</span></button>
+        <button type="button" id="leaderboardButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5.5a4 4 0 0 1-8 0z"/><path d="M8 5.5H4.5A3.5 3.5 0 0 0 8 10M16 5.5h3.5A3.5 3.5 0 0 1 16 10M12 13.5v3.5M8.5 20.5h7M9.5 17h5v3.5h-5z"/></svg><span data-i18n="leaderboardButton">리더보드</span></button>
+        <!-- 신뢰도(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도
+             넣어줘"). 규칙은 0. 설계/8. 신뢰도.md, 계산은 src/trust.js. -->
+        <button type="button" id="trustButton" class="mNav trustMenuBtn"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 2.8v5.6c0 4.4-3 7.7-7 9.6-4-1.9-7-5.2-7-9.6V5.8z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></svg><span data-i18n="trustButton">신뢰도</span><span id="trustButtonValue" class="trustChip">100</span></button>
+      </nav>
+
+      <details class="mHelp">
+        <summary data-i18n="menuHelpTitle">조작법</summary>
+        <ul>
         <li id="hintLine1"><span class="key" id="hintKeyForward">W</span><span class="key" id="hintKeyLeft">A</span><span class="key" id="hintKeyBack">S</span><span class="key" id="hintKeyRight">D</span> 이동 · <span class="key" id="hintKeyJump">Space</span> 점프 · <span class="key" id="hintKeySlide">Shift</span> 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
         <li id="hintLine2"><b><span class="key" id="hintKeyFire">좌클릭</span>을 누르고 있으면 연사</b> · <b><span class="key" id="hintKeyAim">X</span>로 조준(스코프)</b> · <span class="key" id="hintKeyReload">R</span> 재장전 · <span class="key" id="hintKeySpecial">F</span> 보조 동작</li>
         <li id="hintLine3"><span class="key" id="hintKeyC4">G</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
@@ -350,13 +410,50 @@
         <li id="hintLine6">무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다</li>
         <li id="hintLine7">조작 키는 <b>설정</b> 화면에서 바꿀 수 있습니다</li>
       </ul>
-      <!-- 맵·봇 난이도는 봇 연습 매치에만 쓰인다(대전은 늘 기본 맵) — 봇 매치가 관리자 전용이
-           되면서 이 두 줄도 관리자에게만 보인다(src/ui.js의 syncPlayModes). -->
-      <p class="setting practiceOnly" hidden><span data-i18n="mapSettingPrefix">맵:</span> <span id="mapLabel">기본 맵</span> <span class="key">M</span></p>
-      <p class="setting practiceOnly" hidden><span data-i18n="difficultySettingPrefix">봇 난이도:</span> <span id="difficultyLabel">보통</span> <span class="key">N</span></p>
-      <!-- 매치 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘"). 랭크전·일반 매치 둘 다
-           이 값으로 찾는다 — 큐에 들어갈 때만 서버에 알린다. -->
-      <p class="setting"><span data-i18n="teamSizeSettingPrefix">매치 인원:</span> <span id="teamSizeLabel">1v1</span> <span class="key">T</span></p>
+      </details>
+    </div>
+  </div>
+
+  <!-- 일반 매치 인원 고르기(사용자 요청 — "1대1, 2대2, 3대3은 일반매치 누르면은 고를수 있게. 비율 맞게
+       세로 형식으로 좀 많이 고퀄하게"). 세로로 긴 카드 셋(3:4.3 비율 고정 — 화면 폭이 바뀌어도 모양이
+       같다). 1/2/3 키로도 고르고 Esc로 닫는다. 신뢰도 50 이하면 2v2·3v3이, 방 인원보다 작은 판은
+       잠긴다(src/ui.js의 showNormalPicker). -->
+  <div id="normalPicker" hidden>
+    <div class="npPanel" role="dialog" aria-labelledby="npTitle">
+      <div class="npAura" aria-hidden="true"></div>
+      <header class="npHead">
+        <span class="npEyebrow">NORMAL MATCH</span>
+        <h2 id="npTitle" data-i18n="npTitle">일반 매치</h2>
+        <p class="npSub" data-i18n="npSub">인원을 고르세요 · 랭크 포인트는 움직이지 않습니다</p>
+      </header>
+      <div class="npCards">
+        <button type="button" class="npCard" data-size="1" style="--i:0">
+          <span class="npKey">1</span>
+          <span class="npArt"><svg viewBox="0 0 96 120" aria-hidden="true"><ellipse class="npFloor" cx="48" cy="60" rx="46" ry="52"/><ellipse class="npFloor inner" cx="48" cy="60" rx="30" ry="34"/><g class="npTeam mine"><g class="me" transform="translate(48.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g><g class="npVs"><path d="M12 60h22M62 60h22"/><text x="48" y="64">VS</text></g><g class="npTeam theirs"><g class="foe" transform="translate(48.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g></svg></span>
+          <span class="npSize">1v1</span>
+          <span class="npName" data-i18n="npName1"></span>
+          <span class="npDesc" data-i18n="npDesc1"></span>
+          <span class="npFoot"><span class="npPlayers" data-i18n="npPlayers1"></span><span class="npLock" hidden></span></span>
+        </button>
+        <button type="button" class="npCard" data-size="2" style="--i:1">
+          <span class="npKey">2</span>
+          <span class="npArt"><svg viewBox="0 0 96 120" aria-hidden="true"><ellipse class="npFloor" cx="48" cy="60" rx="46" ry="52"/><ellipse class="npFloor inner" cx="48" cy="60" rx="30" ry="34"/><g class="npTeam mine"><g class="me" transform="translate(36.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="me" transform="translate(60.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g><g class="npVs"><path d="M12 60h22M62 60h22"/><text x="48" y="64">VS</text></g><g class="npTeam theirs"><g class="foe" transform="translate(36.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="foe" transform="translate(60.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g></svg></span>
+          <span class="npSize">2v2</span>
+          <span class="npName" data-i18n="npName2"></span>
+          <span class="npDesc" data-i18n="npDesc2"></span>
+          <span class="npFoot"><span class="npPlayers" data-i18n="npPlayers2"></span><span class="npLock" hidden></span></span>
+        </button>
+        <button type="button" class="npCard" data-size="3" style="--i:2">
+          <span class="npKey">3</span>
+          <span class="npArt"><svg viewBox="0 0 96 120" aria-hidden="true"><ellipse class="npFloor" cx="48" cy="60" rx="46" ry="52"/><ellipse class="npFloor inner" cx="48" cy="60" rx="30" ry="34"/><g class="npTeam mine"><g class="me" transform="translate(24.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="me" transform="translate(48.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="me" transform="translate(72.0 30)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g><g class="npVs"><path d="M12 60h22M62 60h22"/><text x="48" y="64">VS</text></g><g class="npTeam theirs"><g class="foe" transform="translate(24.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="foe" transform="translate(48.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g><g class="foe" transform="translate(72.0 100)"><circle cx="0" cy="-7.5" r="4.6"/><path d="M-8.6 7.5c0-5.4 3.8-8.6 8.6-8.6s8.6 3.2 8.6 8.6z"/></g></g></svg></span>
+          <span class="npSize">3v3</span>
+          <span class="npName" data-i18n="npName3"></span>
+          <span class="npDesc" data-i18n="npDesc3"></span>
+          <span class="npFoot"><span class="npPlayers" data-i18n="npPlayers3"></span><span class="npLock" hidden></span></span>
+        </button>
+      </div>
+      <p class="npHint" data-i18n="npHint">1 · 2 · 3 키로 고르고 Esc로 닫습니다</p>
+      <button type="button" id="normalPickerClose" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 
@@ -846,6 +943,17 @@
           <button type="button" class="langOption" data-lang="ru"><span class="langCode">RU</span><span class="langName">Русский</span></button>
           <button type="button" class="langOption" data-lang="ja"><span class="langCode">JA</span><span class="langName">日本語</span></button>
           <button type="button" class="langOption" data-lang="hi"><span class="langCode">HI</span><span class="langName">हिन्दी</span></button>
+        </div>
+      </div>
+
+      <!-- 메뉴 화면(사용자 요청 — "전꺼로 바꾸고 싶은 사람들을 위해 설정에서 메뉴 화면을 이번꺼랑 전꺼로
+           자유자재로 바꿀수 있게"). 같은 버튼들을 CSS로 두 가지 모양으로 놓는다(#blocker[data-layout]).
+           고른 값은 이 브라우저에 남는다(src/ui.js의 MENU_LAYOUT_KEY). -->
+      <div class="settingsSection">
+        <p class="settingsSectionLabel" data-i18n="settingsMenuLayoutLabel">메뉴 화면</p>
+        <div id="menuLayoutToggle" class="menuLayoutToggle">
+          <button type="button" class="layoutOption" data-layout="dashboard"><span class="langCode">NEW</span><span class="langName" data-i18n="menuLayoutDashboard">새 디자인</span></button>
+          <button type="button" class="layoutOption" data-layout="classic"><span class="langCode">CLASSIC</span><span class="langName" data-i18n="menuLayoutClassic">이전 디자인</span></button>
         </div>
       </div>
 

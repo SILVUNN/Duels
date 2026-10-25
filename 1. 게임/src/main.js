@@ -31,7 +31,7 @@ import {
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
-  syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, botRankPointsFor, playRankMotion, clearLadderPin,
+  syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, onTeamSizePick, showNormalPicker, onNormalPick, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
@@ -2796,11 +2796,28 @@ function findMatch(mode) {
 }
 
 onPvpFindClick(() => findMatch("ranked"));
-onNormalFindClick(() => findMatch("normal"));
+// 일반 매치는 누르면 인원(1v1/2v2/3v3)부터 고른다(사용자 요청 — "1대1, 2대2, 3대3은 일반매치 누르면은
+// 고를수 있게"). 방(파티)에 있는데 방장이 아니면 고를 것도 없이 이유만 알린다.
+onNormalFindClick(() => {
+  if (!sessionToken || !profile) return;
+  const party = partyState.party;
+  const inParty = party && party.members.length > 1;
+  if (inParty && party.host !== currentUsername) {
+    showBanner(t("partyHostStarts", party.host), 2200);
+    return;
+  }
+  showNormalPicker({ teamBlocked: !profile.canPlayTeamMode, minSize: inParty ? party.members.length : 1 });
+});
+// 고른 칸은 그대로 "다음 일반 매치 인원"으로 남는다(로비 Enter·한 판 더 찾기도 이 값을 쓴다).
+onNormalPick((size) => {
+  if (selectTeamSize(size - 1)) findMatch("normal");
+});
+onTeamSizePick((size) => selectTeamSize(size - 1));
 
 // 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
 // 도중 바뀌면 위치·시야 판정이 애매해지므로, 맵을 바꾸는 즉시 매치를 새로 시작한다.
-const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }];
+// 유니버스(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스")는 0. 설계/6. 맵/3. 유니버스 맵.md.
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 // 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 연습 모드와는 무관
 // 하고, "대전 찾기"로 큐에 들어갈 때 이 값을 서버에 함께 보낸다(onPvpFindClick 참고).
@@ -2808,6 +2825,22 @@ const TEAM_SIZE_CYCLE = [1, 2, 3];
 let mapIndex = 0;
 let difficultyIndex = 1;
 let teamSizeIndex = 0;
+
+// 매치 인원을 바꾼다 — T키, 메뉴의 랭크전 인원 칸, 일반 매치 인원 고르기 창이 모두 여기로 온다.
+// 신뢰도가 50 이하면 단체전(2v2·3v3)을 고를 수조차 없다(사용자 요청 — "신뢰도가 50 이하로 떨어지게
+// 된다면 2대2, 3대3 등 일반전의 단체전도 못하게 된다", 0. 설계/8. 신뢰도.md) — 1v1로 되돌리고 알린다.
+// profile은 로그인 전엔 null이다 — 로그인 화면에서 T를 눌러도 터지지 않게 함께 본다.
+function selectTeamSize(index) {
+  if (index > 0 && profile && !profile.canPlayTeamMode) {
+    teamSizeIndex = 0; // 막힌 인원이 라벨에 남아 있으면 혼란스럽다
+    refreshCycleLabels();
+    showBanner(t("trustTeamBlocked", profile.trust), 2200);
+    return false;
+  }
+  teamSizeIndex = index;
+  refreshCycleLabels();
+  return true;
+}
 
 // 라벨은 language.js의 mapLabels/difficultyLabels 사전에서 지금 언어로 찾는다 — 언어를
 // 바꿔도 지금 고른 맵/난이도가 바뀐 채로 다시 그려야 하므로 함수로 뽑아 두고, 언어 변경
@@ -2840,22 +2873,8 @@ document.addEventListener("keydown", (e) => {
     refreshCycleLabels();
   }
   if (e.code === "KeyT") {
-    // T는 라벨만 바꾼다 — 실제로 몇 명을 모을지는 "랭크전 매치"를 누르는 순간
-    // (onPvpFindClick) multiplayer.joinQueue(teamSize)로 서버에 알린다.
-    //
-    // 신뢰도가 50 이하면 단체전(2v2·3v3)을 고를 수조차 없다(사용자 요청 — "신뢰도가 50
-    // 이하로 떨어지게 된다면 2대2, 3대3 등 일반전의 단체전도 못하게 된다",
-    // 0. 설계/8. 신뢰도.md). 지금 빌드에 단체전은 이 선택지로만 있으니 여기서 막고,
-    // 일반전 단체전이 생기면 같은 profile.canPlayTeamMode를 그 입구에도 걸면 된다.
-    // profile은 로그인 전엔 null이다 — 로그인 화면에서 T를 눌러도 터지지 않게 함께 본다.
-    if (profile && !profile.canPlayTeamMode) {
-      teamSizeIndex = 0; // 1v1로 되돌린다 — 막힌 인원이 라벨에 남아 있으면 혼란스럽다
-      refreshCycleLabels();
-      showBanner(t("trustTeamBlocked", profile.trust), 2200);
-      return;
-    }
-    teamSizeIndex = (teamSizeIndex + 1) % TEAM_SIZE_CYCLE.length;
-    refreshCycleLabels();
+    // T는 인원만 바꾼다 — 실제로 몇 명을 모을지는 매치를 찾는 순간 서버에 알린다.
+    selectTeamSize((teamSizeIndex + 1) % TEAM_SIZE_CYCLE.length);
   }
 });
 

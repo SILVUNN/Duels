@@ -257,6 +257,16 @@ const authUserLabelEl = el("authUserLabel");
 const logoutButtonEl = el("logoutButton");
 const pvpFindButtonEl = el("pvpFindButton");
 const normalFindButtonEl = el("normalFindButton");
+const teamSizeSegEl = el("teamSizeSeg");
+const pvpFindSizeEl = el("pvpFindSize");
+const menuRankCardEl = el("rankButton");
+const menuRankEmblemEl = el("menuRankEmblem");
+const menuRankLabelEl = el("menuRankLabel");
+const menuRankFillEl = el("menuRankFill");
+const menuRankPointsEl = el("menuRankPoints");
+const authUserAvatarEl = el("authUserAvatar");
+const normalPickerEl = el("normalPicker");
+const normalPickerCloseEl = el("normalPickerClose");
 const pvpPenaltyTextEl = el("pvpPenaltyText");
 const matchmakingScreenEl = el("matchmakingScreen");
 const matchmakingTitleEl = el("matchmakingTitle");
@@ -2826,6 +2836,17 @@ export function syncProfileUI(profile) {
   const rankColor = RANK_COLORS[rankProgress.rank] ?? RANK_COLORS.브론즈;
   rankPanelEl.style.setProperty("--rank-color", rankColor);
   rankPanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
+  // 시작 메뉴의 "내 랭크" 카드 — 엠블럼 + 등급 + 점수 바(누르면 랭크전 패널).
+  menuRankCardEl.style.setProperty("--rank-c", rankColor);
+  menuRankCardEl.style.setProperty("--rank-c-light", lightenHex(rankColor, 0.45));
+  menuRankLabelEl.textContent = translateRankLabel(rankProgress.rank, rankProgress.division);
+  menuRankFillEl.style.width = `${rankProgress.percent}%`;
+  menuRankPointsEl.textContent = rankPointsTextEl.textContent;
+  const emblemKey = `${rankProgress.rank}|${rankProgress.division}`;
+  if (menuRankEmblemEl.dataset.key !== emblemKey) {
+    menuRankEmblemEl.dataset.key = emblemKey;
+    menuRankEmblemEl.innerHTML = rankEmblemSvg(rankProgress.rank, rankProgress.division, { size: 60, id: "menuRank" });
+  }
 
   // 랭크전 패널의 나머지(단계 점·사다리·다음 단계까지 남은 점수·역대 최고 랭크).
   currentRankProgress = rankProgress;
@@ -3333,7 +3354,120 @@ export function setDifficultyLabel(text) {
 // 거치지 않고 main.js가 그대로 문자열을 만들어 넘긴다(map/difficulty 라벨과 다른 점).
 export function setTeamSizeLabel(text) {
   teamSizeLabelEl.textContent = text;
+  // 메뉴의 랭크전 인원 칸과 랭크전 카드의 칩도 같은 값으로(사용자 요청 — "로비도 훨씬 세련되게").
+  pvpFindSizeEl.textContent = text;
+  for (const b of teamSizeSegEl.querySelectorAll("button")) b.classList.toggle("on", `${b.dataset.size}v${b.dataset.size}` === text);
 }
+
+// 메뉴의 랭크전 인원 칸(1v1/2v2/3v3)을 눌렀을 때 — main.js가 T키와 같은 규칙(신뢰도 50 이하면 단체전
+// 금지)으로 받아들인다. 클릭이 메뉴 클릭(=로비 입장)으로 번지지 않게 막는다.
+export function onTeamSizePick(callback) {
+  teamSizeSegEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const b = e.target.closest?.("button[data-size]");
+    if (b) callback(Number(b.dataset.size));
+  });
+}
+
+// ── 일반 매치 인원 고르기(사용자 요청 — "1대1, 2대2, 3대3은 일반매치 누르면은 고를수 있게. 비율 맞게
+// 세로 형식으로 좀 많이 고퀄하게") ──────────────────────────────────────────────────────────
+// index.html의 #normalPicker — 세로 카드 셋. 잠긴 칸: 신뢰도 50 이하면 2v2·3v3, 방(파티)에 있으면
+// 방 인원보다 작은 판. 1/2/3 키로도 고르고 Esc나 바깥 클릭으로 닫는다.
+let normalPickHandler = null;
+
+export function onNormalPick(callback) {
+  normalPickHandler = callback;
+}
+
+function pickNormal(size) {
+  const card = normalPickerEl.querySelector(`.npCard[data-size="${size}"]`);
+  if (!card || card.disabled) return;
+  hideNormalPicker();
+  normalPickHandler?.(size);
+}
+
+// teamBlocked: 신뢰도로 단체전이 막혔나, minSize: 방 인원(혼자면 1).
+export function showNormalPicker({ teamBlocked = false, minSize = 1 } = {}) {
+  for (const card of normalPickerEl.querySelectorAll(".npCard")) {
+    const size = Number(card.dataset.size);
+    const lockReason = size < minSize ? t("npLockParty", minSize)
+      : teamBlocked && size > 1 ? t("npLockTrust") : "";
+    card.disabled = Boolean(lockReason);
+    const lock = card.querySelector(".npLock");
+    lock.hidden = !lockReason;
+    lock.textContent = lockReason;
+  }
+  normalPickerEl.hidden = false;
+  // 열자마자 키보드로 고를 수 있게 첫 번째로 열린 칸에 초점을 둔다.
+  normalPickerEl.querySelector(".npCard:not(:disabled)")?.focus({ preventScroll: true });
+}
+
+export function hideNormalPicker() {
+  normalPickerEl.hidden = true;
+}
+
+export function isNormalPickerOpen() {
+  return !normalPickerEl.hidden;
+}
+
+normalPickerEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const card = e.target.closest?.(".npCard");
+  if (card) {
+    pickNormal(Number(card.dataset.size));
+    return;
+  }
+  if (e.target === normalPickerEl) hideNormalPicker(); // 바깥(어두운 배경)을 누르면 닫는다
+});
+// 접히는 조작법 — 펼치는 클릭이 메뉴 클릭(=로비 입장)으로 번지지 않게.
+document.querySelector("#menu .mHelp")?.addEventListener("click", (e) => e.stopPropagation());
+
+// ── 메뉴 화면 고르기(사용자 요청 — "전꺼로 바꾸고 싶은 사람들을 위해 설정에서 메뉴 화면을 이번꺼랑
+// 전꺼로 자유자재로 바꿀수 있게") ───────────────────────────────────────────────────────────
+// "dashboard"(새 디자인, 기본) | "classic"(이전 디자인). 같은 요소를 CSS로 다르게 놓을 뿐이라
+// (#blocker[data-layout], style.css) 버튼·기능은 둘 다 똑같다. 고른 값은 이 브라우저에 남긴다 —
+// 계정이 아니라 화면 취향이라 언어 설정과 같은 자리(localStorage)에 둔다.
+const MENU_LAYOUT_KEY = "duels.menuLayout";
+const menuHelpEl = document.querySelector("#menu .mHelp");
+const layoutOptionButtons = [...document.querySelectorAll(".layoutOption")];
+
+function storedMenuLayout() {
+  try {
+    return localStorage.getItem(MENU_LAYOUT_KEY) === "classic" ? "classic" : "dashboard";
+  } catch {
+    return "dashboard";
+  }
+}
+
+function applyMenuLayout(layout) {
+  blockerEl.dataset.layout = layout;
+  // 이전 디자인은 조작법이 늘 펼쳐져 있었다 — 새 디자인에서는 접어 둔다.
+  if (menuHelpEl) menuHelpEl.open = layout === "classic";
+  for (const btn of layoutOptionButtons) btn.classList.toggle("active", btn.dataset.layout === layout);
+}
+
+for (const btn of layoutOptionButtons) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const layout = btn.dataset.layout === "classic" ? "classic" : "dashboard";
+    try { localStorage.setItem(MENU_LAYOUT_KEY, layout); } catch { /* 프라이빗 모드 — 이번 접속에만 */ }
+    applyMenuLayout(layout);
+  });
+}
+applyMenuLayout(storedMenuLayout());
+normalPickerCloseEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideNormalPicker();
+});
+document.addEventListener("keydown", (e) => {
+  if (normalPickerEl.hidden) return;
+  if (e.code === "Escape") {
+    hideNormalPicker();
+  } else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") {
+    e.preventDefault();
+    pickNormal(Number(e.code.slice(-1)));
+  }
+});
 
 // 결과창의 "로비로 나가기"(사용자 요청) — 매치를 끝내고 시작 화면으로 돌아간다.
 export function onEndLobbyClick(callback) {
@@ -3390,6 +3524,9 @@ let authUsername = null;
 export function setAuthUser(username) {
   authUsername = username ?? null;
   authUserLabelEl.textContent = username ? (getLanguage() === "ko" ? `${username}님` : username) : "";
+  // 머리글자 아바타(친구 탭과 같은 방식)
+  authUserAvatarEl.textContent = username ? [...username][0].toUpperCase() : "";
+  authUserAvatarEl.hidden = !username;
 }
 
 export function onLogoutClick(callback) {
