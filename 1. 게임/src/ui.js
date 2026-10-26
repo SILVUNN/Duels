@@ -285,7 +285,6 @@ const matchmakingScreenEl = el("matchmakingScreen");
 const matchmakingTitleEl = el("matchmakingTitle");
 const matchmakingSubEl = el("matchmakingSub");
 const matchEnterButtonEl = el("matchEnterButton");
-const menuMusicButtonEl = el("menuMusicButton");
 const chargeButtonEl = el("chargeButton");
 const chargeScreenEl = el("chargeScreen");
 const chargeStatusEl = el("chargeStatus");
@@ -617,40 +616,65 @@ export function setScopeOverlay(visible, def) {
 
 // 메뉴가 떠 있는 동안만 배경음악(src/menuSound.js)을 틀고, 매치에 들어가면(hideMenu) 멈춘다
 // — 결과창(matchEnd)은 showMenu를 거치지 않으니 여기 해당 안 된다(main.js의 unlock 핸들러
-// 참고). 자동재생이 막혀 있으면 startMenuMusic이 조용히 포기하므로, 그 경우 음악 버튼을
-// 눌러야 실제로 들린다.
+// 참고). 설정에서 배경음악을 껐으면 틀지 않는다(아래 MENU_MUSIC_KEY). 자동재생이 막혀 있으면
+// startMenuMusic이 조용히 포기하고, 첫 클릭·키 입력 때 다시 시도한다(retryMenuMusic).
 export function showMenu() {
   blockerEl.hidden = false;
-  startMenuMusic().then(() => syncMusicButton());
+  if (menuMusicEnabled()) startMenuMusic();
 }
 
 export function hideMenu() {
   blockerEl.hidden = true;
   stopMenuMusic();
-  syncMusicButton();
 }
 
 export function onMenuClick(callback) {
   blockerEl.addEventListener("click", callback);
 }
 
-function syncMusicButton() {
-  const playing = isMenuMusicPlaying();
-  menuMusicButtonEl.textContent = playing ? "🔊" : "🔇";
-  menuMusicButtonEl.classList.toggle("muted", !playing);
+// ── 배경음악 켜기/끄기(사용자 요청 — "노래 끄고 키는건 설정 탭에 넣어줘") ─────────────────────
+// 예전엔 메뉴 재화 줄의 🔊 버튼이 이번 접속에서만 껐다 켰다. 이제 설정 화면에서 고르고, 고른 값을
+// 이 브라우저에 남긴다 — 계정이 아니라 취향이라 언어·메뉴 화면 설정과 같은 자리(localStorage)다.
+// 기본은 켜짐이다.
+const MENU_MUSIC_KEY = "duels.menuMusic";
+const musicOptionButtons = [...document.querySelectorAll(".musicOption")];
+
+function menuMusicEnabled() {
+  try {
+    return localStorage.getItem(MENU_MUSIC_KEY) !== "off";
+  } catch {
+    return true;
+  }
 }
 
-// 자동재생이 막혀 재생을 못 시작했을 때 이 버튼을 누르는 것 자체가 진짜 사용자 동작이라
-// startMenuMusic이 그 안에서는 성공한다. 이미 재생 중이면 끄고, 꺼져 있으면 다시 켠다.
-menuMusicButtonEl.addEventListener("click", (e) => {
-  e.stopPropagation(); // 메뉴 클릭(=매치 시작)으로 이어지지 않게
-  if (isMenuMusicPlaying()) {
-    stopMenuMusic();
-    syncMusicButton();
-  } else {
-    startMenuMusic().then(() => syncMusicButton());
-  }
-});
+function renderMusicToggle() {
+  const on = menuMusicEnabled();
+  for (const btn of musicOptionButtons) btn.classList.toggle("active", (btn.dataset.music === "on") === on);
+}
+
+for (const btn of musicOptionButtons) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const on = btn.dataset.music === "on";
+    try { localStorage.setItem(MENU_MUSIC_KEY, on ? "on" : "off"); } catch { /* 프라이빗 모드 — 이번 접속에만 */ }
+    // localStorage가 막힌 환경에서도 이번 접속에는 고른 대로 따르게 바로 켜고 끈다.
+    if (on) {
+      if (!blockerEl.hidden) startMenuMusic(); // 이 클릭이 사용자 동작이라 자동재생 제한에도 걸리지 않는다
+    } else {
+      stopMenuMusic();
+    }
+    renderMusicToggle();
+  });
+}
+renderMusicToggle();
+
+// 자동재생이 막혀 메뉴 음악이 못 켜졌다면(예: 저장된 로그인으로 클릭 없이 메뉴가 뜬 경우), 첫 클릭·키 입력에
+// 다시 튼다 — 예전엔 🔊 버튼이 그 역할이었다. 이미 재생 중이거나 설정에서 껐으면 아무것도 안 한다.
+function retryMenuMusic() {
+  if (menuMusicEnabled() && !blockerEl.hidden && !isMenuMusicPlaying()) startMenuMusic();
+}
+document.addEventListener("pointerdown", retryMenuMusic, { capture: true });
+document.addEventListener("keydown", retryMenuMusic, { capture: true });
 
 // ── 무기 상점 (구매 전용 — 장착은 라운드 시작 전 10초 무기 선택 창에서 키보드로 한다) ──
 

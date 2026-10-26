@@ -341,7 +341,6 @@
         <span id="profileCoins"><svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true"><use href="#coinIconSym"/></svg> 0</span>
         <span id="profileRubies"><svg class="currencyIcon rubyIcon" width="14" height="14" aria-hidden="true"><use href="#rubyIconSym"/></svg> 0</span>
         <span id="profileTickets"><svg class="currencyIcon ticketIcon" width="14" height="14" aria-hidden="true"><use href="#eaTicketSym"/></svg> 0</span>
-        <button type="button" id="menuMusicButton" class="musicBtn" data-i18n-title="musicToggleTitle" title="배경음악 켜기/끄기">🔊</button>
         <button type="button" id="chargeButton" class="chargeBtn" data-i18n="chargeButton">충전</button>
       </div>
 
@@ -1028,6 +1027,16 @@
         <div id="menuLayoutToggle" class="menuLayoutToggle">
           <button type="button" class="layoutOption" data-layout="dashboard"><span class="langCode">NEW</span><span class="langName" data-i18n="menuLayoutDashboard">새 디자인</span></button>
           <button type="button" class="layoutOption" data-layout="classic"><span class="langCode">CLASSIC</span><span class="langName" data-i18n="menuLayoutClassic">이전 디자인</span></button>
+        </div>
+      </div>
+
+      <!-- 배경음악 켜기/끄기(사용자 요청 — "노래 끄고 키는건 설정 탭에 넣어줘"). 예전엔 메뉴 재화 줄의 🔊 버튼이었다.
+           고른 값은 이 브라우저에 남는다(src/ui.js의 MENU_MUSIC_KEY). -->
+      <div class="settingsSection">
+        <p class="settingsSectionLabel" data-i18n="settingsMusicLabel">배경음악</p>
+        <div id="musicToggle" class="menuLayoutToggle">
+          <button type="button" class="musicOption" data-music="on"><span class="langCode">ON</span><span class="langName" data-i18n="musicOn">켜기</span></button>
+          <button type="button" class="musicOption" data-music="off"><span class="langCode">OFF</span><span class="langName" data-i18n="musicOff">끄기</span></button>
         </div>
       </div>
 

@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.135.1] — 2026-10-26
+
+### Changed
+
+- Moved the menu background music on/off switch into the **Settings** screen (user request: "put turning the music on and off in the settings tab"). Your choice is saved in this browser and kept next time. The 🔊 button at the top of the menu is gone.
+
 ## [0.135.0] — 2026-10-26
 
 ### Balance

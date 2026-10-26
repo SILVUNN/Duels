@@ -4383,7 +4383,7 @@ select:focus-visible {
 
 /* 언어 버튼 — 코드 칩(KO/EN/…) 위, 그 언어로 쓴 이름 아래. */
 .langOption,
-.layoutOption {
+:is(.layoutOption, .musicOption) {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4419,17 +4419,17 @@ select:focus-visible {
 }
 
 .langOption:hover,
-.layoutOption:hover {
+:is(.layoutOption, .musicOption):hover {
   border-color: var(--accent);
   color: var(--accent);
   transform: translateY(-1px);
 }
 
 .langOption:active,
-.layoutOption:active { transform: translateY(1px); }
+:is(.layoutOption, .musicOption):active { transform: translateY(1px); }
 
 .langOption.active,
-.layoutOption.active {
+:is(.layoutOption, .musicOption).active {
   color: var(--accent-ink);
   background: linear-gradient(180deg, var(--accent-soft), var(--accent));
   border-color: var(--accent);
@@ -4437,14 +4437,14 @@ select:focus-visible {
 }
 
 .langOption.active .langCode,
-.layoutOption.active .langCode {
+:is(.layoutOption, .musicOption).active .langCode {
   color: var(--accent-ink);
   background: rgba(20, 24, 30, 0.2);
   border-color: rgba(20, 24, 30, 0.2);
 }
 
 .langOption.active:hover,
-.layoutOption.active:hover { color: var(--accent-ink); }
+:is(.layoutOption, .musicOption).active:hover { color: var(--accent-ink); }
 
 #settingsStatus {
   min-height: 1.4em;
