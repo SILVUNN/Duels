@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.132.0] — 2026-10-26
+
+### Added
+
+- **A fourth menu track, "DUELS (HORIZON)"** (user request: "make one more song", "make the song
+  extremely high quality"). Future bass at 150 BPM (felt as a 75 BPM half-time), about two minutes long.
+  Pick it under "Menu music" on the admin page.
+  - A D-major "royal road" progression (IV → V → iii → vi) with 7th/9th/sus chords, voiced so the four
+    voices move only by half or whole steps. The last chord turns back to the start instead of resolving,
+    so the loop never feels like it ends.
+  - Supersaw chord stabs (seven saws spread left, centre and right) hit syncopated rhythms and pump with
+    every kick. Vocal chops built from vowel formants, a gliding singing lead, felt piano, and sub + growl bass.
+  - Intro → a build of snare rolls and a riser that drops out for half a beat → drop → a breakdown where
+    vocal chops sing the hook over solo piano → a shorter, harder build → a second drop with a sparkle
+    arpeggio and an octave-doubled lead → outro, which flows straight back into the start.
+  - Trap-style hi-hat rolls (16ths, 32nds, triplets) and a full mix with room reverb, stereo echoes and
+    mastering. It is levelled to sound as loud as the other three.
+
 ## [0.131.0] — 2026-10-26
 
 ### Added

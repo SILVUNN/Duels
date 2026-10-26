@@ -33,6 +33,8 @@
 // 반복할 때 "곡이 끝났다 다시 시작한다"가 아니라 한 흐름으로 들린다. 곡 끝의 잔향 꼬리는
 // menuSound.js가 곡 앞머리에 겹쳐 넣는다(tail) — 반복 지점에서 잔향이 뚝 끊기지 않는다.
 //
+// 음이름·시드 난수·잔향·포화·보내기·지연 생성·사이드체인 같은 도구는 4번 곡(musicHorizon.js)도 가져다 쓴다(export).
+//
 // 잡음(하이햇·스네어·리버브)은 시드를 고정한 난수로 만든다 — 같은 곡을 몇 번 구워도 샘플
 // 하나까지 같아서, menuSound.js가 앞부분과 전체를 이어 붙일 때 두 렌더링이 정확히 겹친다.
 
@@ -43,14 +45,14 @@ const TAIL_SECONDS = 3;
 
 // 음이름 → 주파수(A4 = 440Hz 평균율). "Db4"·"G#3"처럼 적는다.
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-function hz(name) {
+export function hz(name) {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
   const semis = SEMITONE[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
   return 440 * Math.pow(2, ((Number(m[3]) + 1) * 12 + semis - 69) / 12);
 }
 
 // 시드 고정 난수(mulberry32) — 위 머리말의 "몇 번 구워도 같은 소리".
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -124,7 +126,7 @@ const HAT_VEL = [0.5, 0.2, 0.85, 0.22];
 
 // 잔향(공간 응답) — 잡음에 지수 감쇠를 걸고, 시간이 갈수록 저역통과를 세게 걸어 꼬리가
 // 어두워지게 한다(실제 방에서 고역이 먼저 흡수되는 것과 같다). 앞쪽엔 초기 반사 몇 개를 찍는다.
-function makeReverbImpulse(ctx, seconds, random) {
+export function makeReverbImpulse(ctx, seconds, random) {
   const length = Math.floor(ctx.sampleRate * seconds);
   const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -146,7 +148,7 @@ function makeReverbImpulse(ctx, seconds, random) {
 }
 
 // tanh 포화 곡선 — drive가 클수록 배음이 많다. 0 근처는 거의 직선이라 작은 소리는 그대로다.
-function saturationCurve(drive) {
+export function saturationCurve(drive) {
   const curve = new Float32Array(2048);
   const norm = Math.tanh(drive);
   for (let i = 0; i < curve.length; i++) {
@@ -262,7 +264,7 @@ const MASTER_GAIN = 0.46;
 // 소리 하나를 버스와 보내기에 함께 꽂는다. 보내기 양마다 GainNode를 **하나만** 만들어 여러
 // 소리가 같이 쓴다(sendGain) — 음마다 새로 만들면 노드가 수천 개 늘고, 굽는 시간은 살아 있는
 // 노드 수에 비례한다.
-function route(node, bus, sends = []) {
+export function route(node, bus, sends = []) {
   node.connect(bus);
   for (const [send, amount] of sends) {
     if (amount <= 0) continue;
@@ -283,7 +285,7 @@ function sendGain(send, amount) {
 }
 
 // 좌우 자리마다 패너도 하나만 — 하이햇·종소리처럼 자리가 몇 가지뿐인 소리가 같이 쓴다.
-function sharedPanner(bus, pan) {
+export function sharedPanner(bus, pan) {
   const key = Math.round(pan * 20);
   bus.panners ??= new Map();
   if (!bus.panners.has(key)) {
@@ -306,13 +308,13 @@ const MAKE_AHEAD = 0.02; // 마디 머리보다 이만큼 먼저 멈춰서 만�
 
 // 곡을 짜는 동안 그 컨텍스트의 스케줄러 — 악기 함수들이 ctx만 받으므로 컨텍스트로 찾는다.
 const schedulers = new WeakMap();
-function later(ctx, when, make) {
+export function later(ctx, when, make) {
   const sched = schedulers.get(ctx);
   if (sched) sched.at(when, make);
   else make();
 }
 
-function createScheduler(ctx, chunk) {
+export function createScheduler(ctx, chunk) {
   const lazy = typeof ctx.suspend === "function" && typeof ctx.length === "number";
   const buckets = new Map();
   const at = (when, make) => {
@@ -565,14 +567,14 @@ function glassNote(ctx, mix, when, freq, vel, pan) {
 // ── 북 ─────────────────────────────────────────────────────────────────────
 // 잡음은 시드 고정 버퍼 하나(2초)를 여러 소리가 서로 다른 자리에서 잘라 쓴다 — 타격마다 새
 // 버퍼를 만들면 수천 개가 생긴다.
-function makeNoise(ctx, random) {
+export function makeNoise(ctx, random) {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
   return buffer;
 }
 
-function noiseHit(ctx, kit, when, length, filters, peak, tc, bus, pan = 0, sends = []) {
+export function noiseHit(ctx, kit, when, length, filters, peak, tc, bus, pan = 0, sends = []) {
   const offset = kit.random() * 1.6; // 잡음 버퍼의 어디를 자를지 — 곡을 짤 때 정해 둔다(시드 고정)
   later(ctx, when, () => {
     const src = ctx.createBufferSource();
@@ -786,7 +788,7 @@ function glassArp(ctx, mix, chord, g, vel, every = 2) {
 
 // 사이드체인 — 킥이 칠 때마다 음량을 depth까지 눌렀다가 풀어 준다. 시각 순서대로 그려야 해서
 // (AudioParam 예약은 시간순이어야 한다) 곡을 다 짠 뒤 모아 둔 킥 시각으로 한 번에 그린다.
-function applyDucking(param, kicks, depth, recover) {
+export function applyDucking(param, kicks, depth, recover) {
   param.setValueAtTime(1, 0);
   for (const t of kicks) {
     param.setValueAtTime(1, t);

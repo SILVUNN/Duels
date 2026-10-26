@@ -43,6 +43,8 @@
 import { getSharedAudioContext } from "./audioContext.js";
 // 3번 곡은 믹스 버스까지 따로 짠 큰 곡이라 파일을 나눴다 — 이 파일은 재생 방식만 맡는다.
 import { AFTERGLOW_TRACK } from "./musicAfterglow.js";
+// 4번 곡도 같은 이유로 따로 — 퓨처 베이스(src/musicHorizon.js).
+import { HORIZON_TRACK } from "./musicHorizon.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -474,6 +476,9 @@ export const MENU_TRACKS = [
   // 3번 — 174 BPM 리퀴드 드럼앤베이스(사용자 요청 — "엄청 세련되고 엄청 고퀄리티하게").
   // src/musicAfterglow.js 참고.
   AFTERGLOW_TRACK,
+  // 4번 — 150 BPM 퓨처 베이스(사용자 요청 — "노래 1개 더 만들어줘", "노래는 엄청 고퀄하게").
+  // src/musicHorizon.js 참고.
+  HORIZON_TRACK,
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";
