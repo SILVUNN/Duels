@@ -10,7 +10,7 @@ import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgres
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaBreak, playEaFinalize, playRankMotionSound } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -4276,6 +4276,11 @@ const eaCloseButtonEl = el("eaCloseButton");
 const eaTicketCountEl = el("eaTicketCount");
 const eaSlotsEl = el("eaSlots");
 const eaStatusEl = el("eaStatus");
+const eaProtectPipsEl = el("eaProtectPips");
+const eaProtectRuleEl = el("eaProtectRule");
+const eaProtectUseEl = el("eaProtectUse");
+const eaProtectBuyEl = el("eaProtectBuy");
+const eaProtectEl = el("eaProtect");
 const eaOddsTableEl = el("eaOddsTable");
 const eaWeaponListEl = el("eaWeaponList");
 
@@ -4297,6 +4302,8 @@ function eaConfirming(act, index) {
 function renderEaSlot(slot) {
   const count = EARLY_TICKETS.payoutCount;
   const isMax = slot.stage >= EA_MAX_STAGE;
+  // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
+  const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
   const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
   const yieldText = slot.stage > 0 ? t("eaYield", slot.perDay, count, slot.perDay * count) : t("eaYieldNone");
   let body;
@@ -4304,13 +4311,14 @@ function renderEaSlot(slot) {
     const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
     body =
       `<div class="eaActions">` +
-        `<button type="button" class="eaUpgrade" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
+        `<button type="button" class="eaUpgrade${armed ? " armed" : ""}" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
+          (armed ? `<span class="eaArmed" title="${escapeHtml(t("eaProtectArmed"))}">${shieldIcon(true)}</span>` : "") +
           `<span class="eaBtnMain">${escapeHtml(isMax ? t("eaMaxStage") : t("eaUpgrade"))}</span>` +
           (isMax ? "" : `<span class="eaBtnSub">${eaGemCost(EARLY_TICKETS.upgradeCostGems)}<em>${escapeHtml(t("eaUpgradeChance", slot.nextChance))}</em></span>`) +
         `</button>` +
         `<button type="button" class="eaFinalize${eaConfirming("finalize", slot.index) ? " confirm" : ""}" data-act="finalize" data-index="${slot.index}"${slot.stage < 1 ? " disabled" : ""}>${escapeHtml(finalizeLabel)}</button>` +
       `</div>` +
-      `<p class="eaWarn">${escapeHtml(t("eaWarn"))}</p>`;
+      `<p class="eaWarn${armed ? " safe" : ""}">${escapeHtml(armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
   } else {
     const segs = Array.from({ length: count }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
     const discardConfirm = eaConfirming("discard", slot.index);
@@ -4412,12 +4420,66 @@ function renderEaSlots(status) {
   tickEaTimers();
 }
 
+// ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
+// 최대 보유량: 3개) 3개가 있다면 더 이상 못 산다") ───────────────────────────────────────────
+// "강화에 사용" 스위치는 이 브라우저에 남긴다(기본 켜짐) — 화면 취향이라 계정이 아니라 localStorage다. 켜 두면
+// 실패해서 실제로 깨질 때만 1장 쓴다(profile.js의 upgradeForge).
+const EA_PROTECT_USE_KEY = "duels.eaProtectUse";
+function storedProtectUse() {
+  try {
+    return localStorage.getItem(EA_PROTECT_USE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+let eaProtectOn = storedProtectUse();
+eaProtectUseEl.checked = eaProtectOn;
+export function isEaProtectOn() {
+  return eaProtectOn;
+}
+eaProtectUseEl.addEventListener("click", (e) => e.stopPropagation());
+eaProtectUseEl.addEventListener("change", () => {
+  eaProtectOn = eaProtectUseEl.checked;
+  try { localStorage.setItem(EA_PROTECT_USE_KEY, eaProtectOn ? "on" : "off"); } catch { /* 이번 접속에만 */ }
+  if (eaLastStatus) renderEaSlots(eaLastStatus);
+  renderEaProtectState();
+});
+eaProtectBuyEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (eaProtectBuyEl.disabled) return;
+  eaHandlers.buyProtect?.();
+});
+
+const shieldIcon = (on) => `<svg class="eaShieldPip${on ? " on" : ""}" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>`;
+
+function renderEaProtectState() {
+  const p = eaLastStatus?.protect;
+  eaProtectEl.classList.toggle("armed", Boolean(p && p.count > 0 && eaProtectOn));
+}
+
+function renderEaProtect(status) {
+  const p = status.protect;
+  eaProtectPipsEl.innerHTML = Array.from({ length: p.max }, (_, i) => shieldIcon(i < p.count)).join("") +
+    `<span class="eaProtectCount">${p.count} / ${p.max}</span>`;
+  eaProtectRuleEl.textContent = t("eaProtectRule", p.price, p.buyLimit, p.max);
+  const full = p.count >= p.max;
+  const limit = p.buys >= p.buyLimit;
+  eaProtectBuyEl.disabled = !p.canBuy;
+  eaProtectBuyEl.innerHTML = full
+    ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectFull"))}</span>`
+    : limit
+      ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectLimitBtn"))}</span>`
+      : `<span class="eaBtnMain">${escapeHtml(t("eaProtectBuy"))}</span><span class="eaBtnSub">${eaGemCost(p.price)}<em>${escapeHtml(t("eaProtectBuys", p.buys, p.buyLimit))}</em></span>`;
+  renderEaProtectState();
+}
+
 export function syncEarlyTicketUI(profile) {
   if (!profile) return;
   const status = profile.forgeStatus();
   eaLastStatus = status;
   eaTicketCountEl.textContent = String(status.tickets);
   eaButtonBadgeEl.textContent = String(status.tickets);
+  renderEaProtect(status);
   renderEaSlots(status);
   renderEaOdds();
   renderEaWeapons(status);
@@ -4450,11 +4512,12 @@ export function setEarlyTicketStatus(text, tone = "") {
 export function playEarlyTicketFx(index, outcome, stage = 0, from = 0) {
   const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
   if (!card) return;
-  card.classList.remove("fx-success", "fx-broken", "fx-final");
+  card.classList.remove("fx-success", "fx-broken", "fx-final", "fx-protect");
   void card.offsetWidth;
-  card.classList.add(outcome === "success" ? "fx-success" : outcome === "broken" ? "fx-broken" : "fx-final");
+  card.classList.add({ success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[outcome] ?? "fx-final");
   if (outcome === "success") playEaUpgrade(stage);
   else if (outcome === "broken") playEaBreak(from);
+  else if (outcome === "protected") playEaProtected(from);
   else if (outcome === "final") playEaFinalize();
 }
 
@@ -4490,7 +4553,7 @@ export function onEarlyTicketClose(callback) {
     if (e.target === eaTicketScreenEl) callback();
   });
 }
-// { upgrade(index), finalize(index), discard(index), addSlot(), buy(weaponId), tick() }
+// { upgrade(index), finalize(index), discard(index), addSlot(), buy(weaponId), buyProtect(), tick() }
 export function setEarlyTicketHandlers(handlers) {
   eaHandlers = handlers;
 }

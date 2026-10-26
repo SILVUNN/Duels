@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.136.0] — 2026-10-26
+
+### Added
+
+- Early access now has **protections** (user request). A failed upgrade won't break the slot; it keeps its stage.
+  - You get 1 free every day and can buy more for 50 gems, up to 3 times a day. You can hold at most 3, and can't buy more while holding 3.
+  - With the "Use on upgrades" switch in the early access window turned on (the default), one is used only when a failure would actually have broken the slot. Successes don't use one, and it isn't used at stage 0.
+  - The upgrade button shows a shield while a protection is ready, and a save plays a blue shield flash with its own sound.
+
 ## [0.135.1] — 2026-10-26
 
 ### Changed

@@ -71,7 +71,7 @@ import {
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
-  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx,
+  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
@@ -638,6 +638,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   // 접속하지 않은 동안 들어온 얼리액세스 티켓 지급도 한 번 알린다.
   const forge = profile.takeInitialForge();
   if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
+  else if (forge.protect > 0) showBanner(t("eaProtectFree"), 2800);
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
@@ -1088,7 +1089,8 @@ function refreshEarlyTickets() {
 onEarlyTicketButtonClick(() => {
   if (!profile) return;
   profile.settleForge();
-  setEarlyTicketStatus("");
+  // 창을 연 채로 자정을 넘겼을 수도 있다 — 그날의 무료 보호권을 여기서도 챙긴다.
+  setEarlyTicketStatus(profile.ensureProtectDaily() > 0 ? t("eaProtectFree") : "", "good");
   syncEarlyTicketUI(profile);
   showEarlyTickets();
 });
@@ -1096,7 +1098,7 @@ onEarlyTicketClose(hideEarlyTickets);
 
 setEarlyTicketHandlers({
   upgrade(index) {
-    const result = profile.upgradeForge(index);
+    const result = profile.upgradeForge(index, { protect: isEaProtectOn() });
     if (!result) return;
     if (result.outcome === "noGems") {
       setEarlyTicketStatus(t("eaNoGems", EARLY_TICKETS.upgradeCostGems), "error");
@@ -1104,10 +1106,29 @@ setEarlyTicketHandlers({
     }
     refreshEarlyTickets();
     playEarlyTicketFx(index, result.outcome, result.stage, result.from);
+    if (result.outcome === "protected") {
+      setEarlyTicketStatus(t("eaProtected", result.from, result.protectLeft), "good");
+      return;
+    }
     setEarlyTicketStatus(
       result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
       result.outcome === "success" ? "good" : "bad",
     );
+  },
+  // 보호권 사기 — 보석 50개, 하루 3번, 3장을 가지고 있으면 못 산다(사용자 확정).
+  buyProtect() {
+    const result = profile.buyProtect();
+    if (!result.ok) {
+      const P = EARLY_TICKETS.protect;
+      setEarlyTicketStatus(
+        result.reason === "full" ? t("eaProtectFullMsg", P.max) : result.reason === "limit" ? t("eaProtectLimitMsg", P.buyPerDay) : t("eaNoGems", P.priceGems),
+        "error",
+      );
+      syncEarlyTicketUI(profile);
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaProtectBought", result.count, EARLY_TICKETS.protect.max), "good");
   },
   finalize(index) {
     if (!profile.finalizeForge(index)) return;
@@ -1147,6 +1168,10 @@ setEarlyTicketHandlers({
   },
   // 창이 열려 있는 동안 1초마다 — 지급 시각이 지나면 그 자리에서 넣고 다시 그린다.
   tick() {
+    if (profile?.ensureProtectDaily() > 0) {
+      syncEarlyTicketUI(profile);
+      setEarlyTicketStatus(t("eaProtectFree"), "good");
+    }
     const result = profile?.settleForge();
     if (!result || (result.gained === 0 && result.expired === 0)) return;
     refreshEarlyTickets();
@@ -1157,6 +1182,8 @@ setEarlyTicketHandlers({
 // 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 티켓 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다.
 setInterval(() => {
   if (!profile || isEarlyTicketsOpen()) return;
+  // 접속한 채로 자정을 넘기면 그날의 무료 보호권을 넣고 알린다.
+  if (profile.ensureProtectDaily() > 0 && appState !== "match") showBanner(t("eaProtectFree"), 2600);
   const result = profile.settleForge();
   if (result.gained === 0 && result.expired === 0) return;
   syncProfileUI(profile);

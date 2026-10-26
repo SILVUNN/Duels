@@ -11174,6 +11174,109 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 
 .eaWarn { margin: 0; font-size: 11px; color: #ff9aac; }
+.eaWarn.safe { color: #8fd8ff; }
+
+/* ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘 … 3개가 있다면 더 이상 못 산다") ── 방패 칸 + 사용 스위치 + 구매. */
+.eaProtect {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(110, 190, 255, 0.22);
+  background:
+    radial-gradient(120% 140% at 0% 50%, rgba(80, 170, 255, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.eaProtect.armed {
+  border-color: rgba(120, 200, 255, 0.5);
+  box-shadow: 0 0 22px rgba(90, 180, 255, 0.18), inset 0 0 0 1px rgba(120, 200, 255, 0.12);
+}
+.eaShieldBig { width: 40px; height: 46px; color: #6fc3ff; filter: drop-shadow(0 0 10px rgba(90, 180, 255, 0.45)); }
+.eaProtect:not(.armed) .eaShieldBig { color: #5d6b80; filter: none; }
+.eaProtectText { min-width: 0; }
+.eaProtectHead { display: flex; align-items: center; gap: 10px; }
+.eaProtectHead b { font-size: 16px; color: #dff1ff; }
+.eaProtectPips { display: inline-flex; align-items: center; gap: 4px; }
+.eaShieldPip { width: 16px; height: 18px; color: #39414f; }
+.eaShieldPip.on { color: #7cc8ff; filter: drop-shadow(0 0 5px rgba(110, 190, 255, 0.6)); }
+.eaProtectCount { margin-left: 4px; font-size: 12.5px; font-weight: 800; color: #9fd6ff; font-variant-numeric: tabular-nums; }
+.eaProtectDesc { margin: 4px 0 0; font-size: 12px; color: var(--text-dim); }
+.eaProtectRule { margin: 2px 0 0; font-size: 11.5px; color: #8fb6d8; }
+.eaProtectActions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 150px; }
+.eaProtectUse { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #cfe8ff; cursor: pointer; user-select: none; }
+.eaProtectUse input { position: absolute; opacity: 0; pointer-events: none; }
+.eaSwitch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #2a313d;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: background 0.2s ease;
+}
+.eaSwitch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #aab4c4;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.eaProtectUse input:checked + .eaSwitch { background: linear-gradient(180deg, #4fb4ff, #2a7fd6); }
+.eaProtectUse input:checked + .eaSwitch::after { transform: translateX(16px); background: #ffffff; }
+.eaProtectUse input:focus-visible + .eaSwitch { outline: 2px solid #7cc8ff; outline-offset: 2px; }
+.eaProtectBuy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  color: #071422;
+  font-weight: 800;
+  background: linear-gradient(180deg, #c9ecff, #59b8ff);
+  box-shadow: 0 6px 16px rgba(89, 184, 255, 0.28);
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.eaProtectBuy:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+.eaProtectBuy:active:not(:disabled) { transform: translateY(1px); }
+.eaProtectBuy:disabled { cursor: default; color: var(--text-faint); background: rgba(255, 255, 255, 0.06); box-shadow: none; }
+@media (max-width: 640px) {
+  .eaProtect { grid-template-columns: auto 1fr; }
+  .eaProtectActions { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
+}
+
+/* 강화 버튼의 방패 표시 — 보호권이 이 강화를 지켜 줄 때. */
+.eaUpgrade { position: relative; }
+.eaUpgrade.armed { box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.75), 0 6px 16px rgba(89, 184, 255, 0.3); }
+.eaArmed {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 25px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+.eaArmed .eaShieldPip { width: 22px; height: 25px; }
+
+/* 보호권이 막았을 때 — 금이 가다 파란 방패 빛이 덮는다. */
+.eaSlot.fx-protect { animation: eaShake 0.32s ease; }
+.eaSlot.fx-protect::after {
+  background:
+    linear-gradient(115deg, transparent 46%, rgba(255, 140, 160, 0.6) 47%, transparent 48.5%),
+    radial-gradient(circle at 50% 32%, rgba(110, 200, 255, 0.7), rgba(80, 160, 255, 0.25) 40%, transparent 68%);
+  animation: eaFlash 1.0s ease-out;
+}
 
 .eaPayout { align-self: stretch; margin-top: 4px; }
 

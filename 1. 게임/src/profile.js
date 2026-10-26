@@ -7,7 +7,7 @@
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
 import {
   EA_MAX_STAGE, EA_PAYOUT_MS, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
-  earlyAccessWeaponIds, eaEmptySlot, normalizeForge,
+  earlyAccessWeaponIds, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect,
 } from "./earlyTickets.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
@@ -223,6 +223,8 @@ export function createProfile(token, username, serverProfile) {
     // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
     eaTickets: normalizeCount(serverProfile.eaTickets),
     eaForge: normalizeForge(serverProfile.eaForge),
+    // 보호권 — 가진 장수 · 무료를 준 날 · 그날 산 횟수(0. 설계/14. 얼리액세스 티켓.md "보호권"). 같은 신뢰 모델.
+    eaProtect: normalizeProtect(serverProfile.eaProtect),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -356,6 +358,7 @@ export function createProfile(token, username, serverProfile) {
     // 상품으로 받은 무기와 겹칠 수 있어 티켓·슬롯도 서버 값으로 맞춘다(flushSave 뒤라 같은 값이다).
     state.eaTickets = normalizeCount(serverProfile.eaTickets);
     state.eaForge = normalizeForge(serverProfile.eaForge);
+    state.eaProtect = normalizeProtect(serverProfile.eaProtect);
   }
 
   // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
@@ -415,6 +418,8 @@ export function createProfile(token, username, serverProfile) {
   ensurePassDaily();
   // 접속하지 않은 동안 지난 얼리액세스 티켓 지급 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
   let initialForge = settleForge();
+  // 오늘의 무료 보호권 — 그날 처음 들어올 때 준다. 메뉴가 한 번 알린다(takeInitialForge의 protect).
+  initialForge.protect = ensureProtectDaily();
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -1291,7 +1296,9 @@ export function createProfile(token, username, serverProfile) {
 
   // 강화 한 번 — 결정하지 않은 슬롯만. 보석이 모자라면 { outcome: "noGems" }. 성공하면 단계가 하나 오르고,
   // 실패하면 깨져 0단계로 돌아간다(사용자 확정 — "실패하면 깨지면서 처음부터 해야됨").
-  function upgradeForge(index) {
+  // protect가 켜져 있고 보호권이 있으면, 실패해도 깨지지 않고 단계를 지킨다 — 보호권은 **실패해서 실제로 막았을
+  // 때만** 1장 쓴다(성공하면 그대로 남는다). 0단계는 깨져도 잃을 게 없어 쓰지 않는다(설계 결정).
+  function upgradeForge(index, { protect = false } = {}) {
     settleForge();
     const item = forgeItem(index);
     if (!item || item.finalizedAt || item.stage >= EA_MAX_STAGE) return null;
@@ -1299,9 +1306,66 @@ export function createProfile(token, username, serverProfile) {
     const from = item.stage;
     const chance = eaSuccessChance(from);
     const success = Math.random() * 100 < chance;
-    item.stage = success ? from + 1 : 0;
+    if (success) {
+      item.stage = from + 1;
+    } else if (protect && from > 0 && state.eaProtect.count > 0) {
+      state.eaProtect.count -= 1;
+      save();
+      return { outcome: "protected", from, stage: from, protectLeft: state.eaProtect.count };
+    } else {
+      item.stage = 0;
+    }
     save();
     return { outcome: success ? "success" : "broken", from, stage: item.stage };
+  }
+
+  // ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
+  // 최대 보유량: 3개) 3개가 있다면 더 이상 못 산다") ──────────────────────────────────────────
+  // 날짜는 일일 퀘스트와 같은 한국 날짜(KST 자정)다.
+
+  // 그날 처음 볼 때 무료 1장. 이미 3장이면 그날 몫은 없다(최대 보유량이 3장이라). 넣은 장수를 돌려준다.
+  function ensureProtectDaily() {
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    if (p.freeDay === today) return 0;
+    p.freeDay = today;
+    const give = Math.max(0, Math.min(EA_PROTECT.freePerDay, EA_PROTECT.max - p.count));
+    p.count += give;
+    save();
+    return give;
+  }
+
+  // 보석 50개로 1장 — 하루 3번까지, 3장을 가지고 있으면 못 산다.
+  function buyProtect() {
+    ensureProtectDaily();
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    if (p.buyDay !== today) {
+      p.buyDay = today;
+      p.buys = 0;
+    }
+    if (p.count >= EA_PROTECT.max) return { ok: false, reason: "full" };
+    if (p.buys >= EA_PROTECT.buyPerDay) return { ok: false, reason: "limit" };
+    if (!trySpendGems(EA_PROTECT.priceGems)) return { ok: false, reason: "noGems" };
+    p.count += 1;
+    p.buys += 1;
+    save();
+    return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
+  }
+
+  function protectStatus() {
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    const buys = p.buyDay === today ? p.buys : 0;
+    return {
+      count: p.count,
+      max: EA_PROTECT.max,
+      price: EA_PROTECT.priceGems,
+      buys,
+      buyLimit: EA_PROTECT.buyPerDay,
+      canBuy: p.count < EA_PROTECT.max && buys < EA_PROTECT.buyPerDay,
+      freeToday: p.freeDay === today,
+    };
   }
 
   // 최종 결정 — 1단계 이상에서만. 그 순간부터 24시간마다 지급이 시작되고 더는 강화할 수 없다.
@@ -1353,6 +1417,7 @@ export function createProfile(token, username, serverProfile) {
   function forgeStatus(now = Date.now()) {
     return {
       tickets: state.eaTickets,
+      protect: protectStatus(),
       slotCount: state.eaForge.slots,
       maxSlots: EARLY_TICKETS.maxSlots,
       slots: state.eaForge.items.map((item, index) => {
@@ -1480,6 +1545,8 @@ export function createProfile(token, username, serverProfile) {
     settleForge,
     takeInitialForge,
     upgradeForge,
+    ensureProtectDaily,
+    buyProtect,
     finalizeForge,
     discardForge,
     addForgeSlot,

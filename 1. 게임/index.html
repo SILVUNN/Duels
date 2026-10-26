@@ -1224,6 +1224,27 @@
         <li class="pay" data-i18n="eaRule2">최종 결정하면 24시간마다 그 단계의 티켓을 받고, 3번(3일) 받으면 깨집니다</li>
         <li class="slot" data-i18n="eaRule3">결정한 슬롯은 보석 100개로 버릴 수 있습니다 · 슬롯 추가는 보석 500개</li>
       </ul>
+      <!-- 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
+           최대 보유량: 3개) 3개가 있다면 더 이상 못 산다"). 칸 안은 ui.js의 renderEaProtect가 그린다. -->
+      <section id="eaProtect" class="eaProtect">
+        <svg class="eaShieldBig" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>
+        <div class="eaProtectText">
+          <div class="eaProtectHead"><b data-i18n="eaProtectTitle">보호권</b><span id="eaProtectPips" class="eaProtectPips"></span></div>
+          <p class="eaProtectDesc" data-i18n="eaProtectDesc">강화에 실패해도 깨지지 않고 그 단계를 지킵니다 · 실패해서 막았을 때만 1장 씁니다</p>
+          <p id="eaProtectRule" class="eaProtectRule"></p>
+        </div>
+        <div class="eaProtectActions">
+          <label class="eaProtectUse"><input type="checkbox" id="eaProtectUse"><span class="eaSwitch" aria-hidden="true"></span><span data-i18n="eaProtectUse">강화에 사용</span></label>
+          <button type="button" id="eaProtectBuy" class="eaProtectBuy"></button>
+        </div>
+      </section>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="eaShieldSym" viewBox="0 0 48 56">
+          <path d="M24 2 L44 9 V27 C44 41 35 50 24 54 C13 50 4 41 4 27 V9 Z" fill="currentColor"/>
+          <path d="M24 7 L39 12.5 V27 C39 38 32 45.5 24 49 C16 45.5 9 38 9 27 V12.5 Z" fill="rgba(255,255,255,0.18)"/>
+          <path d="M16 28 L22 34 L33 21" fill="none" stroke="rgba(5,10,20,0.75)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+      </svg>
       <div id="eaSlots" class="eaSlots"></div>
       <p id="eaStatus" class="eaStatus" role="status"></p>
       <div class="eaLower">

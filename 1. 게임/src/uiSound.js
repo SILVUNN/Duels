@@ -732,6 +732,27 @@ function playEaUltimate(ctx, t, root) {
   sparkle(ctx, hit + 0.5, 70, 3.8, 0.036, wet);
 }
 
+// 보호권이 막았을 때 — 금이 가는 소리가 "쨍" 하고 시작하다가 방패가 "탕" 받아 내고, 지켜 냈다는 두 음이 오른다.
+// 깨짐(아래)과 같은 균열로 시작해야 "깨질 뻔했다"가 들리고, 끝은 밝아야 안도가 든다. 높은 단계를 지킬수록 조금 크다.
+export function playEaProtected(fromStage = 1) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const k = Math.max(0, Math.min(7, fromStage)) / 7;
+  const d = createVoice(ctx, { send: 0.4 + k * 0.1 });
+  d.gain.value = 1.25 + k * 0.3;
+  noiseClick(ctx, t, { duration: 0.05, filterType: "highpass", freq: 3000, q: 0.6, peak: 0.16, dest: d }); // 금 가는 첫소리
+  tone(ctx, t, { type: "triangle", from: 3400, to: 2600, duration: 0.05, peak: 0.03, dest: d });
+  const block = t + 0.07;
+  impactBoom(ctx, block, 0.16 + k * 0.06, d); // 방패가 받아 낸다
+  glassBell(ctx, block, 520, 0.05, panned(ctx, d, -0.2), 0.9, 2.76); // 쇠 방패의 울림
+  glassBell(ctx, block + 0.004, 1310, 0.03, panned(ctx, d, 0.2), 0.7, 3.1);
+  const root = EA_ROOTS[Math.max(1, Math.min(8, fromStage))];
+  tone(ctx, block + 0.16, { type: "sine", from: root * 2, to: root * 2, duration: 0.18, peak: 0.07, dest: d });
+  tone(ctx, block + 0.3, { type: "sine", from: root * 3, to: root * 3, duration: 0.42, peak: 0.08, dest: d });
+  sparkle(ctx, block + 0.3, 8, 0.6, 0.025, d);
+}
+
 // 깨짐 — fromStage: 깨지기 전 단계(0~7). 높을수록 크고 길다.
 export function playEaBreak(fromStage = 0) {
   const ctx = readyContext();

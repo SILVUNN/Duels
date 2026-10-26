@@ -63,3 +63,18 @@ export function normalizeForge(raw) {
   }
   return { slots, items: out };
 }
+
+// 보호권 — { count: 가진 장수, freeDay: 마지막으로 무료를 준 날(KST "YYYY-MM-DD"), buyDay·buys: 그날 산 횟수 }.
+// 서버(3. 서버/server.py의 normalize_ea_protect)와 같은 한도로 맞춘다. 이 기능 이전 계정은 통째로 없다(0장).
+export const EA_PROTECT = EARLY_TICKETS.protect;
+export function normalizeProtect(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  const int = (v, max) => (Number.isInteger(v) ? Math.max(0, Math.min(max, v)) : 0);
+  return {
+    count: int(r.count, EA_PROTECT.max),
+    freeDay: day(r.freeDay),
+    buyDay: day(r.buyDay),
+    buys: int(r.buys, EA_PROTECT.buyPerDay),
+  };
+}
