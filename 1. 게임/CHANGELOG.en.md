@@ -12,6 +12,19 @@ Changes not yet released are collected here. They move down into a version secti
 
 ## [0.131.0] — 2026-10-26
 
+### Added
+
+- The pass now gives early access tickets every 25 levels (25 · 50 · 75 · 100): 5 on the Royal track and 1 on the free track (20 Royal · 4 free up to level 100). Track cells show a ticket icon.
+
+### Balance
+
+- Increased pass rewards. Every free-track level now has a reward, and up to level 100 the free track gives 245 gems · 12 coins (was 80 · 10) and the Royal track 975 gems · 23 coins (was 400 · 12).
+
+### Changed
+
+- Ranked seasons now change every 2 months (after season 0 ends at noon 2026-11-05 KST, every 2 months on the 5th at noon). The ranked panel's countdown rolls over to the next season on its own.
+- When a season changes, everyone now goes back to Bronze 1 (previously a 2-rank demotion). Season rewards by placement are paid first from the pre-reset points, and your all-time best rank is kept. A screen left open without knowing about the reset can no longer overwrite it with old points.
+
 ## [0.130.0] — 2026-10-26
 
 ### Added
