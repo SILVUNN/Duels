@@ -326,6 +326,9 @@ def default_profile():
         # 랭크전(1v1/2v2/3v3) 완료 횟수 — season.py가 시즌 보상 지급 때 "1번이라도
         # 참여했는지"를 판단하는 데 쓴다(profile.js의 applyRankResult가 매치마다 올린다).
         "rankMatchesPlayed": 0,
+        # 이 계정의 랭크 포인트가 어느 시즌 것인지(season.py) — 시즌이 바뀌어 전원이 브론즈 1로 돌아갈 때 서버가
+        # 올린다. 리셋을 모르는 클라이언트가 옛 포인트로 덮어쓰지 못하게 저장 때 비교한다(handle_save_profile).
+        "rankSeason": season.current_season_number(),
         "pvpLeaveCount": 0,  # 랭크전 도중 이탈 누적 횟수 — 0. 설계/2. 게임 시스템.md "매치 도중 이탈"
         "pvpPenaltyUntil": 0,  # 다음 랭크전 큐 참가가 막히는 시각(epoch ms), 없으면 0
         # 신뢰도(0. 설계/8. 신뢰도.md) — 100에서 시작해 매치 도중 이탈로 깎이고 매치를
@@ -346,7 +349,7 @@ def default_profile():
         "dormancyPenaltyLost": 0,  # 지금 차감 구간에서 깎인 총점(바에 보여준다)
         "dormancyRecoveryMatches": 0,  # 차감을 멈추려고 돌린 판수(3판이면 멈춘다)
         # 프로필 화면(사용자 요청 — "프로필이라는 걸 만들어서...")용 전적 통계.
-        # maxRankPoints는 시즌 전환 강등(season.py)으로 rankPoints가 내려가도 그대로
+        # maxRankPoints는 시즌 리셋(season.py — 브론즈 1)으로 rankPoints가 내려가도 그대로
         # 남는 역대 최고점이다 — "최대 랭크" 표시에 쓴다.
         "maxRankPoints": 0,
         "totalKills": 0,
@@ -454,6 +457,7 @@ def normalize_profile(data):
             raise ValueError("gems/coins")
         rank_points = int(data.get("rankPoints", 0))
         rank_matches_played = int(data.get("rankMatchesPlayed", 0))
+        rank_season = max(0, int(data.get("rankSeason", 0) or 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
         pvp_penalty_until = float(data.get("pvpPenaltyUntil", 0))
         # 신뢰도 — 이 필드가 없는(이 기능 이전) 프로필은 100으로 본다. 0~100 밖으로
@@ -551,6 +555,7 @@ def normalize_profile(data):
         "coins": currency.clamp(coins),
         "rankPoints": rank_points,
         "rankMatchesPlayed": rank_matches_played,
+        "rankSeason": rank_season,
         "pvpLeaveCount": pvp_leave_count,
         "pvpPenaltyUntil": pvp_penalty_until,
         "trust": trust,
@@ -1331,6 +1336,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         username = self.require_auth()
         if username is None:
             return
+        # 시즌이 끝났으면 여기서도 보상 → 브론즈 1 리셋을 당긴다 — 새로고침으로 들어오는 계정과 메뉴에서 프로필을
+        # 주기적으로 받는 계정(main.js의 pollProfile)도 로그인 없이 바로 새 시즌을 본다. 이미 처리했으면 상태 파일만 읽는다.
+        season.maybe_distribute_rewards()
         conn = get_db()
         try:
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
@@ -1488,6 +1496,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                         profile[key] = prev[key]
         # 로얄 패스 소유는 서버만 바꾼다(결제 승인·루비 결제, battle_pass.py) — 클라이언트가 보낸 값은
         # 언제나 버리고 DB 값을 지킨다. 안 그러면 프로필을 고쳐 보내는 것만으로 로얄이 켜진다.
+        # 시즌이 바뀌어 서버가 전원을 브론즈 1로 되돌렸는데(season.py) 이 클라이언트는 아직 모른다 — 옛 시즌
+        # 포인트로 덮어쓰면 리셋이 사라진다. 랭크 묶음만 서버 값을 지키고, 응답의 profile로 클라이언트가 받아 간다
+        # (src/profile.js의 applyServerSeason — 신뢰도의 trustRev와 같은 방식).
+        if prev and int(prev.get("rankSeason", 0) or 0) > profile["rankSeason"]:
+            for key in (
+                "rankPoints", "rankMatchesPlayed", "rankSeason", "pendingSeasonReset",
+                "dormancyMatches", "dormancyPenaltyDays", "dormancyPenaltyLost", "dormancyRecoveryMatches",
+            ):
+                if key in prev:
+                    profile[key] = prev[key]
         server_royal_month = (prev or {}).get("passRoyalMonth", "") or ""
         if prev and profile["passRoyalMonth"] != server_royal_month:
             # 이 클라이언트는 아직 서버의 로얄 구매를 모른다(구매 응답을 받기 전에 떠난 저장) — 그
@@ -2122,7 +2140,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 페이지에 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은
     # 타격을 받지 않고, 테스트용이다. ... 시즌 숫자는 동일하게 시즌 초기화만 적용되게").
     # require_admin()이 돌려주는 이름은 정의상 항상 ADMIN_USERNAME이라 대상을 따로 받지
-    # 않는다 — season.apply_test_demotion은 SEASON_NUMBER/season_state.json을 전혀
+    # 않는다 — season.apply_test_demotion은 season_state.json을 전혀
     # 건드리지 않고 그 계정 하나의 포인트에만 강등 공식을 적용한다(실제 시즌 진행·다른
     # 계정과 완전히 무관하다).
     # 라운드가 끝날 때마다 클라이언트가 그 라운드의 무기별 피해·사용 시간을 보고한다

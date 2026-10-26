@@ -6,7 +6,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
-import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
@@ -3162,20 +3162,17 @@ export function startWeaponQuestResetTimer(getProfile) {
   setInterval(tick, 1000);
 }
 
-// 랭크전 시즌 카운트다운 — ranks.js의 SEASON(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0
-// 기간")을 기준으로 아직 시작 전이면 "시즌 N 시작까지", 진행 중이면 "시즌 N 종료까지"를
-// 보여준다. 시즌이 몇 주짜리라 하루 넘게 남을 수 있어 formatReleaseCountdown로 일 단위까지
-// 표시한다. 종료 시점의 포인트 소프트 리셋·보상 지급은 아직 구현하지 않아(리셋 폭·보상
-// 내용 미정) 종료 후엔 그냥 00:00:00에 멈춘다 — 랭크전 패널이 닫혀 있어도 다른 카운트다운과
-// 같은 이유로 가볍게 계속 돈다.
+// 랭크전 시즌 카운트다운 — ranks.js의 seasonAt(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 주기" — 2달마다
+// 새 시즌)으로 지금 시즌을 매초 다시 구한다. 아직 시즌 0 시작 전이면 "시즌 N 시작까지", 진행 중이면 "시즌 N
+// 종료까지"를 보여 준다. 두 달짜리라 일 단위까지 표시한다(formatReleaseCountdown). 시즌이 끝나는 순간 다음
+// 시즌으로 저절로 넘어간다 — 랭크전 패널이 닫혀 있어도 다른 카운트다운과 같은 이유로 가볍게 계속 돈다.
 export function startSeasonCountdownTimer() {
-  const startAt = new Date(SEASON.startAt).getTime();
-  const endAt = new Date(SEASON.endAt).getTime();
   const tick = () => {
     const now = Date.now();
-    const upcoming = now < startAt;
-    seasonLabelTextEl.textContent = t(upcoming ? "seasonUpcomingLabel" : "seasonEndingLabel", SEASON.number);
-    seasonCountdownTimerEl.textContent = formatReleaseCountdown(upcoming ? startAt - now : endAt - now);
+    const season = seasonAt(now);
+    const upcoming = now < season.startAt;
+    seasonLabelTextEl.textContent = t(upcoming ? "seasonUpcomingLabel" : "seasonEndingLabel", season.number);
+    seasonCountdownTimerEl.textContent = formatReleaseCountdown(upcoming ? season.startAt - now : season.endAt - now);
   };
   tick();
   setInterval(tick, 1000);
@@ -3991,6 +3988,7 @@ function passRewardHtml(reward) {
   const parts = [];
   if (reward.gems > 0) parts.push(`<span class="psRw gem">${symbolShapeHtml("gemIconSym", "psRwIcon")}<b>${reward.gems}</b></span>`);
   if (reward.coins > 0) parts.push(`<span class="psRw coin">${symbolShapeHtml("coinIconSym", "psRwIcon")}<b>${reward.coins}</b></span>`);
+  if (reward.tickets > 0) parts.push(`<span class="psRw ticket">${symbolShapeHtml("eaTicketSym", "psRwIcon")}<b>${reward.tickets}</b></span>`);
   return parts.join("");
 }
 
@@ -4116,7 +4114,7 @@ export function syncPassUI(profile) {
   renderPassQuests(status);
 
   const totals = passTrackTotals("royal");
-  passRoyalDescEl.textContent = t("passRoyalDesc", totals.gems, totals.coins);
+  passRoyalDescEl.textContent = t("passRoyalDesc", totals.gems, totals.coins, totals.tickets);
   passRoyalOwnedEl.hidden = !status.royal;
   passRoyalOwnedEl.textContent = t("passRoyalOwnedText", passMonthText(status.month));
   passRoyalBuyEl.hidden = status.royal;

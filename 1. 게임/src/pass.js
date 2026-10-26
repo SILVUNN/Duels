@@ -9,24 +9,28 @@ export const PASS_GRADES = ["easy", "normal", "hard", "extreme", "impossible"];
 // 100레벨 × 10토큰. 이보다 많이 모은 토큰은 쓸 데가 없어 여기서 멈춘다.
 export const PASS_MAX_TOKENS = PASS.levels * PASS.tokensPerLevel;
 
-// 트랙("free" | "royal")의 그 레벨 보상 — { gems, coins } 또는 빈 칸이면 null. 규칙은 위에서부터
-// 보고 레벨이 every로 나누어떨어지는 첫 규칙을 쓴다(config.js의 PASS.rewards).
+// 트랙("free" | "royal")의 그 레벨 보상 — { gems, coins, tickets } 또는 빈 칸이면 null. 보석·코인은 위에서부터
+// 보고 레벨이 every로 나누어떨어지는 첫 규칙을 쓰고(config.js의 PASS.rewards), 얼리액세스 티켓은 따로 더해지는
+// 보너스(PASS.bonus — 25레벨마다)다.
 export function passRewardFor(track, level) {
-  const rules = PASS.rewards[track] ?? [];
-  const rule = rules.find((r) => level % r.every === 0);
-  if (!rule) return null;
-  return { gems: rule.gems ?? 0, coins: rule.coins ?? 0 };
+  const rule = (PASS.rewards[track] ?? []).find((r) => level % r.every === 0);
+  const tickets = (PASS.bonus?.[track] ?? [])
+    .filter((b) => level % b.every === 0)
+    .reduce((sum, b) => sum + (b.tickets ?? 0), 0);
+  const reward = { gems: rule?.gems ?? 0, coins: rule?.coins ?? 0, tickets };
+  return reward.gems || reward.coins || reward.tickets ? reward : null;
 }
 
-// 한 트랙을 끝까지 채우면 받는 합 — 패스 화면 머리말("로얄 트랙 총 400보석 · 12코인")에 쓴다.
+// 한 트랙을 끝까지 채우면 받는 합 — 패스 화면 머리말("100레벨까지 보석 975개 · 코인 23개 · 티켓 20장")에 쓴다.
 export function passTrackTotals(track) {
   let gems = 0;
   let coins = 0;
+  let tickets = 0;
   for (let level = 1; level <= PASS.levels; level++) {
     const r = passRewardFor(track, level);
-    if (r) { gems += r.gems; coins += r.coins; }
+    if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
   }
-  return { gems, coins };
+  return { gems, coins, tickets };
 }
 
 export function passLevelFor(tokens) {

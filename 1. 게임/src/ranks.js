@@ -55,18 +55,33 @@ export const RANK_TIERS = [
   { rank: "프로", division: null, rankIndex: 9, min: 3600 },
 ];
 
-// 시즌 0 기간(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0 기간") — 한국 표준시(KST,
-// UTC+9 고정, 서머타임 없음) 기준 시각을 ISO 8601에 +09:00 오프셋으로 박아 둔다 — 어느
-// 브라우저 타임존에서 열어도 Date가 같은 절대 시각으로 해석한다. endAt은 `3. 서버/
-// season.py`의 SEASON_END_AT과 반드시 같은 값으로 유지한다 — 종료 시점에 순위별 보석/코인
-// 보상을 지급하고(사용자 확정), 이어서 전원의 포인트를 티어 2단계 강등(사용자 확정 —
-// "시즌이 바뀌면 끝난 티어에서 2단계 떨어지게 되고")시키는 것도 그 서버 모듈이 로그인/
-// 리더보드 조회 때 지연 평가로 한다 — `season.py`의 `maybe_apply_season_transition` 참고.
-export const SEASON = {
-  number: 0,
+// 시즌 주기(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 주기") — 시즌 0은 한국 표준시(KST, UTC+9 고정,
+// 서머타임 없음) 2026-10-05 08:00에 시작해 2026-11-05 12:00에 끝나고, 그 뒤로는 **2달마다** 새 시즌이다
+// (사용자 확정 — "랭크는 2달마다 리셋되고"). 시즌 n은 시즌 0 끝에서 2n달 뒤 같은 날·같은 시각에 끝난다.
+// `3. 서버/season.py`의 SEASON_ZERO_END_AT · SEASON_LENGTH_MONTHS와 반드시 같은 값으로 유지한다 — 시즌이
+// 끝나면 그 서버 모듈이 순위별 보석/코인을 주고 전원을 브론즈 1로 되돌린다(로그인·프로필·리더보드 요청 때
+// 지연 평가 — `season.py`의 `advance_seasons`).
+export const SEASON_ZERO = {
   startAt: "2026-10-05T08:00:00+09:00",
   endAt: "2026-11-05T12:00:00+09:00",
 };
+export const SEASON_LENGTH_MONTHS = 2;
+
+function seasonEndAt(number) {
+  const d = new Date(SEASON_ZERO.endAt);
+  // KST 정오 = UTC 03:00이라 UTC 기준으로 달만 더해도 KST 날짜·시각이 그대로다.
+  d.setUTCMonth(d.getUTCMonth() + SEASON_LENGTH_MONTHS * number);
+  return d.getTime();
+}
+
+// 지금(now, epoch ms)이 속한 시즌 — { number, startAt, endAt }(ms). 시즌 0이 시작하기 전이면 시즌 0이고,
+// 화면은 startAt과 비교해 "시작까지"를 보여 준다.
+export function seasonAt(now = Date.now()) {
+  let number = 0;
+  while (number < 10000 && now >= seasonEndAt(number)) number++;
+  const startAt = number === 0 ? new Date(SEASON_ZERO.startAt).getTime() : seasonEndAt(number - 1);
+  return { number, startAt, endAt: seasonEndAt(number) };
+}
 
 // "상위 100위까지만 프로"(설계 문서 "프로: 3600 + 상위 100위", 사용자 확정 — "그중에서
 // 상위 100위까지만 프로 잊지 말고"). `3. 서버/season.py`의 PRO_RANK_CUTOFF와 같은 값으로

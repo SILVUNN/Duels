@@ -751,7 +751,7 @@ buildTrustJumpButtons();
 // ── 시즌 종료(테스트, 관리자 전용 — 사용자 확정 "관리자 계정인 wkjwjn 관리자 페이지에
 // 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은 타격을 받지
 // 않고, 테스트용이다") — 서버(handle_admin_end_season_test)가 require_admin()으로 확인한
-// 이 계정 하나의 포인트에만 강등 공식을 적용한다. 시즌 번호·다른 계정과는 무관해 아이디
+// 이 계정 하나의 포인트에만 시즌 리셋(브론즈 1)을 적용한다. 시즌 번호·다른 계정과는 무관해 아이디
 // 입력 칸도 없다.
 function setEndSeasonStatus(text, kind) {
   const p = el("endSeasonStatus");
@@ -765,7 +765,7 @@ el("endSeasonButton").addEventListener("click", async () => {
     const before = getRankInfo(result.before).label;
     const after = getRankInfo(result.after).label;
     setEndSeasonStatus(
-      `${before} (${result.before}) → ${after} (${result.after})로 강등했습니다 — 게임 탭을 새로고침하면 반영됩니다.`,
+      `${before} (${result.before}) → ${after} (${result.after})로 시즌 리셋했습니다 — 게임 탭을 새로고침하면 반영됩니다.`,
       "ok",
     );
     if (el("rankAdjustUsernameInput").value.trim() === ADMIN_USERNAME) {

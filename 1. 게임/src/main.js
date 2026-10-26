@@ -612,6 +612,12 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
     syncTrustUI(profile);
     showBanner(t("trustAdjustedByAdmin", profile.trust), 2600);
   };
+  // 시즌이 바뀌어 서버가 랭크를 브론즈 1로 되돌렸을 때(저장 응답으로 알게 된 경우) — 랭크 표시를 다시 그리고,
+  // 매치 중이 아니면 시즌 종료 모션을 바로 띄운다(매치 중이면 다음 메뉴 갱신 때 뜬다).
+  profile.onServerSeasonChange = () => {
+    syncProfileUI(profile);
+    if (appState !== "match") maybeShowSeasonResetMotion();
+  };
   setAuthUser(username);
   startPartyPolling(); // 방 초대·"함께 입장"을 받으려면 메뉴에 있는 동안 계속 물어야 한다
   if (freshLogin && profile.isAdmin) {
@@ -628,7 +634,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   maybeShowSeasonResetMotion();
   // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
   const carryover = profile.takePassCarryover();
-  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins), 3600);
+  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.tickets), 3600);
   // 접속하지 않은 동안 들어온 얼리액세스 티켓 지급도 한 번 알린다.
   const forge = profile.takeInitialForge();
   if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
@@ -1028,13 +1034,13 @@ onPassClose(hidePass);
 onPassClaim((track, level) => {
   const reward = profile.claimPassReward(track, level);
   if (!reward) return;
-  setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins));
+  setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins, reward.tickets));
   refreshPass();
 });
 
 onPassClaimAll(() => {
   const total = profile.claimAllPassRewards();
-  setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins) : t("passNothingToClaim"));
+  setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins, total.tickets) : t("passNothingToClaim"));
   refreshPass();
 });
 

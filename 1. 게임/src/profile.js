@@ -140,10 +140,13 @@ export function createProfile(token, username, serverProfile) {
     // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
     coins: toCurrency(serverProfile.coins ?? 0),
     rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
-    // 랭크전(1v1/2v2/3v3) 완료 횟수 — 서버(3. 서버/season.py)가 시즌 보상 지급 때 "1번
-    // 이라도 참여했는지" 판단에 쓴다(사용자 확정, 0. 설계/4. 랭크 시스템.md "시즌 0 기간").
-    // 이 필드가 생기기 전 계정은 0으로 시작한다.
+    // 이번 시즌 랭크전(1v1/2v2/3v3) 완료 횟수 — 서버(3. 서버/season.py)가 시즌 보상 지급 때 "1번
+    // 이라도 참여했는지" 판단에 쓰고, 시즌이 바뀌면 0으로 되돌린다(0. 설계/4. 랭크 시스템.md "시즌 전환 시
+    // 포인트 처리"). 이 필드가 생기기 전 계정은 0으로 시작한다.
     rankMatchesPlayed: serverProfile.rankMatchesPlayed ?? 0,
+    // 이 랭크 포인트가 몇 번째 시즌 것인지 — 시즌이 바뀌면 서버(3. 서버/season.py)가 전원을 브론즈 1로 되돌리며
+    // 올린다. 서버 값이 더 크면 그 랭크 묶음을 받아들인다(applyServerSeason).
+    rankSeason: normalizeCount(serverProfile.rankSeason),
     pvpLeaveCount: serverProfile.pvpLeaveCount ?? 0,
     pvpPenaltyUntil: serverProfile.pvpPenaltyUntil ?? 0,
     // 신뢰도(사용자 요청, 0. 설계/8. 신뢰도.md) — 랭크전 도중 이탈로 깎이고 매치를 끝까지
@@ -271,6 +274,8 @@ export function createProfile(token, username, serverProfile) {
             const res = await saveProfile(token, state);
             // 관리자가 그 사이 신뢰도를 바꿨으면 서버가 그 값을 지켜 응답에 돌려준다 — 받아들인다.
             if (res?.profile) applyServerTrust(res.profile);
+            // 시즌이 바뀌어 서버가 브론즈 1로 되돌렸으면 그 값을 받는다(서버도 옛 포인트 덮어쓰기를 막는다).
+            if (res?.profile) applyServerSeason(res.profile);
             // 로얄 패스 소유도 서버 값이 정답이다(다른 탭에서 결제했을 수 있다) — 서버는 이 값이 다른
             // 저장의 루비를 "로얄 구매 전 값"으로 보고 깎으므로, 바로 맞춰 둬야 다음 저장부터 루비가 온전하다.
             if (typeof res?.profile?.passRoyalMonth === "string") state.passRoyalMonth = res.profile.passRoyalMonth;
@@ -325,6 +330,7 @@ export function createProfile(token, username, serverProfile) {
     state.coins = toCurrency(serverProfile.coins ?? 0);
     state.rankPoints = serverProfile.rankPoints ?? 0;
     state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
+    state.rankSeason = normalizeCount(serverProfile.rankSeason);
     state.pvpLeaveCount = serverProfile.pvpLeaveCount ?? 0;
     state.pvpPenaltyUntil = serverProfile.pvpPenaltyUntil ?? 0;
     state.trust = normalizeTrust(serverProfile.trust ?? TRUST_START);
@@ -383,7 +389,9 @@ export function createProfile(token, username, serverProfile) {
       state.passRoyalMonth = serverProfile.passRoyalMonth;
       changed = true;
     }
-    // 시즌 종료 강등 표식 — 이것도 서버가 남긴다. 받으면 그 자리에서 모션을 띄울 수 있다.
+    // 시즌이 바뀌었다 — 서버가 전원을 브론즈 1로 되돌렸다. 시즌 번호로 가린다(applyServerSeason).
+    if (applyServerSeason(serverProfile)) changed = true;
+    // 시즌 종료 표식 — 관리자 페이지 "시즌 종료(테스트)"처럼 시즌 번호와 함께 오지 않는 경우를 위해 남겨 둔다.
     if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
       state.pendingSeasonReset = serverProfile.pendingSeasonReset;
       state.rankPoints = serverProfile.rankPoints ?? state.rankPoints;
@@ -657,6 +665,26 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
+  // 시즌이 바뀌어 서버가 전원을 브론즈 1로 되돌렸을 때(0. 설계/4. 랭크 시스템.md "시즌 전환 시 포인트 처리") —
+  // 서버의 시즌 번호가 내 것보다 클 때만 랭크 묶음(포인트 · 시즌 판수 · 휴면 방지 · 시즌 종료 표식)을 받는다.
+  // 바뀌었으면 true — main.js가 화면을 다시 그리고 시즌 종료 모션을 띄운다(onServerSeasonChange).
+  let onServerSeasonChange = null;
+
+  function applyServerSeason(serverProfile) {
+    const season = normalizeCount(serverProfile?.rankSeason);
+    if (season <= state.rankSeason) return false;
+    state.rankSeason = season;
+    state.rankPoints = serverProfile.rankPoints ?? 0;
+    state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
+    state.pendingSeasonReset = serverProfile.pendingSeasonReset ?? null;
+    state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
+    state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
+    state.dormancyPenaltyLost = normalizeDormancyCount(serverProfile.dormancyPenaltyLost);
+    state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
+    onServerSeasonChange?.();
+    return true;
+  }
+
   // 매치를 끝까지 했을 때의 신뢰도 회복 — 실제로 오른 양을 돌려준다(상한 100에 걸리면 0).
   function gainTrustForCleanMatch() {
     const next = applyTrustCleanMatch(state.trust, state.trustLeaveCount, state.trustCleanStreak);
@@ -763,7 +791,7 @@ export function createProfile(token, username, serverProfile) {
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;
     state.rankMatchesPlayed += 1;
-    // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 전환 강등으로
+    // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 리셋 — 브론즈 1 — 으로
     // rankPoints가 내려가도 이 값은 그대로 남는다).
     if (state.rankPoints > state.maxRankPoints) state.maxRankPoints = state.rankPoints;
     save();
@@ -973,16 +1001,18 @@ export function createProfile(token, username, serverProfile) {
       const wasRoyal = state.passRoyalMonth === state.pass.month;
       let gems = 0;
       let coins = 0;
+      let tickets = 0;
       for (let level = 1; level <= lastLevel; level++) {
         const free = !state.pass.claimedFree.includes(level) && passRewardFor("free", level);
         const royal = wasRoyal && !state.pass.claimedRoyal.includes(level) && passRewardFor("royal", level);
         for (const r of [free, royal]) {
-          if (r) { gems += r.gems; coins += r.coins; }
+          if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
         }
       }
       if (gems > 0) addGems(gems);
       if (coins > 0) addCoins(coins);
-      if (gems > 0 || coins > 0) passCarryover = { month: state.pass.month, gems, coins };
+      if (tickets > 0) state.eaTickets += tickets;
+      if (gems > 0 || coins > 0 || tickets > 0) passCarryover = { month: state.pass.month, gems, coins, tickets };
     }
     state.pass = { ...normalizePass(null), month, daily: state.pass.daily };
     passMatch.startTokens = 0;
@@ -1131,6 +1161,8 @@ export function createProfile(token, username, serverProfile) {
     list.push(level);
     if (reward.gems > 0) addGems(reward.gems);
     if (reward.coins > 0) addCoins(reward.coins);
+    // 25레벨마다 붙는 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md — 슬롯 강화 말고 패스로도 들어온다).
+    if (reward.tickets > 0) state.eaTickets += reward.tickets;
     save();
     return reward;
   }
@@ -1140,7 +1172,7 @@ export function createProfile(token, username, serverProfile) {
     ensurePassReset();
     const level = passLevel();
     const royal = passRoyalActive();
-    const total = { gems: 0, coins: 0, count: 0 };
+    const total = { gems: 0, coins: 0, tickets: 0, count: 0 };
     for (let lv = 1; lv <= level; lv++) {
       for (const track of royal ? ["free", "royal"] : ["free"]) {
         const list = track === "free" ? state.pass.claimedFree : state.pass.claimedRoyal;
@@ -1149,11 +1181,13 @@ export function createProfile(token, username, serverProfile) {
         list.push(lv);
         total.gems += reward.gems;
         total.coins += reward.coins;
+        total.tickets += reward.tickets;
         total.count += 1;
       }
     }
     if (total.gems > 0) addGems(total.gems);
     if (total.coins > 0) addCoins(total.coins);
+    if (total.tickets > 0) state.eaTickets += total.tickets;
     if (total.count > 0) save();
     return total;
   }
@@ -1410,6 +1444,8 @@ export function createProfile(token, username, serverProfile) {
     applyServerTrust,
     // 관리자 조정으로 신뢰도가 바뀌었을 때 부를 함수 — main.js가 화면을 다시 그리는 데 쓴다.
     set onServerTrustChange(fn) { onServerTrustChange = fn; },
+    // 시즌이 바뀌어 랭크가 브론즈 1로 돌아갔을 때 부를 함수 — main.js가 화면을 다시 그리고 모션을 띄운다.
+    set onServerSeasonChange(fn) { onServerSeasonChange = fn; },
     isUnlocked,
     isReleased,
     purchaseWeapon,

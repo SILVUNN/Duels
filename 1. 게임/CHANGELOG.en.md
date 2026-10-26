@@ -10,6 +10,8 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.131.0] — 2026-10-26
+
 ## [0.130.0] — 2026-10-26
 
 ### Added

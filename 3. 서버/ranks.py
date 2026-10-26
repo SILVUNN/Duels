@@ -24,8 +24,8 @@ _RANK_TIERS = [
 
 MAX_RANK_INDEX = 9
 
-# 랭크(rankIndex)별 단계 개수 — 시즌 전환 강등 때 division을 대상 랭크의 범위로
-# 눌러 담는 데 쓴다(season.py의 _demoted_tier). 프로는 단계가 없어 여기 없다.
+# 랭크(rankIndex)별 단계 개수 — 랭크 표 순서를 셀 때 쓴다(예전엔 시즌 전환 2단계 강등이 division을
+# 눌러 담는 데도 썼는데, 이제 시즌 리셋은 전원 브론즈 1이다 — season.py). 프로는 단계가 없어 여기 없다.
 DIVISIONS_PER_RANK = {0: 3, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4, 6: 5, 7: 5, 8: 5}
 
 
@@ -39,7 +39,7 @@ def rank_index_for(rp):
     return rank_index
 
 
-# season.py의 시즌 전환 강등 계산용 — rp가 속한 (rankIndex, division)을 돌려준다
+# season.py의 시즌 리셋(모션 표식을 남길지) 판단용 — rp가 속한 (rankIndex, division)을 돌려준다
 # (division은 프로일 때만 None).
 def tier_for(rp):
     result = _RANK_TIERS[0]

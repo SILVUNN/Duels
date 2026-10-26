@@ -263,10 +263,11 @@ const DEFAULT_ROULETTE = [
 // 로얄 가격의 **실제 값은 서버**(3. 서버/battle_pass.py의 ROYAL_PRICE_KRW / ROYAL_PRICE_RUBIES)다 —
 // 여기 숫자는 화면 표시용이라 둘을 같이 고친다(무기의 cashPriceWon ↔ weapon_prices.py와 같은 관계).
 //
-// rewards: 트랙마다 규칙을 위에서부터 보고, 레벨이 every로 나누어떨어지는 **첫 규칙**의 보상을 준다.
-// 맞는 규칙이 없으면 그 칸은 비어 있다(무료 트랙의 홀수 레벨). 보상은 보석·코인만이다(사용자 확정 —
-// "안에 있는건 보석이랑 코인"). 양은 설계 결정이다 — 100레벨을 다 채우면 무료 80보석 + 10코인,
-// 로얄 400보석 + 12코인(13. 패스.md "보상표").
+// rewards: 트랙마다 규칙을 위에서부터 보고, 레벨이 every로 나누어떨어지는 **첫 규칙**의 보석·코인을 준다.
+// 보상은 사용자 확정으로 늘렸다(2026-10 — "패스 보상을 늘려주고"): 이제 무료 트랙도 모든 레벨에 보상이 있고,
+// 100레벨까지 무료 245보석 + 12코인, 로얄 975보석 + 23코인이다(예전 80+10 / 400+12, 13. 패스.md "보상표").
+// bonus: 위 규칙과 **따로 더해지는** 보상 — 25레벨마다 얼리액세스 티켓, 로얄 5장 · 무료 1장(사용자 확정 —
+// "25레벨마다 얼리엑세스 티켓 5개씩 (무료 트랙은 1개)"). 100레벨까지 로얄 20장 · 무료 4장.
 const DEFAULT_PASS = {
   levels: 100,
   tokensPerLevel: 10,
@@ -282,17 +283,22 @@ const DEFAULT_PASS = {
   rubyDraw: { costGems: 10, rubyWeight: 25, nothingWeight: 70, refundWeight: 5 },
   rewards: {
     free: [
-      { every: 100, gems: 10, coins: 1 },
-      { every: 10, coins: 1 },
-      { every: 5, gems: 3 },
-      { every: 2, gems: 1 },
+      { every: 100, gems: 30, coins: 3 },
+      { every: 10, gems: 5, coins: 1 },
+      { every: 5, gems: 5 },
+      { every: 2, gems: 2 },
+      { every: 1, gems: 1 },
     ],
     royal: [
-      { every: 100, gems: 50, coins: 3 },
-      { every: 10, gems: 10, coins: 1 },
-      { every: 5, gems: 10 },
-      { every: 1, gems: 2 },
+      { every: 100, gems: 150, coins: 5 },
+      { every: 10, gems: 25, coins: 2 },
+      { every: 5, gems: 20 },
+      { every: 1, gems: 5 },
     ],
+  },
+  bonus: {
+    free: [{ every: 25, tickets: 1 }],
+    royal: [{ every: 25, tickets: 5 }],
   },
 };
 
