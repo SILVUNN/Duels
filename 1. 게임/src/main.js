@@ -3052,8 +3052,9 @@ onTeamSizePick((size) => selectTeamSize(size - 1));
 
 // 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
 // 도중 바뀌면 위치·시야 판정이 애매해지므로, 맵을 바꾸는 즉시 매치를 새로 시작한다.
-// 유니버스(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스")는 0. 설계/6. 맵/3. 유니버스 맵.md.
-const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }];
+// 유니버스(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스")는 0. 설계/6. 맵/3. 유니버스 맵.md,
+// 벚꽃 신사(사용자 요청 — "맵도 1개 만들어줘", "둘다 엄청 고퀄하게")는 0. 설계/6. 맵/4. 벚꽃 신사 맵.md.
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }, { id: "sakura" }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 // 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 연습 모드와는 무관
 // 하고, "대전 찾기"로 큐에 들어갈 때 이 값을 서버에 함께 보낸다(onPvpFindClick 참고).

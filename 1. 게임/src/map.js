@@ -20,11 +20,13 @@ import {
   radialGlowTexture, beamTexture, signTexture, planetTexture, ringBandTexture, moonTexture, galaxyTexture,
 } from "./mapArt.js";
 import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
+import { buildSakuraMap } from "./mapSakura.js";
 
 export function buildMap(group, mapId = "basic") {
   if (mapId === "sniper") return buildSniperMap(group);
   if (mapId === "neon") return buildNeonMap(group);
   if (mapId === "universe") return buildUniverseMap(group);
+  if (mapId === "sakura") return buildSakuraMap(group);
   if (mapId === "lobby") return buildLobby(group);
   return buildBasicMap(group);
 }
@@ -33,7 +35,7 @@ export function buildMap(group, mapId = "basic") {
 // 3자리로 늘렸다 — 같은 스폰 라인(z)에서 좌우로 spacing만큼 벌린 가운데(인덱스 0)·왼쪽
 // (인덱스 1)·오른쪽(인덱스 2) 순서라, 1v1/연습 모드는 항상 인덱스 0(가운데)만 써서 예전과
 // 완전히 같은 위치에 선다. getSpawnPoint가 이 배열에서 인덱스로 하나를 뽑는다.
-function teamSpawns(z, spacing) {
+export function teamSpawns(z, spacing) {
   return [{ x: 0, z }, { x: -spacing, z }, { x: spacing, z }];
 }
 
@@ -81,7 +83,7 @@ function turnedBox(w, h, d, x, y, z, angle) {
 // 반투명 팀 색 판(예전 그대로 — 팀 구분이 이 판의 실제 역할이다) 위에 테두리, 앞쪽 가장자리의
 // 팀 색 사선 띠, 자리마다 발판 원, 뒤쪽에 큰 팀 이름을 도색한다. forward는 스폰에서 맵 가운데로
 // 향하는 z 방향(+1/-1) — 팀 이름 글자가 스폰에서 앞을 보고 섰을 때 바로 읽히게 돌린다.
-function buildSpawnZone(group, art, { team, halfWidth, depth, zCenter, forward, points, floorY = 0.02 }) {
+export function buildSpawnZone(group, art, { team, halfWidth, depth, zCenter, forward, points, floorY = 0.02 }) {
   const color = team === "red" ? 0xaa2222 : 0x2255aa;
   const bright = team === "red" ? 0xff5a5a : 0x5aa0ff;
   const zone = makeZoneMesh(color, halfWidth, depth);
@@ -1474,7 +1476,7 @@ function buildCover(group, cover, mats, uvScale) {
   return { colliders, meshes, boxes };
 }
 
-function buildBoundaryWalls(group, mat, halfWidth, halfLength, uvScale = null) {
+export function buildBoundaryWalls(group, mat, halfWidth, halfLength, uvScale = null) {
   const colliders = [];
   const meshes = [];
   const h = MAP.wallHeight;
@@ -1503,7 +1505,7 @@ function buildBoundaryWalls(group, mat, halfWidth, halfLength, uvScale = null) {
 // 못하게 까는 투명 천장(사용자 확정 — "스프링으로 맵 탈출 못하게 위에 투명 벽 설치").
 // 담과 같은 높이(MAP.wallHeight)에 둬서 담·천장 사이에 빈틈이 없게 한다 — 렌더링할 필요가
 // 없는 순수 물리 경계라 메시 없이 Box3만 만든다(collision.js의 ceilingHeightAt이 본다).
-function buildCeiling(halfWidth, halfLength) {
+export function buildCeiling(halfWidth, halfLength) {
   const h = MAP.wallHeight;
   const box = new THREE.Box3(
     new THREE.Vector3(-halfWidth, h, -halfLength),

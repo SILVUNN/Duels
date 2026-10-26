@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.134.0] — 2026-10-26
+
+### Added
+
+- **A new map, "Sakura Shrine"** (user request: "make one more map", "make both extremely high quality"). It is a shrine courtyard at sunset with cherry blossoms drifting through the air. Pick it from the M-key map list (bot practice match).
+  - A five-storey pagoda in the centre splits the sightlines between the two spawns. Around it, symmetric in all four directions, stand four main halls, red torii gates in front of the spawns, stone lanterns, bamboo fences, cherry trees, garden rocks, stone walls, bronze incense burners and offering boxes.
+  - You can walk up onto the pagoda base and the hall verandas for some height, and wade into the shallow koi ponds.
+  - Curved, upswept roofs, glowing shoji screens, sacred ropes and lanterns, ochre walls with five white lines, a cherry forest beyond the walls, snow-capped Mt. Fuji and sunset clouds.
+  - Petals drift and pile up on the ground and the blossoms sway in the wind. The water ripples, koi swim, incense smoke rises and the lanterns flicker.
+
 ## [0.133.0] — 2026-10-26
 
 ### Added

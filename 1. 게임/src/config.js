@@ -136,6 +136,40 @@ const DEFAULT_UNIVERSE_MAP = {
   ],
 };
 
+// 벚꽃 신사 맵(사용자 요청 — "맵도 1개 만들어줘", "둘다 엄청 고퀄하게", 0. 설계/6. 맵/4. 벚꽃 신사 맵.md).
+// 해 질 녘 벚꽃이 흩날리는 신사 경내. 가운데 5층 목탑이 양쪽 스폰 사이의 시야를 가르고, 그 둘레를
+// 본전·석등·울타리·벚나무·바위·돌담이 둘러싼다. 판정에 들어가는 상자는 전부 아래 표가 정한다 —
+// quad는 x > 0 · z > 0 사분면 하나만 적고 네 방향으로 뒤집어 쓰며, axis는 z축 위(x = 0)에 있어
+// 앞뒤로만 뒤집고, center는 한가운데 하나다. 높이 1.5(stepHeight) 이하는 걸어서 올라서는 단이다.
+const DEFAULT_SAKURA_MAP = {
+  halfWidth: 62,
+  halfLength: 150,
+  spawnZoneDepth: 20,
+  center: [
+    { kind: "pagodaBase", w: 26, h: 1.2, d: 26 }, // 탑 기단(올라선다)
+    { kind: "pagoda", w: 14, h: 20, d: 14 }, // 5층 목탑 아래 세 층
+    { kind: "pagodaTop", y: 20, w: 10, h: 10, d: 10 }, // 위 두 층 — 담 높이(30)까지 막는다
+  ],
+  quad: [
+    { kind: "toriiPillar", x: 9, z: 122, w: 2.2, h: 18, d: 2.2 }, // 스폰 앞 도리이 기둥
+    { kind: "lantern", x: 7.5, z: 104, w: 2.6, h: 5.6, d: 2.6 }, // 석등
+    { kind: "lantern", x: 7.5, z: 82, w: 2.6, h: 5.6, d: 2.6 },
+    { kind: "hallDeck", x: 40, z: 92, w: 24, h: 1.1, d: 28 }, // 본전 툇마루(올라선다)
+    { kind: "hall", x: 40, z: 92, w: 18, h: 9, d: 22 }, // 본전 — 앞면(긴 쪽)이 참배길(x = 0)을 본다
+    { kind: "fence", x: 22, z: 66, w: 14, h: 3.6, d: 1.6 }, // 나무 울타리(낮은 엄폐)
+    { kind: "tree", x: 18, z: 48, w: 2.2, h: 10, d: 2.2 }, // 벚나무 줄기
+    { kind: "tree", x: 52, z: 38, w: 2.2, h: 10, d: 2.2 },
+    { kind: "rock", x: 30, z: 26, w: 9, h: 5, d: 7 }, // 정원 바위
+    { kind: "wall", x: 49, z: 62, w: 4, h: 8, d: 16 }, // 돌담
+    { kind: "burner", x: 13, z: 17, w: 3.4, h: 4.2, d: 3.4 }, // 청동 향로
+  ],
+  axis: [
+    { kind: "offering", x: 0, z: 108, w: 5, h: 2.4, d: 2.6 }, // 참배길 가운데 새전함(낮은 엄폐)
+  ],
+  // 얕은 연못(걸어 들어갈 수 있다 — 발목 깊이). 판정 없음, 보이는 것만.
+  ponds: [{ x: 44, z: 0, w: 16, d: 38 }],
+};
+
 // 봇 난이도 — 0. 설계/2. 게임 시스템.md "봇 AI"가 원본이다.
 // 앞의 네 값(fireInterval/hitChance/headshotChance/moveSpeedMult)은 예전부터 있던 것이고,
 // 뒤의 값들은 "봇을 더 똑똑하게"(사용자 요청)로 더한 행동 조절값이다:
@@ -910,6 +944,7 @@ export const RAMP = mergeOverride(DEFAULT_RAMP, overrides.RAMP);
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);
 export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
 export const UNIVERSE_MAP = mergeOverride(DEFAULT_UNIVERSE_MAP, overrides.UNIVERSE_MAP);
+export const SAKURA_MAP = mergeOverride(DEFAULT_SAKURA_MAP, overrides.SAKURA_MAP);
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;

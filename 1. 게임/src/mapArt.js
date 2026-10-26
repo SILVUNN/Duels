@@ -45,7 +45,7 @@ export function tone(hex, k) {
   const f = (v) => Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k));
   return (f(r) << 16) | (f(g) << 8) | f(b);
 }
-function css(hex, alpha = 1) {
+export function css(hex, alpha = 1) {
   const [r, g, b] = rgbOf(hex);
   return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha})`;
 }
@@ -53,7 +53,7 @@ function css(hex, alpha = 1) {
 // ── 텍스처 ────────────────────────────────────────────────────────────────────────
 const textureCache = new Map();
 
-function canvasTexture(key, w, h, draw) {
+export function canvasTexture(key, w, h, draw) {
   const cached = textureCache.get(key);
   if (cached) return cached;
   const canvas = document.createElement("canvas");
@@ -71,7 +71,7 @@ function canvasTexture(key, w, h, draw) {
 }
 
 // 잔 점(먼지·기공) — 표면이 컴퓨터 단색이 아니라 실제 재료처럼 보이게 하는 가장 싼 방법.
-function speckle(g, w, h, r, count, dark, light, alpha) {
+export function speckle(g, w, h, r, count, dark, light, alpha) {
   for (let i = 0; i < count; i++) {
     g.fillStyle = r() < 0.5 ? css(dark, alpha * r()) : css(light, alpha * r());
     const s = 1 + r() * 2;
@@ -80,7 +80,7 @@ function speckle(g, w, h, r, count, dark, light, alpha) {
 }
 
 // 얼룩 — 크고 옅은 원들. 같은 색 판이 넓게 이어질 때 생기는 "그림 같은" 느낌을 지운다.
-function blotches(g, w, h, r, count, color, alphaMax, rMin, rMax) {
+export function blotches(g, w, h, r, count, color, alphaMax, rMin, rMax) {
   for (let i = 0; i < count; i++) {
     const x = r() * w;
     const y = r() * h;

@@ -136,7 +136,7 @@ const T = {
     hitMarkerBackstab: (amount) => `백스탭 -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵", universe: "유니버스" },
+    mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵", universe: "유니버스", sakura: "벚꽃 신사" },
     difficultyLabels: { easy: "쉬움", normal: "보통", hard: "어려움" },
     mapSettingPrefix: "맵:",
     difficultySettingPrefix: "봇 난이도:",
@@ -883,7 +883,7 @@ const T = {
     hitMarkerBackstab: (amount) => `Backstab -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map", universe: "Universe" },
+    mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map", universe: "Universe", sakura: "Sakura Shrine" },
     difficultyLabels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     mapSettingPrefix: "Map:",
     difficultySettingPrefix: "Bot Difficulty:",
@@ -1580,7 +1580,7 @@ const T = {
     hitMarkerBackstab: (amount) => `Со спины -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта", universe: "Вселенная" },
+    mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта", universe: "Вселенная", sakura: "Храм сакуры" },
     difficultyLabels: { easy: "Легко", normal: "Нормально", hard: "Сложно" },
     mapSettingPrefix: "Карта:",
     difficultySettingPrefix: "Сложность бота:",
@@ -2277,7 +2277,7 @@ const T = {
     hitMarkerBackstab: (amount) => `バックスタブ -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "ベーシックマップ", sniper: "スナイパーマップ", neon: "ネオンマップ", universe: "ユニバース" },
+    mapLabels: { basic: "ベーシックマップ", sniper: "スナイパーマップ", neon: "ネオンマップ", universe: "ユニバース", sakura: "桜の社" },
     difficultyLabels: { easy: "易しい", normal: "普通", hard: "難しい" },
     mapSettingPrefix: "マップ:",
     difficultySettingPrefix: "ボット難易度:",
@@ -2975,7 +2975,7 @@ const T = {
     hitMarkerBackstab: (amount) => `बैकस्टैब -${amount}`,
     hitMarkerBody: (amount) => `-${amount}`,
 
-    mapLabels: { basic: "बेसिक मैप", sniper: "स्नाइपर मैप", neon: "नियॉन मैप", universe: "यूनिवर्स" },
+    mapLabels: { basic: "बेसिक मैप", sniper: "स्नाइपर मैप", neon: "नियॉन मैप", universe: "यूनिवर्स", sakura: "साकुरा मंदिर" },
     difficultyLabels: { easy: "आसान", normal: "सामान्य", hard: "कठिन" },
     mapSettingPrefix: "मैप:",
     difficultySettingPrefix: "बॉट कठिनाई:",

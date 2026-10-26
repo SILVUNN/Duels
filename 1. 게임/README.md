@@ -231,6 +231,7 @@ python3 "3. 서버/server.py" 8080
     config.js         설계 문서 수치 (캐릭터/맵/무기/엄폐물) — config.json 오버라이드를 병합해 export
     config.json      선택적 설정 파일 — 여기 적은 값만 config.js 기본값을 덮어씀 (예: 총기 fireDelay)
     map.js             맵 지오메트리 + 충돌체 + 스폰 지점
+    mapSakura.js     벚꽃 신사 맵 — 목탑·본전·도리이·벚나무·연못·흩날리는 꽃잎(판정은 config.js의 SAKURA_MAP)
     collision.js       플레이어·봇이 공유하는 충돌/바닥 판정
     player.js           1인칭 이동/시점/충돌/체력
     viewmodel.js      1인칭 손·무기 모델 (전용 씬에 덧그림)
