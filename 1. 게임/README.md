@@ -241,11 +241,18 @@ python3 "3. 서버/server.py" 8080
     trust.js            신뢰도 — 도중 이탈 감점·완주 회복·랭크전/단체전 참가 기준치 계산
     dormancy.js       휴면 방지 — 주당 요구 판수, 월요일 09:00 KST 경계 계산
     bot.js               연습용 상대 봇 AI
+    humanoid.js         3인칭 사람 — 뼈대·스키닝 조립, 걷기(방향별)·팔 IK·무기 자세 (봇·원격 플레이어 공용)
+    humanShapes.js     사람 모양을 SDF로 깎는 함수들 + 뼈대 치수 (three.js 없이 — 워커에서 돈다)
+    humanModel.js      그 모양을 워커에서 깎고 브라우저에 저장해 두는 일 + three.js 지오메트리로 바꾸기
+    humanWorker.js    사람 모양을 깎는 웹 워커
+    humanMaterials.js 사람 재질 — 천·가죽·피부·머리 결을 셰이더로
+    humanWeapons.js   3인칭 총 모델 + 무기별로 쥐는 자세
+    sdfMesh.js           SDF 도형·합치기 + 서피스 넷 메시 뜨기 + QEM 간소화
     round.js             라운드/매치 상태 머신
     ui.js                  HUD 갱신
     audioContext.js   오프닝/메뉴 음악이 공유하는 AudioContext 하나
     openingSound.js   오프닝 화면 효과음 — 외부 음원 없이 Web Audio API로 직접 합성
-    menuSound.js       시작 메뉴 배경음악 3곡(직접 작곡) — 관리자 페이지에서 고른다. 굽기·반복 재생
+    menuSound.js       시작 메뉴 배경음악 4곡(직접 작곡) — 관리자 페이지에서 고른다. 굽기·반복 재생
     musicAfterglow.js 3번 곡 "DUELS (AFTERGLOW)" — 174 BPM 리퀴드 드럼앤베이스, 믹스 버스 포함
     musicHorizon.js 4번 곡 "DUELS (HORIZON)" — 150 BPM 퓨처 베이스(믹스 도구는 musicAfterglow.js에서 가져온다)
     spectator.js       관전 — 서버가 5초 늦춰 보내는 중계로 남의 매치를 그린다(추적·1인칭·전체 시점)

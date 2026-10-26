@@ -10,6 +10,28 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.133.0] — 2026-10-26
+
+### Added
+
+- **Third-person characters were rebuilt to look realistic** (user request: "make people more realistic (extremely high quality)"). This covers opponents, teammates and bots.
+  - Clothes (shirt and trousers) are worn over a body sculpted from smoothly blended muscle and bone shapes, and they bend at the joints without seams (16-bone skinning).
+  - A face with lidded eyes (with irises), nose, lips, ears and eyebrows, plus short hair, gloves, boots, a plate carrier (magazine pouches, MOLLE webbing, radio), a belt and knee pads.
+  - Shaders draw fabric weave, camo blotches, leather grain, skin and hair texture, and every person gets their own skin and hair colour.
+  - Each weapon has a true-to-scale model and its own way of being held: rifles, sniper rifles and shotguns are shouldered, handguns are held with both arms extended, dual handguns one in each hand, the minigun and flamethrower at the hip, and the RPG on the shoulder. Both hands always stay on the grips and the arms follow.
+  - Distant people are drawn with simpler shapes to keep performance up (three levels). Shapes are generated once on your first visit and saved in the browser, so only the first visit takes about 2–3 seconds.
+
+### Changed
+
+- People now have realistic proportions. The head is kept 1.26× life size (user feedback: "why is the head so small") so that even the hair stays inside the head hitbox, and hitting the visible head is always a headshot. Hitbox size and position are unchanged.
+- When someone moves in a different direction from where they are looking, their feet step that way too (user feedback: "what happens when you walk backwards from where you're looking"): moving backwards is a backpedal, and moving sideways turns only the lower body while the gun keeps aiming forward. Knees tuck up in the air and the muzzle dips while sprinting.
+- The face was made more handsome (user request: "make the face more handsome"): a squarer jaw, defined cheekbones, a straight nose bridge, straight eyebrows and short hair with a raised fringe.
+- Bots now show recoil, with the gun pushing back into the shoulder when they fire.
+
+### Fixed
+
+- Fixed bots always standing with their back turned instead of facing their opponent.
+
 ## [0.132.0] — 2026-10-26
 
 ### Added

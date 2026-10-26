@@ -646,8 +646,11 @@ export class Bot {
     }
 
     // 시선은 언제나 상대 쪽(엄폐 중에도 등을 보이지 않게) — 보이지 않으면 마지막 위치.
+    // lookAt을 쓰지 않는 이유: three.js의 Object3D.lookAt은 물체의 **+Z**를 목표로 돌리는데, 사람 모델은
+    // −Z가 정면이다(humanoid.js) — 그래서 예전엔 봇이 늘 등을 돌린 채 서 있었다. 직접 방위각을 넣는다.
     const faceAt = losClear ? playerHeadPosition : (this.lastSeenAt ?? playerHeadPosition);
-    this.group.lookAt(faceAt.x, pos.y, faceAt.z);
+    const fdx = faceAt.x - pos.x, fdz = faceAt.z - pos.z;
+    if (fdx * fdx + fdz * fdz > 1e-6) this.group.rotation.set(0, Math.atan2(-fdx, -fdz), 0);
 
     // RPG 넉백 — AI 이동과 별개로 매 프레임 적용하고 짧게 감쇠시킨다("약간 밀려나는" 정도).
     if (this.knockback.lengthSq() > 0.01) {
@@ -749,6 +752,7 @@ export class Bot {
     }
 
     onFire?.(dist); // 맞든 빗나가든 총소리는 난다 — 플레이어가 듣고 반응할 수 있어야 한다
+    this._humanoid.kick?.(); // 3인칭 모델 — 총이 어깨로 밀려 들어왔다 돌아온다(반동)
 
     // 조준 오차 — 난이도의 hitChance를 "얼마나 정확히 겨누나"로 바꿔 쓴다. 실력이 낮으면
     // 겨냥이 흔들려 광선이 빗나가고, 그 결과로 안 맞는다(확률로 명중을 정하지 않는다).
