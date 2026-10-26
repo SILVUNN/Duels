@@ -590,7 +590,7 @@ export function attachButtonClickSound() {
 // 떨어지고 + 낮은 "쿵" + 단2도로 내려앉는 짧은 한숨. **높은 단계에서 깨질수록** 균열이 크고 파편이
 // 많고 길다 — 잃은 게 클수록 아프게 들린다.
 
-const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15].map((semi) => HZ(semi)); // 단계별 으뜸음 C5 … C6(반음 단위)
+const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15, 17].map((semi) => HZ(semi)); // 단계별 으뜸음 — 단계마다 온음씩 오른다(8단계 = 높은 D)
 
 function eaGlassPing(ctx, when, freq, peak, dest, pan = 0) {
   glassBell(ctx, when, freq, peak, panned(ctx, dest, pan), 1.0, 3.5);
@@ -611,7 +611,7 @@ export function playEaUpgrade(stage) {
   const ctx = readyContext();
   if (!ctx) return;
   const t = ctx.currentTime + 0.01;
-  const root = EA_ROOTS[Math.max(1, Math.min(7, stage))];
+  const root = EA_ROOTS[Math.max(1, Math.min(8, stage))];
   if (stage <= 1) {
     const d = createVoice(ctx, { send: 0.35 });
     d.gain.value = 1.4;
@@ -665,12 +665,14 @@ export function playEaUpgrade(stage) {
     glassBell(ctx, hit + 0.24, root * 4, 0.045, panned(ctx, wet, 0.25), 1.6);
     coinShower(ctx, hit + 0.3, 26, 1.2, wet);
     sparkle(ctx, hit + 0.3, 22, 1.4, 0.034, wet);
-  } else {
+  } else if (stage === 7) {
     playEaJackpot(ctx, t, root);
+  } else {
+    playEaUltimate(ctx, t, root);
   }
 }
 
-// 7단계 — 0.1%의 순간. 가장 길고 가장 무겁다(약 3.5초).
+// 7단계 — 3%의 순간. 길고 무겁다(약 3.5초).
 function playEaJackpot(ctx, t, root) {
   const dry = createVoice(ctx, { send: 0.22 });
   const wet = createVoice(ctx, { send: 0.55 });
@@ -696,12 +698,46 @@ function playEaJackpot(ctx, t, root) {
   sparkle(ctx, hit + 0.5, 40, 2.6, 0.035, wet);
 }
 
-// 깨짐 — fromStage: 깨지기 전 단계(0~6). 높을수록 크고 길다.
+// 8단계 — 7단계에서 1%, 처음부터 따지면 약 0.00003%의 순간(사용자 확정 — "7단계에서 8단계는 1%"). 7단계의
+// 팡파르를 한 번 더 키운다: 세 번 맞물리는 쇳소리, 더 긴 숨, 두 번의 충격, 금관 bVI → bVII → I 뒤에 **온음 위로
+// 조를 올려** 한 번 더 I, 성가대처럼 넓은 화음, 위아래로 쏟아지는 종소리, 오래 남는 별가루(약 5초).
+function playEaUltimate(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.22 });
+  const wet = createVoice(ctx, { send: 0.6 });
+  dry.gain.value = 0.85;
+  wet.gain.value = 1.0;
+  cockClack(ctx, t, dry, 1.2);
+  cockClack(ctx, t + 0.11, dry, 0.95);
+  cockClack(ctx, t + 0.22, dry, 1.1);
+  suckIn(ctx, t + 0.22, 0.75, 0.11, wet, 160, 10000);
+  const hit = t + 0.97;
+  impactBoom(ctx, hit, 0.34, dry);
+  impactBoom(ctx, hit + 0.5, 0.22, dry);
+  timpaniRoll(ctx, hit - 0.6, 0.6, 65.4, 0.2, dry);
+  const C = root / 4;
+  const chord = (r) => [r, r * 1.5, r * 2, r * 2.52, r * 3, r * 4];
+  brassChord(ctx, hit, chord(C * Math.pow(2, -4 / 12)), 0.24, 0.06, wet); // bVI
+  brassChord(ctx, hit + 0.25, chord(C * Math.pow(2, -2 / 12)), 0.24, 0.065, wet); // bVII
+  brassChord(ctx, hit + 0.5, chord(C), 0.7, 0.075, wet); // I
+  const up = C * Math.pow(2, 2 / 12); // 온음 위로 조 바꿈
+  brassChord(ctx, hit + 1.2, chord(up), 2.6, 0.085, wet);
+  tone(ctx, hit + 1.2, { type: "sine", from: up, to: up * 0.93, duration: 1.8, peak: 0.28, dest: dry });
+  widePad(ctx, hit + 0.5, [C * 2, C * 2.52, C * 3, C * 3.78, C * 4.49], 1.2, 0.03, wet);
+  widePad(ctx, hit + 1.2, [up * 2, up * 2.52, up * 3, up * 3.78, up * 4.49, up * 6], 3.2, 0.034, wet);
+  [4, 6, 8, 12].forEach((m, i) => glassBell(ctx, hit + 1.22 + i * 0.08, up * m * 2, 0.04, panned(ctx, wet, -0.6 + i * 0.4), 2.4, 2.76));
+  const run = [0, 4, 7, 11, 12, 16, 19, 23, 24, 28, 31];
+  run.forEach((semi, i) => glassBell(ctx, hit + 0.55 + i * 0.05, root * 2 * Math.pow(2, semi / 12), 0.03, panned(ctx, wet, 0.9 - i * 0.18), 1.1, 4.1));
+  run.forEach((semi, i) => glassBell(ctx, hit + 1.4 + i * 0.06, up * 8 * Math.pow(2, -semi / 12), 0.026, panned(ctx, wet, -0.9 + i * 0.18), 1.3, 4.1));
+  coinShower(ctx, hit + 0.55, 70, 2.6, wet);
+  sparkle(ctx, hit + 0.5, 70, 3.8, 0.036, wet);
+}
+
+// 깨짐 — fromStage: 깨지기 전 단계(0~7). 높을수록 크고 길다.
 export function playEaBreak(fromStage = 0) {
   const ctx = readyContext();
   if (!ctx) return;
   const t = ctx.currentTime + 0.01;
-  const k = Math.max(0, Math.min(6, fromStage)) / 6; // 0(가장 흔한 0단계 실패) … 1(6단계에서 깨짐)
+  const k = Math.max(0, Math.min(7, fromStage)) / 7; // 0(가장 흔한 0단계 실패) … 1(7단계에서 깨짐)
   const dry = createVoice(ctx, { send: 0.3 + k * 0.15 });
   dry.gain.value = 1.2 + k * 0.4;
   // 균열 — 넓은 대역의 날카로운 "쨍"(하이패스 잡음 + 아주 짧은 금속 비명).

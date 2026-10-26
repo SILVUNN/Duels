@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.135.0] — 2026-10-26
+
+### Balance
+
+- Raised the early access upgrade odds (user request): stage 0→1 75→90%, 1→2 50→75%, 2→3 25→50%, 3→4 10→25%, 4→5 5→15%, 5→6 1→7.5%, 6→7 0.1→3%.
+
+### Added
+
+- Early access now has a **stage 8** (user request). Stage 7→8 has a 1% chance, and stage 8 pays 50 tickets a day (150 over 3 days). The slot glows in rainbow colours, and the stage-8 success sound takes the stage-7 fanfare and modulates up once more, making it the longest and loudest of all.
+
 ## [0.134.0] — 2026-10-26
 
 ### Added

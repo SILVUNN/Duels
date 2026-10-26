@@ -386,7 +386,7 @@ def default_profile():
 # 깨진 칸은 저장을 거부하지 않고 빈 슬롯으로 되돌린다(패스와 같은 이유 — 새로 생긴 덩어리 하나가 프로필 저장
 # 전체를 막으면 안 된다). 한도(슬롯 5칸 · 7단계 · 지급 3번)는 config.js의 EARLY_TICKETS와 같다.
 EA_MAX_SLOTS = 5
-EA_MAX_STAGE = 7
+EA_MAX_STAGE = 8  # 1. 게임/src/config.js의 EARLY_TICKETS.successChance 칸 수(8단계 — 사용자 확정)
 EA_PAYOUT_COUNT = 3
 
 

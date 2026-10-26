@@ -395,8 +395,10 @@ const DEFAULT_PASS_QUEST_RULES = {
 //     화면이 무너지고 티켓이 사실상 보석과 같은 값이 돼서 5칸에서 멈춘다(설계 결정).
 const DEFAULT_EARLY_TICKETS = {
   upgradeCostGems: 10, // 사용자 확정 — "업그레이드 1번에 10보석"
-  successChance: [75, 50, 25, 10, 5, 1, 0.1],
-  ticketsPerDay: [0, 1, 2, 3, 5, 8, 15, 30],
+  // 사용자 확정(2026-10) — "0에서 1단계는 75% 에서 90%, … 6에서 7단계는 0.1%에서 3%, 7단계에서 8단계는 1%
+  // 8단계는 티켓 50장". 8단계가 새로 생겼다.
+  successChance: [90, 75, 50, 25, 15, 7.5, 3, 1],
+  ticketsPerDay: [0, 1, 2, 3, 5, 8, 15, 30, 50],
   payoutCount: 3, // 사용자 확정 — "3일 지나면 깨져", "매일 ... 24시간 뒤에 받아" → 24·48·72시간에 한 번씩
   payoutIntervalHours: 24,
   discardCostGems: 100, // 사용자 확정 — "최종 결정을 누르면 3일동안 버리기는 100보석 내면 가능"

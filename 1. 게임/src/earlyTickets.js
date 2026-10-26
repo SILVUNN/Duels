@@ -3,7 +3,7 @@
 
 import { EARLY_TICKETS, WEAPONS } from "./config.js";
 
-// 최고 단계 — 확률표가 7칸(0→1 … 6→7)이라 7단계다.
+// 최고 단계 — 확률표가 8칸(0→1 … 7→8)이라 8단계다.
 export const EA_MAX_STAGE = EARLY_TICKETS.successChance.length;
 
 export const EA_PAYOUT_MS = EARLY_TICKETS.payoutIntervalHours * 3600 * 1000;
