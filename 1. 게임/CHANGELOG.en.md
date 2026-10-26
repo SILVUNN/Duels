@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.130.0] — 2026-10-26
+
+### Added
+
+- Rebuilt the promotion motion (tier up · rank up) in far more detail, in acts: charging (a filling charge ring, light particles pulled in, trembling) → cracks → the old emblem shattering into flying pieces (screen flash, shockwave, lens flare) → the new emblem rising inside a pillar of light (rays, embers) → the title and name arriving letter by letter → the "old rank → new rank" route, tier pips and a bar of points to the next tier. Tier up plays the same flow, shorter.
+- The promotion motion now has sound: a rising drone and quickening heartbeat, glass cracking and bursting, a brass fanfare, and a chime that climbs as each tier pip lights. Closing it early fades the sound out too.
+
+### Fixed
+
+- Fixed the rank up · demotion flash bursting off-center toward the bottom right of the emblem.
+- Replaced the motion's heavy effects (blur and masks on large layers) with light gradients so it doesn't stutter on weaker graphics.
+
 ## [0.129.0] — 2026-10-26
 
 ### Added

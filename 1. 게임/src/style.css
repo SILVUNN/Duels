@@ -11885,3 +11885,654 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   .eaUpgrade::after, .eaFinalize::after, .eaDiscard::after, .eaBuy::after { display: none; }
   .questClaim { animation: none; }
 }
+
+/* ── 승급 모션 — 더 디테일하게(사용자 요청 — "승급 모션을 더 디테일하게 구현해줘") ─────────────────────────
+   티어 업 · 랭크 업은 막으로 나뉜다. 박자는 src/ui.js의 RANK_MOTION_BEATS가 --rm-break(깨지는 순간) ·
+   --rm-title · --rm-label · --rm-info로 넣어 주고, 소리(uiSound.js의 playRankMotionSound)도 같은 값을 쓴다.
+
+     1. 기 모으기   위아래 검은 띠가 내려오고 화면 가장자리가 어두워진다. 옛 엠블럼 둘레의 충전 고리가 점점 빨리
+                    차오르고, 빛 알갱이가 사방에서 빨려 들며, 엠블럼이 밝아지면서 떨린다.
+     2. 균열        (랭크 업만) 엠블럼에 빛나는 금이 한 줄씩 그어진다.
+     3. 깨짐        화면 전체가 하얗게 번쩍이고, 옛 엠블럼이 열두 조각으로 깨져 사방으로 날아간다(랭크 업).
+                    충전 고리가 터져 퍼지고, 충격파 고리 · 불똥 · 가로 빛줄기(렌즈 플레어)가 함께 터진다.
+     4. 등장        빛기둥이 내려꽂히고 그 안에서 새 엠블럼이 아래에서 솟아오른다(넘쳤다가 자리 잡는다).
+                    뒤에서 빛살이 돌기 시작하고, 불씨가 천천히 떠오르며, 엠블럼은 그 뒤로 둥실 떠 있다.
+     5. 글자        제목이 한 자씩 위에서 떨어지고, 새 랭크 이름이 한 자씩 솟은 뒤 빛이 그 위를 훑고 지나간다.
+     6. 정보        "옛 랭크 → 새 랭크" 경로 · 단계 눈금(방금 닿은 칸이 터지듯 켜진다) · 다음 단계까지 점수 바.
+
+   티어 업은 같은 순서를 짧고 가볍게 — 균열·조각 없이 밝아진 엠블럼이 섬광 속에서 바뀐다. 내려가는 쪽(강등 ·
+   시즌 종료)은 예전 모션 그대로 두고 경로 · 단계 눈금 · 점수 바만 함께 보여 준다. */
+
+#rankMotionScreen {
+  --rm-break: 1s;
+  --rm-title: 1s;
+  --rm-label: 1.2s;
+  --rm-info: 1.6s;
+}
+
+/* 빛·고리·불똥 층은 이제 엠블럼 상자 안에 있다 — 상자 한가운데가 기준이다. */
+.rmEmblems .rmGlow,
+.rmEmblems .rmShards,
+.rmEmblems .rmRings,
+.rmEmblems .rmSparks { top: 50%; }
+
+.rmEmblems > .rmEmblem { position: relative; z-index: 1; }
+
+.rmPillar,
+.rmConverge,
+.rmEmbers,
+.rmChargeRing,
+.rmCracks,
+.rmFragments,
+.rmFlare,
+.rmBars,
+.rmVignette,
+.rmScreenFlash { display: none; }
+
+#rankMotionScreen[data-kind="tierUp"] :is(.rmPillar, .rmConverge, .rmEmbers, .rmChargeRing, .rmFlare, .rmBars, .rmVignette, .rmScreenFlash),
+#rankMotionScreen[data-kind="rankUp"] :is(.rmPillar, .rmConverge, .rmEmbers, .rmChargeRing, .rmCracks, .rmFragments, .rmFlare, .rmBars, .rmVignette, .rmScreenFlash) {
+  display: block;
+}
+
+/* 1막 — 영화처럼 위아래 검은 띠, 가장자리 어둠 */
+.rmBars,
+.rmVignette,
+.rmScreenFlash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rmBars i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #000;
+  transform: scaleY(0);
+}
+
+.rmBars i:first-child { top: 0; transform-origin: top; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06); }
+.rmBars i:last-child { bottom: 0; transform-origin: bottom; box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.06); }
+
+#rankMotionScreen[data-kind="rankUp"] .rmBars i,
+#rankMotionScreen[data-kind="tierUp"] .rmBars i { animation: rmBarIn 0.55s 0.05s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+#rankMotionScreen[data-kind="tierUp"] .rmBars i { height: 5vh; }
+
+@keyframes rmBarIn {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.rmVignette {
+  background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.7) 100%);
+  animation: rmFadeIn 0.8s ease both;
+}
+
+/* 3막 — 화면 전체 섬광 */
+.rmScreenFlash {
+  z-index: 3;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.45) 32%, transparent 72%);
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmScreenFlash { animation: rmScreenFlash 0.75s var(--rm-break) ease-out both; }
+#rankMotionScreen[data-kind="tierUp"] .rmScreenFlash { animation: rmScreenFlashSoft 0.6s var(--rm-break) ease-out both; }
+
+@keyframes rmScreenFlash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes rmScreenFlashSoft {
+  0% { opacity: 0; }
+  14% { opacity: 0.55; }
+  100% { opacity: 0; }
+}
+
+/* 티어 업도 랭크 업처럼 한 자리에서 바뀐다 — 화살표 대신 섬광 속 교체. */
+#rankMotionScreen[data-kind="tierUp"] .rmEmblems {
+  display: grid;
+  place-items: center;
+  gap: 0;
+}
+
+#rankMotionScreen[data-kind="tierUp"] .rmFrom,
+#rankMotionScreen[data-kind="tierUp"] .rmTo { grid-area: 1 / 1; }
+#rankMotionScreen[data-kind="tierUp"] .rmArrow { display: none; }
+
+/* 1막 — 옛 엠블럼이 기를 모은다: 점점 밝아지고, 끝으로 갈수록 떨린다. 깨지는 순간 사라진다. */
+#rankMotionScreen[data-kind="rankUp"] .rmFrom,
+#rankMotionScreen[data-kind="tierUp"] .rmFrom {
+  animation:
+    rmCharge var(--rm-break) cubic-bezier(0.5, 0, 0.9, 0.6) both,
+    rmVanish 0.08s var(--rm-break) both;
+}
+
+@keyframes rmCharge {
+  0% { transform: scale(0.9); filter: brightness(1); opacity: 0; }
+  12% { transform: scale(1); opacity: 1; }
+  55% { transform: scale(1.03); filter: brightness(1.25); }
+  70% { transform: translate(-0.15vmin, 0.1vmin) scale(1.04); }
+  75% { transform: translate(0.2vmin, -0.12vmin) scale(1.05); }
+  80% { transform: translate(-0.25vmin, -0.1vmin) scale(1.05); filter: brightness(1.55); }
+  85% { transform: translate(0.3vmin, 0.18vmin) scale(1.06); }
+  90% { transform: translate(-0.35vmin, 0) scale(1.07); filter: brightness(2); }
+  95% { transform: translate(0.35vmin, -0.2vmin) scale(1.08); }
+  100% { transform: scale(1.1); filter: brightness(2.8); opacity: 1; }
+}
+
+@keyframes rmVanish { to { opacity: 0; } }
+
+/* 충전 고리 — 옛 엠블럼 둘레. 점점 빨리 차오르다가 깨지는 순간 터져 퍼진다. */
+.rmChargeRing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  width: clamp(176px, 28vmin, 400px);
+  height: clamp(176px, 28vmin, 400px);
+  overflow: visible;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  pointer-events: none;
+  animation:
+    rmChargeIn 0.35s 0.1s ease both,
+    rmChargeBurst 0.6s var(--rm-break) cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+}
+
+.rmChargeRing circle { fill: none; }
+.rmChargeTrack { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1.5; }
+
+.rmChargeArc {
+  stroke: color-mix(in srgb, var(--rank-from, var(--purple)) 60%, #ffffff);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: rmChargeFill var(--rm-break) cubic-bezier(0.55, 0, 0.85, 0.5) both;
+}
+
+@keyframes rmChargeIn {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-90deg) scale(0.85); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(-90deg) scale(1); }
+}
+
+@keyframes rmChargeFill {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes rmChargeBurst {
+  0% { opacity: 1; transform: translate(-50%, -50%) rotate(-90deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-90deg) scale(1.9); }
+}
+
+/* 빨려 드는 빛 알갱이 — 바깥에서 가운데로, 지나간 자리에 꼬리를 남기는 가는 빛줄기. 옛 랭크 색이다. */
+.rmConverge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.rmConverge i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--s) * 4);
+  height: var(--s);
+  margin-top: calc(var(--s) / -2);
+  border-radius: 999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #ffffff, color-mix(in srgb, var(--rank-from, var(--purple)) 75%, #ffffff) 40%, transparent);
+  opacity: 0;
+  animation: rmSuck var(--dur) var(--d) cubic-bezier(0.55, 0, 0.9, 0.45) forwards;
+}
+
+@keyframes rmSuck {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(var(--dist)) scaleX(0.6); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(1.5vmin) scaleX(1.4); }
+}
+
+/* 2막 — 균열(랭크 업). 빛나는 금이 한 줄씩 그어진다. 깨지는 순간 엠블럼과 함께 사라진다. */
+.rmCracks {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: clamp(132px, 21vmin, 300px);
+  height: clamp(132px, 21vmin, 300px);
+  overflow: visible;
+  transform: translate(-50%, -50%) scale(1.06);
+  pointer-events: none;
+  animation: rmVanish 0.08s var(--rm-break) forwards;
+}
+
+.rmCracks path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--rank-color, var(--purple)) 25%, #ffffff);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: rmCrack 0.32s var(--d) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+
+
+@keyframes rmCrack { to { stroke-dashoffset: 0; } }
+
+/* 3막 — 산산조각(랭크 업). 조각마다 옛 엠블럼 그림이 그대로 남아 있다(src/ui.js가 부채꼴로 잘라 넣는다). */
+.rmFragments {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: clamp(132px, 21vmin, 300px);
+  height: clamp(132px, 21vmin, 300px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.rmFrag {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  line-height: 0;
+  animation: rmFragFly 1.25s var(--d) cubic-bezier(0.12, 0.7, 0.3, 1) forwards;
+}
+
+.rmFrag .rankEmblem { display: block; width: 100%; height: 100%; }
+
+@keyframes rmFragFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1.1); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(var(--rot)) scale(0.5); }
+}
+
+/* 가로 빛줄기(렌즈 플레어) — 깨지는 순간 엠블럼 한가운데를 가로지른다. 세로 줄기 하나가 엇갈린다. */
+.rmFlare {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 130vmin;
+  height: 3px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rank-color, var(--purple)) 70%, #ffffff) 35%, #ffffff 50%, color-mix(in srgb, var(--rank-color, var(--purple)) 70%, #ffffff) 65%, transparent);
+  box-shadow: 0 0 18px #ffffff, 0 0 40px color-mix(in srgb, var(--rank-color, var(--purple)) 60%, transparent);
+  animation: rmFlare 1s calc(var(--rm-break) + 0.03s) ease-out forwards;
+}
+
+.rmFlare::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34vmin;
+  height: 2px;
+  border-radius: inherit;
+  background: inherit;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+@keyframes rmFlare {
+  0% { opacity: 0; transform: translate(-50%, -50%) scaleX(0); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scaleX(1.25) scaleY(0.4); }
+}
+
+/* 깨지는 순간의 둥근 섬광(예전 랭크 업 섬광) — 박자만 새 막에 맞춘다. 티어 업에도 붙인다. */
+#rankMotionScreen[data-kind="tierUp"] .rmEmblems::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(190px, 30vmin, 420px);
+  height: clamp(190px, 30vmin, 420px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle, #ffffff 0%, color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white) 36%, transparent 68%);
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmEmblems::after,
+#rankMotionScreen[data-kind="tierUp"] .rmEmblems::after {
+  z-index: 2;
+  animation: rmFlashC 1.4s calc(var(--rm-break) - 0.5s) ease-out both;
+}
+
+/* 예전 rmFlash는 transform에 가운데 맞춤(translate)을 빼먹어서 섬광이 엠블럼 오른쪽 아래로 치우쳐 터졌다 — 강등(rankDown)도
+   같은 키프레임을 쓰던 버그라 함께 고친다. */
+#rankMotionScreen[data-kind="rankDown"] .rmEmblems::after { animation-name: rmFlashC; }
+
+@keyframes rmFlashC {
+  0%, 26% { opacity: 0; transform: translate(-50%, -50%) scale(0.25); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+}
+
+/* 4막 — 빛기둥이 내려꽂히고 그 안에서 새 엠블럼이 솟는다. */
+.rmPillar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(170px, 24vmin, 340px);
+  height: 125vh;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scaleX(0.05);
+  /* 세로로 긴 타원 그라디언트 하나 — 가운데는 하얗고 바깥으로 새 랭크 색, 위아래 끝은 저절로 흐려진다. 흐림(filter: blur)
+     이나 마스크는 쓰지 않는다: 화면 높이를 넘는 큰 판에 그것들을 걸면 그래픽이 약한 기기에서 프레임이 멈춘다(헤드리스
+     검사에서 실제로 화면이 통째로 안 그려졌다). */
+  background:
+    radial-gradient(ellipse 18% 48% at 50% 50%, rgba(255, 255, 255, 0.85), transparent 100%),
+    radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--rank-color, var(--purple)) 34%, transparent), transparent 100%);
+  animation: rmPillar 2.6s var(--rm-break) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+#rankMotionScreen[data-kind="tierUp"] .rmPillar { width: clamp(110px, 15vmin, 220px); }
+
+@keyframes rmPillar {
+  0% { opacity: 0; transform: translate(-50%, -50%) scaleX(0.05); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scaleX(1.3); }
+  35% { opacity: 0.85; transform: translate(-50%, -50%) scaleX(1); }
+  100% { opacity: 0.26; transform: translate(-50%, -50%) scaleX(0.7); }
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmTo,
+#rankMotionScreen[data-kind="tierUp"] .rmTo {
+  animation:
+    rmRise 1.15s var(--rm-break) cubic-bezier(0.16, 1, 0.3, 1) both,
+    rmFloat 3.4s calc(var(--rm-break) + 1.15s) ease-in-out infinite;
+}
+
+@keyframes rmRise {
+  0% { opacity: 0; transform: translateY(14vmin) scale(0.45); filter: brightness(3); }
+  30% { opacity: 1; filter: brightness(1.9); }
+  58% { transform: translateY(-1.6vmin) scale(1.17); }
+  80% { transform: translateY(0.4vmin) scale(0.97); filter: brightness(1.1); }
+  100% { opacity: 1; transform: none; filter: brightness(1); }
+}
+
+@keyframes rmFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.9vmin); }
+}
+
+/* 깨지는 순간부터 빛무리 · 빛살 · 충격파 · 불똥이 같은 박자로 터진다. */
+#rankMotionScreen[data-kind="rankUp"] .rmGlow,
+#rankMotionScreen[data-kind="tierUp"] .rmGlow {
+  animation:
+    rmGlowUp 1.6s var(--rm-break) cubic-bezier(0.16, 1, 0.3, 1) both,
+    rmGlowBreath 3.4s calc(var(--rm-break) + 1.6s) ease-in-out infinite;
+}
+
+@keyframes rmGlowBreath {
+  0%, 100% { opacity: 0.75; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.07); }
+}
+
+/* 빛살 — 예전엔 원뿔 그라디언트에 도넛 마스크를 씌웠는데, 큰 판에 마스크를 걸면 그래픽이 약한 기기에서 프레임이 멈춘다
+   (헤드리스 검사에서 실제로 화면이 통째로 안 그려졌다). 이제 가운데에서 뻗는 가는 빛줄기 열네 개(src/ui.js가 넣는다)를
+   통째로 천천히 돌린다 — 줄기마다 양 끝이 그라디언트로 흐려져 마스크 없이 같은 모양이 난다. */
+.rmShards {
+  background: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+.rmShards i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50%;
+  height: var(--w, 1.4vmin);
+  margin-top: calc(var(--w, 1.4vmin) / -2);
+  transform-origin: 0 50%;
+  transform: rotate(var(--a));
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0 26%, color-mix(in srgb, var(--rank-color, var(--purple)) var(--k, 34%), transparent) 52%, transparent 96%);
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmShards { animation: rmShards 5s var(--rm-break) linear both; }
+#rankMotionScreen[data-kind="tierUp"] .rmShards { animation: rmShardsSoft 4s var(--rm-break) linear both; }
+
+@keyframes rmShardsSoft {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0deg) scale(0.75); }
+  20% { opacity: 0.55; }
+  100% { opacity: 0.3; transform: translate(-50%, -50%) rotate(90deg) scale(0.9); }
+}
+
+#rankMotionScreen[data-kind="rankUp"] .rmRings i:nth-child(1),
+#rankMotionScreen[data-kind="tierUp"] .rmRings i:nth-child(1) { animation-delay: var(--rm-break); }
+#rankMotionScreen[data-kind="rankUp"] .rmRings i:nth-child(2),
+#rankMotionScreen[data-kind="tierUp"] .rmRings i:nth-child(2) { animation-delay: calc(var(--rm-break) + 0.14s); }
+#rankMotionScreen[data-kind="rankUp"] .rmRings i:nth-child(3),
+#rankMotionScreen[data-kind="tierUp"] .rmRings i:nth-child(3) { animation-delay: calc(var(--rm-break) + 0.28s); }
+
+#rankMotionScreen[data-kind="rankUp"] #rankMotionStage { animation: rmPop 0.55s var(--rm-break) ease-out both; }
+#rankMotionScreen[data-kind="tierUp"] #rankMotionStage { animation: rmPopSoft 0.45s var(--rm-break) ease-out both; }
+
+@keyframes rmPopSoft {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.025); }
+}
+
+/* 불씨 — 새 엠블럼 뒤에서 천천히 떠오른다(끝없이 되풀이). */
+.rmEmbers {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.rmEmbers i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, #ffffff) 45%, transparent 72%);
+  opacity: 0;
+  animation: rmEmber var(--dur) var(--d) ease-out infinite;
+}
+
+@keyframes rmEmber {
+  0% { opacity: 0; transform: translate(var(--x), 16vmin) scale(0.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x) + var(--drift)), -30vmin) scale(1.1); }
+}
+
+/* 5막 — 글자. 제목은 한 자씩 위에서 떨어지고(흐림 → 또렷), 새 랭크 이름은 한 자씩 솟은 뒤 빛이 훑는다. */
+#rankMotionScreen[data-kind="rankUp"] #rankMotionTitle,
+#rankMotionScreen[data-kind="tierUp"] #rankMotionTitle {
+  animation: none;
+  font-size: clamp(18px, 2.6vmin, 36px);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--rank-color, var(--purple)) 55%, transparent);
+}
+
+#rankMotionScreen[data-kind="rankUp"] #rankMotionTitle { font-size: clamp(22px, 3.2vmin, 44px); letter-spacing: 0.34em; }
+
+.rmCh { display: inline-block; }
+.rmCh.sp { width: 0.35em; }
+
+#rankMotionTitle .rmCh {
+  opacity: 0;
+  animation: rmChDrop 0.55s calc(var(--rm-title) + var(--i) * 55ms) cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+@keyframes rmChDrop {
+  0% { opacity: 0; transform: translateY(-1.1em) scale(1.7); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+#rankMotionScreen[data-kind="rankUp"] #rankMotionLabel,
+#rankMotionScreen[data-kind="tierUp"] #rankMotionLabel {
+  animation: none;
+  background: none;
+}
+
+#rankMotionLabel .rmCh {
+  opacity: 0;
+  background:
+    linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%) 160% 0 / 300% 100% no-repeat,
+    linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, white));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    rmChRise 0.6s calc(var(--rm-label) + var(--i) * 60ms) cubic-bezier(0.2, 0.9, 0.3, 1.35) both,
+    rmChShine 0.9s calc(var(--rm-label) + 0.75s + var(--i) * 45ms) ease-in-out both;
+}
+
+@keyframes rmChRise {
+  0% { opacity: 0; transform: translateY(0.7em) scale(0.6); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes rmChShine {
+  from { background-position: 160% 0, 0 0; }
+  to { background-position: -60% 0, 0 0; }
+}
+
+/* 6막 — 경로 · 단계 눈금 · 점수 바(모든 종류에 붙는다 — 박자는 --rm-info). */
+#rankMotionRoute {
+  position: relative;
+  margin: clamp(8px, 1.3vmin, 18px) 0 0;
+  font-size: clamp(13px, 1.7vmin, 22px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: pre;
+  color: var(--text-dim);
+  opacity: 0;
+  animation: rmLabelIn 0.6s var(--rm-info) ease both;
+}
+
+.rmPips {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 1vmin, 14px);
+  margin: clamp(12px, 1.8vmin, 24px) 0 0;
+  animation: rmLabelIn 0.4s var(--rm-info) ease both;
+}
+
+.rmPips i {
+  position: relative;
+  width: clamp(22px, 3.4vmin, 46px);
+  height: clamp(6px, 0.9vmin, 12px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+}
+
+.rmPips i.on { animation: rmPipOn 0.35s calc(var(--rm-info) + 0.2s + var(--i) * 0.13s) ease-out both; }
+
+@keyframes rmPipOn {
+  from { background: rgba(255, 255, 255, 0.1); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07) inset; }
+  to {
+    background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--rank-color, var(--purple)) 85%, white));
+    box-shadow: 0 0 1.2vmin color-mix(in srgb, var(--rank-color, var(--purple)) 70%, transparent);
+  }
+}
+
+/* 방금 닿은 칸 — 커졌다 돌아오며 둘레에 고리가 퍼진다. */
+.rmPips i.new {
+  animation:
+    rmPipOn 0.35s calc(var(--rm-info) + 0.2s + var(--i) * 0.13s) ease-out both,
+    rmPipPop 0.6s calc(var(--rm-info) + 0.2s + var(--i) * 0.13s) cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+
+.rmPips i.new::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--rank-color, var(--purple)) 70%, white);
+  opacity: 0;
+  animation: rmPipRing 0.9s calc(var(--rm-info) + 0.25s + var(--i) * 0.13s) ease-out both;
+}
+
+@keyframes rmPipPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.45, 1.8); }
+  100% { transform: scale(1); }
+}
+
+@keyframes rmPipRing {
+  0% { opacity: 0.9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.8, 3); }
+}
+
+.rmRp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.2vmin, 16px);
+  width: min(52vmin, 86vw);
+  margin: clamp(12px, 1.8vmin, 24px) auto 0;
+  opacity: 0;
+  animation: rmLabelIn 0.5s calc(var(--rm-info) + 0.35s) ease both;
+}
+
+.rmRpTrack {
+  flex: 1;
+  height: clamp(6px, 0.9vmin, 12px);
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) inset;
+}
+
+.rmRpTrack i {
+  display: block;
+  width: var(--p, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rank-color, var(--purple)) 60%, #000000), var(--rank-color, var(--purple)), #ffffff);
+  box-shadow: 0 0 1vmin color-mix(in srgb, var(--rank-color, var(--purple)) 70%, transparent);
+  animation: rmRpFill 1.2s calc(var(--rm-info) + 0.6s) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rmRpFill { from { width: 0; } }
+
+#rankMotionRpText {
+  font-size: clamp(12px, 1.5vmin, 18px);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+#rankMotionScreen[data-kind="rankUp"] #rankMotionHint,
+#rankMotionScreen[data-kind="tierUp"] #rankMotionHint { animation-delay: calc(var(--rm-info) + 1.2s); }
+
+/* 움직임을 줄여 달라고 설정한 사용자 — 위의 모든 움직임이 꺼지므로(기존 규칙의 animation: none) 처음에 숨겨 둔
+   글자 · 경로 · 점수 바는 바로 보이게 하고, 터지는 효과 층과 옛 엠블럼은 아예 숨긴다. 결과만 또렷하게 남는다. */
+@media (prefers-reduced-motion: reduce) {
+  #rankMotionScreen .rmCh,
+  #rankMotionRoute,
+  .rmPips,
+  .rmRp { opacity: 1 !important; }
+  #rankMotionScreen :is(.rmConverge, .rmEmbers, .rmCracks, .rmFragments, .rmFlare, .rmPillar, .rmChargeRing, .rmScreenFlash) { display: none !important; }
+  #rankMotionScreen[data-kind="rankUp"] .rmFrom,
+  #rankMotionScreen[data-kind="tierUp"] .rmFrom { opacity: 0 !important; }
+  .rmPips i.on { background: color-mix(in srgb, var(--rank-color, var(--purple)) 85%, white); }
+}

@@ -6,11 +6,11 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.j
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
-import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaBreak, playEaFinalize } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaBreak, playEaFinalize, playRankMotionSound } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -162,6 +162,15 @@ const rankMotionHintEl = el("rankMotionHint");
 const rankMotionSparksEl = el("rankMotionSparks");
 const rankMotionFromEl = el("rankMotionFrom");
 const rankMotionToEl = el("rankMotionTo");
+const rankMotionConvergeEl = el("rankMotionConverge");
+const rankMotionEmbersEl = el("rankMotionEmbers");
+const rankMotionCracksEl = el("rankMotionCracks");
+const rankMotionFragmentsEl = el("rankMotionFragments");
+const rankMotionRouteEl = el("rankMotionRoute");
+const rankMotionPipsEl = el("rankMotionPips");
+const rankMotionRpEl = el("rankMotionRp");
+const rankMotionRpFillEl = el("rankMotionRpFill");
+const rankMotionRpTextEl = el("rankMotionRpText");
 const profileCurrentRankEmblemEl = el("profileCurrentRankEmblem");
 const profileStatLevelValueEl = el("profileStatLevelValue");
 const profileStatTotalKillsValueEl = el("profileStatTotalKillsValue");
@@ -2053,14 +2062,32 @@ renderSlotLabels();
 // 무엇으로 바뀌었는지"를 그림으로 보여줄 수 있다. 실제 움직임은 style.css의
 // #rankMotionScreen[data-kind=...] 키프레임이고, 여기서는 어느 종류인지만 정해 준다.
 //
-// 종류마다 길이를 다르게 둔다 — 랭크업/강등처럼 드문 일일수록 길게 남는다.
+// 종류마다 길이를 다르게 둔다 — 랭크업/강등처럼 드문 일일수록 길게 남는다. 승급 둘은 막이 늘어나
+// 길어졌다(사용자 요청 — "승급 모션을 더 디테일하게").
 const RANK_MOTION_MS = {
-  tierUp: 2600,
-  rankUp: 4200,
-  tierDown: 2600,
-  rankDown: 4200,
-  seasonReset: 4600,
+  tierUp: 5000,
+  rankUp: 7400,
+  tierDown: 3200,
+  rankDown: 4800,
+  seasonReset: 5200,
 };
+
+// 막의 박자(초) — 언제 깨지고(break) · 제목(title) · 새 랭크 이름(label) · 경로·단계 눈금·점수 바(info)가
+// 들어오는지. CSS가 같은 값을 --rm-break / --rm-title / --rm-label / --rm-info로 받아 animation-delay에
+// 쓰고, 소리(uiSound.js의 playRankMotionSound)도 같은 박자에 맞춘다 — 한 군데서 바꾸면 셋이 같이 움직인다.
+const RANK_MOTION_BEATS = {
+  rankUp: { break: 1.55, title: 2.15, label: 2.6, info: 3.1 },
+  tierUp: { break: 0.95, title: 1.15, label: 1.45, info: 1.85 },
+  tierDown: { break: 0.5, title: 0, label: 0.8, info: 1.25 },
+  rankDown: { break: 0.5, title: 0, label: 0.8, info: 1.35 },
+  seasonReset: { break: 0.5, title: 0, label: 0.8, info: 1.45 },
+};
+
+const isRankUpKind = (kind) => kind === "tierUp" || kind === "rankUp";
+let rankMotionStopSound = null;
+// 다 쓴 효과 층(빨려 드는 알갱이 · 균열 · 파편)을 걷어 내는 타이머 — 역할이 끝난 요소를 화면에 남겨 두면 그래픽이 약한
+// 기기에서 그 뒤 막(빛기둥 · 빛살 · 글자)을 그리다 프레임이 멈춘다(헤드리스 검사에서 실제로 화면이 통째로 안 그려졌다).
+let rankMotionCleanupTimer = null;
 
 let rankMotionTimer = null;
 let rankMotionResolve = null;
@@ -2141,18 +2168,49 @@ export function onBotRankedClick(callback) {
 
 export function playRankMotion(kind, from, to) {
   closeRankMotion();
+  const up = isRankUpKind(kind);
+  const beats = RANK_MOTION_BEATS[kind] ?? RANK_MOTION_BEATS.tierUp;
   rankMotionScreenEl.dataset.kind = kind;
-  rankMotionTitleEl.textContent = t(`rankMotionTitle_${kind}`);
-  rankMotionLabelEl.textContent = translateRankLabel(to.rank, to.division);
+  for (const [key, sec] of Object.entries(beats)) rankMotionScreenEl.style.setProperty(`--rm-${key}`, `${sec}s`);
+  const toLabel = translateRankLabel(to.rank, to.division);
+  // 승급은 글자가 한 자씩 떨어져 들어온다 — 칸마다 --i(순서)를 심어 CSS가 박자를 나눈다.
+  if (up) {
+    rankMotionTitleEl.innerHTML = rankMotionLetters(t(`rankMotionTitle_${kind}`));
+    rankMotionLabelEl.innerHTML = rankMotionLetters(toLabel);
+  } else {
+    rankMotionTitleEl.textContent = t(`rankMotionTitle_${kind}`);
+    rankMotionLabelEl.textContent = toLabel;
+  }
+  rankMotionLabelEl.setAttribute("aria-label", toLabel);
+  rankMotionRouteEl.textContent = `${translateRankLabel(from.rank, from.division)}   →   ${toLabel}`;
   rankMotionHintEl.textContent = t("rankMotionHint");
   // id 접두사를 둘로 나눈다 — SVG 그라디언트 id가 겹치면 한쪽이 다른 쪽 색을 가져다 쓴다.
   // SVG의 width/height는 자리만 잡고, 실제 크기는 CSS가 화면 크기에 맞춰 늘린다
   // (.rmEmblem의 clamp(vmin) — 전체 화면에서 더 크게 보여 달라는 요청).
   rankMotionFromEl.innerHTML = rankEmblemSvg(from.rank, from.division, { size: 132, id: "rmFrom" });
   rankMotionToEl.innerHTML = rankEmblemSvg(to.rank, to.division, { size: 132, id: "rmTo" });
-  // 새 랭크 색으로 무대 전체를 물들인다(랭크전 패널과 같은 --rank-color 방식).
+  // 새 랭크 색으로 무대 전체를 물들인다(랭크전 패널과 같은 --rank-color 방식). 옛 랭크 색은 기를 모으는
+  // 동안의 빛(충전 고리 · 빨려 드는 알갱이)에 쓴다 — 옛 색이 새 색으로 넘어가는 게 보인다.
   rankMotionStageEl.style.setProperty("--rank-color", RANK_COLORS[to.rank] ?? RANK_COLORS.브론즈);
-  renderRankMotionSparks(kind);
+  rankMotionStageEl.style.setProperty("--rank-from", RANK_COLORS[from.rank] ?? RANK_COLORS.브론즈);
+  renderRankMotionSparks(kind, beats);
+  renderRankMotionRays();
+  renderRankMotionPips(kind, to);
+  renderRankMotionRp(to);
+  if (up) {
+    renderRankMotionConverge(kind, beats);
+    renderRankMotionEmbers(kind, beats);
+    if (kind === "rankUp") {
+      renderRankMotionCracks(beats);
+      renderRankMotionFragments(from, beats);
+    }
+    rankMotionStopSound = playRankMotionSound(kind, beats, { pips: rankMotionPipsEl.children.length, reached: to.division ?? 0 });
+    rankMotionCleanupTimer = setTimeout(() => {
+      rankMotionConvergeEl.innerHTML = "";
+      rankMotionCracksEl.innerHTML = "";
+      rankMotionFragmentsEl.innerHTML = "";
+    }, (beats.break + 1.4) * 1000);
+  }
   rankMotionScreenEl.hidden = false;
 
   return new Promise((resolve) => {
@@ -2161,31 +2219,164 @@ export function playRankMotion(kind, from, to) {
   });
 }
 
+// 글자 하나하나를 칸으로 — 띄어쓰기는 폭만 남긴다.
+function rankMotionLetters(text) {
+  return [...text].map((ch, i) =>
+    ch === " " ? `<span class="rmCh sp" style="--i:${i}">&nbsp;</span>` : `<span class="rmCh" style="--i:${i}">${escapeHtml(ch)}</span>`,
+  ).join("");
+}
+
 // 사방으로 뻗는 불똥 — 전환 순간에 터진다(사용자 요청 — "좀 더 화려하고"). 랭크가
 // 바뀔 때(rankUp/rankDown)가 더 드문 일이라 수를 늘린다. 각도·길이·시작 시각을 하나씩
 // 다르게 뽑아야 "터지는" 것처럼 보인다 — 전부 같으면 한 덩어리가 커지는 것처럼 보인다.
-function renderRankMotionSparks(kind) {
-  const count = kind === "rankUp" || kind === "rankDown" ? 26 : 14;
+// 승급은 깨지는 박자(beats.break)에 맞춰 터진다.
+function renderRankMotionSparks(kind, beats) {
+  const count = kind === "rankUp" ? 40 : kind === "rankDown" ? 26 : kind === "tierUp" ? 22 : 14;
+  const base = isRankUpKind(kind) ? beats.break : 0.42;
   rankMotionSparksEl.innerHTML = Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * 360 + (i % 3) * 4;
-    const reach = 34 + (i % 5) * 7;      // 퍼지는 거리(vmin) — 화면이 커지면 같이 커진다
-    const delay = 0.42 + (i % 4) * 0.05; // 엠블럼이 터지는 시점에 맞춘다
+    const angle = (i / count) * 360 + (i % 3) * 4 + Math.random() * 6;
+    const reach = 34 + (i % 5) * 7 + Math.random() * 6; // 퍼지는 거리(vmin) — 화면이 커지면 같이 커진다
+    const delay = base + (i % 4) * 0.04 + Math.random() * 0.05;
     const len = 7 + (i % 3) * 4;
-    return `<i style="--a: ${angle}deg; --reach: ${reach}vmin; --len: ${len}vmin;` +
+    return `<i style="--a: ${angle.toFixed(1)}deg; --reach: ${reach.toFixed(1)}vmin; --len: ${len}vmin;` +
       ` --d: ${delay.toFixed(2)}s"></i>`;
   }).join("");
+}
+
+// 빛살 — 가운데에서 뻗는 가는 빛줄기 열네 개. 굵기·밝기를 번갈아 달리해 한 장의 무늬가 아니라 빛처럼 보이게 한다.
+function renderRankMotionRays() {
+  const shards = rankMotionStageEl.querySelector(".rmShards");
+  if (!shards || shards.childElementCount) return;
+  const count = 14;
+  shards.innerHTML = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * 360 + (i % 2 ? 6 : 0);
+    const w = i % 3 === 0 ? 2.2 : i % 3 === 1 ? 1.1 : 0.6;
+    const k = i % 3 === 0 ? 36 : i % 3 === 1 ? 28 : 22;
+    return `<i style="--a:${angle.toFixed(1)}deg; --w:${w}vmin; --k:${k}%"></i>`;
+  }).join("");
+}
+
+// 기 모으기 — 화면 가장자리에서 빛 알갱이가 엠블럼으로 빨려 든다. 깨지기 직전까지 점점 촘촘해진다.
+function renderRankMotionConverge(kind, beats) {
+  const count = kind === "rankUp" ? 48 : 24;
+  const span = Math.max(0.3, beats.break - 0.35);
+  rankMotionConvergeEl.innerHTML = Array.from({ length: count }, (_, i) => {
+    const angle = Math.random() * 360;
+    const dist = 30 + Math.random() * 34;
+    // 뒤로 갈수록 몰리게 — 처음엔 듬성듬성, 깨지기 직전엔 빽빽하게.
+    const delay = 0.1 + span * Math.pow(i / count, 0.7) + Math.random() * 0.08;
+    const size = 3 + Math.random() * 5;
+    const dur = 0.55 + Math.random() * 0.35;
+    return `<i style="--a:${angle.toFixed(1)}deg; --dist:${dist.toFixed(1)}vmin; --d:${delay.toFixed(2)}s; --s:${size.toFixed(1)}px; --dur:${dur.toFixed(2)}s"></i>`;
+  }).join("");
+}
+
+// 불씨 — 새 엠블럼이 솟은 뒤 아래에서 위로 천천히 떠오른다(계속 되풀이된다).
+function renderRankMotionEmbers(kind, beats) {
+  const count = kind === "rankUp" ? 34 : 18;
+  rankMotionEmbersEl.innerHTML = Array.from({ length: count }, () => {
+    const x = (Math.random() * 2 - 1) * 34;
+    const delay = beats.break + 0.15 + Math.random() * 2.4;
+    const dur = 2.2 + Math.random() * 2.2;
+    const size = 2 + Math.random() * 4;
+    const drift = (Math.random() * 2 - 1) * 8;
+    return `<i style="--x:${x.toFixed(1)}vmin; --d:${delay.toFixed(2)}s; --dur:${dur.toFixed(2)}s; --s:${size.toFixed(1)}px; --drift:${drift.toFixed(1)}vmin"></i>`;
+  }).join("");
+}
+
+// 균열 — 가운데 근처에서 바깥으로 갈라지는 들쭉날쭉한 선 일곱 줄. 한 줄씩 그어진다(stroke-dashoffset).
+function renderRankMotionCracks(beats) {
+  const lines = 7;
+  const start = beats.break - 0.62;
+  let paths = "";
+  for (let i = 0; i < lines; i++) {
+    const base = (i / lines) * Math.PI * 2 + Math.random() * 0.5;
+    let x = 50 + Math.cos(base) * 4;
+    let y = 50 + Math.sin(base) * 4;
+    let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const steps = 4;
+    for (let k = 1; k <= steps; k++) {
+      const r = 4 + (k / steps) * (30 + Math.random() * 10);
+      const ang = base + (Math.random() - 0.5) * 0.7;
+      x = 50 + Math.cos(ang) * r;
+      y = 50 + Math.sin(ang) * r;
+      d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    const delay = start + i * 0.07;
+    paths += `<path d="${d}" pathLength="1" style="--d:${delay.toFixed(2)}s"/>`;
+  }
+  rankMotionCracksEl.innerHTML = paths;
+}
+
+// 산산조각 — 옛 엠블럼을 부채꼴 10조각으로 잘라(clip-path) 사방으로 날린다. 조각마다 옛 엠블럼을 통째로
+// 한 장씩 그리고 자르는 방식이라, 깨진 조각에 옛 엠블럼의 그림이 그대로 남아 있다.
+function renderRankMotionFragments(from, beats) {
+  const pieces = 10;
+  const R = 76; // 부채꼴 반지름(%) — 모서리(70.7%)까지 덮는다
+  let html = "";
+  for (let i = 0; i < pieces; i++) {
+    const a0 = (i / pieces) * Math.PI * 2;
+    const a1 = ((i + 1) / pieces) * Math.PI * 2;
+    const mid = (a0 + a1) / 2;
+    const pt = (a) => `${(50 + Math.cos(a) * R).toFixed(1)}% ${(50 + Math.sin(a) * R).toFixed(1)}%`;
+    const clip = `polygon(50% 50%, ${pt(a0)}, ${pt(mid)}, ${pt(a1)})`;
+    const dist = 26 + Math.random() * 18;
+    const fx = Math.cos(mid) * dist;
+    const fy = Math.sin(mid) * dist + 10; // 조금씩 아래로 떨어진다
+    const rot = (Math.random() * 2 - 1) * 160;
+    html += `<span class="rmFrag" style="clip-path:${clip}; --fx:${fx.toFixed(1)}vmin; --fy:${fy.toFixed(1)}vmin; --rot:${rot.toFixed(0)}deg; --d:${(beats.break + Math.random() * 0.05).toFixed(2)}s">` +
+      `${rankEmblemSvg(from.rank, from.division, { size: 132, id: `rmFrag${i}` })}</span>`;
+  }
+  rankMotionFragmentsEl.innerHTML = html;
+}
+
+// 단계 눈금 — 새 랭크의 단계 수만큼(3 · 4 · 5칸). 닿은 단계까지 하나씩 켜지고, 방금 닿은 칸은 터지듯 빛난다.
+// 단계가 없는 프로는 눈금이 없다.
+function renderRankMotionPips(kind, to) {
+  if (!to.division) {
+    rankMotionPipsEl.innerHTML = "";
+    rankMotionPipsEl.hidden = true;
+    return;
+  }
+  const count = RANK_TIERS.filter((tier) => tier.rankIndex === to.rankIndex).length;
+  const up = isRankUpKind(kind);
+  rankMotionPipsEl.hidden = false;
+  rankMotionPipsEl.innerHTML = Array.from({ length: count }, (_, i) => {
+    const n = i + 1;
+    const cls = n < to.division ? "on" : n === to.division ? `on ${up ? "new" : "here"}` : "";
+    return `<i class="${cls}" style="--i:${i}"></i>`;
+  }).join("");
+}
+
+// 점수 바 — 새 단계 안에서 지금 어디쯤인지. 0에서 그 자리까지 차오른다.
+function renderRankMotionRp(to) {
+  const prog = getRankProgress(to.rp ?? 0);
+  rankMotionRpEl.style.setProperty("--p", `${prog.percent}%`);
+  rankMotionRpTextEl.textContent = prog.needed === null
+    ? t("rankMotionRpMax", to.rp ?? 0)
+    : t("rankMotionRpNext", prog.needed - (to.rp ?? 0));
 }
 
 function closeRankMotion() {
   clearTimeout(rankMotionTimer);
   rankMotionTimer = null;
+  clearTimeout(rankMotionCleanupTimer);
+  rankMotionCleanupTimer = null;
   rankMotionScreenEl.hidden = true;
   rankMotionScreenEl.removeAttribute("data-kind");
+  // 닫으면 소리도 같이 거둔다 — 눌러서 일찍 닫았는데 팡파르만 계속 울리면 어색하다.
+  rankMotionStopSound?.();
+  rankMotionStopSound = null;
   // 다음 재생 때 키프레임이 처음부터 돌도록 내용을 비운다(같은 노드에 같은 애니메이션을
   // 다시 걸면 브라우저가 "이미 끝난 것"으로 보고 다시 재생하지 않는다).
   rankMotionFromEl.innerHTML = "";
   rankMotionToEl.innerHTML = "";
   rankMotionSparksEl.innerHTML = "";
+  rankMotionConvergeEl.innerHTML = "";
+  rankMotionEmbersEl.innerHTML = "";
+  rankMotionCracksEl.innerHTML = "";
+  rankMotionFragmentsEl.innerHTML = "";
+  rankMotionPipsEl.innerHTML = "";
   if (rankMotionResolve) {
     const resolve = rankMotionResolve;
     rankMotionResolve = null;

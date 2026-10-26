@@ -24,7 +24,7 @@
 // click이 아니라 pointerdown에서 낸다: 버튼은 "누를 때" 소리가 나야 눌린 느낌이 든다.
 
 import { getSharedAudioContext } from "./audioContext.js";
-import { createVoice, destinationFor } from "./audioBus.js";
+import { createVoice, destinationFor, reverbFor } from "./audioBus.js";
 
 // ## 세련되게 (사용자 요청 — "룰렛 소리랑 룰렛을 훨씬더 세련되게")
 //
@@ -740,4 +740,155 @@ export function playEaFinalize() {
   glassBell(ctx, t + 0.08, HZ(7), 0.05, panned(ctx, d, -0.2), 1.2); // E5
   glassBell(ctx, t + 0.2, HZ(14), 0.05, panned(ctx, d, 0.2), 1.6); // B5
   sparkle(ctx, t + 0.25, 8, 0.6, 0.026, d);
+}
+
+// ── 승급 모션 소리(사용자 요청 — "승급 모션을 더 디테일하게 구현해줘") ─────────────────────────────────────
+// 화면의 막(src/ui.js의 RANK_MOTION_BEATS)과 **같은 박자**로 미리 예약한다. beats.break가 깨지는 순간이다.
+//
+//   기 모으기  낮은 웅웅거림이 위로 끌려 올라가며 커지고(필터가 열린다), 숨이 빨려 들고, 심장 박동 같은
+//              "둥"이 점점 빨라진다
+//   균열       (랭크 업) 금이 한 줄 그어질 때마다 유리가 "틱" 하고 갈라진다
+//   깨짐       유리가 산산이 터지는 소리 + 바닥을 울리는 충격 + 파편이 좌우로 흩어진다
+//   등장       금관 화음이 크게 열리고(랭크 업은 bVI → bVII → I로 올라간다), 성가대 같은 넓은 화음과 높은 차임
+//   글자·눈금  제목에 바람 한 줄, 새 랭크 이름에 반짝임, 단계 눈금이 켜질 때마다 종이 한 음씩 오르고 방금 닿은
+//              칸에서 한 번 더 빛난다, 점수 바가 차는 동안 맑은 음이 위로 미끄러진다
+//
+// 티어 업은 같은 흐름을 짧고 가볍게(균열·큰 충격 없이 맑은 화음이 핀다). 돌려주는 함수를 부르면 소리가 0.2초에
+// 걸쳐 사그라진다 — 눌러서 일찍 닫았을 때(ui.js의 closeRankMotion) 팡파르만 혼자 남지 않게.
+
+function motionBus(ctx) {
+  const outs = [];
+  const verb = reverbFor(ctx);
+  const make = (send, gain = 1) => {
+    const out = ctx.createGain();
+    out.gain.value = gain;
+    out.connect(destinationFor(ctx));
+    if (send > 0 && verb) {
+      const sendGain = ctx.createGain();
+      sendGain.gain.value = send;
+      out.connect(sendGain).connect(verb);
+    }
+    outs.push(out);
+    return out;
+  };
+  const stop = () => {
+    const now = ctx.currentTime;
+    for (const out of outs) {
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(out.gain.value, now);
+      out.gain.linearRampToValueAtTime(0, now + 0.2);
+    }
+  };
+  return { make, stop };
+}
+
+// 끌어올리는 웅웅거림 — 톱니파 두 줄(살짝 어긋나게)이 저역 통과를 지나며 음도 필터도 함께 올라간다.
+function chargeDrone(ctx, when, dur, fromHz, toHz, peak, dest) {
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.Q.value = 4;
+  lp.frequency.setValueAtTime(180, when);
+  lp.frequency.exponentialRampToValueAtTime(2600, when + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + dur * 0.97);
+  g.gain.linearRampToValueAtTime(0, when + dur + 0.04);
+  lp.connect(g).connect(dest);
+  for (const det of [-9, 9]) {
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.detune.value = det;
+    osc.frequency.setValueAtTime(fromHz, when);
+    osc.frequency.exponentialRampToValueAtTime(toHz, when + dur);
+    osc.connect(lp);
+    osc.start(when);
+    osc.stop(when + dur + 0.06);
+  }
+}
+
+// 유리가 산산이 터진다 — 넓은 잡음 균열 + 좌우로 흩어지며 떨어지는 파편.
+function glassBurst(ctx, when, count, span, peak, dest) {
+  noiseClick(ctx, when, { duration: 0.22, filterType: "highpass", freq: 2000, q: 0.6, peak: peak, dest });
+  noiseClick(ctx, when + 0.004, { duration: 0.08, filterType: "bandpass", freq: 5600, q: 2.5, peak: peak * 0.6, dest });
+  for (let i = 0; i < count; i++) {
+    const at = when + 0.015 + span * Math.pow(Math.random(), 1.8);
+    const f = 2200 + Math.random() * 5000;
+    const d = panned(ctx, dest, (Math.random() * 2 - 1) * 0.95);
+    tone(ctx, at, { type: "sine", from: f, to: f * 0.96, duration: 0.05 + Math.random() * 0.1, peak: 0.02 + Math.random() * 0.03, dest: d });
+    if (Math.random() < 0.35) noiseClick(ctx, at, { duration: 0.01, filterType: "highpass", freq: 6500, q: 0.8, peak: 0.045, dest: d });
+  }
+}
+
+// kind: "tierUp" | "rankUp", beats: { break, title, label, info }(초), pips: 단계 칸 수, reached: 닿은 단계.
+export function playRankMotionSound(kind, beats, { pips = 0, reached = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return null;
+  const t0 = ctx.currentTime + 0.02;
+  const big = kind === "rankUp";
+  const bus = motionBus(ctx);
+  const dry = bus.make(0.2, big ? 0.9 : 0.95);
+  const wet = bus.make(0.5, big ? 1.0 : 1.15);
+  const B = t0 + beats.break;
+
+  // 기 모으기
+  chargeDrone(ctx, t0 + 0.05, beats.break - 0.05, big ? 55 : 82, big ? 220 : 247, big ? 0.07 : 0.045, dry);
+  suckIn(ctx, t0 + 0.12, beats.break - 0.12, big ? 0.11 : 0.07, wet, 260, big ? 9500 : 7000);
+  const beatsCount = big ? 6 : 3;
+  for (let i = 0; i < beatsCount; i++) {
+    // 남은 시간의 절반씩 당겨지며 빨라진다 — 마지막 박동이 깨지는 순간 바로 앞에 온다.
+    const at = t0 + beats.break * (1 - Math.pow(0.55, i + 1)) - 0.04;
+    tone(ctx, at, { type: "sine", from: 92, to: 48, duration: 0.22, peak: 0.1 + i * 0.025, dest: dry });
+  }
+  if (big) {
+    // 균열 — 금 일곱 줄(ui.js의 renderRankMotionCracks와 같은 간격)
+    for (let i = 0; i < 7; i++) {
+      const at = B - 0.62 + i * 0.07;
+      const d = panned(ctx, wet, (i % 2 ? 1 : -1) * (0.2 + i * 0.08));
+      noiseClick(ctx, at, { duration: 0.02, filterType: "highpass", freq: 4200, q: 1.2, peak: 0.09, dest: d });
+      tone(ctx, at, { type: "sine", from: 3400 + i * 260, to: 2900 + i * 200, duration: 0.07, peak: 0.03, dest: d });
+    }
+    timpaniRoll(ctx, B - 0.5, 0.48, 65.4, 0.16, dry);
+  }
+
+  // 깨짐 · 등장
+  if (big) {
+    glassBurst(ctx, B, 34, 0.9, 0.32, wet);
+    impactBoom(ctx, B, 0.28, dry);
+    const C = HZ(-21); // C3
+    const chord = (r) => [r, r * 1.5, r * 2, r * 2.52, r * 3];
+    brassChord(ctx, B + 0.06, chord(C * Math.pow(2, -4 / 12)), 0.24, 0.055, wet); // bVI
+    brassChord(ctx, B + 0.31, chord(C * Math.pow(2, -2 / 12)), 0.24, 0.06, wet); // bVII
+    brassChord(ctx, B + 0.56, chord(C), 2.6, 0.075, wet); // I
+    tone(ctx, B + 0.56, { type: "sine", from: C / 2, to: C / 2 * 0.94, duration: 1.6, peak: 0.24, dest: dry });
+    widePad(ctx, B + 0.56, [C * 2, C * 2.52, C * 3, C * 3.78, C * 4.49], 3.0, 0.03, wet);
+    [4, 5, 6, 8].forEach((m, i) => glassBell(ctx, B + 0.6 + i * 0.08, C * m * 2, 0.04, panned(ctx, wet, -0.45 + i * 0.3), 2.0, 2.76));
+    sparkle(ctx, B + 0.6, 34, 2.6, 0.032, wet);
+  } else {
+    noiseClick(ctx, B, { duration: 0.14, filterType: "highpass", freq: 2600, q: 0.6, peak: 0.16, dest: wet });
+    tone(ctx, B, { type: "sine", from: 150, to: 70, duration: 0.35, peak: 0.16, dest: dry });
+    const root = HZ(3); // C5
+    [1, 1.26, 1.5, 1.89].forEach((m, i) => glassBell(ctx, B + 0.02 + i * 0.035, root * m, 0.05, panned(ctx, wet, -0.4 + i * 0.27), 1.8));
+    brassChord(ctx, B + 0.05, [root / 4, root / 4 * 1.5, root / 2, root / 2 * 1.26], 1.2, 0.04, wet);
+    widePad(ctx, B + 0.05, [root / 2, root / 2 * 1.26, root / 2 * 1.5, root * 0.94], 1.8, 0.026, wet);
+    sparkle(ctx, B + 0.15, 16, 1.4, 0.03, wet);
+  }
+
+  // 글자 — 제목에 바람 한 줄, 새 랭크 이름에 반짝임
+  whooshUp(ctx, t0 + beats.title - 0.05, 0.3, big ? 0.04 : 0.03, wet);
+  sparkle(ctx, t0 + beats.label + 0.75, 10, 0.5, 0.026, wet);
+
+  // 단계 눈금 — 켜질 때마다 한 음씩 오르고(5음 음계), 방금 닿은 칸은 종이 한 번 더 울린다
+  const scale = [0, 2, 4, 7, 9];
+  for (let i = 0; i < Math.min(pips, reached); i++) {
+    const at = t0 + beats.info + 0.2 + i * 0.13;
+    const f = HZ(15 + scale[i % scale.length] + 12 * Math.floor(i / scale.length)); // C6부터
+    const last = i === reached - 1;
+    glassBell(ctx, at, f, last ? 0.05 : 0.032, panned(ctx, wet, -0.3 + i * 0.15), last ? 1.6 : 0.9, 3.5);
+    if (last) sparkle(ctx, at + 0.05, 10, 0.6, 0.03, wet);
+  }
+
+  // 점수 바 — 차오르는 동안 맑은 음이 위로 미끄러진다
+  tone(ctx, t0 + beats.info + 0.6, { type: "sine", from: HZ(10), to: HZ(22), duration: 1.1, peak: 0.022, dest: wet });
+
+  return bus.stop;
 }
