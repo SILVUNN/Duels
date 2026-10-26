@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.129.0] — 2026-10-26
+
+### Added
+
+- Early access ticket upgrades now have sounds. Each of stages 1-7 has its own success sound (glass ping → arpeggio → chord → harp → anvil and brass → impact and coins → a stage 7 fanfare), rising in pitch and richness as you climb. A break plays a shattering-glass sound that gets bigger and longer the higher the stage you lose, and locking in plays a latching click.
+
+### Changed
+
+- Redrew the buttons to look far more polished: gradient borders, a raised bevel, a passing sheen, and lift/press motion. Each start menu icon button gets its own colored icon well. The weapon shop, charge and restart buttons are polished gold plates, close/cancel/account buttons are glass with glowing edges, and the pass and early access screens' buttons share the same feel.
+
 ## [0.128.0] — 2026-10-26
 
 ### Added

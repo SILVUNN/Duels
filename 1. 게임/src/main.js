@@ -1097,7 +1097,7 @@ setEarlyTicketHandlers({
       return;
     }
     refreshEarlyTickets();
-    playEarlyTicketFx(index, result.outcome, result.stage);
+    playEarlyTicketFx(index, result.outcome, result.stage, result.from);
     setEarlyTicketStatus(
       result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
       result.outcome === "success" ? "good" : "bad",

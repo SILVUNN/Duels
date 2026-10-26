@@ -11376,3 +11376,512 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   .eaWallet { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
   .eaLower { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── 버튼 다시 짬(사용자 요청 — "버튼이랑 그런거 훨씬 고퀄하게") ───────────────────────────────────────
+   모든 버튼이 같은 네 겹을 갖는다:
+     1. 테두리 그라디언트 — 위가 밝고 아래로 갈수록 버튼 고유색으로 물든다(배경을 padding-box · border-box
+        두 겹으로 칠하는 기법이라 테두리 색이 한 가지가 아니다).
+     2. 입체 — 안쪽 윗줄 하이라이트 + 아래쪽 안쪽 그림자(살짝 볼록한 판).
+     3. 광택 — 커서를 올리면 한 번 쓸고 지나간다(::after, 음수 z-index라 글자 아래).
+     4. 촉감 — 올리면 떠오르며 고유색으로 빛나고, 누르면 내려앉는다.
+   이전 디자인(#blocker[data-layout="classic"])의 메뉴 버튼 줄은 예전 모양을 그대로 지킨다 — 거기 쪽 규칙이 더
+   구체적이라 아래 새 디자인 규칙이 덮지 않는다. */
+
+/* 시작 메뉴 아이콘 줄 — 버튼마다 고유색. 아이콘은 그 색으로 빛나는 칸 안에 앉는다. */
+#shopButton { --nav-c: #ffd166; }
+#skinShopButton { --nav-c: #f9a8d4; }
+#eaTicketButton { --nav-c: #3fd8f2; }
+#rouletteButton { --nav-c: #fbbf24; }
+#patchNotesButton { --nav-c: #93c5fd; }
+#rulesButton { --nav-c: #a5b4fc; }
+#settingsButton { --nav-c: #cbd5e1; }
+#pollButton { --nav-c: #c4b5fd; }
+#leaderboardButton { --nav-c: #fcd34d; }
+#trustButton { --nav-c: #5eead4; }
+
+#blocker:not([data-layout="classic"]) .mNav {
+  isolation: isolate;
+  overflow: hidden;
+  gap: 7px;
+  padding: 11px 6px 10px;
+  color: var(--text-dim);
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--nav-c) 10%, transparent), transparent 70%) padding-box,
+    linear-gradient(180deg, rgba(24, 28, 37, 0.97), rgba(11, 13, 18, 0.97)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 55%, color-mix(in srgb, var(--nav-c) 34%, transparent)) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.07) inset,
+    0 -14px 20px -16px color-mix(in srgb, var(--nav-c) 55%, transparent) inset,
+    0 8px 20px rgba(0, 0, 0, 0.38);
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.2s ease, color 0.15s ease;
+}
+
+#blocker:not([data-layout="classic"]) .mNav::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 34%, rgba(255, 255, 255, 0.13) 50%, transparent 66%);
+  transform: translateX(-130%);
+  transition: transform 0.6s ease;
+}
+
+#blocker:not([data-layout="classic"]) .mNav .mIcon {
+  box-sizing: content-box;
+  width: 22px;
+  height: 22px;
+  padding: 8px;
+  color: var(--nav-c);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--nav-c) 26%, transparent), color-mix(in srgb, var(--nav-c) 6%, transparent) 72%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nav-c) 22%, transparent) inset;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nav-c) 35%, transparent));
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+#blocker:not([data-layout="classic"]) .mNav:hover {
+  transform: translateY(-3px);
+  color: #fff;
+  background:
+    radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--nav-c) 20%, transparent), transparent 72%) padding-box,
+    linear-gradient(180deg, rgba(28, 33, 44, 0.98), rgba(13, 15, 21, 0.98)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--nav-c) 80%, #ffffff), color-mix(in srgb, var(--nav-c) 30%, transparent)) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.09) inset,
+    0 -14px 22px -14px color-mix(in srgb, var(--nav-c) 70%, transparent) inset,
+    0 14px 28px rgba(0, 0, 0, 0.45),
+    0 0 26px color-mix(in srgb, var(--nav-c) 26%, transparent);
+}
+
+#blocker:not([data-layout="classic"]) .mNav:hover::after { transform: translateX(130%); }
+
+#blocker:not([data-layout="classic"]) .mNav:hover .mIcon {
+  transform: translateY(-1px) scale(1.08);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--nav-c) 42%, transparent), color-mix(in srgb, var(--nav-c) 10%, transparent) 72%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nav-c) 45%, transparent) inset;
+}
+
+#blocker:not([data-layout="classic"]) .mNav:active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* 무기 상점 — 금속 금판. 아이콘 칸은 어두운 각인처럼. */
+#blocker:not([data-layout="classic"]) .mNav.accent {
+  color: #2a1d00;
+  background:
+    linear-gradient(180deg, #fff3c9 0%, #ffd166 46%, #e7a83a 100%) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.28) inset,
+    0 10px 24px rgba(255, 209, 102, 0.32),
+    0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+#blocker:not([data-layout="classic"]) .mNav.accent::after {
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.6) 50%, transparent 68%);
+}
+
+#blocker:not([data-layout="classic"]) .mNav.accent .mIcon {
+  color: #3a2700;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12) 72%);
+  box-shadow: 0 0 0 1px rgba(120, 76, 8, 0.25) inset;
+  filter: none;
+}
+
+#blocker:not([data-layout="classic"]) .mNav.accent:hover {
+  color: #1d1400;
+  background:
+    linear-gradient(180deg, #fff8dd 0%, #ffdb7f 46%, #efb54a 100%) padding-box,
+    linear-gradient(180deg, #ffffff, #b8862f) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.28) inset,
+    0 16px 32px rgba(255, 209, 102, 0.42),
+    0 0 30px rgba(255, 209, 102, 0.3);
+}
+
+/* 계정 줄(프로필 · 친구 · 전적 · 로그아웃) — 테두리 그라디언트 알약. */
+.profileInlineBtn,
+#logoutButton {
+  position: relative;
+  padding: 5px 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease, color 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.profileInlineBtn:hover {
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(126, 224, 255, 0.16), rgba(126, 224, 255, 0.04)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(126, 224, 255, 0.75), rgba(126, 224, 255, 0.18)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 6px 16px rgba(0, 0, 0, 0.32), 0 0 16px rgba(126, 224, 255, 0.2);
+}
+
+#logoutButton:hover {
+  color: #ffd5dc;
+  transform: translateY(-1px);
+  background:
+    linear-gradient(180deg, rgba(255, 92, 122, 0.16), rgba(255, 92, 122, 0.04)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 92, 122, 0.7), rgba(255, 92, 122, 0.16)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 6px 16px rgba(0, 0, 0, 0.32), 0 0 16px rgba(255, 92, 122, 0.18);
+}
+
+#logoutButton:active { transform: translateY(1px) scale(0.985); }
+
+/* 배경음악 — 유리 구슬. */
+.musicBtn {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 70%) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.05)) border-box;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.musicBtn:hover {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05) 70%) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1)) border-box;
+}
+
+/* 광택을 얹는 작은 버튼들 — 충전 · 퀘스트 받기 · 다시 하기 · 패스/얼리액세스 창의 주요 버튼. */
+.chargeBtn,
+.questClaim,
+#restartButton,
+.endLobbyBtn,
+.psClaimAll,
+.psBuyBtn,
+.psRubyDraw,
+.psGhostBtn,
+.eaUpgrade,
+.eaFinalize,
+.eaDiscard,
+.eaBuy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.chargeBtn::after,
+.questClaim::after,
+#restartButton::after,
+.endLobbyBtn::after,
+.psClaimAll::after,
+.psBuyBtn::after,
+.psRubyDraw::after,
+.psGhostBtn::after,
+.eaUpgrade::after,
+.eaFinalize::after,
+.eaDiscard::after,
+.eaBuy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.45) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform 0.6s ease;
+}
+
+.endLobbyBtn::after,
+.psGhostBtn::after,
+.eaFinalize::after,
+.eaDiscard::after,
+.psBuyBtn.ruby::after { background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.16) 50%, transparent 68%); }
+
+.chargeBtn:hover::after,
+.questClaim:hover::after,
+#restartButton:hover::after,
+.endLobbyBtn:hover::after,
+.psClaimAll:hover:not(:disabled)::after,
+.psBuyBtn:hover:not(:disabled)::after,
+.psRubyDraw:hover::after,
+.psGhostBtn:hover::after,
+.eaUpgrade:hover:not(:disabled)::after,
+.eaFinalize:hover:not(:disabled)::after,
+.eaDiscard:hover::after,
+.eaBuy:hover:not(:disabled)::after { transform: translateX(130%); }
+
+/* 충전 — 금속 금 알약. */
+.chargeBtn {
+  padding: 5px 15px;
+  font-weight: 800;
+  color: #2a1d00;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, #fff3c9, #ffd166 50%, #e7a83a) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 0 rgba(120, 76, 8, 0.25) inset, 0 6px 16px rgba(255, 209, 102, 0.3);
+}
+
+.chargeBtn:hover {
+  background:
+    linear-gradient(180deg, #fff8dd, #ffdb7f 50%, #efb54a) padding-box,
+    linear-gradient(180deg, #ffffff, #b8862f) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 -2px 0 rgba(120, 76, 8, 0.25) inset, 0 8px 22px rgba(255, 209, 102, 0.45);
+}
+
+.chargeBtn:active { transform: translateY(1px) scale(0.98); }
+
+/* 퀘스트 받기 — 하늘색 보석 알약, 받을 수 있다는 걸 숨 쉬듯 알린다. */
+.questClaim {
+  padding: 4px 12px;
+  font-weight: 800;
+  color: #04202b;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, #d9f6ff, #7ee0ff 55%, #38bdf8) padding-box,
+    linear-gradient(180deg, #ffffff, #0e7490) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 4px 12px rgba(56, 189, 248, 0.35);
+  animation: questClaimGlow 1.8s ease-in-out infinite;
+}
+
+.questClaim:hover {
+  background:
+    linear-gradient(180deg, #ecfbff, #a4ecff 55%, #56c8f8) padding-box,
+    linear-gradient(180deg, #ffffff, #0e7490) border-box;
+}
+
+@keyframes questClaimGlow {
+  0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 4px 12px rgba(56, 189, 248, 0.3); }
+  50% { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 4px 18px rgba(56, 189, 248, 0.6); }
+}
+
+/* 공통 금색 버튼(매치 찾기 창 · 각 창의 확인 버튼) — 금속 금판 + 테두리 그라디언트 + 글자 각인. */
+.menuAction,
+.matchmakingBtn {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #fff3c9 0%, #ffd166 48%, #e7a83a 100%) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.25) inset,
+    0 8px 22px rgba(255, 209, 102, 0.3),
+    0 2px 5px rgba(0, 0, 0, 0.32);
+}
+
+.menuAction:hover,
+.matchmakingBtn:hover {
+  background:
+    linear-gradient(180deg, #fff8dd 0%, #ffdb7f 48%, #efb54a 100%) padding-box,
+    linear-gradient(180deg, #ffffff, #b8862f) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.25) inset,
+    0 14px 30px rgba(255, 209, 102, 0.42),
+    0 0 26px rgba(255, 209, 102, 0.25);
+}
+
+/* 공통 유리 버튼(닫기 · 취소) — 테두리 그라디언트 유리판. */
+.menuAction.secondary,
+.matchmakingBtn.secondary,
+.endLobbyBtn {
+  color: var(--text-dim);
+  text-shadow: none;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 -2px 0 rgba(0, 0, 0, 0.25) inset, 0 6px 16px rgba(0, 0, 0, 0.32);
+}
+
+.menuAction.secondary:hover,
+.matchmakingBtn.secondary:hover,
+.endLobbyBtn:hover {
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 -2px 0 rgba(0, 0, 0, 0.25) inset, 0 12px 26px rgba(0, 0, 0, 0.4);
+}
+
+/* 결과창 "다시 하기" — 화면의 주 동작이라 가장 크고 빛난다. */
+#restartButton {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, #fff3c9 0%, #ffd166 48%, #e7a83a 100%) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.75) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.28) inset,
+    0 12px 30px rgba(255, 209, 102, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.2s ease;
+}
+
+#restartButton:hover {
+  transform: translateY(-2px);
+  background:
+    linear-gradient(180deg, #fff8dd 0%, #ffdb7f 48%, #efb54a 100%) padding-box,
+    linear-gradient(180deg, #ffffff, #b8862f) border-box;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 -3px 0 rgba(120, 76, 8, 0.28) inset,
+    0 18px 38px rgba(255, 209, 102, 0.45),
+    0 0 34px rgba(255, 209, 102, 0.3);
+}
+
+#restartButton:active { transform: translateY(1px) scale(0.985); }
+.endLobbyBtn { border-radius: 14px; }
+
+/* 창 닫기(✕) — 유리 구슬, 올리면 돌며 밝아진다. */
+.psClose {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 70%) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06)) border-box;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.psClose:hover {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.05) 70%) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.12)) border-box;
+}
+
+/* 패스 · 얼리액세스 창 버튼 — 같은 금속판 촉감에 각자 색. */
+.psClaimAll {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #ede7ff, #b9a4ff 50%, #8b6cf2) padding-box,
+    linear-gradient(180deg, #ffffff, #4b2fb8) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 0 rgba(40, 20, 110, 0.3) inset, 0 6px 18px rgba(124, 77, 255, 0.3);
+}
+
+.psClaimAll.ready { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 0 rgba(40, 20, 110, 0.3) inset, 0 6px 26px rgba(167, 139, 250, 0.55); }
+
+.psGhostBtn {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(196, 181, 253, 0.55), rgba(196, 181, 253, 0.1)) border-box;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.psGhostBtn:hover { transform: translateY(-1px); }
+
+.psBuyBtn.ruby {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 77, 109, 0.26), rgba(110, 8, 32, 0.4)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 170, 185, 0.8), rgba(150, 12, 45, 0.6)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12) inset, 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.psBuyBtn.cash {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #fff3c9, #ffd166 50%, #e7a83a) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 -2px 0 rgba(120, 76, 8, 0.25) inset, 0 8px 20px rgba(255, 209, 102, 0.3);
+}
+
+.psRubyDraw {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #ff9db0, #ff4d6d 50%, #c9183f) padding-box,
+    linear-gradient(180deg, #ffd5dc, #7a0b25) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 -2px 0 rgba(80, 4, 20, 0.35) inset, 0 8px 20px rgba(214, 31, 74, 0.4);
+}
+
+.eaUpgrade {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--s) 40%, #ffffff), var(--s) 60%, color-mix(in srgb, var(--s) 80%, #000000)) padding-box,
+    linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--s) 60%, #000000)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 -2px 0 rgba(0, 0, 0, 0.2) inset, 0 8px 18px color-mix(in srgb, var(--s) 32%, transparent);
+}
+
+.eaSlot.s-0 .eaUpgrade {
+  background:
+    linear-gradient(180deg, #ecfdff, #3fd8f2 60%, #0e94ad) padding-box,
+    linear-gradient(180deg, #ffffff, #0b6f8a) border-box;
+}
+
+.eaFinalize {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(63, 216, 242, 0.16), rgba(63, 216, 242, 0.04)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(200, 247, 255, 0.75), rgba(63, 216, 242, 0.2)) border-box;
+}
+
+.eaDiscard {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 92, 122, 0.14), rgba(255, 92, 122, 0.04)) padding-box,
+    linear-gradient(180deg, #171b23, #0d1016) padding-box,
+    linear-gradient(180deg, rgba(255, 170, 185, 0.6), rgba(255, 92, 122, 0.18)) border-box;
+}
+
+.eaFinalize.confirm,
+.eaDiscard.confirm {
+  background:
+    linear-gradient(180deg, #fff3c9, #ffd166 55%, #e7a83a) padding-box,
+    linear-gradient(180deg, #fffaf0, #a87522) border-box;
+}
+
+.eaBuy {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #ecfdff, #3fd8f2 60%, #0e94ad) padding-box,
+    linear-gradient(180deg, #ffffff, #0b6f8a) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 -2px 0 rgba(0, 0, 0, 0.2) inset, 0 6px 16px rgba(63, 216, 242, 0.3);
+}
+
+.eaAddSlot { transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.2s ease; }
+.eaAddSlot:hover { box-shadow: 0 0 30px rgba(255, 209, 102, 0.16); }
+.eaAddSlot:hover .eaPlus { background: rgba(255, 209, 102, 0.12); box-shadow: 0 0 18px rgba(255, 209, 102, 0.35); }
+
+/* 누르면 내려앉는다 — 새로 다듬은 버튼 전부. */
+.psClaimAll:active:not(:disabled),
+.psBuyBtn:active:not(:disabled),
+.psGhostBtn:active,
+.eaUpgrade:active:not(:disabled),
+.eaFinalize:active:not(:disabled),
+.eaDiscard:active,
+.eaBuy:active:not(:disabled),
+.questClaim:active,
+.endLobbyBtn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #blocker:not([data-layout="classic"]) .mNav::after,
+  .chargeBtn::after, .questClaim::after, #restartButton::after, .endLobbyBtn::after,
+  .psClaimAll::after, .psBuyBtn::after, .psRubyDraw::after, .psGhostBtn::after,
+  .eaUpgrade::after, .eaFinalize::after, .eaDiscard::after, .eaBuy::after { display: none; }
+  .questClaim { animation: none; }
+}

@@ -10,7 +10,7 @@ import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RA
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaBreak, playEaFinalize } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -4232,15 +4232,17 @@ export function setEarlyTicketStatus(text, tone = "") {
   eaStatusEl.dataset.tone = tone;
 }
 
-// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다.
-export function playEarlyTicketFx(index, outcome, stage = 0) {
+// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다. 소리는 단계마다
+// 다르고(uiSound.js의 playEaUpgrade), 깨짐은 높은 단계에서 깨질수록 크다(playEaBreak — from이 깨지기 전 단계).
+export function playEarlyTicketFx(index, outcome, stage = 0, from = 0) {
   const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
   if (!card) return;
   card.classList.remove("fx-success", "fx-broken", "fx-final");
   void card.offsetWidth;
   card.classList.add(outcome === "success" ? "fx-success" : outcome === "broken" ? "fx-broken" : "fx-final");
-  if (outcome === "success") playRouletteWin(stage >= 5 ? "gem25" : stage >= 3 ? "gem10" : "gem5");
-  else if (outcome === "final") playRouletteWin("gem3");
+  if (outcome === "success") playEaUpgrade(stage);
+  else if (outcome === "broken") playEaBreak(from);
+  else if (outcome === "final") playEaFinalize();
 }
 
 // 슬롯 카드의 버튼들 — 결정·버리기는 4초 안에 한 번 더 눌러야 실행된다.
