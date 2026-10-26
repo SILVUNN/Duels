@@ -372,7 +372,38 @@ def default_profile():
         "rubies": 0,
         "pass": battle_pass.default_pass(),
         "passRoyalMonth": "",
+        # 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯. 강화·지급·무기 구매는
+        # 클라이언트(1. 게임/src/profile.js)가 계산하고 여기는 모양만 맞춘다(normalize_ea_forge).
+        "eaTickets": 0,
+        "eaForge": {"slots": 1, "items": [{"stage": 0, "finalizedAt": 0, "paid": 0}]},
     }
+
+
+# 얼리액세스 티켓 강화 슬롯의 모양을 맞춘다 — 클라이언트의 normalizeForge(src/earlyTickets.js)와 같은 규칙이다.
+# 깨진 칸은 저장을 거부하지 않고 빈 슬롯으로 되돌린다(패스와 같은 이유 — 새로 생긴 덩어리 하나가 프로필 저장
+# 전체를 막으면 안 된다). 한도(슬롯 5칸 · 7단계 · 지급 3번)는 config.js의 EARLY_TICKETS와 같다.
+EA_MAX_SLOTS = 5
+EA_MAX_STAGE = 7
+EA_PAYOUT_COUNT = 3
+
+
+def normalize_ea_forge(value):
+    raw = value if isinstance(value, dict) else {}
+    slots = raw.get("slots")
+    slots = slots if isinstance(slots, int) and not isinstance(slots, bool) else 1
+    slots = max(1, min(EA_MAX_SLOTS, slots))
+    items_in = raw.get("items") if isinstance(raw.get("items"), list) else []
+    items = []
+    for i in range(slots):
+        it = items_in[i] if i < len(items_in) and isinstance(items_in[i], dict) else {}
+        stage = it.get("stage")
+        stage = max(0, min(EA_MAX_STAGE, stage)) if isinstance(stage, int) and not isinstance(stage, bool) else 0
+        fin = it.get("finalizedAt")
+        fin = fin if isinstance(fin, (int, float)) and not isinstance(fin, bool) and 0 < fin < 1e15 and stage > 0 else 0
+        paid = it.get("paid")
+        paid = max(0, min(EA_PAYOUT_COUNT, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
+        items.append({"stage": stage, "finalizedAt": fin, "paid": paid})
+    return {"slots": slots, "items": items}
 
 
 # 일일 퀘스트는 로컬 기기 시각이 아니라 한국 표준시(KST) 자정을 기준으로 초기화한다 —
@@ -498,6 +529,8 @@ def normalize_profile(data):
         # 보석·코인 같은 큰 수 처리(currency.py)는 쓰지 않는다. 음수는 0으로 끌어올린다.
         rubies = max(0, min(1_000_000, int(data.get("rubies", 0) or 0)))
         pass_state = battle_pass.normalize_pass(data.get("pass"))
+        ea_tickets = max(0, min(10_000_000, int(data.get("eaTickets", 0) or 0)))
+        ea_forge = normalize_ea_forge(data.get("eaForge"))
         # 클라이언트가 보낸 로얄 소유 값 — handle_save_profile이 DB 값으로 다시 덮는다(위 default_profile).
         pass_royal_month = data.get("passRoyalMonth") if isinstance(data.get("passRoyalMonth"), str) else ""
     except (TypeError, ValueError, AttributeError):
@@ -549,6 +582,8 @@ def normalize_profile(data):
         "rubies": rubies,
         "pass": pass_state,
         "passRoyalMonth": pass_royal_month[:7],
+        "eaTickets": ea_tickets,
+        "eaForge": ea_forge,
     }, None
 
 

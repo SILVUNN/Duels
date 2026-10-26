@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS, EARLY_TICKETS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
@@ -9,6 +9,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, SEASON, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
+import { EA_MAX_STAGE } from "./earlyTickets.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -231,6 +232,7 @@ const profileExpTextEl = el("profileExpText");
 const profileGemsEl = el("profileGems");
 const profileCoinsEl = el("profileCoins");
 const profileRubiesEl = el("profileRubies");
+const profileTicketsEl = el("profileTickets");
 const rankLabelEl = el("rankLabel");
 const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
@@ -2821,6 +2823,8 @@ export function syncProfileUI(profile) {
   profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
   profileRubiesEl.innerHTML = rubyAmountHtml(profile.rubies);
+  profileTicketsEl.innerHTML = `${symbolShapeHtml("eaTicketSym", "currencyIcon ticketIcon")}${profile.eaTickets}`;
+  eaButtonBadgeEl.textContent = String(profile.eaTickets);
   // 패스 — 메뉴 카드(레벨·토큰·받을 보상 수)와, 열려 있으면 패스 창까지 같은 값으로 다시 그린다.
   syncPassUI(profile);
 
@@ -4047,6 +4051,233 @@ export function onPassClaim(callback) {
     cell.classList.add("pop");
     callback(cell.dataset.track, Number(cell.dataset.level));
   });
+}
+
+// ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데 ... 얼리엑세스 버튼을 따로 만들어서",
+// 0. 설계/14. 얼리액세스 티켓.md) ───────────────────────────────────────────────────────────────
+// 강화 슬롯 카드 · 단계표 · 티켓으로 사는 얼리액세스 무기 목록. 값은 profile.forgeStatus() 한 덩어리에서 온다.
+const eaTicketButtonEl = el("eaTicketButton");
+const eaButtonBadgeEl = el("eaButtonBadge");
+const eaTicketScreenEl = el("eaTicketScreen");
+const eaCloseButtonEl = el("eaCloseButton");
+const eaTicketCountEl = el("eaTicketCount");
+const eaSlotsEl = el("eaSlots");
+const eaStatusEl = el("eaStatus");
+const eaOddsTableEl = el("eaOddsTable");
+const eaWeaponListEl = el("eaWeaponList");
+
+let eaLastStatus = null;
+let eaTimer = null;
+// 최종 결정·버리기는 되돌릴 수 없어 두 번 눌러야 한다 — 첫 번째 누름을 4초 동안 기억한다.
+let eaConfirm = null; // { act, index, until }
+const EA_CONFIRM_MS = 4000;
+let eaHandlers = {};
+
+function eaGemCost(amount) {
+  return `<span class="eaCost">${symbolShapeHtml("gemIconSym", "eaCostIcon")}${amount}</span>`;
+}
+
+function eaConfirming(act, index) {
+  return Boolean(eaConfirm && eaConfirm.act === act && eaConfirm.index === index && eaConfirm.until > Date.now());
+}
+
+function renderEaSlot(slot) {
+  const count = EARLY_TICKETS.payoutCount;
+  const isMax = slot.stage >= EA_MAX_STAGE;
+  const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
+  const yieldText = slot.stage > 0 ? t("eaYield", slot.perDay, count, slot.perDay * count) : t("eaYieldNone");
+  let body;
+  if (!slot.finalized) {
+    const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
+    body =
+      `<div class="eaActions">` +
+        `<button type="button" class="eaUpgrade" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
+          `<span class="eaBtnMain">${escapeHtml(isMax ? t("eaMaxStage") : t("eaUpgrade"))}</span>` +
+          (isMax ? "" : `<span class="eaBtnSub">${eaGemCost(EARLY_TICKETS.upgradeCostGems)}<em>${escapeHtml(t("eaUpgradeChance", slot.nextChance))}</em></span>`) +
+        `</button>` +
+        `<button type="button" class="eaFinalize${eaConfirming("finalize", slot.index) ? " confirm" : ""}" data-act="finalize" data-index="${slot.index}"${slot.stage < 1 ? " disabled" : ""}>${escapeHtml(finalizeLabel)}</button>` +
+      `</div>` +
+      `<p class="eaWarn">${escapeHtml(t("eaWarn"))}</p>`;
+  } else {
+    const segs = Array.from({ length: count }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
+    const discardConfirm = eaConfirming("discard", slot.index);
+    body =
+      `<div class="eaPayout">` +
+        `<div class="eaPayBar">${segs}</div>` +
+        `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(t("eaPaidCount", slot.paid, count))}</span></p>` +
+      `</div>` +
+      `<button type="button" class="eaDiscard${discardConfirm ? " confirm" : ""}" data-act="discard" data-index="${slot.index}">` +
+        `<span>${escapeHtml(discardConfirm ? t("eaConfirmDiscard") : t("eaDiscard"))}</span>${eaGemCost(EARLY_TICKETS.discardCostGems)}` +
+      `</button>`;
+  }
+  return (
+    `<div class="eaSlot s-${slot.stage}${slot.finalized ? " active" : ""}" data-index="${slot.index}">` +
+      `<div class="eaSlotTop"><span class="eaSlotName">${escapeHtml(t("eaSlotLabel", slot.index + 1))}</span>` +
+        `<span class="eaSlotState">${escapeHtml(slot.finalized ? t("eaStateActive") : t("eaStateUpgrading"))}</span></div>` +
+      `<div class="eaCore"><span class="eaRing" aria-hidden="true"></span>${symbolShapeHtml("eaTicketSym", "eaCoreIcon")}<b class="eaStageNum">${slot.stage}</b></div>` +
+      `<div class="eaStageName">${escapeHtml(t("eaStage", slot.stage))}</div>` +
+      `<div class="eaPips" aria-hidden="true">${pips}</div>` +
+      `<p class="eaYield">${escapeHtml(yieldText)}</p>` +
+      body +
+    `</div>`
+  );
+}
+
+function renderEaOdds() {
+  const count = EARLY_TICKETS.payoutCount;
+  let streak = 1;
+  const rows = [];
+  for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
+    const chance = EARLY_TICKETS.successChance[stage - 1];
+    streak *= chance / 100;
+    const perDay = EARLY_TICKETS.ticketsPerDay[stage];
+    const streakPct = streak * 100;
+    // 아주 작은 확률도 지수(4.7e-7)가 아니라 0.00000047%처럼 풀어 쓴다 — 유효숫자 두 자리까지.
+    const streakText = streakPct >= 1
+      ? `${+streakPct.toFixed(1)}%`
+      : `${streakPct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(streakPct))))}%`;
+    rows.push(
+      `<div class="eaOddsRow s-${stage}"><span class="eaOddsStage">${escapeHtml(t("eaStage", stage))}</span>` +
+      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${perDay}</span>` +
+      `<span class="eaOddsTotal">${perDay * count}</span><span class="eaOddsStreak">${streakText}</span></div>`,
+    );
+  }
+  eaOddsTableEl.innerHTML =
+    `<div class="eaOddsRow head"><span>${escapeHtml(t("eaOddsStage"))}</span><span>${escapeHtml(t("eaOddsChance"))}</span>` +
+    `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", count))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
+    rows.join("");
+}
+
+function renderEaWeapons(status) {
+  if (status.weapons.length === 0) {
+    eaWeaponListEl.innerHTML = `<p class="eaEmpty">${escapeHtml(t("eaWeaponsEmpty"))}</p>`;
+    return;
+  }
+  eaWeaponListEl.innerHTML = status.weapons.map((w) => {
+    const enough = status.tickets >= w.price;
+    const button = w.owned
+      ? `<span class="eaOwned">${escapeHtml(t("eaWeaponOwned"))}</span>`
+      : `<button type="button" class="eaBuy${enough ? " ready" : ""}" data-weapon="${w.id}"${enough ? "" : " disabled"}>${escapeHtml(t("eaWeaponBuy"))}</button>`;
+    return (
+      `<div class="eaWeapon${w.owned ? " owned" : ""}">` +
+        `<div class="eaWeaponInfo"><b>${escapeHtml(translateWeaponName(w.id))}</b>` +
+          `<span class="eaRelease" data-release="${w.releaseAt}">${escapeHtml(t("eaWeaponReleaseIn", formatReleaseCountdown(w.releaseAt - Date.now())))}</span></div>` +
+        `<span class="eaPrice">${symbolShapeHtml("eaTicketSym", "eaPriceIcon")}${w.price}</span>` +
+        button +
+      `</div>`
+    );
+  }).join("");
+}
+
+function tickEaTimers() {
+  const now = Date.now();
+  for (const node of eaSlotsEl.querySelectorAll(".eaCountdown")) {
+    node.textContent = formatReleaseCountdown(Number(node.dataset.at) - now);
+  }
+  for (const node of eaWeaponListEl.querySelectorAll(".eaRelease")) {
+    node.textContent = t("eaWeaponReleaseIn", formatReleaseCountdown(Number(node.dataset.release) - now));
+  }
+  // 두 번 누르기 대기가 끝났으면 버튼 글자를 되돌린다.
+  if (eaConfirm && eaConfirm.until <= now) {
+    eaConfirm = null;
+    if (eaLastStatus) renderEaSlots(eaLastStatus);
+  }
+  eaHandlers.tick?.();
+}
+
+function renderEaSlots(status) {
+  const cards = status.slots.map(renderEaSlot);
+  if (status.slotCount < status.maxSlots) {
+    cards.push(
+      `<button type="button" class="eaAddSlot" data-act="addSlot">` +
+        `<span class="eaPlus" aria-hidden="true">+</span><b>${escapeHtml(t("eaAddSlot"))}</b>${eaGemCost(EARLY_TICKETS.extraSlotCostGems)}` +
+        `<small>${status.slotCount} / ${status.maxSlots}</small>` +
+      `</button>`,
+    );
+  }
+  eaSlotsEl.innerHTML = cards.join("");
+  tickEaTimers();
+}
+
+export function syncEarlyTicketUI(profile) {
+  if (!profile) return;
+  const status = profile.forgeStatus();
+  eaLastStatus = status;
+  eaTicketCountEl.textContent = String(status.tickets);
+  eaButtonBadgeEl.textContent = String(status.tickets);
+  renderEaSlots(status);
+  renderEaOdds();
+  renderEaWeapons(status);
+}
+
+export function showEarlyTickets() {
+  eaTicketScreenEl.hidden = false;
+  clearInterval(eaTimer);
+  eaTimer = setInterval(tickEaTimers, 1000);
+}
+
+export function hideEarlyTickets() {
+  eaTicketScreenEl.hidden = true;
+  clearInterval(eaTimer);
+  eaTimer = null;
+  eaConfirm = null;
+}
+
+export function isEarlyTicketsOpen() {
+  return !eaTicketScreenEl.hidden;
+}
+
+export function setEarlyTicketStatus(text, tone = "") {
+  eaStatusEl.textContent = text ?? "";
+  eaStatusEl.dataset.tone = tone;
+}
+
+// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다.
+export function playEarlyTicketFx(index, outcome, stage = 0) {
+  const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
+  if (!card) return;
+  card.classList.remove("fx-success", "fx-broken", "fx-final");
+  void card.offsetWidth;
+  card.classList.add(outcome === "success" ? "fx-success" : outcome === "broken" ? "fx-broken" : "fx-final");
+  if (outcome === "success") playRouletteWin(stage >= 5 ? "gem25" : stage >= 3 ? "gem10" : "gem5");
+  else if (outcome === "final") playRouletteWin("gem3");
+}
+
+// 슬롯 카드의 버튼들 — 결정·버리기는 4초 안에 한 번 더 눌러야 실행된다.
+eaSlotsEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest("[data-act]");
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.act;
+  const index = Number(btn.dataset.index);
+  if (act === "finalize" || act === "discard") {
+    if (!eaConfirming(act, index)) {
+      eaConfirm = { act, index, until: Date.now() + EA_CONFIRM_MS };
+      if (eaLastStatus) renderEaSlots(eaLastStatus);
+      return;
+    }
+    eaConfirm = null;
+  }
+  eaHandlers[act]?.(index);
+});
+
+eaWeaponListEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest(".eaBuy");
+  if (!btn || btn.disabled) return;
+  eaHandlers.buy?.(btn.dataset.weapon);
+});
+
+export function onEarlyTicketButtonClick(callback) { clickHandler(eaTicketButtonEl, callback); }
+export function onEarlyTicketClose(callback) {
+  clickHandler(eaCloseButtonEl, callback);
+  eaTicketScreenEl.addEventListener("click", (e) => {
+    if (e.target === eaTicketScreenEl) callback();
+  });
+}
+// { upgrade(index), finalize(index), discard(index), addSlot(), buy(weaponId), tick() }
+export function setEarlyTicketHandlers(handlers) {
+  eaHandlers = handlers;
 }
 
 // 결과창의 패스 줄 — 이번 판 토큰(승리 3 · 패배 1, 도중 이탈은 0) + 이 판에 끝낸 패스 퀘스트 + 레벨 바.

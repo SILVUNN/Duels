@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, EARLY_TICKETS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
@@ -70,6 +70,8 @@ import {
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, setPassBusy, playRubyDrawResult,
+  onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
+  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx,
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
@@ -627,6 +629,9 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
   const carryover = profile.takePassCarryover();
   if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins), 3600);
+  // 접속하지 않은 동안 들어온 얼리액세스 티켓 지급도 한 번 알린다.
+  const forge = profile.takeInitialForge();
+  if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
@@ -1064,6 +1069,93 @@ onRoyalBuyRubies(async () => {
     setPassBusy(false);
   }
 });
+
+// ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데, 이거는 얼리엑세스 버튼을 따로 만들어서",
+// 0. 설계/14. 얼리액세스 티켓.md) ──────────────────────────────────────────────────────────────
+// 강화·결정·버리기·슬롯 추가·무기 구매 모두 프로필(클라이언트) 계산이다 — 그 자리에서 다시 그린다.
+function refreshEarlyTickets() {
+  syncEarlyTicketUI(profile);
+  syncProfileUI(profile); // 보석·티켓 칩
+  syncShopUI(profile); // 티켓으로 받은 무기가 무기 상점에서 "보유"로
+}
+
+onEarlyTicketButtonClick(() => {
+  if (!profile) return;
+  profile.settleForge();
+  setEarlyTicketStatus("");
+  syncEarlyTicketUI(profile);
+  showEarlyTickets();
+});
+onEarlyTicketClose(hideEarlyTickets);
+
+setEarlyTicketHandlers({
+  upgrade(index) {
+    const result = profile.upgradeForge(index);
+    if (!result) return;
+    if (result.outcome === "noGems") {
+      setEarlyTicketStatus(t("eaNoGems", EARLY_TICKETS.upgradeCostGems), "error");
+      return;
+    }
+    refreshEarlyTickets();
+    playEarlyTicketFx(index, result.outcome, result.stage);
+    setEarlyTicketStatus(
+      result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
+      result.outcome === "success" ? "good" : "bad",
+    );
+  },
+  finalize(index) {
+    if (!profile.finalizeForge(index)) return;
+    refreshEarlyTickets();
+    playEarlyTicketFx(index, "final");
+    const slot = profile.forgeStatus().slots[index];
+    setEarlyTicketStatus(t("eaFinalized", slot.stage, slot.perDay), "good");
+  },
+  discard(index) {
+    const result = profile.discardForge(index);
+    if (!result) return;
+    if (!result.ok) {
+      setEarlyTicketStatus(t("eaNoGems", EARLY_TICKETS.discardCostGems), "error");
+      syncEarlyTicketUI(profile);
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaDiscarded"));
+  },
+  addSlot() {
+    const result = profile.addForgeSlot();
+    if (!result.ok) {
+      setEarlyTicketStatus(result.reason === "max" ? t("eaSlotsMax") : t("eaNoGems", EARLY_TICKETS.extraSlotCostGems), "error");
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaSlotAdded", result.slots), "good");
+  },
+  buy(weaponId) {
+    const result = profile.buyWeaponWithTickets(weaponId);
+    if (!result.ok) {
+      if (result.reason === "noTickets") setEarlyTicketStatus(t("eaNoTickets", result.price), "error");
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaBought", translateWeaponName(weaponId)), "good");
+  },
+  // 창이 열려 있는 동안 1초마다 — 지급 시각이 지나면 그 자리에서 넣고 다시 그린다.
+  tick() {
+    const result = profile?.settleForge();
+    if (!result || (result.gained === 0 && result.expired === 0)) return;
+    refreshEarlyTickets();
+    if (result.gained > 0) setEarlyTicketStatus(t("eaPayoutBanner", result.gained), "good");
+  },
+});
+
+// 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 티켓 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다.
+setInterval(() => {
+  if (!profile || isEarlyTicketsOpen()) return;
+  const result = profile.settleForge();
+  if (result.gained === 0 && result.expired === 0) return;
+  syncProfileUI(profile);
+  if (result.gained > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.gained), 2600);
+}, 10000);
 
 // 현금(20,000원)은 무기 얼리액세스·현금 상품과 같은 결제 화면(#earlyAccessScreen)을 쓴다 — 패스 창을 닫고 연다.
 onRoyalBuyCash(async () => {

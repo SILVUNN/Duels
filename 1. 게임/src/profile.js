@@ -4,7 +4,11 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, PASS, PASS_QUEST_RULES } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
+import {
+  EA_MAX_STAGE, EA_PAYOUT_MS, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
+  earlyAccessWeaponIds, eaEmptySlot, normalizeForge,
+} from "./earlyTickets.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass,
@@ -212,6 +216,10 @@ export function createProfile(token, username, serverProfile) {
     rubies: normalizeCount(serverProfile.rubies),
     pass: normalizePass(serverProfile.pass),
     passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
+    // 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯(단계 · 결정 시각 · 받은 횟수).
+    // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
+    eaTickets: normalizeCount(serverProfile.eaTickets),
+    eaForge: normalizeForge(serverProfile.eaForge),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -339,6 +347,9 @@ export function createProfile(token, username, serverProfile) {
     // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
     state.rubies = normalizeCount(serverProfile.rubies);
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
+    // 상품으로 받은 무기와 겹칠 수 있어 티켓·슬롯도 서버 값으로 맞춘다(flushSave 뒤라 같은 값이다).
+    state.eaTickets = normalizeCount(serverProfile.eaTickets);
+    state.eaForge = normalizeForge(serverProfile.eaForge);
   }
 
   // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
@@ -394,6 +405,8 @@ export function createProfile(token, username, serverProfile) {
   ensureWeaponQuestReset();
   ensurePassReset();
   ensurePassDaily();
+  // 접속하지 않은 동안 지난 얼리액세스 티켓 지급 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
+  let initialForge = settleForge();
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -1200,10 +1213,134 @@ export function createProfile(token, username, serverProfile) {
     };
   }
 
+  function takeInitialForge() {
+    const value = initialForge;
+    initialForge = { gained: 0, expired: 0 };
+    return value;
+  }
+
   function takePassCarryover() {
     const value = passCarryover;
     passCarryover = null;
     return value;
+  }
+
+  // ── 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) ──────────────────────────
+  // 슬롯마다 0단계에서 강화한다(보석 10개, 실패하면 깨져 0단계로). "최종 결정"하면 그 시각부터 24시간마다
+  // 그 단계의 장수를 받고, 3번 받으면 깨진다(빈 0단계 슬롯으로). 결정한 슬롯은 보석 100개로 버릴 수 있다.
+
+  // 결정한 슬롯의 지급을 따라잡는다 — 지난 지급 시각만큼 한꺼번에 넣고, 3번을 다 받았으면 깨뜨린다.
+  // 접속하지 않은 동안 지난 지급도 다음 접속 때 그대로 들어온다. 넣은 장수와 깨진 슬롯 수를 돌려준다.
+  function settleForge(now = Date.now()) {
+    let gained = 0;
+    let expired = 0;
+    state.eaForge.items.forEach((item, index) => {
+      if (!item.finalizedAt) return;
+      const due = Math.max(0, Math.min(EARLY_TICKETS.payoutCount, Math.floor((now - item.finalizedAt) / EA_PAYOUT_MS)));
+      if (due > item.paid) {
+        gained += (due - item.paid) * eaTicketsPerDay(item.stage);
+        item.paid = due;
+      }
+      if (item.paid >= EARLY_TICKETS.payoutCount) {
+        state.eaForge.items[index] = eaEmptySlot();
+        expired += 1;
+      }
+    });
+    if (gained > 0) state.eaTickets += gained;
+    if (gained > 0 || expired > 0) save();
+    return { gained, expired };
+  }
+
+  function forgeItem(index) {
+    return Number.isInteger(index) ? state.eaForge.items[index] ?? null : null;
+  }
+
+  // 강화 한 번 — 결정하지 않은 슬롯만. 보석이 모자라면 { outcome: "noGems" }. 성공하면 단계가 하나 오르고,
+  // 실패하면 깨져 0단계로 돌아간다(사용자 확정 — "실패하면 깨지면서 처음부터 해야됨").
+  function upgradeForge(index) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || item.finalizedAt || item.stage >= EA_MAX_STAGE) return null;
+    if (!trySpendGems(EARLY_TICKETS.upgradeCostGems)) return { outcome: "noGems" };
+    const from = item.stage;
+    const chance = eaSuccessChance(from);
+    const success = Math.random() * 100 < chance;
+    item.stage = success ? from + 1 : 0;
+    save();
+    return { outcome: success ? "success" : "broken", from, stage: item.stage };
+  }
+
+  // 최종 결정 — 1단계 이상에서만. 그 순간부터 24시간마다 지급이 시작되고 더는 강화할 수 없다.
+  function finalizeForge(index) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || item.finalizedAt || item.stage < 1) return false;
+    item.finalizedAt = Date.now();
+    item.paid = 0;
+    save();
+    return true;
+  }
+
+  // 결정한 슬롯을 3일이 다 가기 전에 버린다 — 보석 100개(사용자 확정). 남은 지급은 사라지고 빈 슬롯이 된다.
+  function discardForge(index) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || !item.finalizedAt) return null;
+    if (!trySpendGems(EARLY_TICKETS.discardCostGems)) return { ok: false, reason: "noGems" };
+    state.eaForge.items[index] = eaEmptySlot();
+    save();
+    return { ok: true };
+  }
+
+  // 슬롯 한 칸 추가 — 보석 500개(사용자 확정), 5칸까지.
+  function addForgeSlot() {
+    if (state.eaForge.slots >= EARLY_TICKETS.maxSlots) return { ok: false, reason: "max" };
+    if (!trySpendGems(EARLY_TICKETS.extraSlotCostGems)) return { ok: false, reason: "noGems" };
+    state.eaForge.slots += 1;
+    state.eaForge.items.push(eaEmptySlot());
+    save();
+    return { ok: true, slots: state.eaForge.slots };
+  }
+
+  // 얼리액세스 무기를 티켓으로 산다 — 보석 가격 ÷ 5장(사용자 확정). 한 번 받으면 출시된 뒤에도 계속 가진다
+  // (사용자 확정 — "얼리엑세스가 끝나도 계속 소유한다") — 다른 무기와 같은 unlockedWeapons에 들어간다.
+  function buyWeaponWithTickets(weaponId) {
+    if (isUnlocked(weaponId)) return { ok: false, reason: "owned" };
+    if (!isEarlyAccessWeapon(weaponId)) return { ok: false, reason: "notEarly" };
+    const price = eaWeaponTicketPrice(weaponId);
+    if (state.eaTickets < price) return { ok: false, reason: "noTickets", price };
+    state.eaTickets -= price;
+    state.unlockedWeapons.push(weaponId);
+    save();
+    return { ok: true, price };
+  }
+
+  // 얼리액세스 화면이 그대로 그릴 수 있는 한 덩어리.
+  function forgeStatus(now = Date.now()) {
+    return {
+      tickets: state.eaTickets,
+      slotCount: state.eaForge.slots,
+      maxSlots: EARLY_TICKETS.maxSlots,
+      slots: state.eaForge.items.map((item, index) => {
+        const finalized = Boolean(item.finalizedAt);
+        return {
+          index,
+          stage: item.stage,
+          finalized,
+          paid: item.paid,
+          perDay: eaTicketsPerDay(item.stage),
+          nextChance: finalized ? null : eaSuccessChance(item.stage),
+          nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * EA_PAYOUT_MS : null,
+          endsAt: finalized ? item.finalizedAt + EARLY_TICKETS.payoutCount * EA_PAYOUT_MS : null,
+        };
+      }),
+      weapons: earlyAccessWeaponIds(now).map((id) => ({
+        id,
+        price: eaWeaponTicketPrice(id),
+        releaseAt: new Date(WEAPONS[id].releaseAt).getTime(),
+        owned: isUnlocked(id),
+      })),
+    };
   }
 
   // 다음 무기 퀘스트 초기화 시각(epoch ms) — 카운트다운 표시용.
@@ -1259,6 +1396,7 @@ export function createProfile(token, username, serverProfile) {
     get passRoyal() { return passRoyalActive(); },
     get passLevel() { return passLevel(); },
     get passClaimable() { return passClaimableCount(); },
+    get eaTickets() { return state.eaTickets; },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
     // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
@@ -1303,6 +1441,14 @@ export function createProfile(token, username, serverProfile) {
     claimAllPassRewards,
     drawRuby,
     takePassCarryover,
+    settleForge,
+    takeInitialForge,
+    upgradeForge,
+    finalizeForge,
+    discardForge,
+    addForgeSlot,
+    buyWeaponWithTickets,
+    forgeStatus,
     // 매치 종료처럼 "지금 확실히 저장됐는지"가 중요한 곳에서 기다린다 — 다 보냈으면
     // true, 재시도까지 실패했으면 false(위 저장 큐 주석 참고).
     flushSave,

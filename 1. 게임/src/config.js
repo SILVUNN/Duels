@@ -345,6 +345,27 @@ const DEFAULT_PASS_QUEST_RULES = {
   longKillDistance: 60, // x_longKill — 60m 넘게 떨어진 적 처치
 };
 
+// 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데, 이거는 얼리엑세스 버튼을 따로 만들어서
+// 거기서 얻을 수 있어", 0. 설계/14. 얼리액세스 티켓.md가 원본). 슬롯에서 0단계부터 강화하고(1번에 보석 10개,
+// 실패하면 깨져 0단계로), 원하는 단계에서 "최종 결정"하면 그때부터 24시간마다 그 단계의 장수를 3번 받고
+// 깨진다. 티켓으로는 얼리액세스(출시 전) 무기를 산다 — 그 무기의 보석 가격 ÷ 5장(사용자 확정).
+//   successChance[n]: n단계 → n+1단계 성공 확률(%) — 사용자 확정 75 / 50 / 25 / 10 / 5 / 1 / 0.1
+//   ticketsPerDay[n]: n단계로 결정했을 때 하루 장수 — 사용자 확정 1 / 2 / 3 / 5 / 8 / 15 / 30(0단계는 없음)
+//   maxSlots: 슬롯을 늘릴 수 있는 한도 — 사용자는 "슬롯 1개 추가는 500보석"까지만 정했다. 끝없이 늘리면
+//     화면이 무너지고 티켓이 사실상 보석과 같은 값이 돼서 5칸에서 멈춘다(설계 결정).
+const DEFAULT_EARLY_TICKETS = {
+  upgradeCostGems: 10, // 사용자 확정 — "업그레이드 1번에 10보석"
+  successChance: [75, 50, 25, 10, 5, 1, 0.1],
+  ticketsPerDay: [0, 1, 2, 3, 5, 8, 15, 30],
+  payoutCount: 3, // 사용자 확정 — "3일 지나면 깨져", "매일 ... 24시간 뒤에 받아" → 24·48·72시간에 한 번씩
+  payoutIntervalHours: 24,
+  discardCostGems: 100, // 사용자 확정 — "최종 결정을 누르면 3일동안 버리기는 100보석 내면 가능"
+  extraSlotCostGems: 500, // 사용자 확정 — "슬롯 1개 추가는 500보석으로 가능"
+  startSlots: 1,
+  maxSlots: 5,
+  weaponTicketDivisor: 5, // 사용자 확정 — "그 얼리엑세스 무기 사는데 원래 필요한 보석의 수 나누기 5"
+};
+
 // 보석·코인 보유 한도 — 각각 이 자릿수까지(10^30 - 1) 가진다(사용자 요청 — "최대 표시 가능한
 // 보석 및 코인의 수는 몇자리까지야?" → "더 늘려봐"). 0. 설계/7. 경제 시스템.md "보유 한도".
 // 예전엔 브라우저 숫자(배정밀도 실수)로 다뤄 16자리를 넘으면 끝자리가 틀어졌다 — 지금은
@@ -893,4 +914,5 @@ export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
 export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
 export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);
+export const EARLY_TICKETS = mergeOverride(DEFAULT_EARLY_TICKETS, overrides.EARLY_TICKETS);
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

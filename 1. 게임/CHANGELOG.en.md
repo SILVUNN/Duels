@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.128.0] — 2026-10-26
+
+### Added
+
+- Added **Early Access Tickets**. In the new [EARLY ACCESS] menu button you upgrade slots: each try costs 10 gems and climbs one stage with a 75 / 50 / 25 / 10 / 5 / 1 / 0.1% chance up to stage 7, while a failure breaks it back to stage 0. Lock in at any stage to receive that stage's tickets (1 / 2 / 3 / 5 / 8 / 15 / 30) every 24 hours, 3 times, after which the slot breaks.
+- A locked slot can be discarded for 100 gems (press twice to confirm), and extra slots cost 500 gems each, up to 5. Payouts that came due while you were offline arrive on your next visit.
+- Tickets buy early access (unreleased) weapons at the weapon's gem price ÷ 5, and those weapons stay yours after release. A ticket chip now shows in the currency bar.
+
+### Fixed
+
+- Fixed the "PASS" button in the classic menu layout being squashed so its label got cut off.
+
 ## [0.127.0] — 2026-10-26
 
 ### Added
