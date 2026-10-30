@@ -565,7 +565,7 @@ const FIRE_RECIPES = {
 };
 
 // 스킨의 발사음 — 스탯과 무관한 겉모습이라 FIRE_RECIPES(무기 표, 검사 스크립트가 config.js와 대조한다)와
-// 나눠 둔다. 내 화면에서만 바뀐다 — 상대에게는 원래 무기 소리로 들린다(playEnemyShot은 무기 id를 쓴다).
+// 나눠 둔다. 상대에게도 같은 소리로 들린다(위치 보고의 스킨 id로 playEnemyShot이 고른다).
 const SKIN_FIRE_RECIPES = {
   // 물총 — 좁은 구멍으로 물이 뿜기는 "쮹".
   dualWaterGun(ctx, d, t) {
@@ -584,6 +584,63 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: i === 3 ? 2600 : 2100, dur: 0.05, peak: 0.07, attack: 0.002 });
     });
   },
+  // 스피커폰 — 찢어지는 스피커 위로 올라갔다 내려오는 사이렌.
+  speakerphone(ctx, d, t) {
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 1500;
+    band.Q.value = 0.9;
+    band.connect(d);
+    tone(ctx, d, t, { type: "sine", f0: 3100, f1: 2500, dur: 0.1, peak: 0.08, attack: 0.002 }); // 하울링
+    tone(ctx, band, t + 0.02, { type: "square", f0: 620, f1: 1320, dur: 0.42, peak: 0.42, attack: 0.02 });
+    tone(ctx, band, t + 0.44, { type: "square", f0: 1320, f1: 620, dur: 0.42, peak: 0.42, attack: 0.01 });
+    noiseHit(ctx, d, t, { dur: 0.86, kind: "pink", type: "bandpass", freq: 2200, q: 0.8, peak: 0.05, attack: 0.02 });
+  },
+  // 뿔 — 금속 나팔보다 낮고 숨결이 섞인 "부우우우".
+  beastHorn(ctx, d, t) {
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 620;
+    low.Q.value = 1.4;
+    low.connect(d);
+    for (const [f0, f1, peak] of [[72, 82, 0.5], [108, 123, 0.34], [146, 164, 0.16]]) {
+      tone(ctx, low, t, { type: "sawtooth", f0, f1, dur: 1.5, peak, attack: 0.24 });
+    }
+    noiseHit(ctx, d, t, { dur: 1.4, kind: "brown", type: "bandpass", freq: 520, q: 0.9, peak: 0.2, attack: 0.2 });
+  },
+  // 픽셀 스나이퍼 — 옛날 게임기의 사각파 "퓨웅" + 지직거리는 잡음.
+  pixelSniper(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 1900 * jitter(0.04), f1: 110, dur: 0.24, peak: 0.26, attack: 0.001 });
+    tone(ctx, d, t + 0.03, { type: "square", f0: 950, f1: 55, dur: 0.3, peak: 0.2, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.08, kind: "crackle", type: "highpass", freq: 1200, peak: 0.34, attack: 0.001 });
+  },
+  // 캔디 발사기 — 말랑한 "뽁" + 사탕이 부딪히는 "딸랑".
+  candyLauncher(ctx, d, t) {
+    tone(ctx, d, t, { type: "sine", f0: 460 * jitter(0.08), f1: 1280, dur: 0.07, peak: 0.34, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.05, kind: "pink", type: "bandpass", freq: 1500, q: 1.2, peak: 0.2, attack: 0.002 });
+    [2093, 2637].forEach((f, i) => {
+      tone(ctx, d, t + 0.05 + i * 0.04, { type: "triangle", f0: f, dur: 0.1, peak: 0.05, attack: 0.001 });
+    });
+  },
+  // 네온 칼 — 전기가 흐르는 칼이 공기를 가르는 "위잉".
+  neonKnife(ctx, d, t) {
+    tone(ctx, d, t, { type: "sawtooth", f0: 240, f1: 760, dur: 0.16, peak: 0.1, attack: 0.01 });
+    tone(ctx, d, t + 0.04, { type: "sine", f0: 980, f1: 360, dur: 0.2, peak: 0.13, attack: 0.01 });
+    noiseHit(ctx, d, t, { dur: 0.16, kind: "pink", type: "bandpass", freq: 2600, sweepTo: 1100, q: 1.4, peak: 0.16, attack: 0.01 });
+  },
+  // 슬라임 머신 — 끈적하게 터져 나오는 "철퍽".
+  slimeMachine(ctx, d, t) {
+    noiseHit(ctx, d, t, { dur: 0.07, kind: "pink", type: "lowpass", freq: 1500 * jitter(0.15), sweepTo: 240, q: 2.6, peak: 0.36, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 310 * jitter(0.15), f1: 120, dur: 0.06, peak: 0.18 });
+  },
+  // 버블건 대포 — 낮은 "뿡" + 방울이 터지는 "뽁뽁뽁".
+  bubbleCannon(ctx, d, t) {
+    tone(ctx, d, t, { type: "sine", f0: 180, f1: 420, dur: 0.14, peak: 0.42, attack: 0.004 });
+    noiseHit(ctx, d, t, { dur: 0.12, kind: "pink", type: "lowpass", freq: 900, q: 1.2, peak: 0.3, attack: 0.003 });
+    for (let i = 0; i < 6; i++) {
+      tone(ctx, d, t + 0.08 + Math.random() * 0.34, { type: "sine", f0: 700 + Math.random() * 900, f1: 1800, dur: 0.03, peak: 0.07 });
+    }
+  },
   // 천사의 보우 — 활 소리 위로 맑은 종소리가 번진다.
   angelBow(ctx, d, t, charge = 1) {
     bow(ctx, d, t, charge);
@@ -592,6 +649,8 @@ const SKIN_FIRE_RECIPES = {
     });
   },
 };
+
+export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음이 따로 있는 스킨
 
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
@@ -649,7 +708,8 @@ export function playWeaponFire(weaponId, opts = {}) {
 // 상대(봇)가 쏠 때 — 그 무기의 소리로, 거리만큼 작고 둔하게, 방향대로. 내 총소리와 같은
 // 크기면 누가 쏘는지 헷갈리므로 조금 더 작게(0.7배) 시작한다.
 export function playEnemyShot(weaponId, distance = 0, pan = 0) {
-  playWeaponFire(FIRE_RECIPES[weaponId] ? weaponId : "assaultRifle", { distance, pan, volume: 0.7 });
+  const known = FIRE_RECIPES[weaponId] || SKIN_FIRE_RECIPES[weaponId];
+  playWeaponFire(known ? weaponId : "assaultRifle", { distance, pan, volume: 0.7 });
 }
 
 // 예전 이름들 — 다른 파일이 아직 부를 수 있어 남겨 둔다.

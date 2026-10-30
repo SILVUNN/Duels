@@ -10,6 +10,7 @@ import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
+import { createGemPreview, renderGemThumbnails } from "./gemPreview.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
 import { getRankInfo } from "./ranks.js";
@@ -36,7 +37,7 @@ import {
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
-  showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy,
+  showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy, attachChargePreview,
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
   syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
@@ -76,10 +77,10 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  playMeleeImpact, playExplosion, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound,
 } from "./weaponSound.js";
-import { createFlameFx, createPaintFx } from "./weaponFx.js";
+import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -412,15 +413,60 @@ function startMatchBoard() {
   setScoreboardOpen(false);
   refreshScoreboard();
 }
-// 지금 그 무기에 낀 스킨 id(없으면 null) — 스킨은 내 화면의 생김새·소리·이펙트만 바꾼다.
+// 지금 그 무기에 낀 스킨 id(없으면 null). 판정·스탯은 그대로이고 생김새·소리·이펙트만 바꾼다.
 function equippedSkin(weaponId) {
   return profile?.equippedSkinFor(weaponId) ?? null;
 }
-// 발사음 id — 소리가 따로 있는 스킨이면 그 스킨 id(없는 id면 weaponSound가 원래 무기 소리를 못 찾으므로 여기서 거른다).
-const SKINS_WITH_FIRE_SOUND = new Set(["dualWaterGun", "dualEnergyPistol", "calculator", "angelBow"]);
+// 발사음 id — 소리가 따로 있는 스킨이면 그 스킨 id, 아니면 무기 id다.
 function fireSoundId(weaponId) {
   const skin = equippedSkin(weaponId);
-  return SKINS_WITH_FIRE_SOUND.has(skin) ? skin : weaponId;
+  return SKIN_SOUNDS.has(skin) ? skin : weaponId;
+}
+
+// 상대·팀원이 쐈다 — 위치 보고의 발사 번호(f)가 늘 때 부른다. 내 화면에서 그 자리의 소리·반동·이펙트를
+// 낸다(무기 소리는 weaponSound.js, 스킨의 물줄기·빛줄기는 weaponFx.js). 몰려 오면 세 발까지만.
+const SHOT_STREAKS = {
+  dualWaterGun: { color: 0xc4ecff, radius: 0.045, length: 9, life: 0.16 },
+  dualEnergyPistol: { color: 0x9ff5ff, radius: 0.05, length: 6, life: 0.1, additive: true },
+  slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
+};
+const REMOTE_FLAME_HOLD_MS = 220; // 화염방사기는 발 단위가 아니라 쏘는 동안 계속 나간다
+function onRemoteShots(remote, count) {
+  if (remote.weaponId === "flamethrower") {
+    remote.flameUntil = performance.now() + REMOTE_FLAME_HOLD_MS;
+    return;
+  }
+  const { distance, pan } = spatialFor(remote.group.position);
+  const sound = SKIN_SOUNDS.has(remote.skinId) ? remote.skinId : remote.weaponId;
+  const streak = SHOT_STREAKS[remote.skinId];
+  for (let i = 0; i < Math.min(3, count); i++) {
+    setTimeout(() => {
+      if (!remote.alive) return;
+      remote.kick();
+      playEnemyShot(sound, distance, pan);
+      if (streak) {
+        streakFx.fire(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), streak);
+      } else if (remote.skinId === "bubbleCannon") {
+        bubbleFx.burst(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir));
+      } else if (remote.weaponId === "paintballGun") {
+        // 상대의 페인트볼도 날아간다. 어디에 맞았는지는 쏜 쪽만 알아서 자국은 남기지 않는다.
+        const origin = remote.muzzlePosition(new THREE.Vector3());
+        const target = origin.clone().addScaledVector(remote.lookDirection(_remoteDir), 70);
+        paintFx.fire(origin, target, null, null, remote.skinId === "candyLauncher" ? CANDY_COLORS : PAINT_COLORS);
+      }
+    }, i * 45);
+  }
+}
+
+// 상대가 화염방사기를 쏘는 동안 그 총구에서 불꽃(스킨이면 연기)이 나간다.
+function updateRemoteFlame(remote, dt) {
+  if (!remote.alive || !(remote.flameUntil > performance.now())) return;
+  remote.flameEmitter ??= { debt: 0 };
+  remote.flameEmitter.style = remote.skinId === "smokeLauncher" ? "smoke" : "fire";
+  flameFx.emit(
+    remote.flameEmitter, dt, remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir),
+    WEAPONS.flamethrower.range,
+  );
 }
 
 // 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다), 로켓 점프
@@ -464,6 +510,7 @@ attachThumbnailRenderer(renderWeaponThumbnails);
 // 스킨 상점 미리보기도 같은 모듈을 한 번 더 만들어 쓴다(사용자 요청 — "스킨 상점도
 // 미리보기 나오고") — 스킨은 스킨 id로 모델이 등록돼 있어 넘기는 id만 다르다.
 attachSkinPreview(createWeaponPreview(document.getElementById("skinShopPreviewCanvas")));
+attachChargePreview(createGemPreview(document.getElementById("chargePreviewCanvas")), renderGemThumbnails);
 
 // 랭크전 패널의 랭크 사다리에서 커서를 올린 랭크의 배지를 미리 보여주려면 ui.js가 이 배지를
 // 쥐고 있어야 한다(무기 상점 미리보기와 같은 구조) — 열고 닫을 때의 start/stop은 그대로
@@ -1930,6 +1977,8 @@ function clearThrowables() {
   flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
   cancelBandage();
   paintFx.clear(); // 라운드가 바뀌면 페인트 자국도 지운다
+  streakFx.clear();
+  bubbleFx.clear();
 }
 
 function updateC4(dt) {
@@ -1991,20 +2040,30 @@ function throwGrenade() {
   const def = WEAPONS.grenade;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  const water = equippedSkin("grenade") === "waterBalloon"; // 던진 뒤에 스킨을 바꿔도 이 폭탄은 그대로다
+  // 눈 바로 앞에서 출발한다 — 카메라 위치에서 그대로 내보내면 자기 몸 안에서 생긴다.
+  const start = camera.position.clone().addScaledVector(dir, 2);
+  const velocity = dir.clone().multiplyScalar(def.throwSpeed);
+  const skin = equippedSkin("grenade");
+  launchGrenade(start, velocity, skin === "waterBalloon"); // 던진 뒤에 스킨을 바꿔도 이 폭탄은 그대로다
+  if (pvpMode) multiplayer.sendGrenade({ pos: start.toArray(), vel: velocity.toArray(), skin });
+}
+
+// 폭탄 하나를 띄운다. remote면 상대가 던진 것을 내 화면에 보여 줄 뿐이다 — 피해는 던진 쪽이 계산한다
+// (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
+function launchGrenade(position, velocity, water, remote = false) {
   const mesh = water ? explosionFx.buildWaterBalloon(GRENADE_RADIUS) : new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
   );
-  // 눈 바로 앞에서 출발한다 — 카메라 위치에서 그대로 내보내면 자기 몸 안에서 생긴다.
-  mesh.position.copy(camera.position).addScaledVector(dir, 2);
+  mesh.position.copy(position);
   scene.add(mesh);
   activeGrenades.push({
     mesh,
-    velocity: dir.clone().multiplyScalar(def.throwSpeed),
-    fuse: def.fuseTime ?? 3,
+    velocity,
+    fuse: WEAPONS.grenade.fuseTime ?? 3,
     spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3),
     water,
+    remote,
   });
 }
 
@@ -2017,7 +2076,7 @@ function enemyBodyCenter(enemy) {
 }
 
 // 수류탄이 터진다 — 반경 안의 적 전원에게 피해를 준다(자기 자신은 전역 규칙상 안 맞는다).
-function explodeGrenade(position, water = false) {
+function explodeGrenade(position, water = false, remote = false) {
   const def = WEAPONS.grenade;
   // 예전엔 수류탄이 터져도 **보이는 것도 들리는 것도 없었다** — 피해만 들어갔다.
   if (water) {
@@ -2028,6 +2087,7 @@ function explodeGrenade(position, water = false) {
     playExplosion({ ...spatialFor(position), size: 0.9 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   }
+  if (remote) return;
   const radius = def.explosionRadius ?? 9;
   let hitAny = false;
   for (const enemy of opponents) {
@@ -2097,14 +2157,14 @@ function updateGrenades(dt) {
     for (const enemy of opponents) {
       if (!enemy.alive) continue;
       if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
-      explodeGrenade(g.mesh.position, g.water);
+      explodeGrenade(g.mesh.position, g.water, g.remote);
       exploded = true;
       break;
     }
 
     // ── 신관이 다 되면 놓인 자리에서 터진다 ──
     if (!exploded && g.fuse <= 0) {
-      explodeGrenade(g.mesh.position, g.water);
+      explodeGrenade(g.mesh.position, g.water, g.remote);
       exploded = true;
     }
 
@@ -2361,6 +2421,10 @@ const _shakeOffset = new THREE.Vector3();
 // 커지며 식고, 연기가 피어오르고, 벽에 닿으면 거기서 번진다(src/weaponFx.js).
 // 데미지 판정은 예전 그대로 hitscan이 한다 — 여기는 보이는 것만.
 const flameFx = createFlameFx(scene, () => colliders);
+const streakFx = createStreakFx(scene);
+const bubbleFx = createBubbleFx(scene);
+const _remoteMuzzle = new THREE.Vector3();
+const _remoteDir = new THREE.Vector3();
 // 페인트볼 건의 페인트 알·자국·방울(사용자 요청 — "말 그대로 페인트를 발사해서").
 const paintFx = createPaintFx(scene);
 const _flameOrigin = new THREE.Vector3();
@@ -2387,6 +2451,9 @@ function updateFlameStream(dt) {
     && firing && player.activeWeapon.ammo > 0 && canPlayerAct();
   camera.getWorldDirection(_flameDir);
   flameFx.setStyle(equippedSkin("flamethrower") === "smokeLauncher" ? "smoke" : "fire");
+  for (const remote of [...opponents, ...teammates]) {
+    if (remote.applyNetworkState) updateRemoteFlame(remote, dt);
+  }
   flameFx.update(dt, flameActive, flameActive ? muzzleWorld(_flameOrigin, _flameDir) : null, _flameDir, def.range);
 }
 
@@ -2412,7 +2479,8 @@ function firePaintball(def) {
     target = camera.position.clone().addScaledVector(_flameDir, raycaster.far);
   }
   const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
-  paintFx.fire(origin, target, normal, hit ? (at) => playPaintSplat(spatialFor(at)) : null);
+  const palette = equippedSkin("paintballGun") === "candyLauncher" ? CANDY_COLORS : PAINT_COLORS;
+  paintFx.fire(origin, target, normal, hit ? (at) => playPaintSplat(spatialFor(at)) : null, palette);
 }
 
 // 라운드 시작 전 10초(countdown 상태) 동안만 쓰는 무기 선택 순환 — 포인터락을 유지한 채
@@ -2963,7 +3031,18 @@ function findRemoteByUsername(username) {
   return opponents.find((e) => e.username === username) ?? teammates.find((tm) => tm.username === username);
 }
 
-multiplayer.onOpponentState((msg) => findRemoteByUsername(msg.from)?.applyNetworkState?.(msg));
+multiplayer.onOpponentState((msg) => {
+  const remote = findRemoteByUsername(msg.from);
+  if (!remote?.applyNetworkState) return;
+  remote.applyNetworkState(msg);
+  const shots = remote.noteShots(msg.f);
+  if (shots > 0) onRemoteShots(remote, shots);
+});
+multiplayer.onOpponentGrenade((msg) => {
+  launchGrenade(
+    new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), msg.skin === "waterBalloon", true,
+  );
+});
 
 // 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
@@ -3488,7 +3567,8 @@ function resolveAction(weapon, result) {
   }
 
   if (result.speedBoost) {
-    playWeaponFire("warhorn");
+    playWeaponFire(fireSoundId("warhorn"));
+    viewmodel.onFire(); // 스피커폰 스킨은 이때 음파 고리가 퍼진다
     player.applySpeedBoost(result.speedBoost.amount, result.speedBoost.duration);
     return;
   }
@@ -3540,6 +3620,11 @@ function resolveAction(weapon, result) {
   }
   // 페인트볼 — 보이는 페인트 알을 쏜다(판정은 아래 hitscan 그대로).
   if (weapon.def.id === "paintballGun") firePaintball(weapon.def);
+  // 버블건 대포 — 판정은 산탄 그대로이고 보이는 것만 비눗방울이다.
+  if (weapon.def.id === "shotgun" && equippedSkin("shotgun") === "bubbleCannon") {
+    camera.getWorldDirection(_flameDir);
+    bubbleFx.burst(muzzleWorld(_flameOrigin, _flameDir), _flameDir);
+  }
   // 스프링("점프력을 더 올려준다" + 허버링) — 명중 여부와 무관하게 휘두를 때마다 뜬다.
   // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
   // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
@@ -3831,8 +3916,7 @@ function animate() {
       // "봇 AI"). RemotePlayer.update는 이 인자들을 그냥 무시한다.
       for (const enemy of opponents) {
         // 봇이 든 무기의 소리로 낸다(사용자 요청 — 봇이 스나이퍼를 들면 스나이퍼 소리가
-        // 나야 무슨 총에 맞는지 듣고 안다). enemy.weaponId는 RemotePlayer에는 없어서
-        // 그때는 돌격소총으로 돌아간다.
+        // 나야 무슨 총에 맞는지 듣고 안다). 실제 사람의 발사음은 위치 보고로 낸다(onRemoteShots).
         enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg, BOT_ROW),
           () => {
             // 쏜 방향에서 들린다 — 거리만이 아니라 좌우도(소리로 위치를 읽을 수 있게).
@@ -3854,6 +3938,7 @@ function animate() {
           alive: player.alive,
           w: player.activeWeapon.def.id,
           f: shotSeq,
+          sk: equippedSkin(player.activeWeapon.def.id) ?? undefined,
           rs: spawnSeq,
           bs: blastSeq,
         });
@@ -3871,6 +3956,8 @@ function animate() {
       flameFx.update(dt, false, null, _flameDir, WEAPONS.flamethrower.range);
     }
     paintFx.update(dt);
+    streakFx.update(dt);
+    bubbleFx.update(dt);
     explosionFx.update(dt); // 폭발 연기는 라운드가 끝난 뒤에도 마저 흩어진다
     // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
     if (appState === "match" && roundManager.state === "active") {

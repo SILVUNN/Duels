@@ -21,7 +21,7 @@ import * as THREE from "three";
 import { CHARACTER } from "./config.js";
 import { RemotePlayer } from "./remotePlayer.js";
 import { getSpawnPoint } from "./map.js";
-import { playEnemyShot } from "./weaponSound.js";
+import { playEnemyShot, SKIN_SOUNDS } from "./weaponSound.js";
 import { playDeathSound } from "./matchSound.js";
 
 export const SPECTATE_VIEWS = ["follow", "pov", "overview"];
@@ -174,7 +174,8 @@ export function createSpectator({ scene, camera, getSpawns, ui, dom = null }) {
       if (p.shots != null && msg.f > p.shots && p.remote.alive) {
         const n = Math.min(3, msg.f - p.shots);
         const { distance, pan } = spatial(p.remote.group.position);
-        for (let i = 0; i < n; i++) setTimeout(() => playEnemyShot(p.weapon ?? "assaultRifle", distance, pan), i * 45);
+        const sound = SKIN_SOUNDS.has(p.remote.skinId) ? p.remote.skinId : p.weapon ?? "assaultRifle";
+        for (let i = 0; i < n; i++) setTimeout(() => playEnemyShot(sound, distance, pan), i * 45);
       }
       p.shots = msg.f;
     }

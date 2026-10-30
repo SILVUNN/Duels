@@ -11,7 +11,7 @@
 // 맞혔을 때 이 클래스의 메서드를 부르는 대신 multiplayer.sendHit()으로 그 적에게만 알리기만 한다.
 
 import * as THREE from "three";
-import { CHARACTER } from "./config.js";
+import { CHARACTER, SKINS } from "./config.js";
 import { createHumanoidBody } from "./humanoid.js";
 
 const _eye = new THREE.Vector3();
@@ -36,6 +36,11 @@ export class RemotePlayer {
 
     this._targetPos = new THREE.Vector3();
     this._targetRotY = 0;
+    this._rotX = 0;
+    this.weaponId = null; // 지금 든 무기와 스킨 — 상대가 위치 보고로 알려 준다
+    this.skinId = null;
+    this._shots = null; // 지금까지 쏜 횟수(위치 보고의 f)
+    this.flameUntil = 0; // 화염방사기를 쏘는 중이면 이 시각까지 불꽃이 나간다(main.js)
   }
 
   get hittables() {
@@ -59,14 +64,47 @@ export class RemotePlayer {
   }
 
   // 서버에서 릴레이된 상대의 자기보고(15Hz)를 보간 목표로 반영한다.
-  applyNetworkState({ pos, rotY, hp, alive }) {
+  applyNetworkState({ pos, rotY, rotX, hp, alive, w, sk }) {
     if (Array.isArray(pos)) this._targetPos.set(pos[0], pos[1], pos[2]);
     if (typeof rotY === "number") this._targetRotY = rotY;
+    if (typeof rotX === "number") this._rotX = rotX;
+    if (typeof w === "string") this._setWeapon(w, sk);
     if (typeof hp === "number") this.hp = hp;
     if (typeof alive === "boolean" && alive !== this.alive) {
       this.alive = alive;
       this.group.visible = alive;
     }
+  }
+
+  // 상대가 보낸 스킨 id는 믿지 않는다 — 그 무기의 진짜 스킨일 때만 입힌다.
+  _setWeapon(weaponId, skinId) {
+    const skin = SKINS.find((s) => s.id === skinId && s.weaponId === weaponId)?.id ?? null;
+    if (weaponId === this.weaponId && skin === this.skinId) return;
+    this.weaponId = weaponId;
+    this.skinId = skin;
+    this._humanoid.setGunModel(weaponId, skin);
+  }
+
+  // 위치 보고의 발사 번호로 "이번 보고까지 새로 쏜 횟수"를 센다. 라운드가 바뀌면 번호가 0으로 돌아간다.
+  noteShots(total) {
+    if (typeof total !== "number") return 0;
+    const fresh = this._shots == null ? 0 : Math.max(0, total - this._shots);
+    this._shots = total;
+    return this.alive ? fresh : 0;
+  }
+
+  kick() {
+    this._humanoid.kick();
+  }
+
+  muzzlePosition(out) {
+    return this._humanoid.muzzleWorldPosition(out);
+  }
+
+  // 상대가 보는 방향(단위 벡터) — 불꽃·물줄기가 나가는 쪽이다.
+  lookDirection(out) {
+    const cos = Math.cos(this._rotX);
+    return out.set(-Math.sin(this._targetRotY) * cos, Math.sin(this._rotX), -Math.cos(this._targetRotY) * cos);
   }
 
   // death 메시지(즉시 이벤트) 수신 시 — 다음 state 틱을 기다리지 않고 바로 반영한다.

@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -26,7 +27,7 @@ const _s = new THREE.Vector3(1, 1, 1);
 
 class GunBuilder {
   constructor() {
-    this.lists = { body: [], metal: [], poly: [], glass: [], wood: [], olive: [] };
+    this.lists = {}; // 재질 이름 → 지오메트리 목록(humanoid.js의 GUN_MAT에 있는 이름)
   }
   _push(mat, geo, pos, rot = [0, 0, 0]) {
     // 둥근 상자는 인덱스가 없고 원기둥은 있다 — 합치려면 한쪽으로 맞춰야 한다.
@@ -38,7 +39,7 @@ class GunBuilder {
     _e.set(rot[0], rot[1], rot[2]);
     _m.compose(_p.set(pos[0], pos[1], pos[2]), _q.setFromEuler(_e), _s);
     geo.applyMatrix4(_m);
-    this.lists[mat].push(geo);
+    (this.lists[mat] ??= []).push(geo);
   }
   // 모서리 둥근 상자. size = [w, h, d].
   box(mat, size, pos, rot, r = 0.018) {
@@ -52,10 +53,19 @@ class GunBuilder {
     this._push(mat, g, pos, rot);
   }
   // Z축 회전체 — profile은 [반지름, z] 목록(z가 커지는 쪽이 뒤). 굵기가 변하는 탄두·나팔에 쓴다.
-  lathe(mat, profile, seg = 20) {
+  lathe(mat, profile, seg = 20, pos = [0, 0, 0], rot = [0, 0, 0]) {
     const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), seg);
     g.rotateX(Math.PI / 2); // 회전축 Y → Z
-    this._push(mat, g, [0, 0, 0]);
+    this._push(mat, g, pos, rot);
+  }
+  // 다듬지 않은 지오메트리를 그대로 넣는다(모서리를 둥글리지 않는 도트 상자, 깃털, 날).
+  add(mat, geo, pos = [0, 0, 0], rot = [0, 0, 0]) {
+    this._push(mat, geo, pos, rot);
+  }
+  // 점들을 잇는 굵기가 일정한 관.
+  curve(mat, points, radius, seg = 20, sides = 10) {
+    const path = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    this._push(mat, new THREE.TubeGeometry(path, seg, radius, sides, false), [0, 0, 0]);
   }
   build() {
     const out = {};
@@ -219,6 +229,314 @@ function buildRpg(b) {
   return { muzzle: [0, 0, -2.02] };
 }
 
+// ── 스킨의 3인칭 모형 ─────────────────────────────────────────────────────────
+// 1인칭 모형(viewmodel.js)을 사람 크기로 옮긴 것이다. 상대가 멀리서도 무슨 스킨인지 알아보게 윤곽과 색을 살린다.
+
+function buildAk47(b) {
+  b.box("metal", [0.19, 0.2, 0.96], [0, 0.08, -0.14]); // 윗 리시버
+  b.box("metal", [0.17, 0.17, 0.62], [0, -0.08, -0.04]); // 아래 리시버
+  b.box("metal", [0.13, 0.24, 0.27], [0, -0.3, -0.33], [-0.1, 0, 0]); // 바나나 탄창 — 앞으로 크게 휜다
+  b.box("metal", [0.13, 0.24, 0.27], [0, -0.52, -0.42], [-0.3, 0, 0]);
+  b.box("metal", [0.13, 0.22, 0.27], [0, -0.72, -0.56], [-0.52, 0, 0]);
+  b.box("wood", [0.15, 0.44, 0.2], [0, -0.31, 0.2], [-0.36, 0, 0], 0.04); // 나무 손잡이
+  b.box("metal", [0.04, 0.03, 0.32], [0, -0.2, 0.02]); // 방아쇠울
+  b.box("wood", [0.15, 0.24, 0.5], [0, 0.0, 0.66], [0.06, 0, 0], 0.04); // 나무 개머리판
+  b.box("wood", [0.15, 0.36, 0.4], [0, -0.05, 1.04], [0.14, 0, 0], 0.04);
+  b.box("wood", [0.22, 0.2, 0.86], [0, 0.03, -1.04], undefined, 0.05); // 나무 핸드가드
+  b.box("metal", [0.14, 0.09, 0.6], [0, 0.17, -0.98], undefined, 0.03); // 가스관 덮개
+  b.tube("metal", 0.042, 0.042, 0.6, [0, 0.04, -1.76]); // 총열
+  b.tube("metal", 0.066, 0.058, 0.2, [0, 0.04, -2.12], 12); // 소염기
+  b.box("metal", [0.05, 0.2, 0.06], [0, 0.22, -1.84]); // 가늠쇠
+  return { muzzle: [0, 0.04, -2.24] };
+}
+
+// 갈고리처럼 안으로 굽은 날 + 손잡이 끝 고리. 날의 앞면이 X축이 되도록 그린 뒤 돌려 앞(−Z)으로 눕힌다.
+function buildKarambit(b) {
+  const blade = new THREE.Shape();
+  blade.moveTo(0, 0.2);
+  blade.quadraticCurveTo(0.5, 0.42, 0.72, -0.16);
+  blade.quadraticCurveTo(0.4, 0.14, 0, 0.04);
+  const geo = new THREE.ExtrudeGeometry(blade, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 12 });
+  geo.translate(0, 0, -0.018);
+  b.add("white", geo, [0, 0, 0], [0, Math.PI / 2, 0]);
+  b.box("poly", [0.11, 0.42, 0.13], [0, -0.0, 0.02], undefined, 0.04); // 손잡이
+  b.tube("metal", 0.1, 0.1, 0.05, [0, -0.32, 0.02], 16, [0, Math.PI / 2, 0]); // 끝 고리
+  b.tube("poly", 0.06, 0.06, 0.06, [0, -0.32, 0.02], 12, [0, Math.PI / 2, 0]);
+  return { muzzle: [0, 0, -0.7] };
+}
+
+function buildWaterPistol(b) {
+  b.box("orange", [0.16, 0.15, 0.66], [0, 0.08, -0.12], undefined, 0.06); // 몸통
+  for (let i = 0; i < 3; i++) b.box("yellow", [0.165, 0.09, 0.022], [0, 0.08, 0.03 + i * 0.05], undefined, 0.006);
+  b.box("blue", [0.11, 0.09, 0.02], [0, 0.08, 0.215], undefined, 0.006);
+  b.lathe("yellow", [[0, -0.84], [0.018, -0.83], [0.026, -0.78], [0.044, -0.76], [0.044, -0.71], [0.03, -0.7], [0.03, -0.58], [0.07, -0.5], [0.08, -0.44]], 12, [0, 0.09, 0]);
+  b.lathe("water", [[0.01, -0.38], [0.075, -0.35], [0.105, -0.24], [0.108, -0.1], [0.09, 0.02], [0.03, 0.08], [0.01, 0.08]], 16, [0, 0.26, 0]); // 물탱크
+  b.tube("blue", 0.024, 0.03, 0.06, [0, 0.26, 0.11], 10);
+  b.box("blue", [0.09, 0.05, 0.2], [0, 0.17, -0.1], undefined, 0.012);
+  b.box("blue", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035); // 손잡이
+  b.box("orange", [0.13, 0.03, 0.19], [0, -0.42, 0.0], [-0.3, 0, 0], 0.01);
+  b.box("yellow", [0.035, 0.03, 0.2], [0, -0.1, -0.06]); // 방아쇠울
+  return { muzzle: [0, 0.09, -0.86] };
+}
+
+function buildEnergyPistol(b) {
+  b.box("white", [0.14, 0.15, 0.72], [0, 0.08, -0.13], undefined, 0.035); // 외장
+  b.box("dark", [0.145, 0.04, 0.56], [0, 0.055, -0.13], undefined, 0.006);
+  b.box("glow", [0.15, 0.014, 0.48], [0, 0.055, -0.13], undefined, 0.002);
+  b.box("dark", [0.07, 0.012, 0.5], [0, 0.158, -0.16], undefined, 0.003);
+  b.box("glow", [0.026, 0.014, 0.44], [0, 0.163, -0.16], undefined, 0.002);
+  b.box("dark", [0.1, 0.09, 0.012], [0, 0.08, 0.235], undefined, 0.003);
+  b.box("glow", [0.07, 0.014, 0.014], [0, 0.11, 0.24], undefined, 0.002);
+  b.box("glow", [0.07, 0.014, 0.014], [0, 0.08, 0.24], undefined, 0.002);
+  b.box("glow", [0.07, 0.014, 0.014], [0, 0.05, 0.24], undefined, 0.002);
+  for (const side of [-1, 1]) b.box("white", [0.06, 0.026, 0.32], [0, 0.08 + side * 0.075, -0.62], undefined, 0.01);
+  b.tube("dark", 0.034, 0.04, 0.34, [0, 0.08, -0.62], 12);
+  for (let i = 0; i < 3; i++) b.tube("glow", 0.062 - i * 0.008, 0.062 - i * 0.008, 0.016, [0, 0.08, -0.54 - i * 0.1], 16);
+  b.box("dark", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035); // 손잡이
+  b.box("glow", [0.125, 0.02, 0.18], [0, -0.38, 0.01], [-0.3, 0, 0], 0.004);
+  b.box("white", [0.13, 0.03, 0.19], [0, -0.42, 0.0], [-0.3, 0, 0], 0.01);
+  b.box("dark", [0.035, 0.03, 0.2], [0, -0.1, -0.06]);
+  return { muzzle: [0, 0.08, -0.82] };
+}
+
+function buildSmokeLauncher(b) {
+  b.box("grey", [0.22, 0.26, 0.76], [0, 0.0, -0.05], undefined, 0.06); // 몸통
+  b.box("dark", [0.23, 0.04, 0.66], [0, -0.13, -0.05], undefined, 0.01);
+  b.box("dark", [0.14, 0.4, 0.18], [0, -0.25, 0.32], [-0.3, 0, 0], 0.04); // 뒤 손잡이
+  b.box("dark", [0.13, 0.36, 0.16], [0, -0.25, -0.78], [-0.15, 0, 0], 0.04); // 앞 손잡이
+  // 분사관 + 넓은 나팔.
+  b.lathe("grey", [[0.05, -1.95], [0.19, -1.95], [0.2, -1.93], [0.19, -1.9], [0.15, -1.8], [0.115, -1.68], [0.095, -1.55], [0.085, -1.42], [0.085, -0.42]], 18, [0, 0.01, 0]);
+  b.lathe("dark", [[0.19, -1.945], [0.14, -1.85], [0.085, -1.73], [0, -1.68]], 18, [0, 0.01, 0]);
+  for (const z of [-0.9, -1.15]) b.tube("dark", 0.098, 0.098, 0.03, [0, 0.01, z], 16);
+  // 연기통 둘.
+  for (const side of [-1, 1]) {
+    const x = side * 0.105;
+    b.lathe("white", [[0, -1.3], [0.04, -1.29], [0.078, -1.24], [0.082, -1.17], [0.082, -0.6], [0.07, -0.54], [0.03, -0.51], [0, -0.51]], 14, [x, 0.17, 0]);
+    b.tube("yellow", 0.084, 0.084, 0.09, [x, 0.17, -0.97], 14);
+    b.tube("red", 0.034, 0.034, 0.04, [x, 0.17, -1.37], 10);
+    b.tube("metal", 0.02, 0.02, 0.08, [x, 0.17, -1.33], 8);
+  }
+  for (const z of [-0.68, -1.14]) b.box("dark", [0.38, 0.034, 0.05], [0, 0.265, z], undefined, 0.01);
+  return { muzzle: [0, 0.01, -1.98] };
+}
+
+// 두 손으로 받쳐 든 풍선 — 큰 물방울 + 묶은 매듭.
+function buildWaterBalloon(b) {
+  const up = [-Math.PI / 2, 0, 0]; // 회전체의 z축을 위로 세운다
+  const body = new THREE.SplineCurve([
+    [0, -0.46], [0.24, -0.41], [0.39, -0.25], [0.44, -0.03], [0.4, 0.18], [0.29, 0.34], [0.16, 0.46], [0.07, 0.56], [0.05, 0.62],
+  ].map(([r, z]) => new THREE.Vector2(r, z))).getPoints(24).map((p) => [Math.max(0, p.x), p.y]);
+  b.lathe("water", body, 22, [0, 0, 0], up);
+  b.lathe("blue", [[0.05, 0.62], [0.035, 0.65], [0.06, 0.69], [0.09, 0.74], [0.08, 0.76], [0.04, 0.74], [0, 0.72]], 12, [0, 0, 0], up);
+  return { muzzle: [0, 0, -0.5] };
+}
+
+// 앞을 향해 번쩍 들어 보이는 계산기 — 상대에게 버튼과 화면이 보인다.
+function buildCalculator(b) {
+  b.box("dark", [0.96, 1.36, 0.1], [0, 0, 0], undefined, 0.04);
+  b.box("poly", [0.86, 1.26, 0.012], [0, 0, -0.052], undefined, 0.004);
+  b.box("lcd", [0.72, 0.28, 0.014], [0, 0.42, -0.056], undefined, 0.004);
+  b.box("metal", [0.32, 0.05, 0.014], [0.18, 0.61, -0.056], undefined, 0.004); // 태양 전지
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 4; col++) {
+      const mat = col === 3 ? "orange" : row === 0 ? (col === 0 ? "red" : "grey") : "dark";
+      b.box(mat, [0.15, 0.1, 0.024], [(col - 1.5) * 0.19, 0.14 - row * 0.15, -0.066], undefined, 0.012);
+    }
+  }
+  return { muzzle: [0, 0, -0.2] };
+}
+
+// 천사의 보우 — 금 활대 위아래로 앞을 향해 펼친 날개 + 빛 고리. 왼손이 활 가운데를, 오른손이 시위를 잡는다.
+function buildAngelBow(b) {
+  const limb = (s) => [[0, 0.1 * s, 0], [0.02, 0.6 * s, -0.08], [0.03, 1.1 * s, -0.26], [0.01, 1.5 * s, -0.5]];
+  for (const s of [1, -1]) b.curve("gold", limb(s), 0.03, 20);
+  b.box("white", [0.1, 0.36, 0.11], [0, 0, 0], undefined, 0.03); // 쥠쇠
+  for (const y of [-0.13, 0.13]) b.box("gold", [0.11, 0.04, 0.12], [0, y, 0], undefined, 0.008);
+  b.curve("gold", [[0.01, 1.5, -0.5], [0, 0, 0.5]], 0.006, 2, 5); // 당겨진 시위
+  b.curve("gold", [[0.01, -1.5, -0.5], [0, 0, 0.5]], 0.006, 2, 5);
+  b.tube("white", 0.012, 0.012, 1.6, [0, 0, -0.3], 6); // 화살
+  b.tube("gold", 0.002, 0.03, 0.12, [0, 0, -1.16], 8);
+  // 깃털 — 활대에서 앞으로 뻗는다.
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.2, 0.16, 0.22, 0.7, 0.04, 1);
+  shape.bezierCurveTo(-0.14, 0.8, -0.18, 0.2, 0, 0);
+  const basis = new THREE.Matrix4();
+  for (const s of [1, -1]) {
+    const path = new THREE.CatmullRomCurve3(limb(s).map((p) => new THREE.Vector3(...p)));
+    for (const [count, from, to, base, grow] of [[10, 0.14, 1, 0.34, 0.56], [8, 0.12, 0.86, 0.2, 0.24]]) {
+      for (let i = 0; i < count; i++) {
+        const k = i / (count - 1);
+        const at = path.getPoint(from + (to - from) * k);
+        const y = new THREE.Vector3(-0.1, s * (0.28 + k * 1.1), -1 + k * 0.45).normalize();
+        const z = new THREE.Vector3(1, 0.1, 0).normalize();
+        const x = new THREE.Vector3().crossVectors(y, z).normalize();
+        z.crossVectors(x, y);
+        const length = base + grow * Math.sin(Math.pow(k, 0.8) * Math.PI * 0.82);
+        const geo = new THREE.ShapeGeometry(shape, 6);
+        geo.scale(length * 1.15, length, 1);
+        geo.applyMatrix4(basis.makeBasis(x, y, z));
+        b.add("feather", geo, [at.x, at.y, at.z]);
+      }
+    }
+  }
+  const halo = new THREE.TorusGeometry(0.2, 0.012, 8, 32);
+  halo.rotateX(Math.PI / 2);
+  b.add("gold", halo, [0.01, 1.74, -0.5]);
+  return { muzzle: [0, 0, -1.24] };
+}
+
+// 입에 대고 외치는 확성기.
+function buildSpeakerphone(b) {
+  b.lathe("white", [[0.42, -1.0], [0.4, -0.94], [0.33, -0.72], [0.25, -0.44], [0.17, -0.17], [0.135, 0.03], [0.13, 0.26], [0.08, 0.3], [0.08, 0.42], [0, 0.46]], 22);
+  b.lathe("red", [[0.43, -1.02], [0.44, -1.0], [0.42, -0.9], [0.4, -0.9]], 22);
+  b.lathe("red", [[0.29, -0.5], [0.3, -0.5], [0.25, -0.38], [0.24, -0.38]], 22);
+  b.lathe("dark", [[0, -0.52], [0.17, -0.6], [0.34, -0.87], [0.41, -1.01]], 22);
+  b.box("white", [0.2, 0.18, 0.38], [0, -0.15, 0.1], undefined, 0.04); // 전지 칸
+  b.box("dark", [0.13, 0.36, 0.17], [0, -0.35, 0.16], [-0.25, 0, 0], 0.04); // 손잡이
+  return { muzzle: [0, 0, -1.04] };
+}
+
+// 입에 대고 부는 뿔피리 — 끝으로 갈수록 굵어지고 넓은 쪽 끝엔 금테를 둘렀다.
+function buildBeastHorn(b) {
+  const path = new THREE.CatmullRomCurve3([[0, -0.1, 0.4], [0.04, -0.1, 0], [0.1, 0.03, -0.44], [0.1, 0.32, -0.84], [0, 0.68, -1.04]].map((p) => new THREE.Vector3(...p)));
+  for (let i = 0; i < 16; i++) { // 마디 — 굵기가 다른 짧은 관을 곡선 따라 잇는다
+    const t0 = i / 16;
+    const t1 = (i + 1) / 16;
+    const a = path.getPointAt(t0);
+    const c = path.getPointAt(t1);
+    const r0 = 0.055 + 0.25 * Math.pow(t0, 1.5);
+    const r1 = 0.055 + 0.25 * Math.pow(t1, 1.5);
+    const len = a.distanceTo(c);
+    const geo = new THREE.CylinderGeometry(r1, r0, len * 1.08, 16, 1, true);
+    geo.translate(0, len / 2, 0);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.clone().sub(a).normalize()));
+    b.add(i < 4 ? "wood" : i % 3 === 2 ? "tan" : "ivory", geo, [a.x, a.y, a.z]);
+  }
+  const end = path.getPointAt(1);
+  const dir = path.getTangentAt(1);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+  const rim = new THREE.TorusGeometry(0.305, 0.022, 8, 28);
+  rim.applyQuaternion(q);
+  b.add("gold", rim, [end.x, end.y, end.z]);
+  const hole = new THREE.CircleGeometry(0.3, 24);
+  hole.applyQuaternion(q);
+  b.add("dark", hole, [end.x, end.y, end.z]);
+  const m = path.getPointAt(0.45);
+  const midRing = new THREE.TorusGeometry(0.135, 0.016, 8, 22);
+  midRing.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), path.getTangentAt(0.45)));
+  b.add("gold", midRing, [m.x, m.y, m.z]);
+  return { muzzle: [end.x, end.y, end.z] };
+}
+
+// 도트 그림(src/skinArt.js)의 사각형을 그대로 상자로 찍는다 — 모서리를 둥글리지 않아야 도트로 보인다.
+const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal" };
+function buildPixelSniper(b) {
+  const p = 0.06; // 도트 한 칸
+  const rear = 1.24;
+  const top = 0.14;
+  const put = (rects, shiftCol = 0, shiftRow = 0) => {
+    for (const [col, row, w, h, key] of rects) {
+      b.add(PIXEL_MAT[key], new THREE.BoxGeometry(0.17, h * p, w * p), [
+        0, top - (row + shiftRow + (h - 1) / 2) * p, rear - (col + shiftCol + (w - 1) / 2) * p,
+      ]);
+    }
+  };
+  put(PIXEL_SNIPER_ART);
+  put(PIXEL_SNIPER_MAG, 17, 6);
+  // 네모난 조준경.
+  b.add("blue", new THREE.BoxGeometry(0.2, 0.2, 0.84), [0, 0.38, -0.2]);
+  b.add("white", new THREE.BoxGeometry(0.22, 0.22, 0.08), [0, 0.38, -0.66]);
+  b.add("white", new THREE.BoxGeometry(0.22, 0.22, 0.08), [0, 0.38, 0.26]);
+  b.add("glow", new THREE.BoxGeometry(0.14, 0.14, 0.01), [0, 0.38, -0.705]);
+  b.add("dark", new THREE.BoxGeometry(0.1, 0.1, 0.5), [0, 0.22, -0.2]);
+  return { muzzle: [0, 0.02, -2.5] };
+}
+
+function buildNeonKnife(b) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.09);
+  shape.lineTo(0.56, 0.08);
+  shape.quadraticCurveTo(0.8, 0.05, 0.98, 0);
+  shape.quadraticCurveTo(0.78, -0.06, 0.54, -0.08);
+  shape.lineTo(0, -0.1);
+  shape.closePath();
+  const blade = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 8 });
+  blade.translate(0, 0, -0.015);
+  b.add("neon", blade, [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  b.box("dark", [0.16, 0.2, 0.05], [0, 0.14, 0.03], undefined, 0.012); // 날밑
+  b.box("glow", [0.17, 0.02, 0.06], [0, 0.23, 0.03], undefined, 0.004);
+  b.box("poly", [0.1, 0.1, 0.34], [0, 0.14, 0.22], undefined, 0.03); // 손잡이
+  for (let i = 0; i < 3; i++) b.box("glow", [0.105, 0.105, 0.016], [0, 0.14, 0.12 + i * 0.09], undefined, 0.004);
+  return { muzzle: [0, 0.14, -1.0] };
+}
+
+function buildSlimeMachine(b) {
+  for (let i = 0; i < 6; i++) { // 슬라임이 찬 투명관 여섯 개
+    const a = (i / 6) * Math.PI * 2;
+    const x = Math.cos(a) * 0.12;
+    const y = Math.sin(a) * 0.12;
+    b.tube("slimeSolid", 0.022, 0.022, 1.48, [x, y, -1.05], 8);
+    b.tube("slime", 0.044, 0.044, 1.5, [x, y, -1.05]);
+  }
+  b.tube("purple", 0.2, 0.2, 0.08, [0, 0, -1.7]);
+  b.tube("purple", 0.2, 0.2, 0.08, [0, 0, -1.0]);
+  b.tube("purple", 0.23, 0.23, 0.5, [0, 0, -0.08], 18); // 몸통
+  b.box("purple", [0.36, 0.4, 0.46], [0, -0.02, 0.36], undefined, 0.06);
+  b.box("slime", [0.36, 0.44, 0.52], [-0.32, -0.2, 0.16], undefined, 0.05); // 슬라임 통
+  b.box("slimeSolid", [0.3, 0.3, 0.44], [-0.32, -0.25, 0.16], undefined, 0.04);
+  b.box("poly", [0.38, 0.05, 0.54], [-0.32, 0.03, 0.16], undefined, 0.01);
+  b.box("poly", [0.13, 0.4, 0.17], [0, -0.32, 0.6], [-0.2, 0, 0], 0.04); // 뒤 손잡이
+  b.box("poly", [0.06, 0.06, 0.62], [0, 0.3, -0.18], undefined, 0.02); // 위 운반 손잡이
+  b.box("poly", [0.06, 0.12, 0.06], [0, 0.24, -0.46], undefined, 0.02);
+  b.box("poly", [0.06, 0.12, 0.06], [0, 0.24, 0.1], undefined, 0.02);
+  for (let i = 0; i < 3; i++) b.add("slimeSolid", new THREE.SphereGeometry(0.04 - i * 0.006, 8, 6), [-0.1 + i * 0.1, -0.16 - i * 0.05, -1.78]);
+  return { muzzle: [0, 0, -1.84] };
+}
+
+function buildBubbleCannon(b) {
+  b.lathe("purple", [[0.08, -1.92], [0.26, -1.92], [0.28, -1.9], [0.27, -1.86], [0.2, -1.72], [0.15, -1.52], [0.13, -1.2], [0.13, -0.3]], 20, [0, 0.07, 0]);
+  b.lathe("dark", [[0.26, -1.915], [0.17, -1.75], [0.1, -1.6], [0, -1.55]], 20, [0, 0.07, 0]);
+  b.tube("aqua", 0.28, 0.28, 0.03, [0, 0.07, -1.9], 22);
+  for (const z of [-1.46, -1.2]) b.tube("pink", 0.14, 0.14, 0.05, [0, 0.07, z], 16);
+  b.box("purple", [0.23, 0.28, 0.9], [0, 0.04, 0.0], undefined, 0.08); // 리시버
+  b.tube("water", 0.11, 0.11, 0.62, [0, 0.31, -0.74], 14); // 비눗물 통
+  b.tube("pink", 0.118, 0.118, 0.05, [0, 0.31, -1.05], 14);
+  b.tube("pink", 0.118, 0.118, 0.05, [0, 0.31, -0.42], 14);
+  b.box("aqua", [0.2, 0.18, 0.56], [0, -0.1, -0.9], undefined, 0.06); // 펌프
+  for (let z = -1.12; z < -0.7; z += 0.1) b.box("pink", [0.215, 0.03, 0.03], [0, -0.1, z], undefined, 0.01);
+  b.box("aqua", [0.15, 0.44, 0.2], [0, -0.3, 0.45], [-0.36, 0, 0], 0.04); // 손잡이
+  b.box("purple", [0.18, 0.34, 0.62], [0, -0.04, 1.0], undefined, 0.07); // 개머리판
+  b.box("pink", [0.19, 0.4, 0.06], [0, -0.06, 1.33], undefined, 0.025);
+  return { muzzle: [0, 0.07, -1.95] };
+}
+
+function buildCandyLauncher(b) {
+  b.box("pink", [0.22, 0.28, 0.86], [0, 0.0, -0.22], undefined, 0.07); // 통통한 몸통
+  b.box("white", [0.23, 0.05, 0.56], [0, 0.145, -0.22], undefined, 0.01);
+  b.tube("white", 0.07, 0.062, 0.86, [0, -0.01, -1.06], 14); // 지팡이 사탕 총열
+  for (let i = 0; i < 8; i++) b.tube("red", 0.073, 0.073, 0.04, [0, -0.01, -0.72 - i * 0.1], 14, [0.35, 0, 0]);
+  b.tube("pink", 0.1, 0.075, 0.08, [0, -0.01, -1.52], 14);
+  // 사탕이 비치는 유리병 + 뚜껑 + 막대 사탕 — 몸통 왼쪽 위에 얹혀 있다.
+  const jar = [-0.2, 0.16, -0.3];
+  b.lathe("water", [[0.03, 0], [0.12, 0.03], [0.15, 0.16], [0.15, 0.34], [0.12, 0.44], [0.03, 0.46]], 14, jar, [-Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const candy = new THREE.SphereGeometry(0.052, 8, 6);
+    b.add(["red", "yellow", "mint", "pink"][i % 4], candy, [jar[0] + Math.cos(a) * 0.075, 0.23 + (i / 9) * 0.28, jar[2] + Math.sin(a) * 0.075]);
+  }
+  b.tube("mint", 0.16, 0.16, 0.05, [jar[0], 0.64, jar[2]], 14, [Math.PI / 2, 0, 0]);
+  b.tube("white", 0.012, 0.012, 0.24, [jar[0], 0.78, jar[2]], 6, [Math.PI / 2, 0, 0]);
+  b.tube("pink", 0.13, 0.13, 0.04, [jar[0], 0.96, jar[2]], 18);
+  b.tube("white", 0.085, 0.085, 0.045, [jar[0], 0.96, jar[2]], 18);
+  b.tube("yellow", 0.04, 0.04, 0.05, [jar[0], 0.96, jar[2]], 12);
+  b.box("mint", [0.15, 0.44, 0.2], [0, -0.31, 0.2], [-0.36, 0, 0], 0.04); // 손잡이
+  b.tube("yellow", 0.08, 0.08, 0.5, [0, -0.46, 0.6], 14, [0.2, 0, 0]); // 레몬색 가스통
+  b.box("mint", [0.04, 0.03, 0.32], [0, -0.2, 0.02]);
+  b.box("pink", [0.16, 0.3, 0.46], [0, -0.02, 0.5], undefined, 0.05); // 뒷몸
+  return { muzzle: [0, -0.01, -1.58] };
+}
+
 function buildPistol(b) {
   b.box("metal", [0.13, 0.15, 0.7], [0, 0.08, -0.16], undefined, 0.025); // 슬라이드
   for (let z = 0.05; z < 0.17; z += 0.035) b.box("metal", [0.135, 0.1, 0.015], [0, 0.08, z], undefined, 0.004); // 톱니
@@ -239,6 +557,14 @@ const LEFT_HANDGUARD = (z, y = 0.04, roll = 0.0) => grip([0, y, z], [-Math.PI / 
 function shouldered(buttZ, extra = {}) {
   return { pos: [0.45, 5.12, -0.04 - buttZ], rot: [0, 0, 0], blade: -0.5, head: [0.03, 0.06], ...extra };
 }
+
+// 쌍권총 자세 — 왼손은 같은 총을 하나 더 든다. 자리는 좌우 대칭.
+const DUAL_HOLD = {
+  pos: [0.38, 5.05, -1.7], rot: [0, -0.06, 0], blade: 0, head: [0.05, 0.0],
+  right: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
+  dual: { pos: [-0.3, 5.05, -1.72], rot: [0, 0.06, 0] },
+  left: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
+};
 
 const MODELS = {
   rifle: {
@@ -277,6 +603,96 @@ const MODELS = {
       left: grip([0, -0.28, -0.55], [-0.12, 0, 0]),
     },
   },
+  ak47: {
+    build: buildAk47,
+    hold: { ...shouldered(1.28), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.74) },
+  },
+  karambit: {
+    build: buildKarambit,
+    hold: {
+      pos: [0.54, 4.85, -1.3], rot: [0.1, 0, 0], blade: -0.25, head: [0.05, 0.0],
+      right: grip([0, 0, 0.02], [-0.2, 0, 0]),
+      left: grip([-0.86, -0.12, 0.45], [-0.3, 0.35, 0]), // 왼손은 가슴 앞에서 막는 자세
+    },
+  },
+  dualWaterGun: { build: buildWaterPistol, hold: DUAL_HOLD },
+  dualEnergyPistol: { build: buildEnergyPistol, hold: DUAL_HOLD },
+  smokeLauncher: {
+    build: buildSmokeLauncher,
+    hold: {
+      pos: [0.34, 4.3, -1.0], rot: [0, 0, 0], blade: -0.3, head: [0.06, 0.03],
+      right: grip([0, -0.25, 0.32], [-0.3, 0, 0]),
+      left: grip([0, -0.25, -0.78], [-0.15, 0, 0]),
+    },
+  },
+  waterBalloon: {
+    build: buildWaterBalloon,
+    hold: {
+      pos: [0.02, 4.72, -1.42], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.4, -0.08, 0.02], [0, 0, 0.5]),
+      left: grip([-0.4, -0.08, 0.02], [0, 0, -0.5]),
+    },
+  },
+  calculator: {
+    build: buildCalculator,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.3, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.3, 0.02], [0, 0, -0.12]),
+    },
+  },
+  angelBow: {
+    build: buildAngelBow,
+    hold: {
+      pos: [-0.42, 5.42, -2.1], rot: [0, 0, 0], blade: -0.55, head: [0.02, 0.0],
+      right: grip([0.1, 0, 1.5], [0.3, 0, Math.PI / 2]), // 시위를 턱까지 당긴 손
+      left: grip([0, -0.02, 0], [0, 0, 0]),
+    },
+  },
+  speakerphone: {
+    build: buildSpeakerphone,
+    hold: {
+      pos: [0.1, 5.72, -0.72], rot: [0, 0, 0], blade: -0.1, head: [0.0, 0.0],
+      right: grip([0, -0.35, 0.16], [-0.25, 0, 0]),
+      left: grip([-0.05, -0.2, -0.5], [-0.2, 0.3, 0]),
+    },
+  },
+  beastHorn: {
+    build: buildBeastHorn,
+    hold: {
+      pos: [0.06, 5.52, -0.72], rot: [0, 0, 0], blade: -0.1, head: [0.0, 0.0],
+      right: grip([0.02, -0.16, 0.16], [-0.3, 0, 0]),
+      left: grip([0.04, -0.1, -0.42], [-0.3, 0.3, 0]),
+    },
+  },
+  pixelSniper: {
+    build: buildPixelSniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.66, -0.12), head: [0.1, 0.1] },
+  },
+  candyLauncher: {
+    build: buildCandyLauncher,
+    hold: { ...shouldered(1.0), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-1.0, -0.12) },
+  },
+  neonKnife: {
+    build: buildNeonKnife,
+    hold: {
+      pos: [0.54, 4.85, -1.3], rot: [0.1, 0, 0], blade: -0.25, head: [0.05, 0.0],
+      right: grip([0, 0.14, 0.22], [-1.45, 0, 0]),
+      left: grip([-0.86, -0.12, 0.45], [-0.3, 0.35, 0]),
+    },
+  },
+  slimeMachine: {
+    build: buildSlimeMachine,
+    hold: {
+      pos: [0.36, 4.22, -1.05], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.03],
+      right: grip([0, -0.32, 0.6], [-0.2, 0, 0]),
+      left: grip([0, 0.33, -0.18], [0, 0, -Math.PI / 2]),
+    },
+  },
+  bubbleCannon: {
+    build: buildBubbleCannon,
+    hold: { ...shouldered(1.36), right: grip([0, -0.3, 0.45], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1) },
+  },
   pistol: {
     build: buildPistol,
     hold: {
@@ -286,20 +702,15 @@ const MODELS = {
       left: grip([-0.05, -0.27, 0.0], [-0.3, 0.35, 0]),
     },
   },
-  dualPistol: {
-    build: buildPistol,
-    hold: {
-      pos: [0.38, 5.05, -1.7], rot: [0, -0.06, 0], blade: 0, head: [0.05, 0.0],
-      right: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
-      // 왼손은 같은 총을 하나 더 든다 — 자리는 좌우 대칭.
-      dual: { pos: [-0.3, 5.05, -1.72], rot: [0, 0.06, 0] },
-      left: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
-    },
-  },
+  dualPistol: { build: buildPistol, hold: DUAL_HOLD },
 };
 
 // 무기 id → 모델. **config.js의 실제 id와 같아야 한다**(예전에 없는 이름을 적었다가 소총 모습으로
 // 떨어진 적이 있다). 여기 없는 id는 소총 모습이다.
+const SKIN_MODEL = new Set([
+  "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
+  "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
+]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
   burstRifle: "rifle",
@@ -326,7 +737,8 @@ export function gunModel(name) {
   _built.set(name, out);
   return out;
 }
-export function modelNameFor(weaponId) {
+export function modelNameFor(weaponId, skinId = null) {
+  if (SKIN_MODEL.has(skinId)) return skinId;
   return WEAPON_MODEL[weaponId] ?? "rifle";
 }
 export function rifleHold() {

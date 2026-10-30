@@ -805,6 +805,7 @@
           <div class="shopGroup">
             <span class="shopGroupLabel" data-weapon="knife">칼</span>
             <button type="button" class="skinBuyBtn" data-skin="karambit"><span data-i18n-skin="karambit">카람빗</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+            <button type="button" class="skinBuyBtn" data-skin="neonKnife"><span data-i18n-skin="neonKnife">네온 칼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" data-weapon="doubleHandgun">더블 핸드건</span>
@@ -826,6 +827,27 @@
           <div class="shopGroup">
             <span class="shopGroupLabel" data-weapon="bow">활</span>
             <button type="button" class="skinBuyBtn" data-skin="angelBow"><span data-i18n-skin="angelBow">천사의 보우</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="warhorn">워혼</span>
+            <button type="button" class="skinBuyBtn" data-skin="speakerphone"><span data-i18n-skin="speakerphone">스피커폰</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+            <button type="button" class="skinBuyBtn" data-skin="beastHorn"><span data-i18n-skin="beastHorn">뿔</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="sniper">스나이퍼</span>
+            <button type="button" class="skinBuyBtn" data-skin="pixelSniper"><span data-i18n-skin="pixelSniper">픽셀 스나이퍼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="paintballGun">페인트볼 건</span>
+            <button type="button" class="skinBuyBtn" data-skin="candyLauncher"><span data-i18n-skin="candyLauncher">캔디 발사기</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="minigun">미니건</span>
+            <button type="button" class="skinBuyBtn" data-skin="slimeMachine"><span data-i18n-skin="slimeMachine">슬라임 머신</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="shotgun">산탄총</span>
+            <button type="button" class="skinBuyBtn" data-skin="bubbleCannon"><span data-i18n-skin="bubbleCannon">버블건 대포</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
           </div>
         </div>
 
@@ -1664,22 +1686,37 @@
       <h2 data-i18n="chargeTitle">보석 충전</h2>
       <p id="chargeStatus"></p>
 
-      <div id="chargePackages">
-        <button type="button" class="chargePackageBtn" data-gems="10">10개</button>
-        <button type="button" class="chargePackageBtn" data-gems="50">50개</button>
-        <button type="button" class="chargePackageBtn" data-gems="100">100개</button>
-        <button type="button" class="chargePackageBtn" data-gems="300">300개</button>
-      </div>
+      <!-- 패키지 카드 + 오른쪽 3D 미리보기(사용자 요청 — "충전 탭의 보석은 미리보기로 고퀄로 뜨게"). 카드의
+           이름·가격·그림은 src/ui.js가 채운다. 무기 상점과 같은 구조다. -->
+      <div id="chargeBody">
+        <div id="chargeList">
+              <div id="chargePackages">
+                <button type="button" class="chargePackageBtn" data-gems="10"></button>
+                <button type="button" class="chargePackageBtn" data-gems="50"></button>
+                <button type="button" class="chargePackageBtn" data-gems="100"></button>
+                <button type="button" class="chargePackageBtn" data-gems="300"></button>
+              </div>
 
-      <!-- 코인 현질(사용자 확정 — 1코인 = 500원). 보석 패키지와 같은 화면 안에 있는 두
-           번째 묶음이라 위젯 자리(#chargeWidgetArea)·닫기 버튼을 그대로 같이 쓴다
-           (src/ui.js/main.js가 kind로 어느 쪽 주문인지 구분한다). -->
-      <span class="chargeSectionLabel" data-i18n="chargeCoinsLabel">코인</span>
-      <div id="coinPackages">
-        <button type="button" class="coinPackageBtn" data-coins="1">1개</button>
-        <button type="button" class="coinPackageBtn" data-coins="5">5개</button>
-        <button type="button" class="coinPackageBtn" data-coins="10">10개</button>
-        <button type="button" class="coinPackageBtn" data-coins="20">20개</button>
+              <!-- 코인 현질(사용자 확정 — 1코인 = 500원). 보석 패키지와 같은 화면 안에 있는 두
+                   번째 묶음이라 위젯 자리(#chargeWidgetArea)·닫기 버튼을 그대로 같이 쓴다
+                   (src/ui.js/main.js가 kind로 어느 쪽 주문인지 구분한다). -->
+              <span class="chargeSectionLabel" data-i18n="chargeCoinsLabel">코인</span>
+              <div id="coinPackages">
+                <button type="button" class="coinPackageBtn" data-coins="1">1개</button>
+                <button type="button" class="coinPackageBtn" data-coins="5">5개</button>
+                <button type="button" class="coinPackageBtn" data-coins="10">10개</button>
+                <button type="button" class="coinPackageBtn" data-coins="20">20개</button>
+              </div>
+        </div>
+
+        <div id="chargePreview" class="shopPreviewCol">
+          <div class="shopPreviewStage">
+            <canvas id="chargePreviewCanvas"></canvas>
+          </div>
+          <p id="chargePreviewName" class="shopPreviewName"></p>
+          <p id="chargePreviewPrice" class="shopPreviewState"></p>
+          <p class="shopPreviewHint" data-i18n="chargePreviewHint">패키지에 커서를 올리면 보석을 볼 수 있습니다</p>
+        </div>
       </div>
 
       <div id="chargeWidgetArea" hidden>

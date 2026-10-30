@@ -310,6 +310,9 @@ const T = {
     chargeUnavailable: "아직 결제 기능이 준비되지 않았습니다. 나중에 다시 시도해 주세요.",
     creatingOrder: "주문을 만드는 중…",
     chargePackageBtn: (gems, amountKrw) => `${gems}개 · ${amountKrw}원`,
+    chargePackageName: (gems) => `보석 ${gems}개`,
+    chargePrice: (amountKrw) => `${amountKrw}원`,
+    chargePreviewHint: "패키지에 커서를 올리면 보석을 볼 수 있습니다",
     gemsOrderName: (gems) => `보석 ${gems}개`,
     payButton: "결제하기",
 
@@ -810,6 +813,8 @@ const T = {
     skinNames: {
       ak47: "AK47", karambit: "카람빗", dualWaterGun: "더블 물총", dualEnergyPistol: "에너지 피스톨",
       smokeLauncher: "연기 발사기", waterBalloon: "물폭탄", calculator: "계산기", angelBow: "천사의 보우",
+      speakerphone: "스피커폰", beastHorn: "뿔", pixelSniper: "픽셀 스나이퍼", candyLauncher: "캔디 발사기",
+      neonKnife: "네온 칼", slimeMachine: "슬라임 머신", bubbleCannon: "버블건 대포",
     },
   },
 
@@ -1076,6 +1081,9 @@ const T = {
     chargeUnavailable: "Payments aren't set up yet. Please try again later.",
     creatingOrder: "Creating order…",
     chargePackageBtn: (gems, amountKrw) => `${gems} · ${amountKrw} KRW`,
+    chargePackageName: (gems) => `${gems} Gems`,
+    chargePrice: (amountKrw) => `${amountKrw} KRW`,
+    chargePreviewHint: "Hover a package to see its gems",
     gemsOrderName: (gems) => `${gems} Gems`,
     payButton: "Pay",
 
@@ -1541,6 +1549,8 @@ const T = {
     skinNames: {
       ak47: "AK47", karambit: "KARAMBIT", dualWaterGun: "DUAL WATER GUNS", dualEnergyPistol: "ENERGY PISTOLS",
       smokeLauncher: "SMOKE LAUNCHER", waterBalloon: "WATER BALLOON", calculator: "CALCULATOR", angelBow: "ANGEL BOW",
+      speakerphone: "SPEAKERPHONE", beastHorn: "HORN", pixelSniper: "PIXEL SNIPER", candyLauncher: "CANDY LAUNCHER",
+      neonKnife: "NEON KNIFE", slimeMachine: "SLIME MACHINE", bubbleCannon: "BUBBLE CANNON",
     },
   },
 
@@ -1807,6 +1817,9 @@ const T = {
     chargeUnavailable: "Платежи пока не настроены. Попробуйте позже.",
     creatingOrder: "Создание заказа…",
     chargePackageBtn: (gems, amountKrw) => `${gems} · ${amountKrw} ₩`,
+    chargePackageName: (gems) => `Кристаллы: ${gems}`,
+    chargePrice: (amountKrw) => `${amountKrw} ₩`,
+    chargePreviewHint: "Наведите курсор на набор, чтобы увидеть кристаллы",
     gemsOrderName: (gems) => `${gems} кристаллов`,
     payButton: "Оплатить",
 
@@ -2272,6 +2285,8 @@ const T = {
     skinNames: {
       ak47: "АК-47", karambit: "Карамбит", dualWaterGun: "Парные водяные пистолеты", dualEnergyPistol: "Энергопистолеты",
       smokeLauncher: "Дымомёт", waterBalloon: "Водяная бомба", calculator: "Калькулятор", angelBow: "Лук ангела",
+      speakerphone: "Мегафон", beastHorn: "Рог", pixelSniper: "Пиксельная снайперка", candyLauncher: "Конфетомёт",
+      neonKnife: "Неоновый нож", slimeMachine: "Слиземёт", bubbleCannon: "Пузырьковая пушка",
     },
   },
 
@@ -2538,6 +2553,9 @@ const T = {
     chargeUnavailable: "決済機能はまだ準備中です。後でもう一度お試しください。",
     creatingOrder: "注文を作成中…",
     chargePackageBtn: (gems, amountKrw) => `${gems}個 · ${amountKrw}円`,
+    chargePackageName: (gems) => `ジェム${gems}個`,
+    chargePrice: (amountKrw) => `${amountKrw}円`,
+    chargePreviewHint: "パッケージにカーソルを合わせるとジェムが見られます",
     gemsOrderName: (gems) => `ジェム${gems}個`,
     payButton: "決済する",
 
@@ -3003,6 +3021,8 @@ const T = {
     skinNames: {
       ak47: "AK47", karambit: "カランビット", dualWaterGun: "ダブル水鉄砲", dualEnergyPistol: "エネルギーピストル",
       smokeLauncher: "スモークランチャー", waterBalloon: "水風船", calculator: "電卓", angelBow: "天使の弓",
+      speakerphone: "拡声器", beastHorn: "角笛", pixelSniper: "ピクセルスナイパー", candyLauncher: "キャンディランチャー",
+      neonKnife: "ネオンナイフ", slimeMachine: "スライムマシン", bubbleCannon: "バブルキャノン",
     },
   },
 
@@ -3270,6 +3290,9 @@ const T = {
     chargeUnavailable: "पेमेंट सुविधा अभी तैयार नहीं है। बाद में फिर कोशिश करें।",
     creatingOrder: "ऑर्डर बनाया जा रहा है…",
     chargePackageBtn: (gems, amountKrw) => `${gems} · ₩${amountKrw}`,
+    chargePackageName: (gems) => `${gems} जेम्स`,
+    chargePrice: (amountKrw) => `₩${amountKrw}`,
+    chargePreviewHint: "जेम्स देखने के लिए पैकेज पर कर्सर रखें",
     gemsOrderName: (gems) => `${gems} जेम्स`,
     payButton: "भुगतान करें",
 
@@ -3735,6 +3758,8 @@ const T = {
     skinNames: {
       ak47: "AK47", karambit: "करम्बित", dualWaterGun: "डबल वॉटर गन", dualEnergyPistol: "एनर्जी पिस्तौल",
       smokeLauncher: "स्मोक लॉन्चर", waterBalloon: "पानी का गुब्बारा", calculator: "कैलकुलेटर", angelBow: "देवदूत का धनुष",
+      speakerphone: "स्पीकरफ़ोन", beastHorn: "सींग", pixelSniper: "पिक्सेल स्नाइपर", candyLauncher: "कैंडी लॉन्चर",
+      neonKnife: "नियॉन चाकू", slimeMachine: "स्लाइम मशीन", bubbleCannon: "बबल तोप",
     },
   },
 };

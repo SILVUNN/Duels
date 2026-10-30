@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.140.0] — 2026-10-31
+
+### Added
+
+- Added 7 skins (100 gems each) — SPEAKERPHONE and HORN for the WARHORN, PIXEL SNIPER for the SNIPER, CANDY LAUNCHER for the PAINTBALL GUN, NEON KNIFE for the KNIFE, SLIME MACHINE for the MINIGUN, and BUBBLE CANNON for the SHOTGUN.
+- Skins are now visible to opponents — all 15 skins have third-person models, and their effects and sounds also appear on opponents' screens.
+- Grenades and water balloons thrown by opponents now appear on your screen.
+- You can now hear opponents' gunfire.
+- Added a 3D gem preview to the charge screen — each package card shows its gems, and a large gem spins beside them.
+
+### Fixed
+
+- Fixed opponents always appearing to hold a rifle, whatever their weapon.
+- Fixed an error at the end of a round in matches that kept round details from being sent.
+- Removed the hand from the GRENADE shop preview and refit the shop card art.
+
 ## [0.139.0] — 2026-10-31
 
 ### Added

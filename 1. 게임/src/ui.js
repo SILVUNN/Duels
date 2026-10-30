@@ -300,6 +300,7 @@ const matchmakingSubEl = el("matchmakingSub");
 const matchEnterButtonEl = el("matchEnterButton");
 const chargeButtonEl = el("chargeButton");
 const chargeScreenEl = el("chargeScreen");
+const chargeBodyEl = el("chargeBody");
 const chargeStatusEl = el("chargeStatus");
 const chargePackagesEl = el("chargePackages");
 const chargePackageButtons = [...document.querySelectorAll(".chargePackageBtn")];
@@ -4776,11 +4777,52 @@ export function onChargeCloseClick(callback) {
 
 // 패키지 버튼 라벨에 실제 가격(서버가 돌려준 1보석당 원)을 채운다 — 가격을 HTML에
 // 하드코딩하지 않고 항상 서버 값을 따른다.
-export function setChargePackagePrices(gemPriceKrw) {
+// 카드 — 위에 보석 그림(--thumb), 아래에 이름과 가격. 가격은 서버 설정을 받은 뒤에야 안다.
+let chargeGemPrice = null;
+function renderChargeCards() {
   for (const btn of chargePackageButtons) {
     const gems = Number(btn.dataset.gems);
-    btn.textContent = t("chargePackageBtn", gems, (gems * gemPriceKrw).toLocaleString("ko-KR"));
+    const price = chargeGemPrice == null ? "" : t("chargePrice", (gems * chargeGemPrice).toLocaleString("ko-KR"));
+    btn.innerHTML = `<span class="chargeName">${t("chargePackageName", gems)}</span><span class="chargePrice">${price}</span>`;
   }
+  renderChargePreviewLabels();
+}
+
+export function setChargePackagePrices(gemPriceKrw) {
+  chargeGemPrice = gemPriceKrw;
+  renderChargeCards();
+}
+
+// ── 보석 3D 미리보기 ─────────────────────────────────────────────────────────
+// 카드에 커서를 올리면 오른쪽 그림이 그 패키지로 바뀐다(src/gemPreview.js). 카드를 누르는 동작은 예전 그대로
+// 결제로 넘어간다. 처음엔 가장 인기 있는 100개를 보여 준다.
+let chargePreview = null;
+let chargeThumbnails = null;
+let chargeThumbsDone = false;
+let chargePreviewGems = 100;
+const chargePreviewNameEl = el("chargePreviewName");
+const chargePreviewPriceEl = el("chargePreviewPrice");
+
+export function attachChargePreview(preview, renderThumbnails) {
+  chargePreview = preview;
+  chargeThumbnails = renderThumbnails;
+}
+
+function renderChargePreviewLabels() {
+  chargePreviewNameEl.textContent = t("chargePackageName", chargePreviewGems);
+  chargePreviewPriceEl.textContent = chargeGemPrice == null ? "" : t("chargePrice", (chargePreviewGems * chargeGemPrice).toLocaleString("ko-KR"));
+}
+
+function setChargePreviewGems(gems) {
+  chargePreviewGems = gems;
+  markPreviewing(chargePackageButtons, (b) => Number(b.dataset.gems) === gems);
+  chargePreview?.setPackage(gems);
+  renderChargePreviewLabels();
+}
+
+for (const btn of chargePackageButtons) {
+  btn.addEventListener("mouseenter", () => setChargePreviewGems(Number(btn.dataset.gems)));
+  btn.addEventListener("focus", () => setChargePreviewGems(Number(btn.dataset.gems)));
 }
 
 export function onChargePackageSelect(callback) {
@@ -4831,21 +4873,43 @@ export function setChargeBusy(busy) {
 
 export function showChargeScreen() {
   chargeScreenEl.hidden = false;
+  chargeBodyEl.hidden = false;
   chargePackagesEl.hidden = false;
   coinPackagesEl.hidden = false;
   chargeWidgetAreaEl.hidden = true;
   setChargeStatus("");
+  renderChargeCards();
+  setChargePreviewGems(chargePreviewGems);
+  chargePreview?.start(); // 캔버스 크기는 보이고 나서야 잰다 — hidden을 푼 다음에 돌린다
+  if (chargeThumbnails && !chargeThumbsDone) {
+    chargeThumbsDone = true;
+    setTimeout(() => { // 창을 먼저 띄우고 찍는다(무기 상점 카드와 같은 이유)
+      try {
+        const shots = chargeThumbnails(chargePackageButtons.map((b) => Number(b.dataset.gems)));
+        for (const btn of chargePackageButtons) {
+          const url = shots.get(Number(btn.dataset.gems));
+          if (url) btn.style.setProperty("--thumb", `url("${url}")`);
+          btn.classList.toggle("hasThumb", Boolean(url));
+        }
+      } catch {
+        // 그림이 실패해도 카드는 이름·가격만으로 동작한다.
+      }
+    }, 40);
+  }
 }
 
 export function hideChargeScreen() {
   chargeScreenEl.hidden = true;
+  chargePreview?.stop();
 }
 
 // 패키지를 고르고 나면 목록을 숨기고 결제 위젯 자리(+ "결제하기" 버튼)를 보여준다.
 export function showChargeWidgetArea() {
+  chargeBodyEl.hidden = true;
   chargePackagesEl.hidden = true;
   coinPackagesEl.hidden = true;
   chargeWidgetAreaEl.hidden = false;
+  chargePreview?.stop();
 }
 
 // ── 얼리액세스 결제(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) ──────────

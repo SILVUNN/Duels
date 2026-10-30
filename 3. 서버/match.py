@@ -606,6 +606,23 @@ def _clean_round_stats(msg):
     return out
 
 
+def _clean_grenade(msg):
+    """던진 폭탄 — 다른 사람 화면에 보여 주기만 한다(피해는 던진 사람이 hit로 보낸다). 좌표는 맵을 크게
+    넘지 않게, 속도는 던지는 힘보다 넉넉히 위에서 자르고, 숫자가 아니면 그 메시지를 버린다."""
+    out = {}
+    for key, top in (("pos", 2000), ("vel", 400)):
+        values = msg.get(key)
+        if not isinstance(values, list) or len(values) != 3:
+            return None
+        clean = [_clamp_num(v, -top, top) for v in values]
+        if None in clean:
+            return None
+        out[key] = clean
+    skin = msg.get("skin")
+    out["skin"] = skin if isinstance(skin, str) and len(skin) <= 32 else None
+    return out
+
+
 def _record_status(username, msg):
     """클라이언트가 2초에 네 번 보내는 스코어·라운드 단계. 각자 "내 팀 : 상대" 기준으로 보내므로
     서버가 그 사람의 팀(A/B)에 맞춰 돌려 적는다. 다른 선수에게는 중계하지 않는다(관전 전용)."""
@@ -930,6 +947,15 @@ def handle(handler):
                 out = _clean_round_stats(msg)
                 if out:
                     out["type"] = "opponent_round_stats"
+                    out["from"] = username
+                    for member_conn in _other_members(username):
+                        member_conn.send(out)
+
+            # 던진 폭탄 — 같은 방 나머지 전원의 화면에 보여 준다(0. 설계/7. 경제 시스템.md "상대에게도 보인다").
+            elif mtype == "grenade":
+                out = _clean_grenade(msg)
+                if out:
+                    out["type"] = "opponent_grenade"
                     out["from"] = username
                     for member_conn in _other_members(username):
                         member_conn.send(out)

@@ -291,11 +291,17 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
   let gun = null; // 지금 모델(gunModel 결과)
   let muzzle = new THREE.Vector3(0, 0.04, -2.1);
 
-  const GUN_MAT = { body: "gunBody", metal: "gunMetal", poly: "gunPoly", glass: "gunGlass", wood: "gunWood", olive: "gunOlive" };
-  function setGunModel(weaponId) {
+  const GUN_MAT = {
+    body: "gunBody", metal: "gunMetal", poly: "gunPoly", glass: "gunGlass", wood: "gunWood", olive: "gunOlive",
+    orange: "gunOrange", yellow: "gunYellow", blue: "gunBlue", red: "gunRed", white: "gunWhite", grey: "gunGrey",
+    dark: "gunDark", glow: "gunGlow", gold: "gunGold", feather: "gunFeather", water: "gunWater", lcd: "gunLcd",
+    pink: "gunPink", mint: "gunMint", purple: "gunPurple", aqua: "gunAqua", ivory: "gunIvory", tan: "gunTan",
+    neon: "gunNeon", slime: "gunSlime", slimeSolid: "gunSlimeSolid",
+  };
+  function setGunModel(weaponId, skinId = null) {
     for (const m of gunMeshes) m.parent.remove(m);
     gunMeshes.length = 0;
-    gun = gunModel(modelNameFor(weaponId));
+    gun = gunModel(modelNameFor(weaponId, skinId));
     muzzle.set(...gun.muzzle);
     for (const [root, on] of [[gunRoot, true], [gunLRoot, !!gun.hold.dual]]) {
       if (!on) continue;

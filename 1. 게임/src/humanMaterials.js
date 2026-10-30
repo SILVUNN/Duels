@@ -221,6 +221,28 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunGlass: std({ color: 0x0b1820, roughness: 0.04, metalness: 0.9, emissive: 0x0c2a33, emissiveIntensity: 0.4 }, null, 1.2),
     gunWood: std({ color: 0x5e351b, roughness: 0.48, metalness: 0.02 }, null, 0.4),
     gunOlive: std({ color: 0x4f5737, roughness: 0.5, metalness: 0.16 }, null, 0.4),
+    // 스킨 전용 — 1인칭 모형(viewmodel.js)과 같은 색을 쓴다.
+    gunOrange: std({ color: 0xff7d22, roughness: 0.36, metalness: 0.02 }, null, 0.4),
+    gunYellow: std({ color: 0xffd23c, roughness: 0.4, metalness: 0.02 }, null, 0.4),
+    gunBlue: std({ color: 0x1f8fe0, roughness: 0.34, metalness: 0.02 }, null, 0.4),
+    gunRed: std({ color: 0xc8352e, roughness: 0.38, metalness: 0.02 }, null, 0.4),
+    gunWhite: std({ color: 0xf4f7fb, roughness: 0.34, metalness: 0.04 }, null, 0.5),
+    gunGrey: std({ color: 0x59636c, roughness: 0.55, metalness: 0.3 }, null, 0.5),
+    gunDark: std({ color: 0x1b2230, roughness: 0.42, metalness: 0.5 }, null, 0.5),
+    gunGlow: new THREE.MeshBasicMaterial({ color: 0x55efff }),
+    gunGold: std({ color: 0xe6bd55, roughness: 0.28, metalness: 0.6 }, null, 1),
+    gunFeather: std({ color: 0xfbf8f0, roughness: 0.62, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0.3, side: THREE.DoubleSide }, null, 0.2),
+    gunWater: std({ color: 0x39a9f5, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.72, depthWrite: false }, null, 1),
+    gunLcd: std({ color: 0xa9c1a4, roughness: 0.3, metalness: 0, emissive: 0x8fb08a, emissiveIntensity: 0.5 }, null, 0.3),
+    gunPink: std({ color: 0xff7eb6, roughness: 0.28, metalness: 0.02 }, null, 0.4),
+    gunMint: std({ color: 0x5fe3c0, roughness: 0.3, metalness: 0.02 }, null, 0.4),
+    gunPurple: std({ color: 0x7a5cf0, roughness: 0.32, metalness: 0.05 }, null, 0.4),
+    gunAqua: std({ color: 0x4fe0e8, roughness: 0.3, metalness: 0.03 }, null, 0.4),
+    gunIvory: std({ color: 0xeadbb8, roughness: 0.46, metalness: 0.02 }, null, 0.3),
+    gunTan: std({ color: 0xb49a76, roughness: 0.5, metalness: 0.02 }, null, 0.3),
+    gunNeon: new THREE.MeshBasicMaterial({ color: 0xff3fb4 }),
+    gunSlime: std({ color: 0xd4ffc0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.4, depthWrite: false }, null, 1),
+    gunSlimeSolid: std({ color: 0x7bf02a, roughness: 0.16, metalness: 0, emissive: 0x2f8a00, emissiveIntensity: 0.5 }, null, 0.5),
   };
   _sets.set(key, set);
   return set;

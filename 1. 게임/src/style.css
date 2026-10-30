@@ -1891,7 +1891,7 @@ select:focus-visible {
 
 #chargePanel {
   text-align: center;
-  min-width: 520px;
+  width: min(820px, 90vw);
   max-width: 90vw;
   max-height: 85vh;
   overflow-y: auto;
@@ -1910,29 +1910,79 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
-#chargePackages {
+/* 패키지 카드 + 오른쪽 3D 미리보기 — 무기 상점과 같은 배치(src/gemPreview.js가 그린다). */
+#chargeBody {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
+  gap: 24px;
+  align-items: flex-start;
   margin-bottom: 20px;
+  text-align: left;
+}
+#chargeBody[hidden] { display: none; }
+
+#chargeList {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#chargePreview .shopPreviewStage {
+  background:
+    radial-gradient(circle at 50% 46%, rgba(64, 170, 255, 0.24), transparent 66%),
+    linear-gradient(180deg, rgba(10, 20, 36, 0.9), rgba(6, 12, 22, 0.95));
+}
+
+#chargePackages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .chargePackageBtn {
-  padding: 15px 20px;
-  min-width: 118px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 142px;
+  padding: 12px 14px;
+  overflow: hidden;
   font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
 }
 
-.chargePackageBtn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+/* 카드 위쪽의 보석 그림 — 글자와 겹치지 않게 아래를 비운다. */
+.chargePackageBtn::before {
+  content: "";
+  position: absolute;
+  inset: 6px 8px 50px;
+  background: var(--thumb, none) center / contain no-repeat;
+  pointer-events: none;
+}
+.chargePackageBtn.hasThumb::before { animation: shopThumbIn 0.45s ease-out; }
+.chargePackageBtn.previewing { border-color: var(--cyan); background: rgba(126, 224, 255, 0.08); }
+
+.chargeName {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chargePrice {
+  min-height: 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.chargePackageBtn:hover { border-color: var(--accent); transform: translateY(-1px); }
 
 /* 코인 현질(사용자 확정) — 같은 충전 화면 안, 보석 패키지 바로 아래 두 번째 묶음이라
    구간 라벨만 하나 더 두고 버튼은 .chargePackageBtn과 같은 톤을 쓴다. */
@@ -1946,16 +1996,14 @@ select:focus-visible {
 }
 
 #coinPackages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  justify-content: center;
-  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .coinPackageBtn {
-  padding: 15px 20px;
-  min-width: 118px;
+  padding: 10px 6px;
+  min-width: 0;
   font: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -3619,7 +3667,8 @@ select:focus-visible {
 /* 패널이 좁은 화면(노트북 세로 분할 등)에서는 미리보기를 목록 아래로 내린다. */
 @media (max-width: 900px) {
   #shopBody,
-  #skinShopBody { flex-direction: column; }
+  #skinShopBody,
+  #chargeBody { flex-direction: column; }
   .shopPreviewCol { flex: 0 0 auto; width: 236px; align-self: center; }
 }
 

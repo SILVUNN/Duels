@@ -88,26 +88,20 @@ export function createFlameFx(scene, colliders) {
   const light = new THREE.PointLight(0xff7a2a, 0, 14, 2);
   scene.add(light);
 
-  let spawnDebt = 0;
+  const local = { debt: 0, style: "fire" }; // 내 총구 — 상대의 총구는 main.js가 emit으로 따로 넘긴다
+  let lit = false; // 이번 프레임에 불(연기 말고)이 나갔나
   let flameCursor = 0;
   let smokeCursor = 0;
-  let style = "fire";
 
-  // "fire"(기본) 또는 "smoke"(연기 발사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다. 불은 겹칠수록
-  // 밝아지는 가산 혼합이지만 연기는 겹쳐도 하얗게 타면 안 되므로 일반 혼합으로 바꾼다.
+  // "fire"(기본) 또는 "smoke"(연기 발사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다.
   function setStyle(next) {
-    if (next === style) return;
-    style = next;
-    for (const f of flames) {
-      f.sprite.material.blending = next === "smoke" ? THREE.NormalBlending : THREE.AdditiveBlending;
-      f.sprite.material.needsUpdate = true;
-    }
-    for (const s of smokes) s.sprite.material.color.set(next === "smoke" ? 0xb8bcc0 : 0x3a3330);
+    local.style = next;
   }
 
-  function spawnSmoke(at) {
+  function spawnSmoke(at, whiteSmoke) {
     const s = smokes[smokeCursor];
     smokeCursor = (smokeCursor + 1) % SMOKE_POOL;
+    s.sprite.material.color.set(whiteSmoke ? 0xb8bcc0 : 0x3a3330);
     s.alive = true;
     s.age = 0;
     s.life = 0.9 + Math.random() * 0.6;
@@ -117,34 +111,47 @@ export function createFlameFx(scene, colliders) {
     s.sprite.visible = true;
   }
 
+  // 총구 하나에서 이번 프레임 몫의 입자를 뿜는다. emitter는 { debt, style } — 총구마다 하나씩 들고 있다.
+  // 불은 겹칠수록 밝아지는 가산 혼합이지만 연기는 겹쳐도 하얗게 타면 안 되므로 입자마다 혼합을 고른다.
+  function emit(emitter, dt, origin, dir, range) {
+    const smoke = emitter.style === "smoke";
+    const speed = range / FLAME_LIFE;
+    emitter.debt += dt * FLAME_RATE;
+    while (emitter.debt >= 1) {
+      emitter.debt -= 1;
+      const f = flames[flameCursor];
+      flameCursor = (flameCursor + 1) % FLAME_POOL;
+      f.alive = true;
+      f.stuck = false;
+      f.age = Math.random() * 0.03; // 같은 프레임 안에서도 살짝씩 어긋나게
+      f.life = FLAME_LIFE * (0.8 + Math.random() * 0.35);
+      f.size = 0.9 + Math.random() * 0.6;
+      if (f.smoke !== smoke) {
+        f.smoke = smoke;
+        f.sprite.material.blending = smoke ? THREE.NormalBlending : THREE.AdditiveBlending;
+        f.sprite.material.needsUpdate = true;
+      }
+      // 퍼짐 — 원뿔 안에서 무작위 방향(사거리 끝에서 반지름 약 1.6).
+      f.vel.copy(dir).multiplyScalar(speed * (0.85 + Math.random() * 0.3));
+      f.vel.x += (Math.random() - 0.5) * 6;
+      f.vel.y += (Math.random() - 0.5) * 4 + 1.2; // 불은 살짝 위로 뜬다
+      f.vel.z += (Math.random() - 0.5) * 6;
+      f.sprite.position.copy(origin).addScaledVector(dir, 0.2);
+      f.sprite.visible = true;
+    }
+    if (!smoke) { // 연기는 빛나지 않는다
+      lit = true;
+      light.position.copy(origin).addScaledVector(dir, 2.2);
+      light.intensity = 26 + Math.random() * 18; // 깜빡임
+    }
+  }
+
   // origin: 총구(월드), dir: 조준 방향(단위 벡터), range: 사거리, firing: 지금 쏘는 중인가.
   function update(dt, firing, origin, dir, range) {
-    const speed = range / FLAME_LIFE;
-    if (firing && origin && dir) {
-      spawnDebt += dt * FLAME_RATE;
-      while (spawnDebt >= 1) {
-        spawnDebt -= 1;
-        const f = flames[flameCursor];
-        flameCursor = (flameCursor + 1) % FLAME_POOL;
-        f.alive = true;
-        f.stuck = false;
-        f.age = Math.random() * 0.03; // 같은 프레임 안에서도 살짝씩 어긋나게
-        f.life = FLAME_LIFE * (0.8 + Math.random() * 0.35);
-        f.size = 0.9 + Math.random() * 0.6;
-        // 퍼짐 — 원뿔 안에서 무작위 방향(사거리 끝에서 반지름 약 1.6).
-        f.vel.copy(dir).multiplyScalar(speed * (0.85 + Math.random() * 0.3));
-        f.vel.x += (Math.random() - 0.5) * 6;
-        f.vel.y += (Math.random() - 0.5) * 4 + 1.2; // 불은 살짝 위로 뜬다
-        f.vel.z += (Math.random() - 0.5) * 6;
-        f.sprite.position.copy(origin).addScaledVector(dir, 0.2);
-        f.sprite.visible = true;
-      }
-      light.position.copy(origin).addScaledVector(dir, 2.2);
-      light.intensity = style === "smoke" ? 0 : 26 + Math.random() * 18; // 깜빡임(연기는 빛나지 않는다)
-    } else {
-      spawnDebt = 0;
-      light.intensity *= Math.max(0, 1 - dt * 14);
-    }
+    if (firing && origin && dir) emit(local, dt, origin, dir, range);
+    else local.debt = 0;
+    if (!lit) light.intensity *= Math.max(0, 1 - dt * 14);
+    lit = false;
 
     for (const f of flames) {
       if (!f.alive) continue;
@@ -153,7 +160,7 @@ export function createFlameFx(scene, colliders) {
       if (t >= 1) {
         f.alive = false;
         f.sprite.visible = false;
-        if (Math.random() < 0.35) spawnSmoke(f.sprite.position);
+        if (Math.random() < 0.35) spawnSmoke(f.sprite.position, f.smoke);
         continue;
       }
       if (!f.stuck) {
@@ -171,16 +178,16 @@ export function createFlameFx(scene, colliders) {
       }
       f.vel.multiplyScalar(1 - Math.min(1, dt * 1.6)); // 공기 저항 — 끝으로 갈수록 느려진다
       // 크기: 작게 나와 크게 번진다. 색: 흰노랑 → 주황 → 짙은 빨강.
-      const scale = f.size * (0.35 + 2.4 * Math.pow(t, 0.7)) * (style === "smoke" ? 1.5 : 1);
+      const scale = f.size * (0.35 + 2.4 * Math.pow(t, 0.7)) * (f.smoke ? 1.5 : 1);
       f.sprite.scale.set(scale, scale, 1);
-      if (style === "smoke") {
+      if (f.smoke) {
         if (t < 0.4) _color.copy(SMOKE_HOT).lerp(SMOKE_MID, t / 0.4);
         else _color.copy(SMOKE_MID).lerp(SMOKE_COOL, (t - 0.4) / 0.6);
       } else if (t < 0.25) _color.copy(FLAME_HOT).lerp(FLAME_MID, t / 0.25);
       else if (t < 0.65) _color.copy(FLAME_MID).lerp(FLAME_COOL, (t - 0.25) / 0.4);
       else _color.copy(FLAME_COOL).lerp(FLAME_EMBER, (t - 0.65) / 0.35);
       f.sprite.material.color.copy(_color);
-      f.sprite.material.opacity = (t < 0.1 ? t / 0.1 : 1 - Math.pow((t - 0.1) / 0.9, 1.4)) * (style === "smoke" ? 0.3 : 0.85);
+      f.sprite.material.opacity = (t < 0.1 ? t / 0.1 : 1 - Math.pow((t - 0.1) / 0.9, 1.4)) * (f.smoke ? 0.3 : 0.85);
     }
 
     for (const s of smokes) {
@@ -203,10 +210,71 @@ export function createFlameFx(scene, colliders) {
     for (const f of flames) { f.alive = false; f.sprite.visible = false; }
     for (const s of smokes) { s.alive = false; s.sprite.visible = false; }
     light.intensity = 0;
-    spawnDebt = 0;
+    local.debt = 0;
   }
 
-  return { update, clear, setStyle };
+  return { update, emit, clear, setStyle };
+}
+
+// ── 총알 줄기 ────────────────────────────────────────────────────────────────
+// 상대가 쏘는 물총·에너지 피스톨의 물줄기·빛줄기. 총구에서 앞으로 뻗어 나가며 사라진다 — 판정과
+// 무관한 보이는 것뿐이다. 내 총의 줄기는 1인칭 모형이 따로 그린다(viewmodel.js의 addShotStreaks).
+const STREAK_POOL = 12;
+export function createStreakFx(scene) {
+  const geo = new THREE.CylinderGeometry(0.45, 1, 1, 8);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0, -0.5); // 밑동이 원점이고 −Z로 뻗는다
+  const pool = [];
+  for (let i = 0; i < STREAK_POOL; i++) {
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    mesh.visible = false;
+    scene.add(mesh);
+    pool.push({ mesh, t: -1, life: 0.1, length: 1, radius: 0.05, from: new THREE.Vector3(), dir: new THREE.Vector3() });
+  }
+  let cursor = 0;
+
+  function fire(origin, dir, { color, radius, length, life, additive = false }) {
+    const s = pool[cursor];
+    cursor = (cursor + 1) % STREAK_POOL;
+    s.t = 0;
+    s.life = life;
+    s.length = length;
+    s.radius = radius;
+    s.from.copy(origin);
+    s.dir.copy(dir);
+    const m = s.mesh.material;
+    m.color.set(color);
+    m.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    m.needsUpdate = true;
+    s.mesh.position.copy(origin);
+    _tmp.copy(origin).sub(dir); // Object3D.lookAt은 +Z를 목표로 돌린다 — 반대쪽을 보게 해 −Z가 앞이 된다
+    s.mesh.lookAt(_tmp);
+    s.mesh.visible = true;
+  }
+
+  function update(dt) {
+    for (const s of pool) {
+      if (s.t < 0) continue;
+      s.t += dt / s.life;
+      if (s.t >= 1) {
+        s.t = -1;
+        s.mesh.visible = false;
+        continue;
+      }
+      s.mesh.scale.set(s.radius, s.radius, s.length * Math.min(1, s.t * 3));
+      s.mesh.position.copy(s.from).addScaledVector(s.dir, s.t * s.t * s.length * 1.4);
+      s.mesh.material.opacity = 0.9 * (1 - s.t * s.t);
+    }
+  }
+
+  function clear() {
+    for (const s of pool) {
+      s.t = -1;
+      s.mesh.visible = false;
+    }
+  }
+
+  return { fire, update, clear };
 }
 
 // ── 페인트볼 ─────────────────────────────────────────────────────────────────
@@ -219,6 +287,7 @@ export function createFlameFx(scene, colliders) {
 //   - 사람에게 맞으면 자국은 남기지 않는다(움직이는 몸에 붙일 수 없다) — 방울만 튄다.
 // 자국은 최대 MAX_SPLATS개까지 — 넘으면 가장 오래된 것부터 지운다.
 export const PAINT_COLORS = [0xff3b6b, 0x2ee6a6, 0x3aa0ff, 0xffd23a, 0xb45cff, 0xff8a2a];
+export const CANDY_COLORS = [0xff7eb6, 0x5fe3c0, 0xffdf5a, 0xb678ff, 0xff5a7a, 0xfff0f6]; // 캔디 발사기 스킨
 const MAX_SPLATS = 90;
 const BALL_SPEED = 95;
 const DROPLETS = 9;
@@ -232,9 +301,9 @@ export function createPaintFx(scene) {
   const blobGeo = new THREE.CircleGeometry(1, 18);
   let colorCursor = Math.floor(Math.random() * PAINT_COLORS.length);
 
-  function nextColor() {
-    colorCursor = (colorCursor + 1) % PAINT_COLORS.length;
-    return PAINT_COLORS[colorCursor];
+  function nextColor(palette) {
+    colorCursor = (colorCursor + 1) % palette.length;
+    return palette[colorCursor];
   }
 
   // 자국 — 큰 원 하나 + 둘레 작은 원 여러 개를 한 그룹으로. 면(normal)에 맞춰 눕힌다.
@@ -288,8 +357,8 @@ export function createPaintFx(scene) {
 
   // origin: 총구(월드), target: 닿을 자리(없으면 사거리 끝), normal: 닿은 면의 방향(벽·바닥이면
   // 있고, 사람·허공이면 null), onImpact: 닿는 순간 부르는 함수(소리 등).
-  function fire(origin, target, normal, onImpact) {
-    const color = nextColor();
+  function fire(origin, target, normal, onImpact, palette = PAINT_COLORS) {
+    const color = nextColor(palette);
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.1, emissive: color, emissiveIntensity: 0.25 });
     const mesh = new THREE.Mesh(ballGeo, mat);
     mesh.position.copy(origin);
@@ -341,4 +410,91 @@ export function createPaintFx(scene) {
   }
 
   return { fire, update, clear, get splatCount() { return splats.length; } };
+}
+
+// ── 비눗방울 ─────────────────────────────────────────────────────────────────
+// 버블건 대포 스킨 — 쏘면 총구에서 비눗방울이 한 움큼 퍼져 나가 둥실 뜨다가 터진다. 판정(산탄)과 무관한 보이는
+// 것뿐이고, 사거리 끝까지 날아가지 않는다.
+function bubbleTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const rim = ctx.createRadialGradient(64, 64, 34, 64, 64, 60);
+  rim.addColorStop(0, "rgba(255,255,255,0)");
+  rim.addColorStop(0.72, "rgba(170,235,255,0.1)");
+  rim.addColorStop(0.9, "rgba(255,170,240,0.55)");
+  rim.addColorStop(0.97, "rgba(150,255,235,0.8)");
+  rim.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = rim;
+  ctx.beginPath();
+  ctx.arc(64, 64, 62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.beginPath();
+  ctx.ellipse(44, 42, 11, 7, -0.7, 0, Math.PI * 2);
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const BUBBLE_POOL = 48;
+export function createBubbleFx(scene) {
+  const tex = bubbleTexture();
+  const pool = [];
+  for (let i = 0; i < BUBBLE_POOL; i++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sprite.visible = false;
+    scene.add(sprite);
+    pool.push({ sprite, vel: new THREE.Vector3(), age: 0, life: 1, size: 1, alive: false, wobble: 0 });
+  }
+  let cursor = 0;
+
+  function burst(origin, dir, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const b = pool[cursor];
+      cursor = (cursor + 1) % BUBBLE_POOL;
+      b.alive = true;
+      b.age = 0;
+      b.life = 0.7 + Math.random() * 0.8;
+      b.size = 0.3 + Math.random() * 0.7;
+      b.wobble = Math.random() * 6.28;
+      b.sprite.position.copy(origin).addScaledVector(dir, 0.3);
+      b.vel.copy(dir).multiplyScalar(14 + Math.random() * 22);
+      b.vel.x += (Math.random() - 0.5) * 9;
+      b.vel.y += (Math.random() - 0.5) * 7 + 1.5;
+      b.vel.z += (Math.random() - 0.5) * 9;
+      b.sprite.visible = true;
+    }
+  }
+
+  function update(dt) {
+    for (const b of pool) {
+      if (!b.alive) continue;
+      b.age += dt;
+      const t = b.age / b.life;
+      if (t >= 1) {
+        b.alive = false;
+        b.sprite.visible = false;
+        continue;
+      }
+      b.vel.multiplyScalar(Math.max(0, 1 - dt * 3.2));
+      b.vel.y += dt * 2.4; // 공기보다 가벼워 살짝 떠오른다
+      b.sprite.position.addScaledVector(b.vel, dt);
+      b.sprite.position.x += Math.sin(b.wobble + b.age * 7) * dt * 0.5;
+      // 터지는 순간 살짝 부풀며 사라진다.
+      const scale = b.size * (0.6 + Math.min(1, t * 4) * 0.4) * (t > 0.92 ? 1 + (t - 0.92) * 6 : 1);
+      b.sprite.scale.set(scale, scale, 1);
+      b.sprite.material.opacity = t > 0.92 ? (1 - t) / 0.08 : 0.92;
+    }
+  }
+
+  function clear() {
+    for (const b of pool) {
+      b.alive = false;
+      b.sprite.visible = false;
+    }
+  }
+
+  return { burst, update, clear };
 }
