@@ -20,13 +20,14 @@
 import { MATCH } from "./config.js";
 
 export class RoundManager {
-  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, respawnPlayer, respawnBot }) {
+  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot }) {
     this.player = player; // 배열 — [나] 또는 [나, 팀원...]
     this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
     this.onRoundEnd = onRoundEnd;
     this.onMatchEnd = onMatchEnd;
     this.onRoundStart = onRoundStart;
     this.onCountdownStart = onCountdownStart;
+    this.onMatchReset = onMatchReset; // 새 판이 시작될 때 — 상세 정보(V) 표를 비운다
     // 카운트다운 숫자가 바뀔 때마다(10 → 9 → … → 1) 한 번씩 부른다 — 효과음용
     // (사용자 요청 — "게임 시작할때 10초 카운트다운에 효과음 넣어줘").
     this.onCountdownTick = onCountdownTick;
@@ -165,6 +166,7 @@ export class RoundManager {
     this.playerScore = 0;
     this.botScore = 0;
     this.matchTimeLeft = MATCH.matchTimeLimit;
+    this.onMatchReset?.();
     this._startRound();
   }
 }

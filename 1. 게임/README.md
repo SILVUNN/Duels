@@ -252,6 +252,7 @@ python3 "3. 서버/server.py" 8080
     humanWeapons.js   3인칭 총 모델 + 무기별로 쥐는 자세
     sdfMesh.js           SDF 도형·합치기 + 서피스 넷 메시 뜨기 + QEM 간소화
     round.js             라운드/매치 상태 머신
+    matchBoard.js      상세 정보(V) 표의 데이터 — 킬·도움·데스·데미지, 표는 라운드가 끝날 때만 바뀐다
     ui.js                  HUD 갱신
     audioContext.js   오프닝/메뉴 음악이 공유하는 AudioContext 하나
     openingSound.js   오프닝 화면 효과음 — 외부 음원 없이 Web Audio API로 직접 합성

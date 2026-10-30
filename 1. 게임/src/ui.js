@@ -10,7 +10,7 @@ import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgres
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -55,8 +55,21 @@ const waitTimerLabelEl = el("waitTimerLabel");
 const waitTimerModeEl = el("waitTimerMode");
 const hpPlayerEl = el("hpPlayer");
 const timerEl = el("timer");
-const scorePlayerEl = el("scorePlayer");
-const scoreBotEl = el("scoreBot");
+const scoreBlueEl = el("scoreBlue");
+const scoreRedEl = el("scoreRed");
+const teamBlueEl = el("teamBlue");
+const teamRedEl = el("teamRed");
+const scoreboardEl = el("scoreboard");
+const sbRoundsEl = el("sbRounds");
+const sbBlueRowsEl = el("sbBlueRows");
+const sbRedRowsEl = el("sbRedRows");
+const sbBlueScoreEl = el("sbBlueScore");
+const sbRedScoreEl = el("sbRedScore");
+const roundWinEl = el("roundWin");
+const rwBlueEl = el("rwBlue");
+const rwRedEl = el("rwRed");
+const rwRaysEl = roundWinEl.querySelector(".rwRays");
+const rwSparksEl = roundWinEl.querySelector(".rwSparks");
 const fpsValueEl = el("fpsValue");
 const pingValueEl = el("pingValue");
 const weaponNameEl = el("weaponName");
@@ -479,8 +492,75 @@ function cooldownOf(weapon) {
 const isReusable = (d) => Boolean(d.special?.cooldown) || (d.fireDelay ?? 0) >= 2;
 const fmtCooldown = (sec) => (sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1));
 
+// 점수가 바뀌는 순간만 튀어 오른다 — updateHUD는 매 프레임 불리므로 값이 같으면 건드리지 않는다.
+function setTeamScore(scoreEl, value) {
+  const text = String(value);
+  if (scoreEl.textContent === text) return;
+  scoreEl.textContent = text;
+  if (value === 0) return; // 새 판이 시작되며 0으로 돌아갈 때는 튀지 않는다
+  scoreEl.classList.remove("pop");
+  void scoreEl.offsetWidth;
+  scoreEl.classList.add("pop");
+}
+
+// ── 상세 정보(V) ─────────────────────────────────────────────────────────────────────
+// 사용자 요청 — "v를 누르면 상세 정보를 볼수 있다. 거기엔 현재 그 판에 몇킬, 몇 도움, 몇 데스를 했는지와, 상대한테
+// 입힌 총 데미지를 볼수 있다. 매 라운드 업데이트 된다". 값은 matchBoard.js가 쥐고 main.js가 라운드마다 넘긴다.
+function scoreboardRowsHtml(rows) {
+  const head =
+    `<div class="sbRow head"><span>${escapeHtml(t("scoreboardPlayer"))}</span><span>${escapeHtml(t("scoreboardKills"))}</span>` +
+    `<span>${escapeHtml(t("scoreboardAssists"))}</span><span>${escapeHtml(t("scoreboardDeaths"))}</span><span>${escapeHtml(t("scoreboardDamage"))}</span></div>`;
+  return head + rows.map((r) =>
+    `<div class="sbRow${r.me ? " me" : ""}"><span class="sbName">${escapeHtml(r.name)}${r.me ? `<i>${escapeHtml(t("scoreboardMe"))}</i>` : ""}</span>` +
+    `<b>${r.kills}</b><span>${r.assists}</span><span>${r.deaths}</span><b class="sbDamage">${Math.round(r.damage).toLocaleString()}</b></div>`).join("");
+}
+
+export function renderScoreboard({ blue, red, rounds }, blueScore, redScore) {
+  sbRoundsEl.textContent = rounds > 0 ? t("scoreboardRounds", rounds) : t("scoreboardNoRounds");
+  sbBlueScoreEl.textContent = String(blueScore);
+  sbRedScoreEl.textContent = String(redScore);
+  sbBlueRowsEl.innerHTML = scoreboardRowsHtml(blue);
+  sbRedRowsEl.innerHTML = scoreboardRowsHtml(red);
+}
+
+export function setScoreboardOpen(open) {
+  scoreboardEl.hidden = !open;
+}
+
+// ── 라운드 승리 연출 ──────────────────────────────────────────────────────────────────
+// 사용자 요청 — "라운드를 이기면 더 화려하게 이겼다고 뜨게". 라운드 사이 정산 시간(2.5초) 안에 끝난다. 큰 층에
+// 흐림·마스크 필터를 쓰지 않는다 — 교전 화면 위에 뜨는 것이라 프레임을 깎으면 안 된다(빛살은 얇은 그라디언트 줄이다).
+const RW_RAYS = 18;
+const RW_SPARKS = 34;
+const RW_SHOW_MS = 2300;
+let roundWinTimer = null;
+
+export function showRoundWin({ side, blue, red }) {
+  clearTimeout(roundWinTimer);
+  rwBlueEl.textContent = String(blue);
+  rwRedEl.textContent = String(red);
+  roundWinEl.dataset.side = side;
+  // 빛살은 고르게 돌리고 길이만 조금씩 다르게, 불꽃은 띠 양쪽에서 사방으로 튄다.
+  rwRaysEl.innerHTML = Array.from({ length: RW_RAYS }, (_, i) => {
+    const angle = (360 / RW_RAYS) * i + Math.random() * 6;
+    return `<i style="--a:${angle.toFixed(1)}deg;--l:${(46 + Math.random() * 34).toFixed(0)}vmin;--d:${(Math.random() * 0.12).toFixed(2)}s"></i>`;
+  }).join("");
+  rwSparksEl.innerHTML = Array.from({ length: RW_SPARKS }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 16 + Math.random() * 34;
+    return `<i style="--x:${(Math.cos(angle) * dist * 1.5).toFixed(1)}vmin;--y:${(Math.sin(angle) * dist).toFixed(1)}vmin;` +
+      `--d:${(0.1 + Math.random() * 0.35).toFixed(2)}s;--t:${(0.8 + Math.random() * 0.7).toFixed(2)}s;--s:${(3 + Math.random() * 5).toFixed(1)}px"></i>`;
+  }).join("");
+  roundWinEl.hidden = false;
+  roundWinEl.classList.remove("play");
+  void roundWinEl.offsetWidth; // 연달아 이겨도 처음부터 다시 재생되게
+  roundWinEl.classList.add("play");
+  playRoundWinFanfare();
+  roundWinTimer = setTimeout(() => { roundWinEl.hidden = true; }, RW_SHOW_MS);
+}
+
 let lastTrayKey = "";
-export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, state, countdownLeft, channel = null, equipped = [] }) {
+export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = "red", weapon, state, countdownLeft, channel = null, equipped = [] }) {
   const playerPct = Math.max(0, (playerHP / CHARACTER.maxHP) * 100);
   hpPlayerEl.style.width = `${playerPct}%`;
 
@@ -488,8 +568,11 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, weapon, s
   const s = Math.floor(Math.max(0, timeLeft) % 60);
   timerEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
 
-  scorePlayerEl.textContent = String(playerScore);
-  scoreBotEl.textContent = String(botScore);
+  // 왼쪽은 늘 파란 팀, 오른쪽은 늘 빨간 팀 — 내 점수(playerScore)가 어느 쪽인지는 내 팀에 달렸다.
+  setTeamScore(scoreBlueEl, mySide === "blue" ? playerScore : botScore);
+  setTeamScore(scoreRedEl, mySide === "blue" ? botScore : playerScore);
+  teamBlueEl.classList.toggle("mine", mySide === "blue");
+  teamRedEl.classList.toggle("mine", mySide !== "blue");
 
   weaponNameEl.textContent = translateWeaponName(weapon.def.id);
   // 워혼은 탄약이 아니라 대기시간(fireDelay 30초)만으로 무제한 사용하는 유틸리티라
@@ -1956,7 +2039,7 @@ window.addEventListener("duels:languagechange", () => {
 const KEYBIND_GROUPS = [
   { id: "move", key: "keybindGroupMove", actions: ["moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide"] },
   { id: "combat", key: "keybindGroupCombat", actions: ["fire", "aim", "reload"] },
-  { id: "other", key: "keybindGroupOther", actions: ["special"] },
+  { id: "other", key: "keybindGroupOther", actions: ["special", "scoreboard"] },
 ];
 
 function keybindGroupOf(actionId) {
@@ -2046,7 +2129,7 @@ keybindResetButtonEl.addEventListener("click", (e) => {
 // data-i18n으로 충분하다(단, 4/7번엔 <b> 태그가 있어 innerHTML로 넣는다).
 const HINT_KEY_ACTIONS = [
   "moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide",
-  "fire", "aim", "reload", "special",
+  "fire", "aim", "reload", "special", "scoreboard",
 ];
 
 function syncKeybindHints() {

@@ -538,9 +538,18 @@
          (사용자 지적 — "그 총에 달려 있는 스코프로 보라고"; src/viewmodel.js 참고). -->
     <div id="scopeOverlay"></div>
 
+    <!-- 위쪽 점수판(사용자 요청 — "이제 위에 파란 팀, 빨간 팀으로 나누어 지고"). 왼쪽이 늘 파란 팀, 오른쪽이 늘 빨간
+         팀이고 내 팀에 "나" 표시가 붙는다. 값은 ui.js의 updateHUD가 채운다. -->
     <div id="topbar">
+      <div id="teamBlue" class="teamPlate blue">
+        <span class="teamLabel"><i class="teamYou" data-i18n="scoreboardMe">나</i><span data-i18n="teamBlue">파란 팀</span></span>
+        <b id="scoreBlue" class="teamScore">0</b>
+      </div>
       <div id="timer">1:00</div>
-      <div id="score"><span id="scorePlayer">0</span> : <span id="scoreBot">0</span></div>
+      <div id="teamRed" class="teamPlate red">
+        <b id="scoreRed" class="teamScore">0</b>
+        <span class="teamLabel"><span data-i18n="teamRed">빨간 팀</span><i class="teamYou" data-i18n="scoreboardMe">나</i></span>
+      </div>
     </div>
 
     <!-- 랭크전 대기 시간(사용자 요청 — "들어가면 위에 얼마나 기다렸는지 나오게 (글씨는
@@ -606,6 +615,43 @@
     </div>
 
     <div id="banner"></div>
+
+    <!-- 라운드 승리 연출(사용자 요청 — "라운드를 이기면 더 화려하게 이겼다고 뜨게"). 빛살·불꽃은 ui.js의 showRoundWin이
+         띄울 때마다 만든다. -->
+    <div id="roundWin" hidden>
+      <div class="rwFlash"></div>
+      <div class="rwRays"></div>
+      <div class="rwBand">
+        <span class="rwEdge top"></span>
+        <span class="rwEdge bottom"></span>
+        <span class="rwWing left"></span>
+        <span class="rwWing right"></span>
+        <p class="rwEyebrow">ROUND WON</p>
+        <h2 class="rwTitle" data-i18n="roundWin">라운드 승리</h2>
+        <div class="rwScore"><b id="rwBlue" class="blue">0</b><i>:</i><b id="rwRed" class="red">0</b></div>
+      </div>
+      <div class="rwSparks"></div>
+    </div>
+
+    <!-- 상세 정보(사용자 요청 — "v를 누르면 상세 정보를 볼수 있다. 거기엔 현재 그 판에 몇킬, 몇 도움, 몇 데스를
+         했는지와, 상대한테 입힌 총 데미지를 볼수 있다. 매 라운드 업데이트 된다"). 줄은 ui.js의 renderScoreboard가 그린다. -->
+    <div id="scoreboard" hidden>
+      <div class="sbPanel">
+        <header class="sbHead">
+          <h2 data-i18n="scoreboardTitle">상세 정보</h2>
+          <span id="sbRounds" class="sbRounds"></span>
+        </header>
+        <section class="sbTeam blue">
+          <div class="sbTeamHead"><span data-i18n="teamBlue">파란 팀</span><b id="sbBlueScore">0</b></div>
+          <div id="sbBlueRows" class="sbRows"></div>
+        </section>
+        <section class="sbTeam red">
+          <div class="sbTeamHead"><span data-i18n="teamRed">빨간 팀</span><b id="sbRedScore">0</b></div>
+          <div id="sbRedRows" class="sbRows"></div>
+        </section>
+        <p class="sbNote" data-i18n="scoreboardNote">라운드가 끝날 때마다 갱신됩니다</p>
+      </div>
+    </div>
     <div id="countdown"></div>
     <div id="weaponSelectPanel">
       <p class="weaponSelectHint" data-i18n="weaponSelectHint">1/2/3 키로 슬롯 전환 · 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</p>

@@ -148,7 +148,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span>을 누르고 있으면 연사</b> · <b><span class="key">${k.aim}</span>로 조준(스코프)</b> · <span class="key">${k.reload}</span> 재장전 · <span class="key">${k.special}</span> 보조 동작`,
     hintLine3: (k) =>
-      `1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다`,
+      `1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다 · <span class="key">${k.scoreboard}</span> 상세 정보`,
     hintLine4: '클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 봇 연습 매치 시작</b>',
     hintLine4Normal: '클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 일반 매치 찾기</b>',
     hintLine5: "라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제",
@@ -272,6 +272,7 @@ const T = {
       aim: { label: "조준(스코프)", desc: "누르고 있는 동안 조준합니다. 조준 가능한 무기만 시야가 좁아집니다." },
       reload: { label: "재장전", desc: "현재 무기를 재장전합니다." },
       special: { label: "보조 동작", desc: "무기별 보조 동작을 사용합니다(낫의 대쉬, 메디킷의 정밀 치유 등)." },
+      scoreboard: { label: "상세 정보", desc: "매치 중 양 팀의 킬·도움·데스·데미지를 봅니다. 꾹 누르면 누르는 동안, 짧게 누르면 다시 누를 때까지 열립니다." },
     },
 
     // 랭크전
@@ -358,6 +359,19 @@ const T = {
 
     // 라운드/매치 종료
     roundWin: "라운드 승리",
+    teamBlue: "파란 팀",
+    teamRed: "빨간 팀",
+    scoreboardTitle: "상세 정보",
+    scoreboardPlayer: "플레이어",
+    scoreboardKills: "킬",
+    scoreboardAssists: "도움",
+    scoreboardDeaths: "데스",
+    scoreboardDamage: "데미지",
+    scoreboardMe: "나",
+    scoreboardBot: "봇",
+    scoreboardNote: "라운드가 끝날 때마다 갱신됩니다",
+    scoreboardRounds: (n) => `${n}라운드까지`,
+    scoreboardNoRounds: "아직 끝난 라운드가 없습니다",
     roundLose: "라운드 패배",
     roundDraw: "무승부",
     matchWin: "매치 승리!",
@@ -910,7 +924,7 @@ const T = {
     hintLine2: (k) =>
       `<b>Hold <span class="key">${k.fire}</span> to fire</b> · <b><span class="key">${k.aim}</span> to aim (scope)</b> · <span class="key">${k.reload}</span> Reload · <span class="key">${k.special}</span> Secondary action`,
     hintLine3: (k) =>
-      `Switch slots with 1/2/3 · pressing the same key again before the round starts cycles the weapon in that slot`,
+      `Switch slots with 1/2/3 · pressing the same key again before the round starts cycles the weapon in that slot · <span class="key">${k.scoreboard}</span> Match details`,
     hintLine4: 'Click to walk into the lobby first · <b>Press Enter to start a bot practice match</b>',
     hintLine4Normal: 'Click to walk into the lobby first · <b>Press Enter to find a Normal match</b>',
     hintLine5: "Each round starts after a 10-second weapon select · Esc unlocks the pointer",
@@ -1025,6 +1039,7 @@ const T = {
       aim: { label: "Aim (Scope)", desc: "Aims while held. Only weapons with a scope narrow their view." },
       reload: { label: "Reload", desc: "Reloads your current weapon." },
       special: { label: "Secondary Action", desc: "Uses each weapon's secondary action (scythe dash, medkit careful heal, etc.)." },
+      scoreboard: { label: "Match Details", desc: "Shows both teams' kills, assists, deaths and damage during a match. Hold to view while pressed, or tap to keep it open until you press again." },
     },
 
     rankTitle: "Rank",
@@ -1089,6 +1104,19 @@ const T = {
     cashPurchaseOrderName: (name) => `Buy ${name}`,
 
     roundWin: "Round Won",
+    teamBlue: "Blue Team",
+    teamRed: "Red Team",
+    scoreboardTitle: "Match Details",
+    scoreboardPlayer: "Player",
+    scoreboardKills: "Kills",
+    scoreboardAssists: "Assists",
+    scoreboardDeaths: "Deaths",
+    scoreboardDamage: "Damage",
+    scoreboardMe: "You",
+    scoreboardBot: "Bot",
+    scoreboardNote: "Updates at the end of every round",
+    scoreboardRounds: (n) => `Through round ${n}`,
+    scoreboardNoRounds: "No rounds finished yet",
     roundLose: "Round Lost",
     roundDraw: "Draw",
     matchWin: "Match Won!",
@@ -1624,7 +1652,7 @@ const T = {
     hintLine2: (k) =>
       `<b>Удерживайте <span class="key">${k.fire}</span> для стрельбы</b> · <b><span class="key">${k.aim}</span> — прицеливание (оптика)</b> · <span class="key">${k.reload}</span> Перезарядка · <span class="key">${k.special}</span> Доп. действие`,
     hintLine3: (k) =>
-      `1/2/3 — переключение слотов · повторное нажатие той же клавиши до начала раунда меняет оружие в слоте`,
+      `1/2/3 — переключение слотов · повторное нажатие той же клавиши до начала раунда меняет оружие в слоте · <span class="key">${k.scoreboard}</span> Подробности`,
     hintLine4: 'Нажмите, чтобы сначала зайти в лобби · <b>Enter — начать тренировочный матч против бота</b>',
     hintLine4Normal: 'Нажмите, чтобы сначала зайти в лобби · <b>Enter — найти обычный матч</b>',
     hintLine5: "Каждый раунд начинается после 10 секунд выбора оружия · Esc — разблокировать курсор",
@@ -1739,6 +1767,7 @@ const T = {
       aim: { label: "Прицеливание (оптика)", desc: "Прицеливание, пока зажата кнопка. Сужает обзор только у оружия с оптикой." },
       reload: { label: "Перезарядка", desc: "Перезаряжает текущее оружие." },
       special: { label: "Доп. действие", desc: "Использует особое действие оружия (рывок косы, точное лечение аптечкой и т.д.)." },
+      scoreboard: { label: "Подробности", desc: "Показывает убийства, помощь, смерти и урон обеих команд во время матча. Удерживайте для просмотра или нажмите коротко, чтобы оставить открытым до следующего нажатия." },
     },
 
     rankTitle: "Рейтинг",
@@ -1803,6 +1832,19 @@ const T = {
     cashPurchaseOrderName: (name) => `Купить ${name}`,
 
     roundWin: "Раунд выигран",
+    teamBlue: "Синяя команда",
+    teamRed: "Красная команда",
+    scoreboardTitle: "Подробности",
+    scoreboardPlayer: "Игрок",
+    scoreboardKills: "Убийства",
+    scoreboardAssists: "Помощь",
+    scoreboardDeaths: "Смерти",
+    scoreboardDamage: "Урон",
+    scoreboardMe: "Вы",
+    scoreboardBot: "Бот",
+    scoreboardNote: "Обновляется в конце каждого раунда",
+    scoreboardRounds: (n) => `По итогам раунда ${n}`,
+    scoreboardNoRounds: "Ещё ни один раунд не завершён",
     roundLose: "Раунд проигран",
     roundDraw: "Ничья",
     matchWin: "Матч выигран!",
@@ -2338,7 +2380,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span>を押し続けると連射</b> · <b><span class="key">${k.aim}</span>でエイム(スコープ)</b> · <span class="key">${k.reload}</span> リロード · <span class="key">${k.special}</span> サブアクション`,
     hintLine3: (k) =>
-      `1/2/3キーでスロット切替 · ラウンド開始前に同じキーを再度押すとスロット内の武器が変わります`,
+      `1/2/3キーでスロット切替 · ラウンド開始前に同じキーを再度押すとスロット内の武器が変わります · <span class="key">${k.scoreboard}</span> 詳細情報`,
     hintLine4: 'クリックするとまず歩けるロビーに入ります · <b>Enterでボット練習マッチを開始</b>',
     hintLine4Normal: 'クリックするとまず歩けるロビーに入ります · <b>Enterで通常マッチを探す</b>',
     hintLine5: "各ラウンドは10秒の武器選択時間の後に開始 · Escで視点ロック解除",
@@ -2453,6 +2495,7 @@ const T = {
       aim: { label: "エイム(スコープ)", desc: "押し続けている間エイムします。スコープがある武器のみ視野が狭くなります。" },
       reload: { label: "リロード", desc: "現在の武器をリロードします。" },
       special: { label: "サブアクション", desc: "武器ごとのサブアクションを使用します(大鎌のダッシュ、メディキットの精密ヒールなど)。" },
+      scoreboard: { label: "詳細情報", desc: "マッチ中に両チームのキル・アシスト・デス・ダメージを表示します。長押しで押している間、短く押すと次に押すまで開きます。" },
     },
 
     rankTitle: "ランク戦",
@@ -2517,6 +2560,19 @@ const T = {
     cashPurchaseOrderName: (name) => `${name}を購入`,
 
     roundWin: "ラウンド勝利",
+    teamBlue: "青チーム",
+    teamRed: "赤チーム",
+    scoreboardTitle: "詳細情報",
+    scoreboardPlayer: "プレイヤー",
+    scoreboardKills: "キル",
+    scoreboardAssists: "アシスト",
+    scoreboardDeaths: "デス",
+    scoreboardDamage: "ダメージ",
+    scoreboardMe: "自分",
+    scoreboardBot: "ボット",
+    scoreboardNote: "ラウンド終了ごとに更新されます",
+    scoreboardRounds: (n) => `ラウンド${n}まで`,
+    scoreboardNoRounds: "終了したラウンドはまだありません",
     roundLose: "ラウンド敗北",
     roundDraw: "引き分け",
     matchWin: "マッチ勝利!",
@@ -3053,7 +3109,7 @@ const T = {
     hintLine2: (k) =>
       `<b><span class="key">${k.fire}</span> दबाकर रखें तो लगातार फायर</b> · <b><span class="key">${k.aim}</span> से निशाना लगाएँ (स्कोप)</b> · <span class="key">${k.reload}</span> रीलोड · <span class="key">${k.special}</span> विशेष क्रिया`,
     hintLine3: (k) =>
-      `1/2/3 से स्लॉट बदलें · राउंड शुरू होने से पहले वही कुंजी फिर दबाने पर स्लॉट का हथियार बदलता है`,
+      `1/2/3 से स्लॉट बदलें · राउंड शुरू होने से पहले वही कुंजी फिर दबाने पर स्लॉट का हथियार बदलता है · <span class="key">${k.scoreboard}</span> मैच विवरण`,
     hintLine4: 'क्लिक करने पर पहले घूमने वाली लॉबी में जाएँगे · <b>Enter से बॉट अभ्यास मैच शुरू करें</b>',
     hintLine4Normal: 'क्लिक करने पर पहले घूमने वाली लॉबी में जाएँगे · <b>Enter से सामान्य मैच खोजें</b>',
     hintLine5: "हर राउंड 10 सेकंड के हथियार चयन के बाद शुरू होता है · Esc से कर्सर अनलॉक करें",
@@ -3168,6 +3224,7 @@ const T = {
       aim: { label: "निशाना (स्कोप)", desc: "दबाए रखने पर निशाना लगाता है। केवल स्कोप वाले हथियारों का नज़ारा संकरा होता है।" },
       reload: { label: "रीलोड", desc: "मौजूदा हथियार को रीलोड करता है।" },
       special: { label: "विशेष क्रिया", desc: "हर हथियार की विशेष क्रिया इस्तेमाल करता है (दरांती की डैश, मेडकिट की सटीक हीलिंग आदि)।" },
+      scoreboard: { label: "मैच विवरण", desc: "मैच के दौरान दोनों टीमों के किल, असिस्ट, डेथ और डैमेज दिखाता है। दबाए रखने पर दबे रहने तक, छोटा दबाने पर अगली बार दबाने तक खुला रहता है।" },
     },
 
     rankTitle: "रैंक मैच",
@@ -3232,6 +3289,19 @@ const T = {
     cashPurchaseOrderName: (name) => `${name} खरीदें`,
 
     roundWin: "राउंड जीता",
+    teamBlue: "नीली टीम",
+    teamRed: "लाल टीम",
+    scoreboardTitle: "मैच विवरण",
+    scoreboardPlayer: "खिलाड़ी",
+    scoreboardKills: "किल",
+    scoreboardAssists: "असिस्ट",
+    scoreboardDeaths: "डेथ",
+    scoreboardDamage: "डैमेज",
+    scoreboardMe: "आप",
+    scoreboardBot: "बॉट",
+    scoreboardNote: "हर राउंड के अंत में अपडेट होता है",
+    scoreboardRounds: (n) => `राउंड ${n} तक`,
+    scoreboardNoRounds: "अभी कोई राउंड पूरा नहीं हुआ",
     roundLose: "राउंड हारा",
     roundDraw: "बराबरी",
     matchWin: "मैच जीता!",

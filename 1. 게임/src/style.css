@@ -1204,9 +1204,8 @@ canvas { display: block; }
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
 }
 
 #timer {
@@ -1218,10 +1217,224 @@ canvas { display: block; }
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
-#score {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--text-dim);
+/* 위쪽 점수판 — 왼쪽 파란 팀, 오른쪽 빨간 팀(사용자 요청 — "위에 파란 팀, 빨간 팀으로 나누어 지고"). */
+.teamPlate {
+  --team: #4f93ff;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 150px;
+  padding: 4px 14px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 42%, transparent), rgba(0, 0, 0, 0.45));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3), inset 3px 0 0 var(--team);
+}
+.teamPlate.blue { justify-content: flex-end; }
+.teamPlate.red {
+  --team: #ff5a62;
+  background: linear-gradient(270deg, color-mix(in srgb, var(--team) 42%, transparent), rgba(0, 0, 0, 0.45));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3), inset -3px 0 0 var(--team);
+}
+.teamLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.teamYou {
+  display: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+  color: #0b0e14;
+  background: var(--team);
+}
+.teamPlate.mine .teamYou { display: inline-block; }
+.teamPlate.mine { outline: 1px solid color-mix(in srgb, var(--team) 70%, transparent); }
+.teamScore { min-width: 24px; font-size: 30px; font-weight: 900; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
+.teamScore.pop { animation: teamScorePop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+@keyframes teamScorePop {
+  0% { transform: scale(1); color: #fff; }
+  45% { transform: scale(1.6); color: #ffe28a; }
+  100% { transform: scale(1); }
+}
+
+/* 상세 정보(V) — 사용자 요청 "v를 누르면 상세 정보를 볼수 있다". 조작은 그대로 되므로 클릭을 막지 않는다. */
+#scoreboard {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(4, 7, 12, 0.5), rgba(4, 7, 12, 0.15));
+}
+.sbPanel {
+  width: min(760px, calc(100vw - 32px));
+  padding: 18px 20px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(16, 20, 29, 0.95), rgba(9, 12, 18, 0.95));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.sbHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.sbHead h2 { margin: 0; font-size: 22px; font-weight: 900; }
+.sbRounds { font-size: 13px; color: var(--text-dim); }
+.sbTeam { --team: #4f93ff; margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--team) 34%, transparent); }
+.sbTeam.red { --team: #ff5a62; }
+.sbTeamHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 14px;
+  font-size: 15px;
+  font-weight: 800;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 40%, transparent), transparent);
+}
+.sbTeamHead b { font-size: 20px; font-weight: 900; color: var(--team); }
+.sbRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 60px 60px 60px 92px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sbRow.head { padding-block: 4px; font-size: 12px; font-weight: 700; color: var(--text-dim); border-top: 0; }
+.sbRow > :first-child { min-width: 0; text-align: left; }
+.sbRow.me { background: color-mix(in srgb, var(--team) 16%, transparent); box-shadow: inset 3px 0 0 var(--team); }
+.sbName { display: flex; align-items: center; gap: 6px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sbName i { flex: none; padding: 0 6px; border-radius: 999px; font-size: 11px; font-style: normal; font-weight: 900; color: #0b0e14; background: var(--team); }
+.sbDamage { color: #ffd98a; }
+.sbNote { margin: 10px 0 0; font-size: 12px; text-align: center; color: var(--text-faint); }
+
+/* 라운드 승리 연출 — 사용자 요청 "라운드를 이기면 더 화려하게 이겼다고 뜨게". 약 2.3초. 큰 층에 흐림 필터를 쓰지 않는다. */
+#roundWin {
+  --team: #ff5a62;
+  --teamGlow: rgba(255, 90, 98, 0.5);
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+#roundWin[data-side="blue"] { --team: #4f93ff; --teamGlow: rgba(79, 147, 255, 0.5); }
+.rwFlash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 70% 55% at 50% 36%, rgba(255, 244, 205, 0.8), var(--teamGlow) 42%, transparent 72%);
+}
+.rwRays { position: absolute; left: 50%; top: 36%; width: 0; height: 0; }
+.rwRays i {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  width: 4px;
+  height: var(--l);
+  transform-origin: 50% 0;
+  transform: rotate(var(--a)) scaleY(0);
+  opacity: 0;
+  background: linear-gradient(180deg, #fff3c4, var(--team) 45%, transparent);
+}
+.rwBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36%;
+  padding: 16px 0 14px;
+  text-align: center;
+  transform: translateY(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, rgba(7, 10, 17, 0.9) 22%, rgba(7, 10, 17, 0.9) 78%, transparent);
+}
+.rwEdge {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--team) 20%, #ffe9a8 50%, var(--team) 80%, transparent);
+}
+.rwEdge.top { top: 0; }
+.rwEdge.bottom { bottom: 0; }
+.rwWing {
+  position: absolute;
+  top: 50%;
+  width: min(22vw, 300px);
+  height: 3px;
+  opacity: 0;
+  background: repeating-linear-gradient(90deg, var(--team) 0 22px, transparent 22px 34px);
+}
+.rwWing.left { right: calc(50% + min(24vw, 330px)); }
+.rwWing.right { left: calc(50% + min(24vw, 330px)); }
+.rwEyebrow { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.5em; text-indent: 0.5em; color: var(--team); }
+.rwTitle {
+  margin: 2px 0 4px;
+  font-size: clamp(46px, 7.4vw, 88px);
+  font-weight: 900;
+  line-height: 1.1;
+  color: transparent;
+  background: linear-gradient(100deg, #fff8df 0%, #ffd66b 28%, #ffffff 46%, #ffc23d 62%, #fff0b8 100%) 0 0 / 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.rwScore { display: inline-flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rwScore i { font-style: normal; color: var(--text-dim); }
+.rwScore .blue { color: #7db0ff; }
+.rwScore .red { color: #ff8c92; }
+.rwSparks { position: absolute; left: 50%; top: 36%; width: 0; height: 0; }
+.rwSparks i {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  opacity: 0;
+  background: #ffe9a8;
+  box-shadow: 0 0 8px var(--team);
+}
+#roundWin.play .rwFlash { animation: rwFlash 1s ease-out both; }
+#roundWin.play .rwRays i { animation: rwRay 1.5s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) both; }
+#roundWin.play .rwBand { animation: rwBand 2.3s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+#roundWin.play .rwWing { animation: rwWing 1.9s ease-out 0.15s both; }
+#roundWin.play .rwEyebrow { animation: rwRise 0.5s ease-out 0.14s both; }
+#roundWin.play .rwTitle { animation: rwTitle 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.08s both, rwShine 1.4s ease-in-out 0.45s both; }
+#roundWin.play .rwScore { animation: rwRise 0.45s ease-out 0.3s both; }
+#roundWin.play .rwSparks i { animation: rwSpark var(--t) cubic-bezier(0.1, 0.6, 0.3, 1) var(--d) both; }
+@keyframes rwFlash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rwRay {
+  0% { opacity: 0; transform: rotate(var(--a)) scaleY(0); }
+  18% { opacity: 0.85; }
+  100% { opacity: 0; transform: rotate(calc(var(--a) + 14deg)) scaleY(1); }
+}
+@keyframes rwBand {
+  0% { transform: translateY(-50%) scaleX(0); opacity: 1; }
+  14% { transform: translateY(-50%) scaleX(1); opacity: 1; }
+  84% { transform: translateY(-50%) scaleX(1); opacity: 1; }
+  100% { transform: translateY(-50%) scaleX(1.05); opacity: 0; }
+}
+@keyframes rwWing {
+  0% { opacity: 0; transform: scaleX(0.3); }
+  25% { opacity: 1; transform: scaleX(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: scaleX(1.15); }
+}
+@keyframes rwRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rwTitle {
+  from { opacity: 0; transform: scale(1.7); letter-spacing: 0.22em; }
+  to { opacity: 1; transform: scale(1); letter-spacing: 0.02em; }
+}
+@keyframes rwShine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes rwSpark {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.3); }
+}
+/* 운영체제의 "동작 줄이기" — 빛살·불꽃·번쩍임을 끄고 띠와 글자만 조용히 보여 준다. */
+@media (prefers-reduced-motion: reduce) {
+  .rwFlash, .rwRays, .rwSparks, .rwWing { display: none; }
+  #roundWin.play .rwBand { animation: none; transform: translateY(-50%); }
+  #roundWin.play .rwEyebrow, #roundWin.play .rwTitle, #roundWin.play .rwScore { animation: none; }
+  .teamScore.pop { animation: none; }
 }
 
 /* 우측 상단 FPS·핑(사용자 요청 — "핑이랑 fps가 우측 상단에 뜨도록"). #timer와 같은 톤의

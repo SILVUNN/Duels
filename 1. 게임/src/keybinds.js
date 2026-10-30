@@ -36,6 +36,13 @@ function loadBindings() {
     for (const action of Object.keys(DEFAULT_KEYBINDS)) {
       if (typeof saved[action] === "string") merged[action] = saved[action];
     }
+    // 새로 생긴 조작의 기본 키를 사용자가 이미 다른 기능에 쓰고 있으면 빼앗지 않고 비워 둔다 — 키 하나에 두
+    // 기능이 겹치면 나중 것만 동작해, 쓰던 키가 영문도 모르게 먹통이 된다. 비운 칸은 설정에서 고르면 된다.
+    for (const action of Object.keys(DEFAULT_KEYBINDS)) {
+      if (typeof saved[action] === "string") continue;
+      const taken = Object.keys(DEFAULT_KEYBINDS).some((a) => typeof saved[a] === "string" && saved[a] === merged[action]);
+      if (taken) merged[action] = null;
+    }
   }
   return merged;
 }

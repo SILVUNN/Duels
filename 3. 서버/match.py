@@ -595,6 +595,17 @@ def _clamp_num(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+def _clean_round_stats(msg):
+    """상세 정보 표의 한 줄 — 킬·도움·데스·데미지. 숫자가 아니면 그 메시지를 버린다."""
+    out = {}
+    for key, top in (("k", 99), ("a", 99), ("d", 99), ("dmg", 1_000_000)):
+        value = _clamp_num(msg.get(key), 0, top)
+        if value is None:
+            return None
+        out[key] = int(value)
+    return out
+
+
 def _record_status(username, msg):
     """클라이언트가 2초에 네 번 보내는 스코어·라운드 단계. 각자 "내 팀 : 상대" 기준으로 보내므로
     서버가 그 사람의 팀(A/B)에 맞춰 돌려 적는다. 다른 선수에게는 중계하지 않는다(관전 전용)."""
@@ -906,6 +917,16 @@ def handle(handler):
                     out["type"] = "opponent_hit"
                     out["from"] = username
                     target_conn.send(out)
+
+            # 라운드가 끝날 때 각자 보내는 자기 기록 — 상세 정보(V) 표(0. 설계/2. 게임 시스템.md). 같은 방
+            # 나머지 전원에게 뿌린다. 표시 전용이라 점수·보상에 쓰이지 않고, 숫자 범위만 맞춘다.
+            elif mtype == "round_stats":
+                out = _clean_round_stats(msg)
+                if out:
+                    out["type"] = "opponent_round_stats"
+                    out["from"] = username
+                    for member_conn in _other_members(username):
+                        member_conn.send(out)
 
             # 매치가 끝날 때 클라이언트가 보내는 통계 — 안티치트의 통계 탐지에만 쓴다
             # (0. 설계/10. 안티치트.md "통계 탐지"). 중계하지 않는다.

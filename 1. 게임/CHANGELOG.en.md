@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.137.0] — 2026-10-31
+
+### Added
+
+- **The top scoreboard is now split into Blue Team and Red Team** (user request). Blue is on the left, the time remaining in the middle and Red on the right, with a "You" tag on your team.
+- **Match details (V)**: press V during a match to see each player's kills, assists, deaths and total damage dealt for both teams (user request). Hold to view while pressed, or tap to keep it open until you press again. The table updates at the end of every round, and the key can be changed in Settings.
+- **Round win celebration**: winning a round now shows light rays, big gold lettering, sparks and a fanfare (user request). It is skipped on the round that ends the match, since the results screen appears straight away.
+
+### Changed
+
+- Character outfits now follow the actual team colour. Enemies used to always be red and teammates always blue.
+- To count assists, death reports now also include the players who hit you that round.
+
 ## [0.136.0] — 2026-10-26
 
 ### Added

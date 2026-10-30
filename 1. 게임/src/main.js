@@ -72,6 +72,7 @@ import {
   onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
   syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
+  renderScoreboard, setScoreboardOpen, showRoundWin,
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
@@ -87,6 +88,7 @@ import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.
 import { setMenuTrack } from "./menuSound.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
+import { createMatchBoard } from "./matchBoard.js";
 import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
 
 // WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
@@ -380,6 +382,36 @@ let lastHitWeaponId = null;
 // 실시간 대전에서 내 팀이 서는 스폰 — 서버 matched의 side(A 빨강 · B 파랑). 연습 모드는 늘 빨강.
 // 예전엔 이 값이 없어 양 팀 모두 자기를 빨간 스폰에 세워 같은 자리에서 시작했다.
 let mySide = "red";
+// 팀 옷 색 — 위쪽 점수판의 파란 팀·빨간 팀과 같은 색이다(관전 화면 spectator.js의 TEAM_COLOR와도 같다).
+const SIDE_BODY_COLOR = { red: 0xc8384a, blue: 0x3a72d8 };
+
+// 상세 정보(V) 표 — 사용자 요청 "v를 누르면 상세 정보를 볼수 있다 … 매 라운드 업데이트 된다". 값은 matchBoard.js가
+// 들고, 여기서는 킬·데스·데미지가 일어나는 자리마다 적어 넣는다.
+const board = createMatchBoard();
+const BOT_ROW = "__bot"; // 연습 봇의 줄 — 사람 아이디와 겹치지 않는다
+// 이번 라운드에 나를 맞힌 사람들 — 죽을 때 함께 보고해 막타가 아닌 사람에게 도움이 붙는다.
+const roundAttackers = new Set();
+
+function refreshScoreboard() {
+  const blue = mySide === "blue" ? roundManager.playerScore : roundManager.botScore;
+  const red = mySide === "blue" ? roundManager.botScore : roundManager.playerScore;
+  renderScoreboard(board.view(), blue, red);
+}
+
+function startMatchBoard() {
+  if (!profile) return;
+  const enemySide = mySide === "red" ? "blue" : "red";
+  board.reset([
+    { id: profile.username, name: profile.username, side: mySide, me: true },
+    ...teammates.map((r) => ({ id: r.username, name: r.username, side: mySide })),
+    ...opponents.map((r) => (r === practiceBot
+      ? { id: BOT_ROW, name: t("scoreboardBot"), side: enemySide, local: true }
+      : { id: r.username, name: r.username, side: enemySide })),
+  ]);
+  roundAttackers.clear();
+  setScoreboardOpen(false);
+  refreshScoreboard();
+}
 // 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다)와
 // 지금까지 쏜 횟수(관전 화면이 발사음을 낸다).
 let spawnSeq = 0;
@@ -752,6 +784,7 @@ player.controls.addEventListener("lock", () => {
   hideMatchmaking(); // 대기 중 Esc로 띄웠던 "계속 대기/입장" 안내도 다시 잠기면 같이 걷힌다
 });
 player.controls.addEventListener("unlock", () => {
+  closeScoreboard();
   // 매치가 시작된 뒤(무기 선택 시간 포함) 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다
   // — 사용자 확정: "봇 매치든 사람 매치든 잡히고 총 고르는 순간부터 나가면 지게".
   //
@@ -2382,14 +2415,26 @@ const roundManager = new RoundManager({
     // 쏘기 전에 무기 소리 재료를 미리 만들어 둔다 — 첫 발이 끊기지 않게(두 번째부터는 바로 돌아온다).
     primeWeaponSounds();
   },
+  onMatchReset: startMatchBoard,
   onRoundStart: () => {
     roundKills = 0;
     roundDamageTaken = 0;
+    roundAttackers.clear();
     playRoundStart();
   },
   onRoundEnd: (winner, playerScore, botScore) => {
     const text = winner === "player" ? t("roundWin") : winner === "bot" ? t("roundLose") : t("roundDraw");
-    showBanner(`${text}  (${playerScore} : ${botScore})`);
+    // 라운드를 이기면 화려하게(사용자 요청 — "라운드를 이기면 더 화려하게 이겼다고 뜨게"). 매치를 끝내는 마지막
+    // 라운드는 곧바로 결과창이 뜨므로 연출이 그 밑에 깔린다 — 그때는 예전 알림만 낸다.
+    const blueScore = mySide === "blue" ? playerScore : botScore;
+    const redScore = mySide === "blue" ? botScore : playerScore;
+    if (winner === "player" && playerScore < MATCH.roundsToWinMatch) showRoundWin({ side: mySide, blue: blueScore, red: redScore });
+    else showBanner(`${text}  (${playerScore} : ${botScore})`);
+    // 상세 정보 표는 여기서만 바뀐다. 내 기록을 방 사람들에게도 보낸다 — 마지막 라운드도 onMatchEnd가 소켓을
+    // 닫기 전이라 간다.
+    const mine = board.commit();
+    if (pvpMode) multiplayer.sendRoundStats(mine);
+    refreshScoreboard();
     flushWeaponStats(); // 이 라운드의 무기별 피해·사용 시간을 서버에 보낸다
     // 패스 라운드 퀘스트(20초 안에 이기기 · 체력 150 이상 · 한 대도 안 맞고) — 걸린 시간은 라운드
     // 제한시간에서 남은 시간을 뺀 값이다(게임 시계라 탭을 잠깐 내려도 어긋나지 않는다).
@@ -2406,6 +2451,7 @@ const roundManager = new RoundManager({
   // 그때는 winner가 "draw"일 수도 있다(라운드 점수까지 같은 경우).
   onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
+    closeScoreboard();
     const matchKind = currentMatchKind(); // endPvpMatch가 pvpMode를 끄기 전에 잡아 둔다
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
@@ -2765,14 +2811,16 @@ function beginPvpRound(msg) {
   shotSeq = 0;
   currentEnemyRankPoints = msg.enemyTeam.map((e) => e.rankPoints ?? 0);
   appState = "match";
+  // 옷 색은 실제 팀 색이다 — 위쪽 점수판의 파란 팀·빨간 팀과 맞아야 누가 어느 팀인지 읽힌다. 예전엔 적이 늘
+  // 빨강·팀원이 늘 파랑이라, 내가 빨간 팀이면 표기와 반대였다.
+  const enemyColor = SIDE_BODY_COLOR[mySide === "red" ? "blue" : "red"];
   opponents = msg.enemyTeam.map((e) => {
-    const remote = new RemotePlayer(scene);
+    const remote = new RemotePlayer(scene, { bodyColor: enemyColor });
     remote.username = e.username;
     return remote;
   });
-  // 팀원은 적과 헷갈리지 않게 다른 색(파란 계열)으로 — remotePlayer.js의 bodyColor 참고.
   teammates = msg.teammates.map((tm) => {
-    const remote = new RemotePlayer(scene, { bodyColor: 0x3366cc });
+    const remote = new RemotePlayer(scene, { bodyColor: SIDE_BODY_COLOR[mySide] });
     remote.username = tm.username;
     return remote;
   });
@@ -2880,9 +2928,19 @@ multiplayer.onOpponentState((msg) => findRemoteByUsername(msg.from)?.applyNetwor
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
 multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from));
 
+// 라운드가 끝날 때 다른 사람이 보낸 자기 기록 — 상세 정보 표의 그 사람 줄을 채운다.
+multiplayer.onOpponentRoundStats((msg) => {
+  board.applyRemote(msg.from, msg);
+  refreshScoreboard();
+});
+
 multiplayer.onOpponentDeath((msg) => {
   const dead = findRemoteByUsername(msg.from);
   dead?.reportDeath?.();
+  // 도움 — 막타는 아니지만 그 라운드에 그 적을 맞힌 사람. 죽은 사람이 자기를 맞힌 사람들을 함께 보고한다.
+  if (opponents.includes(dead) && msg.killer !== profile.username && Array.isArray(msg.assists) && msg.assists.includes(profile.username)) {
+    board.addMine("assists");
+  }
   // 적이 쓰러지는 소리(사용자 요청) — 누가 잡았든 **적이 죽으면** 난다. 내 팀원이 죽은
   // 것까지 같은 소리를 내면 "잡았다"는 신호로 오해된다.
   if (dead && opponents.includes(dead)) {
@@ -2895,6 +2953,7 @@ multiplayer.onOpponentDeath((msg) => {
   // (multiplayer.js의 sendDeath 참고). killer가 없는 옛 클라이언트/자해 사망은 세지 않는다.
   if (opponents.includes(dead) && msg.killer === profile.username) {
     profile.addKill(lastHitWeaponId);
+    board.addMine("kills");
     noteKill(lastHitWasHead);
     roundKills += 1;
     profile.passOnKill({
@@ -3274,6 +3333,8 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
   weaponStatFor(weaponId).damage += amount;
   // 패스 퀘스트(피해량·한 판 딜량·헤드샷) — 사람 상대에서는 "내 화면에서 맞혔다"는 기준이다(위 통계와 같다).
   profile.passOnDamage(amount, weaponId, isHead);
+  // 상세 정보의 "입힌 데미지"는 실제로 깎은 만큼만 — 체력 30 남은 상대에게 150짜리를 맞혀도 30이다.
+  board.addMine("damage", Math.max(0, Math.min(amount, enemy.hp)));
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead, target: enemy.username });
   } else {
@@ -3283,6 +3344,8 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
     enemy.takeDamage(amount);
     if (wasAlive && !enemy.alive) {
       profile.addKill(weaponId);
+      board.addMine("kills");
+      board.add(BOT_ROW, "deaths");
       noteKill(isHead);
       roundKills += 1;
       profile.passOnKill({
@@ -3307,12 +3370,19 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
 // C4 자해처럼 상대가 아닌 원인은 null이라 아무에게도 처치가 붙지 않는다).
 function damageLocalPlayer(amount, attacker = null) {
   const wasAlive = player.alive;
-  if (wasAlive && amount > 0) roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
+  if (wasAlive && amount > 0) {
+    roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
+    if (attacker) roundAttackers.add(attacker);
+    if (attacker === BOT_ROW) board.add(BOT_ROW, "damage", Math.min(amount, player.hp));
+  }
   player.takeDamage(amount);
   if (wasAlive && !player.alive) {
     profile.addDeath();
-    // 막타를 넣은 사람을 함께 보고한다 — 받는 쪽은 그게 자기 이름일 때만 처치로 센다.
-    if (pvpMode) multiplayer.sendDeath({ killer: attacker });
+    board.addMine("deaths");
+    if (attacker === BOT_ROW) board.add(BOT_ROW, "kills");
+    // 막타를 넣은 사람과, 이번 라운드에 나를 맞힌 나머지 사람(도움)을 함께 보고한다 — 받는 쪽은 자기 이름이
+    // 어느 쪽에 있는지로 처치·도움을 센다.
+    if (pvpMode) multiplayer.sendDeath({ killer: attacker, assists: [...roundAttackers].filter((name) => name !== attacker) });
   }
 }
 
@@ -3564,17 +3634,50 @@ document.addEventListener("mouseup", (e) => {
   if (action === "fire") { firing = false; handleFireReleased(); }
   else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
 });
+// 상세 정보(V) — 꾹 누르면 누르는 동안만, 짧게 누르면 다시 누를 때까지 열어 둔다. 교전 중에는 잠깐 보고 놓는
+// 쪽이 편하고, 라운드 사이에는 손을 떼고 보는 쪽이 편해서 둘 다 받는다.
+const SCOREBOARD_TAP_MS = 220;
+let scoreboardPressedAt = 0; // 누르고 있는 동안만 0이 아니다
+let scoreboardPinned = false;
+
+function closeScoreboard() {
+  scoreboardPressedAt = 0;
+  scoreboardPinned = false;
+  setScoreboardOpen(false);
+}
+
+function pressScoreboard() {
+  if (appState !== "match" || !player.controls.isLocked) return;
+  if (scoreboardPinned) {
+    closeScoreboard();
+    return;
+  }
+  scoreboardPressedAt = performance.now();
+  refreshScoreboard();
+  setScoreboardOpen(true);
+}
+
+function releaseScoreboard() {
+  if (!scoreboardPressedAt) return;
+  const held = performance.now() - scoreboardPressedAt;
+  scoreboardPressedAt = 0;
+  if (held < SCOREBOARD_TAP_MS) scoreboardPinned = true;
+  else closeScoreboard();
+}
+
 document.addEventListener("keydown", (e) => {
   const action = getActionForCode(e.code);
   // 키를 누르고 있으면 keydown이 반복해서 들어온다(자동 반복) — 활은 그때마다 당기기를
   // 새로 시작하면 충전이 0으로 되돌아간다. e.repeat으로 첫 누름만 받는다.
   if (action === "fire") { firing = true; if (!e.repeat) handleFirePressed(); }
   else if (action === "aim" && !sniperScopeLocked) aiming = true;
+  else if (action === "scoreboard" && !e.repeat) pressScoreboard();
 });
 document.addEventListener("keyup", (e) => {
   const action = getActionForCode(e.code);
   if (action === "fire") { firing = false; handleFireReleased(); }
   else if (action === "aim") { aiming = false; sniperScopeLocked = false; }
+  else if (action === "scoreboard") releaseScoreboard();
 });
 // 창을 벗어나면(알트탭 등) 뗀 것으로 본다 — 활은 당기던 것을 버린다(쏘지 않는다).
 // 손을 뗀 걸 못 받아 영원히 당긴 상태로 남는 것을 막는 안전장치다.
@@ -3582,6 +3685,7 @@ window.addEventListener("blur", () => {
   firing = false;
   aiming = false;
   sniperScopeLocked = false;
+  closeScoreboard(); // 뗀 것을 못 받으면 표가 열린 채 남는다
   player.activeWeapon?.cancelCharge?.();
 });
 
@@ -3688,7 +3792,7 @@ function animate() {
         // 봇이 든 무기의 소리로 낸다(사용자 요청 — 봇이 스나이퍼를 들면 스나이퍼 소리가
         // 나야 무슨 총에 맞는지 듣고 안다). enemy.weaponId는 RemotePlayer에는 없어서
         // 그때는 돌격소총으로 돌아간다.
-        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg),
+        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg, BOT_ROW),
           () => {
             // 쏜 방향에서 들린다 — 거리만이 아니라 좌우도(소리로 위치를 읽을 수 있게).
             const sp = spatialFor(enemy.group.position);
@@ -3785,6 +3889,7 @@ function animate() {
     timeLeft: roundManager.timeLeft,
     playerScore: roundManager.playerScore,
     botScore: roundManager.botScore,
+    mySide,
     weapon: player.activeWeapon,
     state: roundManager.state,
     countdownLeft: roundManager.countdownLeft,

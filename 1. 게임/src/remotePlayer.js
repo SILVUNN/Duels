@@ -17,8 +17,8 @@ import { createHumanoidBody } from "./humanoid.js";
 const _eye = new THREE.Vector3();
 
 export class RemotePlayer {
-  // bodyColor 기본값(0xaa3355, 적팀 색)은 그대로다 — 2v2/3v3에서 내 팀원을 렌더링할 때만
-  // main.js가 다른 색(파란 계열)을 넘겨 적과 구분한다.
+  // 옷 색은 실제 팀 색이다 — main.js가 그 사람의 팀(파랑·빨강)에 맞춰 넘긴다(위쪽 점수판과 같은 색).
+  // 기본값은 색을 안 넘기는 호출을 위한 것이다.
   constructor(scene, { bodyColor = 0xaa3355 } = {}) {
     // bot.js와 같은 사람형 모델(humanoid.js)을 쓰되, 색만 달리해 봇과 구분한다.
     const humanoid = createHumanoidBody({ bodyColor });
