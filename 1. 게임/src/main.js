@@ -81,7 +81,7 @@ import {
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
-import { segmentClosest, boxFaceNormal, blastFalloff } from "./rocketMath.js";
+import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
@@ -412,9 +412,10 @@ function startMatchBoard() {
   setScoreboardOpen(false);
   refreshScoreboard();
 }
-// 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다)와
-// 지금까지 쏜 횟수(관전 화면이 발사음을 낸다).
+// 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다), 로켓 점프
+// 번호(바뀌면 잠시 빠른 비행을 봐준다), 지금까지 쏜 횟수(관전 화면이 발사음을 낸다).
 let spawnSeq = 0;
+let blastSeq = 0;
 let shotSeq = 0;
 let statusTimer = 0; // 스코어·라운드 단계 보고(초당 4번) 간격
 let aiMatchStartedAt = 0; // AI 일반 매치·봇 랭크 매치의 시작 시각 — 전적의 경기 시간
@@ -2296,10 +2297,31 @@ function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.
     enemy.applyLaunch?.(def.launchStrength * power);
   }
 
-  const myD = position.distanceTo(camera.position);
+  // 자기 자신은 데미지 없이 날아가기만 한다(로켓 점프). 몸 가운데부터 재므로 발밑 폭발이 가장 세다.
+  _blastBody.copy(camera.position);
+  _blastBody.y -= CHARACTER.eyeHeight / 2;
+  const myD = position.distanceTo(_blastBody);
   if (player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
-    player.applyLaunch(def.launchStrength * blastFalloff(def, myD));
+    launchFromBlast(def, position, myD);
   }
+}
+
+// 로켓 점프 — 발밑(몸 가운데에서 3)일수록 세고 반경 끝에서 5분의 1로 준다. 멀리서 터진 폭발도 예전
+// 띄우기(launchStrength)보다 약해지지는 않는다. 서버가 빠른 비행을 과속으로 잡지 않도록 번호를
+// 올려 알린다(blastSeq, 3. 서버/anticheat.py).
+const _blastBody = new THREE.Vector3();
+const _blastLook = new THREE.Euler();
+function launchFromBlast(def, position, distance) {
+  const close = THREE.MathUtils.clamp(1 - (distance - 3) / (def.explosionRadius - 3), 0.2, 1);
+  const input = player.inputHeading();
+  const yaw = _blastLook.setFromQuaternion(camera.quaternion, "YXZ").y;
+  const [x, z] = blastPushDir(
+    camera.position.x - position.x, camera.position.z - position.z,
+    input && [input.x, input.z], [-Math.sin(yaw), -Math.cos(yaw)],
+  );
+  const up = Math.max(def.launchStrength * blastFalloff(def, distance), def.selfLaunchStrength * close);
+  player.applyBlast(up, x * def.selfPush * close, z * def.selfPush * close);
+  blastSeq++;
 }
 
 // 화면 흔들림 — 폭발이 가까울수록 세게, 0.6초에 걸쳐 잦아든다(그리기 직전에만 카메라를 살짝
@@ -3814,6 +3836,7 @@ function animate() {
           w: player.activeWeapon.def.id,
           f: shotSeq,
           rs: spawnSeq,
+          bs: blastSeq,
         });
       }
       updateC4(dt);

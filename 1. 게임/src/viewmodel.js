@@ -156,6 +156,10 @@ const SLEEVE_DARK = new THREE.MeshStandardMaterial({ color: 0x1e3353, roughness:
 const CASE_WHITE = new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.7 });
 const CROSS_RED = new THREE.MeshStandardMaterial({ color: 0xcc2a2a, roughness: 0.6 });
 const ROCKET_RED = new THREE.MeshStandardMaterial({ color: 0xaa2222, roughness: 0.5 });
+// RPG 전용 — 건메탈 발사관, 그을린 나팔 속, 군용 올리브 탄두.
+const RPG_TUBE = new THREE.MeshStandardMaterial({ color: 0x565d66, roughness: 0.34, metalness: 0.55 });
+const RPG_SOOT = new THREE.MeshStandardMaterial({ color: 0x0f0f10, roughness: 0.95 });
+const RPG_OLIVE = new THREE.MeshStandardMaterial({ color: 0x4f5737, roughness: 0.5, metalness: 0.16 });
 // 탈부착식 탄창 전용 색 — 총열·몸통(METAL/DARK)과 비슷한 어두운 톤이면 재장전 때 빠졌다
 // 꽂히는 게 잘 안 보여서, 올리브빛 도는 밝은 회색으로 눈에 띄게 구분했다.
 const MAG_COL = new THREE.MeshStandardMaterial({ color: 0x5c6350, roughness: 0.7 });
@@ -251,6 +255,22 @@ function cyl(rTop, rBot, len, mat, { x = 0, y = 0, z = 0, axis = "z", seg = 20, 
 function cone(r, len, mat, { x = 0, y = 0, z = 0, seg = 18 } = {}) {
   const mesh = new THREE.Mesh(new THREE.ConeGeometry(r, len, seg), mat);
   mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+// 회전체. 로켓 탄두·배기 나팔처럼 앞뒤로 굵기가 변하는 부품을 한 덩어리로 깎는다. profile은
+// [반지름, z] 목록이고, z가 커지는(뒤로 가는) 순서면 겉면, 되돌아오면 안쪽 면이 된다(나팔 속처럼).
+// 세 번째 값이 true면 각진 모서리다 — 같은 점을 두 번 넣으면 양쪽 면의 법선이 섞이지 않는다.
+function lathe(profile, mat, { x = 0, y = 0, z = 0, seg = 36 } = {}) {
+  const points = [];
+  for (const [r, pz, sharp] of profile) {
+    points.push(new THREE.Vector2(r, pz));
+    if (sharp) points.push(new THREE.Vector2(r, pz));
+  }
+  const geo = new THREE.LatheGeometry(points, seg);
+  geo.rotateX(Math.PI / 2); // 회전축 Y → Z
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(x, y, z);
   return mesh;
 }
@@ -546,7 +566,9 @@ function ladderSight({ x = 0, y = 0, z = 0 } = {}) {
   const g = new THREE.Group();
   const r = 0.028;
   g.add(cyl(r, r, 0.05, ANODIZED, { z: 0.01, seg: 24, open: true })); // 짧은 경통
-  g.add(cyl(r * 1.22, r * 1.05, 0.018, RUBBER, { z: 0.04, seg: 24, open: true })); // 고무 눈받이
+  g.add(lathe([
+    [r * 1.02, 0.031], [r * 1.2, 0.048], [r * 1.24, 0.05], [r * 1.18, 0.051], [r * 0.98, 0.034],
+  ], RUBBER, { seg: 24 })); // 고무 눈받이 — 겉과 속이 다 있어야 비스듬히 봐도 초승달처럼 잘리지 않는다
   g.add(ring(r, 0.0028, KNURL, { z: -0.015, seg: 24 }));
   g.add(cyl(r * 0.94, r * 0.94, 0.003, GLASS_SEE_THROUGH, { z: -0.014, seg: 24, open: true }));
   g.add(coatingRing(r * 0.92, { z: -0.017 }));
@@ -566,7 +588,8 @@ function ladderSight({ x = 0, y = 0, z = 0 } = {}) {
   g.add(cl, cr);
   g.add(glowDot(0.0018, PIN_AMBER, 0xffb030, { y: 0.0135, z: -0.004 }));
   g.add(knurledRing(0.008, 0.01, ANODIZED, { x: r + 0.006, z: 0.006, axis: "x", ribs: 12 })); // 조명 다이얼
-  g.add(opticMount(0.044, 0.05, { y: -r - 0.008, z: 0.01 }));
+  g.add(opticMount(0.036, 0.034, { y: -r - 0.008, z: -0.04 }));
+  g.add(box(0.012, 0.012, 0.026, ANODIZED, 0, -r - 0.002, -0.022)); // 경통과 받침을 잇는 목
   g.position.set(x, y, z);
   return { group: g, eye: new THREE.Vector3(x, y, z + 0.045) };
 }
@@ -1227,65 +1250,165 @@ function makeDoubleHandgun() {
   };
 }
 
-// 어깨에 매는 발사관 + 그 안에 장전된 로켓(코 부분이 빨갛게 앞으로 살짝 나와 보인다) —
-// "총 안에 로켓이 들어있는" 느낌을 주는 게 핵심이다. 실제 로켓 비행체(main.js의
-// fireRocket)도 같은 생김새(원통+원뿔)를 쓴다. 발사관에 방열판 띠와 뒤로 벌어지는 배기
-// 나팔을, 로켓에는 꼬리 날개 네 장을 더해 "발사관에 꽂힌 로켓"으로 또렷하게 읽히게 했다.
+// 호두나무 방열판의 결 — 발사관 길이 방향(텍스처 세로)으로 흐르는 가는 줄. 항상 같은 무늬가
+// 나오게 간단한 난수를 쓴다.
+function walnutTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#54301a";
+  ctx.fillRect(0, 0, size, size);
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 240; i++) {
+    const x0 = rand() * size;
+    const sway = 1 + rand() * 3;
+    const phase = rand() * 6.28;
+    const dark = rand() < 0.7;
+    ctx.strokeStyle = dark ? `rgba(26,12,6,${0.08 + rand() * 0.22})` : `rgba(134,84,44,${0.05 + rand() * 0.12})`;
+    ctx.lineWidth = 0.4 + rand() * 1.2;
+    ctx.beginPath();
+    for (let y = 0; y <= size; y += 16) {
+      const x = x0 + Math.sin((y / size) * Math.PI * 2 + phase) * sway;
+      if (y === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 어깨에 매는 발사관 + 그 안에 장전된 로켓. 원통·원뿔을 이어 붙이던 모양을 RPG-7의 실루엣으로
+// 다시 깎았다(사용자 요청 — "RPG 무기 모형을 더 세련되게"): 가는 건메탈 발사관을 호두나무 방열판이
+// 감싸고, 뒤는 매끈하게 벌어지는 배기 나팔, 앞에는 뾰족한 올리브색 탄두가 물려 있다. 실제 비행
+// 로켓(src/explosionFx.js의 buildRocket)도 같은 색·같은 탄두 모양을 쓴다.
 function makeRPG() {
   const g = new THREE.Group();
+  const y = 0.02; // 발사관 중심선 높이
+  const walnut = new THREE.MeshStandardMaterial({ map: walnutTexture(), roughness: 0.44, metalness: 0.02 });
 
-  g.add(cyl(0.088, 0.088, 0.5, DARK, { y: 0.02, z: -0.1, seg: 20 })); // 발사관
-  g.add(cyl(0.07, 0.11, 0.14, DARK, { y: 0.02, z: 0.2, seg: 20 })); // 뒤로 벌어지는 배기 나팔
-  for (const bz of [-0.3, -0.2, 0.0, 0.08]) {
-    g.add(ring(0.092, 0.008, BLUED, { y: 0.02, z: bz, seg: 22 })); // 방열판 띠
+  // 띠 — 앞뒤 모서리가 각진 얇은 고리.
+  const band = (bz, width, r, mat) => lathe([
+    [r - 0.005, bz - width / 2], [r, bz - width / 2, true], [r, bz + width / 2, true], [r - 0.005, bz + width / 2],
+  ], mat, { y });
+
+  // 발사관 — 앞 입구의 굵은 고리부터 뒤 나팔 목까지.
+  g.add(lathe([
+    [0.046, -0.4], [0.0635, -0.4, true], [0.0665, -0.396], [0.0665, -0.372], [0.061, -0.364, true],
+    [0.0565, -0.36, true], [0.0565, 0.18],
+  ], RPG_TUBE, { y }));
+  for (const bz of [-0.34, -0.325]) g.add(band(bz, 0.005, 0.0595, BLUED));
+
+  // 뒤로 벌어지는 배기 나팔 — 겉은 매끈한 곡선, 끝은 말린 입술, 속은 그을렸다.
+  const flare = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    flare.push([0.0565 + 0.043 * Math.pow(t, 2.4), 0.165 + 0.125 * t]);
   }
-  g.add(roundedBox(0.03, 0.05, 0.22, 0.01, WOOD_DARK, 0, 0.1, -0.06)); // 위쪽 나무 방열 손잡이
+  g.add(lathe([...flare, [0.1015, 0.292], [0.1, 0.297]], RPG_TUBE, { y }));
+  g.add(lathe([
+    [0.1, 0.297], [0.094, 0.295], [0.08, 0.262], [0.066, 0.225], [0.05, 0.19], [0.03, 0.165], [0, 0.16],
+  ], RPG_SOOT, { y }));
+  g.add(band(0.172, 0.012, 0.0615, BLUED));
 
-  // 로켓(몸체+코+꼬리날개)을 한 그룹으로 묶는다 — 재장전 때 이 그룹째로 발사관 뒤로
-  // 빠졌다가 새 로켓이 다시 앞으로 밀려 들어오는 걸 표현한다.
-  // 그룹의 원점은 로켓 몸통 한가운데(0, 0.02, −0.46) — 재장전 때 들고 와 비스듬히 기울이므로
-  // 자기 중심으로 돌아야 한다.
+  // 호두나무 방열판 — 가운데가 살짝 불룩하고 앞뒤는 쇠띠로 조인다. 양옆의 이음매 + 황동 리벳.
+  g.add(lathe([
+    [0.0565, -0.222], [0.0665, -0.22, true], [0.0695, -0.205], [0.071, -0.13], [0.072, -0.05],
+    [0.071, 0.03], [0.0695, 0.095], [0.0665, 0.112, true], [0.0565, 0.114],
+  ], walnut, { y }));
+  for (const side of [-1, 1]) g.add(box(0.0014, 0.003, 0.3, RUBBER, side * 0.0718, y, -0.055));
+  const rivet = new THREE.SphereGeometry(0.0032, 10, 8);
+  for (const bz of [-0.19, 0.082]) {
+    g.add(band(bz, 0.02, 0.0745, RPG_TUBE));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const head = new THREE.Mesh(rivet, BRASS);
+      head.position.set(Math.cos(a) * 0.074, y + Math.sin(a) * 0.074, bz);
+      g.add(head);
+    }
+  }
+
+  // 앞 손잡이 고정 띠 + 멜빵 고리 두 개.
+  g.add(band(-0.27, 0.03, 0.0615, BLUED));
+  for (const sz of [-0.12, 0.13]) {
+    g.add(box(0.007, 0.01, 0.014, BLUED, 0, y - 0.074, sz));
+    g.add(ring(0.0105, 0.0022, STEEL, { axis: "x", x: 0, y: y - 0.088, z: sz, seg: 14 }));
+  }
+
+  // 로켓(몸통·탄두·꼬리날개)을 한 그룹으로 묶는다 — 재장전 때 이 그룹째로 들고 와 꼬리부터 꽂는다.
+  // 그룹의 원점은 탄두 어깨 근처 — 재장전 때 들고 와 비스듬히 기울이므로 자기 중심으로 돌아야 한다.
   const rocket = new THREE.Group();
-  rocket.position.set(0, 0.02, -0.46);
-  rocket.add(cyl(0.05, 0.05, 0.22, METAL, { seg: 18 }));
-  rocket.add(cyl(0.052, 0.042, 0.04, BLUED, { z: 0.11, seg: 18 }));
-  rocket.add(cone(0.05, 0.14, ROCKET_RED, { z: -0.17 }));
-  rocket.add(ring(0.046, 0.006, BLUED, { z: -0.1, seg: 18 }));
+  rocket.position.set(0, y, -0.5);
+  // 탄두 앞쪽 — 탄젠트 오자이브(포탄 코의 곡선). s는 어깨에서 앞으로 간 거리.
+  const R = 0.098;
+  const L = 0.25;
+  const bend = (R * R + L * L) / (2 * R);
+  const ogive = (s0, s1, steps) => {
+    const out = [];
+    for (let i = steps; i >= 0; i--) {
+      const s = s0 + ((s1 - s0) * i) / steps;
+      out.push([Math.sqrt(bend * bend - s * s) + R - bend, -0.03 - s]);
+    }
+    return out;
+  };
+  rocket.add(lathe(ogive(0.03, 0.225, 14), RPG_OLIVE, { seg: 40 }));
+  rocket.add(lathe(ogive(0.016, 0.03, 2), ROCKET_RED, { seg: 40 })); // 식별 띠
+  rocket.add(lathe(ogive(0, 0.016, 2), RPG_OLIVE, { seg: 40 }));
+  rocket.add(lathe([
+    [R, -0.03], [0.0975, -0.015], [0.094, 0], [0.085, 0.02], [0.074, 0.04], [0.063, 0.06], [0.056, 0.074],
+  ], RPG_OLIVE, { seg: 40 })); // 어깨에서 목으로 조여드는 뒷부분
+  rocket.add(lathe([
+    [0, -0.288], [0.004, -0.287], [0.007, -0.282], [0.0105, -0.274, true], [0.012, -0.262], [0.0212, -0.255],
+  ], BRASS, { seg: 24 })); // 신관
+  rocket.add(lathe([
+    [0.056, 0.074], [0.058, 0.076, true], [0.058, 0.09, true], [0.045, 0.094, true], [0.045, 0.19],
+    [0.041, 0.198, true], [0.041, 0.222, true], [0.03, 0.222],
+  ], BLUED, { seg: 28 })); // 목 + 꼬리 몸통(장전돼 있을 땐 발사관 속이다)
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const fin = box(0.004, 0.05, 0.07, BLUED, 0, 0, 0.13);
-    fin.position.x = Math.cos(a) * 0.05;
-    fin.position.y = Math.sin(a) * 0.05;
+    const fin = box(0.004, 0.018, 0.07, RPG_TUBE, Math.cos(a) * 0.048, Math.sin(a) * 0.048, 0.17);
     fin.rotation.z = a + Math.PI / 2;
     rocket.add(fin);
   }
   g.add(rocket);
 
-  // (예전 가운데 광학 부품 — 상자 + 통 + 불투명 렌즈 — 은 뺐다. 사다리 조준기와 겹쳐
-  // 있었고, 그 자리는 발사관·나무 손잡이 높이라 들여다볼 수도 없었다.)
-  // 조준기 받침 팔 — 발사관 왼쪽 옆구리에서 조준기 밑까지.
-  g.add(roundedBox(0.05, 0.022, 0.07, 0.006, DARK, -0.1, 0.042, -0.05));
-  g.add(box(0.014, 0.05, 0.05, DARK, -0.082, 0.03, -0.05));
+  // 쇠 가늠쇠·가늠자 — 발사관 위 중심선. 조준은 왼쪽 옆 조준기로 하므로 조준선을 가리지 않는다.
+  g.add(frontSight(BLUED, 0, y + 0.084, -0.385));
+  g.add(roundedBox(0.03, 0.005, 0.046, 0.002, BLUED, 0, y + 0.074, 0.03));
+  g.add(rearSight(BLUED, 0, y + 0.09, 0.03));
 
-  g.add(triggerGroup(BLUED, 0, -0.04, 0.02));
-  g.add(pistolGrip(POLY, 0, -0.1, 0.08, { tilt: 0.3 }));
-  const foreGrip = roundedBox(0.036, 0.09, 0.04, 0.014, POLY, 0, -0.07, -0.26);
+  // 조준기 받침 — 발사관 왼쪽 옆구리의 판에서 조준기 밑까지 뻗는다. 조준할 때 눈앞을 가리지 않게
+  // 앞쪽으로 치우쳐 달았다.
+  g.add(roundedBox(0.01, 0.05, 0.09, 0.003, BLUED, -0.074, y + 0.016, -0.09));
+  g.add(roundedBox(0.056, 0.01, 0.036, 0.003, BLUED, -0.104, 0.064, -0.095));
+  for (const bz of [-0.122, -0.058]) g.add(cyl(0.0038, 0.0038, 0.004, STEEL, { x: -0.08, y: y + 0.016, z: bz, axis: "x", seg: 10 }));
+
+  // 방아쇠 뭉치 — 발사관 밑의 하우징, 방아쇠울, 손잡이. 앞 손잡이는 위쪽 고정 띠에 물린다.
+  g.add(roundedBox(0.034, 0.024, 0.14, 0.007, BLUED, 0, y - 0.078, 0.03));
+  g.add(triggerGroup(BLUED, 0, y - 0.112, -0.008, 0.85));
+  g.add(pistolGrip(walnut, 0, -0.122, 0.075, { tilt: 0.3 }));
+  const foreGrip = roundedBox(0.034, 0.09, 0.04, 0.014, walnut, 0, -0.082, -0.27);
   foreGrip.rotation.x = 0.1;
   g.add(foreGrip);
 
-  g.add(makeHand(0, -0.09, 0.08, 0.3)); // 방아쇠 손
-  const support = makeHand(0.11, -0.02, -0.28, 0.05); // 발사관 받친 손 — 재장전 때 새 로켓을 들고 온다
+  g.add(makeHand(0, -0.112, 0.075, 0.3)); // 방아쇠 손
+  const support = makeHand(0.095, -0.02, -0.28, 0.05); // 발사관 받친 손 — 재장전 때 새 로켓을 들고 온다
   g.add(support);
-  // 거리 가늠 사다리 조준기 — **발사관 왼쪽 옆에** 단다(실제 RPG-7의 광학 조준기 자리).
-  // 예전엔 가운데 y 0.085였는데, 발사관 꼭대기(0.108)와 나무 방열 손잡이(0.075~0.125)
-  // **안에 박혀** 있어 조준하면 눈앞이 통째로 막혔다(시야 검사 — 중앙 광선 100%).
-  // 조준하면 이 점이 카메라 정면에 오므로, 발사관은 화면 오른쪽 아래로 비켜난다.
-  const sight = ladderSight({ x: -0.12, y: 0.082, z: -0.05 });
+  // 거리 가늠 사다리 조준기 — **발사관 왼쪽 옆에** 단다(실제 RPG-7의 광학 조준기 자리). 조준하면
+  // 이 점이 카메라 정면에 오고 발사관은 오른쪽 아래로 비켜난다. 탄두가 발사관보다 굵으므로 예전보다
+  // 왼쪽 위로 옮겨, 조준선과 탄두 가장자리가 충분히 떨어지게 했다.
+  const sight = ladderSight({ x: -0.14, y: 0.106, z: -0.05 });
   g.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.63,
-    reload: { style: "rocket", rocket, support, holdOffset: [0.012, -0.09, 0.03], holdRot: [0.35, 0, 0] },
+    sight: sight.eye, group: g, muzzleZ: -0.79,
+    reload: { style: "rocket", rocket, support, holdOffset: [0.012, -0.125, 0.03], holdRot: [0.35, 0, 0] },
   };
 }
 

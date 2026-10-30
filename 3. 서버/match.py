@@ -776,6 +776,7 @@ def handle(handler):
     my_rank_points = _lookup_rank_points(username)
     my_rank_index = ranks.rank_index_for(my_rank_points)
     last_respawn_seq = None  # 위치 보고의 리스폰 번호(rs) — 바뀌면 리스폰 순간이동이다
+    last_blast_seq = None  # 위치 보고의 로켓 점프 번호(bs) — 바뀌면 잠시 빠른 비행을 봐준다
 
     try:
         while True:
@@ -875,6 +876,11 @@ def handle(handler):
                     if respawn_seq is not None and respawn_seq != last_respawn_seq:
                         last_respawn_seq = respawn_seq
                         anticheat.note_respawn(username)
+                    anticheat.note_weapon(username, msg.get("w"))
+                    blast_seq = msg.get("bs")
+                    if blast_seq is not None and blast_seq != last_blast_seq:
+                        last_blast_seq = blast_seq
+                        anticheat.note_blast(username)
                     reason = anticheat.check_state(username, x, y, z)
                     if reason:
                         anticheat.record_signal(username, "speed")

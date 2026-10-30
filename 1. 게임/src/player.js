@@ -23,6 +23,9 @@ export class Player {
     this.dashTimer = 0;
     this.dashDir = new THREE.Vector2();
     this.dashStrength = 0;
+    // 로켓 점프의 수평 속도(x, y = 월드 x, z) — 걷기 입력에 더해진다. 공중에선 서서히, 착지하면
+    // 금방 잦아든다(applyBlast, _moveBlast).
+    this.blastVel = new THREE.Vector2();
 
     this.velocityY = 0;
     this.onGround = true;
@@ -190,6 +193,7 @@ export class Player {
     this.alive = true;
     this.speedBoostTimer = 0;
     this.dashTimer = 0;
+    this.blastVel.set(0, 0);
     this.velocityY = 0;
     this.onGround = true;
     this.hoverPending = false;
@@ -205,6 +209,24 @@ export class Player {
   applySpeedBoost(amount, duration) {
     this.speedBoostAmount = amount;
     this.speedBoostTimer = Math.max(this.speedBoostTimer, duration);
+  }
+
+  // 로켓 점프 — 위로 up만큼 띄우고 수평으로 (pushX, pushZ)만큼 민다. 연달아 터뜨리면 수평 속도가
+  // 쌓이지만 selfPushMax를 넘지 않는다. 수직은 applyLaunch처럼 더 센 쪽만 남는다.
+  applyBlast(up, pushX, pushZ) {
+    if (!this.alive) return;
+    this.applyLaunch(up);
+    this.blastVel.x += pushX;
+    this.blastVel.y += pushZ;
+    const speed = this.blastVel.length();
+    const max = WEAPONS.rpg.selfPushMax;
+    if (speed > max) this.blastVel.multiplyScalar(max / speed);
+  }
+
+  // 지금 누르고 있는 이동 방향(수평 단위벡터) — 아무것도 안 누르면 null.
+  inputHeading() {
+    const dir = this._computeInputDir();
+    return dir.lengthSq() > 0 ? dir.normalize() : null;
   }
 
   // 낫 특수공격("쳐다보는 방향으로 대쉬", 사용자 확정) — direction은 카메라가 보는 쪽
@@ -281,8 +303,32 @@ export class Player {
     this.moving = dir.lengthSq() > 0 && this.onGround;
 
     slideMove(this.colliders, this.camera.position, this.feetY, dir.x, dir.z, CHARACTER);
+    this._moveBlast(dt);
 
     this._updateVertical(dt);
+  }
+
+  // 로켓 점프의 수평 이동. 걷기보다 훨씬 빨라서 프레임이 떨어지면 한 번에 벽을 건너뛸 수 있으므로
+  // 캐릭터 반경보다 잘게 나눠 움직인다. 벽에 막힌 축의 속도는 버린다 — 안 그러면 벽에서 비켜나는
+  // 순간 남아 있던 속도로 다시 튀어 나간다.
+  _moveBlast(dt) {
+    const vel = this.blastVel;
+    if (vel.lengthSq() === 0) return;
+    const def = WEAPONS.rpg;
+    vel.multiplyScalar(Math.exp(-(this.onGround ? def.selfGroundFriction : def.selfAirDrag) * dt));
+    if (vel.lengthSq() < 1) {
+      vel.set(0, 0);
+      return;
+    }
+    const pos = this.camera.position;
+    const steps = Math.ceil((vel.length() * dt) / CHARACTER.radius);
+    for (let i = 0; i < steps; i++) {
+      const fromX = pos.x;
+      const fromZ = pos.z;
+      slideMove(this.colliders, pos, this.feetY, (vel.x * dt) / steps, (vel.y * dt) / steps, CHARACTER);
+      if (pos.x === fromX) vel.x = 0;
+      if (pos.z === fromZ) vel.y = 0;
+    }
   }
 
   _updateVertical(dt) {

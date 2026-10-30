@@ -50,3 +50,21 @@ export function blastFalloff(def, d) {
   const k = Math.min(1, (d - full) / Math.max(0.001, def.explosionRadius - full));
   return 1 - k * (1 - (def.splashEdgeRatio ?? 1));
 }
+
+// 로켓 점프로 튕겨 나가는 수평 방향(단위벡터 [x, z]). 폭발 반대쪽이 기본이지만, 발밑에서 터지면
+// "반대쪽"이 거의 정해지지 않는다(똑바로 아래로 쏘면 폭발점이 몸 바로 밑이다) — 그래서 발밑에
+// 가까울수록 **누르고 있는 쪽**을 따른다. 아무것도 안 누른 채 바로 발밑이면 보는 쪽으로 튄다.
+// awayX/awayZ: 폭발점 → 몸(길이는 수평 거리), input: 누르는 방향 [x, z](없으면 null), look: 보는 쪽 [x, z].
+export function blastPushDir(awayX, awayZ, input, look) {
+  const h = Math.hypot(awayX, awayZ);
+  if (!input && h < 1) return look;
+  const ax = h > 1e-4 ? awayX / h : 0;
+  const az = h > 1e-4 ? awayZ / h : 0;
+  if (!input) return [ax, az];
+  const t = Math.min(1, Math.max(0, (h - 1.5) / 3.5));
+  const near = 1 - t * t * (3 - 2 * t); // 1이면 발밑, 0이면 충분히 떨어진 폭발
+  const x = ax * (1 - near) + input[0] * near;
+  const z = az * (1 - near) + input[1] * near;
+  const len = Math.hypot(x, z);
+  return len > 1e-3 ? [x / len, z / len] : input; // 정반대로 상쇄되면 누르는 쪽을 따른다
+}

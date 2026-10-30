@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.138.0] — 2026-10-31
+
+### Added
+
+- RPG rocket jumps now also carry you sideways — away from the blast, or toward the direction you hold (or face, if none) when it lands at your feet.
+
+### Changed
+
+- Rebuilt the RPG model with an RPG-7 silhouette — walnut heat shield, smooth blast cone, and a pointed olive warhead. First-person, third-person, and the flying rocket now match.
+- Moved the RPG sight up and to the left and its mount forward for a clearer view when aiming.
+
+### Balance
+
+- RPG rocket jump height raised from about 11 to about 19. The launch applied to opponents is unchanged.
+
+### Fixed
+
+- The server briefly raises its speed limit after a blast so fast rocket jumps are not flagged as speeding.
+
 ## [0.137.0] — 2026-10-31
 
 ### Added

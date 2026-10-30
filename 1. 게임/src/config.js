@@ -594,6 +594,17 @@ const DEFAULT_WEAPONS = {
     // (사용자 확인 완료 — 문서 미기재, 설계 결정). 자기 자신은 데미지는 안 받고 이 효과만
     // 받는다 — 무료 로켓 점프. CHARACTER.jumpSpeed(55)보다 약간 세게 잡았다.
     launchStrength: 70,
+    // 로켓 점프(사용자 요청 — "자신을 향해 땅에 쏘면 좀 더 많이 뜨고, 더 멀리 날라간다"). 자기 발밑에서
+    // 터졌을 때만 세진다 — 뜨는 높이는 이륙 속도²/(2×중력)라 92면 약 19(예전 70은 11, 천장 30보다
+    // 낮다). selfPush는 폭발 반대쪽(바로 발밑이면 누르는 쪽, 그것도 없으면 보는 쪽)으로 밀어내는 수평
+    // 속도, selfPushMax는 연달아 터뜨려도 넘지 못하는 상한이다 — **3. 서버/anticheat.py의
+    // BLAST_SPEED_BONUS와 같은 값으로 맞춘다.** 공중에선 selfAirDrag로 서서히, 착지하면
+    // selfGroundFriction으로 금방 잦아든다.
+    selfLaunchStrength: 92,
+    selfPush: 60,
+    selfPushMax: 80,
+    selfAirDrag: 0.8,
+    selfGroundFriction: 9,
     zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다
     scope: "ladder", // 거리 가늠 사다리 조준기
     price: 45, // 밸런스 결정(사용자 확정) — 원래 25개였다가 상승

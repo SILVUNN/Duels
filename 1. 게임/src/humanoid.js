@@ -291,7 +291,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
   let gun = null; // 지금 모델(gunModel 결과)
   let muzzle = new THREE.Vector3(0, 0.04, -2.1);
 
-  const GUN_MAT = { body: "gunBody", metal: "gunMetal", poly: "gunPoly", glass: "gunGlass" };
+  const GUN_MAT = { body: "gunBody", metal: "gunMetal", poly: "gunPoly", glass: "gunGlass", wood: "gunWood", olive: "gunOlive" };
   function setGunModel(weaponId) {
     for (const m of gunMeshes) m.parent.remove(m);
     gunMeshes.length = 0;

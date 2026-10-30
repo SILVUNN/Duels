@@ -307,35 +307,48 @@ export function createExplosionFx(scene) {
   }
 
   // ── 로켓 ──
-  // 월드에 날아가는 로켓 모델(몸통·탄두·띠·날개·노즐). main.js가 위치·방향을 옮긴다.
+  // 월드에 날아가는 로켓 모델 — 1인칭 모형(viewmodel.js의 makeRPG)과 같은 뾰족한 올리브색 탄두에
+  // 가는 추진 몸통, 펼쳐진 꼬리날개, 달아오른 노즐. main.js가 위치·방향을 옮긴다.
   const rocketMats = {
-    body: new THREE.MeshStandardMaterial({ color: 0x4a5236, roughness: 0.6, metalness: 0.3 }),
-    head: new THREE.MeshStandardMaterial({ color: 0x9e2a22, roughness: 0.45, metalness: 0.2 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.5, metalness: 0.6 }),
+    body: new THREE.MeshStandardMaterial({ color: 0x4f5737, roughness: 0.5, metalness: 0.16 }),
+    band: new THREE.MeshStandardMaterial({ color: 0xaa2222, roughness: 0.5 }),
+    fuze: new THREE.MeshStandardMaterial({ color: 0xd8b24a, roughness: 0.3, metalness: 0.62 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: 0.42, metalness: 0.55 }),
     nozzle: new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.4, metalness: 0.7, emissive: 0xff6a20, emissiveIntensity: 0.6 }),
+  };
+  const WARHEAD_R = 0.2;
+  const WARHEAD_L = 0.52;
+  const WARHEAD_BEND = (WARHEAD_R ** 2 + WARHEAD_L ** 2) / (2 * WARHEAD_R);
+  // 탄두 곡선(탄젠트 오자이브) — s는 어깨에서 앞으로 간 거리. z가 커지는 쪽(뒤)으로 점을 놓는다.
+  const warheadArc = (s0, s1, steps) => {
+    const out = [];
+    for (let i = steps; i >= 0; i--) {
+      const s = s0 + ((s1 - s0) * i) / steps;
+      out.push([Math.sqrt(WARHEAD_BEND ** 2 - s * s) + WARHEAD_R - WARHEAD_BEND, -0.42 - s]);
+    }
+    return out;
   };
   function buildRocket() {
     const g = new THREE.Group();
     const spinner = new THREE.Group(); // 날개가 붙은 몸 전체가 제 축으로 돈다(안정 회전)
     g.add(spinner);
-    const along = (geo, z, mat) => {
+    const part = (profile, mat) => {
+      const geo = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), 18);
+      geo.rotateX(Math.PI / 2); // 회전축 Y → Z
       const m = new THREE.Mesh(geo, mat);
-      m.rotation.x = Math.PI / 2;
-      m.position.z = z;
       m.castShadow = true;
       spinner.add(m);
-      return m;
     };
-    along(new THREE.CylinderGeometry(0.13, 0.13, 0.7, 14), 0.05, rocketMats.body);
-    along(new THREE.CylinderGeometry(0.22, 0.13, 0.28, 16), -0.44, rocketMats.head).rotation.x = -Math.PI / 2; // 탄두 어깨(넓은 쪽이 앞)
-    along(new THREE.ConeGeometry(0.22, 0.42, 16), -0.79, rocketMats.head).rotation.x = -Math.PI / 2; // 탄두 끝
-    along(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), -1.04, rocketMats.dark).rotation.x = -Math.PI / 2; // 신관
-    along(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 14), -0.28, rocketMats.dark); // 띠
-    along(new THREE.CylinderGeometry(0.1, 0.13, 0.14, 12), 0.46, rocketMats.nozzle).rotation.x = -Math.PI / 2; // 노즐(뒤로 벌어진다)
+    part([[0, -1.03], [0.018, -1.02], [0.03, -0.99], [0.044, -0.89]], rocketMats.fuze); // 신관
+    part(warheadArc(0.06, 0.47, 9), rocketMats.body);
+    part(warheadArc(0.03, 0.06, 2), rocketMats.band); // 식별 띠
+    part([...warheadArc(0, 0.03, 2), [0.195, -0.36], [0.17, -0.29], [0.13, -0.22], [0.1, -0.17]], rocketMats.body);
+    part([[0.1, -0.17], [0.092, -0.16], [0.092, 0.36], [0.1, 0.38]], rocketMats.dark); // 추진 몸통
+    part([[0.075, 0.37], [0.1, 0.38], [0.135, 0.5], [0.1, 0.49], [0, 0.42]], rocketMats.nozzle); // 노즐(뒤로 벌어진다)
     for (let i = 0; i < 4; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.24, 0.26), rocketMats.dark);
-      const a = (i / 4) * Math.PI * 2;
-      fin.position.set(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.32);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.2, 0.24), rocketMats.dark);
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      fin.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.3);
       fin.rotation.z = a + Math.PI / 2;
       fin.castShadow = true;
       spinner.add(fin);

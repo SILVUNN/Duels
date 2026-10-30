@@ -219,6 +219,8 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunMetal: std({ color: 0x24262a, roughness: 0.36, metalness: 0.8 }, null, 0.9),
     gunPoly: std({ color: 0x17181a, roughness: 0.72, metalness: 0.05 }, null, 0.3),
     gunGlass: std({ color: 0x0b1820, roughness: 0.04, metalness: 0.9, emissive: 0x0c2a33, emissiveIntensity: 0.4 }, null, 1.2),
+    gunWood: std({ color: 0x5e351b, roughness: 0.48, metalness: 0.02 }, null, 0.4),
+    gunOlive: std({ color: 0x4f5737, roughness: 0.5, metalness: 0.16 }, null, 0.4),
   };
   _sets.set(key, set);
   return set;

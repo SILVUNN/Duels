@@ -25,6 +25,12 @@ import time
 # 1. 게임/src/config.js의 CHARACTER.moveSpeed(100) × moveSpeedScale(0.28) = 28 units/sec가
 # 정상 최고 속도다. 슬라이딩·점프·RPG 넉백을 다 합쳐도 그 1.6배 안에 들어온다.
 MAX_SPEED = 28.0 * 1.6
+# 로켓 점프는 예외다 — 1. 게임/src/config.js의 rpg.selfPushMax(80)만큼 빨라지므로, 폭발 직후
+# BLAST_WINDOW_MS 동안만 상한을 그만큼 올린다. 로켓은 최대 4.5초 날아가므로, 그 안에 RPG를 든 적이
+# 있는 사람의 신고만 받는다(RPG_HELD_WINDOW_MS) — 터지기 전에 다른 무기로 바꿔도 잡히지 않는다.
+BLAST_SPEED_BONUS = 80.0
+BLAST_WINDOW_MS = 1600
+RPG_HELD_WINDOW_MS = 6000
 # 한 보고 간격에 이만큼 넘게 뛰면 순간이동이다(정상 보고 간격은 50ms 안팎).
 MAX_JUMP_DISTANCE = 40.0
 # 한 사람이 1초에 입힐 수 있는 피해 총량의 상한 — 가장 센 조합보다 넉넉히 위.
@@ -71,6 +77,8 @@ _db_path = None
 _recent_hits = {}   # username -> [(timestamp, damage), ...]
 _last_state = {}    # username -> (timestamp, x, y, z)
 _last_respawn = {}  # username -> 마지막으로 리스폰을 받아 준 시각(ms)
+_last_blast = {}    # username -> 마지막으로 로켓 점프를 받아 준 시각(ms)
+_last_rpg = {}      # username -> 마지막으로 RPG를 들고 있던 시각(ms)
 
 # 리스폰(라운드 시작 때 스폰 자리로 돌아감)은 수십 미터 순간이동이라 그대로 두면 매 라운드
 # "순간이동"으로 잡힌다. 클라이언트가 리스폰 번호를 바꿔 보내면 다음 보고 한 번은 거리 검사를
@@ -88,6 +96,23 @@ def note_respawn(username, now_ms=None):
         return False
     _last_respawn[username] = now_ms
     _last_state.pop(username, None)
+    return True
+
+
+def note_weapon(username, weapon, now_ms=None):
+    """위치 보고에 실린 무기를 기록한다 — note_blast가 RPG를 쓴 사람인지 볼 때 쓴다."""
+    if weapon == "rpg":
+        _last_rpg[username] = _now_ms() if now_ms is None else now_ms
+
+
+def note_blast(username, now_ms=None):
+    """로켓 점프를 알렸다 — 받아 줬으면 True(잠시 속도 상한이 올라간다)."""
+    if now_ms is None:
+        now_ms = _now_ms()
+    held = _last_rpg.get(username)
+    if held is None or now_ms - held > RPG_HELD_WINDOW_MS:
+        return False
+    _last_blast[username] = now_ms
     return True
 
 
@@ -237,7 +262,11 @@ def check_state(username, x, y, z, now_ms=None):
     # 반대로 dt가 아주 작을 때 속도가 터무니없이 커지는 쪽을 막아야 한다.
     if dt < 0.016:
         return None
-    if distance / dt > MAX_SPEED:
+    limit = MAX_SPEED
+    blast = _last_blast.get(username)
+    if blast is not None and now_ms - blast < BLAST_WINDOW_MS:
+        limit += BLAST_SPEED_BONUS
+    if distance / dt > limit:
         return f"과속({distance / dt:.0f} units/s)"
     return None
 
@@ -272,6 +301,8 @@ def forget(username):
     _recent_hits.pop(username, None)
     _last_state.pop(username, None)
     _last_respawn.pop(username, None)
+    _last_blast.pop(username, None)
+    _last_rpg.pop(username, None)
 
 
 # ── 프로필 값 검증 (기록만 한다) ─────────────────────────────────────────────
