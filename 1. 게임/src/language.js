@@ -807,7 +807,10 @@ const T = {
       shotgun: "산탄총",
       bow: "활",
     },
-    skinNames: { ak47: "AK47", karambit: "카람빗" },
+    skinNames: {
+      ak47: "AK47", karambit: "카람빗", dualWaterGun: "더블 물총", dualEnergyPistol: "에너지 피스톨",
+      smokeLauncher: "연기 발사기", waterBalloon: "물폭탄", calculator: "계산기", angelBow: "천사의 보우",
+    },
   },
 
   en: {
@@ -1535,7 +1538,10 @@ const T = {
       shotgun: "SHOTGUN",
       bow: "BOW",
     },
-    skinNames: { ak47: "AK47", karambit: "KARAMBIT" },
+    skinNames: {
+      ak47: "AK47", karambit: "KARAMBIT", dualWaterGun: "DUAL WATER GUNS", dualEnergyPistol: "ENERGY PISTOLS",
+      smokeLauncher: "SMOKE LAUNCHER", waterBalloon: "WATER BALLOON", calculator: "CALCULATOR", angelBow: "ANGEL BOW",
+    },
   },
 
   ru: {
@@ -2263,7 +2269,10 @@ const T = {
       shotgun: "Дробовик",
       bow: "ЛУК",
     },
-    skinNames: { ak47: "АК-47", karambit: "Карамбит" },
+    skinNames: {
+      ak47: "АК-47", karambit: "Карамбит", dualWaterGun: "Парные водяные пистолеты", dualEnergyPistol: "Энергопистолеты",
+      smokeLauncher: "Дымомёт", waterBalloon: "Водяная бомба", calculator: "Калькулятор", angelBow: "Лук ангела",
+    },
   },
 
   ja: {
@@ -2991,7 +3000,10 @@ const T = {
       shotgun: "ショットガン",
       bow: "弓",
     },
-    skinNames: { ak47: "AK47", karambit: "カランビット" },
+    skinNames: {
+      ak47: "AK47", karambit: "カランビット", dualWaterGun: "ダブル水鉄砲", dualEnergyPistol: "エネルギーピストル",
+      smokeLauncher: "スモークランチャー", waterBalloon: "水風船", calculator: "電卓", angelBow: "天使の弓",
+    },
   },
 
   // "인도 표준어"(사용자 요청) — 인도 헌법이 정한 표준어인 힌디어(हिन्दी).
@@ -3720,7 +3732,10 @@ const T = {
       shotgun: "शॉटगन",
       bow: "धनुष",
     },
-    skinNames: { ak47: "AK47", karambit: "करम्बित" },
+    skinNames: {
+      ak47: "AK47", karambit: "करम्बित", dualWaterGun: "डबल वॉटर गन", dualEnergyPistol: "एनर्जी पिस्तौल",
+      smokeLauncher: "स्मोक लॉन्चर", waterBalloon: "पानी का गुब्बारा", calculator: "कैलकुलेटर", angelBow: "देवदूत का धनुष",
+    },
   },
 };
 

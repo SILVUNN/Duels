@@ -56,6 +56,10 @@ const FLAME_HOT = new THREE.Color(0xfff1b0);
 const FLAME_MID = new THREE.Color(0xffa030);
 const FLAME_COOL = new THREE.Color(0xe0461a);
 const FLAME_EMBER = new THREE.Color(0x401008);
+// 연기 발사기 스킨의 입자 색 — 갓 나온 흰 연기 → 옅은 회색 → 흩어지는 회색.
+const SMOKE_HOT = new THREE.Color(0xf4f5f6);
+const SMOKE_MID = new THREE.Color(0xd0d3d6);
+const SMOKE_COOL = new THREE.Color(0xa4a8ac);
 
 // colliders는 배열이나 "지금 배열을 돌려주는 함수" — 맵을 바꾸면 충돌 상자 배열이 통째로
 // 새로 만들어지므로(main.js의 rebuildMap) 함수로 받아야 늘 현재 맵 기준으로 막힌다.
@@ -87,6 +91,19 @@ export function createFlameFx(scene, colliders) {
   let spawnDebt = 0;
   let flameCursor = 0;
   let smokeCursor = 0;
+  let style = "fire";
+
+  // "fire"(기본) 또는 "smoke"(연기 발사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다. 불은 겹칠수록
+  // 밝아지는 가산 혼합이지만 연기는 겹쳐도 하얗게 타면 안 되므로 일반 혼합으로 바꾼다.
+  function setStyle(next) {
+    if (next === style) return;
+    style = next;
+    for (const f of flames) {
+      f.sprite.material.blending = next === "smoke" ? THREE.NormalBlending : THREE.AdditiveBlending;
+      f.sprite.material.needsUpdate = true;
+    }
+    for (const s of smokes) s.sprite.material.color.set(next === "smoke" ? 0xb8bcc0 : 0x3a3330);
+  }
 
   function spawnSmoke(at) {
     const s = smokes[smokeCursor];
@@ -123,7 +140,7 @@ export function createFlameFx(scene, colliders) {
         f.sprite.visible = true;
       }
       light.position.copy(origin).addScaledVector(dir, 2.2);
-      light.intensity = 26 + Math.random() * 18; // 깜빡임
+      light.intensity = style === "smoke" ? 0 : 26 + Math.random() * 18; // 깜빡임(연기는 빛나지 않는다)
     } else {
       spawnDebt = 0;
       light.intensity *= Math.max(0, 1 - dt * 14);
@@ -154,13 +171,16 @@ export function createFlameFx(scene, colliders) {
       }
       f.vel.multiplyScalar(1 - Math.min(1, dt * 1.6)); // 공기 저항 — 끝으로 갈수록 느려진다
       // 크기: 작게 나와 크게 번진다. 색: 흰노랑 → 주황 → 짙은 빨강.
-      const scale = f.size * (0.35 + 2.4 * Math.pow(t, 0.7));
+      const scale = f.size * (0.35 + 2.4 * Math.pow(t, 0.7)) * (style === "smoke" ? 1.5 : 1);
       f.sprite.scale.set(scale, scale, 1);
-      if (t < 0.25) _color.copy(FLAME_HOT).lerp(FLAME_MID, t / 0.25);
+      if (style === "smoke") {
+        if (t < 0.4) _color.copy(SMOKE_HOT).lerp(SMOKE_MID, t / 0.4);
+        else _color.copy(SMOKE_MID).lerp(SMOKE_COOL, (t - 0.4) / 0.6);
+      } else if (t < 0.25) _color.copy(FLAME_HOT).lerp(FLAME_MID, t / 0.25);
       else if (t < 0.65) _color.copy(FLAME_MID).lerp(FLAME_COOL, (t - 0.25) / 0.4);
       else _color.copy(FLAME_COOL).lerp(FLAME_EMBER, (t - 0.65) / 0.35);
       f.sprite.material.color.copy(_color);
-      f.sprite.material.opacity = (t < 0.1 ? t / 0.1 : 1 - Math.pow((t - 0.1) / 0.9, 1.4)) * 0.85;
+      f.sprite.material.opacity = (t < 0.1 ? t / 0.1 : 1 - Math.pow((t - 0.1) / 0.9, 1.4)) * (style === "smoke" ? 0.3 : 0.85);
     }
 
     for (const s of smokes) {
@@ -186,7 +206,7 @@ export function createFlameFx(scene, colliders) {
     spawnDebt = 0;
   }
 
-  return { update, clear };
+  return { update, clear, setStyle };
 }
 
 // ── 페인트볼 ─────────────────────────────────────────────────────────────────

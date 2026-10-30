@@ -259,6 +259,12 @@ const DEFAULT_WEAPON_QUEST_TIERS = [
 const DEFAULT_SKINS = [
   { id: "karambit", weaponId: "knife", name: "카람빗", price: 100 },
   { id: "ak47", weaponId: "assaultRifle", name: "AK47", price: 100 },
+  { id: "dualWaterGun", weaponId: "doubleHandgun", name: "더블 물총", price: 100 },
+  { id: "dualEnergyPistol", weaponId: "doubleHandgun", name: "에너지 피스톨", price: 100 },
+  { id: "smokeLauncher", weaponId: "flamethrower", name: "연기 발사기", price: 100 },
+  { id: "waterBalloon", weaponId: "grenade", name: "물폭탄", price: 100 },
+  { id: "calculator", weaponId: "medkit", name: "계산기", price: 100 },
+  { id: "angelBow", weaponId: "bow", name: "천사의 보우", price: 100 },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

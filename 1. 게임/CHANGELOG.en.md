@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.139.0] — 2026-10-31
+
+### Added
+
+- Added 6 skins (100 gems each) — DUAL WATER GUNS and ENERGY PISTOLS for the DOUBLE HANDGUN, SMOKE LAUNCHER for the FLAME THROWER, WATER BALLOON for the GRENADE, CALCULATOR for the MEDIKIT, and ANGEL BOW for the BOW. They change the look plus the effects and sounds on your own screen.
+- Weapons with more than one skin let you pick which one to equip.
+
+### Fixed
+
+- Fixed shop card art that sat off-center or got cut off. The FLAME THROWER card now leaves out the hose so the weapon shows larger.
+
 ## [0.138.0] — 2026-10-31
 
 ### Added

@@ -98,6 +98,8 @@ const SMOKE_DARK = new THREE.Color(0x2b2724);
 const SMOKE_LIGHT = new THREE.Color(0x6b655e);
 const TRAIL_SMOKE = new THREE.Color(0xc9c3ba);
 const DUST = new THREE.Color(0x8f8576);
+const SPLASH_DROP = new THREE.Color(0xa8dcff);
+const SPLASH_MIST = new THREE.Color(0xdff2ff);
 
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -231,6 +233,7 @@ export function createExplosionFx(scene) {
     r.age = 0;
     r.life = 0.42;
     r.radius = 20 * S;
+    r.mesh.material.color.set(0xffe3b0);
     r.mesh.position.copy(position).addScaledVector(n, 0.15);
     r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     r.mesh.visible = true;
@@ -307,6 +310,78 @@ export function createExplosionFx(scene) {
   }
 
   // ── 로켓 ──
+  // 물폭탄 스킨 — 수류탄과 같은 자리에서 불·연기·그을음 대신 물이 터진다. 판정은 main.js 그대로다.
+  // 물방울은 위로 솟구쳤다 떨어지고, 낮은 물안개가 퍼지고, 바닥을 따라 물결 고리가 번진다.
+  function splash(position, { normal = _up, size = 1 } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    const f = flashes.take();
+    f.kind = 0;
+    f.life = 0.12;
+    f.size0 = 6 * S;
+    f.size1 = 14 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(position).addScaledVector(n, 0.6);
+    f.sprite.material.color.set(0xbfe8ff);
+    f.sprite.visible = true;
+    const dropCount = Math.round(70 * S);
+    for (let i = 0; i < dropCount; i++) {
+      const p = trail.take();
+      p.kind = 7;
+      p.life = 0.7 + Math.random() * 0.7;
+      p.size0 = (0.5 + Math.random() * 0.8) * S;
+      p.size1 = p.size0 * 0.5;
+      randomHemisphere(_v, n, 0.1);
+      p.sprite.position.copy(position).addScaledVector(n, 0.5).addScaledVector(_v, Math.random() * 1.2 * S);
+      p.vel.copy(_v).multiplyScalar((14 + Math.random() * 30) * S);
+      p.vel.addScaledVector(n, 12 * S);
+      p.drag = 0.5;
+      p.grav = 62;
+      p.spin = 0;
+      p.sprite.visible = true;
+    }
+    const mistCount = Math.round(16 * S);
+    for (let i = 0; i < mistCount; i++) {
+      const p = smoke.take();
+      p.kind = 8;
+      const a = (i / mistCount) * Math.PI * 2 + Math.random() * 0.3;
+      p.delay = Math.random() * 0.06;
+      p.life = 0.8 + Math.random() * 0.6;
+      p.size0 = 3 * S;
+      p.size1 = (11 + Math.random() * 5) * S;
+      p.sprite.position.copy(position).addScaledVector(n, 1 * S);
+      p.vel.set(Math.cos(a), 0.3, Math.sin(a)).multiplyScalar((14 + Math.random() * 10) * S);
+      p.drag = 3;
+      p.grav = 1;
+      p.spin = (Math.random() - 0.5) * 0.6;
+      p.sprite.visible = false;
+    }
+    const r = rings[ringCursor];
+    ringCursor = (ringCursor + 1) % rings.length;
+    r.alive = true;
+    r.age = 0;
+    r.life = 0.55;
+    r.radius = 16 * S;
+    r.mesh.position.copy(position).addScaledVector(n, 0.15);
+    r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    r.mesh.material.color.set(0x9fdcff);
+    r.mesh.visible = true;
+  }
+
+  // 물폭탄 스킨의 던져진 풍선 — 수류탄 공과 같은 크기. 묶은 매듭이 있어야 구를 때 풍선으로 보인다.
+  const balloonMat = new THREE.MeshStandardMaterial({ color: 0x39a9f5, roughness: 0.12, transparent: true, opacity: 0.8 });
+  const knotMat = new THREE.MeshStandardMaterial({ color: 0x1d78c4, roughness: 0.3 });
+  function buildWaterBalloon(radius) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 12), balloonMat);
+    const knot = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.26, radius * 0.4, 10), knotMat);
+    knot.position.y = radius * 1.08;
+    knot.rotation.x = Math.PI;
+    mesh.add(knot);
+    return mesh;
+  }
+
   // 월드에 날아가는 로켓 모델 — 1인칭 모형(viewmodel.js의 makeRPG)과 같은 뾰족한 올리브색 탄두에
   // 가는 추진 몸통, 펼쳐진 꼬리날개, 달아오른 노즐. main.js가 위치·방향을 옮긴다.
   const rocketMats = {
@@ -480,6 +555,14 @@ export function createExplosionFx(scene) {
           m.color.copy(TRAIL_SMOKE);
           m.opacity = (1 - t) * (1 - t) * 0.24;
           break;
+        case 7: // 물방울
+          m.color.copy(SPLASH_DROP);
+          m.opacity = (1 - t * t) * 0.9;
+          break;
+        case 8: // 물안개
+          m.color.copy(SPLASH_MIST);
+          m.opacity = Math.min(1, t * 6) * (1 - t) * 0.42;
+          break;
         default:
           break;
       }
@@ -534,7 +617,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, buildRocket, updateRocket, muzzleSmoke, rocketGone, update, clear };
+  return { explode, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).

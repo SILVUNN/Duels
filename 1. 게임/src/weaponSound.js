@@ -564,6 +564,35 @@ const FIRE_RECIPES = {
   grenade: throwSwing, c4: c4Place,
 };
 
+// 스킨의 발사음 — 스탯과 무관한 겉모습이라 FIRE_RECIPES(무기 표, 검사 스크립트가 config.js와 대조한다)와
+// 나눠 둔다. 내 화면에서만 바뀐다 — 상대에게는 원래 무기 소리로 들린다(playEnemyShot은 무기 id를 쓴다).
+const SKIN_FIRE_RECIPES = {
+  // 물총 — 좁은 구멍으로 물이 뿜기는 "쮹".
+  dualWaterGun(ctx, d, t) {
+    noiseHit(ctx, d, t, { dur: 0.1, kind: "pink", type: "bandpass", freq: 2400, sweepTo: 900, q: 2.4, peak: 0.34, attack: 0.002 });
+    tone(ctx, d, t, { type: "sine", f0: 620 * jitter(0.1), f1: 1050, dur: 0.07, peak: 0.1 });
+  },
+  // 에너지 피스톨 — 높은음에서 떨어지는 "피융".
+  dualEnergyPistol(ctx, d, t) {
+    tone(ctx, d, t, { type: "sawtooth", f0: 2300 * jitter(0.06), f1: 320, dur: 0.14, peak: 0.17, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 1180, f1: 210, dur: 0.17, peak: 0.24, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.05, kind: "pink", type: "highpass", freq: 3200, peak: 0.12, attack: 0.001 });
+  },
+  // 계산기 — 버튼 누르는 "삑 삑 삐빅".
+  calculator(ctx, d, t) {
+    [0, 0.1, 0.2, 0.26].forEach((at, i) => {
+      tone(ctx, d, t + at, { type: "square", f0: i === 3 ? 2600 : 2100, dur: 0.05, peak: 0.07, attack: 0.002 });
+    });
+  },
+  // 천사의 보우 — 활 소리 위로 맑은 종소리가 번진다.
+  angelBow(ctx, d, t, charge = 1) {
+    bow(ctx, d, t, charge);
+    [1320, 1760, 2640].forEach((f, i) => {
+      tone(ctx, d, t + 0.01 + i * 0.05, { type: "sine", f0: f, dur: 0.6 - i * 0.1, peak: 0.1 - i * 0.02, attack: 0.004 });
+    });
+  },
+};
+
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
   sniper: 0.42, strongGun: 0.34, shotgun: 0.32, rpg: 0.38, warhorn: 0.6,
@@ -595,10 +624,10 @@ const WIDTH_BY_WEAPON = {
 export function playWeaponFire(weaponId, opts = {}) {
   const ctx = readyContext();
   if (!ctx) return;
-  const recipe = FIRE_RECIPES[weaponId];
+  const recipe = FIRE_RECIPES[weaponId] ?? SKIN_FIRE_RECIPES[weaponId];
   if (!recipe) return;
   let pan = opts.pan ?? 0;
-  if (weaponId === "doubleHandgun") {
+  if (weaponId === "doubleHandgun" || weaponId === "dualWaterGun" || weaponId === "dualEnergyPistol") {
     doubleHandgunSide = -doubleHandgunSide;
     pan += doubleHandgunSide * 0.28; // 왼손·오른손이 번갈아
   }
@@ -991,6 +1020,19 @@ export function playPaintSplat({ distance = 0, pan = 0 } = {}) {
   }
 }
 
+// 물폭탄이 터지는 "풍덩" — 낮게 내려앉는 음 + 필터가 닫히는 물소리 + 쏟아지는 물방울.
+export function playWaterSplash({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.2, volume: 1 });
+  const t = ctx.currentTime;
+  noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "lowpass", freq: 3400, sweepTo: 320, q: 1.8, peak: 0.6, attack: 0.002 });
+  tone(ctx, d, t, { type: "sine", f0: 240 * jitter(0.1), f1: 62, dur: 0.24, peak: 0.42, glide: 0.5 });
+  for (let i = 0; i < 9; i++) {
+    tone(ctx, d, t + 0.1 + Math.random() * 0.5, { type: "sine", f0: 700 + Math.random() * 1100, f1: 420, dur: 0.035, peak: 0.05 });
+  }
+}
+
 // ── 지속음: 화염방사기 · 미니건 모터 ───────────────────────────────────────────
 // 매 프레임 main.js가 { flame, minigun }으로 "지금 그 무기를 쏘고 있나"를 넘긴다.
 // 켜지는 순간 시작음, 켜져 있는 동안 반복음, 꺼지는 순간 끝음을 낸다.
@@ -1050,6 +1092,27 @@ function startFlame(ctx) {
   noiseHit(ctx, out, t, { dur: 0.35, kind: "brown", type: "lowpass", freq: 200, sweepTo: 1600, sweepTime: 0.12, q: 0.8, peak: 0.9, attack: 0.02 });
   tone(ctx, out, t, { type: "sine", f0: 70, f1: 110, dur: 0.25, peak: 0.3 });
   return { ctx, nodes, out };
+}
+
+// 연기 발사기 스킨 — 불의 낮은 울림 없이 압축 가스가 빠지는 "쉬이익"만 이어진다.
+function startSmoke(ctx) {
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.16 });
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.8, t + 0.06);
+  const { pink } = noiseBuffers(ctx);
+  const src = ctx.createBufferSource();
+  src.buffer = pink;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = "bandpass";
+  f.frequency.value = 3400;
+  f.Q.value = 0.6;
+  const g = ctx.createGain();
+  g.gain.value = 0.42;
+  src.connect(f).connect(g).connect(out);
+  src.start(t, Math.random() * 1.5);
+  return { ctx, nodes: [src], out, smoke: true };
 }
 
 function stopFlame(loop) {
@@ -1122,12 +1185,13 @@ function stopMinigun(loop) {
 }
 
 // main.js가 매 프레임 부른다. 상태가 **바뀔 때만** 소리를 켜거나 끈다.
-export function updateWeaponLoops({ flame = false, minigun = false } = {}) {
+export function updateWeaponLoops({ flame = false, flameSmoke = false, minigun = false } = {}) {
   if (flame && !flameLoop) {
     const ctx = readyContext();
-    if (ctx) flameLoop = startFlame(ctx);
+    if (ctx) flameLoop = flameSmoke ? startSmoke(ctx) : startFlame(ctx);
   } else if (!flame && flameLoop) {
-    stopFlame(flameLoop);
+    if (flameLoop.smoke) stopLoopNodes(flameLoop, 0.25);
+    else stopFlame(flameLoop);
     flameLoop = null;
   }
   if (minigun && !minigunLoop) {

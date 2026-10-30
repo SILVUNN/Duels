@@ -76,7 +76,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  playMeleeImpact, playExplosion, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  playMeleeImpact, playExplosion, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx } from "./weaponFx.js";
@@ -412,6 +412,17 @@ function startMatchBoard() {
   setScoreboardOpen(false);
   refreshScoreboard();
 }
+// 지금 그 무기에 낀 스킨 id(없으면 null) — 스킨은 내 화면의 생김새·소리·이펙트만 바꾼다.
+function equippedSkin(weaponId) {
+  return profile?.equippedSkinFor(weaponId) ?? null;
+}
+// 발사음 id — 소리가 따로 있는 스킨이면 그 스킨 id(없는 id면 weaponSound가 원래 무기 소리를 못 찾으므로 여기서 거른다).
+const SKINS_WITH_FIRE_SOUND = new Set(["dualWaterGun", "dualEnergyPistol", "calculator", "angelBow"]);
+function fireSoundId(weaponId) {
+  const skin = equippedSkin(weaponId);
+  return SKINS_WITH_FIRE_SOUND.has(skin) ? skin : weaponId;
+}
+
 // 위치 보고에 싣는 값(관전·안티치트용) — 리스폰 번호(바뀌면 서버가 그 순간이동을 봐준다), 로켓 점프
 // 번호(바뀌면 잠시 빠른 비행을 봐준다), 지금까지 쏜 횟수(관전 화면이 발사음을 낸다).
 let spawnSeq = 0;
@@ -1980,7 +1991,8 @@ function throwGrenade() {
   const def = WEAPONS.grenade;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  const mesh = new THREE.Mesh(
+  const water = equippedSkin("grenade") === "waterBalloon"; // 던진 뒤에 스킨을 바꿔도 이 폭탄은 그대로다
+  const mesh = water ? explosionFx.buildWaterBalloon(GRENADE_RADIUS) : new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
   );
@@ -1992,6 +2004,7 @@ function throwGrenade() {
     velocity: dir.clone().multiplyScalar(def.throwSpeed),
     fuse: def.fuseTime ?? 3,
     spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3),
+    water,
   });
 }
 
@@ -2004,12 +2017,17 @@ function enemyBodyCenter(enemy) {
 }
 
 // 수류탄이 터진다 — 반경 안의 적 전원에게 피해를 준다(자기 자신은 전역 규칙상 안 맞는다).
-function explodeGrenade(position) {
+function explodeGrenade(position, water = false) {
   const def = WEAPONS.grenade;
   // 예전엔 수류탄이 터져도 **보이는 것도 들리는 것도 없었다** — 피해만 들어갔다.
-  explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
-  playExplosion({ ...spatialFor(position), size: 0.9 });
-  shakeCamera(position, 0.8, def.explosionRadius ?? 9);
+  if (water) {
+    explosionFx.splash(position, { size: 0.8 });
+    playWaterSplash(spatialFor(position));
+  } else {
+    explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
+    playExplosion({ ...spatialFor(position), size: 0.9 });
+    shakeCamera(position, 0.8, def.explosionRadius ?? 9);
+  }
   const radius = def.explosionRadius ?? 9;
   let hitAny = false;
   for (const enemy of opponents) {
@@ -2079,14 +2097,14 @@ function updateGrenades(dt) {
     for (const enemy of opponents) {
       if (!enemy.alive) continue;
       if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
-      explodeGrenade(g.mesh.position);
+      explodeGrenade(g.mesh.position, g.water);
       exploded = true;
       break;
     }
 
     // ── 신관이 다 되면 놓인 자리에서 터진다 ──
     if (!exploded && g.fuse <= 0) {
-      explodeGrenade(g.mesh.position);
+      explodeGrenade(g.mesh.position, g.water);
       exploded = true;
     }
 
@@ -2368,6 +2386,7 @@ function updateFlameStream(dt) {
   flameActive = player.activeWeapon.def.id === "flamethrower"
     && firing && player.activeWeapon.ammo > 0 && canPlayerAct();
   camera.getWorldDirection(_flameDir);
+  flameFx.setStyle(equippedSkin("flamethrower") === "smokeLauncher" ? "smoke" : "fire");
   flameFx.update(dt, flameActive, flameActive ? muzzleWorld(_flameOrigin, _flameDir) : null, _flameDir, def.range);
 }
 
@@ -3462,7 +3481,7 @@ function resolveAction(weapon, result) {
   }
 
   if (result.heal) {
-    playWeaponFire("medkit");
+    playWeaponFire(fireSoundId("medkit"));
     viewmodel.onFire(); // 손의 메디킷이 뚜껑을 열며 초록빛을 낸다(viewmodel.js의 makeMedkit)
     player.heal(result.heal);
     return;
@@ -3517,7 +3536,7 @@ function resolveAction(weapon, result) {
   if (weapon.def.id !== "flamethrower") {
     const chargeStage = result[0]?.chargeStage;
     const stages = weapon.def.chargeStages?.length ?? 1;
-    playWeaponFire(weapon.def.id, chargeStage != null ? { charge: (chargeStage + 1) / stages } : {});
+    playWeaponFire(fireSoundId(weapon.def.id), chargeStage != null ? { charge: (chargeStage + 1) / stages } : {});
   }
   // 페인트볼 — 보이는 페인트 알을 쏜다(판정은 아래 hitscan 그대로).
   if (weapon.def.id === "paintballGun") firePaintball(weapon.def);
@@ -3615,7 +3634,7 @@ function updateBandage(dt) {
     bandage = null;
     if (amount > 0) {
       player.heal(amount);
-      playWeaponFire("medkit");
+      playWeaponFire(fireSoundId("medkit"));
     }
   }
 }
@@ -3882,6 +3901,7 @@ function animate() {
   const holdingFire = appState === "match" && roundManager.state === "active" && firing && canPlayerAct();
   updateWeaponLoops({
     flame: flameActive,
+    flameSmoke: equippedSkin("flamethrower") === "smokeLauncher",
     minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
   });
 

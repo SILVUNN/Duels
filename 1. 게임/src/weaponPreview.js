@@ -339,10 +339,11 @@ export function renderWeaponThumbnails(ids, { width = 240, height = 132 } = {}) 
     const aspect = width / height;
     const halfW = Math.max(size.x / 2, (size.y / 2) * aspect) * 1.14;
     const halfH = halfW / aspect;
-    camera.left = center.x - halfW;
-    camera.right = center.x + halfW;
-    camera.top = center.y + halfH;
-    camera.bottom = center.y - halfH;
+    // 범위는 카메라 기준이다 — 카메라를 이미 모델 중심으로 옮겼으니 중심 좌표를 또 더하면 안 된다.
+    camera.left = -halfW;
+    camera.right = halfW;
+    camera.top = halfH;
+    camera.bottom = -halfH;
     camera.position.set(center.x, center.y, center.z + 5);
     camera.lookAt(center);
     camera.updateProjectionMatrix();
