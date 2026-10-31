@@ -225,7 +225,7 @@ function formatHourLabel(hourKey) {
 
 // ── 시간당 평균 동접자 — 꺾은선 그래프(사용자 요청 — "꺽은선그래프로") ────────────
 const SVG_NS = "http://www.w3.org/2000/svg";
-const HOURLY_CHART_W = 640;
+const HOURLY_CHART_W = 760;
 const HOURLY_CHART_H = 170;
 const HOURLY_PAD = { top: 16, right: 54, bottom: 24, left: 34 };
 

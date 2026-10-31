@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.8] — 2026-11-01
+
+### Changed
+
+- **The admin page is now a full console.** A side menu splits it into screens, server status and player counts stay visible everywhere, and Ctrl+K jumps straight to any feature.
+
 ## [0.160.7] — 2026-11-01
 
 ### Balance
