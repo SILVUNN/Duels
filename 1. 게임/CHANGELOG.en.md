@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.5] — 2026-11-01
+
+### Balance
+
+- **SNIPER** — body damage 60 → 55.
+- **WARHORN** — speed boost +15 → +25, duration 10s → 8s, price 45 → 50 gems.
+
+### Fixed
+
+- Fixed sliding raising your cheat suspicion score in online matches during normal play.
+
 ## [0.160.4] — 2026-11-01
 
 ### Added

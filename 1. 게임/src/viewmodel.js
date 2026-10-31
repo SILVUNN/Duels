@@ -10713,10 +10713,9 @@ function makePixelPaintball() {
 }
 
 // 워혼의 "에너지 드링크" 스킨(영웅, 사용자 요청 — "워혼 스킨으로는 에너지 드링크 영웅 스킨") — 손에 쥔 캔이다. 쓰면 따개를
-// "칙" 따고, 입으로 가져가 세 모금 마신 뒤 내려온다. 효과(이동속도 +15, 10초)는 워혼과 같고, 그동안 캔의 번개가 번쩍이며
+// "칙" 따고, 입으로 가져가 세 모금 마신 뒤 내려온다. 효과는 워혼과 같고, 버프가 도는 동안 캔의 번개가 번쩍이며
 // 전기 칸이 캔 둘레를 돈다.
 const ENERGY_USE = 1.2;
-const ENERGY_BOOST = 10;
 const CAN_METAL = new THREE.MeshStandardMaterial({ color: 0xc9d1d8, roughness: 0.28, metalness: 0.85 });
 function energyLabel() {
   const canvas = document.createElement("canvas");
@@ -10850,7 +10849,7 @@ function makeEnergyDrink() {
   }
   function onRelease() {
     useT = 0;
-    boost = ENERGY_BOOST;
+    boost = WEAPONS.warhorn.speedBoost.duration;
     mouth.visible = false;
     tab.rotation.x = 0;
   }

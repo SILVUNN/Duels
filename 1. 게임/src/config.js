@@ -681,7 +681,7 @@ const DEFAULT_WEAPONS = {
     reloadChunk: 4,
     reloadTime: 3.1, // 밸런스 패치 v0.142.1(사용자 확정) — 3.25초에서 버프
     fireDelay: 1.55, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
-    bodyDamage: 60,
+    bodyDamage: 55, // 밸런스 패치 v0.160.5(사용자 확정) — 60에서 너프
     headDamage: 175,
     // 특수공격("다음 1발 데미지 2배, 헤드샷 제외")은 사용자 확정으로 제거했다 — 1번
     // 슬롯 무기들은 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
@@ -1043,9 +1043,9 @@ const DEFAULT_WEAPONS = {
     id: "warhorn",
     name: "워혼",
     slot: 3,
-    speedBoost: { amount: 15, duration: 10 },
+    speedBoost: { amount: 25, duration: 8 }, // 밸런스 패치 v0.160.5(사용자 확정) — +15·10초에서 변경
     fireDelay: 40,
-    price: 45, // 밸런스 패치 v0.143.2(사용자 확정) — 40개에서 인상(원래 50개)
+    price: 50, // 밸런스 패치 v0.160.5(사용자 확정) — 45개에서 인상
     releaseAt: "2026-09-28T22:00:00+09:00",
   },
   // 문서: "점프력을 더 올려준다" — 근접 공격(스치면 데미지) 겸 이동기다. 사거리/각도는
