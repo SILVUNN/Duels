@@ -628,11 +628,15 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: i === 3 ? 2600 : 2100, dur: 0.05, peak: 0.07, attack: 0.002 });
     });
   },
-  // 컴퓨터 — 자판을 탁탁 두드리고 "확인" 음이 두 번 맑게 울린다.
+  // 컴퓨터 — 자판을 빠르게 두드리고, 엔터를 "탁" 친 뒤 확인음이 두 번 맑게 울린다(화면의 0.9초와 맞춘다).
   computerMedkit(ctx, d, t) {
-    [0, 0.07, 0.13].forEach((at) => clack(ctx, d, t + at, { freq: 2100, peak: 0.1, dur: 0.012 }));
-    tone(ctx, d, t + 0.22, { type: "triangle", f0: 659.25, dur: 0.16, peak: 0.1, attack: 0.002 });
-    tone(ctx, d, t + 0.34, { type: "triangle", f0: 987.77, dur: 0.34, peak: 0.1, attack: 0.002 });
+    [0, 0.07, 0.12, 0.2, 0.26, 0.33, 0.41, 0.47].forEach((at) => {
+      clack(ctx, d, t + at, { freq: 1800 + Math.random() * 900, peak: 0.085, dur: 0.012 });
+    });
+    clack(ctx, d, t + 0.72, { freq: 1300, peak: 0.17, dur: 0.018 });
+    tone(ctx, d, t + 0.74, { type: "sine", f0: 150, f1: 90, dur: 0.05, peak: 0.1 });
+    tone(ctx, d, t + 0.8, { type: "triangle", f0: 659.25, dur: 0.16, peak: 0.1, attack: 0.002 });
+    tone(ctx, d, t + 0.92, { type: "triangle", f0: 987.77, dur: 0.34, peak: 0.1, attack: 0.002 });
   },
   // 미야옹 — 털을 쓸어 주는 소리, 그르렁, 끝에 기분 좋은 "미야옹"(화면의 한 번 쓰다듬기 1.5초와 맞춘다).
   meowMedkit(ctx, d, t) {
@@ -1887,8 +1891,8 @@ export function playBandage(stage, skin = null) {
       clack(ctx, d, t, { freq: 1900, peak: 0.12, dur: 0.016 });
       noiseHit(ctx, d, t + 0.05, { dur: 0.4, kind: "pink", type: "bandpass", freq: 700, sweepTo: 1700, q: 1.6, peak: 0.05, attack: 0.08 });
       tone(ctx, d, t + 0.08, { type: "triangle", f0: 523.25, dur: 0.12, peak: 0.07, attack: 0.002 });
-    } else { // 자판이 혼자 눌린다
-      for (let i = 0; i < 5; i++) clack(ctx, d, t + i * 0.09 + Math.random() * 0.03, { freq: 1800 + Math.random() * 900, peak: 0.075, dur: 0.012 });
+    } else { // 두 손이 쉬지 않고 자판을 두드린다(0.75초마다 불린다)
+      for (let i = 0; i < 9; i++) clack(ctx, d, t + i * 0.08 + Math.random() * 0.03, { freq: 1800 + Math.random() * 900, peak: 0.075, dur: 0.012 });
     }
     return;
   }

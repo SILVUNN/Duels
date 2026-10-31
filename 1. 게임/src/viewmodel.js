@@ -9444,8 +9444,9 @@ function makeMedkit(buildShell = medkitShell) {
 
   const pluses = healPluses(g, shell.plusColor ?? 0x7dffb0, shell.plusZ ?? Z + 0.02, shell.plusShape);
 
-  g.add(makeHand(0.14, -0.1, 0.06, 0.22));
-  const leftHand = makeHand(-0.14, -0.1, 0.06, 0.22);
+  // 스킨이 손을 직접 그리면(shell.ownHands) 틀의 두 손은 만들지 않는다 — 컴퓨터는 두 손이 키보드 위에 있다.
+  const leftHand = shell.ownHands ? new THREE.Group() : makeHand(-0.14, -0.1, 0.06, 0.22);
+  if (!shell.ownHands) g.add(makeHand(0.14, -0.1, 0.06, 0.22));
   g.add(leftHand);
 
   // ── 섬세한 치유 — 붕대를 꺼내 팔에 감는다(사용자 요청 — "메디킷에서 붕대를 꺼내면서 감는
@@ -9495,6 +9496,12 @@ function makeMedkit(buildShell = medkitShell) {
   function stepBandage(dt) {
     bandT += dt;
     const p = Math.min(1, bandT / bandSeconds);
+    // 붕대를 쓰지 않는 스킨(shell.noBandage) — 시간만 재고 모습은 스킨의 tick이 그린다.
+    if (shell.noBandage) {
+      if (p >= 0.9 && useT < 0) useT = 0;
+      if (p >= 1) bandT = -1;
+      return;
+    }
     // 뚜껑 — 처음에 열리고 끝에서 닫힌다.
     const open = p < 0.08 ? p / 0.08 : p < 0.9 ? 1 : Math.max(0, 1 - (p - 0.9) / 0.08);
     lid.rotation.x = -0.75 * open;
@@ -9549,7 +9556,7 @@ function makeMedkit(buildShell = medkitShell) {
     const t = Math.min(1, useT / USE_SECONDS);
     // 뚜껑 — 0.15초에 확 열렸다가 0.6초부터 닫힌다(붕대를 감는 중이면 그쪽이 뚜껑을 쥔다).
     const open = t < 0.17 ? t / 0.17 : t < 0.62 ? 1 : 1 - (t - 0.62) / 0.38;
-    if (bandT < 0) lid.rotation.x = -0.75 * Math.max(0, open) * (1 - 0.15 * Math.sin(t * Math.PI * 6) * (1 - t));
+    if (bandT < 0 && !shell.noBandage) lid.rotation.x = -0.75 * Math.max(0, open) * (1 - 0.15 * Math.sin(t * Math.PI * 6) * (1 - t));
     glowMat.opacity = 0.75 * Math.max(0, open);
     ledMat.emissiveIntensity = 1.2 + 3.5 * Math.max(0, open);
     pluses.show(t);
@@ -9911,13 +9918,19 @@ function makeCalculator() {
 
 // 메디킷의 "컴퓨터" 스킨(신성, 사용자 요청 — "메디킷은 컴퓨터 스킨 신성") — 두 손으로 든 옛날 노트북이다. 상아색 껍데기,
 // 두꺼운 화면 테두리, 키보드. 화면은 옛날 운영체제 바탕화면에 심전도가 흐르고, 빠른 치유는 HP +25 창이, 섬세한 치유는
-// BANDAGE.EXE를 설치하는 진행률 창이 5초 동안 뜬다. 그동안 자판이 혼자 눌린다. 꺼내면 전원이 들어와 DUELS OS가 부팅한다.
+// BANDAGE.EXE를 설치하는 진행률 창이 5초 동안 뜬다. 두 손이 키보드 위에 있어서, 치유하는 동안 손가락이 하나씩 자판을 두드리고
+// 끝에 오른손이 엔터를 친다(사용자 요청 — "컴퓨터는 좀 더 크게하고, 타자 치는 모션 넣어줘"). 붕대는 나오지 않는다. 꺼내면
+// 전원이 들어와 DUELS OS가 부팅한다.
 const PC_CASE = new THREE.MeshStandardMaterial({ color: 0xf2ecd8, roughness: 0.62, metalness: 0.02 });
 const PC_DARK = new THREE.MeshStandardMaterial({ color: 0x8d8876, roughness: 0.7 });
 const PC_KEY = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.55 });
 const PC_LIT = new THREE.MeshBasicMaterial({ color: 0x7dffb0 });
-function computerShell(g) {
+function computerShell(holder) {
   const W = 0.3, T = 0.026, D = 0.19, Z = -0.05, SH = 0.2;
+  const g = new THREE.Group(); // 메디킷보다 크게 든다
+  g.position.set(-0.1, 0.075, -0.05);
+  g.scale.setScalar(1.3);
+  holder.add(g);
   const deck = new THREE.Group();
   deck.position.set(0, -0.1, Z);
   deck.rotation.x = 0.5; // 자판이 사수를 본다
@@ -9933,21 +9946,33 @@ function computerShell(g) {
   const keyMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.006, 1), PC_KEY, keys.length);
   keys.forEach(([x, z, w, d], i) => keyMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(w, 1, d).setPosition(x, T / 2 + 0.004, z)));
   deck.add(keyMesh);
-  const litKey = box(0.0195, 0.0062, 0.0205, PC_LIT, 0, T / 2 + 0.0045, 0); // 혼자 눌리는 자판
-  litKey.visible = false;
-  litKey.userData.reloadProp = true;
-  deck.add(litKey);
+  const litKeys = [-1, 1].map(() => { // 지금 눌린 자판 — 손마다 하나
+    const key = box(0.0195, 0.0062, 0.0205, PC_LIT, 0, T / 2 + 0.0035, 0);
+    key.visible = false;
+    key.userData.reloadProp = true;
+    deck.add(key);
+    return key;
+  });
+  // 키보드 위의 두 손 — 손목에서 사수 쪽으로 팔이 내려온다.
+  const hands = [-1, 1].map((side) => {
+    const { hand, fingers } = openHand(side);
+    hand.position.set(side * 0.074, T / 2 + 0.033, 0.03);
+    hand.rotation.y = -side * 0.14;
+    hand.scale.setScalar(0.76);
+    const arm = new THREE.Group();
+    arm.position.z = 0.03;
+    arm.rotation.set(0.1, side * 0.32, 0);
+    arm.add(cyl(0.03, 0.036, 0.2, SKIN, { z: 0.11, seg: 16 }));
+    arm.add(cyl(0.043, 0.043, 0.022, SLEEVE_DARK, { z: 0.22, seg: 18 }));
+    arm.add(cyl(0.043, 0.06, 0.7, SLEEVE, { z: 0.58, seg: 18 }));
+    hand.add(arm);
+    hand.userData.isHand = true;
+    deck.add(hand);
+    return { hand, side, x: hand.position.x, z: hand.position.z, aimX: 0, aimZ: 0, fingers: fingers.map((finger) => ({ finger, press: 0 })) };
+  });
   const ledMat = MEDKIT_LED.clone();
   deck.add(box(0.016, 0.003, 0.006, ledMat, W / 2 - 0.03, T / 2 + 0.001, D / 2 - 0.012));
 
-  // 화면 뒤에 붕대를 숨겨 둔다 — 쓰면 화면이 뒤로 젖혀지며 드러난다.
-  const boxRoll = new THREE.Group();
-  boxRoll.add(cyl(0.028, 0.028, 0.07, MEDKIT_BANDAGE, { axis: "x", seg: 18 }));
-  boxRoll.add(cyl(0.012, 0.012, 0.072, MEDKIT_TRAY, { axis: "x", seg: 10 }));
-  boxRoll.scale.setScalar(0.72);
-  const rollPos = new THREE.Vector3(-0.05, T / 2 + 0.018, -D / 2 - 0.062); // 뒤로 기운 화면 뒤에 숨는다
-  boxRoll.position.copy(rollPos);
-  deck.add(boxRoll);
   const glowMat = new THREE.MeshBasicMaterial({
     color: 0x5dffa0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -9986,7 +10011,6 @@ function computerShell(g) {
   let shown = "";
   let lastHeal = 0;
   let doneT = 0;
-  let keyT = 0;
   const show = (state) => {
     const key = `${state.mode}|${state.frame ?? 0}|${Math.round((state.progress ?? 0) * 100)}|${state.text ?? ""}`;
     if (key === shown) return;
@@ -9995,8 +10019,21 @@ function computerShell(g) {
     tex.needsUpdate = true;
   };
   show({ mode: "idle" });
+  let keyT = 0;
+  let idleTap = 2;
+  let shiftT = 0;
+  const pressKey = (h, column, row) => { // 손가락 하나가 자판 하나를 친다
+    const f = h.fingers[Math.floor(Math.random() * h.fingers.length)];
+    f.press = 1;
+    const key = keys[row * 12 + column];
+    const lit = litKeys[h.side < 0 ? 0 : 1];
+    lit.position.set(key[0], T / 2 + 0.0035, key[1]);
+    lit.userData.life = 0.07;
+    lit.visible = true;
+  };
   return {
-    lid, boxRoll, rollPos, glowMat, ledMat, Z: Z + 0.02,
+    lid, boxRoll: new THREE.Group(), rollPos: new THREE.Vector3(), glowMat, ledMat, Z: Z + 0.02, plusZ: 0.05,
+    noBandage: true, ownHands: true,
     onDraw() { boot = 0; },
     tick(dt, band, use) {
       time += dt;
@@ -10015,15 +10052,46 @@ function computerShell(g) {
       else if (use >= 0) show({ mode: "heal", text: `+${WEAPONS.medkit.quickHeal}` });
       else if (doneT > 0) show({ mode: "done", text: `+${WEAPONS.medkit.carefulHeal}` });
       else show({ mode: "idle", frame });
-      litKey.visible = band >= 0 && band < 0.9;
-      if (litKey.visible) {
-        keyT -= dt;
-        if (keyT <= 0) {
-          keyT = 0.07 + Math.random() * 0.09;
-          const [x, z, w, d] = keys[Math.floor(Math.random() * (keys.length - 1))];
-          litKey.position.set(x, T / 2 + 0.0045, z);
-          litKey.scale.set(w / 0.0195, 1, d / 0.0205);
+      // 타자 — 치유하는 동안에는 빠르게, 쉴 때는 가끔 몇 자만 친다. 끝에 오른손을 들어 엔터를 친다.
+      const typing = (band >= 0 && band < 0.9) || (use >= 0 && use < 0.62);
+      const enter = band >= 0.9 ? (band - 0.9) / 0.1 : use >= 0.62 ? (use - 0.62) / 0.3 : -1;
+      idleTap -= dt;
+      if (idleTap <= 0) idleTap = 2.4 + Math.random() * 3;
+      keyT -= dt;
+      if ((typing || idleTap > 2.2 && idleTap < 2.4 + 0.3) && keyT <= 0 && boot >= 1) {
+        keyT = typing ? 0.05 + Math.random() * 0.06 : 0.13;
+        const h = hands[Math.floor(Math.random() * 2)];
+        const column = (h.side < 0 ? 0 : 6) + Math.floor(Math.random() * 6);
+        pressKey(h, column, 1 + Math.floor(Math.random() * 3));
+      }
+      shiftT -= dt;
+      if (typing && shiftT <= 0) { // 손이 키보드 위를 조금씩 옮겨 다닌다
+        shiftT = 0.22 + Math.random() * 0.22;
+        for (const h of hands) {
+          h.aimX = (Math.random() - 0.5) * 0.034;
+          h.aimZ = (Math.random() - 0.5) * 0.02;
         }
+      } else if (!typing) for (const h of hands) h.aimX = h.aimZ = 0;
+      const ease = Math.min(1, dt * 14);
+      for (const h of hands) {
+        h.hand.position.x += (h.x + h.aimX - h.hand.position.x) * ease;
+        h.hand.position.z += (h.z + h.aimZ - h.hand.position.z) * ease;
+        // 엔터 — 오른손이 들렸다가 내리친다.
+        const lift = h.side > 0 && enter >= 0 ? (enter < 0.6 ? enter / 0.6 : Math.max(0, 1 - (enter - 0.6) / 0.08)) * 0.05 : 0;
+        h.hand.position.y = T / 2 + 0.033 + lift + (typing ? Math.sin(time * 19 + h.side) * 0.0016 : Math.sin(time * 1.6 + h.side) * 0.001);
+        for (const f of h.fingers) {
+          f.press = Math.max(0, f.press - dt * 10);
+          f.finger.rotation.x = -0.26 - f.press * 0.46;
+        }
+      }
+      if (enter >= 0.6 && enter < 0.7) {
+        litKeys[1].position.set(keys[23][0], T / 2 + 0.0035, keys[23][1]);
+        litKeys[1].userData.life = 0.14;
+        litKeys[1].visible = true;
+      }
+      for (const lit of litKeys) {
+        lit.userData.life = (lit.userData.life ?? 0) - dt;
+        if (lit.userData.life <= 0) lit.visible = false;
       }
     },
   };
@@ -10271,12 +10339,13 @@ function catEar(side) {
 function catLine(points, radius, mat) {
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 12, radius, 5, false), mat);
 }
-// 쓰다듬는 왼팔 — 손가락을 펴고 손바닥이 아래를 본다. 원점이 손바닥 가운데이고 손가락은 -z, 팔꿈치는 +z다.
-function pettingArm() {
-  const arm = new THREE.Group();
-  arm.add(roundedBox(0.084, 0.03, 0.092, 0.013, SKIN, 0, 0, 0));
+// 편 손 — 손바닥이 아래를 본다. 원점이 손바닥 가운데이고 손가락은 -z다. side는 -1이 왼손, 1이 오른손이다(엄지가 안쪽으로 온다).
+function openHand(side) {
+  const hand = new THREE.Group();
+  hand.add(roundedBox(0.084, 0.03, 0.092, 0.013, SKIN, 0, 0, 0));
+  const fingers = [];
   for (let i = 0; i < 4; i++) {
-    const x = -0.03 + i * 0.02;
+    const x = -side * (0.03 - i * 0.02);
     const len = [0.05, 0.062, 0.066, 0.058][i];
     const finger = new THREE.Group();
     finger.position.set(x, -0.003, -0.046);
@@ -10288,11 +10357,17 @@ function pettingArm() {
     tip.add(roundedBox(0.0158, 0.0145, 0.032, 0.0065, SKIN, 0, 0, -0.014));
     tip.add(box(0.0108, 0.003, 0.012, NAIL, 0, 0.0072, -0.023));
     finger.add(tip);
-    arm.add(finger);
+    hand.add(finger);
+    fingers.push(finger);
   }
-  const thumb = roundedBox(0.02, 0.018, 0.06, 0.008, SKIN, 0.052, -0.002, -0.012); // 왼손이라 엄지가 오른쪽이다
-  thumb.rotation.y = -0.55;
-  arm.add(thumb);
+  const thumb = roundedBox(0.02, 0.018, 0.06, 0.008, SKIN, -side * 0.052, -0.002, -0.012);
+  thumb.rotation.y = side * 0.55;
+  hand.add(thumb);
+  return { hand, fingers };
+}
+// 쓰다듬는 왼팔 — 손가락은 -z, 팔꿈치는 +z다.
+function pettingArm() {
+  const arm = openHand(-1).hand;
   arm.add(cyl(0.03, 0.036, 0.2, SKIN, { z: 0.14, seg: 16 }));
   arm.add(cyl(0.043, 0.043, 0.022, SLEEVE_DARK, { z: 0.25, seg: 18 }));
   arm.add(cyl(0.043, 0.06, 0.8, SLEEVE, { z: 0.66, seg: 18 })); // 소매 끝이 화면 안에 보이지 않을 만큼 길다

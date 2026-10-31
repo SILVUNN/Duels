@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.9] — 2026-11-01
+
+### Changed
+
+- **The COMPUTER skin is bigger and now types.** Both hands rest on the keyboard, and healing means typing away before hitting Enter. No bandage appears.
+
 ## [0.160.8] — 2026-11-01
 
 ### Changed
