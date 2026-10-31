@@ -631,7 +631,7 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
   channelBarEl.hidden = !channel;
   if (channel) {
     const left = Math.max(0, channel.seconds - channel.t);
-    channelLabelEl.textContent = t("channelBandage", left.toFixed(1));
+    channelLabelEl.textContent = t(channel.pet ? "channelPet" : "channelBandage", left.toFixed(1));
     channelFillEl.style.width = `${Math.min(100, (channel.t / channel.seconds) * 100).toFixed(1)}%`;
   }
   reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";

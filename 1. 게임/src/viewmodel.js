@@ -16,6 +16,7 @@ import {
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
 import { WEAPONS } from "./config.js";
+import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
@@ -9363,7 +9364,7 @@ function calculatorShell(g) {
 }
 
 // 치유할 때 떠오르는 "+" 셋 — 평소엔 안 보인다. show(t)의 t는 0~1 진행률이다.
-function healPluses(g, color, z, shape = "plus") {
+function healPluses(g, color, z, shape = "plus", y0 = 0.06) {
   const mat = new THREE.MeshBasicMaterial({
     color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
     blending: shape === "heart" ? THREE.NormalBlending : THREE.AdditiveBlending, // 하트는 밝은 털 위에서도 분홍으로 보여야 한다
@@ -9391,7 +9392,7 @@ function healPluses(g, color, z, shape = "plus") {
       for (const p of list) {
         const k = Math.min(1, Math.max(0, (t - p.delay) / 0.7));
         p.group.visible = k > 0 && k < 1;
-        p.group.position.set(p.x, 0.06 + k * 0.16, z);
+        p.group.position.set(p.x, y0 + k * 0.16, z);
         p.group.scale.setScalar(0.6 + k * 0.6);
       }
       mat.opacity = Math.max(0, 0.95 * Math.sin(Math.min(1, t / 0.85) * Math.PI));
@@ -10031,190 +10032,497 @@ function makeComputerMedkit() {
   return makeMedkit(computerShell);
 }
 
-// 메디킷의 "미야옹" 스킨(신성, 사용자 요청 — "미야옹 스킨 신성") — 고양이 머리 모양의 구급 가방이다. 사수를 보는 얼굴,
-// 빨간 십자 방울을 단 목걸이, 살랑거리는 꼬리. 쓰면 정수리가 열리고, 눈이 "^ ^"로 웃으며 초록 십자 대신 분홍 하트가 오르고
-// "냐옹" 한다. 쉬는 동안 눈을 깜빡이고 귀가 움찔거린다. 꺼내면 놀란 듯 귀가 쫑긋 서고 꼬리를 한 번 턴다.
-const MEOW_FUR = new THREE.MeshStandardMaterial({ color: 0xffc27a, roughness: 0.82 });
-const MEOW_STRIPE = new THREE.MeshStandardMaterial({ color: 0xe58a3c, roughness: 0.85 });
-const MEOW_CREAM = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.85 });
-const MEOW_PINK = new THREE.MeshStandardMaterial({ color: 0xffb3cc, roughness: 0.7 });
-const MEOW_INK = new THREE.MeshStandardMaterial({ color: 0x241a22, roughness: 0.35 });
-const MEOW_SHINE = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const MEOW_COLLAR = new THREE.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.55 });
-function meowEar(side) {
-  const ear = new THREE.Group();
-  ear.add(new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.09, 4, 1), MEOW_FUR));
-  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.058, 4, 1), MEOW_PINK);
-  inner.position.set(0, -0.012, 0.022);
-  ear.add(inner);
-  ear.scale.z = 0.6;
-  ear.rotation.z = -side * 0.22;
-  return ear;
-}
-function meowShell(holder) {
-  const W = 0.27, H = 0.2, D = 0.17, Z = -0.05;
-  const face = Z + D / 2;
-  // 메디킷 자리 그대로 두면 얼굴이 화면 아래로 잘린다 — 조금 작게 해서 위로 올린다.
-  const g = new THREE.Group();
-  g.position.y = 0.085;
-  g.scale.setScalar(0.84);
-  holder.add(g);
-  // 머리 아래쪽 — 볼이 둥글다. 얼굴은 여기 붙어 있어서 정수리가 열려도 사수를 본다.
-  g.add(roundedBox(W, H * 0.62, D, 0.05, MEOW_FUR, 0, -0.05, Z, "x"));
-  g.add(roundedBox(W * 0.42, H * 0.25, 0.012, 0.028, MEOW_CREAM, 0, -0.082, face + 0.001, "x")); // 입 둘레
-  g.add(box(W - 0.04, 0.006, D - 0.04, MEDKIT_INNER, 0, 0.02, Z));
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 2; i++) g.add(box(0.05, 0.009, 0.006, MEOW_STRIPE, side * (W / 2 - 0.03), -0.03 - i * 0.03, face + 0.001)); // 볼 줄무늬
-    const blush = new THREE.Mesh(new THREE.CircleGeometry(0.018, 18), MEOW_PINK);
-    blush.position.set(side * 0.085, -0.06, face + 0.0025);
-    g.add(blush);
-  }
-  // 눈 — 평소의 둥근 눈과, 쓸 때의 "^" 눈.
-  const eyes = new THREE.Group();
-  const happy = new THREE.Group();
-  happy.visible = false;
-  happy.userData.reloadProp = true;
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 14), MEOW_INK);
-    eye.scale.set(1, 1.15, 0.32);
-    eye.position.set(side * 0.062, -0.024, face + 0.002);
-    eyes.add(eye);
-    for (const [dx, dy, r] of [[-0.007, 0.011, 0.0068], [0.008, -0.008, 0.0036]]) {
-      const shine = new THREE.Mesh(new THREE.CircleGeometry(r, 12), MEOW_SHINE);
-      shine.position.set(side * 0.062 + dx, -0.024 + dy, face + 0.0105);
-      eyes.add(shine);
-    }
-    for (const s of [-1, 1]) {
-      const arc = box(0.027, 0.0065, 0.004, MEOW_INK, side * 0.062 + s * 0.0105, -0.022, face + 0.004);
-      arc.rotation.z = -s * 0.68;
-      happy.add(arc);
-    }
-  }
-  g.add(eyes, happy);
-  // 코 · 입 · 수염.
-  g.add(box(0.02, 0.0135, 0.006, MEOW_PINK, 0, -0.056, face + 0.01));
-  g.add(box(0.0036, 0.012, 0.004, MEOW_INK, 0, -0.069, face + 0.009));
-  for (const s of [-1, 1]) {
-    const mouth = box(0.02, 0.0036, 0.004, MEOW_INK, s * 0.0095, -0.0765, face + 0.009);
-    mouth.rotation.z = s * 0.36;
-    g.add(mouth);
-  }
-  const whiskers = [];
-  for (const side of [-1, 1]) {
-    for (const tilt of [-0.16, 0.04, 0.24]) {
-      const w = new THREE.Group();
-      w.position.set(side * 0.1, -0.05 + tilt * 0.05, face + 0.004);
-      w.rotation.z = side * tilt;
-      w.add(box(0.11, 0.0026, 0.002, MEOW_INK, side * 0.055, 0, 0));
-      g.add(w);
-      whiskers.push({ w, side, tilt });
-    }
-  }
-  // 목걸이 + 십자 방울.
-  g.add(roundedBox(W - 0.03, 0.018, 0.02, 0.008, MEOW_COLLAR, 0, -0.122, face - 0.006, "x"));
-  const bell = new THREE.Group();
-  bell.position.set(0, -0.138, face + 0.008);
-  bell.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), BRASS));
-  bell.add(box(0.022, 0.0075, 0.004, CROSS_RED, 0, 0, 0.0195));
-  bell.add(box(0.0075, 0.022, 0.004, CROSS_RED, 0, 0, 0.0195));
-  g.add(bell);
-  // 꼬리 — 오른쪽 뒤에서 말려 올라온다.
-  const tail = new THREE.Group();
-  tail.position.set(W / 2 - 0.03, -0.09, Z - 0.05);
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.06, 0.02, 0), new THREE.Vector3(0.1, 0.09, 0),
-    new THREE.Vector3(0.095, 0.17, 0), new THREE.Vector3(0.05, 0.2, 0),
-  ]);
-  tail.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 28, 0.017, 10, false), MEOW_FUR));
-  for (const t of [0.35, 0.55, 0.75]) {
-    const band = ring(0.0178, 0.0035, MEOW_STRIPE, { seg: 14, tubeSeg: 6 });
-    band.position.copy(tailCurve.getPointAt(t));
-    band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tailCurve.getTangentAt(t));
-    tail.add(band);
-  }
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0185, 12, 10), MEOW_CREAM);
-  tip.position.copy(tailCurve.getPointAt(1));
-  tail.add(tip);
-  g.add(tail);
+// 메디킷의 "미야옹" 스킨(신성, 사용자 요청 — "미야옹 스킨 신성", "미야옹 스킨은 고양이를 쓰다듬어 준다고. 그리고 더 고양이 같게") —
+// 품에 안은 치즈 태비 고양이다. 치유는 고양이를 쓰다듬는 것이다. 왼팔이 들어와 머리에서 등까지 쓸어 주면 고양이가 머리를
+// 손에 밀어 올리고, 눈을 감고, 귀를 눕히고, 그르렁거리며, 섬세한 치유 동안에는 앞발로 꾹꾹이를 한다. 쉴 때도 숨을 쉬고,
+// 눈을 깜빡이고, 두리번거리고, 귀를 움찔거리고, 꼬리를 살랑인다. 치유량·시간·충전은 메디킷과 같다.
+//
+// 몸과 머리는 sdfMesh.js로 덩어리를 녹여 붙여 뜨고(사람 모델과 같은 도구), 털은 같은 모양을 털 방향으로 조금씩 부풀린
+// 열두 겹을 겹쳐 그린다 — 겹마다 털 뿌리 격자의 위쪽을 조금씩 지워서 한 올씩 가늘어지는 털이 된다. 그림 파일은 없다.
+const FUR_LAYERS = 12;
+const CAT_BASE = new THREE.Color(0xffb763);
+const CAT_DARK = new THREE.Color(0xc76a24);
+const CAT_CREAM = new THREE.Color(0xffffff);
+const CAT_INK = new THREE.MeshStandardMaterial({ color: 0x2c1c18, roughness: 0.5 });
+const CAT_LID = new THREE.MeshStandardMaterial({ color: 0xf2a858, roughness: 0.9 });
+const CAT_NOSE = new THREE.MeshStandardMaterial({ color: 0xe88796, roughness: 0.4 });
+const CAT_WHISKER = new THREE.MeshBasicMaterial({ color: 0xfffdf6 });
+const CAT_COLLAR = new THREE.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.55 });
+const CAT_DARK_LINE = new THREE.MeshStandardMaterial({ color: 0xc9a58c, roughness: 0.8 }); // 발가락 사이
 
-  // 가방 안 — 붕대와 초록빛 자리는 메디킷과 같다.
-  const boxRoll = new THREE.Group();
-  boxRoll.add(cyl(0.028, 0.028, 0.07, MEDKIT_BANDAGE, { axis: "x", seg: 18 }));
-  boxRoll.add(cyl(0.012, 0.012, 0.072, MEDKIT_TRAY, { axis: "x", seg: 10 }));
-  const rollPos = new THREE.Vector3(-0.05, 0.045, Z);
-  boxRoll.position.copy(rollPos);
-  g.add(boxRoll);
-  const glowMat = new THREE.MeshBasicMaterial({
-    color: 0xff9dc8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.85, D * 0.85), glowMat);
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.set(0, 0.03, Z);
-  g.add(glow);
-
-  // 정수리(뚜껑) — 귀와 이마 줄무늬가 함께 들린다.
-  const hingeY = 0.022, hingeZ = Z - D / 2;
-  const lid = new THREE.Group();
-  lid.position.set(0, hingeY, hingeZ);
-  const L = (mesh) => {
-    mesh.position.y -= hingeY;
-    mesh.position.z -= hingeZ;
-    lid.add(mesh);
-    return mesh;
+function furMaterial(length, density) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vFurBase;
+        varying float vFurLayer;`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vFurBase = position;
+        vFurLayer = float(gl_InstanceID) / ${(FUR_LAYERS - 1).toFixed(1)};
+        transformed += normalize(objectNormal) * vFurLayer * ${length.toFixed(5)};
+        transformed.y -= vFurLayer * vFurLayer * ${(length * 0.35).toFixed(5)};`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+        varying vec3 vFurBase;
+        varying float vFurLayer;
+        float furHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec3 furCell = vFurBase * ${density.toFixed(1)};
+        float furH = furHash(floor(furCell));
+        float furR = length(fract(furCell) - 0.5);
+        if (vFurLayer > 0.0 && (1.0 - furR * 1.45) * (0.4 + furH * 0.7) < vFurLayer) discard;
+        diffuseColor.rgb *= (0.8 + 0.62 * vFurLayer) * (0.93 + furH * 0.14);`);
   };
-  L(roundedBox(W, H * 0.34, D, 0.05, MEOW_FUR, 0, 0.056, Z, "x"));
-  for (const [x, w] of [[-0.036, 0.011], [0, 0.013], [0.036, 0.011]]) {
-    L(box(w, 0.05, 0.006, MEOW_STRIPE, x, 0.07, face + 0.001));
-    L(box(w, 0.008, D * 0.5, MEOW_STRIPE, x, 0.092, Z + D * 0.2));
+  mat.customProgramCacheKey = () => `catFur${length}|${density}`;
+  return mat;
+}
+function furMesh(geo, mat) {
+  const mesh = new THREE.InstancedMesh(geo, mat, FUR_LAYERS);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < FUR_LAYERS; i++) mesh.setMatrixAt(i, m);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+function sdfGeometry(sdf, bounds, cell, paint) {
+  const mesh = refineMesh(sdf, meshSDF(sdf, bounds, cell), cell);
+  const n = mesh.positions.length / 3;
+  const colors = new Float32Array(n * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    paint(mesh.positions[i * 3], mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2], c);
+    colors[i * 3] = c.r;
+    colors[i * 3 + 1] = c.g;
+    colors[i * 3 + 2] = c.b;
   }
-  const ledMat = MEDKIT_LED.clone(); // 메디킷 틀이 밝기를 맡는다 — 이 스킨에서는 눈에 띄지 않게 안쪽에 둔다
-  L(box(0.03, 0.004, 0.004, ledMat, 0, 0.03, Z));
-  const ears = [];
-  for (const side of [-1, 1]) {
-    const ear = meowEar(side);
-    ear.position.set(side * (W / 2 - 0.055), 0.12, Z + 0.02);
-    L(ear);
-    ears.push({ ear, side, baseY: ear.position.y });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(mesh.positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(mesh.normals, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.setIndex(new THREE.BufferAttribute(mesh.indices, 1));
+  return geo;
+}
+const catEdge = (a, b, v) => {
+  const x = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return x * x * (3 - 2 * x);
+};
+// 모양은 모듈에서 한 번만 뜬다 — 상점 미리보기가 다시 만들어도 나눠 쓴다.
+let catBake = null;
+function bakeCat() {
+  if (catBake) return catBake;
+  // 머리 — 원점이 두개골 가운데, +z가 얼굴이다. 납작한 두개골에 볼, 주둥이, 수염 패드, 턱, 눈두덩을 녹여 붙이고 눈구멍을 판다.
+  const skull = blend([
+    ellipsoid([0, 0.004, 0], [0.074, 0.06, 0.066]),
+    ellipsoid([-0.05, -0.022, 0.012], [0.036, 0.03, 0.036]),
+    ellipsoid([0.05, -0.022, 0.012], [0.036, 0.03, 0.036]),
+    ellipsoid([0, -0.024, 0.056], [0.036, 0.025, 0.026]),
+    sphere([-0.015, -0.027, 0.071], 0.0165),
+    sphere([0.015, -0.027, 0.071], 0.0165),
+    ellipsoid([0, -0.044, 0.058], [0.016, 0.011, 0.016]),
+    roundCone([0, 0.012, 0.058], [0, -0.012, 0.08], 0.0115, 0.0095),
+    ellipsoid([-0.03, 0.026, 0.052], [0.024, 0.012, 0.016]),
+    ellipsoid([0.03, 0.026, 0.052], [0.024, 0.012, 0.016]),
+  ], 0.016);
+  const sockets = [sphere([-0.031, 0.006, 0.077], 0.02), sphere([0.031, 0.006, 0.077], 0.02)];
+  const headSdf = (x, y, z) => smax(smax(skull(x, y, z), -sockets[0](x, y, z), 0.008), -sockets[1](x, y, z), 0.008);
+  const head = sdfGeometry(headSdf, [-0.1, -0.075, -0.08, 0.1, 0.075, 0.1], 0.0034, (x, y, z, c) => {
+    const ax = Math.abs(x);
+    const wob = noise3(x * 70, y * 70, z * 70) * 0.12;
+    c.copy(CAT_BASE);
+    const top = catEdge(0.012, 0.03, y + z * 0.05);
+    const brow = catEdge(0.5, 0.72, Math.sin(ax * 225 + wob * 8)) * top * catEdge(-0.03, 0.02, z); // 이마의 M자 줄
+    const cheek = ax > 0.04 && z > -0.02 ? catEdge(0.3, 0.55, Math.sin(y * 240 + z * 90 + wob * 10)) * (1 - catEdge(-0.02, 0.018, y)) : 0;
+    c.lerp(CAT_DARK, Math.max(brow, cheek));
+    const muzzle = 1 - catEdge(0.03, 0.05, Math.hypot(x * 0.82, y + 0.03, (z - 0.076) * 0.55)); // 코 아래부터 턱까지 흰 털
+    const chin = catEdge(-0.03, -0.05, y) * catEdge(0.02, 0.05, z);
+    c.lerp(CAT_CREAM, Math.max(muzzle, chin));
+  });
+  // 몸 — 품에 안겨 사수 쪽으로 가슴을 두고, 등이 앞으로 뻗는다.
+  const bodySdf = blend([
+    ellipsoid([0, -0.045, -0.03], [0.068, 0.07, 0.085]),
+    ellipsoid([0, -0.05, -0.13], [0.08, 0.072, 0.1]),
+    ellipsoid([0, -0.045, -0.235], [0.074, 0.07, 0.07]),
+    roundCone([0, -0.015, -0.03], [0, 0.03, 0.045], 0.05, 0.043),
+    ellipsoid([-0.058, -0.078, -0.215], [0.03, 0.045, 0.06]),
+    ellipsoid([0.058, -0.078, -0.215], [0.03, 0.045, 0.06]),
+  ], 0.03);
+  const body = sdfGeometry(bodySdf, [-0.115, -0.15, -0.33, 0.115, 0.09, 0.1], 0.0058, (x, y, z, c) => {
+    const wob = noise3(x * 30, y * 30, z * 30);
+    c.copy(CAT_BASE);
+    const band = catEdge(0.12, 0.42, Math.sin(z * 92 + x * x * 700 + wob * 1.8)) * catEdge(-0.09, -0.03, y);
+    c.lerp(CAT_DARK, band);
+    c.lerp(CAT_CREAM, Math.max(catEdge(-0.08, -0.115, y), catEdge(-0.075, -0.015, z) * catEdge(-0.02, -0.06, y))); // 배와 가슴 턱받이
+  });
+  // 앞다리 — 어깨가 원점이다. 꾹꾹이를 하도록 따로 움직인다.
+  const legSdf = blend([
+    roundCone([0, 0, 0], [0, -0.036, 0.054], 0.022, 0.017),
+    ellipsoid([0, -0.043, 0.068], [0.0205, 0.0125, 0.0245]),
+  ], 0.012);
+  const leg = sdfGeometry(legSdf, [-0.03, -0.065, -0.03, 0.03, 0.03, 0.1], 0.0036, (x, y, z, c) => {
+    c.copy(CAT_BASE).lerp(CAT_DARK, catEdge(0.3, 0.6, Math.sin(z * 170)) * (1 - catEdge(0.03, 0.05, z)));
+    c.lerp(CAT_CREAM, catEdge(0.036, 0.056, z)); // 흰 양말
+  });
+  catBake = { head, body, leg };
+  return catBake;
+}
+function catEyeTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext("2d");
+  const iris = c.createRadialGradient(64, 64, 8, 64, 64, 64);
+  iris.addColorStop(0, "#fff29a");
+  iris.addColorStop(0.42, "#e4ec74");
+  iris.addColorStop(0.78, "#9ccb4a");
+  iris.addColorStop(1, "#4b6b22");
+  c.fillStyle = iris;
+  c.fillRect(0, 0, 128, 128);
+  c.strokeStyle = "rgba(120,150,50,0.4)";
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(64 + Math.cos(a) * 26, 64 + Math.sin(a) * 26);
+    c.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60);
+    c.stroke();
   }
-  g.add(lid);
-
-  let time = 0;
-  let nextBlink = 2.4;
-  let blink = 0;
-  let twitch = 0;
-  let surprise = 1;
+  c.fillStyle = "#070505"; // 고양이의 세로 동공 — 실내에서처럼 넉넉하게 열려 있다
+  c.beginPath();
+  c.ellipse(64, 64, 19, 47, 0, 0, Math.PI * 2);
+  c.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function catEye(side, tex) {
+  const eye = new THREE.Group();
+  eye.position.set(side * 0.0335, 0.0075, 0.0675);
+  eye.rotation.set(0, side * 0.3, -side * 0.16); // 눈꼬리가 살짝 올라간다
+  eye.scale.set(1, 0.92, 0.56);
+  const R = 0.0212;
+  const open = new THREE.Group(); // 뜬 눈 전부 — 감으면 통째로 치운다(눈꺼풀을 다 내리면 고글처럼 튀어나온다)
+  eye.add(open);
+  const geo = new THREE.SphereGeometry(R, 22, 16);
+  const p = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (R * 2), 0.5 + p.getY(i) / (R * 2)); // 앞에서 평평하게 비춘다
+  open.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.1, metalness: 0.02 })));
+  for (const [x, y, r] of [[-0.0066, 0.0084, 0.0046], [0.0072, -0.0072, 0.0022]]) {
+    const shine = new THREE.Mesh(new THREE.CircleGeometry(r, 14), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    shine.position.set(x, y, R * 0.95);
+    open.add(shine);
+  }
+  open.add(ring(R * 1.0, 0.0015, CAT_INK, { seg: 26, tubeSeg: 6, z: 0.002 })); // 눈테
+  const upper = new THREE.Mesh(new THREE.SphereGeometry(R * 1.05, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), CAT_LID);
+  open.add(upper);
+  // 감은 눈 — 만족한 고양이의 위로 굽은 선 하나.
+  const seam = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-R * 0.98, -0.003, R * 0.7), new THREE.Vector3(0, 0.0068, R * 1.05), new THREE.Vector3(R * 0.98, -0.003, R * 0.7),
+  ), 12, 0.0017, 6, false), CAT_INK);
+  seam.visible = false;
+  eye.add(seam);
   return {
-    lid, boxRoll, rollPos, glowMat, ledMat, Z, plusColor: 0xff5c9e, plusShape: "heart", plusZ: face + 0.06,
-    onDraw() { surprise = 0; },
-    tick(dt, band, use) {
-      time += dt;
-      const using = band >= 0 || use >= 0;
-      surprise = Math.min(1, surprise + dt / 0.6);
-      const jump = surprise < 1 ? Math.sin(surprise * Math.PI) : 0;
-      nextBlink -= dt;
-      if (nextBlink <= 0) {
-        nextBlink = 2 + Math.random() * 3;
-        blink = 0.14;
-        if (Math.random() < 0.5) twitch = 0.24;
-      }
-      blink = Math.max(0, blink - dt);
-      twitch = Math.max(0, twitch - dt);
-      eyes.visible = !using;
-      happy.visible = using;
-      eyes.children.forEach((eye) => { eye.scale.y = eye.geometry.type === "SphereGeometry" ? (blink > 0 ? 0.14 : 1.15) * (1 + jump * 0.3) : 1; });
-      for (const { ear, side, baseY } of ears) {
-        ear.rotation.z = -side * (0.22 - jump * 0.3) + (twitch > 0 ? side * Math.sin(twitch * 60) * 0.14 : 0);
-        ear.position.y = baseY + jump * 0.016;
-      }
-      const wag = using ? 11 : 2.1;
-      tail.rotation.z = Math.sin(time * wag) * (using ? 0.2 : 0.09) + jump * 0.4;
-      bell.rotation.z = Math.sin(time * (using ? 15 : 3)) * (using ? 0.3 : 0.05);
-      for (const { w, side, tilt } of whiskers) w.rotation.z = side * tilt + Math.sin(time * (using ? 16 : 1.3) + tilt * 6) * (using ? 0.1 : 0.025);
+    eye,
+    // 0이면 뜬 눈, 1이면 감은 눈.
+    shut(k) {
+      upper.rotation.x = -1.1 + k * 1.5;
+      open.visible = k < 0.8;
+      seam.visible = !open.visible;
     },
   };
 }
+// 귀 — 가운데가 오목한 삼각 조개껍데기. 안쪽은 분홍, 바깥과 가장자리는 털색이고 안쪽에 흰 털이 난다.
+function catEar(side) {
+  const U = 12, V = 10;
+  const pos = [], col = [], idx = [];
+  const base = new THREE.Color(0xe99a48), pink = new THREE.Color(0xf7b4b8), cream = new THREE.Color(0xfff4e2);
+  const c = new THREE.Color();
+  for (let sheet = 0; sheet < 2; sheet++) {
+    for (let i = 0; i <= U; i++) {
+      for (let j = 0; j <= V; j++) {
+        const u = i / U, v = (j / V) * 2 - 1;
+        const w = 0.033 * Math.pow(1 - u, 0.8) + 0.0012;
+        const x = w * v + side * 0.008 * u;
+        const y = 0.074 * u;
+        const z = -0.017 * (1 - v * v) * (1 - u * 0.55) - (sheet ? 0.0035 : 0);
+        pos.push(x, y, z);
+        const inner = sheet === 0 ? 1 - catEdge(0.62, 0.95, Math.abs(v)) : 0;
+        c.copy(base).lerp(pink, inner * (1 - catEdge(0.75, 1, u)));
+        if (sheet === 0 && u < 0.4) c.lerp(cream, (1 - u / 0.4) * inner * (Math.sin(v * 22) > 0 ? 0.8 : 0.2));
+        col.push(c.r, c.g, c.b);
+      }
+    }
+    const o = sheet * (U + 1) * (V + 1);
+    for (let i = 0; i < U; i++) {
+      for (let j = 0; j < V; j++) {
+        const a = o + i * (V + 1) + j, b = a + 1, d = a + V + 1, e = d + 1;
+        if (sheet) idx.push(a, b, d, b, e, d);
+        else idx.push(a, d, b, b, d, e);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const ear = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+  ear.position.set(side * 0.044, 0.046, 0.002);
+  return ear;
+}
+function catLine(points, radius, mat) {
+  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 12, radius, 5, false), mat);
+}
+// 쓰다듬는 왼팔 — 손가락을 펴고 손바닥이 아래를 본다. 원점이 손바닥 가운데이고 손가락은 -z, 팔꿈치는 +z다.
+function pettingArm() {
+  const arm = new THREE.Group();
+  arm.add(roundedBox(0.084, 0.03, 0.092, 0.013, SKIN, 0, 0, 0));
+  for (let i = 0; i < 4; i++) {
+    const x = -0.03 + i * 0.02;
+    const len = [0.05, 0.062, 0.066, 0.058][i];
+    const finger = new THREE.Group();
+    finger.position.set(x, -0.003, -0.046);
+    finger.rotation.x = -0.08;
+    finger.add(roundedBox(0.0172, 0.016, len, 0.007, SKIN, 0, 0, -len / 2));
+    const tip = new THREE.Group();
+    tip.position.set(0, 0, -len + 0.004);
+    tip.rotation.x = 0.28;
+    tip.add(roundedBox(0.0158, 0.0145, 0.032, 0.0065, SKIN, 0, 0, -0.014));
+    tip.add(box(0.0108, 0.003, 0.012, NAIL, 0, 0.0072, -0.023));
+    finger.add(tip);
+    arm.add(finger);
+  }
+  const thumb = roundedBox(0.02, 0.018, 0.06, 0.008, SKIN, 0.052, -0.002, -0.012); // 왼손이라 엄지가 오른쪽이다
+  thumb.rotation.y = -0.55;
+  arm.add(thumb);
+  arm.add(cyl(0.03, 0.036, 0.2, SKIN, { z: 0.14, seg: 16 }));
+  arm.add(cyl(0.043, 0.043, 0.022, SLEEVE_DARK, { z: 0.25, seg: 18 }));
+  arm.add(cyl(0.043, 0.06, 0.8, SLEEVE, { z: 0.66, seg: 18 })); // 소매 끝이 화면 안에 보이지 않을 만큼 길다
+  arm.rotation.set(0.62, -0.86, 0.05); // 왼쪽 아래 몸 쪽에서 올라와 얼굴을 가리지 않는다
+  arm.visible = false;
+  arm.userData.reloadProp = true;
+  return arm;
+}
 function makeMeowMedkit() {
-  return makeMedkit(meowShell);
+  const g = new THREE.Group();
+  const bake = bakeCat();
+  const longFur = furMaterial(0.0095, 420);
+  const shortFur = furMaterial(0.0058, 520);
+
+  const cat = new THREE.Group(); // 고양이 전체 — 품에 안긴 자리
+  cat.position.set(-0.06, 0.05, -0.05);
+  cat.rotation.set(0.06, -0.3, 0.03);
+  cat.scale.setScalar(0.96);
+  g.add(cat);
+  const body = furMesh(bake.body, longFur);
+  cat.add(body);
+  const head = new THREE.Group();
+  head.position.set(0, 0.058, 0.062);
+  cat.add(head);
+  head.add(furMesh(bake.head, shortFur));
+  const tex = catEyeTexture();
+  const eyes = [catEye(-1, tex), catEye(1, tex)];
+  for (const e of eyes) head.add(e.eye);
+  const earL = catEar(-1), earR = catEar(1);
+  head.add(earL, earR);
+  // 코 · 입 · 수염 — 고양이 얼굴의 절반은 여기서 나온다.
+  const noseShape = new THREE.Shape();
+  noseShape.moveTo(-0.0078, 0.0036);
+  noseShape.quadraticCurveTo(0, 0.0072, 0.0078, 0.0036);
+  noseShape.quadraticCurveTo(0.0066, -0.0014, 0, -0.0056);
+  noseShape.quadraticCurveTo(-0.0066, -0.0014, -0.0078, 0.0036);
+  const nose = new THREE.Mesh(new THREE.ExtrudeGeometry(noseShape, { depth: 0.002, bevelEnabled: false }), CAT_NOSE);
+  nose.position.set(0, -0.0115, 0.0945);
+  nose.rotation.x = 0.42;
+  nose.scale.set(1.4, 1.4, 1.6);
+  head.add(nose);
+  head.add(catLine([[0, -0.0195, 0.0935], [0, -0.0285, 0.0925]], 0.0012, CAT_INK));
+  for (const s of [-1, 1]) head.add(catLine([[0, -0.0285, 0.0925], [s * 0.0088, -0.0345, 0.0915], [s * 0.02, -0.03, 0.0885]], 0.0012, CAT_INK));
+  const whiskers = new THREE.Group();
+  head.add(whiskers);
+  for (const s of [-1, 1]) {
+    [[0.012, 0.09], [0.005, 0.1], [-0.003, 0.094], [-0.011, 0.08]].forEach(([y, len], i) => {
+      const from = [s * 0.024, -0.0255 - i * 0.0017, 0.0815 - i * 0.0012];
+      whiskers.add(catLine([from, [s * (0.024 + len * 0.55), from[1] + y * 1.5, 0.066], [s * (0.024 + len), from[1] + y * 0.8 - 0.012, 0.05]], 0.00062, CAT_WHISKER));
+    });
+    whiskers.add(catLine([[s * 0.024, 0.031, 0.06], [s * 0.04, 0.05, 0.062], [s * 0.056, 0.058, 0.056]], 0.0005, CAT_WHISKER)); // 눈썹 수염
+  }
+  // 목걸이 + 십자 방울 — 이게 메디킷이라는 표시다.
+  const collar = ring(0.05, 0.0062, CAT_COLLAR, { seg: 30, tubeSeg: 8 });
+  collar.position.set(0, 0.01, 0.018);
+  collar.rotation.x = 0.92;
+  cat.add(collar);
+  const bell = new THREE.Group();
+  bell.position.set(0, -0.031, 0.056);
+  bell.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 10), BRASS));
+  bell.add(box(0.015, 0.0052, 0.003, CROSS_RED, 0, 0, 0.0135));
+  bell.add(box(0.0052, 0.015, 0.003, CROSS_RED, 0, 0, 0.0135));
+  cat.add(bell);
+  // 앞다리 둘.
+  const legs = [-1, 1].map((side) => {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.038, -0.082, 0.012);
+    leg.add(furMesh(bake.leg, shortFur));
+    for (let i = -1; i <= 1; i++) leg.add(box(0.0016, 0.006, 0.012, CAT_DARK_LINE, i * 0.0075, -0.0505, 0.086));
+    cat.add(leg);
+    return { leg, side };
+  });
+  // 꼬리 — 두 마디로 나눠 끝이 따로 살랑인다.
+  const tailPoints = [[0, 0, 0], [0.05, 0.016, -0.04], [0.112, 0.05, -0.024], [0.146, 0.105, 0.024], [0.13, 0.168, 0.058], [0.09, 0.2, 0.05]].map((p) => new THREE.Vector3(...p));
+  const tailCurve = new THREE.CatmullRomCurve3(tailPoints);
+  const tailPiece = (from, to, pivot) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) pts.push(tailCurve.getPointAt(from + ((to - from) * i) / 8).sub(pivot));
+    return taperedSweep(new THREE.CatmullRomCurve3(pts), (t) => 0.0225 * (1 - 0.52 * (from + (to - from) * t)), (t, c) => {
+      const k = from + (to - from) * t;
+      c.copy(CAT_BASE).lerp(CAT_DARK, k > 0.9 ? 1 : catEdge(0, 0.5, Math.sin(k * 34)));
+    }, 28, 12);
+  };
+  const tailRoot = new THREE.Group();
+  tailRoot.position.set(0.012, -0.022, -0.286);
+  cat.add(tailRoot);
+  const midPoint = tailCurve.getPointAt(0.5);
+  tailRoot.add(furMesh(tailPiece(0, 0.5, new THREE.Vector3()), longFur));
+  const tailTip = new THREE.Group();
+  tailTip.position.copy(midPoint);
+  tailTip.add(furMesh(tailPiece(0.5, 1, midPoint), longFur));
+  tailRoot.add(tailTip);
+
+  // 안은 두 손.
+  g.add(makeHand(0.06, -0.135, 0.02, 0.2));
+  const leftHand = makeHand(-0.17, -0.135, 0.01, 0.2);
+  g.add(leftHand);
+  const arm = pettingArm();
+  g.add(arm);
+  const hearts = healPluses(g, 0xff5c9e, 0.07, "heart", 0.2);
+
+  cat.updateMatrix();
+  const spot = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(cat.matrix);
+  const STROKE_FROM = spot(0, 0.168, 0.1); // 이마 위 — 손바닥 가운데 자리
+  const STROKE_TO = spot(0, 0.105, -0.17); // 등 위
+  const ARM_OUT = STROKE_FROM.clone().add(new THREE.Vector3(-0.5, -0.46, 0.3));
+  const QUICK_SECONDS = 1.5;
+  const _hand = new THREE.Vector3();
+  const rest = cat.position.clone();
+
+  let t = 0;
+  let petT = -1;
+  let petLen = 0;
+  let careful = false;
+  let bliss = 0;
+  let touch = 0; // 손이 닿아 있는 정도
+  let knead = 0;
+  let appear = 1;
+  let blink = 0;
+  let nextBlink = 1.6;
+  let twitch = 0;
+  let nextLook = 1.2;
+  let lookYaw = 0, lookPitch = 0, yaw = 0, pitch = 0;
+  const smooth = (x) => x * x * (3 - 2 * x);
+
+  function startPet(seconds, isCareful) {
+    petT = 0;
+    petLen = seconds;
+    careful = isCareful;
+    hearts.hide();
+  }
+  function stopPet() {
+    petT = -1;
+    careful = false;
+    arm.visible = false;
+    leftHand.visible = true;
+    hearts.hide();
+  }
+  function stepPet(dt) {
+    petT += dt;
+    if (petT >= petLen) {
+      stopPet();
+      return;
+    }
+    const inn = smooth(Math.min(1, petT / 0.26));
+    const out = smooth(Math.min(1, Math.max(0, (petT - (petLen - 0.26)) / 0.26)));
+    const reach = inn * (1 - out);
+    const period = careful ? 1.15 : petLen - 0.44;
+    const s = (Math.max(0, petT - 0.22) % period) / period;
+    // 앞의 62%는 머리에서 등까지 쓸고, 나머지는 손을 들어 돌아온다.
+    const stroke = s < 0.62 ? smooth(s / 0.62) : 1 - smooth((s - 0.62) / 0.38);
+    const lift = s < 0.62 ? 0.004 * Math.sin((s / 0.62) * Math.PI) : Math.sin(((s - 0.62) / 0.38) * Math.PI) * 0.055;
+    _hand.lerpVectors(STROKE_FROM, STROKE_TO, stroke);
+    _hand.y += lift;
+    arm.position.lerpVectors(ARM_OUT, _hand, reach);
+    arm.visible = reach > 0.01;
+    leftHand.visible = !arm.visible;
+    touch = reach > 0.9 && s < 0.62 ? Math.sin((s / 0.62) * Math.PI) : 0;
+    hearts.show(careful ? s : Math.min(1, petT / petLen));
+  }
+
+  return {
+    group: g, muzzleZ: null,
+    onRelease() { startPet(QUICK_SECONDS, false); },
+    startBandage(seconds) { startPet(Math.max(0.5, seconds || 5), true); },
+    cancelBandage: stopPet,
+    reset: stopPet,
+    onDraw() { appear = 0; },
+    animate(dt) {
+      t += dt;
+      const petting = petT >= 0;
+      if (petting) stepPet(dt);
+      else touch = 0;
+      bliss += ((petting ? 1 : 0) - bliss) * Math.min(1, dt * (petting ? 5 : 2.2));
+      knead += ((careful && petting ? 1 : 0) - knead) * Math.min(1, dt * 4);
+
+      // 안겨 오는 연출 — 아래에서 폴짝 뛰어 들어온다.
+      appear = Math.min(1, appear + dt / 0.6);
+      const up = 1 - (1 - appear) ** 3;
+      cat.position.copy(rest);
+      cat.position.y += (up - 1) * 0.3 + Math.sin(appear * Math.PI) * 0.03;
+
+      // 숨 · 그르렁 떨림.
+      const breath = Math.sin(t * (petting ? 3.4 : 2.2));
+      body.scale.set(1 + breath * 0.009, 1 + breath * 0.015, 1);
+      const purr = bliss > 0.4 ? Math.sin(t * 150) * 0.00055 * bliss : 0;
+
+      // 두리번거린다 — 쓰다듬는 동안에는 손으로 머리를 밀어 올린다.
+      nextLook -= dt;
+      if (nextLook <= 0) {
+        nextLook = 1.4 + Math.random() * 3;
+        lookYaw = (Math.random() - 0.5) * 0.6;
+        lookPitch = (Math.random() - 0.4) * 0.26;
+      }
+      const ease = Math.min(1, dt * 4);
+      yaw += ((petting ? 0.08 : lookYaw) - yaw) * ease;
+      pitch += ((petting ? -0.3 - touch * 0.14 : lookPitch) - pitch) * ease;
+      head.rotation.set(pitch, yaw, Math.sin(t * 0.7) * 0.04 + bliss * 0.09);
+      head.position.y = 0.058 + purr + touch * 0.006;
+
+      // 눈 — 깜빡임, 쓰다듬으면 지그시 감는다.
+      nextBlink -= dt;
+      if (nextBlink <= 0) {
+        nextBlink = 1.8 + Math.random() * 3.4;
+        blink = 0.16;
+        if (Math.random() < 0.45) twitch = 0.26;
+      }
+      blink = Math.max(0, blink - dt);
+      twitch = Math.max(0, twitch - dt);
+      const shut = Math.max(blink > 0 ? Math.sin((blink / 0.16) * Math.PI) : 0, bliss);
+      for (const e of eyes) e.shut(shut);
+
+      // 귀 — 손이 지나가면 눕고, 가끔 움찔한다.
+      const flat = bliss * 0.3 + touch * 0.5 - Math.sin(appear * Math.PI) * 0.3;
+      const flick = twitch > 0 ? Math.sin(twitch * 70) * 0.2 : 0;
+      earL.rotation.set(-0.16 - flat * 0.9, 0.34, 0.2 + flat * 0.7 + flick);
+      earR.rotation.set(-0.16 - flat * 0.9, -0.34, -0.2 - flat * 0.7);
+
+      // 꾹꾹이 — 앞발을 번갈아 민다.
+      for (const { leg, side } of legs) leg.rotation.x = Math.sin(t * 6.2 + side * 1.57) * 0.3 * knead + 0.04;
+      whiskers.rotation.x = Math.sin(t * 1.1) * 0.03 + bliss * -0.08;
+      bell.rotation.z = Math.sin(t * (petting ? 9 : 2)) * (petting ? 0.2 : 0.05);
+
+      // 꼬리 — 평소엔 느리게, 기분이 좋으면 끝만 천천히 말린다.
+      tailRoot.rotation.y = Math.sin(t * 1.15) * 0.16;
+      tailRoot.rotation.z = Math.sin(t * 0.8) * 0.08;
+      tailTip.rotation.z = Math.sin(t * 2.1 + 1) * (0.26 + bliss * 0.16);
+      tailTip.rotation.x = Math.cos(t * 1.7) * 0.14;
+    },
+  };
 }
 
 // C4 (3번 슬롯 무기, 사용자 확정 — "C4는 3번 슬롯 무기야, 디자인 부터 리메이크 좀").

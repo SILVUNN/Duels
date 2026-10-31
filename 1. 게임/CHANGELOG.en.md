@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.6] — 2026-11-01
+
+### Changed
+
+- **The MEOW skin is now a real cat.** You heal by petting the ginger tabby in your arms.
+  - It has visible fur, breathes, blinks, looks around, and swishes its tail.
+  - Petting makes it nudge your hand, close its eyes, and float hearts.
+  - Careful healing replaces the bandage with continuous petting while the cat purrs and kneads with its paws.
+  - New meow and purr sounds.
+
 ## [0.160.5] — 2026-11-01
 
 ### Balance

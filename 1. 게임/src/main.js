@@ -4508,7 +4508,7 @@ function animate() {
     state: roundManager.state,
     countdownLeft: roundManager.countdownLeft,
     // 붕대 감기 진행(없으면 null)과, 지금 장착한 세 무기 — 재사용 대기 시간 표시에 쓴다.
-    channel: bandage ? { t: bandage.t, seconds: bandage.seconds } : null,
+    channel: bandage ? { t: bandage.t, seconds: bandage.seconds, pet: equippedSkin("medkit") === "meowMedkit" } : null,
     equipped: [1, 2, 3].map((slot) => player.loadout[slot][player.loadoutIndex[slot]]).filter(Boolean),
   });
 
