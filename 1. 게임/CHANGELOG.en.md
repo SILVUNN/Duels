@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.143.1] — 2026-10-31
+
+### Balance
+
+- **DOUBLE HANDGUN** — fires much faster, with weaker shots.
+  - Fire delay 0.14s → 0.075s, reload 2s → 1.85s.
+  - Total ammo 100 → 120, reload amount 50 → 60.
+  - Body damage 6 → 3, head damage 10 → 5.
+  - Price 40 gems → 80 gems.
+
 ## [0.143.0] — 2026-10-31
 
 ### Added

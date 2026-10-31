@@ -16,7 +16,7 @@ WEAPON_GEM_PRICES = {
     "minigun": 400,
     "spray": 5,
     "strongGun": 60,
-    "doubleHandgun": 40,
+    "doubleHandgun": 80,
     "scythe": 40,
     "knife": 30,
     "medkit": 200,

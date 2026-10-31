@@ -790,13 +790,13 @@ const DEFAULT_WEAPONS = {
     id: "doubleHandgun",
     name: "더블 핸드건",
     slot: 2,
-    maxAmmo: 100,
-    reloadChunk: 50,
-    reloadTime: 2,
-    fireDelay: 0.14,
-    bodyDamage: 6,
-    headDamage: 10, // 문서 — "기존 3/5데미지는 핸드건 대비 가성비가 낮아 상향" 이라고 이미 확정돼 있다
-    price: 40, // 0. 무기 개요.md — 보석 40개
+    maxAmmo: 120, // 밸런스 패치 v0.143.1(사용자 확정) — 100발에서 버프
+    reloadChunk: 60,
+    reloadTime: 1.85,
+    fireDelay: 0.075,
+    bodyDamage: 3, // 밸런스 패치 v0.143.1(사용자 확정) — 연사를 두 배 가까이 올리고 한 발 데미지를 절반으로
+    headDamage: 5,
+    price: 80, // 밸런스 패치 v0.143.1(사용자 확정) — 보석 40개에서 인상. 3. 서버/weapon_prices.py와 같은 값으로 맞춘다
     // "내일 10시 출시"(사용자 확정, 문서 미기재) — 지시 시각(2026-09-22 21:55 KST) 기준
     // 다음날 오전 10시인 2026-09-23 10:00 KST로 확정했다. 강력 총·화염방사기와 같은 방식.
     releaseAt: "2026-09-23T10:00:00+09:00",
