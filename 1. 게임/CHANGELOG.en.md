@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.155.0] — 2026-10-31
+
+### Added
+
+- **New skin: PIXEL BOW** (BOW) — HEROIC, 100 gems. Bow and arrow are all pixels. The pitch climbs and blocks light up around the arrowhead as you draw, and square blocks burst forward with the arrow.
+- **New skin: CYBER HANDGUN** (HANDGUN) — SUPER RARE, 60 gems. Neon runs along a carbon slide, flashing magenta on each shot as the gauge on the back refills.
+
+Both perform exactly like their base weapons.
+
+### Fixed
+
+- Fixed the bowstring not lining up with the tips of the bow.
+
 ## [0.154.1] — 2026-10-31
 
 ### Changed

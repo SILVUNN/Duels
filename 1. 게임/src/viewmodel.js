@@ -9,7 +9,7 @@ import {
   PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
-  PIXEL_SCYTHE_SHAFT, pixelScytheBlade, paintCyberBlade, paintCyberHud, NEON_RAMP,
+  PIXEL_SCYTHE_SHAFT, pixelScytheBlade, paintCyberBlade, paintCyberHud, NEON_RAMP, pixelBowArt, PIXEL_BOW_ARROW,
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
@@ -2186,6 +2186,80 @@ function makeCandyLauncher() {
 
 // 기본 핸드건 — 슬라이드(가로 세레이션·배출구·공이), 프레임, 방아쇠울, 격자무늬 그립,
 // 액세서리 레일까지 실제 자동권총의 구성을 따른다.
+// 핸드건의 "사이버 핸드건" 스킨 — 치수와 손 자리는 핸드건 그대로다. 탄소 슬라이드에 네온이 흐르고, 뒷면 눈금이 쏠 때마다 줄었다
+// 다시 찬다. 쏘면 네온 빛줄기가 나가고 슬라이드의 빛이 자홍으로 튀었다가 식는다.
+function makeCyberHandgun() {
+  const g = new THREE.Group();
+  const neon = CYBER_CYAN.clone();
+  const COOL = new THREE.Color(0x2ff3ff);
+  const HOT = new THREE.Color(0xff2fb4);
+  const slide = new THREE.Group();
+  slide.add(roundedBox(0.05, 0.05, 0.25, 0.008, CYBER_SHELL, 0, 0.002, -0.06));
+  slide.add(box(0.0515, 0.012, 0.21, CYBER_PLATE, 0, -0.008, -0.06));
+  slide.add(box(0.053, 0.0036, 0.19, neon, 0, -0.008, -0.06));
+  slide.add(box(0.024, 0.004, 0.2, CYBER_PLATE, 0, 0.0275, -0.07));
+  slide.add(box(0.008, 0.0045, 0.1, neon, 0, 0.028, -0.115)); // 윗면 — 조준할 때 눈앞을 덮지 않게 앞쪽에만
+  for (let i = 0; i < 4; i++) slide.add(box(0.0525, 0.022, 0.003, CYBER_PINK, 0, 0.004, 0.012 + i * 0.01)); // 뒤쪽 홈
+  slide.add(box(0.038, 0.036, 0.004, CYBER_PLATE, 0, 0.002, 0.0645)); // 뒷면 판 — 눈금이 나를 본다
+  const bars = Array.from({ length: 4 }, (_, i) => {
+    const mat = CYBER_CYAN.clone();
+    slide.add(box(0.026, 0.0052, 0.002, mat, 0, -0.011 + i * 0.0088, 0.0672));
+    return mat;
+  });
+  g.add(slide);
+
+  g.add(cyl(0.012, 0.0135, 0.1, CYBER_PLATE, { y: 0.004, z: -0.22, seg: 8 }));
+  g.add(roundedBox(0.046, 0.046, 0.05, 0.006, CYBER_SHELL, 0, 0.004, -0.265)); // 네모난 총구 보정기
+  for (const sx of [-1, 1]) g.add(box(0.0026, 0.024, 0.03, neon, sx * 0.0236, 0.004, -0.265));
+  g.add(cyl(0.0105, 0.0105, 0.052, VOID_CORE, { y: 0.004, z: -0.265, seg: 12 }));
+  g.add(ring(0.0125, 0.002, CYBER_CYAN, { y: 0.004, z: -0.2915, seg: 14, tubeSeg: 5 }));
+
+  g.add(roundedBox(0.046, 0.03, 0.1, 0.008, CYBER_PLATE, 0, -0.036, -0.075));
+  g.add(box(0.047, 0.003, 0.08, CYBER_PINK, 0, -0.042, -0.075));
+  g.add(triggerGroup(CYBER_PLATE, 0, -0.05, 0.0, 0.85));
+  g.add(pistolGrip(CYBER_SHELL, 0, -0.13, 0.05, { tilt: 0.28 }));
+  const mag = magazine(0.044, 0.17, 0.068, CYBER_PLATE, { ribs: 4 });
+  mag.add(box(0.0455, 0.13, 0.008, CYBER_CYAN, 0, 0.004, 0.012)); // 탄창 옆의 빛나는 창
+  mag.rotation.x = 0.28;
+  mag.position.set(0, -0.149, 0.0445);
+  g.add(mag);
+
+  g.add(makeHand(0, -0.11, 0.06, 0.28));
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  const sight = ironSights({ frontZ: -0.16, rearZ: 0.02, y: 0.044 });
+  slide.add(sight.group);
+  slide.add(box(0.005, 0.016, 0.01, CYBER_PLATE, 0, 0.034, -0.16));
+  for (const sx of [-1, 1]) slide.add(box(0.007, 0.016, 0.01, CYBER_PLATE, sx * 0.014, 0.034, 0.02));
+
+  let heat = 0;
+  let fill = 1;
+  const dim = new THREE.Color(0x0f3a4a);
+  const model = {
+    sight: sight.eye, group: g, muzzleZ: -0.3, muzzleY: 0.004,
+    animate(dt) {
+      heat = Math.max(0, heat - dt * 3.2);
+      fill = Math.min(1, fill + dt / 0.36);
+      neon.color.copy(COOL).lerp(HOT, heat);
+      bars.forEach((mat, i) => mat.color.copy(dim).lerp(COOL, fxRamp(fill * bars.length, i, i + 1)));
+    },
+    reload: {
+      style: "pistol", mag, slide, reloadHand, grip: [-0.004, -0.112, -0.022], gripRot: [0.95, 0, 0.2],
+      rackHand: [-0.06, 0.028, 0.07], rackHandRot: [1.0, -0.305, -1.571], slideTravel: 0.045,
+    },
+  };
+  addShotStreaks(model, { material: CYBER_BOLT, length: 0.5, radius: 0.0095, life: 0.07, flashColor: 0x2ff3ff }, [
+    { group: g, muzzle: new THREE.Vector3(0, 0.004, -0.3) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    heat = 1;
+    fill = 0;
+  };
+  return model;
+}
+
 function makeHandgun() {
   const g = new THREE.Group();
 
@@ -4614,6 +4688,8 @@ function woodBowLook() {
   };
 }
 
+const _stringAxis = new THREE.Vector3(0, 1, 0);
+const _stringDir = new THREE.Vector3();
 function makeBow(look = woodBowLook()) {
   const g = new THREE.Group();
 
@@ -4628,17 +4704,21 @@ function makeBow(look = woodBowLook()) {
   const curves = [];
   for (const sign of [1, -1]) {
     const curve = new THREE.CatmullRomCurve3(limbPoints(sign));
-    const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.013, 10, false), look.limb);
-    limb.castShadow = false;
-    g.add(limb);
+    if (!look.ownFrame) { // ownFrame이면 활대·손잡이를 스킨이 decorate에서 직접 그린다(픽셀 활)
+      const limb = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.013, 10, false), look.limb);
+      limb.castShadow = false;
+      g.add(limb);
+    }
     tips.push(curve.getPoint(1));
     curves.push({ curve, sign });
   }
 
   // 그립 — 손이 쥐는 가운데 부분. 가죽을 감은 느낌으로 어두운 띠를 두 줄 얹는다.
-  g.add(roundedBox(0.034, 0.12, 0.036, 0.012, look.grip, 0, 0, 0));
-  g.add(box(0.038, 0.016, 0.04, look.band, 0, 0.035, 0));
-  g.add(box(0.038, 0.016, 0.04, look.band, 0, -0.035, 0));
+  if (!look.ownFrame) {
+    g.add(roundedBox(0.034, 0.12, 0.036, 0.012, look.grip, 0, 0, 0));
+    g.add(box(0.038, 0.016, 0.04, look.band, 0, 0.035, 0));
+    g.add(box(0.038, 0.016, 0.04, look.band, 0, -0.035, 0));
+  }
   // 화살받이(애로우 레스트) — 화살이 얹히는 작은 선반.
   g.add(box(0.03, 0.006, 0.016, look.rest, 0.022, 0.012, -0.004));
 
@@ -4685,8 +4765,9 @@ function makeBow(look = woodBowLook()) {
       const nock = new THREE.Vector3(0, 0, -pull + draw.position.z); // 활대 기준 손가락 위치
       const mid = tip.clone().add(nock).multiplyScalar(0.5);
       mesh.position.copy(mid);
-      mesh.scale.set(1, 1, tip.distanceTo(nock));
-      mesh.lookAt(tip.x, tip.y, tip.z);
+      // 원기둥은 세로축(y)으로 서 있다. lookAt은 월드 좌표를 받고 앞축(z)을 맞추므로 시위가 엉뚱한 쪽을 향했다.
+      mesh.scale.set(1, tip.distanceTo(nock), 1);
+      mesh.quaternion.setFromUnitVectors(_stringAxis, _stringDir.subVectors(tip, nock).normalize());
     }
   }
 
@@ -4716,6 +4797,7 @@ function makeBow(look = woodBowLook()) {
     releasePull = draw.position.z;
     releaseTimer = RELEASE_TIME;
     nockTimer = 0;
+    deco?.release?.();
   }
 
   // 재장전(사용자 요청 — "재장전 할때는 다시 끼우는것도"). 화살을 뒤에서 가져와 시위에
@@ -5009,6 +5091,62 @@ function angelBowLook() {
       };
     },
   };
+}
+
+// 활의 "픽셀 활" 스킨 — 활대와 손잡이, 화살까지 도트로 찍었다(줄이 높이, 칸이 앞쪽 거리다). 당기면 시위와 손 자리는 활 그대로이고, 촉 둘레의 칸이 충전 단계만큼
+// 켜진다. 놓으면 네모 칸들이 화살을 따라 한 칸씩 앞으로 튀어 나간다.
+function pixelBowLook() {
+  return {
+    ownFrame: true, limb: PIXEL_BODY, grip: PIXEL_BODY, band: PIXEL_LIGHT, rest: PIXEL_METAL, string: PIXEL_LIGHT,
+    shaft: PIXEL_METAL, tip: PIXEL_LIGHT, fletch: PIXEL_ACCENT,
+    decorate(g, curves, arrow) {
+      const size = 0.0125;
+      g.add(pixelBlock(pixelBowArt(size), { size, width: 0.016 }));
+      arrow.clear();
+      arrow.add(pixelBlock(PIXEL_BOW_ARROW, { size: 0.0132, width: 0.0132, top: 2 * 0.0132 }));
+      // 촉 둘레의 충전 칸.
+      const stages = [0, 1, 2].map((i) => {
+        const dot = box(0.012, 0.012, 0.012, new THREE.MeshBasicMaterial({ color: [PIXEL_COLORS.C, PIXEL_COLORS.Y, PIXEL_COLORS.A][i] }));
+        dot.position.set(i === 1 ? 0 : (i - 1) * 0.03, i === 1 ? 0.03 : 0.012, -0.64);
+        dot.visible = false;
+        dot.userData.reloadProp = true;
+        arrow.add(dot);
+        return dot;
+      });
+      // 놓을 때 앞으로 튀는 칸.
+      const shots = Array.from({ length: 12 }, (_, i) => {
+        const dot = box(0.014, 0.014, 0.022, new THREE.MeshBasicMaterial({ color: [PIXEL_COLORS.C, PIXEL_COLORS.L, PIXEL_COLORS.A][i % 3] }));
+        dot.visible = false;
+        dot.userData.reloadProp = true;
+        g.add(dot);
+        return dot;
+      });
+      let flight = 1;
+      let time = 0;
+      return {
+        charge(ratio) {
+          stages.forEach((dot, i) => { dot.visible = ratio > (i + 1) * 0.3 && Math.floor(time * 8 + i) % 4 !== 0; });
+        },
+        release() { flight = 0; },
+        animate(dt) {
+          time += dt;
+          flight = Math.min(1, flight + dt / 0.26);
+          const head = Math.floor(flight * 20);
+          shots.forEach((dot, i) => {
+            dot.visible = flight < 1 && i <= head && i > head - 6;
+            dot.position.set((i % 2 ? 1 : -1) * 0.012, ((i * 7) % 3 - 1) * 0.012, -0.5 - i * 0.2);
+          });
+        },
+        reset() {
+          flight = 1;
+          for (const dot of [...stages, ...shots]) dot.visible = false;
+        },
+      };
+    },
+  };
+}
+function makePixelBow() {
+  return makeBow(pixelBowLook());
 }
 
 function makeAngelBow() {
@@ -9062,6 +9200,8 @@ export const WEAPON_MODEL_BUILDERS = {
   calculator: makeCalculator, // 메디킷 스킨
   voidMedkit: makeVoidMedkit, // 메디킷 스킨
   angelBow: makeAngelBow, // 활 스킨
+  pixelBow: makePixelBow,
+  cyberHandgun: makeCyberHandgun, // 핸드건 스킨
   speakerphone: makeSpeakerphone, // 워혼 스킨 둘
   beastHorn: makeBeastHorn,
   pixelSniper: makePixelSniper, // 스나이퍼 스킨

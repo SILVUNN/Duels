@@ -436,6 +436,34 @@ export function paintTatter(g, w, h, start) {
   g.globalCompositeOperation = "source-over";
 }
 
+// 픽셀 활 — 옆모습을 줄마다 찍는다. 줄 0이 손잡이 가운데, 위가 음수다. 칸이 커질수록 앞(활대 끝이 뒤로 휘며 앞으로 나온다).
+export function pixelBowArt(size) {
+  const bend = [[0, 0], [0.16, 0.02], [0.3, 0.06], [0.4, 0.12]]; // 손잡이에서 잰 높이 → 앞으로 나온 거리
+  const forward = (h) => {
+    let i = 0;
+    while (i < bend.length - 2 && h > bend[i + 1][0]) i++;
+    const [h0, z0] = bend[i];
+    const [h1, z1] = bend[i + 1];
+    return z0 + ((z1 - z0) * (h - h0)) / (h1 - h0);
+  };
+  const rows = Math.round(0.4 / size);
+  const rects = [];
+  for (let r = -rows; r <= rows; r++) {
+    const c = Math.round(forward(Math.abs(r) * size) / size);
+    const end = rows - Math.abs(r);
+    if (end < 2) rects.push([c, r, 2, 1, "Y"]); // 시위를 거는 끝
+    else if (end % 11 === 5) rects.push([c - 1, r, 3, 1, "A"]); // 띠
+    else rects.push([c - 1, r, 1, 1, "L"], [c, r, 1, 1, "M"]);
+  }
+  rects.push([-2, -4, 3, 9, "D"], [-2, -4, 1, 9, "M"], [-2, -4, 3, 1, "Y"], [-2, 4, 3, 1, "Y"], [-1, -2, 2, 1, "A"], [-1, 2, 2, 1, "A"]); // 손잡이
+  return rects;
+}
+// 화살 — 칸 0이 오늬, 칸이 커질수록 촉 쪽이다. 줄 2가 중심선이다.
+export const PIXEL_BOW_ARROW = [
+  [0, 2, 46, 1, "S"], [46, 0, 1, 5, "L"], [47, 1, 2, 3, "C"], [49, 2, 2, 1, "C"], // 대 + 촉
+  [0, 0, 2, 5, "A"], [2, 1, 2, 3, "A"], [4, 2, 2, 1, "O"], // 깃
+];
+
 // 픽셀 낫 — 자루(칸 0이 손잡이 끝, 칸 47이 소켓, 네 줄을 pixelLathe로 둥글게 깎는다)와 낫날.
 export const PIXEL_SCYTHE_SHAFT = [
   [0, 0, 48, 4, "D"], [0, 0, 48, 1, "M"],

@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { pixelBowArt, PIXEL_BOW_ARROW, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -994,6 +994,33 @@ function buildAngelPistol(b) {
   }
   return { muzzle: [0, 0.08, -0.96] };
 }
+// 픽셀 활 — 1인칭과 같은 도트 그림을 사람 크기로. 같은 줄의 같은 색은 이어서 찍는다.
+function buildPixelBow(b) {
+  const p = 0.047; // 1인칭 칸(0.0125)의 약 3.75배 — 활 높이가 3인칭 활과 맞는다
+  const cells = pixelBowArt(0.0125).flatMap(([c, r, w, h, key]) => Array.from({ length: h }, (_, i) => [c, r + i, w, key]));
+  for (const [c, r, w, key] of cells) b.add(PIXEL_MAT[key], new THREE.BoxGeometry(0.08, p, w * p), [0, -r * p, -(c + (w - 1) / 2) * p]);
+  b.curve("white", [[0, 1.5, -0.45], [0, 0, 0.5]], 0.008, 2, 5); // 당겨진 시위
+  b.curve("white", [[0, -1.5, -0.45], [0, 0, 0.5]], 0.008, 2, 5);
+  const a = 0.032;
+  for (const [col, row, w, h, key] of PIXEL_BOW_ARROW) {
+    b.add(PIXEL_MAT[key], new THREE.BoxGeometry(0.03, h * a, w * a), [0, (2 - row - (h - 1) / 2) * a, 0.5 - (col + (w - 1) / 2) * a]);
+  }
+  return { muzzle: [0, 0, -1.14] };
+}
+// 사이버 핸드건 — 탄소 슬라이드에 네온, 네모난 보정기.
+function buildCyberHandgun(b) {
+  b.box("cyber", [0.14, 0.15, 0.74], [0, 0.08, -0.13], undefined, 0.02);
+  b.box("cyberPlate", [0.145, 0.04, 0.6], [0, 0.05, -0.13], undefined, 0.006);
+  b.box("cyberCyan", [0.15, 0.014, 0.54], [0, 0.05, -0.13], undefined, 0.002);
+  b.box("cyberCyan", [0.03, 0.014, 0.46], [0, 0.163, -0.16], undefined, 0.002);
+  for (let i = 0; i < 3; i++) b.box("cyberPink", [0.145, 0.07, 0.016], [0, 0.09, 0.1 + i * 0.05], undefined, 0.002);
+  b.box("cyber", [0.14, 0.14, 0.18], [0, 0.08, -0.6], undefined, 0.012);
+  for (const x of [-0.072, 0.072]) b.box("cyberCyan", [0.008, 0.08, 0.12], [x, 0.08, -0.6], undefined, 0.002);
+  b.tube("cyberPlate", 0.034, 0.04, 0.2, [0, 0.08, -0.42], 8);
+  b.box("cyber", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.03);
+  b.box("cyberCyan", [0.125, 0.3, 0.02], [0, -0.2, 0.12], [-0.3, 0, 0], 0.004);
+  return { muzzle: [0, 0.08, -0.7] };
+}
 function buildVoidSniper(b) {
   b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
   b.box("voidGlow", [0.21, 0.016, 0.9], [0, 0.1, -0.1], undefined, 0.002);
@@ -1446,6 +1473,22 @@ const MODELS = {
       left: grip([-0.47, -0.3, 0.02], [0, 0, -0.12]),
     },
   },
+  pixelBow: {
+    build: buildPixelBow,
+    hold: {
+      pos: [-0.42, 5.42, -2.1], rot: [0, 0, 0], blade: -0.55, head: [0.02, 0.0],
+      right: grip([0.1, 0, 1.5], [0.3, 0, Math.PI / 2]),
+      left: grip([0, -0.02, 0], [0, 0, 0]),
+    },
+  },
+  cyberHandgun: {
+    build: buildCyberHandgun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.09], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.27, 0.03], [-0.3, 0.35, 0]),
+    },
+  },
   angelBow: {
     build: buildAngelBow,
     hold: {
@@ -1640,7 +1683,7 @@ const SKIN_MODEL = new Set([
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
-  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol",
+  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

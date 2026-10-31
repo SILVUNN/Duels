@@ -919,6 +919,22 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "triangle", f0: f, dur: 0.16, peak: 0.07, attack: 0.001 });
     tone(ctx, d, t, { type: "sine", f0: f * 2, dur: 0.1, peak: 0.022, attack: 0.001 });
   },
+  // 픽셀 활 — 옛날 게임의 "퓨웅". 많이 당길수록 높이 시작하고 길게 끈다.
+  pixelBow(ctx, d, t, charge = 1) {
+    const c = 0.5 + 0.5 * Math.max(0, Math.min(1, charge));
+    tone(ctx, d, t, { type: "square", f0: 900 + c * 900, f1: 220, dur: 0.12 + c * 0.1, peak: 0.13, attack: 0.001 });
+    tone(ctx, d, t + 0.02, { type: "square", f0: 450 + c * 450, f1: 110, dur: 0.12 + c * 0.1, peak: 0.08, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.05, kind: "crackle", type: "highpass", freq: 1600, peak: 0.16 * c, attack: 0.001 });
+  },
+  // 사이버 핸드건 — 전자음이 내리꽂는 짧은 "핑"에 낮은 울림과 전기 잡음.
+  cyberHandgun(ctx, d, t) {
+    const j = jitter(0.05);
+    transient(ctx, d, t, 0.34, 6000);
+    tone(ctx, d, t, { type: "sawtooth", f0: 2400 * j, f1: 380, dur: 0.09, peak: 0.16, attack: 0.001 });
+    tone(ctx, d, t, { type: "square", f0: 1200 * j, f1: 220, dur: 0.07, peak: 0.07, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 170, f1: 62, dur: 0.11, peak: 0.34 });
+    noiseHit(ctx, d, t, { dur: 0.05, kind: "crackle", type: "highpass", freq: 2800, peak: 0.2, attack: 0.001 });
+  },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
     swing(ctx, d, t, { freq: 1500, to: 4200, dur: 0.13, peak: 0.22 });
@@ -960,6 +976,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
+  pixelBow: 0.14, cyberHandgun: 0.24,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
@@ -1058,6 +1075,13 @@ export function playBowDraw(skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
   const t = ctx.currentTime;
+  if (skin === "pixelBow") { // 픽셀 활 — 당기는 동안 단계마다 음이 한 칸씩 오른다(충전 0.5 · 0.8 · 1.3초)
+    const d = output(ctx, { send: 0.1 });
+    [[0, 392], [0.5, 523], [0.8, 659], [1.3, 880]].forEach(([at, f]) => {
+      tone(ctx, d, t + at, { type: "square", f0: f, dur: 0.08, peak: 0.06, attack: 0.002 });
+    });
+    return;
+  }
   if (skin === "angelBow") {
     // 천사의 보우 — 시위가 휘는 대신 하프를 한 음씩 쓸어 올리고, 밝은 공기가 차오른다.
     const d = output(ctx, { send: 0.5 });
@@ -1107,6 +1131,12 @@ export function playBowNock(skin = null) {
       tone(ctx, d, t + at, { type: "sine", f0: f, dur: 1, peak, attack: 0.002 });
       tone(ctx, d, t + at, { type: "sine", f0: f * 2.76, dur: 0.3, peak: peak * 0.2, attack: 0.002 });
     }
+    return;
+  }
+  if (skin === "pixelBow") { // 픽셀 활 — "따딩" 두 음으로 화살이 끼워진다
+    const d = output(ctx, { send: 0.1 });
+    tone(ctx, d, t, { type: "square", f0: 659, dur: 0.06, peak: 0.08, attack: 0.002 });
+    tone(ctx, d, t + 0.07, { type: "square", f0: 988, dur: 0.1, peak: 0.08, attack: 0.002 });
     return;
   }
   if (skin === "demonBow") {

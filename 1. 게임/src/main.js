@@ -431,6 +431,7 @@ const SHOT_STREAKS = {
   slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
   voidHandgun: { color: 0xc98bff, radius: 0.05, length: 7, life: 0.1, additive: true },
   angelPistol: { color: 0xffe9a0, radius: 0.05, length: 7, life: 0.1, additive: true },
+  cyberHandgun: { color: 0x9ffbff, radius: 0.04, length: 6, life: 0.07, additive: true },
   voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
   cyberMinigun: { color: 0x9ffbff, radius: 0.032, length: 7, life: 0.06, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },

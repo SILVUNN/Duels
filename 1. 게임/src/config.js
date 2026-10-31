@@ -302,6 +302,7 @@ const DEFAULT_SKINS = [
   { id: "retroSniper", weaponId: "sniper", name: "레트로 스나이퍼", rarity: "rare" },
   { id: "energySniper", weaponId: "sniper", name: "에너지 스나이퍼", rarity: "divine" },
   { id: "demonBow", weaponId: "bow", name: "악마 보우", rarity: "legendary" },
+  { id: "pixelBow", weaponId: "bow", name: "픽셀 활", rarity: "heroic" },
   { id: "pixelFlamethrower", weaponId: "flamethrower", name: "픽셀 화염방사기", rarity: "heroic" },
   { id: "demonSpray", weaponId: "spray", name: "악마 스프레이", rarity: "legendary" },
   { id: "voidSpray", weaponId: "spray", name: "공허 스프레이", rarity: "divine" },
@@ -313,6 +314,7 @@ const DEFAULT_SKINS = [
   { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
   { id: "pixelBomb", weaponId: "c4", name: "픽셀 C4", rarity: "heroic" },
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },
+  { id: "cyberHandgun", weaponId: "handgun", name: "사이버 핸드건", rarity: "superRare" },
   { id: "voidGrenade", weaponId: "grenade", name: "공허 수류탄", rarity: "divine" },
 ];
 
