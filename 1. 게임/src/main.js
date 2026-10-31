@@ -440,6 +440,7 @@ const WORLD_STREAK = new Set(["voidSniper", "demonSpray"]);
 const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
   voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
+  reaperScythe: { count: 14, speed: 14, spread: 0.7, colors: [0x7ff5df, 0xc8fff4, 0x3fcbb4], life: 0.5, size: 0.4, grav: -4 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
 const SPRING_SPARKS = {
@@ -448,10 +449,11 @@ const SPRING_SPARKS = {
 };
 // 스프링 스킨이 발밑에서 내는 것 — 사탕 가루, 또는 추진기의 불똥과 연기. 판정과 무관하다.
 function springFx(skin, feet) {
-  const sparks = SPRING_SPARKS[skin];
-  if (!sparks) return;
   const at = feet.clone();
   at.y += 0.5;
+  if (skin === "pixelSpring") explosionFx.pixelPuff(at, _worldUp);
+  const sparks = SPRING_SPARKS[skin];
+  if (!sparks) return;
   explosionFx.burstSparks(at, _worldUp, sparks);
   if (skin === "jumpBooster") explosionFx.muzzleSmoke(at, _worldDown, { count: 9, size: 1, strength: 1.4 });
 }
@@ -3771,7 +3773,7 @@ function resolveAction(weapon, result) {
   if (result.dash) {
     // "쳐다보는 방향으로 대쉬"(사용자 확정) — 카메라가 지금 보는 3D 방향(피치 포함)을
     // 그대로 player.applyDash에 넘긴다. 위를 보면 위로, 정면을 보면 앞으로 튀어 나간다.
-    playScytheDash();
+    playScytheDash(equippedSkin("scythe"));
     player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
     return;
   }

@@ -254,6 +254,7 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunVoidShell: std({ color: 0x2e2547, roughness: 0.3, metalness: 0.5, flatShading: true }, null, 0.6),
     gunVoidTrim: std({ color: 0x4d3b75, roughness: 0.34, metalness: 0.5, flatShading: true }, null, 0.6),
     gunVoidGlow: new THREE.MeshBasicMaterial({ color: 0xc98bff }),
+    gunSoul: new THREE.MeshBasicMaterial({ color: 0x7ff5df }), // 사신의 낫 — 영혼의 불
     gunVoidCore: new THREE.MeshBasicMaterial({ color: 0x030106 }),
     gunVoidHalo: new THREE.MeshBasicMaterial({ color: 0x8a3dff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),
   };

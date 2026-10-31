@@ -836,6 +836,14 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.03, { type: "sine", f0: 70, dur: 0.5, peak: 0.16, attack: 0.04 });
     tone(ctx, d, t + 0.08, { type: "sine", f0: 1975, f1: 1480, dur: 0.42, peak: 0.05, attack: 0.04 });
   },
+  // 사신의 낫 — 무거운 바람 뒤로 유령의 신음이 두 음으로 맥놀이하며 미끄러져 내려간다.
+  reaperScythe(ctx, d, t) {
+    swing(ctx, d, t, { freq: 420, to: 1800, dur: 0.34, peak: 0.3 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 130, f1: 58, dur: 0.38, peak: 0.1, attack: 0.03 });
+    tone(ctx, d, t + 0.04, { type: "sine", f0: 622, f1: 415, dur: 0.46, peak: 0.06, attack: 0.06 });
+    tone(ctx, d, t + 0.04, { type: "sine", f0: 630, f1: 420, dur: 0.46, peak: 0.06, attack: 0.06 });
+    tone(ctx, d, t + 0.02, { type: "triangle", f0: 1397, dur: 0.5, peak: 0.024, attack: 0.002 });
+  },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
     swing(ctx, d, t, { freq: 1500, to: 4200, dur: 0.13, peak: 0.22 });
@@ -857,6 +865,11 @@ const SKIN_FIRE_RECIPES = {
     });
     noiseHit(ctx, d, t, { dur: 0.05, kind: "pink", type: "bandpass", freq: 1200, q: 1.4, peak: 0.16, attack: 0.002 });
   },
+  // 픽셀 스프링 — 옛날 게임의 점프음 "뾰옹". 사각파가 위로 튕기고 한 옥타브 위가 따라간다.
+  pixelSpring(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 300, f1: 1150, dur: 0.17, peak: 0.13, attack: 0.002 });
+    tone(ctx, d, t + 0.08, { type: "square", f0: 700, f1: 1760, dur: 0.15, peak: 0.08, attack: 0.002 });
+  },
   // 점프 부스터 — 점화의 "퍽"에 이어 추진기가 "슈우욱" 내뿜으며 위로 빠진다.
   jumpBooster(ctx, d, t) {
     transient(ctx, d, t, 0.36, 3200);
@@ -871,7 +884,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
-  angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, jumpBooster: 0.2, retroBurstRifle: 0.26,
+  angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
@@ -938,10 +951,17 @@ export const playRpgShot = () => playWeaponFire("rpg");
 export const playEnemyRifleShot = (distance = 0) => playEnemyShot("assaultRifle", distance);
 
 // 낫 특수기(대쉬).
-export function playScytheDash() {
+export function playScytheDash(skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
-  scytheDash(ctx, output(ctx, { send: 0.12 }), ctx.currentTime);
+  const reaper = skin === "reaperScythe";
+  const d = output(ctx, { send: reaper ? 0.5 : 0.12 });
+  const t = ctx.currentTime;
+  scytheDash(ctx, d, t);
+  if (reaper) { // 사신의 낫 — 몸이 빠져나간 자리로 유령의 신음이 쓸려 간다
+    tone(ctx, d, t, { type: "sine", f0: 415, f1: 830, dur: 0.3, peak: 0.07, attack: 0.04 });
+    tone(ctx, d, t, { type: "sine", f0: 421, f1: 838, dur: 0.3, peak: 0.07, attack: 0.04 });
+  }
 }
 
 // 수류탄 핀(누르기 시작할 때).
@@ -1066,6 +1086,15 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 520, sweepTo: 1300, q: 0.8, peak: 0.34, attack: 0.05 });
     noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
     tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
+  } else if (skin === "reaperScythe") {
+    // 눈에 불이 붙고(0~0.2초) 날이 펼쳐지는 순간(0.42초) 큰 종이 한 번 울린다.
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "crackle", type: "bandpass", freq: 1500, q: 0.8, peak: 0.2, attack: 0.1 });
+    noiseHit(ctx, d, t + 0.1, { dur: 0.32, kind: "pink", type: "bandpass", freq: 300, sweepTo: 2000, q: 1.2, peak: 0.16, attack: 0.1 });
+    const toll = t + 0.42;
+    transient(ctx, d, toll, 0.2, 1800);
+    for (const [f0, dur, peak] of [[98, 1.5, 0.24], [196, 1.3, 0.14], [233, 1.1, 0.09], [392, 0.9, 0.06], [587, 0.6, 0.03]]) {
+      tone(ctx, d, toll, { type: "sine", f0, dur, peak, attack: 0.003 });
+    }
   } else if (skin === "voidMedkit") {
     // 틈이 열리며 상자가 자라 나오고(0~0.3초), 문이 벌어졌다가 닫히는 "철컥"(0.56초)에 십자가 켜진다.
     noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 320, sweepTo: 2200, q: 1.5, peak: 0.15, attack: 0.16 });
@@ -1094,7 +1123,7 @@ export function playSkinDraw(skin) {
     tone(ctx, d, snap, { type: "triangle", f0: 680, f1: 650, dur: 0.2, peak: 0.05, attack: 0.001 });
   }
 }
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit"]);
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe"]);
 
 const LEGEND_RELOAD = new Set(["forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.

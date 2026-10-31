@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, pixelLathe, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix, pixelLathe, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -781,12 +781,8 @@ function buildBalisong(b) {
 }
 
 // 공허의 낫 — 자루가 앞뒤로 길고 끝에 크게 휜 날이 옆으로 뻗는다.
-function buildVoidScythe(b) {
-  b.tube("voidShell", 0.05, 0.042, 2.2, [0, 0, -0.45], 6);
-  b.tube("voidTrim", 0.058, 0.058, 0.22, [0, 0, 0.3], 6);
-  for (let z = -1.3; z < 0.4; z += 0.3) b.tube("voidGlow", 0.054, 0.054, 0.016, [0, 0, z], 6);
-  b.add("voidCore", new THREE.SphereGeometry(0.09, 16, 12), [0, 0.02, -1.58]);
-  b.add("voidHalo", new THREE.SphereGeometry(0.14, 12, 8), [0, 0.02, -1.58]);
+// 낫날 — 공허의 낫과 사신의 낫이 같은 윤곽을 쓴다. 바깥 곡선을 따라 빛나는 띠가 날선이다.
+function scytheBlade(b, bodyMat, edgeMat) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0.06);
   shape.quadraticCurveTo(0.56, 0.36, 1.2, -0.16);
@@ -796,13 +792,21 @@ function buildVoidScythe(b) {
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 16 });
   geo.translate(0, 0, -0.015);
-  b.add("voidShell", geo, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
+  b.add(bodyMat, geo, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
   // 날선 — 바깥 곡선을 따라 빛나는 띠.
   const path = new THREE.CurvePath();
   path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.06, 0), new THREE.Vector3(0.56, 0.36, 0), new THREE.Vector3(1.2, -0.16, 0)));
   path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(1.2, -0.16, 0), new THREE.Vector3(1.44, -0.62, 0), new THREE.Vector3(0.98, -1.2, 0)));
   const rim = new THREE.TubeGeometry(path, 40, 0.022, 6, false);
-  b.add("voidGlow", rim, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
+  b.add(edgeMat, rim, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
+}
+function buildVoidScythe(b) {
+  b.tube("voidShell", 0.05, 0.042, 2.2, [0, 0, -0.45], 6);
+  b.tube("voidTrim", 0.058, 0.058, 0.22, [0, 0, 0.3], 6);
+  for (let z = -1.3; z < 0.4; z += 0.3) b.tube("voidGlow", 0.054, 0.054, 0.016, [0, 0, z], 6);
+  b.add("voidCore", new THREE.SphereGeometry(0.09, 16, 12), [0, 0.02, -1.58]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.14, 12, 8), [0, 0.02, -1.58]);
+  scytheBlade(b, "voidShell", "voidGlow");
   return { muzzle: [0.9, -0.5, -1.6] };
 }
 
@@ -981,6 +985,45 @@ function buildDemonSpray(b) {
 }
 
 // 캔디 스프링 — 분홍·흰색 코일 끝에 막대사탕.
+// 사신의 낫 — 척추뼈 자루, 해골, 그을린 날과 청록색 날선, 소켓에 매달린 영혼 등불.
+function buildReaperScythe(b) {
+  b.tube("soul", 0.044, 0.04, 2, [0, 0, -0.4], 8);
+  for (let z = -1.36; z < 0.1; z += 0.16) {
+    b.tube("demonBone", 0.07, 0.06, 0.1, [0, 0, z], 8);
+    b.box("demonBone", [0.2, 0.024, 0.04], [0, 0, z], undefined, 0.006);
+  }
+  b.tube("dark", 0.058, 0.058, 0.22, [0, 0, 0.3], 10);
+  b.add("demonBone", new THREE.SphereGeometry(0.15, 16, 12).scale(0.92, 1, 1.05), [0, 0.04, -1.58]);
+  b.box("demonBone", [0.17, 0.08, 0.17], [0, -0.1, -1.6], undefined, 0.02);
+  for (const x of [-0.055, 0.055]) {
+    for (const z of [-1.72, -1.44]) b.add("soul", new THREE.SphereGeometry(0.036, 10, 8), [x, 0.05, z]); // 앞뒤 눈
+  }
+  scytheBlade(b, "dark", "soul");
+  b.curve("metal", [[0.06, -0.02, -1.42], [0.09, -0.14, -1.42], [0.09, -0.26, -1.42]], 0.012, 8, 6); // 등불 쇠사슬
+  b.tube("dark", 0.06, 0.06, 0.03, [0.09, -0.27, -1.42], 8, [Math.PI / 2, 0, 0]);
+  b.tube("dark", 0.06, 0.06, 0.03, [0.09, -0.41, -1.42], 8, [Math.PI / 2, 0, 0]);
+  b.add("soul", new THREE.SphereGeometry(0.042, 10, 8), [0.09, -0.34, -1.42]);
+  return { muzzle: [0.9, -0.5, -1.6] };
+}
+// 픽셀 스프링 — 1인칭과 같은 나선과 별을 상자로 찍는다.
+function buildPixelSpring(b) {
+  const p = 0.036;
+  const box = new THREE.BoxGeometry(p, p, p);
+  for (const { x, y, z, key } of pixelHelix({ turns: 4, radius: 4, length: 18 })) {
+    b.add(PIXEL_MAT[key], box.clone(), [x * p, 0.14 + y * p, -0.14 - z * p]);
+  }
+  box.dispose();
+  const cell = 0.036;
+  for (const [col, row, w, h, key] of PIXEL_SPRING_STAR) {
+    b.add(PIXEL_MAT[key], new THREE.BoxGeometry(w * cell, h * cell, 0.06), [
+      (col + (w - 1) / 2 - 5) * cell, 0.14 + (5 - row - (h - 1) / 2) * cell, -0.96,
+    ]);
+  }
+  pixelLatheBoxes(b, PIXEL_SPRING_BASE.slice(0, 2), 0.036, 0.14 + 4 * 0.036, 0.24);
+  b.tube("red", 0.17, 0.17, 0.06, [0, 0.14, -0.13], 12);
+  b.box("metal", [0.04, 0.04, 0.7], [0, 0.14, -0.5]);
+  return { muzzle: [0, 0.14, -1] };
+}
 function buildCandySpring(b) {
   const turns = 4;
   for (let i = 0; i < turns * 8; i++) {
@@ -1278,7 +1321,16 @@ const MODELS = {
   voidKnife: { build: buildVoidKnife, hold: bladeHold(0.14, 0.22) },
   balisong: { build: buildBalisong, hold: bladeHold(0.14, 0.25) },
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
+  pixelSpring: { build: buildPixelSpring, hold: bladeHold(0.14, 0.08) },
   jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
+  reaperScythe: {
+    build: buildReaperScythe,
+    hold: {
+      pos: [0.4, 5.0, -1.0], rot: [0.8, 0, 0], blade: -0.3, head: [0.05, 0.0],
+      right: grip([0, 0, 0.3], [-1.0, 0, 0]),
+      left: grip([0, 0, -0.5], [-1.0, 0, 0]),
+    },
+  },
   voidScythe: {
     build: buildVoidScythe,
     hold: {
@@ -1352,7 +1404,7 @@ const SKIN_MODEL = new Set([
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
-  "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun",
+  "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

@@ -83,6 +83,31 @@ export const PIXEL_RPG_FINS = [[0, 1, 5, 7, "A"], [0, 1, 5, 1, "L"]]; // 꼬리�
 // 조준기 — 네모난 틀. 눈이 그 가운데로 본다(가운데 칸이 빈다).
 export const PIXEL_RPG_SIGHT = [[0, 0, 11, 1, "L"], [0, 10, 11, 1, "D"], [0, 1, 1, 9, "M"], [10, 1, 1, 9, "M"], [5, 0, 1, 1, "A"]];
 
+// 픽셀 스프링 — 손잡이와 밑판(칸 0이 뒤, 줄 4가 중심선, pixelLathe로 둥글게 깎는다)과 끝에 달린 별. 코일은 pixelHelix가 만든다.
+export const PIXEL_SPRING_BASE = [
+  [0, 2, 7, 5, "D"], [0, 2, 7, 1, "M"], [2, 2, 1, 5, "S"], [4, 2, 1, 5, "S"], // 손잡이
+  [7, 0, 3, 9, "A"], [7, 0, 3, 1, "L"], [7, 7, 3, 2, "M"], // 밑판
+];
+export const PIXEL_SPRING_STAR = [
+  [5, 0, 1, 2, "Y"], [4, 2, 3, 2, "Y"], [0, 4, 11, 1, "Y"], [1, 5, 9, 1, "Y"], [2, 6, 7, 1, "O"], [3, 7, 5, 1, "O"],
+  [2, 8, 3, 1, "O"], [6, 8, 3, 1, "O"], [2, 9, 2, 1, "R"], [7, 9, 2, 1, "R"], [1, 10, 2, 1, "R"], [8, 10, 2, 1, "R"],
+  [4, 4, 1, 2, "D"], [6, 4, 1, 2, "D"], // 눈
+];
+// 코일 — 나선을 격자에 맞춰 칸으로 끊는다. 반 바퀴마다 색이 바뀐다. x·y·z는 칸 단위 좌표다.
+export function pixelHelix({ turns, radius, length }) {
+  const seen = new Map();
+  const steps = turns * 40;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = t * turns * Math.PI * 2;
+    const x = Math.round(Math.cos(a) * radius);
+    const y = Math.round(Math.sin(a) * radius);
+    const z = Math.round(t * length);
+    seen.set(`${x},${y},${z}`, { x, y, z, key: Math.floor(t * turns * 2) % 2 ? "C" : "L" });
+  }
+  return [...seen.values()];
+}
+
 // [칸, 줄, 너비, 높이, 색] 사각형들을 칸 하나씩으로 푼다 — 나중 사각형이 덮는다.
 export function pixelCells(rects) {
   const seen = new Map();

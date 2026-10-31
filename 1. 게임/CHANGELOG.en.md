@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.151.0] — 2026-10-31
+
+### Added
+
+- **New skin: REAPER SCYTHE** (SCYTHE) — LEGENDARY, 200 gems. A skull sits atop a spine-bone shaft, and teal soul fire burns along the charred blade.
+  - On draw: the skull's eyes ignite, the folded blade snaps open, and a bell tolls once.
+  - On swing: afterimages of the blade trail the arc, and the soul lantern swings hard.
+  - Swings and dashes carry a ghostly moan. Hits and the dash match the SCYTHE.
+- **New skin: PIXEL SPRING** (SPRING) — SUPER RARE, 60 gems. A blocky coil tipped with a star that has eyes. Each bounce throws square embers with a retro jump sound. Jump power matches the SPRING.
+
 ## [0.150.0] — 2026-10-31
 
 ### Added
