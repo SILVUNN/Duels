@@ -684,13 +684,14 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.45, { type: "sine", f0: 300, f1: 2100, dur: 1, peak: 0.026, attack: 0.3 });
     tone(ctx, d, t + 0.45, { type: "triangle", f0: 150, f1: 1050, dur: 1, peak: 0.018, attack: 0.3 });
   },
-  // 사이버 미니건 — 빠른 연사에 맞춘 짧은 전자음 "칫". 돌아가는 소리는 미니건의 지속음이 그대로 낸다.
+  // 사이버 미니건 — 레이저처럼 내리꽂는 짧은 "피융"에 전기가 튄다. 돌아가는 소리는 전용 지속음(startCyberMinigun)이 낸다.
   cyberMinigun(ctx, d, t) {
-    const j = jitter(0.08);
-    transient(ctx, d, t, 0.3, 6000);
-    noiseHit(ctx, d, t, { dur: 0.024, type: "bandpass", freq: 3400 * j, q: 1.4, peak: 0.3 });
-    tone(ctx, d, t, { type: "square", f0: 1500 * j, f1: 520, dur: 0.03, peak: 0.07, attack: 0.001 });
-    tone(ctx, d, t, { type: "sine", f0: 96, f1: 50, dur: 0.05, peak: 0.24 });
+    const j = jitter(0.1);
+    transient(ctx, d, t, 0.28, 6800);
+    tone(ctx, d, t, { type: "sawtooth", f0: 2600 * j, f1: 520, dur: 0.05, peak: 0.13, attack: 0.001 });
+    tone(ctx, d, t, { type: "square", f0: 1300 * j, f1: 300, dur: 0.04, peak: 0.06, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 110, f1: 52, dur: 0.06, peak: 0.28 });
+    noiseHit(ctx, d, t, { dur: 0.03, kind: "crackle", type: "highpass", freq: 3200, peak: 0.16, attack: 0.001 });
   },
   // 공허 스프레이 — 텅 빈 나팔이 공기를 토하는 "푸슉", 낮게 꺼져 드는 울림과 유리 같은 음.
   voidSpray(ctx, d, t) {
@@ -1231,7 +1232,7 @@ export function playSkinDraw(skin) {
 }
 const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol"]);
 
-const LEGEND_RELOAD = new Set(["angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
 export function playAkatMeow() {
   const ctx = readyContext();
@@ -1348,6 +1349,26 @@ export function playReloadSound(name, weaponId) {
       tone(ctx, d, t, { type: "sine", f0: 180, f1: 40, dur: 0.34, peak: 0.26 });
       noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 800, sweepTo: 120, q: 0.8, peak: 0.26 });
       for (const f of [1976, 2960]) tone(ctx, d, t + 0.02, { type: "sine", f0: f, f1: f * 0.84, dur: 0.46, peak: 0.03, attack: 0.008 });
+      break;
+    // 공허 스프레이(재장전 0.7초 기준) — 꺾이며 공허가 터져 나오고, 약실로 빨려 들었다가, 닫히는 충격에 구슬이 튀어나온다.
+    case "voidBreak":
+      clack(ctx, d, t, { freq: 800, peak: 0.16, dur: 0.024 });
+      tone(ctx, d, t, { type: "sine", f0: 260, f1: 60, dur: 0.14, peak: 0.26 });
+      noiseHit(ctx, d, t, { dur: 0.1, kind: "pink", type: "bandpass", freq: 1500, sweepTo: 500, q: 1, peak: 0.2 });
+      break;
+    case "voidDrain":
+      noiseHit(ctx, d, t, { dur: 0.28, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3200, q: 1.5, peak: 0.16, attack: 0.1 });
+      for (const f of [120, 124]) tone(ctx, d, t, { type: "sine", f0: f, f1: f * 3.2, dur: 0.28, peak: 0.1, attack: 0.06 });
+      break;
+    case "voidShellIn":
+      clack(ctx, d, t, { freq: 1500, peak: 0.13, dur: 0.018 });
+      tone(ctx, d, t, { type: "sine", f0: 1760, f1: 1175, dur: 0.12, peak: 0.04, attack: 0.002 });
+      break;
+    case "voidSeal":
+      transient(ctx, d, t, 0.3, 2800);
+      clack(ctx, d, t, { freq: 900, peak: 0.2, dur: 0.026 });
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.3, peak: 0.42 });
+      tone(ctx, d, t + 0.02, { type: "sine", f0: 1760, f1: 1320, dur: 0.3, peak: 0.03, attack: 0.008 });
       break;
     // 천사 피스톨(레전드, 재장전 1.85초 기준) — 탄창이 빛으로 흩어지고, 합창이 내려앉고, 날개를 치고, 종이 울린다.
     case "angelRelease":
@@ -2005,6 +2026,55 @@ function startMinigun(ctx) {
   return { ctx, nodes, out, oscs, lfo };
 }
 
+// 사이버 미니건의 돌아가는 소리 — 기어 대신 전기 터빈. 빠르게 치솟아 높게 우는 소리에 전기 잡음과 맥놀이가 겹친다.
+function startCyberMinigun(ctx) {
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.2 });
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.5, t + 0.1);
+  const nodes = [];
+  const oscs = [];
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(700, t);
+  lp.frequency.exponentialRampToValueAtTime(3400, t + 0.4);
+  lp.Q.value = 3;
+  lp.connect(out);
+  for (const [type, mult, gain] of [["sawtooth", 1, 0.08], ["sawtooth", 1.013, 0.08], ["square", 0.5, 0.05], ["sine", 3, 0.05], ["sine", 0.25, 0.2]]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(90 * mult, t);
+    osc.frequency.exponentialRampToValueAtTime(620 * mult, t + 0.4);
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    osc.connect(g).connect(lp);
+    osc.start(t);
+    nodes.push(osc);
+    oscs.push([osc, mult]);
+  }
+  // 전기 잡음 — 지직거리며 회전수에 맞춰 끊긴다.
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffers(ctx).crackle;
+  src.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 3000;
+  bp.Q.value = 1;
+  const trem = ctx.createGain();
+  trem.gain.value = 0.09;
+  const lfo = ctx.createOscillator();
+  lfo.type = "square";
+  lfo.frequency.setValueAtTime(10, t);
+  lfo.frequency.exponentialRampToValueAtTime(48, t + 0.4);
+  const lfoDepth = ctx.createGain();
+  lfoDepth.gain.value = 0.06;
+  lfo.connect(lfoDepth).connect(trem.gain);
+  src.connect(bp).connect(trem).connect(out);
+  src.start(t, Math.random());
+  lfo.start(t);
+  nodes.push(src, lfo);
+  return { ctx, nodes, out, oscs, lfo };
+}
 function stopMinigun(loop) {
   const t = loop.ctx.currentTime;
   for (const [osc, mult] of loop.oscs) {
@@ -2019,7 +2089,7 @@ function stopMinigun(loop) {
 }
 
 // main.js가 매 프레임 부른다. 상태가 **바뀔 때만** 소리를 켜거나 끈다.
-export function updateWeaponLoops({ flame = false, flameStyle = "fire", minigun = false } = {}) {
+export function updateWeaponLoops({ flame = false, flameStyle = "fire", minigun = false, minigunStyle = null } = {}) {
   if (flame && !flameLoop) {
     const ctx = readyContext();
     if (ctx) flameLoop = (flameStyle === "smoke" ? startSmoke : flameStyle === "pixel" ? startPixelFlame : startFlame)(ctx);
@@ -2030,7 +2100,7 @@ export function updateWeaponLoops({ flame = false, flameStyle = "fire", minigun 
   }
   if (minigun && !minigunLoop) {
     const ctx = readyContext();
-    if (ctx) minigunLoop = startMinigun(ctx);
+    if (ctx) minigunLoop = minigunStyle === "cyber" ? startCyberMinigun(ctx) : startMinigun(ctx);
   } else if (!minigun && minigunLoop) {
     stopMinigun(minigunLoop);
     minigunLoop = null;

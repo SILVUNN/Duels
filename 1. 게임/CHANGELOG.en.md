@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.154.1] — 2026-10-31
+
+### Changed
+
+- **VOID SPRAY now has its own reload.** Breaking it open bursts out void energy, light rushes into the chamber to form a new shell, and closing it pops the orb back out. The reload time is unchanged.
+- **CYBER MINIGUN has new sounds.** Shots now zap like lasers, and the spin-up is its own high-pitched electric turbine.
+
 ## [0.154.0] — 2026-10-31
 
 ### Added

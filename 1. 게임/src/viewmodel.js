@@ -2342,6 +2342,72 @@ function makeVoidSpray() {
   });
   let spent = 0;
   let waveT = 1;
+
+  // 재장전(0.7초, reloadAnim.js의 break) — 꺾이면 구슬이 꺼지고 약실에서 공허가 터져 나온다. 사방의 빛이 약실로 소용돌이쳐
+  // 빨려 들어 새 탄이 빚어지고, 닫히는 충격에 총구에서 구슬이 다시 터져 나온다.
+  const breachGlow = fxSprite(barrel, 0xb06bff);
+  breachGlow.position.set(0, 0.04, 0.07);
+  const inrush = Array.from({ length: 18 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
+  const swirl = [0, 1].map(() => fxRing(barrel, 0xd6a4ff, 0.9));
+  const belch = Array.from({ length: 8 }, () => fxSprite(g, 0x7a3dff));
+  const _breach = new THREE.Vector3();
+  let sealed = false;
+  function riteCharge(p) {
+    _breach.set(0, 0.04, 0.07).applyEuler(barrel.rotation).add(barrel.position);
+    // 구슬 — 꺾이는 순간 꺼졌다가 닫히는 충격에 튀어나온다.
+    const pop = fxRamp(p, 0.79, 0.9);
+    pulse.scale.setScalar(Math.max(0.03, p < 0.12 ? 1 - p / 0.12 : pop > 0 ? fxBack(pop) * (1 + (1 - pop) * 0.5) : 0.03));
+    vortex.material.opacity = p < 0.12 ? 0.75 * (1 - p / 0.12) : 0.75 * pop;
+    vortex.rotation.z -= 0.2;
+    // 약실 — 열리며 터져 나온 공허가 잦아들고, 빨려 드는 동안 다시 달아오른다.
+    const blow = fxRamp(p, 0.04, 0.3);
+    belch.forEach((puff, i) => {
+      puff.visible = blow > 0 && blow < 1;
+      if (!puff.visible) return;
+      const a = i * 2.4;
+      puff.position.copy(_breach);
+      puff.position.x += Math.cos(a) * blow * 0.14;
+      puff.position.y += blow * (0.1 + (i % 3) * 0.05);
+      puff.position.z += Math.sin(a) * blow * 0.1 + blow * 0.08;
+      puff.scale.setScalar(0.05 + blow * 0.18);
+      puff.material.opacity = (1 - blow) * 0.8;
+    });
+    const drawing = p > 0.17 && p < 0.62;
+    const heat = fxRamp(p, 0.17, 0.56) * (1 - fxRamp(p, 0.6, 0.78));
+    breachGlow.visible = heat > 0 || blow < 0.4;
+    breachGlow.scale.setScalar(0.05 + Math.max(heat * 0.26, (1 - blow) * 0.2));
+    breachGlow.material.opacity = Math.max(heat, 1 - blow) * 0.9;
+    inrush.forEach((mote, i) => {
+      mote.visible = drawing;
+      if (!drawing) return;
+      const k = (p * 6 + i / inrush.length) % 1;
+      const r = 0.34 * (1 - k) ** 1.3 + 0.012;
+      const a = i * 2.4 + k * 8;
+      mote.position.set(_breach.x + Math.cos(a) * r, _breach.y + Math.sin(a) * r * 0.8, _breach.z + Math.sin(a * 0.7) * r * 0.6);
+      mote.scale.setScalar(0.01 + k * 0.022);
+      mote.material.opacity = Math.min(1, k * 3);
+    });
+    swirl.forEach((band, i) => {
+      band.visible = drawing;
+      if (!drawing) return;
+      band.position.set(0, 0.04, 0.07);
+      band.rotation.set(0.6 + i * 1.1, p * 8 * (i ? -1 : 1), p * 11);
+      band.scale.setScalar(0.1 * (1 - fxRamp(p, 0.2, 0.6)) + 0.03 + i * 0.012);
+      band.material.opacity = 0.85;
+    });
+    // 닫히는 충격 — 총구에서 고리가 번진다.
+    if (p >= 0.79 && !sealed) {
+      sealed = true;
+      waveT = 0;
+    }
+    if (p < 0.5) sealed = false;
+  }
+  function endRite() {
+    pulse.scale.setScalar(1);
+    vortex.material.opacity = 0.75;
+    sealed = false;
+    for (const fx of [breachGlow, ...inrush, ...swirl, ...belch]) fx.visible = false;
+  }
   const model = {
     group: g, muzzleZ: -0.36, muzzleY: 0.01, barrel,
     animate(dt) {
@@ -2367,7 +2433,11 @@ function makeVoidSpray() {
       wave.scale.setScalar(0.06 + (1 - (1 - waveT) ** 2) * 0.17);
       wave.material.opacity = (1 - waveT) * 0.85;
     },
-    reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+    reload: {
+      style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3],
+      charge: riteCharge, endCharge: endRite,
+      events: [[0.04, "voidBreak"], [0.17, "voidDrain"], [0.55, "voidShellIn"], [0.79, "voidSeal"]],
+    },
   };
   addShotStreaks(model, { material: VOID_BEAM, length: 0.5, radius: 0.012, life: 0.1, flashColor: 0xc98bff }, rays);
   const fireRay = model.onRelease;

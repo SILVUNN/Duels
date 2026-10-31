@@ -4208,6 +4208,7 @@ function animate() {
     flame: flameActive,
     flameStyle: flameStyle(equippedSkin("flamethrower")),
     minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
+    minigunStyle: equippedSkin("minigun") === "cyberMinigun" ? "cyber" : null,
   });
 
   // 재장전이 **시작된 프레임**을 잡아 뷰모델에 알린다 — 활이 새 화살을 끼우는 모션에
