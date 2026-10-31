@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.146.0] — 2026-10-31
+
+### Added
+
+- **Shop sorting** — view skins grouped by rarity or by weapon. Your choice is remembered.
+
 ## [0.145.0] — 2026-10-31
 
 ### Added

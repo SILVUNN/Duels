@@ -202,6 +202,8 @@ const T = {
     skinUnequippedStatus: (name) => `${name} 해제`,
     skinPurchaseComplete: (name) => `${name} 구매 완료`,
     skinShopPreviewHint: "스킨에 커서를 올리면 생김새를 볼 수 있습니다",
+    skinSortRarity: "희귀도별",
+    skinSortWeapon: "총별",
 
     // 패치 노트
     patchNotesTitle: "패치 노트",
@@ -988,6 +990,8 @@ const T = {
     skinUnequippedStatus: (name) => `${name} unequipped`,
     skinPurchaseComplete: (name) => `${name} purchased`,
     skinShopPreviewHint: "Hover a skin to see what it looks like",
+    skinSortRarity: "By Rarity",
+    skinSortWeapon: "By Weapon",
 
     patchNotesTitle: "Patch Notes",
     patchNotesLoadFailed: "Failed to load patch notes.",
@@ -1729,6 +1733,8 @@ const T = {
     skinUnequippedStatus: (name) => `${name} снят`,
     skinPurchaseComplete: (name) => `${name} куплен`,
     skinShopPreviewHint: "Наведите курсор на скин, чтобы увидеть его внешний вид",
+    skinSortRarity: "По редкости",
+    skinSortWeapon: "По оружию",
 
     patchNotesTitle: "Патчноут",
     patchNotesLoadFailed: "Не удалось загрузить патчноут.",
@@ -2470,6 +2476,8 @@ const T = {
     skinUnequippedStatus: (name) => `${name}を解除`,
     skinPurchaseComplete: (name) => `${name}を購入しました`,
     skinShopPreviewHint: "スキンにカーソルを合わせると見た目を確認できます",
+    skinSortRarity: "レア度別",
+    skinSortWeapon: "武器別",
 
     patchNotesTitle: "パッチノート",
     patchNotesLoadFailed: "パッチノートを読み込めませんでした。",
@@ -3212,6 +3220,8 @@ const T = {
     skinUnequippedStatus: (name) => `${name} हटाया गया`,
     skinPurchaseComplete: (name) => `${name} खरीदा गया`,
     skinShopPreviewHint: "किसी स्किन पर कर्सर ले जाकर उसका रूप देखें",
+    skinSortRarity: "दुर्लभता के अनुसार",
+    skinSortWeapon: "हथियार के अनुसार",
 
     patchNotesTitle: "पैच नोट्स",
     patchNotesLoadFailed: "पैच नोट्स लोड नहीं हो सके।",

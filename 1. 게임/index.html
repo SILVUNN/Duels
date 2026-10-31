@@ -791,6 +791,11 @@
            상품이 이 화면의 스킨 목록 아래로 들어오면서, 스킨만 파는 곳이 아니게 됐다. -->
       <h2 data-i18n="shopScreenTitle">상점</h2>
       <p id="skinShopStatus"></p>
+      <!-- 스킨을 묶는 방식(사용자 요청). 카드는 그대로 두고 어느 묶음에 넣을지만 바꾼다(src/ui.js의 renderSkinGroups). -->
+      <div id="skinShopSort" role="group">
+        <button type="button" class="skinSortBtn" data-sort="rarity" data-i18n="skinSortRarity">희귀도별</button>
+        <button type="button" class="skinSortBtn" data-sort="weapon" data-i18n="skinSortWeapon">총별</button>
+      </div>
 
       <!-- 무기 상점(#shopBody)과 같은 "목록 + 3D 미리보기" 두 칸 구성(사용자 요청 —
            "스킨 상점도 미리보기 나오고"). 미리보기는 같은 src/weaponPreview.js를 한 번 더

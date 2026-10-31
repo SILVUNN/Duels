@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS, EARLY_TICKETS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS, EARLY_TICKETS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
@@ -1065,11 +1065,76 @@ for (const btn of skinBuyButtons) {
   btn.dataset.rarity = SKINS.find((s) => s.id === btn.dataset.skin).rarity;
   const chip = document.createElement("span");
   chip.className = "skinRarity";
-  btn.prepend(chip);
+  const weaponTag = document.createElement("span"); // 희귀도별로 볼 때만 보인다 — 어느 무기의 스킨인지 묶음이 말해 주지 않는다
+  weaponTag.className = "skinWeaponTag";
+  btn.prepend(chip, weaponTag);
 }
+
+// 스킨을 묶는 방식(사용자 요청 — "상점에서 희귀도, 총별로 둘중 바꿀수 있게"). 카드는 그대로 두고 어느 묶음에 넣을지만
+// 바꾸므로 구매·미리보기·썸네일이 그대로 이어진다. 고른 방식은 언어처럼 이 브라우저에 남는다.
+const SKIN_SORT_KEY = "duels.skinShopSort";
+const skinShopPanelEl = el("skinShopPanel");
+const skinShopListEl = el("skinShopList");
+const skinSortButtons = [...document.querySelectorAll(".skinSortBtn")];
+// 총별 묶음은 index.html에 적혀 있다.
+const skinWeaponGroups = [...skinShopListEl.querySelectorAll(".shopGroup")].map((box) => ({
+  box, buttons: [...box.querySelectorAll(".skinBuyBtn")],
+}));
+const skinRarityGroups = Object.keys(SKIN_RARITIES).map((rarity) => {
+  const box = document.createElement("div");
+  box.className = "shopGroup";
+  const label = document.createElement("span");
+  label.className = "shopGroupLabel rarityLabel";
+  label.dataset.rarity = rarity;
+  box.append(label);
+  return { box, buttons: skinBuyButtons.filter((btn) => btn.dataset.rarity === rarity) };
+});
+let skinSort = "rarity";
+try {
+  if (localStorage.getItem(SKIN_SORT_KEY) === "weapon") skinSort = "weapon";
+} catch { /* 프라이빗 모드 — 기본값으로 시작한다 */ }
+
 function renderSkinRarityLabels() {
-  for (const btn of skinBuyButtons) btn.querySelector(".skinRarity").textContent = translateRarity(btn.dataset.rarity);
+  for (const btn of skinBuyButtons) {
+    btn.querySelector(".skinRarity").textContent = translateRarity(btn.dataset.rarity);
+    const def = SKINS.find((s) => s.id === btn.dataset.skin);
+    btn.querySelector(".skinWeaponTag").textContent = translateWeaponName(def.weaponId);
+  }
+  // 화면에서 빠져 있는 묶음의 글자도 맞춘다 — 언어를 바꾸는 순간 문서에 없으면 번역이 닿지 않는다.
+  for (const { box } of skinRarityGroups) {
+    const label = box.querySelector(".shopGroupLabel");
+    label.textContent = translateRarity(label.dataset.rarity);
+  }
+  for (const { box } of skinWeaponGroups) {
+    const label = box.querySelector(".shopGroupLabel");
+    label.textContent = translateWeaponName(label.dataset.weapon);
+  }
 }
+
+function renderSkinGroups() {
+  const groups = skinSort === "rarity" ? skinRarityGroups : skinWeaponGroups;
+  for (const { box, buttons } of groups) box.append(...buttons);
+  skinShopListEl.replaceChildren(...groups.map(({ box }) => box));
+  skinShopListEl.classList.toggle("byRarity", skinSort === "rarity");
+  for (const btn of skinSortButtons) {
+    const on = btn.dataset.sort === skinSort;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  }
+  renderSkinRarityLabels();
+}
+
+for (const btn of skinSortButtons) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (btn.dataset.sort === skinSort) return;
+    skinSort = btn.dataset.sort;
+    try { localStorage.setItem(SKIN_SORT_KEY, skinSort); } catch { /* 프라이빗 모드 — 이번 접속에만 */ }
+    renderSkinGroups();
+    skinShopPanelEl.scrollTop = 0;
+  });
+}
+renderSkinGroups();
 
 export function syncSkinShopUI(profile) {
   renderSkinRarityLabels();
