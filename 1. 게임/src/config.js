@@ -1023,7 +1023,7 @@ const DEFAULT_WEAPONS = {
     windup: true,
     maxAmmo: 3, // 문서에 개수 명시 없음 — 라운드당 3개로 확정 (설계 결정)
     throwSpeed: 70, // 문서 미기재, 임의값
-    damage: 75,
+    damage: 65, // 밸런스 패치 v0.160.7(사용자 확정) — 75에서 너프
     // 폭발 반경 — 설계 문서 미기재, 이번에 확정(설계 결정). C4(13)보다 좁다: C4는
     // 설치형이고 수류탄은 던지는 것이라 C4가 더 넓은 게 맞다.
     explosionRadius: 9,
@@ -1043,7 +1043,7 @@ const DEFAULT_WEAPONS = {
     id: "warhorn",
     name: "워혼",
     slot: 3,
-    speedBoost: { amount: 25, duration: 8 }, // 밸런스 패치 v0.160.5(사용자 확정) — +15·10초에서 변경
+    speedBoost: { amount: 35, duration: 8 }, // 밸런스 패치 v0.160.7(사용자 확정) — +25에서 버프(v0.160.5에 +15·10초에서 변경)
     fireDelay: 40,
     price: 50, // 밸런스 패치 v0.160.5(사용자 확정) — 45개에서 인상
     releaseAt: "2026-09-28T22:00:00+09:00",

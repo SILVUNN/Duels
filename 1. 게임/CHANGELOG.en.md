@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.7] — 2026-11-01
+
+### Balance
+
+- **WARHORN** — speed boost +25 → +35.
+- **GRENADE** — damage 75 → 65.
+
 ## [0.160.6] — 2026-11-01
 
 ### Changed
