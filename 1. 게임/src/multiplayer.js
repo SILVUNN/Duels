@@ -72,6 +72,7 @@ export function createMultiplayer() {
           case "opponent_round_stats": handlers.opponentRoundStats?.(msg); break;
           case "opponent_grenade": handlers.opponentGrenade?.(msg); break;
           case "opponent_rocket": handlers.opponentRocket?.(msg); break;
+          case "opponent_c4": handlers.opponentC4?.(msg); break;
           case "opponent_left": handlers.opponentLeft?.(msg); break;
           // 관리자가 서버를 일시정지하면(3. 서버/match.py의 broadcast_pause) 지금 대기열/
           // 방에 있는 모든 연결이 받는다 — main.js가 매치를 정리하고 점검 화면을 띄운다.
@@ -142,6 +143,7 @@ export function createMultiplayer() {
   // 던진 폭탄 { pos, vel, skin } — 다른 사람 화면에 보여 주는 용도다. 피해는 던진 사람이 계산해 hit로 보낸다.
   function sendGrenade(grenade) { send({ type: "grenade", ...grenade }); }
   function sendRocket(rocket) { send({ type: "rocket", ...rocket }); }
+  function sendC4(bomb) { send({ type: "c4", ...bomb }); }
   // 스코어·라운드 단계(초당 4번) — 서버가 관전자에게만 5초 늦게 보낸다(다른 선수에게는 안 간다).
   // { sc: [내 팀, 상대], ph, cd, mt } — 0. 설계/12. 전적과 관전.md.
   function sendStatus(status) { send({ type: "status", ...status }); }
@@ -184,6 +186,7 @@ export function createMultiplayer() {
     sendRoundStats,
     sendGrenade,
     sendRocket,
+    sendC4,
     sendStatus,
     sendMatchResult,
     leaveMatch,
@@ -192,6 +195,7 @@ export function createMultiplayer() {
     onOpponentState: (cb) => { handlers.opponentState = cb; },
     onOpponentGrenade: (cb) => { handlers.opponentGrenade = cb; },
     onOpponentRocket: (cb) => { handlers.opponentRocket = cb; },
+    onOpponentC4: (cb) => { handlers.opponentC4 = cb; },
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
     onOpponentRoundStats: (cb) => { handlers.opponentRoundStats = cb; },

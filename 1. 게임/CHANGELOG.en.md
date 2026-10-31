@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.143.0] — 2026-10-31
+
+### Added
+
+- **2 new skins** — 100 gems each.
+  - **VOID BLAST** (C4) — a black orb caged between obsidian plates. The orb swells just before it detonates, drinks in the light, then bursts in violet.
+  - **VOID HANDGUNS** (DOUBLE HANDGUN) — dual pistols with a black orb floating between two claws. They fire violet bolts.
+- **You can see enemy C4** — C4 placed by opponents now appears on your screen, with its warning light and beeps.
+
 ## [0.142.1] — 2026-10-31
 
 ### Balance

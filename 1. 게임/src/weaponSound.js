@@ -739,6 +739,22 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "sawtooth", f0: 150 * j, f1: 42, dur: 0.2, peak: 0.34 });
     tone(ctx, d, t, { type: "sine", f0: 70, f1: 30, dur: 0.3, peak: 0.5 });
   },
+  // 공허 핸드건 — 낮게 꺼져 드는 짧은 "뿌융", 뒤로 유리 같은 음이 살짝 남는다.
+  voidHandgun(ctx, d, t) {
+    const j = jitter(0.05);
+    transient(ctx, d, t, 0.3, 3800);
+    tone(ctx, d, t, { type: "sawtooth", f0: 900 * j, f1: 140, dur: 0.13, peak: 0.15, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 300 * j, f1: 58, dur: 0.2, peak: 0.34, attack: 0.001 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 1760, f1: 1320, dur: 0.16, peak: 0.03, attack: 0.008 });
+  },
+  // 공허 폭발 — 놓는 순간 "쿵" 하고, 낮은 두 음이 맥놀이하며 공기가 무거워진다.
+  voidBomb(ctx, d, t) {
+    noiseHit(ctx, d, t, { dur: 0.06, type: "lowpass", freq: 700, q: 0.8, peak: 0.3 });
+    tone(ctx, d, t, { type: "sine", f0: 110, f1: 52, dur: 0.14, peak: 0.34 });
+    tone(ctx, d, t + 0.08, { type: "sine", f0: 58, dur: 0.6, peak: 0.13, attack: 0.08 });
+    tone(ctx, d, t + 0.08, { type: "sine", f0: 62, dur: 0.6, peak: 0.13, attack: 0.08 });
+    tone(ctx, d, t + 0.16, { type: "sine", f0: 1320, f1: 990, dur: 0.4, peak: 0.025, attack: 0.03 });
+  },
   // 공허의 낫 — 넓게 베는 바람 소리가 낮게 꺼져 들고, 유리 같은 음이 번진다.
   voidScythe(ctx, d, t) {
     swing(ctx, d, t, { freq: 500, to: 2000, dur: 0.32, peak: 0.3 });
@@ -815,7 +831,7 @@ export function playWeaponFire(weaponId, opts = {}) {
   const recipe = FIRE_RECIPES[weaponId] ?? SKIN_FIRE_RECIPES[weaponId];
   if (!recipe) return;
   let pan = opts.pan ?? 0;
-  if (weaponId === "doubleHandgun" || weaponId === "dualWaterGun" || weaponId === "dualEnergyPistol") {
+  if (weaponId === "doubleHandgun" || weaponId === "dualWaterGun" || weaponId === "dualEnergyPistol" || weaponId === "voidHandgun") {
     doubleHandgunSide = -doubleHandgunSide;
     pan += doubleHandgunSide * 0.28; // 왼손·오른손이 번갈아
   }
@@ -1231,10 +1247,14 @@ export function playGrenadeBounce(impactSpeed = 10) {
 }
 
 // C4 경고음 — 깜빡일 때마다. urgency(0~1)가 클수록 높아진다(터지기 직전엔 날카롭다).
-export function playC4Beep(urgency = 0, distance = 0, pan = 0) {
+export function playC4Beep(urgency = 0, distance = 0, pan = 0, voidSkin = false) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { distance, pan, send: 0.08, volume: 0.6 });
+  const d = output(ctx, { distance, pan, send: voidSkin ? 0.3 : 0.08, volume: 0.6 });
+  if (voidSkin) { // 공허 폭발 — 삑 대신 낮은 맥박이 빨라지며 올라간다
+    tone(ctx, d, ctx.currentTime, { type: "sine", f0: 180 + urgency * 420, f1: 110 + urgency * 300, dur: 0.1, peak: 0.26, attack: 0.004 });
+    return;
+  }
   tone(ctx, d, ctx.currentTime, { type: "square", f0: 1900 + urgency * 1300, dur: 0.05, peak: 0.07, attack: 0.002 });
 }
 

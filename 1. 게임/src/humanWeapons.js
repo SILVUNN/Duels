@@ -710,6 +710,41 @@ function buildRetroBurstRifle(b) {
   return { muzzle: [0, 0.05, -1.4] };
 }
 
+// 공허 핸드건 — 흑요석 슬라이드, 보랏빛 금, 총구의 두 발톱과 검은 구슬.
+function buildVoidPistol(b) {
+  b.box("voidShell", [0.14, 0.15, 0.72], [0, 0.08, -0.13], undefined, 0.03);
+  b.box("voidGlow", [0.15, 0.014, 0.56], [0, 0.055, -0.13], undefined, 0.002);
+  b.box("voidGlow", [0.02, 0.014, 0.46], [0, 0.163, -0.16], undefined, 0.002);
+  b.tube("voidShell", 0.034, 0.04, 0.22, [0, 0.08, -0.58], 8);
+  for (const side of [-1, 1]) {
+    const y = (r) => 0.08 + side * r;
+    b.curve("voidTrim", [[0, y(0.03), -0.55], [0, y(0.1), -0.64], [0, y(0.1), -0.74], [0, y(0.03), -0.84]], 0.014, 12, 6);
+  }
+  b.add("voidCore", new THREE.SphereGeometry(0.044, 12, 10), [0, 0.08, -0.72]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.07, 10, 8), [0, 0.08, -0.72]);
+  b.box("voidShell", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035); // 손잡이
+  b.box("voidGlow", [0.125, 0.02, 0.18], [0, -0.38, 0.01], [-0.3, 0, 0], 0.004);
+  b.box("voidTrim", [0.035, 0.03, 0.2], [0, -0.1, -0.06]);
+  return { muzzle: [0, 0.08, -0.86] };
+}
+
+// 공허 폭발 — 두 손으로 든 흑요석 장치. 판 두 장 사이에 검은 구슬이 갇혀 있다.
+function buildVoidBomb(b) {
+  for (const y of [-0.24, 0.24]) {
+    b.box("voidShell", [0.9, 0.12, 0.56], [0, y, 0], undefined, 0.03);
+    b.box("voidGlow", [0.915, 0.014, 0.575], [0, y, 0], undefined, 0.002);
+  }
+  for (const x of [-0.37, 0.37]) {
+    for (const z of [-0.2, 0.2]) b.tube("voidTrim", 0.04, 0.04, 0.36, [x, 0, z], 6, [Math.PI / 2, 0, 0]);
+  }
+  b.add("voidCore", new THREE.SphereGeometry(0.16, 16, 12), [0, 0, 0]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.24, 14, 10), [0, 0, 0]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.23, 0.012, 8, 32), [0, 0, 0], [1.18, 0, 0]);
+  for (const x of [-0.34, 0, 0.34]) b.curve("voidTrim", [[x, 0.3, -0.15], [x * 1.1, 0.48, -0.18], [x * 0.7, 0.66, -0.06]], 0.018, 10, 6);
+  b.add("voidGlow", new THREE.SphereGeometry(0.05, 10, 8), [-0.22, 0.32, 0.1]); // 경고등
+  return { muzzle: [0, 0, -0.3] };
+}
+
 // 공허 스나이퍼 — 각진 몸통, 빛나는 금, 총구의 세 발톱과 검은 구슬.
 function buildVoidSniper(b) {
   b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
@@ -1001,6 +1036,15 @@ const MODELS = {
     },
   },
   dualPistol: { build: buildPistol, hold: DUAL_HOLD },
+  voidHandgun: { build: buildVoidPistol, hold: DUAL_HOLD },
+  voidBomb: {
+    build: buildVoidBomb,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.2, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.2, 0.02], [0, 0, -0.12]),
+    },
+  },
   voidKnife: { build: buildVoidKnife, hold: bladeHold(0.14, 0.22) },
   balisong: { build: buildBalisong, hold: bladeHold(0.14, 0.25) },
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
@@ -1077,7 +1121,7 @@ const SKIN_MODEL = new Set([
   "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
-  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster",
+  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

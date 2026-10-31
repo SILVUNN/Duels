@@ -1951,6 +1951,64 @@ function makeEnergyPistol(offsetX) {
   return { group: g, mag, slide };
 }
 
+// 더블 핸드건의 "공허 핸드건" 스킨 — 흑요석 슬라이드에 보랏빛 금이 달리고, 앞으로 뻗은 두 발톱 사이에 작은 검은 구슬이
+// 떠 있다. 탄창은 끝이 빛나는 공허 셀이다. 총알 대신 보라색 빛줄기를 쏜다. 쥐는 자리와 재장전은 더블 핸드건과 같다.
+function makeVoidPistol(offsetX) {
+  const g = new THREE.Group();
+  g.position.x = offsetX;
+  const slide = new THREE.Group();
+  slide.add(roundedBox(0.05, 0.05, 0.24, 0.012, VOID_SHELL, 0, 0.002, -0.06));
+  slide.add(box(0.0535, 0.0036, 0.18, VOID_GLOW, 0, -0.008, -0.06));
+  // 윗면·뒷면의 빛 — 1인칭에서는 총의 위와 뒤만 보인다.
+  slide.add(box(0.024, 0.004, 0.17, VOID_TRIM, 0, 0.0275, -0.07));
+  slide.add(box(0.006, 0.005, 0.15, VOID_GLOW, 0, 0.0285, -0.07));
+  slide.add(box(0.036, 0.034, 0.004, VOID_TRIM, 0, 0.002, 0.0605));
+  for (const lean of [-0.72, 0.72]) { // 뒷면의 X자 금
+    const crack = box(0.0036, 0.03, 0.002, VOID_GLOW, 0, 0.002, 0.0632);
+    crack.rotation.z = lean;
+    slide.add(crack);
+  }
+  g.add(slide);
+  g.add(cyl(0.012, 0.014, 0.08, VOID_SHELL, { y: 0.002, z: -0.205, seg: 8 }));
+  // 두 발톱 — 위아래로 벌어졌다가 구슬 앞에서 다시 모인다.
+  const dark = new THREE.Color(0x2e2547);
+  const lit = new THREE.Color(0xd6a4ff);
+  for (const side of [-1, 1]) {
+    const at = (r, z) => new THREE.Vector3(0, 0.002 + side * r, z);
+    const curve = new THREE.CatmullRomCurve3([at(0.012, -0.19), at(0.034, -0.215), at(0.038, -0.25), at(0.026, -0.28), at(0.01, -0.292)]);
+    const geo = taperedSweep(curve, (t) => 0.0066 * (1 - t) + 0.0009, (t, c) => c.copy(dark).lerp(lit, t * t), 18, 6);
+    g.add(new THREE.Mesh(geo, VOID_CLAW));
+  }
+  const orb = voidOrb(0.021);
+  orb.group.position.set(0, 0.002, -0.25);
+  g.add(orb.group);
+  g.add(triggerGroup(VOID_TRIM, 0, -0.05, 0.0, 0.85));
+  g.add(pistolGrip(VOID_SHELL, 0, -0.12, 0.04, { w: 0.048, h: 0.15, d: 0.075, tilt: 0.28 }));
+  // 공허 셀 — 재장전 때 갈아 끼운다.
+  const mag = new THREE.Group();
+  mag.add(roundedBox(0.04, 0.15, 0.062, 0.012, VOID_TRIM));
+  mag.add(box(0.044, 0.008, 0.066, VOID_GLOW, 0, -0.058, 0));
+  mag.add(box(0.044, 0.012, 0.066, VOID_SHELL, 0, -0.074, 0));
+  mag.rotation.x = 0.28;
+  mag.position.set(0, -0.15, 0.03);
+  g.add(mag);
+  g.add(makeHand(0, -0.1, 0.05, 0.28));
+  return { group: g, mag, slide, orb };
+}
+
+function makeDualVoidPistol() {
+  const orbs = [];
+  const model = makeDualPistols((x) => {
+    const body = makeVoidPistol(x);
+    orbs.push(body.orb);
+    return body;
+  });
+  model.animate = (dt) => {
+    for (const orb of orbs) orb.animate(dt);
+  };
+  return addShotStreaks(model, { material: VOID_BEAM, length: 0.6, radius: 0.015, life: 0.09, flashColor: 0xc98bff });
+}
+
 function makeDualEnergyPistol() {
   const model = makeDualPistols(makeEnergyPistol);
   let phase = 0;
@@ -3912,22 +3970,27 @@ function makeNeonKnife() {
 }
 
 // 공허 스킨들의 구슬 — 빛을 내지 않는 검은 핵 + 뒤의 보라 빛 + 둘레를 도는 강착원반.
+let voidHaloTex = null; // 구슬마다 캔버스를 새로 그리지 않게 한 벌만 둔다(C4는 설치할 때마다 구슬을 만든다)
+let voidDiskTex = null;
 function voidOrb(radius) {
   const group = new THREE.Group();
   group.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 20), VOID_CORE));
+  voidHaloTex ??= softPuffTexture();
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: softPuffTexture(), color: 0x9b4dff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: voidHaloTex, color: 0x9b4dff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   halo.scale.setScalar(radius * 4);
   halo.renderOrder = -1; // 검은 핵이 그 앞에 그려져 테두리만 빛난다
   group.add(halo);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  drawVoidDisk(canvas.getContext("2d"), 256);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  if (!voidDiskTex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    drawVoidDisk(canvas.getContext("2d"), 256);
+    voidDiskTex = new THREE.CanvasTexture(canvas);
+    voidDiskTex.colorSpace = THREE.SRGBColorSpace;
+  }
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(radius * 3.7, radius * 3.7), new THREE.MeshBasicMaterial({
-    map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    map: voidDiskTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   }));
   disk.rotation.x = 1.18;
   group.add(disk);
@@ -4842,7 +4905,60 @@ function buildC4Block(s = 1) {
 
 // 바닥에 설치된 C4 — main.js의 placeC4가 쓴다. 경고등 재질은 개체마다 복제한다 —
 // 공유하면 깔아 둔 여러 개가 한꺼번에 깜빡인다.
-export function buildC4WorldMesh() {
+// C4의 "공허 폭발" 스킨 — 흑요석 판 두 장 사이의 기둥 안에 검은 구슬을 가둔 장치. 터질 때가 가까우면 구슬이 부푼다.
+function buildVoidBomb(s = 1) {
+  const g = new THREE.Group();
+  const plate = (y, h) => {
+    g.add(roundedBox(0.3 * s, h * s, 0.19 * s, 0.012 * s, VOID_SHELL, 0, y * s, 0, "x"));
+    g.add(box(0.304 * s, 0.0045 * s, 0.194 * s, VOID_GLOW, 0, y * s, 0));
+  };
+  plate(0.025, 0.05);
+  plate(0.185, 0.04);
+  for (const x of [-0.125, 0.125]) {
+    for (const z of [-0.07, 0.07]) {
+      const post = cyl(0.012 * s, 0.015 * s, 0.13 * s, VOID_TRIM, { x: x * s, y: 0.105 * s, z: z * s, axis: "y", seg: 6 });
+      g.add(post);
+      g.add(cyl(0.0034 * s, 0.0034 * s, 0.1 * s, VOID_GLOW, { x: x * s * 1.13, y: 0.105 * s, z: z * s * 1.2, axis: "y", seg: 5 }));
+    }
+  }
+  const orb = voidOrb(0.056 * s);
+  orb.group.position.set(0, 0.105 * s, 0);
+  g.add(orb.group);
+
+  // 기폭 장치 — 윗판의 납작한 상자 + 경고등. 경고등은 일반 C4처럼 깜빡인다(main.js의 updateC4).
+  g.add(roundedBox(0.12 * s, 0.03 * s, 0.09 * s, 0.008 * s, VOID_TRIM, 0.055 * s, 0.218 * s, 0, "x"));
+  const lightMat = new THREE.MeshStandardMaterial({
+    color: 0x24103c, emissive: 0xb45cff, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1,
+  });
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.017 * s, 12, 10), lightMat);
+  light.position.set(-0.07 * s, 0.218 * s, 0.03 * s);
+  g.add(light);
+  g.add(cyl(0.022 * s, 0.024 * s, 0.024 * s, VOID_TRIM, { x: -0.07 * s, y: 0.205 * s, z: 0.03 * s, axis: "y", seg: 8 }));
+  // 위로 뻗은 세 갈래 발톱 — 실루엣으로 일반 C4와 구분된다.
+  const dark = new THREE.Color(0x2e2547);
+  const lit = new THREE.Color(0xd6a4ff);
+  for (const [x, z] of [[-0.12, -0.06], [0.0, -0.075], [0.12, -0.06]]) {
+    const at = (px, py, pz) => new THREE.Vector3(px * s, py * s, pz * s);
+    const curve = new THREE.CatmullRomCurve3([
+      at(x, 0.2, z), at(x * 1.15, 0.27, z - 0.012), at(x * 0.9, 0.33, z + 0.006), at(x * 0.55, 0.36, z + 0.04),
+    ]);
+    const geo = taperedSweep(curve, (t) => 0.0098 * s * (1 - t) + 0.001 * s, (t, c) => c.copy(dark).lerp(lit, t * t), 16, 6);
+    g.add(new THREE.Mesh(geo, VOID_CLAW));
+  }
+  return { group: g, light, orb };
+}
+
+export function buildC4WorldMesh(skin = null) {
+  if (skin === "voidBomb") {
+    const { group, light, orb } = buildVoidBomb(3.2);
+    group.userData.light = light;
+    // 도화선이 1초 남으면 구슬이 부풀기 시작한다 — 경고등과 함께 눈으로 읽는 경고다.
+    group.userData.tick = (dt, left) => {
+      orb.animate(dt);
+      orb.group.scale.setScalar(1 + Math.max(0, 1 - left) * 0.7);
+    };
+    return group;
+  }
   const { group, light } = buildC4Block(3.2);
   light.material = light.material.clone();
   group.userData.light = light;
@@ -4850,15 +4966,21 @@ export function buildC4WorldMesh() {
 }
 
 // 손에 드는 C4 — 메디킷과 같은 "두 손으로 든 장비" 구성이다.
-function makeC4() {
+function holdC4(block) {
   const g = new THREE.Group();
-  const { group: block } = buildC4Block(1);
   block.position.set(0, -0.14, -0.1);
   block.rotation.y = -0.3;
   g.add(block);
   g.add(makeHand(0.15, -0.13, 0.02, 0.2));
   g.add(makeHand(-0.13, -0.11, -0.12, 0.26));
-  return { group: g, muzzleZ: null };
+  return g;
+}
+function makeC4() {
+  return { group: holdC4(buildC4Block(1).group), muzzleZ: null };
+}
+function makeVoidBomb() {
+  const { group: block, orb } = buildVoidBomb(1);
+  return { group: holdC4(block), muzzleZ: null, animate: orb.animate };
 }
 
 // "이동속도를 +15로 만들어 준다"(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md
@@ -5329,6 +5451,8 @@ export const WEAPON_MODEL_BUILDERS = {
   demonSpray: makeDemonSpray, // 스프레이 스킨
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
+  voidHandgun: makeDualVoidPistol, // 더블 핸드건 스킨(더블 물총·에너지 피스톨 말고)
+  voidBomb: makeVoidBomb, // C4 스킨
   voidKnife: makeVoidKnife, // 칼 스킨 둘(카람빗·네온 칼 말고)
   balisong: makeBalisong,
   voidScythe: makeVoidScythe, // 낫 스킨

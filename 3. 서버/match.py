@@ -606,11 +606,18 @@ def _clean_round_stats(msg):
     return out
 
 
-def _clean_projectile(msg, vectors):
-    """던진 폭탄·쏜 로켓 — 다른 사람 화면에 보여 주기만 한다(피해는 쏜 사람이 hit로 보낸다). 벡터는 (이름, 상한)
-    목록이다 — 좌표는 맵을 크게 넘지 않게, 속도·방향은 넉넉히 위에서 자르고, 숫자가 아니면 그 메시지를 버린다."""
+# 다른 사람 화면에 보여 주기만 하는 것들 — 메시지 종류별 벡터의 (이름, 상한). 피해는 쏜 사람이 hit로 보낸다.
+_PROJECTILE_VECTORS = {
+    "grenade": (("pos", 2000), ("vel", 400)),
+    "rocket": (("pos", 2000), ("dir", 2)),
+    "c4": (("pos", 2000), ("dir", 2)),
+}
+
+
+def _clean_projectile(msg):
+    """좌표는 맵을 크게 넘지 않게, 속도·방향은 넉넉히 위에서 자르고, 숫자가 아니면 그 메시지를 버린다."""
     out = {}
-    for key, top in vectors:
+    for key, top in _PROJECTILE_VECTORS[msg.get("type")]:
         values = msg.get(key)
         if not isinstance(values, list) or len(values) != 3:
             return None
@@ -951,20 +958,11 @@ def handle(handler):
                     for member_conn in _other_members(username):
                         member_conn.send(out)
 
-            # 던진 폭탄 — 같은 방 나머지 전원의 화면에 보여 준다(0. 설계/7. 경제 시스템.md "상대에게도 보인다").
-            elif mtype == "grenade":
-                out = _clean_projectile(msg, (("pos", 2000), ("vel", 400)))
+            # 던진 폭탄·쏜 로켓·놓은 C4 — 같은 방 나머지 전원의 화면에 보여 준다(0. 설계/7. 경제 시스템.md "상대에게도 보인다").
+            elif mtype in _PROJECTILE_VECTORS:
+                out = _clean_projectile(msg)
                 if out:
-                    out["type"] = "opponent_grenade"
-                    out["from"] = username
-                    for member_conn in _other_members(username):
-                        member_conn.send(out)
-
-            # 쏜 로켓 — 폭탄과 같다. 받는 쪽이 같은 궤적으로 날려 보여 준다.
-            elif mtype == "rocket":
-                out = _clean_projectile(msg, (("pos", 2000), ("dir", 2)))
-                if out:
-                    out["type"] = "opponent_rocket"
+                    out["type"] = f"opponent_{mtype}"
                     out["from"] = username
                     for member_conn in _other_members(username):
                         member_conn.send(out)

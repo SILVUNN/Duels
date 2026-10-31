@@ -429,6 +429,7 @@ const SHOT_STREAKS = {
   dualWaterGun: { color: 0xc4ecff, radius: 0.045, length: 9, life: 0.16 },
   dualEnergyPistol: { color: 0x9ff5ff, radius: 0.05, length: 6, life: 0.1, additive: true },
   slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
+  voidHandgun: { color: 0xc98bff, radius: 0.05, length: 7, life: 0.1, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
 };
@@ -1999,17 +2000,22 @@ const activeRockets = [];
 // 되면서(사용자 확정) 무기 자신의 fireTimer(def.fireDelay 15초)가 그 역할을 한다.
 // 예전엔 G키로 어느 무기를 들고 있든 쓸 수 있어 별도 c4Cooldown 변수가 필요했다.
 function placeC4() {
-  const mesh = buildC4WorldMesh();
-  mesh.position.copy(camera.position);
+  const skin = equippedSkin("c4");
   // 모델의 원점이 바닥이라 y를 그대로 0에 둔다(예전 구체는 반지름만큼 떠 있어야 했다).
-  mesh.position.y = 0;
+  const at = camera.position.clone().setY(0);
   // 설치할 때 보던 방향으로 눕혀 둔다 — 늘 같은 방향을 보고 있으면 "놓았다"는 느낌이 없다.
-  mesh.rotation.y = Math.atan2(
-    camera.getWorldDirection(_forward).x,
-    camera.getWorldDirection(_forward).z,
-  );
+  const look = camera.getWorldDirection(_forward);
+  setC4(at, look.x, look.z, skin);
+  if (pvpMode) multiplayer.sendC4({ pos: at.toArray(), dir: [look.x, 0, look.z], skin });
+}
+
+// 폭탄 하나를 놓는다. remote면 다른 사람이 놓은 것을 내 화면에 보여 줄 뿐이다 — 피해는 놓은 쪽이 계산한다.
+function setC4(position, faceX, faceZ, skin, remote = false) {
+  const mesh = buildC4WorldMesh(skin);
+  mesh.position.copy(position);
+  mesh.rotation.y = Math.atan2(faceX, faceZ);
   scene.add(mesh);
-  activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime, light: mesh.userData.light });
+  activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime, light: mesh.userData.light, skin, remote });
 }
 
 // 섬세한 치유(붕대 감기) 진행 상태 — { weapon, t, seconds, amount, nextWrap } 또는 null.
@@ -2047,6 +2053,7 @@ function updateC4(dt) {
     bomb.timer -= dt;
     // 폭발이 가까워질수록 경고등이 빨라진다 — 3초라는 도화선을 눈으로 읽을 수 있어야
     // 피할 기회가 생긴다(터지기 직전엔 거의 깜빡이지 않고 계속 켜져 있다).
+    bomb.mesh.userData.tick?.(dt, Math.max(0, bomb.timer));
     if (bomb.light) {
       const left = Math.max(0, bomb.timer);
       const hz = 2 + (WEAPONS.c4.fuseTime - left) * 3;
@@ -2055,7 +2062,7 @@ function updateC4(dt) {
       // 불이 켜지는 순간마다 "삑" — 빨라지는 깜빡임을 귀로도 읽게 한다(터지기 직전엔 높다).
       if (on && !bomb.wasOn) {
         const sp = spatialFor(bomb.mesh.position);
-        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan);
+        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan, bomb.skin === "voidBomb");
       }
       bomb.wasOn = on;
     }
@@ -2069,9 +2076,15 @@ function updateC4(dt) {
 function detonateC4(bomb) {
   scene.remove(bomb.mesh);
   // 수류탄과 마찬가지로 예전엔 소리·효과가 없었다. C4가 가장 크게 터진다.
-  explosionFx.explode(bomb.mesh.position, { size: 1.3 });
-  playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  if (bomb.skin === "voidBomb") {
+    explosionFx.voidBlast(bomb.mesh.position, { size: 1.3 });
+    playVoidBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  } else {
+    explosionFx.explode(bomb.mesh.position, { size: 1.3 });
+    playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  }
   shakeCamera(bomb.mesh.position, 1.3, WEAPONS.c4.explosionRadius);
+  if (bomb.remote) return; // 다른 사람의 폭탄은 터지는 모습만 — 피해는 놓은 쪽이 보낸다
   const radius = WEAPONS.c4.explosionRadius;
 
   // 2v2/3v3(사용자 요청)에서는 폭발 반경 안의 적이 여러 명일 수 있어 전부 돈다 —
@@ -2256,6 +2269,7 @@ const _rocketUp = new THREE.Vector3();
 const _myFeet = new THREE.Vector3();
 const ROCKET_HIT_RADIUS = 1.9; // 몸통 축에서 이 거리 안을 지나가면 직격(예전 "2유닛 이내"와 같은 크기)
 const MAX_REMOTE_ROCKETS = 12; // 조작된 클라이언트가 메시지를 쏟아부어도 내 화면이 멈추지 않게
+const MAX_REMOTE_BOMBS = 8;
 
 // 맵의 투명 천장(담 높이에 깐 판정용 상자)은 로켓을 막지 않는다 — 하늘로 쏜 로켓이 허공에서 터지면
 // 이상하다. 담 위로 넘어간 로켓은 수명이 다하면 조용히 사라진다.
@@ -3176,6 +3190,10 @@ multiplayer.onOpponentGrenade((msg) => {
     new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), msg.skin === "waterBalloon", true,
   );
 });
+multiplayer.onOpponentC4((msg) => {
+  if (activeC4.filter((bomb) => bomb.remote).length >= MAX_REMOTE_BOMBS) return;
+  setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], msg.skin === "voidBomb" ? "voidBomb" : null, true);
+});
 multiplayer.onOpponentRocket((msg) => {
   if (activeRockets.filter((r) => r.remote).length >= MAX_REMOTE_ROCKETS) return;
   const dir = new THREE.Vector3(...msg.dir);
@@ -3725,7 +3743,7 @@ function resolveAction(weapon, result) {
   // C4 — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
   if (result.place) {
     viewmodel.onFire();
-    playWeaponFire("c4");
+    playWeaponFire(fireSoundId("c4"));
     placeC4();
     return;
   }
