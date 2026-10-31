@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.152.0] — 2026-10-31
+
+### Added
+
+- **New skin: ENERGY SNIPER** (SNIPER) — DIVINE, 150 gems. A white railgun matched to the ENERGY PISTOLS. Shots fire a long beam, and the coils go dark, then refill one by one before the next shot.
+- **New skin: PIXEL SCYTHE** (SCYTHE) — SUPER RARE, 60 gems. Shaft and blade are all pixels, and square blocks light up along the arc of each swing.
+- **New skin: RETRO SNIPER** (SNIPER) — RARE, 40 gems. A walnut-and-brass rifle of old. Shots puff powder smoke and boom into the distance.
+
+All three perform exactly like their base weapons.
+
 ## [0.151.1] — 2026-10-31
 
 ### Changed

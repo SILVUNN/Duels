@@ -9,6 +9,7 @@ import {
   PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
+  PIXEL_SCYTHE_SHAFT, pixelScytheBlade,
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
@@ -1616,6 +1617,198 @@ function makePixelSniper() {
 
 // 스나이퍼의 "공허 스나이퍼" 스킨 — 각진 흑요석 몸통에 보랏빛 금이 달린다. 총구에서 세 갈래 발톱이 벌어져 검은 구슬을
 // 붙들고 있고, 쏘면 보라색 줄기가 뻗는다. 조준경 안(십자선·렌즈)과 쥐는 자리, 볼트 동작은 스나이퍼와 같다.
+// 스나이퍼의 "레트로 스나이퍼" 스킨 — 호두나무 통 개머리판에 푸른 쇠 총열, 황동 띠와 황동 조준경 고리를 두른 옛날 장총.
+// 쥐는 자리·탄창·노리쇠·조준점은 스나이퍼 그대로라 재장전도 같다. 쏘면 흑색화약 연기가 뭉친다(main.js의 POWDER_SMOKE).
+function makeRetroSniper() {
+  const g = new THREE.Group();
+  const walnut = new THREE.MeshStandardMaterial({ map: walnutTexture(), roughness: 0.4, metalness: 0.02 });
+  walnut.color.setRGB(1.5, 1.32, 1.14);
+  const leather = new THREE.MeshStandardMaterial({ color: 0x5a3820, roughness: 0.74, metalness: 0.02 });
+  const bore = 0.014;
+
+  // 통 개머리판 — 총구 앞까지 이어진 나무 한 덩어리. 옆모습 그대로 잘라 민다.
+  const profile = new THREE.Shape();
+  profile.moveTo(-0.58, 0.004);
+  profile.lineTo(0.06, 0.006);
+  profile.quadraticCurveTo(0.1, -0.022, 0.15, -0.014); // 손목
+  profile.quadraticCurveTo(0.2, 0.026, 0.24, 0.028); // 볼받침
+  profile.lineTo(0.46, 0.01);
+  profile.lineTo(0.482, -0.13); // 어깨
+  profile.quadraticCurveTo(0.36, -0.072, 0.26, -0.072);
+  profile.quadraticCurveTo(0.22, -0.074, 0.2, -0.086);
+  profile.lineTo(0.12, -0.064);
+  profile.lineTo(-0.54, -0.05);
+  profile.quadraticCurveTo(-0.58, -0.046, -0.58, 0.004);
+  const stockGeo = new THREE.ExtrudeGeometry(profile, { depth: 0.044, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 12 });
+  stockGeo.translate(0, 0, -0.022);
+  stockGeo.rotateY(-Math.PI / 2);
+  const uv = stockGeo.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * 1.6);
+  g.add(new THREE.Mesh(stockGeo, walnut));
+  g.add(box(0.058, 0.15, 0.012, BRASS, 0, -0.058, 0.474)); // 황동 어깨판
+  stockGeo.computeVertexNormals();
+
+  g.add(roundedBox(0.066, 0.066, 0.34, 0.012, BLUED, 0, 0.034, -0.08)); // 리시버
+  g.add(box(0.068, 0.006, 0.2, BRASS, 0, 0.012, -0.08)); // 황동 띠
+  const barrel = cyl(0.0152, 0.0192, 0.62, BLUED, { y: bore, z: -0.56, seg: 8 });
+  barrel.geometry.rotateY(Math.PI / 8);
+  g.add(barrel);
+  for (const rz of [-0.33, -0.52]) g.add(roundedBox(0.062, 0.078, 0.02, 0.006, BRASS, 0, -0.012, rz)); // 총열 띠
+  g.add(cyl(0.0225, 0.0225, 0.034, BRASS, { y: bore, z: -0.86, seg: 8 })); // 총구 고리
+  g.add(cyl(0.012, 0.012, 0.036, DARK, { y: bore, z: -0.86, seg: 12 }));
+  g.add(box(0.014, 0.018, 0.022, BRASS, 0, bore + 0.03, -0.82)); // 가늠쇠
+
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.008, 0.008, 0.05, STEEL, { x: 0.05, axis: "x", seg: 12 }));
+  const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 14, 12), BRASS);
+  boltKnob.position.set(0.078, 0, 0);
+  bolt.add(boltKnob);
+  g.add(bolt);
+
+  // 조준경 — 황동 고리로 받쳤다.
+  g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
+  g.add(sniperReticle());
+  for (const rz of [-0.2, -0.07]) {
+    g.add(ring(0.0312, 0.0042, BRASS, { y: 0.095, z: rz, seg: 24 }));
+    g.add(box(0.02, 0.034, 0.022, BRASS, 0, 0.06, rz));
+  }
+  g.add(cyl(0.034, 0.034, 0.05, BRASS, { y: 0.095, z: -0.31, seg: 22, open: true })); // 황동 차양
+
+  const mag = magazine(0.05, 0.15, 0.072, BLUED, { ribs: 3 });
+  mag.rotation.x = -0.1;
+  mag.position.set(0, -0.13, 0.05);
+  g.add(mag);
+  g.add(triggerGroup(BRASS, 0, -0.05, 0.12));
+  g.add(pistolGrip(walnut, 0, -0.12, 0.2, { h: 0.15, tilt: 0.3, grooves: 0 }));
+
+  // 가죽 멜빵 — 앞뒤 황동 고리 사이로 늘어진다.
+  for (const [ry, rz] of [[-0.058, -0.42], [-0.108, 0.42]]) g.add(ring(0.012, 0.0032, BRASS, { axis: "x", x: -0.03, y: ry, z: rz, seg: 14 }));
+  const sling = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.03, -0.066, -0.42), new THREE.Vector3(-0.04, -0.13, -0.2),
+    new THREE.Vector3(-0.042, -0.17, 0.06), new THREE.Vector3(-0.038, -0.16, 0.28), new THREE.Vector3(-0.03, -0.118, 0.42),
+  ]);
+  const slingMesh = new THREE.Mesh(new THREE.TubeGeometry(sling, 36, 0.0058, 6, false), leather);
+  slingMesh.scale.x = 0.5;
+  slingMesh.position.x = -0.02;
+  g.add(slingMesh);
+
+  g.add(makeHand(0, -0.11, 0.2, 0.3));
+  const support = makeHand(0, -0.06, -0.36, 0.08);
+  g.add(support);
+  return {
+    sight: new THREE.Vector3(0, 0.095, 0.015), group: g, muzzleZ: -0.88, muzzleY: bore, flashColor: 0xffc060, flashScale: 1.3,
+    reload: {
+      style: "magazine", boltStyle: "bolt", support, mag, grip: [0, -0.04, -0.08], gripRot: [1.15, 0, 0.1],
+      bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+}
+
+// 스나이퍼의 "에너지 스나이퍼" 스킨 — 에너지 피스톨과 한 벌인 흰 전자기 포. 레일 두 줄 사이로 코일이 줄지어 있다.
+// 쏘면 코일과 뒤의 눈금이 꺼지고, 다음 발까지(1.5초) 뒤에서 앞으로 한 칸씩 다시 찬다. 쥐는 자리·재장전은 스나이퍼와 같다.
+function makeEnergySniper() {
+  const g = new THREE.Group();
+  const bore = -0.005;
+  g.add(roundedBox(0.072, 0.08, 0.4, 0.016, ENERGY_SHELL, 0, 0, -0.11));
+  g.add(roundedBox(0.066, 0.05, 0.2, 0.014, ENERGY_DARK, 0, -0.034, 0.04));
+  g.add(box(0.074, 0.012, 0.3, ENERGY_DARK, 0, 0.004, -0.13));
+  g.add(box(0.0755, 0.004, 0.26, ENERGY_GLOW, 0, 0.004, -0.13));
+
+  // 레일 — 위아래 흰 날 두 줄. 그 사이에 빛나는 심이 있고 코일이 감겨 있다.
+  for (const side of [-1, 1]) {
+    g.add(roundedBox(0.03, 0.014, 0.56, 0.005, ENERGY_SHELL, 0, bore + side * 0.03, -0.58));
+    g.add(box(0.012, 0.004, 0.5, ENERGY_GLOW, 0, bore + side * 0.0225, -0.58));
+    g.add(roundedBox(0.012, 0.03, 0.03, 0.004, ENERGY_DARK, side * 0.02, bore, -0.3)); // 레일 받침
+    g.add(roundedBox(0.012, 0.03, 0.03, 0.004, ENERGY_DARK, side * 0.02, bore, -0.84));
+  }
+  g.add(cyl(0.006, 0.0075, 0.52, ENERGY_DARK, { y: bore, z: -0.58, seg: 10 }));
+  const coils = Array.from({ length: 7 }, (_, i) => {
+    const mat = ENERGY_GLOW.clone();
+    g.add(ring(0.0165, 0.0034, mat, { y: bore, z: -0.36 - i * 0.075, seg: 18, tubeSeg: 6 }));
+    return mat;
+  });
+  g.add(ring(0.04, 0.0036, ENERGY_GLOW, { y: bore, z: -0.875, seg: 24, tubeSeg: 6 })); // 총구 고리
+  g.add(ring(0.04, 0.0036, ENERGY_DARK, { y: bore, z: -0.86, seg: 24, tubeSeg: 6 }));
+
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.008, 0.008, 0.05, ENERGY_DARK, { x: 0.05, axis: "x", seg: 12 }));
+  const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 12), ENERGY_GLOW);
+  boltKnob.position.set(0.078, 0, 0);
+  bolt.add(boltKnob);
+  g.add(bolt);
+
+  g.add(rail(0.26, ENERGY_DARK, 0, 0.044, -0.14, 8));
+  g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
+  g.add(ring(0.0322, 0.0016, ENERGY_GLOW, { y: 0.095, z: -0.27, seg: 32 }));
+  g.add(sniperReticle());
+
+  // 에너지 셀 — 재장전 때 갈아 끼운다.
+  const mag = magazine(0.05, 0.15, 0.072, ENERGY_DARK, { ribs: 3 });
+  mag.add(box(0.0525, 0.1, 0.03, ENERGY_GLOW, 0, 0, -0.012));
+  mag.rotation.x = -0.1;
+  mag.position.set(0, -0.13, 0.05);
+  g.add(mag);
+  g.add(triggerGroup(ENERGY_DARK, 0, -0.05, 0.12));
+  g.add(pistolGrip(ENERGY_DARK, 0, -0.12, 0.2, { h: 0.15, tilt: 0.3 }));
+
+  // 개머리판 — 흰 껍데기 뼈대에 뒷면의 충전 눈금.
+  g.add(roundedBox(0.058, 0.026, 0.38, 0.01, ENERGY_SHELL, 0, 0.026, 0.26));
+  g.add(roundedBox(0.058, 0.022, 0.34, 0.009, ENERGY_SHELL, 0, -0.052, 0.29));
+  g.add(box(0.064, 0.12, 0.018, ENERGY_DARK, 0, -0.014, 0.456));
+  g.add(roundedBox(0.05, 0.03, 0.11, 0.012, ENERGY_DARK, 0, 0.05, 0.3));
+  const bars = Array.from({ length: 5 }, (_, i) => {
+    const mat = ENERGY_GLOW.clone();
+    g.add(box(0.03, 0.005, 0.016, mat, 0, 0.042, 0.1 + i * 0.024 - 0.13));
+    return mat;
+  });
+
+  g.add(makeHand(0, -0.11, 0.2, 0.3));
+  const support = makeHand(0, -0.06, -0.36, 0.08);
+  g.add(support);
+
+  // 레일을 따라 앞으로 달리는 빛.
+  const surges = [0, 1, 2].map(() => fxSprite(g, 0x9ff5ff));
+  const bright = new THREE.Color(0x55efff);
+  const dim = new THREE.Color(0x0d3440);
+  let charge = 1; // 1이면 다 찼다
+  let t = 0;
+  const light = (mats, amount) => mats.forEach((mat, i) => {
+    const lit = fxRamp(amount * mats.length, i, i + 1);
+    mat.color.copy(dim).lerp(bright, lit);
+  });
+  const model = {
+    sight: new THREE.Vector3(0, 0.095, 0.015), group: g, muzzleZ: -0.88, muzzleY: bore,
+    animate(dt) {
+      t += dt;
+      charge = Math.min(1, charge + dt / 1.5);
+      light(coils, charge);
+      light(bars, charge);
+      surges.forEach((surge, i) => {
+        surge.visible = charge >= 1;
+        if (!surge.visible) return;
+        const k = (t * 0.9 + i / surges.length) % 1;
+        surge.position.set(0, bore + (i % 2 ? 0.0225 : -0.0225), -0.32 - k * 0.52);
+        surge.scale.setScalar(0.02 + Math.sin(k * Math.PI) * 0.03);
+      });
+    },
+    reload: {
+      style: "magazine", boltStyle: "bolt", support, mag, grip: [0, -0.04, -0.08], gripRot: [1.15, 0, 0.1],
+      bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+  addShotStreaks(model, { material: ENERGY_BOLT, length: 1.3, radius: 0.016, life: 0.15, flashColor: 0x55efff }, [
+    { group: g, muzzle: new THREE.Vector3(0, bore, -0.88) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    charge = 0;
+  };
+  return model;
+}
+
 function makeVoidSniper() {
   const g = new THREE.Group();
   const bore = -0.005;
@@ -6220,6 +6413,56 @@ function makeReaperScythe() {
   return { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
 }
 
+// 낫의 "픽셀 낫" 스킨 — 자루와 날이 모두 칸으로 쌓인 도트 그림이다. 날은 화면과 나란한 격자로 찍혀 있고(skinArt.js의
+// pixelScytheBlade), 휘두르면 네모 칸들이 호를 따라 한 칸씩 켜졌다 꺼진다. 쥐는 자리는 낫과 같다.
+function makePixelScythe() {
+  const g = new THREE.Group();
+  const size = 0.0135;
+  g.add(pixelBlock(PIXEL_SCYTHE_SHAFT, { size, round: true, top: -0.02 + 1.5 * size, rear: 0.13 }));
+  const blade = pixelBlock(pixelScytheBlade(size), { size, width: 0.016 });
+  blade.rotation.y = -Math.PI / 2;
+  blade.position.set(-0.05, 0.05, -0.5);
+  g.add(blade);
+  g.add(makeHand(0, -0.07, 0.1, 0.08));
+
+  // 호 — 낫 끝이 지나가는 자리에 칸이 하나씩 켜진다.
+  const trail = Array.from({ length: 12 }, (_, i) => {
+    const a = 1.5 - (i / 11) * 2.7;
+    const dot = box(0.03, 0.03, 0.03, new THREE.MeshBasicMaterial({ color: [PIXEL_COLORS.C, PIXEL_COLORS.L, PIXEL_COLORS.A][i % 3] }), -0.05 + Math.cos(a) * 0.5, 0.05 + Math.sin(a) * 0.5, -0.52);
+    dot.visible = false;
+    dot.userData.reloadProp = true;
+    g.add(dot);
+    return dot;
+  });
+  // 날선에서 깜빡이는 칸 — 도트답게 부드럽게 움직이지 않고 자리를 건너뛴다.
+  const sparks = [PIXEL_COLORS.C, PIXEL_COLORS.Y, PIXEL_COLORS.A].map((color) => {
+    const dot = box(size, size, size * 1.6, new THREE.MeshBasicMaterial({ color }));
+    dot.userData.reloadProp = true;
+    g.add(dot);
+    return dot;
+  });
+  const glints = [[0.31, -0.06], [0.42, -0.2], [0.44, -0.34], [0.36, 0.05], [0.2, 0.13]];
+  let swing = 1;
+  let time = 0;
+  function onRelease() { swing = 0; }
+  function reset() {
+    swing = 1;
+    for (const dot of trail) dot.visible = false;
+  }
+  function animate(dt) {
+    time += dt;
+    swing = Math.min(1, swing + dt / 0.3);
+    const head = Math.floor(swing * 16);
+    trail.forEach((dot, i) => { dot.visible = swing < 1 && i <= head && i > head - 6; });
+    sparks.forEach((dot, i) => {
+      const [x, y] = glints[(Math.floor(time * 4) + i * 2) % glints.length];
+      dot.position.set(-0.05 + x, 0.05 + y, -0.5);
+      dot.visible = Math.floor(time * 6 + i) % 3 !== 0;
+    });
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
 function makeScythe() {
   const g = new THREE.Group();
   const shaftMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.7 });
@@ -7858,6 +8101,8 @@ export const WEAPON_MODEL_BUILDERS = {
   pixelRpg: makePixelRpg, // RPG 스킨
   retroBurstRifle: makeRetroBurstRifle, // 점사소총 스킨
   voidSniper: makeVoidSniper, // 스나이퍼 스킨(픽셀 스나이퍼 말고)
+  retroSniper: makeRetroSniper,
+  energySniper: makeEnergySniper,
   demonSpray: makeDemonSpray, // 스프레이 스킨
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
@@ -7869,6 +8114,7 @@ export const WEAPON_MODEL_BUILDERS = {
   balisong: makeBalisong,
   voidScythe: makeVoidScythe, // 낫 스킨
   reaperScythe: makeReaperScythe,
+  pixelScythe: makePixelScythe,
   candySpring: makeCandySpring, // 스프링 스킨 둘
   jumpBooster: makeJumpBooster,
   pixelSpring: makePixelSpring,

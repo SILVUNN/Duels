@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -870,6 +870,55 @@ function buildVoidBomb(b) {
 }
 
 // 공허 스나이퍼 — 각진 몸통, 빛나는 금, 총구의 세 발톱과 검은 구슬.
+// 레트로 스나이퍼 — 나무 통 개머리판과 푸른 쇠, 황동 띠, 늘어진 가죽 멜빵.
+function buildRetroSniper(b) {
+  b.box("wood", [0.17, 0.18, 2], [0, -0.06, -0.92], undefined, 0.05); // 앞까지 이어진 나무
+  b.box("wood", [0.17, 0.36, 0.9], [0, -0.1, 0.72], [0.06, 0, 0], 0.05);
+  b.box("gold", [0.175, 0.42, 0.04], [0, -0.14, 1.19]); // 어깨판
+  b.box("metal", [0.19, 0.18, 1], [0, 0.08, -0.1]);
+  b.tube("metal", 0.048, 0.056, 1.8, [0, 0.07, -1.9], 8);
+  for (const z of [-1, -1.5]) b.box("gold", [0.19, 0.24, 0.05], [0, -0.03, z], undefined, 0.015);
+  b.tube("gold", 0.066, 0.066, 0.1, [0, 0.07, -2.84], 8);
+  b.box("gold", [0.04, 0.08, 0.06], [0, 0.15, -2.74], undefined, 0.01);
+  b.box("metal", [0.12, 0.28, 0.22], [0, -0.28, -0.2]);
+  b.box("wood", [0.15, 0.44, 0.2], [0, -0.34, 0.32], [-0.36, 0, 0], 0.04);
+  b.box("gold", [0.04, 0.03, 0.3], [0, -0.19, 0.12]);
+  b.tube("metal", 0.085, 0.085, 0.8, [0, 0.4, -0.12], 20);
+  b.tube("gold", 0.11, 0.085, 0.24, [0, 0.4, -0.62], 20);
+  b.tube("metal", 0.085, 0.1, 0.16, [0, 0.4, 0.34], 20);
+  b.tube("glass", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
+  for (const z of [-0.42, 0.14]) {
+    b.tube("gold", 0.096, 0.096, 0.06, [0, 0.4, z], 20);
+    b.box("gold", [0.1, 0.14, 0.08], [0, 0.26, z], undefined, 0.015);
+  }
+  b.curve("wood", [[-0.1, -0.16, -1.2], [-0.12, -0.42, -0.5], [-0.12, -0.5, 0.2], [-0.11, -0.42, 0.8], [-0.1, -0.28, 1.1]], 0.016, 24, 6); // 멜빵
+  return { muzzle: [0, 0.07, -2.9] };
+}
+// 에너지 스나이퍼 — 흰 껍데기, 위아래 레일과 빛나는 코일.
+function buildEnergySniper(b) {
+  b.box("white", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.04);
+  b.box("dark", [0.205, 0.04, 0.9], [0, 0.04, -0.1], undefined, 0.01);
+  b.box("aqua", [0.21, 0.014, 0.8], [0, 0.04, -0.1], undefined, 0.003);
+  for (const s of [-1, 1]) {
+    b.box("white", [0.12, 0.05, 1.7], [0, 0.05 + s * 0.09, -1.45], undefined, 0.02);
+    b.box("aqua", [0.05, 0.016, 1.5], [0, 0.05 + s * 0.065, -1.45], undefined, 0.004);
+  }
+  b.tube("dark", 0.024, 0.03, 1.6, [0, 0.05, -1.45], 10);
+  for (let i = 0; i < 7; i++) b.add("aqua", new THREE.TorusGeometry(0.05, 0.012, 6, 18), [0, 0.05, -0.8 - i * 0.22]);
+  b.add("aqua", new THREE.TorusGeometry(0.12, 0.012, 6, 24), [0, 0.05, -2.32]);
+  b.box("dark", [0.12, 0.3, 0.24], [0, -0.26, -0.2]);
+  b.box("aqua", [0.125, 0.2, 0.1], [0, -0.26, -0.26], undefined, 0.01);
+  b.box("dark", [0.15, 0.44, 0.2], [0, -0.32, 0.32], [-0.36, 0, 0], 0.04);
+  b.box("white", [0.16, 0.08, 0.72], [0, 0.1, 0.86], undefined, 0.025);
+  b.box("white", [0.16, 0.07, 0.68], [0, -0.13, 0.88], undefined, 0.025);
+  b.box("dark", [0.18, 0.4, 0.06], [0, -0.04, 1.2], undefined, 0.02);
+  rail(b, -0.6, 0.38, 0.19);
+  b.tube("white", 0.085, 0.085, 0.8, [0, 0.4, -0.12], 20);
+  b.tube("white", 0.11, 0.085, 0.24, [0, 0.4, -0.62], 20);
+  b.tube("dark", 0.085, 0.1, 0.16, [0, 0.4, 0.34], 20);
+  b.tube("aqua", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
+  return { muzzle: [0, 0.05, -2.34] };
+}
 function buildVoidSniper(b) {
   b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
   b.box("voidGlow", [0.21, 0.016, 0.9], [0, 0.1, -0.1], undefined, 0.002);
@@ -1042,6 +1091,21 @@ function buildReaperScythe(b) {
   b.tube("gold", 0.06, 0.06, 0.03, [0.15, -0.25, -1.42], 8, [Math.PI / 2, 0, 0]);
   b.tube("gold", 0.06, 0.06, 0.03, [0.15, -0.39, -1.42], 8, [Math.PI / 2, 0, 0]);
   b.add("soul", new THREE.SphereGeometry(0.044, 10, 8), [0.15, -0.32, -1.42]);
+  return { muzzle: [0.9, -0.5, -1.6] };
+}
+// 픽셀 낫 — 1인칭과 같은 도트 날을 줄마다 이어 상자로 찍는다.
+function buildPixelScythe(b) {
+  const shaft = 0.046;
+  pixelLatheBoxes(b, PIXEL_SCYTHE_SHAFT, shaft, 1.5 * shaft, 0.5);
+  const p = 0.0386;
+  const cells = pixelScytheBlade(0.0135).sort((a, z) => a[1] - z[1] || a[0] - z[0]);
+  for (let i = 0; i < cells.length;) {
+    const [col, row, , , key] = cells[i];
+    let w = 1;
+    while (cells[i + w]?.[1] === row && cells[i + w][0] === col + w && cells[i + w][4] === key) w++;
+    b.add(PIXEL_MAT[key], new THREE.BoxGeometry(w * p, p, 0.05), [-0.12 + (col + (w - 1) / 2) * p, 0.14 - row * p, -1.58]);
+    i += w;
+  }
   return { muzzle: [0.9, -0.5, -1.6] };
 }
 // 픽셀 스프링 — 1인칭과 같은 나선과 별을 상자로 찍는다.
@@ -1371,6 +1435,14 @@ const MODELS = {
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
   pixelSpring: { build: buildPixelSpring, hold: bladeHold(0.14, 0.08) },
   jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
+  pixelScythe: {
+    build: buildPixelScythe,
+    hold: {
+      pos: [0.4, 5.0, -1.0], rot: [0.8, 0, 0], blade: -0.3, head: [0.05, 0.0],
+      right: grip([0, 0, 0.3], [-1.0, 0, 0]),
+      left: grip([0, 0, -0.5], [-1.0, 0, 0]),
+    },
+  },
   reaperScythe: {
     build: buildReaperScythe,
     hold: {
@@ -1390,6 +1462,14 @@ const MODELS = {
   retroBurstRifle: {
     build: buildRetroBurstRifle,
     hold: { ...shouldered(1.27), right: grip([0, -0.3, 0.42], [-0.36, 0, 0]), left: grip([0, -0.22, -0.74], [0.1, 0, 0]) },
+  },
+  retroSniper: {
+    build: buildRetroSniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
+  },
+  energySniper: {
+    build: buildEnergySniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.66, -0.03), head: [0.1, 0.1] },
   },
   voidSniper: {
     build: buildVoidSniper,
@@ -1453,6 +1533,7 @@ const SKIN_MODEL = new Set([
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
+  "retroSniper", "energySniper", "pixelScythe",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

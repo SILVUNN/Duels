@@ -660,6 +660,30 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.03, { type: "square", f0: 950, f1: 55, dur: 0.3, peak: 0.2, attack: 0.001 });
     noiseHit(ctx, d, t, { dur: 0.08, kind: "crackle", type: "highpass", freq: 1200, peak: 0.34, attack: 0.001 });
   },
+  // 레트로 스나이퍼 — 흑색화약 장총의 묵직한 "타앙"이 멀리 울려 퍼지고, 쇠 노리쇠를 들어 당겼다 밀어 잠근다.
+  retroSniper(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.7, 3800);
+    noiseHit(ctx, d, t, { dur: 0.12, type: "bandpass", freq: 1100 * j, q: 1.3, peak: 0.7 });
+    noiseHit(ctx, d, t, { dur: 0.8, kind: "pink", type: "lowpass", freq: 1500, sweepTo: 200, q: 0.6, peak: 0.36 });
+    tone(ctx, d, t, { type: "sine", f0: 70 * j, f1: 30, dur: 0.42, peak: 0.6, attack: 0.004 });
+    const b = t + 0.55;
+    clack(ctx, d, b, { freq: 1700, peak: 0.16, ring: 1300 });
+    noiseHit(ctx, d, b + 0.07, { dur: 0.1, type: "bandpass", freq: 3000, sweepTo: 2100, q: 2.2, peak: 0.08 });
+    noiseHit(ctx, d, b + 0.23, { dur: 0.09, type: "bandpass", freq: 2100, sweepTo: 3000, q: 2.2, peak: 0.08 });
+    clack(ctx, d, b + 0.34, { freq: 1400, peak: 0.22, ring: 1100 });
+  },
+  // 에너지 스나이퍼 — 전자기 포의 찢어지는 "쮸웅" 뒤로, 코일이 다시 차며 음이 높아진다(다음 발까지 1.5초).
+  energySniper(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.6, 5200);
+    tone(ctx, d, t, { type: "sawtooth", f0: 3600 * j, f1: 240, dur: 0.26, peak: 0.24, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 1500, f1: 110, dur: 0.34, peak: 0.34, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 150 * j, f1: 36, dur: 0.42, peak: 0.5, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.22, kind: "crackle", type: "highpass", freq: 2600, peak: 0.26, attack: 0.001 });
+    tone(ctx, d, t + 0.45, { type: "sine", f0: 300, f1: 2100, dur: 1, peak: 0.026, attack: 0.3 });
+    tone(ctx, d, t + 0.45, { type: "triangle", f0: 150, f1: 1050, dur: 1, peak: 0.018, attack: 0.3 });
+  },
   // 공허 돌격소총 — 낮게 꺼져 드는 짧은 "뿌슝". 빠르게 이어 쏘므로 길게 끌지 않는다.
   voidRifle(ctx, d, t) {
     const j = jitter(0.05);
@@ -852,6 +876,12 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.02, { type: "triangle", f0: 1397, dur: 0.5, peak: 0.022, attack: 0.002 });
     for (const at of [0.2, 0.25, 0.31]) clack(ctx, d, t + at, { freq: 3200, peak: 0.022, dur: 0.012, ring: 2400 });
   },
+  // 픽셀 낫 — 사각파가 뚝 떨어지는 짧은 "휙"과 게임기의 지직거림.
+  pixelScythe(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 980, f1: 240, dur: 0.15, peak: 0.13, attack: 0.002 });
+    tone(ctx, d, t + 0.03, { type: "square", f0: 490, f1: 120, dur: 0.17, peak: 0.09, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.12, kind: "crackle", type: "bandpass", freq: 1800, sweepTo: 700, q: 0.9, peak: 0.2, attack: 0.002 });
+  },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
     swing(ctx, d, t, { freq: 1500, to: 4200, dur: 0.13, peak: 0.22 });
@@ -893,7 +923,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
-  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
+  sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
@@ -901,17 +931,17 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  sniper: 2.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
+  sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  sniper: 0.55, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
+  sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  sniper: 0.7, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
+  sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
 

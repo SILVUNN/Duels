@@ -432,10 +432,11 @@ const SHOT_STREAKS = {
   voidHandgun: { color: 0xc98bff, radius: 0.05, length: 7, life: 0.1, additive: true },
   voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
+  energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
-const WORLD_STREAK = new Set(["voidSniper", "demonSpray"]);
+const WORLD_STREAK = new Set(["voidSniper", "energySniper", "demonSpray"]);
 // 상대가 쏠 때 총구에서 튀는 빛 — 내 화면의 내 총은 1인칭 모형이 따로 그린다.
 const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
@@ -500,6 +501,7 @@ function onRemoteShots(remote, count) {
 // 상대가 쏠 때는 멀리서도 보이게 짙게 낸다.
 const POWDER_SMOKE = {
   retroStrongGun: { mine: { count: 5, size: 0.7, strength: 1.4 }, theirs: { count: 6, size: 1, strength: 1.8 } },
+  retroSniper: { mine: { count: 4, size: 0.6, strength: 1.2 }, theirs: { count: 7, size: 1.1, strength: 1.9 } },
   cannonLauncher: { mine: { count: 8, size: 1, strength: 1.5 }, theirs: { count: 12, size: 1.5, strength: 2.2 } },
 };
 function powderShot(skin, def) {
@@ -3825,7 +3827,7 @@ function resolveAction(weapon, result) {
     camera.getWorldDirection(_flameDir);
     bubbleFx.burst(muzzleWorld(_flameOrigin, _flameDir), _flameDir);
   }
-  // 길게 뻗는 줄기를 쏘는 스킨(공허 스나이퍼·악마 스프레이) — 판정은 히트스캔 그대로다.
+  // 길게 뻗는 줄기를 쏘는 스킨(공허·에너지 스나이퍼, 악마 스프레이) — 판정은 히트스캔 그대로다.
   if (WORLD_STREAK.has(equippedSkin(weapon.def.id))) {
     const skin = equippedSkin(weapon.def.id);
     camera.getWorldDirection(_flameDir);

@@ -348,6 +348,46 @@ export function paintTatter(g, w, h, start) {
   g.globalCompositeOperation = "source-over";
 }
 
+// 픽셀 낫 — 자루(칸 0이 손잡이 끝, 칸 47이 소켓, 네 줄을 pixelLathe로 둥글게 깎는다)와 낫날.
+export const PIXEL_SCYTHE_SHAFT = [
+  [0, 0, 48, 4, "D"], [0, 0, 48, 1, "M"],
+  [0, 0, 2, 4, "Y"], [2, 0, 7, 4, "E"], [2, 0, 7, 1, "R"], [9, 0, 2, 4, "S"], // 끝 장식 + 손잡이
+  [24, 0, 2, 4, "S"], [41, 0, 7, 4, "S"], [41, 0, 7, 1, "L"], [44, 0, 2, 4, "A"], // 띠 + 소켓
+];
+// 낫날은 윤곽을 자루에 붙는 각도로 돌린 뒤 격자에 찍는다 — 돌린 판이 아니라 화면과 나란한 진짜 도트가 된다.
+export function pixelScytheBlade(size) {
+  const cos = Math.cos(-0.3);
+  const sin = Math.sin(-0.3);
+  const turn = ([x, y]) => [x * cos - y * sin, x * sin + y * cos];
+  const front = bezierLine(SCYTHE_FRONT, 30).map(turn);
+  const back = bezierLine(SCYTHE_BACK, 30).map(turn);
+  const outline = [...front, ...[...back].reverse()];
+  const inside = (x, y) => {
+    let hit = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [xi, yi] = outline[i];
+      const [xj, yj] = outline[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const gap = (line, x, y) => Math.min(...line.map(([px, py]) => Math.hypot(px - x, py - y)));
+  const rects = [];
+  for (let c = 0; c * size < 0.56; c++) {
+    for (let r = -12; r * size < 0.56; r++) {
+      const x = c * size;
+      const y = -r * size;
+      if (!inside(x, y)) continue;
+      const edge = gap(front, x, y) / size;
+      const spine = gap(back, x, y) / size;
+      const inlay = Math.abs(edge - 8) < 0.62 || Math.abs(edge - 13) < 0.5; // 날선과 나란한 줄무늬
+      const key = edge < 1.3 ? "C" : edge < 2.8 ? "L" : spine < 1.6 ? "D" : inlay ? "A" : "M";
+      rects.push([c, r, 1, 1, key]);
+    }
+  }
+  return rects;
+}
+
 // [칸, 줄, 너비, 높이, 색] 사각형들을 칸 하나씩으로 푼다 — 나중 사각형이 덮는다.
 export function pixelCells(rects) {
   const seen = new Map();
