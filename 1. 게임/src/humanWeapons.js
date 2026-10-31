@@ -879,6 +879,48 @@ function buildRetroBurstRifle(b) {
   return { muzzle: [0, 0.05, -1.4] };
 }
 
+// 오로라 점사소총 — 흰 세라믹에 빛 띠, 얼음빛 총열 덮개와 총구의 결정.
+function buildAuroraBurstRifle(b) {
+  b.box("white", [0.2, 0.25, 1], [0, 0.04, -0.1], undefined, 0.03); // 리시버
+  b.box("dark", [0.19, 0.12, 0.56], [0, -0.09, 0.1], undefined, 0.03);
+  for (const s of [-1, 1]) {
+    b.box("mint", [0.012, 0.03, 0.8], [s * 0.104, 0.09, -0.12], undefined, 0.002);
+    b.box("purple", [0.012, 0.012, 0.56], [s * 0.104, 0.02, 0.02], undefined, 0.002);
+  }
+  b.tube("dark", 0.03, 0.03, 0.74, [0, 0.03, -0.92], 10);
+  b.tube("mint", 0.04, 0.04, 0.7, [0, 0.03, -0.92], 8);
+  b.tube("water", 0.066, 0.07, 0.74, [0, 0.03, -0.92], 14);
+  for (const z of [-0.6, -0.92, -1.26]) b.tube("white", 0.076, 0.076, 0.03, [0, 0.03, z], 14);
+  b.box("dark", [0.2, 0.1, 0.1], [0, 0.03, -1.3], undefined, 0.02);
+  for (const [x, y] of [[-0.1, 0.08], [0.1, 0.08], [-0.1, -0.02], [0.1, -0.02]]) {
+    b.add("aqua", new THREE.ConeGeometry(0.026, 0.16, 5), [x, y, -1.42], [-Math.PI / 2, 0, 0]);
+  }
+  b.box("white", [0.13, 0.48, 0.22], [0, -0.32, 0.06], [-0.12, 0, 0], 0.03); // 탄창
+  b.box("mint", [0.14, 0.36, 0.05], [0, -0.32, 0.1], [-0.12, 0, 0], 0.004);
+  b.box("white", [0.11, 0.3, 0.11], [0, -0.24, -0.88], [0.05, 0, 0], 0.03); // 앞 손잡이
+  b.box("dark", [0.13, 0.42, 0.17], [0, -0.3, 0.46], [-0.34, 0, 0], 0.04); // 손잡이
+  b.tube("dark", 0.04, 0.04, 0.3, [0, 0, 0.68], 8);
+  b.box("white", [0.16, 0.24, 0.36], [0, -0.02, 0.86], undefined, 0.04); // 개머리판
+  b.box("dark", [0.17, 0.25, 0.04], [0, -0.02, 1.05], undefined, 0.012);
+  return { muzzle: [0, 0.03, -1.5] };
+}
+
+// 사이버 C4 — 탄소 판 둘 사이의 네온 회로, 위에 뜬 빛 고리와 숫자판.
+function buildCyberBomb(b) {
+  for (const y of [-0.2, 0.2]) {
+    b.box("cyber", [0.9, 0.16, 0.56], [0, y, 0], undefined, 0.03);
+    b.box("cyberPlate", [0.8, 0.012, 0.46], [0, y + 0.085, 0], undefined, 0.003);
+  }
+  b.box("cyberPlate", [0.86, 0.24, 0.52], [0, 0, 0], undefined, 0.01);
+  b.box("cyberCyan", [0.885, 0.03, 0.545], [0, 0, 0], undefined, 0.002);
+  b.box("cyberPink", [0.5, 0.012, 0.02], [-0.1, 0.29, 0.1]);
+  b.box("cyberPink", [0.02, 0.012, 0.3], [0.2, 0.29, -0.02]);
+  b.add("cyberCyan", new THREE.TorusGeometry(0.34, 0.012, 8, 40), [0, 0.56, 0], [Math.PI / 2, 0, 0]);
+  b.add("cyberPink", new THREE.TorusGeometry(0.25, 0.01, 8, 36), [0, 0.56, 0], [Math.PI / 2 + 0.2, 0, 0]);
+  b.box("cyberCyan", [0.34, 0.14, 0.012], [0, 0.82, 0]);
+  return { muzzle: [0, 0, -0.3] };
+}
+
 // 공허 핸드건 — 흑요석 슬라이드, 보랏빛 금, 총구의 두 발톱과 검은 구슬.
 function buildVoidPistol(b) {
   b.box("voidShell", [0.14, 0.15, 0.72], [0, 0.08, -0.13], undefined, 0.03);
@@ -1005,6 +1047,12 @@ function bombLauncherFrame(b, { body, dark, metal, trim, round, nose, band }) {
 }
 function buildBombLauncher(b) {
   return bombLauncherFrame(b, { body: "olive", dark: "dark", metal: "metal", trim: "gold", round: "dark", nose: "red", band: "yellow" });
+}
+// 레트로 폭탄 런처 — 호두나무 몸통과 황동, 포구의 나팔.
+function buildRetroBombLauncher(b) {
+  const out = bombLauncherFrame(b, { body: "wood", dark: "dark", metal: "gold", trim: "gold", round: "dark", nose: "gold", band: "tan" });
+  b.tube("gold", 0.2, 0.13, 0.16, [0, 0.094, -1.34], 18);
+  return out;
 }
 function buildVoidBombLauncher(b) {
   const out = bombLauncherFrame(b, {
@@ -1798,6 +1846,14 @@ const MODELS = {
       left: grip([-0.05, -0.27, 0.03], [-0.3, 0.35, 0]),
     },
   },
+  cyberBomb: {
+    build: buildCyberBomb,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.2, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.2, 0.02], [0, 0, -0.12]),
+    },
+  },
   pixelBomb: {
     build: buildPixelBomb,
     hold: {
@@ -1851,6 +1907,10 @@ const MODELS = {
       left: grip([0, 0, -0.5], [-1.0, 0, 0]),
     },
   },
+  auroraBurstRifle: {
+    build: buildAuroraBurstRifle,
+    hold: { ...shouldered(1.05), right: grip([0, -0.3, 0.46], [-0.36, 0, 0]), left: grip([0, -0.24, -0.88], [0.1, 0, 0]) },
+  },
   retroBurstRifle: {
     build: buildRetroBurstRifle,
     hold: { ...shouldered(1.27), right: grip([0, -0.3, 0.42], [-0.36, 0, 0]), left: grip([0, -0.22, -0.74], [0.1, 0, 0]) },
@@ -1874,6 +1934,7 @@ const MODELS = {
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
   bombLauncher: { build: buildBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   voidBombLauncher: { build: buildVoidBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  retroBombLauncher: { build: buildRetroBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelLauncher: { build: buildPixelLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelBombLauncher: { build: buildPixelBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   dragonSniper: {
@@ -1937,6 +1998,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

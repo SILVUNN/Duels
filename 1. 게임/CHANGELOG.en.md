@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.11] — 2026-11-01
+
+### Added
+
+- **Three new skins** — The BURST RIFLE, BOMB LAUNCHER and C4 each get a new skin.
+  - **AURORA BURST RIFLE (Heroic)**: A white ceramic body with ribbons of aurora light. The color shifts with every shot, so a burst leaves in three colors, and ice chips spray from the muzzle.
+  - **RETRO BOMB LAUNCHER (Rare)**: An old cannon made of walnut and brass. Each shot leaves a cloud of black powder smoke.
+  - **CYBER C4 (Divine)**: The time left floats above it as a hologram, and the neon heats up to magenta as it nears detonation. It goes off in an electric blast of neon rings and data fragments.
+
 ## [0.160.10] — 2026-11-01
 
 ### Changed

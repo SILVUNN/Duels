@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import {
   PIXEL_PAINT_BODY, PIXEL_PAINT_BARREL, PIXEL_PAINT_GRIP, PIXEL_PAINT_TANK,
-  drawComputerScreen, ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
+  drawComputerScreen, pixelText, pixelTextWidth, ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
   PIXEL_LAUNCHER_TUBE, PIXEL_LAUNCHER_BODY, PIXEL_LAUNCHER_GRIP, PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
@@ -1370,6 +1370,162 @@ function makeBurstRifle() {
   };
 }
 
+// 점사소총의 "오로라 점사소총" 스킨(영웅, 사용자 요청 — "점사소총 영웅 스킨 1개") — 오로라 설원 기지의 극지용 소총이다. 흰 세라믹
+// 껍데기에 얼음빛 총열 덮개를 씌웠고, 옆면과 총열의 띠에 오로라 빛이 흐른다. 쏘면 띠의 색이 한 칸 넘어가 세 발이 세 색으로 나가고,
+// 총구에서 얼음 조각이 튄다. 치수와 손 자리, 재장전은 점사소총 그대로다.
+const POLAR_SHELL = new THREE.MeshStandardMaterial({ color: 0xf8fcff, roughness: 0.42, metalness: 0, emissive: 0x24303a, emissiveIntensity: 0.5 });
+const POLAR_DARK = new THREE.MeshStandardMaterial({ color: 0x1a2534, roughness: 0.36, metalness: 0.5 });
+const POLAR_ICE = new THREE.MeshStandardMaterial({
+  color: 0xa9e6ff, emissive: 0x2a86c8, emissiveIntensity: 0.4, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.5, depthWrite: false,
+});
+const POLAR_SHARD = new THREE.MeshStandardMaterial({ color: 0xc6efff, emissive: 0x2a86c8, emissiveIntensity: 0.5, roughness: 0.1, flatShading: true });
+const POLAR_BEAM = new THREE.MeshBasicMaterial({ color: 0x9dffe0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+function auroraRibbon() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 4;
+  const c = canvas.getContext("2d");
+  const grad = c.createLinearGradient(0, 0, 256, 0);
+  [[0, "#3dffa8"], [0.33, "#2ee0e0"], [0.66, "#a06bff"], [1, "#3dffa8"]].forEach(([at, color]) => grad.addColorStop(at, color));
+  c.fillStyle = grad;
+  c.fillRect(0, 0, 256, 4);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function makeAuroraBurstRifle() {
+  const g = new THREE.Group();
+  const y = 0.005; // 총열 중심선
+  const ribbon = auroraRibbon();
+  const glow = new THREE.MeshBasicMaterial({ map: ribbon });
+
+  g.add(roundedBox(0.074, 0.078, 0.36, 0.018, POLAR_SHELL, 0, 0.006, -0.02));
+  g.add(roundedBox(0.066, 0.05, 0.2, 0.016, POLAR_DARK, 0, -0.03, 0.06));
+  g.add(box(0.016, 0.024, 0.044, POLAR_DARK, 0.042, 0.03, 0.0));
+  const chargingHandle = box(0.026, 0.012, 0.024, STEEL, 0.046, 0.046, 0.08);
+  g.add(chargingHandle);
+  for (const side of [-1, 1]) { // 옆면과 윗면에 흐르는 빛 띠 — 들고 있을 때는 윗면과 왼쪽 옆면이 눈에 들어온다
+    g.add(box(0.002, 0.012, 0.32, glow, side * 0.0425, 0.022, -0.03)); // roundedBox의 겉면은 베벨만큼 바깥이다
+    g.add(box(0.002, 0.004, 0.22, glow, side * 0.0425, 0.004, 0.02));
+    g.add(box(0.006, 0.002, 0.3, glow, side * 0.029, 0.0505, -0.03));
+  }
+
+  // 총열 — 안쪽 빛 띠 넷을 얼음 덮개가 감싼다.
+  g.add(cyl(0.0095, 0.0095, 0.27, POLAR_DARK, { y, z: -0.34, seg: 14 }));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    g.add(box(0.0036, 0.0036, 0.26, glow, Math.cos(a) * 0.0125, y + Math.sin(a) * 0.0125, -0.34));
+  }
+  g.add(cyl(0.021, 0.0225, 0.262, POLAR_ICE, { y, z: -0.34, seg: 18 }));
+  for (const z of [-0.216, -0.34, -0.464]) g.add(ring(0.0225, 0.0034, POLAR_SHELL, { y, z, seg: 22, tubeSeg: 8 }));
+
+  // 3구멍 총구 + 얼음 결정 넷.
+  for (let i = -1; i <= 1; i++) {
+    g.add(cyl(0.009, 0.009, 0.05, POLAR_SHELL, { x: i * 0.022, y, z: -0.47, seg: 14 }));
+    g.add(cyl(0.005, 0.005, 0.054, DARK, { x: i * 0.022, y, z: -0.47, seg: 12 }));
+  }
+  g.add(box(0.062, 0.03, 0.03, POLAR_DARK, 0, y, -0.45));
+  for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.0078, 0.05, 5), POLAR_SHARD);
+    shard.position.set(sx * 0.03, y + sy * 0.014, -0.47);
+    shard.rotation.set(-Math.PI / 2 + sy * 0.14, 0, -sx * 0.16);
+    g.add(shard);
+  }
+
+  g.add(rail(0.14, POLAR_DARK, 0, 0.05, -0.1, 5));
+  g.add(box(0.044, 0.02, 0.05, POLAR_DARK, 0, 0.046, -0.12));
+
+  const foregrip = roundedBox(0.038, 0.1, 0.038, 0.014, POLAR_SHELL, 0, -0.09, -0.32);
+  foregrip.rotation.x = 0.05;
+  g.add(foregrip);
+  g.add(box(0.042, 0.014, 0.042, POLAR_DARK, 0, -0.142, -0.32));
+
+  // 탄창 — 흰 몸통에 얼음 창이 있어 빛나는 탄이 비친다.
+  const mag = magazine(0.052, 0.17, 0.078, POLAR_SHELL, { ribs: 3 });
+  for (const side of [-1, 1]) {
+    mag.add(box(0.002, 0.12, 0.02, glow, side * 0.0268, -0.012, 0.012));
+    mag.add(box(0.0024, 0.126, 0.026, POLAR_ICE, side * 0.0272, -0.012, 0.012));
+  }
+  mag.rotation.x = -0.12;
+  mag.position.set(0, -0.12, 0.02);
+  g.add(mag);
+
+  g.add(triggerGroup(POLAR_DARK, 0, -0.045, 0.13));
+  g.add(pistolGrip(POLAR_DARK, 0, -0.11, 0.18, { h: 0.15, tilt: 0.3 }));
+  g.add(cyl(0.014, 0.014, 0.1, POLAR_DARK, { z: 0.24 }));
+  g.add(roundedBox(0.06, 0.082, 0.13, 0.02, POLAR_SHELL, 0, -0.005, 0.27));
+  g.add(box(0.062, 0.086, 0.014, POLAR_DARK, 0, -0.005, 0.342));
+  for (const side of [-1, 1]) g.add(box(0.002, 0.008, 0.1, glow, side * 0.0352, 0.018, 0.27));
+  for (let i = 0; i < 3; i++) g.add(cyl(0.004, 0.004, 0.006, glow, { x: -0.0425, y: 0.036 - i * 0.012, z: 0.12, axis: "x", seg: 10 })); // 3발 표식
+
+  g.add(makeHand(0, -0.1, 0.18, 0.3));
+  const support = makeHand(0, -0.09, -0.32, 0.15);
+  g.add(support);
+  const sight = holoSight({ y: 0.082, z: -0.1 });
+  g.add(sight.group);
+
+  // 쏠 때 총구에서 튀는 얼음 조각.
+  const shards = Array.from({ length: 8 }, (_, i) => {
+    const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(1), POLAR_SHARD);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    mesh.userData.vel = new THREE.Vector3();
+    mesh.userData.life = 0;
+    mesh.userData.spin = 8 + i * 3;
+    g.add(mesh);
+    return mesh;
+  });
+  let pulse = 0;
+  const model = {
+    sight: sight.eye, group: g, muzzleZ: -0.49,
+    animate(dt) {
+      ribbon.offset.x = (ribbon.offset.x + dt * 0.28) % 1;
+      pulse = Math.max(0, pulse - dt * 6);
+      POLAR_ICE.emissiveIntensity = 0.4 + pulse * 1.4;
+      for (const s of shards) {
+        const u = s.userData;
+        if (u.life <= 0) continue;
+        u.life -= dt;
+        s.visible = u.life > 0;
+        s.position.addScaledVector(u.vel, dt);
+        s.rotation.x += u.spin * dt;
+        s.rotation.y += u.spin * 0.7 * dt;
+      }
+    },
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.045, -0.085], gripRot: [1.15, 0, 0.1],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.05], boltHand: [0.083, 0.03, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+  addShotStreaks(model, { material: POLAR_BEAM, length: 0.8, radius: 0.012, life: 0.07, flashColor: 0x8dffd8 }, [
+    { group: g, muzzle: new THREE.Vector3(0, y, -0.49) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    pulse = 1;
+    ribbon.offset.x = (ribbon.offset.x + 0.33) % 1; // 세 발이 세 색으로 나간다
+    shards.forEach((s, i) => {
+      const a = (i / shards.length) * Math.PI * 2;
+      s.scale.setScalar(0.0034 + (i % 3) * 0.0016);
+      s.position.set(Math.cos(a) * 0.02, y + Math.sin(a) * 0.016, -0.5);
+      s.userData.vel.set(Math.cos(a) * 0.42, Math.sin(a) * 0.4 + 0.1, -0.7 - (i % 3) * 0.28);
+      s.userData.life = 0.2 + (i % 3) * 0.04;
+      s.visible = true;
+    });
+  };
+  const clear = model.reset;
+  model.reset = () => {
+    clear();
+    for (const s of shards) {
+      s.userData.life = 0;
+      s.visible = false;
+    }
+  };
+  return model;
+}
+
 // 점사소총의 "레트로 점사소총" 스킨 — 1920년대 기관단총. 호두나무 개머리판과 앞 손잡이, 방열 핀이 촘촘한 총열, 총구의
 // 보정기, 그리고 재장전 때 통째로 갈아 끼우는 드럼 탄창으로 구분된다. 조준은 가늠쇠로 한다. 쥐는 자리는 점사소총과 같다.
 function makeRetroBurstRifle() {
@@ -1667,6 +1823,23 @@ function makeBombLauncher() {
   });
   return {
     sight: bombSight(), group: parts.g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.4, recoilKick: 1.4,
+    onRelease: parts.fire, animate: parts.spin, reset: parts.refill, reload: bombReloadSpec(parts),
+  };
+}
+
+// 폭탄 런처의 "레트로 폭탄 런처" 스킨(희귀, 사용자 요청 — "폭탄런처는 레트로 폭탄 런처는 희긔") — 호두나무와 황동으로 짠 옛날
+// 포다. 쏘면 흑색화약 연기가 뭉치고(main.js의 POWDER_SMOKE), 심지에 불이 붙은 둥근 쇠 폭탄이 날아간다. 치수와 재장전은 폭탄 런처와 같다.
+function makeRetroBombLauncher() {
+  const walnut = new THREE.MeshStandardMaterial({ map: walnutTexture(), roughness: 0.42, metalness: 0.02 });
+  walnut.color.setRGB(1.5, 1.32, 1.14);
+  const parts = bombLauncherFrame({
+    body: walnut, dark: BLUED, metal: BRASS, trim: BRASS, round: BLUED, nose: BRASS,
+    hazard: WOOD_DARK, grip: walnut, lamp: 0xffb04a,
+  });
+  // 포구의 황동 나팔 — 옛날 나팔총처럼 벌어진다.
+  parts.barrel.add(cyl(0.064, 0.05, 0.05, BRASS, { y: 0.05, z: -0.385, seg: 24 }));
+  return {
+    sight: bombSight(), group: parts.g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.5, flashColor: 0xffc27a, recoilKick: 1.5,
     onRelease: parts.fire, animate: parts.spin, reset: parts.refill, reload: bombReloadSpec(parts),
   };
 }
@@ -10722,6 +10895,157 @@ function buildVoidBomb(s = 1) {
 }
 
 // C4의 "픽셀 C4" 스킨 — 도트로 쌓은 붉은 폭약 다발과 위의 디지털 타이머. 경고등도 네모난 큐브다.
+// C4의 "사이버 C4" 스킨(신성, 사용자 요청 — "사이버 C4는 신성") — 탄소 판 사이에 네온 회로를 넣은 전자 폭약이다. 위에는 남은 시간을
+// 보여 주는 홀로그램 숫자가 떠 있고, 둘레로 빛 고리가 돈다. 놓으면 터질 때가 가까울수록 네온이 청록에서 자홍으로 달아오르고 고리가
+// 빨라진다. 터지면 불길 대신 네온 고리와 데이터 조각이 번지는 전자 폭발이 난다(explosionFx.js의 cyberBlast). 피해는 C4와 같다.
+// 윗판의 회로 기판 — 모든 사이버 C4가 한 장을 같이 쓴다.
+let cyberBoardTex = null;
+function cyberBoard() {
+  if (cyberBoardTex) return cyberBoardTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = 340;
+  canvas.height = 192;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#0a0d18";
+  c.fillRect(0, 0, 340, 192);
+  c.strokeStyle = "#1c2438";
+  c.lineWidth = 1;
+  for (let x = 0; x < 340; x += 20) c.strokeRect(x + 0.5, 0.5, 20, 191);
+  for (let y = 0; y < 192; y += 20) c.strokeRect(0.5, y + 0.5, 339, 20);
+  const trace = (color, width, points) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.shadowColor = color;
+    c.shadowBlur = 10;
+    c.lineJoin = "round";
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.stroke();
+    c.fillStyle = color;
+    for (const [x, y] of [points[0], points[points.length - 1]]) c.fillRect(x - 5, y - 5, 10, 10);
+  };
+  trace("#2ff3ff", 4, [[14, 40], [80, 40], [110, 70], [130, 70]]);
+  trace("#2ff3ff", 4, [[14, 150], [70, 150], [110, 112], [130, 112]]);
+  trace("#2ff3ff", 3, [[210, 70], [250, 70], [280, 34], [326, 34]]);
+  trace("#ff2fb4", 4, [[210, 112], [262, 112], [290, 150], [326, 150]]);
+  trace("#ff2fb4", 3, [[52, 96], [130, 96]]);
+  trace("#ff2fb4", 3, [[210, 92], [326, 92]]);
+  trace("#2ff3ff", 3, [[170, 14], [170, 54]]);
+  trace("#ff2fb4", 3, [[170, 178], [170, 138]]);
+  c.shadowBlur = 0;
+  cyberBoardTex = new THREE.CanvasTexture(canvas);
+  cyberBoardTex.colorSpace = THREE.SRGBColorSpace;
+  cyberBoardTex.anisotropy = 4;
+  return cyberBoardTex;
+}
+function buildCyberBomb(s = 1) {
+  const g = new THREE.Group();
+  const neon = CYBER_CYAN.clone(); // 개체마다 복제 — 놓인 것이 여럿이어도 각자 달아오른다
+  const COOL = new THREE.Color(0x2ff3ff);
+  const HOT = new THREE.Color(0xff2fb4);
+  // 판 둘 사이에 빛나는 회로층.
+  for (const y of [0.024, 0.104]) g.add(roundedBox(0.3 * s, 0.044 * s, 0.17 * s, 0.01 * s, CYBER_SHELL, 0, y * s, 0, "x"));
+  g.add(box(0.286 * s, 0.036 * s, 0.158 * s, CYBER_PLATE, 0, 0.064 * s, 0));
+  for (const z of [-0.08, 0.08]) g.add(box(0.29 * s, 0.009 * s, 0.003 * s, neon, 0, 0.064 * s, z * s));
+  for (const x of [-0.144, 0.144]) g.add(box(0.003 * s, 0.009 * s, 0.16 * s, neon, x * s, 0.064 * s, 0));
+  // 윗판의 회로 기판.
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.276 * s, 0.002 * s, 0.15 * s), [
+    CYBER_PLATE, CYBER_PLATE, new THREE.MeshBasicMaterial({ map: cyberBoard() }), CYBER_PLATE, CYBER_PLATE, CYBER_PLATE,
+  ]);
+  const top = 0.126 * s + 0.005; // 윗판 겉면 — roundedBox의 베벨은 s와 무관하게 5mm다
+  board.position.y = top + 0.0008 * s;
+  g.add(board);
+  g.add(cyl(0.03 * s, 0.036 * s, 0.012 * s, CYBER_PLATE, { y: top + 0.008 * s, axis: "y", seg: 24 })); // 투사기
+  g.add(cyl(0.02 * s, 0.026 * s, 0.004 * s, neon, { y: top + 0.016 * s, axis: "y", seg: 24 }));
+  // 앞면의 LED 사슬 — 빛이 한 칸씩 달린다.
+  const leds = Array.from({ length: 7 }, (_, i) => {
+    const led = box(0.012 * s, 0.006 * s, 0.002 * s, neon, (-0.06 + i * 0.02) * s, 0.104 * s, 0.085 * s + 0.0055);
+    g.add(led);
+    return led;
+  });
+  // 경고등 — 네온 사각. main.js가 밝기로 깜빡인다.
+  const lightMat = new THREE.MeshStandardMaterial({ color: 0x3a0a2a, emissive: 0xff2fb4, emissiveIntensity: 2.2, roughness: 0.25 });
+  const light = new THREE.Mesh(new THREE.BoxGeometry(0.018 * s, 0.008 * s, 0.018 * s), lightMat);
+  light.position.set(-0.122 * s, top + 0.004 * s, 0.056 * s);
+  g.add(light);
+
+  // 도는 빛 고리 둘 + 떠 있는 데이터 조각.
+  const halo = new THREE.Group();
+  halo.position.y = 0.185 * s;
+  const ringA = new THREE.Group(); // 기울임은 고리 안쪽이 아니라 바깥 무리에 건다 — ring()이 눕히는 데 rotation.x를 쓴다
+  const ringB = new THREE.Group();
+  ringA.add(ring(0.104 * s, 0.002 * s, neon, { axis: "y", seg: 48, tubeSeg: 5 }));
+  ringB.add(ring(0.08 * s, 0.0015 * s, CYBER_PINK, { axis: "y", seg: 40, tubeSeg: 5 }));
+  halo.add(ringA, ringB);
+  const bits = Array.from({ length: 8 }, (_, i) => {
+    const bit = box(0.007 * s, 0.007 * s, 0.007 * s, i % 3 === 0 ? CYBER_PINK : neon, 0, 0, 0);
+    bit.userData.a = (i / 8) * Math.PI * 2;
+    halo.add(bit);
+    return bit;
+  });
+  g.add(halo);
+
+  // 홀로그램 숫자 — 어디서 봐도 정면을 본다.
+  const canvas = document.createElement("canvas");
+  canvas.width = 96;
+  canvas.height = 40;
+  const ctx = canvas.getContext("2d");
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const holo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  holo.position.y = 0.26 * s;
+  holo.scale.set(0.2 * s, 0.083 * s, 1);
+  g.add(holo);
+  let shown = "";
+  const showText = (text, color) => {
+    const key = text + color;
+    if (key === shown) return;
+    shown = key;
+    ctx.clearRect(0, 0, 96, 40);
+    ctx.fillStyle = "rgba(47,243,255,0.1)";
+    ctx.fillRect(0, 0, 96, 40);
+    pixelText(ctx, text, Math.round((96 - pixelTextWidth(text, 4)) / 2), 10, 4, color);
+    ctx.fillStyle = "rgba(0,0,0,0.4)"; // 주사선
+    for (let y = 1; y < 40; y += 3) ctx.fillRect(0, y, 96, 1);
+    tex.needsUpdate = true;
+  };
+  showText("ARM", "#2ff3ff");
+
+  let t = 0;
+  function spin(dt, heat) {
+    t += dt;
+    const speed = 1.2 + heat * 7;
+    ringA.rotation.y += dt * speed;
+    ringB.rotation.y -= dt * speed * 1.4;
+    ringA.rotation.x = 0.16 * Math.sin(t * 1.4);
+    ringB.rotation.z = 0.2 * Math.sin(t * 1.1);
+    bits.forEach((bit, i) => {
+      const a = bit.userData.a + t * (0.8 + heat * 4);
+      bit.position.set(Math.cos(a) * 0.09 * s, Math.sin(t * 2.4 + i) * 0.014 * s, Math.sin(a) * 0.09 * s);
+    });
+    holo.material.opacity = 0.82 + Math.sin(t * 31) * 0.1 * (Math.sin(t * 3) > 0.7 ? 1 : 0.2); // 가끔 지직거린다
+    const lit = heat > 0.65 ? -1 : Math.floor(t * (9 + heat * 16)) % leds.length;
+    leds.forEach((led, i) => { led.visible = lit < 0 || i === lit; });
+  }
+  return {
+    group: g,
+    light,
+    animate: (dt) => spin(dt, 0),
+    tick(dt, left) {
+      const heat = 1 - Math.min(1, left / WEAPONS.c4.fuseTime);
+      spin(dt, heat);
+      neon.color.copy(COOL).lerp(HOT, heat * heat);
+      showText(left.toFixed(1), heat > 0.65 ? "#ff2fb4" : "#2ff3ff");
+    },
+    reset() {
+      neon.color.copy(COOL);
+      showText("ARM", "#2ff3ff");
+    },
+  };
+}
 function buildPixelBomb(s = 1) {
   const g = new THREE.Group();
   const size = 0.02 * s;
@@ -10740,6 +11064,12 @@ function buildPixelBomb(s = 1) {
 }
 
 export function buildC4WorldMesh(skin = null) {
+  if (skin === "cyberBomb") {
+    const { group, light, tick } = buildCyberBomb(3.2);
+    group.userData.light = light;
+    group.userData.tick = tick;
+    return group;
+  }
   if (skin === "pixelBomb") {
     const { group, light } = buildPixelBomb(3.2);
     group.userData.light = light;
@@ -10776,6 +11106,10 @@ function makeC4() {
 }
 function makePixelBomb() {
   return { group: holdC4(buildPixelBomb(1).group), muzzleZ: null };
+}
+function makeCyberBomb() {
+  const { group: block, animate, reset } = buildCyberBomb(1);
+  return { group: holdC4(block), muzzleZ: null, animate, reset };
 }
 function makeVoidBomb() {
   const { group: block, orb } = buildVoidBomb(1);
@@ -11647,6 +11981,7 @@ export const WEAPON_MODEL_BUILDERS = {
   rpg: makeRPG,
   bombLauncher: makeBombLauncher,
   voidBombLauncher: makeVoidBombLauncher,
+  retroBombLauncher: makeRetroBombLauncher,
   pixelLauncher: makePixelLauncher,
   pixelBombLauncher: makePixelBombLauncher,
   flamethrower: makeFlamethrower,
@@ -11695,6 +12030,7 @@ export const WEAPON_MODEL_BUILDERS = {
   voidLauncher: makeVoidLauncher, // RPG 스킨
   pixelRpg: makePixelRpg, // RPG 스킨
   retroBurstRifle: makeRetroBurstRifle, // 점사소총 스킨
+  auroraBurstRifle: makeAuroraBurstRifle,
   voidSniper: makeVoidSniper, // 스나이퍼 스킨(픽셀 스나이퍼 말고)
   retroSniper: makeRetroSniper,
   energySniper: makeEnergySniper,
@@ -11705,8 +12041,9 @@ export const WEAPON_MODEL_BUILDERS = {
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
   voidHandgun: makeDualVoidPistol, // 더블 핸드건 스킨(더블 물총·에너지 피스톨 말고)
   angelPistol: makeDualAngelPistol,
-  voidBomb: makeVoidBomb, // C4 스킨 둘
+  voidBomb: makeVoidBomb, // C4 스킨 셋
   pixelBomb: makePixelBomb,
+  cyberBomb: makeCyberBomb,
   pixelHandgun: makePixelHandgun, // 핸드건 스킨
   voidKnife: makeVoidKnife, // 칼 스킨 둘(카람빗·네온 칼 말고)
   balisong: makeBalisong,

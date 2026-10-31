@@ -161,7 +161,7 @@ export function createExplosionFx(scene) {
   const sparks = pool(scene, 140, soft, true);
   const trail = pool(scene, 240, puff, false);
   const flashes = pool(scene, 6, soft, true);
-  const pixels = pool(scene, 240, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
+  const pixels = pool(scene, 300, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
 
   // 코인 런처의 폭발에 뜨는 "BOOM!" — 칸으로 찍은 글자판을 돌려 쓴다.
   const boomSigns = [];
@@ -1040,6 +1040,13 @@ export function createExplosionFx(scene) {
           m.opacity = t > 0.72 && Math.floor(t * 24) % 2 ? 0 : 1;
           break;
         }
+        case 17: { // 사이버 데이터 조각 — 청록과 자홍, 칸으로 줄고 끝에서 지직거리며 꺼진다
+          m.color.copy(CYBER_COLORS[p.hue]);
+          const shrink = p.size0 * (1 - Math.floor(t * 3) / 3);
+          p.sprite.scale.set(shrink, shrink, 1);
+          m.opacity = t > 0.6 && Math.floor(t * 30) % 2 ? 0.15 : 1;
+          break;
+        }
         case 15: // 픽셀 섬광
           m.color.copy(PIXEL_BLAST[0]);
           m.opacity = t < 0.6 ? 1 : 0.5;
@@ -1072,6 +1079,80 @@ export function createExplosionFx(scene) {
     }
   }
 
+  // 사이버 C4의 폭발 — 불덩이 없는 전자 폭발이다. 흰 섬광 뒤로 청록·자홍 고리가 번지고, 네모난 데이터 조각이 사방으로 흩어지며 깜빡인다.
+  function cyberBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    blastLight.color.set(0x7ff6ff);
+    blastLight.position.copy(position).addScaledVector(n, 2.5);
+    blastLightPeak = 1500 * S;
+    blastLightAge = 0;
+    for (const scale of [15, 9]) {
+      const p = pixels.take();
+      p.kind = 15;
+      p.life = 0.1;
+      p.size0 = scale * S;
+      p.size1 = scale * S;
+      p.vel.set(0, 0, 0);
+      p.drag = 0;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
+      p.sprite.position.copy(position).addScaledVector(n, 2 * S);
+      p.sprite.visible = true;
+    }
+    for (let i = 0; i < 120; i++) { // 데이터 조각
+      const p = pixels.take();
+      p.kind = 17;
+      p.hue = i % 3 === 0 ? 1 : 0;
+      p.life = 0.45 + Math.random() * 0.6;
+      p.size0 = (0.5 + Math.floor(Math.random() * 3) * 0.5) * S;
+      p.size1 = p.size0;
+      randomHemisphere(_v, n, 0.1);
+      p.sprite.position.copy(position).addScaledVector(n, 1.2 * S).addScaledVector(_v, Math.random() * 3 * S);
+      p.vel.copy(_v).multiplyScalar((12 + Math.random() * 34) * S);
+      p.drag = 2.2;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
+      p.sprite.visible = true;
+    }
+    _arcadeA.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize();
+    _arcadeB.crossVectors(n, _arcadeA);
+    [[56, 42, 0], [44, 30, 1], [32, 18, 0]].forEach(([count, speed, hue], ring) => { // 땅을 따라 번지는 네온 고리 셋
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const p = pixels.take();
+        p.kind = 17;
+        p.hue = hue;
+        p.life = 0.42 + ring * 0.12;
+        p.size0 = (0.9 + ring * 0.2) * S;
+        p.size1 = p.size0;
+        _v.copy(_arcadeA).multiplyScalar(Math.cos(a)).addScaledVector(_arcadeB, Math.sin(a));
+        p.sprite.position.copy(position).addScaledVector(n, 0.5 * S);
+        p.vel.copy(_v).multiplyScalar(speed * S);
+        p.drag = 1.2;
+        p.grav = 0;
+        p.spin = 0;
+        p.sprite.material.rotation = 0;
+        p.sprite.visible = true;
+      }
+    });
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (11 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.85;
+      s.mesh.visible = true;
+    }
+  }
   // 코인 런처의 폭발 — 픽셀 폭발에 무지개 칸 고리 셋이 계단으로 번지고, 머리 위에 "BOOM!"이 찍힌다.
   function arcadeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
     pixelBlast(position, { normal, size, scorch });
@@ -1256,10 +1337,11 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, cyberBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));
+const CYBER_COLORS = [new THREE.Color(0x2ff3ff), new THREE.Color(0xff2fb4)];
 const _arcadeA = new THREE.Vector3();
 const _arcadeB = new THREE.Vector3();
 

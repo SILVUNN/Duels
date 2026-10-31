@@ -77,7 +77,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
@@ -439,6 +439,7 @@ const SHOT_STREAKS = {
   angelPistol: { color: 0xffe9a0, radius: 0.05, length: 7, life: 0.1, additive: true },
   cyberHandgun: { color: 0x9ffbff, radius: 0.04, length: 6, life: 0.07, additive: true },
   voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
+  auroraBurstRifle: { color: 0x9dffe0, radius: 0.036, length: 7, life: 0.07, additive: true },
   cyberMinigun: { color: 0x9ffbff, radius: 0.032, length: 7, life: 0.06, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
@@ -516,6 +517,7 @@ function onRemoteShots(remote, count) {
 // 흑색화약을 쓰는 강력 총 스킨 — 쏠 때 총구에 흰 연기가 뭉친다. 내가 쏠 때는 조준을 가리지 않게 옅게,
 // 상대가 쏠 때는 멀리서도 보이게 짙게 낸다.
 const POWDER_SMOKE = {
+  retroBombLauncher: { mine: { count: 6, size: 0.8, strength: 1.4 }, theirs: { count: 9, size: 1.2, strength: 2 } },
   retroStrongGun: { mine: { count: 5, size: 0.7, strength: 1.4 }, theirs: { count: 6, size: 1, strength: 1.8 } },
   retroSniper: { mine: { count: 4, size: 0.6, strength: 1.2 }, theirs: { count: 7, size: 1.1, strength: 1.9 } },
   voidSpray: { mine: { count: 6, size: 0.8, strength: 1.3, kind: 9 }, theirs: { count: 9, size: 1.1, strength: 1.5, kind: 9 } },
@@ -2203,6 +2205,9 @@ function detonateC4(bomb) {
   if (bomb.skin === "voidBomb") {
     explosionFx.voidBlast(bomb.mesh.position, { size: 1.3 });
     playVoidBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  } else if (bomb.skin === "cyberBomb") {
+    explosionFx.cyberBlast(bomb.mesh.position, { size: 1.3 });
+    playCyberBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
   } else if (bomb.skin === "pixelBomb") {
     explosionFx.pixelBlast(bomb.mesh.position, { size: 1.3 });
     playPixelBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
@@ -2362,6 +2367,7 @@ function fireBomb() {
   const velocity = look.clone().multiplyScalar(def.launchSpeed);
   velocity.y += def.launchLift;
   launchBomb(start, velocity, bombStyle(skin));
+  powderShot(skin, def);
   if (pvpMode) multiplayer.sendBomb({ pos: start.toArray(), vel: velocity.toArray(), skin });
 }
 function buildGrenadeMesh(style) {
