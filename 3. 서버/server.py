@@ -257,7 +257,7 @@ def read_time_travel_commit():
 # 곡 목록의 원본은 `1. 게임/src/menuSound.js`의 MENU_TRACKS다. 서버는 "아무 문자열이나
 # 저장되지 않게" 막는 검증용으로만 id를 들고 있다 — 곡을 추가하면 두 곳을 함께 고친다
 # (weapon_prices.py가 무기 가격표를 들고 있는 것과 같은 방식).
-MENU_TRACK_IDS = ("doom", "standing", "afterglow", "horizon")  # 4번 horizon — 1. 게임/src/musicHorizon.js
+MENU_TRACK_IDS = ("doom", "standing", "afterglow", "horizon", "overdrive")  # 5번 overdrive — 1. 게임/src/musicOverdrive.js
 DEFAULT_MENU_TRACK = "doom"
 
 

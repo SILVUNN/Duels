@@ -30,7 +30,7 @@ import { teamSpawns, buildSpawnZone, buildBoundaryWalls, buildCeiling } from "./
 // ── 합치기 ────────────────────────────────────────────────────────────────────────
 // mapArt.js의 Batch와 같은 일을 하되, 인덱스가 있는 도형과 없는 도형(이십면체·직접 만든 도형)을
 // 섞어 넣을 수 있게 모두 인덱스 없이 펴서 합친다. 꼭짓점 색을 쓰는 재질이면 색 속성을 채운다.
-class SBatch {
+export class SBatch {
   constructor() {
     this.byMaterial = new Map();
   }
@@ -73,7 +73,7 @@ const _m4 = new THREE.Matrix4();
 const _q4 = new THREE.Quaternion();
 const _e4 = new THREE.Euler();
 const _v4 = new THREE.Vector3();
-function place(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sx = s, sy = s, sz = s } = {}) {
+export function place(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sx = s, sy = s, sz = s } = {}) {
   _e4.set(rx, ry, rz);
   geo.applyMatrix4(_m4.compose(_v4.set(x, y, z), _q4.setFromEuler(_e4), new THREE.Vector3(sx, sy, sz)));
   return geo;
@@ -85,10 +85,10 @@ function frame(x, z, ry = 0, y = 0) {
     return place(geo, { x, y, z, ry });
   };
 }
-function cyl(rTop, rBot, h, seg = 12) {
+export function cyl(rTop, rBot, h, seg = 12) {
   return new THREE.CylinderGeometry(rTop, rBot, h, seg);
 }
-function boxG(w, h, d) {
+export function boxG(w, h, d) {
   return new THREE.BoxGeometry(w, h, d);
 }
 
@@ -449,7 +449,7 @@ function taperedTube(points, r0, r1, radial = 8, tubular = 10) {
 }
 
 // 울퉁불퉁한 덩어리 — 이십면체를 잡음으로 부풀린다(벚꽃 송이·바위). color(nx,ny,nz,h)로 꼭짓점 색.
-function lumpyBlob(radius, detail, seed, amp, color) {
+export function lumpyBlob(radius, detail, seed, amp, color) {
   // 이십면체는 꼭짓점을 면마다 따로 들고 있어서, 그대로 법선을 내면 면이 각져 보인다(첫 렌더에서 꽃송이가
   // 다면체 보석처럼 보였다). 같은 자리 꼭짓점을 하나로 합친 뒤 부풀려야 매끈하게 비친다.
   const ico = new THREE.IcosahedronGeometry(radius, detail);

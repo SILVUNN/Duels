@@ -161,6 +161,7 @@ let spawns = null;
 // 로비의 떠다니는 보석 장식처럼, 맵이 "매 프레임 살짝 돌려줘야 하는" 메시를 들고 있을 때만
 // 쓴다(map.js의 buildLobby 참고) — 전투 맵은 안 써서 항상 빈 배열이다.
 let mapDecorations = [];
+let currentMapId = null;
 
 // 맵이 돌려준 분위기(하늘·안개·조명·그림자 범위)를 장면에 적용한다(src/map.js의 env).
 function applyMapEnv(env) {
@@ -203,6 +204,7 @@ function disposeMapGroup(group) {
 }
 
 function rebuildMap(mapId) {
+  currentMapId = mapId;
   scene.remove(mapGroup);
   disposeMapGroup(mapGroup);
   mapGroup = new THREE.Group();
@@ -3212,6 +3214,10 @@ const spectator = createSpectator({
   camera,
   dom: renderer.domElement,
   getSpawns: () => spawns,
+  setMap: (id) => {
+    const mapId = onlineMapId(id);
+    if (mapId !== currentMapId) rebuildMap(mapId);
+  },
   ui: {
     show: showSpectateHud,
     hide: hideSpectateHud,
@@ -3302,10 +3308,14 @@ function endPvpMatch() {
 // roundManager는 건드리지 않는다 — appState가 "match"가 아니라 "pvpWaiting"인 동안은
 // roundManager.update()가 안 불려서(위 animate() 참고) 라운드가 저절로 시작되지 않고,
 // 그냥 빈 맵을 자유롭게 돌아다니게만 된다.
+function onlineMapId(id) {
+  return MAP_CYCLE.some((m) => m.id === id) ? id : "basic";
+}
+
 function enterPvpWaitingRoom() {
   appState = "pvpWaiting";
   pvpMode = true;
-  rebuildMap("basic"); // 모든 클라이언트가 같은 맵을 보도록 강제 고정 — M키로 갈라지면 판정이 어긋난다
+  rebuildMap("basic"); // 상대를 찾는 동안 돌아다니는 자리 — 실제 맵은 매치가 잡히면 서버가 정한다(beginPvpRound)
   setHudMode("pvpWaiting");
   // 얼마나 기다렸는지 HUD 맨 위에 보여준다(사용자 요청) — 무엇을 찾는 중인지도 함께.
   const size = partySearch?.teamSize ?? TEAM_SIZE_CYCLE[teamSizeIndex];
@@ -3329,6 +3339,10 @@ function leavePvpWaitingRoom() {
 // enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
 function beginPvpRound(msg) {
   if (msg.mode === "ranked" || msg.mode === "normal") pvpMatchMode = msg.mode;
+  // 맵은 서버가 방마다 고른다 — 같은 방의 모두가 같은 맵에 서야 판정이 맞는다(3. 서버/match.py의 _pick_map).
+  // 대기하는 동안은 기본 맵에 있었으므로, 다른 맵이 뽑혔으면 라운드를 시작하기 전에 여기서 짓는다.
+  const mapId = onlineMapId(msg.map);
+  if (mapId !== currentMapId) rebuildMap(mapId);
   mySlot = msg.mySlot ?? 0;
   mySide = msg.side === "B" ? "blue" : "red";
   shotSeq = 0;
@@ -3354,7 +3368,7 @@ function beginPvpRound(msg) {
   roundManager.resetMatch();
   // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
   // 전원의 이름을 쉼표로 이어 보여준다.
-  showBanner(t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", ")), 1500);
+  showBanner(`${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${t("mapLabels")[mapId]}`, 1800);
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
@@ -3433,7 +3447,8 @@ function startPracticeMatch() {
   mySlot = 0;
   roundManager.setOpponent(opponents);
   roundManager.setMyTeam([player]);
-  rebuildMap(MAP_CYCLE[mapIndex].id);
+  const picked = MAP_CYCLE[mapIndex];
+  rebuildMap(botRankedMatch && picked.normalOnly ? "basic" : picked.id);
   setHudMode("match");
   roundManager.resetMatch();
 }
@@ -3690,8 +3705,11 @@ onTeamSizePick((size) => selectTeamSize(size - 1));
 // 맵/봇 난이도/랭크전 인원은 메뉴가 떠 있을 때(포인터 잠금 전)만 M/N/T 키로 바꾼다 — 대전
 // 도중 바뀌면 위치·시야 판정이 애매해지므로, 맵을 바꾸는 즉시 매치를 새로 시작한다.
 // 유니버스(사용자 요청 — "맵도 1개 더 만들어줘. 이름은 유니버스")는 0. 설계/6. 맵/3. 유니버스 맵.md,
-// 벚꽃 신사(사용자 요청 — "맵도 1개 만들어줘", "둘다 엄청 고퀄하게")는 0. 설계/6. 맵/4. 벚꽃 신사 맵.md.
-const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }, { id: "sakura" }];
+// 벚꽃 신사(사용자 요청 — "맵도 1개 만들어줘", "둘다 엄청 고퀄하게")는 0. 설계/6. 맵/4. 벚꽃 신사 맵.md,
+// 오로라 설원(사용자 요청 — "노래랑 맵 1개씩 더 추가해줘. 단 랭크는 현재 있는 맵 5개만")은 0. 설계/6. 맵/5. 오로라 설원 맵.md.
+// normalOnly는 랭크전에 나오지 않는 맵이다 — 사람과 하는 매치의 맵은 서버가 고르므로(match.py의 RANKED_MAPS) 이 표식은
+// 관리자의 봇 랭크 매치에서만 쓰인다.
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }, { id: "sakura" }, { id: "frost", normalOnly: true }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 // 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 연습 모드와는 무관
 // 하고, "대전 찾기"로 큐에 들어갈 때 이 값을 서버에 함께 보낸다(onPvpFindClick 참고).

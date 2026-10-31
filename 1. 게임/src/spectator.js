@@ -12,7 +12,7 @@
 //   spec_status     A/B 스코어·라운드 단계·카운트다운·매치 남은 시간(초당 4번)
 //   spectate_end    매치가 끝났다(결과)
 //
-// 그리는 것: 맵은 실시간 대전과 같은 "basic", 선수는 실시간 대전의 상대와 같은 사람형 모델
+// 그리는 것: 맵은 그 매치에 서버가 고른 맵(spectate_start의 map), 선수는 실시간 대전의 상대와 같은 사람형 모델
 // (RemotePlayer)에 팀 색(A 빨강 · B 파랑 — 스폰 구역 색과 같다)을 입힌다. 카메라는 세 가지다.
 //   추적  — 고른 선수의 어깨 뒤에서 따라간다(기본)
 //   1인칭 — 그 선수의 눈 위치·시선 그대로
@@ -38,7 +38,7 @@ const _ndc = new THREE.Vector3();
 
 // ui: main.js가 넘기는 화면 함수 묶음 —
 //   show(meta) / hide() / update(model) / tags(list) / feed(entry) / end(result) / lost()
-export function createSpectator({ scene, camera, getSpawns, ui, dom = null }) {
+export function createSpectator({ scene, camera, getSpawns, setMap, ui, dom = null }) {
   let ws = null;
   let active = false;
   let meta = null;
@@ -98,6 +98,7 @@ export function createSpectator({ scene, camera, getSpawns, ui, dom = null }) {
         }
         if (msg.type === "spectate_start") {
           started = true;
+          setMap(msg.map); // 스폰 자리도 맵을 따른다 — begin보다 먼저 짓는다
           begin(msg, target);
           resolve(meta);
           return;

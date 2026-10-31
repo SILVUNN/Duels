@@ -21,12 +21,14 @@ import {
 } from "./mapArt.js";
 import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 import { buildSakuraMap } from "./mapSakura.js";
+import { buildFrostMap } from "./mapFrost.js";
 
 export function buildMap(group, mapId = "basic") {
   if (mapId === "sniper") return buildSniperMap(group);
   if (mapId === "neon") return buildNeonMap(group);
   if (mapId === "universe") return buildUniverseMap(group);
   if (mapId === "sakura") return buildSakuraMap(group);
+  if (mapId === "frost") return buildFrostMap(group);
   if (mapId === "lobby") return buildLobby(group);
   return buildBasicMap(group);
 }

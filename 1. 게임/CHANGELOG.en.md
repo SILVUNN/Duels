@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.0] — 2026-11-01
+
+### Added
+
+- **New map: Aurora Field.** Fight at a research base on a snowfield in the polar night.
+  - The aurora ripples overhead, snow falls, and the radar spins on the central comms tower.
+  - Look out for the frozen lake, lit research modules, ice crystals and ice walls, pine trees, wind turbines, and layered mountains.
+  - This map is for normal matches only and does not appear in ranked.
+- **New menu track: DUELS (OVERDRIVE).** A drift phonk song led by an 808 cowbell riff and distorted bass.
+
+### Changed
+
+- **Every match now gets a random map.** Until now, matches against people always used the Basic Map.
+  - Ranked picks from five maps: Basic Map, Sniper Map, Neon Map, Universe, and Sakura Shrine.
+  - Normal matches pick from those five plus Aurora Field.
+  - You stay on the Basic Map while searching, then move to the chosen map once a match is found. The map name appears in the start banner.
+
 ## [0.159.0] — 2026-10-31
 
 ### Added

@@ -33,6 +33,7 @@ import base64
 import collections
 import hashlib
 import json
+import random
 import sqlite3
 import struct
 import threading
@@ -88,6 +89,16 @@ SPECTATE_HISTORY = SPECTATE_DELAY + 1.5
 MAX_SPECTATORS = 10  # 한 방의 관전자 수 상한 — 관전자마다 초당 수십 개 메시지를 따로 보낸다
 
 MODES = ("ranked", "normal")
+# 매치 맵 — 방을 만들 때 서버가 고른다. 랭크전은 기존 다섯 맵만 나온다(사용자 확정 — "랭크는 현재 있는 맵 5개만 할 수
+# 있다"), 일반 매치에는 오로라 설원이 더해진다. id는 1. 게임/src/main.js의 MAP_CYCLE과 같다.
+RANKED_MAPS = ("basic", "sniper", "neon", "universe", "sakura")
+NORMAL_MAPS = RANKED_MAPS + ("frost",)
+
+
+def _pick_map(mode):
+    return random.choice(NORMAL_MAPS if mode == "normal" else RANKED_MAPS)
+
+
 MODE_KIND = {"ranked": "pvp", "normal": "normal"}  # 전적(matches.py)에 남기는 kind
 
 
@@ -437,6 +448,7 @@ def _try_form_room(group, team_size, mode="ranked"):
             "teams": {**{p[0]: "A" for p in team_a}, **{p[0]: "B" for p in team_b}},
             "teamSize": team_size,
             "mode": mode,
+            "map": _pick_map(mode),
             "startedAt": time.time(),
             "roster": {
                 "A": [{"username": p[0], "rankPoints": p[3]} for p in team_a],
@@ -479,6 +491,7 @@ def _try_form_room(group, team_size, mode="ranked"):
             "matchId": room_id,
             # 랭크전이냐 일반 매치냐 — 클라이언트는 랭크전일 때만 랭크 포인트를 매긴다.
             "mode": mode,
+            "map": _rooms[room_id]["map"],
             # 내 팀이 A인지 B인지 — A는 빨간 스폰, B는 파란 스폰에 선다(src/main.js). 예전엔 이
             # 값이 없어 **양 팀 모두 자기를 빨간 스폰에 세웠다**(같은 자리에서 시작하던 버그).
             "side": "A" if my_team is team_a else "B",
@@ -733,7 +746,7 @@ def _serve_spectator(handler, conn, username, target):
                 "startedAt": room["startedAt"],
                 "teams": room["roster"],
                 "target": target,
-                "map": "basic",
+                "map": room.get("map", "basic"),
             }
     if error:
         conn.send({"type": "spectate_error", "reason": error})

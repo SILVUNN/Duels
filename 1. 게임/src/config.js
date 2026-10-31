@@ -143,6 +143,38 @@ const DEFAULT_UNIVERSE_MAP = {
 // 본전·석등·울타리·벚나무·바위·돌담이 둘러싼다. 판정에 들어가는 상자는 전부 아래 표가 정한다 —
 // quad는 x > 0 · z > 0 사분면 하나만 적고 네 방향으로 뒤집어 쓰며, axis는 z축 위(x = 0)에 있어
 // 앞뒤로만 뒤집고, center는 한가운데 하나다. 높이 1.5(stepHeight) 이하는 걸어서 올라서는 단이다.
+// 오로라 설원(사용자 요청 — "노래랑 맵 1개씩 더 추가해줘", 0. 설계/6. 맵/5. 오로라 설원 맵.md) — 일반 매치 전용 맵이다.
+// 벚꽃 신사처럼 사분면 하나만 적고 네 방향으로 뒤집는다. 높이 1.5 이하는 걸어서 올라서는 단이다.
+const DEFAULT_FROST_MAP = {
+  halfWidth: 64,
+  halfLength: 150,
+  spawnZoneDepth: 20,
+  center: [
+    { kind: "towerBase", w: 18, h: 1.2, d: 18 }, // 통신탑 기단(올라선다)
+    // 통신탑 — 담 높이(30)까지 막아 양쪽 스폰 사이의 시야를 가른다. 원통이라 상자 셋을 겹쳐 둥글게 맞춘다.
+    { kind: "tower", w: 9.4, h: 28.8, d: 9.4, y: 1.2 },
+    { kind: "tower", w: 12.6, h: 28.8, d: 5.2, y: 1.2 },
+    { kind: "tower", w: 5.2, h: 28.8, d: 12.6, y: 1.2 },
+  ],
+  quad: [
+    { kind: "crate", x: 11, z: 118, w: 6, h: 5, d: 6 }, // 스폰 앞 보급 상자
+    { kind: "crate", x: 18, z: 112, w: 4.6, h: 3.2, d: 4.6 },
+    { kind: "deck", x: 42, z: 96, w: 25, h: 1.1, d: 31 }, // 연구동 데크(올라선다)
+    { kind: "module", x: 43, z: 96, w: 18, h: 8, d: 25, y: 1.1 }, // 연구동
+    { kind: "barrier", x: 22, z: 84, w: 12, h: 3.6, d: 1.6 }, // 콘크리트 방벽
+    { kind: "iceWall", x: 18, z: 66, w: 15, h: 4.2, d: 2.4 }, // 얼음 벽(낮은 엄폐)
+    // 얼음 결정 무더기 — 아래는 넓고 위는 가운데 기둥만 남는다(tall이 보이는 높이).
+    { kind: "spire", x: 50, z: 58, w: 7, h: 6, d: 7, tall: 13 },
+    { kind: "spireCore", x: 50, z: 58, w: 3, h: 13, d: 3 },
+    { kind: "spire", x: 9, z: 48, w: 5, h: 4.4, d: 5, tall: 9 },
+    { kind: "spireCore", x: 9, z: 48, w: 2.2, h: 9, d: 2.2 },
+    { kind: "snowBank", x: 34, z: 42, w: 11, h: 3, d: 4.4 }, // 눈 둔덕 — 보이는 눈이 판정보다 조금 크다(살짝 파묻힌다)
+    { kind: "generator", x: 53, z: 26, w: 10, h: 6, d: 8 }, // 발전기
+    { kind: "iceWall", x: 24, z: 22, w: 2.4, h: 4.2, d: 13 },
+    { kind: "crate", x: 42, z: 12, w: 5, h: 4, d: 5 },
+  ],
+};
+
 const DEFAULT_SAKURA_MAP = {
   halfWidth: 62,
   halfLength: 150,
@@ -1095,6 +1127,7 @@ export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP
 export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
 export const UNIVERSE_MAP = mergeOverride(DEFAULT_UNIVERSE_MAP, overrides.UNIVERSE_MAP);
 export const SAKURA_MAP = mergeOverride(DEFAULT_SAKURA_MAP, overrides.SAKURA_MAP);
+export const FROST_MAP = mergeOverride(DEFAULT_FROST_MAP, overrides.FROST_MAP);
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;

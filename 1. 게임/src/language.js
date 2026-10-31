@@ -134,7 +134,7 @@ const T = {
     hitMarkerHead: "헤드샷",
     hitMarkerBackstab: "백스탭",
 
-    mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵", universe: "유니버스", sakura: "벚꽃 신사" },
+    mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵", universe: "유니버스", sakura: "벚꽃 신사", frost: "오로라 설원" },
     difficultyLabels: { easy: "쉬움", normal: "보통", hard: "어려움" },
     mapSettingPrefix: "맵:",
     difficultySettingPrefix: "봇 난이도:",
@@ -948,7 +948,7 @@ const T = {
     hitMarkerHead: "Headshot",
     hitMarkerBackstab: "Backstab",
 
-    mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map", universe: "Universe", sakura: "Sakura Shrine" },
+    mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map", universe: "Universe", sakura: "Sakura Shrine", frost: "Aurora Field" },
     difficultyLabels: { easy: "Easy", normal: "Normal", hard: "Hard" },
     mapSettingPrefix: "Map:",
     difficultySettingPrefix: "Bot Difficulty:",
@@ -1712,7 +1712,7 @@ const T = {
     hitMarkerHead: "Голова",
     hitMarkerBackstab: "Со спины",
 
-    mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта", universe: "Вселенная", sakura: "Храм сакуры" },
+    mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта", universe: "Вселенная", sakura: "Храм сакуры", frost: "Полярное сияние" },
     difficultyLabels: { easy: "Легко", normal: "Нормально", hard: "Сложно" },
     mapSettingPrefix: "Карта:",
     difficultySettingPrefix: "Сложность бота:",
@@ -2476,7 +2476,7 @@ const T = {
     hitMarkerHead: "ヘッドショット",
     hitMarkerBackstab: "バックスタブ",
 
-    mapLabels: { basic: "ベーシックマップ", sniper: "スナイパーマップ", neon: "ネオンマップ", universe: "ユニバース", sakura: "桜の社" },
+    mapLabels: { basic: "ベーシックマップ", sniper: "スナイパーマップ", neon: "ネオンマップ", universe: "ユニバース", sakura: "桜の社", frost: "オーロラ雪原" },
     difficultyLabels: { easy: "易しい", normal: "普通", hard: "難しい" },
     mapSettingPrefix: "マップ:",
     difficultySettingPrefix: "ボット難易度:",
@@ -3241,7 +3241,7 @@ const T = {
     hitMarkerHead: "हेडशॉट",
     hitMarkerBackstab: "बैकस्टैब",
 
-    mapLabels: { basic: "बेसिक मैप", sniper: "स्नाइपर मैप", neon: "नियॉन मैप", universe: "यूनिवर्स", sakura: "साकुरा मंदिर" },
+    mapLabels: { basic: "बेसिक मैप", sniper: "स्नाइपर मैप", neon: "नियॉन मैप", universe: "यूनिवर्स", sakura: "साकुरा मंदिर", frost: "ऑरोरा हिमक्षेत्र" },
     difficultyLabels: { easy: "आसान", normal: "सामान्य", hard: "कठिन" },
     mapSettingPrefix: "मैप:",
     difficultySettingPrefix: "बॉट कठिनाई:",
