@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.159.0] — 2026-10-31
+
+### Added
+
+- **Early access ticket upgrades now go up to stages 9 and 10.**
+  - Stage 8 to 9 has a 0.5% chance, and stage 9 to 10 has a 0.1% chance.
+  - When locked in, they pay out every hour for 4 days: 2 tickets at stage 9, 3 tickets at stage 10.
+
 ## [0.158.1] — 2026-10-31
 
 ### Changed

@@ -3,13 +3,27 @@
 
 import { EARLY_TICKETS, WEAPONS } from "./config.js";
 
-// 최고 단계 — 확률표가 8칸(0→1 … 7→8)이라 8단계다.
+// 최고 단계 — 확률표의 칸 수다(0→1 … 9→10이라 10단계).
 export const EA_MAX_STAGE = EARLY_TICKETS.successChance.length;
 
 export const EA_PAYOUT_MS = EARLY_TICKETS.payoutIntervalHours * 3600 * 1000;
+const EA_DAY_MS = 24 * 3600 * 1000;
+
+// 그 단계로 결정했을 때의 지급 — 한 번에 주는 장수, 간격, 횟수, 유지 일수. 1~8단계는 24시간마다 3번(3일)이고, 9·10단계는
+// 한 시간마다 96번(4일)이다. 받은 횟수(paid)도 이 단위로 센다.
+export function eaPayout(stage) {
+  const perHour = EARLY_TICKETS.ticketsPerHour[stage];
+  if (perHour) {
+    const days = EARLY_TICKETS.hourlyPayoutDays;
+    return { amount: perHour, intervalMs: 3600 * 1000, count: days * 24, days, hourly: true };
+  }
+  const days = EARLY_TICKETS.payoutCount;
+  return { amount: EARLY_TICKETS.ticketsPerDay[stage] ?? 0, intervalMs: EA_PAYOUT_MS, count: days, days, hourly: false };
+}
 
 export function eaTicketsPerDay(stage) {
-  return EARLY_TICKETS.ticketsPerDay[stage] ?? 0;
+  const { amount, intervalMs } = eaPayout(stage);
+  return amount * Math.round(EA_DAY_MS / intervalMs);
 }
 
 // 지금 단계에서 다음 단계로 오를 확률(%) — 최고 단계면 null.
@@ -58,7 +72,7 @@ export function normalizeForge(raw) {
     const it = items[i] && typeof items[i] === "object" ? items[i] : {};
     const stage = Number.isInteger(it.stage) ? Math.max(0, Math.min(EA_MAX_STAGE, it.stage)) : 0;
     const finalizedAt = Number.isFinite(it.finalizedAt) && it.finalizedAt > 0 && stage > 0 ? it.finalizedAt : 0;
-    const paid = finalizedAt && Number.isInteger(it.paid) ? Math.max(0, Math.min(EARLY_TICKETS.payoutCount, it.paid)) : 0;
+    const paid = finalizedAt && Number.isInteger(it.paid) ? Math.max(0, Math.min(eaPayout(stage).count, it.paid)) : 0;
     out.push({ stage, finalizedAt, paid });
   }
   return { slots, items: out };

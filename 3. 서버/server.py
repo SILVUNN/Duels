@@ -406,7 +406,9 @@ def default_profile():
 # 깨진 칸은 저장을 거부하지 않고 빈 슬롯으로 되돌린다(패스와 같은 이유 — 새로 생긴 덩어리 하나가 프로필 저장
 # 전체를 막으면 안 된다). 한도(슬롯 5칸 · 8단계 · 지급 3번)는 config.js의 EARLY_TICKETS와 같다.
 EA_MAX_SLOTS = 5
-EA_MAX_STAGE = 8  # 1. 게임/src/config.js의 EARLY_TICKETS.successChance 칸 수(8단계 — 사용자 확정)
+EA_HOURLY_STAGE = 9  # 이 단계부터 한 시간마다 지급한다 — 받은 횟수의 상한이 4일 × 24번이다
+EA_HOURLY_PAYOUT_COUNT = 96
+EA_MAX_STAGE = 10  # 1. 게임/src/config.js의 EARLY_TICKETS.successChance 칸 수(8단계 — 사용자 확정)
 EA_PAYOUT_COUNT = 3
 
 
@@ -424,7 +426,8 @@ def normalize_ea_forge(value):
         fin = it.get("finalizedAt")
         fin = fin if isinstance(fin, (int, float)) and not isinstance(fin, bool) and 0 < fin < 1e15 and stage > 0 else 0
         paid = it.get("paid")
-        paid = max(0, min(EA_PAYOUT_COUNT, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
+        paid_top = EA_HOURLY_PAYOUT_COUNT if stage >= EA_HOURLY_STAGE else EA_PAYOUT_COUNT
+        paid = max(0, min(paid_top, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
         items.append({"stage": stage, "finalizedAt": fin, "paid": paid})
     return {"slots": slots, "items": items}
 

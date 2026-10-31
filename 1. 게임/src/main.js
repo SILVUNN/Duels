@@ -1402,7 +1402,7 @@ setEarlyTicketHandlers({
     refreshEarlyTickets();
     playEarlyTicketFx(index, "final");
     const slot = profile.forgeStatus().slots[index];
-    setEarlyTicketStatus(t("eaFinalized", slot.stage, slot.perDay), "good");
+    setEarlyTicketStatus(slot.payout.hourly ? t("eaFinalizedHourly", slot.stage, slot.payout.amount) : t("eaFinalized", slot.stage, slot.perDay), "good");
   },
   discard(index) {
     const result = profile.discardForge(index);

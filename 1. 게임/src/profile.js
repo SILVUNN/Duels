@@ -6,7 +6,7 @@
 
 import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
 import {
-  EA_MAX_STAGE, EA_PAYOUT_MS, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
+  EA_MAX_STAGE, eaPayout, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
   earlyAccessWeaponIds, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect,
 } from "./earlyTickets.js";
 import {
@@ -1396,12 +1396,13 @@ export function createProfile(token, username, serverProfile) {
     let expired = 0;
     state.eaForge.items.forEach((item, index) => {
       if (!item.finalizedAt) return;
-      const due = Math.max(0, Math.min(EARLY_TICKETS.payoutCount, Math.floor((now - item.finalizedAt) / EA_PAYOUT_MS)));
+      const payout = eaPayout(item.stage);
+      const due = Math.max(0, Math.min(payout.count, Math.floor((now - item.finalizedAt) / payout.intervalMs)));
       if (due > item.paid) {
-        gained += (due - item.paid) * eaTicketsPerDay(item.stage);
+        gained += (due - item.paid) * payout.amount;
         item.paid = due;
       }
-      if (item.paid >= EARLY_TICKETS.payoutCount) {
+      if (item.paid >= payout.count) {
         state.eaForge.items[index] = eaEmptySlot();
         expired += 1;
       }
@@ -1554,15 +1555,17 @@ export function createProfile(token, username, serverProfile) {
       maxSlots: EARLY_TICKETS.maxSlots,
       slots: state.eaForge.items.map((item, index) => {
         const finalized = Boolean(item.finalizedAt);
+        const payout = eaPayout(item.stage);
         return {
           index,
           stage: item.stage,
           finalized,
           paid: item.paid,
           perDay: eaTicketsPerDay(item.stage),
+          payout,
           nextChance: finalized ? null : eaSuccessChance(item.stage),
-          nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * EA_PAYOUT_MS : null,
-          endsAt: finalized ? item.finalizedAt + EARLY_TICKETS.payoutCount * EA_PAYOUT_MS : null,
+          nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * payout.intervalMs : null,
+          endsAt: finalized ? item.finalizedAt + payout.count * payout.intervalMs : null,
         };
       }),
       weapons: earlyAccessWeaponIds(now).map((id) => ({

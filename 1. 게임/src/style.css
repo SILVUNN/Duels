@@ -11310,6 +11310,8 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .s-7 { --s: #ffd166; }
 /* 8단계(사용자 확정 — "7단계에서 8단계는 1%") — 금색 위의 무지갯빛. 고리·숫자·테두리가 색을 돌며 흐른다. */
 .s-8 { --s: #ff8ef0; }
+.s-9 { --s: #e8b4a0; } /* 로즈골드 */
+.s-10 { --s: #dfe8fb; } /* 플래티넘 */
 
 .ticketIcon { filter: drop-shadow(0 1px 1px rgba(2, 30, 40, 0.6)) drop-shadow(0 0 4px rgba(63, 216, 242, 0.45)); }
 
@@ -11571,10 +11573,10 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .eaStageName { font-size: 16px; font-weight: 800; color: var(--s); }
 .eaSlot.s-0 .eaStageName { color: var(--text-dim); }
 
-.eaPips { display: flex; gap: 4px; }
+.eaPips { display: flex; gap: 3px; }
 
 .eaPips i {
-  width: 18px;
+  width: 14px;
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.09);
@@ -13559,3 +13561,85 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 /* 얼리액세스 무기의 상점 카드 — 티켓 장수 옆에 출시까지 남은 시간. */
 .shopTicketIcon { width: 18px; height: 18px; margin-right: 3px; vertical-align: -4px; }
 .shopReleaseLeft { margin-left: 8px; font-size: 0.82em; font-weight: 600; opacity: 0.8; font-variant-numeric: tabular-nums; }
+
+/* 얼리액세스 9·10단계(사용자 요청 — "색깔을 훨씬 고급지게") — 형광 대신 금속 재질로 간다. 9는 흑요석에 로즈골드, 10은 짙은
+   밤색에 플래티넘과 진주빛 오로라다. 테두리는 8단계처럼 천천히 돌고, 카드 위로 빛이 사선으로 지나간다. */
+.eaSlot.s-9, .eaSlot.s-10 {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  animation: eaPrism 7s linear infinite;
+}
+.eaSlot.s-9 {
+  background:
+    radial-gradient(90% 58% at 50% 16%, rgba(232, 180, 160, 0.17), transparent 72%) padding-box,
+    linear-gradient(170deg, #1d1416, #0d090b) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #fbe6d6, #b9745f, #4d2b27, #e8b4a0, #fff3e8, #8f5243, #fbe6d6) border-box;
+  box-shadow: 0 0 0 1px rgba(255, 224, 205, 0.07) inset, 0 12px 38px rgba(183, 110, 90, 0.3);
+}
+.eaSlot.s-10 {
+  background:
+    radial-gradient(90% 58% at 50% 16%, rgba(220, 230, 255, 0.16), transparent 72%) padding-box,
+    linear-gradient(170deg, #14161f, #07080d) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #ffffff, #cfe2ff, #efdcff, #ffeadb, #d8fff2, #ffffff) border-box;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 12px 44px rgba(190, 210, 255, 0.34);
+}
+/* 광택은 ::before에 그린다 — ::after는 강화 성공·깨짐·결정 연출이 쓰는 자리다. */
+.eaSlot.s-9::before, .eaSlot.s-10::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 42%, rgba(255, 244, 232, 0.13) 50%, transparent 58%) 220% 0 / 280% 100% no-repeat;
+  animation: eaLuxSheen 5.5s ease-in-out infinite;
+}
+.eaSlot.s-10::before {
+  background-image: linear-gradient(112deg, transparent 40%, rgba(255, 255, 255, 0.2) 49%, rgba(214, 228, 255, 0.1) 52%, transparent 60%);
+  animation-duration: 4.2s;
+}
+@keyframes eaLuxSheen {
+  0%, 45% { background-position: 220% 0; }
+  100% { background-position: -120% 0; }
+}
+.eaSlot.s-9 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(13, 9, 11, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #fff3e8, #b9745f, #e8b4a0, #5c332d, #fbe6d6, #8f5243, #fff3e8);
+  box-shadow: 0 0 20px rgba(232, 180, 160, 0.34);
+  animation-duration: 14s;
+}
+.eaSlot.s-10 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(7, 8, 13, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #ffffff, #bcd2f5, #f3e6ff, #9fb2d4, #ffeedd, #d8fff2, #ffffff);
+  box-shadow: 0 0 24px rgba(214, 228, 255, 0.46);
+  animation-duration: 14s;
+}
+.eaSlot.s-9 .eaStageNum, .eaSlot.s-10 .eaStageNum {
+  background-size: 200% 200%;
+  animation: eaPrismNum 4s ease-in-out infinite alternate;
+}
+.eaSlot.s-9 .eaStageNum {
+  color: #2c1510;
+  background-image: linear-gradient(135deg, #fff3e8, #e8b4a0 38%, #a7604e 62%, #fbe6d6);
+  box-shadow: 0 0 0 3px rgba(13, 9, 11, 0.95), 0 0 12px rgba(232, 180, 160, 0.5);
+}
+.eaSlot.s-10 .eaStageNum {
+  color: #12141d;
+  background-image: linear-gradient(135deg, #ffffff, #d4dff2 36%, #93a5c6 58%, #f6f0ff 82%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(7, 8, 13, 0.95), 0 0 14px rgba(214, 228, 255, 0.6);
+}
+.eaSlot.s-9 .eaStageName, .eaSlot.s-10 .eaStageName {
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  letter-spacing: 0.02em;
+}
+.eaSlot.s-9.active .eaSlotState { color: #2c1510; background: linear-gradient(180deg, #fbe6d6, #d79a84); }
+.eaSlot.s-10.active .eaSlotState { color: #12141d; background: linear-gradient(180deg, #ffffff, #c4d3ec); }
+.eaSlot.s-9 .eaStageName { background-image: linear-gradient(180deg, #fff3e8, #e8b4a0 60%, #b9745f); }
+.eaSlot.s-10 .eaStageName { background-image: linear-gradient(180deg, #ffffff, #d7e2f6 55%, #a9b9d6); }
+@media (prefers-reduced-motion: reduce) {
+  .eaSlot.s-9, .eaSlot.s-10, .eaSlot.s-9::before, .eaSlot.s-10::before,
+  .eaSlot.s-9 .eaStageNum, .eaSlot.s-10 .eaStageNum { animation: none; }
+}

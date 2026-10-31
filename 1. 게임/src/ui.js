@@ -9,7 +9,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { EA_MAX_STAGE, isEarlyAccessWeapon, eaWeaponTicketPrice } from "./earlyTickets.js";
+import { EA_MAX_STAGE, isEarlyAccessWeapon, eaWeaponTicketPrice, eaPayout, eaTicketsPerDay } from "./earlyTickets.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -4740,12 +4740,13 @@ function eaConfirming(act, index) {
 }
 
 function renderEaSlot(slot) {
-  const count = EARLY_TICKETS.payoutCount;
+  const { amount, count, days, hourly } = slot.payout;
   const isMax = slot.stage >= EA_MAX_STAGE;
   // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
   const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
   const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
-  const yieldText = slot.stage > 0 ? t("eaYield", slot.perDay, count, slot.perDay * count) : t("eaYieldNone");
+  const yieldText = slot.stage === 0 ? t("eaYieldNone")
+    : hourly ? t("eaYieldHourly", amount, days, amount * count) : t("eaYield", slot.perDay, days, slot.perDay * days);
   let body;
   if (!slot.finalized) {
     const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
@@ -4760,7 +4761,9 @@ function renderEaSlot(slot) {
       `</div>` +
       `<p class="eaWarn${armed ? " safe" : ""}">${escapeHtml(armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
   } else {
-    const segs = Array.from({ length: count }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
+    // 시간당 지급은 칸이 96개라 하루를 한 칸으로 묶어 그린다 — 칸 하나가 언제나 하루다.
+    const daysPaid = hourly ? Math.floor(slot.paid / (count / days)) : slot.paid;
+    const segs = Array.from({ length: days }, (_, i) => `<i class="${i < daysPaid ? "on" : ""}"></i>`).join("");
     const discardConfirm = eaConfirming("discard", slot.index);
     body =
       `<div class="eaPayout">` +
@@ -4785,13 +4788,14 @@ function renderEaSlot(slot) {
 }
 
 function renderEaOdds() {
-  const count = EARLY_TICKETS.payoutCount;
+  const days = EARLY_TICKETS.payoutCount;
   let streak = 1;
   const rows = [];
   for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
     const chance = EARLY_TICKETS.successChance[stage - 1];
     streak *= chance / 100;
-    const perDay = EARLY_TICKETS.ticketsPerDay[stage];
+    const perDay = eaTicketsPerDay(stage);
+    const payout = eaPayout(stage);
     const streakPct = streak * 100;
     // 아주 작은 확률도 지수(4.7e-7)가 아니라 0.00000047%처럼 풀어 쓴다 — 유효숫자 두 자리까지.
     const streakText = streakPct >= 1
@@ -4799,13 +4803,13 @@ function renderEaOdds() {
       : `${streakPct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(streakPct))))}%`;
     rows.push(
       `<div class="eaOddsRow s-${stage}"><span class="eaOddsStage">${escapeHtml(t("eaStage", stage))}</span>` +
-      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${perDay}</span>` +
-      `<span class="eaOddsTotal">${perDay * count}</span><span class="eaOddsStreak">${streakText}</span></div>`,
+      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${payout.hourly ? escapeHtml(t("eaOddsHourly", payout.amount)) : perDay}</span>` +
+      `<span class="eaOddsTotal">${escapeHtml(payout.days === days ? String(payout.amount * payout.count) : t("eaOddsTotalDays", payout.amount * payout.count, payout.days))}</span><span class="eaOddsStreak">${streakText}</span></div>`,
     );
   }
   eaOddsTableEl.innerHTML =
     `<div class="eaOddsRow head"><span>${escapeHtml(t("eaOddsStage"))}</span><span>${escapeHtml(t("eaOddsChance"))}</span>` +
-    `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", count))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
+    `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", days))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
     rows.join("");
 }
 
