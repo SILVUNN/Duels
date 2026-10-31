@@ -820,6 +820,7 @@ const T = {
       demonBow: "악마 보우", pixelFlamethrower: "픽셀 화염방사기", demonSpray: "악마 스프레이", candySpring: "캔디 스프링", jumpBooster: "점프 부스터",
       voidHandgun: "공허 핸드건", voidBomb: "공허 폭발",
     },
+    skinRarities: { rare: "희귀", superRare: "초희귀", heroic: "영웅", divine: "신성", legendary: "레전드" },
   },
 
   en: {
@@ -1560,6 +1561,7 @@ const T = {
       demonBow: "DEMON BOW", pixelFlamethrower: "PIXEL FLAME THROWER", demonSpray: "DEMON SPRAY", candySpring: "CANDY SPRING", jumpBooster: "JUMP BOOSTER",
       voidHandgun: "VOID HANDGUNS", voidBomb: "VOID BLAST",
     },
+    skinRarities: { rare: "RARE", superRare: "SUPER RARE", heroic: "HEROIC", divine: "DIVINE", legendary: "LEGENDARY" },
   },
 
   ru: {
@@ -2300,6 +2302,7 @@ const T = {
       demonBow: "Лук демона", pixelFlamethrower: "Пиксельный огнемёт", demonSpray: "Спрей демона", candySpring: "Конфетная пружина", jumpBooster: "Прыжковый ускоритель",
       voidHandgun: "Пистолеты пустоты", voidBomb: "Взрыв пустоты",
     },
+    skinRarities: { rare: "Редкий", superRare: "Сверхредкий", heroic: "Героический", divine: "Божественный", legendary: "Легендарный" },
   },
 
   ja: {
@@ -3040,6 +3043,7 @@ const T = {
       demonBow: "悪魔の弓", pixelFlamethrower: "ピクセル火炎放射器", demonSpray: "悪魔のスプレー", candySpring: "キャンディスプリング", jumpBooster: "ジャンプブースター",
       voidHandgun: "虚空ハンドガン", voidBomb: "虚空の爆発",
     },
+    skinRarities: { rare: "レア", superRare: "スーパーレア", heroic: "ヒーロー", divine: "ディバイン", legendary: "レジェンド" },
   },
 
   // "인도 표준어"(사용자 요청) — 인도 헌법이 정한 표준어인 힌디어(हिन्दी).
@@ -3781,6 +3785,7 @@ const T = {
       demonBow: "दानव धनुष", pixelFlamethrower: "पिक्सेल फ्लेमथ्रोअर", demonSpray: "दानव स्प्रे", candySpring: "कैंडी स्प्रिंग", jumpBooster: "जंप बूस्टर",
       voidHandgun: "शून्य हैंडगन", voidBomb: "शून्य विस्फोट",
     },
+    skinRarities: { rare: "दुर्लभ", superRare: "अति दुर्लभ", heroic: "वीर", divine: "दिव्य", legendary: "लेजेंडरी" },
   },
 };
 
@@ -3877,6 +3882,10 @@ export function translateWeaponName(weaponId) {
 
 export function translateSkinName(skinId) {
   return t("skinNames")[skinId] ?? T.ko.skinNames[skinId] ?? skinId;
+}
+
+export function translateRarity(rarity) {
+  return t("skinRarities")[rarity] ?? T.ko.skinRarities[rarity] ?? rarity;
 }
 
 applyLanguage(); // 페이지를 열자마자 저장된 언어로 바로 보이게 한다

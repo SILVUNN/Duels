@@ -4,7 +4,7 @@ import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from 
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
-import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName } from "./language.js";
+import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
@@ -138,6 +138,7 @@ export function setMyRankPosition(position) {
 const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
 const skinShopCloseButtonEl = el("skinShopCloseButton");
 const skinShopPreviewNameEl = el("skinShopPreviewName");
+const skinShopPreviewRarityEl = el("skinShopPreviewRarity");
 const skinShopPreviewStateEl = el("skinShopPreviewState");
 const patchNotesButtonEl = el("patchNotesButton");
 const patchNotesScreenEl = el("patchNotesScreen");
@@ -1039,6 +1040,7 @@ export function onSkinBuyClick(callback) {
 
 export function showSkinShop() {
   skinShopStatusEl.textContent = "";
+  renderSkinRarityLabels();
   skinShopScreenEl.hidden = false;
   applyCardThumbnails(skinBuyButtons, (b) => b.dataset.skin, "skins");
   markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinPreviewSkin);
@@ -1058,7 +1060,19 @@ export function setSkinShopStatus(text) {
 }
 
 // 안 산 스킨은 가격을, 산 스킨은 지금 장착 중인지에 따라 "장착중"/"장착하기"를 보여준다.
+// 카드마다 희귀도 표식을 단다. 색은 style.css가 data-rarity로 정하고, 글자는 언어를 바꿔도 맞도록 그릴 때마다 넣는다.
+for (const btn of skinBuyButtons) {
+  btn.dataset.rarity = SKINS.find((s) => s.id === btn.dataset.skin).rarity;
+  const chip = document.createElement("span");
+  chip.className = "skinRarity";
+  btn.prepend(chip);
+}
+function renderSkinRarityLabels() {
+  for (const btn of skinBuyButtons) btn.querySelector(".skinRarity").textContent = translateRarity(btn.dataset.rarity);
+}
+
 export function syncSkinShopUI(profile) {
+  renderSkinRarityLabels();
   for (const btn of skinBuyButtons) {
     const skinId = btn.dataset.skin;
     const def = SKINS.find((s) => s.id === skinId);
@@ -1094,6 +1108,8 @@ function renderSkinPreviewLabels() {
   const btn = skinBuyButtons.find((b) => b.dataset.skin === skinPreviewSkin);
   if (!btn) return;
   skinShopPreviewNameEl.textContent = translateSkinName(skinPreviewSkin);
+  skinShopPreviewRarityEl.textContent = translateRarity(btn.dataset.rarity);
+  skinShopPreviewRarityEl.dataset.rarity = btn.dataset.rarity;
   skinShopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
   skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));

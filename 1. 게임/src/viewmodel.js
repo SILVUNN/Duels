@@ -1721,10 +1721,12 @@ function makeDemonSpray() {
   }
   g.add(skull);
   // 뒷면의 얼굴 — 1인칭에서는 이 면이 보인다. 치켜 뜬 붉은 눈과 어금니.
+  const faceEyes = [];
   for (const side of [-1, 1]) {
     const eye = box(0.03, 0.009, 0.004, DEMON_GLOW, side * 0.028, 0.016, 0.032);
     eye.rotation.z = side * 0.34;
     g.add(eye);
+    faceEyes.push(eye);
     const fang = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.03, 8), DEMON_BONE);
     fang.rotation.x = Math.PI;
     fang.position.set(side * 0.02, -0.022, 0.033);
@@ -1749,15 +1751,85 @@ function makeDemonSpray() {
     out.set(Math.sin(seed + t * 6) * 0.018, 0.05 + t * 0.09, -0.2 - Math.cos(seed) * 0.03);
   }, 0xff6a2a);
   let flare = 0;
+  let wake = 1; // 꺼낸 뒤 흐른 비율(1이면 쉬는 중)
+  const DRAW = 0.62;
   function onRelease() { flare = 1; }
+  function onDraw() { wake = 0; }
   function animate(dt) {
     embers(dt);
     flare = Math.max(0, flare - dt * 3);
     emberCore.material.color.setRGB(1, 0.3 + flare * 0.6, 0.12 + flare * 0.5);
+    // 꺼낼 때(레전드) — 아가리를 벌려 불을 뿜고 "쾅" 하고 다문다. 불과 섬광은 재장전의 그림을 짧게 압축해 쓴다.
+    if (wake < 1) {
+      wake = Math.min(1, wake + dt / DRAW);
+      if (wake >= 1) {
+        endCharge();
+        barrel.rotation.x = 0;
+        return;
+      }
+      barrel.rotation.x = -0.5 * fxRamp(wake, 0, 0.3) * (1 - fxRamp(wake, 0.5, 0.58));
+      charge(0.06 + wake * 0.9);
+    }
   }
+  function reset() {
+    wake = 1;
+    endCharge();
+    barrel.rotation.x = 0;
+  }
+
+  // 재장전(레전드) — 아가리가 열리면 약실에서 지옥불이 뿜어져 나오고, 불붙은 탄을 물리면 턱이 닫히며 총구로 불꽃이 터진다.
+  const flames = Array.from({ length: 16 }, () => fxSprite(g, 0xff7a2a));
+  const shellFire = fxSprite(shell, 0xff8a2a);
+  const snapRing = fxRing(g, 0xffa040, 0.76);
+  const snapFlare = fxSprite(g, 0xffc04a);
+  const chamberAt = new THREE.Vector3();
+  const muzzleAt = new THREE.Vector3(0, 0.01, -0.33);
+  const hot = new THREE.Color(0xffd27a);
+  const cool = new THREE.Color(0xd8281a);
+  const charge = (p) => {
+    chamberAt.set(0, 0.04, 0.07).applyEuler(barrel.rotation).add(barrel.position);
+    const burning = p > 0.05 && p < 0.8;
+    const roar = fxRamp(p, 0.05, 0.16) * (1 - fxRamp(p, 0.72, 0.8));
+    flames.forEach((flame, i) => {
+      flame.visible = burning;
+      if (!burning) return;
+      const k = (p * 6 + i / flames.length) % 1;
+      flame.position.set(
+        chamberAt.x + Math.sin(i * 2.4) * 0.03 * (1 + k),
+        chamberAt.y + k * 0.22,
+        chamberAt.z + Math.cos(i * 1.7) * 0.03 * (1 + k),
+      );
+      flame.scale.setScalar((0.04 + Math.sin(k * Math.PI) * 0.09) * (0.6 + roar * 0.9));
+      flame.material.color.copy(hot).lerp(cool, k);
+      flame.material.opacity = (1 - k) * roar;
+    });
+    shellFire.visible = true;
+    shellFire.position.set(0, 0, -0.03);
+    shellFire.scale.setScalar(0.07 + Math.random() * 0.03);
+    const snap = fxRamp(p, 0.79, 0.95);
+    snapRing.visible = snapFlare.visible = snap > 0 && snap < 1;
+    if (snapRing.visible) {
+      snapRing.position.copy(muzzleAt);
+      snapRing.scale.setScalar(0.03 + snap * 0.3);
+      snapRing.material.opacity = (1 - snap) * 0.95;
+      snapFlare.position.copy(muzzleAt);
+      snapFlare.scale.setScalar(0.08 + Math.sin(snap * Math.PI) * 0.46);
+    }
+    const blaze = Math.max(roar * 0.6, 1 - snap * (snap > 0 ? 1 : 0) - (snap > 0 ? 0 : 1));
+    for (const eye of faceEyes) eye.scale.set(1 + blaze * 0.5, 1 + blaze * 1.6, 1);
+  };
+  const endCharge = () => {
+    for (const fx of [...flames, shellFire, snapRing, snapFlare]) fx.visible = false;
+    for (const eye of faceEyes) eye.scale.set(1, 1, 1);
+  };
+
   return {
-    group: g, muzzleZ: -0.33, muzzleY: 0.012, flashColor: 0xff5a24, flashScale: 1.4, onRelease, animate,
-    reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+    group: g, muzzleZ: -0.33, muzzleY: 0.012, flashColor: 0xff5a24, flashScale: 1.4, onRelease, onDraw, animate, reset,
+    reload: {
+      style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3],
+      charge, endCharge,
+      events: [[0.03, "mawOpen"], [0.08, "hellBelch"], [0.17, "caseEject"], [0.5, "shellBurn"], [0.79, "mawSnap"]],
+    },
   };
 }
 
@@ -2451,12 +2523,21 @@ function makeVoidLauncher() {
   // 세 갈래 발톱 — 뿌리는 어둡고 끝으로 갈수록 빛을 띤다.
   const dark = new THREE.Color(0x2e2547);
   const lit = new THREE.Color(0xd6a4ff);
+  const claws = [];
   for (const deg of [90, 210, 330]) {
     const a = (deg * Math.PI) / 180;
     const at = (r, z) => new THREE.Vector3(Math.cos(a) * r, y + Math.sin(a) * r, z);
     const curve = new THREE.CatmullRomCurve3([at(0.058, -0.33), at(0.118, -0.4), at(0.15, -0.53), at(0.128, -0.66), at(0.07, -0.72)]);
     const geo = taperedSweep(curve, (t) => 0.017 * (1 - t) + 0.0015, (t, c) => c.copy(dark).lerp(lit, t * t), 28, 6);
-    g.add(new THREE.Mesh(geo, VOID_CLAW));
+    // 뿌리를 축으로 벌어진다 — 재장전 때 새 핵이 들어갈 자리를 연다.
+    const root = at(0.058, -0.33);
+    const pivot = new THREE.Group();
+    pivot.position.copy(root);
+    const claw = new THREE.Mesh(geo, VOID_CLAW);
+    claw.position.copy(root).negate();
+    pivot.add(claw);
+    g.add(pivot);
+    claws.push({ pivot, axis: new THREE.Vector3(-Math.sin(a), Math.cos(a), 0) });
   }
 
   // 핵 — 재장전 때 이 그룹째로 들고 와 발톱 사이에 놓는다. 쏘면 작아졌다가 다시 뭉친다(pulse).
@@ -2500,9 +2581,78 @@ function makeVoidLauncher() {
   const sight = ladderSight({ x: -0.125, y: 0.165, z: -0.05 });
   g.add(sight.group);
 
+  // 재장전(레전드) — 발톱이 벌어지고 사방의 공허가 빨려 들어 새 핵이 응축된다. 진행률에 맞춰 그린다(reloadAnim.js의 voidForge).
+  const motes = Array.from({ length: 26 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
+  const bands = [0, 1, 2].map(() => fxRing(g, 0xc98bff, 0.92));
+  const surges = [0, 1, 2, 3].map(() => fxSprite(g, 0xe0c0ff));
+  const wave = fxRing(g, 0xe6ccff, 0.78);
+  const flare = fxSprite(g, 0xd6a4ff);
+  const charge = (p) => {
+    const center = orb.position;
+    const spread = fxRamp(p, 0.02, 0.13) * (1 - fxRamp(p, 0.7, 0.735));
+    const settle = fxRamp(p, 0.735, 0.88);
+    const rebound = p > 0.735 ? Math.sin(settle * Math.PI * 3) * (1 - settle) * 0.1 : 0; // 닫힌 충격으로 떨린다
+    for (const c of claws) c.pivot.setRotationFromAxisAngle(c.axis, -spread * 0.62 + rebound);
+
+    // 핵 — 쓰던 것이 꺼지고, 새 핵이 크게 부풀었다가 발톱에 눌려 제 크기로 돌아온다.
+    const grow = fxRamp(p, 0.16, 0.7);
+    const size = p < 0.1 ? 1 - fxRamp(p, 0, 0.1) : p < 0.7 ? grow * grow * 1.55 : 1.55 - fxRamp(p, 0.7, 0.8) * 0.55;
+    pulse.scale.setScalar(Math.max(0.001, size));
+    vent.material.opacity = Math.min(1, 0.4 + grow * 0.6);
+
+    const gathering = p > 0.12 && p < 0.72;
+    motes.forEach((mote, i) => {
+      mote.visible = gathering;
+      if (!gathering) return;
+      const k = (p * 3.4 + i / motes.length) % 1;
+      const r = 0.46 * (1 - k) ** 1.3 + 0.03;
+      const a = i * 2.4 + k * 6.5;
+      mote.position.set(center.x + Math.cos(a) * r, center.y + Math.sin(a) * r, center.z + ((i % 5) - 2) * 0.05 * (1 - k));
+      mote.scale.setScalar(0.012 + k * 0.02);
+      mote.material.opacity = Math.min(1, k * 3);
+    });
+    // 핵 둘레로 조여드는 고리 셋.
+    bands.forEach((band, i) => {
+      const k = fxRamp(p, 0.2 + i * 0.13, 0.62 + i * 0.03);
+      band.visible = k > 0 && k < 1;
+      if (!band.visible) return;
+      band.position.copy(center);
+      band.rotation.set(0.5 + i * 0.5, i * 0.7, p * 9);
+      band.scale.setScalar(0.34 * (1 - k) + 0.1);
+      band.material.opacity = Math.sin(k * Math.PI) * 0.9;
+    });
+    // 발사관을 따라 앞으로 달리는 빛 — 뒤에서 끌어 올린 힘이 앞으로 모인다.
+    surges.forEach((surge, i) => {
+      surge.visible = gathering;
+      if (!gathering) return;
+      const k = (p * 3 + i / surges.length) % 1;
+      const a = (i / surges.length) * Math.PI * 2 + Math.PI / 8;
+      surge.position.set(Math.cos(a) * 0.076, y + Math.sin(a) * 0.076, 0.1 - k * 0.5);
+      surge.scale.setScalar(0.03 + Math.sin(k * Math.PI) * 0.03);
+    });
+    // 발톱이 닫히는 충격.
+    const blast = fxRamp(p, 0.7, 0.84);
+    wave.visible = flare.visible = blast > 0 && blast < 1;
+    if (wave.visible) {
+      wave.position.copy(center);
+      wave.scale.setScalar(0.05 + blast * 0.6);
+      wave.material.opacity = (1 - blast) * 0.9;
+      flare.position.copy(center);
+      flare.scale.setScalar(0.08 + Math.sin(blast * Math.PI) * 0.62);
+    }
+  };
+  const endCharge = () => {
+    for (const c of claws) c.pivot.rotation.set(0, 0, 0);
+    pulse.scale.setScalar(1);
+    for (const fx of [...motes, ...bands, ...surges, wave, flare]) fx.visible = false;
+  };
+
   let t = 0;
   let spent = 0;
+  let awaken = 1; // 꺼낸 뒤 흐른 비율(1이면 쉬는 중)
+  const DRAW = 0.72;
   function onRelease() { spent = 1; }
+  function onDraw() { awaken = 0; }
   function animate(dt) {
     t += dt;
     spent = Math.max(0, spent - dt / 0.42);
@@ -2511,15 +2661,22 @@ function makeVoidLauncher() {
     const breath = 0.5 + 0.5 * Math.sin(t * 2.2);
     halo.material.opacity = 0.62 + breath * 0.28;
     vent.material.opacity = 0.5 + breath * 0.4;
+    // 꺼낼 때(레전드) — 재장전의 응축을 짧게 압축해 보여 준다. 잠든 발사관이 공허를 빨아들여 깨어나고 발톱이 물린다.
+    if (awaken < 1) {
+      awaken = Math.min(1, awaken + dt / DRAW);
+      if (awaken >= 1) endCharge();
+      else charge(0.14 + awaken * 0.74);
+    }
   }
   function reset() {
     spent = 0;
-    pulse.scale.setScalar(1);
+    awaken = 1;
+    endCharge();
   }
 
   return {
-    sight: sight.eye, group: g, muzzleZ: -0.7, muzzleY: y, flashColor: 0xb25cff, onRelease, animate, reset,
-    reload: { style: "rocket", rocket: orb, support, holdOffset: [0.012, -0.115, 0.03], holdRot: [0.35, 0, 0] },
+    sight: sight.eye, group: g, muzzleZ: -0.7, muzzleY: y, flashColor: 0xb25cff, onRelease, onDraw, animate, reset,
+    reload: { style: "voidForge", support, palm: [0.012, -0.095, -0.53], palmRot: [0.35, 0, 0], charge, endCharge },
   };
 }
 
@@ -3189,11 +3346,13 @@ function makeBow(look = woodBowLook()) {
   function onReloadStart() {
     nockTimer = NOCK_TIME;
     releaseTimer = 0;
+    deco?.nock?.(); // 레전드 스킨의 전용 연출
   }
 
   // 무기를 다시 꺼내 들 때 — 쏘다 만 모션이나 빈 시위 상태로 시작하지 않게 되돌린다
   // (setWeapon이 부른다).
   function resetBow() {
+    deco?.reset?.();
     releaseTimer = 0;
     nockTimer = 0;
     hasArrow = true;
@@ -3259,7 +3418,8 @@ function makeBow(look = woodBowLook()) {
   g.add(sight.group);
 
   return {
-    sight: sight.eye, group: g, muzzleZ: null, setChargeAmount, onRelease, onReloadStart, animate, reset: resetBow };
+    sight: sight.eye, group: g, muzzleZ: null, setChargeAmount, onRelease, onReloadStart, animate, reset: resetBow,
+    onDraw: () => deco?.draw?.() };
 }
 
 // 깃털 한 장의 무늬 — 가운데 깃대 + 비스듬한 깃가지.
@@ -3328,7 +3488,11 @@ function angelBowLook() {
     limb: ANGEL_GOLD, grip: ANGEL_WHITE, band: ANGEL_GOLD, rest: ANGEL_GOLD, string: ANGEL_GOLD,
     shaft: ANGEL_WHITE, tip: ANGEL_GOLD, fletch: ANGEL_WHITE,
     decorate(g, curves, arrow) {
+      const wings = [];
       for (const { curve, sign } of curves) {
+        const wing = new THREE.Group(); // 재장전 때 날개가 함께 한 번 펄럭인다
+        g.add(wing);
+        wings.push({ wing, sign });
         const rows = [
           { count: 10, from: 0.14, to: 1, length: 0.1, grow: 0.17, lean: 1 }, // 긴 날개깃
           { count: 8, from: 0.12, to: 0.86, length: 0.06, grow: 0.07, lean: 0.7 }, // 덮깃 — 앞줄 밑동을 덮는다
@@ -3340,7 +3504,7 @@ function angelBowLook() {
             const base = curve.getPoint(t);
             const dir = new THREE.Vector3(-0.1, sign * (0.28 + k * 1.1 * row.lean), -1 + k * 0.45);
             const length = row.length + row.grow * Math.sin(Math.pow(k, 0.8) * Math.PI * 0.82);
-            addFeather(g, base, dir, length, length * 1.15);
+            addFeather(wing, base, dir, length, length * 1.15);
           }
         }
       }
@@ -3356,6 +3520,55 @@ function angelBowLook() {
       tipGlow.scale.setScalar(0.001);
       tipGlow.userData.reloadProp = true; // 상점 미리보기에서는 뗀다
       arrow.add(tipGlow);
+
+      // 재장전(레전드) — 하늘에서 빛기둥이 내려와 화살이 빛으로 빚어지고, 날개가 한 번 펄럭이며 별빛이 흩어진다.
+      const pillar = fxSprite(g, 0xfff2c0);
+      const blessing = fxSprite(g, 0xffffff);
+      const ringFx = fxRing(g, 0xffe08a, 0.9);
+      const stars = Array.from({ length: 18 }, (_, i) => fxSprite(g, i % 3 ? 0xffe9a8 : 0xffffff));
+      const RITE = 0.85; // 활의 재장전(0.55초)보다 조금 길게 남아 여운이 있다
+      let rite = 1;
+      const hide = () => {
+        for (const fx of [pillar, blessing, ringFx, ...stars]) fx.visible = false;
+        for (const { wing } of wings) {
+          wing.rotation.x = 0;
+          wing.scale.setScalar(1);
+        }
+      };
+      // 꺼낼 때(레전드) — 접혀 있던 날개가 활짝 펼쳐지고, 후광이 위에서 내려앉으며 별빛이 터진다.
+      const DRAW = 0.65;
+      let unfold = 1;
+      const drawFx = (dt) => {
+        unfold = Math.min(1, unfold + dt / DRAW);
+        if (unfold >= 1) {
+          hide();
+          return;
+        }
+        const open = Math.max(0.02, fxBack(fxRamp(unfold, 0.05, 0.62)));
+        for (const { wing } of wings) wing.scale.setScalar(open);
+        const drop = (1 - fxRamp(unfold, 0, 0.5)) ** 2 * 0.5;
+        halo.position.y += drop;
+        haloGold.position.y += drop;
+        const flash = Math.sin(fxRamp(unfold, 0, 0.7) * Math.PI);
+        blessing.visible = true;
+        blessing.position.set(0, 0, -0.12);
+        blessing.scale.setScalar(0.04 + flash * 0.42);
+        blessing.material.opacity = flash;
+        const out = fxRamp(unfold, 0.2, 1);
+        ringFx.visible = out > 0;
+        ringFx.position.set(0, 0, -0.14);
+        ringFx.scale.setScalar(0.04 + out * 0.56);
+        ringFx.material.opacity = (1 - out) * 0.8;
+        stars.forEach((star, i) => {
+          const a = (i / stars.length) * Math.PI * 2;
+          const r = out * (0.16 + (i % 4) * 0.07);
+          star.visible = out > 0;
+          star.position.set(Math.cos(a) * r * 0.5, Math.sin(a) * r * 1.6, -0.14);
+          star.scale.setScalar(0.01 + (1 - out) * 0.018);
+          star.material.opacity = 1 - out;
+        });
+      };
+
       let bob = 0;
       return {
         charge(ratio) {
@@ -3364,6 +3577,51 @@ function angelBowLook() {
         animate(dt) {
           bob += dt * 1.6;
           halo.position.y = haloGold.position.y = 0.47 + Math.sin(bob) * 0.008;
+          if (unfold < 1) drawFx(dt);
+          if (rite >= 1) return;
+          rite = Math.min(1, rite + dt / RITE);
+          if (rite >= 1) {
+            hide();
+            halo.scale.setScalar(1);
+            haloGold.scale.setScalar(1);
+            return;
+          }
+          const bell = Math.sin(rite * Math.PI);
+          pillar.visible = true;
+          pillar.position.set(0, 0.58 - (1 - fxRamp(rite, 0, 0.3)) * 0.5, -0.2);
+          pillar.scale.set(0.3 * bell, 1.9, 1);
+          pillar.material.opacity = bell * 0.85;
+          // 끼워지는 순간의 섬광 — 활 재장전이 끝나는 쪽에서 가장 밝다.
+          const flash = fxRamp(rite, 0.34, 0.5) * (1 - fxRamp(rite, 0.5, 0.82));
+          blessing.visible = true;
+          blessing.position.set(0, 0, -0.12);
+          blessing.scale.setScalar(0.05 + flash * 0.56);
+          blessing.material.opacity = flash;
+          const spreadOut = fxRamp(rite, 0.46, 1);
+          ringFx.visible = spreadOut > 0;
+          ringFx.position.set(0, 0, -0.14);
+          ringFx.scale.setScalar(0.04 + spreadOut * 0.5);
+          ringFx.material.opacity = (1 - spreadOut) * 0.85;
+          for (const { wing, sign } of wings) wing.rotation.x = sign * Math.sin(rite * Math.PI * 2) * (1 - rite) * 0.34;
+          const swell = 1 + bell * 0.5;
+          halo.scale.setScalar(swell);
+          haloGold.scale.setScalar(swell);
+          stars.forEach((star, i) => {
+            const k = (rite * 1.6 + i / stars.length) % 1;
+            star.visible = true;
+            star.position.set(Math.sin(i * 2.4) * (0.05 + k * 0.1), -0.34 + k * 0.82, -0.14 + Math.cos(i * 1.7) * 0.08);
+            star.scale.setScalar(0.008 + Math.sin(k * Math.PI) * 0.016);
+            star.material.opacity = Math.sin(k * Math.PI) * bell;
+          });
+        },
+        nock() { rite = 0; },
+        draw() { unfold = 0; },
+        reset() {
+          rite = 1;
+          unfold = 1;
+          hide();
+          halo.scale.setScalar(1);
+          haloGold.scale.setScalar(1);
         },
       };
     },
@@ -3415,8 +3673,12 @@ function demonBowLook() {
     limb: DEMON_IRON, grip: DEMON_RED, band: DEMON_BONE, rest: DEMON_BONE, string: DEMON_GLOW,
     shaft: DEMON_IRON, tip: DEMON_GLOW, fletch: DEMON_RED,
     decorate(g, curves, arrow) {
+      const wings = [];
       for (const { curve, sign } of curves) {
-        batWing(g, curve, sign);
+        const wing = new THREE.Group(); // 재장전 때 날개를 크게 친다
+        g.add(wing);
+        wings.push({ wing, sign });
+        batWing(wing, curve, sign);
         const tip = curve.getPoint(1);
         g.add(demonHorn([
           tip, tip.clone().add(new THREE.Vector3(0.002, sign * 0.04, -0.03)),
@@ -3427,10 +3689,12 @@ function demonBowLook() {
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.023, 16, 12), DEMON_BONE);
       dome.position.set(-0.002, 0.0, -0.018);
       g.add(dome);
+      const eyes = [];
       for (const side of [-1, 1]) {
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), DEMON_GLOW);
         eye.position.set(-0.002 + side * 0.009, 0.004, 0.0035);
         g.add(eye);
+        eyes.push(eye);
       }
       const tipFlame = new THREE.Sprite(new THREE.SpriteMaterial({
         map: softPuffTexture(), color: 0xff5a24, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -3443,6 +3707,54 @@ function demonBowLook() {
         const sign = seed % 2 < 1 ? 1 : -1;
         out.set(Math.sin(seed + t * 5) * 0.03, sign * (0.2 + (seed * 0.37) % 0.2) + t * 0.08, -0.08 - t * 0.05);
       }, 0xff6a2a);
+      // 재장전(레전드) — 활 둘레로 지옥불이 치솟아 화살이 불 속에서 벼려지고, 날개를 크게 치며 해골의 눈이 타오른다.
+      const flames = Array.from({ length: 22 }, () => fxSprite(g, 0xff7a2a));
+      const forge = fxSprite(g, 0xffc04a);
+      const ringFx = fxRing(g, 0xff6a2a, 0.82);
+      const RITE = 0.85;
+      let rite = 1;
+      const hide = () => {
+        for (const fx of [...flames, forge, ringFx]) fx.visible = false;
+        for (const { wing } of wings) {
+          wing.rotation.x = 0;
+          wing.scale.setScalar(1);
+        }
+        for (const eye of eyes) eye.scale.setScalar(1);
+      };
+      const hot = new THREE.Color(0xffd27a);
+      const cool = new THREE.Color(0xd8281a);
+      // 꺼낼 때(레전드) — 불길 속에서 날개가 확 펴지며 한 번 치고, 해골의 눈에 불이 붙는다.
+      const DRAW = 0.65;
+      let unfold = 1;
+      const drawFx = (dt) => {
+        unfold = Math.min(1, unfold + dt / DRAW);
+        if (unfold >= 1) {
+          hide();
+          return;
+        }
+        const open = Math.max(0.02, fxBack(fxRamp(unfold, 0, 0.5)));
+        const fade = 1 - fxRamp(unfold, 0.4, 1);
+        for (const { wing, sign } of wings) {
+          wing.scale.setScalar(open);
+          wing.rotation.x = sign * Math.sin(unfold * Math.PI * 3) * (1 - unfold) * 0.42;
+        }
+        flames.forEach((flame, i) => {
+          const k = (unfold * 1.8 + i / flames.length) % 1;
+          const side = i % 2 ? 1 : -1;
+          flame.visible = true;
+          flame.position.set(Math.sin(i * 2.4) * 0.05, side * (0.04 + (i % 8) * 0.05) + k * 0.16, -0.06 - (i % 3) * 0.05);
+          flame.scale.setScalar(0.05 + Math.sin(k * Math.PI) * 0.1);
+          flame.material.color.copy(hot).lerp(cool, k);
+          flame.material.opacity = (1 - k) * fade;
+        });
+        const out = fxRamp(unfold, 0.12, 0.95);
+        ringFx.visible = out > 0;
+        ringFx.position.set(0, 0, -0.14);
+        ringFx.scale.setScalar(0.04 + out * 0.54);
+        ringFx.material.opacity = (1 - out) * 0.85;
+        for (const eye of eyes) eye.scale.setScalar(1 + Math.sin(unfold * Math.PI) * 1.5);
+      };
+
       let flicker = 0;
       let drawn = 0;
       return {
@@ -3452,7 +3764,43 @@ function demonBowLook() {
         animate(dt) {
           embers(dt);
           flicker += dt * 18;
-          tipFlame.scale.setScalar(0.001 + drawn * (0.13 + Math.sin(flicker) * 0.02));
+          const roar = rite < 1 ? Math.sin(rite * Math.PI) : 0;
+          tipFlame.scale.setScalar(0.001 + Math.max(drawn, roar) * (0.13 + Math.sin(flicker) * 0.02));
+          if (unfold < 1) drawFx(dt);
+          if (rite >= 1) return;
+          rite = Math.min(1, rite + dt / RITE);
+          if (rite >= 1) {
+            hide();
+            return;
+          }
+          flames.forEach((flame, i) => {
+            const k = (rite * 2.6 + i / flames.length) % 1;
+            const side = i % 2 ? 1 : -1;
+            flame.visible = true;
+            flame.position.set(Math.sin(i * 2.4) * 0.05, side * (0.05 + (i % 7) * 0.05) + k * 0.2, -0.05 - (i % 5) * 0.11);
+            flame.scale.setScalar((0.05 + Math.sin(k * Math.PI) * 0.12) * (0.5 + roar * 0.7));
+            flame.material.color.copy(hot).lerp(cool, k);
+            flame.material.opacity = (1 - k) * roar;
+          });
+          const flash = fxRamp(rite, 0.3, 0.48) * (1 - fxRamp(rite, 0.48, 0.8));
+          forge.visible = true;
+          forge.position.set(0, 0, -0.14);
+          forge.scale.setScalar(0.06 + flash * 0.5);
+          forge.material.opacity = flash;
+          const spreadOut = fxRamp(rite, 0.46, 1);
+          ringFx.visible = spreadOut > 0;
+          ringFx.position.set(0, 0, -0.14);
+          ringFx.scale.setScalar(0.04 + spreadOut * 0.46);
+          ringFx.material.opacity = (1 - spreadOut) * 0.9;
+          for (const { wing, sign } of wings) wing.rotation.x = sign * Math.sin(rite * Math.PI * 3) * (1 - rite) * 0.48;
+          for (const eye of eyes) eye.scale.setScalar(1 + roar * 1.4);
+        },
+        nock() { rite = 0; },
+        draw() { unfold = 0; },
+        reset() {
+          rite = 1;
+          unfold = 1;
+          hide();
         },
       };
     },
@@ -4202,6 +4550,30 @@ function makeNeonKnife() {
   }
   return { group: g, muzzleZ: null, animate };
 }
+
+// 전용 재장전 이펙트의 공용 재료 — 가산 혼합 빛 입자와 퍼지는 고리. 상점 그림에서는 뗀다.
+let fxGlowTex = null;
+function fxSprite(parent, color) {
+  fxGlowTex ??= softPuffTexture();
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fxGlowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  sprite.visible = false;
+  sprite.userData.reloadProp = true;
+  parent.add(sprite);
+  return sprite;
+}
+function fxRing(parent, color, inner = 0.86) {
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, 1, 56), new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  mesh.visible = false;
+  mesh.userData.reloadProp = true;
+  parent.add(mesh);
+  return mesh;
+}
+const fxRamp = (p, from, to) => Math.min(1, Math.max(0, (p - from) / (to - from)));
+const fxBack = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2; // 살짝 넘쳤다가 제자리로 — 펼쳐지는 동작에 쓴다
 
 // 공허 스킨들의 구슬 — 빛을 내지 않는 검은 핵 + 뒤의 보라 빛 + 둘레를 도는 강착원반.
 let voidHaloTex = null; // 구슬마다 캔버스를 새로 그리지 않게 한 벌만 둔다(C4는 설치할 때마다 구슬을 만든다)
@@ -5761,6 +6133,7 @@ export function createViewmodel(aspect) {
     current = (skinId && models[skinId]) || models[def.id] || models.fist;
     current.group.visible = true;
     current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
+    current.onDraw?.(); // 레전드 스킨의 꺼내는 연출
     flash.material.color.set(current.flashColor ?? 0xffcc55); // 물총·에너지 스킨은 불꽃 색이 다르다
     recoil = 1; // 무기를 바꾸면 한 번 들어올리는 느낌
     nextBarrel = 0;

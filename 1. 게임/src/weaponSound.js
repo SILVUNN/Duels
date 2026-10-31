@@ -906,11 +906,48 @@ export function playBowDraw(skin = null) {
 }
 
 // 활 재장전(화살을 다시 끼울 때) — 깃이 스치는 소리 + 오늬가 시위에 끼는 "딸깍".
-export function playBowNock() {
+export function playBowNock(skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { send: 0.05 });
   const t = ctx.currentTime;
+  if (skin === "angelBow") {
+    // 천사의 보우 — 하프가 위로 쓸려 올라가고, 합창이 열리며 끝에서 종이 울린다.
+    const d = output(ctx, { send: 0.7 });
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093, 2637].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.045, { type: "triangle", f0: f, dur: 0.7, peak: 0.08, attack: 0.002 });
+    });
+    for (const [freq, q, level] of [[720, 5, 1], [1180, 6, 0.6]]) {
+      const vowel = ctx.createBiquadFilter();
+      vowel.type = "bandpass";
+      vowel.frequency.value = freq;
+      vowel.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.value = level;
+      vowel.connect(gain).connect(d);
+      for (const note of [523.25, 783.99, 1046.5]) {
+        tone(ctx, vowel, t + 0.12, { type: "sawtooth", f0: note, dur: 0.8, peak: 0.1, attack: 0.16 });
+      }
+    }
+    for (const [f, at, peak] of [[2093, 0.4, 0.11], [3136, 0.44, 0.07], [4186, 0.48, 0.05]]) {
+      tone(ctx, d, t + at, { type: "sine", f0: f, dur: 1, peak, attack: 0.002 });
+      tone(ctx, d, t + at, { type: "sine", f0: f * 2.76, dur: 0.3, peak: peak * 0.2, attack: 0.002 });
+    }
+    return;
+  }
+  if (skin === "demonBow") {
+    // 악마 보우 — 불이 치솟는 소리에 짐승의 포효가 겹치고, 모루를 내리치듯 화살이 벼려진다.
+    const d = output(ctx, { send: 0.5, drive: 2.2 });
+    noiseHit(ctx, d, t, { dur: 0.7, kind: "brown", type: "lowpass", freq: 500, sweepTo: 1400, sweepTime: 0.3, q: 0.8, peak: 0.5, attack: 0.08 });
+    noiseHit(ctx, d, t, { dur: 0.75, kind: "crackle", type: "bandpass", freq: 1900, q: 0.7, peak: 0.34, attack: 0.05 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 62, f1: 118, dur: 0.42, peak: 0.26, attack: 0.04 });
+    tone(ctx, d, t + 0.02, { type: "square", f0: 47, f1: 88, dur: 0.42, peak: 0.13, attack: 0.04 });
+    const hit = t + 0.42;
+    transient(ctx, d, hit, 0.5, 3600);
+    tone(ctx, d, hit, { type: "sine", f0: 130, f1: 44, dur: 0.4, peak: 0.44 });
+    for (const f of [870, 1370, 2210]) tone(ctx, d, hit, { type: "triangle", f0: f, f1: f * 0.97, dur: 0.46, peak: 0.05, attack: 0.001 });
+    return;
+  }
+  const d = output(ctx, { send: 0.05 });
   noiseHit(ctx, d, t, { dur: 0.12, kind: "pink", type: "bandpass", freq: 2400, q: 1.5, peak: 0.06, attack: 0.03 });
   clack(ctx, d, t + 0.14, { freq: 2200, peak: 0.08, dur: 0.012 });
 }
@@ -932,13 +969,99 @@ function rattle(ctx, d, t, { count, span, freq, spread = 0.4, peak, dur = 0.008 
   }
 }
 
+// 레전드 스킨을 꺼낼 때 — 스킨마다 짧은 등장 소리. 그 밖의 스킨은 아무 소리도 내지 않는다.
+export function playSkinDraw(skin) {
+  if (!LEGEND_DRAW.has(skin)) return;
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const d = output(ctx, { send: 0.6 });
+  if (skin === "angelBow") {
+    [783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.04, { type: "triangle", f0: f, dur: 0.55, peak: 0.07, attack: 0.002 });
+    });
+    tone(ctx, d, t + 0.2, { type: "sine", f0: 2637, dur: 0.7, peak: 0.06, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 3000, sweepTo: 6000, q: 1.2, peak: 0.05, attack: 0.08 }); // 날개가 펴지는 바람
+  } else if (skin === "demonBow") {
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 520, sweepTo: 1300, q: 0.8, peak: 0.34, attack: 0.05 });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
+  } else if (skin === "voidLauncher") {
+    noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3000, q: 1.4, peak: 0.16, attack: 0.14 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 80, f1: 300, dur: 0.4, peak: 0.06, attack: 0.1 });
+    const hit = t + 0.46;
+    tone(ctx, d, hit, { type: "sine", f0: 120, f1: 34, dur: 0.46, peak: 0.42 });
+    transient(ctx, d, hit, 0.36, 3000);
+    tone(ctx, d, hit, { type: "sine", f0: 1760, f1: 1400, dur: 0.5, peak: 0.03, attack: 0.006 });
+  } else {
+    clack(ctx, d, t, { freq: 900, peak: 0.14, dur: 0.03 });
+    noiseHit(ctx, d, t + 0.02, { dur: 0.34, kind: "crackle", type: "bandpass", freq: 2200, q: 0.8, peak: 0.28, attack: 0.02 });
+    tone(ctx, d, t + 0.02, { type: "sawtooth", f0: 72, f1: 120, dur: 0.28, peak: 0.16, attack: 0.03 });
+    const snap = t + 0.33;
+    transient(ctx, d, snap, 0.5, 3400);
+    tone(ctx, d, snap, { type: "sine", f0: 130, f1: 44, dur: 0.3, peak: 0.36 });
+    tone(ctx, d, snap, { type: "triangle", f0: 680, f1: 650, dur: 0.2, peak: 0.05, attack: 0.001 });
+  }
+}
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray"]);
+
+const LEGEND_RELOAD = new Set(["forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 export function playReloadSound(name, weaponId) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { send: 0.07 });
+  const d = output(ctx, { send: LEGEND_RELOAD.has(name) ? 0.55 : 0.07 });
   const t = ctx.currentTime;
   const k = (RELOAD_PITCH[weaponId] ?? 1) * jitter(0.05);
   switch (name) {
+    // 공허 런처(레전드) — 발톱이 열리고, 힘이 길게 빨려 들어 음이 올라가다가, 닫히는 충격으로 터진다(재장전 1.7초 기준).
+    case "forgeOpen":
+      clack(ctx, d, t, { freq: 1200, peak: 0.14, dur: 0.03 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 70, f1: 150, dur: 0.22, peak: 0.1, attack: 0.02 });
+      tone(ctx, d, t, { type: "sine", f0: 1400, f1: 180, dur: 0.24, peak: 0.1 });
+      noiseHit(ctx, d, t, { dur: 0.22, kind: "pink", type: "bandpass", freq: 900, sweepTo: 2400, q: 1.1, peak: 0.1, attack: 0.02 });
+      break;
+    case "forgeDraw":
+      for (const [f0, f1, peak] of [[48, 92, 0.2], [51.5, 98, 0.2], [96, 196, 0.08]]) {
+        tone(ctx, d, t, { type: "sine", f0, f1, dur: 0.98, peak, attack: 0.16 });
+      }
+      tone(ctx, d, t, { type: "sawtooth", f0: 120, f1: 620, dur: 0.98, peak: 0.05, attack: 0.3 });
+      noiseHit(ctx, d, t, { dur: 0.98, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3800, sweepTime: 0.95, q: 1.5, peak: 0.2, attack: 0.3 });
+      [1319, 1760, 2349, 3136].forEach((f, i) => {
+        tone(ctx, d, t + 0.2 + i * 0.2, { type: "sine", f0: f, f1: f * 0.9, dur: 0.46, peak: 0.035, attack: 0.02 });
+      });
+      break;
+    case "forgeSnap":
+      transient(ctx, d, t, 0.7, 3200);
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 28, dur: 0.72, peak: 0.66, glide: 0.8 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 190, f1: 40, dur: 0.3, peak: 0.2 });
+      noiseHit(ctx, d, t, { dur: 0.8, kind: "brown", type: "lowpass", freq: 1000, sweepTo: 90, q: 0.7, peak: 0.6 });
+      for (const f of [1760, 2637, 3520]) tone(ctx, d, t + 0.02, { type: "sine", f0: f, f1: f * 0.8, dur: 0.9, peak: 0.04, attack: 0.006 });
+      break;
+    case "forgeLock":
+      clack(ctx, d, t, { freq: 1700, peak: 0.13, dur: 0.02 });
+      clack(ctx, d, t + 0.07, { freq: 2300, peak: 0.08, dur: 0.014 });
+      break;
+    // 악마 스프레이(레전드) — 아가리가 삐걱 벌어지고 불이 뿜어지며, 탄이 지글거리다가 턱이 "쾅" 닫힌다(재장전 0.7초 기준).
+    case "mawOpen":
+      clack(ctx, d, t, { freq: 900, peak: 0.16, dur: 0.03 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 240, f1: 90, dur: 0.16, peak: 0.1, attack: 0.01 });
+      break;
+    case "hellBelch":
+      noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 700, sweepTo: 1500, q: 0.8, peak: 0.42, attack: 0.03 });
+      noiseHit(ctx, d, t, { dur: 0.52, kind: "crackle", type: "bandpass", freq: 2100, q: 0.8, peak: 0.34, attack: 0.02 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 74, f1: 128, dur: 0.42, peak: 0.2, attack: 0.04 });
+      break;
+    case "shellBurn":
+      noiseHit(ctx, d, t, { dur: 0.16, type: "highpass", freq: 3600, sweepTo: 5400, q: 0.8, peak: 0.1, attack: 0.01 });
+      clack(ctx, d, t + 0.03, { freq: 2100, peak: 0.13, dur: 0.016 });
+      break;
+    case "mawSnap":
+      transient(ctx, d, t, 0.6, 3400);
+      tone(ctx, d, t, { type: "sine", f0: 140, f1: 38, dur: 0.42, peak: 0.5 });
+      for (const f of [620, 1040]) tone(ctx, d, t, { type: "triangle", f0: f, f1: f * 0.96, dur: 0.28, peak: 0.05, attack: 0.001 });
+      noiseHit(ctx, d, t, { dur: 0.46, kind: "crackle", type: "bandpass", freq: 2600, sweepTo: 1200, q: 0.8, peak: 0.3, attack: 0.005 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 1000, sweepTo: 180, q: 0.7, peak: 0.42 });
+      break;
     // 에너지 피스톨의 충전 재장전 — 셀이 풀리고, 음이 쭉 올라가며 눈금이 한 칸씩 차고, 다 차면 맑게 터진다.
     case "cellEject":
       clack(ctx, d, t, { freq: 3000, peak: 0.08, dur: 0.012 });

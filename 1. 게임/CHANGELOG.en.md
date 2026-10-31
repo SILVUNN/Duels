@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.145.0] — 2026-10-31
+
+### Added
+
+- **Skin rarity** — skins now have tiers, and each tier has its own price. Shop cards show the tier and its color.
+  - **RARE** 40 gems · **SUPER RARE** 60 · **HEROIC** 100 · **DIVINE** 150 · **LEGENDARY** 200.
+- **Legendary skin draw animations** — each one gets a short entrance with its own sound: wings unfold, hellfire flares, the void wakes, the maw snaps shut.
+- **Legendary skin reloads** — new animations and sounds.
+  - **ANGEL BOW** — a pillar of light forges the arrow as the wings beat, with a choir and bells.
+  - **DEMON BOW** — hellfire surges around the bow as the arrow is forged, with a roar.
+  - **VOID LAUNCHER** — the claws open to drink in the void, then snap shut around the new core with a burst.
+  - **DEMON SPRAY** — the maw opens spewing hellfire, then bites down on a burning shell with a blast of flame.
+
+### Fixed
+
+- Fixed the skin preview disappearing when scrolling down the shop.
+
 ## [0.144.0] — 2026-10-31
 
 ### Added

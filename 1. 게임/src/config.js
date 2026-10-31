@@ -256,37 +256,47 @@ const DEFAULT_WEAPON_QUEST_TIERS = [
 // 분리 — 사용자 확정), weaponId로 어느 무기의 스킨인지 표시해 다른 무기에도 나중에 스킨을
 // 추가할 수 있게 해 둔다. price는 무기 상점 가격대(5~500)와 비슷한 선에서 코스메틱이라는
 // 성격에 맞춰 다소 높게 잡았다.
+// 스킨 희귀도 — 스킨의 가격은 희귀도가 정한다(사용자 확정, 0. 설계/7. 경제 시스템.md "스킨 희귀도"). 판정·스탯과는
+// 무관하다. 화면에 보이는 등급 이름은 language.js의 skinRarities, 색은 style.css의 data-rarity가 맡는다.
+const DEFAULT_SKIN_RARITIES = {
+  rare: { name: "희귀", price: 40 },
+  superRare: { name: "초희귀", price: 60 },
+  heroic: { name: "영웅", price: 100 },
+  divine: { name: "신성", price: 150 },
+  legendary: { name: "레전드", price: 200 },
+};
+
 const DEFAULT_SKINS = [
-  { id: "karambit", weaponId: "knife", name: "카람빗", price: 100 },
-  { id: "ak47", weaponId: "assaultRifle", name: "AK47", price: 100 },
-  { id: "dualWaterGun", weaponId: "doubleHandgun", name: "더블 물총", price: 100 },
-  { id: "dualEnergyPistol", weaponId: "doubleHandgun", name: "에너지 피스톨", price: 100 },
-  { id: "smokeLauncher", weaponId: "flamethrower", name: "연기 발사기", price: 100 },
-  { id: "waterBalloon", weaponId: "grenade", name: "물폭탄", price: 100 },
-  { id: "calculator", weaponId: "medkit", name: "계산기", price: 100 },
-  { id: "angelBow", weaponId: "bow", name: "천사의 보우", price: 100 },
-  { id: "speakerphone", weaponId: "warhorn", name: "스피커폰", price: 100 },
-  { id: "beastHorn", weaponId: "warhorn", name: "뿔", price: 100 },
-  { id: "pixelSniper", weaponId: "sniper", name: "픽셀 스나이퍼", price: 100 },
-  { id: "candyLauncher", weaponId: "paintballGun", name: "캔디 발사기", price: 100 },
-  { id: "neonKnife", weaponId: "knife", name: "네온 칼", price: 100 },
-  { id: "slimeMachine", weaponId: "minigun", name: "슬라임 머신", price: 100 },
-  { id: "bubbleCannon", weaponId: "shotgun", name: "버블건 대포", price: 100 },
-  { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", price: 100 },
-  { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", price: 100 },
-  { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", price: 100 },
-  { id: "voidScythe", weaponId: "scythe", name: "공허의 낫", price: 100 },
-  { id: "voidKnife", weaponId: "knife", name: "공허 칼", price: 100 },
-  { id: "balisong", weaponId: "knife", name: "발리송", price: 100 },
-  { id: "retroBurstRifle", weaponId: "burstRifle", name: "레트로 점사소총", price: 100 },
-  { id: "voidSniper", weaponId: "sniper", name: "공허 스나이퍼", price: 100 },
-  { id: "demonBow", weaponId: "bow", name: "악마 보우", price: 100 },
-  { id: "pixelFlamethrower", weaponId: "flamethrower", name: "픽셀 화염방사기", price: 100 },
-  { id: "demonSpray", weaponId: "spray", name: "악마 스프레이", price: 100 },
-  { id: "candySpring", weaponId: "spring", name: "캔디 스프링", price: 100 },
-  { id: "jumpBooster", weaponId: "spring", name: "점프 부스터", price: 100 },
-  { id: "voidHandgun", weaponId: "doubleHandgun", name: "공허 핸드건", price: 100 },
-  { id: "voidBomb", weaponId: "c4", name: "공허 폭발", price: 100 },
+  { id: "karambit", weaponId: "knife", name: "카람빗", rarity: "rare" },
+  { id: "ak47", weaponId: "assaultRifle", name: "AK47", rarity: "rare" },
+  { id: "dualWaterGun", weaponId: "doubleHandgun", name: "더블 물총", rarity: "heroic" },
+  { id: "dualEnergyPistol", weaponId: "doubleHandgun", name: "에너지 피스톨", rarity: "divine" },
+  { id: "smokeLauncher", weaponId: "flamethrower", name: "연기 발사기", rarity: "heroic" },
+  { id: "waterBalloon", weaponId: "grenade", name: "물폭탄", rarity: "rare" },
+  { id: "calculator", weaponId: "medkit", name: "계산기", rarity: "heroic" },
+  { id: "angelBow", weaponId: "bow", name: "천사의 보우", rarity: "legendary" },
+  { id: "speakerphone", weaponId: "warhorn", name: "스피커폰", rarity: "superRare" },
+  { id: "beastHorn", weaponId: "warhorn", name: "뿔", rarity: "superRare" },
+  { id: "pixelSniper", weaponId: "sniper", name: "픽셀 스나이퍼", rarity: "heroic" },
+  { id: "candyLauncher", weaponId: "paintballGun", name: "캔디 발사기", rarity: "heroic" },
+  { id: "neonKnife", weaponId: "knife", name: "네온 칼", rarity: "heroic" },
+  { id: "slimeMachine", weaponId: "minigun", name: "슬라임 머신", rarity: "superRare" },
+  { id: "bubbleCannon", weaponId: "shotgun", name: "버블건 대포", rarity: "superRare" },
+  { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", rarity: "divine" },
+  { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", rarity: "superRare" },
+  { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", rarity: "legendary" },
+  { id: "voidScythe", weaponId: "scythe", name: "공허의 낫", rarity: "superRare" },
+  { id: "voidKnife", weaponId: "knife", name: "공허 칼", rarity: "heroic" },
+  { id: "balisong", weaponId: "knife", name: "발리송", rarity: "heroic" },
+  { id: "retroBurstRifle", weaponId: "burstRifle", name: "레트로 점사소총", rarity: "rare" },
+  { id: "voidSniper", weaponId: "sniper", name: "공허 스나이퍼", rarity: "divine" },
+  { id: "demonBow", weaponId: "bow", name: "악마 보우", rarity: "legendary" },
+  { id: "pixelFlamethrower", weaponId: "flamethrower", name: "픽셀 화염방사기", rarity: "heroic" },
+  { id: "demonSpray", weaponId: "spray", name: "악마 스프레이", rarity: "legendary" },
+  { id: "candySpring", weaponId: "spring", name: "캔디 스프링", rarity: "superRare" },
+  { id: "jumpBooster", weaponId: "spring", name: "점프 부스터", rarity: "superRare" },
+  { id: "voidHandgun", weaponId: "doubleHandgun", name: "공허 핸드건", rarity: "divine" },
+  { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일
@@ -998,7 +1008,8 @@ export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
 export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
-export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
+export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
+export const SKINS = (overrides.SKINS ?? DEFAULT_SKINS).map((skin) => ({ ...skin, price: SKIN_RARITIES[skin.rarity].price }));
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
 export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;

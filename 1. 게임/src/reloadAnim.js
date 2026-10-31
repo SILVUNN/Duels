@@ -353,6 +353,33 @@ const PLANS = {
     };
   },
 
+  // 공허 런처(레전드) — 로켓을 들고 와 꽂는 대신 그 자리에서 새 핵을 응축한다. 왼손이 발톱 아래로 뻗어 가고 발톱이 벌어지면
+  // 사방의 공허가 빨려 들고(spec.charge가 그린다), 다 뭉치면 발톱이 닫히는 충격에 발사관이 튕긴다.
+  voidForge(spec) {
+    const H = rest(spec.support);
+    const C = { pos: [-0.07, 0.03, 0.0], rot: [0.16, 0.46, -0.14] };
+    return {
+      tracks: [
+        track(spec.support, [
+          K(0, H.pos, H.rot),
+          K(0.16, add(spec.palm, [0.02, -0.14, 0.06]), spec.palmRot, { ease: "inOut" }),
+          K(0.3, spec.palm, spec.palmRot, { ease: "out" }),
+          K(0.7, add(spec.palm, [0, 0.012, 0]), spec.palmRot),
+          K(0.76, add(spec.palm, [0.01, -0.05, 0.05]), add(spec.palmRot, [0.5, 0, 0]), { ease: "out" }),
+          K(0.9, H.pos, H.rot, { ease: "inOut" }),
+        ]),
+      ],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.16, C.pos, C.rot, { ease: "inOut" }), K(0.7, C.pos, C.rot),
+        K(0.74, add(C.pos, [0, 0.012, 0.035]), add(C.rot, [0.1, 0, 0.02]), { ease: "out" }),
+        K(0.82, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [[0.03, "forgeOpen"], [0.14, "forgeDraw"], [0.7, "forgeSnap"], [0.8, "forgeLock"]],
+    };
+  },
+
   // 에너지 피스톨 — 탄창을 갈지 않고 충전한다. 셀이 살짝 풀려 나오고 슬라이드가 물러난 채로 두 총구를 서로 마주
   // 보게 모으면, 사이에 전기가 튀며 빛 구슬이 커지고(spec.charge가 진행률에 맞춰 그린다) 뒷면 눈금이 한 칸씩 찬다.
   // 다 차면 번쩍이며 총이 튕겨 벌어지고, 셀과 슬라이드가 "착" 닫힌다. 총은 크게 들어 올리지 않는다.
@@ -738,7 +765,9 @@ const PLANS = {
         K(0.8, add(C.pos, [0, 0.016, 0]), add(C.rot, [0.1, 0, 0.03]), { ease: "out" }), // 휙 올리며 닫는다
         K(0.86, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
       ],
-      events: [[0.04, "breakOpen"], [0.17, "caseEject"], [0.55, "shellIn"], [0.79, "breakClose"]],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      events: spec.events ?? [[0.04, "breakOpen"], [0.17, "caseEject"], [0.55, "shellIn"], [0.79, "breakClose"]],
     };
   },
 
