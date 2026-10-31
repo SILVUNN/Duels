@@ -77,10 +77,10 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
-import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
+import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -507,7 +507,7 @@ function onRemoteShots(remote, count) {
         // 상대의 페인트볼도 날아간다. 어디에 맞았는지는 쏜 쪽만 알아서 자국은 남기지 않는다.
         const origin = remote.muzzlePosition(new THREE.Vector3());
         const target = origin.clone().addScaledVector(remote.lookDirection(_remoteDir), 70);
-        paintFx.fire(origin, target, null, null, remote.skinId === "candyLauncher" ? CANDY_COLORS : PAINT_COLORS);
+        paintFx.fire(origin, target, null, null, paintPalette(remote.skinId), remote.skinId === "pixelPaintball");
       }
     }, i * 45);
   }
@@ -2901,8 +2901,13 @@ function shotImpact(range) {
 function firePaintball(def) {
   const { target, normal, hit } = shotImpact(def.range ?? 200);
   const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
-  const palette = equippedSkin("paintballGun") === "candyLauncher" ? CANDY_COLORS : PAINT_COLORS;
-  paintFx.fire(origin, target, normal, hit ? (at) => playPaintSplat(spatialFor(at)) : null, palette);
+  const skin = equippedSkin("paintballGun");
+  const pixel = skin === "pixelPaintball";
+  const onImpact = (at) => (pixel ? playPixelSplat : playPaintSplat)(spatialFor(at));
+  paintFx.fire(origin, target, normal, hit ? onImpact : null, paintPalette(skin), pixel);
+}
+function paintPalette(skin) {
+  return skin === "candyLauncher" ? CANDY_COLORS : skin === "pixelPaintball" ? PIXEL_PAINT_COLORS : PAINT_COLORS;
 }
 
 // 라운드 시작 전 10초(countdown 상태) 동안만 쓰는 무기 선택 순환 — 포인터락을 유지한 채

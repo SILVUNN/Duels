@@ -652,6 +652,18 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, band, t + 0.44, { type: "square", f0: 1320, f1: 620, dur: 0.42, peak: 0.42, attack: 0.01 });
     noiseHit(ctx, d, t, { dur: 0.86, kind: "pink", type: "bandpass", freq: 2200, q: 0.8, peak: 0.05, attack: 0.02 });
   },
+  // 에너지 드링크 — 따개가 "칙" 따지고 탄산이 치익거린다. 꿀꺽 세 번 뒤에 힘이 차오르는 소리가 올라간다(1.2초).
+  energyDrink(ctx, d, t) {
+    clack(ctx, d, t, { freq: 2600, peak: 0.16, dur: 0.012 });
+    noiseHit(ctx, d, t, { dur: 0.14, kind: "pink", type: "highpass", freq: 3600, peak: 0.32, attack: 0.001 });
+    noiseHit(ctx, d, t + 0.04, { dur: 0.75, type: "highpass", freq: 5600, sweepTo: 7800, q: 0.7, peak: 0.07, attack: 0.02 });
+    for (const at of [0.5, 0.67, 0.84]) {
+      tone(ctx, d, t + at, { type: "sine", f0: 150, f1: 400, dur: 0.11, peak: 0.26, attack: 0.012 });
+      noiseHit(ctx, d, t + at, { dur: 0.08, kind: "brown", type: "lowpass", freq: 900, peak: 0.14, attack: 0.006 });
+    }
+    tone(ctx, d, t + 0.98, { type: "sawtooth", f0: 220, f1: 880, dur: 0.3, peak: 0.075, attack: 0.03 });
+    tone(ctx, d, t + 1.0, { type: "square", f0: 440, f1: 1320, dur: 0.26, peak: 0.04, attack: 0.03 });
+  },
   // 뿔 — 금속 나팔보다 낮고 숨결이 섞인 "부우우우".
   beastHorn(ctx, d, t) {
     const low = ctx.createBiquadFilter();
@@ -708,6 +720,12 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "square", f0: 520 * jitter(0.03), f1: 110, dur: 0.16, peak: 0.24, attack: 0.001 });
     tone(ctx, d, t + 0.02, { type: "square", f0: 140, f1: 60, dur: 0.2, peak: 0.2, attack: 0.001 });
     noiseHit(ctx, d, t, { dur: 0.1, kind: "crackle", type: "lowpass", freq: 2000, peak: 0.26, attack: 0.001 });
+  },
+  // 픽셀 페인트볼 건 — 압축 공기의 "퐁"을 사각파로 찍었다. 위로 튀는 음에 낮은 "뽁"이 받친다.
+  pixelPaintball(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 340 * jitter(0.04), f1: 780, dur: 0.07, peak: 0.16, attack: 0.001 });
+    tone(ctx, d, t + 0.01, { type: "square", f0: 190, f1: 92, dur: 0.1, peak: 0.2, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.08, kind: "pink", type: "bandpass", freq: 1500, q: 0.9, peak: 0.2, attack: 0.001 });
   },
   // 코인 런처 — 사각파 세 음이 튀어 오르고, 포신이 낮게 "뽕" 하고 떨어진다.
   pixelBombLauncher(ctx, d, t) {
@@ -1269,6 +1287,11 @@ export function playSkinDraw(skin) {
     clack(ctx, d, lock + 0.035, { freq: 3400, peak: 0.13, dur: 0.012 });
     tone(ctx, d, lock, { type: "sine", f0: 2349, dur: 0.42, peak: 0.05, attack: 0.002 });
     tone(ctx, d, lock, { type: "sine", f0: 3520, dur: 0.3, peak: 0.028, attack: 0.002 });
+  } else if (skin === "pixelPaintball") {
+    // 눈금이 훑고 지나가는 소리 — 사각파 네 음이 칸칸이 올라간다(0.4초).
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.07, { type: "square", f0: f, dur: 0.06, peak: 0.07, attack: 0.001 });
+    });
   } else if (skin === "pixelBombLauncher") {
     // 기계가 켜지는 소리 — 낮게 "붕" 하고 전원이 들어온 뒤 사각파가 칸칸이 올라가고, 끝에 두 음이 또렷하게 찍힌다(0.7초).
     tone(ctx, d, t, { type: "square", f0: 55, f1: 110, dur: 0.16, peak: 0.1, attack: 0.002 });
@@ -1346,7 +1369,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와, 꺼내며 날을 돌리는 발리송(신성).
-const LEGEND_DRAW = new Set(["pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
@@ -1517,6 +1540,15 @@ export function playReloadSound(name, weaponId) {
     // 에너지 스나이퍼(재장전 3.1초 기준) — 레일이 벌어지며 갇힌 열이 뿜어지고, 코일이 하나씩 깨어나고, 닫히는 충격으로 끝난다.
     // 드래곤 스나이퍼(레전드) — 깨어나 으르렁거리고, 탄창이 타 떨어지고, 숨을 길게 들이쉰 뒤 노리쇠가 닫히며 포효한다(재장전 3.1초 기준).
     // 코인 런처(레전드) — 동전 소리, 뚜껑, 칸마다 높아지는 폭탄 다섯, 닫히는 소리, 준비 완료(재장전 2.5초 기준).
+    // 픽셀 페인트볼 건 — 칸이 호퍼를 채울 때마다 한 음씩 올라간다.
+    case "paintFill0":
+    case "paintFill1":
+    case "paintFill2":
+    case "paintFill3":
+    case "paintFill4":
+    case "paintFill5":
+      tone(ctx, d, t, { type: "square", f0: 523.25 * 2 ** (Number(name.at(-1)) * (2 / 12)), dur: 0.05, peak: 0.07, attack: 0.001 });
+      break;
     case "arcadeCoin":
       clack(ctx, d, t, { freq: 3200, peak: 0.12, dur: 0.012 });
       tone(ctx, d, t, { type: "square", f0: 987.77, dur: 0.07, peak: 0.1, attack: 0.001 });
@@ -2027,6 +2059,19 @@ export function playPaintSplat({ distance = 0, pan = 0 } = {}) {
   // 튀는 방울 — 아주 작은 "똑" 몇 개.
   for (let i = 0; i < 3; i++) {
     tone(ctx, d, t + 0.05 + Math.random() * 0.12, { type: "sine", f0: 900 + Math.random() * 700, f1: 500, dur: 0.03, peak: 0.04 });
+  }
+}
+
+// 픽셀 페인트볼 건의 탄착음 — 철퍽 대신 사각파 "뿍"과 칸으로 튀는 작은 음들.
+export function playPixelSplat({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.1, volume: 0.85 });
+  const t = ctx.currentTime;
+  tone(ctx, d, t, { type: "square", f0: 520 * jitter(0.1), f1: 130, dur: 0.08, peak: 0.16, attack: 0.001 });
+  noiseHit(ctx, d, t, { dur: 0.06, kind: "crackle", type: "lowpass", freq: 2400, peak: 0.16, attack: 0.001 });
+  for (let i = 0; i < 3; i++) {
+    tone(ctx, d, t + 0.05 + i * 0.04, { type: "square", f0: 900 + i * 260, dur: 0.025, peak: 0.04, attack: 0.001 });
   }
 }
 

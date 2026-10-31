@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.3] — 2026-11-01
+
+### Added
+
+- **New Heroic skin: ENERGY DRINK.** A WARHORN skin for 100 gems.
+  - Crack open the can and take three gulps. The lightning on the can flashes until the boost ends.
+  - The effect is the same as the WARHORN.
+- **New Divine skin: PIXEL PAINTBALL GUN.** A PAINTBALL GUN skin for 150 gems.
+  - Square paintballs fly out and leave pixel splats on walls.
+  - A rainbow gauge on the body shows your remaining rounds, and it fills cell by cell as you reload.
+  - Firing, impact, and draw sounds are unique. Damage and reload time match the PAINTBALL GUN.
+
 ## [0.160.2] — 2026-11-01
 
 ### Balance

@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import {
+  PIXEL_PAINT_BODY, PIXEL_PAINT_BARREL, PIXEL_PAINT_GRIP, PIXEL_PAINT_TANK,
   ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
   PIXEL_LAUNCHER_TUBE, PIXEL_LAUNCHER_BODY, PIXEL_LAUNCHER_GRIP, PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
@@ -14,6 +15,7 @@ import {
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
+import { WEAPONS } from "./config.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
@@ -10201,6 +10203,383 @@ function makeSpeakerphone() {
   return { group: g, muzzleZ: null, onRelease, animate };
 }
 
+// 페인트볼 건의 "픽셀 페인트볼 건" 스킨(신성, 사용자 요청 — "페이트볼 건은 픽셀 페인트볼 건은 신성") — 치수와 손 자리는
+// 페인트볼 건 그대로이고, 전부 칸으로 쌓았다. 네모난 유리 호퍼에 칸 페인트가 쌓여 있고, 몸통 옆 무지개 눈금이 남은 탄을
+// 보여 준다. 쏘면 호퍼의 칸이 한 번 튀고 포구에서 그 발의 색 칸이 터진다. 재장전은 페인트볼 건의 동작 위에, 통에서 칸이
+// 쏟아져 호퍼와 눈금이 한 칸씩 차는 연출이 얹힌다.
+const PIXEL_GLASS = new THREE.MeshStandardMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.24, roughness: 0.2, depthWrite: false });
+const PIXEL_PAINT_DARK = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.D, roughness: 0.6 });
+const PIXEL_PAINT_PINK = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.A, roughness: 0.55 });
+const PIXEL_PAINT_OFF = new THREE.Color(0x1d2240);
+
+function makePixelPaintball() {
+  const g = new THREE.Group();
+  const size = 0.0125;
+  const bore = -0.005;
+  g.add(pixelBlock(PIXEL_PAINT_BODY, { size, width: 0.086, top: 0.05, rear: 0.07 }));
+  g.add(pixelBlock(PIXEL_PAINT_BARREL, { size, round: true, top: bore + 2 * size, rear: -0.225 }));
+  g.add(pixelBlock(PIXEL_PAINT_GRIP, { size, width: 0.05, top: -0.05, rear: 0.11 }));
+  g.add(pixelBlock(PIXEL_PAINT_TANK, { size, round: true, top: -0.058, rear: 0.34 }));
+  const tipMat = new THREE.MeshBasicMaterial({ color: ARCADE_HUES[0] }); // 포구 띠 — 다음 발의 색
+  const tip = box(0.05, 0.05, 0.022, tipMat, 0, bore, -0.54);
+  g.add(tip);
+  g.add(box(0.04, 0.022, 0.026, PIXEL_PAINT_DARK, 0, 0.052, -0.22)); // 가늠쇠
+
+  // 호퍼 — 왼쪽 옆, 살짝 바깥으로 눕혔다(페인트볼 건과 같은 이유로 조준선을 가리지 않는다).
+  const hopper = new THREE.Group();
+  hopper.add(box(0.08, 0.12, 0.08, PIXEL_GLASS, 0, 0.078, 0));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) hopper.add(box(0.01, 0.13, 0.01, PIXEL_PAINT_DARK, x * 0.04, 0.078, z * 0.04));
+  hopper.add(box(0.09, 0.0125, 0.09, PIXEL_PAINT_DARK, 0, 0.014, 0));
+  hopper.add(box(0.04, 0.03, 0.04, PIXEL_PAINT_DARK, 0, -0.008, 0));
+  const lid = new THREE.Group();
+  lid.position.set(-0.046, 0.144, 0);
+  lid.add(box(0.092, 0.0105, 0.092, PIXEL_PAINT_PINK, 0.046, -0.002, 0));
+  lid.add(box(0.04, 0.0105, 0.04, PIXEL_PAINT_DARK, 0.046, 0.008, 0));
+  hopper.add(lid);
+  const balls = [];
+  for (let layer = 0; layer < 3; layer++) {
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: ARCADE_HUES[(layer * 3 + i * 2) % 8] });
+      const ball = new THREE.Mesh(new THREE.BoxGeometry(0.0245, 0.0245, 0.0245), mat);
+      ball.position.set(((i & 1) * 2 - 1) * 0.0155, 0.036 + layer * 0.028, ((i >> 1) * 2 - 1) * 0.0155);
+      ball.userData.restY = ball.position.y;
+      hopper.add(ball);
+      balls.push(ball);
+    }
+  }
+  hopper.position.set(-0.112, 0.056, -0.06);
+  hopper.rotation.z = 0.36;
+  g.add(hopper);
+  g.add(box(0.07, 0.026, 0.026, PIXEL_PAINT_DARK, -0.066, 0.05, -0.06)); // 급탄 목
+
+  // 무지개 눈금 — 몸통 왼쪽 옆, 칸 하나가 한 발이다. 탄 수가 바뀔 때만 다시 칠한다.
+  const GAUGE = WEAPONS.paintballGun.reloadChunk;
+  const gauge = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.0105, 0.0105), new THREE.MeshBasicMaterial(), GAUGE);
+  for (let i = 0; i < GAUGE; i++) gauge.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-0.0445, 0.0065, 0.04 - i * 0.0125 - 0.03));
+  g.add(gauge);
+
+  g.add(makeHand(0, -0.09, 0.06, 0.3));
+  const support = makeHand(0, -0.07, -0.26, 0.1);
+  g.add(support);
+  const sight = bracketSight({ y: 0.078, z: -0.1 });
+  g.add(sight.group);
+
+  // 재장전 소품 — 칸 페인트가 든 네모난 통. 쏟아지는 칸은 load가 움직인다.
+  const pod = new THREE.Group();
+  pod.add(box(0.05, 0.12, 0.05, PIXEL_GLASS, 0, 0, 0));
+  pod.add(box(0.054, 0.0125, 0.054, PIXEL_PAINT_PINK, 0, -0.064, 0));
+  for (let i = 0; i < 4; i++) {
+    pod.add(new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.024, 0.024), new THREE.MeshBasicMaterial({ color: ARCADE_HUES[i * 2] })));
+    pod.children[pod.children.length - 1].position.set(0, -0.042 + i * 0.027, 0);
+  }
+  reloadProp(pod);
+  g.add(pod);
+  const hopperTop = new THREE.Vector3(0, 0.14, 0).applyEuler(hopper.rotation).add(hopper.position);
+  const makeChip = (i) => {
+    const chip = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: ARCADE_HUES[i % 8] }));
+    chip.visible = false;
+    chip.userData.reloadProp = true;
+    chip.userData.vel = new THREE.Vector3();
+    chip.userData.life = 0;
+    g.add(chip);
+    return chip;
+  };
+  const stream = Array.from({ length: 10 }, (_, i) => makeChip(i)); // 통에서 호퍼로 쏟아지는 칸
+  const spray = Array.from({ length: 10 }, (_, i) => makeChip(i)); // 포구에서 터지는 칸
+
+  let t = 0;
+  let ammo = -1;
+  let shownAmmo = -2;
+  let hue = 0;
+  let hop = 0;
+  let sweep = 1; // 꺼낼 때 눈금이 앞으로 훑고 지나간다
+  let refilling = false;
+  const off = new THREE.Color();
+  function paintGauge(lit) {
+    for (let i = 0; i < GAUGE; i++) gauge.setColorAt(i, i < lit ? off.set(ARCADE_HUES[i % 8]) : PIXEL_PAINT_OFF);
+    gauge.instanceColor.needsUpdate = true;
+  }
+  paintGauge(GAUGE);
+  const FILL_FROM = 0.62;
+  const FILL_TO = 0.8;
+  function fillEvents(from, to, fired) {
+    for (let i = 0; i < 6; i++) {
+      const at = FILL_FROM + ((FILL_TO - FILL_FROM) * i) / 6;
+      if (at > from && at <= to) fired.push(`paintFill${i}`);
+    }
+  }
+  function load(p) {
+    refilling = true;
+    const a = fxRamp(p, FILL_FROM, FILL_TO);
+    stream.forEach((chip, i) => {
+      chip.visible = a > 0 && a < 1;
+      if (!chip.visible) return;
+      const k = (a * 3 + i * 0.1) % 1;
+      const step = Math.floor(k * 6) / 6; // 칸으로 끊겨 떨어진다
+      chip.scale.setScalar(0.014);
+      chip.position.set(
+        hopperTop.x + 0.03 * (1 - step) + (i % 3 - 1) * 0.008,
+        hopperTop.y + 0.05 * (1 - step) + 0.02,
+        hopperTop.z + (i % 2 ? 0.01 : -0.01),
+      );
+    });
+    paintGauge(a > 0 ? Math.round(ammo + (GAUGE - ammo) * a) : Math.max(0, ammo));
+    shownAmmo = -2;
+  }
+  function endLoad() {
+    refilling = false;
+    for (const chip of stream) chip.visible = false;
+    shownAmmo = -2;
+  }
+
+  const model = {
+    sight: sight.eye, group: g, muzzleZ: -0.54, flashColor: ARCADE_HUES[0],
+    setAmmo(n) { ammo = n; },
+    onDraw() { sweep = 0; },
+    onRelease() {
+      hop = 1;
+      const color = ARCADE_HUES[hue];
+      hue = (hue + 1) % ARCADE_HUES.length;
+      tipMat.color.set(ARCADE_HUES[hue]);
+      spray.forEach((chip, i) => {
+        const a = (i / spray.length) * Math.PI * 2;
+        chip.material.color.set(color);
+        chip.scale.setScalar(0.007 + (i % 3) * 0.0035);
+        chip.position.set(Math.cos(a) * 0.02, bore + Math.sin(a) * 0.02, -0.56);
+        chip.userData.vel.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, -0.9 - (i % 4) * 0.3);
+        chip.userData.life = 0.26 + (i % 3) * 0.05;
+        chip.visible = true;
+      });
+    },
+    animate(dt) {
+      t += dt;
+      hop = Math.max(0, hop - dt * 5);
+      const step = Math.floor(hop * 3) / 3; // 호퍼의 칸은 칸 단위로만 튄다
+      balls.forEach((ball, i) => { ball.position.y = ball.userData.restY + step * (0.008 + (i % 3) * 0.004); });
+      for (const chip of spray) {
+        const u = chip.userData;
+        if (u.life <= 0) continue;
+        u.life -= dt;
+        chip.visible = u.life > 0;
+        chip.position.addScaledVector(u.vel, dt);
+      }
+      if (refilling) return;
+      if (sweep < 1) {
+        sweep = Math.min(1, sweep + dt / 0.4);
+        paintGauge(Math.ceil(GAUGE * sweep));
+        shownAmmo = -2;
+      } else if (ammo !== shownAmmo && ammo >= 0) {
+        shownAmmo = ammo;
+        paintGauge(ammo);
+      }
+    },
+    reset() {
+      endLoad();
+      hop = 0;
+      for (const chip of spray) {
+        chip.userData.life = 0;
+        chip.visible = false;
+      }
+    },
+    reload: {
+      style: "hopper", support, lid, lidOpen: 1.9, balls, pod, above: hopperTop.toArray(),
+      lidHand: [hopperTop.x + 0.03, hopperTop.y + 0.045, hopperTop.z], lidHandRot: [0.5, -1.3, 3.14],
+      podInHand: [-0.04, -0.03, 0.0], pourHandOffset: [-0.03, 0.0, 0.0], podHandRot: [0.5, -1.3, 0],
+      charge: load, endCharge: endLoad, moreEvents: fillEvents,
+    },
+  };
+  return model;
+}
+
+// 워혼의 "에너지 드링크" 스킨(영웅, 사용자 요청 — "워혼 스킨으로는 에너지 드링크 영웅 스킨") — 손에 쥔 캔이다. 쓰면 따개를
+// "칙" 따고, 입으로 가져가 세 모금 마신 뒤 내려온다. 효과(이동속도 +15, 10초)는 워혼과 같고, 그동안 캔의 번개가 번쩍이며
+// 전기 칸이 캔 둘레를 돈다.
+const ENERGY_USE = 1.2;
+const ENERGY_BOOST = 10;
+const CAN_METAL = new THREE.MeshStandardMaterial({ color: 0xc9d1d8, roughness: 0.28, metalness: 0.85 });
+function energyLabel() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const c = canvas.getContext("2d");
+  const base = c.createLinearGradient(0, 0, 0, 256);
+  base.addColorStop(0, "#0a0f1f");
+  base.addColorStop(0.6, "#10162e");
+  base.addColorStop(1, "#050810");
+  c.fillStyle = base;
+  c.fillRect(0, 0, 512, 256);
+  c.strokeStyle = "rgba(182,255,46,0.2)"; // 비스듬한 빠른 줄
+  c.lineWidth = 10;
+  for (let x = -256; x < 512; x += 46) {
+    c.beginPath();
+    c.moveTo(x, 256);
+    c.lineTo(x + 180, 0);
+    c.stroke();
+  }
+  const bolt = (ox) => {
+    c.beginPath();
+    for (const [i, [x, y]] of [[62, 6], [18, 118], [50, 118], [26, 250], [106, 92], [68, 92], [100, 6]].entries()) {
+      c[i ? "lineTo" : "moveTo"](ox + x, y);
+    }
+    c.closePath();
+    c.shadowColor = "#b6ff2e";
+    c.shadowBlur = 22;
+    c.fillStyle = "#d8ff4a";
+    c.fill();
+    c.shadowBlur = 0;
+    c.lineWidth = 4;
+    c.strokeStyle = "#f7ffd0";
+    c.stroke();
+  };
+  bolt(20);
+  bolt(276);
+  c.textAlign = "center";
+  c.font = '900 38px "Arial Black", Arial, sans-serif';
+  for (const x of [190, 446]) {
+    c.fillStyle = "#ffffff";
+    c.fillText("DUELS", x, 100);
+    c.fillStyle = "#b6ff2e";
+    c.fillText("ENERGY", x, 150);
+    c.font = '700 20px Arial, sans-serif';
+    c.fillStyle = "#8fa3c8";
+    c.fillText("MAX CHARGE", x, 184);
+    c.font = '900 38px "Arial Black", Arial, sans-serif';
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+function makeEnergyDrink() {
+  const g = new THREE.Group();
+  const holder = new THREE.Group(); // 손과 캔을 함께 움직인다
+  holder.position.set(-0.02, 0.05, 0.02);
+  holder.rotation.y = 0;
+  g.add(holder);
+  const can = new THREE.Group();
+  holder.add(can);
+  const tex = energyLabel();
+  const label = new THREE.MeshStandardMaterial({
+    map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.32, metalness: 0.5,
+  });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.165, 40, 1, true), label);
+  can.add(body);
+  can.add(cyl(0.031, 0.038, 0.015, CAN_METAL, { y: 0.09, axis: "y", seg: 40 }));
+  can.add(cyl(0.038, 0.03, 0.013, CAN_METAL, { y: -0.089, axis: "y", seg: 40 }));
+  can.add(ring(0.0305, 0.0023, CAN_METAL, { y: 0.0985, axis: "y", seg: 30, tubeSeg: 8 }));
+  can.add(cyl(0.029, 0.029, 0.002, CAN_METAL, { y: 0.0965, axis: "y", seg: 30 }));
+  const mouth = box(0.016, 0.001, 0.021, ARCADE_BLACK, 0, 0.0978, -0.012); // 따고 나면 보이는 입구
+  mouth.visible = false;
+  mouth.userData.reloadProp = true;
+  can.add(mouth);
+  const tab = new THREE.Group(); // 뒤쪽 경첩으로 들린다
+  tab.position.set(0, 0.0982, 0.004);
+  tab.add(box(0.014, 0.0016, 0.03, CAN_METAL, 0, 0, -0.008));
+  tab.add(ring(0.0052, 0.0014, CAN_METAL, { y: 0.0004, z: 0.0035, axis: "y", seg: 12, tubeSeg: 6 }));
+  can.add(tab);
+
+  // 물방울 — 차가운 캔.
+  const drops = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 6, 5),
+    new THREE.MeshStandardMaterial({ color: 0xdff4ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.75 }),
+    34,
+  );
+  {
+    const m = new THREE.Matrix4();
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 34; i++) {
+      const a = rand() * Math.PI * 2;
+      const s = 0.0011 + rand() * 0.0013;
+      m.makeScale(s, s * 1.4, s).setPosition(Math.cos(a) * 0.0385, -0.075 + rand() * 0.15, Math.sin(a) * 0.0385);
+      drops.setMatrixAt(i, m);
+    }
+  }
+  can.add(drops);
+
+  // 쥔 손 — 캔을 뒤에서 감싼다.
+  const hand = makeHand(0.012, -0.05, 0.052, 0);
+  holder.add(hand);
+
+  const foam = Array.from({ length: 10 }, () => { // 딸 때 솟는 거품
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0fff0, transparent: true, depthWrite: false }));
+    puff.visible = false;
+    puff.userData.reloadProp = true;
+    can.add(puff);
+    return puff;
+  });
+  const sparks = Array.from({ length: 8 }, (_, i) => { // 버프 동안 캔 둘레를 도는 전기 칸
+    const spark = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, 0.005), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xd8ff4a : 0x9ff8ff }));
+    spark.visible = false;
+    spark.userData.reloadProp = true;
+    can.add(spark);
+    return spark;
+  });
+
+  let t = 0;
+  let useT = -1;
+  let boost = 0;
+  const rest = holder.position.clone();
+  // 입 앞 — 마실 때는 윗면이 입 쪽으로 내려가고 바닥이 앞으로 들리므로, 캔 옆면이 화면 가운데에 비스듬히 보인다.
+  const lip = new THREE.Vector3(-0.21, 0.05, 0.16);
+  function pose(k, tilt) {
+    holder.position.lerpVectors(rest, lip, k);
+    holder.rotation.set(tilt * 2.05, tilt * -0.28, tilt * 0.1);
+  }
+  function onRelease() {
+    useT = 0;
+    boost = ENERGY_BOOST;
+    mouth.visible = false;
+    tab.rotation.x = 0;
+  }
+  function animate(dt) {
+    t += dt;
+    if (boost > 0) {
+      boost = Math.max(0, boost - dt);
+      const fading = Math.min(1, boost);
+      label.emissiveIntensity = 0.3 + (0.6 + Math.max(0, Math.sin(t * 17)) * 0.9) * fading;
+      sparks.forEach((spark, i) => {
+        const a = t * 6 + i * 2.4;
+        spark.visible = fading > 0.05 && Math.floor(t * 18 + i) % 3 !== 0;
+        spark.position.set(Math.cos(a) * 0.05, -0.07 + ((i * 0.13 + t * 0.7) % 1) * 0.15, Math.sin(a) * 0.05);
+      });
+    } else {
+      label.emissiveIntensity = 0.3;
+      for (const spark of sparks) spark.visible = false;
+    }
+    if (useT < 0) return;
+    useT += dt;
+    const a = useT / ENERGY_USE;
+    if (a >= 1) {
+      useT = -1;
+      pose(0, 0);
+      for (const puff of foam) puff.visible = false;
+      return;
+    }
+    const opened = smoothRamp(a, 0.02, 0.1);
+    tab.rotation.x = opened * (1 - smoothRamp(a, 0.1, 0.16)) * 1.3;
+    mouth.visible = a > 0.07;
+    const up = smoothRamp(a, 0.16, 0.4) * (1 - smoothRamp(a, 0.8, 1));
+    const gulp = a > 0.42 && a < 0.8 ? Math.abs(Math.sin((a - 0.42) * Math.PI * 7.9)) * 0.04 : 0; // 세 모금
+    pose(up, up * (1 + gulp));
+    foam.forEach((puff, i) => {
+      const k = fxRamp(a, 0.05 + i * 0.012, 0.3 + i * 0.012);
+      puff.visible = k > 0 && k < 1;
+      if (!puff.visible) return;
+      puff.position.set(Math.sin(i * 2.3) * 0.012 * (1 + k), 0.1 + k * 0.05 * (1 + (i % 3) * 0.5), -0.012 + Math.cos(i * 1.7) * 0.012);
+      puff.scale.setScalar(0.006 + (1 - k) * 0.005);
+      puff.material.opacity = (1 - k) * 0.9;
+    });
+  }
+  function reset() {
+    useT = -1;
+    pose(0, 0);
+    for (const puff of foam) puff.visible = false;
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
 // 곡선을 따라 굵기가 변하는 관 — TubeGeometry는 굵기가 일정해서 뿔처럼 끝으로 갈수록 굵어지는 모양을 못 만든다.
 // radius(t)와 color(t, 색)는 t(0~1, 곡선의 시작~끝)마다 불린다.
 function taperedSweep(curve, radius, color, segments = 64, sides = 16) {
@@ -10597,10 +10976,12 @@ export const WEAPON_MODEL_BUILDERS = {
   angelBow: makeAngelBow, // 활 스킨
   pixelBow: makePixelBow,
   cyberHandgun: makeCyberHandgun, // 핸드건 스킨
-  speakerphone: makeSpeakerphone, // 워혼 스킨 둘
+  speakerphone: makeSpeakerphone, // 워혼 스킨 셋
   beastHorn: makeBeastHorn,
+  energyDrink: makeEnergyDrink,
   pixelSniper: makePixelSniper, // 스나이퍼 스킨
   candyLauncher: makeCandyLauncher, // 페인트볼 건 스킨
+  pixelPaintball: makePixelPaintball,
   neonKnife: makeNeonKnife, // 칼 스킨(카람빗 말고 하나 더)
   slimeMachine: makeSlimeMachine, // 미니건 스킨
   bubbleCannon: makeBubbleCannon, // 산탄총 스킨

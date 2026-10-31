@@ -1046,8 +1046,15 @@ const PLANS = {
       ],
       rig: [K(0, Z, Z), K(0.15, C.pos, C.rot, { ease: "inOut" }), K(0.88, C.pos, C.rot), K(0.91, add(C.pos, [0, 0.008, 0]), add(C.rot, [0.03, 0, 0])), K(1, Z, Z, { ease: "inOut" })],
       events: [[0.21, "lidOpen"], [0.42, "podGrab"], [0.61, "pour"], [0.89, "lidClose"]],
-      custom: ballVis,
-      restore: () => balls.forEach((b) => { b.visible = true; }),
+      moreEvents: spec.moreEvents, // 픽셀 페인트볼 건 — 칸이 찰 때마다 나는 소리
+      custom: (p) => {
+        ballVis(p);
+        spec.charge?.(p);
+      },
+      restore: () => {
+        balls.forEach((b) => { b.visible = true; });
+        spec.endCharge?.();
+      },
     };
   },
 };

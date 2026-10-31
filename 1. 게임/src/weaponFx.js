@@ -7,6 +7,7 @@
 // 효과가 판정을 바꾸면 밸런스(config.js)가 효과 코드에 숨어 버린다.
 
 import * as THREE from "three";
+import { ARCADE_HUES } from "./skinArt.js";
 
 // ── 공용: 부드러운 원 텍스처 ─────────────────────────────────────────────────────
 // 불꽃·연기·페인트 방울이 전부 "가장자리가 흐린 원"이다. 캔버스로 한 번만 그려 둔다.
@@ -302,6 +303,7 @@ export function createStreakFx(scene) {
 // 자국은 최대 MAX_SPLATS개까지 — 넘으면 가장 오래된 것부터 지운다.
 export const PAINT_COLORS = [0xff3b6b, 0x2ee6a6, 0x3aa0ff, 0xffd23a, 0xb45cff, 0xff8a2a];
 export const CANDY_COLORS = [0xff7eb6, 0x5fe3c0, 0xffdf5a, 0xb678ff, 0xff5a7a, 0xfff0f6]; // 캔디 발사기 스킨
+export const PIXEL_PAINT_COLORS = ARCADE_HUES; // 픽셀 페인트볼 건 스킨
 const MAX_SPLATS = 90;
 const BALL_SPEED = 95;
 const DROPLETS = 9;
@@ -313,6 +315,10 @@ export function createPaintFx(scene) {
   const ballGeo = new THREE.SphereGeometry(0.11, 12, 10);
   const dropGeo = new THREE.SphereGeometry(0.06, 6, 5);
   const blobGeo = new THREE.CircleGeometry(1, 18);
+  const cubeGeo = new THREE.BoxGeometry(0.2, 0.2, 0.2); // 픽셀 페인트볼 건 — 알과 방울도 칸이다
+  const dropCube = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  const PIXEL_CELL = 0.17;
+  const pixelGeo = new THREE.PlaneGeometry(PIXEL_CELL, PIXEL_CELL);
   let colorCursor = Math.floor(Math.random() * PAINT_COLORS.length);
 
   function nextColor(palette) {
@@ -348,17 +354,48 @@ export function createPaintFx(scene) {
     g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
     scene.add(g);
     splats.push({ group: g, mat });
+    trimSplats();
+  }
+
+  // 픽셀 자국 — 격자에 맞춰 찍은 칸들. 둘레가 들쭉날쭉한 도트 얼룩이 되고, 몇 칸은 떨어져 튄다.
+  function makePixelSplat(point, normal, color) {
+    const mat = new THREE.MeshStandardMaterial({
+      color, roughness: 0.35, metalness: 0.05,
+      transparent: true, opacity: 0.97, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const R = 3.4 + Math.random() * 1.6;
+    const cells = [];
+    for (let y = -8; y <= 8; y++) {
+      for (let x = -8; x <= 8; x++) {
+        const d = Math.hypot(x, y);
+        if (d < R - 0.6 + Math.random() * 1.4 || (d < R * 1.7 && Math.random() < 0.05)) cells.push([x, y]);
+      }
+    }
+    const mesh = new THREE.InstancedMesh(pixelGeo, mat, cells.length);
+    const m = new THREE.Matrix4();
+    cells.forEach(([x, y], i) => mesh.setMatrixAt(i, m.makeTranslation(x * PIXEL_CELL, y * PIXEL_CELL, 0)));
+    const g = new THREE.Group();
+    g.add(mesh);
+    g.position.copy(point).addScaledVector(normal, 0.02);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    scene.add(g);
+    splats.push({ group: g, mat, instanced: mesh });
+    trimSplats();
+  }
+  function trimSplats() {
     while (splats.length > MAX_SPLATS) {
       const old = splats.shift();
       scene.remove(old.group);
       old.mat.dispose();
+      old.instanced?.dispose();
     }
   }
 
-  function burst(point, normal, color) {
+  function burst(point, normal, color, pixel = false) {
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
     for (let i = 0; i < DROPLETS; i++) {
-      const m = new THREE.Mesh(dropGeo, mat);
+      const m = new THREE.Mesh(pixel ? dropCube : dropGeo, mat);
       m.position.copy(point);
       const vel = new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 5 + 1, (Math.random() - 0.5) * 7);
       if (normal) vel.addScaledVector(normal, 4);
@@ -371,15 +408,15 @@ export function createPaintFx(scene) {
 
   // origin: 총구(월드), target: 닿을 자리(없으면 사거리 끝), normal: 닿은 면의 방향(벽·바닥이면
   // 있고, 사람·허공이면 null), onImpact: 닿는 순간 부르는 함수(소리 등).
-  function fire(origin, target, normal, onImpact, palette = PAINT_COLORS) {
+  function fire(origin, target, normal, onImpact, palette = PAINT_COLORS, pixel = false) {
     const color = nextColor(palette);
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.1, emissive: color, emissiveIntensity: 0.25 });
-    const mesh = new THREE.Mesh(ballGeo, mat);
+    const mesh = new THREE.Mesh(pixel ? cubeGeo : ballGeo, mat);
     mesh.position.copy(origin);
     scene.add(mesh);
     const dist = origin.distanceTo(target);
     balls.push({
-      mesh, mat, color,
+      mesh, mat, color, pixel,
       from: origin.clone(), to: target.clone(), normal: normal ? normal.clone() : null,
       t: 0, duration: Math.max(0.02, dist / BALL_SPEED), onImpact,
     });
@@ -395,9 +432,9 @@ export function createPaintFx(scene) {
         scene.remove(b.mesh);
         b.mat.dispose();
         balls.splice(i, 1);
-        if (b.normal) makeSplat(b.to, b.normal, b.color);
+        if (b.normal) (b.pixel ? makePixelSplat : makeSplat)(b.to, b.normal, b.color);
         if (b.onImpact) {
-          burst(b.to, b.normal, b.color);
+          burst(b.to, b.normal, b.color, b.pixel);
           b.onImpact(b.to);
         }
       }
@@ -417,7 +454,11 @@ export function createPaintFx(scene) {
   function clear() {
     for (const b of balls) { scene.remove(b.mesh); b.mat.dispose(); }
     balls.length = 0;
-    for (const s of splats) { scene.remove(s.group); s.mat.dispose(); }
+    for (const s of splats) {
+      scene.remove(s.group);
+      s.mat.dispose();
+      s.instanced?.dispose();
+    }
     splats.length = 0;
     for (const d of droplets) scene.remove(d.mesh);
     droplets.length = 0;

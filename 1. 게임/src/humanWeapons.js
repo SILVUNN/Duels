@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -983,6 +983,47 @@ function buildPixelLauncher(b) {
   b.box("dark", [0.17, 0.31, 0.06], [0, -0.12, 1.22]);
   return { muzzle: [0, 0.06, -1.4] };
 }
+// 픽셀 페인트볼 건 — 1인칭과 같은 윤곽. 네모난 호퍼에 무지개 칸을 쌓아 멀리서도 읽힌다.
+function buildPixelPaintball(b) {
+  const p = 0.036;
+  b.box("blue", [0.22, 0.28, 0.86], [0, 0, -0.22]);
+  b.box("white", [0.225, 0.05, 0.86], [0, 0.125, -0.22]);
+  b.box("pink", [0.226, 0.05, 0.56], [0, -0.09, -0.22]);
+  b.box("dark", [0.226, 0.06, 0.6], [0, 0.02, -0.22]);
+  ["red", "yellow", "mint", "aqua", "purple", "pink"].forEach((mat, i) => b.box(mat, [0.232, 0.04, 0.08], [0, 0.02, 0.02 - i * 0.1]));
+  pixelLatheBoxes(b, PIXEL_PAINT_BARREL, p, -0.01 + 2 * p, -0.65);
+  b.box("yellow", [0.15, 0.15, 0.06], [0, -0.01, -1.56]);
+  const hopper = [-0.26, 0.44, -0.2];
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box("dark", [0.035, 0.42, 0.035], [hopper[0] + x * 0.14, hopper[1], hopper[2] + z * 0.14]);
+  b.box("dark", [0.32, 0.035, 0.32], [hopper[0], 0.24, hopper[2]]);
+  b.box("pink", [0.32, 0.04, 0.32], [hopper[0], 0.66, hopper[2]]);
+  ["red", "yellow", "mint", "aqua", "purple", "orange", "pink", "yellow", "aqua", "red", "mint", "purple"].forEach((mat, i) => {
+    const layer = Math.floor(i / 4);
+    b.box(mat, [0.11, 0.11, 0.11], [hopper[0] + ((i & 1) * 2 - 1) * 0.062, 0.32 + layer * 0.12, hopper[2] + (((i >> 1) & 1) * 2 - 1) * 0.062]);
+  });
+  b.box("dark", [0.14, 0.16, 0.14], [-0.2, 0.18, -0.2]);
+  b.box("dark", [0.15, 0.44, 0.2], [0, -0.31, 0.2], [-0.36, 0, 0]);
+  b.box("yellow", [0.16, 0.16, 0.56], [0, -0.13, 0.52]);
+  b.box("orange", [0.165, 0.05, 0.56], [0, -0.19, 0.52]);
+  return { muzzle: [0, -0.01, -1.62] };
+}
+// 에너지 드링크 — 손에 쥔 캔. 번개가 어느 쪽에서든 읽히게 앞뒤로 얹었다.
+function buildEnergyDrink(b) {
+  const up = [Math.PI / 2, 0, 0];
+  b.tube("dark", 0.17, 0.17, 0.72, [0, 0, 0], 20, up);
+  b.tube("nickel", 0.135, 0.17, 0.06, [0, 0.39, 0], 20, up);
+  b.tube("nickel", 0.17, 0.135, 0.05, [0, -0.385, 0], 20, up);
+  b.tube("nickel", 0.14, 0.14, 0.02, [0, 0.43, 0], 20, up);
+  for (const s of [-1, 1]) {
+    b.box("yellow", [0.06, 0.25, 0.03], [0.02, 0.12, s * 0.165], [0, 0, -0.36]);
+    b.box("yellow", [0.17, 0.055, 0.03], [0, 0, s * 0.165]);
+    b.box("yellow", [0.06, 0.25, 0.03], [-0.02, -0.12, s * 0.165], [0, 0, -0.36]);
+    b.box("yellow", [0.03, 0.25, 0.06], [s * 0.165, 0.12, 0.02], [0.36, 0, 0]);
+    b.box("yellow", [0.03, 0.055, 0.17], [s * 0.165, 0, 0]);
+    b.box("yellow", [0.03, 0.25, 0.06], [s * 0.165, -0.12, -0.02], [0.36, 0, 0]);
+  }
+  return { muzzle: [0, 0.44, 0] };
+}
 // 코인 런처 — 1인칭과 같은 윤곽. 왼쪽 옆의 휴대용 게임기와 포구의 도트 폭탄이 멀리서도 읽히게 크게 얹었다.
 function buildPixelBombLauncher(b) {
   const p = 0.036;
@@ -1633,6 +1674,14 @@ const MODELS = {
       left: grip([0, -0.02, 0], [0, 0, 0]),
     },
   },
+  energyDrink: {
+    build: buildEnergyDrink,
+    hold: {
+      pos: [0.32, 4.96, -1.3], rot: [0.1, 0, 0], blade: 0, head: [0.05, 0.0],
+      right: grip([0.17, -0.02, 0.04], [0, 0, 0.1]),
+      left: grip([-0.17, -0.18, 0.02], [0, 0, -0.1]),
+    },
+  },
   speakerphone: {
     build: buildSpeakerphone,
     hold: {
@@ -1652,6 +1701,10 @@ const MODELS = {
   pixelSniper: {
     build: buildPixelSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.66, -0.12), head: [0.1, 0.1] },
+  },
+  pixelPaintball: {
+    build: buildPixelPaintball,
+    hold: { ...shouldered(1.0), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-1.0, -0.12) },
   },
   candyLauncher: {
     build: buildCandyLauncher,
@@ -1828,7 +1881,7 @@ const SKIN_MODEL = new Set([
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
-  "voidBombLauncher", "pixelLauncher", "pixelBombLauncher",
+  "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
