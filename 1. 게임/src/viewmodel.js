@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import {
-  PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
+  PIXEL_LAUNCHER_TUBE, PIXEL_LAUNCHER_BODY, PIXEL_LAUNCHER_GRIP, PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
   PIXEL_SCYTHE_SHAFT, pixelScytheBlade, paintCyberBlade, paintCyberHud, NEON_RAMP, pixelBowArt, PIXEL_BOW_ARROW,
@@ -1477,6 +1477,265 @@ function sniperReticle() {
   cross.add(glowDot(0.0009, DOT_RED, 0xff2a2a, { z: 0.0005, halo: 3 }));
   cross.position.set(0, 0.095, -0.16);
   return cross;
+}
+
+// 폭탄 런처 — 다섯 발이 그대로 드러나는 노출형 회전 약실이 얼굴이다(사용자 요청 — "좀 더 고퀄하게, 디자인 좀 바꿔줘"). 약실은
+// 앞뒤 판과 축만 있고 그 사이에 폭탄이 보여, 쏠 때마다 맨 위 폭탄이 사라지고 약실이 한 칸 돈다 — 남은 탄이 눈에 보인다. 포신은
+// 맨 위 칸과 일직선이고(약실 축은 그 아래다) 끝이 나팔처럼 벌어진다. 올리브 몸통에 황동, 경고 줄무늬 띠, 앞 손잡이, 뼈대형
+// 개머리판. 꺾어 열고 다섯 발 묶음을 넣는다(한 번에 5발). 기본 총과 공허 스킨이 같은 뼈대를 쓴다(재료만 다르다).
+const BOMB_OLIVE = new THREE.MeshStandardMaterial({ color: 0x4f5a36, roughness: 0.5, metalness: 0.32 });
+const BOMB_OLIVE_DARK = new THREE.MeshStandardMaterial({ color: 0x303722, roughness: 0.56, metalness: 0.34 });
+const BOMB_TIP = new THREE.MeshStandardMaterial({ color: 0xd8421e, roughness: 0.34, metalness: 0.35 });
+let bombHazard = null;
+function bombHazardMaterial() {
+  if (bombHazard) return bombHazard;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 32;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#f2c230";
+  c.fillRect(0, 0, 256, 32);
+  c.fillStyle = "#15161a";
+  for (let x = -32; x < 288; x += 40) {
+    c.beginPath();
+    c.moveTo(x, 32);
+    c.lineTo(x + 20, 32);
+    c.lineTo(x + 52, 0);
+    c.lineTo(x + 32, 0);
+    c.closePath();
+    c.fill();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  bombHazard = new THREE.MeshStandardMaterial({ map, roughness: 0.46, metalness: 0.2 });
+  return bombHazard;
+}
+const BOMB_RELOAD = { chamber: [0, 0.05, 0.06], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] };
+const bombSight = () => new THREE.Vector3(0, 0.082, 0.1);
+function bombSightPosts(g, barrel, mat) {
+  barrel.add(box(0.005, 0.024, 0.006, mat, 0, 0.1, -0.31)); // 가늠쇠
+  for (const side of [-1, 1]) barrel.add(box(0.0035, 0.024, 0.012, mat, side * 0.013, 0.1, -0.31)); // 가늠쇠 보호대
+  g.add(roundedBox(0.034, 0.034, 0.05, 0.006, mat, 0, 0.046, 0.075)); // 가늠자 받침 — 몸통 위의 낮은 언덕
+  for (const side of [-1, 1]) g.add(box(0.005, 0.024, 0.012, mat, side * 0.0165, 0.066, 0.07)); // 고리 보호대
+  g.add(ring(0.0115, 0.0026, mat, { y: 0.0805, z: 0.07, seg: 18, tubeSeg: 6 })); // 들여다보는 고리
+}
+function bombLauncherFrame({ body, dark, metal, trim, round, nose, hazard, grip, lamp }) {
+  const g = new THREE.Group();
+
+  // 몸통 — 옆판·나사·금줄.
+  g.add(roundedBox(0.072, 0.082, 0.2, 0.014, body, 0, -0.012, 0.03));
+  g.add(box(0.0745, 0.04, 0.11, dark, 0, -0.028, 0.045));
+  g.add(box(0.0745, 0.014, 0.17, dark, 0, 0.018, 0.03));
+  g.add(box(0.0758, 0.0034, 0.16, trim, 0, 0.018, 0.03));
+  g.add(box(0.0756, 0.012, 0.11, hazard, 0, -0.0485, 0.045)); // 몸통 아래의 경고 띠
+  for (const side of [-1, 1]) {
+    for (const [sy, sz] of [[-0.036, -0.002], [-0.036, 0.092], [-0.014, -0.002], [-0.014, 0.092]]) {
+      g.add(cyl(0.0042, 0.0042, 0.0024, trim, { x: side * 0.0378, y: sy, z: sz, axis: "x", seg: 8 }));
+    }
+    g.add(ring(0.0098, 0.0022, trim, { axis: "x", x: side * 0.0376, y: -0.025, z: 0.045, seg: 18, tubeSeg: 6 })); // 약실 축 마개
+    g.add(cyl(0.0088, 0.0088, 0.002, metal, { x: side * 0.0376, y: -0.025, z: 0.045, axis: "x", seg: 14 }));
+  }
+  g.add(triggerGroup(dark, 0, -0.058, 0.07));
+  g.add(pistolGrip(grip, 0, -0.13, 0.145, { w: 0.055, h: 0.15, d: 0.075, tilt: 0.3 }));
+  g.add(cyl(0.011, 0.011, 0.084, metal, { y: -0.03, z: -0.07, axis: "x", seg: 12 })); // 경첩
+
+  // 뼈대형 개머리판 — 막대 둘, 볼받침, 고무 어깨판.
+  for (const sy of [0.008, -0.056]) g.add(cyl(0.0078, 0.0078, 0.24, metal, { y: sy, z: 0.25, seg: 10 }));
+  g.add(roundedBox(0.05, 0.02, 0.13, 0.008, body, 0, 0.022, 0.27));
+  g.add(roundedBox(0.054, 0.104, 0.032, 0.01, body, 0, -0.026, 0.355));
+  g.add(box(0.056, 0.012, 0.034, hazard, 0, -0.026, 0.355));
+  g.add(roundedBox(0.06, 0.122, 0.016, 0.007, RUBBER, 0, -0.026, 0.378));
+
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.07);
+  g.add(barrel);
+  const yB = BOMB_RELOAD.chamber[1]; // 포신 축 — 약실 맨 위 칸과 일직선이다
+  const yD = yB - 0.036; // 약실 축
+
+  // 노출형 회전 약실 — 앞뒤 판, 축, 그 사이의 폭탄 다섯 발.
+  const drum = new THREE.Group();
+  drum.position.set(0, yD, -0.005);
+  barrel.add(drum);
+  for (const z of [0.058, -0.058]) {
+    drum.add(cyl(0.059, 0.059, 0.012, body, { z, seg: 26 }));
+    drum.add(ring(0.059, 0.0022, trim, { z: z * 1.1, seg: 30, tubeSeg: 6 }));
+  }
+  drum.add(cyl(0.017, 0.017, 0.11, metal, { seg: 12 }));
+  const rounds = Array.from({ length: 5 }, (_, i) => {
+    const a = Math.PI / 2 - (i / 5) * Math.PI * 2;
+    const bomb = new THREE.Group();
+    bomb.position.set(Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0);
+    bomb.add(cyl(0.0172, 0.0172, 0.104, round, { seg: 14 }));
+    bomb.add(cyl(0.0178, 0.0178, 0.014, hazard, { z: -0.016, seg: 14 }));
+    bomb.add(cyl(0.0178, 0.0178, 0.012, trim, { z: 0.044, seg: 14 })); // 황동 밑동
+    bomb.add(cyl(0.0176, 0.0176, 0.016, nose, { z: -0.04, seg: 14 }));
+    drum.add(bomb);
+    return bomb;
+  });
+
+  // 포신 — 경고 띠, 숨구멍, 나팔처럼 벌어진 포구.
+  barrel.add(cyl(0.039, 0.039, 0.02, metal, { y: yB, z: -0.072, seg: 20 }));
+  barrel.add(cyl(0.0305, 0.0335, 0.28, body, { y: yB, z: -0.205, seg: 18 }));
+  barrel.add(cyl(0.0345, 0.0345, 0.03, hazard, { y: yB, z: -0.104, seg: 20 }));
+  for (const z of [-0.128, -0.292]) barrel.add(ring(0.0342, 0.0024, trim, { y: yB, z, seg: 24, tubeSeg: 6 }));
+  const vents = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0044, 0.0044, 0.003, 8), RPG_SOOT, 21);
+  const o = new THREE.Object3D();
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI / 2 + (row - 1) * 0.72;
+      o.position.set(Math.cos(a) * 0.0322, yB + Math.sin(a) * 0.0322, -0.15 - i * 0.022);
+      o.rotation.set(0, 0, a - Math.PI / 2);
+      o.updateMatrix();
+      vents.setMatrixAt(row * 7 + i, o.matrix);
+    }
+  }
+  barrel.add(vents);
+  barrel.add(lathe([
+    [0.03, -0.33], [0.033, -0.342], [0.042, -0.356], [0.054, -0.372], [0.057, -0.382, true], [0.05, -0.385, true], [0.036, -0.372], [0.026, -0.36],
+  ], metal, { y: yB, seg: 26 }));
+  barrel.add(ring(0.0565, 0.0026, trim, { y: yB, z: -0.382, seg: 30, tubeSeg: 6 }));
+  barrel.add(cyl(0.026, 0.026, 0.004, RPG_SOOT, { y: yB, z: -0.36, seg: 16 }));
+  barrel.add(rail(0.2, dark, 0, yB + 0.037, -0.205, 7));
+  bombSightPosts(g, barrel, metal);
+
+  // 앞 손잡이 — 포신 밑. 꺾을 때 함께 내려간다.
+  barrel.add(roundedBox(0.03, 0.022, 0.1, 0.008, dark, 0, yB - 0.04, -0.2));
+  barrel.add(pistolGrip(grip, 0, yB - 0.1, -0.205, { w: 0.042, h: 0.1, d: 0.052, tilt: 0.08, grooves: 2 }));
+  barrel.add(makeHand(0, -0.038, -0.205, 0.08));
+
+  // 재장전 때 손에 들고 오는 다섯 발 묶음.
+  const shell = new THREE.Group();
+  shell.add(cyl(0.05, 0.05, 0.006, metal, { z: 0.052, seg: 20 }));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const [x, sy] = [Math.cos(a) * 0.033, Math.sin(a) * 0.033];
+    shell.add(cyl(0.0155, 0.0155, 0.09, round, { x, y: sy, seg: 12 }));
+    shell.add(cyl(0.016, 0.016, 0.014, nose, { x, y: sy, z: -0.04, seg: 12 }));
+    shell.add(cyl(0.016, 0.016, 0.012, trim, { x, y: sy, z: 0.04, seg: 12 }));
+  }
+  reloadProp(shell);
+  g.add(shell);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  g.add(makeHand(0, -0.12, 0.145, 0.3));
+
+  // 장전 표시등 — 몸통 위 가늠자 앞. 쏠 준비가 되면 숨 쉬듯 깜빡인다.
+  const lampMat = new THREE.MeshBasicMaterial({ color: lamp });
+  const lampOn = new THREE.Color(lamp);
+  const lampDim = lampOn.clone().multiplyScalar(0.3);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 10, 8), lampMat);
+  led.position.set(0, 0.0325, 0.012);
+  g.add(led);
+  g.add(ring(0.0066, 0.0016, trim, { axis: "y", y: 0.03, z: 0.012, seg: 14, tubeSeg: 6 }));
+
+  let turned = 0;
+  let time = 0;
+  let next = 0;
+  const refill = () => {
+    for (const bomb of rounds) bomb.visible = true;
+  };
+  return {
+    g, barrel, shell, reloadHand, refill,
+    fire() { // 맨 위 칸의 폭탄이 나가고 다음 칸이 올라온다 — 돌아가는 건 spin이 조금 늦게 따라간다
+      rounds[next].visible = false;
+      next = (next + 1) % rounds.length;
+      turned += (Math.PI * 2) / rounds.length;
+    },
+    spin(dt) {
+      drum.rotation.z += (turned - drum.rotation.z) * Math.min(1, dt * 14);
+      time += dt;
+      lampMat.color.copy(lampDim).lerp(lampOn, 0.5 + Math.sin(time * 4) * 0.5);
+    },
+    reload: (p) => { if (p >= 0.56) refill(); }, // 묶음이 약실에 들어가는 순간(reloadAnim.js의 break)
+  };
+}
+function bombReloadSpec(parts) {
+  return {
+    style: "break", barrel: parts.barrel, reloadHand: parts.reloadHand, shell: parts.shell, ...BOMB_RELOAD,
+    charge: parts.reload, endCharge: parts.refill,
+  };
+}
+function makeBombLauncher() {
+  const parts = bombLauncherFrame({
+    body: BOMB_OLIVE, dark: BLUED, metal: STEEL, trim: GOLD, round: BOMB_OLIVE_DARK, nose: BOMB_TIP,
+    hazard: bombHazardMaterial(), grip: BOMB_OLIVE_DARK, lamp: 0xff4a24,
+  });
+  return {
+    sight: bombSight(), group: parts.g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.4, recoilKick: 1.4,
+    onRelease: parts.fire, animate: parts.spin, reset: parts.refill, reload: bombReloadSpec(parts),
+  };
+}
+
+// 폭탄 런처의 "공허 폭탄 런처" 스킨 — 포구에 작은 공허가 맺혀 있고 빛 고리가 포신을 감는다. 쏘면 보랏빛 줄기가 나가고,
+// 공허 수류탄과 같은 구슬이 날아가 공허 폭발로 터진다.
+function makeVoidBombLauncher() {
+  const parts = bombLauncherFrame({
+    body: VOID_SHELL, dark: VOID_TRIM, metal: VOID_TRIM, trim: VOID_GLOW, round: VOID_SHELL, nose: VOID_GLOW,
+    hazard: VOID_GLOW, grip: VOID_SHELL, lamp: 0xc98bff,
+  });
+  const { barrel } = parts;
+  const orb = voidOrb(0.022);
+  orb.group.position.set(0, 0.05, -0.368);
+  barrel.add(orb.group);
+  const wisps = voidWisps(barrel, 6, (out, t, seed) => {
+    const a = seed + t * 5;
+    const r = 0.05 + t * 0.03;
+    out.set(Math.cos(a) * r, 0.05 + Math.sin(a) * r, -0.38 - t * 0.09);
+  });
+  const model = {
+    sight: bombSight(), group: parts.g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.4, recoilKick: 1.4,
+    animate(dt) {
+      parts.spin(dt);
+      orb.animate(dt);
+      wisps(dt);
+    },
+    reload: bombReloadSpec(parts),
+  };
+  addShotStreaks(model, { material: VOID_BEAM, length: 0.6, radius: 0.016, life: 0.12, flashColor: 0xc98bff }, [
+    { group: parts.g, muzzle: new THREE.Vector3(0, 0.02, -0.46) },
+  ]);
+  const shot = model.onRelease;
+  model.onRelease = () => {
+    shot();
+    parts.fire();
+  };
+  const resetStreaks = model.reset;
+  model.reset = () => {
+    resetStreaks();
+    parts.refill();
+  };
+  return model;
+}
+
+// 폭탄 런처의 "픽셀 런처" 스킨 — 칸으로 쌓인 도트 그림이다. 약실과 포신은 둥글게 깎이고, 폭탄도 네모난 도트 폭탄이 날아간다.
+function makePixelLauncher() {
+  const g = new THREE.Group();
+  const size = 0.0125;
+  g.add(pixelBlock(PIXEL_LAUNCHER_BODY, { size, width: 0.052, top: 0.026, rear: 0.44 }));
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.07);
+  g.add(barrel);
+  barrel.add(pixelBlock(PIXEL_LAUNCHER_TUBE, { size, round: true, top: 0.05 + 4 * size, rear: 0.06 }));
+  bombSightPosts(g, barrel, PIXEL_BODY);
+  g.add(cyl(0.01, 0.01, 0.08, PIXEL_BODY, { y: -0.03, z: -0.07, axis: "x", seg: 8 }));
+
+  const shell = new THREE.Group();
+  const navy = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.D, roughness: 0.62 });
+  const yellow = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.Y, roughness: 0.62 });
+  shell.add(box(0.07, 0.07, 0.056, navy, 0, 0, -0.006));
+  for (const [x, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) shell.add(box(0.014, 0.014, 0.01, yellow, x * 0.02, sy * 0.02, -0.038));
+  reloadProp(shell);
+  g.add(shell);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  g.add(makeHand(0, -0.12, 0.125, 0.3));
+  barrel.add(makeHand(0, -0.038, -0.205, 0.08));
+  barrel.add(pixelBlock(PIXEL_LAUNCHER_GRIP, { size, width: 0.04, top: 0.022, rear: -0.17 }));
+  return {
+    sight: bombSight(), group: g, muzzleZ: -0.44, muzzleY: 0.02, flashScale: 1.3, flashColor: PIXEL_COLORS.Y, recoilKick: 1.4,
+    reload: { style: "break", barrel, reloadHand, shell, ...BOMB_RELOAD },
+  };
 }
 
 // 스나이퍼의 "드래곤 스나이퍼" 스킨(레전드, 사용자 요청 — "스나이퍼 레전드 스킨 만들어줘") — 흑철 비늘로 덮인 용이 총이
@@ -9940,6 +10199,9 @@ export const WEAPON_MODEL_BUILDERS = {
   handgun: makeHandgun,
   spray: makeSpray,
   rpg: makeRPG,
+  bombLauncher: makeBombLauncher,
+  voidBombLauncher: makeVoidBombLauncher,
+  pixelLauncher: makePixelLauncher,
   flamethrower: makeFlamethrower,
   minigun: makeMinigun,
   cyberMinigun: makeCyberMinigun, // 미니건 스킨

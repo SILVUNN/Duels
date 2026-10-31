@@ -359,6 +359,22 @@
         <p id="givePassTokensStatus" class="status"></p>
       </section>
 
+      <section data-tone="green" class="card adminOnly" id="giveEaTicketsCard">
+        <div class="cardHead">
+          <span class="cardIcon">🎟️</span>
+          <div>
+            <h2>얼리액세스 티켓 지급</h2>
+            <p class="cardSub">접속 중이면 몇 초 안에, 아니면 다음 접속 때 들어갑니다</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="giveEaTicketsUsernameInput" placeholder="아이디">
+          <input type="number" id="giveEaTicketsAmountInput" min="1" max="100000" step="1" placeholder="티켓 수 (최대 100000)">
+          <button type="button" id="giveEaTicketsButton">지급</button>
+        </div>
+        <p id="giveEaTicketsStatus" class="status"></p>
+      </section>
+
       <section data-tone="amber" class="card adminOnly" id="rouletteFilterCard">
         <div class="cardHead">
           <span class="cardIcon">🎰</span>

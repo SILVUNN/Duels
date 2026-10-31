@@ -1158,16 +1158,58 @@ canvas { display: block; }
   top: 44%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 23px;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-logo);
+  line-height: 1;
   opacity: 0;
   white-space: nowrap;
+  pointer-events: none;
 }
 
-#hitMarker.show { animation: hitPop 0.6s ease-out forwards; }
-#hitMarker.headshot { color: #ff8c4d; font-size: 27px; }
+#hitMarker.show { animation: hitPop 0.68s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+/* 숫자 — 각진 디스플레이 서체를 살짝 기울이고 위에서 아래로 빛이 흐르게 칠한다. 어떤 배경에서도 읽히도록 얇은 그림자로
+   윤곽을 잡고 은은하게 번진다. 기울인 글자의 끝이 잘리지 않게 오른쪽에 틈을 둔다. */
+.hmNumber {
+  padding: 0 0.12em;
+  font-size: 36px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 34%, #bdcbdc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 1px 0 rgba(4, 8, 16, 0.85)) drop-shadow(0 2px 5px rgba(4, 8, 16, 0.6)) drop-shadow(0 0 10px rgba(190, 220, 255, 0.28));
+}
+/* 헤드샷·백스탭 — 더 크고 금빛에서 진홍으로 달아오른다. 양옆으로 가는 선이 달린 꼬리표가 위에 붙는다. */
+#hitMarker.headshot .hmNumber {
+  font-size: 46px;
+  background-image: linear-gradient(180deg, #fff0bd 10%, #ffb437 50%, #ff4f22 100%);
+  filter: drop-shadow(0 1px 0 rgba(50, 8, 0, 0.9)) drop-shadow(0 2px 5px rgba(30, 6, 0, 0.6)) drop-shadow(0 0 14px rgba(255, 112, 36, 0.55));
+}
+.hmLabel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 1px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  text-transform: uppercase;
+  color: #ffd690;
+  text-shadow: 0 1px 2px rgba(20, 6, 0, 0.9), 0 0 8px rgba(255, 150, 60, 0.5);
+}
+.hmLabel::before, .hmLabel::after {
+  content: "";
+  width: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.hmLabel::after { transform: scaleX(-1); }
 
 /* X로 조준할 때(zoomFov가 있는 총만) 화면 전체를 검게 덮고 가운데만 원형으로 뚫어, 실제
    스코프 렌즈 구멍을 들여다보는 것처럼 보이게 한다. box-shadow를 아주 크게 퍼뜨려 이
@@ -1194,8 +1236,11 @@ canvas { display: block; }
 #scopeOverlay.show { opacity: 1; }
 
 @keyframes hitPop {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
-  100% { opacity: 0; transform: translate(-50%, -85%) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, -38%) scale(1.5); }
+  13% { opacity: 1; transform: translate(-50%, -50%) scale(0.95); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  60% { opacity: 1; transform: translate(-50%, -56%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -92%) scale(0.97); }
 }
 
 #topbar {
@@ -1469,10 +1514,51 @@ canvas { display: block; }
 }
 
 .bar-label {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   font-size: 14px;
   font-weight: 600;
   color: var(--text-dim);
   margin-bottom: 4px;
+}
+
+/* 체력 숫자 — 피해 숫자와 같은 각진 이탤릭. 100 이하면 노랗고, 50 이하면 붉어지며 맥박친다(막대도 같은 색, config.js의 CHARACTER). */
+.hpNumber {
+  font-family: var(--font-logo);
+  line-height: 1;
+  color: #eafff1;
+  text-shadow: 0 1px 0 rgba(4, 8, 16, 0.85), 0 2px 6px rgba(4, 8, 16, 0.6);
+}
+.hpNumber b {
+  display: inline-block;
+  font-size: 34px;
+  font-weight: 700;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+}
+.hpNumber small {
+  margin-left: 5px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.hpNumber.warn { color: #ffd23c; }
+.bar-fill.me.warn { background: linear-gradient(90deg, #e0a81e, #ffd23c); }
+.bar-fill.me.low { background: linear-gradient(90deg, #d8341f, #ff5a45); }
+.hpNumber.low { color: #ff6a58; }
+.hpNumber.low b { text-shadow: 0 1px 0 rgba(40, 4, 0, 0.9), 0 0 12px rgba(255, 80, 60, 0.6); animation: hpLow 0.9s ease-in-out infinite; }
+.hpNumber.hit b { animation: hpHit 0.26s ease-out; }
+.hpNumber.low.hit b { animation: hpHit 0.26s ease-out, hpLow 0.9s ease-in-out 0.26s infinite; }
+@keyframes hpHit {
+  0% { transform: scale(1.22); color: #ffb0a4; }
+  100% { transform: scale(1); }
+}
+@keyframes hpLow {
+  50% { opacity: 0.62; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hpNumber.low b, .hpNumber.hit b, .hpNumber.low.hit b { animation: none; }
 }
 
 .bar {
@@ -13469,3 +13555,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   #rouletteWheelWrap.skinRound { animation: none; }
 }
+
+/* 얼리액세스 무기의 상점 카드 — 티켓 장수 옆에 출시까지 남은 시간. */
+.shopTicketIcon { width: 18px; height: 18px; margin-right: 3px; vertical-align: -4px; }
+.shopReleaseLeft { margin-left: 8px; font-size: 0.82em; font-weight: 600; opacity: 0.8; font-variant-numeric: tabular-nums; }

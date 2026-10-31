@@ -908,6 +908,30 @@ el("givePassTokensButton").addEventListener("click", async () => {
   }
 });
 
+// ── 얼리액세스 티켓 지급(관리자 전용, 사용자 요청 — "얼리엑세스 티켓 줄 수 있게 관리자 페이지에서") — 패스 토큰과 같다.
+function setGiveEaTicketsStatus(text, kind) {
+  const p = el("giveEaTicketsStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveEaTicketsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveEaTicketsUsernameInput"), setGiveEaTicketsStatus);
+  if (!username) return;
+  const amount = Number(el("giveEaTicketsAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveEaTicketsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/give-ea-tickets", { method: "POST", body: { username, amount } });
+    setGiveEaTicketsStatus(`${username} 계정에 얼리액세스 티켓 ${amount}장을 지급했습니다.`, "ok");
+    el("giveEaTicketsAmountInput").value = "";
+  } catch (err) {
+    setGiveEaTicketsStatus(err.message, "error");
+  }
+});
+
 // ── 룰렛 결과 고르기(관리자 전용, 사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수
 // 있어") — 추첨은 게임 클라이언트가 하므로 고른 칸을 관리자 프로필에 저장해 둔다(서버의
 // handle_admin_set_roulette_filter). 체크 중인 칸을 지우지 않게 폴링하지 않고 들어올 때 한 번만 읽는다.

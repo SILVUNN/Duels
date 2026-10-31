@@ -610,6 +610,7 @@ def _clean_round_stats(msg):
 _PROJECTILE_VECTORS = {
     "grenade": (("pos", 2000), ("vel", 400)),
     "rocket": (("pos", 2000), ("dir", 2)),
+    "bomb": (("pos", 2000), ("vel", 400)),
     "c4": (("pos", 2000), ("dir", 2)),
 }
 

@@ -11,6 +11,7 @@ WEAPON_GEM_PRICES = {
     "bow": 15,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
     "sniper": 70,
     "rpg": 45,
+    "bombLauncher": 350,  # 사용자 확정 — 출시 때 보석 350개, 얼리액세스 티켓 70장(보석 가격 ÷ 5)
     "paintballGun": 350,
     "flamethrower": 275,
     "minigun": 400,
@@ -48,6 +49,7 @@ ALL_WEAPON_IDS = (
     "bow",
     "sniper",
     "rpg",
+    "bombLauncher",
     "paintballGun",
     "flamethrower",
     "minigun",

@@ -9,7 +9,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { EA_MAX_STAGE } from "./earlyTickets.js";
+import { EA_MAX_STAGE, isEarlyAccessWeapon, eaWeaponTicketPrice } from "./earlyTickets.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -54,6 +54,9 @@ const waitTimerValueEl = el("waitTimerValue");
 const waitTimerLabelEl = el("waitTimerLabel");
 const waitTimerModeEl = el("waitTimerMode");
 const hpPlayerEl = el("hpPlayer");
+const hpNumberEl = el("hpNumber");
+const hpValueEl = el("hpValue");
+el("hpMax").textContent = `/ ${CHARACTER.maxHP}`;
 const timerEl = el("timer");
 const scoreBlueEl = el("scoreBlue");
 const scoreRedEl = el("scoreRed");
@@ -562,9 +565,27 @@ export function showRoundWin({ side, blue, red }) {
 }
 
 let lastTrayKey = "";
+let lastHpShown = -1;
 export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = "red", weapon, state, countdownLeft, channel = null, equipped = [] }) {
   const playerPct = Math.max(0, (playerHP / CHARACTER.maxHP) * 100);
   hpPlayerEl.style.width = `${playerPct}%`;
+  // 살아 있는데 0으로 보이지 않게 올림한다. 매 프레임 불리므로 값이 바뀔 때만 건드린다.
+  const hpShown = Math.max(0, Math.ceil(playerHP));
+  if (hpShown !== lastHpShown) {
+    if (hpShown < lastHpShown) { // 맞은 순간 숫자가 튄다 — 같은 간격으로 맞아도 매번 다시 재생되게 클래스를 뗐다 붙인다
+      hpNumberEl.classList.remove("hit");
+      void hpNumberEl.offsetWidth;
+      hpNumberEl.classList.add("hit");
+    }
+    lastHpShown = hpShown;
+    hpValueEl.textContent = String(hpShown);
+    const danger = hpShown <= CHARACTER.hpDangerAt;
+    const warn = !danger && hpShown <= CHARACTER.hpWarnAt;
+    for (const target of [hpNumberEl, hpPlayerEl]) {
+      target.classList.toggle("low", danger);
+      target.classList.toggle("warn", warn);
+    }
+  }
 
   const m = Math.floor(Math.max(0, timeLeft) / 60);
   const s = Math.floor(Math.max(0, timeLeft) % 60);
@@ -665,8 +686,9 @@ export function showBanner(text, duration = 1400) {
 // (칼로 상대 등을 찔렀을 때, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md) — 헤드샷과
 // 같은 강조 스타일(주황색·큰 글씨)을 공유하되 문구로 구분한다.
 export function showHitMarker(amount, kind) {
-  hitMarkerEl.textContent =
-    kind === "head" ? t("hitMarkerHead", amount) : kind === "backstab" ? t("hitMarkerBackstab", amount) : t("hitMarkerBody", amount);
+  // 숫자가 주인공이다 — 헤드샷·백스탭은 그 위에 작은 꼬리표를 단다(사용자 요청 — "폰트를 더 세련되게 ... 고퀄하게").
+  const label = kind === "head" ? t("hitMarkerHead") : kind === "backstab" ? t("hitMarkerBackstab") : "";
+  hitMarkerEl.innerHTML = `${label ? `<span class="hmLabel">${escapeHtml(label)}</span>` : ""}<span class="hmNumber">${amount}</span>`;
   hitMarkerEl.classList.toggle("headshot", kind === "head" || kind === "backstab");
   // 연사 중 짧은 간격으로 다시 맞히면 애니메이션이 재생 중이라 그냥 두면 안 움직인다 —
   // 클래스를 뗐다 강제로 리플로우시킨 뒤 다시 붙여야 매번 처음부터 재생된다.
@@ -827,13 +849,17 @@ export function syncShopUI(profile) {
     const owned = profile.isUnlocked(weaponId);
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
-    btn.classList.toggle("comingSoon", !owned && !released);
+    // 얼리액세스 무기는 관리자 화면에서도 같게 보인다 — 무엇이 티켓으로 팔리는지 그대로 시험할 수 있어야 한다.
+    const early = !owned && isEarlyAccessWeapon(weaponId);
+    btn.classList.toggle("comingSoon", !owned && (!released || early));
     // 현금으로만 사는 무기(산탄총) — 카드에 금빛 알약을 쓴다(style.css의 .shopBuyBtn.cash).
     btn.classList.toggle("cash", !owned && released && Boolean(def.cashPriceWon));
     btn.setAttribute("aria-disabled", String(owned));
     const priceEl = btn.querySelector(".price");
     if (owned) {
       priceEl.textContent = t("shopOwned");
+    } else if (early) {
+      priceEl.innerHTML = earlyAccessPriceHtml(weaponId, new Date(def.releaseAt).getTime() - Date.now());
     } else if (!released) {
       priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
     } else if (def.cashPriceWon) {
@@ -845,6 +871,12 @@ export function syncShopUI(profile) {
     }
   }
   renderShopPreviewLabels();
+}
+
+// 얼리액세스 무기의 카드 — 티켓 장수와 출시까지 남은 시간.
+function earlyAccessPriceHtml(weaponId, remainingMs) {
+  return `${symbolShapeHtml("eaTicketSym", "shopTicketIcon ticketIcon")}${eaWeaponTicketPrice(weaponId)}` +
+    `<small class="shopReleaseLeft">${escapeHtml(formatReleaseCountdown(remainingMs))}</small>`;
 }
 
 // "N일 HH:MM:SS" 형태로 남은 시간을 보여준다 — 일일 퀘스트 타이머(하루 이내)와 달리
@@ -870,6 +902,8 @@ function tickShopCountdowns() {
     if (remaining <= 0) {
       btn.classList.remove("comingSoon");
       priceEl.innerHTML = gemPriceHtml(def.price);
+    } else if (isEarlyAccessWeapon(btn.dataset.weapon)) {
+      priceEl.innerHTML = earlyAccessPriceHtml(btn.dataset.weapon, remaining);
     } else {
       priceEl.textContent = formatReleaseCountdown(remaining);
     }
@@ -4866,7 +4900,7 @@ function renderEaProtectState() {
 function renderEaProtect(status) {
   const p = status.protect;
   eaProtectPipsEl.innerHTML = Array.from({ length: p.max }, (_, i) => shieldIcon(i < p.count)).join("") +
-    `<span class="eaProtectCount">${p.count} / ${p.max}</span>`;
+    `<span class="eaProtectCount">${p.unlimited ? "∞" : `${p.count} / ${p.max}`}</span>`;
   eaProtectRuleEl.textContent = t("eaProtectRule", p.price, p.buyLimit, p.max);
   const full = p.count >= p.max;
   const limit = p.buys >= p.buyLimit;

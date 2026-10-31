@@ -585,7 +585,11 @@
 
     <div id="healthbars">
       <div class="bar-wrap">
-        <div class="bar-label" data-i18n="healthBarLabel">나</div>
+        <!-- 내 체력은 막대만으로는 정확히 안 읽혀 숫자로도 보여 준다(사용자 요청 — "자기 체력이 얼마나 남았는지 숫자로"). -->
+        <div class="bar-label">
+          <span data-i18n="healthBarLabel">나</span>
+          <span id="hpNumber" class="hpNumber"><b id="hpValue">200</b><small id="hpMax"></small></span>
+        </div>
         <div class="bar"><div id="hpPlayer" class="bar-fill me"></div></div>
       </div>
     </div>
@@ -672,6 +676,7 @@
         <!-- 활(사용자 요청 — "활도 넣어줘"). 충전 발사라 다른 1번 슬롯 총과 발사 방식이
              다르다(0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md "활"). -->
         <span class="weaponSelectOption" data-slot="1" data-index="8" data-weapon="bow">활</span>
+        <span class="weaponSelectOption" data-slot="1" data-index="9" data-weapon="bombLauncher">폭탄 런처</span>
       </div>
       <div class="weaponSelectGroup">
         <span class="weaponSelectLabel" id="weaponSelectSlotLabel2">2번 슬롯</span>
@@ -744,6 +749,7 @@
             <!-- 활 — 이 목록은 무기마다 손으로 적는다. 여기 빠뜨리면 config.js에 있어도
                  상점에서 살 수 없다(C4에서 실제로 그랬다). -->
             <button type="button" class="shopBuyBtn" data-weapon="bow"><span data-i18n-weapon="bow">활</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>15</span></button>
+            <button type="button" class="shopBuyBtn" data-weapon="bombLauncher"><span data-i18n-weapon="bombLauncher">폭탄 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>15</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" id="shopSlotLabel2">2번 슬롯</span>
@@ -889,6 +895,11 @@
             <span class="shopGroupLabel" data-weapon="rpg">RPG</span>
             <button type="button" class="skinBuyBtn" data-skin="voidLauncher"><span data-i18n-skin="voidLauncher">공허 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>200</span></button>
             <button type="button" class="skinBuyBtn" data-skin="pixelRpg"><span data-i18n-skin="pixelRpg">픽셀 RPG</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>60</span></button>
+          </div>
+          <div class="shopGroup">
+            <span class="shopGroupLabel" data-weapon="bombLauncher">폭탄 런처</span>
+            <button type="button" class="skinBuyBtn" data-skin="voidBombLauncher"><span data-i18n-skin="voidBombLauncher">공허 폭탄 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>60</span></button>
+            <button type="button" class="skinBuyBtn" data-skin="pixelLauncher"><span data-i18n-skin="pixelLauncher">픽셀 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>60</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" data-weapon="burstRifle">점사소총</span>

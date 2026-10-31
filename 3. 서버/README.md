@@ -51,6 +51,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/weapon-stats` | 토큰 | 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다 (관리자 "총" 탭용) |
 | GET/POST | `/api/admin/menu-track` | 토큰(관리자) | GET은 지금 고른 메뉴 배경음악, POST `{track}`은 변경 |
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
+| POST | `/api/admin/give-ea-tickets` | 토큰(관리자) | `{username, amount}` — 얼리액세스 티켓 지급(100000 이하). 패스 토큰과 같은 방식이다 |
 | POST | `/api/admin/roulette-filter` | 토큰(관리자) | `{slots, rarities}` — 관리자 계정의 룰렛에서 나올 칸과 스킨 등급. 둘 다 비우면 원래 확률 |
 | GET | `/api/bundles` | 토큰 | 지금 판매 중인 상품 목록 + 내 남은 구매 횟수 (`bundles.py`) |
 | POST | `/api/bundles/buy` | 토큰 | `{bundleId}` → **보석** 상품을 그 자리에서 구매·지급, 갱신된 프로필 반환 |

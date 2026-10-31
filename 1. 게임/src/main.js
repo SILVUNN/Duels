@@ -87,6 +87,7 @@ import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./roc
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
 import { setMenuTrack } from "./menuSound.js";
+import { isEarlyAccessWeapon } from "./earlyTickets.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { createMatchBoard } from "./matchBoard.js";
@@ -991,8 +992,23 @@ onShopBuyClick((weaponId) => {
     openEarlyAccessScreen(weaponId, "cashPurchaseTitle", "cashPurchaseOrderName");
     return;
   }
-  // 아직 출시 전인 무기는 보석으로 살 수 없다 — 대신 돈을 내고 바로 받는 얼리액세스로
-  // 보낸다(사용자 확정, 아래 "얼리액세스" 절).
+  // 얼리액세스 중인 무기는 상점에서 티켓으로 바로 산다(사용자 확정 — "무기 상점에서 얼리엑세스 티켓으로"). 티켓이
+  // 모자라면 알려 주고 끝난다. 관리자 계정은 출시일과 무관하게 살 수 있으므로 티켓이 없으면 아래 보석 구매로 내려간다.
+  if (isEarlyAccessWeapon(weaponId)) {
+    const result = profile.buyWeaponWithTickets(weaponId);
+    if (result.ok) {
+      syncProfileUI(profile);
+      syncShopUI(profile);
+      setShopStatus(t("eaBought", translateWeaponName(weaponId)));
+      playShopUnlockMotion(weaponId);
+      return;
+    }
+    if (!profile.isReleased(weaponId)) {
+      if (result.reason === "noTickets") setShopStatus(t("eaNoTickets", result.price));
+      return;
+    }
+  }
+  // 티켓 가격이 없는 출시 전 무기는 돈을 내고 바로 받는 얼리액세스로 보낸다(사용자 확정, 아래 "얼리액세스" 절).
   if (!profile.isReleased(weaponId)) {
     openEarlyAccessScreen(weaponId);
     return;
@@ -2235,6 +2251,116 @@ function throwGrenade() {
 function grenadeStyle(skin) {
   return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : null;
 }
+// 폭탄 런처의 탄 — 기본은 심지에 불이 붙은 검은 폭탄, 픽셀 스킨은 네모난 도트 폭탄, 공허 스킨은 공허 수류탄과 같은 구슬이다.
+let bombParts = null;
+function buildBombMesh(style) {
+  if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
+  bombParts ??= {
+    ball: new THREE.SphereGeometry(GRENADE_RADIUS * 1.15, 18, 14),
+    hoop: new THREE.TorusGeometry(GRENADE_RADIUS * 1.17, 0.05, 8, 26),
+    cube: new THREE.BoxGeometry(1, 1, 1),
+    iron: new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.42, metalness: 0.5 }),
+    brass: new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.3, metalness: 0.6 }),
+    spark: new THREE.MeshBasicMaterial({ color: 0xffc04a }),
+    navy: new THREE.MeshStandardMaterial({ color: 0x1b2138, roughness: 0.62 }),
+    slate: new THREE.MeshStandardMaterial({ color: 0x6f8fd8, roughness: 0.62 }),
+  };
+  const p = bombParts;
+  const group = new THREE.Group();
+  const part = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.scale.set(sx, sy, sz);
+    group.add(mesh);
+    return mesh;
+  };
+  if (style === "pixel") {
+    part(p.cube, p.navy, 0, 0, 0, 0.95);
+    part(p.cube, p.slate, -0.26, 0.26, -0.26, 0.26);
+    part(p.cube, p.slate, 0, 0.6, 0, 0.24);
+    part(p.cube, p.spark, 0, 0.84, 0, 0.24);
+  } else {
+    part(p.ball, p.iron, 0, 0, 0);
+    part(p.hoop, p.brass, 0, 0, 0);
+    part(p.hoop, p.brass, 0, 0, 0, 0.72).position.y = 0.4;
+    part(p.cube, p.brass, 0, 0.6, 0, 0.26, 0.14, 0.26);
+    part(p.cube, p.spark, 0, 0.76, 0, 0.13);
+  }
+  return group;
+}
+const BOMB_TRAIL = {
+  fire: { count: 2, speed: 3, spread: 1, colors: [0xffc04a, 0xff7a24], life: 0.34, size: 0.3, grav: 4 },
+  void: { count: 2, speed: 3, spread: 1, colors: [0xc98bff, 0x7a3dff], life: 0.34, size: 0.3, grav: 0 },
+  pixel: { count: 2, speed: 3, spread: 1, colors: [0xffd23c, 0xff4fa3], life: 0.34, size: 0.3, grav: 4 },
+};
+function bombStyle(skin) {
+  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : null;
+}
+function launchBomb(position, velocity, style, remote = false) {
+  const mesh = buildBombMesh(style);
+  mesh.position.copy(position);
+  scene.add(mesh);
+  activeGrenades.push({
+    mesh,
+    velocity,
+    fuse: WEAPONS.bombLauncher.fuseTime,
+    spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3),
+    style,
+    remote,
+    bomb: true,
+    direct: new Set(), // 직격으로 이미 맞은 적 — 폭발 피해를 또 받지 않는다
+  });
+}
+// 폭탄은 수류탄과 같이 튕기며 날아가지만(updateGrenades) 사람에게 닿으면 바로 터진다. 판정은 로켓과 같다 — 이번 프레임에
+// 지나온 구간(_segA → _segB)이 몸통 축에 닿았나 보고, 머리 높이면 얼굴 직격이다. 상대가 쏜 폭탄은 내 몸에 닿아도 터지는
+// 것으로 그린다 — 피해는 쏜 쪽이 계산하므로 내 화면의 폭발이 늦지 않게 하는 것뿐이다.
+function bombHitsBody(feet) {
+  _headTop.copy(feet).setY(feet.y + CHARACTER.height);
+  const c = segmentClosest(_segA, _segB, feet, _headTop);
+  return c.distSq <= ROCKET_HIT_RADIUS * ROCKET_HIT_RADIUS ? c : null;
+}
+function checkBombContact(g) {
+  const def = WEAPONS.bombLauncher;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    const c = bombHitsBody(_feet.copy(enemy.group.position));
+    if (!c) continue;
+    g.fuse = 0;
+    if (g.remote) return;
+    g.direct.add(enemy);
+    const isHead = c.t * CHARACTER.height > CHARACTER.eyeHeight - 0.9;
+    const dmg = isHead ? def.headDamage : def.bodyDamage;
+    applyDamage({ def }, { hitType: isHead ? "head" : "body", enemy }, { body: dmg, head: dmg }, g.velocity.clone().normalize());
+    return;
+  }
+  if (g.remote && player.alive && bombHitsBody(_feet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight))) g.fuse = 0;
+}
+function explodeBomb(g) {
+  const def = WEAPONS.bombLauncher;
+  const at = g.mesh.position;
+  const scorch = at.y < 1.2;
+  if (g.remote) rocketBlast(at, def, _worldUp, scorch, g.style);
+  else explodeRocket(at, def, g.direct, _worldUp, scorch, g.style);
+}
+function fireBomb() {
+  const def = WEAPONS.bombLauncher;
+  const skin = equippedSkin("bombLauncher");
+  const look = new THREE.Vector3();
+  camera.getWorldDirection(look);
+  // 벽에 바짝 붙어 쏘면 포구가 벽 속이다 — 눈과 포구 사이에 벽(또는 바닥)이 있으면 그 앞에서 출발시킨다(fireRocket과 같은 이유).
+  let room = 2.2;
+  _rocketRay.set(camera.position, look);
+  for (const box of rocketBlockers()) {
+    if (box.containsPoint(camera.position)) continue;
+    if (_rocketRay.intersectBox(box, _rocketHit)) room = Math.min(room, _rocketHit.distanceTo(camera.position));
+  }
+  if (look.y < -0.01) room = Math.min(room, camera.position.y / -look.y);
+  const start = camera.position.clone().addScaledVector(look, Math.max(0.2, room - 0.7));
+  const velocity = look.clone().multiplyScalar(def.launchSpeed);
+  velocity.y += def.launchLift;
+  launchBomb(start, velocity, bombStyle(skin));
+  if (pvpMode) multiplayer.sendBomb({ pos: start.toArray(), vel: velocity.toArray(), skin });
+}
 function buildGrenadeMesh(style) {
   if (style === "water") return explosionFx.buildWaterBalloon(GRENADE_RADIUS);
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
@@ -2299,8 +2425,19 @@ function updateGrenades(dt) {
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
     g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
+    if (g.bomb) _segA.copy(g.mesh.position);
     g.mesh.position.addScaledVector(g.velocity, dt);
     g.fuse -= dt;
+    if (g.bomb && g.fuse > 0) {
+      _segB.copy(g.mesh.position);
+      checkBombContact(g);
+      // 날아가는 동안 심지 불티가 꼬리처럼 흩어진다 — 어디로 가는지 눈으로 따라갈 수 있어야 피하고 노릴 수 있다.
+      g.trail = (g.trail ?? 0) - dt;
+      if (g.trail <= 0) {
+        g.trail = 0.045;
+        explosionFx.burstSparks(g.mesh.position, g.velocity, BOMB_TRAIL[g.style] ?? BOMB_TRAIL.fire);
+      }
+    }
     // 굴러가는 느낌 — 공이 미끄러지듯 움직이면 쇠구슬처럼 보이지 않는다.
     g.mesh.rotation.x += g.spin.x * dt;
     g.mesh.rotation.y += g.spin.y * dt;
@@ -2347,9 +2484,9 @@ function updateGrenades(dt) {
       break;
     }
 
-    // ── 적에게 직격하면 그 자리에서 터진다 ──
+    // ── 적에게 직격하면 그 자리에서 터진다 ── 폭탄 런처의 탄은 위 checkBombContact가 따로 맡는다
     let exploded = false;
-    for (const enemy of opponents) {
+    for (const enemy of g.bomb ? [] : opponents) {
       if (!enemy.alive) continue;
       if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
       explodeGrenade(g.mesh.position, g.style, g.remote);
@@ -2359,7 +2496,8 @@ function updateGrenades(dt) {
 
     // ── 신관이 다 되면 놓인 자리에서 터진다 ──
     if (!exploded && g.fuse <= 0) {
-      explodeGrenade(g.mesh.position, g.style, g.remote);
+      if (g.bomb) explodeBomb(g);
+      else explodeGrenade(g.mesh.position, g.style, g.remote);
       exploded = true;
     }
 
@@ -2630,7 +2768,7 @@ function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.
   _blastBody.copy(camera.position);
   _blastBody.y -= CHARACTER.eyeHeight / 2;
   const myD = position.distanceTo(_blastBody);
-  if (player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
+  if (def.selfLaunchStrength && player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
     launchFromBlast(def, position, myD);
   }
 }
@@ -3316,6 +3454,10 @@ multiplayer.onOpponentGrenade((msg) => {
     new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), grenadeStyle(msg.skin), true,
   );
 });
+multiplayer.onOpponentBomb((msg) => {
+  if (activeGrenades.filter((g) => g.bomb && g.remote).length >= MAX_REMOTE_ROCKETS) return;
+  launchBomb(new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), bombStyle(msg.skin), true);
+});
 multiplayer.onOpponentC4((msg) => {
   if (activeC4.filter((bomb) => bomb.remote).length >= MAX_REMOTE_BOMBS) return;
   const skin = SKINS.some((s) => s.id === msg.skin && s.weaponId === "c4") ? msg.skin : null; // 받는 쪽은 스킨 id를 믿지 않는다
@@ -3886,6 +4028,11 @@ function resolveAction(weapon, result) {
       // 로켓 한 발마다가 아니라 트리거 한 번에 한 번.
       playWeaponFire(fireSoundId("rpg"));
       for (let i = 0; i < result.count; i++) fireRocket();
+    } else if (weapon.def.id === "bombLauncher") {
+      viewmodel.onFire();
+      shotSeq++;
+      playWeaponFire(fireSoundId("bombLauncher"));
+      fireBomb();
     }
     return;
   }

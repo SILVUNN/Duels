@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
 import {
   EA_MAX_STAGE, EA_PAYOUT_MS, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
   earlyAccessWeaponIds, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect,
@@ -111,12 +111,6 @@ const ADMIN_RANK_POINTS_FLOOR = 3600;
 // 이 페널티와 무관하다.
 const LEAVE_PENALTY_MS = [5, 30, 60].map((min) => min * 60 * 1000);
 const LEAVE_PENALTY_MAX_MS = 120 * 60 * 1000;
-
-// 룰렛에서 스킨에 당첨됐는데 등급 룰렛이 고른 등급의 스킨을 전부 가진 계정이면 이 보석을 대신
-// 준다(사용자 확정 — "만약에 스킨을 다 가지고 있다면 그 대신에 100보석 주는걸로"). 다른 등급으로
-// 다시 뽑지 않는다 — 그러면 화면에 적힌 등급 확률이 거짓이 된다(설계 결정). 스킨 가격과는 별개로
-// 고정된 값이다 — 나중에 스킨 가격이 달라져도 이 보상은 바뀌지 않는다.
-const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 100;
 
 // 랜덤 무기에 당첨됐는데 받을 무기가 하나도 안 남은 계정이면 이 보석을 대신 준다
 // (사용자 확정 — "모든 무기가 다 있다면 걸릴시 대체 보상으로 50보석").
@@ -247,6 +241,7 @@ export function createProfile(token, username, serverProfile) {
     passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
     // 관리자가 준 패스 토큰 중 이 계정이 이미 받아 넣은 누계 — 아래 applyPassTokenGrants 참고.
     passTokenGrantsApplied: normalizeCount(serverProfile.passTokenGrantsApplied),
+    eaTicketGrantsApplied: normalizeCount(serverProfile.eaTicketGrantsApplied), // 얼리액세스 티켓 — 같은 방식이다
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯(단계 · 결정 시각 · 받은 횟수).
     // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
@@ -430,8 +425,8 @@ export function createProfile(token, username, serverProfile) {
       state.passUltimateMonth = serverProfile.passUltimateMonth;
       changed = true;
     }
-    // 관리자가 준 패스 토큰도 새로고침 없이 들어온다 — 받아 넣은 뒤 저장까지 해야 다음 조회에서 또 받지 않는다.
-    if (applyPassTokenGrants(serverProfile)) {
+    // 관리자가 준 패스 토큰·얼리액세스 티켓도 새로고침 없이 들어온다 — 받아 넣은 뒤 저장까지 해야 다음 조회에서 또 받지 않는다.
+    if (applyAdminGrants(serverProfile)) {
       save();
       changed = true;
     }
@@ -459,7 +454,7 @@ export function createProfile(token, username, serverProfile) {
   ensureWeaponQuestReset();
   ensurePassReset();
   ensurePassDaily();
-  if (applyPassTokenGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰
+  if (applyAdminGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰·얼리액세스 티켓
   // 접속하지 않은 동안 지난 얼리액세스 티켓 지급 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
   let initialForge = settleForge();
   // 오늘의 무료 보호권 — 그날 처음 들어올 때 준다. 메뉴가 한 번 알린다(takeInitialForge의 protect).
@@ -929,11 +924,13 @@ export function createProfile(token, username, serverProfile) {
       ];
       const unowned = SKINS.filter((s) => s.rarity === rarity && !isSkinOwned(s.id));
       if (unowned.length === 0) {
-        // 그 등급을 전부 가진 계정은 당첨을 그냥 날리는 대신 고정된 보석을 대신 준다 — "꽝" 취급이
-        // 아니라 값어치를 보상해 주는 셈이다.
-        addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
+        // 그 등급을 전부 가진 계정은 그 등급의 스킨 값만큼 보석을 받는다(사용자 확정 — "룰렛에서 그 등급에
+        // 맞는 스킨을 전부 보유할시, 그 등급의 보석 많큼을 얻고"). 다른 등급으로 다시 뽑지 않는다 — 그러면
+        // 화면에 적힌 등급 확률이 거짓이 된다(설계 결정).
+        const gems = SKIN_RARITIES[rarity].price;
+        addGems(gems);
         save();
-        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null, weaponId: null, rarity };
+        return { gems, index, skinId: null, weaponId: null, rarity };
       }
       const picked = unowned[Math.floor(Math.random() * unowned.length)];
       grantSkin(picked);
@@ -1044,17 +1041,26 @@ export function createProfile(token, username, serverProfile) {
     return state.pass.tokens - before;
   }
 
-  // 관리자가 준 패스 토큰을 받아 넣는다. pass.tokens는 클라이언트가 쥐고 저장마다 통째로 덮어쓰는 값이라
-  // 서버가 그 값을 직접 올리면 접속 중인 사람의 다음 저장에 지워진다. 그래서 서버는 지급 누계
-  // (passTokenGrants)만 쥐고, 여기서 "누계 - 이미 받은 누계"만큼 더한다. 넣은 토큰과 받은 누계가 같은
-  // 저장으로 올라가므로 저장이 실패해도 두 번 들어가거나 사라지지 않는다.
-  function applyPassTokenGrants(serverProfile) {
-    const total = normalizeCount(serverProfile?.passTokenGrants);
-    if (total <= state.passTokenGrantsApplied) return false;
-    ensurePassReset();
-    addPassTokens(total - state.passTokenGrantsApplied);
-    state.passTokenGrantsApplied = total;
-    return true;
+  // 관리자가 준 패스 토큰·얼리액세스 티켓을 받아 넣는다. 둘 다 클라이언트가 쥐고 저장마다 통째로 덮어쓰는 값이라
+  // 서버가 그 값을 직접 올리면 접속 중인 사람의 다음 저장에 지워진다. 그래서 서버는 지급 누계만 쥐고, 여기서
+  // "누계 - 이미 받은 누계"만큼 더한다. 넣은 값과 받은 누계가 같은 저장으로 올라가므로 저장이 실패해도 두 번
+  // 들어가거나 사라지지 않는다.
+  function applyAdminGrants(serverProfile) {
+    let changed = false;
+    const tokens = normalizeCount(serverProfile?.passTokenGrants);
+    if (tokens > state.passTokenGrantsApplied) {
+      ensurePassReset();
+      addPassTokens(tokens - state.passTokenGrantsApplied);
+      state.passTokenGrantsApplied = tokens;
+      changed = true;
+    }
+    const tickets = normalizeCount(serverProfile?.eaTicketGrants);
+    if (tickets > state.eaTicketGrantsApplied) {
+      state.eaTickets += tickets - state.eaTicketGrantsApplied;
+      state.eaTicketGrantsApplied = tickets;
+      changed = true;
+    }
+    return changed;
   }
 
   // 50레벨 스킨을 아직 안 골랐나 — 트랙이 열려 있고 50레벨에 닿았을 때만.
@@ -1423,10 +1429,10 @@ export function createProfile(token, username, serverProfile) {
     const success = Math.random() * 100 < chance;
     if (success) {
       item.stage = from + 1;
-    } else if (protect && from > 0 && state.eaProtect.count > 0) {
-      state.eaProtect.count -= 1;
+    } else if (protect && from > 0 && (hasUnlimitedProtect() || state.eaProtect.count > 0)) {
+      if (!hasUnlimitedProtect()) state.eaProtect.count -= 1;
       save();
-      return { outcome: "protected", from, stage: from, protectLeft: state.eaProtect.count };
+      return { outcome: "protected", from, stage: from, protectLeft: hasUnlimitedProtect() ? "∞" : state.eaProtect.count };
     } else {
       item.stage = 0;
     }
@@ -1468,10 +1474,21 @@ export function createProfile(token, username, serverProfile) {
     return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
   }
 
+  // 관리자 계정은 보호권이 줄지 않는다(사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권"). 저장된 장수는 건드리지 않는다.
+  function hasUnlimitedProtect() {
+    return state.username === ADMIN_USERNAME;
+  }
+
   function protectStatus() {
     const today = todayKeyKST();
     const p = state.eaProtect;
     const buys = p.buyDay === today ? p.buys : 0;
+    if (hasUnlimitedProtect()) {
+      return {
+        count: EA_PROTECT.max, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
+        canBuy: false, freeToday: true, unlimited: true,
+      };
+    }
     return {
       count: p.count,
       max: EA_PROTECT.max,

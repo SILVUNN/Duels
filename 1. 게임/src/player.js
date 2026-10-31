@@ -54,7 +54,7 @@ export class Player {
         createWeapon(WEAPONS.assaultRifle), createWeapon(WEAPONS.burstRifle), createWeapon(WEAPONS.sniper),
         createWeapon(WEAPONS.rpg), createWeapon(WEAPONS.paintballGun), createWeapon(WEAPONS.flamethrower),
         createWeapon(WEAPONS.minigun), createWeapon(WEAPONS.shotgun),
-        createWeapon(WEAPONS.bow),
+        createWeapon(WEAPONS.bow), createWeapon(WEAPONS.bombLauncher),
       ],
       2: [
         createWeapon(WEAPONS.handgun), createWeapon(WEAPONS.spray),

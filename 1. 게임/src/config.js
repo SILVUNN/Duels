@@ -18,6 +18,8 @@ const DEFAULT_CAMERA = {
 
 const DEFAULT_CHARACTER = {
   maxHP: 200, // 1. 캐릭터.md
+  hpWarnAt: 100, // 사용자 확정 — "체력 100부터는 노란색, 50부터는 빨간색" (HUD의 체력 숫자·막대)
+  hpDangerAt: 50,
   moveSpeed: 100, // 1. 캐릭터.md — 설계상의 추상 수치
   moveSpeedScale: 0.28, // 설계 100 → 월드 28 units/sec
   eyeHeight: 6,
@@ -312,6 +314,9 @@ const DEFAULT_SKINS = [
   { id: "voidHandgun", weaponId: "doubleHandgun", name: "공허 핸드건", rarity: "divine" },
   { id: "angelPistol", weaponId: "doubleHandgun", name: "천사 피스톨", rarity: "legendary" },
   { id: "dragonSniper", weaponId: "sniper", name: "드래곤 스나이퍼", rarity: "legendary" },
+  // 공허 런처는 이미 RPG 스킨 이름이라 "공허 폭탄 런처"로 지었다. 등급은 정해 주지 않아 다른 공허 무기 스킨(영웅)과 픽셀 RPG(초희귀)에 맞췄다.
+  { id: "voidBombLauncher", weaponId: "bombLauncher", name: "공허 폭탄 런처", rarity: "heroic" },
+  { id: "pixelLauncher", weaponId: "bombLauncher", name: "픽셀 런처", rarity: "superRare" },
   { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
   { id: "pixelBomb", weaponId: "c4", name: "픽셀 C4", rarity: "heroic" },
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },
@@ -699,6 +704,36 @@ const DEFAULT_WEAPONS = {
     zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다
     scope: "ladder", // 거리 가늠 사다리 조준기
     price: 45, // 밸런스 결정(사용자 확정) — 원래 25개였다가 상승
+  },
+  // 폭탄 런처(사용자 요청 — "폭탄 런처 추가해주고", 0. 설계/5. 아이템/총기류/1. 1번 슬롯 (메인무기).md). 둥근 폭탄을
+  // 포물선으로 쏜다 — 바닥·벽에 튕기고, 적에게 닿거나 fuseTime이 지나면 터진다. 곧게 날아가는 RPG와 쓰임이 다르다.
+  // 탄창·재장전·데미지·딜레이는 설계 문서 그대로이고, 비행과 폭발 범위는 설계 결정이다. 폭발은 RPG와 같은 코드(거리
+  // 감쇠·엄폐물)를 쓴다. 자기를 띄우지는 않는다 — 문서의 "공중부양"은 없어진 특수공격이다.
+  bombLauncher: {
+    id: "bombLauncher",
+    name: "폭탄 런처",
+    slot: 1,
+    maxAmmo: 15,
+    reloadChunk: 5,
+    reloadTime: 2.5, // 밸런스 패치 v0.102.1(사용자 확정) — 3초에서 버프
+    fireDelay: 0.95, // 밸런스 패치 v0.102.1(사용자 확정) — 0.93초에서 너프
+    bodyDamage: 40,
+    headDamage: 75,
+    projectile: true,
+    launchSpeed: 100,
+    launchLift: 9, // 위로 더 주는 속도 — 조준점보다 살짝 높게 떠서 포물선을 그린다
+    fuseTime: 1.4,
+    explosionRadius: 9,
+    splashFullRadius: 4,
+    splashEdgeRatio: 0.5,
+    knockback: 20,
+    launchStrength: 40,
+    zoomFov: 60,
+    scope: "iron",
+    // 사용자 확정 — "정식 출시는 11월 15일이고 얼리엑세스 티켓은 70개가 필요해 (보석으로는 350개, 나올때)". 티켓은
+    // 보석 가격 ÷ 5로 계산되어 70장이 된다(earlyTickets.js). 시각을 주지 않아 KST 자정으로 잡았다(강력 총과 같은 관례).
+    price: 350,
+    releaseAt: "2026-11-15T00:00:00+09:00",
   },
   paintballGun: {
     id: "paintballGun",

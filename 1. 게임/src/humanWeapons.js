@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { pixelBowArt, PIXEL_BOW_ARROW, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { pixelBowArt, PIXEL_BOW_ARROW, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -922,6 +922,64 @@ function buildEnergySniper(b) {
   b.tube("aqua", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
   return { muzzle: [0, 0.05, -2.34] };
 }
+// 폭탄 런처 — 1인칭과 같은 윤곽: 폭탄이 드러난 회전 약실, 벌어진 포구, 앞 손잡이, 뼈대형 개머리판. 공허 스킨은 재질만 다르다.
+function bombLauncherFrame(b, { body, dark, metal, trim, round, nose, band }) {
+  b.box(body, [0.2, 0.23, 0.56], [0, -0.02, 0.1], undefined, 0.03);
+  b.box(dark, [0.205, 0.04, 0.46], [0, 0.05, 0.1], undefined, 0.008);
+  b.box(trim, [0.21, 0.012, 0.42], [0, 0.05, 0.1], undefined, 0.003);
+  b.box(dark, [0.15, 0.42, 0.2], [0, -0.32, 0.38], [-0.36, 0, 0], 0.04);
+  for (const y of [0.02, -0.16]) b.tube(metal, 0.022, 0.022, 0.66, [0, y, 0.72], 8);
+  b.box(body, [0.14, 0.06, 0.36], [0, 0.06, 0.78], undefined, 0.02);
+  b.box(body, [0.15, 0.3, 0.09], [0, -0.07, 1.02], undefined, 0.025);
+  b.box(band, [0.155, 0.034, 0.095], [0, -0.07, 1.02], undefined, 0.006);
+  b.box("poly", [0.17, 0.34, 0.05], [0, -0.07, 1.08], undefined, 0.02);
+  // 회전 약실 — 앞뒤 판 사이로 폭탄 다섯 발이 보인다.
+  const axis = -0.01;
+  for (const z of [-0.2, -0.54]) {
+    b.tube(body, 0.17, 0.17, 0.035, [0, axis, z], 22);
+    b.tube(trim, 0.174, 0.174, 0.01, [0, axis, z - 0.02], 22);
+  }
+  b.tube(metal, 0.05, 0.05, 0.32, [0, axis, -0.37], 10);
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i / 5) * Math.PI * 2;
+    const [x, y] = [Math.cos(a) * 0.104, axis + Math.sin(a) * 0.104];
+    b.tube(round, 0.049, 0.049, 0.3, [x, y, -0.37], 10);
+    b.tube(nose, 0.051, 0.051, 0.05, [x, y, -0.49], 10);
+    b.tube(band, 0.051, 0.051, 0.04, [x, y, -0.42], 10);
+    b.tube(trim, 0.051, 0.051, 0.035, [x, y, -0.25], 10);
+  }
+  // 포신 — 벌어진 포구와 윗면 레일.
+  const yB = 0.094;
+  b.tube(metal, 0.11, 0.11, 0.06, [0, yB, -0.58], 16);
+  b.tube(body, 0.096, 0.086, 0.8, [0, yB, -0.98], 16);
+  b.tube(band, 0.1, 0.1, 0.09, [0, yB, -0.68], 16);
+  b.lathe(metal, [[0.086, -1.36], [0.11, -1.42], [0.16, -1.47], [0.165, -1.5], [0.14, -1.5], [0.08, -1.44]], 20, [0, yB, 0]);
+  b.tube(trim, 0.168, 0.168, 0.012, [0, yB, -1.5], 20);
+  rail(b, -1.2, -0.72, yB + 0.1);
+  // 앞 손잡이.
+  b.box(dark, [0.09, 0.05, 0.3], [0, yB - 0.11, -0.98], undefined, 0.015);
+  b.box(dark, [0.11, 0.3, 0.14], [0, yB - 0.27, -0.98], [-0.1, 0, 0], 0.035);
+  return { muzzle: [0, yB, -1.52] };
+}
+function buildBombLauncher(b) {
+  return bombLauncherFrame(b, { body: "olive", dark: "dark", metal: "metal", trim: "gold", round: "dark", nose: "red", band: "yellow" });
+}
+function buildVoidBombLauncher(b) {
+  const out = bombLauncherFrame(b, {
+    body: "voidShell", dark: "voidTrim", metal: "voidTrim", trim: "voidGlow", round: "voidShell", nose: "voidGlow", band: "voidGlow",
+  });
+  b.add("voidCore", new THREE.SphereGeometry(0.075, 14, 10), [0, 0.094, -1.5]);
+  return out;
+}
+function buildPixelLauncher(b) {
+  const p = 0.036;
+  pixelLatheBoxes(b, PIXEL_LAUNCHER_TUBE, p, 0.06 + 4 * p, -0.16);
+  b.box("blue", [0.2, 0.2, 0.52], [0, -0.02, 0.06]);
+  b.box("dark", [0.15, 0.42, 0.2], [0, -0.3, 0.34], [-0.36, 0, 0]);
+  b.box("blue", [0.15, 0.2, 0.84], [0, -0.08, 0.78], [0.06, 0, 0]);
+  b.box("dark", [0.17, 0.31, 0.06], [0, -0.12, 1.22]);
+  return { muzzle: [0, 0.06, -1.4] };
+}
 // 드래곤 스나이퍼 — 1인칭과 같은 윤곽. 비늘 대신 고리·등지느러미로 읽히게 하고, 머리·뿔·접힌 날개·꼬리를 얹었다.
 function buildDragonSniper(b) {
   b.box("demonIron", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.04);
@@ -1423,6 +1481,7 @@ const DEMON_SPRAY_HOLD = {
   left: grip([0, -0.08, -0.5], [0.1, 0, 0]),
 };
 
+const BOMB_LAUNCHER_HOLD = { ...shouldered(1.1), right: grip([0, -0.3, 0.38], [-0.36, 0, 0]), left: grip([0, -0.2, -0.98], [-0.12, 0, 0]) };
 const MODELS = {
   rifle: {
     build: buildRifle,
@@ -1682,6 +1741,9 @@ const MODELS = {
     },
   },
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
+  bombLauncher: { build: buildBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  voidBombLauncher: { build: buildVoidBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  pixelLauncher: { build: buildPixelLauncher, hold: BOMB_LAUNCHER_HOLD },
   dragonSniper: {
     build: buildDragonSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
@@ -1742,6 +1804,7 @@ const SKIN_MODEL = new Set([
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
+  "voidBombLauncher", "pixelLauncher",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
@@ -1753,6 +1816,7 @@ const WEAPON_MODEL = {
   minigun: "minigun",
   flamethrower: "flamethrower",
   rpg: "rpg",
+  bombLauncher: "bombLauncher",
   handgun: "pistol",
   strongGun: "pistol",
   doubleHandgun: "dualPistol",

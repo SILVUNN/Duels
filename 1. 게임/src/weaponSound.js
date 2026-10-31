@@ -398,6 +398,16 @@ function spray(ctx, d, t) {
 
 // RPG — 총성이 아니라 **발사관에서 로켓이 튀어 나가는** 소리. 날카로운 크랙을 일부러 빼고
 // 둔탁한 "펑" + 후폭풍 + 날아가는 "쉬이익"을 겹친다. 쉬이익이 들려야 피할 수 있다.
+// 폭탄 런처 — 압축가스로 밀어내는 둔탁한 "퐁". 로켓과 달리 추진음이 없고, 빈 약실이 식으며 딸깍한다.
+function bombLauncher(ctx, d, t) {
+  const j = jitter(0.03);
+  transient(ctx, d, t, 0.34, 1800);
+  tone(ctx, d, t, { type: "sine", f0: 210 * j, f1: 62, dur: 0.2, peak: 0.62, attack: 0.002 });
+  tone(ctx, d, t, { type: "triangle", f0: 420 * j, f1: 130, dur: 0.12, peak: 0.2, attack: 0.001 });
+  noiseHit(ctx, d, t, { dur: 0.16, kind: "brown", type: "lowpass", freq: 900, sweepTo: 260, q: 0.7, peak: 0.4, attack: 0.002 });
+  clack(ctx, d, t + 0.16, { freq: 1500, peak: 0.08, dur: 0.016 });
+}
+
 function rpg(ctx, d, t) {
   const j = jitter(0.03);
   transient(ctx, d, t, 0.4, 3800); // 점화 — 추진제가 터지는 첫 순간
@@ -560,7 +570,7 @@ function c4Place(ctx, d, t) {
 
 const FIRE_RECIPES = {
   assaultRifle, burstRifle, sniper, shotgun, minigun, paintballGun, handgun, doubleHandgun,
-  strongGun, spray, rpg, bow, fist, knife, scythe, spring, medkit, warhorn,
+  strongGun, spray, rpg, bombLauncher, bow, fist, knife, scythe, spring, medkit, warhorn,
   grenade: throwSwing, c4: c4Place,
 };
 
@@ -683,6 +693,21 @@ const SKIN_FIRE_RECIPES = {
     noiseHit(ctx, d, t, { dur: 0.22, kind: "crackle", type: "highpass", freq: 2600, peak: 0.26, attack: 0.001 });
     tone(ctx, d, t + 0.45, { type: "sine", f0: 300, f1: 2100, dur: 1, peak: 0.026, attack: 0.3 });
     tone(ctx, d, t + 0.45, { type: "triangle", f0: 150, f1: 1050, dur: 1, peak: 0.018, attack: 0.3 });
+  },
+  // 공허 폭탄 런처 — "퐁" 소리가 공허로 빨려 들며 낮게 맥놀이한다.
+  voidBombLauncher(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.3, 2000);
+    tone(ctx, d, t, { type: "sine", f0: 230 * j, f1: 48, dur: 0.3, peak: 0.56, attack: 0.002 });
+    tone(ctx, d, t, { type: "sine", f0: 82, dur: 0.4, peak: 0.14, attack: 0.02 });
+    tone(ctx, d, t, { type: "sine", f0: 87, dur: 0.4, peak: 0.14, attack: 0.02 });
+    noiseHit(ctx, d, t, { dur: 0.26, kind: "pink", type: "bandpass", freq: 2200, sweepTo: 320, q: 1.1, peak: 0.14, attack: 0.004 });
+  },
+  // 픽셀 런처 — 옛날 게임의 "뽁" 하고 떨어지는 사각파.
+  pixelLauncher(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 520 * jitter(0.03), f1: 110, dur: 0.16, peak: 0.24, attack: 0.001 });
+    tone(ctx, d, t + 0.02, { type: "square", f0: 140, f1: 60, dur: 0.2, peak: 0.2, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.1, kind: "crackle", type: "lowpass", freq: 2000, peak: 0.26, attack: 0.001 });
   },
   // 드래곤 스나이퍼 — 묵직한 총성에 불길이 쏟아지고, 두 음이 어긋나 떠는 낮은 으르렁거림이 꼬리를 남긴다.
   dragonSniper(ctx, d, t) {
@@ -988,6 +1013,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
+  bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
@@ -996,16 +1022,19 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
+  bombLauncher: 1.8, voidBombLauncher: 1.6, pixelLauncher: 1.2,
   sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
+  bombLauncher: 0.36, voidBombLauncher: 0.36, pixelLauncher: 0.12,
   sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
+  bombLauncher: 0.5, voidBombLauncher: 0.65, pixelLauncher: 0.3,
   sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
@@ -1173,7 +1202,7 @@ export function playBowNock(skin = null) {
 // 동작에 맞는 기계음을 낸다. 같은 "탄창 꽂힘"이라도 총의 무게에 따라 높낮이가 다르다(무거운 총은
 // 낮고 굵게, 권총은 높고 짧게). 페인트볼 건은 금속이 아니라 플라스틱이라 둔하게.
 const RELOAD_PITCH = {
-  assaultRifle: 1, burstRifle: 1.08, sniper: 0.82, minigun: 0.7, rpg: 0.72,
+  assaultRifle: 1, burstRifle: 1.08, sniper: 0.82, minigun: 0.7, rpg: 0.72, bombLauncher: 0.76,
   handgun: 1.22, doubleHandgun: 1.28, strongGun: 1.1, shotgun: 0.86, spray: 0.9, paintballGun: 0.62,
 };
 

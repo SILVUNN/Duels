@@ -10,6 +10,26 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.158.0] — 2026-10-31
+
+### Added
+
+- **New weapon: BOMB LAUNCHER.** A slot 1 weapon releasing November 15, at 350 gems.
+  - Before release you can buy it in the weapon shop for 70 early access tickets.
+  - Round bombs fly in an arc and bounce off floors and walls, exploding on contact with an enemy or after 1.4 seconds.
+  - Direct hits deal 40 to the body and 75 to the head, and blast damage falls off with distance. It holds 15 rounds and loads 5 at a time.
+- **Two BOMB LAUNCHER skins.** VOID BOMB LAUNCHER (Heroic) and PIXEL LAUNCHER (Super Rare), each with its own bombs, blast and firing sound.
+
+- **Your health now shows as a number too.** Current and max health appear above the bar. It turns yellow at 100 or below and red at 50 or below, and the bar changes color with it.
+
+### Changed
+
+- **New consolation prize on the skin rarity wheel.** If you own every skin of the rarity you land on, you get that rarity's skin price in gems.
+- **Unreleased weapons are now bought with early access tickets right in the weapon shop.** The card shows how many you need and the time until release.
+- **Redesigned the damage numbers you see when you hit someone.** They're larger and sharper, and headshots and backstabs glow from gold to red with a small tag.
+- **The admin account now has unlimited early access protection.**
+- **Give early access tickets from the admin page.** They arrive within seconds if the player is online, otherwise on their next login.
+
 ## [0.157.2] — 2026-10-31
 
 ### Added

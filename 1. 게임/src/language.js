@@ -131,9 +131,8 @@ const T = {
     cooldownReady: "준비됨",
     channelBandage: (s) => `붕대 감는 중 · ${s}초`,
     chargeStage: (now, max) => `충전 ${now}/${max}단계`,
-    hitMarkerHead: (amount) => `헤드샷 -${amount}`,
-    hitMarkerBackstab: (amount) => `백스탭 -${amount}`,
-    hitMarkerBody: (amount) => `-${amount}`,
+    hitMarkerHead: "헤드샷",
+    hitMarkerBackstab: "백스탭",
 
     mapLabels: { basic: "기본 맵", sniper: "저격 맵", neon: "네온 맵", universe: "유니버스", sakura: "벚꽃 신사" },
     difficultyLabels: { easy: "쉬움", normal: "보통", hard: "어려움" },
@@ -822,7 +821,7 @@ const T = {
     // 직접 정해 줬다. handgun/fist/karambit 세 개는 목록에 없어 같은 스타일로 유추했다
     // (핸드건→HANDGUN, 주먹→FIST, 카람빗→KARAMBIT) — 틀렸으면 알려 달라.
     weaponNames: {
-      assaultRifle: "돌격소총", burstRifle: "점사소총", sniper: "스나이퍼", rpg: "RPG",
+      assaultRifle: "돌격소총", burstRifle: "점사소총", sniper: "스나이퍼", rpg: "RPG", bombLauncher: "폭탄 런처",
       paintballGun: "페인트볼 건", flamethrower: "화염방사기", minigun: "미니건",
       handgun: "핸드건(권총)", spray: "스프레이", strongGun: "강력 총",
       doubleHandgun: "더블 핸드건", fist: "주먹", scythe: "낫", knife: "칼",
@@ -838,7 +837,7 @@ const T = {
       retroStrongGun: "레트로 강력총", cannonLauncher: "대포 발사기", voidLauncher: "공허 런처",
       voidScythe: "공허의 낫", voidKnife: "공허 칼", balisong: "발리송", retroBurstRifle: "레트로 점사소총", voidSniper: "공허 스나이퍼",
       demonBow: "악마 보우", pixelFlamethrower: "픽셀 화염방사기", demonSpray: "악마 스프레이", candySpring: "캔디 스프링", jumpBooster: "점프 부스터",
-      voidHandgun: "공허 핸드건", voidBomb: "공허 폭발", pixelBomb: "픽셀 C4", pixelHandgun: "픽셀 핸드건", voidGrenade: "공허 수류탄", voidMedkit: "공허 메디킷", pixelRpg: "픽셀 RPG", voidRifle: "공허 돌격소총", akat: "에이캇 돌격소총", voidShotgun: "공허 산탄총", reaperScythe: "사신의 낫", pixelSpring: "픽셀 스프링", retroSniper: "레트로 스나이퍼", energySniper: "에너지 스나이퍼", dragonSniper: "드래곤 스나이퍼", pixelScythe: "픽셀 낫", cyberMinigun: "사이버 미니건", cyberScythe: "사이버 낫", voidSpray: "공허 스프레이", angelPistol: "천사 피스톨", pixelBow: "픽셀 활", cyberHandgun: "사이버 핸드건",
+      voidHandgun: "공허 핸드건", voidBomb: "공허 폭발", pixelBomb: "픽셀 C4", pixelHandgun: "픽셀 핸드건", voidGrenade: "공허 수류탄", voidMedkit: "공허 메디킷", pixelRpg: "픽셀 RPG", voidRifle: "공허 돌격소총", akat: "에이캇 돌격소총", voidShotgun: "공허 산탄총", reaperScythe: "사신의 낫", pixelSpring: "픽셀 스프링", retroSniper: "레트로 스나이퍼", energySniper: "에너지 스나이퍼", dragonSniper: "드래곤 스나이퍼", voidBombLauncher: "공허 폭탄 런처", pixelLauncher: "픽셀 런처", pixelScythe: "픽셀 낫", cyberMinigun: "사이버 미니건", cyberScythe: "사이버 낫", voidSpray: "공허 스프레이", angelPistol: "천사 피스톨", pixelBow: "픽셀 활", cyberHandgun: "사이버 핸드건",
     },
     skinRarities: { rare: "희귀", superRare: "초희귀", heroic: "영웅", divine: "신성", legendary: "레전드" },
   },
@@ -942,9 +941,8 @@ const T = {
     cooldownReady: "READY",
     channelBandage: (s) => `Bandaging · ${s}s`,
     chargeStage: (now, max) => `Charge ${now}/${max}`,
-    hitMarkerHead: (amount) => `Headshot -${amount}`,
-    hitMarkerBackstab: (amount) => `Backstab -${amount}`,
-    hitMarkerBody: (amount) => `-${amount}`,
+    hitMarkerHead: "Headshot",
+    hitMarkerBackstab: "Backstab",
 
     mapLabels: { basic: "Basic Map", sniper: "Sniper Map", neon: "Neon Map", universe: "Universe", sakura: "Sakura Shrine" },
     difficultyLabels: { easy: "Easy", normal: "Normal", hard: "Hard" },
@@ -1583,7 +1581,7 @@ const T = {
     leaderboardTopPercent: (p) => `Top ${p}%`,
 
     weaponNames: {
-      assaultRifle: "RIFLE", burstRifle: "BURST RIFLE", sniper: "SNIPER", rpg: "RPG",
+      assaultRifle: "RIFLE", burstRifle: "BURST RIFLE", sniper: "SNIPER", rpg: "RPG", bombLauncher: "BOMB LAUNCHER",
       paintballGun: "PAINTBALL GUN", flamethrower: "FLAME THROWER", minigun: "MINIGUN",
       handgun: "HANDGUN", spray: "SPRAY", strongGun: "POWERGUN",
       doubleHandgun: "DOUBLE HANDGUN", fist: "FIST", scythe: "SCYTHE", knife: "KNIFE",
@@ -1599,7 +1597,7 @@ const T = {
       retroStrongGun: "RETRO POWERGUN", cannonLauncher: "CANNON LAUNCHER", voidLauncher: "VOID LAUNCHER",
       voidScythe: "VOID SCYTHE", voidKnife: "VOID KNIFE", balisong: "BALISONG", retroBurstRifle: "RETRO BURST RIFLE", voidSniper: "VOID SNIPER",
       demonBow: "DEMON BOW", pixelFlamethrower: "PIXEL FLAME THROWER", demonSpray: "DEMON SPRAY", candySpring: "CANDY SPRING", jumpBooster: "JUMP BOOSTER",
-      voidHandgun: "VOID HANDGUNS", voidBomb: "VOID BLAST", pixelBomb: "PIXEL C4", pixelHandgun: "PIXEL HANDGUN", voidGrenade: "VOID GRENADE", voidMedkit: "VOID MEDIKIT", pixelRpg: "PIXEL RPG", voidRifle: "VOID RIFLE", akat: "AKAT RIFLE", voidShotgun: "VOID SHOTGUN", reaperScythe: "REAPER SCYTHE", pixelSpring: "PIXEL SPRING", retroSniper: "RETRO SNIPER", energySniper: "ENERGY SNIPER", dragonSniper: "DRAGON SNIPER", pixelScythe: "PIXEL SCYTHE", cyberMinigun: "CYBER MINIGUN", cyberScythe: "CYBER SCYTHE", voidSpray: "VOID SPRAY", angelPistol: "ANGEL PISTOLS", pixelBow: "PIXEL BOW", cyberHandgun: "CYBER HANDGUN",
+      voidHandgun: "VOID HANDGUNS", voidBomb: "VOID BLAST", pixelBomb: "PIXEL C4", pixelHandgun: "PIXEL HANDGUN", voidGrenade: "VOID GRENADE", voidMedkit: "VOID MEDIKIT", pixelRpg: "PIXEL RPG", voidRifle: "VOID RIFLE", akat: "AKAT RIFLE", voidShotgun: "VOID SHOTGUN", reaperScythe: "REAPER SCYTHE", pixelSpring: "PIXEL SPRING", retroSniper: "RETRO SNIPER", energySniper: "ENERGY SNIPER", dragonSniper: "DRAGON SNIPER", voidBombLauncher: "VOID BOMB LAUNCHER", pixelLauncher: "PIXEL LAUNCHER", pixelScythe: "PIXEL SCYTHE", cyberMinigun: "CYBER MINIGUN", cyberScythe: "CYBER SCYTHE", voidSpray: "VOID SPRAY", angelPistol: "ANGEL PISTOLS", pixelBow: "PIXEL BOW", cyberHandgun: "CYBER HANDGUN",
     },
     skinRarities: { rare: "RARE", superRare: "SUPER RARE", heroic: "HEROIC", divine: "DIVINE", legendary: "LEGENDARY" },
   },
@@ -1703,9 +1701,8 @@ const T = {
     cooldownReady: "ГОТОВО",
     channelBandage: (s) => `Перевязка · ${s} с`,
     chargeStage: (now, max) => `Натяг ${now}/${max}`,
-    hitMarkerHead: (amount) => `Голова -${amount}`,
-    hitMarkerBackstab: (amount) => `Со спины -${amount}`,
-    hitMarkerBody: (amount) => `-${amount}`,
+    hitMarkerHead: "Голова",
+    hitMarkerBackstab: "Со спины",
 
     mapLabels: { basic: "Обычная карта", sniper: "Снайперская карта", neon: "Неоновая карта", universe: "Вселенная", sakura: "Храм сакуры" },
     difficultyLabels: { easy: "Легко", normal: "Нормально", hard: "Сложно" },
@@ -2344,7 +2341,7 @@ const T = {
     leaderboardTopPercent: (p) => `Топ ${p}%`,
 
     weaponNames: {
-      assaultRifle: "Штурмовая винтовка", burstRifle: "Винтовка очередями", sniper: "Снайперка", rpg: "РПГ",
+      assaultRifle: "Штурмовая винтовка", burstRifle: "Винтовка очередями", sniper: "Снайперка", rpg: "РПГ", bombLauncher: "Бомбомёт",
       paintballGun: "Пейнтбольное ружьё", flamethrower: "Огнемёт", minigun: "Миниган",
       handgun: "Пистолет", spray: "Спрей", strongGun: "Мощная пушка",
       doubleHandgun: "Два пистолета", fist: "Кулаки", scythe: "Коса", knife: "Нож",
@@ -2360,7 +2357,7 @@ const T = {
       retroStrongGun: "Ретро-пушка", cannonLauncher: "Пушкомёт", voidLauncher: "Пустотная установка",
       voidScythe: "Коса пустоты", voidKnife: "Нож пустоты", balisong: "Балисонг", retroBurstRifle: "Ретро-винтовка очередями", voidSniper: "Снайперка пустоты",
       demonBow: "Лук демона", pixelFlamethrower: "Пиксельный огнемёт", demonSpray: "Спрей демона", candySpring: "Конфетная пружина", jumpBooster: "Прыжковый ускоритель",
-      voidHandgun: "Пистолеты пустоты", voidBomb: "Взрыв пустоты", pixelBomb: "Пиксельная C4", pixelHandgun: "Пиксельный пистолет", voidGrenade: "Граната пустоты", voidMedkit: "Аптечка пустоты", pixelRpg: "Пиксельный РПГ", voidRifle: "Винтовка пустоты", akat: "Винтовка Экэт", voidShotgun: "Дробовик пустоты", reaperScythe: "Коса жнеца", pixelSpring: "Пиксельная пружина", retroSniper: "Ретро-снайперка", energySniper: "Энергетическая снайперка", dragonSniper: "Драконья снайперка", pixelScythe: "Пиксельная коса", cyberMinigun: "Кибер-миниган", cyberScythe: "Кибер-коса", voidSpray: "Обрез пустоты", angelPistol: "Пистолеты ангела", pixelBow: "Пиксельный лук", cyberHandgun: "Кибер-пистолет",
+      voidHandgun: "Пистолеты пустоты", voidBomb: "Взрыв пустоты", pixelBomb: "Пиксельная C4", pixelHandgun: "Пиксельный пистолет", voidGrenade: "Граната пустоты", voidMedkit: "Аптечка пустоты", pixelRpg: "Пиксельный РПГ", voidRifle: "Винтовка пустоты", akat: "Винтовка Экэт", voidShotgun: "Дробовик пустоты", reaperScythe: "Коса жнеца", pixelSpring: "Пиксельная пружина", retroSniper: "Ретро-снайперка", energySniper: "Энергетическая снайперка", dragonSniper: "Драконья снайперка", voidBombLauncher: "Бомбомёт пустоты", pixelLauncher: "Пиксельная пусковая", pixelScythe: "Пиксельная коса", cyberMinigun: "Кибер-миниган", cyberScythe: "Кибер-коса", voidSpray: "Обрез пустоты", angelPistol: "Пистолеты ангела", pixelBow: "Пиксельный лук", cyberHandgun: "Кибер-пистолет",
     },
     skinRarities: { rare: "Редкий", superRare: "Сверхредкий", heroic: "Героический", divine: "Божественный", legendary: "Легендарный" },
   },
@@ -2464,9 +2461,8 @@ const T = {
     cooldownReady: "準備完了",
     channelBandage: (s) => `包帯を巻いています · ${s}秒`,
     chargeStage: (now, max) => `チャージ ${now}/${max}段`,
-    hitMarkerHead: (amount) => `ヘッドショット -${amount}`,
-    hitMarkerBackstab: (amount) => `バックスタブ -${amount}`,
-    hitMarkerBody: (amount) => `-${amount}`,
+    hitMarkerHead: "ヘッドショット",
+    hitMarkerBackstab: "バックスタブ",
 
     mapLabels: { basic: "ベーシックマップ", sniper: "スナイパーマップ", neon: "ネオンマップ", universe: "ユニバース", sakura: "桜の社" },
     difficultyLabels: { easy: "易しい", normal: "普通", hard: "難しい" },
@@ -3105,7 +3101,7 @@ const T = {
     leaderboardTopPercent: (p) => `上位 ${p}%`,
 
     weaponNames: {
-      assaultRifle: "アサルトライフル", burstRifle: "バーストライフル", sniper: "スナイパー", rpg: "RPG",
+      assaultRifle: "アサルトライフル", burstRifle: "バーストライフル", sniper: "スナイパー", rpg: "RPG", bombLauncher: "ボムランチャー",
       paintballGun: "ペイントボールガン", flamethrower: "火炎放射器", minigun: "ミニガン",
       handgun: "ハンドガン", spray: "スプレー", strongGun: "強力ガン",
       doubleHandgun: "ダブルハンドガン", fist: "拳", scythe: "大鎌", knife: "ナイフ",
@@ -3121,7 +3117,7 @@ const T = {
       retroStrongGun: "レトロ強力ガン", cannonLauncher: "大砲ランチャー", voidLauncher: "虚空ランチャー",
       voidScythe: "虚空の大鎌", voidKnife: "虚空ナイフ", balisong: "バリソン", retroBurstRifle: "レトロバーストライフル", voidSniper: "虚空スナイパー",
       demonBow: "悪魔の弓", pixelFlamethrower: "ピクセル火炎放射器", demonSpray: "悪魔のスプレー", candySpring: "キャンディスプリング", jumpBooster: "ジャンプブースター",
-      voidHandgun: "虚空ハンドガン", voidBomb: "虚空の爆発", pixelBomb: "ピクセルC4", pixelHandgun: "ピクセルハンドガン", voidGrenade: "虚空グレネード", voidMedkit: "虚空メディキット", pixelRpg: "ピクセルRPG", voidRifle: "虚空アサルトライフル", akat: "エイキャットライフル", voidShotgun: "虚空ショットガン", reaperScythe: "死神の鎌", pixelSpring: "ピクセルスプリング", retroSniper: "レトロスナイパー", energySniper: "エナジースナイパー", dragonSniper: "ドラゴンスナイパー", pixelScythe: "ピクセル鎌", cyberMinigun: "サイバーミニガン", cyberScythe: "サイバー鎌", voidSpray: "虚空スプレー", angelPistol: "天使のピストル", pixelBow: "ピクセル弓", cyberHandgun: "サイバーハンドガン",
+      voidHandgun: "虚空ハンドガン", voidBomb: "虚空の爆発", pixelBomb: "ピクセルC4", pixelHandgun: "ピクセルハンドガン", voidGrenade: "虚空グレネード", voidMedkit: "虚空メディキット", pixelRpg: "ピクセルRPG", voidRifle: "虚空アサルトライフル", akat: "エイキャットライフル", voidShotgun: "虚空ショットガン", reaperScythe: "死神の鎌", pixelSpring: "ピクセルスプリング", retroSniper: "レトロスナイパー", energySniper: "エナジースナイパー", dragonSniper: "ドラゴンスナイパー", voidBombLauncher: "虚空ボムランチャー", pixelLauncher: "ピクセルランチャー", pixelScythe: "ピクセル鎌", cyberMinigun: "サイバーミニガン", cyberScythe: "サイバー鎌", voidSpray: "虚空スプレー", angelPistol: "天使のピストル", pixelBow: "ピクセル弓", cyberHandgun: "サイバーハンドガン",
     },
     skinRarities: { rare: "レア", superRare: "スーパーレア", heroic: "ヒーロー", divine: "ディバイン", legendary: "レジェンド" },
   },
@@ -3226,9 +3222,8 @@ const T = {
     cooldownReady: "तैयार",
     channelBandage: (s) => `पट्टी बाँध रहे हैं · ${s}से`,
     chargeStage: (now, max) => `चार्ज ${now}/${max}`,
-    hitMarkerHead: (amount) => `हेडशॉट -${amount}`,
-    hitMarkerBackstab: (amount) => `बैकस्टैब -${amount}`,
-    hitMarkerBody: (amount) => `-${amount}`,
+    hitMarkerHead: "हेडशॉट",
+    hitMarkerBackstab: "बैकस्टैब",
 
     mapLabels: { basic: "बेसिक मैप", sniper: "स्नाइपर मैप", neon: "नियॉन मैप", universe: "यूनिवर्स", sakura: "साकुरा मंदिर" },
     difficultyLabels: { easy: "आसान", normal: "सामान्य", hard: "कठिन" },
@@ -3867,7 +3862,7 @@ const T = {
     leaderboardTopPercent: (p) => `शीर्ष ${p}%`,
 
     weaponNames: {
-      assaultRifle: "असॉल्ट राइफल", burstRifle: "बर्स्ट राइफल", sniper: "स्नाइपर", rpg: "RPG",
+      assaultRifle: "असॉल्ट राइफल", burstRifle: "बर्स्ट राइफल", sniper: "स्नाइपर", rpg: "RPG", bombLauncher: "बम लॉन्चर",
       paintballGun: "पेंटबॉल गन", flamethrower: "फ्लेमथ्रोअर", minigun: "मिनिगन",
       handgun: "हैंडगन", spray: "स्प्रे", strongGun: "स्ट्रॉन्ग गन",
       doubleHandgun: "डबल हैंडगन", fist: "मुट्ठी", scythe: "दरांती", knife: "चाकू",
@@ -3883,7 +3878,7 @@ const T = {
       retroStrongGun: "रेट्रो स्ट्रॉन्ग गन", cannonLauncher: "तोप लॉन्चर", voidLauncher: "शून्य लॉन्चर",
       voidScythe: "शून्य दरांती", voidKnife: "शून्य चाकू", balisong: "बालिसॉन्ग", retroBurstRifle: "रेट्रो बर्स्ट राइफल", voidSniper: "शून्य स्नाइपर",
       demonBow: "दानव धनुष", pixelFlamethrower: "पिक्सेल फ्लेमथ्रोअर", demonSpray: "दानव स्प्रे", candySpring: "कैंडी स्प्रिंग", jumpBooster: "जंप बूस्टर",
-      voidHandgun: "शून्य हैंडगन", voidBomb: "शून्य विस्फोट", pixelBomb: "पिक्सेल C4", pixelHandgun: "पिक्सेल हैंडगन", voidGrenade: "शून्य ग्रेनेड", voidMedkit: "शून्य मेडकिट", pixelRpg: "पिक्सेल RPG", voidRifle: "शून्य राइफल", akat: "एकैट राइफल", voidShotgun: "शून्य शॉटगन", reaperScythe: "मृत्यु का हँसिया", pixelSpring: "पिक्सेल स्प्रिंग", retroSniper: "रेट्रो स्नाइपर", energySniper: "ऊर्जा स्नाइपर", dragonSniper: "ड्रैगन स्नाइपर", pixelScythe: "पिक्सेल हँसिया", cyberMinigun: "साइबर मिनीगन", cyberScythe: "साइबर हँसिया", voidSpray: "शून्य स्प्रे", angelPistol: "देवदूत की पिस्तौल", pixelBow: "पिक्सेल धनुष", cyberHandgun: "साइबर हैंडगन",
+      voidHandgun: "शून्य हैंडगन", voidBomb: "शून्य विस्फोट", pixelBomb: "पिक्सेल C4", pixelHandgun: "पिक्सेल हैंडगन", voidGrenade: "शून्य ग्रेनेड", voidMedkit: "शून्य मेडकिट", pixelRpg: "पिक्सेल RPG", voidRifle: "शून्य राइफल", akat: "एकैट राइफल", voidShotgun: "शून्य शॉटगन", reaperScythe: "मृत्यु का हँसिया", pixelSpring: "पिक्सेल स्प्रिंग", retroSniper: "रेट्रो स्नाइपर", energySniper: "ऊर्जा स्नाइपर", dragonSniper: "ड्रैगन स्नाइपर", voidBombLauncher: "शून्य बम लॉन्चर", pixelLauncher: "पिक्सेल लॉन्चर", pixelScythe: "पिक्सेल हँसिया", cyberMinigun: "साइबर मिनीगन", cyberScythe: "साइबर हँसिया", voidSpray: "शून्य स्प्रे", angelPistol: "देवदूत की पिस्तौल", pixelBow: "पिक्सेल धनुष", cyberHandgun: "साइबर हैंडगन",
     },
     skinRarities: { rare: "दुर्लभ", superRare: "अति दुर्लभ", heroic: "वीर", divine: "दिव्य", legendary: "लेजेंडरी" },
   },

@@ -63,6 +63,8 @@ MAX_BODY_BYTES = 20_000
 # 패스 토큰 지급 — 한 번에 패스 전체(1000토큰)까지. 누계는 JS 안전 정수 안에 묶는다(클라이언트가 숫자로 읽는다).
 PASS_TOKEN_GRANT_MAX = 1000
 PASS_TOKEN_GRANT_LIMIT = 10 ** 15
+# 얼리액세스 티켓 지급 — 한 번에 이만큼까지. 누계의 상한은 패스 토큰과 같다.
+EA_TICKET_GRANT_MAX = 100_000
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
 ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary")
@@ -386,6 +388,9 @@ def default_profile():
         # 클라이언트가 저장한다. pass.tokens를 직접 올리면 접속 중인 사람의 다음 저장에 지워지기 때문이다.
         "passTokenGrants": 0,
         "passTokenGrantsApplied": 0,
+        # 얼리액세스 티켓 지급도 같은 방식이다 — eaTickets 역시 클라이언트가 저장마다 덮어쓴다.
+        "eaTicketGrants": 0,
+        "eaTicketGrantsApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
         # 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯. 강화·지급·무기 구매는
@@ -588,6 +593,8 @@ def normalize_profile(data):
         pass_ultimate_month = data.get("passUltimateMonth") if isinstance(data.get("passUltimateMonth"), str) else ""
         pass_token_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrants", 0) or 0)))
         pass_token_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrantsApplied", 0) or 0)))
+        ea_ticket_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("eaTicketGrants", 0) or 0)))
+        ea_ticket_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("eaTicketGrantsApplied", 0) or 0)))
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -641,6 +648,8 @@ def normalize_profile(data):
         "passUltimateMonth": pass_ultimate_month[:7],
         "passTokenGrants": pass_token_grants,
         "passTokenGrantsApplied": pass_token_grants_applied,
+        "eaTicketGrants": ea_ticket_grants,
+        "eaTicketGrantsApplied": ea_ticket_grants_applied,
         "eaTickets": ea_tickets,
         "eaForge": ea_forge,
         "eaProtect": ea_protect,
@@ -1157,6 +1166,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_levels()
         elif self.path == "/api/admin/give-pass-tokens":
             self.handle_admin_give_pass_tokens()
+        elif self.path == "/api/admin/give-ea-tickets":
+            self.handle_admin_give_ea_tickets()
         elif self.path == "/api/admin/roulette-filter":
             self.handle_admin_set_roulette_filter()
         elif self.path == "/api/admin/end-season-test":
@@ -1577,6 +1588,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["passRoyalMonth"] = server_royal_month
         profile["passUltimateMonth"] = server_ultimate_month
         profile["passTokenGrants"] = int((prev or {}).get("passTokenGrants", 0) or 0)
+        profile["eaTicketGrants"] = int((prev or {}).get("eaTicketGrants", 0) or 0)
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
@@ -2209,6 +2221,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 더하는 건 클라이언트다(src/profile.js의 applyPassTokenGrants, default_profile의 설명 참고).
     def handle_admin_give_pass_tokens(self):
         self._handle_admin_adjust("passTokenGrants", 1, PASS_TOKEN_GRANT_MAX)
+
+    # 얼리액세스 티켓 지급(사용자 요청 — "얼리엑세스 티켓 줄 수 있게 관리자 페이지에서") — 패스 토큰과 같은 지급 누계 방식이다.
+    def handle_admin_give_ea_tickets(self):
+        self._handle_admin_adjust("eaTicketGrants", 1, EA_TICKET_GRANT_MAX)
 
     # 룰렛 결과 고르기(사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수 있어") — 추첨은
     # 클라이언트가 하므로 관리자 자기 프로필에 고른 칸을 적어 두고, 게임이 프로필을 조회할 때 받아 간다.
