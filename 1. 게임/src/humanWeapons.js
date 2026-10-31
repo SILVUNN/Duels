@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG } from "./skinArt.js";
+import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -252,16 +252,24 @@ function buildAk47(b) {
 
 // 갈고리처럼 안으로 굽은 날 + 손잡이 끝 고리. 날의 앞면이 X축이 되도록 그린 뒤 돌려 앞(−Z)으로 눕힌다.
 function buildKarambit(b) {
+  // 날 — 앞으로 부풀었다가 아래로 말린다. 1인칭 모형과 같은 윤곽을 사람 크기로 키웠다.
   const blade = new THREE.Shape();
-  blade.moveTo(0, 0.2);
-  blade.quadraticCurveTo(0.5, 0.42, 0.72, -0.16);
-  blade.quadraticCurveTo(0.4, 0.14, 0, 0.04);
-  const geo = new THREE.ExtrudeGeometry(blade, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 12 });
-  geo.translate(0, 0, -0.018);
-  b.add("white", geo, [0, 0, 0], [0, Math.PI / 2, 0]);
-  b.box("poly", [0.11, 0.42, 0.13], [0, -0.0, 0.02], undefined, 0.04); // 손잡이
-  b.tube("metal", 0.1, 0.1, 0.05, [0, -0.32, 0.02], 16, [0, Math.PI / 2, 0]); // 끝 고리
-  b.tube("poly", 0.06, 0.06, 0.06, [0, -0.32, 0.02], 12, [0, Math.PI / 2, 0]);
+  blade.moveTo(0, 0.15);
+  blade.quadraticCurveTo(0.33, 0.3, 0.56, 0.17);
+  blade.quadraticCurveTo(0.77, 0.02, 0.66, -0.24);
+  blade.quadraticCurveTo(0.59, -0.4, 0.4, -0.43);
+  blade.quadraticCurveTo(0.52, -0.23, 0.43, -0.07);
+  blade.quadraticCurveTo(0.33, 0.08, 0, 0.04);
+  blade.closePath();
+  const geo = new THREE.ExtrudeGeometry(blade, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 14 });
+  geo.translate(0, 0, -0.011);
+  b.add("gold", geo, [0, 0, -0.06], [0, Math.PI / 2, 0]);
+  b.box("poly", [0.1, 0.17, 0.32], [0, 0.03, 0.16], [0.16, 0, 0], 0.03); // 검은 자루
+  b.box("gold", [0.04, 0.18, 0.33], [0, 0.03, 0.16], [0.16, 0, 0], 0.006); // 패널 사이 금 라이너
+  b.box("gold", [0.11, 0.16, 0.05], [0, 0.08, -0.03], undefined, 0.012); // 금 이음쇠
+  const hoop = new THREE.TorusGeometry(0.1, 0.022, 10, 28);
+  hoop.rotateY(Math.PI / 2);
+  b.add("gold", hoop, [0, -0.07, 0.4]);
   return { muzzle: [0, 0, -0.7] };
 }
 
@@ -430,7 +438,7 @@ function buildBeastHorn(b) {
 }
 
 // 도트 그림(src/skinArt.js)의 사각형을 그대로 상자로 찍는다 — 모서리를 둥글리지 않아야 도트로 보인다.
-const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal" };
+const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey" };
 function buildPixelSniper(b) {
   const p = 0.06; // 도트 한 칸
   const rear = 1.24;
@@ -618,6 +626,221 @@ function buildVoidLauncher(b) {
   return { muzzle: [0, 0, -1.84] };
 }
 
+// 자루가 앞뒤로 긴 칼의 날 — 등은 곧고 날은 끝에서 올라와 촉에서 만난다. 칼 스킨들이 윤곽을 함께 쓴다.
+function knifeBlade(length, width) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, width);
+  shape.lineTo(length * 0.6, width * 0.9);
+  shape.quadraticCurveTo(length * 0.84, width * 0.6, length, 0);
+  shape.quadraticCurveTo(length * 0.8, -width * 0.7, length * 0.56, -width);
+  shape.lineTo(0, -width * 1.05);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 8 });
+  geo.translate(0, 0, -0.012);
+  return geo;
+}
+
+function buildVoidKnife(b) {
+  b.add("voidShell", knifeBlade(0.98, 0.09), [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  const edge = knifeBlade(1.0, 0.1);
+  edge.scale(1, 1, 0.3);
+  b.add("voidGlow", edge, [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  b.box("voidTrim", [0.13, 0.26, 0.05], [0, 0.14, 0.03], undefined, 0.012); // 날밑
+  b.add("voidCore", new THREE.SphereGeometry(0.05, 14, 10), [-0.07, 0.14, 0.03]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.08, 12, 8), [-0.07, 0.14, 0.03]);
+  b.tube("voidShell", 0.05, 0.055, 0.34, [0, 0.14, 0.22], 6); // 각진 손잡이
+  for (let i = 0; i < 3; i++) b.tube("voidGlow", 0.058, 0.058, 0.014, [0, 0.14, 0.12 + i * 0.09], 6);
+  return { muzzle: [0, 0.14, -1.0] };
+}
+
+// 발리송 — 날 뒤에 푸른빛에서 보랏빛으로 번지는 손잡이 두 짝이 붙어 있다.
+function buildBalisong(b) {
+  b.add("blade", knifeBlade(0.72, 0.07), [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  for (const side of [-1, 1]) {
+    b.box("blue", [0.03, 0.09, 0.24], [side * 0.03, 0.14, 0.14], undefined, 0.01);
+    b.box("purple", [0.03, 0.09, 0.24], [side * 0.03, 0.14, 0.36], undefined, 0.01);
+  }
+  b.tube("gold", 0.03, 0.03, 0.1, [0, 0.14, 0.02], 10, [0, Math.PI / 2, 0]); // 축
+  b.box("metal", [0.05, 0.02, 0.06], [0.03, 0.08, 0.46], undefined, 0.006); // 걸쇠
+  return { muzzle: [0, 0.14, -0.74] };
+}
+
+// 공허의 낫 — 자루가 앞뒤로 길고 끝에 크게 휜 날이 옆으로 뻗는다.
+function buildVoidScythe(b) {
+  b.tube("voidShell", 0.05, 0.042, 2.2, [0, 0, -0.45], 6);
+  b.tube("voidTrim", 0.058, 0.058, 0.22, [0, 0, 0.3], 6);
+  for (let z = -1.3; z < 0.4; z += 0.3) b.tube("voidGlow", 0.054, 0.054, 0.016, [0, 0, z], 6);
+  b.add("voidCore", new THREE.SphereGeometry(0.09, 16, 12), [0, 0.02, -1.58]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.14, 12, 8), [0, 0.02, -1.58]);
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.06);
+  shape.quadraticCurveTo(0.56, 0.36, 1.2, -0.16);
+  shape.quadraticCurveTo(1.44, -0.62, 0.98, -1.2);
+  shape.quadraticCurveTo(0.6, -0.84, 0.28, -0.4);
+  shape.quadraticCurveTo(0.12, -0.14, 0, -0.08);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 16 });
+  geo.translate(0, 0, -0.015);
+  b.add("voidShell", geo, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
+  // 날선 — 바깥 곡선을 따라 빛나는 띠.
+  const path = new THREE.CurvePath();
+  path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.06, 0), new THREE.Vector3(0.56, 0.36, 0), new THREE.Vector3(1.2, -0.16, 0)));
+  path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(1.2, -0.16, 0), new THREE.Vector3(1.44, -0.62, 0), new THREE.Vector3(0.98, -1.2, 0)));
+  const rim = new THREE.TubeGeometry(path, 40, 0.022, 6, false);
+  b.add("voidGlow", rim, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
+  return { muzzle: [0.9, -0.5, -1.6] };
+}
+
+// 레트로 점사소총 — 호두나무 개머리판과 앞 손잡이, 방열 핀 총열, 커다란 드럼 탄창.
+function buildRetroBurstRifle(b) {
+  b.box("metal", [0.19, 0.25, 0.98], [0, 0.04, -0.1], undefined, 0.02); // 리시버
+  b.tube("metal", 0.04, 0.042, 0.72, [0, 0.05, -0.9], 12);
+  for (let i = 0; i < 10; i++) b.tube("grey", 0.072, 0.072, 0.014, [0, 0.05, -0.62 - i * 0.03], 14);
+  b.tube("metal", 0.06, 0.066, 0.18, [0, 0.05, -1.3], 12); // 보정기
+  b.tube("grey", 0.23, 0.23, 0.15, [0, -0.3, -0.12], 28, [0, Math.PI / 2, 0]); // 드럼 탄창
+  b.tube("metal", 0.18, 0.18, 0.165, [0, -0.3, -0.12], 24, [0, Math.PI / 2, 0]);
+  b.tube("gold", 0.04, 0.04, 0.18, [0, -0.3, -0.12], 12, [0, Math.PI / 2, 0]);
+  b.box("wood", [0.12, 0.32, 0.13], [0, -0.22, -0.74], [0.12, 0, 0], 0.04); // 앞 손잡이
+  b.box("wood", [0.13, 0.42, 0.17], [0, -0.3, 0.42], [-0.34, 0, 0], 0.04); // 손잡이
+  b.box("metal", [0.04, 0.03, 0.3], [0, -0.17, 0.2]);
+  b.box("wood", [0.15, 0.2, 0.5], [0, -0.02, 0.62], [-0.06, 0, 0], 0.04); // 개머리판
+  b.box("wood", [0.15, 0.36, 0.42], [0, -0.1, 1.04], [-0.1, 0, 0], 0.04);
+  b.box("poly", [0.16, 0.4, 0.04], [0, -0.13, 1.27], [-0.1, 0, 0], 0.012);
+  b.box("metal", [0.03, 0.09, 0.05], [0, 0.2, -1.3]); // 가늠쇠
+  return { muzzle: [0, 0.05, -1.4] };
+}
+
+// 공허 스나이퍼 — 각진 몸통, 빛나는 금, 총구의 세 발톱과 검은 구슬.
+function buildVoidSniper(b) {
+  b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
+  b.box("voidGlow", [0.21, 0.016, 0.9], [0, 0.1, -0.1], undefined, 0.002);
+  b.box("voidTrim", [0.24, 0.24, 0.9], [0, -0.02, -1.0], undefined, 0.03);
+  b.tube("voidShell", 0.056, 0.05, 1.1, [0, 0.05, -1.98], 8);
+  for (const z of [-1.7, -2.1, -2.4]) b.tube("voidGlow", 0.062, 0.062, 0.02, [0, 0.05, z], 8);
+  for (const deg of [90, 210, 330]) {
+    const a = (deg * Math.PI) / 180;
+    const at = (r, z) => [Math.cos(a) * r, 0.05 + Math.sin(a) * r, z];
+    b.curve("voidTrim", [at(0.06, -2.5), at(0.16, -2.66), at(0.17, -2.86), at(0.1, -3.04), at(0.05, -3.12)], 0.014, 14, 6);
+  }
+  b.add("voidCore", new THREE.SphereGeometry(0.08, 14, 10), [0, 0.05, -2.84]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.13, 12, 8), [0, 0.05, -2.84]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.12, 0.008, 6, 28), [0, 0.05, -2.84], [1.18, 0, 0]);
+  b.box("voidTrim", [0.12, 0.3, 0.24], [0, -0.26, -0.2]);
+  b.box("voidShell", [0.15, 0.44, 0.2], [0, -0.32, 0.32], [-0.36, 0, 0], 0.04);
+  b.box("voidShell", [0.17, 0.1, 0.7], [0, 0.1, 0.86], undefined, 0.03); // 뼈대 개머리판
+  b.box("voidShell", [0.17, 0.09, 0.66], [0, -0.14, 0.9], undefined, 0.03);
+  b.box("voidTrim", [0.18, 0.4, 0.06], [0, -0.04, 1.2], undefined, 0.02);
+  b.tube("voidShell", 0.085, 0.085, 0.8, [0, 0.4, -0.12], 16);
+  b.tube("voidShell", 0.11, 0.085, 0.24, [0, 0.4, -0.62], 16);
+  b.tube("voidGlow", 0.09, 0.09, 0.018, [0, 0.4, -0.3], 16);
+  b.box("voidTrim", [0.12, 0.14, 0.4], [0, 0.26, -0.14], undefined, 0.02);
+  return { muzzle: [0, 0.05, -3.14] };
+}
+
+// 악마 보우 — 천사의 보우와 같은 활에 박쥐 날개와 뿔을 달았다.
+function buildDemonBow(b) {
+  const limb = (s) => [[0, 0.1 * s, 0], [0.02, 0.6 * s, -0.08], [0.03, 1.1 * s, -0.26], [0.01, 1.5 * s, -0.5]];
+  for (const s of [1, -1]) b.curve("demonIron", limb(s), 0.03, 20);
+  b.box("demonRed", [0.1, 0.36, 0.11], [0, 0, 0], undefined, 0.03);
+  b.add("demonBone", new THREE.SphereGeometry(0.075, 12, 10), [0, 0, -0.06]); // 쥠쇠의 해골
+  for (const s of [-1, 1]) b.add("demonGlow", new THREE.SphereGeometry(0.018, 8, 6), [s * 0.03, 0.012, -0.12]);
+  b.curve("demonGlow", [[0.01, 1.5, -0.5], [0, 0, 0.5]], 0.007, 2, 5); // 당겨진 시위
+  b.curve("demonGlow", [[0.01, -1.5, -0.5], [0, 0, 0.5]], 0.007, 2, 5);
+  b.tube("demonIron", 0.012, 0.012, 1.6, [0, 0, -0.3], 6);
+  b.tube("demonGlow", 0.002, 0.035, 0.14, [0, 0, -1.16], 8);
+  for (const s of [1, -1]) {
+    const path = new THREE.CatmullRomCurve3(limb(s).map((p) => new THREE.Vector3(...p)));
+    const fingers = [[0.16, 0.56], [0.42, 0.76], [0.68, 0.88], [0.92, 0.74]].map(([t, reach], i) => {
+      const k = i / 3;
+      const base = path.getPoint(t);
+      const dir = new THREE.Vector3(-0.1, s * (0.3 + k * 1.1), -1 + k * 0.45).normalize();
+      return { base, tip: base.clone().addScaledVector(dir, reach) };
+    });
+    const position = [];
+    for (let i = 0; i + 1 < fingers.length; i++) {
+      const [p, q] = [fingers[i], fingers[i + 1]];
+      const dip = p.tip.clone().lerp(q.tip, 0.5).lerp(p.base.clone().lerp(q.base, 0.5), 0.36);
+      for (const v of [p.base, p.tip, dip, p.base, dip, q.base, q.base, dip, q.tip]) position.push(v.x, v.y, v.z);
+    }
+    const wing = new THREE.BufferGeometry();
+    wing.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    wing.computeVertexNormals();
+    b.add("demonWing", wing);
+    for (const { base, tip } of fingers) b.curve("demonBone", [base.toArray(), tip.toArray()], 0.01, 2, 5);
+    const end = path.getPoint(1);
+    b.curve("demonBone", [[end.x, end.y, end.z], [end.x, end.y + s * 0.2, end.z - 0.1], [end.x, end.y + s * 0.36, end.z + 0.02]], 0.022, 8, 6);
+  }
+  return { muzzle: [0, 0, -1.24] };
+}
+
+// 픽셀 화염방사기 — 도트 그림을 그대로 상자로 찍는다.
+function buildPixelFlamethrower(b) {
+  const p = 0.052;
+  const rear = 0.56;
+  const top = 0.25;
+  for (const [col, row, w, h, key] of PIXEL_FLAME_ART) {
+    b.add(PIXEL_MAT[key], new THREE.BoxGeometry(0.17, h * p, w * p), [
+      0, top - (row + (h - 1) / 2) * p, rear - (col + (w - 1) / 2) * p,
+    ]);
+  }
+  return { muzzle: [0, 0.02, -1.5] };
+}
+
+// 악마 스프레이 — 짧고 굵은 총에 뿔이 돋고 총구는 이빨 달린 아가리다.
+function buildDemonSpray(b) {
+  b.box("demonIron", [0.2, 0.2, 0.46], [0, 0.03, -0.1], undefined, 0.03);
+  b.box("demonRed", [0.21, 0.04, 0.3], [0, 0.14, -0.1], undefined, 0.012);
+  b.tube("demonIron", 0.09, 0.1, 0.5, [0, 0.03, -0.55], 12);
+  b.lathe("demonRed", [[0.07, -0.98], [0.15, -0.98], [0.16, -0.94], [0.1, -0.8]], 14, [0, 0.03, 0]); // 아가리
+  b.lathe("demonGlow", [[0, -0.86], [0.07, -0.86], [0.07, -0.97]], 12, [0, 0.03, 0]); // 달아오른 총구 속
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const tooth = new THREE.ConeGeometry(0.024, 0.1, 6);
+    tooth.rotateX(-Math.PI / 2);
+    b.add("demonBone", tooth, [Math.cos(a) * 0.12, 0.03 + Math.sin(a) * 0.12, -1.02]);
+  }
+  for (const s of [-1, 1]) b.curve("demonBone", [[s * 0.1, 0.12, -0.04], [s * 0.18, 0.26, 0.02], [s * 0.16, 0.4, 0.16]], 0.024, 10, 7);
+  b.add("demonBone", new THREE.SphereGeometry(0.065, 12, 10), [-0.11, 0.04, -0.1]); // 옆구리 해골
+  for (const s of [-1, 1]) b.add("demonGlow", new THREE.SphereGeometry(0.016, 8, 6), [-0.17, 0.05, -0.1 + s * 0.026]);
+  b.box("demonRed", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035);
+  b.box("demonIron", [0.035, 0.03, 0.2], [0, -0.1, -0.06]);
+  return { muzzle: [0, 0.03, -1.06] };
+}
+
+// 캔디 스프링 — 분홍·흰색 코일 끝에 막대사탕.
+function buildCandySpring(b) {
+  const turns = 4;
+  for (let i = 0; i < turns * 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2;
+    const a1 = ((i + 1) / 8) * Math.PI * 2;
+    const point = (a, k) => [Math.cos(a) * 0.13, 0.14 + Math.sin(a) * 0.13, -0.16 - k * 0.72];
+    b.curve(i % 2 ? "white" : "pink", [point(a0, i / (turns * 8)), point(a1, (i + 1) / (turns * 8))], 0.038, 2, 8);
+  }
+  const face = new THREE.CylinderGeometry(0.2, 0.2, 0.06, 28);
+  face.rotateX(Math.PI / 2);
+  b.add("pink", face, [0, 0.14, -0.96]);
+  const swirl = new THREE.TorusGeometry(0.12, 0.024, 8, 28);
+  for (const z of [-0.925, -0.995]) b.add("white", swirl.clone(), [0, 0.14, z]);
+  b.tube("mint", 0.17, 0.17, 0.05, [0, 0.14, -0.13], 20);
+  b.tube("purple", 0.09, 0.1, 0.26, [0, 0.14, 0.08], 14);
+  return { muzzle: [0, 0.14, -1.0] };
+}
+
+// 점프 부스터 — 흰 추진기 몸통 + 양옆 노즐 + 앞의 흡입구.
+function buildJumpBooster(b) {
+  b.lathe("white", [[0.1, -0.84], [0.16, -0.84], [0.17, -0.8], [0.16, -0.5], [0.15, -0.25], [0.1, -0.16], [0, -0.14]], 22, [0, 0.14, 0]);
+  b.tube("dark", 0.135, 0.135, 0.02, [0, 0.14, -0.84], 20);
+  b.tube("orange", 0.17, 0.17, 0.09, [0, 0.14, -0.6], 20);
+  b.tube("glow", 0.06, 0.06, 0.02, [0, 0.14, -0.855], 12);
+  for (const s of [-1, 1]) {
+    b.box("dark", [0.1, 0.06, 0.12], [s * 0.18, 0.12, -0.48], undefined, 0.016);
+    b.lathe("white", [[0.04, -0.58], [0.065, -0.58], [0.07, -0.4], [0.095, -0.24]], 14, [s * 0.24, 0.12, 0]);
+    b.lathe("glow", [[0, -0.34], [0.05, -0.32], [0.09, -0.24]], 12, [s * 0.24, 0.12, 0]);
+  }
+  b.tube("poly", 0.09, 0.1, 0.26, [0, 0.14, 0.02], 14);
+  return { muzzle: [0, 0.14, -0.86] };
+}
+
 function buildPistol(b) {
   b.box("metal", [0.13, 0.15, 0.7], [0, 0.08, -0.16], undefined, 0.025); // 슬라이드
   for (let z = 0.05; z < 0.17; z += 0.035) b.box("metal", [0.135, 0.1, 0.015], [0, 0.08, z], undefined, 0.004); // 톱니
@@ -646,6 +869,14 @@ const DUAL_HOLD = {
   dual: { pos: [-0.3, 5.05, -1.72], rot: [0, 0.06, 0] },
   left: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
 };
+
+// 한 손으로 드는 근접 자세 — 날을 앞위로 세워 쥔다(권총 손잡이처럼 손이 자루를 감는다. 날을 정면으로 눕히면 주먹이
+// 자루 위로 솟아 어색했다). 왼손은 가슴 앞에서 막는다. y·z는 모형에서 자루를 쥐는 자리다.
+const bladeHold = (y, z) => ({
+  pos: [0.5, 4.72, -1.2], rot: [1.0, 0, 0], blade: -0.25, head: [0.05, 0.0],
+  right: grip([0, y, z], [-1.2, 0, 0]),
+  left: grip([-0.86, -0.4, 0.6], [-1.2, 0.35, 0]),
+});
 
 const MODELS = {
   rifle: {
@@ -688,14 +919,7 @@ const MODELS = {
     build: buildAk47,
     hold: { ...shouldered(1.28), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.74) },
   },
-  karambit: {
-    build: buildKarambit,
-    hold: {
-      pos: [0.54, 4.85, -1.3], rot: [0.1, 0, 0], blade: -0.25, head: [0.05, 0.0],
-      right: grip([0, 0, 0.02], [-0.2, 0, 0]),
-      left: grip([-0.86, -0.12, 0.45], [-0.3, 0.35, 0]), // 왼손은 가슴 앞에서 막는 자세
-    },
-  },
+  karambit: { build: buildKarambit, hold: bladeHold(0.03, 0.2) },
   dualWaterGun: { build: buildWaterPistol, hold: DUAL_HOLD },
   dualEnergyPistol: { build: buildEnergyPistol, hold: DUAL_HOLD },
   smokeLauncher: {
@@ -754,14 +978,7 @@ const MODELS = {
     build: buildCandyLauncher,
     hold: { ...shouldered(1.0), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-1.0, -0.12) },
   },
-  neonKnife: {
-    build: buildNeonKnife,
-    hold: {
-      pos: [0.54, 4.85, -1.3], rot: [0.1, 0, 0], blade: -0.25, head: [0.05, 0.0],
-      right: grip([0, 0.14, 0.22], [-1.45, 0, 0]),
-      left: grip([-0.86, -0.12, 0.45], [-0.3, 0.35, 0]),
-    },
-  },
+  neonKnife: { build: buildNeonKnife, hold: bladeHold(0.14, 0.22) },
   slimeMachine: {
     build: buildSlimeMachine,
     hold: {
@@ -784,6 +1001,50 @@ const MODELS = {
     },
   },
   dualPistol: { build: buildPistol, hold: DUAL_HOLD },
+  voidKnife: { build: buildVoidKnife, hold: bladeHold(0.14, 0.22) },
+  balisong: { build: buildBalisong, hold: bladeHold(0.14, 0.25) },
+  candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
+  jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
+  voidScythe: {
+    build: buildVoidScythe,
+    hold: {
+      pos: [0.4, 5.0, -1.0], rot: [0.8, 0, 0], blade: -0.3, head: [0.05, 0.0],
+      right: grip([0, 0, 0.3], [-1.0, 0, 0]),
+      left: grip([0, 0, -0.5], [-1.0, 0, 0]),
+    },
+  },
+  retroBurstRifle: {
+    build: buildRetroBurstRifle,
+    hold: { ...shouldered(1.27), right: grip([0, -0.3, 0.42], [-0.36, 0, 0]), left: grip([0, -0.22, -0.74], [0.1, 0, 0]) },
+  },
+  voidSniper: {
+    build: buildVoidSniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
+  },
+  demonBow: {
+    build: buildDemonBow,
+    hold: {
+      pos: [-0.42, 5.42, -2.1], rot: [0, 0, 0], blade: -0.55, head: [0.02, 0.0],
+      right: grip([0.1, 0, 1.5], [0.3, 0, Math.PI / 2]),
+      left: grip([0, -0.02, 0], [0, 0, 0]),
+    },
+  },
+  pixelFlamethrower: {
+    build: buildPixelFlamethrower,
+    hold: {
+      pos: [0.34, 4.3, -1.0], rot: [0, 0, 0], blade: -0.3, head: [0.06, 0.03],
+      right: grip([0, -0.25, 0.32], [-0.3, 0, 0]),
+      left: grip([0, -0.25, -0.46], [-0.1, 0, 0]),
+    },
+  },
+  demonSpray: {
+    build: buildDemonSpray,
+    hold: {
+      pos: [0.12, 5.2, -1.72], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
+      left: grip([0, -0.08, -0.5], [0.1, 0, 0]),
+    },
+  },
   retroStrongGun: {
     build: buildRetroStrongGun,
     hold: {
@@ -815,7 +1076,8 @@ const MODELS = {
 const SKIN_MODEL = new Set([
   "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
-  "retroStrongGun", "cannonLauncher", "voidLauncher",
+  "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
+  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

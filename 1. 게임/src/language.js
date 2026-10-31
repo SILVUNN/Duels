@@ -816,6 +816,8 @@ const T = {
       speakerphone: "스피커폰", beastHorn: "뿔", pixelSniper: "픽셀 스나이퍼", candyLauncher: "캔디 발사기",
       neonKnife: "네온 칼", slimeMachine: "슬라임 머신", bubbleCannon: "버블건 대포",
       retroStrongGun: "레트로 강력총", cannonLauncher: "대포 발사기", voidLauncher: "공허 런처",
+      voidScythe: "공허의 낫", voidKnife: "공허 칼", balisong: "발리송", retroBurstRifle: "레트로 점사소총", voidSniper: "공허 스나이퍼",
+      demonBow: "악마 보우", pixelFlamethrower: "픽셀 화염방사기", demonSpray: "악마 스프레이", candySpring: "캔디 스프링", jumpBooster: "점프 부스터",
     },
   },
 
@@ -1553,6 +1555,8 @@ const T = {
       speakerphone: "SPEAKERPHONE", beastHorn: "HORN", pixelSniper: "PIXEL SNIPER", candyLauncher: "CANDY LAUNCHER",
       neonKnife: "NEON KNIFE", slimeMachine: "SLIME MACHINE", bubbleCannon: "BUBBLE CANNON",
       retroStrongGun: "RETRO POWERGUN", cannonLauncher: "CANNON LAUNCHER", voidLauncher: "VOID LAUNCHER",
+      voidScythe: "VOID SCYTHE", voidKnife: "VOID KNIFE", balisong: "BALISONG", retroBurstRifle: "RETRO BURST RIFLE", voidSniper: "VOID SNIPER",
+      demonBow: "DEMON BOW", pixelFlamethrower: "PIXEL FLAME THROWER", demonSpray: "DEMON SPRAY", candySpring: "CANDY SPRING", jumpBooster: "JUMP BOOSTER",
     },
   },
 
@@ -2290,6 +2294,8 @@ const T = {
       speakerphone: "Мегафон", beastHorn: "Рог", pixelSniper: "Пиксельная снайперка", candyLauncher: "Конфетомёт",
       neonKnife: "Неоновый нож", slimeMachine: "Слиземёт", bubbleCannon: "Пузырьковая пушка",
       retroStrongGun: "Ретро-пушка", cannonLauncher: "Пушкомёт", voidLauncher: "Пустотная установка",
+      voidScythe: "Коса пустоты", voidKnife: "Нож пустоты", balisong: "Балисонг", retroBurstRifle: "Ретро-винтовка очередями", voidSniper: "Снайперка пустоты",
+      demonBow: "Лук демона", pixelFlamethrower: "Пиксельный огнемёт", demonSpray: "Спрей демона", candySpring: "Конфетная пружина", jumpBooster: "Прыжковый ускоритель",
     },
   },
 
@@ -3027,6 +3033,8 @@ const T = {
       speakerphone: "拡声器", beastHorn: "角笛", pixelSniper: "ピクセルスナイパー", candyLauncher: "キャンディランチャー",
       neonKnife: "ネオンナイフ", slimeMachine: "スライムマシン", bubbleCannon: "バブルキャノン",
       retroStrongGun: "レトロ強力ガン", cannonLauncher: "大砲ランチャー", voidLauncher: "虚空ランチャー",
+      voidScythe: "虚空の大鎌", voidKnife: "虚空ナイフ", balisong: "バリソン", retroBurstRifle: "レトロバーストライフル", voidSniper: "虚空スナイパー",
+      demonBow: "悪魔の弓", pixelFlamethrower: "ピクセル火炎放射器", demonSpray: "悪魔のスプレー", candySpring: "キャンディスプリング", jumpBooster: "ジャンプブースター",
     },
   },
 
@@ -3765,6 +3773,8 @@ const T = {
       speakerphone: "स्पीकरफ़ोन", beastHorn: "सींग", pixelSniper: "पिक्सेल स्नाइपर", candyLauncher: "कैंडी लॉन्चर",
       neonKnife: "नियॉन चाकू", slimeMachine: "स्लाइम मशीन", bubbleCannon: "बबल तोप",
       retroStrongGun: "रेट्रो स्ट्रॉन्ग गन", cannonLauncher: "तोप लॉन्चर", voidLauncher: "शून्य लॉन्चर",
+      voidScythe: "शून्य दरांती", voidKnife: "शून्य चाकू", balisong: "बालिसॉन्ग", retroBurstRifle: "रेट्रो बर्स्ट राइफल", voidSniper: "शून्य स्नाइपर",
+      demonBow: "दानव धनुष", pixelFlamethrower: "पिक्सेल फ्लेमथ्रोअर", demonSpray: "दानव स्प्रे", candySpring: "कैंडी स्प्रिंग", jumpBooster: "जंप बूस्टर",
     },
   },
 };

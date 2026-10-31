@@ -429,7 +429,29 @@ const SHOT_STREAKS = {
   dualWaterGun: { color: 0xc4ecff, radius: 0.045, length: 9, life: 0.16 },
   dualEnergyPistol: { color: 0x9ff5ff, radius: 0.05, length: 6, life: 0.1, additive: true },
   slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
+  voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
+  demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
 };
+// 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
+const WORLD_STREAK = new Set(["voidSniper", "demonSpray"]);
+const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
+const SPRING_SPARKS = {
+  candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
+  jumpBooster: { count: 26, speed: 30, spread: 0.7, colors: [0x6fe6ff, 0xffffff, 0xff9a3c], life: 0.5, size: 0.4, grav: 12 },
+};
+// 스프링 스킨이 발밑에서 내는 것 — 사탕 가루, 또는 추진기의 불똥과 연기. 판정과 무관하다.
+function springFx(skin, feet) {
+  const sparks = SPRING_SPARKS[skin];
+  if (!sparks) return;
+  const at = feet.clone();
+  at.y += 0.5;
+  explosionFx.burstSparks(at, _worldUp, sparks);
+  if (skin === "jumpBooster") explosionFx.muzzleSmoke(at, _worldDown, { count: 9, size: 1, strength: 1.4 });
+}
+// 화염방사기 스킨이 내는 불꽃 모양(weaponFx.js의 setStyle과 소리가 함께 쓴다).
+function flameStyle(skin) {
+  return skin === "smokeLauncher" ? "smoke" : skin === "pixelFlamethrower" ? "pixel" : "fire";
+}
 const REMOTE_FLAME_HOLD_MS = 220; // 화염방사기는 발 단위가 아니라 쏘는 동안 계속 나간다
 function onRemoteShots(remote, count) {
   if (remote.weaponId === "flamethrower") {
@@ -444,8 +466,11 @@ function onRemoteShots(remote, count) {
       if (!remote.alive) return;
       remote.kick();
       playEnemyShot(sound, distance, pan);
-      if (streak) {
+      if (remote.weaponId === "spring") {
+        springFx(remote.skinId, remote.group.position);
+      } else if (streak) {
         streakFx.fire(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), streak);
+        if (remote.skinId === "demonSpray") explosionFx.burstSparks(_remoteMuzzle, _remoteDir, DEMON_EMBERS);
       } else if (remote.skinId === "bubbleCannon") {
         bubbleFx.burst(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir));
       } else if (POWDER_SMOKE[remote.skinId]) {
@@ -496,7 +521,7 @@ function cannonImpact(at, normal) {
 function updateRemoteFlame(remote, dt) {
   if (!remote.alive || !(remote.flameUntil > performance.now())) return;
   remote.flameEmitter ??= { debt: 0 };
-  remote.flameEmitter.style = remote.skinId === "smokeLauncher" ? "smoke" : "fire";
+  remote.flameEmitter.style = flameStyle(remote.skinId);
   flameFx.emit(
     remote.flameEmitter, dt, remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir),
     WEAPONS.flamethrower.range,
@@ -2240,6 +2265,7 @@ function rocketBlockers() {
 
 // from에서 dir로 나아가 처음 닿는 벽·바닥(없으면 멀리 있는 점). blocked면 point에서 맞은 것이고 normal이 그 면이다.
 const _worldUp = new THREE.Vector3(0, 1, 0);
+const _worldDown = new THREE.Vector3(0, -1, 0);
 function firstObstacle(from, dir) {
   _rocketRay.set(from, dir);
   let best = 400;
@@ -2551,7 +2577,7 @@ function updateFlameStream(dt) {
   flameActive = player.activeWeapon.def.id === "flamethrower"
     && firing && player.activeWeapon.ammo > 0 && canPlayerAct();
   camera.getWorldDirection(_flameDir);
-  flameFx.setStyle(equippedSkin("flamethrower") === "smokeLauncher" ? "smoke" : "fire");
+  flameFx.setStyle(flameStyle(equippedSkin("flamethrower")));
   for (const remote of [...opponents, ...teammates]) {
     if (remote.applyNetworkState) updateRemoteFlame(remote, dt);
   }
@@ -3741,6 +3767,17 @@ function resolveAction(weapon, result) {
     camera.getWorldDirection(_flameDir);
     bubbleFx.burst(muzzleWorld(_flameOrigin, _flameDir), _flameDir);
   }
+  // 길게 뻗는 줄기를 쏘는 스킨(공허 스나이퍼·악마 스프레이) — 판정은 히트스캔 그대로다.
+  if (WORLD_STREAK.has(equippedSkin(weapon.def.id))) {
+    const skin = equippedSkin(weapon.def.id);
+    camera.getWorldDirection(_flameDir);
+    muzzleWorld(_flameOrigin, _flameDir);
+    streakFx.fire(_flameOrigin, _flameDir, SHOT_STREAKS[skin]);
+    if (skin === "demonSpray") explosionFx.burstSparks(_flameOrigin, _flameDir, DEMON_EMBERS);
+  }
+  if (weapon.def.id === "spring") {
+    springFx(equippedSkin("spring"), _myFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight));
+  }
   // 스프링("점프력을 더 올려준다" + 허버링) — 명중 여부와 무관하게 휘두를 때마다 뜬다.
   // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
   // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
@@ -3763,7 +3800,7 @@ function handleFirePressed() {
   if (holdToRelease(weapon.def)) {
     // 당기기 시작한 순간의 소리 — 활은 시위가 휘는 끼익, 수류탄은 안전핀 빠지는 팅.
     if (weapon.startCharge()) {
-      if (weapon.def.chargeStages) playBowDraw();
+      if (weapon.def.chargeStages) playBowDraw(equippedSkin("bow"));
       else if (weapon.def.windup) playGrenadePin();
     }
     return;
@@ -4105,7 +4142,7 @@ function animate() {
   const holdingFire = appState === "match" && roundManager.state === "active" && firing && canPlayerAct();
   updateWeaponLoops({
     flame: flameActive,
-    flameSmoke: equippedSkin("flamethrower") === "smokeLauncher",
+    flameStyle: flameStyle(equippedSkin("flamethrower")),
     minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
   });
 

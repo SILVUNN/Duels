@@ -673,6 +673,27 @@ export function createExplosionFx(scene) {
     }
   }
 
+  // 범용 불티 — 스킨의 불꽃·사탕 가루·추진기 불똥. dir 쪽으로 spread만큼 흩어져 나가고, 바닥에서 한 번 튄다.
+  function burstSparks(position, dir, { count = 20, speed = 24, spread = 0.5, colors = [0xffffff], life = 0.7, size = 0.5, grav = 30 } = {}) {
+    for (let i = 0; i < count; i++) {
+      const p = sparks.take();
+      p.kind = 2;
+      p.life = life * (0.6 + Math.random() * 0.7);
+      p.size0 = size * (0.7 + Math.random() * 0.6);
+      p.size1 = p.size0 * 0.35;
+      p.sprite.position.copy(position);
+      p.vel.copy(dir);
+      p.vel.x += (Math.random() - 0.5) * spread * 2;
+      p.vel.y += (Math.random() - 0.5) * spread * 2;
+      p.vel.z += (Math.random() - 0.5) * spread * 2;
+      p.vel.normalize().multiplyScalar(speed * (0.45 + Math.random() * 0.75));
+      p.drag = 1.1;
+      p.grav = grav;
+      p.sprite.material.color.set(colors[i % colors.length]);
+      p.sprite.visible = true;
+    }
+  }
+
   // 포탄이 지나간 자리의 옅은 연기 — 구간 사이에 고르게 깐다.
   function smokeLine(from, to, count) {
     for (let i = 0; i < count; i++) {
@@ -882,7 +903,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, rocketGone, update, clear };
+  return { explode, voidBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).

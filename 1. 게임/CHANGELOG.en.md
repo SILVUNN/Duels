@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.142.0] — 2026-10-31
+
+### Added
+
+- **10 new skins** — 100 gems each. All of them are visible to opponents.
+  - **VOID SCYTHE** (SCYTHE) — an obsidian shaft wrapped in glowing veins, with a blazing edge. Swings trace a violet arc.
+  - **VOID KNIFE** (KNIFE) — a blackened blade cracked with violet light, leaking void.
+  - **BALISONG** (KNIFE) — a butterfly knife with heat-tinted titanium handles. The blade flips at your wrist on draw and swing.
+  - **RETRO BURST RIFLE** (BURST RIFLE) — a 1920s submachine gun with walnut furniture and a drum magazine. Aims with iron sights.
+  - **VOID SNIPER** (SNIPER) — three claws hold a black orb at the muzzle, and a long violet beam fires from it.
+  - **DEMON BOW** (BOW) — bat wings, horns and a skull. The arrowhead burns hotter as you draw.
+  - **PIXEL FLAME THROWER** (FLAME THROWER) — a stack of pixels that fires square pixel flames.
+  - **DEMON SPRAY** (SPRAY) — embers pour from a toothed maw.
+  - **CANDY SPRING · JUMP BOOSTER** (SPRING) — burst candy dust or thruster sparks under your feet.
+
+### Changed
+
+- **KARAMBIT rebuilt** — a brushed gold blade with a mirror-ground edge and a black handle with gold liners. It spins around the finger ring when drawn.
+- **New ANGEL BOW sounds** — a harp sweep while drawing, and a choir chord with rising bells on release.
+- Knives are now held more naturally in third person, with the blade angled up and forward.
+
+### Fixed
+
+- Fixed the KARAMBIT blade appearing white in third person.
+
 ## [0.141.1] — 2026-10-31
 
 ### Changed

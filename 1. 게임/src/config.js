@@ -275,6 +275,16 @@ const DEFAULT_SKINS = [
   { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", price: 100 },
   { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", price: 100 },
   { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", price: 100 },
+  { id: "voidScythe", weaponId: "scythe", name: "공허의 낫", price: 100 },
+  { id: "voidKnife", weaponId: "knife", name: "공허 칼", price: 100 },
+  { id: "balisong", weaponId: "knife", name: "발리송", price: 100 },
+  { id: "retroBurstRifle", weaponId: "burstRifle", name: "레트로 점사소총", price: 100 },
+  { id: "voidSniper", weaponId: "sniper", name: "공허 스나이퍼", price: 100 },
+  { id: "demonBow", weaponId: "bow", name: "악마 보우", price: 100 },
+  { id: "pixelFlamethrower", weaponId: "flamethrower", name: "픽셀 화염방사기", price: 100 },
+  { id: "demonSpray", weaponId: "spray", name: "악마 스프레이", price: 100 },
+  { id: "candySpring", weaponId: "spring", name: "캔디 스프링", price: 100 },
+  { id: "jumpBooster", weaponId: "spring", name: "점프 부스터", price: 100 },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

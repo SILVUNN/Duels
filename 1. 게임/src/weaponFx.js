@@ -60,6 +60,9 @@ const FLAME_EMBER = new THREE.Color(0x401008);
 const SMOKE_HOT = new THREE.Color(0xf4f5f6);
 const SMOKE_MID = new THREE.Color(0xd0d3d6);
 const SMOKE_COOL = new THREE.Color(0xa4a8ac);
+// 픽셀 화염방사기의 불꽃 — 색이 섞이지 않고 네 칸으로 끊겨 바뀐다.
+const PIXEL_FLAME = [0xffe26a, 0xff9a24, 0xe0401e, 0x6b1a10].map((c) => new THREE.Color(c));
+const PIXEL_STEP = 0.5; // 도트 크기의 단위 — 부드럽게 커지지 않고 계단으로 커진다
 
 // colliders는 배열이나 "지금 배열을 돌려주는 함수" — 맵을 바꾸면 충돌 상자 배열이 통째로
 // 새로 만들어지므로(main.js의 rebuildMap) 함수로 받아야 늘 현재 맵 기준으로 막힌다.
@@ -93,7 +96,7 @@ export function createFlameFx(scene, colliders) {
   let flameCursor = 0;
   let smokeCursor = 0;
 
-  // "fire"(기본) 또는 "smoke"(연기 발사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다.
+  // "fire"(기본), "smoke"(연기 발사기 스킨), "pixel"(픽셀 화염방사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다.
   function setStyle(next) {
     local.style = next;
   }
@@ -114,7 +117,8 @@ export function createFlameFx(scene, colliders) {
   // 총구 하나에서 이번 프레임 몫의 입자를 뿜는다. emitter는 { debt, style } — 총구마다 하나씩 들고 있다.
   // 불은 겹칠수록 밝아지는 가산 혼합이지만 연기는 겹쳐도 하얗게 타면 안 되므로 입자마다 혼합을 고른다.
   function emit(emitter, dt, origin, dir, range) {
-    const smoke = emitter.style === "smoke";
+    const style = emitter.style;
+    const smoke = style === "smoke";
     const speed = range / FLAME_LIFE;
     emitter.debt += dt * FLAME_RATE;
     while (emitter.debt >= 1) {
@@ -126,10 +130,13 @@ export function createFlameFx(scene, colliders) {
       f.age = Math.random() * 0.03; // 같은 프레임 안에서도 살짝씩 어긋나게
       f.life = FLAME_LIFE * (0.8 + Math.random() * 0.35);
       f.size = 0.9 + Math.random() * 0.6;
-      if (f.smoke !== smoke) {
+      if ((f.style ?? "fire") !== style) {
+        f.style = style;
         f.smoke = smoke;
-        f.sprite.material.blending = smoke ? THREE.NormalBlending : THREE.AdditiveBlending;
-        f.sprite.material.needsUpdate = true;
+        const m = f.sprite.material;
+        m.blending = style === "fire" ? THREE.AdditiveBlending : THREE.NormalBlending;
+        m.map = style === "pixel" ? null : tex; // 그림 없는 스프라이트는 꽉 찬 네모다
+        m.needsUpdate = true;
       }
       // 퍼짐 — 원뿔 안에서 무작위 방향(사거리 끝에서 반지름 약 1.6).
       f.vel.copy(dir).multiplyScalar(speed * (0.85 + Math.random() * 0.3));
@@ -179,6 +186,13 @@ export function createFlameFx(scene, colliders) {
       f.vel.multiplyScalar(1 - Math.min(1, dt * 1.6)); // 공기 저항 — 끝으로 갈수록 느려진다
       // 크기: 작게 나와 크게 번진다. 색: 흰노랑 → 주황 → 짙은 빨강.
       const scale = f.size * (0.35 + 2.4 * Math.pow(t, 0.7)) * (f.smoke ? 1.5 : 1);
+      if (f.style === "pixel") {
+        const size = Math.max(1, Math.round(scale * 0.62 / PIXEL_STEP)) * PIXEL_STEP;
+        f.sprite.scale.set(size, size, 1);
+        f.sprite.material.color.copy(PIXEL_FLAME[Math.min(3, Math.floor(t * 4))]);
+        f.sprite.material.opacity = t > 0.82 ? 0.55 : 0.92;
+        continue;
+      }
       f.sprite.scale.set(scale, scale, 1);
       if (f.smoke) {
         if (t < 0.4) _color.copy(SMOKE_HOT).lerp(SMOKE_MID, t / 0.4);

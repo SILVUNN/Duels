@@ -5,7 +5,7 @@
 // 덕분에 뷰모델 크기를 월드 스케일과 무관하게 잡을 수 있다.
 
 import * as THREE from "three";
-import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_COLORS, drawVoidDisk } from "./skinArt.js";
+import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_COLORS, drawVoidDisk } from "./skinArt.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
@@ -245,6 +245,22 @@ const VOID_TRIM = new THREE.MeshStandardMaterial({ color: 0x4d3b75, roughness: 0
 const VOID_CLAW = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.35 });
 const VOID_GLOW = new THREE.MeshBasicMaterial({ color: 0xc98bff });
 const VOID_CORE = new THREE.MeshBasicMaterial({ color: 0x030106 });
+const VOID_BEAM = new THREE.MeshBasicMaterial({ color: 0xd6a4ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+const VOID_BLADE = new THREE.MeshStandardMaterial({ color: 0x241b3c, roughness: 0.2, metalness: 0.55, side: THREE.DoubleSide });
+// 악마 스킨 — 그을린 쇠 + 뼈 + 붉게 달아오른 틈.
+const DEMON_IRON = new THREE.MeshStandardMaterial({ color: 0x2c1a1c, roughness: 0.42, metalness: 0.5 });
+const DEMON_BONE = new THREE.MeshStandardMaterial({ color: 0xc9b89a, roughness: 0.58, metalness: 0.02 });
+const DEMON_HORN = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.05 });
+const DEMON_RED = new THREE.MeshStandardMaterial({ color: 0x7c1420, roughness: 0.36, metalness: 0.35 });
+const DEMON_WING = new THREE.MeshStandardMaterial({ color: 0x5c0f1b, emissive: 0x3a0610, emissiveIntensity: 0.8, roughness: 0.6, side: THREE.DoubleSide });
+const DEMON_GLOW = new THREE.MeshBasicMaterial({ color: 0xff4a24 });
+// 캔디 스프링 — 지팡이 사탕 줄무늬는 꼭짓점 색으로 칠한다.
+const CANDY_STRIPE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.02 });
+// 점프 부스터 — 흰 외장 + 푸른 불빛.
+const BOOST_SHELL = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.36, metalness: 0.3 });
+const BOOST_DARK = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.4, metalness: 0.5 });
+const BOOST_ACCENT = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.42, metalness: 0.1 });
+const BOOST_GLOW = new THREE.MeshBasicMaterial({ color: 0x6fe6ff });
 // 탈부착식 탄창 전용 색 — 총열·몸통(METAL/DARK)과 비슷한 어두운 톤이면 재장전 때 빠졌다
 // 꽂히는 게 잘 안 보여서, 올리브빛 도는 밝은 회색으로 눈에 띄게 구분했다.
 const MAG_COL = new THREE.MeshStandardMaterial({ color: 0x5c6350, roughness: 0.7 });
@@ -706,6 +722,53 @@ function rearSight(mat, x, y, z) {
 // userData.isHand는 무기 상점 미리보기(src/weaponPreview.js)가 "손은 빼고 무기만" 보여줄 때
 // 떼어낼 대상을 찾는 표식이다 — 1인칭에서는 손이 있어야 자연스럽지만, 상점에서 무기 생김새를
 // 볼 때는 손·소매가 총을 가린다.
+// 날 — 등선(spine)과 날선(edge) 사이를 등 → 갈기 시작선 → 날끝 3단으로 깎는다. 판을 그대로 밀어낸
+// 날은 어느 각도에서든 평평한 색이지만, 갈아 낸 면이 따로 있으면 빛을 다르게 받아 진짜 칼날로 읽힌다.
+// body(평면·등)와 bevel(갈린 면)을 나눠 돌려주므로 재질을 따로 줄 수 있다. axis는 두께 방향이다.
+function groundBlade(spine, edge, { thick = 0.01, grind = 0.5, segments = 48, axis = new THREE.Vector3(1, 0, 0) } = {}) {
+  const body = [];
+  const bevel = [];
+  const quad = (out, a, b, c, d) => {
+    for (const p of [a, b, c, a, c, d]) out.push(p.x, p.y, p.z);
+  };
+  const at = (t) => {
+    const back = spine.getPoint(t);
+    const tip = edge.getPoint(t);
+    const half = thick * 0.5 * (1 - Math.pow(t, 3) * 0.86); // 끝으로 갈수록 얇아진다
+    const mid = back.clone().lerp(tip, grind);
+    return {
+      up: back.clone().addScaledVector(axis, half), down: back.clone().addScaledVector(axis, -half),
+      midUp: mid.clone().addScaledVector(axis, half), midDown: mid.clone().addScaledVector(axis, -half), tip,
+    };
+  };
+  let p0 = at(0);
+  for (let i = 1; i <= segments; i++) {
+    const p1 = at(i / segments);
+    quad(body, p0.up, p1.up, p1.midUp, p0.midUp);
+    quad(body, p0.down, p0.midDown, p1.midDown, p1.down);
+    quad(body, p0.up, p0.down, p1.down, p1.up);
+    quad(bevel, p0.midUp, p1.midUp, p1.tip, p0.tip);
+    quad(bevel, p0.midDown, p0.tip, p1.tip, p1.midDown);
+    p0 = p1;
+  }
+  const make = (list) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+    geo.computeVertexNormals(); // 면마다 법선 — 갈린 면의 모서리가 또렷하다
+    return geo;
+  };
+  return { body: make(body), bevel: make(bevel) };
+}
+
+// 2차 베지어 조각들을 이어 하나의 곡선으로. points는 [시작, 조절, 끝, 조절, 끝 …].
+function quadPath(points) {
+  const path = new THREE.CurvePath();
+  for (let i = 0; i + 2 < points.length; i += 2) {
+    path.add(new THREE.QuadraticBezierCurve3(points[i], points[i + 1], points[i + 2]));
+  }
+  return path;
+}
+
 // 재장전 동안만 보이는 소품(새로 꺼내는 산탄·탄·페인트볼 통, 재장전 때만 들어오는 왼손 등) —
 // 평소엔 숨겨 두고, 무기 상점 미리보기(src/weaponPreview.js)는 이 표식이 붙은 것을 떼어 낸다
 // (숨겨 둔 물체도 크기 계산에는 들어가서 미리보기 화면 구도가 틀어진다).
@@ -986,6 +1049,92 @@ function makeBurstRifle() {
   };
 }
 
+// 점사소총의 "레트로 점사소총" 스킨 — 1920년대 기관단총. 호두나무 개머리판과 앞 손잡이, 방열 핀이 촘촘한 총열, 총구의
+// 보정기, 그리고 재장전 때 통째로 갈아 끼우는 드럼 탄창으로 구분된다. 조준은 가늠쇠로 한다. 쥐는 자리는 점사소총과 같다.
+function makeRetroBurstRifle() {
+  const g = new THREE.Group();
+  const walnut = new THREE.MeshStandardMaterial({ map: walnutTexture(), roughness: 0.4, metalness: 0.02 });
+  walnut.color.setRGB(1.5, 1.32, 1.14);
+  const y = 0.012; // 총열 중심선
+
+  g.add(roundedBox(0.066, 0.09, 0.36, 0.008, BLUED, 0, 0.008, -0.03)); // 각진 쇠 리시버
+  g.add(box(0.07, 0.008, 0.24, METAL, 0, 0.056, -0.03)); // 윗면 띠
+  g.add(box(0.004, 0.03, 0.07, DARK, 0.034, 0.024, -0.05)); // 탄피 배출구
+  for (const bz of [-0.17, 0.11]) g.add(cyl(0.0058, 0.0058, 0.072, BRASS, { y: -0.02, z: bz, axis: "x", seg: 12 })); // 쇠 핀
+  const chargingHandle = new THREE.Group(); // 장전손잡이 — 둥근 쇠 꼭지
+  chargingHandle.position.set(0.046, 0.046, 0.08);
+  chargingHandle.add(cyl(0.005, 0.005, 0.03, STEEL, { x: -0.006, axis: "x", seg: 10 }));
+  chargingHandle.add(new THREE.Mesh(new THREE.SphereGeometry(0.0095, 14, 10), STEEL).translateX(0.012));
+  g.add(chargingHandle);
+
+  // 총열 — 뿌리에 방열 핀, 끝에 보정기.
+  g.add(cyl(0.0135, 0.0145, 0.26, BLUED, { y, z: -0.33, seg: 16 }));
+  for (let i = 0; i < 13; i++) g.add(cyl(0.0255, 0.0255, 0.0045, METAL, { y, z: -0.222 - i * 0.0105, seg: 22 }));
+  g.add(cyl(0.021, 0.0225, 0.062, BLUED, { y, z: -0.468, seg: 18 }));
+  for (let i = 0; i < 4; i++) g.add(box(0.03, 0.0052, 0.0052, DARK, 0, y + 0.0196, -0.448 - i * 0.0126)); // 보정기 위 틈
+  g.add(cyl(0.0125, 0.0125, 0.064, RUBBER, { y, z: -0.468, seg: 14 }));
+
+  // 드럼 탄창 — 재장전 때 통째로 바뀐다.
+  const mag = new THREE.Group();
+  mag.position.set(0, -0.115, -0.02);
+  mag.add(cyl(0.082, 0.082, 0.052, BLUED, { axis: "x", seg: 40 }));
+  for (const side of [-1, 1]) {
+    mag.add(ring(0.082, 0.0035, METAL, { x: side * 0.024, axis: "x", seg: 40 }));
+    mag.add(cyl(0.064, 0.064, 0.056, METAL, { axis: "x", seg: 36 }));
+    mag.add(ring(0.048, 0.0024, DARK, { x: side * 0.028, axis: "x", seg: 32 }));
+    mag.add(ring(0.03, 0.0024, DARK, { x: side * 0.028, axis: "x", seg: 28 }));
+  }
+  mag.add(cyl(0.013, 0.013, 0.064, BRASS, { axis: "x", seg: 16 })); // 가운데 태엽 축
+  mag.add(box(0.008, 0.008, 0.034, BRASS, -0.034, 0, 0)); // 태엽 열쇠
+  mag.add(box(0.03, 0.05, 0.05, BLUED, 0, 0.076, 0)); // 탄창 목
+  g.add(mag);
+
+  // 앞 손잡이 — 손가락 홈이 파인 호두나무.
+  const foregrip = roundedBox(0.04, 0.115, 0.046, 0.017, walnut, 0, -0.078, -0.268);
+  foregrip.rotation.x = 0.13;
+  g.add(foregrip);
+  for (let i = 0; i < 3; i++) g.add(box(0.042, 0.006, 0.01, WOOD_DARK, 0, -0.06 - i * 0.028, -0.292 - i * 0.004));
+  g.add(cyl(0.017, 0.017, 0.05, BLUED, { y: -0.02, z: -0.268, axis: "x", seg: 12 }));
+
+  g.add(triggerGroup(BLUED, 0, -0.05, 0.1));
+  g.add(pistolGrip(walnut, 0, -0.118, 0.16, { h: 0.15, d: 0.08, tilt: 0.34, grooves: 0 }));
+
+  // 개머리판 — 옆모습을 그려 밀어낸다.
+  const stock = new THREE.Shape();
+  stock.moveTo(0.14, 0.04);
+  stock.lineTo(0.17, 0.04);
+  stock.quadraticCurveTo(0.3, 0.012, 0.46, 0.026);
+  stock.lineTo(0.47, -0.106);
+  stock.quadraticCurveTo(0.33, -0.05, 0.2, -0.05);
+  stock.lineTo(0.14, -0.036);
+  stock.closePath();
+  const stockGeo = new THREE.ExtrudeGeometry(stock, {
+    depth: 0.044, curveSegments: 12, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.008, bevelSegments: 3,
+  });
+  stockGeo.translate(0, 0, -0.022);
+  stockGeo.rotateY(-Math.PI / 2);
+  g.add(new THREE.Mesh(stockGeo, walnut));
+  g.add(box(0.066, 0.146, 0.012, DARK, 0, -0.04, 0.476)); // 쇠 어깨판
+  g.add(ring(0.012, 0.004, STEEL, { axis: "x", x: 0.034, y: -0.03, z: 0.3, seg: 14 })); // 멜빵 고리
+
+  // 가늠쇠 — 몸통이 시야를 가리지 않게 높이 세운다(낮게 뒀더니 조준할 때 화면 아래 절반이 몸통이었다).
+  const sight = ironSights({ frontZ: -0.44, rearZ: -0.05, y: 0.102 });
+  g.add(sight.group);
+  g.add(box(0.006, 0.075, 0.016, BLUED, 0, 0.062, -0.44)); // 가늠쇠 받침
+  for (const side of [-1, 1]) g.add(box(0.005, 0.042, 0.012, BLUED, side * 0.011, 0.074, -0.05)); // 가늠자 받침 — 가운데는 비워 둔다
+
+  g.add(makeHand(0, -0.105, 0.155, 0.32));
+  const support = makeHand(0, -0.075, -0.268, 0.15);
+  g.add(support);
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.5, muzzleY: y, flashColor: 0xffc060,
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.06, -0.09], gripRot: [1.15, 0, 0.1],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.05], boltHand: [0.083, 0.03, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+}
+
 // 돌격소총보다 총열·개머리판이 길고, 위에 큰 스코프가 얹혀 있어 "저격총"이라는 걸 생김새로
 // 알 수 있게 한다(문서상 스나이퍼는 조준 배율이 가장 강하다 — 0. 설계/5. 아이템/총기류/
 // 0. 무기 개요.md "조준(스코프) 확정"). 실제 조준 시 화면 시야각이 좁아지는 연출은 main.js의
@@ -1159,6 +1308,89 @@ function makePixelSniper() {
       bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
     },
   };
+}
+
+// 스나이퍼의 "공허 스나이퍼" 스킨 — 각진 흑요석 몸통에 보랏빛 금이 달린다. 총구에서 세 갈래 발톱이 벌어져 검은 구슬을
+// 붙들고 있고, 쏘면 보라색 줄기가 뻗는다. 조준경 안(십자선·렌즈)과 쥐는 자리, 볼트 동작은 스나이퍼와 같다.
+function makeVoidSniper() {
+  const g = new THREE.Group();
+  const bore = -0.005;
+  g.add(roundedBox(0.072, 0.08, 0.4, 0.016, VOID_SHELL, 0, 0, -0.11));
+  g.add(roundedBox(0.066, 0.05, 0.2, 0.014, VOID_TRIM, 0, -0.034, 0.04));
+  g.add(box(0.074, 0.003, 0.34, VOID_GLOW, 0, 0.014, -0.11)); // 몸통을 가르는 빛줄기
+
+  // 팔각 총열 — 면을 따라 빛이 흐른다.
+  const barrel = cyl(0.0165, 0.0195, 0.42, VOID_SHELL, { y: bore, z: -0.51, seg: 8 });
+  barrel.geometry.rotateY(Math.PI / 8);
+  g.add(barrel);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    g.add(box(0.0024, 0.0024, 0.32, VOID_GLOW, Math.cos(a) * 0.0185, bore + Math.sin(a) * 0.0185, -0.52));
+  }
+  for (const rz of [-0.36, -0.5, -0.64]) g.add(cyl(0.0235, 0.0235, 0.014, VOID_TRIM, { y: bore, z: rz, seg: 8 }));
+  g.add(lathe([[0.02, -0.74], [0.028, -0.73], [0.03, -0.71], [0.021, -0.69]], VOID_TRIM, { y: bore, seg: 8 }));
+
+  // 세 갈래 발톱과 구슬.
+  const dark = new THREE.Color(0x2e2547);
+  const lit = new THREE.Color(0xd6a4ff);
+  for (const deg of [90, 210, 330]) {
+    const a = (deg * Math.PI) / 180;
+    const at = (r, z) => new THREE.Vector3(Math.cos(a) * r, bore + Math.sin(a) * r, z);
+    const curve = new THREE.CatmullRomCurve3([at(0.024, -0.72), at(0.05, -0.76), at(0.06, -0.82), at(0.046, -0.88), at(0.022, -0.92)]);
+    const geo = taperedSweep(curve, (t) => 0.0078 * (1 - t) + 0.001, (t, c) => c.copy(dark).lerp(lit, t * t), 22, 6);
+    g.add(new THREE.Mesh(geo, VOID_CLAW));
+  }
+  const orb = voidOrb(0.027);
+  orb.group.position.set(0, bore, -0.82);
+  g.add(orb.group);
+
+  // 볼트 — 재장전 때 들어 올렸다 당긴다.
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.008, 0.008, 0.05, VOID_TRIM, { x: 0.05, axis: "x", seg: 8 }));
+  const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 12), VOID_GLOW);
+  boltKnob.position.set(0.078, 0, 0);
+  bolt.add(boltKnob);
+  g.add(bolt);
+
+  g.add(rail(0.26, VOID_TRIM, 0, 0.044, -0.14, 8));
+  g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
+  g.add(ring(0.0322, 0.0016, VOID_GLOW, { y: 0.095, z: -0.27, seg: 32 })); // 대물렌즈 쪽만 — 눈앞에 두면 조준할 때 커다란 고리로 보인다
+  g.add(sniperReticle());
+  const sight = { eye: new THREE.Vector3(0, 0.095, 0.015) };
+
+  const mag = magazine(0.05, 0.15, 0.072, VOID_TRIM, { ribs: 3 });
+  mag.rotation.x = -0.1;
+  mag.position.set(0, -0.13, 0.05);
+  g.add(mag);
+
+  g.add(triggerGroup(VOID_TRIM, 0, -0.05, 0.12));
+  g.add(pistolGrip(VOID_SHELL, 0, -0.12, 0.2, { h: 0.15, tilt: 0.3 }));
+
+  // 개머리판 — 속이 뚫린 뼈대.
+  g.add(roundedBox(0.06, 0.03, 0.26, 0.01, VOID_SHELL, 0, 0.026, 0.32));
+  g.add(roundedBox(0.06, 0.026, 0.24, 0.01, VOID_SHELL, 0, -0.052, 0.34));
+  g.add(box(0.066, 0.12, 0.018, VOID_TRIM, 0, -0.014, 0.456));
+  g.add(box(0.012, 0.012, 0.2, VOID_GLOW, 0, -0.014, 0.34));
+  g.add(roundedBox(0.05, 0.03, 0.11, 0.012, VOID_TRIM, 0, 0.05, 0.3)); // 볼받침
+
+  g.add(makeHand(0, -0.11, 0.2, 0.3));
+  const support = makeHand(0, -0.06, -0.36, 0.08);
+  g.add(support);
+  const wisps = voidWisps(g, 5, (out, t, seed) => {
+    out.set(Math.sin(seed + t * 4) * 0.03, bore + Math.cos(seed + t * 3) * 0.03 + t * 0.03, -0.82 + Math.sin(seed) * 0.05);
+  });
+  const model = {
+    sight: sight.eye, group: g, muzzleZ: -0.93, muzzleY: bore,
+    animate: (dt) => { orb.animate(dt); wisps(dt); },
+    reload: {
+      style: "magazine", boltStyle: "bolt", support, mag, grip: [0, -0.04, -0.08], gripRot: [1.15, 0, 0.1],
+      bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+  return addShotStreaks(model, { material: VOID_BEAM, length: 1.3, radius: 0.016, life: 0.15, flashColor: 0xc98bff }, [
+    { group: g, muzzle: new THREE.Vector3(0, bore, -0.93) },
+  ]);
 }
 
 // "페인트를 쏘는 총"(사용자 확정) — 밀리터리 소총과 헷갈리지 않도록 통통한 초록 바디에,
@@ -1425,6 +1657,106 @@ function makeSpray() {
   g.add(reloadHand);
   return {
     group: g, muzzleZ: -0.31,
+    reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+  };
+}
+
+// 뿔 — 뿌리는 검고 끝으로 갈수록 뼈빛이다. points는 뿌리에서 끝까지의 점들.
+function demonHorn(points, radius) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const root = new THREE.Color(0x1c1214);
+  const tip = new THREE.Color(0xd9c9a8);
+  const geo = taperedSweep(curve, (t) => radius * (1 - t) + 0.0008, (t, c) => c.copy(root).lerp(tip, t * t), 20, 9);
+  return new THREE.Mesh(geo, DEMON_HORN);
+}
+
+// 스프레이의 "악마 스프레이" 스킨 — 그을린 쇠 몸통에 뿔이 돋고, 총구는 이빨이 빙 둘러선 아가리다. 왼쪽 옆구리에 붉은 눈의
+// 해골이 박혀 있고 총구 속이 달아올라 있다. 쏘면 불티가 쏟아진다. 재장전(꺾어 열기)과 쥐는 자리는 스프레이와 같다.
+function makeDemonSpray() {
+  const g = new THREE.Group();
+  g.add(roundedBox(0.12, 0.096, 0.16, 0.024, DEMON_IRON, 0, 0, -0.05));
+  g.add(box(0.124, 0.014, 0.1, DEMON_RED, 0, 0.042, -0.05));
+  for (const side of [-1, 1]) {
+    g.add(demonHorn([
+      new THREE.Vector3(side * 0.05, 0.04, -0.02), new THREE.Vector3(side * 0.078, 0.078, 0.0),
+      new THREE.Vector3(side * 0.082, 0.118, 0.042), new THREE.Vector3(side * 0.066, 0.13, 0.086),
+    ], 0.0165));
+  }
+
+  // 총열 — 경첩이 원점이다. 앞이 벌어진 아가리를 이빨 둘이 두른다.
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.12);
+  barrel.add(cyl(0.032, 0.035, 0.2, DEMON_IRON, { y: 0.04, z: -0.03, seg: 14 }));
+  barrel.add(lathe([
+    [0.024, -0.196], [0.043, -0.196, true], [0.05, -0.19], [0.048, -0.168], [0.036, -0.135], [0.032, -0.128],
+  ], DEMON_RED, { y: 0.04, seg: 20 }));
+  barrel.add(lathe([[0, -0.15], [0.024, -0.15, true], [0.024, -0.19], [0.03, -0.196]], RPG_SOOT, { y: 0.04, seg: 18 }));
+  const emberCore = new THREE.Mesh(new THREE.CircleGeometry(0.023, 18), new THREE.MeshBasicMaterial({ color: 0xff5a24 }));
+  emberCore.position.set(0, 0.04, -0.158);
+  emberCore.rotation.y = Math.PI;
+  barrel.add(emberCore);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0095, 0.042 + (i % 2) * 0.018, 8), DEMON_BONE);
+    tooth.rotation.x = -Math.PI / 2 - Math.sin(a) * 0.5;
+    tooth.rotation.y = Math.cos(a) * 0.5;
+    tooth.position.set(Math.cos(a) * 0.041, 0.04 + Math.sin(a) * 0.041, -0.214);
+    barrel.add(tooth);
+  }
+  for (const rz of [0.03, -0.09]) barrel.add(ring(0.037, 0.0055, DEMON_BONE, { y: 0.04, z: rz, seg: 18 }));
+  g.add(barrel);
+  g.add(cyl(0.012, 0.012, 0.124, DEMON_BONE, { y: -0.03, z: -0.12, axis: "x", seg: 14 }));
+
+  // 왼쪽 옆구리의 해골.
+  const skull = new THREE.Group();
+  skull.position.set(-0.068, 0.006, -0.05);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 18, 14), DEMON_BONE);
+  dome.scale.set(0.72, 1, 0.92);
+  skull.add(dome);
+  skull.add(roundedBox(0.018, 0.02, 0.03, 0.005, DEMON_BONE, -0.003, -0.026, 0));
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 10, 8), DEMON_GLOW);
+    eye.position.set(-0.019, 0.003, side * 0.0115);
+    skull.add(eye);
+  }
+  g.add(skull);
+  // 뒷면의 얼굴 — 1인칭에서는 이 면이 보인다. 치켜 뜬 붉은 눈과 어금니.
+  for (const side of [-1, 1]) {
+    const eye = box(0.03, 0.009, 0.004, DEMON_GLOW, side * 0.028, 0.016, 0.032);
+    eye.rotation.z = side * 0.34;
+    g.add(eye);
+    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.03, 8), DEMON_BONE);
+    fang.rotation.x = Math.PI;
+    fang.position.set(side * 0.02, -0.022, 0.033);
+    g.add(fang);
+  }
+
+  g.add(triggerGroup(DEMON_IRON, 0, -0.058, -0.01));
+  const grip = pistolGrip(DEMON_IRON, 0, -0.125, 0.056, { w: 0.054, h: 0.135, d: 0.072, tilt: 0.3, grooves: 0 });
+  for (let i = 0; i < 4; i++) grip.add(box(0.058, 0.009, 0.076, DEMON_BONE, 0, 0.044 - i * 0.03, 0)); // 뼈를 감은 손잡이
+  g.add(grip);
+  g.add(makeHand(0, -0.1, 0.07, 0.3));
+
+  const shell = new THREE.Group();
+  shell.add(cyl(0.021, 0.021, 0.06, DEMON_RED, { seg: 16 }));
+  shell.add(cyl(0.023, 0.023, 0.014, DEMON_BONE, { z: 0.034, seg: 16 }));
+  reloadProp(shell);
+  g.add(shell);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+
+  const embers = voidWisps(barrel, 5, (out, t, seed) => {
+    out.set(Math.sin(seed + t * 6) * 0.018, 0.05 + t * 0.09, -0.2 - Math.cos(seed) * 0.03);
+  }, 0xff6a2a);
+  let flare = 0;
+  function onRelease() { flare = 1; }
+  function animate(dt) {
+    embers(dt);
+    flare = Math.max(0, flare - dt * 3);
+    emberCore.material.color.setRGB(1, 0.3 + flare * 0.6, 0.12 + flare * 0.5);
+  }
+  return {
+    group: g, muzzleZ: -0.33, muzzleY: 0.012, flashColor: 0xff5a24, flashScale: 1.4, onRelease, animate,
     reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
   };
 }
@@ -2193,6 +2525,36 @@ function makeSmokeLauncher() {
   return { group: g, muzzleZ: -0.66, flashColor: 0xd8dcdf, onRelease, animate };
 }
 
+// 화염방사기의 "픽셀 화염방사기" 스킨 — 도트 그림을 그대로 세운 화염방사기. 불꽃도 네모난 도트로 나간다(weaponFx.js의
+// "pixel"). 쥐는 자리·총구 위치는 화염방사기와 같다. 노즐 앞의 작은 불씨 도트가 쉬는 동안에도 깜빡인다.
+function makePixelFlamethrower() {
+  const g = new THREE.Group();
+  g.add(pixelBlock(PIXEL_FLAME_ART, { size: 0.022, width: 0.056, top: 0.1, rear: 0.21 }));
+  addPackHose(g);
+  g.add(makeHand(0, -0.11, 0.1, 0.3));
+  g.add(makeHand(0, -0.13, -0.22, 0.02));
+  const sparks = [];
+  for (const [color, x, y] of [[0xffd23c, 0, -0.03], [0xff8a1f, 0.018, -0.052], [0xd8342a, -0.016, -0.05]]) {
+    const dot = box(0.012, 0.012, 0.012, new THREE.MeshBasicMaterial({ color }), x, y, -0.68);
+    dot.userData.reloadProp = true;
+    g.add(dot);
+    sparks.push({ dot, y });
+  }
+  let t = 0;
+  let heat = 0;
+  function onRelease() { heat = Math.min(1, heat + 0.12); }
+  function animate(dt) {
+    t += dt;
+    heat = Math.max(0, heat - dt * 0.35);
+    sparks.forEach(({ dot, y }, i) => {
+      // 도트답게 부드럽게 움직이지 않고 칸 단위로 튄다.
+      dot.visible = Math.floor(t * 6 + i * 2) % 3 !== 0;
+      dot.position.y = y + Math.floor((t * 5 + i) % 3) * 0.012;
+    });
+  }
+  return { group: g, muzzleZ: -0.66, flashColor: 0xff8a1f, onRelease, animate };
+}
+
 // "총 탄창 150발·1발당 딜레이 0.1초"라는 문서 그대로 압도적 지속딜을 자랑하는 무기라,
 // 개틀링(여러 총열이 원통형으로 둘러싼) 실루엣으로 한눈에 다른 총들과 구분되게 했다.
 // 무거운 무기답게 양손으로 받쳐 들고, 옆에 붙은 탄약통을 mag 삼아 재장전 애니메이션에 쓴다.
@@ -2718,6 +3080,94 @@ function angelBowLook() {
 
 function makeAngelBow() {
   return makeBow(angelBowLook());
+}
+
+// 활의 "악마 보우" 스킨 — 천사의 보우와 짝이다. 활대는 그을린 뼈이고 양쪽으로 박쥐 날개가 앞으로 펼쳐지며, 끝에 뿔이 돋고
+// 쥠쇠에 붉은 눈의 해골이 박혀 있다. 시위는 달아올라 있고 당길수록 화살촉이 타오른다. 날개는 앞으로 뻗어 핀 조준을 가리지 않는다.
+function batWing(g, curve, sign) {
+  const fingers = [
+    { t: 0.16, reach: 0.2 }, { t: 0.42, reach: 0.27 }, { t: 0.68, reach: 0.31 }, { t: 0.92, reach: 0.26 },
+  ];
+  const points = fingers.map(({ t, reach }, i) => {
+    const k = i / (fingers.length - 1);
+    const base = curve.getPoint(t);
+    const dir = new THREE.Vector3(-0.1, sign * (0.3 + k * 1.1), -1 + k * 0.45).normalize();
+    return { base, tip: base.clone().addScaledVector(dir, reach) };
+  });
+  const position = [];
+  const tri = (a, b, c) => { for (const p of [a, b, c]) position.push(p.x, p.y, p.z); };
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    // 날개막 — 두 뼈 사이가 안쪽으로 패인다.
+    const dip = a.tip.clone().lerp(b.tip, 0.5).lerp(a.base.clone().lerp(b.base, 0.5), 0.36);
+    tri(a.base, a.tip, dip);
+    tri(a.base, dip, b.base);
+    tri(b.base, dip, b.tip);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, DEMON_WING));
+  for (const { base, tip } of points) {
+    const mid = base.clone().lerp(tip, 0.55).add(new THREE.Vector3(0, 0, -0.012));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, mid, tip]), 10, 0.0034, 6, false), DEMON_BONE));
+    const claw = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 8, 6), DEMON_BONE);
+    claw.position.copy(tip);
+    g.add(claw);
+  }
+}
+
+function demonBowLook() {
+  return {
+    limb: DEMON_IRON, grip: DEMON_RED, band: DEMON_BONE, rest: DEMON_BONE, string: DEMON_GLOW,
+    shaft: DEMON_IRON, tip: DEMON_GLOW, fletch: DEMON_RED,
+    decorate(g, curves, arrow) {
+      for (const { curve, sign } of curves) {
+        batWing(g, curve, sign);
+        const tip = curve.getPoint(1);
+        g.add(demonHorn([
+          tip, tip.clone().add(new THREE.Vector3(0.002, sign * 0.04, -0.03)),
+          tip.clone().add(new THREE.Vector3(-0.006, sign * 0.1, -0.03)), tip.clone().add(new THREE.Vector3(-0.012, sign * 0.13, 0.012)),
+        ], 0.012));
+      }
+      // 쥠쇠의 해골 — 앞쪽에서 보이고, 뒤로 작은 눈빛이 샌다.
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.023, 16, 12), DEMON_BONE);
+      dome.position.set(-0.002, 0.0, -0.018);
+      g.add(dome);
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), DEMON_GLOW);
+        eye.position.set(-0.002 + side * 0.009, 0.004, 0.0035);
+        g.add(eye);
+      }
+      const tipFlame = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softPuffTexture(), color: 0xff5a24, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      tipFlame.position.z = -0.66;
+      tipFlame.scale.setScalar(0.001);
+      tipFlame.userData.reloadProp = true;
+      arrow.add(tipFlame);
+      const embers = voidWisps(g, 7, (out, t, seed) => {
+        const sign = seed % 2 < 1 ? 1 : -1;
+        out.set(Math.sin(seed + t * 5) * 0.03, sign * (0.2 + (seed * 0.37) % 0.2) + t * 0.08, -0.08 - t * 0.05);
+      }, 0xff6a2a);
+      let flicker = 0;
+      let drawn = 0;
+      return {
+        charge(ratio) {
+          drawn = Math.max(0, Math.min(1, ratio));
+        },
+        animate(dt) {
+          embers(dt);
+          flicker += dt * 18;
+          tipFlame.scale.setScalar(0.001 + drawn * (0.13 + Math.sin(flicker) * 0.02));
+        },
+      };
+    },
+  };
+}
+function makeDemonBow() {
+  return makeBow(demonBowLook());
 }
 
 function makeShotgun() {
@@ -3461,6 +3911,292 @@ function makeNeonKnife() {
   return { group: g, muzzleZ: null, animate };
 }
 
+// 공허 스킨들의 구슬 — 빛을 내지 않는 검은 핵 + 뒤의 보라 빛 + 둘레를 도는 강착원반.
+function voidOrb(radius) {
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 20), VOID_CORE));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softPuffTexture(), color: 0x9b4dff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  halo.scale.setScalar(radius * 4);
+  halo.renderOrder = -1; // 검은 핵이 그 앞에 그려져 테두리만 빛난다
+  group.add(halo);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  drawVoidDisk(canvas.getContext("2d"), 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const disk = new THREE.Mesh(new THREE.PlaneGeometry(radius * 3.7, radius * 3.7), new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  disk.rotation.x = 1.18;
+  group.add(disk);
+  let t = 0;
+  function animate(dt) {
+    t += dt;
+    disk.rotation.z -= dt * 2.6;
+    halo.material.opacity = 0.7 + Math.sin(t * 2.2) * 0.24;
+  }
+  return { group, animate };
+}
+
+// 공허가 새어 나오는 보라 입자 — 부품 둘레를 맴돌다 사라진다. 상점 그림에서는 뗀다.
+function voidWisps(g, count, place, color = 0xb06bff) {
+  const tex = softPuffTexture();
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    sprite.userData.reloadProp = true;
+    g.add(sprite);
+    list.push({ sprite, t: i / count, seed: i * 2.4 });
+  }
+  return (dt) => {
+    for (const w of list) {
+      w.t = (w.t + dt * 0.55) % 1;
+      place(w.sprite.position, w.t, w.seed);
+      w.sprite.scale.setScalar(0.02 + Math.sin(w.t * Math.PI) * 0.03);
+      w.sprite.material.opacity = Math.sin(w.t * Math.PI) * 0.8;
+    }
+  };
+}
+
+// 칼의 "공허 칼" 스킨 — 윤곽은 칼과 같다. 검게 갈린 날에 보랏빛 금이 가 있고, 날끝을 따라 빛이 흐르며, 날밑에
+// 작은 검은 구슬이 박혀 있다. 쥐는 자리는 칼과 같다.
+function makeVoidKnife() {
+  const g = new THREE.Group();
+  const at = (fwd, up) => new THREE.Vector3(0, up - 0.01, -0.06 - fwd);
+  const spine = quadPath([at(0, 0.024), at(0.11, 0.024), at(0.22, 0.022), at(0.3, 0.018), at(0.345, 0)]);
+  const edge = quadPath([at(0, -0.026), at(0.1, -0.026), at(0.2, -0.024), at(0.28, -0.018), at(0.345, 0)]);
+  const blade = groundBlade(spine, edge, { thick: 0.011, grind: 0.52 });
+  g.add(new THREE.Mesh(blade.body, VOID_BLADE), new THREE.Mesh(blade.bevel, new THREE.MeshBasicMaterial({ color: 0xb871ff, side: THREE.DoubleSide })));
+  // 날에 간 금 — 등에서 시작해 갈라진다.
+  const crack = (points) => {
+    const line = new THREE.CatmullRomCurve3(points.map(([fwd, up]) => at(fwd, up)), false, "catmullrom", 0.1);
+    for (const side of [-1, 1]) {
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(line, 14, 0.0011, 5, false), VOID_GLOW);
+      mesh.position.x = side * 0.0056;
+      g.add(mesh);
+    }
+  };
+  crack([[0.03, 0.02], [0.07, 0.006], [0.115, 0.012], [0.16, -0.002], [0.21, 0.006], [0.25, 0.0]]);
+  crack([[0.115, 0.012], [0.135, 0.02]]);
+  crack([[0.07, 0.006], [0.1, -0.008]]);
+
+  // 날밑 — 앞으로 꺾인 양 날개 사이에 구슬이 박혀 있다.
+  g.add(roundedBox(0.03, 0.06, 0.02, 0.006, VOID_TRIM, 0, -0.01, -0.04));
+  for (const side of [-1, 1]) {
+    const wing = roundedBox(0.012, 0.05, 0.012, 0.004, VOID_SHELL, 0, -0.01 + side * 0.044, -0.05);
+    wing.rotation.x = -side * 0.7;
+    g.add(wing);
+  }
+  const orb = voidOrb(0.0125);
+  orb.group.position.set(-0.016, -0.01, -0.04);
+  g.add(orb.group);
+
+  g.add(cyl(0.012, 0.012, 0.06, VOID_TRIM, { y: -0.01, z: -0.015, seg: 6 })); // 날밑과 손잡이를 잇는 목
+  g.add(cyl(0.015, 0.016, 0.1, VOID_SHELL, { y: -0.01, z: 0.06, seg: 6 })); // 각진 손잡이
+  for (let i = 0; i < 3; i++) g.add(ring(0.0172, 0.0016, VOID_GLOW, { y: -0.01, z: 0.03 + i * 0.03, seg: 6, tubeSeg: 5 }));
+  g.add(cone(0.016, 0.03, VOID_TRIM, { y: -0.01, z: 0.13, seg: 6 }).rotateX(Math.PI)); // 뾰족한 손잡이 끝
+  g.add(makeHand(0, -0.04, 0.12, 0.18));
+  g.rotation.set(0.04, 0.62, 0.08); // 날의 옆면이 보이게
+
+  const wisps = voidWisps(g, 6, (out, t, seed) => {
+    const fwd = 0.06 + ((seed * 0.17) % 0.26);
+    out.set(Math.sin(seed + t * 3) * 0.018, -0.01 + 0.02 + t * 0.07, -0.06 - fwd);
+  });
+  return { group: g, muzzleZ: null, animate: (dt) => { orb.animate(dt); wisps(dt); } };
+}
+
+// 칼의 "발리송" 스킨 — 나비 칼. 날 뒤의 축에 손잡이 두 짝이 따로 물려 있고, 불에 달군 듯 푸른빛에서 보랏빛으로
+// 번지는 티타늄이다. 들 때와 휘두를 때 손목에서 날이 휘돌고 한쪽 손잡이가 벌어졌다 닫힌다.
+function makeBalisong() {
+  const g = new THREE.Group();
+  const y = -0.01;
+  const PIVOT = -0.025; // 날이 도는 축(z)
+
+  // 손잡이 한 짝 — 가운데가 뚫린 판. 뒤로 갈수록 색이 번진다.
+  const outline = new THREE.Shape();
+  outline.moveTo(0, 0.011);
+  outline.lineTo(0.15, 0.0125);
+  outline.quadraticCurveTo(0.158, 0, 0.15, -0.0125);
+  outline.lineTo(0, -0.011);
+  outline.closePath();
+  const slot = new THREE.Path();
+  slot.moveTo(0.022, 0.005);
+  slot.lineTo(0.128, 0.0062);
+  slot.lineTo(0.128, -0.0062);
+  slot.lineTo(0.022, -0.005);
+  slot.closePath();
+  outline.holes.push(slot);
+  const handleGeo = new THREE.ExtrudeGeometry(outline, {
+    depth: 0.0075, curveSegments: 8, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1,
+  });
+  handleGeo.translate(0, 0, -0.00375);
+  handleGeo.rotateY(-Math.PI / 2); // 윤곽의 가로가 뒤(+Z)로 가게
+  const colors = [];
+  const c = new THREE.Color();
+  const stops = [new THREE.Color(0x2ec4ff), new THREE.Color(0x6a5cff), new THREE.Color(0xd65cff), new THREE.Color(0xffb35c)];
+  const position = handleGeo.getAttribute("position");
+  for (let i = 0; i < position.count; i++) {
+    const k = Math.min(0.999, Math.max(0, position.getZ(i) / 0.16)) * (stops.length - 1);
+    const n = Math.floor(k);
+    c.copy(stops[n]).lerp(stops[n + 1], k - n);
+    colors.push(c.r, c.g, c.b);
+  }
+  handleGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  const titanium = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.5 });
+  const makeHandle = () => {
+    const h = new THREE.Group();
+    h.add(new THREE.Mesh(handleGeo, titanium));
+    return h;
+  };
+  // 손잡이는 축에서 돌도록 자기 앞끝을 원점으로 둔다.
+  const fixed = makeHandle();
+  fixed.position.set(0.0072, y, PIVOT);
+  g.add(fixed);
+  const free = makeHandle();
+  free.position.set(-0.0072, y, PIVOT);
+  g.add(free);
+  // 손잡이 끝을 잇는 걸쇠.
+  const latch = box(0.014, 0.004, 0.022, STEEL, 0.0072, y - 0.012, PIVOT + 0.16);
+  g.add(latch);
+
+  // 날 — 축을 원점으로 돈다. 작은 탄토 끝.
+  const blade = new THREE.Group();
+  blade.position.set(0, y, PIVOT);
+  g.add(blade);
+  const at = (fwd, up) => new THREE.Vector3(0, up, -fwd);
+  const spine = quadPath([at(0, 0.012), at(0.08, 0.0135), at(0.17, 0.0135), at(0.22, 0.012), at(0.245, 0.006)]);
+  const edge = quadPath([at(0, -0.012), at(0.09, -0.016), at(0.18, -0.016), at(0.23, -0.012), at(0.245, 0.006)]);
+  const ground = groundBlade(spine, edge, { thick: 0.0072, grind: 0.42 });
+  const satin = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.32, metalness: 0.55, side: THREE.DoubleSide });
+  const mirror = new THREE.MeshStandardMaterial({ color: 0xf2f5f8, roughness: 0.07, metalness: 0.5, side: THREE.DoubleSide });
+  blade.add(new THREE.Mesh(ground.body, satin), new THREE.Mesh(ground.bevel, mirror));
+  for (let i = 0; i < 6; i++) blade.add(box(0.0078, 0.002, 0.0028, BLUED, 0, 0.0132, -0.022 - i * 0.008)); // 엄지 홈
+  blade.add(cyl(0.0082, 0.0082, 0.0078, STEEL, { axis: "x", seg: 16 })); // 축
+
+  // 축 나사(금).
+  for (const side of [-1, 1]) g.add(cyl(0.0042, 0.0042, 0.003, GOLD, { x: side * 0.0118, y, z: PIVOT, axis: "x", seg: 12 }));
+  g.add(makeHand(0, -0.04, 0.12, 0.18));
+  g.rotation.set(0.04, 0.62, 0.08); // 날의 옆면이 보이게
+
+  let t = 1;
+  let duration = 0.6;
+  let spins = 2;
+  function flip(seconds, turns) {
+    t = 0;
+    duration = seconds;
+    spins = turns;
+  }
+  function reset() { flip(0.62, 2); }
+  function onRelease() { flip(0.32, 1); }
+  function animate(dt) {
+    t = Math.min(1, t + dt / duration);
+    const eased = 1 - (1 - t) ** 3;
+    blade.rotation.x = (1 - eased) * Math.PI * 2 * spins;
+    free.rotation.x = Math.sin(t * Math.PI) * 1.9;
+    latch.rotation.x = 0;
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
+// 낫의 "공허의 낫" 스킨 — 흑요석 자루를 보랏빛 혈관이 감아 오르고, 날은 검게 갈린 뒤 바깥 날선만 빛난다. 날 뿌리에
+// 검은 구슬이 박혀 있고, 끝에서 공허가 새어 나온다. 휘두르면 날을 따라 보라색 호가 그려진다. 쥐는 자리는 낫과 같다.
+function makeVoidScythe() {
+  const g = new THREE.Group();
+  g.add(cyl(0.02, 0.0165, 0.6, VOID_SHELL, { y: -0.02, z: -0.22, seg: 6 }));
+  g.add(cyl(0.0235, 0.0235, 0.09, VOID_TRIM, { y: -0.02, z: 0.06, seg: 6 })); // 쥐는 자리
+  g.add(cyl(0.022, 0.022, 0.018, VOID_TRIM, { y: -0.02, z: 0.108, seg: 6 }));
+  // 혈관 — 자루를 나선으로 감아 오른다.
+  const vein = [];
+  for (let i = 0; i <= 90; i++) {
+    const t = i / 90;
+    const a = t * Math.PI * 9;
+    vein.push(new THREE.Vector3(Math.cos(a) * 0.0195, -0.02 + Math.sin(a) * 0.0195, 0.0 - t * 0.5));
+  }
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vein), 180, 0.0019, 5, false), VOID_GLOW));
+
+  g.add(lathe([[0.012, -0.54], [0.03, -0.53], [0.034, -0.5], [0.026, -0.46], [0.018, -0.45]], VOID_TRIM, { seg: 8 }));
+  const orb = voidOrb(0.03);
+  orb.group.position.set(0, -0.002, -0.5);
+  g.add(orb.group);
+
+  // 날 — 평면 좌표(x, y)를 낫의 자리로 옮긴다. 안쪽이 등, 바깥이 날선이다.
+  const place = (x, y) => {
+    const cos = Math.cos(-0.3);
+    const sin = Math.sin(-0.3);
+    return new THREE.Vector3(x * cos - y * sin - 0.05, x * sin + y * cos + 0.05, -0.5);
+  };
+  const back = quadPath([place(0, -0.03), place(0.04, -0.05), place(0.1, -0.14), place(0.2, -0.3), place(0.34, -0.42)]);
+  const front = quadPath([place(0, 0.02), place(0.2, 0.12), place(0.42, -0.06), place(0.5, -0.22), place(0.34, -0.42)]);
+  const blade = groundBlade(back, front, { thick: 0.014, grind: 0.9, segments: 64, axis: new THREE.Vector3(0, 0, 1) });
+  g.add(new THREE.Mesh(blade.body, VOID_BLADE));
+  g.add(new THREE.Mesh(blade.bevel, new THREE.MeshBasicMaterial({ color: 0xd6a4ff, side: THREE.DoubleSide })));
+  // 날 면을 따라 흐르는 금 — 뿌리에서 끝으로 가지를 친다.
+  const vein2 = (from, to, count, wobble) => {
+    const pts = [];
+    for (let i = 0; i <= count; i++) {
+      const t = from + ((to - from) * i) / count;
+      const p = back.getPoint(t).lerp(front.getPoint(t), 0.42 + Math.sin(i * 1.9) * wobble);
+      pts.push(p);
+    }
+    const line = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.15);
+    for (const side of [-1, 1]) {
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(line, count * 3, 0.0016, 5, false), VOID_GLOW);
+      mesh.position.z = side * 0.0072;
+      g.add(mesh);
+    }
+  };
+  vein2(0.12, 0.86, 9, 0.16);
+  vein2(0.3, 0.52, 3, 0.3);
+  // 뒤쪽 가시 — 작은 갈고리가 소켓 뒤로 뻗는다.
+  const spike = new THREE.Shape();
+  spike.moveTo(0, 0.016);
+  spike.quadraticCurveTo(-0.07, 0.03, -0.13, 0.11);
+  spike.quadraticCurveTo(-0.06, 0.05, 0, -0.012);
+  spike.closePath();
+  const spikeGeo = new THREE.ExtrudeGeometry(spike, { depth: 0.01, bevelEnabled: false, curveSegments: 10 });
+  spikeGeo.translate(0, 0, -0.005);
+  const spikeMesh = new THREE.Mesh(spikeGeo, VOID_BLADE);
+  spikeMesh.position.set(-0.02, 0.012, -0.5);
+  g.add(spikeMesh);
+
+  // 휘두를 때의 호.
+  const sweepMat = new THREE.MeshBasicMaterial({
+    color: 0xb871ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const sweep = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.5, 48, 1, -1.5, 2.3), sweepMat);
+  sweep.position.set(-0.05, 0.05, -0.52);
+  sweep.visible = false;
+  sweep.userData.reloadProp = true;
+  g.add(sweep);
+
+  g.add(makeHand(0, -0.07, 0.1, 0.08));
+  const tip = place(0.34, -0.42);
+  const wisps = voidWisps(g, 7, (out, t, seed) => {
+    out.copy(tip).lerp(place(0.42, 0.0), (seed * 0.31) % 1);
+    out.x += Math.sin(seed + t * 4) * 0.02;
+    out.y += t * 0.1;
+  });
+  let swing = 1;
+  function onRelease() { swing = 0; }
+  function reset() {
+    swing = 1;
+    sweep.visible = false;
+  }
+  function animate(dt) {
+    orb.animate(dt);
+    wisps(dt);
+    swing = Math.min(1, swing + dt / 0.26);
+    sweep.visible = swing < 1;
+    sweepMat.opacity = (1 - swing) * 0.8;
+    sweep.rotation.z = -0.4 + swing * 0.9;
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
 // "위로 올라가는데 쓰는 이동기 무기"(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md
 // "낫") — 긴 검은 자루 + 크게 휘어 감기는 낫날로 "사신이 쓰는 낫"(사용자 확정) 실루엣을
 // 준다. 처음엔 TorusGeometry의 둥근 호를 그대로 썼는데, 토러스는 끝이 둥글게 뭉툭해질
@@ -3528,55 +4264,130 @@ function makeScythe() {
 // 읽히고 AK47 스킨의 금도금과도 한 벌로 보인다.
 function makeKarambit() {
   const g = new THREE.Group();
-  // 날 — 금도금. 거울처럼 반사하도록 GOLD보다 더 매끈하게(roughness를 낮게) 쓴다.
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe8b84b, roughness: 0.1, metalness: 0.64 });
-  const wrapMat = new THREE.MeshStandardMaterial({ color: 0x1b1b20, roughness: 0.95 });
+  // 금도금 날 — 등과 평면은 결이 살아 있는 무광 금, 갈린 날은 거울처럼 밝다. 자루는 금 라이너를 사이에 둔
+  // 검은 패널 두 장이고, 금 핀으로 조인다.
+  const satin = new THREE.MeshStandardMaterial({ map: brushedGoldTexture(), roughness: 0.3, metalness: 0.58, side: THREE.DoubleSide });
+  const mirror = new THREE.MeshStandardMaterial({ color: 0xfff1c8, roughness: 0.07, metalness: 0.5, side: THREE.DoubleSide });
+  const scale = new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.46, metalness: 0.2 });
 
-  // 날 윤곽. 2D로 그려 압출(extrude)해 두께를 준다. 이 평면의 +x가 앞(세우고 나면 월드
-  // -Z), +y가 위다. 바깥쪽(등) 곡선으로 앞까지 나갔다가 아래로 말려 촉에서 끝나고,
-  // 안쪽(날) 곡선으로 손잡이까지 되돌아오며 초승달 안쪽을 비운다.
-  const bladeShape = new THREE.Shape();
-  bladeShape.moveTo(0, 0.045); // 뿌리 위(등 쪽)
-  bladeShape.quadraticCurveTo(0.115, 0.088, 0.196, 0.046); // 등 — 앞으로 뻗으며 위로 부푼다
-  bladeShape.quadraticCurveTo(0.268, -0.006, 0.232, -0.090); // 앞에서 아래로 꺾인다
-  bladeShape.quadraticCurveTo(0.206, -0.142, 0.140, -0.152); // 촉 — 사용자 쪽으로 말려 든다
-  bladeShape.quadraticCurveTo(0.182, -0.082, 0.152, -0.026); // 날(오목한 안쪽) — 되돌아온다
-  bladeShape.quadraticCurveTo(0.118, 0.028, 0, 0.010); // 뿌리 아래까지
-  bladeShape.lineTo(0, 0.045); // 닫는다
-  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.012, bevelEnabled: false });
-  bladeGeo.translate(0, 0, -0.006); // 두께 방향으로 중앙 정렬
-  const blade = new THREE.Mesh(bladeGeo, bladeMat);
-  blade.rotation.y = Math.PI / 2; // 로컬 +X(앞)를 월드 -Z로, 두께(로컬 Z)를 월드 X로 돌린다
-  blade.position.set(0, 0, -0.03);
-  g.add(blade);
+  // 손가락 고리를 축으로 도는 그룹 — 카람빗의 상징인 고리 돌리기. 손은 그 밖에 있어서 제자리다.
+  const RING = new THREE.Vector3(0, -0.026, 0.128);
+  const spin = new THREE.Group();
+  spin.position.copy(RING);
+  g.add(spin);
+  const knife = new THREE.Group();
+  knife.position.copy(RING).negate();
+  spin.add(knife);
 
-  // 등을 따라 난 홈 — 압출 단면만으로는 밋밋해서 어두운 띠를 얹어 두께가 읽히게 한다.
-  // 날이 굽어 있으니 짧은 조각 몇 개를 등 곡선 위에 각도를 달리해 얹는다.
-  for (const [hz, hy, tilt] of [[-0.07, 0.052, 0.18], [-0.13, 0.062, -0.02], [-0.185, 0.036, -0.5]]) {
-    const groove = box(0.014, 0.005, 0.06, GOLD_DARK, 0, hy, hz);
-    groove.rotation.x = tilt;
-    g.add(groove);
+  // 날 — 앞으로 부풀었다가 아래로 말려 촉에서 끝난다. 평면 좌표(앞, 위)를 z = −0.03 − 앞으로 옮긴다.
+  const at = (fwd, up) => new THREE.Vector3(0, up, -0.03 - fwd);
+  const spine = quadPath([
+    at(0, 0.045), at(0.115, 0.088), at(0.196, 0.046), at(0.268, -0.006), at(0.232, -0.09), at(0.206, -0.142), at(0.14, -0.152),
+  ]);
+  const edge = quadPath([at(0, 0.008), at(0.118, 0.028), at(0.152, -0.026), at(0.182, -0.082), at(0.14, -0.152)]);
+  const blade = groundBlade(spine, edge, { thick: 0.0125, grind: 0.46 });
+  knife.add(new THREE.Mesh(blade.body, satin), new THREE.Mesh(blade.bevel, mirror));
+
+  // 날을 따라 파인 홈 — 등에서 조금 떨어져 나란히 달린다.
+  for (const side of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = 0.06 + (i / 28) * 0.66;
+      pts.push(spine.getPoint(t).lerp(edge.getPoint(t), 0.2).setX(side * 0.0058 * (1 - t * t * 0.6)));
+    }
+    const groove = new THREE.CatmullRomCurve3(pts);
+    knife.add(new THREE.Mesh(new THREE.TubeGeometry(groove, 40, 0.0017, 6, false), GOLD_DARK));
+  }
+  // 등의 엄지 홈.
+  for (let i = 0; i < 7; i++) {
+    const p = spine.getPoint(0.03 + i * 0.019);
+    const notch = box(0.0135, 0.0045, 0.0028, GOLD_DARK, 0, p.y + 0.0006, p.z);
+    notch.rotation.x = -0.32;
+    knife.add(notch);
   }
 
-  // 손잡이 — 날 뿌리에서 사용자 쪽으로 곧게 뻗는 짧은 자루. 금색 날과 대비되도록 검게
-  // 두고 금속 부품만 금으로 맞춘다.
-  g.add(roundedBox(0.026, 0.034, 0.105, 0.011, GRIP_GREY, 0, -0.012, 0.062));
-  g.add(cyl(0.016, 0.016, 0.075, wrapMat, { y: -0.012, z: 0.06, seg: 16 })); // 감은 띠
-  for (let i = 0; i < 4; i++) {
-    const w = ring(0.018, 0.004, GOLD, { y: -0.012, z: 0.035 + i * 0.018, seg: 14 });
-    w.rotation.y = 0.3;
-    g.add(w);
+  // 자루 — 뿌리에서 고리 쪽으로 살짝 휘고 손가락 자리가 파였다. 옆모습을 그려 밀어낸다.
+  const outline = new THREE.Shape();
+  outline.moveTo(-0.034, 0.044);
+  outline.quadraticCurveTo(0.05, 0.034, 0.112, 0.006);
+  outline.lineTo(0.112, -0.03);
+  outline.quadraticCurveTo(0.082, -0.05, 0.056, -0.034);
+  outline.quadraticCurveTo(0.03, -0.018, 0, -0.026);
+  outline.quadraticCurveTo(-0.022, -0.026, -0.034, 0.006);
+  outline.closePath();
+  const plate = (depth, bevelled) => {
+    const geo = new THREE.ExtrudeGeometry(outline, {
+      depth, curveSegments: 14, bevelEnabled: bevelled, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 3,
+    });
+    geo.translate(0, 0, -depth / 2);
+    geo.rotateY(-Math.PI / 2);
+    return geo;
+  };
+  knife.add(new THREE.Mesh(plate(0.013, false), GOLD)); // 금 라이너 — 패널 사이로 금줄이 보인다
+  const panel = plate(0.0046, true);
+  for (const side of [-1, 1]) {
+    const mesh = new THREE.Mesh(panel, scale);
+    mesh.position.x = side * 0.0102;
+    knife.add(mesh);
+    for (let i = 0; i < 3; i++) {
+      knife.add(cyl(0.0048, 0.0048, 0.0028, GOLD, { x: side * 0.0162, y: 0.018 - i * 0.012, z: 0.0 + i * 0.04, axis: "x", seg: 14 }));
+    }
   }
-  g.add(box(0.022, 0.026, 0.016, GOLD, 0, -0.004, 0.004)); // 날과 자루 사이 금 이음쇠
+  knife.add(roundedBox(0.03, 0.05, 0.022, 0.007, GOLD, 0, 0.02, -0.024)); // 날과 자루 사이 금 이음쇠
 
-  // 손가락 고리 — 카람빗의 상징. 날과 같은 평면(YZ)에 뚫려야 하므로 구멍 축을 좌우(X)로
-  // 돌린다(axis: "x"). 기본값(z)이면 구멍이 앞뒤로 뚫려 자루에 끼운 반지처럼 보인다.
-  // 자루 끝과 고리 사이를 금 꼭지로 이어 준다 — 안 그러면 고리만 따로 떠 보인다.
-  g.add(roundedBox(0.024, 0.03, 0.03, 0.01, GOLD, 0, -0.016, 0.112));
-  g.add(ring(0.034, 0.0075, GOLD, { axis: "x", y: -0.026, z: 0.128, seg: 24 }));
+  // 손가락 고리 — 굵은 금 고리 + 안쪽 어두운 홈 + 자루로 이어지는 목.
+  knife.add(roundedBox(0.03, 0.03, 0.026, 0.008, GOLD, 0, -0.012, 0.104));
+  knife.add(ring(0.034, 0.0078, GOLD, { axis: "x", y: RING.y, z: RING.z, seg: 40, tubeSeg: 14 }));
+  knife.add(ring(0.0285, 0.0024, GOLD_DARK, { axis: "x", y: RING.y, z: RING.z, seg: 40 }));
+  knife.add(ring(0.0398, 0.0015, scale, { axis: "x", y: RING.y, z: RING.z, seg: 40 }));
 
   g.add(makeHand(0, -0.04, 0.1, 0.18));
-  return { group: g, muzzleZ: null };
+  // 곧게 들면 날의 옆면이 카메라를 등져 칼날이 선 하나로 보인다 — 살짝 돌려 굽은 날을 보여 준다.
+  g.rotation.set(0.04, 0.72, 0.1);
+
+  // 들 때 고리를 축으로 두 바퀴, 휘두를 때는 앞으로 짧게 베고 돌아온다.
+  const DRAW = 0.62;
+  let draw = 1;
+  let slash = 1;
+  function reset() {
+    draw = 0;
+    slash = 1;
+  }
+  function onRelease() {
+    slash = 0;
+  }
+  function animate(dt) {
+    draw = Math.min(1, draw + dt / DRAW);
+    slash = Math.min(1, slash + dt / 0.3);
+    const eased = 1 - (1 - draw) ** 3;
+    spin.rotation.x = -(1 - eased) * Math.PI * 4 + Math.sin(slash * Math.PI) * 0.75;
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
+// 금도금에 남은 가는 결 — 날 방향으로 줄이 흐른다. 판을 그대로 칠하면 금색 플라스틱처럼 보인다.
+function brushedGoldTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#e6bd5a";
+  ctx.fillRect(0, 0, size, size);
+  let seed = 17;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 520; i++) {
+    const y = rand() * size;
+    ctx.strokeStyle = rand() < 0.5 ? `rgba(255,236,176,${0.04 + rand() * 0.14})` : `rgba(136,92,28,${0.04 + rand() * 0.14})`;
+    ctx.lineWidth = 0.5 + rand();
+    ctx.beginPath();
+    ctx.moveTo(rand() * 40 - 20, y);
+    ctx.lineTo(size + 20, y + rand() * 4 - 2);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
 }
 
 // 하얀 상자 + 빨간 십자 — 누가 봐도 구급상자로 보이게. 양손으로 들고 있는 모양이라
@@ -4314,6 +5125,165 @@ function makeSpring() {
 //
 // 수류탄은 아직 전용 3D 모델이 없어 주먹 모델을 대체로 쓴다 — 전용 모델은 추후 교체 대상이다.
 // 나머지 총은 각자 생김새로 뭘 하는 무기인지 알 수 있는 전용 모델을 만들었다.
+// 스프링의 "캔디 스프링" 스킨 — 코일이 분홍·흰색 줄무늬의 지팡이 사탕이고, 끝에 소용돌이 막대사탕이 붙어 있다.
+// 쓰면 코일이 눌렸다가 튕겨 나온다. 쥐는 자리는 스프링과 같다.
+function makeCandySpring() {
+  const g = new THREE.Group();
+  const turns = 4;
+  const r = 0.048;
+  const length = 0.23;
+  const steps = turns * 12;
+  const points = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const angle = t * turns * Math.PI * 2;
+    points.push(new THREE.Vector3(Math.cos(angle) * r, Math.sin(angle) * r, -t * length));
+  }
+  const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 420, 0.0105, 12, false);
+  const colors = [];
+  const pink = new THREE.Color(0xff4f96);
+  const white = new THREE.Color(0xfff6f2);
+  const position = tube.getAttribute("position");
+  const rows = 421;
+  const sides = 13;
+  for (let i = 0; i < position.count; i++) {
+    const row = Math.floor(i / sides) / (rows - 1);
+    const around = (i % sides) / (sides - 1);
+    const c = (row * 36 + around) % 1 < 0.5 ? pink : white; // 코일을 비스듬히 도는 줄무늬
+    colors.push(c.r, c.g, c.b);
+  }
+  tube.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  const coil = new THREE.Group();
+  coil.position.z = -0.08;
+  coil.add(new THREE.Mesh(tube, CANDY_STRIPE));
+  g.add(coil);
+
+  // 끝의 막대사탕 — 코일과 함께 앞뒤로 움직인다.
+  const pop = new THREE.Group();
+  pop.position.z = -0.32;
+  const swirl = swirlTexture();
+  const faceMat = new THREE.MeshStandardMaterial({ map: swirl, roughness: 0.24, metalness: 0.02 });
+  pop.add(cyl(0.062, 0.062, 0.022, CANDY_PINK, { seg: 36 }));
+  for (const side of [-1, 1]) {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.062, 36), faceMat);
+    face.position.z = side * 0.0115;
+    if (side > 0) face.rotation.y = Math.PI;
+    else face.rotation.y = 0;
+    pop.add(face);
+  }
+  pop.add(ring(0.062, 0.004, CANDY_WHITE, { seg: 40 }));
+  g.add(pop);
+
+  g.add(cyl(0.012, 0.012, 0.26, CANDY_WHITE, { z: -0.19, seg: 14 })); // 코일 속 막대
+  g.add(cyl(0.06, 0.06, 0.02, CANDY_MINT, { z: -0.08, seg: 24 }));
+  g.add(ring(0.058, 0.007, CANDY_LEMON, { z: -0.072, seg: 24 }));
+  g.add(cyl(0.03, 0.034, 0.05, CANDY_GRAPE, { z: -0.04, seg: 18 }));
+  for (let i = 0; i < 3; i++) g.add(ring(0.035, 0.0045, CANDY_WHITE, { z: -0.055 + i * 0.018, seg: 16 }));
+  g.add(makeHand(0, -0.03, -0.02, 0.12));
+
+  let t = 1;
+  function onRelease() { t = 0; }
+  function reset() {
+    t = 1;
+    coil.scale.z = 1;
+    pop.position.z = -0.32;
+  }
+  function animate(dt) {
+    t = Math.min(1, t + dt / 0.6);
+    // 눌렸다가(앞 2할) 튕겨 나가며 출렁이다 잦아든다.
+    const k = t < 0.18 ? -(t / 0.18) * 0.42 : Math.sin((t - 0.18) * 16) * Math.exp(-(t - 0.18) * 6) * 0.5;
+    coil.scale.z = 1 + k;
+    pop.position.z = -0.08 - 0.24 * (1 + k);
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
+// 스프링의 "점프 부스터" 스킨 — 코일 대신 손에 쥐는 소형 추진기. 앞의 흡입구 팬이 돌고, 양옆 노즐이 뒤를 본다.
+// 쓰면 불빛이 확 밝아지고 팬이 빨라졌다가 잦아든다. 쥐는 자리는 스프링과 같다.
+function makeJumpBooster() {
+  const g = new THREE.Group();
+  // 몸통 — 앞이 넓은 흡입구, 가운데가 잘록하고 뒤로 모인다.
+  g.add(lathe([
+    [0.04, -0.33], [0.056, -0.33, true], [0.062, -0.32], [0.062, -0.285, true], [0.05, -0.28, true], [0.05, -0.26], [0.054, -0.23, true],
+    [0.058, -0.225], [0.058, -0.13, true], [0.052, -0.125], [0.048, -0.1], [0.036, -0.08], [0, -0.075],
+  ], BOOST_SHELL, { seg: 12 }));
+  g.add(lathe([[0, -0.29], [0.052, -0.29, true], [0.052, -0.325], [0.056, -0.33]], BOOST_DARK, { seg: 28 })); // 흡입구 안
+  g.add(ring(0.0625, 0.003, BOOST_ACCENT, { z: -0.302, seg: 30 }));
+  // 가운데 빛나는 띠와 냉각 핀.
+  g.add(ring(0.0505, 0.0026, BOOST_GLOW, { z: -0.268, seg: 30 }));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + Math.PI / 12;
+    const fin = box(0.0035, 0.014, 0.075, BOOST_DARK, Math.cos(a) * 0.063, Math.sin(a) * 0.063, -0.178);
+    fin.rotation.z = a + Math.PI / 2;
+    g.add(fin);
+  }
+  // 위쪽 출력 표시 + 경고 띠.
+  g.add(roundedBox(0.03, 0.01, 0.08, 0.003, BOOST_DARK, 0, 0.066, -0.178));
+  for (let i = 0; i < 5; i++) g.add(box(0.016, 0.003, 0.0085, BOOST_GLOW, 0, 0.0722, -0.146 - i * 0.0135));
+  for (let i = 0; i < 6; i++) {
+    g.add(box(0.012, 0.0026, 0.02, i % 2 ? BOOST_DARK : BOOST_ACCENT, -0.018 + i * 0.0072, 0.0335, -0.095 + 0.0).rotateX(-0.6));
+  }
+
+  // 흡입구 팬.
+  const fan = new THREE.Group();
+  fan.position.z = -0.312;
+  for (let i = 0; i < 11; i++) {
+    const blade = box(0.044, 0.0085, 0.002, BOOST_SHELL);
+    blade.geometry.translate(0.025, 0, 0);
+    blade.rotation.set(0.62, 0, (i / 11) * Math.PI * 2, "ZXY");
+    fan.add(blade);
+  }
+  fan.add(cone(0.014, 0.02, BOOST_ACCENT, { z: -0.006, seg: 18 }));
+  g.add(fan);
+
+  // 양옆 노즐 — 지지대로 몸통에 물려 있고, 뒤로 벌어진 나팔 속이 빛난다.
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0x6fe6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+  const plumes = [];
+  for (const side of [-1, 1]) {
+    const x = side * 0.092;
+    g.add(roundedBox(0.04, 0.016, 0.06, 0.005, BOOST_DARK, side * 0.066, -0.006, -0.19));
+    g.add(lathe([
+      [0.012, -0.235], [0.021, -0.232], [0.024, -0.22], [0.024, -0.15, true], [0.026, -0.148], [0.034, -0.108, true], [0.036, -0.1],
+    ], BOOST_SHELL, { x, y: -0.006, seg: 18 }));
+    g.add(lathe([[0, -0.125], [0.016, -0.125], [0.033, -0.102]], BOOST_DARK, { x, y: -0.006, seg: 18 }));
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.016, 18), BOOST_GLOW);
+    glow.position.set(x, -0.006, -0.124);
+    g.add(glow);
+    g.add(ring(0.0255, 0.0024, BOOST_ACCENT, { x, y: -0.006, z: -0.158, seg: 20 }));
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.13, 14), coreMat);
+    plume.rotation.x = Math.PI / 2;
+    plume.position.set(x, -0.006, -0.05);
+    plume.userData.reloadProp = true;
+    plume.visible = false;
+    g.add(plume);
+    plumes.push(plume);
+  }
+  g.add(cyl(0.024, 0.028, 0.05, BOOST_DARK, { z: -0.05, seg: 18 }));
+  g.add(cyl(0.03, 0.034, 0.05, RUBBER, { z: -0.02, seg: 18 }));
+  for (let i = 0; i < 3; i++) g.add(ring(0.035, 0.0045, DARK, { z: -0.036 + i * 0.016, seg: 16 }));
+  g.add(makeHand(0, -0.03, -0.02, 0.12));
+
+  let power = 0;
+  let spin = 0;
+  function onRelease() { power = 1; }
+  function reset() {
+    power = 0;
+    for (const p of plumes) p.visible = false;
+  }
+  function animate(dt) {
+    power = Math.max(0, power - dt / 0.9);
+    spin += dt * (5 + power * 60);
+    fan.rotation.z = -spin;
+    const lit = power > 0.02;
+    for (const p of plumes) {
+      p.visible = lit;
+      p.scale.set(1, 0.6 + power * 1.4 * (0.85 + Math.random() * 0.3), 1);
+    }
+    coreMat.opacity = 0.25 + power * 0.65;
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
 export const WEAPON_MODEL_BUILDERS = {
   assaultRifle: makeRifle,
   burstRifle: makeBurstRifle,
@@ -4354,6 +5324,16 @@ export const WEAPON_MODEL_BUILDERS = {
   retroStrongGun: makeRetroStrongGun, // 강력 총 스킨 둘
   cannonLauncher: makeCannonLauncher,
   voidLauncher: makeVoidLauncher, // RPG 스킨
+  retroBurstRifle: makeRetroBurstRifle, // 점사소총 스킨
+  voidSniper: makeVoidSniper, // 스나이퍼 스킨(픽셀 스나이퍼 말고)
+  demonSpray: makeDemonSpray, // 스프레이 스킨
+  demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
+  pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
+  voidKnife: makeVoidKnife, // 칼 스킨 둘(카람빗·네온 칼 말고)
+  balisong: makeBalisong,
+  voidScythe: makeVoidScythe, // 낫 스킨
+  candySpring: makeCandySpring, // 스프링 스킨 둘
+  jumpBooster: makeJumpBooster,
 };
 
 export function createViewmodel(aspect) {
