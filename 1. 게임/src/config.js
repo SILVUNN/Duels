@@ -790,7 +790,7 @@ const DEFAULT_WEAPONS = {
     id: "doubleHandgun",
     name: "더블 핸드건",
     slot: 2,
-    maxAmmo: 120, // 밸런스 패치 v0.143.1(사용자 확정) — 100발에서 버프
+    maxAmmo: 180, // 밸런스 패치 v0.144.0(사용자 확정) — 120발에서 버프(그 전 100발)
     reloadChunk: 60,
     reloadTime: 1.85,
     fireDelay: 0.075,

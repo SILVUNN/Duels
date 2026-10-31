@@ -939,6 +939,60 @@ export function playReloadSound(name, weaponId) {
   const t = ctx.currentTime;
   const k = (RELOAD_PITCH[weaponId] ?? 1) * jitter(0.05);
   switch (name) {
+    // 에너지 피스톨의 충전 재장전 — 셀이 풀리고, 음이 쭉 올라가며 눈금이 한 칸씩 차고, 다 차면 맑게 터진다.
+    case "cellEject":
+      clack(ctx, d, t, { freq: 3000, peak: 0.08, dur: 0.012 });
+      tone(ctx, d, t, { type: "sine", f0: 1300, f1: 240, dur: 0.22, peak: 0.08 });
+      noiseHit(ctx, d, t + 0.01, { dur: 0.2, kind: "pink", type: "highpass", freq: 3000, sweepTo: 1200, q: 0.8, peak: 0.07, attack: 0.01 });
+      break;
+    case "chargeStart": // 재장전 시간(1.85초)에서 충전 구간만큼 이어진다
+      tone(ctx, d, t, { type: "sawtooth", f0: 150, f1: 880, dur: 1.15, peak: 0.05, attack: 0.12 });
+      tone(ctx, d, t, { type: "sine", f0: 300, f1: 1760, dur: 1.15, peak: 0.06, attack: 0.12 });
+      noiseHit(ctx, d, t, { dur: 1.15, kind: "crackle", type: "bandpass", freq: 3200, q: 0.9, peak: 0.1, attack: 0.25 });
+      break;
+    case "chargeTick1":
+    case "chargeTick2":
+    case "chargeTick3": {
+      const step = Number(name.at(-1)) - 1;
+      const f = [1319, 1760, 2349][step];
+      tone(ctx, d, t, { type: "square", f0: f, dur: 0.06, peak: 0.045, attack: 0.002 });
+      tone(ctx, d, t, { type: "sine", f0: f * 2, dur: 0.14, peak: 0.03, attack: 0.002 });
+      break;
+    }
+    // 공허 핸드건의 재장전 — 구슬이 꺼지고, 틈이 찢어지며 낮게 울리다가, 닫히면서 터진다.
+    case "voidCollapse":
+      tone(ctx, d, t, { type: "sine", f0: 1100, f1: 70, dur: 0.24, peak: 0.13 });
+      noiseHit(ctx, d, t, { dur: 0.2, kind: "pink", type: "bandpass", freq: 2600, sweepTo: 300, q: 1.2, peak: 0.08, attack: 0.01 });
+      break;
+    case "riftOpen": // 틈이 찢어지는 소리 + 틈이 열린 동안 이어지는 낮은 맥놀이(재장전 시간 1.85초 기준)
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "crackle", type: "bandpass", freq: 1500, sweepTo: 4200, q: 0.9, peak: 0.24, attack: 0.02 });
+      for (const f of [58, 62.5]) tone(ctx, d, t + 0.04, { type: "sine", f0: f, f1: f * 1.5, dur: 1, peak: 0.13, attack: 0.1 });
+      tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 90, f1: 210, dur: 1, peak: 0.035, attack: 0.15 });
+      noiseHit(ctx, d, t + 0.1, { dur: 0.9, kind: "pink", type: "bandpass", freq: 700, sweepTo: 2400, q: 1.6, peak: 0.06, attack: 0.2 });
+      break;
+    case "voidCellIn":
+      clack(ctx, d, t, { freq: 1500, peak: 0.13, dur: 0.02 });
+      tone(ctx, d, t, { type: "sine", f0: 240, f1: 120, dur: 0.08, peak: 0.1 });
+      break;
+    case "riftClose": // 틈이 한 점으로 닫히며 낮게 터지고, 유리 같은 음이 남는다
+      transient(ctx, d, t, 0.3, 3000);
+      tone(ctx, d, t, { type: "sine", f0: 180, f1: 40, dur: 0.34, peak: 0.26 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 800, sweepTo: 120, q: 0.8, peak: 0.26 });
+      for (const f of [1976, 2960]) tone(ctx, d, t + 0.02, { type: "sine", f0: f, f1: f * 0.84, dur: 0.46, peak: 0.03, attack: 0.008 });
+      break;
+    case "chargeFull":
+      transient(ctx, d, t, 0.26, 5200);
+      tone(ctx, d, t, { type: "sine", f0: 880, f1: 3520, dur: 0.12, peak: 0.12, attack: 0.002 });
+      [2637, 3520, 5274].forEach((f, i) => {
+        tone(ctx, d, t + 0.04 + i * 0.03, { type: "sine", f0: f, dur: 0.42 - i * 0.08, peak: 0.07 - i * 0.015, attack: 0.002 });
+      });
+      noiseHit(ctx, d, t, { dur: 0.24, kind: "pink", type: "highpass", freq: 2600, sweepTo: 5200, q: 0.8, peak: 0.1, attack: 0.004 });
+      break;
+    case "cellLock":
+      transient(ctx, d, t, 0.14, 4600);
+      clack(ctx, d, t, { freq: 2300, peak: 0.13, dur: 0.018 });
+      tone(ctx, d, t, { type: "sine", f0: 190, f1: 110, dur: 0.07, peak: 0.1 });
+      break;
     case "magRelease": // 탄창 멈치 — 작은 "딸깍"
       clack(ctx, d, t, { freq: 3600 * k, peak: 0.07, dur: 0.01 });
       break;

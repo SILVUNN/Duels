@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.144.0] — 2026-10-31
+
+### Added
+
+- **ENERGY PISTOLS charging reload** — reloading is now a charge. The two muzzles turn to face each other, electricity arcs between them, a ball of light grows, and the rear gauge fills one bar at a time. When it's full, it flashes and the cells and slides snap shut.
+- **VOID HANDGUNS rift reload** — the orbs die out and a black rift tears open in front of you. Your guns are dragged toward it as it refills the orbs, then it snaps shut with a burst.
+
+### Balance
+
+- **DOUBLE HANDGUN** — total ammo 120 → 180.
+
 ## [0.143.2] — 2026-10-31
 
 ### Balance

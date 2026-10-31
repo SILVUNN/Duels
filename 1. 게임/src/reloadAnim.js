@@ -353,6 +353,122 @@ const PLANS = {
     };
   },
 
+  // 에너지 피스톨 — 탄창을 갈지 않고 충전한다. 셀이 살짝 풀려 나오고 슬라이드가 물러난 채로 두 총구를 서로 마주
+  // 보게 모으면, 사이에 전기가 튀며 빛 구슬이 커지고(spec.charge가 진행률에 맞춰 그린다) 뒷면 눈금이 한 칸씩 찬다.
+  // 다 차면 번쩍이며 총이 튕겨 벌어지고, 셀과 슬라이드가 "착" 닫힌다. 총은 크게 들어 올리지 않는다.
+  energy(spec) {
+    const tracks = [];
+    spec.pistols.forEach((pst, i) => {
+      const G = rest(pst.group);
+      const M = rest(pst.mag);
+      const S = rest(pst.slide);
+      const side = i === 0 ? 1 : -1; // 왼쪽 총은 총구를 오른쪽으로, 오른쪽 총은 왼쪽으로
+      const lag = i * 0.015;
+      // 총구 끝 사이를 벌려 둔다 — 더 돌리면 총구가 겹쳐 전기가 튈 자리가 없다(찍어 보고 줄였다).
+      const aim = add(G.rot, [0.26, -side * 0.165, side * 0.2]);
+      const strain = add(aim, [0.035, 0, -side * 0.03]); // 버티느라 살짝 떨린다
+      const near = add(G.pos, [side * 0.024, 0.012, -0.012]);
+      tracks.push(track(pst.group, [
+        K(0, G.pos, G.rot),
+        K(0.16 + lag, near, aim, { ease: "inOut" }),
+        K(0.34, near, strain),
+        K(0.48, near, aim),
+        K(0.62, near, strain),
+        K(0.77, near, aim),
+        K(0.81, add(near, [-side * 0.02, 0.014, 0.03]), add(aim, [0.16, side * 0.12, 0]), { ease: "out" }), // 튕겨 벌어진다
+        K(0.87, add(near, [-side * 0.012, 0.006, 0.012]), aim),
+        K(1, G.pos, G.rot, { ease: "inOut" }),
+      ]));
+      const out = sub(M.pos, mul(upAxis(M.rot[0]), 0.042));
+      tracks.push(track(pst.mag, [
+        K(0, M.pos, M.rot), K(0.05 + lag, M.pos), K(0.1 + lag, out, null, { ease: "out" }),
+        K(0.8, out), K(0.835, M.pos, null, { ease: "back" }), K(1, M.pos),
+      ]));
+      const back = add(S.pos, [0, 0, 0.026]);
+      tracks.push(track(pst.slide, [
+        K(0, S.pos, S.rot), K(0.08 + lag, S.pos), K(0.12 + lag, back, null, { ease: "out" }),
+        K(0.8, back), K(0.825, S.pos, null, { ease: "in" }), K(1, S.pos),
+      ]));
+    });
+    const C = { pos: [-0.05, 0.04, 0], rot: [0.1, 0, 0] };
+    return {
+      tracks,
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.16, C.pos, C.rot, { ease: "inOut" }), K(0.78, C.pos, C.rot),
+        K(0.81, add(C.pos, [0, 0.008, 0.02]), add(C.rot, [0.06, 0, 0]), { ease: "out" }),
+        K(0.87, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.05, "cellEject"], [0.17, "chargeStart"], [0.36, "chargeTick1"], [0.5, "chargeTick2"], [0.64, "chargeTick3"],
+        [0.79, "chargeFull"], [0.825, "cellLock"],
+      ],
+    };
+  },
+
+  // 공허 핸드건 — 총구의 구슬이 꺼지고 빈 셀이 떨어지면, 앞 허공에 검은 틈이 찢어져 열린다. 두 총이 틈 쪽으로 끌려가
+  // 떨리는 동안 틈에서 흘러나온 입자로 구슬이 다시 차오르고(spec.charge), 새 셀이 끼워진다. 틈이 닫히며 터지는 힘에
+  // 총이 뒤로 밀렸다가 돌아온다.
+  voidRift(spec) {
+    const tracks = [];
+    spec.pistols.forEach((pst, i) => {
+      const G = rest(pst.group);
+      const M = rest(pst.mag);
+      const S = rest(pst.slide);
+      const axis = upAxis(M.rot[0]);
+      const side = i === 0 ? 1 : -1;
+      const lag = i * 0.018;
+      const aim = add(G.rot, [0.1, -side * 0.24, side * 0.14]); // 총구가 틈을 향한다
+      const drawn = add(G.pos, [side * 0.024, 0.008, -0.04]); // 틈 쪽으로 끌려간 자리
+      const pull = (x, y) => add(drawn, [side * x, y, 0]);
+      tracks.push(track(pst.group, [
+        K(0, G.pos, G.rot),
+        K(0.16 + lag, add(G.pos, [side * 0.01, 0.006, 0]), aim, { ease: "inOut" }),
+        K(0.3, drawn, aim, { ease: "in" }),
+        K(0.38, pull(0.004, 0.004), add(aim, [0.03, 0, side * 0.03])), // 끌려가며 떨린다
+        K(0.46, pull(-0.002, -0.003), add(aim, [-0.02, 0, -side * 0.02])),
+        K(0.54, pull(0.004, 0.003), add(aim, [0.03, 0, side * 0.03])),
+        K(0.62, pull(-0.002, -0.003), add(aim, [-0.02, 0, -side * 0.02])),
+        K(0.71, pull(0.006, 0), aim),
+        K(0.77, add(G.pos, [-side * 0.02, 0.012, 0.05]), add(aim, [0.2, side * 0.14, 0]), { ease: "out" }), // 터지는 힘에 밀린다
+        K(0.86, add(G.pos, [-side * 0.006, 0.004, 0.012]), add(G.rot, [0.04, side * 0.03, 0]), { ease: "smooth" }),
+        K(1, G.pos, G.rot, { ease: "inOut" }),
+      ]));
+      const out = sub(M.pos, mul(axis, 0.05));
+      const fall = add(out, [side * 0.02, OFF_Y + 0.05, 0.05]);
+      const seat = sub(M.pos, mul(axis, 0.06));
+      tracks.push(track(pst.mag, [
+        K(0, M.pos, M.rot, { vis: true }), K(0.08 + lag, M.pos, M.rot), K(0.13 + lag, out, M.rot, { ease: "in" }),
+        K(0.3 + lag, fall, add(M.rot, [0.9, 0, side * 0.7]), { ease: "in" }),
+        K(0.301 + lag, fall, null, { vis: false }),
+        K(0.58, seat, M.rot, { vis: false }),
+        K(0.581, seat, M.rot, { vis: true }),
+        K(0.67 + lag, M.pos, M.rot, { ease: "back" }),
+        K(1, M.pos, M.rot),
+      ]));
+      const back = add(S.pos, [0, 0, 0.028]);
+      tracks.push(track(pst.slide, [
+        K(0, S.pos, S.rot), K(0.09 + lag, S.pos), K(0.13 + lag, back, null, { ease: "out" }),
+        K(0.74, back), K(0.77, S.pos, null, { ease: "in" }), K(1, S.pos),
+      ]));
+    });
+    const C = { pos: [-0.05, 0.035, 0], rot: [0.08, 0, 0] };
+    return {
+      tracks,
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.18, C.pos, C.rot, { ease: "inOut" }), K(0.72, C.pos, C.rot),
+        K(0.77, add(C.pos, [0, 0.01, 0.028]), add(C.rot, [0.08, 0, 0]), { ease: "out" }),
+        K(0.86, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.03, "voidCollapse"], [0.15, "riftOpen"], [0.62, "voidCellIn"], [0.72, "riftClose"], [0.77, "slideForward"],
+      ],
+    };
+  },
+
   // 리볼버 — 실린더가 왼쪽으로 젖혀져 나오고(크레인), 추출봉이 빈 탄피를 밀어내고, 받친 손이 새
   // 탄 한 발을 약실에 꽂은 뒤, 손목을 꺾어 실린더를 닫고 한 칸 돌려 맞춘다(재장전이 0.55초라 아주
   // 빠르다 — 강력 총은 한 번에 한 발씩 넣는다).

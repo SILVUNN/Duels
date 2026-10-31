@@ -1927,7 +1927,12 @@ function makeEnergyPistol(offsetX) {
   slide.add(box(0.024, 0.004, 0.17, ENERGY_DARK, 0, 0.0275, -0.07));
   slide.add(box(0.008, 0.005, 0.15, ENERGY_GLOW, 0, 0.0285, -0.07));
   slide.add(box(0.036, 0.034, 0.004, ENERGY_DARK, 0, 0.002, 0.0605));
-  for (let i = 0; i < 3; i++) slide.add(box(0.026, 0.005, 0.002, ENERGY_GLOW, 0, -0.008 + i * 0.01, 0.0632)); // 남은 에너지 눈금
+  const bars = []; // 뒷면의 에너지 눈금 — 재장전 때 꺼졌다가 한 칸씩 찬다(addEnergyCharge)
+  for (let i = 0; i < 3; i++) {
+    const bar = box(0.026, 0.005, 0.002, ENERGY_GLOW, 0, -0.008 + i * 0.01, 0.0632);
+    slide.add(bar);
+    bars.push(bar);
+  }
   g.add(slide);
   g.add(cyl(0.012, 0.014, 0.12, ENERGY_DARK, { y: 0.002, z: -0.22, seg: 14 })); // 속 총열
   for (const side of [-1, 1]) {
@@ -1948,7 +1953,7 @@ function makeEnergyPistol(offsetX) {
   mag.position.set(0, -0.15, 0.03);
   g.add(mag);
   g.add(makeHand(0, -0.1, 0.05, 0.28));
-  return { group: g, mag, slide };
+  return { group: g, mag, slide, bars };
 }
 
 // 더블 핸드건의 "공허 핸드건" 스킨 — 흑요석 슬라이드에 보랏빛 금이 달리고, 앞으로 뻗은 두 발톱 사이에 작은 검은 구슬이
@@ -1996,6 +2001,114 @@ function makeVoidPistol(offsetX) {
   return { group: g, mag, slide, orb };
 }
 
+// 공허 핸드건의 재장전에서 움직이는 것들 — 총 앞 허공의 검은 틈, 틈에서 총구로 흘러가는 입자, 꺼졌다 다시 차오르는
+// 구슬. 진행률(0~1)을 받아 그린다(src/reloadAnim.js의 voidRift가 부른다).
+function addVoidRift(model) {
+  const g = model.group;
+  const { pistols } = model.reload;
+  const RIFT = new THREE.Vector3(0, 0.075, -0.46);
+
+  // 틈 — 세로로 찢어진 들쭉날쭉한 윤곽. 검은 속 + 그보다 큰 보라 테두리 + 뒤의 번짐.
+  const tear = new THREE.Shape();
+  const outline = [[0, 1], [0.3, 0.46], [0.2, 0.12], [0.42, -0.2], [0.14, -0.5], [0, -1], [-0.2, -0.42], [-0.12, -0.08], [-0.4, 0.18], [-0.16, 0.52]];
+  outline.forEach(([x, y], i) => (i ? tear.lineTo(x, y) : tear.moveTo(x, y)));
+  tear.closePath();
+  const tearGeo = new THREE.ShapeGeometry(tear);
+  const rift = new THREE.Group();
+  rift.position.copy(RIFT);
+  rift.visible = false;
+  rift.userData.reloadProp = true;
+  g.add(rift);
+  const haloTex = softPuffTexture();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex, color: 0x8a3dff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  glow.scale.set(5, 3.4, 1);
+  rift.add(glow);
+  const rim = new THREE.Mesh(tearGeo, new THREE.MeshBasicMaterial({
+    color: 0xd6a4ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  rim.scale.set(1.42, 1.14, 1);
+  rim.position.z = -0.001;
+  rift.add(rim);
+  rift.add(new THREE.Mesh(tearGeo, new THREE.MeshBasicMaterial({ color: 0x030106, side: THREE.DoubleSide })));
+
+  // 틈이 닫힐 때의 충격파.
+  const waveMat = new THREE.MeshBasicMaterial({
+    color: 0xc98bff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const wave = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), waveMat);
+  wave.position.copy(RIFT);
+  wave.visible = false;
+  wave.userData.reloadProp = true;
+  g.add(wave);
+
+  // 입자 — 틈에서 나와 나선을 그리며 두 총구로 흘러간다.
+  const motes = Array.from({ length: 16 }, (_, i) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTex, color: i % 3 ? 0xb06bff : 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    sprite.visible = false;
+    sprite.userData.reloadProp = true;
+    g.add(sprite);
+    return sprite;
+  });
+
+  const tips = [new THREE.Vector3(), new THREE.Vector3()];
+  const ramp = (p, from, to) => Math.min(1, Math.max(0, (p - from) / (to - from)));
+  const setOrbs = (size) => {
+    for (const pistol of pistols) pistol.orb.group.scale.setScalar(Math.max(0.001, size));
+  };
+
+  model.reload.charge = (p) => {
+    pistols.forEach((pistol, i) => tips[i].set(0, 0.002, -0.25).applyEuler(pistol.group.rotation).add(pistol.group.position));
+    const open = ramp(p, 0.15, 0.3);
+    const close = ramp(p, 0.71, 0.76);
+    const width = open * (1 - close);
+
+    // 구슬 — 쪼그라들어 꺼졌다가, 틈이 열린 동안 크게 차오르고, 닫힐 때 제 크기로 돌아온다.
+    if (p < 0.12) setOrbs(1 - ramp(p, 0, 0.12));
+    else if (p < 0.34) setOrbs(0);
+    else if (p < 0.72) setOrbs(ramp(p, 0.34, 0.72) * 1.35);
+    else setOrbs(1.35 - ramp(p, 0.72, 0.84) * 0.35);
+
+    rift.visible = width > 0.01;
+    if (rift.visible) {
+      const tremble = 1 + Math.sin(p * 90) * 0.05;
+      rift.scale.set(0.1 * width * tremble, 0.17 * Math.sqrt(width), 1);
+      rift.rotation.z = Math.sin(p * 40) * 0.03;
+      glow.material.opacity = 0.75 * width;
+    }
+
+    const flowing = p > 0.26 && p < 0.72;
+    motes.forEach((mote, i) => {
+      mote.visible = flowing;
+      if (!flowing) return;
+      const t = (p * 4.5 + i / motes.length) % 1;
+      const a = t * 9 + i * 1.7;
+      const r = Math.sin(t * Math.PI) * 0.026;
+      mote.position.copy(RIFT).lerp(tips[i % 2], t);
+      mote.position.x += Math.cos(a) * r;
+      mote.position.y += Math.sin(a) * r;
+      mote.scale.setScalar(0.011 + Math.sin(t * Math.PI) * 0.012);
+      mote.material.opacity = Math.sin(t * Math.PI);
+    });
+
+    const blast = ramp(p, 0.72, 0.84);
+    wave.visible = blast > 0 && blast < 1;
+    if (wave.visible) {
+      wave.scale.setScalar(0.02 + blast * 0.34);
+      waveMat.opacity = (1 - blast) * 0.85;
+    }
+  };
+  model.reload.endCharge = () => {
+    rift.visible = false;
+    wave.visible = false;
+    for (const mote of motes) mote.visible = false;
+    setOrbs(1);
+  };
+}
+
 function makeDualVoidPistol() {
   const orbs = [];
   const model = makeDualPistols((x) => {
@@ -2006,8 +2119,127 @@ function makeDualVoidPistol() {
   model.animate = (dt) => {
     for (const orb of orbs) orb.animate(dt);
   };
+  model.reload.style = "voidRift"; // 셀을 가는 대신 틈에서 공허를 끌어온다
+  addVoidRift(model);
   return addShotStreaks(model, { material: VOID_BEAM, length: 0.6, radius: 0.015, life: 0.09, flashColor: 0xc98bff });
 }
+
+// 에너지 피스톨의 충전 재장전에서 움직이는 것들 — 진행률(0~1)을 받아 그린다(src/reloadAnim.js의 energy가 부른다).
+// 두 총구 사이의 전기, 커지는 빛 구슬, 빨려 드는 입자, 뒷면 눈금. 총구 끝은 총이 움직이는 대로 매번 다시 계산한다.
+function addEnergyCharge(model) {
+  const g = model.group;
+  const { pistols } = model.reload;
+  const glowTex = softPuffTexture();
+  const sprite = (color) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    s.visible = false;
+    s.userData.reloadProp = true;
+    g.add(s);
+    return s;
+  };
+  const halo = sprite(0x35d8ff);
+  const core = sprite(0xffffff);
+  const motes = Array.from({ length: 8 }, () => sprite(0x9ff5ff));
+
+  // 전기 — 두 총구를 잇는 들쭉날쭉한 띠. 매 프레임 꺾이는 자리를 새로 뽑아 지직거리게 보인다.
+  const SEG = 12;
+  const makeArc = (color) => {
+    const positions = new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", positions);
+    const index = [];
+    for (let i = 0; i < SEG; i++) {
+      const a = i * 2;
+      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    }));
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return { mesh, positions };
+  };
+  const arcs = [makeArc(0xc8fbff), makeArc(0x55efff)];
+  const drawArc = ({ mesh, positions }, from, to, reach, width) => {
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const bow = Math.sin(t * Math.PI); // 양 끝은 총구에 붙어 있고 가운데가 가장 크게 튄다
+      _arcPoint.lerpVectors(from, to, t);
+      _arcPoint.x += (Math.random() - 0.5) * reach * 0.4 * bow;
+      _arcPoint.y += (Math.random() - 0.5) * reach * bow + bow * reach * 0.3;
+      _arcPoint.z += (Math.random() - 0.5) * reach * 0.5 * bow;
+      positions.setXYZ(i * 2, _arcPoint.x, _arcPoint.y - width, _arcPoint.z);
+      positions.setXYZ(i * 2 + 1, _arcPoint.x, _arcPoint.y + width, _arcPoint.z);
+    }
+    positions.needsUpdate = true;
+    mesh.visible = true;
+  };
+
+  const tipOf = (pistol, out) => out.set(0, 0.002, -0.282).applyEuler(pistol.group.rotation).add(pistol.group.position);
+  const tipA = new THREE.Vector3();
+  const tipB = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const ramp = (p, from, to) => Math.min(1, Math.max(0, (p - from) / (to - from)));
+
+  model.reload.charge = (p) => {
+    tipOf(pistols[0], tipA);
+    tipOf(pistols[1], tipB);
+    mid.lerpVectors(tipA, tipB, 0.5);
+    const fill = ramp(p, 0.17, 0.78); // 차오른 정도
+    const burst = ramp(p, 0.79, 0.88); // 다 찬 뒤의 섬광
+
+    // 뒷면 눈금 — 금방 꺼졌다가 소리에 맞춰 한 칸씩 찬다. 총마다 아래 칸부터.
+    const lit = p < 0.07 ? 3 : p < 0.1 ? 2 : p < 0.13 ? 1 : p < 0.36 ? 0 : p < 0.5 ? 1 : p < 0.64 ? 2 : 3;
+    for (const pistol of pistols) pistol.bars.forEach((bar, i) => { bar.visible = i < lit; });
+
+    const charging = p > 0.2 && p < 0.79;
+    for (const [i, arc] of arcs.entries()) {
+      if (charging && (i === 0 || Math.random() < 0.7)) {
+        drawArc(arc, tipA, tipB, 0.016 + fill * 0.042, i === 0 ? 0.0016 : 0.0034);
+      } else {
+        arc.mesh.visible = false;
+      }
+    }
+
+    const flicker = 0.9 + Math.random() * 0.2;
+    const size = burst > 0 ? (0.22 + Math.sin(burst * Math.PI) * 0.34) * (1 - burst) : (0.03 + fill * fill * 0.19) * flicker;
+    const shown = p > 0.17 && burst < 1;
+    halo.visible = core.visible = shown;
+    if (shown) {
+      halo.position.copy(mid);
+      core.position.copy(mid);
+      halo.scale.setScalar(size);
+      core.scale.setScalar(size * 0.45);
+    }
+
+    // 입자 — 둘레에서 빙글 돌며 구슬로 빨려 든다.
+    motes.forEach((mote, i) => {
+      const t = (p * 5 + i / motes.length) % 1;
+      mote.visible = charging;
+      if (!charging) return;
+      const a = i * 2.4 + p * 14;
+      const r = 0.11 * (1 - t);
+      mote.position.set(mid.x + Math.cos(a) * r, mid.y + Math.sin(a) * r * 0.8, mid.z + Math.sin(a * 0.7) * r * 0.4);
+      mote.scale.setScalar(0.012 + (1 - t) * 0.012);
+      mote.material.opacity = Math.min(1, t * 3);
+    });
+
+    // 총의 빛도 함께 밝아진다 — 차오를수록 희어지고, 섬광 뒤에 원래 색으로 돌아온다.
+    const bright = fill * (1 - burst);
+    ENERGY_GLOW.color.setRGB(0.33 + bright * 0.67, 0.87 + bright * 0.13, 1);
+  };
+  model.reload.endCharge = () => {
+    for (const s of [halo, core, ...motes]) s.visible = false;
+    for (const arc of arcs) arc.mesh.visible = false;
+    for (const pistol of pistols) for (const bar of pistol.bars) bar.visible = true;
+  };
+}
+const _arcPoint = new THREE.Vector3();
 
 function makeDualEnergyPistol() {
   const model = makeDualPistols(makeEnergyPistol);
@@ -2016,6 +2248,8 @@ function makeDualEnergyPistol() {
     phase += dt * 3;
     ENERGY_GLOW.color.setRGB(0.33 + Math.sin(phase) * 0.06, 0.87 + Math.sin(phase) * 0.08, 1);
   };
+  model.reload.style = "energy"; // 탄창을 갈지 않고 충전한다
+  addEnergyCharge(model);
   return addShotStreaks(model, { material: ENERGY_BOLT, length: 0.55, radius: 0.014, life: 0.09, flashColor: 0x55efff });
 }
 
