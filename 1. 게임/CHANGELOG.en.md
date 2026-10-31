@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.158.1] — 2026-10-31
+
+### Changed
+
+- **BOMB LAUNCHER bombs now explode as soon as they hit the ground.** They still bounce off walls, and explode after 1.4 seconds if they touch nothing.
+
 ## [0.158.0] — 2026-10-31
 
 ### Added

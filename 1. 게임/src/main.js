@@ -2447,7 +2447,9 @@ function updateGrenades(dt) {
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
     if (g.mesh.position.y <= GRENADE_RADIUS) {
       g.mesh.position.y = GRENADE_RADIUS;
-      if (g.velocity.y < 0) {
+      if (g.bomb) {
+        g.fuse = 0; // 폭탄 런처의 탄은 튕기지 않고 땅에 닿는 순간 터진다(사용자 확정)
+      } else if (g.velocity.y < 0) {
         // 튕길 힘이 남아 있으면 튕기고, 다 죽었으면 **그 자리에 눕힌다**.
         // 눕히는 처리가 없으면 매 프레임 중력으로 조금 내려갔다 되튕기며 미세하게
         // 떨리고(테스트에서 "튕김 140회"로 드러났다) 영원히 안 멈춘다.
@@ -2481,6 +2483,7 @@ function updateGrenades(dt) {
       const [axis, depth, sign] = options[0];
       g.mesh.position[axis] += sign * (depth + GRENADE_RADIUS);
       g.velocity[axis] = -g.velocity[axis] * bounce;
+      if (g.bomb && axis === "y" && sign > 0) g.fuse = 0; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
       break;
     }
 
