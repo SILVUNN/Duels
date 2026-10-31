@@ -569,7 +569,7 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 16,
     reloadChunk: 4,
-    reloadTime: 3.25, // 밸런스 결정 — 4.2초에서 버프
+    reloadTime: 3.1, // 밸런스 패치 v0.142.1(사용자 확정) — 3.25초에서 버프
     fireDelay: 1.55, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
     bodyDamage: 60,
     headDamage: 175,
@@ -585,8 +585,8 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 10,
     reloadChunk: 2,
-    reloadTime: 1.9,
-    fireDelay: 0.45,
+    reloadTime: 1.7, // 밸런스 패치 v0.142.1(사용자 확정) — 1.9초에서 버프
+    fireDelay: 0.43, // 밸런스 패치 v0.142.1(사용자 확정) — 0.45초에서 버프
     bodyDamage: 40,
     headDamage: 80,
     // 히트스캔이 아니라 실제로 날아가다 상대나 바닥에 닿으면 터지는 발사체다 — main.js의
@@ -620,15 +620,16 @@ const DEFAULT_WEAPONS = {
     // (사용자 확인 완료 — 문서 미기재, 설계 결정). 자기 자신은 데미지는 안 받고 이 효과만
     // 받는다 — 무료 로켓 점프. CHARACTER.jumpSpeed(55)보다 약간 세게 잡았다.
     launchStrength: 70,
-    // 로켓 점프(사용자 요청 — "자신을 향해 땅에 쏘면 좀 더 많이 뜨고, 더 멀리 날라간다"). 자기 발밑에서
-    // 터졌을 때만 세진다 — 뜨는 높이는 이륙 속도²/(2×중력)라 92면 약 19(예전 70은 11, 천장 30보다
+    // 로켓 점프(사용자 요청 — "자신을 향해 땅에 쏘면 좀 더 많이 뜨고, 더 멀리 날라간다", "RPG 날라가는 범위를
+    // 좀 더"). 몸 가운데에서 selfFullRadius 안에서 터지면 100%, 폭발 반경 끝까지 고르게 준다 — 뜨는 높이는 이륙 속도²/(2×중력)라 92면 약 19(예전 70은 11, 천장 30보다
     // 낮다). selfPush는 폭발 반대쪽(바로 발밑이면 누르는 쪽, 그것도 없으면 보는 쪽)으로 밀어내는 수평
     // 속도, selfPushMax는 연달아 터뜨려도 넘지 못하는 상한이다 — **3. 서버/anticheat.py의
     // BLAST_SPEED_BONUS와 같은 값으로 맞춘다.** 공중에선 selfAirDrag로 서서히, 착지하면
     // selfGroundFriction으로 금방 잦아든다.
     selfLaunchStrength: 92,
-    selfPush: 60,
-    selfPushMax: 80,
+    selfPush: 75,
+    selfPushMax: 95,
+    selfFullRadius: 5,
     selfAirDrag: 0.8,
     selfGroundFriction: 9,
     zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다
@@ -643,7 +644,7 @@ const DEFAULT_WEAPONS = {
     reloadChunk: 12,
     reloadTime: 1.65,
     fireDelay: 0.75,
-    bodyDamage: 20,
+    bodyDamage: 25, // 밸런스 패치 v0.142.1(사용자 확정) — 20에서 버프
     headDamage: 40,
     // 특수공격("다음 1발 데미지 3배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
@@ -660,8 +661,8 @@ const DEFAULT_WEAPONS = {
     // "장전/예비"가 아니라 화염 수치 하나만 뜬다).
     maxAmmo: 100,
     fireDelay: 0.13, // 1화염의 딜레이
-    bodyDamage: 9,
-    headDamage: 9, // 문서에 헤드샷 구분이 없다 — 부위 무관 고정 10데미지(다른 총들과의 의도된 예외)
+    bodyDamage: 11, // 밸런스 패치 v0.142.1(사용자 확정) — 9에서 버프
+    headDamage: 11, // 문서에 헤드샷 구분이 없다 — 부위 무관 고정 데미지(다른 총들과의 의도된 예외)
     // "화염을 발사하는 근접 무기"(사용자 확정, 문서 미기재) — 사거리 제한 없는 히트스캔이
     // 아니라 이 거리 안에서만 맞는다. def.melee는 아니다(탄약 소모·자동 회복은 그대로
     // 필요하다) — main.js의 hitscan(weapon.def.range)이 이 값을 그대로 사거리 상한으로 쓴다.
@@ -698,7 +699,7 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 300,
     reloadChunk: 150,
-    reloadTime: 3.98,
+    reloadTime: 4.15, // 밸런스 패치 v0.142.1(사용자 확정) — 3.98초에서 너프
     fireDelay: 0.1,
     bodyDamage: 4,
     headDamage: 8,

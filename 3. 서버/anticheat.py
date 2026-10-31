@@ -25,10 +25,10 @@ import time
 # 1. 게임/src/config.js의 CHARACTER.moveSpeed(100) × moveSpeedScale(0.28) = 28 units/sec가
 # 정상 최고 속도다. 슬라이딩·점프·RPG 넉백을 다 합쳐도 그 1.6배 안에 들어온다.
 MAX_SPEED = 28.0 * 1.6
-# 로켓 점프는 예외다 — 1. 게임/src/config.js의 rpg.selfPushMax(80)만큼 빨라지므로, 폭발 직후
+# 로켓 점프는 예외다 — 1. 게임/src/config.js의 rpg.selfPushMax(95)만큼 빨라지므로, 폭발 직후
 # BLAST_WINDOW_MS 동안만 상한을 그만큼 올린다. 로켓은 최대 4.5초 날아가므로, 그 안에 RPG를 든 적이
 # 있는 사람의 신고만 받는다(RPG_HELD_WINDOW_MS) — 터지기 전에 다른 무기로 바꿔도 잡히지 않는다.
-BLAST_SPEED_BONUS = 80.0
+BLAST_SPEED_BONUS = 95.0
 BLAST_WINDOW_MS = 1600
 RPG_HELD_WINDOW_MS = 6000
 # 한 보고 간격에 이만큼 넘게 뛰면 순간이동이다(정상 보고 간격은 50ms 안팎).

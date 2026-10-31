@@ -2510,13 +2510,14 @@ function rocketBlast(position, def, normal, scorch, style) {
   shakeCamera(position, 1.15, def.explosionRadius);
 }
 
-// 로켓 점프 — 발밑(몸 가운데에서 3)일수록 세고 반경 끝에서 5분의 1로 준다. 멀리서 터진 폭발도 예전
+// 로켓 점프 — 몸 가운데에서 selfFullRadius 안이면 다 받고 반경 끝에서 5분의 1로 준다. 멀리서 터진 폭발도 예전
 // 띄우기(launchStrength)보다 약해지지는 않는다. 서버가 빠른 비행을 과속으로 잡지 않도록 번호를
 // 올려 알린다(blastSeq, 3. 서버/anticheat.py).
 const _blastBody = new THREE.Vector3();
 const _blastLook = new THREE.Euler();
 function launchFromBlast(def, position, distance) {
-  const close = THREE.MathUtils.clamp(1 - (distance - 3) / (def.explosionRadius - 3), 0.2, 1);
+  const full = def.selfFullRadius;
+  const close = THREE.MathUtils.clamp(1 - (distance - full) / (def.explosionRadius - full), 0.2, 1);
   const input = player.inputHeading();
   const yaw = _blastLook.setFromQuaternion(camera.quaternion, "YXZ").y;
   const [x, z] = blastPushDir(

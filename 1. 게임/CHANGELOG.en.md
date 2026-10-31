@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.142.1] — 2026-10-31
+
+### Balance
+
+- **RPG** — reload 1.9s → 1.7s, fire delay 0.45s → 0.43s.
+- **RPG rocket jumps fly farther** — about 25% more distance, and blasts a little away from your body still throw you far.
+- **FLAME THROWER** — damage 9 → 11.
+- **PAINTBALL GUN** — body damage 20 → 25.
+- **SNIPER** — reload 3.25s → 3.1s.
+- **MINIGUN** — reload 3.98s → 4.15s.
+
 ## [0.142.0] — 2026-10-31
 
 ### Added
