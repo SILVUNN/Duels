@@ -4033,6 +4033,7 @@ function resolveAction(weapon, result) {
     // 그대로 player.applyDash에 넘긴다. 위를 보면 위로, 정면을 보면 앞으로 튀어 나간다.
     playScytheDash(equippedSkin("scythe"));
     player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
+    blastSeq++; // 대쉬 순간 속도는 평소 상한을 넘는다 — 로켓 점프처럼 서버에 미리 알린다(3. 서버/anticheat.py)
     return;
   }
 

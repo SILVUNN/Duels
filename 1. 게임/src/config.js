@@ -953,7 +953,7 @@ const DEFAULT_WEAPONS = {
   // special.dashStrength로 구현했다(weapons.js) — "쳐다보는 방향으로 대쉬"(사용자 확정)가
   // 되도록, 조준 방향의 수직 성분은 player.js의 velocityY(점프와 같은 물리)에, 수평
   // 성분은 슬라이딩과 같은 "일정 시간 강제 이동" 패턴에 얹는다(player.js의 applyDash).
-  // 세기(90)는 문서 미기재라, "이동기"라는 무기의 핵심 용도에 맞춰 RPG의 로켓 점프
+  // 세기(처음 90, 지금 110)는 문서 미기재라, "이동기"라는 무기의 핵심 용도에 맞춰 RPG의 로켓 점프
   // 부수 효과(70)보다 확실히 세게 잡았다(설계 결정).
   scythe: {
     id: "scythe",
@@ -963,9 +963,11 @@ const DEFAULT_WEAPONS = {
     range: 7,
     meleeAngle: 45,
     fireDelay: 0.6,
-    bodyDamage: 30,
-    headDamage: 30,
-    special: { dashStrength: 90, cooldown: 3 }, // 문서: "1번 대쉬하고 대기 시간:3초"
+    bodyDamage: 34, // 밸런스 패치 v0.160.2(사용자 확정) — 30에서 버프
+    headDamage: 34,
+    // 밸런스 패치 v0.160.2(사용자 확정 — "좀 더 위로, 더 멀리 대쉬") — 세기 90에서 올렸다. 높이는 세기의 제곱이라 약 1.5배가
+    // 된다(18에서 27). 대기 시간은 3초에서 2.5초로 버프.
+    special: { dashStrength: 110, cooldown: 2.5 },
     price: 40, // 0. 무기 개요.md — 보석 40개
     releaseAt: "2026-09-26T15:30:00+09:00",
   },
@@ -1046,7 +1048,7 @@ const DEFAULT_WEAPONS = {
   // 문서 미기재라 주먹과 동일하게 맞췄다(설계 결정, 칼·낫과 같은 이유). "1번 쓰고 대기
   // 시간:2.4초"는 그대로 fireDelay로 쓴다. launchSelf(점프 세기)는 문서 미기재 — "점프력을
   // 더 올려준다"가 이 무기의 핵심 용도라, RPG 로켓 점프(부수 효과, 70)보다는 세게,
-  // 순수 이동기인 낫의 대쉬(90, 조준 방향까지 탄다)보다는 살짝 약하게 잡았다(설계 결정).
+  // 순수 이동기인 낫의 대쉬(당시 90, 조준 방향까지 탄다)보다는 살짝 약하게 잡았다(설계 결정).
   // 낫과 달리 방향을 타지 않고 수직으로만 뜬다(main.js의 resolveAction이 fire()가 반환하는
   // melee 배열과 별개로 weapon.def.launchSelf를 보고 player.applyLaunch()를 부른다).
   // hoverDuration(사용자 확정 — 처음 1.5초에서 너프해 0.6초로) — 위로 뜬 뒤 정점에서 바로

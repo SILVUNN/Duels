@@ -28,9 +28,12 @@ MAX_SPEED = 28.0 * 1.6
 # 로켓 점프는 예외다 — 1. 게임/src/config.js의 rpg.selfPushMax(95)만큼 빨라지므로, 폭발 직후
 # BLAST_WINDOW_MS 동안만 상한을 그만큼 올린다. 로켓은 최대 4.5초 날아가므로, 그 안에 RPG를 든 적이
 # 있는 사람의 신고만 받는다(RPG_HELD_WINDOW_MS) — 터지기 전에 다른 무기로 바꿔도 잡히지 않는다.
+# 낫 대쉬도 같은 길로 간다 — 첫 순간 속도가 세기(110)와 같아서, 예전엔 정상 대쉬 한 번에 보고 2개가 거부되고
+# 과속 신호가 2번(50점) 쌓였다. 3번이면 랭크전 차단선(120점)을 넘었다.
 BLAST_SPEED_BONUS = 95.0
 BLAST_WINDOW_MS = 1600
 RPG_HELD_WINDOW_MS = 6000
+BOOST_WEAPONS = ("rpg", "scythe")  # 빠른 이동을 신고할 수 있는 무기
 # 한 보고 간격에 이만큼 넘게 뛰면 순간이동이다(정상 보고 간격은 50ms 안팎).
 MAX_JUMP_DISTANCE = 40.0
 # 한 사람이 1초에 입힐 수 있는 피해 총량의 상한 — 가장 센 조합보다 넉넉히 위.
@@ -100,13 +103,13 @@ def note_respawn(username, now_ms=None):
 
 
 def note_weapon(username, weapon, now_ms=None):
-    """위치 보고에 실린 무기를 기록한다 — note_blast가 RPG를 쓴 사람인지 볼 때 쓴다."""
-    if weapon == "rpg":
+    """위치 보고에 실린 무기를 기록한다 — note_blast가 RPG·낫을 쓴 사람인지 볼 때 쓴다."""
+    if weapon in BOOST_WEAPONS:
         _last_rpg[username] = _now_ms() if now_ms is None else now_ms
 
 
 def note_blast(username, now_ms=None):
-    """로켓 점프를 알렸다 — 받아 줬으면 True(잠시 속도 상한이 올라간다)."""
+    """로켓 점프나 낫 대쉬를 알렸다 — 받아 줬으면 True(잠시 속도 상한이 올라간다)."""
     if now_ms is None:
         now_ms = _now_ms()
     held = _last_rpg.get(username)

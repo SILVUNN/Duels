@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.2] — 2026-11-01
+
+### Balance
+
+- **SCYTHE** — the dash now goes higher and farther. Damage 30 → 34, dash cooldown 3s → 2.5s.
+
+### Fixed
+
+- Fixed the scythe dash raising your cheat suspicion score in online matches during normal play.
+
 ## [0.160.1] — 2026-11-01
 
 ### Added
