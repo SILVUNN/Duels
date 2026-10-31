@@ -4028,6 +4028,8 @@ select:focus-visible {
   font-size: 14px;
   color: var(--text-dim);
   line-height: 1.65;
+  word-break: keep-all; /* 한글 낱말이 줄 끝에서 둘로 갈리지 않게 */
+  overflow-wrap: anywhere;
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
@@ -4070,7 +4072,7 @@ select:focus-visible {
   flex: none;
   width: 8px;
   height: 8px;
-  margin-left: 6px;
+  margin-left: auto; /* 최신 뱃지가 없는 카드에서도 화살표가 오른쪽 끝에 놓인다 */
   border-right: 2px solid var(--text-muted);
   border-bottom: 2px solid var(--text-muted);
   transform: rotate(-45deg);
