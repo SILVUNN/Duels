@@ -431,6 +431,7 @@ const SHOT_STREAKS = {
   slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
   voidHandgun: { color: 0xc98bff, radius: 0.05, length: 7, life: 0.1, additive: true },
   voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
+  cyberMinigun: { color: 0x9ffbff, radius: 0.032, length: 7, life: 0.06, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
@@ -441,6 +442,7 @@ const WORLD_STREAK = new Set(["voidSniper", "energySniper", "demonSpray"]);
 const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
   voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
+  cyberScythe: { count: 14, speed: 15, spread: 0.7, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.4, size: 0.34, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
@@ -502,6 +504,7 @@ function onRemoteShots(remote, count) {
 const POWDER_SMOKE = {
   retroStrongGun: { mine: { count: 5, size: 0.7, strength: 1.4 }, theirs: { count: 6, size: 1, strength: 1.8 } },
   retroSniper: { mine: { count: 4, size: 0.6, strength: 1.2 }, theirs: { count: 7, size: 1.1, strength: 1.9 } },
+  voidSpray: { mine: { count: 6, size: 0.8, strength: 1.3, kind: 9 }, theirs: { count: 9, size: 1.1, strength: 1.5, kind: 9 } },
   cannonLauncher: { mine: { count: 8, size: 1, strength: 1.5 }, theirs: { count: 12, size: 1.5, strength: 2.2 } },
 };
 function powderShot(skin, def) {

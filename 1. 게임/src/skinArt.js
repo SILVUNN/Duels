@@ -271,10 +271,11 @@ export function paintRuneRing(g, s) {
 }
 
 // 휘두를 때의 호 — 앞머리(각도 0)가 희게 달고 꼬리(2.6라디안)로 갈수록 붉게 사라진다. 결이 호를 따라 흐른다.
-export function paintSlash(g, s) {
+const BLOOD_RAMP = [[0, 90, 0, 14, 0], [0.42, 170, 8, 26, 0.5], [0.78, 255, 50, 44, 0.92], [0.93, 255, 232, 206, 1], [1, 255, 232, 206, 0]];
+export const NEON_RAMP = [[0, 90, 0, 120, 0], [0.42, 200, 30, 200, 0.42], [0.78, 40, 220, 255, 0.92], [0.93, 225, 255, 255, 1], [1, 225, 255, 255, 0]];
+export function paintSlash(g, s, ramp = BLOOD_RAMP) {
   const img = g.createImageData(s, s);
   const c = s / 2;
-  const ramp = [[0, 90, 0, 14, 0], [0.42, 170, 8, 26, 0.5], [0.78, 255, 50, 44, 0.92], [0.93, 255, 232, 206, 1], [1, 255, 232, 206, 0]];
   for (let y = 0; y < s; y++) {
     for (let x = 0; x < s; x++) {
       const dx = (x - c) / c;
@@ -300,6 +301,93 @@ export function paintSlash(g, s) {
     }
   }
   g.putImageData(img, 0, 0);
+}
+
+// 사이버 낫의 빛 날 — 등 쪽은 자홍, 날선으로 갈수록 청록에서 흰빛으로 번진다. 회로와 주사선을 얹는다. 가산 혼합으로 그린다.
+export function paintCyberBlade(g, s) {
+  const front = bezierLine(SCYTHE_FRONT, 40);
+  const back = bezierLine(SCYTHE_BACK, 40);
+  const last = front.length - 1;
+  const at = (i, k) => {
+    const [u, v] = scytheUv(back[i][0] + (front[i][0] - back[i][0]) * k, back[i][1] + (front[i][1] - back[i][1]) * k);
+    return [u * s, (1 - v) * s];
+  };
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, s, s);
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  for (let l = 0; l <= 90; l++) {
+    const k = l / 90;
+    const [r, gr, b] = k < 0.6 ? mix([92, 8, 130], [0, 92, 190], k / 0.6) : k < 0.9 ? mix([0, 92, 190], [20, 190, 240], (k - 0.6) / 0.3) : mix([20, 190, 240], [210, 255, 255], (k - 0.9) / 0.1);
+    g.strokeStyle = `rgb(${r},${gr},${b})`;
+    g.lineWidth = s * 0.014;
+    g.beginPath();
+    for (let i = 0; i <= last; i++) {
+      const [x, y] = at(i, k);
+      if (i) g.lineTo(x, y);
+      else g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  // 회로 — 날을 따라 달리다 꺾이는 선과 끝의 작은 네모.
+  let seed = 1907;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const k of [0.2, 0.34, 0.5, 0.66, 0.78]) {
+    let i = 2 + Math.floor(rand() * 5);
+    while (i < last - 4) {
+      const len = 5 + Math.floor(rand() * 11);
+      const end = Math.min(last - 3, i + len);
+      const lift = rand() < 0.5 ? 0.05 : -0.05;
+      g.strokeStyle = "rgba(200,245,255,0.8)";
+      g.lineWidth = s * 0.0024;
+      g.beginPath();
+      for (let n = i; n <= end; n++) {
+        const [x, y] = at(n, k);
+        if (n === i) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      const [jx, jy] = at(end, k + lift);
+      g.lineTo(jx, jy);
+      g.stroke();
+      g.fillStyle = "#fff";
+      g.fillRect(jx - s * 0.0045, jy - s * 0.0045, s * 0.009, s * 0.009);
+      i = end + 3 + Math.floor(rand() * 5);
+    }
+  }
+  g.fillStyle = "rgba(0,0,0,0.3)";
+  for (let y = 0; y < s; y += 10) g.fillRect(0, y, s, 4); // 주사선
+}
+
+// 사이버 미니건의 홀로그램 판 — 테두리, 막대 눈금, 작은 표. 가산 혼합으로 띄운다.
+export function paintCyberHud(g, w, h) {
+  g.strokeStyle = "#fff";
+  g.fillStyle = "#fff";
+  g.lineWidth = 3;
+  const corner = 22;
+  g.beginPath();
+  g.moveTo(corner, 4);
+  g.lineTo(w - 4, 4);
+  g.lineTo(w - 4, h - corner);
+  g.lineTo(w - corner, h - 4);
+  g.lineTo(4, h - 4);
+  g.lineTo(4, corner);
+  g.closePath();
+  g.stroke();
+  let seed = 2281;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 18; i++) { // 막대 눈금
+    const bar = 10 + rand() * (h * 0.46);
+    g.globalAlpha = 0.5 + rand() * 0.5;
+    g.fillRect(16 + i * ((w * 0.56) / 18), h - 16 - bar, (w * 0.56) / 26, bar);
+  }
+  g.globalAlpha = 0.85;
+  for (let i = 0; i < 6; i++) g.fillRect(w * 0.68, 18 + i * (h * 0.13), (0.1 + rand() * 0.16) * w, h * 0.05); // 표
+  g.globalAlpha = 1;
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(w * 0.84, h * 0.72, h * 0.14, 0.4, 5.2);
+  g.stroke();
 }
 
 // 찢어진 천 — 위는 검고 끝으로 갈수록 핏빛이다. 아래 가장자리와 군데군데를 지워 너덜너덜하게 만든다.

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.153.0] — 2026-10-31
+
+### Added
+
+- **New skin: CYBER SCYTHE** (SCYTHE) — DIVINE, 150 gems. A blade of light extends from a metal frame, rippling with scanlines and glitches. Swings scatter a neon arc and shards of data.
+- **New skin: VOID SPRAY** (SPRAY) — DIVINE, 150 gems. The void swirls inside a flared muzzle, and each shot unleashes beams and violet mist.
+- **New skin: CYBER MINIGUN** (MINIGUN) — HEROIC, 100 gems. The barrels spin as you fire, the neon heats from cyan to magenta, and a hologram panel floats above the body.
+
+All three perform exactly like their base weapons.
+
 ## [0.152.0] — 2026-10-31
 
 ### Added

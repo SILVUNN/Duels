@@ -275,6 +275,11 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunVoidTrim: std({ color: 0x4d3b75, roughness: 0.34, metalness: 0.5, flatShading: true }, null, 0.6),
     gunVoidGlow: new THREE.MeshBasicMaterial({ color: 0xc98bff }),
     gunSoul: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), // 사신의 낫 — 핏빛 불
+    gunCyber: std({ color: 0x14161f, roughness: 0.3, metalness: 0.55 }, null, 0.6),
+    gunCyberPlate: std({ color: 0x2a3042, roughness: 0.34, metalness: 0.5 }, null, 0.5),
+    gunCyberCyan: new THREE.MeshBasicMaterial({ color: 0x2ff3ff }),
+    gunCyberPink: new THREE.MeshBasicMaterial({ color: 0xff2fb4 }),
+    gunCyberBlade: new THREE.MeshBasicMaterial({ color: 0x16a8f0, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }),
     gunReaperBlade: std({ map: reaperBladeMaps().base, emissiveMap: reaperBladeMaps().glow, emissive: 0xffffff, roughness: 0.3, metalness: 0.5 }, null, 0.5),
     gunVoidCore: new THREE.MeshBasicMaterial({ color: 0x030106 }),
     gunVoidHalo: new THREE.MeshBasicMaterial({ color: 0x8a3dff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),

@@ -919,6 +919,51 @@ function buildEnergySniper(b) {
   b.tube("aqua", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
   return { muzzle: [0, 0.05, -2.34] };
 }
+// 사이버 미니건 — 미니건과 같은 윤곽. 총열마다 네온 줄, 육각 고리, 위에 뜬 홀로그램 판.
+function buildCyberMinigun(b) {
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.tube("cyber", 0.04, 0.04, 1.5, [Math.cos(a) * 0.12, Math.sin(a) * 0.12, -1.05], 8);
+    b.box("cyberCyan", [0.014, 0.014, 1.3], [Math.cos(a) * 0.164, Math.sin(a) * 0.164, -1.05], undefined, 0.003);
+  }
+  for (const z of [-1.7, -1]) {
+    b.tube("cyberPlate", 0.2, 0.2, 0.08, [0, 0, z], 6);
+    b.add("cyberPink", new THREE.TorusGeometry(0.205, 0.012, 6, 6), [0, 0, z - 0.045]);
+  }
+  b.tube("cyberPlate", 0.06, 0.06, 1.5, [0, 0, -1.05], 6);
+  b.tube("cyber", 0.23, 0.23, 0.5, [0, 0, -0.08], 6);
+  b.add("cyberCyan", new THREE.TorusGeometry(0.235, 0.012, 6, 6), [0, 0, -0.34]);
+  b.box("cyber", [0.36, 0.4, 0.46], [0, -0.02, 0.36], undefined, 0.03);
+  b.box("cyberCyan", [0.365, 0.016, 0.4], [0, 0.06, 0.36], undefined, 0.004);
+  b.box("cyberPink", [0.365, 0.05, 0.1], [0, -0.1, 0.36], undefined, 0.01);
+  b.box("cyber", [0.34, 0.42, 0.5], [-0.32, -0.2, 0.16], undefined, 0.03);
+  for (let i = 0; i < 3; i++) b.box(i % 2 ? "cyberPink" : "cyberCyan", [0.345, 0.02, 0.44], [-0.32, -0.28 + i * 0.07, 0.16], undefined, 0.005);
+  b.box("cyberCyan", [0.1, 0.06, 0.4], [-0.16, -0.05, 0], undefined, 0.02); // 탄띠 홈
+  b.box("cyber", [0.13, 0.4, 0.17], [0, -0.32, 0.6], [-0.2, 0, 0], 0.04);
+  b.box("cyberPlate", [0.06, 0.06, 0.62], [0, 0.3, -0.18], undefined, 0.02);
+  b.box("cyberPlate", [0.06, 0.12, 0.06], [0, 0.24, -0.46], undefined, 0.02);
+  b.box("cyberPlate", [0.06, 0.12, 0.06], [0, 0.24, 0.1], undefined, 0.02);
+  b.add("cyberBlade", new THREE.PlaneGeometry(0.46, 0.22), [0, 0.56, -0.1], [-0.4, 0, 0]); // 홀로그램 판
+  return { muzzle: [0, 0, -1.84] };
+}
+// 공허 스프레이 — 뭉툭한 몸통에 벌어진 나팔, 입 속의 구슬과 발톱.
+function buildVoidSpray(b) {
+  b.box("voidShell", [0.3, 0.26, 0.42], [0, 0, 0], undefined, 0.03);
+  b.box("voidGlow", [0.305, 0.016, 0.34], [0, 0.03, 0]);
+  b.lathe("voidShell", [[0.09, -0.2], [0.09, -0.5], [0.12, -0.74], [0.18, -0.9], [0.26, -1.02], [0.27, -1.06]], 8);
+  b.lathe("voidTrim", [[0.26, -1.06], [0.16, -0.92], [0.06, -0.8], [0, -0.78]], 8);
+  for (const [z, r] of [[-0.36, 0.1], [-0.74, 0.13]]) b.tube("voidGlow", r, r, 0.024, [0, 0, z], 8);
+  b.add("voidGlow", new THREE.TorusGeometry(0.27, 0.012, 6, 8), [0, 0, -1.06]);
+  b.add("voidCore", new THREE.SphereGeometry(0.11, 14, 10), [0, 0, -1.0]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.17, 12, 8), [0, 0, -1.0]);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const at = (r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
+    b.curve("voidTrim", [at(0.26, -1.04), at(0.32, -1.16), at(0.28, -1.28), at(0.18, -1.34)], 0.02, 12, 6);
+  }
+  b.box("voidShell", [0.17, 0.4, 0.2], [0, -0.28, 0.14], [-0.3, 0, 0], 0.03);
+  return { muzzle: [0, 0, -1.34] };
+}
 function buildVoidSniper(b) {
   b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
   b.box("voidGlow", [0.21, 0.016, 0.9], [0, 0.1, -0.1], undefined, 0.002);
@@ -1093,6 +1138,21 @@ function buildReaperScythe(b) {
   b.add("soul", new THREE.SphereGeometry(0.044, 10, 8), [0.15, -0.32, -1.42]);
   return { muzzle: [0.9, -0.5, -1.6] };
 }
+// 사이버 낫 — 탄소 자루와 투사기, 빛으로 된 날.
+function buildCyberScythe(b) {
+  b.tube("cyber", 0.05, 0.042, 2.2, [0, 0, -0.45], 8);
+  b.box("cyberCyan", [0.014, 0.014, 1.9], [-0.05, 0, -0.5], undefined, 0.003);
+  b.box("cyberPink", [0.014, 0.014, 1.9], [0.05, 0, -0.5], undefined, 0.003);
+  for (const z of [-1.3, -1, -0.7, -0.4]) {
+    b.tube("cyberPlate", 0.066, 0.066, 0.08, [0, 0, z], 8);
+    b.tube("cyberCyan", 0.069, 0.069, 0.016, [0, 0, z + 0.05], 8);
+  }
+  b.tube("cyberPlate", 0.066, 0.066, 0.26, [0, 0, 0.3], 8);
+  b.box("cyber", [0.22, 0.22, 0.26], [0, 0.04, -1.58], undefined, 0.03);
+  for (const z of [-1.71, -1.45]) b.add("cyberPink", new THREE.TorusGeometry(0.05, 0.012, 6, 16), [0, 0.03, z]);
+  scytheBlade(b, "cyberBlade", "cyberCyan");
+  return { muzzle: [0.9, -0.5, -1.6] };
+}
 // 픽셀 낫 — 1인칭과 같은 도트 날을 줄마다 이어 상자로 찍는다.
 function buildPixelScythe(b) {
   const shaft = 0.046;
@@ -1245,6 +1305,12 @@ const bladeHold = (y, z) => ({
   right: grip([0, y, z], [-1.2, 0, 0]),
   left: grip([-0.86, -0.4, 0.6], [-1.2, 0.35, 0]),
 });
+
+const DEMON_SPRAY_HOLD = {
+  pos: [0.12, 5.2, -1.72], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+  right: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
+  left: grip([0, -0.08, -0.5], [0.1, 0, 0]),
+};
 
 const MODELS = {
   rifle: {
@@ -1435,6 +1501,14 @@ const MODELS = {
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
   pixelSpring: { build: buildPixelSpring, hold: bladeHold(0.14, 0.08) },
   jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
+  cyberScythe: {
+    build: buildCyberScythe,
+    hold: {
+      pos: [0.4, 5.0, -1.0], rot: [0.8, 0, 0], blade: -0.3, head: [0.05, 0.0],
+      right: grip([0, 0, 0.3], [-1.0, 0, 0]),
+      left: grip([0, 0, -0.5], [-1.0, 0, 0]),
+    },
+  },
   pixelScythe: {
     build: buildPixelScythe,
     hold: {
@@ -1471,6 +1545,15 @@ const MODELS = {
     build: buildEnergySniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.66, -0.03), head: [0.1, 0.1] },
   },
+  cyberMinigun: {
+    build: buildCyberMinigun,
+    hold: {
+      pos: [0.36, 4.22, -1.05], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.03],
+      right: grip([0, -0.32, 0.6], [-0.2, 0, 0]),
+      left: grip([0, 0.33, -0.18], [0, 0, -Math.PI / 2]),
+    },
+  },
+  voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
   voidSniper: {
     build: buildVoidSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
@@ -1491,14 +1574,7 @@ const MODELS = {
       left: grip([0, -0.25, -0.46], [-0.1, 0, 0]),
     },
   },
-  demonSpray: {
-    build: buildDemonSpray,
-    hold: {
-      pos: [0.12, 5.2, -1.72], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
-      right: grip([0, -0.22, 0.06], [-0.3, 0, 0]),
-      left: grip([0, -0.08, -0.5], [0.1, 0, 0]),
-    },
-  },
+  demonSpray: { build: buildDemonSpray, hold: DEMON_SPRAY_HOLD },
   retroStrongGun: {
     build: buildRetroStrongGun,
     hold: {
@@ -1533,7 +1609,7 @@ const SKIN_MODEL = new Set([
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
-  "retroSniper", "energySniper", "pixelScythe",
+  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

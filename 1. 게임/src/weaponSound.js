@@ -684,6 +684,23 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.45, { type: "sine", f0: 300, f1: 2100, dur: 1, peak: 0.026, attack: 0.3 });
     tone(ctx, d, t + 0.45, { type: "triangle", f0: 150, f1: 1050, dur: 1, peak: 0.018, attack: 0.3 });
   },
+  // 사이버 미니건 — 빠른 연사에 맞춘 짧은 전자음 "칫". 돌아가는 소리는 미니건의 지속음이 그대로 낸다.
+  cyberMinigun(ctx, d, t) {
+    const j = jitter(0.08);
+    transient(ctx, d, t, 0.3, 6000);
+    noiseHit(ctx, d, t, { dur: 0.024, type: "bandpass", freq: 3400 * j, q: 1.4, peak: 0.3 });
+    tone(ctx, d, t, { type: "square", f0: 1500 * j, f1: 520, dur: 0.03, peak: 0.07, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 96, f1: 50, dur: 0.05, peak: 0.24 });
+  },
+  // 공허 스프레이 — 텅 빈 나팔이 공기를 토하는 "푸슉", 낮게 꺼져 드는 울림과 유리 같은 음.
+  voidSpray(ctx, d, t) {
+    const j = jitter(0.04);
+    transient(ctx, d, t, 0.42, 3000);
+    noiseHit(ctx, d, t, { dur: 0.22, kind: "pink", type: "bandpass", freq: 1400 * j, sweepTo: 340, q: 0.8, peak: 0.42 });
+    tone(ctx, d, t, { type: "sine", f0: 190 * j, f1: 40, dur: 0.3, peak: 0.46 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 420 * j, f1: 80, dur: 0.14, peak: 0.1, attack: 0.002 });
+    tone(ctx, d, t + 0.03, { type: "sine", f0: 1760, f1: 1175, dur: 0.26, peak: 0.03, attack: 0.008 });
+  },
   // 공허 돌격소총 — 낮게 꺼져 드는 짧은 "뿌슝". 빠르게 이어 쏘므로 길게 끌지 않는다.
   voidRifle(ctx, d, t) {
     const j = jitter(0.05);
@@ -882,6 +899,16 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.03, { type: "square", f0: 490, f1: 120, dur: 0.17, peak: 0.09, attack: 0.002 });
     noiseHit(ctx, d, t, { dur: 0.12, kind: "crackle", type: "bandpass", freq: 1800, sweepTo: 700, q: 0.9, peak: 0.2, attack: 0.002 });
   },
+  // 사이버 낫 — 전기가 흐르는 날이 공기를 가르는 "위이잉" 뒤로 디지털 잡음이 부서진다.
+  cyberScythe(ctx, d, t) {
+    swing(ctx, d, t, { freq: 600, to: 2600, dur: 0.28, peak: 0.22 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 180, f1: 1500, dur: 0.2, peak: 0.1, attack: 0.01 });
+    tone(ctx, d, t + 0.16, { type: "sawtooth", f0: 1500, f1: 260, dur: 0.18, peak: 0.08, attack: 0.004 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 88, f1: 54, dur: 0.3, peak: 0.2, attack: 0.02 });
+    for (const [at, f] of [[0.1, 2100], [0.14, 3300], [0.19, 1500], [0.23, 2800]]) {
+      tone(ctx, d, t + at, { type: "square", f0: f, dur: 0.018, peak: 0.03, attack: 0.001 });
+    }
+  },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
     swing(ctx, d, t, { freq: 1500, to: 4200, dur: 0.13, peak: 0.22 });
@@ -924,7 +951,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
-  assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
+  assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
 };

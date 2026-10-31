@@ -9,7 +9,7 @@ import {
   PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
-  PIXEL_SCYTHE_SHAFT, pixelScytheBlade,
+  PIXEL_SCYTHE_SHAFT, pixelScytheBlade, paintCyberBlade, paintCyberHud, NEON_RAMP,
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
@@ -202,6 +202,13 @@ const PIXEL_BODY = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.M, rough
 const PIXEL_LIGHT = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.L, roughness: 0.62, metalness: 0.04 });
 const PIXEL_METAL = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.S, roughness: 0.5, metalness: 0.1 });
 const PIXEL_ACCENT = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.A, roughness: 0.5, metalness: 0.04 });
+// 사이버 스킨 — 검은 탄소 몸체에 청록·자홍 네온.
+const CYBER_SHELL = new THREE.MeshStandardMaterial({ color: 0x14161f, roughness: 0.3, metalness: 0.55 });
+const CYBER_PLATE = new THREE.MeshStandardMaterial({ color: 0x2a3042, roughness: 0.34, metalness: 0.5 });
+const CYBER_FRAME = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.45 });
+const CYBER_CYAN = new THREE.MeshBasicMaterial({ color: 0x2ff3ff });
+const CYBER_PINK = new THREE.MeshBasicMaterial({ color: 0xff2fb4 });
+const CYBER_BOLT = new THREE.MeshBasicMaterial({ color: 0x9ffbff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
 // 사신의 낫 — 뼈와 흑철과 금, 그리고 핏빛 불. 뼈는 불빛을 받은 듯 안쪽에서 붉게 달아오른다.
 const REAPER_BONE = new THREE.MeshStandardMaterial({ color: 0xdccfb2, roughness: 0.48, metalness: 0.02, emissive: 0x6a0a12, emissiveIntensity: 0.3 });
 const REAPER_IRON = new THREE.MeshStandardMaterial({ color: 0x17161a, roughness: 0.3, metalness: 0.6 });
@@ -2118,6 +2125,143 @@ function makeHandgun() {
 // "홀이 두 개는 아니다" 피드백으로 하나로 합쳤다). 탈부착식 탄창이 없는 꺾어 여는(브레이크
 // 액션) 총이라, 재장전은 총열을 경첩에서 아래로 꺾어 열고 → 빈 탄피가 튀고 → 새 탄을 꽂고 →
 // 손목을 튕겨 닫는다(src/reloadAnim.js의 break).
+// 스프레이의 "공허 스프레이" 스킨 — 몸통·경첩·손 자리는 스프레이 그대로다. 총구가 나팔처럼 벌어지고 그 속에서 공허 구슬이
+// 소용돌이친다. 쏘면 구슬이 쪼그라들며 빛줄기 넷과 보라색 안개가 부채꼴로 뿜어지고, 총에서 공허가 새어 나온다.
+function makeVoidSpray() {
+  const g = new THREE.Group();
+  g.add(roundedBox(0.12, 0.096, 0.16, 0.014, VOID_SHELL, 0, 0, -0.05));
+  g.add(box(0.124, 0.02, 0.1, VOID_TRIM, 0, 0.042, -0.05));
+  g.add(box(0.1245, 0.0044, 0.13, VOID_GLOW, 0, 0.006, -0.05));
+  g.add(box(0.03, 0.0044, 0.09, VOID_GLOW, 0, 0.0535, -0.05)); // 윗면 — 내 눈에 보이는 쪽
+  for (const rz of [-0.09, -0.05, -0.01]) g.add(box(0.1245, 0.022, 0.0065, VOID_GLOW, 0, -0.022, rz)); // 옆구리의 빛나는 틈
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.12);
+  const y = 0.04;
+  // 벌어지는 총열 — 뿌리는 좁고 앞으로 갈수록 각지게 벌어진다.
+  barrel.add(lathe([
+    [0.034, 0.05], [0.032, -0.02], [0.036, -0.08], [0.048, -0.14], [0.066, -0.18], [0.09, -0.206, true], [0.094, -0.216, true], [0.086, -0.22],
+  ], VOID_SHELL, { y, seg: 8 }));
+  barrel.add(lathe([[0.086, -0.22], [0.06, -0.18], [0.03, -0.14], [0, -0.13]], RPG_SOOT, { y, seg: 16 })); // 나팔 속
+  for (const [rz, r] of [[0.04, 0.038], [-0.08, 0.04], [-0.14, 0.052]]) barrel.add(ring(r, 0.0032, VOID_GLOW, { y, z: rz, seg: 8, tubeSeg: 6 }));
+  barrel.add(ring(0.094, 0.0034, VOID_GLOW, { y, z: -0.217, seg: 8, tubeSeg: 6 }));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    barrel.add(box(0.0026, 0.0026, 0.11, VOID_GLOW, Math.cos(a) * 0.05, y + Math.sin(a) * 0.05, -0.14));
+  }
+  // 발톱 넷이 입을 감싼다.
+  const dark = new THREE.Color(0x2e2547);
+  const lit = new THREE.Color(0xd6a4ff);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const at = (r, z) => new THREE.Vector3(Math.cos(a) * r, y + Math.sin(a) * r, z);
+    const curve = new THREE.CatmullRomCurve3([at(0.09, -0.205), at(0.112, -0.24), at(0.1, -0.28), at(0.066, -0.3)]);
+    barrel.add(new THREE.Mesh(taperedSweep(curve, (t) => 0.0085 * (1 - t) + 0.001, (t, c) => c.copy(dark).lerp(lit, t * t), 16, 6), VOID_CLAW));
+  }
+  // 입 속의 구슬과 소용돌이.
+  const pulse = new THREE.Group();
+  pulse.position.set(0, y, -0.205);
+  const orb = voidOrb(0.034);
+  pulse.add(orb.group);
+  barrel.add(pulse);
+  const vortex = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.19), new THREE.MeshBasicMaterial({
+    map: voidDiskTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  vortex.position.set(0, y, -0.2);
+  barrel.add(vortex);
+  g.add(barrel);
+  g.add(cyl(0.012, 0.012, 0.124, VOID_TRIM, { y: -0.03, z: -0.12, axis: "x", seg: 8 }));
+
+  for (let i = 0; i < 4; i++) { // 예비 탄 — 공허가 찬 탄
+    g.add(cyl(0.011, 0.011, 0.05, VOID_GLOW, { x: -0.066, y: 0.03 - i * 0.026, z: -0.02, seg: 8 }));
+    g.add(cyl(0.012, 0.012, 0.012, VOID_TRIM, { x: -0.066, y: 0.03 - i * 0.026, z: 0.008, seg: 8 }));
+  }
+  g.add(triggerGroup(VOID_TRIM, 0, -0.058, -0.01));
+  g.add(pistolGrip(VOID_SHELL, 0, -0.14, 0.06, { w: 0.07, h: 0.16, d: 0.09, tilt: 0.3 }));
+  g.add(makeHand(0, -0.1, 0.07, 0.3));
+
+  const shell = new THREE.Group();
+  shell.add(cyl(0.021, 0.021, 0.06, VOID_GLOW, { seg: 8 }));
+  shell.add(cyl(0.023, 0.023, 0.014, VOID_TRIM, { z: 0.034, seg: 8 }));
+  reloadProp(shell);
+  g.add(shell);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+
+  const wisps = voidWisps(barrel, 6, (out, t, seed) => {
+    const a = seed + t * 5;
+    const r = 0.1 + t * 0.03;
+    out.set(Math.cos(a) * r, y + Math.sin(a) * r, -0.23 - t * 0.09);
+  });
+  // 쏠 때 — 안개가 부채꼴로 퍼지며 사라지고, 고리가 번지고, 빛줄기 넷이 벌어진다.
+  const MOUTH = new THREE.Vector3(0, 0.01, -0.34);
+  const mist = Array.from({ length: 12 }, (_, i) => {
+    const sprite = fxSprite(g, i % 3 ? 0x7a3dff : 0xc98bff);
+    return { sprite, vel: new THREE.Vector3(), t: 1 };
+  });
+  const wave = fxRing(g, 0xe6ccff, 0.9);
+  const rays = [0, 1, 2, 3].map((i) => {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const ray = new THREE.Group();
+    ray.position.copy(MOUTH);
+    ray.rotation.set(Math.sin(a) * 0.16, Math.cos(a) * 0.16, 0);
+    g.add(ray);
+    return { group: ray, muzzle: { y: 0, z: 0 } };
+  });
+  let spent = 0;
+  let waveT = 1;
+  const model = {
+    group: g, muzzleZ: -0.36, muzzleY: 0.01, barrel,
+    animate(dt) {
+      orb.animate(dt);
+      wisps(dt);
+      vortex.rotation.z -= dt * 3.4;
+      spent = Math.max(0, spent - dt / 0.75); // 다음 발까지(0.85초) 다시 찬다
+      pulse.scale.setScalar(Math.max(0.05, 1 - spent * 0.9));
+      vortex.material.opacity = 0.75 - spent * 0.6;
+      for (const m of mist) {
+        if (m.t >= 1) continue;
+        m.t = Math.min(1, m.t + dt / 0.42);
+        m.sprite.visible = m.t < 1;
+        m.sprite.position.addScaledVector(m.vel, dt);
+        m.vel.multiplyScalar(1 - dt * 3);
+        m.sprite.scale.setScalar(0.07 + m.t * 0.24);
+        m.sprite.material.opacity = (1 - m.t) * 0.7;
+      }
+      wave.visible = waveT < 1;
+      if (waveT >= 1) return;
+      waveT = Math.min(1, waveT + dt / 0.24);
+      wave.position.copy(MOUTH).setZ(MOUTH.z - waveT * 0.16);
+      wave.scale.setScalar(0.06 + (1 - (1 - waveT) ** 2) * 0.17);
+      wave.material.opacity = (1 - waveT) * 0.85;
+    },
+    reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+  };
+  addShotStreaks(model, { material: VOID_BEAM, length: 0.5, radius: 0.012, life: 0.1, flashColor: 0xc98bff }, rays);
+  const fireRay = model.onRelease;
+  const resetRays = model.reset;
+  model.onRelease = () => {
+    for (let i = 0; i < rays.length; i++) fireRay();
+    spent = 1;
+    waveT = 0;
+    for (const m of mist) {
+      m.t = 0;
+      m.sprite.position.copy(MOUTH);
+      m.vel.set((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.9, -0.9 - Math.random() * 1.2);
+    }
+  };
+  model.reset = () => {
+    resetRays();
+    spent = 0;
+    waveT = 1;
+    wave.visible = false;
+    for (const m of mist) {
+      m.t = 1;
+      m.sprite.visible = false;
+    }
+  };
+  return model;
+}
+
 function makeSpray() {
   const g = new THREE.Group();
 
@@ -3584,6 +3728,149 @@ function makePixelFlamethrower() {
 // 개틀링(여러 총열이 원통형으로 둘러싼) 실루엣으로 한눈에 다른 총들과 구분되게 했다.
 // 무거운 무기답게 양손으로 받쳐 들고, 옆에 붙은 탄약통을 mag 삼아 재장전 애니메이션에 쓴다.
 // 총열 묶음을 감싸는 슈라우드 고리, 구동 모터, 탄약통에서 올라오는 황동 탄띠까지 넣었다.
+// 사이버 스킨의 그림들 — 한 벌만 만들어 둔다.
+let cyberTex = null;
+function cyberTextures() {
+  if (cyberTex) return cyberTex;
+  const paint = (w, h, draw) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    draw(c.getContext("2d"));
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const scan = paint(4, 128, (c) => {
+    const grad = c.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.44, "#000");
+    grad.addColorStop(0.5, "#fff");
+    grad.addColorStop(0.56, "#000");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 4, 128);
+  });
+  scan.wrapT = THREE.RepeatWrapping;
+  cyberTex = {
+    blade: paint(1024, 1024, (c) => paintCyberBlade(c, 1024)),
+    slash: paint(512, 512, (c) => paintSlash(c, 512, NEON_RAMP)),
+    hud: paint(256, 128, (c) => paintCyberHud(c, 256, 128)),
+    scan,
+  };
+  return cyberTex;
+}
+
+// 미니건의 "사이버 미니건" 스킨 — 치수·탄약통·손 자리는 미니건 그대로다. 총열 묶음이 쏠 때 실제로 돌고, 많이 쏠수록 네온이
+// 청록에서 자홍으로 달아오른다. 몸통 위에 홀로그램 판이 떠서 흔들리고, 탄띠는 빛나는 탄환 전지다.
+function makeCyberMinigun() {
+  const tex = cyberTextures();
+  const g = new THREE.Group();
+  const heatMat = CYBER_CYAN.clone();
+  const COOL = new THREE.Color(0x2ff3ff);
+  const HOT = new THREE.Color(0xff2fb4);
+
+  const hub = cyl(0.05, 0.05, 0.14, CYBER_SHELL, { y: 0.02, z: -0.28, seg: 6 });
+  g.add(hub);
+  g.add(ring(0.052, 0.0034, heatMat, { y: 0.02, z: -0.215, seg: 6, tubeSeg: 6 }));
+  g.add(ring(0.052, 0.0034, heatMat, { y: 0.02, z: -0.345, seg: 6, tubeSeg: 6 }));
+  const drum = new THREE.Group(); // 쏘면 도는 총열 묶음
+  drum.position.y = 0.02;
+  g.add(drum);
+  drum.add(cyl(0.024, 0.024, 0.42, CYBER_PLATE, { z: -0.48, seg: 6 }));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bx = Math.cos(a) * 0.045;
+    const by = Math.sin(a) * 0.045;
+    drum.add(cyl(0.0125, 0.0135, 0.42, CYBER_SHELL, { x: bx, y: by, z: -0.48, seg: 8 }));
+    drum.add(cyl(0.0075, 0.0075, 0.424, VOID_CORE, { x: bx, y: by, z: -0.48, seg: 10 }));
+    drum.add(box(0.0034, 0.0034, 0.34, heatMat, Math.cos(a) * 0.0585, Math.sin(a) * 0.0585, -0.48)); // 총열마다 네온 줄
+    drum.add(cyl(0.0162, 0.0162, 0.03, CYBER_PLATE, { x: bx, y: by, z: -0.675, seg: 8 }));
+    drum.add(ring(0.0162, 0.0022, heatMat, { x: bx, y: by, z: -0.692, seg: 10, tubeSeg: 5 }));
+  }
+  for (const rz of [-0.4, -0.56]) {
+    drum.add(ring(0.062, 0.0065, CYBER_PLATE, { z: rz, seg: 6, tubeSeg: 6 }));
+    drum.add(ring(0.0655, 0.0018, CYBER_PINK, { z: rz, seg: 6, tubeSeg: 5 }));
+  }
+
+  g.add(roundedBox(0.125, 0.13, 0.22, 0.016, CYBER_SHELL, 0, -0.01, -0.05));
+  g.add(box(0.1275, 0.022, 0.2, CYBER_PLATE, 0, 0.02, -0.05));
+  g.add(box(0.129, 0.004, 0.18, CYBER_CYAN, 0, 0.02, -0.05));
+  for (const rz of [0.02, 0, -0.02]) g.add(box(0.129, 0.018, 0.012, CYBER_PINK, 0, -0.03, rz - 0.1)); // 옆구리 경고 표시
+  g.add(cyl(0.045, 0.045, 0.1, CYBER_PLATE, { x: 0.075, y: 0.02, z: -0.05, axis: "x", seg: 6 }));
+  g.add(ring(0.047, 0.0034, heatMat, { x: 0.125, y: 0.02, z: -0.05, axis: "x", seg: 6, tubeSeg: 5 }));
+  g.add(box(0.13, 0.02, 0.12, CYBER_PLATE, 0, 0.062, -0.05));
+  g.add(roundedBox(0.03, 0.03, 0.1, 0.01, CYBER_SHELL, 0, 0.084, -0.05)); // 홀로그램 투사기
+  g.add(box(0.018, 0.004, 0.07, CYBER_CYAN, 0, 0.1, -0.05));
+
+  // 홀로그램 판 — 투사기 위에 떠서 나를 본다.
+  const hudMat = new THREE.MeshBasicMaterial({
+    map: tex.hud, color: 0x2ff3ff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), hudMat);
+  hud.position.set(-0.012, 0.15, -0.02);
+  hud.rotation.set(-0.5, -0.25, 0);
+  g.add(hud);
+
+  const ammoBox = new THREE.Group();
+  ammoBox.position.set(-0.11, -0.09, 0.03);
+  ammoBox.add(roundedBox(0.13, 0.11, 0.1, 0.012, CYBER_SHELL));
+  ammoBox.add(box(0.134, 0.014, 0.104, CYBER_PLATE, 0, 0.06, 0));
+  ammoBox.add(box(0.05, 0.012, 0.05, CYBER_PINK, 0, 0.065, 0));
+  for (let i = 0; i < 4; i++) ammoBox.add(box(0.134, 0.012, 0.008, i % 2 ? CYBER_PINK : CYBER_CYAN, 0, -0.03 + i * 0.016, 0.05));
+  g.add(ammoBox);
+
+  const beltLinks = [];
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const link = box(0.022, 0.016, 0.01, CYBER_CYAN, -0.105 + t * 0.055, -0.03 + t * 0.045, 0.03);
+    link.rotation.z = -0.6;
+    g.add(link);
+    beltLinks.push(link);
+  }
+
+  g.add(triggerGroup(CYBER_PLATE, 0, -0.08, 0.06));
+  g.add(pistolGrip(CYBER_SHELL, 0, -0.15, 0.09, { tilt: 0.25 }));
+  const cable = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.1, -0.04, 0.07), new THREE.Vector3(-0.02, 0, 0.12), new THREE.Vector3(0.07, 0.02, 0.06), new THREE.Vector3(0.09, 0.02, -0.02),
+  ]);
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 20, 0.0055, 8, false), CYBER_PINK));
+
+  g.add(makeHand(0, -0.1, 0.1, 0.28));
+  const support = makeHand(0.12, -0.06, -0.1, 0.1);
+  g.add(support);
+
+  let time = 0;
+  let spin = 0;
+  let heat = 0;
+  const model = {
+    group: g, muzzleZ: -0.7, muzzleY: 0.02,
+    animate(dt) {
+      time += dt;
+      spin = Math.max(0, spin - dt * 26);
+      heat = Math.max(0, heat - dt * 0.28);
+      drum.rotation.z += spin * dt;
+      heatMat.color.copy(COOL).lerp(HOT, heat);
+      hud.position.y = 0.15 + Math.sin(time * 1.7) * 0.003;
+      hudMat.opacity = (Math.floor(time * 11) % 19 === 0 ? 0.35 : 0.72) + Math.sin(time * 5) * 0.08;
+      hudMat.color.copy(COOL).lerp(HOT, heat);
+    },
+    reload: {
+      style: "box", box: ammoBox, support, links: beltLinks, holdOffset: [-0.09, -0.004, 0.002], holdRot: [0.1, 0, -1.45],
+      feed: [-0.09, -0.01, 0.03], feedRot: [0.3, 0, -0.9],
+    },
+  };
+  addShotStreaks(model, { material: CYBER_BOLT, length: 0.7, radius: 0.0085, life: 0.06, flashColor: 0x2ff3ff }, [
+    { group: g, muzzle: new THREE.Vector3(0, 0.02, -0.7) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    spin = Math.min(30, spin + 9);
+    heat = Math.min(1, heat + 0.035);
+  };
+  return model;
+}
+
 function makeMinigun() {
   const g = new THREE.Group();
 
@@ -6463,6 +6750,172 @@ function makePixelScythe() {
   return { group: g, muzzleZ: null, onRelease, animate, reset };
 }
 
+// 낫의 "사이버 낫" 스킨 — 탄소 자루 끝의 금속 틀에서 빛으로 된 날이 뻗는다. 주사선이 날을 훑고, 가끔 글리치가 튀며,
+// 휘두르면 네온 호와 데이터 조각이 흩어진다. 판정·대쉬는 낫과 같다.
+function makeCyberScythe() {
+  const tex = cyberTextures();
+  const g = new THREE.Group();
+  g.add(cyl(0.0175, 0.0155, 0.6, CYBER_SHELL, { y: -0.02, z: -0.22, seg: 8 }));
+  g.add(box(0.0036, 0.0036, 0.5, CYBER_CYAN, -0.0178, -0.02, -0.24));
+  g.add(box(0.0036, 0.0036, 0.5, CYBER_PINK, 0.0178, -0.02, -0.24));
+  for (const rz of [-0.42, -0.32, -0.22, -0.12]) {
+    g.add(cyl(0.0225, 0.0225, 0.03, CYBER_PLATE, { y: -0.02, z: rz, seg: 8 }));
+    g.add(ring(0.0232, 0.0018, CYBER_CYAN, { y: -0.02, z: rz + 0.016, seg: 8, tubeSeg: 5 }));
+  }
+  g.add(cyl(0.0235, 0.0235, 0.1, CYBER_PLATE, { y: -0.02, z: 0.06, seg: 8 })); // 쥐는 자리
+  for (let i = 0; i < 4; i++) g.add(ring(0.0242, 0.0016, CYBER_PINK, { y: -0.02, z: 0.024 + i * 0.024, seg: 8, tubeSeg: 5 }));
+  g.add(cyl(0.02, 0.026, 0.026, CYBER_SHELL, { y: -0.02, z: 0.124, seg: 6 }));
+  g.add(cyl(0.012, 0.012, 0.004, CYBER_CYAN, { y: -0.02, z: 0.139, seg: 12 }));
+
+  // 머리 — 날을 쏘는 투사기. 나를 보는 면에 상태등이 있다.
+  g.add(roundedBox(0.074, 0.074, 0.084, 0.012, CYBER_SHELL, 0, 0.012, -0.5));
+  g.add(roundedBox(0.06, 0.03, 0.09, 0.008, CYBER_PLATE, 0, 0.036, -0.5));
+  g.add(ring(0.018, 0.0028, CYBER_CYAN, { y: 0.008, z: -0.457, seg: 18, tubeSeg: 6 }));
+  const core = cyl(0.009, 0.009, 0.004, CYBER_PINK, { y: 0.008, z: -0.457, seg: 12 });
+  g.add(core);
+
+  const reap = new THREE.Group();
+  reap.position.set(-0.05, 0.05, -0.5);
+  reap.rotation.z = -0.3;
+  const vec = ([x, y]) => new THREE.Vector3(x, y, 0);
+  const back = quadPath(SCYTHE_BACK.map(vec));
+  const front = quadPath(SCYTHE_FRONT.map(vec));
+  const blade = groundBlade(back, front, { thick: 0.006, grind: 0.92, segments: 72, axis: new THREE.Vector3(0, 0, 1) });
+  for (const geo of [blade.body, blade.bevel]) {
+    const pos = geo.getAttribute("position");
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) uv.set(scytheUv(pos.getX(i), pos.getY(i)), i * 2);
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  }
+  // 어두운 밑판 — 가산 빛은 밝은 하늘에서 묻히므로 뒤를 살짝 눌러 둔다.
+  const backing = new THREE.Mesh(blade.body, new THREE.MeshBasicMaterial({ color: 0x050a18, transparent: true, opacity: 0.84, side: THREE.DoubleSide, depthWrite: false }));
+  reap.add(backing);
+  const lightMat = new THREE.MeshBasicMaterial({ map: tex.blade, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const light = new THREE.Mesh(blade.body, lightMat);
+  light.renderOrder = 1;
+  reap.add(light);
+  const edge = new THREE.Mesh(blade.bevel, new THREE.MeshBasicMaterial({ color: 0xc8feff, side: THREE.DoubleSide }));
+  reap.add(edge);
+  tex.scan.repeat.set(1, 1.6);
+  const scan = new THREE.Mesh(blade.body, new THREE.MeshBasicMaterial({
+    map: tex.scan, color: 0xffffff, opacity: 0.5, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  scan.renderOrder = 2;
+  scan.userData.reloadProp = true;
+  reap.add(scan);
+  // 금속 틀 — 등을 따라 뻗고 끝으로 갈수록 빛에 녹아든다. 살이 날 안쪽으로 찌른다.
+  const plate = new THREE.Color(0x2a3042);
+  const cyan = new THREE.Color(0x2ff3ff);
+  reap.add(new THREE.Mesh(taperedSweep(back, (t) => 0.0085 * (1 - t * 0.82), (t, c) => c.copy(plate).lerp(cyan, t * t), 60, 6), CYBER_FRAME));
+  for (const t of [0.14, 0.3, 0.46, 0.62, 0.78]) {
+    const a = back.getPoint(t);
+    const b = a.clone().lerp(front.getPoint(t), 0.2 - t * 0.1);
+    const rib = new THREE.LineCurve3(a, b);
+    reap.add(new THREE.Mesh(taperedSweep(rib, (k) => 0.0048 * (1 - k * 0.8), (k, c) => c.copy(plate).lerp(cyan, k), 4, 5), CYBER_FRAME));
+    const node = new THREE.Mesh(new THREE.OctahedronGeometry(0.0062), CYBER_PINK);
+    node.position.copy(a);
+    reap.add(node);
+  }
+  g.add(reap);
+
+  g.add(makeHand(0, -0.07, 0.1, 0.08));
+
+  const slashMat = new THREE.MeshBasicMaterial({
+    map: tex.slash, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.02), slashMat);
+  sweep.position.set(-0.05, 0.05, -0.53);
+  sweep.visible = false;
+  sweep.userData.reloadProp = true;
+  g.add(sweep);
+  // 글리치 — 날 둘레에 잠깐 튀는 어긋난 조각.
+  const glitches = Array.from({ length: 6 }, (_, i) => {
+    const bit = box(0.06, 0.007, 0.002, i % 2 ? CYBER_PINK : CYBER_CYAN);
+    bit.visible = false;
+    bit.userData.reloadProp = true;
+    reap.add(bit);
+    return bit;
+  });
+  // 흩어지는 데이터 조각 — 네모난 칸.
+  const bits = Array.from({ length: 14 }, (_, i) => {
+    const mesh = box(0.011, 0.011, 0.004, i % 3 ? CYBER_CYAN : CYBER_PINK);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return { mesh, vel: new THREE.Vector3(), t: 1 };
+  });
+  const rising = voidWisps(reap, 8, (out, t, seed) => {
+    const along = (seed * 0.37) % 1;
+    out.copy(front.getPoint(along)).lerp(back.getPoint(along), 0.3);
+    out.y += t * 0.09;
+  }, 0x2ff3ff);
+
+  let time = 0;
+  let swing = 1;
+  let nextGlitch = 1.2;
+  let glitchT = 0;
+  const _at = new THREE.Vector3();
+  const _z = new THREE.Vector3(0, 0, 1);
+  function strike(amount) {
+    glitchT = 0.09;
+    glitches.forEach((bit, i) => {
+      bit.visible = i < amount;
+      if (!bit.visible) return;
+      bit.position.copy(front.getPoint(Math.random())).lerp(back.getPoint(Math.random()), Math.random() * 0.5);
+      bit.scale.x = 0.5 + Math.random() * 1.2;
+    });
+  }
+  function onRelease() {
+    swing = 0;
+    strike(6);
+    for (const b of bits) {
+      b.t = 0;
+      _at.copy(front.getPoint(Math.random())).applyAxisAngle(_z, -0.3).add(reap.position);
+      b.mesh.position.copy(_at);
+      b.vel.set(Math.random() - 0.1, Math.random() - 0.4, (Math.random() - 0.5) * 0.5).multiplyScalar(0.7 + Math.random());
+    }
+  }
+  function reset() {
+    swing = 1;
+    sweep.visible = false;
+    glitchT = 0;
+    for (const bit of glitches) bit.visible = false;
+    for (const b of bits) {
+      b.t = 1;
+      b.mesh.visible = false;
+    }
+    light.position.x = 0;
+  }
+  function animate(dt) {
+    time += dt;
+    rising(dt);
+    swing = Math.min(1, swing + dt / 0.3);
+    sweep.visible = swing < 1;
+    slashMat.opacity = Math.min(1, (1 - swing) * 1.8);
+    sweep.rotation.z = 0.7 - swing * 1.9;
+    tex.scan.offset.y = -time * 0.55;
+    lightMat.opacity = 0.86 + Math.sin(time * 37) * 0.05 + Math.sin(time * 3.1) * 0.07; // 빛이 살짝 떨린다
+    core.material = Math.floor(time * 2) % 2 ? CYBER_PINK : CYBER_CYAN;
+    nextGlitch -= dt;
+    if (nextGlitch <= 0) {
+      nextGlitch = 0.8 + Math.random() * 2;
+      strike(3);
+    }
+    if (glitchT > 0) {
+      glitchT -= dt;
+      light.position.x = glitchT > 0 ? (Math.random() - 0.5) * 0.012 : 0;
+      if (glitchT <= 0) for (const bit of glitches) bit.visible = false;
+    }
+    for (const b of bits) {
+      if (b.t >= 1) continue;
+      b.t = Math.min(1, b.t + dt / 0.4);
+      b.mesh.visible = b.t < 1 && Math.floor(b.t * 16) % 3 !== 2;
+      b.mesh.position.addScaledVector(b.vel, dt);
+    }
+  }
+  return { group: g, muzzleZ: null, onRelease, animate, reset };
+}
+
 function makeScythe() {
   const g = new THREE.Group();
   const shaftMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.7 });
@@ -8063,6 +8516,7 @@ export const WEAPON_MODEL_BUILDERS = {
   rpg: makeRPG,
   flamethrower: makeFlamethrower,
   minigun: makeMinigun,
+  cyberMinigun: makeCyberMinigun, // 미니건 스킨
   shotgun: makeShotgun,
   voidShotgun: makeVoidShotgun, // 산탄총 스킨
   bow: makeBow, // 활 — 시위를 당기는 모델이라 setChargeAmount로 충전 비율을 받는다
@@ -8104,6 +8558,7 @@ export const WEAPON_MODEL_BUILDERS = {
   retroSniper: makeRetroSniper,
   energySniper: makeEnergySniper,
   demonSpray: makeDemonSpray, // 스프레이 스킨
+  voidSpray: makeVoidSpray,
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
   voidHandgun: makeDualVoidPistol, // 더블 핸드건 스킨(더블 물총·에너지 피스톨 말고)
@@ -8115,6 +8570,7 @@ export const WEAPON_MODEL_BUILDERS = {
   voidScythe: makeVoidScythe, // 낫 스킨
   reaperScythe: makeReaperScythe,
   pixelScythe: makePixelScythe,
+  cyberScythe: makeCyberScythe,
   candySpring: makeCandySpring, // 스프링 스킨 둘
   jumpBooster: makeJumpBooster,
   pixelSpring: makePixelSpring,
