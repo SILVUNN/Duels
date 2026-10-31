@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix, pixelLathe, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -782,7 +782,7 @@ function buildBalisong(b) {
 
 // 공허의 낫 — 자루가 앞뒤로 길고 끝에 크게 휜 날이 옆으로 뻗는다.
 // 낫날 — 공허의 낫과 사신의 낫이 같은 윤곽을 쓴다. 바깥 곡선을 따라 빛나는 띠가 날선이다.
-function scytheBlade(b, bodyMat, edgeMat) {
+function scytheBlade(b, bodyMat, edgeMat, painted = false) {
   const shape = new THREE.Shape();
   shape.moveTo(0, 0.06);
   shape.quadraticCurveTo(0.56, 0.36, 1.2, -0.16);
@@ -792,6 +792,11 @@ function scytheBlade(b, bodyMat, edgeMat) {
   shape.closePath();
   const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 16 });
   geo.translate(0, 0, -0.015);
+  if (painted) { // 1인칭과 같은 날 그림을 입힌다 — 윤곽이 1인칭의 약 2.86배다
+    const pos = geo.getAttribute("position");
+    const uv = geo.getAttribute("uv");
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, ...scytheUv(pos.getX(i) / 2.86, pos.getY(i) / 2.86));
+  }
   b.add(bodyMat, geo, [-0.12, 0.14, -1.58], [0, 0, -0.3]);
   // 날선 — 바깥 곡선을 따라 빛나는 띠.
   const path = new THREE.CurvePath();
@@ -985,24 +990,58 @@ function buildDemonSpray(b) {
 }
 
 // 캔디 스프링 — 분홍·흰색 코일 끝에 막대사탕.
-// 사신의 낫 — 척추뼈 자루, 해골, 그을린 날과 청록색 날선, 소켓에 매달린 영혼 등불.
+// 사신의 낫 — 금줄을 감은 척추뼈 자루, 뿔 달린 왕관을 쓴 해골, 룬 고리, 달아오른 날, 찢어진 천과 등불.
 function buildReaperScythe(b) {
   b.tube("soul", 0.044, 0.04, 2, [0, 0, -0.4], 8);
-  for (let z = -1.36; z < 0.1; z += 0.16) {
+  for (let z = -1.36, i = 0; z < 0.1; z += 0.16, i++) {
     b.tube("demonBone", 0.07, 0.06, 0.1, [0, 0, z], 8);
     b.box("demonBone", [0.2, 0.024, 0.04], [0, 0, z], undefined, 0.006);
+    if (i % 3 === 1) b.tube("gold", 0.074, 0.074, 0.02, [0, 0, z + 0.07], 10);
   }
   b.tube("dark", 0.058, 0.058, 0.22, [0, 0, 0.3], 10);
-  b.add("demonBone", new THREE.SphereGeometry(0.15, 16, 12).scale(0.92, 1, 1.05), [0, 0.04, -1.58]);
-  b.box("demonBone", [0.17, 0.08, 0.17], [0, -0.1, -1.6], undefined, 0.02);
-  for (const x of [-0.055, 0.055]) {
-    for (const z of [-1.72, -1.44]) b.add("soul", new THREE.SphereGeometry(0.036, 10, 8), [x, 0.05, z]); // 앞뒤 눈
+  for (const z of [0.18, 0.42]) b.tube("gold", 0.066, 0.066, 0.024, [0, 0, z], 10);
+  b.add("demonBone", new THREE.SphereGeometry(0.15, 18, 14).scale(0.92, 1, 1.06), [0, 0.05, -1.58]);
+  b.box("demonBone", [0.17, 0.07, 0.17], [0, -0.12, -1.6], undefined, 0.02);
+  for (const z of [-1.73, -1.43]) { // 앞뒤 얼굴
+    for (const x of [-0.058, 0.058]) {
+      b.add("voidCore", new THREE.SphereGeometry(0.044, 10, 8).scale(1, 1, 0.5), [x, 0.04, z]);
+      b.add("soul", new THREE.SphereGeometry(0.02, 8, 6), [x, 0.04, z + (z < -1.5 ? -0.02 : 0.02)]);
+    }
+    b.add("soul", new THREE.OctahedronGeometry(0.024), [0, 0.13, z]);
   }
-  scytheBlade(b, "dark", "soul");
-  b.curve("metal", [[0.06, -0.02, -1.42], [0.09, -0.14, -1.42], [0.09, -0.26, -1.42]], 0.012, 8, 6); // 등불 쇠사슬
-  b.tube("dark", 0.06, 0.06, 0.03, [0.09, -0.27, -1.42], 8, [Math.PI / 2, 0, 0]);
-  b.tube("dark", 0.06, 0.06, 0.03, [0.09, -0.41, -1.42], 8, [Math.PI / 2, 0, 0]);
-  b.add("soul", new THREE.SphereGeometry(0.042, 10, 8), [0.09, -0.34, -1.42]);
+  b.tube("gold", 0.142, 0.142, 0.014, [0, 0.12, -1.58], 20, [Math.PI / 2, 0, 0]); // 금관
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    b.add("gold", new THREE.ConeGeometry(0.02, 0.09, 4), [Math.cos(a) * 0.135, 0.17, -1.58 + Math.sin(a) * 0.14]);
+  }
+  for (const s of [-1, 1]) { // 뿔
+    b.curve("demonIron", [[s * 0.09, 0.12, -1.58], [s * 0.2, 0.22, -1.6], [s * 0.26, 0.38, -1.58]], 0.03, 12, 7);
+    b.curve("demonIron", [[s * 0.26, 0.38, -1.58], [s * 0.26, 0.5, -1.54], [s * 0.2, 0.6, -1.5]], 0.018, 10, 6);
+    b.curve("soul", [[s * 0.2, 0.6, -1.5], [s * 0.14, 0.66, -1.46]], 0.009, 4, 5);
+  }
+  scytheBlade(b, "reaperBlade", "soul", true);
+  // 룬 고리 — 해골 뒤.
+  for (const r of [0.44, 0.3]) b.add("soul", new THREE.TorusGeometry(r, 0.008, 6, 48), [0, 0.05, -1.72]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    b.box("gold", [0.03, 0.08, 0.01], [Math.cos(a) * 0.37, 0.05 + Math.sin(a) * 0.37, -1.72], [0, 0, a + Math.PI / 2], 0.003);
+  }
+  // 찢어진 천 — 끝이 들쭉날쭉한 띠 셋.
+  for (const [x, w, len] of [[-0.12, 0.17, 0.56], [-0.02, 0.19, 0.72], [0.08, 0.14, 0.5]]) {
+    const cloth = new THREE.BoxGeometry(w, len, 0.012, 2, 8, 1);
+    const pos = cloth.getAttribute("position");
+    for (let i = 0; i < pos.count; i++) {
+      const q = (len / 2 - pos.getY(i)) / len;
+      pos.setZ(i, pos.getZ(i) + Math.sin(q * 6 + x * 20) * 0.04 * q);
+      if (q > 0.99) pos.setY(i, pos.getY(i) + (Math.abs(pos.getX(i)) < 0.01 ? -0.05 : 0.04));
+    }
+    cloth.computeVertexNormals();
+    b.add("demonRed", cloth, [x, -0.24 - len / 2, -1.42]);
+  }
+  b.curve("gold", [[0.12, -0.02, -1.42], [0.15, -0.14, -1.42], [0.15, -0.24, -1.42]], 0.012, 8, 6); // 등불
+  b.tube("gold", 0.06, 0.06, 0.03, [0.15, -0.25, -1.42], 8, [Math.PI / 2, 0, 0]);
+  b.tube("gold", 0.06, 0.06, 0.03, [0.15, -0.39, -1.42], 8, [Math.PI / 2, 0, 0]);
+  b.add("soul", new THREE.SphereGeometry(0.044, 10, 8), [0.15, -0.32, -1.42]);
   return { muzzle: [0.9, -0.5, -1.6] };
 }
 // 픽셀 스프링 — 1인칭과 같은 나선과 별을 상자로 찍는다.
@@ -1059,11 +1098,20 @@ function buildJumpBooster(b) {
 
 // 공허 수류탄 — 두 손 사이에 검은 구슬이 떠 있다.
 function buildVoidGrenade(b) {
-  b.add("voidCore", new THREE.SphereGeometry(0.3, 18, 14), [0, 0, 0]);
-  b.add("voidHalo", new THREE.SphereGeometry(0.46, 16, 12), [0, 0, 0]);
-  b.add("voidHalo", new THREE.RingGeometry(0.36, 0.6, 36), [0, 0, 0], [1.18, 0, 0]);
-  b.add("voidGlow", new THREE.TorusGeometry(0.46, 0.016, 8, 40), [0, 0, 0], [1.18, 0, 0]);
-  b.add("voidGlow", new THREE.TorusGeometry(0.5, 0.012, 8, 40), [0, 0, 0], [0.5, 0.8, 0]);
+  b.add("voidCore", new THREE.SphereGeometry(0.3, 20, 16), [0, 0, 0]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.46, 18, 12), [0, 0, 0]);
+  b.add("voidHalo", new THREE.RingGeometry(0.36, 0.72, 40), [0, 0, 0], [1.25, 0, 0]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.335, 0.012, 8, 48), [0, 0, 0], [1.25, 0, 0]);
+  // 삼중 고리 — 흑요석 띠에 빛줄기.
+  for (const [radius, rot] of [[0.56, [1.25, 0.3, 0]], [0.64, [0.3, 1, 0]], [0.72, [-0.7, -0.5, 0.4]]]) {
+    b.add("voidTrim", new THREE.TorusGeometry(radius, 0.026, 6, 48), [0, 0, 0], rot);
+    b.add("voidGlow", new THREE.TorusGeometry(radius + 0.024, 0.008, 6, 48), [0, 0, 0], rot);
+  }
+  for (let i = 0; i < 8; i++) { // 도는 결정 조각
+    const a = (i / 8) * Math.PI * 2;
+    const r = 0.84 + (i % 3) * 0.05;
+    b.add("voidGlow", new THREE.OctahedronGeometry(0.036).scale(0.7, 1.5, 0.7), [Math.cos(a) * r, Math.sin(a) * r * 0.32, Math.sin(a) * r * 0.95]);
+  }
   return { muzzle: [0, 0, -0.5] };
 }
 

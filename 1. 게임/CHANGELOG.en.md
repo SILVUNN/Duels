@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.151.1] — 2026-10-31
+
+### Changed
+
+- **REAPER SCYTHE rebuilt from the ground up.** Its colors are now blood crimson and gold, and every part has been reworked.
+  - The blade now bears forged patterns, runes, gold inlay and glowing cracks, with a sheen that runs along its edge.
+  - A horned, crowned skull, spine thorns, a rear hook blade, a turning rune ring and fluttering torn cloth have been added.
+  - Swings make the skull roar with a searing arc and a burst of embers, and the draw animation and sounds hit far harder.
+- **VOID GRENADE rebuilt from the ground up.** It is now a black hole with a glowing rim, a photon ring and a double accretion disk.
+  - Three gyroscope rings cage the core while crystal shards orbit and lightning arcs. A rune circle lies across your palm.
+  - Drawing it back locks the rings into one plane, and throwing it unleashes a double shockwave and sparks. The rings keep spinning in flight.
+
 ## [0.151.0] — 2026-10-31
 
 ### Added

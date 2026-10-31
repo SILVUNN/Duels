@@ -836,13 +836,21 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.03, { type: "sine", f0: 70, dur: 0.5, peak: 0.16, attack: 0.04 });
     tone(ctx, d, t + 0.08, { type: "sine", f0: 1975, f1: 1480, dur: 0.42, peak: 0.05, attack: 0.04 });
   },
-  // 사신의 낫 — 무거운 바람 뒤로 유령의 신음이 두 음으로 맥놀이하며 미끄러져 내려간다.
+  // 사신의 낫 — 쇳소리가 섞인 무거운 바람 뒤로 합창 같은 신음이 내려앉고, 끝에 쇠사슬이 찰랑인다.
   reaperScythe(ctx, d, t) {
-    swing(ctx, d, t, { freq: 420, to: 1800, dur: 0.34, peak: 0.3 });
-    tone(ctx, d, t, { type: "sawtooth", f0: 130, f1: 58, dur: 0.38, peak: 0.1, attack: 0.03 });
-    tone(ctx, d, t + 0.04, { type: "sine", f0: 622, f1: 415, dur: 0.46, peak: 0.06, attack: 0.06 });
-    tone(ctx, d, t + 0.04, { type: "sine", f0: 630, f1: 420, dur: 0.46, peak: 0.06, attack: 0.06 });
-    tone(ctx, d, t + 0.02, { type: "triangle", f0: 1397, dur: 0.5, peak: 0.024, attack: 0.002 });
+    swing(ctx, d, t, { freq: 380, to: 1900, dur: 0.34, peak: 0.34 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 120, f1: 50, dur: 0.4, peak: 0.12, attack: 0.03 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 96, f1: 40, dur: 0.46, peak: 0.26, attack: 0.03 });
+    const choir = ctx.createBiquadFilter();
+    choir.type = "bandpass";
+    choir.frequency.value = 760;
+    choir.Q.value = 1.8;
+    choir.connect(d);
+    for (const [f0, f1] of [[311, 207], [370, 247], [466, 311], [314, 209]]) {
+      tone(ctx, choir, t + 0.03, { type: "sawtooth", f0, f1, dur: 0.5, peak: 0.1, attack: 0.07 });
+    }
+    tone(ctx, d, t + 0.02, { type: "triangle", f0: 1397, dur: 0.5, peak: 0.022, attack: 0.002 });
+    for (const at of [0.2, 0.25, 0.31]) clack(ctx, d, t + at, { freq: 3200, peak: 0.022, dur: 0.012, ring: 2400 });
   },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
@@ -1087,12 +1095,19 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
     tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
   } else if (skin === "reaperScythe") {
-    // 눈에 불이 붙고(0~0.2초) 날이 펼쳐지는 순간(0.42초) 큰 종이 한 번 울린다.
-    noiseHit(ctx, d, t, { dur: 0.42, kind: "crackle", type: "bandpass", freq: 1500, q: 0.8, peak: 0.2, attack: 0.1 });
+    // 눈에 불이 붙고(0~0.2초) 합창이 차오르다 날이 펼쳐지는 순간(0.42초) 큰 종이 한 번 울린다.
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "crackle", type: "bandpass", freq: 1500, q: 0.8, peak: 0.22, attack: 0.1 });
     noiseHit(ctx, d, t + 0.1, { dur: 0.32, kind: "pink", type: "bandpass", freq: 300, sweepTo: 2000, q: 1.2, peak: 0.16, attack: 0.1 });
+    const choir = ctx.createBiquadFilter();
+    choir.type = "bandpass";
+    choir.frequency.value = 820;
+    choir.Q.value = 1.6;
+    choir.connect(d);
+    for (const f of [196, 233, 294, 197]) tone(ctx, choir, t + 0.04, { type: "sawtooth", f0: f, f1: f * 1.5, dur: 0.42, peak: 0.1, attack: 0.2 });
     const toll = t + 0.42;
-    transient(ctx, d, toll, 0.2, 1800);
-    for (const [f0, dur, peak] of [[98, 1.5, 0.24], [196, 1.3, 0.14], [233, 1.1, 0.09], [392, 0.9, 0.06], [587, 0.6, 0.03]]) {
+    transient(ctx, d, toll, 0.26, 1800);
+    tone(ctx, d, toll, { type: "sine", f0: 130, f1: 40, dur: 0.4, peak: 0.34 }); // 땅이 울린다
+    for (const [f0, dur, peak] of [[98, 1.6, 0.26], [196, 1.4, 0.15], [233, 1.2, 0.1], [392, 1, 0.07], [587, 0.7, 0.035], [932, 0.5, 0.02]]) {
       tone(ctx, d, toll, { type: "sine", f0, dur, peak, attack: 0.003 });
     }
   } else if (skin === "voidMedkit") {

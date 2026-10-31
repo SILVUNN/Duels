@@ -736,10 +736,19 @@ export function createExplosionFx(scene) {
   }
 
   // 공허 수류탄 — 공허 런처의 탄에서 꼬리 불꽃만 뺀다. 수류탄 크기로 줄여 쓴다.
+  const gyroGeo = new THREE.TorusGeometry(0.92, 0.022, 6, 48); // 고리는 모양·재질을 나눠 쓴다
+  const gyroMat = new THREE.MeshBasicMaterial({ color: 0xd6a4ff });
   function buildVoidGrenade(radius) {
     const orb = buildVoidOrb();
     orb.userData.flameCore.visible = false;
     orb.userData.flameGlow.visible = false;
+    orb.userData.gyro = [0.4, 1.3, 2.2].map((turn, i) => { // 손에서 보던 삼중 고리를 그대로 두른다
+      const ring = new THREE.Mesh(gyroGeo, gyroMat);
+      ring.scale.setScalar(1 + i * 0.13);
+      ring.rotation.set(turn, turn * 0.6, 0);
+      orb.add(ring);
+      return ring;
+    });
     orb.scale.setScalar((radius * 1.5) / 0.44);
     return orb;
   }
@@ -747,6 +756,10 @@ export function createExplosionFx(scene) {
   function updateVoidGrenade(orb, dt) {
     const u = orb.userData;
     u.spinner.rotation.z += dt * 11;
+    for (const [i, ring] of u.gyro.entries()) {
+      ring.rotation.x += dt * (3 + i * 1.7);
+      ring.rotation.y += dt * (2.2 - i * 0.9);
+    }
     u.smokeDebt += dt * 34;
     const n = Math.floor(u.smokeDebt);
     u.smokeDebt -= n;

@@ -15,6 +15,26 @@
 
 import * as THREE from "three";
 import { irisTexture } from "./humanModel.js";
+import { paintReaperBlade } from "./skinArt.js";
+
+// 사신의 낫의 날 그림 — 사람마다 새로 그리지 않게 한 벌만 둔다.
+let reaperMaps = null;
+function reaperBladeMaps() {
+  if (reaperMaps) return reaperMaps;
+  const [base, glow] = [0, 1].map(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    return c;
+  });
+  paintReaperBlade(base.getContext("2d"), glow.getContext("2d"), 512);
+  const texture = (c) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  reaperMaps = { base: texture(base), glow: texture(glow) };
+  return reaperMaps;
+}
 
 const NOISE = /* glsl */ `
 float hd_hash(vec3 p) {
@@ -254,7 +274,8 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunVoidShell: std({ color: 0x2e2547, roughness: 0.3, metalness: 0.5, flatShading: true }, null, 0.6),
     gunVoidTrim: std({ color: 0x4d3b75, roughness: 0.34, metalness: 0.5, flatShading: true }, null, 0.6),
     gunVoidGlow: new THREE.MeshBasicMaterial({ color: 0xc98bff }),
-    gunSoul: new THREE.MeshBasicMaterial({ color: 0x7ff5df }), // 사신의 낫 — 영혼의 불
+    gunSoul: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), // 사신의 낫 — 핏빛 불
+    gunReaperBlade: std({ map: reaperBladeMaps().base, emissiveMap: reaperBladeMaps().glow, emissive: 0xffffff, roughness: 0.3, metalness: 0.5 }, null, 0.5),
     gunVoidCore: new THREE.MeshBasicMaterial({ color: 0x030106 }),
     gunVoidHalo: new THREE.MeshBasicMaterial({ color: 0x8a3dff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),
   };

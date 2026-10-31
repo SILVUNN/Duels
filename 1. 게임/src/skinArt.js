@@ -108,6 +108,246 @@ export function pixelHelix({ turns, radius, length }) {
   return [...seen.values()];
 }
 
+// ── 사신의 낫 ─────────────────────────────────────────────────────────────────
+// 날의 윤곽(평면 좌표, 이차 베지어를 이은 것). 칼집 쪽이 0, 끝이 마지막 점이다. UV는 이 평면을 그대로 편 것이다.
+export const SCYTHE_BACK = [[0, -0.03], [0.04, -0.05], [0.1, -0.14], [0.2, -0.3], [0.34, -0.42]];
+export const SCYTHE_FRONT = [[0, 0.02], [0.2, 0.12], [0.42, -0.06], [0.5, -0.22], [0.34, -0.42]];
+export const scytheUv = (x, y) => [(x + 0.02) / 0.54, (y + 0.46) / 0.6];
+
+function bezierLine(points, steps) {
+  const line = [];
+  for (let i = 0; i + 2 < points.length; i += 2) {
+    const [a, b, c] = [points[i], points[i + 1], points[i + 2]];
+    for (let k = i ? 1 : 0; k <= steps; k++) {
+      const t = k / steps;
+      const u = 1 - t;
+      line.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1]]);
+    }
+  }
+  return line;
+}
+
+// 룬 하나 — 여섯 점 사이를 몇 획으로 잇는다. 모양은 rand가 정한다.
+function rune(g, x, y, size, turn, rand) {
+  const dots = [[-0.5, -1], [0.5, -1], [-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1]];
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.beginPath();
+  g.moveTo(0, -size);
+  g.lineTo(0, size);
+  for (let i = 0; i < 3; i++) {
+    const a = dots[Math.floor(rand() * 6)];
+    const b = dots[Math.floor(rand() * 6)];
+    g.moveTo(a[0] * size, a[1] * size);
+    g.lineTo(b[0] * size, b[1] * size);
+  }
+  g.stroke();
+  g.restore();
+}
+
+// 날의 그림 — base는 색, glow는 스스로 빛나는 부분(emissiveMap). 등(k 0)에서 날선(k 1)까지를 곡선으로 훑으며 그린다.
+export function paintReaperBlade(base, glow, s) {
+  let seed = 7741;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const front = bezierLine(SCYTHE_FRONT, 40);
+  const back = bezierLine(SCYTHE_BACK, 40);
+  const last = front.length - 1;
+  const at = (i, k) => {
+    const [u, v] = scytheUv(back[i][0] + (front[i][0] - back[i][0]) * k, back[i][1] + (front[i][1] - back[i][1]) * k);
+    return [u * s, (1 - v) * s];
+  };
+  const line = (g, k, from = 0, to = last, wave = 0, phase = 0) => {
+    g.beginPath();
+    for (let i = from; i <= to; i++) {
+      const [x, y] = at(i, k);
+      const off = Math.sin(i * 0.62 + phase) * wave;
+      if (i === from) g.moveTo(x + off, y - off);
+      else g.lineTo(x + off, y - off);
+    }
+    g.stroke();
+  };
+  base.fillStyle = "#100c10";
+  base.fillRect(0, 0, s, s);
+  glow.fillStyle = "#000";
+  glow.fillRect(0, 0, s, s);
+  base.lineCap = glow.lineCap = "round";
+  base.lineJoin = glow.lineJoin = "round";
+
+  // 단조 강철의 물결무늬 — 밝고 어두운 결이 날을 따라 번갈아 흐른다.
+  for (let l = 0; l < 64; l++) {
+    base.strokeStyle = l % 2 ? `rgba(128,118,136,${0.1 + rand() * 0.16})` : "rgba(3,2,4,0.62)";
+    base.lineWidth = s * (0.002 + rand() * 0.004);
+    line(base, l / 63, 0, last, s * 0.0045, l * 1.3);
+  }
+  // 날선 쪽이 붉게 달아오른다.
+  for (const [k, w, a] of [[0.97, 0.1, 0.12], [0.93, 0.06, 0.2], [0.97, 0.03, 0.35]]) {
+    base.strokeStyle = `rgba(150,12,24,${a})`;
+    base.lineWidth = s * w;
+    line(base, k);
+  }
+  // 혈조 — 날을 따라 파인 홈. 금줄 사이에 룬이 줄지어 있다.
+  base.strokeStyle = "rgba(0,0,0,0.75)";
+  base.lineWidth = s * 0.042;
+  line(base, 0.34, 3, last - 9);
+  base.strokeStyle = "#d9a441";
+  base.lineWidth = s * 0.0034;
+  line(base, 0.255, 3, last - 9);
+  line(base, 0.425, 3, last - 9);
+  const runeSeed = seed;
+  for (const [g, color, width] of [[base, "#8c1420", 0.0042], [glow, "#ff3440", 0.0042]]) {
+    seed = runeSeed;
+    g.strokeStyle = color;
+    g.lineWidth = s * width;
+    for (let i = 6; i < last - 11; i += 3) {
+      const [x, y] = at(i, 0.34);
+      const [nx, ny] = at(i + 1, 0.34);
+      rune(g, x, y, s * 0.0105, Math.atan2(ny - y, nx - x) + Math.PI / 2, rand);
+    }
+  }
+  // 등을 따라가는 금 상감과 밑동의 덩굴무늬.
+  base.strokeStyle = "#e6b552";
+  base.lineWidth = s * 0.0052;
+  line(base, 0.06, 0, last - 6);
+  base.lineWidth = s * 0.0032;
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = at(4 + i * 3, 0.14 + (i % 2) * 0.08);
+    base.beginPath();
+    for (let t = 0; t <= 26; t++) {
+      const a = t * 0.42 + i * 1.7;
+      const r = s * 0.0028 * (1 + t * 0.34);
+      if (t) base.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      else base.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    base.stroke();
+  }
+  // 날선에서 안으로 번지는 균열 — 갈라진 틈으로 불빛이 샌다.
+  const crack = (i, k, depth, width) => {
+    const pts = [at(i, k)];
+    for (let n = 0; n < depth; n++) {
+      i = Math.max(1, Math.min(last - 1, i + Math.round((rand() - 0.5) * 4)));
+      k -= 0.05 + rand() * 0.05;
+      pts.push(at(i, Math.max(0.46, k)));
+      if (rand() < 0.3 && depth > 3) crack(i, k, 3, width * 0.6);
+    }
+    for (const [w, color] of [[width * 3.4, "rgba(255,30,40,0.2)"], [width, "rgba(255,70,60,0.95)"]]) {
+      glow.strokeStyle = color;
+      glow.lineWidth = s * w;
+      glow.beginPath();
+      pts.forEach(([x, y], n) => (n ? glow.lineTo(x, y) : glow.moveTo(x, y)));
+      glow.stroke();
+    }
+  };
+  for (let n = 0; n < 11; n++) crack(5 + Math.floor(rand() * (last - 12)), 0.97, 5, 0.0032);
+  // 날선 — 넓게 번지는 불빛에서 흰빛의 심지까지 겹쳐 그린다.
+  for (const [w, color] of [
+    [0.09, "rgba(255,20,30,0.09)"], [0.05, "rgba(255,30,36,0.16)"], [0.026, "rgba(255,52,44,0.42)"],
+    [0.012, "rgba(255,120,80,0.9)"], [0.005, "rgba(255,236,214,1)"],
+  ]) {
+    glow.strokeStyle = color;
+    glow.lineWidth = s * w;
+    line(glow, 0.985);
+  }
+}
+
+// 해골 뒤에서 도는 룬 고리 — 흰색으로 그리고 재질 색을 입힌다.
+export function paintRuneRing(g, s) {
+  let seed = 3119;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const c = s / 2;
+  g.strokeStyle = "#fff";
+  g.lineCap = "round";
+  for (const [r, w] of [[0.975, 0.012], [0.93, 0.004], [0.66, 0.004], [0.62, 0.01]]) {
+    g.lineWidth = s * w;
+    g.beginPath();
+    g.arc(c, c, c * r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.lineWidth = s * 0.008;
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    rune(g, c + Math.cos(a) * c * 0.795, c + Math.sin(a) * c * 0.795, s * 0.03, a + Math.PI / 2, rand);
+  }
+}
+
+// 휘두를 때의 호 — 앞머리(각도 0)가 희게 달고 꼬리(2.6라디안)로 갈수록 붉게 사라진다. 결이 호를 따라 흐른다.
+export function paintSlash(g, s) {
+  const img = g.createImageData(s, s);
+  const c = s / 2;
+  const ramp = [[0, 90, 0, 14, 0], [0.42, 170, 8, 26, 0.5], [0.78, 255, 50, 44, 0.92], [0.93, 255, 232, 206, 1], [1, 255, 232, 206, 0]];
+  for (let y = 0; y < s; y++) {
+    for (let x = 0; x < s; x++) {
+      const dx = (x - c) / c;
+      const dy = (c - y) / c;
+      const r = Math.hypot(dx, dy);
+      if (r < 0.54 || r >= 1) continue;
+      let a = Math.atan2(dy, dx);
+      if (a < 0) a += Math.PI * 2;
+      if (a > 2.6) continue;
+      const t = (r - 0.54) / 0.46;
+      let n = 0;
+      while (n < ramp.length - 2 && t > ramp[n + 1][0]) n++;
+      const [t0, r0, g0, b0, a0] = ramp[n];
+      const [t1, r1, g1, b1, a1] = ramp[n + 1];
+      const k = (t - t0) / (t1 - t0);
+      const fade = Math.pow(1 - a / 2.6, 1.6) * Math.min(1, a * 12 + 0.2);
+      const streak = 0.78 + 0.22 * Math.sin(r * 74 + Math.sin(a * 3) * 3) * Math.sin(r * 29 + a * 2);
+      const i = (y * s + x) * 4;
+      img.data[i] = r0 + (r1 - r0) * k;
+      img.data[i + 1] = g0 + (g1 - g0) * k;
+      img.data[i + 2] = b0 + (b1 - b0) * k;
+      img.data[i + 3] = 255 * (a0 + (a1 - a0) * k) * fade * streak;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+// 찢어진 천 — 위는 검고 끝으로 갈수록 핏빛이다. 아래 가장자리와 군데군데를 지워 너덜너덜하게 만든다.
+export function paintTatter(g, w, h, start) {
+  let seed = start;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, "#0c0709");
+  grad.addColorStop(0.55, "#1d060b");
+  grad.addColorStop(1, "#8a0f1c");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) { // 천의 주름
+    g.strokeStyle = i % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.35)";
+    g.lineWidth = w * 0.05;
+    g.beginPath();
+    const x = rand() * w;
+    g.moveTo(x, 0);
+    g.quadraticCurveTo(x + (rand() - 0.5) * w * 0.4, h * 0.5, x + (rand() - 0.5) * w * 0.5, h);
+    g.stroke();
+  }
+  g.globalCompositeOperation = "destination-out";
+  g.fillStyle = "#000";
+  g.beginPath(); // 아래 가장자리 — 들쭉날쭉한 이빨
+  g.moveTo(0, h);
+  for (let x = 0; x <= w; x += w / 9) g.lineTo(x, h - (0.04 + rand() * rand() * 0.3) * h);
+  g.lineTo(w, h);
+  g.closePath();
+  g.fill();
+  for (let i = 0; i < 16; i++) { // 옆 가장자리의 뜯긴 자리와 구멍
+    const y = (0.25 + rand() * 0.72) * h;
+    const r = (0.04 + rand() * 0.1) * w;
+    const side = rand() < 0.5 ? 0 : w;
+    g.beginPath();
+    g.moveTo(side, y - r * 2);
+    g.lineTo(side + (side ? -1 : 1) * r * 2.4, y);
+    g.lineTo(side, y + r * 2);
+    g.closePath();
+    g.fill();
+    if (i % 4 === 0) {
+      g.beginPath();
+      g.ellipse(w * (0.3 + rand() * 0.4), (0.45 + rand() * 0.45) * h, r, r * 2.2, rand(), 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.globalCompositeOperation = "source-over";
+}
+
 // [칸, 줄, 너비, 높이, 색] 사각형들을 칸 하나씩으로 푼다 — 나중 사각형이 덮는다.
 export function pixelCells(rects) {
   const seen = new Map();

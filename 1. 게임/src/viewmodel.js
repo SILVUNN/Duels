@@ -8,6 +8,7 @@ import * as THREE from "three";
 import {
   PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
+  SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
@@ -200,11 +201,12 @@ const PIXEL_BODY = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.M, rough
 const PIXEL_LIGHT = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.L, roughness: 0.62, metalness: 0.04 });
 const PIXEL_METAL = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.S, roughness: 0.5, metalness: 0.1 });
 const PIXEL_ACCENT = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.A, roughness: 0.5, metalness: 0.04 });
-// 사신의 낫 — 뼈와 그을린 쇠, 그리고 청록색 영혼의 불.
-const REAPER_BONE = new THREE.MeshStandardMaterial({ color: 0xd8cfb8, roughness: 0.55, metalness: 0.02 });
-const REAPER_IRON = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.36, metalness: 0.55 });
-const REAPER_BLADE = new THREE.MeshStandardMaterial({ color: 0x262c33, roughness: 0.2, metalness: 0.6, side: THREE.DoubleSide });
-const REAPER_SOUL = new THREE.MeshBasicMaterial({ color: 0x7ff5df });
+// 사신의 낫 — 뼈와 흑철과 금, 그리고 핏빛 불. 뼈는 불빛을 받은 듯 안쪽에서 붉게 달아오른다.
+const REAPER_BONE = new THREE.MeshStandardMaterial({ color: 0xdccfb2, roughness: 0.48, metalness: 0.02, emissive: 0x6a0a12, emissiveIntensity: 0.3 });
+const REAPER_IRON = new THREE.MeshStandardMaterial({ color: 0x17161a, roughness: 0.3, metalness: 0.6 });
+const REAPER_FIRE = new THREE.MeshBasicMaterial({ color: 0xff2a3a });
+const REAPER_HOT = new THREE.MeshBasicMaterial({ color: 0xffe2cc });
+const REAPER_SWEEP = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.45 }); // 끝으로 갈수록 색이 변하는 뿔·가시·금 줄
 // 에이캇 돌격소총 — 치즈 고양이의 털빛.
 const AKAT_FUR = new THREE.MeshStandardMaterial({ color: 0xee9a45, roughness: 0.62, metalness: 0.02 });
 const AKAT_STRIPE = new THREE.MeshStandardMaterial({ color: 0xa8551b, roughness: 0.66, metalness: 0.02 });
@@ -4930,6 +4932,99 @@ function makeWaterBalloon() {
 // 수류탄의 "공허 수류탄" 스킨 — 쥐는 폭탄이 아니라 펼친 손바닥 위에 뜬 작은 블랙홀이다. 던지는 동작도 다르다. 누르는 동안
 // 팔을 끌어당기면 구슬이 부풀고 사방의 빛이 빨려 들며, 떼는 순간 손바닥을 앞으로 내질러 구슬을 밀어 보낸다. 손을 떠난
 // 구슬은 고리를 남기며 앞으로 멀어지고, 빈 손바닥 위에 새 구슬이 천천히 뭉친다. 판정은 수류탄과 같다.
+// 공허 수류탄의 손바닥 룬진 그림.
+let voidSigilTex = null;
+function voidSigilTexture() {
+  if (voidSigilTex) return voidSigilTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  paintRuneRing(canvas.getContext("2d"), 512);
+  voidSigilTex = new THREE.CanvasTexture(canvas);
+  voidSigilTex.colorSpace = THREE.SRGBColorSpace;
+  return voidSigilTex;
+}
+
+// 작은 블랙홀 — 검은 핵의 가장자리가 빛나고(카메라 쪽 각도로 계산), 그 둘레를 광자 고리가 늘 카메라를 보며 두른다.
+// 기울어진 강착원반 두 겹이 서로 반대로 돈다. 공허 수류탄이 손에 들고 있는 구슬이다.
+const SINGULARITY_RIM = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { heat: { value: 0 } },
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalize(normalMatrix * normal);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform float heat;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      float edge = 1.0 - abs(dot(normalize(vNormal), normalize(vView)));
+      float rim = pow(edge, 3.2) * (1.1 + heat);
+      vec3 color = mix(vec3(0.42, 0.14, 1.0), vec3(1.0, 0.92, 1.0), pow(edge, 7.0));
+      gl_FragColor = vec4(color * rim, rim);
+    }`,
+});
+let photonTex = null;
+function photonRingTexture() {
+  if (photonTex) return photonTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext("2d");
+  const grad = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0.3, "rgba(170,90,255,0)");
+  grad.addColorStop(0.4, "rgba(170,90,255,0.32)");
+  grad.addColorStop(0.46, "rgba(255,240,255,1)");
+  grad.addColorStop(0.5, "rgba(200,130,255,0.5)");
+  grad.addColorStop(0.72, "rgba(110,40,230,0.14)");
+  grad.addColorStop(1, "rgba(80,20,200,0)");
+  c.fillStyle = grad;
+  c.fillRect(0, 0, 256, 256);
+  photonTex = new THREE.CanvasTexture(canvas);
+  photonTex.colorSpace = THREE.SRGBColorSpace;
+  return photonTex;
+}
+function singularity(radius) {
+  const group = new THREE.Group();
+  voidHaloTex ??= softPuffTexture();
+  const corona = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: voidHaloTex, color: 0x6a22ff, opacity: 0.8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  corona.scale.setScalar(radius * 7);
+  corona.renderOrder = -2;
+  group.add(corona);
+  const additive = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending };
+  const diskBack = new THREE.Mesh(new THREE.PlaneGeometry(radius * 6.4, radius * 6.4), new THREE.MeshBasicMaterial({ map: voidDiskTexture(), opacity: 0.55, ...additive }));
+  const diskFront = new THREE.Mesh(new THREE.PlaneGeometry(radius * 4.2, radius * 4.2), new THREE.MeshBasicMaterial({ map: voidDiskTexture(), ...additive }));
+  for (const disk of [diskBack, diskFront]) {
+    disk.rotation.x = 1.25;
+    group.add(disk);
+  }
+  const lens = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: photonRingTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  lens.scale.setScalar(radius * 4.4);
+  lens.renderOrder = -1;
+  group.add(lens);
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 36, 26), VOID_CORE));
+  const rim = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.03, 36, 26), SINGULARITY_RIM);
+  group.add(rim);
+  let t = 0;
+  function animate(dt, heat = 0) {
+    t += dt;
+    diskFront.rotation.z -= dt * 3.1;
+    diskBack.rotation.z += dt * 1.4;
+    corona.material.opacity = 0.62 + Math.sin(t * 2.2) * 0.16 + heat * 0.3;
+    lens.scale.setScalar(radius * (4.4 + Math.sin(t * 3.1) * 0.08));
+    SINGULARITY_RIM.uniforms.heat.value = heat;
+  }
+  return { group, animate };
+}
+
 function makeVoidGrenade() {
   const g = new THREE.Group();
   const arm = new THREE.Group();
@@ -4951,22 +5046,96 @@ function makeVoidGrenade() {
   hand.add(ring(0.058, 0.009, SLEEVE_DARK, { y: -0.078, z: 0.04, seg: 18 }));
   arm.add(hand);
 
+  // 손바닥 위의 룬진 — 손과 함께 움직이고, 끌어당기면 빨리 돈다.
+  const sigilMat = new THREE.MeshBasicMaterial({
+    map: voidSigilTexture(), color: 0xc98bff, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const sigil = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.098, 64), sigilMat);
+  sigil.rotation.x = -Math.PI / 2;
+  sigil.position.set(0, -0.042, -0.095);
+  sigil.userData.reloadProp = true;
+  arm.add(sigil);
+
   // 구슬은 팔과 따로 움직인다 — 손을 떠나면 팔은 돌아오고 구슬은 앞으로 간다.
   const orbHolder = new THREE.Group();
   g.add(orbHolder);
-  const orb = voidOrb(0.052);
+  const orb = singularity(0.05);
   orbHolder.add(orb.group);
-  const orbits = [0.6, -0.8].map((tilt) => {
-    const band = ring(0.088, 0.0016, VOID_GLOW, { seg: 48, tubeSeg: 6 });
-    band.rotation.x = 1.2 + tilt * 0.3;
-    band.rotation.y = tilt;
-    orbHolder.add(band);
-    return band;
+  // 삼중 고리 — 빛이 박힌 흑요석 띠 셋이 자이로스코프처럼 서로 다른 축으로 돌며 핵을 가둔다.
+  const gyro = [[0.096, 0.0065], [0.111, 0.0055], [0.126, 0.0045]].map(([radius, half], n) => {
+    const pivot = new THREE.Group();
+    pivot.add(lathe([
+      [radius - 0.0035, -half], [radius, -half, true], [radius, half, true], [radius - 0.0035, half],
+    ], VOID_TRIM, { seg: 64 }));
+    pivot.add(lathe([[radius - 0.0035, -half], [radius - 0.0035, half]], VOID_SHELL, { seg: 64 }));
+    pivot.add(ring(radius + 0.0002, 0.0011, VOID_GLOW, { seg: 72, tubeSeg: 5 }));
+    for (let i = 0; i < 3; i++) { // 띠에 박힌 작은 결정
+      const a = (i / 3) * Math.PI * 2 + n;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0062), VOID_GLOW);
+      gem.position.set(Math.cos(a) * (radius + 0.002), Math.sin(a) * (radius + 0.002), 0);
+      pivot.add(gem);
+    }
+    orbHolder.add(pivot);
+    return pivot;
+  });
+  // 원반을 따라 도는 결정 조각.
+  const shardMat = new THREE.MeshStandardMaterial({
+    color: 0x8a5ae8, emissive: 0x6a2ee0, emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.2, flatShading: true,
+  });
+  const shardGeo = new THREE.OctahedronGeometry(0.0075);
+  const shardRing = new THREE.Group();
+  shardRing.rotation.x = 1.25;
+  orbHolder.add(shardRing);
+  const shards = Array.from({ length: 8 }, (_, i) => {
+    const mesh = new THREE.Mesh(shardGeo, shardMat);
+    mesh.scale.set(0.7, 1.5, 0.7);
+    shardRing.add(mesh);
+    return { mesh, r: 0.14 + (i % 3) * 0.012, a: (i / 8) * Math.PI * 2, speed: 1.3 - (i % 3) * 0.25 };
+  });
+  // 핵에서 고리로 튀는 번개 — 몇 프레임마다 모양이 바뀐다.
+  const arcMat = new THREE.LineBasicMaterial({ color: 0xe6ccff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const arcs = [0, 1, 2].map(() => {
+    const line = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(7 * 3), 3)), arcMat);
+    line.frustumCulled = false;
+    line.visible = false;
+    line.userData.reloadProp = true;
+    orbHolder.add(line);
+    return line;
+  });
+  let arcClock = 0;
+  function strikeArc(line, chance) {
+    line.visible = Math.random() < chance;
+    if (!line.visible) return;
+    const a = Math.random() * Math.PI * 2;
+    const tiltY = (Math.random() - 0.5) * 1.6;
+    const pos = line.geometry.getAttribute("position");
+    for (let i = 0; i < 7; i++) {
+      const r = 0.05 + (i / 6) * 0.08;
+      const jag = i && i < 6 ? 0.012 : 0;
+      pos.setXYZ(i,
+        Math.cos(a + i * 0.12) * r + (Math.random() - 0.5) * jag,
+        Math.sin(a + i * 0.12) * r * 0.7 + tiltY * r * 0.5 + (Math.random() - 0.5) * jag,
+        Math.sin(a * 1.7 + i * 0.12) * r * 0.6 + (Math.random() - 0.5) * jag);
+    }
+    pos.needsUpdate = true;
+  }
+  // 원반으로 빨려 드는 빛.
+  const spiral = voidWisps(orbHolder, 12, (out, k, seed) => {
+    const r = 0.17 * (1 - k) + 0.05;
+    const a = seed + k * 9;
+    const c = Math.cos(a) * r;
+    const s = Math.sin(a) * r;
+    out.set(c, s * Math.cos(1.25), s * Math.sin(1.25));
   });
 
-  const motes = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
-  const wave = fxRing(g, 0xd6a4ff, 0.8);
+  const motes = Array.from({ length: 22 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
+  const wave = fxRing(g, 0xe6ccff, 0.95);
+  const waveWide = fxRing(g, 0xb06bff, 0.975);
   const flash = fxSprite(g, 0xc98bff);
+  // 던질 때 사방으로 튀는 빛.
+  const sparks = Array.from({ length: 14 }, (_, i) => ({
+    sprite: fxSprite(g, i % 3 ? 0xc98bff : 0xffffff), vel: new THREE.Vector3(), t: 1,
+  }));
 
   const PALM = new THREE.Vector3(0, 0.03, -0.09);
   const THROW = 0.42; // 내지르고 돌아오기까지(초)
@@ -4985,6 +5154,12 @@ function makeVoidGrenade() {
   function onRelease() {
     throwT = 0;
     pushAt.copy(palmAt);
+    for (const s of sparks) {
+      s.t = 0;
+      s.sprite.position.copy(palmAt);
+      s.sprite.position.z -= 0.1;
+      s.vel.set(Math.random() - 0.5, Math.random() - 0.5, -Math.random() * 0.7).normalize().multiplyScalar(0.8 + Math.random() * 1.1);
+    }
   }
   function holdOrb(size) {
     orbHolder.position.copy(palmAt);
@@ -4993,9 +5168,36 @@ function makeVoidGrenade() {
 
   function animate(dt) {
     spin += dt * (2 + windup * 9);
-    orb.animate(dt * (1 + windup * 3));
-    orbits[0].rotation.z = spin;
-    orbits[1].rotation.z = -spin * 1.3;
+    orb.animate(dt * (1 + windup * 3), windup);
+    spiral(dt * (1 + windup * 2.5));
+    // 고리 — 평소엔 느긋하게 서로 다른 축으로 돌고, 끌어당길수록 빨라지며 한 평면으로 조여 든다.
+    const lock = windup * windup;
+    gyro[0].rotation.set(spin * 0.9 * (1 - lock) + 1.25 * lock, spin * 0.5 * (1 - lock), spin * 1.2);
+    gyro[1].rotation.set(-spin * 0.6 * (1 - lock) + 1.25 * lock, spin * 1.1 * (1 - lock), -spin * 0.8);
+    gyro[2].rotation.set(0.5 * (1 - lock) + 1.25 * lock, spin * 0.75 * (1 - lock), spin * 0.6);
+    shardRing.rotation.y = Math.sin(spin * 0.2) * 0.1;
+    for (const s of shards) {
+      s.a += dt * s.speed * (1 + windup * 4);
+      const r = s.r * (1 - windup * 0.34);
+      s.mesh.position.set(Math.cos(s.a) * r, Math.sin(s.a) * r, Math.sin(s.a * 3) * 0.006);
+      s.mesh.rotation.y += dt * 3;
+    }
+    sigil.rotation.z = spin * 0.5;
+    sigilMat.opacity = 0.55 + windup * 0.45 + Math.sin(spin * 0.8) * 0.1;
+    sigil.scale.setScalar(1 + windup * 0.3);
+    arcClock -= dt;
+    if (arcClock <= 0) {
+      arcClock = 0.07;
+      for (const line of arcs) strikeArc(line, 0.16 + windup * 0.7);
+    }
+    for (const s of sparks) {
+      if (s.t >= 1) continue;
+      s.t = Math.min(1, s.t + dt / 0.42);
+      s.sprite.visible = s.t < 1;
+      s.sprite.position.addScaledVector(s.vel, dt);
+      s.sprite.scale.setScalar(0.024 * (1 - s.t) + 0.003);
+      s.sprite.material.opacity = 1 - s.t * s.t;
+    }
 
     let gathering = false;
     if (throwT >= 0) {
@@ -5004,7 +5206,7 @@ function makeVoidGrenade() {
         throwT = -1;
         windup = 0;
         reform = 0;
-        wave.visible = flash.visible = false;
+        wave.visible = waveWide.visible = flash.visible = false;
       } else {
         const p = throwT;
         const push = p < 0.3 ? fxBack(p / 0.3) : 1 - fxRamp(p, 0.42, 1) ** 2;
@@ -5025,15 +5227,22 @@ function makeVoidGrenade() {
         wave.visible = out > 0 && out < 1;
         if (wave.visible) {
           wave.position.copy(palmAt).setZ(palmAt.z - 0.16);
-          wave.scale.setScalar(0.05 + out * 0.42);
+          wave.scale.setScalar(0.05 + (1 - (1 - out) ** 2) * 0.36);
           wave.material.opacity = (1 - out) * 0.9;
+        }
+        const outWide = fxRamp(p, 0.1, 0.85);
+        waveWide.visible = outWide > 0 && outWide < 1;
+        if (waveWide.visible) {
+          waveWide.position.copy(palmAt).setZ(palmAt.z - 0.2);
+          waveWide.scale.setScalar(0.04 + (1 - (1 - outWide) ** 3) * 0.58);
+          waveWide.material.opacity = (1 - outWide) * 0.6;
         }
         const burst = Math.sin(fxRamp(p, 0.06, 0.4) * Math.PI);
         flash.visible = burst > 0;
         if (flash.visible) {
           flash.position.copy(palmAt).setZ(palmAt.z - 0.14);
-          flash.scale.setScalar(0.06 + burst * 0.34);
-          flash.material.opacity = burst;
+          flash.scale.setScalar(0.06 + burst * 0.28);
+          flash.material.opacity = burst * 0.8;
         }
         for (const mote of motes) mote.visible = false;
         return;
@@ -5057,7 +5266,7 @@ function makeVoidGrenade() {
       mote.visible = gathering;
       if (!gathering) return;
       const k = (spin * 0.16 + i / motes.length) % 1;
-      const r = 0.26 * (1 - k) + 0.05;
+      const r = 0.3 * (1 - k) + 0.05;
       const a = i * 2.4 + k * 6.5;
       mote.position.set(palmAt.x + Math.cos(a) * r, palmAt.y + Math.sin(a) * r * 0.8, palmAt.z + Math.sin(a * 0.7) * r * 0.5);
       mote.scale.setScalar(0.008 + k * 0.012);
@@ -5074,7 +5283,11 @@ function makeVoidGrenade() {
     palmAt.copy(PALM);
     holdOrb(1);
     orbHolder.visible = true;
-    for (const fx of [...motes, wave, flash]) fx.visible = false;
+    for (const fx of [...motes, wave, waveWide, flash]) fx.visible = false;
+    for (const s of sparks) {
+      s.t = 1;
+      s.sprite.visible = false;
+    }
   }
 
   reset();
@@ -5223,6 +5436,17 @@ function fxRing(parent, color, inner = 0.86) {
 }
 const fxRamp = (p, from, to) => Math.min(1, Math.max(0, (p - from) / (to - from)));
 const fxBack = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2; // 살짝 넘쳤다가 제자리로 — 펼쳐지는 동작에 쓴다
+const smoothRamp = (p, from, to) => { const x = fxRamp(p, from, to); return x * x * (3 - 2 * x); };
+
+function voidDiskTexture() {
+  if (voidDiskTex) return voidDiskTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  drawVoidDisk(canvas.getContext("2d"), 256);
+  voidDiskTex = new THREE.CanvasTexture(canvas);
+  voidDiskTex.colorSpace = THREE.SRGBColorSpace;
+  return voidDiskTex;
+}
 
 // 공허 스킨들의 구슬 — 빛을 내지 않는 검은 핵 + 뒤의 보라 빛 + 둘레를 도는 강착원반.
 let voidHaloTex = null; // 구슬마다 캔버스를 새로 그리지 않게 한 벌만 둔다(C4는 설치할 때마다 구슬을 만든다)
@@ -5237,15 +5461,8 @@ function voidOrb(radius) {
   halo.scale.setScalar(radius * 4);
   halo.renderOrder = -1; // 검은 핵이 그 앞에 그려져 테두리만 빛난다
   group.add(halo);
-  if (!voidDiskTex) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 256;
-    drawVoidDisk(canvas.getContext("2d"), 256);
-    voidDiskTex = new THREE.CanvasTexture(canvas);
-    voidDiskTex.colorSpace = THREE.SRGBColorSpace;
-  }
   const disk = new THREE.Mesh(new THREE.PlaneGeometry(radius * 3.7, radius * 3.7), new THREE.MeshBasicMaterial({
-    map: voidDiskTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    map: voidDiskTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   }));
   disk.rotation.x = 1.18;
   group.add(disk);
@@ -5523,100 +5740,270 @@ function makeVoidScythe() {
 // 자동으로 뾰족해지게 했다(토러스처럼 원형 단면이 감싸며 뭉툭해지는 일이 없다). 카람빗과
 // 달리 안쪽을 채우지 않고 얇은 띠로 남긴다 — 낫날은 실제로 얇기 때문이다. 자루에 감은
 // 가죽과 금속 고리, 날 밑동의 소켓, 자루 끝 쇠를 더해 공예품처럼 보이게 다듬었다.
-// 낫의 "사신의 낫" 스킨(레전드) — 척추뼈를 꿴 자루 끝에 해골이 나를 보고 있고, 그을린 날을 따라 청록색 영혼의 불이 타오른다.
-// 소켓에는 영혼 등불이 쇠사슬에 매달려 흔들린다. 꺼내면 해골의 눈에 불이 붙고, 접혀 있던 날이 불길과 함께 휙 펼쳐지며
-// 종이 한 번 울린다(weaponSound.js의 playSkinDraw — "뎅"이 0.42초). 휘두르면 호 뒤로 날의 잔상이 따라온다.
-function makeReaperScythe() {
-  const g = new THREE.Group();
-  g.add(cyl(0.0185, 0.0165, 0.42, REAPER_SOUL, { y: -0.02, z: -0.27, seg: 8 })); // 뼈 사이로 영혼의 빛이 샌다
-  g.add(cyl(0.022, 0.022, 0.1, REAPER_IRON, { y: -0.02, z: 0.06, seg: 10 })); // 쥐는 자리
-  g.add(cyl(0.024, 0.024, 0.018, REAPER_BONE, { y: -0.02, z: 0.108, seg: 10 }));
-  for (let i = 0; i < 11; i++) { // 척추뼈 — 마디마다 양옆으로 돌기가 뻗는다
-    const z = -0.46 + i * 0.04;
-    g.add(cyl(0.024, 0.0205, 0.026, REAPER_BONE, { y: -0.02, z, seg: 8 }));
-    g.add(box(0.062 - i * 0.002, 0.007, 0.012, REAPER_BONE, 0, -0.02, z));
-  }
+// 사신의 낫의 그림들 — 캔버스에 그려 한 벌만 만들어 둔다.
+let reaperTex = null;
+function reaperTextures() {
+  if (reaperTex) return reaperTex;
+  const canvas = (w, h = w) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+  const texture = (c) => {
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  const base = canvas(1024);
+  const glow = canvas(1024);
+  paintReaperBlade(base.getContext("2d"), glow.getContext("2d"), 1024);
+  const runes = canvas(512);
+  paintRuneRing(runes.getContext("2d"), 512);
+  const slash = canvas(512);
+  paintSlash(slash.getContext("2d"), 512);
+  const tatter = canvas(128, 512);
+  paintTatter(tatter.getContext("2d"), 128, 512, 4231);
+  const sheen = canvas(256, 4);
+  const grad = sheen.getContext("2d").createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0.42, "#000");
+  grad.addColorStop(0.5, "#fff");
+  grad.addColorStop(0.58, "#000");
+  sheen.getContext("2d").fillStyle = grad;
+  sheen.getContext("2d").fillRect(0, 0, 256, 4);
+  reaperTex = {
+    blade: texture(base), glow: texture(glow), runes: texture(runes), slash: texture(slash),
+    tatter: texture(tatter), sheen: texture(sheen),
+  };
+  return reaperTex;
+}
 
-  // 날 — 소켓을 축으로 접혔다 펴진다(꺼낼 때). 평면 좌표(x, y)를 축 기준 자리로 옮긴다.
+// 낫의 "사신의 낫" 스킨(레전드) — 핏빛으로 달아오른 날에 룬과 금 상감이 새겨져 있고, 뿔 달린 왕관을 쓴 해골이 소켓에
+// 앉아 나를 본다. 해골 뒤로 룬 고리가 돌고, 찢어진 천이 나부끼고, 등불이 흔들리며, 광택이 날을 훑고 지나간다.
+// 꺼내면 해골의 눈에 불이 붙고 접혀 있던 날이 불길과 함께 펼쳐지며 종이 울린다("뎅" — weaponSound.js의 playSkinDraw, 0.42초).
+// 휘두르면 해골이 입을 벌리고, 뜨겁게 달군 호와 잉걸불이 터진다.
+function makeReaperScythe() {
+  const tex = reaperTextures();
+  const g = new THREE.Group();
+
+  // 자루 — 쇠막대에 척추뼈를 꿰고 금줄로 감았다. 마디 사이로 불빛이 샌다.
+  g.add(cyl(0.0185, 0.0165, 0.42, REAPER_FIRE, { y: -0.02, z: -0.27, seg: 8 }));
+  for (let i = 0; i < 11; i++) {
+    const z = -0.46 + i * 0.04;
+    g.add(cyl(0.0245, 0.0205, 0.027, REAPER_BONE, { y: -0.02, z, seg: 10 }));
+    g.add(box(0.066 - i * 0.002, 0.0065, 0.012, REAPER_BONE, 0, -0.02, z)); // 양옆 돌기
+    g.add(box(0.008, 0.016, 0.012, REAPER_BONE, 0, -0.002, z)); // 위 돌기
+    if (i % 3 === 1) g.add(ring(0.0248, 0.0026, GOLD, { y: -0.02, z: z + 0.02, seg: 18 }));
+  }
+  const wire = [];
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    const a = t * Math.PI * 14;
+    wire.push(new THREE.Vector3(Math.cos(a) * 0.0232, -0.02 + Math.sin(a) * 0.0232, -0.47 + t * 0.44));
+  }
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 240, 0.0014, 5, false), GOLD));
+  // 손잡이 — 검은 가죽 감개, 금 테, 끝에는 핏빛 보석을 문 금 뾰족장식.
+  g.add(cyl(0.0225, 0.0225, 0.1, REAPER_IRON, { y: -0.02, z: 0.06, seg: 12 }));
+  for (let i = 0; i < 6; i++) g.add(ring(0.0232, 0.0022, DARK, { y: -0.02, z: 0.018 + i * 0.017, seg: 12, tubeSeg: 6 }));
+  for (const rz of [0.0, 0.112]) g.add(ring(0.0246, 0.0034, GOLD, { y: -0.02, z: rz, seg: 18 }));
+  g.add(lathe([[0.022, 0.116], [0.026, 0.126], [0.016, 0.142], [0.006, 0.17], [0, 0.182]], GOLD, { y: -0.02, seg: 12 }));
+  const pommelGem = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 12, 10), REAPER_FIRE);
+  pommelGem.position.set(-0.0165, -0.02, 0.134);
+  g.add(pommelGem);
+
+  // 날 — reap은 소켓을 축으로 접혔다 펴지고, 그 안의 tilt가 자루에 붙는 각도다. 안쪽 부품은 평면 좌표 그대로 놓는다.
   const reap = new THREE.Group();
   reap.position.set(-0.05, 0.05, -0.5);
-  const place = (x, y) => {
-    const cos = Math.cos(-0.3);
-    const sin = Math.sin(-0.3);
-    return new THREE.Vector3(x * cos - y * sin, x * sin + y * cos, 0);
-  };
-  const back = quadPath([place(0, -0.03), place(0.04, -0.05), place(0.1, -0.14), place(0.2, -0.3), place(0.34, -0.42)]);
-  const front = quadPath([place(0, 0.02), place(0.2, 0.12), place(0.42, -0.06), place(0.5, -0.22), place(0.34, -0.42)]);
-  const blade = groundBlade(back, front, { thick: 0.014, grind: 0.9, segments: 64, axis: new THREE.Vector3(0, 0, 1) });
-  reap.add(new THREE.Mesh(blade.body, REAPER_BLADE));
-  reap.add(new THREE.Mesh(blade.bevel, new THREE.MeshBasicMaterial({ color: 0x7ff5df, side: THREE.DoubleSide })));
-  // 날 면의 혈조 — 영혼의 빛이 뿌리에서 끝으로 흐른다.
-  const groove = [];
-  for (let i = 0; i <= 10; i++) {
-    const t = 0.08 + i * 0.08;
-    groove.push(back.getPoint(t).lerp(front.getPoint(t), 0.38));
+  const tilt = new THREE.Group();
+  tilt.rotation.z = -0.3;
+  reap.add(tilt);
+  const vec = ([x, y]) => new THREE.Vector3(x, y, 0);
+  const back = quadPath(SCYTHE_BACK.map(vec));
+  const front = quadPath(SCYTHE_FRONT.map(vec));
+  const blade = groundBlade(back, front, { thick: 0.016, grind: 0.9, segments: 72, axis: new THREE.Vector3(0, 0, 1) });
+  for (const geo of [blade.body, blade.bevel]) {
+    const pos = geo.getAttribute("position");
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) uv.set(scytheUv(pos.getX(i), pos.getY(i)), i * 2);
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   }
-  const grooveLine = new THREE.CatmullRomCurve3(groove);
-  for (const side of [-1, 1]) {
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(grooveLine, 30, 0.0022, 5, false), REAPER_SOUL);
-    mesh.position.z = side * 0.0072;
-    reap.add(mesh);
+  const bladeMat = new THREE.MeshStandardMaterial({
+    map: tex.blade, emissiveMap: tex.glow, emissive: 0xffffff, emissiveIntensity: 1,
+    roughness: 0.3, metalness: 0.5, side: THREE.DoubleSide,
+  });
+  tilt.add(new THREE.Mesh(blade.body, bladeMat));
+  tilt.add(new THREE.Mesh(blade.bevel, new THREE.MeshBasicMaterial({ map: tex.glow, side: THREE.DoubleSide }))); // 날선 — 흰 심지에서 붉게 번진다
+  // 광택 — 날 위로 겹친 빛의 띠. 텍스처를 밀어 뿌리에서 끝으로 훑고 지나간다.
+  tex.sheen.wrapS = THREE.ClampToEdgeWrapping;
+  const sheenMat = new THREE.MeshBasicMaterial({
+    map: tex.sheen, color: 0xffb8a0, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const sheen = new THREE.Mesh(blade.body, sheenMat);
+  sheen.userData.reloadProp = true;
+  tilt.add(sheen);
+
+  // 등의 금 — 뿌리에서 끝으로 가늘어지고 끝은 달아오른다. 등을 따라 가시가 돋았다.
+  const goldRoot = new THREE.Color(0xe6b552);
+  const goldEnd = new THREE.Color(0xff3a30);
+  tilt.add(new THREE.Mesh(
+    taperedSweep(back, (t) => 0.0062 * (1 - t * 0.8), (t, c) => c.copy(goldRoot).lerp(goldEnd, t * t * t), 64, 7),
+    REAPER_SWEEP,
+  ));
+  const thornRoot = new THREE.Color(0x17161a);
+  const thornTip = new THREE.Color(0xff3a30);
+  const _away = new THREE.Vector3();
+  for (const [t, size] of [[0.2, 0.05], [0.32, 0.062], [0.44, 0.07], [0.56, 0.066], [0.68, 0.056], [0.8, 0.044]]) {
+    const root = back.getPoint(t);
+    const along = back.getTangent(t);
+    _away.subVectors(root, front.getPoint(t)).normalize(); // 날 반대쪽으로 뻗는다
+    const curve = new THREE.QuadraticBezierCurve3(
+      root, root.clone().addScaledVector(_away, size * 0.6).addScaledVector(along, size * 0.1),
+      root.clone().addScaledVector(_away, size).addScaledVector(along, size * 0.62),
+    );
+    tilt.add(new THREE.Mesh(
+      taperedSweep(curve, (k) => 0.0092 * (1 - k) + 0.0006, (k, c) => c.copy(thornRoot).lerp(thornTip, k * k), 12, 6),
+      REAPER_SWEEP,
+    ));
   }
+  // 뒤쪽 보조 날 — 소켓 뒤로 작은 초승달이 뻗는다.
+  const hook = new THREE.Shape();
+  hook.moveTo(0.02, 0.03);
+  hook.quadraticCurveTo(-0.07, 0.06, -0.165, 0.15);
+  hook.quadraticCurveTo(-0.115, 0.05, -0.03, -0.02);
+  hook.closePath();
+  const hookGeo = new THREE.ExtrudeGeometry(hook, {
+    depth: 0.006, bevelEnabled: true, bevelThickness: 0.0035, bevelSize: 0.0035, bevelSegments: 1, curveSegments: 14,
+  });
+  hookGeo.translate(0, 0, -0.003);
+  tilt.add(new THREE.Mesh(hookGeo, REAPER_IRON));
+  const hookEdge = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.02, 0.033, 0), new THREE.Vector3(-0.07, 0.063, 0), new THREE.Vector3(-0.165, 0.152, 0));
+  tilt.add(new THREE.Mesh(taperedSweep(hookEdge, (t) => 0.0052 * (1 - t) + 0.0012, (t, c) => c.copy(goldRoot).lerp(goldEnd, t), 20, 6), REAPER_SWEEP));
   g.add(reap);
 
-  // 해골 — 소켓에 앉아 나를 본다.
+  // 해골 — 소켓에 앉아 나를 본다. 뿔과 금관을 쓰고, 휘두르면 입을 벌린다.
   const skull = new THREE.Group();
-  skull.position.set(0, 0.016, -0.5);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 14), REAPER_BONE);
-  dome.scale.set(0.92, 1, 1.05);
+  skull.position.set(0, 0.018, -0.5);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.05, 28, 20), REAPER_BONE);
+  dome.scale.set(0.92, 1, 1.06);
+  dome.position.y = 0.008;
   skull.add(dome);
-  skull.add(roundedBox(0.05, 0.022, 0.05, 0.008, REAPER_BONE, 0, -0.04, 0.008)); // 턱
-  for (let i = 0; i < 5; i++) skull.add(box(0.0062, 0.012, 0.004, REAPER_IRON, -0.016 + i * 0.008, -0.04, 0.034)); // 이
+  skull.add(roundedBox(0.08, 0.011, 0.018, 0.005, REAPER_BONE, 0, 0.014, 0.043)); // 눈두덩
   const eyes = [-1, 1].map((side) => {
-    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 12, 10), REAPER_SOUL);
-    socket.position.set(side * 0.0165, 0.004, 0.037);
+    skull.add(roundedBox(0.026, 0.017, 0.03, 0.007, REAPER_BONE, side * 0.031, -0.021, 0.03)); // 광대
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 14, 12), VOID_CORE);
     socket.scale.z = 0.5;
+    socket.position.set(side * 0.0195, -0.002, 0.0455);
     skull.add(socket);
-    const glow = fxSprite(skull, 0x7ff5df);
-    glow.position.copy(socket.position);
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.0056, 12, 10), REAPER_HOT);
+    ember.position.set(side * 0.0195, -0.002, 0.05);
+    skull.add(ember);
+    const glow = fxSprite(skull, 0xff3a30);
+    glow.position.copy(ember.position);
     return glow;
   });
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.015, 3), VOID_CORE);
+  nose.position.set(0, -0.016, 0.0485);
+  skull.add(nose);
+  for (let i = 0; i < 7; i++) skull.add(box(0.0062, 0.012, 0.005, REAPER_BONE, -0.0186 + i * 0.0062, -0.036, 0.0405)); // 윗니
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.034, -0.002);
+  jaw.add(roundedBox(0.058, 0.018, 0.05, 0.008, REAPER_BONE, 0, -0.018, 0.018));
+  for (let i = 0; i < 6; i++) jaw.add(box(0.006, 0.01, 0.005, REAPER_BONE, -0.015 + i * 0.006, -0.008, 0.041)); // 아랫니
+  skull.add(jaw);
+  // 금관 — 머리띠와 뾰족한 살, 이마의 핏빛 보석.
+  const crown = ring(0.0442, 0.0034, GOLD, { y: 0.034, z: 0.002, axis: "y", seg: 28 });
+  crown.scale.z = 1.06;
+  skull.add(crown);
+  for (let i = 0; i < 7; i++) {
+    const a = ((i - 3) / 7) * Math.PI * 1.15 + Math.PI / 2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.0058, i % 2 ? 0.02 : 0.03, 4), GOLD);
+    spike.position.set(Math.cos(a) * 0.0442, 0.044 + (i % 2 ? 0 : 0.004), Math.sin(a) * 0.047);
+    skull.add(spike);
+  }
+  const brow = new THREE.Mesh(new THREE.OctahedronGeometry(0.0076), REAPER_FIRE);
+  brow.position.set(0, 0.034, 0.05);
+  skull.add(brow);
+  // 뿔 — 검은 뿌리에서 끝으로 달아오른다.
+  const hornRoot = new THREE.Color(0x121014);
+  const hornTip = new THREE.Color(0xff3a30);
+  for (const side of [-1, 1]) {
+    const horn = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.03, 0.034, -0.006), new THREE.Vector3(side * 0.066, 0.064, -0.012),
+      new THREE.Vector3(side * 0.086, 0.116, -0.004), new THREE.Vector3(side * 0.068, 0.17, 0.018),
+      new THREE.Vector3(side * 0.04, 0.2, 0.034),
+    ]);
+    skull.add(new THREE.Mesh(
+      taperedSweep(horn, (t) => 0.0122 * (1 - t) + 0.0007, (t, c) => c.copy(hornRoot).lerp(hornTip, t * t * t), 26, 9),
+      REAPER_SWEEP,
+    ));
+    for (const t of [0.14, 0.27, 0.4]) { // 뿔의 마디
+      const p = horn.getPoint(t);
+      const band = ring(0.0122 * (1 - t) + 0.0014, 0.0016, GOLD, { x: p.x, y: p.y, z: p.z, axis: "y", seg: 14, tubeSeg: 6 });
+      skull.add(band);
+    }
+  }
   g.add(skull);
 
-  // 영혼 등불 — 소켓에서 늘어진 쇠사슬 끝. 휘두르면 크게 흔들린다.
+  // 해골 뒤의 룬 고리 — 둘이 서로 반대로 돈다.
+  const runeMat = new THREE.MeshBasicMaterial({
+    map: tex.runes, color: 0xff3a30, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.066, 0.15, 72), runeMat);
+  halo.position.set(0, 0.018, -0.552);
+  g.add(halo);
+  const haloInner = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.09, 56), runeMat);
+  haloInner.position.set(0, 0.018, -0.558);
+  g.add(haloInner);
+
+  // 등불 — 소켓에서 늘어진 쇠사슬 끝. 금 테에 불이 갇혀 있다.
   const chain = new THREE.Group();
-  chain.position.set(0.026, -0.02, -0.46);
+  chain.position.set(0.034, -0.02, -0.455);
   for (let i = 0; i < 4; i++) {
-    const link = ring(0.0072, 0.0017, REAPER_IRON, { y: -0.01 - i * 0.0125, seg: 10, tubeSeg: 6 });
+    const link = ring(0.0072, 0.0017, GOLD_DARK, { y: -0.01 - i * 0.0125, seg: 10, tubeSeg: 6 });
     link.rotation.y = i % 2 ? Math.PI / 2 : 0;
     chain.add(link);
   }
-  chain.add(cyl(0.0035, 0.015, 0.012, REAPER_IRON, { y: -0.062, axis: "y", seg: 8 }));
-  chain.add(cyl(0.016, 0.0035, 0.012, REAPER_IRON, { y: -0.104, axis: "y", seg: 8 }));
+  chain.add(cyl(0.0035, 0.016, 0.012, GOLD, { y: -0.062, axis: "y", seg: 8 }));
+  chain.add(cyl(0.017, 0.0035, 0.012, GOLD, { y: -0.106, axis: "y", seg: 8 }));
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    chain.add(box(0.0024, 0.034, 0.0024, REAPER_IRON, Math.cos(a) * 0.013, -0.083, Math.sin(a) * 0.013));
+    chain.add(box(0.0024, 0.036, 0.0024, REAPER_IRON, Math.cos(a) * 0.014, -0.084, Math.sin(a) * 0.014));
   }
-  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 12, 10), REAPER_SOUL);
-  flame.position.y = -0.083;
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 12, 10), REAPER_HOT);
+  flame.position.y = -0.084;
+  flame.scale.y = 1.3;
   chain.add(flame);
-  const lanternGlow = fxSprite(chain, 0x7ff5df);
-  lanternGlow.position.y = -0.083;
+  const lanternGlow = fxSprite(chain, 0xff3a30);
+  lanternGlow.position.y = -0.084;
   g.add(chain);
 
-  // 휘두를 때의 호와 날의 잔상 — 잔상은 날의 모양을 그대로 쓴다.
-  const sweepMat = new THREE.MeshBasicMaterial({
-    color: 0x7ff5df, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  // 찢어진 천 — 소켓 밑에서 늘어져 나부낀다. 꼭짓점을 매 프레임 흔든다.
+  const clothMat = new THREE.MeshStandardMaterial({ map: tex.tatter, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
+  const ribbons = [[-0.036, 0.056, 0.2, 0.3, 0.4], [-0.012, 0.06, 0.25, 1.7, 0], [0.012, 0.046, 0.17, 3.1, -0.4]].map(([x, w, len, seed, turn]) => {
+    const geo = new THREE.PlaneGeometry(w, len, 2, 14);
+    geo.translate(0, -len / 2, 0);
+    const mesh = new THREE.Mesh(geo, clothMat);
+    mesh.position.set(x, -0.034, -0.452);
+    mesh.rotation.y = turn;
+    mesh.frustumCulled = false;
+    g.add(mesh);
+    return { mesh, rest: geo.getAttribute("position").array.slice(), len, seed };
   });
-  const sweep = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.5, 48, 1, -1.5, 2.3), sweepMat);
-  sweep.position.set(-0.05, 0.05, -0.52);
+
+  // 휘두를 때의 호 — 앞머리가 흰 불꽃이고 꼬리가 사라지는 그림 한 장을 돌린다. 날의 잔상 둘이 뒤따른다.
+  const slashMat = new THREE.MeshBasicMaterial({
+    map: tex.slash, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.02), slashMat);
+  sweep.position.set(-0.05, 0.05, -0.53);
   sweep.visible = false;
   sweep.userData.reloadProp = true;
   g.add(sweep);
   const ghostMat = new THREE.MeshBasicMaterial({
-    color: 0x7ff5df, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    color: 0xff3a30, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   });
-  const ghosts = [0.28, 0.56].map((lag) => {
+  const ghosts = [0.26, 0.52].map((lag) => {
     const mesh = new THREE.Mesh(blade.body, ghostMat);
     mesh.position.copy(reap.position);
     mesh.visible = false;
@@ -5627,69 +6014,169 @@ function makeReaperScythe() {
 
   g.add(makeHand(0, -0.07, 0.1, 0.08));
 
-  // 날을 따라 타오르는 영혼의 불.
-  const flames = voidWisps(reap, 14, (out, t, seed) => {
+  // 날을 따라 타오르는 불과 흰 불티.
+  const edgeFlame = (out, t, seed) => {
     const along = (seed * 0.37) % 1;
-    out.copy(front.getPoint(along)).lerp(back.getPoint(along), 0.25);
+    out.copy(front.getPoint(along)).lerp(back.getPoint(along), 0.12 + (seed * 0.61) % 0.3);
     out.x += Math.sin(seed + t * 5) * 0.012;
-    out.y += t * 0.1;
-    out.z += Math.cos(seed * 2) * 0.008;
-  }, 0x7ff5df);
+    out.y += t * 0.11;
+    out.z += Math.cos(seed * 2) * 0.01;
+  };
+  const flames = voidWisps(tilt, 18, edgeFlame, 0xff3a24);
+  const sparks = voidWisps(tilt, 6, edgeFlame, 0xffd2a8);
+  // 날에서 피어오르는 어두운 연기 — 밝은 하늘을 배경으로도 불이 묻히지 않게 깔아 준다.
+  fxGlowTex ??= softPuffTexture();
+  const fumes = Array.from({ length: 6 }, (_, i) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxGlowTex, color: 0x140406, transparent: true, opacity: 0, depthWrite: false }));
+    sprite.userData.reloadProp = true;
+    sprite.renderOrder = -1;
+    tilt.add(sprite);
+    return { sprite, t: i / 6, seed: i * 3.1 + 0.4 };
+  });
+  // 튀는 잉걸불 — 휘두를 때와 꺼낼 때 터져 나간다.
+  const embers = Array.from({ length: 22 }, (_, i) => ({
+    sprite: fxSprite(g, i % 3 ? 0xff3a24 : 0xffc9a0), vel: new THREE.Vector3(), t: 1, life: 0.5,
+  }));
+  let nextEmber = 0;
+  const _spawn = new THREE.Vector3();
+  function burst(count, speed, spread) {
+    for (let i = 0; i < count; i++) {
+      const e = embers[nextEmber];
+      nextEmber = (nextEmber + 1) % embers.length;
+      _spawn.copy(front.getPoint(Math.random())).applyAxisAngle(_zAxis, tilt.rotation.z + reap.rotation.z).add(reap.position);
+      e.sprite.position.copy(_spawn);
+      e.vel.set(0.2 + (Math.random() - 0.3) * spread, (Math.random() - 0.3) * spread, (Math.random() - 0.5) * spread * 0.6).multiplyScalar(speed);
+      e.t = 0;
+      e.life = 0.3 + Math.random() * 0.35;
+    }
+  }
+  const _zAxis = new THREE.Vector3(0, 0, 1);
 
-  // 꺼낼 때의 불길과 충격.
-  const motes = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 4 ? 0x7ff5df : 0xffffff));
-  const wave = fxRing(g, 0xc8fff4, 0.96);
-  const flare = fxSprite(g, 0x9ffff0);
-  const CENTER = new THREE.Vector3(0, 0.016, -0.5);
+  const motes = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 4 ? 0xff3a24 : 0xffffff));
+  const wave = fxRing(g, 0xffc8a8, 0.955);
+  const waveThin = fxRing(g, 0xff3a30, 0.975);
+  const flare = fxSprite(g, 0xff6a50);
+  const CENTER = new THREE.Vector3(0, 0.018, -0.5);
 
   const DRAW = 0.7;
   let time = 0;
   let swing = 1;
   let sway = 0;
   let awaken = 1; // 꺼낸 뒤 흐른 비율(1이면 쉬는 중)
+  let rung = true; // 꺼낼 때의 충격을 터뜨렸나
+  let sheenT = 0.4;
   function onRelease() {
     swing = 0;
     sway = 0.7;
+    sheenT = 0;
+    burst(9, 1.5, 1.1);
   }
-  function onDraw() { awaken = 0; }
+  function onDraw() {
+    awaken = 0;
+    rung = false;
+  }
   function endDraw() {
     awaken = 1;
-    for (const fx of [...motes, wave, flare]) fx.visible = false;
+    for (const fx of [...motes, wave, waveThin, flare]) fx.visible = false;
     reap.rotation.z = 0;
     reap.scale.setScalar(1);
+    halo.scale.setScalar(1);
+    haloInner.scale.setScalar(1);
+    for (const r of ribbons) r.mesh.scale.y = 1;
   }
   function reset() {
     endDraw();
     swing = 1;
     sway = 0;
     sweep.visible = false;
+    jaw.rotation.x = 0;
     for (const ghost of ghosts) ghost.mesh.visible = false;
+    for (const e of embers) {
+      e.t = 1;
+      e.sprite.visible = false;
+    }
   }
   function animate(dt) {
     time += dt;
     flames(dt);
-    swing = Math.min(1, swing + dt / 0.3);
+    sparks(dt);
+    swing = Math.min(1, swing + dt / 0.32);
     sway = Math.max(0, sway - dt * 1.1);
+    const lash = 1 - swing;
+
+    // 호 — 앞머리가 날을 따라 돈다. 끝날 때 꼬리부터 사라진다.
     sweep.visible = swing < 1;
-    sweepMat.opacity = (1 - swing) * 0.5;
-    sweep.rotation.z = -0.4 + swing * 0.9;
-    ghostMat.opacity = (1 - swing) * 0.26;
+    slashMat.opacity = Math.min(1, lash * 1.8);
+    sweep.rotation.z = 0.7 - swing * 1.9;
+    ghostMat.opacity = lash * 0.22;
     for (const ghost of ghosts) {
       ghost.mesh.visible = swing < 1;
-      ghost.mesh.rotation.z = ghost.lag * (1 - swing) * 1.4;
+      ghost.mesh.rotation.z = -0.3 + ghost.lag * lash * 1.5;
     }
+    jaw.rotation.x = Math.sin(Math.min(1, swing * 1.4) * Math.PI) * 0.62; // 휘두르는 동안 입을 쫙 벌린다
     chain.rotation.z = Math.sin(time * 1.6) * 0.07 + Math.sin(time * 9) * sway;
     chain.rotation.x = Math.sin(time * 1.1) * 0.05;
+    halo.rotation.z = time * 0.42;
+    haloInner.rotation.z = -time * 0.7;
+    runeMat.opacity = 0.62 + Math.sin(time * 2.2) * 0.14 + lash * 0.3;
+
+    // 천 — 위는 소켓에 묶여 있고 끝으로 갈수록 크게 나부낀다. 휘두르면 뒤로 크게 끌린다.
+    for (const r of ribbons) {
+      const pos = r.mesh.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const q = -r.rest[i * 3 + 1] / r.len;
+        const curl = q * q;
+        pos.setX(i, r.rest[i * 3] + Math.sin(time * 3.1 + q * 5 + r.seed) * 0.03 * curl + lash * curl * 0.16);
+        pos.setZ(i, Math.cos(time * 2.3 + q * 4 + r.seed + r.rest[i * 3] * 30) * 0.034 * curl + curl * 0.05 + lash * curl * 0.1);
+      }
+      pos.needsUpdate = true;
+    }
+
+    // 날 — 안에서 맥박치듯 달아오르고, 광택이 몇 초에 한 번(휘두르면 바로) 뿌리에서 끝으로 훑고 지나간다.
+    bladeMat.emissiveIntensity = 0.92 + Math.sin(time * 2.4) * 0.22 + lash * 0.6;
+    REAPER_BONE.emissiveIntensity = 0.3 + Math.sin(time * 2.4) * 0.08 + lash * 0.5;
+    sheenT += dt / (swing < 1 ? 0.3 : 0.9);
+    if (sheenT > 4) sheenT = 0;
+    sheen.visible = sheenT < 1;
+    tex.sheen.offset.x = 0.62 - sheenT * 1.3;
+
+    for (const f of fumes) {
+      f.t = (f.t + dt * 0.4) % 1;
+      const along = (f.seed * 0.37) % 1;
+      f.sprite.position.copy(front.getPoint(along)).lerp(back.getPoint(along), 0.5);
+      f.sprite.position.y += f.t * 0.14;
+      f.sprite.scale.setScalar(0.05 + f.t * 0.1);
+      f.sprite.material.opacity = Math.sin(f.t * Math.PI) * 0.34;
+    }
+    for (const e of embers) {
+      if (e.t >= 1) continue;
+      e.t = Math.min(1, e.t + dt / e.life);
+      e.sprite.visible = e.t < 1;
+      e.sprite.position.addScaledVector(e.vel, dt);
+      e.vel.y -= dt * 0.9;
+      e.sprite.scale.setScalar(0.022 * (1 - e.t) + 0.004);
+      e.sprite.material.opacity = 1 - e.t * e.t;
+    }
 
     let burn = 0; // 눈의 불이 치솟은 정도
     if (awaken < 1) {
       awaken = Math.min(1, awaken + dt / DRAW);
       const a = awaken;
-      burn = fxRamp(a, 0, 0.2) * (1 - fxRamp(a, 0.55, 1));
-      // 날 — 해골 뒤에 접혀 있다가 불길과 함께 휙 펼쳐진다.
-      const unfold = fxBack(fxRamp(a, 0.16, 0.6));
-      reap.rotation.z = (1 - unfold) * 2.5;
+      burn = fxRamp(a, 0, 0.2) * (1 - fxRamp(a, 0.6, 1));
+      // 날 — 해골 뒤에 접혀 있다가 불길과 함께 휙 펼쳐진다. 룬 고리가 뒤늦게 튀어나오고 천이 풀려 내린다.
+      const unfold = fxBack(fxRamp(a, 0.14, 0.6));
+      reap.rotation.z = (1 - unfold) * 2.7;
       reap.scale.setScalar(Math.max(0.02, unfold));
+      const ringOut = Math.max(0.02, fxBack(fxRamp(a, 0.3, 0.72)));
+      halo.scale.setScalar(ringOut);
+      haloInner.scale.setScalar(ringOut);
+      const fall = Math.max(0.02, smoothRamp(a, 0.1, 0.62));
+      for (const r of ribbons) r.mesh.scale.y = fall;
+      sweep.visible = a > 0.16 && a < 0.62; // 펼쳐지는 궤적에도 호가 남는다
+      if (sweep.visible) {
+        sweep.rotation.z = reap.rotation.z - 0.7;
+        slashMat.opacity = Math.sin(fxRamp(a, 0.16, 0.62) * Math.PI) * 0.9;
+      }
       const gathering = a > 0.04 && a < 0.6;
       motes.forEach((mote, i) => {
         mote.visible = gathering;
@@ -5702,25 +6189,33 @@ function makeReaperScythe() {
         mote.material.opacity = Math.min(1, k * 3);
       });
       // 날이 다 펼쳐지는 순간의 충격 — 종소리와 같은 때다.
-      const blast = fxRamp(a, 0.6, 0.92);
-      wave.visible = flare.visible = blast > 0 && blast < 1;
+      if (a >= 0.6 && !rung) {
+        rung = true;
+        sheenT = 0;
+        burst(16, 1.9, 1.6);
+      }
+      const blast = fxRamp(a, 0.6, 0.96);
+      wave.visible = waveThin.visible = flare.visible = blast > 0 && blast < 1;
       if (wave.visible) {
         wave.position.copy(CENTER);
-        wave.scale.setScalar(0.06 + (1 - (1 - blast) ** 2) * 0.4);
+        waveThin.position.copy(CENTER);
+        wave.scale.setScalar(0.06 + (1 - (1 - blast) ** 2) * 0.34);
+        waveThin.scale.setScalar(0.05 + (1 - (1 - blast) ** 3) * 0.5);
         wave.material.opacity = (1 - blast) * 0.9;
+        waveThin.material.opacity = (1 - blast) * 0.7;
         flare.position.copy(CENTER);
-        flare.scale.setScalar(0.08 + Math.sin(blast * Math.PI) * 0.34);
-        flare.material.opacity = 1 - blast;
+        flare.scale.setScalar(0.08 + Math.sin(blast * Math.PI) * 0.3);
+        flare.material.opacity = (1 - blast) * 0.8;
       }
       if (a >= 1) endDraw();
     }
     const flick = 0.85 + Math.sin(time * 13) * 0.1 + Math.sin(time * 29) * 0.05;
     for (const glow of eyes) {
       glow.visible = true;
-      glow.scale.setScalar(0.026 * flick * (1 + burn * 3 + (1 - swing) * 0.8));
+      glow.scale.setScalar(0.03 * flick * (1 + burn * 3 + lash * 0.8));
     }
     lanternGlow.visible = true;
-    lanternGlow.scale.setScalar(0.055 * flick);
+    lanternGlow.scale.setScalar(0.06 * flick);
   }
   return { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
 }
