@@ -555,7 +555,124 @@ export const PIXEL_LAUNCHER_BODY = [
 export const PIXEL_COLORS = {
   D: 0x1b2138, M: 0x34477c, L: 0x6f8fd8, A: 0xff4fa3, C: 0x8fe6ff, S: 0xb4bdd0,
   R: 0xd8342a, O: 0xff8a1f, Y: 0xffd23c, G: 0x7a8496, E: 0x96201a,
+  // 코인 런처(레전드)의 오락실 색 — 검은 기판, 보랏빛 칠, 금테.
+  K: 0x100c1c, P: 0x2a1a5e, V: 0x6a3df0, T: 0xffc83c, H: 0xfff0a8, W: 0xf4f6ff,
 };
+
+// 코인 런처(레전드) — 오락실 기계가 그대로 대포가 됐다. 조준선이 같아야 하므로 포신 높이는 픽셀 런처와 맞추고, 줄 4가
+// 중심선이다. 칸 0이 뒤쪽이다.
+export const ARCADE_TUBE = [
+  [0, 0, 9, 9, "K"], [0, 0, 1, 9, "T"], [8, 0, 1, 9, "T"], [0, 0, 9, 1, "H"], // 장전 드럼
+  [2, 3, 5, 3, "P"], [3, 4, 3, 1, "V"],
+  [9, 1, 25, 7, "P"], [9, 1, 25, 1, "V"], [9, 6, 25, 2, "K"], // 포신
+  [14, 1, 2, 7, "T"], [14, 1, 2, 1, "H"], [22, 1, 2, 7, "T"], [22, 1, 2, 1, "H"], [30, 1, 2, 7, "T"], [30, 1, 2, 1, "H"], // 금 띠
+  [34, 0, 5, 9, "K"], [34, 0, 1, 9, "T"], [38, 0, 1, 9, "T"], [34, 0, 5, 1, "H"], // 포구
+];
+export const ARCADE_GRIP = [[0, 0, 5, 9, "K"], [0, 0, 1, 9, "T"], [0, 0, 5, 1, "V"]]; // 앞 손잡이
+export const ARCADE_BODY = [
+  [0, 0, 4, 12, "K"], [0, 0, 1, 12, "T"], // 어깨판
+  [4, 3, 14, 5, "P"], [4, 3, 14, 1, "V"], [4, 7, 14, 1, "K"], [8, 5, 7, 1, "T"], // 개머리판
+  [18, 0, 19, 8, "K"], [18, 0, 19, 2, "P"], [18, 0, 19, 1, "V"], [18, 7, 19, 1, "T"], // 몸통
+  [20, 8, 5, 10, "K"], [20, 8, 1, 10, "P"], // 손잡이
+  [25, 8, 8, 1, "T"], [32, 8, 1, 4, "T"], [25, 11, 8, 1, "T"], [28, 8, 1, 3, "A"], // 방아쇠울 + 방아쇠
+];
+// 무지개 8칸 — 옛날 게임의 색 돌리기처럼 부드럽게 섞지 않고 칸으로 넘어간다.
+export const ARCADE_HUES = [0xff3b4e, 0xff8a1f, 0xffd23c, 0x45e36a, 0x2fd6ff, 0x4c7dff, 0xb45cff, 0xff4fa3];
+
+// 도트 폭탄 — 칸으로 쌓은 공 + 금띠 + 금 심지. { x, y, z, key } 목록이고 밑에서 위로 정렬돼 있어, 앞에서부터 그리는 수를
+// 늘리면 아래부터 쌓아 올리는 모습이 된다. 1인칭 포구의 폭탄과 날아가는 폭탄이 같은 그림을 쓴다.
+export function arcadeBombCells() {
+  const cells = [];
+  for (let y = -3; y <= 3; y++) {
+    for (let z = -3; z <= 3; z++) {
+      for (let x = -3; x <= 3; x++) {
+        if (x * x + y * y + z * z > 12.5) continue;
+        const shine = x < 0 && y > 0 && z > 0 && x * x + (y - 1.6) ** 2 + (z - 1) ** 2 < 2.2;
+        cells.push({ x, y, z, key: y === 0 ? "T" : shine ? "W" : "K" });
+      }
+    }
+  }
+  cells.push({ x: 0, y: 4, z: 0, key: "H" }, { x: 0, y: 5, z: 0, key: "T" }, { x: 1, y: 5, z: 0, key: "T" });
+  return cells;
+}
+
+// 화면용 3×5 글꼴 — 칸을 직접 찍는다(작은 캔버스에 fillText를 쓰면 번져서 도트로 안 보인다).
+const GLYPHS = {
+  A: "010101111101101", B: "110101110101110", C: "011100100100011", D: "110101101101110", E: "111100110100111",
+  G: "011100101101011", H: "101101111101101", I: "111010010010111", L: "100100100100111", M: "101111111101101",
+  N: "110101101101101", O: "111101101101111", R: "110101110101101", S: "011100010001110", T: "111010010010010",
+  U: "101101101101111", Y: "101101010010010",
+  0: "111101101101111", 1: "010110010010111", 2: "110001010100111", 3: "110001010001110", 4: "101101111001001",
+  5: "111100110001110", 6: "011100111101111", 7: "111001010010010", 8: "111101111101111", 9: "111101111001110",
+  "!": "010010010000010", x: "000101010101000",
+};
+export function pixelText(g, text, x, y, scale, color) {
+  g.fillStyle = color;
+  let at = x;
+  for (const ch of text) {
+    const glyph = GLYPHS[ch];
+    if (glyph) {
+      for (let i = 0; i < 15; i++) {
+        if (glyph[i] === "1") g.fillRect(at + (i % 3) * scale, y + Math.floor(i / 3) * scale, scale, scale);
+      }
+    }
+    at += 4 * scale;
+  }
+}
+export const pixelTextWidth = (text, scale) => text.length * 4 * scale - scale;
+const SCREEN_BOMB = [
+  "..........s.", ".........s.s", "........f...", "......ff....", "...KKKKK....", "..KKKKKKK...", ".KWWKKKKKK..",
+  ".KWKKKKKKK..", ".KKKKKKKKK..", ".TTTTTTTTT..", ".KKKKKKKKK..", "..KKKKKKK...", "...KKKKK....",
+];
+const css = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
+// 런처 옆면의 작은 화면. mode: boot · idle · fire · load · ready · coin. frame은 8칸/초로 오르는 번호다.
+export function drawArcadeScreen(g, w, h, { mode, ammo = 0, frame = 0, progress = 0, slots = 5 }) {
+  g.fillStyle = mode === "fire" ? css(ARCADE_HUES[frame % 8]) : "#07061a";
+  g.fillRect(0, 0, w, h);
+  const center = (text, y, scale, color) => pixelText(g, text, Math.round((w - pixelTextWidth(text, scale)) / 2), y, scale, color);
+  if (mode === "boot") {
+    center("DUELS", 12, 2, css(ARCADE_HUES[frame % 8]));
+    for (let i = 0; i < 12; i++) {
+      g.fillStyle = i / 12 < progress ? css(ARCADE_HUES[i % 8]) : "#1d1a3a";
+      g.fillRect(8 + i * 4, 32, 3, 5);
+    }
+  } else if (mode === "fire") {
+    center("BOOM!", 15, 2, "#07061a");
+    center("BOOM!", 14, 2, "#ffffff");
+  } else if (mode === "load") {
+    center("LOAD", 5, 2, "#ffd23c");
+    const done = Math.floor(progress * slots + 0.001);
+    const left = Math.round((w - (slots * 10 - 3)) / 2); // 들어오는 발 수만큼만 칸을 그린다
+    for (let i = 0; i < slots; i++) {
+      g.fillStyle = i < done ? css(ARCADE_HUES[(i * 2 + frame) % 8]) : "#1d1a3a";
+      g.fillRect(left + i * 10, 26, 7, 12);
+    }
+  } else if (mode === "ready") {
+    if (frame % 2 === 0) center("READY!", 18, 2, "#45e36a");
+  } else if (mode === "coin") {
+    if (frame % 4 < 2) center("INSERT", 12, 1, "#ff3b4e");
+    if (frame % 4 < 2) center("COIN", 22, 2, "#ffd23c");
+  } else {
+    const spark = frame % 2;
+    SCREEN_BOMB.forEach((row, r) => {
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch === ".") continue;
+        if (ch === "s" && (c + r + spark) % 2) continue;
+        g.fillStyle = ch === "s" ? "#ffd23c" : ch === "f" ? "#c8a24a" : ch === "W" ? "#ffffff" : ch === "T" ? "#ffc83c" : "#2a2a44";
+        g.fillRect(4 + c * 2, 8 + r * 2, 2, 2);
+      }
+    });
+    pixelText(g, "x", 30, 22, 1, "#8fe6ff");
+    pixelText(g, String(Math.max(0, ammo)).padStart(2, "0"), 35, 15, 3, "#ffffff");
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = css(ARCADE_HUES[(i + frame) % 8]);
+      g.fillRect(i * 4, 44, 3, 3);
+    }
+  }
+  g.fillStyle = "rgba(0,0,0,0.26)"; // 주사선
+  for (let y = 1; y < h; y += 2) g.fillRect(0, y, w, 1);
+}
 
 // 공허 런처의 강착원반 — 가운데는 비고, 바깥으로 소용돌이치는 빛의 팔이 뻗는다. 1인칭 모형과 날아가는 탄이
 // 같은 그림을 쓴다. 가산 혼합으로 그리므로 배경은 투명하게 둔다.

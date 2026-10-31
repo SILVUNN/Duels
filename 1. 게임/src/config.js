@@ -349,6 +349,7 @@ const DEFAULT_SKINS = [
   // 공허 런처는 이미 RPG 스킨 이름이라 "공허 폭탄 런처"로 지었다. 등급은 정해 주지 않아 다른 공허 무기 스킨(영웅)과 픽셀 RPG(초희귀)에 맞췄다.
   { id: "voidBombLauncher", weaponId: "bombLauncher", name: "공허 폭탄 런처", rarity: "heroic" },
   { id: "pixelLauncher", weaponId: "bombLauncher", name: "픽셀 런처", rarity: "superRare" },
+  { id: "pixelBombLauncher", weaponId: "bombLauncher", name: "코인 런처", rarity: "legendary" },
   { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
   { id: "pixelBomb", weaponId: "c4", name: "픽셀 C4", rarity: "heroic" },
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },

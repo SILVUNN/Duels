@@ -21,7 +21,9 @@
 // 바꾼다 — three.js는 조명 **개수**가 바뀌면 모든 재질의 셰이더를 다시 만들어 화면이 끊긴다.
 
 import * as THREE from "three";
-import { drawVoidDisk, pixelCells, pixelLathe, PIXEL_COLORS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS } from "./skinArt.js";
+import {
+  drawVoidDisk, pixelCells, pixelLathe, pixelText, pixelTextWidth, PIXEL_COLORS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, ARCADE_HUES, arcadeBombCells,
+} from "./skinArt.js";
 
 // ── 텍스처 ─────────────────────────────────────────────────────────────────────
 function canvasTex(size, draw) {
@@ -159,7 +161,30 @@ export function createExplosionFx(scene) {
   const sparks = pool(scene, 140, soft, true);
   const trail = pool(scene, 240, puff, false);
   const flashes = pool(scene, 6, soft, true);
-  const pixels = pool(scene, 130, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
+  const pixels = pool(scene, 240, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
+
+  // 코인 런처의 폭발에 뜨는 "BOOM!" — 칸으로 찍은 글자판을 돌려 쓴다.
+  const boomSigns = [];
+  function makeBoomSign() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 40;
+    const g = canvas.getContext("2d");
+    const text = "BOOM!";
+    const x = Math.round((128 - pixelTextWidth(text, 4)) / 2);
+    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) pixelText(g, text, x + dx, 8 + dy, 4, "#1b0f3a");
+    [...text].forEach((ch, i) => pixelText(g, ch, x + i * 16, 8, 4, `#${ARCADE_HUES[(i * 2 + 2) % 8].toString(16).padStart(6, "0")}`));
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    sprite.visible = false;
+    sprite.renderOrder = 4;
+    scene.add(sprite);
+    return { sprite, age: -1, base: 1 };
+  }
 
   // 충격파 고리 — 맞은 면을 따라 눕는다.
   const ringGeo = new THREE.RingGeometry(0.86, 1, 64);
@@ -1008,6 +1033,13 @@ export function createExplosionFx(scene) {
           m.opacity = t > 0.86 ? 0.5 : 1;
           break;
         }
+        case 16: { // 무지개 칸 — 색이 한 칸씩 돌고, 크기는 계단으로 줄고, 끝에서 깜빡이며 꺼진다
+          m.color.copy(ARCADE_COLORS[(p.hue + Math.floor(t * 8)) % 8]);
+          const shrink = p.size0 * (1 - Math.floor(t * 3) / 3);
+          p.sprite.scale.set(shrink, shrink, 1);
+          m.opacity = t > 0.72 && Math.floor(t * 24) % 2 ? 0 : 1;
+          break;
+        }
         case 15: // 픽셀 섬광
           m.color.copy(PIXEL_BLAST[0]);
           m.opacity = t < 0.6 ? 1 : 0.5;
@@ -1040,8 +1072,124 @@ export function createExplosionFx(scene) {
     }
   }
 
+  // 코인 런처의 폭발 — 픽셀 폭발에 무지개 칸 고리 셋이 계단으로 번지고, 머리 위에 "BOOM!"이 찍힌다.
+  function arcadeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    pixelBlast(position, { normal, size, scorch });
+    const n = normal.clone().normalize();
+    const S = size;
+    _arcadeA.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize();
+    _arcadeB.crossVectors(n, _arcadeA);
+    [[40, 1.2, 34], [30, 1.8, 24], [24, 2.4, 14]].forEach(([count, cell, speed], ring) => {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const p = pixels.take();
+        p.kind = 16;
+        p.hue = Math.floor((i / count) * 8) + ring;
+        p.life = 0.5 + ring * 0.13;
+        p.size0 = cell * S;
+        p.size1 = p.size0;
+        _v.copy(_arcadeA).multiplyScalar(Math.cos(a)).addScaledVector(_arcadeB, Math.sin(a));
+        p.sprite.position.copy(position).addScaledVector(n, 0.9 * S);
+        p.vel.copy(_v).multiplyScalar(speed * S).addScaledVector(n, 2 + ring * 3);
+        p.drag = 1.1;
+        p.grav = 0;
+        p.spin = 0;
+        p.sprite.material.rotation = 0;
+        p.sprite.visible = true;
+      }
+    });
+    let sign = boomSigns.find((s) => s.age < 0);
+    if (!sign) {
+      if (boomSigns.length < 3) boomSigns.push((sign = makeBoomSign()));
+      else sign = boomSigns.reduce((a, b) => (a.age > b.age ? a : b));
+    }
+    sign.age = 0;
+    sign.base = 14 * S;
+    sign.sprite.position.copy(position).addScaledVector(n, 7 * S);
+    sign.sprite.material.opacity = 1;
+    sign.sprite.visible = true;
+  }
+  function stepBoomSigns(dt) {
+    for (const sign of boomSigns) {
+      if (sign.age < 0) continue;
+      sign.age += dt;
+      const t = sign.age / 0.85;
+      if (t >= 1) {
+        sign.age = -1;
+        sign.sprite.visible = false;
+        continue;
+      }
+      // 부드럽게 커지지 않고 칸으로 튄다 — 옛날 게임의 글자처럼.
+      const pop = t < 0.08 ? 0.6 : t < 0.16 ? 1.15 : 1;
+      sign.sprite.scale.set(sign.base * pop, (sign.base * pop * 40) / 128, 1);
+      sign.sprite.position.y += dt * 1.4;
+      sign.sprite.visible = t < 0.7 || Math.floor(t * 24) % 2 === 0;
+    }
+  }
+  // 도트 폭탄 — 1인칭 포구의 폭탄과 같은 그림을 크게 찍는다. 칸 자리와 색은 폭탄마다 같으므로 한 벌을 나눠 쓴다.
+  let arcadeBombBody = null;
+  function bakeArcadeBomb() {
+    const S = 0.17;
+    const cells = arcadeBombCells();
+    const mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(S * 0.98, S * 0.98, S * 0.98),
+      new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.25 }),
+      cells.length,
+    );
+    const m = new THREE.Matrix4();
+    const color = new THREE.Color();
+    cells.forEach(({ x, y, z, key }, i) => {
+      mesh.setMatrixAt(i, m.makeTranslation(x * S, y * S, z * S));
+      mesh.setColorAt(i, color.set(PIXEL_COLORS[key]));
+    });
+    return mesh;
+  }
+  function buildArcadeBomb() {
+    arcadeBombBody ??= bakeArcadeBomb();
+    const a = arcadeBombBody;
+    const body = new THREE.InstancedMesh(a.geometry, a.material, a.count);
+    body.instanceMatrix = a.instanceMatrix;
+    body.instanceColor = a.instanceColor;
+    body.castShadow = true;
+    const g = new THREE.Group();
+    g.add(body);
+    const spark = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffe26a, depthWrite: false }));
+    spark.position.set(0.17, 1.02, 0);
+    spark.scale.setScalar(0.34);
+    g.add(spark);
+    g.userData = { spark, t: 0 };
+    return g;
+  }
+  function updateArcadeBomb(mesh, dt) {
+    const u = mesh.userData;
+    u.t += dt;
+    const frame = Math.floor(u.t * 16);
+    u.spark.visible = frame % 2 === 0;
+    u.spark.material.color.copy(ARCADE_COLORS[frame % 8]);
+  }
+  // 날아간 자리에 무지개 칸이 끊겨 남는다 — 어디로 가는지 눈으로 따라갈 수 있어야 피하고 노릴 수 있다.
+  let arcadeHue = 0;
+  function arcadeTrail(position) {
+    for (let i = 0; i < 2; i++) {
+      const p = pixels.take();
+      p.kind = 16;
+      p.hue = arcadeHue++;
+      p.life = 0.34 + Math.random() * 0.16;
+      p.size0 = i ? 0.42 : 0.62;
+      p.size1 = p.size0;
+      p.vel.set((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 2.4);
+      p.drag = 2;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
+      p.sprite.position.copy(position);
+      p.sprite.visible = true;
+    }
+  }
+
   function update(dt) {
     stepPool(flashes, dt);
+    stepBoomSigns(dt);
     stepPool(pixels, dt);
     stepPool(fire, dt);
     stepPool(sparks, dt);
@@ -1108,8 +1256,12 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
+
+const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));
+const _arcadeA = new THREE.Vector3();
+const _arcadeB = new THREE.Vector3();
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).
 function randomHemisphere(out, n, spreadDown = 0) {

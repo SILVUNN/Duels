@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import {
+  ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
   PIXEL_LAUNCHER_TUBE, PIXEL_LAUNCHER_BODY, PIXEL_LAUNCHER_GRIP, PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
@@ -1736,6 +1737,369 @@ function makePixelLauncher() {
     sight: bombSight(), group: g, muzzleZ: -0.44, muzzleY: 0.02, flashScale: 1.3, flashColor: PIXEL_COLORS.Y, recoilKick: 1.4,
     reload: { style: "break", barrel, reloadHand, shell, ...BOMB_RELOAD },
   };
+}
+
+// 폭탄 런처의 "코인 런처" 스킨(레전드, 사용자 요청 — "픽셀 폭탄 런처 레전드 스킨 만들어줘") — 오락실 기계가 그대로 대포가
+// 됐다. 포신 양옆과 포구를 무지개 LED가 칸으로 돌고, 옆면에는 남은 탄을 보여 주는 작은 화면과 조이스틱·버튼·동전 구멍이
+// 달렸다. 포구에는 도트 폭탄이 얹혀 있어, 쏘면 날아가고 다음 발까지(0.95초) 아래부터 한 줄씩 다시 쌓인다. 꺼내면 뒤에서
+// 앞으로 칸이 찍히며 켜진다(0.7초). 재장전은 전용이다(reloadAnim.js의 arcadeLoad).
+const ARCADE_DRAW = 0.7;
+const ARCADE_GOLD = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.T, roughness: 0.34, metalness: 0.55 });
+const ARCADE_BLACK = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.K, roughness: 0.5, metalness: 0.2 });
+const ARCADE_RED = new THREE.MeshStandardMaterial({ color: 0xff2f45, roughness: 0.3, metalness: 0.1 });
+const ARCADE_PINK = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.A, emissive: 0x7a1a4c, roughness: 0.4 });
+const ARCADE_CYAN = new THREE.MeshStandardMaterial({ color: PIXEL_COLORS.C, emissive: 0x1a6a8a, roughness: 0.4 });
+const ARCADE_RAINBOW = ARCADE_HUES.map((hex) => new THREE.Color(hex));
+
+// pixelBlock과 같지만 칸을 뒤에서 앞으로 정렬해 둔다 — mesh.count만 늘리면 뒤부터 찍혀 나온다.
+function arcadeBlock(rects, { size, width, top = 0, rear = 0, round = false }) {
+  const cells = (round ? pixelLathe(rects) : pixelCells(rects)).sort((a, b) => a.c - b.c);
+  const mesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(round ? size : width, size * 0.97, size * 0.97),
+    new THREE.MeshStandardMaterial({ roughness: 0.46, metalness: 0.12 }),
+    cells.length,
+  );
+  const m = new THREE.Matrix4();
+  const color = new THREE.Color();
+  cells.forEach(({ c, r, key, span = 1 }, i) => {
+    m.makeScale(span, 1, 1).setPosition(0, top - r * size, rear - c * size);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, color.set(PIXEL_COLORS[key]).multiplyScalar((c + r) % 2 ? 1 : 0.9));
+  });
+  mesh.userData.full = cells.length;
+  // 화면 밖 판정을 끈다. 경계구는 처음 그릴 때 그 순간의 count로 한 번만 계산되는데, 꺼내는 연출은 0칸부터 시작해서
+  // 빈 경계구가 저장되면 칸이 다 찍힌 뒤에도 늘 화면 밖으로 판정돼 몸통이 통째로 사라진다(금색 부품만 떠 있었다).
+  mesh.frustumCulled = false;
+  return mesh;
+}
+function arcadeBombMesh(cell) {
+  const cells = arcadeBombCells();
+  const mesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(cell * 0.97, cell * 0.97, cell * 0.97),
+    new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 }),
+    cells.length,
+  );
+  const m = new THREE.Matrix4();
+  const color = new THREE.Color();
+  cells.forEach(({ x, y, z, key }, i) => {
+    m.makeTranslation(x * cell, y * cell, z * cell);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, color.set(PIXEL_COLORS[key]));
+  });
+  mesh.userData.full = cells.length;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+// 칸으로 끊어 그리는 작은 화면 — 내용이 바뀔 때만 다시 그린다.
+function arcadeScreen(w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 48;
+  const ctx = canvas.getContext("2d");
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  let key = "";
+  mesh.userData.show = (state) => {
+    const next = `${state.mode}|${state.ammo}|${state.frame}|${Math.round(state.progress * 20)}`;
+    if (next === key) return;
+    key = next;
+    drawArcadeScreen(ctx, 64, 48, state);
+    tex.needsUpdate = true;
+  };
+  return mesh;
+}
+
+function makePixelBombLauncher() {
+  const g = new THREE.Group();
+  const size = 0.0125;
+  const bore = 0.05; // 포신 그룹 안의 중심 높이
+  const body = arcadeBlock(ARCADE_BODY, { size, width: 0.056, top: 0.026, rear: 0.44 });
+  g.add(body);
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.07);
+  g.add(barrel);
+  const tube = arcadeBlock(ARCADE_TUBE, { size, round: true, top: bore + 4 * size, rear: 0.06 });
+  barrel.add(tube);
+  const sightRear = new THREE.Group(); // 꺼낼 때 칸이 찍히기 전에 조준기만 떠 있지 않게 묶어 둔다
+  const sightFront = new THREE.Group();
+  g.add(sightRear);
+  barrel.add(sightFront);
+  bombSightPosts(sightRear, sightFront, ARCADE_GOLD);
+  g.add(cyl(0.01, 0.01, 0.08, ARCADE_GOLD, { y: -0.03, z: -0.07, axis: "x", seg: 8 }));
+  const grip = arcadeBlock(ARCADE_GRIP, { size, width: 0.044, top: 0.022, rear: -0.17 });
+  barrel.add(grip);
+
+  // 왼쪽에 달린 휴대용 게임기 — 화면 · 조이스틱 · 버튼 둘 · 동전 구멍이 한 면에 모여 플레이어를 본다.
+  const panel = new THREE.Group();
+  panel.position.set(-0.074, 0.02, 0.15);
+  panel.rotation.set(0, 1, -0.4);
+  panel.scale.setScalar(0.68);
+  panel.updateMatrix();
+  g.add(panel);
+  g.add(box(0.03, 0.012, 0.02, ARCADE_GOLD, -0.04, 0.012, 0.15)); // 몸통과 잇는 팔
+  panel.add(box(0.014, 0.17, 0.13, ARCADE_BLACK, 0, 0, 0));
+  for (const y of [-0.085, 0.085]) panel.add(box(0.017, 0.007, 0.136, ARCADE_GOLD, 0, y, 0));
+  for (const z of [-0.065, 0.065]) panel.add(box(0.017, 0.176, 0.007, ARCADE_GOLD, 0, 0, z));
+  const screen = arcadeScreen(0.104, 0.078);
+  screen.rotation.y = -Math.PI / 2;
+  screen.position.set(-0.0076, 0.03, 0);
+  panel.add(screen);
+  const stick = new THREE.Group();
+  stick.position.set(-0.007, -0.042, -0.032);
+  stick.add(cyl(0.0034, 0.0034, 0.024, ARCADE_GOLD, { x: -0.012, axis: "x", seg: 8 }));
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), ARCADE_RED);
+  knob.position.x = -0.027;
+  stick.add(knob);
+  panel.add(stick);
+  panel.add(cyl(0.0125, 0.0125, 0.003, ARCADE_GOLD, { x: -0.0078, y: -0.042, z: -0.032, axis: "x", seg: 14 }));
+  for (const [y, z, mat] of [[-0.05, 0.016, ARCADE_PINK], [-0.034, 0.04, ARCADE_CYAN]]) {
+    panel.add(cyl(0.0085, 0.0085, 0.006, mat, { x: -0.0095, y, z, axis: "x", seg: 12 }));
+  }
+  const slotGlow = new THREE.MeshBasicMaterial({ color: 0xff3b4e });
+  panel.add(box(0.002, 0.0042, 0.03, slotGlow, -0.0076, -0.072, 0)); // 동전 구멍
+  const slot = new THREE.Vector3(-0.0076, -0.072, 0).applyMatrix4(panel.matrix);
+  const slotOut = new THREE.Vector3(-1, 0, 0).applyEuler(panel.rotation);
+
+  // 무지개 LED — 포신 양옆에 한 줄씩, 포구 둘레에 한 바퀴. 색은 animate가 칸으로 돌린다.
+  const ledPos = [];
+  for (const side of [-1, 1]) {
+    for (let c = 9; c < 34; c += 2) ledPos.push([side * 0.0455, bore, 0.06 - c * size]);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ledPos.push([Math.cos(a) * 0.05, bore + Math.sin(a) * 0.05, 0.06 - 39 * size]);
+  }
+  const leds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0078, 0.0078, 0.0078), new THREE.MeshBasicMaterial(), ledPos.length);
+  ledPos.forEach(([x, y, z], i) => {
+    leds.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, z));
+    leds.setColorAt(i, ARCADE_RAINBOW[i % 8]);
+  });
+  leds.userData.full = ledPos.length;
+  leds.frustumCulled = false; // arcadeBlock과 같은 이유 — 꺼낼 때 count가 0부터 시작한다
+  barrel.add(leds);
+
+  // 포구에 얹힌 폭탄과 심지 불꽃.
+  const shellZ = 0.06 - 39 * size - 0.034;
+  const ball = arcadeBombMesh(0.0092);
+  ball.position.set(0, bore, shellZ);
+  barrel.add(ball);
+  const spark = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.0085, 0.0085), new THREE.MeshBasicMaterial({ color: 0xffe26a }));
+  spark.position.set(0.0092, bore + 0.0092 * 6, shellZ);
+  barrel.add(spark);
+
+  // 재장전 소품 — 뚜껑, 뚜껑 밑의 빛, 동전, 동전을 넣는 손, 떨어지는 폭탄(가장 많을 때 다섯).
+  const hatchZ = -0.0325;
+  const pit = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.003, 0.09), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  pit.position.set(0, bore + 0.0572, hatchZ);
+  pit.visible = false;
+  pit.userData.reloadProp = true;
+  barrel.add(pit);
+  const hatch = new THREE.Group();
+  hatch.position.set(0, bore + 0.0575, hatchZ + 0.048);
+  hatch.add(box(0.06, 0.006, 0.094, ARCADE_GOLD, 0, 0.002, -0.047));
+  for (const x of [-0.022, 0.022]) hatch.add(box(0.006, 0.0075, 0.074, ARCADE_BLACK, x, 0.002, -0.047));
+  barrel.add(hatch);
+  const drops = Array.from({ length: 5 }, () => {
+    const drop = reloadProp(arcadeBombMesh(0.0078));
+    drop.position.set(0, 0, hatchZ);
+    barrel.add(drop);
+    return drop;
+  });
+  const coin = new THREE.Group();
+  coin.add(cyl(0.017, 0.017, 0.004, ARCADE_GOLD, { seg: 10, axis: "y" }));
+  coin.add(box(0.0075, 0.0052, 0.0075, ARCADE_RED, 0, 0, 0));
+  reloadProp(coin);
+  g.add(coin);
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  g.add(makeHand(0, -0.12, 0.125, 0.3));
+  barrel.add(makeHand(0, -0.038, -0.205, 0.08));
+
+  // 쏠 때 포구에서 튀는 무지개 칸.
+  const chips = Array.from({ length: 16 }, (_, i) => {
+    const chip = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: ARCADE_HUES[i % 8] }));
+    chip.visible = false;
+    chip.userData.reloadProp = true;
+    chip.userData.vel = new THREE.Vector3();
+    chip.userData.life = 0;
+    barrel.add(chip);
+    return chip;
+  });
+
+  const blocks = [body, tube, grip];
+  let t = 0;
+  let boot = 1;
+  let armed = 1; // 포구 폭탄이 쌓인 정도
+  let ammo = 0;
+  let lit = -1;
+  let boom = 0; // "BOOM!"이 떠 있는 남은 시간
+  let loading = false;
+  let loadScreen = { mode: "load", progress: 0 };
+  let dropCount = 5; // 이번 재장전에 떨어지는 폭탄 수 — 실제로 들어오는 발 수다
+  let stickKick = 0;
+
+  function paintLeds(step) {
+    if (step === lit) return;
+    lit = step;
+    for (let i = 0; i < ledPos.length; i++) leds.setColorAt(i, ARCADE_RAINBOW[(i + step) % 8]);
+    leds.instanceColor.needsUpdate = true;
+  }
+  function showAll() {
+    for (const mesh of [...blocks, leds]) mesh.count = mesh.userData.full;
+    panel.visible = true;
+    hatch.visible = true;
+    sightRear.visible = true;
+    sightFront.visible = true;
+  }
+  // 들어오는 발 수가 달라도 같은 구간(0.26~0.685)에 고르게 놓는다. 5발이면 0.085 간격이다.
+  const dropStart = (i) => {
+    const gap = 0.425 / dropCount;
+    return 0.26 + gap * (i + 0.5) - 0.0425;
+  };
+  const DROP_FALL = 0.11;
+  function dropEvents(from, to, fired) {
+    for (let i = 0; i < dropCount; i++) {
+      const land = dropStart(i) + DROP_FALL;
+      if (land > from && land <= to) fired.push(`arcadeDrop${i + 5 - dropCount}`); // 끝 음은 늘 같고, 적을수록 높은 데서 시작한다
+    }
+  }
+  function endLoad() {
+    loading = false;
+    barrel.position.y = -0.03;
+    hatch.rotation.x = 0;
+    pit.visible = false;
+    for (const drop of drops) drop.visible = false;
+    armed = 1;
+    ball.count = ball.userData.full;
+    ball.visible = true;
+    showAll();
+  }
+  // 재장전의 효과 — 진행률(0~1)에 맞춰 그린다(reloadAnim.js의 arcadeLoad). 뚜껑 · 떨어지는 폭탄 · LED · 화면을 맡는다.
+  function load(p) {
+    loading = true;
+    ball.visible = ammo > 0 || p > 0.74; // 탄이 남은 채로 재장전하면 포구의 폭탄은 그대로 있다
+    if (ammo <= 0 && p > 0.74) ball.count = Math.ceil(ball.userData.full * fxRamp(p, 0.74, 0.84));
+    const open = smoothRamp(p, 0.17, 0.24) * (1 - smoothRamp(p, 0.68, 0.73));
+    hatch.rotation.x = open * 1.9;
+    pit.visible = open > 0.05;
+    pit.material.color.copy(ARCADE_RAINBOW[Math.floor(t * 12) % 8]);
+    let landed = 0;
+    let dip = 0;
+    drops.forEach((drop, i) => {
+      drop.visible = false;
+      if (i >= dropCount) return;
+      const from = dropStart(i);
+      const a = fxRamp(p, from, from + DROP_FALL);
+      drop.visible = a > 0 && a < 1;
+      if (a >= 1) {
+        landed++;
+        dip = Math.max(dip, 0.007 * (1 - fxRamp(p, from + DROP_FALL, from + DROP_FALL + 0.03))); // 떨어질 때마다 포신이 "톡" 내려앉는다
+      }
+      if (!drop.visible) return;
+      const row = Math.floor(a * 9); // 테트리스처럼 칸으로 떨어진다
+      drop.position.y = bore + 0.31 - row * 0.03;
+      drop.position.x = 0;
+    });
+    barrel.position.y = -0.03 - dip;
+    loadScreen = p < 0.17 ? { mode: "coin", progress: 0 } : p < 0.76 ? { mode: "load", progress: landed / dropCount, slots: dropCount } : { mode: "ready", progress: 1 };
+    paintLeds(Math.floor(t * (p > 0.76 ? 30 : 12)));
+  }
+
+  const model = {
+    sight: bombSight(), group: g, muzzleZ: -0.5, muzzleY: 0.02, flashScale: 1.4, flashColor: PIXEL_COLORS.Y, recoilKick: 1.4,
+    onDraw() { boot = 0; lit = -1; },
+    setAmmo(n) { ammo = n; },
+    setReloadCount(n) { if (n > 0) dropCount = Math.min(5, n); },
+    animate(dt) {
+      t += dt;
+      const frame = Math.floor(t * 8);
+      stickKick = Math.max(0, stickKick - dt * 5);
+      stick.rotation.z = Math.sin(t * 2.1) * 0.1 + stickKick * Math.sin(t * 44) * 0.5;
+      stick.rotation.y = Math.cos(t * 1.7) * 0.1;
+      for (const chip of chips) {
+        const u = chip.userData;
+        if (u.life <= 0) continue;
+        u.life -= dt;
+        chip.visible = u.life > 0;
+        chip.position.addScaledVector(u.vel, dt);
+        u.vel.y -= dt * 1.4;
+      }
+      boom = Math.max(0, boom - dt);
+      const empty = ammo <= 0;
+      spark.visible = armed >= 1 && !empty && !loading && boot >= 1 && Math.floor(t * 14) % 2 === 0;
+      if (loading) {
+        screen.userData.show({ ...loadScreen, ammo, frame });
+        return; // 재장전이 뚜껑·폭탄·LED를 맡는다(이 뒤에 load가 불린다)
+      }
+      if (boot < 1) {
+        boot = Math.min(1, boot + dt / ARCADE_DRAW);
+        const k = boot;
+        body.count = Math.ceil(body.userData.full * smoothRamp(k, 0, 0.55));
+        tube.count = Math.ceil(tube.userData.full * smoothRamp(k, 0.2, 0.75));
+        grip.count = k > 0.5 ? grip.userData.full : 0;
+        leds.count = Math.ceil(leds.userData.full * smoothRamp(k, 0.5, 0.86));
+        panel.visible = k > 0.35;
+        hatch.visible = k > 0.5;
+        sightRear.visible = k > 0.4;
+        sightFront.visible = k > 0.7;
+        ball.visible = k > 0.72;
+        ball.count = Math.ceil(ball.userData.full * fxRamp(k, 0.72, 0.96));
+        paintLeds(Math.floor(t * 30));
+        screen.userData.show({ mode: "boot", ammo, frame: Math.floor(t * 16), progress: k });
+        if (boot >= 1) showAll();
+        return;
+      }
+      if (armed < 1) {
+        armed = Math.min(1, armed + dt / 0.85);
+        ball.count = Math.ceil(ball.userData.full * armed);
+      }
+      ball.visible = !empty;
+      paintLeds(Math.floor(t * (empty ? 3 : 12)));
+      if (boom > 0) screen.userData.show({ mode: "fire", ammo, frame: Math.floor(t * 24), progress: 0 });
+      else if (empty) screen.userData.show({ mode: "coin", ammo, frame, progress: 0 });
+      else screen.userData.show({ mode: "idle", ammo, frame, progress: 0 });
+    },
+    reload: {
+      style: "arcadeLoad", reloadHand, coin, slot: slot.toArray(), slotOut: slotOut.toArray(),
+      coinRot: [panel.rotation.x, panel.rotation.y, panel.rotation.z], charge: load, endCharge: endLoad, moreEvents: dropEvents,
+    },
+  };
+  addShotStreaks(model, {
+    material: new THREE.MeshBasicMaterial({ color: 0xffe26a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }),
+    length: 0.5, radius: 0.03, life: 0.1, flashColor: PIXEL_COLORS.Y,
+  }, [{ group: barrel, muzzle: new THREE.Vector3(0, bore, shellZ) }]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    armed = 0;
+    ball.count = 0;
+    boom = 0.34;
+    stickKick = 1;
+    chips.forEach((chip, i) => {
+      const a = (i / chips.length) * Math.PI * 2;
+      const s = 0.006 + (i % 3) * 0.0035;
+      chip.scale.setScalar(s);
+      chip.position.set(Math.cos(a) * 0.04, bore + Math.sin(a) * 0.04, shellZ);
+      chip.userData.vel.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1.1 - (i % 4) * 0.35);
+      chip.userData.life = 0.32 + (i % 4) * 0.05;
+      chip.visible = true;
+    });
+  };
+  const resetStreaks = model.reset;
+  model.reset = () => {
+    resetStreaks?.();
+    endLoad();
+    boom = 0;
+    for (const chip of chips) {
+      chip.userData.life = 0;
+      chip.visible = false;
+    }
+  };
+  return model;
 }
 
 // 스나이퍼의 "드래곤 스나이퍼" 스킨(레전드, 사용자 요청 — "스나이퍼 레전드 스킨 만들어줘") — 흑철 비늘로 덮인 용이 총이
@@ -10202,6 +10566,7 @@ export const WEAPON_MODEL_BUILDERS = {
   bombLauncher: makeBombLauncher,
   voidBombLauncher: makeVoidBombLauncher,
   pixelLauncher: makePixelLauncher,
+  pixelBombLauncher: makePixelBombLauncher,
   flamethrower: makeFlamethrower,
   minigun: makeMinigun,
   cyberMinigun: makeCyberMinigun, // 미니건 스킨
@@ -10361,11 +10726,13 @@ export function createViewmodel(aspect) {
     }
   }
 
-  function update(dt, { moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0, aiming = false } = {}) {
+  function update(dt, { ammo = 0, reloadCount = 0, moving = false, reloading = false, reloadProgress = 0, ready = true, chargeRatio = 0, aiming = false } = {}) {
     recoil = Math.max(0, recoil - dt * 6);
 
     // 활 — 당긴 정도를 모델에 그대로 옮기고(시위·화살·당기는 손이 뒤로 끌린다), 쏘는
     // 중·새 화살을 끼우는 중이면 그 모션이 우선한다(makeBow의 animate).
+    current?.setAmmo?.(ammo); // 탄 수를 보여 주는 화면이 달린 스킨
+    current?.setReloadCount?.(reloadCount); // 들어오는 발 수만큼만 보여 주는 재장전
     current?.animate?.(dt);
     current?.setChargeAmount?.(chargeRatio);
 

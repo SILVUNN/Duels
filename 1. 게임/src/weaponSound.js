@@ -709,6 +709,15 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.02, { type: "square", f0: 140, f1: 60, dur: 0.2, peak: 0.2, attack: 0.001 });
     noiseHit(ctx, d, t, { dur: 0.1, kind: "crackle", type: "lowpass", freq: 2000, peak: 0.26, attack: 0.001 });
   },
+  // 코인 런처 — 사각파 세 음이 튀어 오르고, 포신이 낮게 "뽕" 하고 떨어진다.
+  pixelBombLauncher(ctx, d, t) {
+    [523.25, 783.99, 1046.5].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.028, { type: "square", f0: f, dur: 0.05, peak: 0.11, attack: 0.001 });
+    });
+    tone(ctx, d, t, { type: "square", f0: 310 * jitter(0.03), f1: 62, dur: 0.26, peak: 0.24, attack: 0.001 });
+    tone(ctx, d, t, { type: "triangle", f0: 130, f1: 44, dur: 0.3, peak: 0.42, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.12, kind: "crackle", type: "lowpass", freq: 2600, peak: 0.26, attack: 0.001 });
+  },
   // 드래곤 스나이퍼 — 묵직한 총성에 불길이 쏟아지고, 두 음이 어긋나 떠는 낮은 으르렁거림이 꼬리를 남긴다.
   dragonSniper(ctx, d, t) {
     const j = jitter(0.03);
@@ -1013,7 +1022,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
-  bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14,
+  bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14, pixelBombLauncher: 0.22,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
@@ -1022,19 +1031,19 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  bombLauncher: 1.8, voidBombLauncher: 1.6, pixelLauncher: 1.2,
+  bombLauncher: 1.8, voidBombLauncher: 1.6, pixelLauncher: 1.2, pixelBombLauncher: 1.4,
   sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  bombLauncher: 0.36, voidBombLauncher: 0.36, pixelLauncher: 0.12,
+  bombLauncher: 0.36, voidBombLauncher: 0.36, pixelLauncher: 0.12, pixelBombLauncher: 0.16,
   sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  bombLauncher: 0.5, voidBombLauncher: 0.65, pixelLauncher: 0.3,
+  bombLauncher: 0.5, voidBombLauncher: 0.65, pixelLauncher: 0.3, pixelBombLauncher: 0.45,
   sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
@@ -1260,6 +1269,16 @@ export function playSkinDraw(skin) {
     clack(ctx, d, lock + 0.035, { freq: 3400, peak: 0.13, dur: 0.012 });
     tone(ctx, d, lock, { type: "sine", f0: 2349, dur: 0.42, peak: 0.05, attack: 0.002 });
     tone(ctx, d, lock, { type: "sine", f0: 3520, dur: 0.3, peak: 0.028, attack: 0.002 });
+  } else if (skin === "pixelBombLauncher") {
+    // 기계가 켜지는 소리 — 낮게 "붕" 하고 전원이 들어온 뒤 사각파가 칸칸이 올라가고, 끝에 두 음이 또렷하게 찍힌다(0.7초).
+    tone(ctx, d, t, { type: "square", f0: 55, f1: 110, dur: 0.16, peak: 0.1, attack: 0.002 });
+    [261.63, 329.63, 392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      tone(ctx, d, t + 0.1 + i * 0.062, { type: "square", f0: f, dur: 0.06, peak: 0.075, attack: 0.001 });
+    });
+    const done = t + 0.5;
+    tone(ctx, d, done, { type: "square", f0: 1046.5, dur: 0.07, peak: 0.09, attack: 0.001 });
+    tone(ctx, d, done + 0.075, { type: "square", f0: 1567.98, dur: 0.16, peak: 0.09, attack: 0.001 });
+    clack(ctx, d, done, { freq: 1600, peak: 0.1, dur: 0.012 });
   } else if (skin === "dragonSniper") {
     // 날개가 펴지는 바람 소리에 으르렁거림이 올라오고, 불을 내뿜은 뒤 턱이 "탁" 닫힌다(0.65초).
     noiseHit(ctx, d, t, { dur: 0.32, kind: "pink", type: "bandpass", freq: 420, sweepTo: 1800, q: 0.9, peak: 0.2, attack: 0.05 });
@@ -1327,9 +1346,9 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와, 꺼내며 날을 돌리는 발리송(신성).
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
 export function playAkatMeow() {
   const ctx = readyContext();
@@ -1497,6 +1516,36 @@ export function playReloadSound(name, weaponId) {
       break;
     // 에너지 스나이퍼(재장전 3.1초 기준) — 레일이 벌어지며 갇힌 열이 뿜어지고, 코일이 하나씩 깨어나고, 닫히는 충격으로 끝난다.
     // 드래곤 스나이퍼(레전드) — 깨어나 으르렁거리고, 탄창이 타 떨어지고, 숨을 길게 들이쉰 뒤 노리쇠가 닫히며 포효한다(재장전 3.1초 기준).
+    // 코인 런처(레전드) — 동전 소리, 뚜껑, 칸마다 높아지는 폭탄 다섯, 닫히는 소리, 준비 완료(재장전 2.5초 기준).
+    case "arcadeCoin":
+      clack(ctx, d, t, { freq: 3200, peak: 0.12, dur: 0.012 });
+      tone(ctx, d, t, { type: "square", f0: 987.77, dur: 0.07, peak: 0.1, attack: 0.001 });
+      tone(ctx, d, t + 0.07, { type: "square", f0: 1318.51, dur: 0.26, peak: 0.1, attack: 0.001 });
+      break;
+    case "arcadeHatch":
+      clack(ctx, d, t, { freq: 1200, peak: 0.16, dur: 0.024 });
+      tone(ctx, d, t, { type: "square", f0: 180, f1: 420, dur: 0.12, peak: 0.08, attack: 0.002 });
+      break;
+    case "arcadeDrop0":
+    case "arcadeDrop1":
+    case "arcadeDrop2":
+    case "arcadeDrop3":
+    case "arcadeDrop4": {
+      const step = Number(name.at(-1));
+      tone(ctx, d, t, { type: "square", f0: [392, 493.88, 587.33, 739.99, 987.77][step], dur: 0.09, peak: 0.1, attack: 0.001 });
+      tone(ctx, d, t, { type: "triangle", f0: 150, f1: 62, dur: 0.1, peak: 0.26, attack: 0.001 });
+      clack(ctx, d, t, { freq: 900, peak: 0.1, dur: 0.016 });
+      break;
+    }
+    case "arcadeShut":
+      clack(ctx, d, t, { freq: 800, peak: 0.24, dur: 0.03 });
+      tone(ctx, d, t, { type: "sine", f0: 170, f1: 58, dur: 0.18, peak: 0.28 });
+      break;
+    case "arcadeReady":
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+        tone(ctx, d, t + i * 0.05, { type: "square", f0: f, dur: i === 4 ? 0.2 : 0.05, peak: 0.085, attack: 0.001 });
+      });
+      break;
     case "dragonWake":
       tone(ctx, d, t, { type: "sawtooth", f0: 56, f1: 112, dur: 0.5, peak: 0.13, attack: 0.08 });
       tone(ctx, d, t, { type: "sawtooth", f0: 60, f1: 104, dur: 0.5, peak: 0.13, attack: 0.08 });
@@ -1825,6 +1874,18 @@ export function playPixelBlast({ distance = 0, pan = 0, size = 1 } = {}) {
   } finally {
     currentWidth = 0;
   }
+}
+
+// 코인 런처의 폭발 — 픽셀 폭발에 사각파가 칸칸이 굴러떨어지는 소리를 얹었다. 옛날 게임에서 보스가 터질 때의 그 소리다.
+export function playArcadeBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  playPixelBlast({ distance, pan, size });
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.3 });
+  [1046.5, 783.99, 622.25, 523.25, 392, 311.13, 261.63].forEach((f, i) => {
+    tone(ctx, d, t + 0.05 + i * 0.05, { type: "square", f0: f, dur: 0.05, peak: 0.08, attack: 0.001 });
+  });
 }
 
 // 공허 런처의 폭발 — 공기가 0.2초 동안 빨려 들며 커지다가 낮게 터지고, 유리가 울리듯 맑은 잔향이 남는다.

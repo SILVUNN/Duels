@@ -77,7 +77,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
@@ -2257,6 +2257,7 @@ function grenadeStyle(skin) {
 let bombParts = null;
 function buildBombMesh(style) {
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
+  if (style === "arcade") return explosionFx.buildArcadeBomb();
   bombParts ??= {
     ball: new THREE.SphereGeometry(GRENADE_RADIUS * 1.15, 18, 14),
     hoop: new THREE.TorusGeometry(GRENADE_RADIUS * 1.17, 0.05, 8, 26),
@@ -2296,7 +2297,7 @@ const BOMB_TRAIL = {
   pixel: { count: 2, speed: 3, spread: 1, colors: [0xffd23c, 0xff4fa3], life: 0.34, size: 0.3, grav: 4 },
 };
 function bombStyle(skin) {
-  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : null;
+  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : skin === "pixelBombLauncher" ? "arcade" : null;
 }
 function launchBomb(position, velocity, style, remote = false) {
   const mesh = buildBombMesh(style);
@@ -2437,7 +2438,8 @@ function updateGrenades(dt) {
       g.trail = (g.trail ?? 0) - dt;
       if (g.trail <= 0) {
         g.trail = 0.045;
-        explosionFx.burstSparks(g.mesh.position, g.velocity, BOMB_TRAIL[g.style] ?? BOMB_TRAIL.fire);
+        if (g.style === "arcade") explosionFx.arcadeTrail(g.mesh.position);
+        else explosionFx.burstSparks(g.mesh.position, g.velocity, BOMB_TRAIL[g.style] ?? BOMB_TRAIL.fire);
       }
     }
     // 굴러가는 느낌 — 공이 미끄러지듯 움직이면 쇠구슬처럼 보이지 않는다.
@@ -2445,6 +2447,7 @@ function updateGrenades(dt) {
     g.mesh.rotation.y += g.spin.y * dt;
     g.mesh.rotation.z += g.spin.z * dt;
     if (g.style === "void") explosionFx.updateVoidGrenade(g.mesh, dt);
+    if (g.style === "arcade") explosionFx.updateArcadeBomb(g.mesh, dt);
 
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
     if (g.mesh.position.y <= GRENADE_RADIUS) {
@@ -2786,6 +2789,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   } else if (style === "pixel") {
     explosionFx.pixelBlast(position, { normal, size: 1.15, scorch });
     playPixelBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "arcade") {
+    explosionFx.arcadeBlast(position, { normal, size: 1.15, scorch });
+    playArcadeBlast({ ...spatialFor(position), size: 1.35 });
   } else {
     explosionFx.explode(position, { normal, size: 1.15, scorch });
     playExplosion({ ...spatialFor(position), size: 1.35 });
@@ -4473,6 +4479,8 @@ function animate() {
   wasReloading = reloadingNow;
 
   viewmodel.update(dt, {
+    ammo: player.activeWeapon.ammo,
+    reloadCount: player.activeWeapon.reloadAmount,
     moving: player.moving,
     reloading: player.activeWeapon.reloading,
     reloadProgress: player.activeWeapon.reloadProgress,

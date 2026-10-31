@@ -562,6 +562,51 @@ const PLANS = {
       ],
     };
   },
+  // 코인 런처(레전드) — 손이 옆면의 구멍에 동전을 밀어 넣으면 기계가 깨어나 드럼 뚜껑이 열린다. 들어오는 발 수만큼 폭탄이 테트리스
+  // 블록처럼 칸칸이 떨어져 들어가고 화면의 칸이 하나씩 켜진다. 뚜껑이 닫히면 LED가 빠르게 돌고 READY!가 뜨며, 포구에 새
+  // 폭탄이 아래부터 쌓인다(재장전 2.5초 기준). 뚜껑·폭탄·화면은 viewmodel.js의 load가 진행률로 그린다.
+  arcadeLoad(spec) {
+    const H = rest(spec.reloadHand);
+    const coinAt = (d) => add(spec.slot, mul(spec.slotOut, d)); // 구멍에서 면 바깥쪽으로 d만큼 떨어진 자리
+    const handAt = (d) => add(coinAt(d + 0.075), [0.012, -0.066, 0.006]); // 동전을 손가락 끝에 쥔 손
+    const holdRot = [0.36, -0.55, 0];
+    const coinFlat = spec.coinRot; // 구멍에 들어가는 자세 — 카메라 쪽에서는 옆면만 보인다
+    const coinFace = add(coinFlat, [0, 0, Math.PI / 2]); // 가져오는 동안은 앞면을 보여 준다
+    const C = { pos: [-0.14, 0.13, 0.1], rot: [0.16, -0.3, 0.14] }; // 동전 — 게임기를 화면 가운데로 끌어온다
+    const E = { pos: [-0.1, 0.03, 0.08], rot: [0.62, 0.1, -0.1] }; // 뚜껑이 열린 동안 — 드럼 위가 보이게 앞을 숙인다
+    return {
+      moreEvents: spec.moreEvents, // 폭탄 소리 — 떨어지는 수가 재장전마다 달라 viewmodel.js가 그때그때 정한다
+      tracks: [
+        track(spec.reloadHand, [
+          K(0, handAt(0.4), holdRot, { vis: false }), K(0.015, null, null, { vis: true }),
+          K(0.1, handAt(0.04), holdRot, { ease: "inOut" }), K(0.15, handAt(0), holdRot, { ease: "in" }),
+          K(0.19, handAt(0.01), holdRot), K(0.3, handAt(0.4), holdRot, { ease: "inOut" }), K(0.301, null, null, { vis: false }),
+          K(1, H.pos, H.rot, { vis: false }),
+        ]),
+        track(spec.coin, [
+          K(0, coinAt(0.4), coinFace, { vis: false }), K(0.015, null, null, { vis: true }),
+          K(0.1, coinAt(0.05), coinFace, { ease: "inOut" }), K(0.125, coinAt(0.04), coinFlat),
+          K(0.15, coinAt(-0.012), coinFlat, { ease: "in" }),
+          K(0.151, null, null, { vis: false }), K(1, coinAt(0), coinFlat, { vis: false }),
+        ]),
+      ],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z),
+        K(0.09, C.pos, C.rot, { ease: "inOut" }),
+        K(0.16, C.pos, C.rot),
+        K(0.26, E.pos, E.rot, { ease: "inOut" }),
+        K(0.72, E.pos, E.rot),
+        K(0.74, add(E.pos, [0, -0.014, 0]), add(E.rot, [-0.06, 0, 0]), { ease: "out" }), // 뚜껑이 닫히는 충격
+        K(0.84, add(E.pos, [0, 0, 0]), E.rot),
+        K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.15, "arcadeCoin"], [0.19, "arcadeHatch"], [0.73, "arcadeShut"], [0.78, "arcadeReady"],
+      ],
+    };
+  },
   // 천사 피스톨(레전드) — 두 총을 하늘로 들어 올리면 탄창이 빛으로 흩어지고, 후광과 빛기둥이 내려앉는다. 날개가 펴져 한 번
   // 치는 동안 빛에서 새 탄창이 빚어지고, 날개가 접히는 순간 빛이 터지며 슬라이드가 닫힌다(재장전 1.85초 기준).
   angelRite(spec) {
@@ -1043,6 +1088,7 @@ export function createReloadAnimator(model) {
     }
     const fired = [];
     for (const [t, name] of events) if (t > lastP && t <= p) fired.push(name);
+    plan.moreEvents?.(lastP, p, fired);
     lastP = p;
     for (const tr of plan.tracks) {
       const s = sample(tr.keys, p);

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.1] — 2026-11-01
+
+### Added
+
+- **New Legendary skin: COIN LAUNCHER.** A BOMB LAUNCHER skin for 200 gems. A coin-operated arcade machine turned into a cannon.
+  - Rainbow LEDs chase along the barrel, and a small handheld screen on the left shows your remaining rounds.
+  - Pixel bombs fly with a rainbow pixel trail and explode with rainbow rings and a BOOM! sign.
+  - It has its own reload: insert a coin, the hatch opens, and only as many bombs as you are actually loading drop in, block by block.
+  - Drawing, firing, explosion, and reload sounds are all unique. Damage and reload time match the BOMB LAUNCHER.
+
 ## [0.160.0] — 2026-11-01
 
 ### Added

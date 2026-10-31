@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { pixelBowArt, PIXEL_BOW_ARROW, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -553,7 +553,10 @@ function buildBeastHorn(b) {
 }
 
 // 도트 그림(src/skinArt.js)의 사각형을 그대로 상자로 찍는다 — 모서리를 둥글리지 않아야 도트로 보인다.
-const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey", E: "red" };
+const PIXEL_MAT = {
+  D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey", E: "red",
+  K: "dark", P: "voidShell", V: "voidGlow", T: "gold", H: "yellow", W: "white",
+};
 function buildPixelSniper(b) {
   const p = 0.06; // 도트 한 칸
   const rear = 1.24;
@@ -979,6 +982,26 @@ function buildPixelLauncher(b) {
   b.box("blue", [0.15, 0.2, 0.84], [0, -0.08, 0.78], [0.06, 0, 0]);
   b.box("dark", [0.17, 0.31, 0.06], [0, -0.12, 1.22]);
   return { muzzle: [0, 0.06, -1.4] };
+}
+// 코인 런처 — 1인칭과 같은 윤곽. 왼쪽 옆의 휴대용 게임기와 포구의 도트 폭탄이 멀리서도 읽히게 크게 얹었다.
+function buildPixelBombLauncher(b) {
+  const p = 0.036;
+  pixelLatheBoxes(b, ARCADE_TUBE, p, 0.06 + 4 * p, -0.16);
+  b.box("voidShell", [0.2, 0.2, 0.52], [0, -0.02, 0.06]);
+  b.box("gold", [0.205, 0.028, 0.54], [0, 0.075, 0.06]);
+  b.box("dark", [0.15, 0.42, 0.2], [0, -0.3, 0.34], [-0.36, 0, 0]);
+  b.box("voidShell", [0.15, 0.2, 0.84], [0, -0.08, 0.78], [0.06, 0, 0]);
+  b.box("gold", [0.17, 0.31, 0.06], [0, -0.12, 1.22]);
+  b.box("dark", [0.05, 0.36, 0.3], [-0.26, 0, 0.12], [0, 0, -0.3]); // 옆면의 게임기
+  b.box("gold", [0.056, 0.38, 0.03], [-0.26, 0, -0.03], [0, 0, -0.3]);
+  b.box("gold", [0.056, 0.38, 0.03], [-0.26, 0, 0.27], [0, 0, -0.3]);
+  b.box("glow", [0.06, 0.15, 0.22], [-0.285, 0.06, 0.12], [0, 0, -0.3]);
+  b.box("red", [0.08, 0.05, 0.05], [-0.26, -0.11, 0.05], [0, 0, -0.3]);
+  b.box("dark", [0.16, 0.024, 0.05], [-0.12, 0, 0.12]); // 몸통과 잇는 팔
+  b.box("dark", [0.2, 0.2, 0.2], [0, 0.06, -1.68], undefined, 0.05); // 포구의 도트 폭탄
+  b.box("gold", [0.215, 0.034, 0.215], [0, 0.06, -1.68]);
+  b.box("gold", [0.04, 0.09, 0.04], [0, 0.2, -1.68]);
+  return { muzzle: [0, 0.06, -1.8] };
 }
 // 드래곤 스나이퍼 — 1인칭과 같은 윤곽. 비늘 대신 고리·등지느러미로 읽히게 하고, 머리·뿔·접힌 날개·꼬리를 얹었다.
 function buildDragonSniper(b) {
@@ -1744,6 +1767,7 @@ const MODELS = {
   bombLauncher: { build: buildBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   voidBombLauncher: { build: buildVoidBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelLauncher: { build: buildPixelLauncher, hold: BOMB_LAUNCHER_HOLD },
+  pixelBombLauncher: { build: buildPixelBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   dragonSniper: {
     build: buildDragonSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
@@ -1804,7 +1828,7 @@ const SKIN_MODEL = new Set([
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
-  "voidBombLauncher", "pixelLauncher",
+  "voidBombLauncher", "pixelLauncher", "pixelBombLauncher",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

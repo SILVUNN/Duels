@@ -298,6 +298,9 @@ export function createWeapon(def) {
     get ammo() { return state.ammo; },
     get reserveAmmo() { return state.reserveAmmo; },
     get reloading() { return state.reloading; },
+    // 이번 재장전으로 들어올 발 수 — 들어오는 만큼만 모션에 보여 주는 스킨이 쓴다(사용자 요청 — "장전하는 발의 수가
+    // 3개라면 3개만 뜨게"). 탄과 예비탄은 재장전이 끝나는 순간에 바뀌므로 도중에는 이 값이 변하지 않는다.
+    get reloadAmount() { return def.reloadChunk ? Math.min(def.reloadChunk - state.ammo, state.reserveAmmo) : 0; },
     // 재장전 진행률(0~1) — 뷰모델이 "내려갔다 잠깐 멈췄다 올라오는" 재장전 모션을
     // 실제 reloadTime 길이에 맞춰 그릴 때 쓴다. 재장전 중이 아니면 0.
     get reloadProgress() {
