@@ -41,6 +41,7 @@
 // 길이만 줄이면 "곡의 앞 N초"가 정확히 나온다 — 별도의 축약판을 따로 작곡할 필요가 없다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+import { volumeGain } from "./preferences.js";
 // 3번 곡은 믹스 버스까지 따로 짠 큰 곡이라 파일을 나눴다 — 이 파일은 재생 방식만 맡는다.
 import { AFTERGLOW_TRACK } from "./musicAfterglow.js";
 // 4번 곡도 같은 이유로 따로 — 퓨처 베이스(src/musicHorizon.js).
@@ -624,6 +625,7 @@ let sourceNode = null;   // 곡 전체(루프) 소스 — 이음매 뒤부터 �
 let headNode = null;     // 먼저 구운 앞부분 소스 — 이음매까지만 소리를 낸다
 let headGain = null;
 let musicGain = null;    // 둘이 함께 지나는 음량 노드 — 페이드인/아웃은 여기서만 한다
+const MUSIC_LEVEL = 0.5; // 설정의 배경음악 음량이 100%일 때의 크기
 let starting = false;
 // 재생 세대 — 끄고 바로 다시 켜면 앞부분은 새로 트는데 전체 렌더링을 기다리던 예전 호출이
 // 뒤늦게 깨어난다. 그게 새 재생에 엉뚱한 시작 시각으로 끼어들지 않도록 번호로 걸러낸다.
@@ -664,7 +666,7 @@ export async function startMenuMusic() {
       const generation = ++playGeneration;
       musicGain = ctx.createGain();
       musicGain.gain.setValueAtTime(0, ctx.currentTime);
-      musicGain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 1.2);
+      musicGain.gain.linearRampToValueAtTime(MUSIC_LEVEL * volumeGain("musicVolume"), ctx.currentTime + 1.2);
       musicGain.connect(ctx.destination);
       headGain = ctx.createGain();
       headGain.connect(musicGain);
@@ -759,6 +761,14 @@ export function stopMenuMusic() {
   } else {
     stopAll();
   }
+}
+
+// 설정 화면에서 배경음악 음량을 바꾸면 흐르는 곡에 바로 반영한다. 다음에 틀 때는 startMenuMusic이 읽는다.
+export function applyMusicVolume() {
+  const ctx = getSharedAudioContext();
+  if (!ctx || !musicGain) return;
+  musicGain.gain.cancelScheduledValues(ctx.currentTime);
+  musicGain.gain.setTargetAtTime(MUSIC_LEVEL * volumeGain("musicVolume"), ctx.currentTime, 0.03);
 }
 
 // 지금 재생 중인지 — 음악 버튼의 🔊/🔇 표시에 쓴다. 앞부분만 흐르는 동안(전체를 아직

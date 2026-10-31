@@ -20,9 +20,20 @@
 // 자동재생이 풀리면 메뉴로 넘어갔을 때 배경음악도 다시 풀 필요 없이 바로 재생될 수 있다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+import { volumeGain } from "./preferences.js";
 import { createVoice } from "./audioBus.js";
 
 let played = false;
+
+// 팡파르도 설정의 효과음 음량을 따른다 — 잔향·압축기 없이 스피커로 바로 나가는 소리라 음량만 따로 건다.
+let stingGain = null;
+function stingOutput(ctx) {
+  if (stingGain?.context === ctx) return stingGain;
+  stingGain = ctx.createGain();
+  stingGain.gain.value = volumeGain("sfxVolume");
+  stingGain.connect(ctx.destination);
+  return stingGain;
+}
 
 function attemptPlay(ctx) {
   return ctx.resume().then(() => {
@@ -43,7 +54,7 @@ function createEchoBus(ctx) {
   const wet = ctx.createGain();
   wet.gain.value = 0.3;
   delay.connect(feedback).connect(delay);
-  delay.connect(wet).connect(ctx.destination);
+  delay.connect(wet).connect(stingOutput(ctx));
   return delay; // 이 노드에 연결하면 원음(직결)과는 별개로 에코가 섞여 나간다
 }
 
@@ -57,7 +68,7 @@ function playHit(ctx, when) {
   const kickGain = ctx.createGain();
   kickGain.gain.setValueAtTime(0.6, when);
   kickGain.gain.exponentialRampToValueAtTime(0.001, when + 0.28);
-  kick.connect(kickGain).connect(ctx.destination);
+  kick.connect(kickGain).connect(stingOutput(ctx));
   kick.start(when);
   kick.stop(when + 0.3);
 
@@ -76,7 +87,7 @@ function playHit(ctx, when) {
   const noiseGain = ctx.createGain();
   noiseGain.gain.setValueAtTime(0.4, when);
   noiseGain.gain.exponentialRampToValueAtTime(0.001, when + duration);
-  noise.connect(filter).connect(noiseGain).connect(ctx.destination);
+  noise.connect(filter).connect(noiseGain).connect(stingOutput(ctx));
   noise.start(when);
   noise.stop(when + duration);
 }
@@ -92,7 +103,7 @@ function playDrone(ctx, when, duration) {
   gain.gain.linearRampToValueAtTime(0.1, when + 0.5);
   gain.gain.setValueAtTime(0.1, when + duration - 0.6);
   gain.gain.linearRampToValueAtTime(0, when + duration);
-  osc.connect(gain).connect(ctx.destination);
+  osc.connect(gain).connect(stingOutput(ctx));
   osc.start(when);
   osc.stop(when + duration);
 }
@@ -109,7 +120,7 @@ function playChordNote(ctx, when, freq, harmonyFreq, { duration = 0.4, peak = 0.
     gain.gain.linearRampToValueAtTime(peak * gainMult, when + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.001, when + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(stingOutput(ctx));
     if (echoBus) gain.connect(echoBus);
     osc.start(when);
     osc.stop(when + duration);

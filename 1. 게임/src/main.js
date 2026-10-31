@@ -90,6 +90,7 @@ import { setMenuTrack } from "./menuSound.js";
 import { isEarlyAccessWeapon } from "./earlyTickets.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
+import { getPreference } from "./preferences.js";
 import { createMatchBoard } from "./matchBoard.js";
 import { t, getLanguage, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 
@@ -3818,7 +3819,7 @@ function updateAim(dt) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
     camera.updateProjectionMatrix();
   }
-  player.controls.pointerSpeed = camera.fov / CAMERA.fov;
+  player.controls.pointerSpeed = (camera.fov / CAMERA.fov) * getPreference("mouseSensitivity"); // 설정의 마우스 감도
   // 무기 def를 그대로 넘긴다 — 그 총에 달린 조준기(def.scope)에 따라 화면이 달라진다
   // (사용자 요청 — "각 총마다 총에 달려있는 스코프로 보도록 해줘").
   setScopeOverlay(scoped, player.activeWeapon.def);

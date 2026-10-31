@@ -19,7 +19,9 @@
 // 감쇠하는 잡음에 저역 통과를 걸어 좌우를 살짝 다르게 만든 것으로, 작은 실내 울림이 된다.
 
 import { getSharedAudioContext } from "./audioContext.js";
+import { volumeGain } from "./preferences.js";
 
+const MASTER_LEVEL = 0.9; // 설정의 효과음 음량이 100%일 때의 크기
 let bus = null;
 
 // 작은 실내 울림 한 덩어리를 만든다. 길이 1.1초, 좌우를 다른 난수로 채워 넓게 들리게 하고,
@@ -66,7 +68,7 @@ export function getAudioBus() {
     compressor.connect(ctx.destination);
 
     const master = ctx.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = MASTER_LEVEL * volumeGain("sfxVolume");
     master.connect(compressor);
 
     const convolver = ctx.createConvolver();
@@ -80,6 +82,11 @@ export function getAudioBus() {
   } catch {
     return null; // ConvolverNode가 없는 환경 등 — 아래 destinationFor가 알아서 직결한다
   }
+}
+
+// 설정 화면에서 효과음 음량을 바꾸면 바로 들린다. 버스가 아직 없으면 만들 때 읽는다.
+export function applySfxVolume() {
+  if (bus) bus.master.gain.setTargetAtTime(MASTER_LEVEL * volumeGain("sfxVolume"), bus.ctx.currentTime, 0.02);
 }
 
 // 소리를 꽂을 곳. 버스를 못 만들었으면 스피커에 직결한다.

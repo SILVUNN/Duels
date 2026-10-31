@@ -1,9 +1,12 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, EARLY_TICKETS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, EARLY_TICKETS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
-import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
+import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
+import { applySfxVolume } from "./audioBus.js";
+import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
+import { playButtonClick } from "./uiSound.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
@@ -2195,10 +2198,83 @@ export function hideSettings() {
 }
 
 export function showSettings() {
-  settingsStatusEl.textContent = "";
+  showSettingsStatus("");
   renderKeybinds();
   renderLanguageToggle();
+  renderSettingsSliders();
+  showSettingsTab(settingsTabNow);
   settingsScreenEl.hidden = false;
+}
+
+// 키 충돌·초기화 안내 — 오른쪽 아래에 잠깐 떴다가 사라진다.
+let settingsStatusTimer = 0;
+function showSettingsStatus(text) {
+  settingsStatusEl.textContent = text;
+  clearTimeout(settingsStatusTimer);
+  if (text) settingsStatusTimer = setTimeout(() => { settingsStatusEl.textContent = ""; }, 4000);
+}
+
+// 왼쪽 분류 탭(사용자 요청 — "설정도 훨씬 고퀄하게"). 닫았다 열어도 보던 탭으로 돌아온다.
+const settingsTabButtons = [...document.querySelectorAll(".settingsTab")];
+const settingsPages = [...document.querySelectorAll(".settingsPage")];
+let settingsTabNow = "general";
+
+function showSettingsTab(id) {
+  settingsTabNow = id;
+  for (const tab of settingsTabButtons) {
+    const on = tab.dataset.settingsTab === id;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  for (const page of settingsPages) page.hidden = page.dataset.settingsPage !== id;
+  el("settingsBody").scrollTop = 0;
+}
+
+for (const tab of settingsTabButtons) {
+  tab.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showSettingsTab(tab.dataset.settingsTab);
+  });
+}
+
+// 키를 기다리는 동안의 Esc는 captureNextInput이 먼저 가로채므로 여기까지 오지 않는다 — 취소만 되고 창은 그대로다.
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && !settingsScreenEl.hidden) hideSettings();
+});
+
+// 슬라이더 — 범위와 기본값은 config.js의 PREFERENCES, 저장은 preferences.js가 맡는다.
+const SETTINGS_SLIDERS = [
+  { id: "mouseSensitivity", input: "mouseSensitivitySlider", value: "mouseSensitivityValue", format: (v) => v.toFixed(2) },
+  { id: "musicVolume", input: "musicVolumeSlider", value: "musicVolumeValue", format: (v) => `${Math.round(v)}%`, apply: applyMusicVolume },
+  // 효과음은 흐르는 소리가 없어 손을 뗄 때 짧은 소리로 크기를 들려준다.
+  { id: "sfxVolume", input: "sfxVolumeSlider", value: "sfxVolumeValue", format: (v) => `${Math.round(v)}%`, apply: applySfxVolume, onRelease: playButtonClick },
+];
+
+function paintSettingsSlider({ id, input, value, format }) {
+  const spec = PREFERENCES[id];
+  const now = getPreference(id);
+  const slider = el(input);
+  slider.value = now;
+  slider.style.setProperty("--fill", `${((now - spec.min) / (spec.max - spec.min)) * 100}%`);
+  el(value).textContent = format(now);
+}
+
+function renderSettingsSliders() {
+  for (const item of SETTINGS_SLIDERS) paintSettingsSlider(item);
+}
+
+for (const item of SETTINGS_SLIDERS) {
+  const spec = PREFERENCES[item.id];
+  const slider = el(item.input);
+  slider.min = spec.min;
+  slider.max = spec.max;
+  slider.step = spec.step;
+  slider.addEventListener("input", () => {
+    setPreference(item.id, Number(slider.value));
+    paintSettingsSlider(item);
+    item.apply?.();
+  });
+  if (item.onRelease) slider.addEventListener("change", item.onRelease);
 }
 
 // 시작 메뉴 버튼 몇 개를 영문으로 보여주는 번역 기능(사용자 확정, src/language.js) — 지금
@@ -2225,6 +2301,7 @@ for (const btn of langOptionButtons) {
 // 이벤트를 따로 듣는다.
 window.addEventListener("duels:languagechange", () => {
   syncKeybindHints();
+  if (!settingsScreenEl.hidden) renderKeybinds(); // 언어를 고르는 곳이 설정 안이라, 창이 열린 채로 탭만 옮겨도 새 언어로 보여야 한다
   renderSlotLabels();
   renderShopPreviewLabels();
   renderSkinPreviewLabels();
@@ -2263,12 +2340,14 @@ function renderKeybinds() {
     const groupLabel = document.createElement("p");
     groupLabel.className = "keybindGroupLabel";
     groupLabel.textContent = t(group.key);
-    keybindListEl.appendChild(groupLabel);
-    renderKeybindRows(actions, translated);
+    const grid = document.createElement("div");
+    grid.className = "keybindGrid";
+    keybindListEl.append(groupLabel, grid);
+    renderKeybindRows(actions, translated, grid);
   }
 }
 
-function renderKeybindRows(actions, translated) {
+function renderKeybindRows(actions, translated, parent) {
   for (const action of actions) {
     const row = document.createElement("div");
     row.className = "keybindRow";
@@ -2281,6 +2360,7 @@ function renderKeybindRows(actions, translated) {
     const desc = document.createElement("span");
     desc.className = "keybindDesc";
     desc.textContent = translated[action.id]?.desc ?? action.desc;
+    row.title = desc.textContent; // 칸이 좁아 두 줄에서 잘리는 설명도 전부 읽을 수 있게
     info.append(label, desc);
 
     const btn = document.createElement("button");
@@ -2293,12 +2373,12 @@ function renderKeybindRows(actions, translated) {
     });
 
     row.append(info, btn);
-    keybindListEl.appendChild(row);
+    parent.appendChild(row);
   }
 }
 
 function startKeybindCapture(actionId, btn) {
-  settingsStatusEl.textContent = "";
+  showSettingsStatus("");
   btn.textContent = t("keybindListening");
   btn.classList.add("listening");
   captureNextInput((code) => {
@@ -2313,7 +2393,7 @@ function startKeybindCapture(actionId, btn) {
       syncKeybindHints();
     } else {
       btn.textContent = codeLabel(getBinding(actionId));
-      settingsStatusEl.textContent = result;
+      showSettingsStatus(result);
     }
   });
 }
@@ -2323,7 +2403,7 @@ keybindResetButtonEl.addEventListener("click", (e) => {
   resetKeybinds();
   renderKeybinds();
   syncKeybindHints();
-  settingsStatusEl.textContent = t("keybindResetDone");
+  showSettingsStatus(t("keybindResetDone"));
 });
 
 // 시작 메뉴 하단의 조작 안내(WASD/좌클릭/X 등)도 실제 배정된 키로, 그리고 지금 언어로 늘
@@ -5321,6 +5401,7 @@ export function onEarlyAccessClose(callback) {
 export function renderVersion() {
   el("menuVersion").textContent = VERSION_LABEL;
   el("versionBadgeText").textContent = VERSION_LABEL;
+  el("settingsVersion").textContent = VERSION_LABEL;
   document.title = t("documentTitle", VERSION_LABEL);
 }
 window.addEventListener("duels:languagechange", renderVersion);

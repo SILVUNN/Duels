@@ -1174,63 +1174,132 @@
     </div>
   </div>
 
-  <!-- 조작 키 설정 — 사용자 요청으로 새로 만들었다. 여기서 바꾼 키는 이 브라우저에만
-       저장된다(src/keybinds.js, localStorage) — 계정에 저장되는 진행 상황과는 별개다. -->
+  <!-- 설정(사용자 요청 — "설정도 훨씬 고퀄하게") — 왼쪽 분류 탭과 오른쪽 카드로 나눴다. 탭은 src/ui.js의
+       showSettingsTab이 바꾼다. 여기서 고른 값은 계정이 아니라 이 브라우저에 남는다(language.js, keybinds.js,
+       preferences.js, ui.js의 MENU_LAYOUT_KEY·MENU_MUSIC_KEY) — 계정에 저장되는 진행 상황과는 별개다. -->
   <div id="settingsScreen" hidden>
-    <div id="settingsPanel">
-      <h2 data-i18n="settingsTitle">설정</h2>
-
-      <!-- 설정 화면의 번역(언어) 기능(사용자 확정) — src/language.js, localStorage에
-           저장된다. 무기/스킨 이름만 빼고 화면 글씨 전체가 번역 대상이다. 각 버튼에는
-           언어 코드 칩(KO/EN/…)과 그 언어로 쓴 이름을 함께 둔다 — 모르는 글자가 나와도
-           코드로 어느 언어인지 짚을 수 있다. 활성 표시는 ui.js의 renderLanguageToggle이
-           .active 클래스로 한다(버튼 안쪽 구조와 무관하다). -->
-      <div class="settingsSection">
-        <p class="settingsSectionLabel">언어 / Language</p>
-        <div id="languageToggle" class="languageToggle">
-          <button type="button" class="langOption" data-lang="ko"><span class="langCode">KO</span><span class="langName">한국어</span></button>
-          <button type="button" class="langOption" data-lang="en"><span class="langCode">EN</span><span class="langName">English</span></button>
-          <button type="button" class="langOption" data-lang="ru"><span class="langCode">RU</span><span class="langName">Русский</span></button>
-          <button type="button" class="langOption" data-lang="ja"><span class="langCode">JA</span><span class="langName">日本語</span></button>
-          <button type="button" class="langOption" data-lang="hi"><span class="langCode">HI</span><span class="langName">हिन्दी</span></button>
+    <div id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <nav id="settingsNav">
+        <div class="settingsBrand">
+          <span class="settingsBrandMark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></svg></span>
+          <div class="settingsBrandText">
+            <span class="settingsEyebrow">SETTINGS</span>
+            <h2 id="settingsTitle" data-i18n="settingsTitle">설정</h2>
+          </div>
         </div>
-      </div>
 
-      <!-- 메뉴 화면(사용자 요청 — "전꺼로 바꾸고 싶은 사람들을 위해 설정에서 메뉴 화면을 이번꺼랑 전꺼로
-           자유자재로 바꿀수 있게"). 같은 버튼들을 CSS로 두 가지 모양으로 놓는다(#blocker[data-layout]).
-           고른 값은 이 브라우저에 남는다(src/ui.js의 MENU_LAYOUT_KEY). -->
-      <div class="settingsSection">
-        <p class="settingsSectionLabel" data-i18n="settingsMenuLayoutLabel">메뉴 화면</p>
-        <div id="menuLayoutToggle" class="menuLayoutToggle">
-          <button type="button" class="layoutOption" data-layout="dashboard"><span class="langCode">NEW</span><span class="langName" data-i18n="menuLayoutDashboard">새 디자인</span></button>
-          <button type="button" class="layoutOption" data-layout="classic"><span class="langCode">CLASSIC</span><span class="langName" data-i18n="menuLayoutClassic">이전 디자인</span></button>
+        <div class="settingsTabs" role="tablist" aria-labelledby="settingsTitle">
+          <button type="button" class="settingsTab active" role="tab" data-settings-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3z"/></svg><span class="settingsTabText"><b data-i18n="settingsTabGeneral">일반</b><small data-i18n="settingsTabGeneralHint">언어 · 메뉴 화면</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAudio">소리</b><small data-i18n="settingsTabAudioHint">배경음악 · 효과음</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/></svg><span class="settingsTabText"><b data-i18n="settingsTabControls">조작</b><small data-i18n="settingsTabControlsHint">마우스 · 키</small></span></button>
         </div>
-      </div>
 
-      <!-- 배경음악 켜기/끄기(사용자 요청 — "노래 끄고 키는건 설정 탭에 넣어줘"). 예전엔 메뉴 재화 줄의 🔊 버튼이었다.
-           고른 값은 이 브라우저에 남는다(src/ui.js의 MENU_MUSIC_KEY). -->
-      <div class="settingsSection">
-        <p class="settingsSectionLabel" data-i18n="settingsMusicLabel">배경음악</p>
-        <div id="musicToggle" class="menuLayoutToggle">
-          <button type="button" class="musicOption" data-music="on"><span class="langCode">ON</span><span class="langName" data-i18n="musicOn">켜기</span></button>
-          <button type="button" class="musicOption" data-music="off"><span class="langCode">OFF</span><span class="langName" data-i18n="musicOff">끄기</span></button>
+        <div class="settingsNavFoot">
+          <span id="settingsVersion"></span>
+          <button type="button" id="settingsCloseButton" class="settingsCloseBtn"><span data-i18n="close">닫기</span><kbd>Esc</kbd></button>
         </div>
+      </nav>
+
+      <div id="settingsBody">
+        <section class="settingsPage" data-settings-page="general">
+          <header class="settingsPageHead">
+            <span class="settingsEyebrow">GENERAL</span>
+            <h3 data-i18n="settingsTabGeneral">일반</h3>
+            <p data-i18n="settingsGeneralDesc">언어와 시작 메뉴의 모양을 고릅니다.</p>
+          </header>
+
+          <!-- 언어 — 무기/스킨 이름까지 화면 글씨 전체가 번역 대상이다(src/language.js). 각 버튼에는 언어 코드와 그 언어로
+               쓴 이름을 함께 둔다 — 모르는 글자가 나와도 코드로 어느 언어인지 짚을 수 있다. -->
+          <div class="settingsSection">
+            <p class="settingsSectionLabel">언어 / Language</p>
+            <div id="languageToggle" class="languageToggle">
+              <button type="button" class="langOption" data-lang="ko"><span class="langCode">KO</span><span class="langName">한국어</span></button>
+              <button type="button" class="langOption" data-lang="en"><span class="langCode">EN</span><span class="langName">English</span></button>
+              <button type="button" class="langOption" data-lang="ru"><span class="langCode">RU</span><span class="langName">Русский</span></button>
+              <button type="button" class="langOption" data-lang="ja"><span class="langCode">JA</span><span class="langName">日本語</span></button>
+              <button type="button" class="langOption" data-lang="hi"><span class="langCode">HI</span><span class="langName">हिन्दी</span></button>
+            </div>
+          </div>
+
+          <!-- 메뉴 화면(사용자 요청 — "전꺼로 바꾸고 싶은 사람들을 위해 설정에서 메뉴 화면을 이번꺼랑 전꺼로
+               자유자재로 바꿀수 있게"). 축소판은 두 메뉴의 배치를 그대로 줄인 그림이다. -->
+          <div class="settingsSection">
+            <p class="settingsSectionLabel" data-i18n="settingsMenuLayoutLabel">메뉴 화면</p>
+            <p class="settingsHint" data-i18n="settingsMenuLayoutDesc">시작 메뉴를 어떤 모양으로 볼지 고릅니다.</p>
+            <div id="menuLayoutToggle" class="menuLayoutToggle">
+              <button type="button" class="layoutOption" data-layout="dashboard"><span class="layoutThumb thumbDashboard" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="layoutCaption"><span class="langCode">NEW</span><span class="langName" data-i18n="menuLayoutDashboard">새 디자인</span></span></button>
+              <button type="button" class="layoutOption" data-layout="classic"><span class="layoutThumb thumbClassic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="layoutCaption"><span class="langCode">CLASSIC</span><span class="langName" data-i18n="menuLayoutClassic">이전 디자인</span></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-settings-page="audio" hidden>
+          <header class="settingsPageHead">
+            <span class="settingsEyebrow">AUDIO</span>
+            <h3 data-i18n="settingsTabAudio">소리</h3>
+            <p data-i18n="settingsAudioDesc">배경음악과 효과음의 크기를 맞춥니다.</p>
+          </header>
+
+          <div class="settingsSection">
+            <!-- 배경음악 켜기/끄기(사용자 요청 — "노래 끄고 키는건 설정 탭에 넣어줘"). src/ui.js의 MENU_MUSIC_KEY. -->
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="settingsMusicLabel">배경음악</p>
+                <p class="settingsHint" data-i18n="settingsMusicDesc">시작 메뉴에서 흐르는 음악을 켜거나 끕니다.</p>
+              </div>
+              <div id="musicToggle" class="menuLayoutToggle">
+                <button type="button" class="musicOption" data-music="on"><span class="langCode">ON</span><span class="langName" data-i18n="musicOn">켜기</span></button>
+                <button type="button" class="musicOption" data-music="off"><span class="langCode">OFF</span><span class="langName" data-i18n="musicOff">끄기</span></button>
+              </div>
+            </div>
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <label class="settingsSectionLabel" for="musicVolumeSlider" data-i18n="settingsMusicVolumeLabel">배경음악 음량</label>
+                <p class="settingsHint" data-i18n="settingsMusicVolumeDesc">시작 메뉴 음악의 크기입니다.</p>
+              </div>
+              <div class="settingsSlider"><input type="range" id="musicVolumeSlider" /><output id="musicVolumeValue" class="settingsSliderValue" for="musicVolumeSlider"></output></div>
+            </div>
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <label class="settingsSectionLabel" for="sfxVolumeSlider" data-i18n="settingsSfxVolumeLabel">효과음 음량</label>
+                <p class="settingsHint" data-i18n="settingsSfxVolumeDesc">총소리, 발소리, 버튼 소리의 크기입니다.</p>
+              </div>
+              <div class="settingsSlider"><input type="range" id="sfxVolumeSlider" /><output id="sfxVolumeValue" class="settingsSliderValue" for="sfxVolumeSlider"></output></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="settingsPage" data-settings-page="controls" hidden>
+          <header class="settingsPageHead">
+            <span class="settingsEyebrow">CONTROLS</span>
+            <h3 data-i18n="settingsTabControls">조작</h3>
+            <p data-i18n="settingsControlsDesc">마우스 감도와 조작 키를 손에 맞게 바꿉니다.</p>
+          </header>
+
+          <div class="settingsSection">
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <label class="settingsSectionLabel" for="mouseSensitivitySlider" data-i18n="settingsSensitivityLabel">마우스 감도</label>
+                <p class="settingsHint" data-i18n="settingsSensitivityDesc">시야가 돌아가는 빠르기입니다. 기본값은 1.00입니다.</p>
+              </div>
+              <div class="settingsSlider"><input type="range" id="mouseSensitivitySlider" /><output id="mouseSensitivityValue" class="settingsSliderValue" for="mouseSensitivitySlider"></output></div>
+            </div>
+          </div>
+
+          <div class="settingsSection">
+            <div class="settingsSectionHead">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="settingsKeysLabel">조작 키</p>
+                <p class="settingsHint" data-i18n="settingsDesc">바꾸고 싶은 기능의 키 버튼을 누른 뒤, 쓰고 싶은 키나 마우스 버튼을 누르세요. Esc를 누르면 취소됩니다.</p>
+              </div>
+              <button type="button" id="keybindResetButton" class="settingsGhostBtn" data-i18n="keybindResetButton">기본값으로 초기화</button>
+            </div>
+            <div id="keybindList"><!-- ui.js의 renderKeybinds()가 config.js의 KEYBIND_ACTIONS로 매번 그린다 --></div>
+          </div>
+        </section>
       </div>
 
-      <div class="settingsSection settingsKeysSection">
-        <p class="settingsSectionLabel" data-i18n="settingsKeysLabel">조작 키</p>
-        <p class="settingsDesc" data-i18n="settingsDesc">바꾸고 싶은 기능의 키 버튼을 누른 뒤, 쓰고 싶은 키나 마우스 버튼을 누르세요. Esc를 누르면 취소됩니다.</p>
-        <p id="settingsStatus"></p>
-        <!-- 조작 키 목록만 안에서 스크롤된다 — 언어 칸과 아래 버튼은 제자리에 둔다. -->
-        <div id="keybindListWrap">
-          <div id="keybindList"><!-- ui.js의 renderKeybinds()가 config.js의 KEYBIND_ACTIONS로 매번 그린다 --></div>
-        </div>
-      </div>
-
-      <div class="settingsFooter">
-        <button type="button" id="keybindResetButton" class="menuAction secondary" data-i18n="keybindResetButton">기본값으로 초기화</button>
-        <button type="button" id="settingsCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
-      </div>
+      <p id="settingsStatus" role="status"></p>
     </div>
   </div>
 

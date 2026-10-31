@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.161.0] — 2026-11-01
+
+### Added
+
+- **Mouse sensitivity and volume settings** — Your choices are saved in this browser.
+  - Set mouse sensitivity from 0.20 to 3.00. The default of 1.00 matches the sensitivity so far.
+  - Set music and sound effects separately. The default of 100% matches the volume so far.
+
+### Changed
+
+- **A new settings screen** — Tabs on the left split it into General, Audio and Controls, so everything is easier to find.
+  - Choose your menu screen from a thumbnail of each design.
+  - Key bindings sit in two columns, so more of them fit on screen.
+  - Esc closes settings. While you are changing a key, it only cancels that input.
+
+### Fixed
+
+- **The key binding list stayed in the old language after a language change** — It now switches right away.
+
 ## [0.160.11] — 2026-11-01
 
 ### Added

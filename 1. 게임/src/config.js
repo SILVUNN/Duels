@@ -596,6 +596,14 @@ export const KEYBIND_ACTIONS = [
   { id: "scoreboard", label: "상세 정보", desc: "매치 중 양 팀의 킬·도움·데스·데미지를 봅니다. 꾹 누르면 누르는 동안, 짧게 누르면 다시 누를 때까지 열립니다." },
 ];
 
+// 설정 화면의 슬라이더 — 범위와 기본값. 기본값은 이 기능이 생기기 전의 감도·소리 크기 그대로다.
+// 0. 설계/2. 게임 시스템.md "설정 화면 구성".
+export const PREFERENCES = {
+  mouseSensitivity: { min: 0.2, max: 3, step: 0.05, value: 1 },
+  musicVolume: { min: 0, max: 100, step: 1, value: 100 },
+  sfxVolume: { min: 0, max: 100, step: 1, value: 100 },
+};
+
 // 무기 스탯: 0. 설계/5. 아이템/총기류/*.md 그대로.
 // 특수공격 쿨다운은 문서에 없어 각 무기 문서에 "설계 결정"으로 확정해 둔 값을 그대로 옮겼다.
 // 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격은 전부 사용자 확정으로 제거했다 —
