@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.143.2] — 2026-10-31
+
+### Balance
+
+- **BOW** — price 10 gems → 15 gems.
+- **WARHORN** — price 40 gems → 45 gems.
+
 ## [0.143.1] — 2026-10-31
 
 ### Balance

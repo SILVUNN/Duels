@@ -8,7 +8,7 @@
 
 WEAPON_GEM_PRICES = {
     "burstRifle": 35,
-    "bow": 10,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
+    "bow": 15,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
     "sniper": 70,
     "rpg": 45,
     "paintballGun": 350,
@@ -21,7 +21,7 @@ WEAPON_GEM_PRICES = {
     "knife": 30,
     "medkit": 200,
     "grenade": 10,
-    "warhorn": 40,
+    "warhorn": 45,
     "spring": 100,
     # C4는 3번 슬롯 무기가 되면서 보석 가격이 붙었다(사용자 확정) — 예전엔 모든 계정이
     # 상시 소지하는 공짜 가젯이라 이 표에 없었다.
