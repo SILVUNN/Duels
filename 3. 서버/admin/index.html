@@ -110,7 +110,7 @@
       <!-- 관리자가 아닌 일반 계정으로 들어오면 보이는 안내(사용자 요청 — "일반인들은
            웹사이트로 로그인시에 접속자 현황만 볼수 있게"). admin.js가 역할에 따라
            hidden을 토글한다. -->
-      <p id="viewerNotice" class="viewerNotice" hidden>일반 계정으로 로그인했습니다 — 접속자 현황만 볼 수 있습니다.</p>
+      <p id="viewerNotice" class="viewerNotice" hidden>일반 계정으로 로그인했습니다 — 접속자 현황과 총 통계를 볼 수 있습니다.</p>
 
       <div id="statTiles" class="kpiStrip">
         <div class="statTile" data-tone="green"><span class="statLabel"><svg class="ico"><use href="#i-users"/></svg>지금 접속 중</span><span class="statValue" id="statOnline">-</span></div>
@@ -155,7 +155,7 @@
            24시간동안, 3일동안, 7일동안, 1달동안"). 구간 탭을 누르면 그 기간의 합계를
            다시 불러온다. 값은 라운드가 끝날 때마다 클라이언트가 보고한 것을 서버가
            시간 단위로 누적해 둔 것이다(3. 서버/admin.py의 weapon_totals). -->
-      <section data-tone="amber" class="card adminOnly cardWide" id="weaponStatsCard">
+      <section data-tone="amber" class="card cardWide" id="weaponStatsCard">
         <div class="cardHead">
           <span class="cardIcon"><svg class="ico"><use href="#i-crosshair"/></svg></span>
           <div>

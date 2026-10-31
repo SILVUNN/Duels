@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.10] — 2026-11-01
+
+### Changed
+
+- Regular accounts can now view weapon stats (max damage and times used) on the admin page.
+
 ## [0.160.9] — 2026-11-01
 
 ### Changed

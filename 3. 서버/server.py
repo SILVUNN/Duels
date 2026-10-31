@@ -1237,8 +1237,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 return
             self.send_json(200, {"username": username, "isAdmin": username == ADMIN_USERNAME})
             return
+        # 무기별 합계라 개인정보가 없다 — 로그인한 계정이면 누구나 본다(사용자 요청 — "관리자가 아닌 다른 계정들도 총 탭은 볼 수 있게").
         if self.path.startswith("/api/admin/weapon-stats"):
-            username = self.require_admin()
+            username = self.require_auth()
             if username is None:
                 return
             # hours는 관리자 페이지의 구간 선택(24시간/3일/7일/1달)에서 온다.

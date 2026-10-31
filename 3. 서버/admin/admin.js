@@ -55,7 +55,7 @@ async function request(path, { method = "GET", body } = {}) {
 
 // ── 로그인 ──────────────────────────────────────────────────────────
 // 관리자든 일반 계정이든 로그인만 하면 들어올 수 있다(사용자 요청 — "일반인들은
-// 웹사이트로 로그인시에 접속자 현황만 볼수 있게"). 일시정지·공지·차단·강제 로그아웃
+// 웹사이트로 로그인시에 접속자 현황만 볼수 있게", 뒤에 "총 탭은 볼 수 있게"). 일시정지·공지·차단·강제 로그아웃
 // 카드(.adminOnly)는 관리자가 아니면 숨긴다 — 실제 조작 권한은 각 API가 서버에서
 // require_admin()으로 다시 검사하므로, 여기서 숨기는 건 화면 정리일 뿐이다.
 let isAdmin = false;
@@ -1671,16 +1671,16 @@ async function refreshMenuTrack() {
 }
 
 function refreshAll() {
-  // 접속자 현황은 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
+  // 접속자 현황과 총 통계는 모두에게 보여준다 — 그 외(일시정지/공지/차단)는 관리자 전용 카드가
   // 숨겨져 있을 때 굳이 실패할 요청(403)을 보낼 필요가 없다.
   refreshOnlineUsers();
+  refreshWeaponStats();
   if (!isAdmin) return;
   refreshPauseState();
   refreshAnnouncements();
   refreshBans();
   refreshReleaseSchedule();
   refreshTimeTravel();
-  refreshWeaponStats();
   refreshBundles();
   refreshBots();
   refreshAnticheat();
