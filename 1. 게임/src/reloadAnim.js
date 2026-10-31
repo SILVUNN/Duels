@@ -521,6 +521,58 @@ const PLANS = {
       ],
     };
   },
+  // 천사 피스톨(레전드) — 두 총을 하늘로 들어 올리면 탄창이 빛으로 흩어지고, 후광과 빛기둥이 내려앉는다. 날개가 펴져 한 번
+  // 치는 동안 빛에서 새 탄창이 빚어지고, 날개가 접히는 순간 빛이 터지며 슬라이드가 닫힌다(재장전 1.85초 기준).
+  angelRite(spec) {
+    const tracks = [];
+    spec.pistols.forEach((pst, i) => {
+      const G = rest(pst.group);
+      const M = rest(pst.mag);
+      const S = rest(pst.slide);
+      const axis = upAxis(M.rot[0]);
+      const side = i === 0 ? 1 : -1;
+      const lag = i * 0.016;
+      const up = add(G.rot, [0.78, -side * 0.14, side * 0.12]); // 총구를 하늘로
+      const raised = add(G.pos, [side * 0.03, 0.03, 0.05]);
+      tracks.push(track(pst.group, [
+        K(0, G.pos, G.rot),
+        K(0.16 + lag, raised, up, { ease: "inOut" }),
+        K(0.44, add(raised, [0, 0.008, 0]), add(up, [0.03, 0, 0])), // 빛을 받아 살짝 떠오른다
+        K(0.72, add(raised, [0, 0.012, 0]), up),
+        K(0.76, add(raised, [0, -0.012, 0.02]), add(up, [-0.2, 0, 0]), { ease: "in" }), // 봉인 — 아래로 내리찍는다
+        K(0.84, add(raised, [0, 0, 0.01]), add(up, [-0.08, 0, 0])),
+        K(1, G.pos, G.rot, { ease: "inOut" }),
+      ]));
+      const out = sub(M.pos, mul(axis, 0.05));
+      tracks.push(track(pst.mag, [
+        K(0, M.pos, M.rot, { vis: true }), K(0.05 + lag, M.pos, M.rot),
+        K(0.12 + lag, out, M.rot, { ease: "out" }), K(0.2, out, null, { vis: false }), // 빛으로 흩어진다
+        K(0.56, out, null, { vis: false }), K(0.565, out, null, { vis: true }),
+        K(0.7 + lag, sub(M.pos, mul(axis, 0.012)), M.rot, { ease: "inOut" }),
+        K(0.745, M.pos, M.rot, { ease: "back" }), K(1, M.pos, M.rot),
+      ]));
+      const back = add(S.pos, [0, 0, 0.03]);
+      tracks.push(track(pst.slide, [
+        K(0, S.pos, S.rot), K(0.08 + lag, S.pos), K(0.12 + lag, back, null, { ease: "out" }),
+        K(0.74, back), K(0.77, S.pos, null, { ease: "in" }), K(1, S.pos),
+      ]));
+    });
+    const C = { pos: [0, 0.06, 0.05], rot: [0.08, 0, 0] };
+    return {
+      tracks,
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.16, C.pos, C.rot, { ease: "inOut" }), K(0.72, add(C.pos, [0, 0.016, 0]), C.rot),
+        K(0.76, add(C.pos, [0, -0.02, 0.02]), add(C.rot, [-0.08, 0, 0]), { ease: "in" }),
+        K(0.86, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.06, "angelRelease"], [0.16, "angelDescend"], [0.43, "angelWing"], [0.52, "angelWing"],
+        [0.565, "angelForge"], [0.745, "angelSeal"],
+      ],
+    };
+  },
   voidRift(spec) {
     const tracks = [];
     spec.pistols.forEach((pst, i) => {

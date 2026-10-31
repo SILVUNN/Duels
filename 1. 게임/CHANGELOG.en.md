@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.154.0] — 2026-10-31
+
+### Added
+
+- **New skin: ANGEL PISTOLS** (DOUBLE HANDGUN) — LEGENDARY, 200 gems. Ivory-and-gold pistols with trumpet muzzles and feathered wings.
+  - On draw: the pistols descend from above with wings spread, then fold them with a single beat.
+  - Reload: raise them skyward and a halo and pillar of light descend, new magazines form from light as the wings beat, and light bursts as the wings fold.
+  - On fire: golden beams and clear chimes scatter with drifting feathers. The draw and reload sounds are all their own.
+  - Hits and reload time match the DOUBLE HANDGUN.
+
 ## [0.153.1] — 2026-10-31
 
 ### Changed

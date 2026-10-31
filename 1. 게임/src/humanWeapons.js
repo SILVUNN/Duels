@@ -964,6 +964,36 @@ function buildVoidSpray(b) {
   b.box("voidShell", [0.17, 0.4, 0.2], [0, -0.28, 0.14], [-0.3, 0, 0], 0.03);
   return { muzzle: [0, 0, -1.34] };
 }
+// 천사 피스톨 — 상아색과 금, 나팔 총구, 바깥으로 펼친 깃털, 머리 위의 후광.
+function buildAngelPistol(b) {
+  b.box("white", [0.14, 0.15, 0.72], [0, 0.08, -0.13], undefined, 0.03);
+  for (const y of [0.13, 0.03]) b.box("gold", [0.145, 0.016, 0.62], [0, y, -0.13], undefined, 0.004);
+  b.box("gold", [0.06, 0.012, 0.56], [0, 0.16, -0.16], undefined, 0.003);
+  b.tube("gold", 0.034, 0.04, 0.34, [0, 0.08, -0.62], 14);
+  b.lathe("gold", [[0.04, -0.72], [0.06, -0.84], [0.1, -0.92], [0.115, -0.95]], 18, [0, 0.08, 0]);
+  b.add("gold", new THREE.TorusGeometry(0.11, 0.008, 6, 22), [0, 0.08, -0.95]);
+  b.box("white", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.03);
+  b.box("gold", [0.125, 0.03, 0.18], [0, -0.36, 0.02], [-0.3, 0, 0], 0.006);
+  b.add("gold", new THREE.TorusGeometry(0.08, 0.008, 6, 26), [0, 0.28, 0.05], [Math.PI / 2, 0, 0]); // 후광
+  b.add("glow", new THREE.TorusGeometry(0.08, 0.014, 6, 26), [0, 0.28, 0.05], [Math.PI / 2, 0, 0]);
+  // 옆구리의 깃털 — 왼쪽 총도 같은 모형을 쓰므로 양옆에 달았다.
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.2, 0.16, 0.22, 0.7, 0.04, 1);
+  shape.bezierCurveTo(-0.14, 0.8, -0.18, 0.2, 0, 0);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const a = s * (0.35 + i * 0.26);
+      const len = 0.34 - i * 0.03;
+      for (const dz of [0.11, 0.112]) { // 앞뒤 두 장 — 어느 쪽에서 봐도 보이게
+        const feather = new THREE.ShapeGeometry(shape, 6);
+        feather.scale(len * 0.62, len, 1);
+        b.add("white", feather, [s * 0.07, 0.1, dz], dz > 0.111 ? [0, 0, -a] : [0, Math.PI, a]);
+      }
+    }
+  }
+  return { muzzle: [0, 0.08, -0.96] };
+}
 function buildVoidSniper(b) {
   b.box("voidShell", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.02);
   b.box("voidGlow", [0.21, 0.016, 0.9], [0, 0.1, -0.1], undefined, 0.002);
@@ -1472,6 +1502,7 @@ const MODELS = {
   },
   dualPistol: { build: buildPistol, hold: DUAL_HOLD },
   voidHandgun: { build: buildVoidPistol, hold: DUAL_HOLD },
+  angelPistol: { build: buildAngelPistol, hold: DUAL_HOLD },
   pixelHandgun: {
     build: buildPixelHandgun,
     hold: {
@@ -1609,7 +1640,7 @@ const SKIN_MODEL = new Set([
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
-  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray",
+  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

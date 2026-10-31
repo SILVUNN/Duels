@@ -909,6 +909,15 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: f, dur: 0.018, peak: 0.03, attack: 0.001 });
     }
   },
+  // 천사 피스톨 — 빠른 연사에 맞춘 맑은 한 음. 다섯음계에서 골라 쏠수록 종소리가 흩날린다.
+  angelPistol(ctx, d, t) {
+    const f = [1319, 1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 6)];
+    transient(ctx, d, t, 0.2, 6000);
+    noiseHit(ctx, d, t, { dur: 0.03, kind: "pink", type: "highpass", freq: 3400, peak: 0.12, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 150, f1: 80, dur: 0.05, peak: 0.16 });
+    tone(ctx, d, t, { type: "triangle", f0: f, dur: 0.16, peak: 0.07, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: f * 2, dur: 0.1, peak: 0.022, attack: 0.001 });
+  },
   // 공허 칼 — 칼 바람에 낮게 떨리는 공허의 울림이 붙는다.
   voidKnife(ctx, d, t) {
     swing(ctx, d, t, { freq: 1500, to: 4200, dur: 0.13, peak: 0.22 });
@@ -949,7 +958,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
-  angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
+  angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
@@ -982,7 +991,7 @@ export function playWeaponFire(weaponId, opts = {}) {
   const recipe = FIRE_RECIPES[weaponId] ?? SKIN_FIRE_RECIPES[weaponId];
   if (!recipe) return;
   let pan = opts.pan ?? 0;
-  if (weaponId === "doubleHandgun" || weaponId === "dualWaterGun" || weaponId === "dualEnergyPistol" || weaponId === "voidHandgun") {
+  if (weaponId === "doubleHandgun" || weaponId === "angelPistol" || weaponId === "dualWaterGun" || weaponId === "dualEnergyPistol" || weaponId === "voidHandgun") {
     doubleHandgunSide = -doubleHandgunSide;
     pan += doubleHandgunSide * 0.28; // 왼손·오른손이 번갈아
   }
@@ -1135,6 +1144,20 @@ function rattle(ctx, d, t, { count, span, freq, spread = 0.4, peak, dur = 0.008 
 }
 
 // 레전드 스킨을 꺼낼 때 — 스킨마다 짧은 등장 소리. 그 밖의 스킨은 아무 소리도 내지 않는다.
+// 합창 — 톱니파를 "아" 모음의 공명대에 통과시키면 사람 목소리처럼 들린다.
+function angelChoir(ctx, d, t, notes, dur, peak) {
+  for (const [freq, q, level] of [[720, 5, 1], [1180, 6, 0.6], [2700, 7, 0.34]]) {
+    const vowel = ctx.createBiquadFilter();
+    vowel.type = "bandpass";
+    vowel.frequency.value = freq;
+    vowel.Q.value = q;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    vowel.connect(gain).connect(d);
+    for (const f of notes) tone(ctx, vowel, t, { type: "sawtooth", f0: f, dur, peak, attack: dur * 0.3 });
+  }
+}
+
 export function playSkinDraw(skin) {
   if (!LEGEND_DRAW.has(skin)) return;
   const ctx = readyContext();
@@ -1151,6 +1174,17 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 520, sweepTo: 1300, q: 0.8, peak: 0.34, attack: 0.05 });
     noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
     tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
+  } else if (skin === "angelPistol") {
+    // 하프가 쓸려 올라가고 합창이 내려앉다가, 날개가 접히는 순간(0.5초) 종이 맑게 울린다.
+    [659.25, 783.99, 987.77, 1318.5, 1568, 1975.5].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.04, { type: "triangle", f0: f, dur: 0.6, peak: 0.06, attack: 0.002 });
+    });
+    angelChoir(ctx, d, t + 0.06, [392, 494, 587], 0.5, 0.09);
+    noiseHit(ctx, d, t + 0.1, { dur: 0.3, kind: "pink", type: "bandpass", freq: 700, sweepTo: 2400, q: 1.1, peak: 0.1, attack: 0.1 });
+    const hit = t + 0.5;
+    for (const [f0, dur, peak] of [[1568, 0.9, 0.07], [2349, 0.7, 0.05], [3136, 0.5, 0.035]]) {
+      tone(ctx, d, hit, { type: "sine", f0, dur, peak, attack: 0.002 });
+    }
   } else if (skin === "reaperScythe") {
     // 눈에 불이 붙고(0~0.2초) 합창이 차오르다 날이 펼쳐지는 순간(0.42초) 큰 종이 한 번 울린다.
     noiseHit(ctx, d, t, { dur: 0.42, kind: "crackle", type: "bandpass", freq: 1500, q: 0.8, peak: 0.22, attack: 0.1 });
@@ -1195,9 +1229,9 @@ export function playSkinDraw(skin) {
     tone(ctx, d, snap, { type: "triangle", f0: 680, f1: 650, dur: 0.2, peak: 0.05, attack: 0.001 });
   }
 }
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe"]);
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol"]);
 
-const LEGEND_RELOAD = new Set(["railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
 export function playAkatMeow() {
   const ctx = readyContext();
@@ -1314,6 +1348,34 @@ export function playReloadSound(name, weaponId) {
       tone(ctx, d, t, { type: "sine", f0: 180, f1: 40, dur: 0.34, peak: 0.26 });
       noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 800, sweepTo: 120, q: 0.8, peak: 0.26 });
       for (const f of [1976, 2960]) tone(ctx, d, t + 0.02, { type: "sine", f0: f, f1: f * 0.84, dur: 0.46, peak: 0.03, attack: 0.008 });
+      break;
+    // 천사 피스톨(레전드, 재장전 1.85초 기준) — 탄창이 빛으로 흩어지고, 합창이 내려앉고, 날개를 치고, 종이 울린다.
+    case "angelRelease":
+      [2637, 2093, 1568].forEach((f, i) => {
+        tone(ctx, d, t + i * 0.035, { type: "triangle", f0: f, dur: 0.3, peak: 0.05, attack: 0.002 });
+      });
+      noiseHit(ctx, d, t, { dur: 0.22, kind: "pink", type: "highpass", freq: 4200, sweepTo: 2000, q: 0.8, peak: 0.08, attack: 0.01 });
+      break;
+    case "angelDescend":
+      angelChoir(ctx, d, t, [261.6, 329.6, 392, 523.3], 1, 0.1);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+        tone(ctx, d, t + i * 0.06, { type: "triangle", f0: f, dur: 0.7, peak: 0.05, attack: 0.003 });
+      });
+      break;
+    case "angelWing":
+      noiseHit(ctx, d, t, { dur: 0.2, kind: "pink", type: "bandpass", freq: 480, sweepTo: 1300, q: 0.9, peak: 0.22, attack: 0.05 });
+      tone(ctx, d, t, { type: "sine", f0: 120, f1: 70, dur: 0.14, peak: 0.12, attack: 0.02 });
+      break;
+    case "angelForge":
+      for (const [i, f] of [1568, 2093, 2637, 3136].entries()) tone(ctx, d, t + i * 0.05, { type: "sine", f0: f, dur: 0.34, peak: 0.05, attack: 0.002 });
+      break;
+    case "angelSeal":
+      transient(ctx, d, t, 0.3, 4000);
+      clack(ctx, d, t, { freq: 1900, peak: 0.16, dur: 0.02 });
+      tone(ctx, d, t, { type: "sine", f0: 196, f1: 98, dur: 0.3, peak: 0.34 });
+      for (const [f0, dur, peak] of [[523.25, 1.2, 0.1], [659.25, 1.1, 0.08], [783.99, 1, 0.07], [1046.5, 0.9, 0.06], [2093, 0.7, 0.04]]) {
+        tone(ctx, d, t, { type: "sine", f0, dur, peak, attack: 0.003 });
+      }
       break;
     // 에너지 스나이퍼(재장전 3.1초 기준) — 레일이 벌어지며 갇힌 열이 뿜어지고, 코일이 하나씩 깨어나고, 닫히는 충격으로 끝난다.
     case "railOpen":

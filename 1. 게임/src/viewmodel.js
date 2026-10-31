@@ -2988,6 +2988,316 @@ function addVoidRift(model) {
   };
 }
 
+// 더블 핸드건의 "천사 피스톨" 스킨(레전드) 한 자루 — 상아색 슬라이드에 금 테, 나팔처럼 벌어진 금 총구. 바깥 옆구리에 깃털
+// 날개가 접혀 있고 머리 위에 작은 후광이 떠 있다. 쥐는 자리·슬라이드·탄창은 더블 핸드건과 같다.
+let angelFeather = null;
+// 1인칭에서는 총의 뒷면만 보이는데 그쪽엔 빛이 안 든다 — 스스로 은은히 빛나게 해 희고 금빛으로 보이게 한다.
+const PISTOL_IVORY = new THREE.MeshStandardMaterial({ color: 0xfff8ea, roughness: 0.4, metalness: 0.05, emissive: 0xffeed6, emissiveIntensity: 0.42 });
+const PISTOL_GOLD = new THREE.MeshStandardMaterial({ color: 0xf0c860, roughness: 0.26, metalness: 0.6, emissive: 0xb07e1c, emissiveIntensity: 0.6 });
+function makeAngelPistol(offsetX) {
+  angelFeather ??= featherStamp();
+  const outer = Math.sign(offsetX);
+  const g = new THREE.Group();
+  g.position.x = offsetX;
+  const slide = new THREE.Group();
+  slide.add(roundedBox(0.05, 0.05, 0.24, 0.012, PISTOL_IVORY, 0, 0.002, -0.06));
+  slide.add(box(0.0515, 0.006, 0.21, PISTOL_GOLD, 0, 0.02, -0.06)); // 어깨의 금 테
+  slide.add(box(0.0515, 0.004, 0.21, PISTOL_GOLD, 0, -0.016, -0.06));
+  slide.add(box(0.022, 0.004, 0.2, PISTOL_GOLD, 0, 0.0275, -0.07)); // 윗면 — 1인칭에서 보이는 면
+  slide.add(box(0.008, 0.005, 0.17, REAPER_HOT, 0, 0.0285, -0.07));
+  for (let i = 0; i < 5; i++) slide.add(box(0.0525, 0.018, 0.0034, PISTOL_GOLD, 0, 0.002, 0.012 + i * 0.008)); // 뒤쪽 톱니
+  for (const sx of [-1, 1]) { // 옆면의 덩굴무늬
+    for (let i = 0; i < 3; i++) {
+      slide.add(ring(0.0088, 0.0012, PISTOL_GOLD, { axis: "x", x: sx * 0.0255, y: 0.002, z: -0.13 + i * 0.043, seg: 16, tubeSeg: 5 }));
+      slide.add(cyl(0.0024, 0.0024, 0.0012, PISTOL_GOLD, { axis: "x", x: sx * 0.0258, y: 0.002, z: -0.13 + i * 0.043, seg: 8 }));
+    }
+  }
+  slide.add(box(0.038, 0.036, 0.004, PISTOL_GOLD, 0, 0.002, 0.0605)); // 뒷면 금판 — 가운데 빛나는 보석
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0085), REAPER_HOT);
+  gem.position.set(0, 0.002, 0.0645);
+  slide.add(gem);
+  g.add(slide);
+
+  // 나팔 총구.
+  g.add(cyl(0.0115, 0.0135, 0.1, PISTOL_GOLD, { y: 0.002, z: -0.22, seg: 16 }));
+  g.add(lathe([
+    [0.0135, -0.19], [0.015, -0.24], [0.02, -0.27], [0.03, -0.29], [0.0375, -0.298, true], [0.038, -0.303, true], [0.032, -0.303],
+  ], PISTOL_GOLD, { y: 0.002, seg: 28 }));
+  g.add(lathe([[0.032, -0.303], [0.02, -0.285], [0.01, -0.262], [0, -0.255]], PISTOL_IVORY, { y: 0.002, seg: 20 }));
+  g.add(ring(0.0345, 0.0018, REAPER_HOT, { y: 0.002, z: -0.303, seg: 28, tubeSeg: 6 }));
+  for (const rz of [-0.2, -0.235]) g.add(ring(0.0142, 0.0022, PISTOL_IVORY, { y: 0.002, z: rz, seg: 16, tubeSeg: 6 }));
+
+  g.add(roundedBox(0.046, 0.03, 0.1, 0.01, PISTOL_IVORY, 0, -0.036, -0.075)); // 앞 프레임
+  g.add(triggerGroup(PISTOL_GOLD, 0, -0.05, 0.0, 0.85));
+  g.add(pistolGrip(PISTOL_IVORY, 0, -0.12, 0.04, { w: 0.048, h: 0.15, d: 0.075, tilt: 0.28, grooves: 0 }));
+  const mag = new THREE.Group();
+  mag.add(roundedBox(0.04, 0.15, 0.062, 0.012, PISTOL_IVORY));
+  mag.add(box(0.044, 0.01, 0.066, PISTOL_GOLD, 0, -0.058, 0));
+  mag.add(box(0.044, 0.012, 0.066, PISTOL_GOLD, 0, -0.074, 0));
+  mag.rotation.x = 0.28;
+  mag.position.set(0, -0.15, 0.03);
+  g.add(mag);
+  g.add(makeHand(0, -0.1, 0.05, 0.28));
+
+  // 후광 — 뒤 가늠자 위에 떠 있다.
+  const halo = new THREE.Group();
+  halo.position.set(0, 0.068, 0.02);
+  halo.add(ring(0.024, 0.0026, PISTOL_GOLD, { axis: "y", seg: 28, tubeSeg: 6 }));
+  halo.add(ring(0.024, 0.0042, ANGEL_GLOW, { axis: "y", seg: 28, tubeSeg: 6 }));
+  g.add(halo);
+
+  // 날개 — 뿌리를 축으로 접혔다 펴진다. 펼치면 바깥·위로 부채처럼 벌어져 나를 향한다.
+  const wing = new THREE.Group();
+  wing.position.set(outer * 0.03, 0.012, 0.0);
+  const face = new THREE.Vector3(0, 0.1, 1);
+  for (const [count, spread, length] of [[8, 0, 0.13], [6, 0.008, 0.075]]) {
+    for (let i = 0; i < count; i++) {
+      const k = i / (count - 1);
+      const a = 0.1 + k * 1.5;
+      const dir = new THREE.Vector3(outer * Math.cos(a), Math.sin(a), 0.1);
+      const len = length * (0.62 + Math.sin(k * Math.PI * 0.9 + 0.3) * 0.5);
+      angelFeather(wing, new THREE.Vector3(outer * k * 0.012, -spread + k * 0.008, 0.004 - spread), dir, len, len * 0.62, face);
+    }
+  }
+  g.add(wing);
+  return { group: g, mag, slide, wing, halo, outer, gem };
+}
+
+const ANGEL_BEAM = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+function makeDualAngelPistol() {
+  const model = makeDualPistols(makeAngelPistol);
+  const g = model.group;
+  const { pistols } = model.reload;
+
+  // 날개의 자세 — open 0이면 접혀 옆구리에 붙고 1이면 활짝 펴진다. beat는 날갯짓.
+  const setWing = (pst, open, beat = 0) => {
+    pst.wing.scale.setScalar(0.34 + open * 0.86);
+    pst.wing.rotation.z = pst.outer * (-0.95 * (1 - open) + beat);
+    pst.wing.rotation.y = pst.outer * (0.9 * (1 - open));
+  };
+
+  // 효과 — 흩날리는 깃털, 빛기둥, 큰 후광, 별빛, 섬광.
+  const bigHalo = new THREE.Group();
+  bigHalo.add(ring(0.17, 0.0048, ANGEL_GOLD, { axis: "y", seg: 64, tubeSeg: 8 }));
+  bigHalo.add(ring(0.17, 0.0095, ANGEL_GLOW, { axis: "y", seg: 64, tubeSeg: 8 }));
+  bigHalo.visible = false;
+  bigHalo.userData.reloadProp = true;
+  g.add(bigHalo);
+  const pillar = fxSprite(g, 0xfff2c0);
+  const pillarCore = fxSprite(g, 0xffffff);
+  const blessing = fxSprite(g, 0xffffff);
+  const wave = fxRing(g, 0xffe08a, 0.95);
+  const waveWide = fxRing(g, 0xfff2c0, 0.975);
+  const stars = Array.from({ length: 26 }, (_, i) => fxSprite(g, i % 3 ? 0xffe9a8 : 0xffffff));
+  const magLights = pistols.map(() => fxSprite(g, 0xffe9a8));
+  const loose = Array.from({ length: 14 }, () => {
+    const mesh = angelFeather(g, new THREE.Vector3(), new THREE.Vector3(0, 1, 0), 0.06, 0.03, new THREE.Vector3(0, 0, 1));
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    return { mesh, t: 1, life: 1, vel: new THREE.Vector3(), spin: 0 };
+  });
+  let nextLoose = 0;
+  function shedFeather(x, y, z, speed = 0.1) {
+    const f = loose[nextLoose];
+    nextLoose = (nextLoose + 1) % loose.length;
+    f.t = 0;
+    f.life = 0.8 + Math.random() * 0.7;
+    f.mesh.position.set(x, y, z);
+    f.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    f.vel.set((Math.random() - 0.5) * speed, Math.random() * speed * 0.6, (Math.random() - 0.5) * speed);
+    f.spin = (Math.random() - 0.5) * 4;
+  }
+  const pistolTop = (pst, out) => out.copy(pst.group.position).setY(pst.group.position.y + 0.06);
+  const _top = new THREE.Vector3();
+
+  // 재장전(레전드) — 진행률(0~1)에 맞춰 그린다(reloadAnim.js의 angelRite).
+  let shed = 0;
+  model.reload.charge = (p) => {
+    const descend = fxRamp(p, 0.14, 0.38);
+    const sealed = fxRamp(p, 0.74, 1);
+    const open = p < 0.18 ? 0 : p < 0.34 ? fxBack(fxRamp(p, 0.18, 0.34)) : p < 0.73 ? 1 : 1 - fxRamp(p, 0.73, 0.77) ** 2;
+    const beat = Math.sin(fxRamp(p, 0.42, 0.62) * Math.PI * 2) * 0.5;
+    for (const pst of pistols) {
+      setWing(pst, open, beat);
+      pst.halo.visible = p < 0.16 || p > 0.8;
+    }
+    // 큰 후광 — 위에서 내려와 두 총 위에 앉았다가, 봉인되는 순간 위로 튕겨 사라진다.
+    bigHalo.visible = p > 0.12 && sealed < 0.5;
+    if (bigHalo.visible) {
+      const fall = 1 - (1 - descend) ** 3;
+      bigHalo.position.set(0, 0.5 - fall * 0.36 + sealed * 0.4, 0.0);
+      bigHalo.rotation.set(0.25, p * 3, 0);
+      bigHalo.scale.setScalar(0.6 + fall * 0.4 + sealed * 1.2);
+    }
+    // 빛기둥 — 후광 위에서 쏟아진다.
+    const bell = fxRamp(p, 0.14, 0.32) * (1 - fxRamp(p, 0.74, 0.86));
+    pillar.visible = pillarCore.visible = bell > 0;
+    if (bell > 0) {
+      pillar.position.set(0, 0.42, -0.04);
+      pillar.scale.set(0.44 * bell, 1.5, 1);
+      pillar.material.opacity = bell * 0.5;
+      pillarCore.position.set(0, 0.42, -0.04);
+      pillarCore.scale.set(0.11 * bell, 1.5, 1);
+      pillarCore.material.opacity = bell * 0.5;
+    }
+    // 빛에서 빚어지는 탄창.
+    pistols.forEach((pst, i) => {
+      const glow = magLights[i];
+      const forming = fxRamp(p, 0.46, 0.6) * (1 - fxRamp(p, 0.68, 0.76));
+      glow.visible = forming > 0;
+      if (forming > 0) {
+        glow.position.copy(pst.mag.position).applyEuler(pst.group.rotation).add(pst.group.position);
+        glow.scale.setScalar(0.04 + forming * 0.14);
+        glow.material.opacity = forming;
+      }
+    });
+    // 별빛이 빛기둥을 타고 내려온다.
+    stars.forEach((star, i) => {
+      const k = (p * 2.6 + i / stars.length) % 1;
+      star.visible = bell > 0.1;
+      if (!star.visible) return;
+      const a = i * 2.4 + k * 3;
+      const r = 0.05 + (i % 5) * 0.022 + (1 - k) * 0.03;
+      star.position.set(Math.cos(a) * r, 0.5 - k * 0.56, Math.sin(a) * r * 0.5);
+      star.scale.setScalar(0.008 + Math.sin(k * Math.PI) * 0.016);
+      star.material.opacity = Math.sin(k * Math.PI) * bell;
+    });
+    // 날갯짓에 깃털이 흩어진다.
+    if (p > 0.42 && p < 0.72 && p - shed > 0.022) {
+      shed = p;
+      const pst = pistols[Math.floor(Math.random() * 2)];
+      pistolTop(pst, _top);
+      shedFeather(_top.x + pst.outer * 0.08, _top.y + 0.04, _top.z, 0.16);
+    }
+    if (p < shed) shed = 0;
+    // 봉인 — 날개가 접히며 빛이 터진다.
+    const flash = fxRamp(p, 0.735, 0.78) * (1 - fxRamp(p, 0.78, 0.96));
+    blessing.visible = flash > 0;
+    if (flash > 0) {
+      blessing.position.set(0, 0.06, -0.08);
+      blessing.scale.setScalar(0.1 + flash * 0.6);
+      blessing.material.opacity = flash * 0.9;
+    }
+    const out = fxRamp(p, 0.74, 0.98);
+    wave.visible = waveWide.visible = out > 0 && out < 1;
+    if (wave.visible) {
+      wave.position.set(0, 0.06, -0.1);
+      waveWide.position.set(0, 0.06, -0.12);
+      wave.scale.setScalar(0.05 + (1 - (1 - out) ** 2) * 0.42);
+      waveWide.scale.setScalar(0.04 + (1 - (1 - out) ** 3) * 0.7);
+      wave.material.opacity = (1 - out) * 0.9;
+      waveWide.material.opacity = (1 - out) * 0.6;
+    }
+  };
+  const hideFx = () => {
+    for (const fx of [pillar, pillarCore, blessing, wave, waveWide, ...stars, ...magLights]) fx.visible = false;
+    bigHalo.visible = false;
+  };
+  model.reload.endCharge = () => {
+    hideFx();
+    shed = 0;
+    for (const pst of pistols) {
+      setWing(pst, 0);
+      pst.halo.visible = true;
+    }
+  };
+  model.reload.style = "angelRite";
+
+  // 꺼낼 때(레전드) — 두 총이 위에서 날개를 활짝 편 채 내려앉고, 한 번 날갯짓하며 접는다. 후광이 켜지고 빛이 번진다.
+  const DRAW = 0.7;
+  let awaken = 1;
+  let time = 0;
+  let shots = 0;
+  const base = model.onRelease;
+  const animateBody = (dt) => {
+    time += dt;
+    for (const pst of pistols) {
+      pst.halo.position.y = 0.068 + Math.sin(time * 1.8 + pst.outer) * 0.003;
+      pst.halo.rotation.y = time * 0.8;
+      pst.gem.rotation.y = time * 1.4;
+    }
+    for (const f of loose) {
+      if (f.t >= 1) continue;
+      f.t = Math.min(1, f.t + dt / f.life);
+      f.mesh.visible = f.t < 1;
+      f.mesh.position.addScaledVector(f.vel, dt);
+      f.mesh.position.y -= dt * 0.07;
+      f.mesh.position.x += Math.sin(f.t * 9 + f.spin) * dt * 0.04;
+      f.mesh.rotation.z += f.spin * dt;
+      const s = 1 - f.t ** 3;
+      f.mesh.scale.set(0.034 * s, 0.06 * s, 1);
+    }
+    if (awaken >= 1) return;
+    awaken = Math.min(1, awaken + dt / DRAW);
+    const a = awaken;
+    const settle = fxBack(fxRamp(a, 0, 0.55));
+    const open = a < 0.72 ? Math.min(1, fxRamp(a, 0, 0.2) * 1.2) : 1 - fxRamp(a, 0.72, 0.96) ** 2;
+    const beat = Math.sin(fxRamp(a, 0.42, 0.78) * Math.PI * 2) * 0.45;
+    pistols.forEach((pst) => {
+      pst.group.position.y = (1 - settle) * 0.34;
+      pst.group.rotation.z = -pst.outer * (1 - settle) * 0.5;
+      pst.group.rotation.x = (1 - settle) * 0.7;
+      setWing(pst, open, beat);
+    });
+    const flash = Math.sin(fxRamp(a, 0.34, 0.86) * Math.PI);
+    blessing.visible = flash > 0;
+    blessing.position.set(0, 0.04, -0.08);
+    blessing.scale.setScalar(0.06 + flash * 0.38);
+    blessing.material.opacity = flash * 0.8;
+    const out = fxRamp(a, 0.5, 1);
+    wave.visible = out > 0 && out < 1;
+    wave.position.set(0, 0.04, -0.1);
+    wave.scale.setScalar(0.05 + (1 - (1 - out) ** 2) * 0.34);
+    wave.material.opacity = (1 - out) * 0.8;
+    stars.forEach((star, i) => {
+      star.visible = out > 0 && out < 1;
+      if (!star.visible) return;
+      const turn = (i / stars.length) * Math.PI * 2;
+      const r = (1 - (1 - out) ** 2) * (0.14 + (i % 4) * 0.05);
+      star.position.set(Math.cos(turn) * r, 0.04 + Math.sin(turn) * r, -0.1);
+      star.scale.setScalar(0.008 + (1 - out) * 0.016);
+      star.material.opacity = 1 - out;
+    });
+    if (a >= 1) {
+      hideFx();
+      for (const pst of pistols) {
+        pst.group.position.y = 0;
+        pst.group.rotation.set(0, 0, 0);
+        setWing(pst, 0);
+      }
+    }
+  };
+  model.animate = animateBody;
+  model.onDraw = () => { awaken = 0; };
+  addShotStreaks(model, { material: ANGEL_BEAM, length: 0.55, radius: 0.012, life: 0.08, flashColor: 0xffe9a0 });
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    shots++;
+    if (shots % 4 === 0) { // 쏘는 동안 깃털이 몇 장씩 흩날린다
+      const pst = pistols[shots % 8 === 0 ? 0 : 1];
+      shedFeather(pst.group.position.x + pst.outer * 0.06, 0.06, -0.06);
+    }
+  };
+  const resetRays = model.reset;
+  model.reset = () => {
+    resetRays();
+    awaken = 1;
+    hideFx();
+    for (const f of loose) {
+      f.t = 1;
+      f.mesh.visible = false;
+    }
+    for (const pst of pistols) {
+      pst.group.position.y = 0;
+      pst.group.rotation.set(0, 0, 0);
+      setWing(pst, 0);
+    }
+  };
+  for (const pst of pistols) setWing(pst, 0);
+  return model;
+}
+
 function makeDualVoidPistol() {
   const orbs = [];
   const model = makeDualPistols((x) => {
@@ -4464,15 +4774,16 @@ function featherGeometry() {
 // 살짝 눕는다: 사수 눈에는 옆면이 비스듬히 보이고, 왼쪽으로 눕혀서 오른쪽의 핀 조준선을 가리지 않는다
 // (날개가 시야를 막으면 스킨이 스탯처럼 작용한다). 머리 위엔 빛 고리, 쥠쇠엔 빛나는 보석, 시위를 당길수록
 // 화살촉이 밝아진다.
-function angelBowLook() {
+// 깃털을 찍는 함수를 돌려준다 — 천사 스킨들이 함께 쓴다. face는 깃털 면이 바라보는 쪽의 어림값이다.
+function featherStamp() {
   const feather = featherTexture();
   const featherMat = new THREE.MeshStandardMaterial({ // 뒷면까지 희게 보이도록 스스로도 조금 빛난다
     map: feather, emissiveMap: feather, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.62, side: THREE.DoubleSide,
   });
   const featherGeo = featherGeometry();
-  const addFeather = (g, base, dir, length, width) => {
+  return (g, base, dir, length, width, face = new THREE.Vector3(1, 0.1, 0)) => {
     const y = dir.clone().normalize();
-    const z = new THREE.Vector3(1, 0.1, 0).normalize();
+    const z = face.clone().normalize();
     const x = new THREE.Vector3().crossVectors(y, z).normalize();
     z.crossVectors(x, y);
     const mesh = new THREE.Mesh(featherGeo, featherMat);
@@ -4480,7 +4791,12 @@ function angelBowLook() {
     mesh.position.copy(base);
     mesh.scale.set(width, length, 1);
     g.add(mesh);
+    return mesh;
   };
+}
+
+function angelBowLook() {
+  const addFeather = featherStamp();
   return {
     limb: ANGEL_GOLD, grip: ANGEL_WHITE, band: ANGEL_GOLD, rest: ANGEL_GOLD, string: ANGEL_GOLD,
     shaft: ANGEL_WHITE, tip: ANGEL_GOLD, fletch: ANGEL_WHITE,
@@ -8696,6 +9012,7 @@ export const WEAPON_MODEL_BUILDERS = {
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
   voidHandgun: makeDualVoidPistol, // 더블 핸드건 스킨(더블 물총·에너지 피스톨 말고)
+  angelPistol: makeDualAngelPistol,
   voidBomb: makeVoidBomb, // C4 스킨 둘
   pixelBomb: makePixelBomb,
   pixelHandgun: makePixelHandgun, // 핸드건 스킨
