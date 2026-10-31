@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import {
+  PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
   PIXEL_COLORS, drawVoidDisk,
 } from "./skinArt.js";
@@ -1241,23 +1242,18 @@ function makeSniper() {
 
 // 도트 그림(src/skinArt.js)을 큐브로 쌓는다 — 칸마다 큐브 하나라 수백 개지만 한 번에 그린다. 격자무늬로
 // 밝기를 살짝 흔들어 통짜 덩어리가 아니라 한 칸 한 칸이 보이게 한다.
-function pixelBlock(rects, { size, width, top = 0, rear = 0 }) {
-  const seen = new Map();
-  for (const [col, row, w, h, key] of rects) {
-    for (let c = col; c < col + w; c++) {
-      for (let r = row; r < row + h; r++) seen.set(`${c},${r}`, { c, r, key }); // 나중 사각형이 덮는다
-    }
-  }
+function pixelBlock(rects, { size, width, top = 0, rear = 0, round = false }) {
+  const cells = round ? pixelLathe(rects) : pixelCells(rects); // round면 width 대신 줄마다 다른 폭으로 둥글게 깎인다
   const mesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(width, size * 0.97, size * 0.97),
+    new THREE.BoxGeometry(round ? size : width, size * 0.97, size * 0.97),
     new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.04 }),
-    seen.size,
+    cells.length,
   );
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
   let i = 0;
-  for (const { c, r, key } of seen.values()) {
-    m.makeTranslation(0, top - r * size, rear - c * size);
+  for (const { c, r, key, span = 1 } of cells) {
+    m.makeScale(span, 1, 1).setPosition(0, top - r * size, rear - c * size);
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, color.set(PIXEL_COLORS[key]).multiplyScalar((c + r) % 2 ? 1 : 0.9));
     i++;
@@ -2526,6 +2522,52 @@ function makeRPG() {
 // RPG의 "공허 런처" 스킨 — 로켓 대신 작은 블랙홀을 쏜다. 각진 흑요석 발사관 앞에 세 갈래 발톱이 뻗어 나와
 // 빛을 내지 않는 검은 핵과 그 둘레를 도는 보라색 강착원반을 붙들고 있다. 쥐는 자리·조준기·재장전은 RPG와
 // 같다. RPG 자리의 조준기는 허리 자세에서 핵을 정확히 가려서(찍어 보니 그랬다) 받침 팔로 더 높이 띄웠다.
+// RPG의 "픽셀 RPG" 스킨 — 발사관과 로켓이 칸으로 쌓인 도트 그림이다. 손·손잡이·조준점 자리는 RPG 그대로라
+// 재장전(style "rocket")을 함께 쓴다. 조준은 발사관 왼쪽 옆의 네모난 틀로 한다 — 칸 속에 눈이 들어가면 큐브 면만
+// 보이므로 조준선을 몸통 밖에 둔다.
+function makePixelRpg() {
+  const g = new THREE.Group();
+  const y = 0.02;
+  const size = 0.021;
+  g.add(pixelBlock(PIXEL_RPG_TUBE, { size, round: true, top: y + 5 * size, rear: 0.29 }));
+  g.add(pixelBlock(PIXEL_RPG_PARTS, { size, width: 0.04, top: y + 5 * size, rear: 0.29 }));
+
+  // 로켓은 RPG와 원점이 같다 — 재장전 때 이 그룹째로 들고 와 꼬리부터 꽂는다.
+  const rocket = new THREE.Group();
+  rocket.position.set(0, y, -0.5);
+  rocket.add(pixelBlock(PIXEL_RPG_ROCKET, { size, round: true, top: 4 * size, rear: 0.2 }));
+  for (const spin of [0, Math.PI / 2]) {
+    const fins = pixelBlock(PIXEL_RPG_FINS, { size, width: 0.012, top: 4 * size, rear: 0.2 });
+    fins.rotation.z = spin;
+    rocket.add(fins);
+  }
+  g.add(rocket);
+
+  // 조준기 — 발사관 왼쪽 옆. 틀을 세워 카메라를 보게 하고(그림의 칸이 x, 줄이 y가 된다), 가운데에 조준점을 찍는다.
+  const eye = new THREE.Vector3(-0.14, 0.106, 0.04);
+  const cell = 0.0085;
+  const frame = pixelBlock(PIXEL_RPG_SIGHT, { size: cell, width: 0.016, top: 5 * cell, rear: 5 * cell });
+  frame.rotation.y = -Math.PI / 2;
+  frame.position.set(eye.x, eye.y, -0.09);
+  g.add(frame);
+  const dot = (w, h, color, dx, dy) => g.add(box(w, h, 0.003, new THREE.MeshBasicMaterial({ color }), eye.x + dx, eye.y + dy, -0.09));
+  dot(0.0034, 0.0034, PIXEL_COLORS.Y, 0, 0);
+  for (const side of [-1, 1]) {
+    dot(0.0085, 0.0017, PIXEL_COLORS.A, side * 0.012, 0);
+    dot(0.0017, 0.0085, PIXEL_COLORS.A, 0, side * 0.012);
+  }
+  g.add(box(0.08, 0.012, 0.02, PIXEL_BODY, -0.1, 0.054, -0.09)); // 받침 — 발사관 옆구리에서 틀 밑까지
+
+  g.add(makeHand(0, -0.112, 0.075, 0.3)); // 방아쇠 손
+  const support = makeHand(0.095, -0.02, -0.28, 0.05); // 발사관 받친 손 — 재장전 때 새 로켓을 들고 온다
+  g.add(support);
+
+  return {
+    sight: eye, group: g, muzzleZ: -0.79, flashColor: PIXEL_COLORS.Y,
+    reload: { style: "rocket", rocket, support, holdOffset: [0.012, -0.125, 0.03], holdRot: [0.35, 0, 0] },
+  };
+}
+
 function makeVoidLauncher() {
   const g = new THREE.Group();
   const y = 0.02;
@@ -5465,23 +5507,76 @@ function calculatorShell(g) {
   return { lid, boxRoll, rollPos, glowMat, ledMat, Z, setUsing };
 }
 
+// 치유할 때 떠오르는 "+" 셋 — 평소엔 안 보인다. show(t)의 t는 0~1 진행률이다.
+function healPluses(g, color, z) {
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const list = [];
+  for (let i = 0; i < 3; i++) {
+    const p = new THREE.Group();
+    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.009), mat));
+    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.03), mat));
+    p.visible = false;
+    p.userData.reloadProp = true;
+    g.add(p);
+    list.push({ group: p, x: (i - 1) * 0.06, delay: i * 0.08 });
+  }
+  return {
+    show(t) {
+      for (const p of list) {
+        const k = Math.min(1, Math.max(0, (t - p.delay) / 0.7));
+        p.group.visible = k > 0 && k < 1;
+        p.group.position.set(p.x, 0.06 + k * 0.16, z);
+        p.group.scale.setScalar(0.6 + k * 0.6);
+      }
+      mat.opacity = Math.max(0, 0.95 * Math.sin(Math.min(1, t / 0.85) * Math.PI));
+    },
+    hide() {
+      for (const p of list) p.group.visible = false;
+      mat.opacity = 0;
+    },
+  };
+}
+
+// 섬세한 치유 때 화면 가운데로 들어오는 왼팔 — 소매 + 맨살 아래팔 + 손. x축을 따라 손목 쪽으로 뻗는다.
+function healingArm() {
+  const arm = new THREE.Group();
+  arm.add(cyl(0.036, 0.04, 0.16, SLEEVE, { x: -0.15, axis: "x", seg: 16 })); // 소매
+  arm.add(cyl(0.038, 0.038, 0.02, SLEEVE_DARK, { x: -0.07, axis: "x", seg: 16 })); // 소맷부리
+  arm.add(cyl(0.026, 0.03, 0.16, SKIN, { x: 0.02, axis: "x", seg: 16 })); // 맨살 아래팔
+  arm.add(roundedBox(0.07, 0.034, 0.07, 0.014, SKIN, 0.13, 0, 0)); // 손등
+  for (let i = 0; i < 4; i++) arm.add(roundedBox(0.05, 0.016, 0.014, 0.006, SKIN, 0.18, -0.004, -0.024 + i * 0.016)); // 손가락
+  arm.rotation.set(0.15, 0.42, 0.28);
+  arm.visible = false;
+  return arm;
+}
+
+// 두 점 사이에 걸쳐 늘어나는 띠 — 길이 1짜리 판을 매 프레임 늘여 놓는다(한쪽 끝이 원점이다).
+function stretchStrip(width, height, material) {
+  const geo = new THREE.BoxGeometry(width, height, 1);
+  geo.translate(0, 0, 0.5);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.visible = false;
+  const dir = new THREE.Vector3();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  return {
+    mesh,
+    span(from, to) {
+      dir.subVectors(to, from);
+      const len = dir.length();
+      mesh.position.copy(from);
+      mesh.quaternion.setFromUnitVectors(zAxis, dir.divideScalar(len || 1));
+      mesh.scale.set(1, 1, len);
+    },
+  };
+}
+
 function makeMedkit(buildShell = medkitShell) {
   const g = new THREE.Group();
   const { lid, boxRoll, rollPos: BOX_ROLL_POS, glowMat, ledMat, Z, setUsing } = buildShell(g);
 
-  // 쓸 때 떠오르는 "+" 셋 — 평소엔 안 보인다.
-  const plusMat = new THREE.MeshBasicMaterial({
-    color: 0x7dffb0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const pluses = [];
-  for (let i = 0; i < 3; i++) {
-    const p = new THREE.Group();
-    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.009), plusMat));
-    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.03), plusMat));
-    p.visible = false;
-    g.add(p);
-    pluses.push({ group: p, x: (i - 1) * 0.06, delay: i * 0.08 });
-  }
+  const pluses = healPluses(g, 0x7dffb0, Z + 0.02);
 
   g.add(makeHand(0.14, -0.1, 0.06, 0.22));
   const leftHand = makeHand(-0.14, -0.1, 0.06, 0.22);
@@ -5492,12 +5587,7 @@ function makeMedkit(buildShell = medkitShell) {
   // 화면 가운데로 왼팔(소매 + 맨살 아래팔 + 손)이 들어오고, 상자에서 꺼낸 붕대 두루마리가 그
   // 팔을 빙글빙글 돌며 감긴 붕대 띠가 손목 쪽으로 한 겹씩 늘어난다. 다 감으면 팔이 빠지고
   // 뚜껑이 닫히며 초록빛이 난다. 길이는 main.js가 넘기는 seconds(5초)를 그대로 따른다.
-  const arm = new THREE.Group();
-  arm.add(cyl(0.036, 0.04, 0.16, SLEEVE, { x: -0.15, axis: "x", seg: 16 })); // 소매
-  arm.add(cyl(0.038, 0.038, 0.02, SLEEVE_DARK, { x: -0.07, axis: "x", seg: 16 })); // 소맷부리
-  arm.add(cyl(0.026, 0.03, 0.16, SKIN, { x: 0.02, axis: "x", seg: 16 })); // 맨살 아래팔
-  arm.add(roundedBox(0.07, 0.034, 0.07, 0.014, SKIN, 0.13, 0, 0)); // 손등
-  for (let i = 0; i < 4; i++) arm.add(roundedBox(0.05, 0.016, 0.014, 0.006, SKIN, 0.18, -0.004, -0.024 + i * 0.016)); // 손가락
+  const arm = healingArm();
   const bands = [];
   for (let i = 0; i < 8; i++) {
     const band = ring(0.031, 0.0065, MEDKIT_BANDAGE, { axis: "x", x: -0.045 + i * 0.016, seg: 18 });
@@ -5511,20 +5601,12 @@ function makeMedkit(buildShell = medkitShell) {
   armRoll.add(cyl(0.01, 0.01, 0.052, MEDKIT_TRAY, { axis: "x", seg: 10 }));
   arm.add(armRoll);
   // 두루마리에서 팔로 풀려 나가는 띠 — 이게 있어야 "감는" 게 보인다(없으면 두루마리가 팔 옆을
-  // 맴돌기만 하는 것처럼 보인다). 길이 1짜리 판을 매 프레임 두 점 사이에 늘여 놓는다.
-  const stripGeo = new THREE.BoxGeometry(0.016, 0.0025, 1);
-  stripGeo.translate(0, 0, 0.5); // 한쪽 끝(두루마리)이 원점 — z로 늘이면 팔 쪽으로 뻗는다
-  const strip = new THREE.Mesh(stripGeo, MEDKIT_BANDAGE);
-  strip.visible = false;
-  arm.add(strip);
-  const _stripFrom = new THREE.Vector3();
+  // 맴돌기만 하는 것처럼 보인다).
+  const strip = stretchStrip(0.016, 0.0025, MEDKIT_BANDAGE);
+  arm.add(strip.mesh);
   const _stripTo = new THREE.Vector3();
-  const _stripDir = new THREE.Vector3();
-  const _zAxis = new THREE.Vector3(0, 0, 1);
   const ARM_IN = new THREE.Vector3(-0.27, 0.13, 0.03);
   const ARM_OUT = new THREE.Vector3(-0.55, -0.12, 0.08);
-  arm.rotation.set(0.15, 0.42, 0.28);
-  arm.visible = false;
   g.add(arm);
 
   let bandT = -1;
@@ -5537,7 +5619,7 @@ function makeMedkit(buildShell = medkitShell) {
   function cancelBandage() {
     bandT = -1;
     arm.visible = false;
-    strip.visible = false;
+    strip.mesh.visible = false;
     for (const b of bands) b.visible = false;
     boxRoll.visible = true;
     boxRoll.position.copy(BOX_ROLL_POS);
@@ -5567,15 +5649,10 @@ function makeMedkit(buildShell = medkitShell) {
     armRoll.position.set(along, Math.cos(angle) * 0.05, Math.sin(angle) * 0.05);
     armRoll.scale.setScalar(1 - w * 0.3); // 감을수록 두루마리가 줄어든다
     // 띠 — 두루마리에서, 그보다 조금 뒤(감겨 온 쪽) 팔 표면의 점까지.
-    strip.visible = armRoll.visible && w > 0;
-    if (strip.visible) {
-      _stripFrom.copy(armRoll.position);
+    strip.mesh.visible = armRoll.visible && w > 0;
+    if (strip.mesh.visible) {
       _stripTo.set(along - 0.01, Math.cos(angle - 0.9) * 0.03, Math.sin(angle - 0.9) * 0.03);
-      _stripDir.subVectors(_stripTo, _stripFrom);
-      const len = _stripDir.length();
-      strip.position.copy(_stripFrom);
-      strip.quaternion.setFromUnitVectors(_zAxis, _stripDir.divideScalar(len || 1));
-      strip.scale.set(1, 1, len);
+      strip.span(armRoll.position, _stripTo);
     }
     bands.forEach((b, i) => { b.visible = w > (i + 0.5) / bands.length; });
     if (p >= 0.9 && useT < 0) useT = 0; // 다 감았다 — 메디킷이 초록빛을 낸다
@@ -5608,21 +5685,356 @@ function makeMedkit(buildShell = medkitShell) {
     if (bandT < 0) lid.rotation.x = -0.75 * Math.max(0, open) * (1 - 0.15 * Math.sin(t * Math.PI * 6) * (1 - t));
     glowMat.opacity = 0.75 * Math.max(0, open);
     ledMat.emissiveIntensity = 1.2 + 3.5 * Math.max(0, open);
-    for (const p of pluses) {
-      const k = Math.min(1, Math.max(0, (t - p.delay) / 0.7));
-      p.group.visible = k > 0 && k < 1;
-      p.group.position.set(p.x, 0.06 + k * 0.16, Z + 0.02);
-      p.group.scale.setScalar(0.6 + k * 0.6);
-    }
-    plusMat.opacity = Math.max(0, 0.95 * Math.sin(Math.min(1, t / 0.85) * Math.PI));
+    pluses.show(t);
     if (t >= 1) {
       useT = -1;
-      for (const p of pluses) p.group.visible = false;
+      pluses.hide();
       glowMat.opacity = 0;
-      plusMat.opacity = 0;
     }
   }
-  return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage };
+  // reset — 감다가 무기를 바꾸면 main.js의 취소는 이미 바뀐 무기에 닿으므로, 다시 꺼낼 때 여기서 지운다.
+  return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage, reset: cancelBandage };
+}
+
+// 메디킷의 "공허 메디킷" 스킨(레전드) — 검은 결정 상자가 가운데서 두 쪽으로 갈라지고, 그 속의 작은 공허가 상처를
+// 메운다. 평소에는 가운데 둥근 창으로 구슬이 보이고, 위에 결정 조각 셋이 떠 있다. 꺼낼 때·빠른 치유·섬세한 치유가
+// 모두 전용 동작이다(아래 animate). 치유 소리의 "땅"과 BURST가 맞물려 있다(weaponSound.js의 voidMedkit).
+function makeVoidMedkit() {
+  const g = new THREE.Group();
+  const W = 0.3, H = 0.2, D = 0.16, Z = -0.06, CY = -0.007, R = 0.058, C = 0.032;
+  const TOP = CY + H / 2, BOTTOM = CY - H / 2, FRONT = Z + D / 2, BACK = Z - D / 2;
+  const ORB_Z = Z + 0.03;
+  const body = new THREE.Group(); // 꺼낼 때 이 덩어리째 공허에서 자라 나온다
+  g.add(body);
+
+  // 안쪽 제단 — 문이 갈라지면 드러난다.
+  body.add(box(W - 0.02, H - 0.016, 0.03, VOID_SHELL, 0, CY, BACK + 0.016));
+  for (const y of [TOP - 0.008, BOTTOM + 0.008]) body.add(box(W - 0.03, 0.012, D - 0.02, VOID_SHELL, 0, y, Z)); // 바닥·천장
+  body.add(ring(0.082, 0.0026, VOID_GLOW, { y: CY, z: BACK + 0.033, seg: 8, tubeSeg: 6 }));
+  const altar = new THREE.Mesh(new THREE.CircleGeometry(0.086, 28), new THREE.MeshBasicMaterial({
+    map: softPuffTexture(), color: 0x9b4dff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  altar.position.set(0, CY, BACK + 0.034);
+  body.add(altar);
+  const orb = voidOrb(0.05);
+  orb.group.position.set(0, CY, ORB_Z);
+  body.add(orb.group);
+
+  // 문 두 짝 — 뒤 바깥 모서리가 경첩이다. 카메라 쪽으로 활짝 벌어져 안의 구슬을 내놓는다. 안쪽 모서리에 반원을 파서
+  // 닫혀 있어도 둘이 합쳐 둥근 창이 된다.
+  const crossMat = VOID_GLOW.clone();
+  const CROSS_COLOR = crossMat.color.clone();
+  const CROSS_HOT = new THREE.Color(0xffffff);
+  const doors = [1, -1].map((s) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(s * 0.002, TOP);
+    shape.lineTo(s * (W / 2 - C), TOP);
+    shape.lineTo(s * (W / 2), TOP - C);
+    shape.lineTo(s * (W / 2), BOTTOM + C);
+    shape.lineTo(s * (W / 2 - C), BOTTOM);
+    shape.lineTo(s * 0.002, BOTTOM);
+    shape.lineTo(s * 0.002, CY - R);
+    shape.absarc(s * 0.002, CY, R, -Math.PI / 2, Math.PI / 2, s < 0);
+    shape.lineTo(s * 0.002, TOP);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: D - 0.012, curveSegments: 16, bevelEnabled: true,
+      bevelThickness: 0.006, bevelSize: 0.006, bevelOffset: -0.006, bevelSegments: 1,
+    });
+    geo.translate(0, 0, BACK + 0.006);
+    const hinge = new THREE.Group();
+    hinge.position.set(s * (W / 2), 0, BACK);
+    const part = new THREE.Group();
+    part.position.set(-s * (W / 2), 0, -BACK);
+    hinge.add(part);
+    part.add(new THREE.Mesh(geo, VOID_SHELL));
+    // 앞면 — 둥근 창의 테, 외장판 위아래 띠, 빛나는 십자.
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.0042, 8, 20, Math.PI), VOID_GLOW);
+    rim.rotation.z = -s * Math.PI / 2;
+    rim.position.set(s * 0.002, CY, FRONT);
+    part.add(rim);
+    for (const [y, h] of [[TOP - 0.012, 0.012], [BOTTOM + 0.012, 0.012]]) {
+      part.add(box(W / 2 - C - 0.012, h, 0.005, VOID_TRIM, s * (W / 4 - C / 2 + 0.002), y, FRONT));
+    }
+    part.add(box(0.012, H - C * 2 - 0.012, 0.005, VOID_TRIM, s * (W / 2 - 0.012), CY, FRONT));
+    part.add(box(0.054, 0.012, 0.004, crossMat, s * 0.104, CY, FRONT + 0.002));
+    part.add(box(0.012, 0.054, 0.004, crossMat, s * 0.104, CY, FRONT + 0.002));
+    // 모서리를 따라 흐르는 빛줄기.
+    part.add(box(W / 2 - C - 0.01, 0.0024, 0.0024, VOID_GLOW, s * (W / 4 - C / 2 + 0.002), TOP - 0.0015, FRONT + 0.0005));
+    part.add(box(W / 2 - C - 0.01, 0.0024, 0.0024, VOID_GLOW, s * (W / 4 - C / 2 + 0.002), BOTTOM + 0.0015, FRONT + 0.0005));
+    const corner = (y, turn) => {
+      const edge = box(C * Math.SQRT2, 0.0024, 0.0024, VOID_GLOW, s * (W / 2 - C / 2 - 0.001), y, FRONT + 0.0005);
+      edge.rotation.z = turn;
+      part.add(edge);
+    };
+    corner(TOP - C / 2 - 0.001, -s * Math.PI / 4);
+    corner(BOTTOM + C / 2 + 0.001, s * Math.PI / 4);
+    body.add(hinge);
+    return { hinge, s };
+  });
+
+  // 위에 떠 있는 결정 조각 셋 — 치유할 때 구슬로 빨려 든다.
+  const shardGeo = new THREE.OctahedronGeometry(0.018);
+  const shardMat = new THREE.MeshStandardMaterial({
+    color: 0x8a5ae8, emissive: 0x5a22d8, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.2, flatShading: true,
+  });
+  const SHARD_SCALE = new THREE.Vector3(0.7, 1.7, 0.7);
+  const hover = (i, a) => new THREE.Vector3((i - 1) * 0.09, TOP + 0.05 + Math.sin(a) * 0.008 - Math.abs(i - 1) * 0.012, Z + 0.01);
+  const shards = [0, 1, 2].map((i) => {
+    const mesh = new THREE.Mesh(shardGeo, shardMat);
+    mesh.position.copy(hover(i, i * 2.1));
+    mesh.scale.copy(SHARD_SCALE);
+    body.add(mesh);
+    return mesh;
+  });
+
+  g.add(makeHand(0.14, -0.1, 0.06, 0.22));
+  const leftHand = makeHand(-0.14, -0.1, 0.06, 0.22);
+  g.add(leftHand);
+
+  // 섬세한 치유의 왼팔 — 구슬이 건너가 팔을 돌며, 공허의 실이 빛나는 고리로 한 겹씩 감긴다.
+  const arm = healingArm();
+  const bandMat = VOID_GLOW.clone();
+  const bands = [];
+  for (let i = 0; i < 8; i++) {
+    const band = ring(0.0305, 0.0034, bandMat, { axis: "x", x: -0.045 + i * 0.016, seg: 18 });
+    band.rotation.z = (i % 2 ? 1 : -1) * 0.22;
+    band.visible = false;
+    arm.add(band);
+    bands.push(band);
+  }
+  const armOrb = voidOrb(0.02);
+  armOrb.group.visible = false;
+  arm.add(armOrb.group);
+  const thread = stretchStrip(0.0036, 0.0036, VOID_BEAM);
+  arm.add(thread.mesh);
+  const _threadTo = new THREE.Vector3();
+  const ARM_IN = new THREE.Vector3(-0.27, 0.13, 0.03);
+  const ARM_OUT = new THREE.Vector3(-0.55, -0.12, 0.08);
+  g.add(arm);
+
+  // 효과 — 모여드는 입자, 꺼낼 때 열리는 틈, 치유의 충격파와 섬광, 떠오르는 "+".
+  const wispsStep = voidWisps(g, 6, (pos, k, seed) => {
+    const a = seed + k * 3;
+    pos.set(Math.cos(a) * (R + 0.012), CY + Math.sin(a) * (R + 0.012), FRONT + 0.012 + k * 0.04);
+  });
+  const motes = Array.from({ length: 20 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
+  const rift = fxRing(g, 0xe6ccff, 0.93);
+  const riftGlow = fxSprite(g, 0x9b4dff);
+  const wave = fxRing(g, 0xe6ccff, 0.94);
+  const flare = fxSprite(g, 0xd6a4ff);
+  const pluses = healPluses(g, 0xd6a4ff, FRONT + 0.04);
+
+  const smooth = (x) => x * x * (3 - 2 * x);
+  const DRAW = 0.7;
+  const USE = 0.95;
+  const BURST = 0.3 / USE; // 구슬이 터지는 때 — 진행률로 적었다
+  const FLASH = 0.75;
+  let time = 0;
+  let awaken = 1; // 꺼낸 뒤 흐른 비율(1이면 쉬는 중)
+  let useT = -1;
+  let flashT = -1;
+  let flashScale = 1; // 꺼낼 때의 문 닫히는 충격은 작게, "+" 없이
+  let shut = true; // 꺼낼 때의 문이 닫혔나
+  let burst = false; // 이번 치유에서 터뜨렸나
+  let carryOpen = false; // 섬세한 치유 끝에 이어지면 문이 이미 열려 있다
+  let bandT = -1;
+  let bandSeconds = 5;
+
+  function clearArm() {
+    bandT = -1;
+    arm.visible = false;
+    thread.mesh.visible = false;
+    armOrb.group.visible = false;
+    for (const b of bands) b.visible = false;
+    leftHand.visible = true;
+  }
+  function startBandage(seconds) {
+    bandT = 0;
+    bandSeconds = Math.max(0.5, seconds || 5);
+  }
+  function onRelease() {
+    useT = 0;
+    burst = false;
+    carryOpen = false;
+  }
+  function onDraw() {
+    awaken = 0;
+    shut = false;
+  }
+  function reset() {
+    clearArm();
+    awaken = 1;
+    useT = -1;
+    flashT = -1;
+    wave.visible = flare.visible = rift.visible = riftGlow.visible = false;
+    for (const mote of motes) mote.visible = false;
+    pluses.hide();
+    body.scale.setScalar(1);
+    body.rotation.set(0, 0, 0);
+    crossMat.color.copy(CROSS_COLOR);
+  }
+
+  function animate(dt) {
+    time += dt;
+    orb.animate(dt);
+    wispsStep(dt);
+    let open = 0; // 문이 벌어진 정도
+    let size = 1; // 구슬 크기
+    let forward = 0; // 구슬이 카메라 쪽으로 나온 정도
+    let pull = 0; // 결정 조각이 구슬로 빨려 든 정도
+    let gather = -1; // 입자가 모이는 진행률(음수면 안 모인다)
+    let hot = 0; // 십자가 달아오른 정도
+
+    // 꺼낼 때 — 손 사이에 틈이 열리고 상자가 비틀리며 자라 나온다. 문이 벌어져 구슬이 응축되고, 조각들이 튀어나와
+    // 제자리를 찾고, 문이 닫히는 충격으로 십자가 켜진다.
+    if (awaken < 1) {
+      awaken = Math.min(1, awaken + dt / DRAW);
+      const a = awaken;
+      const grow = fxBack(fxRamp(a, 0, 0.42));
+      body.scale.setScalar(Math.max(0.02, grow));
+      body.rotation.y = (1 - smooth(fxRamp(a, 0, 0.5))) * 1.5;
+      const opening = fxRamp(a, 0, 0.3) * (1 - fxRamp(a, 0.32, 0.5));
+      rift.visible = riftGlow.visible = opening > 0;
+      if (rift.visible) {
+        rift.position.set(0, CY, FRONT + 0.05);
+        rift.rotation.z = time * 3;
+        rift.scale.setScalar(0.02 + opening * 0.2);
+        rift.material.opacity = opening;
+        riftGlow.position.set(0, CY, FRONT + 0.04);
+        riftGlow.scale.setScalar(0.1 + opening * 0.5);
+        riftGlow.material.opacity = opening * 0.9;
+      }
+      open = fxBack(fxRamp(a, 0.3, 0.5)) * (1 - smooth(fxRamp(a, 0.66, 0.8)));
+      gather = a > 0.12 && a < 0.66 ? fxRamp(a, 0.12, 0.66) : -1;
+      size = fxBack(fxRamp(a, 0.28, 0.66)) * (1 + 0.25 * (1 - fxRamp(a, 0.66, 0.85)) * fxRamp(a, 0.4, 0.66));
+      pull = 1 - fxBack(fxRamp(a, 0.45, 0.82));
+      hot = fxRamp(a, 0.78, 0.82) * (1 - fxRamp(a, 0.82, 1));
+      if (a >= 0.8 && !shut) {
+        shut = true;
+        flashT = 0;
+        flashScale = 0.45;
+      }
+      if (a >= 1) {
+        body.scale.setScalar(1);
+        body.rotation.y = 0;
+      }
+    }
+
+    // 섬세한 치유 — 문이 열리고 왼팔이 들어온다. 구슬이 팔로 건너가 여섯 바퀴를 돌며 공허의 실을 감고, 다 감으면
+    // 돌아와 빠른 치유의 마지막(터지는 부분)으로 이어진다.
+    if (bandT >= 0) {
+      bandT += dt;
+      armOrb.animate(dt);
+      const p = Math.min(1, bandT / bandSeconds);
+      open = Math.max(open, p < 0.08 ? fxBack(p / 0.08) : 1);
+      forward = Math.max(forward, smooth(fxRamp(p, 0.02, 0.1)) * 0.5);
+      const armIn = p < 0.88 ? smooth(fxRamp(p, 0.06, 0.18)) : 1 - smooth(fxRamp(p, 0.88, 1));
+      arm.visible = armIn > 0.001;
+      arm.position.lerpVectors(ARM_OUT, ARM_IN, armIn);
+      leftHand.visible = !arm.visible;
+      size = Math.min(size, Math.max(0.001, 1 - smooth(fxRamp(p, 0.08, 0.16)) * (1 - smooth(fxRamp(p, 0.88, 0.98)))));
+      const w = fxRamp(p, 0.16, 0.86);
+      const angle = w * Math.PI * 2 * 6;
+      const along = -0.05 + w * 0.12;
+      armOrb.group.visible = p >= 0.1 && p < 0.92;
+      armOrb.group.position.set(along, Math.cos(angle) * 0.052, Math.sin(angle) * 0.052);
+      armOrb.group.scale.setScalar(Math.max(0.001, (1 - 0.55 * w) * smooth(fxRamp(p, 0.1, 0.16)) * (1 - fxRamp(p, 0.86, 0.92))));
+      thread.mesh.visible = armOrb.group.visible && w > 0;
+      if (thread.mesh.visible) {
+        _threadTo.set(along - 0.01, Math.cos(angle - 0.9) * 0.03, Math.sin(angle - 0.9) * 0.03);
+        thread.span(armOrb.group.position, _threadTo);
+      }
+      bands.forEach((b, i) => { b.visible = w > (i + 0.5) / bands.length; });
+      // 다 감으면 고리가 한꺼번에 달아올랐다 팔 속으로 스민다.
+      const soak = fxRamp(p, 0.84, 0.9);
+      bandMat.color.copy(CROSS_COLOR).lerp(CROSS_HOT, Math.sin(soak * Math.PI) * 0.8);
+      pull = Math.max(pull, Math.sin(p * Math.PI) ** 0.5 * 0.45);
+      hot = Math.max(hot, 0.25 + Math.sin(time * 5) * 0.15);
+      if (p >= 1) {
+        clearArm();
+        useT = 0;
+        burst = false;
+        carryOpen = true;
+      }
+    }
+
+    // 치유 — 구슬이 앞으로 나오며 부풀고 조각들을 빨아들인 뒤, 터져서 몸으로 스민다. 문이 닫히고 구슬이 다시 뭉친다.
+    if (useT >= 0) {
+      useT += dt;
+      const k = Math.min(1, useT / USE);
+      open = Math.max(open, k < 0.12 ? (carryOpen ? 1 : fxBack(k / 0.12)) : 1 - smooth(fxRamp(k, 0.5, 0.82)));
+      forward = Math.max(forward, Math.max(carryOpen ? 0.5 : 0, fxRamp(k, 0.02, BURST)) * (1 - fxRamp(k, BURST, 0.6)));
+      if (k < BURST) {
+        gather = k / BURST;
+        size = Math.max(size * (1 + 0.6 * (k / BURST) ** 2), 0.001);
+      } else {
+        size = Math.max(0.001, smooth(fxRamp(k, 0.5, 0.92)));
+      }
+      pull = Math.max(pull, smooth(fxRamp(k, 0.02, BURST)) * (1 - smooth(fxRamp(k, 0.55, 0.95))));
+      hot = Math.max(hot, fxRamp(k, 0, BURST));
+      if (k >= BURST && !burst) {
+        burst = true;
+        flashT = 0;
+        flashScale = 1;
+      }
+      if (k >= 1) {
+        useT = -1;
+        burst = false;
+      }
+    }
+
+    // 터지는 순간 — 충격파와 섬광, 떠오르는 "+".
+    if (flashT >= 0) {
+      flashT += dt;
+      const f = Math.min(1, flashT / FLASH);
+      wave.visible = flare.visible = f < 1;
+      if (f < 1) {
+        wave.position.set(0, CY, FRONT + 0.08);
+        wave.scale.setScalar((0.06 + (1 - (1 - f) ** 3) * 0.3) * flashScale);
+        wave.material.opacity = (1 - f) * 0.85;
+        flare.position.set(0, CY, FRONT + 0.09);
+        flare.scale.setScalar((0.1 + Math.sin(Math.min(1, f * 2.2) * Math.PI) * 0.5) * flashScale);
+        flare.material.opacity = (1 - f) * 0.8;
+      }
+      hot = Math.max(hot, 1 - f);
+      if (flashScale === 1) pluses.show(f);
+      if (f >= 1) {
+        flashT = -1;
+        pluses.hide();
+      }
+    }
+
+    for (const { hinge, s } of doors) {
+      hinge.rotation.y = s * 0.62 * open;
+      hinge.position.x = s * (W / 2 + 0.03 * open);
+    }
+    orb.group.position.z = ORB_Z + forward * 0.13;
+    orb.group.scale.setScalar(size);
+    crossMat.color.copy(CROSS_COLOR).lerp(CROSS_HOT, Math.min(1, hot));
+
+    motes.forEach((mote, i) => {
+      mote.visible = gather >= 0;
+      if (!mote.visible) return;
+      const k = (gather * 2.6 + i / motes.length) % 1;
+      const r = 0.34 * (1 - k) ** 1.3 + 0.02;
+      const a = i * 2.4 + k * 6.5;
+      mote.position.set(Math.cos(a) * r, CY + Math.sin(a) * r, orb.group.position.z + ((i % 5) - 2) * 0.04 * (1 - k));
+      mote.scale.setScalar(0.012 + k * 0.02);
+      mote.material.opacity = Math.min(1, k * 3);
+    });
+
+    const eased = smooth(Math.min(1, Math.max(0, pull)));
+    shards.forEach((mesh, i) => {
+      const a = time * 1.1 + i * 2.1;
+      const spin = time * 7 + i * 2.1;
+      const r = 0.11 * (1 - eased) + 0.03;
+      mesh.position.copy(hover(i, a)).lerp(_shardAt.set(Math.cos(spin) * r, CY + Math.sin(spin) * r, orb.group.position.z), eased);
+      mesh.rotation.y = a * 1.4;
+      mesh.scale.copy(SHARD_SCALE).multiplyScalar(1 - eased * 0.5);
+    });
+  }
+  const _shardAt = new THREE.Vector3();
+  return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage: reset, reset, onDraw };
 }
 
 function makeCalculator() {
@@ -6264,6 +6676,7 @@ export const WEAPON_MODEL_BUILDERS = {
   waterBalloon: makeWaterBalloon, // 수류탄 스킨 둘
   voidGrenade: makeVoidGrenade,
   calculator: makeCalculator, // 메디킷 스킨
+  voidMedkit: makeVoidMedkit, // 메디킷 스킨
   angelBow: makeAngelBow, // 활 스킨
   speakerphone: makeSpeakerphone, // 워혼 스킨 둘
   beastHorn: makeBeastHorn,
@@ -6275,6 +6688,7 @@ export const WEAPON_MODEL_BUILDERS = {
   retroStrongGun: makeRetroStrongGun, // 강력 총 스킨 둘
   cannonLauncher: makeCannonLauncher,
   voidLauncher: makeVoidLauncher, // RPG 스킨
+  pixelRpg: makePixelRpg, // RPG 스킨
   retroBurstRifle: makeRetroBurstRifle, // 점사소총 스킨
   voidSniper: makeVoidSniper, // 스나이퍼 스킨(픽셀 스나이퍼 말고)
   demonSpray: makeDemonSpray, // 스프레이 스킨

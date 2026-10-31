@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, pixelLathe, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -340,6 +340,25 @@ function buildWaterBalloon(b) {
 }
 
 // 앞을 향해 번쩍 들어 보이는 계산기 — 상대에게 버튼과 화면이 보인다.
+// 공허 메디킷 — 검은 결정 상자. 앞뒤 둥근 창에 공허 구슬이 보이고, 양옆에 빛나는 십자, 위에 결정 조각이 떠 있다.
+function buildVoidMedkit(b) {
+  b.box("voidShell", [1, 0.66, 0.46], [0, 0, 0], undefined, 0.05);
+  b.add("voidCore", new THREE.SphereGeometry(0.17, 20, 14), [0, 0, 0]);
+  for (const side of [-1, 1]) {
+    const z = side * 0.235;
+    b.add("voidCore", new THREE.CylinderGeometry(0.19, 0.19, 0.01, 28), [0, 0, z], [Math.PI / 2, 0, 0]);
+    b.add("voidGlow", new THREE.TorusGeometry(0.2, 0.018, 8, 36), [0, 0, z]);
+    b.add("voidHalo", new THREE.RingGeometry(0.06, 0.19, 36), [0, 0, z + side * 0.008], side > 0 ? undefined : [0, Math.PI, 0]);
+    for (const x of [-0.35, 0.35]) {
+      b.box("voidGlow", [0.17, 0.04, 0.012], [x, 0, z]);
+      b.box("voidGlow", [0.04, 0.17, 0.012], [x, 0, z]);
+    }
+    for (const y of [-0.28, 0.28]) b.box("voidTrim", [0.82, 0.04, 0.012], [0, y, z]);
+  }
+  const shard = new THREE.OctahedronGeometry(0.05).scale(0.7, 1.7, 0.7);
+  for (const [x, y] of [[-0.28, 0.46], [0, 0.5], [0.28, 0.46]]) b.add("voidGlow", shard.clone(), [x, y, 0]);
+  return { muzzle: [0, 0, -0.3] };
+}
 function buildCalculator(b) {
   b.box("dark", [0.96, 1.36, 0.1], [0, 0, 0], undefined, 0.04);
   b.box("poly", [0.86, 1.26, 0.012], [0, 0, -0.052], undefined, 0.004);
@@ -809,6 +828,29 @@ function buildDemonBow(b) {
 }
 
 // 픽셀 화염방사기 — 도트 그림을 그대로 상자로 찍는다.
+// 둥글게 깎는 도트 그림(pixelLathe) — 같은 줄에서 색과 폭이 같은 칸을 이어 상자 수를 줄인다.
+function pixelLatheBoxes(b, rects, p, top, rear) {
+  const cells = pixelLathe(rects).sort((a, z) => a.r - z.r || a.c - z.c);
+  for (let i = 0; i < cells.length;) {
+    const { c, r, key, span } = cells[i];
+    let w = 1;
+    while (cells[i + w]?.r === r && cells[i + w].c === c + w && cells[i + w].key === key && cells[i + w].span === span) w++;
+    b.add(PIXEL_MAT[key], new THREE.BoxGeometry(span * p, p, w * p), [0, top - r * p, rear - (c + (w - 1) / 2) * p]);
+    i += w;
+  }
+}
+function buildPixelRpg(b) {
+  const p = 0.06;
+  pixelLatheBoxes(b, PIXEL_RPG_TUBE, p, 5 * p, 1.02);
+  pixelLatheBoxes(b, PIXEL_RPG_ROCKET, p, 4 * p, -0.46);
+  b.box("dark", [0.13, 0.36, 0.17], [0, -0.32, 0.05], [-0.25, 0, 0]); // 뒤 손잡이
+  b.box("dark", [0.13, 0.32, 0.16], [0, -0.3, -0.55], [-0.12, 0, 0]); // 앞 손잡이
+  b.box("blue", [0.16, 0.05, 0.16], [-0.27, 0.13, -0.3]); // 조준기 받침
+  b.box("white", [0.2, 0.04, 0.05], [-0.33, 0.33, -0.3]); // 네모난 조준기
+  b.box("dark", [0.2, 0.04, 0.05], [-0.33, 0.17, -0.3]);
+  for (const x of [-0.41, -0.25]) b.box("blue", [0.04, 0.14, 0.05], [x, 0.25, -0.3]);
+  return { muzzle: [0, 0, -1.84] };
+}
 function buildPixelFlamethrower(b) {
   const p = 0.052;
   const rear = 0.56;
@@ -1021,6 +1063,22 @@ const MODELS = {
       left: grip([-0.4, -0.08, 0.02], [0, 0, -0.5]),
     },
   },
+  pixelRpg: {
+    build: buildPixelRpg,
+    hold: {
+      pos: [0.42, 5.56, -0.5], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.2],
+      right: grip([0, -0.3, 0.05], [-0.25, 0, 0]),
+      left: grip([0, -0.28, -0.55], [-0.12, 0, 0]),
+    },
+  },
+  voidMedkit: {
+    build: buildVoidMedkit,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.3, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.3, 0.02], [0, 0, -0.12]),
+    },
+  },
   calculator: {
     build: buildCalculator,
     hold: {
@@ -1186,6 +1244,7 @@ const SKIN_MODEL = new Set([
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
+  "pixelRpg", "voidMedkit",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

@@ -10,6 +10,21 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.149.0] — 2026-10-31
+
+### Added
+
+- **New skin: VOID MEDIKIT** (MEDIKIT) — LEGENDARY, 200 gems. A black crystal case splits down the middle, and the tiny void inside mends your wounds.
+  - On draw: the case grows out of a rift in the void, and the crosses light up as its doors slam shut.
+  - Quick heal: the orb swells, pulls in the crystal shards, then bursts into violet light.
+  - Careful heal: the orb circles your arm, winding threads of the void around it.
+  - The draw and healing sounds are all its own. Healing amounts and times match the MEDIKIT.
+- **New skin: PIXEL RPG** (RPG) — SUPER RARE, 60 gems. A blocky rocket trails embers that cool in steps and bursts in a pixel explosion, and you aim through a square frame. Radius and damage match the RPG.
+
+### Fixed
+
+- Fixed the bandaging animation resuming if you switched weapons mid-bandage and drew the MEDIKIT again.
+
 ## [0.148.0] — 2026-10-31
 
 ### Added

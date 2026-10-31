@@ -51,6 +51,67 @@ export const PIXEL_C4_TOP = [
   [2, 3, 2, 1, "A"], [12, 3, 2, 1, "Y"], // 전선
   [1, 0, 1, 4, "S"], [1, 0, 1, 1, "A"], // 안테나
 ];
+// 픽셀 RPG — 칸 0이 배기 나팔 뒤 끝, 칸 33이 발사관 입구다. 줄 5가 중심선이다. 발사관과 로켓은 pixelLathe로
+// 둥글게 깎이고, 손잡이·가늠쇠는 얇은 판(PIXEL_RPG_PARTS)이라 따로 적었다.
+export const PIXEL_RPG_TUBE = [
+  [0, 0, 2, 11, "M"], [0, 0, 2, 1, "L"], [0, 9, 2, 2, "D"], [0, 3, 1, 5, "D"], // 배기 나팔 — 뒤로 계단지며 벌어진다
+  [2, 1, 2, 9, "M"], [2, 1, 2, 1, "L"], [2, 8, 2, 2, "D"],
+  [4, 2, 30, 7, "M"], [4, 2, 30, 1, "L"], [4, 7, 30, 2, "D"], // 발사관
+  [7, 2, 2, 7, "S"], [7, 2, 2, 1, "L"], [24, 2, 2, 7, "S"], [24, 2, 2, 1, "L"], // 방열판을 조이는 띠
+  [12, 3, 1, 1, "C"], [15, 3, 1, 1, "C"], [18, 3, 1, 1, "C"], [21, 3, 1, 1, "C"], // 방열 구멍
+  [9, 5, 15, 1, "A"], // 옆줄
+  [31, 1, 3, 9, "D"], [31, 1, 1, 9, "A"], [31, 1, 3, 1, "M"], // 입구 고리
+];
+export const PIXEL_RPG_PARTS = [
+  [13, 1, 2, 1, "S"], [30, 0, 1, 2, "S"], [30, 0, 1, 1, "Y"], // 가늠자·가늠쇠
+  [7, 9, 10, 2, "D"], [7, 9, 10, 1, "M"], // 방아쇠 뭉치
+  [9, 11, 4, 2, "D"], [8, 13, 4, 2, "D"], [7, 15, 4, 2, "D"], [9, 11, 1, 2, "M"], [8, 13, 1, 2, "M"], [7, 15, 1, 2, "M"], // 뒤 손잡이
+  [13, 11, 4, 1, "S"], [16, 11, 1, 2, "S"], [13, 13, 4, 1, "S"], [14, 11, 1, 2, "A"], // 방아쇠울 + 방아쇠
+  [25, 9, 3, 5, "D"], [25, 9, 1, 5, "M"], // 앞 손잡이
+];
+// 로켓 — 칸 0이 꼬리, 칸 23이 신관 끝, 줄 4가 중심선이다.
+export const PIXEL_RPG_ROCKET = [
+  [0, 3, 9, 3, "D"], [0, 3, 9, 1, "G"], // 꼬리 몸통
+  [9, 2, 2, 5, "S"], [9, 2, 2, 1, "L"], [9, 5, 2, 2, "G"], // 목
+  [11, 1, 1, 7, "R"], [12, 0, 2, 9, "Y"], [12, 7, 2, 2, "O"], // 어깨 + 노란 띠
+  [14, 0, 3, 9, "R"], [14, 0, 3, 1, "O"], [14, 7, 3, 2, "E"], // 탄두
+  [17, 1, 2, 7, "R"], [17, 1, 2, 1, "O"], [17, 6, 2, 2, "E"],
+  [19, 2, 2, 5, "R"], [19, 2, 2, 1, "O"], [19, 5, 2, 2, "E"],
+  [21, 3, 2, 3, "O"], [21, 3, 2, 1, "Y"], [23, 4, 1, 1, "S"], // 앞으로 계단지며 좁아진다
+];
+export const PIXEL_RPG_FINS = [[0, 1, 5, 7, "A"], [0, 1, 5, 1, "L"]]; // 꼬리날개 — 얇은 판 두 장을 십자로 끼운다
+// 조준기 — 네모난 틀. 눈이 그 가운데로 본다(가운데 칸이 빈다).
+export const PIXEL_RPG_SIGHT = [[0, 0, 11, 1, "L"], [0, 10, 11, 1, "D"], [0, 1, 1, 9, "M"], [10, 1, 1, 9, "M"], [5, 0, 1, 1, "A"]];
+
+// [칸, 줄, 너비, 높이, 색] 사각형들을 칸 하나씩으로 푼다 — 나중 사각형이 덮는다.
+export function pixelCells(rects) {
+  const seen = new Map();
+  for (const [col, row, w, h, key] of rects) {
+    for (let c = col; c < col + w; c++) {
+      for (let r = row; r < row + h; r++) seen.set(`${c},${r}`, { c, r, key });
+    }
+  }
+  return [...seen.values()];
+}
+// 옆모습 그림을 회전체처럼 쓴다 — 칸마다 위아래 끝을 지름으로 보고, 줄마다 그 원의 폭(span, 칸 수)을 매긴다.
+export function pixelLathe(rects) {
+  const cells = pixelCells(rects);
+  const columns = new Map();
+  for (const { c, r } of cells) {
+    const col = columns.get(c) ?? { min: r, max: r };
+    col.min = Math.min(col.min, r);
+    col.max = Math.max(col.max, r);
+    columns.set(c, col);
+  }
+  for (const cell of cells) {
+    const { min, max } = columns.get(cell.c);
+    const radius = (max - min + 1) / 2;
+    const off = cell.r - (min + max) / 2;
+    cell.span = Math.max(1, Math.round(2 * Math.sqrt(radius * radius - off * off)));
+  }
+  return cells;
+}
+
 export const PIXEL_COLORS = {
   D: 0x1b2138, M: 0x34477c, L: 0x6f8fd8, A: 0xff4fa3, C: 0x8fe6ff, S: 0xb4bdd0,
   R: 0xd8342a, O: 0xff8a1f, Y: 0xffd23c, G: 0x7a8496, E: 0x96201a,

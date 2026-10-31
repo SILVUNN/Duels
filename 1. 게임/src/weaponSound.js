@@ -618,6 +618,18 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: i === 3 ? 2600 : 2100, dur: 0.05, peak: 0.07, attack: 0.002 });
     });
   },
+  // 공허 메디킷 — 공허가 빨려 드는 숨 뒤로, 구슬이 터지는 순간(0.3초, 모형의 BURST와 맞춘다) 낮은 "쿵"과 맑은 화음.
+  voidMedkit(ctx, d, t) {
+    noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 500, sweepTo: 2800, q: 1.4, peak: 0.14, attack: 0.2 });
+    tone(ctx, d, t, { type: "sine", f0: 90, f1: 260, dur: 0.3, peak: 0.12, attack: 0.12 });
+    const hit = t + 0.3;
+    transient(ctx, d, hit, 0.22, 2600);
+    tone(ctx, d, hit, { type: "sine", f0: 150, f1: 48, dur: 0.42, peak: 0.3 });
+    [440, 659.25, 880, 1318.5].forEach((f, i) => {
+      tone(ctx, d, hit + i * 0.03, { type: "triangle", f0: f, dur: 0.75, peak: 0.055, attack: 0.004 });
+    });
+    tone(ctx, d, hit + 0.05, { type: "sine", f0: 2637, dur: 0.9, peak: 0.022, attack: 0.01 });
+  },
   // 스피커폰 — 찢어지는 스피커 위로 올라갔다 내려오는 사이렌.
   speakerphone(ctx, d, t) {
     const band = ctx.createBiquadFilter();
@@ -647,6 +659,12 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "square", f0: 1900 * jitter(0.04), f1: 110, dur: 0.24, peak: 0.26, attack: 0.001 });
     tone(ctx, d, t + 0.03, { type: "square", f0: 950, f1: 55, dur: 0.3, peak: 0.2, attack: 0.001 });
     noiseHit(ctx, d, t, { dur: 0.08, kind: "crackle", type: "highpass", freq: 1200, peak: 0.34, attack: 0.001 });
+  },
+  // 픽셀 RPG — 사각파가 뚝 떨어지는 "뿌슝" + 옛날 게임기의 지직거림.
+  pixelRpg(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 720 * jitter(0.03), f1: 70, dur: 0.3, peak: 0.24, attack: 0.001 });
+    tone(ctx, d, t + 0.02, { type: "square", f0: 180, f1: 45, dur: 0.36, peak: 0.24, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.16, kind: "crackle", type: "lowpass", freq: 2600, peak: 0.4, attack: 0.001 });
   },
   // 캔디 발사기 — 말랑한 "뽁" + 사탕이 부딪히는 "딸랑".
   candyLauncher(ctx, d, t) {
@@ -820,9 +838,9 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, jumpBooster: 0.2, retroBurstRifle: 0.26,
-  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, rpg: 0.38, voidLauncher: 0.5, warhorn: 0.6,
+  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
-  spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08,
+  spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
 };
 
@@ -1014,6 +1032,17 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 520, sweepTo: 1300, q: 0.8, peak: 0.34, attack: 0.05 });
     noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
     tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
+  } else if (skin === "voidMedkit") {
+    // 틈이 열리며 상자가 자라 나오고(0~0.3초), 문이 벌어졌다가 닫히는 "철컥"(0.56초)에 십자가 켜진다.
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 320, sweepTo: 2200, q: 1.5, peak: 0.15, attack: 0.16 });
+    tone(ctx, d, t, { type: "sine", f0: 64, f1: 190, dur: 0.4, peak: 0.2, attack: 0.08 });
+    tone(ctx, d, t + 0.05, { type: "sine", f0: 1760, f1: 1320, dur: 0.5, peak: 0.024, attack: 0.04 });
+    clack(ctx, d, t + 0.22, { freq: 700, peak: 0.1, dur: 0.03 });
+    const shut = t + 0.56;
+    clack(ctx, d, shut, { freq: 480, peak: 0.24, dur: 0.04 });
+    tone(ctx, d, shut, { type: "sine", f0: 130, f1: 46, dur: 0.34, peak: 0.3 });
+    tone(ctx, d, shut + 0.02, { type: "triangle", f0: 880, dur: 0.5, peak: 0.04, attack: 0.002 });
+    tone(ctx, d, shut + 0.05, { type: "triangle", f0: 1318.5, dur: 0.55, peak: 0.03, attack: 0.002 });
   } else if (skin === "voidLauncher") {
     noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3000, q: 1.4, peak: 0.16, attack: 0.14 });
     tone(ctx, d, t, { type: "sawtooth", f0: 80, f1: 300, dur: 0.4, peak: 0.06, attack: 0.1 });
@@ -1031,7 +1060,7 @@ export function playSkinDraw(skin) {
     tone(ctx, d, snap, { type: "triangle", f0: 680, f1: 650, dur: 0.2, peak: 0.05, attack: 0.001 });
   }
 }
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray"]);
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit"]);
 
 const LEGEND_RELOAD = new Set(["forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 export function playReloadSound(name, weaponId) {
@@ -1283,11 +1312,25 @@ export function playReloadSound(name, weaponId) {
 
 // 붕대 감기(메디킷 섬세한 치유, 사용자 요청) — stage: "start"(뚜껑 열고 붕대를 꺼내 찢는
 // "찌익") | "wrap"(팔에 한 바퀴 감는 천 스치는 소리). 완료음은 메디킷 소리(playWeaponFire)가 낸다.
-export function playBandage(stage) {
+export function playBandage(stage, skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { send: 0.06 });
+  const voidKit = skin === "voidMedkit";
+  const d = output(ctx, { send: voidKit ? 0.45 : 0.06 });
   const t = ctx.currentTime;
+  if (voidKit) {
+    if (stage === "start") { // 결정 상자가 갈라지며 공허가 깨어난다
+      clack(ctx, d, t, { freq: 620, peak: 0.16, dur: 0.03 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.4, kind: "pink", type: "bandpass", freq: 500, sweepTo: 2400, q: 1.3, peak: 0.16, attack: 0.12 });
+      tone(ctx, d, t + 0.02, { type: "sine", f0: 70, f1: 150, dur: 0.6, peak: 0.16, attack: 0.1 });
+      tone(ctx, d, t + 0.3, { type: "sine", f0: 880, dur: 0.9, peak: 0.03, attack: 0.1 });
+    } else { // 공허의 실이 팔을 감는다 — 유리 같은 높은 두 음이 맥놀이한다
+      tone(ctx, d, t, { type: "sine", f0: 1320, dur: 0.6, peak: 0.022, attack: 0.1 });
+      tone(ctx, d, t, { type: "sine", f0: 1327, dur: 0.6, peak: 0.022, attack: 0.1 });
+      noiseHit(ctx, d, t, { dur: 0.5, kind: "pink", type: "bandpass", freq: 900, sweepTo: 1800, q: 2, peak: 0.04, attack: 0.2 });
+    }
+    return;
+  }
   if (stage === "start") {
     clack(ctx, d, t, { freq: 1800, peak: 0.12, dur: 0.02 }); // 걸쇠 탁
     noiseHit(ctx, d, t + 0.05, { dur: 0.08, type: "lowpass", freq: 900, q: 0.7, peak: 0.08 }); // 뚜껑
@@ -1407,7 +1450,7 @@ export function playVoidBlast({ distance = 0, pan = 0, size = 1 } = {}) {
 // 날아가는 로켓의 "쉬이익"(사용자 요청 — "더 리얼하게") — 로켓 하나마다 켜고, main.js가 매 프레임
 // 로켓 자리(거리·좌우)를 넘겨 소리가 로켓을 따라간다. 멀어질수록 작고 먹먹해지고(고역 차단),
 // 추진기가 붙을수록(boost) 음이 올라간다. 터지거나 사라지면 stop. low면 공허 런처의 낮은 "우웅"이다.
-export function startRocketLoop({ low = false } = {}) {
+export function startRocketLoop({ low = false, pixel = false } = {}) {
   const ctx = readyContext();
   if (!ctx) return null;
   const t = ctx.currentTime;
@@ -1433,6 +1476,23 @@ export function startRocketLoop({ low = false } = {}) {
     src.connect(f).connect(g).connect(lp);
     src.start(t, Math.random() * (NOISE_SECONDS - 0.5));
     sources.push({ src, f, type });
+  }
+  if (pixel) { // 옛날 게임기의 로켓 — 사각파가 덜덜 떨며 따라붙는다
+    const osc = ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.value = 150;
+    const wobble = ctx.createOscillator();
+    wobble.type = "square";
+    wobble.frequency.value = 18;
+    const depth = ctx.createGain();
+    depth.gain.value = 40;
+    wobble.connect(depth).connect(osc.frequency);
+    const level = ctx.createGain();
+    level.gain.value = 0.16;
+    osc.connect(level).connect(lp);
+    osc.start(t);
+    wobble.start(t);
+    sources.push({ src: osc }, { src: wobble });
   }
   if (panner) lp.connect(gain).connect(panner).connect(out);
   else lp.connect(gain).connect(out);

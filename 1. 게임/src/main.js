@@ -2327,9 +2327,9 @@ function aimPoint(dir) {
   return firstObstacle(camera.position, dir).point;
 }
 
-// 지금 RPG에 낀 스킨의 탄 모양(공허 런처면 "void"). 쏜 뒤에 스킨을 바꿔도 날아가는 탄은 그대로다.
+// 지금 RPG에 낀 스킨의 탄 모양(공허 런처면 "void", 픽셀 RPG면 "pixel"). 쏜 뒤에 스킨을 바꿔도 날아가는 탄은 그대로다.
 function rocketStyle(skin) {
-  return skin === "voidLauncher" ? "void" : null;
+  return skin === "voidLauncher" ? "void" : skin === "pixelRpg" ? "pixel" : null;
 }
 
 function fireRocket() {
@@ -2377,13 +2377,14 @@ function launchRocket(start, dir, style, remote = null) {
   mesh.position.copy(start);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
   scene.add(mesh);
-  explosionFx.muzzleSmoke(start, dir, style === "void" ? { count: 9, strength: 1.3, kind: 9 } : undefined);
+  if (style === "pixel") explosionFx.pixelPuff(start, dir);
+  else explosionFx.muzzleSmoke(start, dir, style === "void" ? { count: 9, strength: 1.3, kind: 9 } : undefined);
   activeRockets.push({
     mesh,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
     age: 0,
     life: def.rocketLife ?? 4.5,
-    whoosh: startRocketLoop({ low: style === "void" }),
+    whoosh: startRocketLoop({ low: style === "void", pixel: style === "pixel" }),
     style,
     remote,
   });
@@ -2537,6 +2538,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   if (style === "void") {
     explosionFx.voidBlast(position, { normal, size: 1.15, scorch });
     playVoidBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "pixel") {
+    explosionFx.pixelBlast(position, { normal, size: 1.15, scorch });
+    playPixelBlast({ ...spatialFor(position), size: 1.35 });
   } else {
     explosionFx.explode(position, { normal, size: 1.15, scorch });
     playExplosion({ ...spatialFor(position), size: 1.35 });
@@ -3887,7 +3891,7 @@ function startBandage(weapon, info) {
   if (bandage) return;
   bandage = { weapon, t: 0, seconds: info.seconds, amount: info.amount, nextWrap: 0.8 };
   viewmodel.startBandage(info.seconds);
-  playBandage("start");
+  playBandage("start", equippedSkin("medkit"));
 }
 
 function cancelBandage() {
@@ -3905,7 +3909,7 @@ function updateBandage(dt) {
   bandage.t += dt;
   // 감는 소리 — 한 바퀴(0.75초)마다. 끝나기 직전엔 내지 않는다(완료음과 겹친다).
   if (bandage.t >= bandage.nextWrap && bandage.t < bandage.seconds - 0.4) {
-    playBandage("wrap");
+    playBandage("wrap", equippedSkin("medkit"));
     bandage.nextWrap += 0.75;
   }
   if (bandage.t >= bandage.seconds) {

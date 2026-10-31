@@ -21,7 +21,7 @@
 // 바꾼다 — three.js는 조명 **개수**가 바뀌면 모든 재질의 셰이더를 다시 만들어 화면이 끊긴다.
 
 import * as THREE from "three";
-import { drawVoidDisk } from "./skinArt.js";
+import { drawVoidDisk, pixelCells, pixelLathe, PIXEL_COLORS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS } from "./skinArt.js";
 
 // ── 텍스처 ─────────────────────────────────────────────────────────────────────
 function canvasTex(size, draw) {
@@ -622,6 +622,7 @@ export function createExplosionFx(scene) {
   };
   function buildRocket(style = null) {
     if (style === "void") return buildVoidOrb();
+    if (style === "pixel") return buildPixelRocket();
     const g = new THREE.Group();
     const spinner = new THREE.Group(); // 날개가 붙은 몸 전체가 제 축으로 돈다(안정 회전)
     g.add(spinner);
@@ -659,6 +660,55 @@ export function createExplosionFx(scene) {
 
   // 공허 런처의 탄 — 검은 핵 + 빛나는 테두리 + 진행 방향에 수직으로 도는 강착원반. 그림자는 없다.
   let voidDiskTex = null;
+  // 픽셀 RPG의 로켓 — 1인칭 모형과 같은 도트 그림을 크게 찍는다. 칸 자리와 색은 로켓마다 같으므로 한 벌을 나눠 쓴다
+  // (로켓은 지울 때 메시만 씬에서 뺀다 — 쏠 때마다 새로 만들면 버퍼가 쌓인다).
+  let pixelRocketBody = null;
+  function bakePixelRocket() {
+    const S = 0.06;
+    const cells = pixelLathe(PIXEL_RPG_ROCKET);
+    const fins = pixelCells(PIXEL_RPG_FINS);
+    const mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(S, S * 0.97, S * 0.97),
+      new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.04 }),
+      cells.length + fins.length * 2,
+    );
+    const m = new THREE.Matrix4();
+    const color = new THREE.Color();
+    let i = 0;
+    const put = (sx, sy, x, y, c, r, key) => {
+      mesh.setMatrixAt(i, m.makeScale(sx, sy, 1).setPosition(x, y, 0.55 - c * S));
+      mesh.setColorAt(i, color.set(PIXEL_COLORS[key]).multiplyScalar((c + r) % 2 ? 1 : 0.9));
+      i++;
+    };
+    for (const { c, r, key, span } of cells) put(span, 1, 0, (4 - r) * S, c, r, key);
+    for (const { c, r, key } of fins) { // 꼬리날개 — 얇은 판 두 장을 십자로
+      put(0.3, 1, 0, (4 - r) * S, c, r, key);
+      put(1, 0.3, (4 - r) * S, 0, c, r, key);
+    }
+    return mesh;
+  }
+  function buildPixelRocket() {
+    pixelRocketBody ??= bakePixelRocket();
+    const body = new THREE.InstancedMesh(pixelRocketBody.geometry, pixelRocketBody.material, pixelRocketBody.count);
+    body.instanceMatrix = pixelRocketBody.instanceMatrix;
+    body.instanceColor = pixelRocketBody.instanceColor;
+    body.castShadow = true;
+    const g = new THREE.Group();
+    const spinner = new THREE.Group();
+    spinner.add(body);
+    g.add(spinner);
+    // 꼬리 불꽃도 그림 없는 네모다.
+    const flameCore = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffe26a, depthWrite: false }));
+    flameCore.position.z = 0.72;
+    g.add(flameCore);
+    const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xff9a24, depthWrite: false }));
+    flameGlow.position.z = 0.8;
+    flameGlow.renderOrder = -1;
+    g.add(flameGlow);
+    g.userData = { spinner, flameCore, flameGlow, smokeDebt: 0, style: "pixel" };
+    return g;
+  }
+
   function buildVoidOrb() {
     voidDiskTex ??= canvasTex(256, drawVoidDisk);
     const g = new THREE.Group();
@@ -721,18 +771,40 @@ export function createExplosionFx(scene) {
   // 연기 줄이 끊기지 않게).
   function updateRocket(rocket, dt, tailFrom, tailTo, boost = 1) {
     const u = rocket.userData;
-    u.spinner.rotation.z += dt * 14;
-    const flick = 0.85 + Math.random() * 0.3;
-    u.flameCore.scale.setScalar(0.9 * flick * (0.8 + boost * 0.4));
-    u.flameGlow.scale.setScalar(2.2 * flick * (0.8 + boost * 0.5));
     const isVoid = u.style === "void";
+    const isPixel = u.style === "pixel";
+    const flick = 0.85 + Math.random() * 0.3;
+    if (isPixel) { // 돌지 않는다 — 불꽃도 부드럽게 일렁이지 않고 몇 칸씩 끊겨 커졌다 줄었다 한다
+      const blocks = 0.34 + Math.floor(Math.random() * 3) * 0.12;
+      u.flameCore.scale.setScalar(blocks);
+      u.flameGlow.scale.setScalar(blocks * 1.9);
+    } else {
+      u.spinner.rotation.z += dt * 14;
+      u.flameCore.scale.setScalar(0.9 * flick * (0.8 + boost * 0.4));
+      u.flameGlow.scale.setScalar(2.2 * flick * (0.8 + boost * 0.5));
+    }
     tailLight.color.set(isVoid ? VOID_LIGHT : TAIL_LIGHT);
     tailLight.position.copy(tailTo);
     tailLight.intensity = 55 * flick;
-    u.smokeDebt += dt * 70;
+    u.smokeDebt += dt * (isPixel ? 40 : 70);
     const n = Math.floor(u.smokeDebt);
     u.smokeDebt -= n;
     for (let i = 0; i < n; i++) {
+      if (isPixel) { // 연기 대신 지나온 자리에 칸으로 식어 가는 불티를 흘린다
+        const b = pixels.take();
+        b.kind = 14;
+        b.life = 0.35 + Math.random() * 0.5;
+        b.size0 = (1 + Math.floor(Math.random() * 3)) * 0.2;
+        b.size1 = b.size0;
+        b.sprite.position.lerpVectors(tailFrom, tailTo, (i + Math.random()) / Math.max(1, n));
+        b.vel.set(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(2.4);
+        b.drag = 1.4;
+        b.grav = 2;
+        b.spin = 0;
+        b.sprite.material.rotation = 0;
+        b.sprite.visible = true;
+        continue;
+      }
       const p = trail.take();
       p.kind = isVoid ? 9 : 5;
       p.life = 1.3 + Math.random() * 0.9;
@@ -816,6 +888,27 @@ export function createExplosionFx(scene) {
       p.drag = 3;
       p.grav = -0.5;
       p.spin = (Math.random() - 0.5);
+      p.sprite.visible = true;
+    }
+  }
+
+  // 픽셀 RPG의 발사 연기 자리 — 발사관 앞으로 튀는 네모 불티.
+  function pixelPuff(position, dir) {
+    for (let i = 0; i < 26; i++) {
+      const p = pixels.take();
+      p.kind = 14;
+      p.life = 0.25 + Math.random() * 0.35;
+      p.size0 = (1 + Math.floor(Math.random() * 3)) * 0.22;
+      p.size1 = p.size0;
+      p.sprite.position.copy(position).addScaledVector(dir, Math.random() * 1.2);
+      p.vel.copy(dir).multiplyScalar(6 + Math.random() * 14);
+      p.vel.x += (Math.random() - 0.5) * 6;
+      p.vel.y += (Math.random() - 0.5) * 6;
+      p.vel.z += (Math.random() - 0.5) * 6;
+      p.drag = 3;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
       p.sprite.visible = true;
     }
   }
@@ -1002,7 +1095,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).
