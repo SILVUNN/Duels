@@ -5,7 +5,10 @@
 // 덕분에 뷰모델 크기를 월드 스케일과 무관하게 잡을 수 있다.
 
 import * as THREE from "three";
-import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_COLORS, drawVoidDisk } from "./skinArt.js";
+import {
+  PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_HANDGUN_MAG, PIXEL_C4_ART, PIXEL_C4_TOP,
+  PIXEL_COLORS, drawVoidDisk,
+} from "./skinArt.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
@@ -1658,6 +1661,39 @@ function makeSpray() {
   return {
     group: g, muzzleZ: -0.31,
     reload: { style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3] },
+  };
+}
+
+// 핸드건의 "픽셀 핸드건" 스킨 — 도트 그림을 그대로 세운 권총. 쥐는 자리·재장전은 핸드건과 같다. 조준할 때 눈이 큐브 속에
+// 들어가면 앞을 막으므로(기본 총은 통짜라 안쪽이 안 보인다) 슬라이드 윗면을 조준선보다 낮게 둔다.
+function makePixelHandgun() {
+  const g = new THREE.Group();
+  const size = 0.0135;
+  const top = 0.0235;
+  const rear = 0.1;
+  const slide = new THREE.Group();
+  slide.add(pixelBlock(PIXEL_HANDGUN_SLIDE, { size, width: 0.056, top, rear }));
+  g.add(slide);
+  g.add(pixelBlock(PIXEL_HANDGUN_BODY, { size, width: 0.05, top, rear }));
+  const mag = new THREE.Group(); // 재장전 때 빠진다 — 계단으로 뒤로 누운 도트 손잡이의 기울기를 따른다
+  mag.rotation.x = -0.245;
+  mag.position.set(0, -0.145, 0.039);
+  mag.add(pixelBlock(PIXEL_HANDGUN_MAG, { size, width: 0.04, top: 0.08, rear: 0.027 }));
+  g.add(mag);
+  g.add(makeHand(0, -0.11, 0.06, 0.28));
+  const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
+  g.add(reloadHand);
+  // 가늠쇠를 높이 세운다 — 조준할 때 슬라이드 윗면이 화면 아래쪽을 덜 가린다.
+  const sight = ironSights({ frontZ: -0.16, rearZ: 0.02, y: 0.064 });
+  slide.add(sight.group);
+  slide.add(box(0.006, 0.03, 0.012, PIXEL_METAL, 0, 0.044, -0.16));
+  for (const side of [-1, 1]) slide.add(box(0.008, 0.03, 0.012, PIXEL_METAL, side * 0.015, 0.042, 0.02));
+  return {
+    sight: sight.eye, group: g, muzzleZ: -0.3, muzzleY: 0.004, flashColor: 0xffd23c,
+    reload: {
+      style: "pistol", mag, slide, reloadHand, grip: [-0.004, -0.112, -0.022], gripRot: [0.95, 0, 0.2],
+      rackHand: [-0.06, 0.028, 0.07], rackHandRot: [1.0, -0.305, -1.571], slideTravel: 0.045,
+    },
   };
 }
 
@@ -5554,7 +5590,30 @@ function buildVoidBomb(s = 1) {
   return { group: g, light, orb };
 }
 
+// C4의 "픽셀 C4" 스킨 — 도트로 쌓은 붉은 폭약 다발과 위의 디지털 타이머. 경고등도 네모난 큐브다.
+function buildPixelBomb(s = 1) {
+  const g = new THREE.Group();
+  const size = 0.02 * s;
+  for (const [art, width] of [[PIXEL_C4_ART, 0.17 * s], [PIXEL_C4_TOP, 0.07 * s]]) {
+    const block = pixelBlock(art, { size, width, top: size * 9.5, rear: size * 7 });
+    block.rotation.y = Math.PI / 2; // 칸이 좌우로 놓인다 — 납작하고 긴 C4 모양
+    g.add(block);
+  }
+  const lightMat = new THREE.MeshStandardMaterial({
+    color: 0x3a0a0a, emissive: 0xff2a22, emissiveIntensity: 2.2, roughness: 0.4,
+  });
+  const light = new THREE.Mesh(new THREE.BoxGeometry(size * 1.4, size * 1.4, size * 1.4), lightMat);
+  light.position.set(size * 3, size * 7, 0);
+  g.add(light);
+  return { group: g, light };
+}
+
 export function buildC4WorldMesh(skin = null) {
+  if (skin === "pixelBomb") {
+    const { group, light } = buildPixelBomb(3.2);
+    group.userData.light = light;
+    return group;
+  }
   if (skin === "voidBomb") {
     const { group, light, orb } = buildVoidBomb(3.2);
     group.userData.light = light;
@@ -5583,6 +5642,9 @@ function holdC4(block) {
 }
 function makeC4() {
   return { group: holdC4(buildC4Block(1).group), muzzleZ: null };
+}
+function makePixelBomb() {
+  return { group: holdC4(buildPixelBomb(1).group), muzzleZ: null };
 }
 function makeVoidBomb() {
   const { group: block, orb } = buildVoidBomb(1);
@@ -6058,7 +6120,9 @@ export const WEAPON_MODEL_BUILDERS = {
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)
   pixelFlamethrower: makePixelFlamethrower, // 화염방사기 스킨(연기 발사기 말고)
   voidHandgun: makeDualVoidPistol, // 더블 핸드건 스킨(더블 물총·에너지 피스톨 말고)
-  voidBomb: makeVoidBomb, // C4 스킨
+  voidBomb: makeVoidBomb, // C4 스킨 둘
+  pixelBomb: makePixelBomb,
+  pixelHandgun: makePixelHandgun, // 핸드건 스킨
   voidKnife: makeVoidKnife, // 칼 스킨 둘(카람빗·네온 칼 말고)
   balisong: makeBalisong,
   voidScythe: makeVoidScythe, // 낫 스킨

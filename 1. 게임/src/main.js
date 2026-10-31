@@ -77,7 +77,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
@@ -2066,7 +2066,7 @@ function updateC4(dt) {
       // 불이 켜지는 순간마다 "삑" — 빨라지는 깜빡임을 귀로도 읽게 한다(터지기 직전엔 높다).
       if (on && !bomb.wasOn) {
         const sp = spatialFor(bomb.mesh.position);
-        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan, bomb.skin === "voidBomb");
+        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan, bomb.skin);
       }
       bomb.wasOn = on;
     }
@@ -2083,6 +2083,9 @@ function detonateC4(bomb) {
   if (bomb.skin === "voidBomb") {
     explosionFx.voidBlast(bomb.mesh.position, { size: 1.3 });
     playVoidBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
+  } else if (bomb.skin === "pixelBomb") {
+    explosionFx.pixelBlast(bomb.mesh.position, { size: 1.3 });
+    playPixelBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
   } else {
     explosionFx.explode(bomb.mesh.position, { size: 1.3 });
     playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
@@ -3196,7 +3199,8 @@ multiplayer.onOpponentGrenade((msg) => {
 });
 multiplayer.onOpponentC4((msg) => {
   if (activeC4.filter((bomb) => bomb.remote).length >= MAX_REMOTE_BOMBS) return;
-  setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], msg.skin === "voidBomb" ? "voidBomb" : null, true);
+  const skin = SKINS.some((s) => s.id === msg.skin && s.weaponId === "c4") ? msg.skin : null; // 받는 쪽은 스킨 id를 믿지 않는다
+  setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], skin, true);
 });
 multiplayer.onOpponentRocket((msg) => {
   if (activeRockets.filter((r) => r.remote).length >= MAX_REMOTE_ROCKETS) return;

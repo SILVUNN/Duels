@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.147.0] — 2026-10-31
+
+### Added
+
+- **2 new skins** — HEROIC, 100 gems each.
+  - **PIXEL C4** (C4) — a pixel bundle of red explosives with a digital timer. It bursts into flying square pixels, with retro console beeps and blast.
+  - **PIXEL HANDGUN** (HANDGUN) — a pixel-art pistol with a blocky compensator, a long pink magazine and a square-wave shot.
+
 ## [0.146.0] — 2026-10-31
 
 ### Added

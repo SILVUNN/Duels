@@ -107,6 +107,7 @@ const VOID_COOL = new THREE.Color(0x4a1fb8);
 const VOID_DARK = new THREE.Color(0x140a2e);
 const VOID_SMOKE_DARK = new THREE.Color(0x1a1030);
 const VOID_SMOKE_LIGHT = new THREE.Color(0x4a3a78);
+const PIXEL_BLAST = [0xffffff, 0xffe26a, 0xff9a24, 0xe0401e, 0x6b1a10].map((c) => new THREE.Color(c)); // 섞이지 않고 칸으로 끊겨 바뀐다
 const VOID_LIGHT = 0xa64dff;
 const BLAST_LIGHT = 0xffa860;
 const TAIL_LIGHT = 0xff8a3a;
@@ -158,6 +159,7 @@ export function createExplosionFx(scene) {
   const sparks = pool(scene, 140, soft, true);
   const trail = pool(scene, 240, puff, false);
   const flashes = pool(scene, 6, soft, true);
+  const pixels = pool(scene, 130, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
 
   // 충격파 고리 — 맞은 면을 따라 눕는다.
   const ringGeo = new THREE.RingGeometry(0.86, 1, 64);
@@ -318,6 +320,60 @@ export function createExplosionFx(scene) {
     }
 
     // 7) 그을음 — 맞은 면에 붙인다(면 방향으로 눕혀 살짝 띄운다).
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (11 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.85;
+      s.mesh.visible = true;
+    }
+  }
+
+  // 픽셀 폭탄의 폭발 — 불덩이·연기 대신 네모난 도트가 사방으로 튄다. 색과 크기가 부드럽게 변하지 않고 칸으로 끊긴다.
+  function pixelBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    blastLight.color.set(BLAST_LIGHT);
+    blastLight.position.copy(position).addScaledVector(n, 2.5);
+    blastLightPeak = 1300 * S;
+    blastLightAge = 0;
+    for (let i = 0; i < 112; i++) {
+      const p = pixels.take();
+      p.kind = 14;
+      p.life = 0.42 + Math.random() * 0.62;
+      p.size0 = (1 + Math.floor(Math.random() * 3)) * 1.05 * S; // 크기도 몇 칸으로 끊는다
+      p.size1 = p.size0;
+      randomHemisphere(_v, n, 0.08);
+      p.sprite.position.copy(position).addScaledVector(n, 1.2 * S).addScaledVector(_v, Math.random() * 3.5 * S);
+      p.vel.copy(_v).multiplyScalar((10 + Math.random() * 36) * S);
+      p.drag = 1.5;
+      p.grav = 30;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
+      p.sprite.visible = true;
+    }
+    // 처음의 큰 흰 네모.
+    for (const scale of [14, 9]) {
+      const p = pixels.take();
+      p.kind = 15;
+      p.life = 0.14;
+      p.size0 = scale * S;
+      p.size1 = scale * S;
+      p.vel.set(0, 0, 0);
+      p.drag = 0;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.rotation = 0;
+      p.sprite.position.copy(position).addScaledVector(n, 2 * S);
+      p.sprite.visible = true;
+    }
     if (scorch) {
       const s = scorches[scorchCursor];
       scorchCursor = (scorchCursor + 1) % scorches.length;
@@ -756,7 +812,7 @@ export function createExplosionFx(scene) {
       p.vel.multiplyScalar(Math.max(0, 1 - p.drag * dt));
       p.vel.y -= p.grav * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
-      if (p.kind === 2 && p.sprite.position.y < 0.05 && !p.bounced) {
+      if ((p.kind === 2 || p.kind === 14) && p.sprite.position.y < 0.05 && !p.bounced) {
         // 불티가 바닥에 닿으면 한 번 튄다.
         p.sprite.position.y = 0.05;
         p.vel.y = Math.abs(p.vel.y) * 0.3;
@@ -808,6 +864,17 @@ export function createExplosionFx(scene) {
           m.color.copy(SPLASH_MIST);
           m.opacity = Math.min(1, t * 6) * (1 - t) * 0.42;
           break;
+        case 14: { // 픽셀 파편 — 색이 칸으로 끊겨 식고, 크기가 계단으로 줄어든다
+          m.color.copy(PIXEL_BLAST[Math.min(4, Math.floor(t * 5))]);
+          const shrink = p.size0 * (1 - Math.floor(t * 3) / 3);
+          p.sprite.scale.set(shrink, shrink, 1);
+          m.opacity = t > 0.86 ? 0.5 : 1;
+          break;
+        }
+        case 15: // 픽셀 섬광
+          m.color.copy(PIXEL_BLAST[0]);
+          m.opacity = t < 0.6 ? 1 : 0.5;
+          break;
         case 9: // 공허의 연기 줄 — 어두운 보라
           m.color.copy(VOID_SMOKE_DARK).lerp(VOID_SMOKE_LIGHT, t);
           m.opacity = Math.min(1, t * 8) * Math.pow(1 - t, 1.4) * 0.5 * p.strength;
@@ -838,6 +905,7 @@ export function createExplosionFx(scene) {
 
   function update(dt) {
     stepPool(flashes, dt);
+    stepPool(pixels, dt);
     stepPool(fire, dt);
     stepPool(sparks, dt);
     stepPool(smoke, dt);
@@ -894,7 +962,7 @@ export function createExplosionFx(scene) {
   }
 
   function clear() {
-    for (const pl of [flashes, fire, sparks, smoke, trail]) pl.clear();
+    for (const pl of [flashes, pixels, fire, sparks, smoke, trail]) pl.clear();
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
     for (const c of voidCores) { c.alive = false; c.mesh.visible = false; }
     for (const s of scorches) { s.alive = false; s.mesh.visible = false; }
@@ -903,7 +971,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).

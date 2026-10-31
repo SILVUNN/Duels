@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART } from "./skinArt.js";
+import { PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -438,7 +438,7 @@ function buildBeastHorn(b) {
 }
 
 // 도트 그림(src/skinArt.js)의 사각형을 그대로 상자로 찍는다 — 모서리를 둥글리지 않아야 도트로 보인다.
-const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey" };
+const PIXEL_MAT = { D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey", E: "red" };
 function buildPixelSniper(b) {
   const p = 0.06; // 도트 한 칸
   const rear = 1.24;
@@ -876,6 +876,36 @@ function buildJumpBooster(b) {
   return { muzzle: [0, 0.14, -0.86] };
 }
 
+// 픽셀 핸드건 — 슬라이드·몸통·탄창의 도트 그림을 한데 찍는다.
+function buildPixelHandgun(b) {
+  const p = 0.034;
+  const place = (rects, shiftCol = 0, shiftRow = 0, width = 0.13) => {
+    for (const [col, row, w, h, key] of rects) {
+      b.add(PIXEL_MAT[key], new THREE.BoxGeometry(width, h * p, w * p), [
+        0, 0.14 - (row + shiftRow + (h - 1) / 2) * p, 0.26 - (col + shiftCol + (w - 1) / 2) * p,
+      ]);
+    }
+  };
+  place(PIXEL_HANDGUN_BODY);
+  place(PIXEL_HANDGUN_SLIDE, 0, 0, 0.145);
+  place([[1, 19, 5, 3, "A"]]); // 손잡이 밑으로 나온 분홍 탄창
+  return { muzzle: [0, 0.1, -0.72] };
+}
+
+// 픽셀 C4 — 두 손으로 든 도트 폭약 다발.
+function buildPixelBomb(b) {
+  const p = 0.062;
+  for (const [art, depth] of [[PIXEL_C4_ART, 0.5], [PIXEL_C4_TOP, 0.2]]) {
+    for (const [col, row, w, h, key] of art) {
+      b.add(PIXEL_MAT[key], new THREE.BoxGeometry(w * p, h * p, depth), [
+        ((col + (w - 1) / 2) - 7) * p, 0.3 - (row + (h - 1) / 2) * p, 0,
+      ]);
+    }
+  }
+  b.add("yellow", new THREE.BoxGeometry(0.09, 0.09, 0.09), [-0.19, 0.17, 0]); // 경고등
+  return { muzzle: [0, 0, -0.3] };
+}
+
 function buildPistol(b) {
   b.box("metal", [0.13, 0.15, 0.7], [0, 0.08, -0.16], undefined, 0.025); // 슬라이드
   for (let z = 0.05; z < 0.17; z += 0.035) b.box("metal", [0.135, 0.1, 0.015], [0, 0.08, z], undefined, 0.004); // 톱니
@@ -1037,6 +1067,22 @@ const MODELS = {
   },
   dualPistol: { build: buildPistol, hold: DUAL_HOLD },
   voidHandgun: { build: buildVoidPistol, hold: DUAL_HOLD },
+  pixelHandgun: {
+    build: buildPixelHandgun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.09], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.27, 0.03], [-0.3, 0.35, 0]),
+    },
+  },
+  pixelBomb: {
+    build: buildPixelBomb,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.2, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.2, 0.02], [0, 0, -0.12]),
+    },
+  },
   voidBomb: {
     build: buildVoidBomb,
     hold: {
@@ -1121,7 +1167,7 @@ const SKIN_MODEL = new Set([
   "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
-  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb",
+  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

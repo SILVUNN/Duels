@@ -739,6 +739,19 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "sawtooth", f0: 150 * j, f1: 42, dur: 0.2, peak: 0.34 });
     tone(ctx, d, t, { type: "sine", f0: 70, f1: 30, dur: 0.3, peak: 0.5 });
   },
+  // 픽셀 핸드건 — 옛 게임기의 짧은 사각파 "퓽".
+  pixelHandgun(ctx, d, t) {
+    const j = jitter(0.04);
+    tone(ctx, d, t, { type: "square", f0: 1500 * j, f1: 190, dur: 0.11, peak: 0.24, attack: 0.001 });
+    tone(ctx, d, t + 0.015, { type: "square", f0: 750 * j, f1: 95, dur: 0.12, peak: 0.13, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.05, kind: "crackle", type: "highpass", freq: 1400, peak: 0.26, attack: 0.001 });
+  },
+  // 픽셀 폭탄 — 놓는 소리도 게임기의 "삐빅".
+  pixelBomb(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 330, dur: 0.06, peak: 0.1, attack: 0.002 });
+    tone(ctx, d, t + 0.07, { type: "square", f0: 660, dur: 0.06, peak: 0.09, attack: 0.002 });
+    tone(ctx, d, t + 0.14, { type: "square", f0: 990, dur: 0.09, peak: 0.08, attack: 0.002 });
+  },
   // 공허 핸드건 — 낮게 꺼져 드는 짧은 "뿌융", 뒤로 유리 같은 음이 살짝 남는다.
   voidHandgun(ctx, d, t) {
     const j = jitter(0.05);
@@ -1334,6 +1347,24 @@ export function playExplosion({ distance = 0, pan = 0, size = 1 } = {}) {
   }
 }
 
+// 픽셀 폭탄의 폭발 — 옛 게임기의 폭발음. 사각파가 뚝뚝 떨어지고 거친 잡음이 뒤를 잇는다.
+export function playPixelBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.3, drive: 2.4, slap: 0.4 });
+  currentWidth = 0.7;
+  try {
+    transient(ctx, d, t, 0.6 * size, 3000);
+    tone(ctx, d, t, { type: "square", f0: 440, f1: 36, dur: 0.5 * size, peak: 0.3 });
+    tone(ctx, d, t, { type: "square", f0: 220, f1: 28, dur: 0.62 * size, peak: 0.28 });
+    noiseHit(ctx, d, t, { dur: 0.62 * size, kind: "crackle", type: "lowpass", freq: 3400, sweepTo: 300, q: 0.7, peak: 0.8 });
+    noiseHit(ctx, d, t, { dur: 0.55 * size, kind: "brown", type: "lowpass", freq: 900, sweepTo: 120, q: 0.7, peak: 0.55 });
+  } finally {
+    currentWidth = 0;
+  }
+}
+
 // 공허 런처의 폭발 — 공기가 0.2초 동안 빨려 들며 커지다가 낮게 터지고, 유리가 울리듯 맑은 잔향이 남는다.
 // 화면의 검은 구가 커졌다 터지는 시간(explosionFx.js의 voidBlast)과 맞췄다.
 export function playVoidBlast({ distance = 0, pan = 0, size = 1 } = {}) {
@@ -1424,11 +1455,16 @@ export function playGrenadeBounce(impactSpeed = 10) {
 }
 
 // C4 경고음 — 깜빡일 때마다. urgency(0~1)가 클수록 높아진다(터지기 직전엔 날카롭다).
-export function playC4Beep(urgency = 0, distance = 0, pan = 0, voidSkin = false) {
+export function playC4Beep(urgency = 0, distance = 0, pan = 0, skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { distance, pan, send: voidSkin ? 0.3 : 0.08, volume: 0.6 });
-  if (voidSkin) { // 공허 폭발 — 삑 대신 낮은 맥박이 빨라지며 올라간다
+  const d = output(ctx, { distance, pan, send: skin === "voidBomb" ? 0.3 : 0.08, volume: 0.6 });
+  if (skin === "pixelBomb") { // 픽셀 폭탄 — 게임기의 경고음처럼 두 음을 번갈아 낸다
+    tone(ctx, d, ctx.currentTime, { type: "square", f0: 880 + urgency * 660, dur: 0.035, peak: 0.07, attack: 0.001 });
+    tone(ctx, d, ctx.currentTime + 0.04, { type: "square", f0: 1320 + urgency * 990, dur: 0.035, peak: 0.06, attack: 0.001 });
+    return;
+  }
+  if (skin === "voidBomb") { // 공허 폭발 — 삑 대신 낮은 맥박이 빨라지며 올라간다
     tone(ctx, d, ctx.currentTime, { type: "sine", f0: 180 + urgency * 420, f1: 110 + urgency * 300, dur: 0.1, peak: 0.26, attack: 0.004 });
     return;
   }
