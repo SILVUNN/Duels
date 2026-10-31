@@ -439,10 +439,11 @@ const SHOT_STREAKS = {
   cyberMinigun: { color: 0x9ffbff, radius: 0.032, length: 7, life: 0.06, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
+  dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
-const WORLD_STREAK = new Set(["voidSniper", "energySniper", "demonSpray"]);
+const WORLD_STREAK = new Set(["voidSniper", "energySniper", "dragonSniper", "demonSpray"]);
 // 상대가 쏠 때 총구에서 튀는 빛 — 내 화면의 내 총은 1인칭 모형이 따로 그린다.
 const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
@@ -451,6 +452,11 @@ const SHOT_SPARKS = {
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
+// 줄기와 함께 총구에서 튀는 불티 — 내 화면과 상대 화면이 같다.
+const STREAK_EMBERS = {
+  demonSpray: DEMON_EMBERS,
+  dragonSniper: { count: 26, speed: 30, spread: 0.3, colors: [0xffd08a, 0xff8a24, 0xd8300c], life: 0.6, size: 0.46, grav: -5 },
+};
 const SPRING_SPARKS = {
   candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
   jumpBooster: { count: 26, speed: 30, spread: 0.7, colors: [0x6fe6ff, 0xffffff, 0xff9a3c], life: 0.5, size: 0.4, grav: 12 },
@@ -487,7 +493,7 @@ function onRemoteShots(remote, count) {
         springFx(remote.skinId, remote.group.position);
       } else if (streak) {
         streakFx.fire(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), streak);
-        if (remote.skinId === "demonSpray") explosionFx.burstSparks(_remoteMuzzle, _remoteDir, DEMON_EMBERS);
+        if (STREAK_EMBERS[remote.skinId]) explosionFx.burstSparks(_remoteMuzzle, _remoteDir, STREAK_EMBERS[remote.skinId]);
       } else if (SHOT_SPARKS[remote.skinId]) {
         explosionFx.burstSparks(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), SHOT_SPARKS[remote.skinId]);
       } else if (remote.skinId === "bubbleCannon") {
@@ -3914,7 +3920,7 @@ function resolveAction(weapon, result) {
     camera.getWorldDirection(_flameDir);
     muzzleWorld(_flameOrigin, _flameDir);
     streakFx.fire(_flameOrigin, _flameDir, SHOT_STREAKS[skin]);
-    if (skin === "demonSpray") explosionFx.burstSparks(_flameOrigin, _flameDir, DEMON_EMBERS);
+    if (STREAK_EMBERS[skin]) explosionFx.burstSparks(_flameOrigin, _flameDir, STREAK_EMBERS[skin]);
   }
   if (weapon.def.id === "spring") {
     springFx(equippedSkin("spring"), _myFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight));

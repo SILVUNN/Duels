@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.157.2] — 2026-10-31
+
+### Added
+
+- **New Legendary skin: DRAGON SNIPER.** A SNIPER skin for 200 gems.
+  - It's a scale-covered dragon: the muzzle is a head that opens its jaws, with wings folded along the sides.
+  - Firing breathes fire from its mouth, and the rings along its body go dark and refill before the next shot.
+  - It spreads its wings and breathes fire when drawn, and inhales before roaring on reload. It has its own sounds too.
+
 ## [0.157.1] — 2026-10-31
 
 ### Fixed

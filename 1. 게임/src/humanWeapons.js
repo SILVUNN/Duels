@@ -922,6 +922,57 @@ function buildEnergySniper(b) {
   b.tube("aqua", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
   return { muzzle: [0, 0.05, -2.34] };
 }
+// 드래곤 스나이퍼 — 1인칭과 같은 윤곽. 비늘 대신 고리·등지느러미로 읽히게 하고, 머리·뿔·접힌 날개·꼬리를 얹었다.
+function buildDragonSniper(b) {
+  b.box("demonIron", [0.2, 0.22, 1.1], [0, 0.06, -0.1], undefined, 0.04);
+  b.box("gold", [0.205, 0.034, 0.84], [0, 0.09, -0.1], undefined, 0.008);
+  b.box("demonGlow", [0.21, 0.012, 0.76], [0, 0.09, -0.1], undefined, 0.003);
+  b.tube("demonIron", 0.075, 0.052, 1.4, [0, 0.045, -1.42], 12);
+  for (let i = 0; i < 7; i++) b.add("demonGlow", new THREE.TorusGeometry(0.083 - i * 0.003, 0.009, 6, 16), [0, 0.045, -0.98 - i * 0.19]);
+  const fin = new THREE.Shape();
+  fin.moveTo(-0.5, 0);
+  fin.quadraticCurveTo(-0.1, 0.5, 0.8, 1);
+  fin.quadraticCurveTo(0.26, 0.36, 0.5, 0);
+  fin.closePath();
+  const finGeo = (size) => new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: false, curveSegments: 6 })
+    .translate(0, 0, -0.05).rotateY(-Math.PI / 2).scale(size, size, size);
+  for (let i = 0; i < 7; i++) b.add("demonBone", finGeo(0.13 - i * 0.008), [0, 0.11 - i * 0.003, -0.98 - i * 0.19]);
+  // 머리 — 위턱, 벌어진 아래턱, 뿔, 눈.
+  b.add("demonIron", new THREE.SphereGeometry(0.105, 12, 10).scale(0.95, 0.82, 1.2), [0, 0.058, -2.3]);
+  b.tube("demonIron", 0.085, 0.042, 0.3, [0, 0.07, -2.54], 8);
+  b.box("gold", [0.016, 0.012, 0.26], [0, 0.118, -2.52], undefined, 0.004);
+  b.tube("demonIron", 0.066, 0.034, 0.27, [0, -0.005, -2.5], 8, [-0.2, 0, 0]);
+  b.add("demonGlow", new THREE.SphereGeometry(0.04, 8, 6), [0, 0.03, -2.56]);
+  for (const s of [-1, 1]) {
+    b.add("demonGlow", new THREE.SphereGeometry(0.018, 8, 6), [s * 0.08, 0.1, -2.34]);
+    b.curve("demonBone", [[s * 0.06, 0.13, -2.25], [s * 0.1, 0.18, -2.11], [s * 0.085, 0.27, -1.96]], 0.013, 12, 6);
+    // 접힌 날개 — 몸통 옆에 붙어 뒤로 눕는다.
+    const wing = new THREE.Shape();
+    wing.moveTo(0, 0);
+    wing.quadraticCurveTo(0.26, 0.14, 0.56, 0.1);
+    wing.quadraticCurveTo(0.36, -0.02, 0.42, -0.1);
+    wing.quadraticCurveTo(0.2, -0.06, 0.18, -0.16);
+    wing.quadraticCurveTo(0.08, -0.1, 0, -0.06);
+    wing.closePath();
+    b.add("demonWing", new THREE.ShapeGeometry(wing, 10).rotateY(-Math.PI / 2), [s * 0.12, 0.08, -0.14]);
+    b.curve("demonBone", [[s * 0.122, 0.08, -0.14], [s * 0.122, 0.2, 0.12], [s * 0.122, 0.18, 0.42]], 0.01, 10, 5);
+  }
+  b.box("demonIron", [0.12, 0.3, 0.24], [0, -0.26, -0.2]);
+  b.box("demonGlow", [0.125, 0.2, 0.1], [0, -0.26, -0.26], undefined, 0.01);
+  b.box("demonIron", [0.15, 0.44, 0.2], [0, -0.32, 0.32], [-0.36, 0, 0], 0.04);
+  // 꼬리 — 개머리판. 금 고리와 지느러미.
+  b.tube("demonIron", 0.05, 0.08, 0.86, [0, -0.03, 0.86], 12);
+  for (const z of [0.52, 1.24]) b.add("gold", new THREE.TorusGeometry(z < 1 ? 0.088 : 0.056, 0.01, 6, 16), [0, -0.03, z]);
+  b.add("demonBone", finGeo(0.3), [0, 0.04, 1.2]);
+  b.add("demonBone", finGeo(0.24), [0, -0.1, 1.22], [0, 0, Math.PI]);
+  rail(b, -0.6, 0.38, 0.19);
+  b.tube("demonIron", 0.085, 0.085, 0.8, [0, 0.4, -0.12], 20);
+  b.tube("demonIron", 0.11, 0.085, 0.24, [0, 0.4, -0.62], 20);
+  b.tube("demonIron", 0.085, 0.1, 0.16, [0, 0.4, 0.34], 20);
+  b.tube("gold", 0.1, 0.1, 0.012, [0, 0.4, -0.745], 20);
+  for (const z of [-0.36, 0.12]) b.box("gold", [0.06, 0.12, 0.08], [0, 0.27, z], undefined, 0.01); // 조준경 받침
+  return { muzzle: [0, 0.03, -2.72] };
+}
 // 사이버 미니건 — 미니건과 같은 윤곽. 총열마다 네온 줄, 육각 고리, 위에 뜬 홀로그램 판.
 function buildCyberMinigun(b) {
   for (let i = 0; i < 6; i++) {
@@ -1631,6 +1682,10 @@ const MODELS = {
     },
   },
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
+  dragonSniper: {
+    build: buildDragonSniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
+  },
   voidSniper: {
     build: buildVoidSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
@@ -1686,7 +1741,7 @@ const SKIN_MODEL = new Set([
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
-  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun",
+  "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

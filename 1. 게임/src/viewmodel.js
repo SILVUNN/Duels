@@ -1479,6 +1479,520 @@ function sniperReticle() {
   return cross;
 }
 
+// 스나이퍼의 "드래곤 스나이퍼" 스킨(레전드, 사용자 요청 — "스나이퍼 레전드 스킨 만들어줘") — 흑철 비늘로 덮인 용이 총이
+// 됐다. 총열이 목이고 총구는 턱이 움직이는 머리, 개머리판은 꼬리이며, 양옆에 날개가 접혀 있다. 비늘 사이 고리에 용암빛이
+// 흐른다. 쏘면 턱이 벌어져 불을 뿜고 고리가 꺼졌다가, 다음 발까지(1.5초) 꼬리에서 머리로 다시 찬다. 눈의 밝기도 같이 찬다.
+// 꺼내면 날개를 펴 한 번 치고 불을 내뿜은 뒤 턱을 "탁" 다문다(0.65초). 재장전은 전용이다(reloadAnim.js의 dragonForge).
+const DRAGON_DRAW = 0.65;
+const DRAGON_HIDE = new THREE.MeshStandardMaterial({ color: 0x1d1215, roughness: 0.5, metalness: 0.4 });
+const DRAGON_SCALE = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.42 });
+const DRAGON_SKULL = new THREE.MeshStandardMaterial({ color: 0x4c1c18, roughness: 0.38, metalness: 0.35 });
+const DRAGON_BONE = new THREE.MeshStandardMaterial({ color: 0xdcc8a0, roughness: 0.46, metalness: 0.15 });
+const DRAGON_WING = new THREE.MeshStandardMaterial({
+  color: 0x7a1712, emissive: 0x2a0500, roughness: 0.62, metalness: 0.1, side: THREE.DoubleSide,
+});
+const DRAGON_BREATH = new THREE.MeshBasicMaterial({
+  color: 0xffa64a, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+
+// 비늘 — 납작한 타원 하나를 고리마다 어긋나게 겹쳐 깐다. 머리 쪽으로 갈수록 붉게 달아오르고, 몇 장은 금빛이다.
+function dragonScales(sleeves) {
+  const total = sleeves.reduce((sum, s) => sum + s.rows * s.count, 0);
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), DRAGON_SCALE, total);
+  const o = new THREE.Object3D();
+  o.rotation.order = "ZXY";
+  const dark = new THREE.Color(0x2c1416);
+  const hot = new THREE.Color(0x8e2412);
+  const gold = new THREE.Color(0xc8912f);
+  const color = new THREE.Color();
+  let n = 0;
+  for (const s of sleeves) {
+    for (let row = 0; row < s.rows; row++) {
+      const k = row / (s.rows - 1);
+      const r = s.r0 + (s.r1 - s.r0) * k;
+      for (let i = 0; i < s.count; i++) {
+        const a = ((i + (row % 2) * 0.5) / s.count) * Math.PI * 2;
+        o.position.set(Math.cos(a) * r, s.y + Math.sin(a) * r, s.from + (s.to - s.from) * k);
+        o.rotation.set(-0.3, 0, a - Math.PI / 2);
+        o.scale.set(0.0108 * s.size, 0.0034, 0.0172 * s.size);
+        o.updateMatrix();
+        mesh.setMatrixAt(n, o.matrix);
+        color.copy(dark).lerp(hot, k * 0.7 + ((row * 7 + i * 3) % 5) * 0.05);
+        if ((row * 5 + i * 7) % 13 === 0) color.lerp(gold, 0.75);
+        mesh.setColorAt(n, color);
+        n++;
+      }
+    }
+  }
+  return mesh;
+}
+
+// 등지느러미·꼬리 지느러미 — 뒤로 휜 삼각형 판. 크기는 scale로 준다.
+function dragonFinGeometry() {
+  const fin = new THREE.Shape();
+  fin.moveTo(-0.5, 0);
+  fin.quadraticCurveTo(-0.1, 0.5, 0.8, 1);
+  fin.quadraticCurveTo(0.26, 0.36, 0.5, 0);
+  fin.closePath();
+  const geo = new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: false, curveSegments: 8 });
+  geo.translate(0, 0, -0.05);
+  geo.rotateY(-Math.PI / 2); // 뒤(+Z)로 휘게
+  return geo;
+}
+
+// 날개 — 어깨에서 뻗은 세 손가락뼈 사이로 막이 오목하게 처진다. 바깥쪽이 +X다.
+function dragonWing() {
+  const wing = new THREE.Group();
+  const tips = [[0.37, 0.11], [0.28, -0.1], [0.13, -0.17]];
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(0.18, 0.13, tips[0][0], tips[0][1]);
+  shape.quadraticCurveTo(0.23, -0.0, tips[1][0], tips[1][1]);
+  shape.quadraticCurveTo(0.15, -0.06, tips[2][0], tips[2][1]);
+  shape.quadraticCurveTo(0.05, -0.08, 0, -0.03);
+  shape.closePath();
+  wing.add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 14), DRAGON_WING));
+  tips.forEach(([x, y], i) => {
+    const bend = new THREE.Vector3(x * 0.5, y * 0.5 + (i === 0 ? 0.075 : 0.012), 0);
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), bend, new THREE.Vector3(x, y, 0));
+    wing.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.0034 - i * 0.0005, 6, false), DRAGON_BONE));
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.022, 6), GOLD);
+    claw.position.set(x, y, 0);
+    claw.rotation.z = Math.atan2(y - bend.y, x - bend.x) - Math.PI / 2;
+    wing.add(claw);
+  });
+  return wing;
+}
+
+function makeDragonSniper() {
+  const root = new THREE.Group();
+  const g = new THREE.Group(); // 꺼낼 때 총 전체가 움직인다 — 재장전 자세(root)와 겹치지 않게 한 겹 안에 둔다
+  root.add(g);
+  const bore = -0.005;
+  const lava = new THREE.MeshBasicMaterial({ color: 0xff8a24 }); // 몸에 도는 빛 — 이 모형만 쓰므로 밝기를 바꿔도 된다
+
+  // 몸통 — 금 띠 사이로 빛이 흐르고, 양옆에 심장 보석이 박혀 있다.
+  g.add(roundedBox(0.072, 0.08, 0.4, 0.016, DRAGON_HIDE, 0, 0, -0.11));
+  g.add(roundedBox(0.066, 0.05, 0.2, 0.014, DRAGON_HIDE, 0, -0.034, 0.04));
+  g.add(box(0.0745, 0.012, 0.3, GOLD_DARK, 0, 0.012, -0.13));
+  g.add(box(0.0758, 0.0042, 0.27, lava, 0, 0.012, -0.13));
+  for (const side of [-1, 1]) {
+    g.add(ring(0.0135, 0.0028, GOLD, { axis: "x", x: side * 0.0375, y: -0.012, z: -0.2, seg: 18, tubeSeg: 6 }));
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 12, 10), lava);
+    heart.position.set(side * 0.0345, -0.012, -0.2);
+    g.add(heart);
+  }
+
+  // 목 — 총열을 비늘이 덮고, 비늘 사이 일곱 고리에 빛이 돈다.
+  g.add(cyl(0.017, 0.024, 0.5, DRAGON_HIDE, { y: bore, z: -0.56, seg: 14 }));
+  const rings = Array.from({ length: 7 }, (_, i) => {
+    const mat = lava.clone();
+    g.add(ring(0.03 - i * 0.0011, 0.0024, mat, { y: bore, z: -0.355 - i * 0.068, seg: 20, tubeSeg: 6 }));
+    return mat;
+  });
+  g.add(dragonScales([
+    { from: -0.33, to: -0.77, r0: 0.0272, r1: 0.021, y: bore, count: 10, rows: 26, size: 1 },
+    { from: 0.19, to: 0.44, r0: 0.031, r1: 0.019, y: -0.012, count: 10, rows: 13, size: 1.2 },
+  ]));
+  const finGeo = dragonFinGeometry();
+  const addFin = (size, x, y, z, rotY = 0) => {
+    const fin = new THREE.Mesh(finGeo, DRAGON_BONE);
+    fin.scale.setScalar(size);
+    fin.position.set(x, y, z);
+    fin.rotation.y = rotY;
+    g.add(fin);
+    return fin;
+  };
+  for (let i = 0; i < 9; i++) addFin(0.04 - i * 0.0024, 0, bore + 0.026 - i * 0.0007, -0.34 - i * 0.053); // 등지느러미
+
+  // 머리 — 위턱은 머리뼈에 붙어 있고 아래턱만 돈다. 쏠 때마다 벌어진다.
+  const head = new THREE.Group();
+  head.position.set(0, bore + 0.004, -0.79);
+  head.scale.setScalar(1.5); // 총열 끝이라 멀어서, 실제 비례로는 머리가 읽히지 않는다
+  g.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.037, 14, 10), DRAGON_SKULL);
+  skull.scale.set(0.95, 0.82, 1.2);
+  skull.position.z = -0.016;
+  head.add(skull);
+  const snout = cyl(0.0145, 0.03, 0.1, DRAGON_SKULL, { y: 0.004, z: -0.086, seg: 8 });
+  snout.scale.y = 0.62;
+  head.add(snout);
+  const faceScales = dragonScales([{ from: 0.01, to: -0.112, r0: 0.033, r1: 0.0165, y: 0.006, count: 8, rows: 9, size: 0.62 }]);
+  faceScales.scale.y = 0.74; // 납작한 주둥이를 따라간다
+  head.add(faceScales);
+  head.add(box(0.005, 0.004, 0.092, GOLD, 0, 0.0166, -0.082)); // 콧등의 금 줄
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffc24a });
+  const eyeGlows = [-1, 1].map((side) => {
+    const brow = box(0.012, 0.0065, 0.044, GOLD_DARK, side * 0.0228, 0.0305, -0.03);
+    brow.rotation.set(0.22, side * 0.3, side * -0.3);
+    head.add(brow);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0066, 10, 8), eyeMat);
+    eye.position.set(side * 0.0285, 0.019, -0.032);
+    head.add(eye);
+    // 뿔 — 뒤로 휘어 오른다.
+    const horn = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(side * 0.021, 0.025, 0.002),
+      new THREE.Vector3(side * 0.036, 0.042, 0.052),
+      new THREE.Vector3(side * 0.03, 0.078, 0.104),
+    );
+    head.add(new THREE.Mesh(new THREE.TubeGeometry(horn, 14, 0.0058, 6, false), DRAGON_BONE));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0058, 0.024, 6), GOLD);
+    tip.position.set(side * 0.03, 0.078, 0.104);
+    tip.rotation.x = 1.05;
+    head.add(tip);
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.0032, 8, 6), lava);
+    nostril.position.set(side * 0.0085, 0.0118, -0.124);
+    head.add(nostril);
+    for (let i = 0; i < 4; i++) { // 위턱 이빨
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0031, 0.0125 - i * 0.0008, 5), DRAGON_BONE);
+      tooth.position.set(side * (0.0148 - i * 0.0014), -0.0062, -0.128 + i * 0.022);
+      tooth.rotation.x = Math.PI;
+      head.add(tooth);
+    }
+    const frill = new THREE.Mesh(finGeo, DRAGON_BONE); // 턱 뒤의 볏
+    frill.scale.setScalar(0.042);
+    frill.position.set(side * 0.03, -0.004, 0.01);
+    frill.rotation.set(0, side * 0.5, side * -1.15);
+    head.add(frill);
+    const glow = fxSprite(head, 0xffb04a);
+    glow.position.copy(eye.position);
+    return glow;
+  });
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.015, -0.03);
+  head.add(jaw);
+  const jawBone = cyl(0.0115, 0.024, 0.094, DRAGON_SKULL, { z: -0.05, seg: 8 });
+  jawBone.scale.y = 0.42;
+  jaw.add(jawBone);
+  jaw.add(box(0.0085, 0.0024, 0.07, lava, 0, 0.0052, -0.048)); // 혀
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0028, 0.0105, 5), DRAGON_BONE);
+      tooth.position.set(side * (0.0112 - i * 0.0006), 0.0068, -0.086 + i * 0.022);
+      jaw.add(tooth);
+    }
+  }
+  const nostrilSmoke = [-1, 1].map((side) => {
+    const puff = fxSprite(head, 0xffb27a);
+    puff.userData.side = side;
+    return puff;
+  });
+  const mouthGlow = fxSprite(head, 0xff7a24);
+  mouthGlow.position.set(0, -0.006, -0.07);
+
+  // 앞발 — 양각대 자리. 금 발톱 셋.
+  for (const side of [-1, 1]) {
+    const leg = cyl(0.0058, 0.0086, 0.11, DRAGON_HIDE, { x: side * 0.034, y: -0.075, z: -0.44, seg: 10 });
+    leg.rotation.set(0.5, 0, side * 0.46);
+    g.add(leg);
+    for (let i = 0; i < 3; i++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.0034, 0.022, 6), GOLD);
+      claw.position.set(side * (0.056 + (i - 1) * 0.008), -0.128, -0.464 - Math.abs(i - 1) * -0.004);
+      claw.rotation.set(Math.PI - 0.5, 0, (i - 1) * 0.3);
+      g.add(claw);
+    }
+  }
+  g.add(box(0.03, 0.03, 0.04, GOLD_DARK, 0, -0.03, -0.44));
+
+  // 노리쇠 — 금 손잡이.
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.008, 0.008, 0.05, GOLD_DARK, { x: 0.05, axis: "x", seg: 12 }));
+  const boltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 14, 12), GOLD);
+  boltKnob.position.set(0.078, 0, 0);
+  bolt.add(boltKnob);
+  g.add(bolt);
+  g.add(cyl(0.022, 0.022, 0.04, DRAGON_HIDE, { y: 0.02, z: 0.08, seg: 18 }));
+
+  g.add(rail(0.26, GOLD_DARK, 0, 0.044, -0.14, 8));
+  g.add(scopeAssembly(0.28, 0.028, { y: 0.095, z: -0.14 }));
+  g.add(ring(0.0322, 0.0018, GOLD, { y: 0.095, z: -0.27, seg: 32 }));
+  g.add(ring(0.0322, 0.0018, GOLD, { y: 0.095, z: -0.02, seg: 32 }));
+  g.add(cyl(0.016, 0.016, 0.012, GOLD, { y: 0.142, z: -0.14, axis: "y", seg: 14 }));
+  g.add(sniperReticle());
+
+  // 탄창 — 재장전 때 불타 떨어지고 새것이 꽂힌다.
+  const mag = magazine(0.05, 0.15, 0.072, DRAGON_HIDE, { ribs: 3 });
+  mag.add(box(0.0525, 0.1, 0.03, lava, 0, 0, -0.012));
+  mag.rotation.x = -0.1;
+  mag.position.set(0, -0.13, 0.05);
+  g.add(mag);
+  g.add(triggerGroup(GOLD_DARK, 0, -0.05, 0.12));
+  g.add(pistolGrip(DRAGON_HIDE, 0, -0.12, 0.2, { h: 0.15, tilt: 0.3 }));
+
+  // 꼬리 — 개머리판. 끝에 금 판과 꼬리 지느러미.
+  g.add(cyl(0.028, 0.018, 0.3, DRAGON_HIDE, { y: -0.012, z: 0.31, seg: 12 }));
+  g.add(roundedBox(0.05, 0.03, 0.12, 0.012, DRAGON_HIDE, 0, 0.03, 0.3));
+  for (const rz of [0.18, 0.445]) g.add(ring(rz < 0.3 ? 0.032 : 0.021, 0.0028, GOLD, { y: -0.012, z: rz, seg: 18, tubeSeg: 6 }));
+  g.add(box(0.06, 0.1, 0.014, GOLD_DARK, 0, -0.012, 0.452));
+  addFin(0.1, 0, 0.03, 0.42);
+  addFin(0.08, 0, -0.056, 0.43).rotation.z = Math.PI;
+
+  // 날개 — 접으면 몸통 옆에 붙고, 펴면 양옆으로 뻗는다.
+  const wings = [-1, 1].map((side) => {
+    const hinge = new THREE.Group();
+    hinge.position.set(side * 0.04, 0.012, -0.27);
+    const inner = dragonWing();
+    hinge.add(inner);
+    g.add(hinge);
+    return { side, hinge, inner };
+  });
+
+  g.add(makeHand(0, -0.11, 0.2, 0.3));
+  const support = makeHand(0, -0.06, -0.36, 0.08);
+  g.add(support);
+
+  const MOUTH = new THREE.Vector3(0, bore - 0.006, -1);
+  const bright = new THREE.Color(0xff8a24);
+  const dim = new THREE.Color(0x2a0a04);
+  const WHITE = new THREE.Color(0xfff2d0);
+  const FLAME_HOT = new THREE.Color(0xff9a2e);
+  const FLAME_COOL = new THREE.Color(0xa81c06);
+
+  // 불길 — 입에서 튀어나가 커지며 식는 입자. 꺼낼 때·쏠 때·포효할 때 함께 쓴다.
+  const flames = Array.from({ length: 56 }, () => ({
+    sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), age: 0, life: 0, size: 0,
+  }));
+  function breathe(count, speed, spread, size) {
+    let left = count;
+    for (const f of flames) {
+      if (f.life > 0) continue;
+      if (left-- <= 0) break;
+      f.age = 0;
+      f.life = 0.2 + Math.random() * 0.24;
+      f.size = size * (0.7 + Math.random() * 0.6);
+      f.v.set((Math.random() - 0.5) * spread, (Math.random() - 0.4) * spread, -speed * (0.6 + Math.random() * 0.6));
+      f.sprite.position.copy(MOUTH);
+      f.sprite.scale.setScalar(f.size * 0.45); // 첫 프레임부터 — 안 그러면 기본 크기 1로 화면을 덮는다
+      f.sprite.material.opacity = 0.6;
+      f.sprite.material.color.copy(FLAME_HOT);
+      f.sprite.visible = true;
+    }
+  }
+  function moveFlames(dt) {
+    for (const f of flames) {
+      if (f.life <= 0) continue;
+      f.age += dt;
+      const k = f.age / f.life;
+      if (k >= 1) {
+        f.life = 0;
+        f.sprite.visible = false;
+        continue;
+      }
+      f.sprite.position.addScaledVector(f.v, dt);
+      f.v.multiplyScalar(Math.max(0, 1 - dt * 2.4));
+      f.sprite.scale.setScalar(f.size * (0.45 + k * 1.7));
+      f.sprite.material.opacity = (1 - k) ** 1.3 * 0.6;
+      f.sprite.material.color.copy(FLAME_HOT).lerp(FLAME_COOL, k);
+    }
+  }
+
+  let t = 0;
+  let charge = 1; // 1이면 다음 발까지 다 찼다
+  let snap = 0; // 쏠 때 벌어진 턱이 다시 닫힌다
+  let awaken = 1; // 꺼내는 연출(0~1)
+  let forging = false;
+
+  // 꺼낼 때 옆으로 돌려 드는 자세(0~1) — 앞을 향한 채로는 머리와 날개가 총에 가려 작게 보인다.
+  function present(k) {
+    g.position.set(0.02 * k, 0.15 * k, 0.2 * k);
+    g.rotation.set(0.05 * k, 0.84 * k, -0.26 * k);
+  }
+  function pose(open, flap, jawOpen, lift) {
+    for (const w of wings) {
+      // 펴면 바깥·위·뒤로 뻗는다 — 옆으로 돌려 든 자세에서도 날개 면이 넓게 보인다.
+      w.hinge.rotation.set(-open * 0.85 - flap, -w.side * (1.5 - open * 0.5), 0);
+      w.inner.scale.set(w.side * (0.5 + open * 0.42), 0.36 + open * 0.56, 1);
+    }
+    jaw.rotation.x = -(0.05 + jawOpen * 0.66);
+    head.rotation.x = lift;
+    mouthGlow.visible = jawOpen > 0.04;
+    mouthGlow.scale.setScalar(0.03 + jawOpen * 0.1);
+  }
+  pose(0, 0, 0, 0);
+  const light = (amount) => rings.forEach((mat, i) => {
+    mat.color.copy(dim).lerp(bright, fxRamp(amount * rings.length, i, i + 1));
+  });
+
+  // 재장전의 효과들 — 진행률(0~1)에 맞춰 그린다(reloadAnim.js의 dragonForge). 턱·날개도 여기서 움직인다.
+  const motes = Array.from({ length: 14 }, () => fxSprite(g, 0xffb04a));
+  const magFire = Array.from({ length: 4 }, () => fxSprite(g, 0xff6a24));
+  const magGlow = fxSprite(g, 0xff8a24);
+  const seatRing = fxRing(g, 0xffc27a, 0.9);
+  const wave = fxRing(g, 0xffd08a, 0.94);
+  const waveWide = fxRing(g, 0xff7a24, 0.97);
+  const sparks = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 3 ? 0xff8a24 : 0xffe6a0));
+  function forge(p) {
+    forging = true;
+    if (awaken < 1) { // 꺼내는 도중에 재장전을 시작했다 — 들고 있던 자세를 풀어 둔다
+      awaken = 1;
+      present(0);
+    }
+    const fill = fxRamp(p, 0.5, 0.8);
+    const roar = fxRamp(p, 0.82, 0.92);
+    const spread = smoothRamp(p, 0.02, 0.12) * (0.62 + 0.38 * smoothRamp(p, 0.8, 0.825)) * (1 - smoothRamp(p, 0.9, 0.985));
+    const beat = roar > 0 && roar < 1 ? Math.sin(roar * Math.PI * 2) * 0.24 : Math.sin(p * 44) * 0.02 * fill;
+    const jawOpen = p < 0.5
+      ? smoothRamp(p, 0.06, 0.14) * (0.6 - 0.45 * smoothRamp(p, 0.3, 0.42))
+      : (0.15 + 0.65 * smoothRamp(p, 0.5, 0.6) + 0.2 * smoothRamp(p, 0.8, 0.825)) * (1 - smoothRamp(p, 0.9, 0.97));
+    const lift = fill * 0.16 * (1 - smoothRamp(p, 0.8, 0.83)) - Math.sin(roar * Math.PI) * 0.14;
+    pose(spread, beat, jawOpen, lift);
+
+    // 고리 — 열리면 꺼지고, 숨을 들이쉬는 동안 꼬리에서 머리로 한 칸씩 켜진다.
+    const lit = p < 0.5 ? 0 : Math.min(rings.length, 1 + Math.floor((p - 0.5) / 0.044));
+    const fading = 1 - fxRamp(p, 0.05, 0.13);
+    rings.forEach((mat, i) => {
+      const just = i === lit - 1 ? 1 - fxRamp(p, 0.5 + i * 0.044, 0.5 + (i + 1) * 0.044) : 0;
+      mat.color.copy(dim).lerp(bright, Math.max(fading, i < lit ? 1 : 0)).lerp(WHITE, just);
+    });
+    lava.color.copy(dim).lerp(bright, Math.max(fading, fill, 0.14)).lerp(WHITE, Math.sin(roar * Math.PI) * 0.7);
+    eyeMat.color.copy(dim).lerp(bright, Math.max(fading, 0.3 + fill * 0.7));
+
+    // 다 쓴 탄창이 불타며 떨어지고, 새 탄창이 달궈져 올라와 꽂힌다.
+    const burning = p > 0.135 && p < 0.295;
+    magFire.forEach((fire, i) => {
+      fire.visible = burning;
+      if (!burning) return;
+      const k = (p * 22 + i / magFire.length) % 1;
+      fire.position.set(mag.position.x + (i - 1.5) * 0.012, mag.position.y + k * 0.09 - 0.02, mag.position.z);
+      fire.scale.setScalar(0.05 + k * 0.05);
+      fire.material.opacity = (1 - k) * 0.9;
+    });
+    magGlow.visible = p > 0.315 && p < 0.47;
+    if (magGlow.visible) {
+      magGlow.position.copy(mag.position);
+      magGlow.scale.setScalar(0.13 + Math.sin(p * 90) * 0.015);
+      magGlow.material.opacity = 0.75;
+    }
+    const seat = fxRamp(p, 0.442, 0.5);
+    seatRing.visible = seat > 0 && seat < 1;
+    if (seatRing.visible) {
+      seatRing.position.copy(mag.position);
+      seatRing.rotation.x = Math.PI / 2;
+      seatRing.scale.setScalar(0.04 + seat * 0.2);
+      seatRing.material.opacity = (1 - seat) * 0.85;
+    }
+
+    // 숨 — 주위의 불티가 돌며 입으로 빨려 든다.
+    const inhaling = p > 0.5 && p < 0.82;
+    motes.forEach((mote, i) => {
+      mote.visible = inhaling;
+      if (!inhaling) return;
+      const k = (p * 6 + i / motes.length) % 1;
+      const a = i * 2.4 + k * 5;
+      const r = (1 - k) * 0.42;
+      mote.position.set(MOUTH.x + Math.cos(a) * r, MOUTH.y + Math.sin(a) * r, MOUTH.z - r * 0.7);
+      mote.scale.setScalar(0.018 + k * 0.03);
+      mote.material.opacity = Math.min(1, k * 3);
+    });
+
+    // 포효 — 불길이 쏟아지고 고리와 불티가 터진다.
+    if (p >= 0.82 && p < 0.9) breathe(3, 4.4, 1.6, 0.1);
+    wave.visible = waveWide.visible = roar > 0 && roar < 1;
+    if (wave.visible) {
+      wave.position.copy(MOUTH);
+      waveWide.position.copy(MOUTH);
+      wave.scale.setScalar(0.05 + (1 - (1 - roar) ** 2) * 0.4);
+      waveWide.scale.setScalar(0.04 + (1 - (1 - roar) ** 3) * 0.64);
+      wave.material.opacity = (1 - roar) * 0.9;
+      waveWide.material.opacity = (1 - roar) * 0.6;
+    }
+    sparks.forEach((spark, i) => {
+      spark.visible = roar > 0 && roar < 1;
+      if (!spark.visible) return;
+      const a = i * 2.4;
+      const reach = (1 - (1 - roar) ** 2) * (0.24 + (i % 4) * 0.06);
+      spark.position.set(MOUTH.x + Math.cos(a) * reach, MOUTH.y + Math.sin(a) * reach, MOUTH.z - roar * 0.14);
+      spark.scale.setScalar(0.024 * (1 - roar) + 0.004);
+    });
+  }
+  function endForge() {
+    forging = false;
+    charge = 1;
+    lava.color.copy(bright);
+    eyeMat.color.copy(bright);
+    light(1);
+    pose(0, 0, 0, 0);
+    for (const fx of [...motes, ...magFire, ...sparks, magGlow, seatRing, wave, waveWide]) fx.visible = false;
+  }
+
+  const model = {
+    sight: new THREE.Vector3(0, 0.095, 0.015), group: root, muzzleZ: -1, muzzleY: bore, flashScale: 1.6,
+    onDraw() { awaken = 0; },
+    animate(dt) {
+      t += dt;
+      moveFlames(dt);
+      charge = Math.min(1, charge + dt / 1.5);
+      snap = Math.max(0, snap - dt * 3.4);
+      const flick = 0.85 + Math.sin(t * 11) * 0.1 + Math.sin(t * 23) * 0.05;
+      for (const glow of eyeGlows) {
+        glow.visible = true;
+        glow.scale.setScalar(0.03 * flick * (0.45 + charge * 0.55));
+      }
+      nostrilSmoke.forEach((puff, i) => {
+        const k = (t * 0.45 + i * 0.5) % 1;
+        puff.visible = true;
+        puff.position.set(puff.userData.side * (0.0085 + k * 0.012), 0.018 + k * 0.05, -0.128 + k * 0.02);
+        puff.scale.setScalar(0.008 + k * 0.03);
+        puff.material.opacity = Math.sin(k * Math.PI) * 0.16;
+      });
+      if (forging) return; // 재장전이 턱·날개·고리를 맡는다(이 뒤에 forge가 불린다)
+      if (awaken < 1) {
+        awaken = Math.min(1, awaken + dt / DRAGON_DRAW);
+        const a = awaken;
+        present(smoothRamp(a, 0, 0.26) * (1 - smoothRamp(a, 0.74, 1)));
+        if (a >= 0.42 && a < 0.7) breathe(2, 3.6, 1.1, 0.085); // 불줄기 — 입에서 끊기지 않게 프레임마다 뿜는다
+        light(smoothRamp(a, 0.05, 0.42));
+        eyeMat.color.copy(dim).lerp(bright, fxRamp(a, 0.08, 0.3));
+        const blast = fxRamp(a, 0.42, 0.82);
+        wave.visible = blast > 0 && blast < 1;
+        if (wave.visible) {
+          wave.position.copy(MOUTH);
+          wave.scale.setScalar(0.04 + (1 - (1 - blast) ** 2) * 0.26);
+          wave.material.opacity = (1 - blast) * 0.8;
+        }
+        pose(
+          smoothRamp(a, 0.02, 0.28) * (1 - smoothRamp(a, 0.74, 1)),
+          Math.sin(fxRamp(a, 0.28, 0.74) * Math.PI * 2) * 0.26,
+          Math.max(snap, smoothRamp(a, 0.3, 0.46) * (1 - smoothRamp(a, 0.8, 0.88))),
+          Math.sin(fxRamp(a, 0.05, 0.9) * Math.PI) * 0.2,
+        );
+        return;
+      }
+      light(charge);
+      eyeMat.color.copy(dim).lerp(bright, 0.25 + charge * 0.75);
+      lava.color.copy(dim).lerp(bright, 0.3 + charge * 0.7);
+      pose(snap * 0.1, 0, snap, -snap * 0.08);
+    },
+    reload: { style: "dragonForge", support, mag, bolt, charge: forge, endCharge: endForge },
+  };
+  addShotStreaks(model, { material: DRAGON_BREATH, length: 1.5, radius: 0.026, life: 0.18, flashColor: 0xff7a1e }, [
+    { group: g, muzzle: new THREE.Vector3(0, bore, -1) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    charge = 0;
+    snap = 1;
+    awaken = 1;
+    present(0);
+    breathe(16, 4.2, 1, 0.06);
+  };
+  const resetStreaks = model.reset;
+  model.reset = () => {
+    resetStreaks();
+    endForge();
+    present(0);
+    awaken = 1;
+    snap = 0;
+    for (const f of flames) {
+      f.life = 0;
+      f.sprite.visible = false;
+    }
+  };
+  return model;
+}
+
 function makeSniper() {
   const g = new THREE.Group();
 
@@ -9471,6 +9985,7 @@ export const WEAPON_MODEL_BUILDERS = {
   voidSniper: makeVoidSniper, // 스나이퍼 스킨(픽셀 스나이퍼 말고)
   retroSniper: makeRetroSniper,
   energySniper: makeEnergySniper,
+  dragonSniper: makeDragonSniper,
   demonSpray: makeDemonSpray, // 스프레이 스킨
   voidSpray: makeVoidSpray,
   demonBow: makeDemonBow, // 활 스킨(천사의 보우 말고)

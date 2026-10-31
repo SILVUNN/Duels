@@ -104,6 +104,46 @@ const OFF_Y = -0.5;
 // ── 무기별 동작 ──────────────────────────────────────────────────────────────────
 // 각 계획은 { tracks, rig, events, custom? }를 돌려준다. rig는 손에 든 총 전체의 자세에 더하는
 // 값(pos, rot), events는 [진행률, 소리 이름].
+// 다 쓴 셀이 튕겨 떨어지고 왼손이 새 셀을 가져와 꽂는다(진행률 0.135~0.58) — 에너지 스나이퍼와 드래곤 스나이퍼가 함께 쓴다.
+function swapCell(spec) {
+  const H = rest(spec.support);
+  const M = rest(spec.mag);
+  const axis = upAxis(M.rot[0]);
+  const grip = [0, -0.04, -0.08];
+  const gripRot = [1.15, 0, 0.1];
+  const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
+  const pNew = add(M.pos, [-0.05, OFF_Y + 0.02, -0.05]);
+  const newD = [-0.6, 0, -0.3];
+  const pPre = sub(M.pos, mul(axis, 0.075));
+  const pSeat = add(M.pos, mul(axis, 0.007));
+  const fall = add(M.pos, [-0.07, OFF_Y + 0.06, 0.09]);
+  const mag = track(spec.mag, [
+    K(0, M.pos, M.rot, { vis: true }),
+    K(0.135, M.pos, M.rot),
+    K(0.16, sub(M.pos, mul(axis, 0.055)), M.rot, { ease: "out" }), // 튕겨 나온다
+    K(0.29, fall, add(M.rot, [1.3, 0.4, 0.9]), { ease: "in" }),
+    K(0.295, fall, null, { vis: false }),
+    K(0.31, pNew, add(M.rot, newD), { vis: false }),
+    K(0.315, pNew, add(M.rot, newD), { vis: true }),
+    K(0.4, pPre, add(M.rot, [-0.2, 0, 0.05]), { ease: "inOut" }),
+    K(0.44, pSeat, M.rot, { ease: "in" }),
+    K(0.47, M.pos, M.rot, { ease: "out" }),
+    K(1, M.pos, M.rot),
+  ]);
+  const hand = track(spec.support, [
+    K(0, H.pos, H.rot),
+    K(0.13, H.pos, H.rot),
+    K(0.25, ...hold(pNew, newD), { ease: "inOut" }),
+    K(0.315, ...hold(pNew, newD)),
+    K(0.4, ...hold(pPre, [-0.2, 0, 0.05]), { ease: "inOut" }),
+    K(0.44, ...hold(pSeat), { ease: "in" }),
+    K(0.47, ...hold(M.pos), { ease: "out" }),
+    K(0.58, H.pos, H.rot, { ease: "inOut" }),
+    K(1, H.pos, H.rot),
+  ]);
+  return { mag, hand };
+}
+
 const PLANS = {
   // 탈부착 상자 탄창(돌격소총·AK47·점사소총) + 장전손잡이 당기기, 또는(저격총) 노리쇠 조작.
   magazine(spec) {
@@ -440,43 +480,9 @@ const PLANS = {
   // 에너지 스나이퍼 — 레일이 위아래로 벌어져 갇힌 열을 뿜고, 다 쓴 셀이 튕겨 떨어진다. 새 셀을 꽂으면 코일이 뒤에서 앞으로
   // 한 칸씩 깨어나고 레일 사이로 번개가 튀다가, 다 차는 순간 레일이 "쾅" 닫히며 충격이 총구로 터진다(재장전 3.1초 기준).
   energyRail(spec) {
-    const H = rest(spec.support);
-    const M = rest(spec.mag);
+    const { mag, hand } = swapCell(spec);
     const [U, D] = spec.rails.map(rest);
     const B = rest(spec.bolt);
-    const axis = upAxis(M.rot[0]);
-    const grip = [0, -0.04, -0.08];
-    const gripRot = [1.15, 0, 0.1];
-    const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
-    const pNew = add(M.pos, [-0.05, OFF_Y + 0.02, -0.05]);
-    const newD = [-0.6, 0, -0.3];
-    const pPre = sub(M.pos, mul(axis, 0.075));
-    const pSeat = add(M.pos, mul(axis, 0.007));
-    const fall = add(M.pos, [-0.07, OFF_Y + 0.06, 0.09]);
-    const mag = track(spec.mag, [
-      K(0, M.pos, M.rot, { vis: true }),
-      K(0.135, M.pos, M.rot),
-      K(0.16, sub(M.pos, mul(axis, 0.055)), M.rot, { ease: "out" }), // 튕겨 나온다
-      K(0.29, fall, add(M.rot, [1.3, 0.4, 0.9]), { ease: "in" }),
-      K(0.295, fall, null, { vis: false }),
-      K(0.31, pNew, add(M.rot, newD), { vis: false }),
-      K(0.315, pNew, add(M.rot, newD), { vis: true }),
-      K(0.4, pPre, add(M.rot, [-0.2, 0, 0.05]), { ease: "inOut" }),
-      K(0.44, pSeat, M.rot, { ease: "in" }),
-      K(0.47, M.pos, M.rot, { ease: "out" }),
-      K(1, M.pos, M.rot),
-    ]);
-    const hand = track(spec.support, [
-      K(0, H.pos, H.rot),
-      K(0.13, H.pos, H.rot),
-      K(0.25, ...hold(pNew, newD), { ease: "inOut" }),
-      K(0.315, ...hold(pNew, newD)),
-      K(0.4, ...hold(pPre, [-0.2, 0, 0.05]), { ease: "inOut" }),
-      K(0.44, ...hold(pSeat), { ease: "in" }),
-      K(0.47, ...hold(M.pos), { ease: "out" }),
-      K(0.58, H.pos, H.rot, { ease: "inOut" }),
-      K(1, H.pos, H.rot),
-    ]);
     const rail = (obj, R, dir) => track(obj, [
       K(0, R.pos, R.rot),
       K(0.07, R.pos),
@@ -518,6 +524,41 @@ const PLANS = {
         [0.07, "railOpen"], [0.14, "cellEject"], [0.445, "cellLock"], [0.47, "railChargeStart"],
         ...Array.from({ length: 7 }, (_, i) => [0.5 + i * 0.044, `coilTick${i}`]),
         [0.8, "chargeFull"], [0.824, "railLock"],
+      ],
+    };
+  },
+  // 드래곤 스나이퍼(레전드) — 옆으로 돌려 든 용이 깨어나 날개를 펴고 턱을 벌린다. 불타는 탄창이 떨어지고 달궈진 새 탄창을
+  // 꽂으면, 머리를 들어 사방의 불티를 들이쉬며 고리가 꼬리에서 머리로 켜진다. 노리쇠가 혼자 당겨졌다 닫히는 순간 포효하며
+  // 불을 뿜고, 날개를 접으며 턱을 다문다(재장전 3.1초 기준). 턱·날개·불은 viewmodel.js의 forge가 진행률로 그린다.
+  dragonForge(spec) {
+    const { mag, hand } = swapCell(spec);
+    const B = rest(spec.bolt);
+    const bolt = track(spec.bolt, [
+      K(0, B.pos, B.rot), K(0.72, B.pos), K(0.765, add(B.pos, [0, 0, 0.075]), null, { ease: "out" }),
+      K(0.795, add(B.pos, [0, 0, 0.075])), K(0.822, B.pos, null, { ease: "in" }), K(1, B.pos),
+    ]);
+    const C = { pos: [-0.04, 0.26, 0.02], rot: [0.1, 0.92, -0.18] }; // 탄창을 가는 동안 — 멀찍이 들어 머리부터 탄창까지 화면에 들어온다
+    const E = { pos: [0.24, 0.18, 0.3], rot: [0.14, 1.14, -0.1] }; // 숨을 들이쉬는 동안 — 머리와 날개가 화면을 가로지른다
+    const shake = (t, y, roll) => K(t, add(E.pos, [0, y, 0]), add(E.rot, [0, 0, roll]));
+    return {
+      tracks: [mag, hand, bolt],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z),
+        K(0.1, C.pos, C.rot, { ease: "inOut" }),
+        K(0.435, C.pos, C.rot),
+        K(0.455, add(C.pos, [0, 0.016, 0]), add(C.rot, [0.07, 0, 0.03]), { ease: "out" }), // 탄창을 꽂는 충격
+        K(0.54, E.pos, E.rot, { ease: "inOut" }),
+        shake(0.62, 0.002, 0.01), shake(0.68, -0.002, -0.012), shake(0.74, 0.003, 0.016), shake(0.79, -0.003, -0.016),
+        K(0.81, E.pos, E.rot),
+        K(0.835, add(E.pos, [0, 0.02, 0.09]), add(E.rot, [0.22, 0, 0]), { ease: "out" }), // 포효의 반동
+        K(0.9, add(E.pos, [0, 0.006, 0.02]), add(E.rot, [0.04, 0, 0])),
+        K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.06, "dragonWake"], [0.14, "dragonMagOut"], [0.445, "dragonMagIn"], [0.5, "dragonInhale"],
+        [0.74, "dragonBolt"], [0.82, "dragonRoar"], [0.93, "dragonFold"],
       ],
     };
   },

@@ -684,6 +684,17 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.45, { type: "sine", f0: 300, f1: 2100, dur: 1, peak: 0.026, attack: 0.3 });
     tone(ctx, d, t + 0.45, { type: "triangle", f0: 150, f1: 1050, dur: 1, peak: 0.018, attack: 0.3 });
   },
+  // 드래곤 스나이퍼 — 묵직한 총성에 불길이 쏟아지고, 두 음이 어긋나 떠는 낮은 으르렁거림이 꼬리를 남긴다.
+  dragonSniper(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.8, 3000);
+    tone(ctx, d, t, { type: "sine", f0: 170 * j, f1: 34, dur: 0.5, peak: 0.6, attack: 0.002 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 420 * j, f1: 70, dur: 0.32, peak: 0.2, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 1500, sweepTo: 300, q: 0.7, peak: 0.42, attack: 0.002 });
+    noiseHit(ctx, d, t + 0.03, { dur: 0.6, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.22, attack: 0.02 });
+    tone(ctx, d, t + 0.08, { type: "sawtooth", f0: 118, f1: 62, dur: 0.5, peak: 0.1, attack: 0.04 });
+    tone(ctx, d, t + 0.08, { type: "sawtooth", f0: 124, f1: 58, dur: 0.5, peak: 0.1, attack: 0.04 });
+  },
   // 사이버 미니건 — 레이저처럼 내리꽂는 짧은 "피융"에 전기가 튄다. 돌아가는 소리는 전용 지속음(startCyberMinigun)이 낸다.
   cyberMinigun(ctx, d, t) {
     const j = jitter(0.1);
@@ -977,7 +988,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
-  sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
+  sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
@@ -985,17 +996,17 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
+  sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
+  sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
+  sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
 
@@ -1220,6 +1231,17 @@ export function playSkinDraw(skin) {
     clack(ctx, d, lock + 0.035, { freq: 3400, peak: 0.13, dur: 0.012 });
     tone(ctx, d, lock, { type: "sine", f0: 2349, dur: 0.42, peak: 0.05, attack: 0.002 });
     tone(ctx, d, lock, { type: "sine", f0: 3520, dur: 0.3, peak: 0.028, attack: 0.002 });
+  } else if (skin === "dragonSniper") {
+    // 날개가 펴지는 바람 소리에 으르렁거림이 올라오고, 불을 내뿜은 뒤 턱이 "탁" 닫힌다(0.65초).
+    noiseHit(ctx, d, t, { dur: 0.32, kind: "pink", type: "bandpass", freq: 420, sweepTo: 1800, q: 0.9, peak: 0.2, attack: 0.05 });
+    tone(ctx, d, t + 0.04, { type: "sawtooth", f0: 62, f1: 128, dur: 0.3, peak: 0.13, attack: 0.05 });
+    tone(ctx, d, t + 0.04, { type: "sawtooth", f0: 66, f1: 120, dur: 0.3, peak: 0.13, attack: 0.05 });
+    const breath = t + 0.27;
+    noiseHit(ctx, d, breath, { dur: 0.3, kind: "brown", type: "lowpass", freq: 1500, sweepTo: 420, q: 0.7, peak: 0.34, attack: 0.012 });
+    noiseHit(ctx, d, breath, { dur: 0.3, kind: "crackle", type: "bandpass", freq: 2100, q: 0.8, peak: 0.2, attack: 0.02 });
+    const shut = t + 0.56;
+    clack(ctx, d, shut, { freq: 1100, peak: 0.26, dur: 0.03 });
+    tone(ctx, d, shut, { type: "sine", f0: 150, f1: 46, dur: 0.24, peak: 0.34 });
   } else if (skin === "angelPistol") {
     // 하프가 쓸려 올라가고 합창이 내려앉다가, 날개가 접히는 순간(0.5초) 종이 맑게 울린다.
     [659.25, 783.99, 987.77, 1318.5, 1568, 1975.5].forEach((f, i) => {
@@ -1276,9 +1298,9 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와, 꺼내며 날을 돌리는 발리송(신성).
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong"]);
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
 export function playAkatMeow() {
   const ctx = readyContext();
@@ -1445,6 +1467,42 @@ export function playReloadSound(name, weaponId) {
       }
       break;
     // 에너지 스나이퍼(재장전 3.1초 기준) — 레일이 벌어지며 갇힌 열이 뿜어지고, 코일이 하나씩 깨어나고, 닫히는 충격으로 끝난다.
+    // 드래곤 스나이퍼(레전드) — 깨어나 으르렁거리고, 탄창이 타 떨어지고, 숨을 길게 들이쉰 뒤 노리쇠가 닫히며 포효한다(재장전 3.1초 기준).
+    case "dragonWake":
+      tone(ctx, d, t, { type: "sawtooth", f0: 56, f1: 112, dur: 0.5, peak: 0.13, attack: 0.08 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 60, f1: 104, dur: 0.5, peak: 0.13, attack: 0.08 });
+      noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 380, sweepTo: 1500, q: 0.9, peak: 0.16, attack: 0.08 });
+      break;
+    case "dragonMagOut":
+      clack(ctx, d, t, { freq: 1300, peak: 0.16, dur: 0.024 });
+      noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 2300, q: 0.8, peak: 0.16, attack: 0.02 });
+      break;
+    case "dragonMagIn":
+      clack(ctx, d, t, { freq: 800, peak: 0.26, dur: 0.03 });
+      tone(ctx, d, t, { type: "sine", f0: 170, f1: 60, dur: 0.2, peak: 0.3 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "highpass", freq: 3200, sweepTo: 1200, q: 0.7, peak: 0.1, attack: 0.002 }); // 달군 쇠가 식는 소리
+      break;
+    case "dragonInhale":
+      noiseHit(ctx, d, t, { dur: 0.92, kind: "pink", type: "bandpass", freq: 300, sweepTo: 3200, sweepTime: 0.9, q: 1, peak: 0.24, attack: 0.3 });
+      tone(ctx, d, t, { type: "sine", f0: 44, f1: 92, dur: 0.92, peak: 0.2, attack: 0.25 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 70, f1: 210, dur: 0.92, peak: 0.05, attack: 0.3 });
+      break;
+    case "dragonBolt":
+      clack(ctx, d, t, { freq: 1500, peak: 0.2, dur: 0.02, ring: 1200 });
+      clack(ctx, d, t + 0.17, { freq: 1000, peak: 0.26, dur: 0.024 });
+      break;
+    case "dragonRoar":
+      transient(ctx, d, t, 0.7, 2600);
+      for (const [f0, f1, peak] of [[150, 58, 0.2], [158, 54, 0.2], [235, 88, 0.1], [78, 40, 0.3]]) {
+        tone(ctx, d, t, { type: "sawtooth", f0, f1, dur: 0.72, peak, attack: 0.02 });
+      }
+      noiseHit(ctx, d, t, { dur: 0.7, kind: "brown", type: "lowpass", freq: 1900, sweepTo: 340, q: 0.7, peak: 0.46, attack: 0.008 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.7, kind: "crackle", type: "bandpass", freq: 2200, q: 0.8, peak: 0.26, attack: 0.02 });
+      break;
+    case "dragonFold":
+      noiseHit(ctx, d, t, { dur: 0.2, kind: "pink", type: "bandpass", freq: 1200, sweepTo: 420, q: 0.9, peak: 0.14, attack: 0.02 });
+      clack(ctx, d, t + 0.14, { freq: 1100, peak: 0.2, dur: 0.028 });
+      break;
     case "railOpen":
       clack(ctx, d, t, { freq: 900, peak: 0.16, dur: 0.03 });
       tone(ctx, d, t, { type: "sawtooth", f0: 140, f1: 70, dur: 0.2, peak: 0.08 });

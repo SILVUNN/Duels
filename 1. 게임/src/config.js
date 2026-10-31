@@ -311,6 +311,7 @@ const DEFAULT_SKINS = [
   { id: "pixelSpring", weaponId: "spring", name: "픽셀 스프링", rarity: "superRare" },
   { id: "voidHandgun", weaponId: "doubleHandgun", name: "공허 핸드건", rarity: "divine" },
   { id: "angelPistol", weaponId: "doubleHandgun", name: "천사 피스톨", rarity: "legendary" },
+  { id: "dragonSniper", weaponId: "sniper", name: "드래곤 스나이퍼", rarity: "legendary" },
   { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
   { id: "pixelBomb", weaponId: "c4", name: "픽셀 C4", rarity: "heroic" },
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },
