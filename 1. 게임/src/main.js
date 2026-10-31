@@ -708,6 +708,11 @@ async function pollProfile() {
   }
 }
 setInterval(pollProfile, PROFILE_SYNC_INTERVAL_MS);
+// 관리자 페이지 탭에서 돌아오면 바로 한 번 받는다 — 주기를 기다리면 방금 고른 룰렛 결과가 다음 스핀에 안 들어가
+// 안 되는 것처럼 보인다(사용자 지적). 가려진 탭은 타이머가 느려져 주기가 1분까지 늘어난다.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) pollProfile();
+});
 
 // ── 관리자 페이지 연동: 전체 공지(사용자 요청) ───────────────────────────────────
 // 새 공지(이전에 확인한 적 없는 id)가 뜨면 모달로 한 번만 보여준다 — 확인한 공지 id를
@@ -1101,6 +1106,7 @@ let rouletteSpinning = false;
 onRouletteButtonClick(() => {
   syncRouletteUI(profile);
   showRoulette();
+  pollProfile(); // 관리자가 고른 룰렛 결과를 돌리기 전에 받아 둔다
 });
 onRouletteClose(hideRoulette);
 onRouletteSpinClick(async () => {

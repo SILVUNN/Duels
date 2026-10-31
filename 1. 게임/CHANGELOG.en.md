@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.157.1] — 2026-10-31
+
+### Fixed
+
+- **Admin page changes reached the game late.** Pass tokens and roulette result settings now arrive as soon as you return to the game tab or open the roulette.
+
 ## [0.157.0] — 2026-10-31
 
 ### Added
