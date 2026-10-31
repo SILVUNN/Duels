@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.150.0] — 2026-10-31
+
+### Added
+
+- **New skin: AKAT RIFLE** (RIFLE) — DIVINE, 150 gems. An AK in ginger-cat stripes. The cat on the receiver blinks at you, and you aim between its ears.
+  - On each shot its ears flatten, its tail bristles, the collar bell swings, and a paw print stamps the air at the muzzle.
+  - A little "mew" trails every shot, and the cat meows when you finish reloading.
+- **New skin: VOID RIFLE** (RIFLE) — HEROIC, 100 gems. Light splits the obsidian body, a tiny void floats between the claws at the muzzle, and shots fire violet beams.
+- **New skin: VOID SHOTGUN** (SHOTGUN) — HEROIC, 100 gems. Beams fan out from a clawed black muzzle, and the orb in the receiver shrinks with each shot, then fills back up.
+
+All three perform exactly like their base weapons.
+
 ## [0.149.0] — 2026-10-31
 
 ### Added

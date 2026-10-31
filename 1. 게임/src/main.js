@@ -78,7 +78,7 @@ import {
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
   SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
-  primeWeaponSounds, playBandage, playReloadSound, playSkinDraw,
+  primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
@@ -430,11 +430,17 @@ const SHOT_STREAKS = {
   dualEnergyPistol: { color: 0x9ff5ff, radius: 0.05, length: 6, life: 0.1, additive: true },
   slimeMachine: { color: 0x8dff3e, radius: 0.06, length: 8, life: 0.12 },
   voidHandgun: { color: 0xc98bff, radius: 0.05, length: 7, life: 0.1, additive: true },
+  voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
 const WORLD_STREAK = new Set(["voidSniper", "demonSpray"]);
+// 상대가 쏠 때 총구에서 튀는 빛 — 내 화면의 내 총은 1인칭 모형이 따로 그린다.
+const SHOT_SPARKS = {
+  akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
+  voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
+};
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
 const SPRING_SPARKS = {
   candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
@@ -472,6 +478,8 @@ function onRemoteShots(remote, count) {
       } else if (streak) {
         streakFx.fire(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), streak);
         if (remote.skinId === "demonSpray") explosionFx.burstSparks(_remoteMuzzle, _remoteDir, DEMON_EMBERS);
+      } else if (SHOT_SPARKS[remote.skinId]) {
+        explosionFx.burstSparks(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), SHOT_SPARKS[remote.skinId]);
       } else if (remote.skinId === "bubbleCannon") {
         bubbleFx.burst(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir));
       } else if (POWDER_SMOKE[remote.skinId]) {
@@ -555,7 +563,10 @@ setHudMode("lobby");
 
 const viewmodel = createViewmodel(window.innerWidth / window.innerHeight);
 // 재장전 모션의 각 동작(탄창 멈치·빠짐·꽂힘·노리쇠…)이 지나갈 때 그 소리를 낸다(src/reloadAnim.js).
-viewmodel.onReloadEvent((name, weaponId) => playReloadSound(name, weaponId));
+viewmodel.onReloadEvent((name, weaponId) => {
+  playReloadSound(name, weaponId);
+  if (name === "boltForward" && equippedSkin(weaponId) === "akat") playAkatMeow();
+});
 viewmodel.setWeapon(player.activeWeapon.def); // 로그인 전이라 스킨 정보가 없다 — 기본 모양으로 시작
 player.onSlotChange = (weapon) => {
   const skin = profile?.equippedSkinFor(weapon.def.id);

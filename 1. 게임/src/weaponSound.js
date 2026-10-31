@@ -660,6 +660,40 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.03, { type: "square", f0: 950, f1: 55, dur: 0.3, peak: 0.2, attack: 0.001 });
     noiseHit(ctx, d, t, { dur: 0.08, kind: "crackle", type: "highpass", freq: 1200, peak: 0.34, attack: 0.001 });
   },
+  // 공허 돌격소총 — 낮게 꺼져 드는 짧은 "뿌슝". 빠르게 이어 쏘므로 길게 끌지 않는다.
+  voidRifle(ctx, d, t) {
+    const j = jitter(0.05);
+    transient(ctx, d, t, 0.32, 3000);
+    tone(ctx, d, t, { type: "sawtooth", f0: 700 * j, f1: 120, dur: 0.1, peak: 0.16, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 240 * j, f1: 52, dur: 0.16, peak: 0.36, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.06, kind: "pink", type: "bandpass", freq: 1700, q: 1, peak: 0.16 });
+  },
+  // 공허 산탄총 — 공기가 꺼져 드는 무거운 "쿠웅" 뒤로 유리 같은 음이 남고, 산탄총처럼 펌프를 당겼다 민다.
+  voidShotgun(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.55, 3200);
+    noiseHit(ctx, d, t, { dur: 0.16, kind: "brown", type: "lowpass", freq: 1400 * j, sweepTo: 240, q: 0.7, peak: 0.6 });
+    tone(ctx, d, t, { type: "sine", f0: 150 * j, f1: 34, dur: 0.3, peak: 0.55 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 520 * j, f1: 70, dur: 0.14, peak: 0.14, attack: 0.001 });
+    tone(ctx, d, t + 0.03, { type: "sine", f0: 1760, f1: 1100, dur: 0.24, peak: 0.03, attack: 0.008 });
+    clack(ctx, d, t + 0.32, { freq: 1100, peak: 0.18, dur: 0.03, ring: 700 }); // 펌프 당김
+    clack(ctx, d, t + 0.46, { freq: 1400, peak: 0.22, dur: 0.03, ring: 800 }); // 펌프 밂
+  },
+  // 에이캇 돌격소총 — 짧은 총소리 끝에 "먀" 하는 소리가 묻어나고, 목걸이 방울이 살짝 울린다.
+  akat(ctx, d, t) {
+    const j = jitter(0.06);
+    transient(ctx, d, t, 0.4, 3400);
+    noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 2000 * j, q: 1.2, peak: 0.42 });
+    tone(ctx, d, t, { type: "triangle", f0: 190 * j, f1: 62, dur: 0.08, peak: 0.36 });
+    const voice = ctx.createBiquadFilter();
+    voice.type = "bandpass";
+    voice.frequency.value = 1400;
+    voice.Q.value = 1.6;
+    voice.connect(d);
+    tone(ctx, voice, t + 0.02, { type: "sawtooth", f0: 560 * j, f1: 980 * j, dur: 0.05, peak: 0.18, attack: 0.008 });
+    tone(ctx, voice, t + 0.07, { type: "sawtooth", f0: 980 * j, f1: 620 * j, dur: 0.08, peak: 0.13, attack: 0.004 });
+    tone(ctx, d, t + 0.03, { type: "sine", f0: 4186, dur: 0.06, peak: 0.012, attack: 0.001 });
+  },
   // 픽셀 RPG — 사각파가 뚝 떨어지는 "뿌슝" + 옛날 게임기의 지직거림.
   pixelRpg(ctx, d, t) {
     tone(ctx, d, t, { type: "square", f0: 720 * jitter(0.03), f1: 70, dur: 0.3, peak: 0.24, attack: 0.001 });
@@ -838,25 +872,25 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, jumpBooster: 0.2, retroBurstRifle: 0.26,
-  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
-  assaultRifle: 0.22, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
+  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
+  assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
 };
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  sniper: 2.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
+  sniper: 2.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  sniper: 0.55, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
+  sniper: 0.55, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  sniper: 0.7, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
+  sniper: 0.7, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
 
@@ -1063,6 +1097,26 @@ export function playSkinDraw(skin) {
 const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit"]);
 
 const LEGEND_RELOAD = new Set(["forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+// 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
+export function playAkatMeow() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { send: 0.16 });
+  const t = ctx.currentTime;
+  const k = jitter(0.05);
+  for (const [freq, q, gain] of [[1050, 3, 1], [2500, 4, 0.5]]) {
+    const voice = ctx.createBiquadFilter();
+    voice.type = "bandpass";
+    voice.frequency.value = freq;
+    voice.Q.value = q;
+    const level = ctx.createGain();
+    level.gain.value = gain;
+    voice.connect(level).connect(d);
+    tone(ctx, voice, t, { type: "sawtooth", f0: 460 * k, f1: 780 * k, dur: 0.17, peak: 0.34, attack: 0.03 });
+    tone(ctx, voice, t + 0.15, { type: "sawtooth", f0: 780 * k, f1: 420 * k, dur: 0.33, peak: 0.34, attack: 0.02 });
+  }
+}
+
 export function playReloadSound(name, weaponId) {
   const ctx = readyContext();
   if (!ctx) return;

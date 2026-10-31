@@ -269,6 +269,8 @@ const DEFAULT_SKIN_RARITIES = {
 const DEFAULT_SKINS = [
   { id: "karambit", weaponId: "knife", name: "카람빗", rarity: "rare" },
   { id: "ak47", weaponId: "assaultRifle", name: "AK47", rarity: "rare" },
+  { id: "voidRifle", weaponId: "assaultRifle", name: "공허 돌격소총", rarity: "heroic" },
+  { id: "akat", weaponId: "assaultRifle", name: "에이캇 돌격소총", rarity: "divine" },
   { id: "dualWaterGun", weaponId: "doubleHandgun", name: "더블 물총", rarity: "heroic" },
   { id: "dualEnergyPistol", weaponId: "doubleHandgun", name: "에너지 피스톨", rarity: "divine" },
   { id: "smokeLauncher", weaponId: "flamethrower", name: "연기 발사기", rarity: "heroic" },
@@ -283,6 +285,7 @@ const DEFAULT_SKINS = [
   { id: "neonKnife", weaponId: "knife", name: "네온 칼", rarity: "heroic" },
   { id: "slimeMachine", weaponId: "minigun", name: "슬라임 머신", rarity: "superRare" },
   { id: "bubbleCannon", weaponId: "shotgun", name: "버블건 대포", rarity: "superRare" },
+  { id: "voidShotgun", weaponId: "shotgun", name: "공허 산탄총", rarity: "heroic" },
   { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", rarity: "divine" },
   { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", rarity: "superRare" },
   { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", rarity: "legendary" },
