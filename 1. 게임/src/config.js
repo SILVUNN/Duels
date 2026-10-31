@@ -296,7 +296,7 @@ const DEFAULT_SKINS = [
   { id: "pixelScythe", weaponId: "scythe", name: "픽셀 낫", rarity: "superRare" },
   { id: "cyberScythe", weaponId: "scythe", name: "사이버 낫", rarity: "divine" },
   { id: "voidKnife", weaponId: "knife", name: "공허 칼", rarity: "heroic" },
-  { id: "balisong", weaponId: "knife", name: "발리송", rarity: "heroic" },
+  { id: "balisong", weaponId: "knife", name: "발리송", rarity: "divine" },
   { id: "retroBurstRifle", weaponId: "burstRifle", name: "레트로 점사소총", rarity: "rare" },
   { id: "voidSniper", weaponId: "sniper", name: "공허 스나이퍼", rarity: "divine" },
   { id: "retroSniper", weaponId: "sniper", name: "레트로 스나이퍼", rarity: "rare" },
@@ -346,6 +346,17 @@ const DEFAULT_ROULETTE = [
   { weapon: true, weight: 1 },
 ];
 
+// 스킨 칸에 걸리면 한 번 더 도는 등급 룰렛(사용자 확정 — "룰렛에서 랜덤 스킨 2% 뜨면 또 룰렛이 돌아가면서
+// 희긔 스킨은 50%, 초희긔 스킨은 35%, 영웅 스킨은 10%, 신성 스킨은 4%, 레전드 스킨은 1%"). ROULETTE와 같이
+// 합은 100이고, 휠 모양도 src/ui.js의 rouletteSegments()가 이 표에서 계산한다.
+const DEFAULT_ROULETTE_SKIN_RARITIES = [
+  { rarity: "rare", weight: 50 },
+  { rarity: "superRare", weight: 35 },
+  { rarity: "heroic", weight: 10 },
+  { rarity: "divine", weight: 4 },
+  { rarity: "legendary", weight: 1 },
+];
+
 // 패스(사용자 요청 — "패스라는 거를 만들어줘", 0. 설계/13. 패스.md가 원본). 무료 트랙(공짜), 그 위의 로얄
 // 트랙(20,000원 또는 루비 5개), 맨 위의 얼티밋 트랙(40,000원 또는 루비 15개 — 사면 로얄도 함께 열린다)이
 // 있고, 매달 1일 0시(KST)에 리셋된다. 토큰 10개마다 패스
@@ -376,9 +387,16 @@ const DEFAULT_PASS = {
   // 루비 뽑기(사용자 확정 — "10보석으로 얻을 수 있는 기회가 있는데, 1개가 나올 확률은 25%, 안 나올
   // 확률은 70%, 나머지 5%는 10보석 돌려주기"). 가중치 합은 100이어야 한다.
   rubyDraw: { costGems: 10, rubyWeight: 25, nothingWeight: 70, refundWeight: 5 },
+  // 50레벨 스킨 선택(사용자 확정 — "무료 패스는 50레벨에 랜덤 희긔 스킨, 로얄 패스는 랜덤 초희긔 스킨,
+  // 얼티밋 패스는 랜덤 영웅 스킨을 골라서 1개 얻을 수 있음"). 후보 3개는 설계 결정이다.
+  skinReward: { level: 50, choices: 3, rarities: { free: "rare", royal: "superRare", ultimate: "heroic" } },
+  // 50레벨은 스킨만 주는 칸이다. 거기 있던 보석·코인·티켓은 패스마다 25·75레벨로 반씩 나눴고, 홀수면
+  // 75레벨에 하나 더 준다(사용자 확정 — "50레벨에 있던 보상들은 각 패스별로 분배되게"). 합계는 그대로다.
   rewards: {
     free: [
       { every: 100, gems: 50, coins: 3 },
+      { level: 75, gems: 10, coins: 1 },
+      { every: 25, gems: 10 },
       { every: 10, gems: 10, coins: 1 },
       { every: 5, gems: 5 },
       { every: 2, gems: 3 },
@@ -386,6 +404,7 @@ const DEFAULT_PASS = {
     ],
     royal: [
       { every: 100, gems: 100, coins: 5 },
+      { every: 25, gems: 25, coins: 1 },
       { every: 10, gems: 20, coins: 2 },
       { every: 5, gems: 15 },
       { every: 1, gems: 4 },
@@ -393,15 +412,16 @@ const DEFAULT_PASS = {
     // 얼티밋은 가격이 로얄의 2배라 칸마다 로얄의 2배를 준다(설계 결정 — 사용자는 가격까지만 정했다).
     ultimate: [
       { every: 100, gems: 200, coins: 10 },
+      { every: 25, gems: 50, coins: 2 },
       { every: 10, gems: 40, coins: 4 },
       { every: 5, gems: 30 },
       { every: 1, gems: 8 },
     ],
   },
   bonus: {
-    free: [{ every: 25, tickets: 1 }],
-    royal: [{ every: 25, tickets: 5 }],
-    ultimate: [{ every: 25, tickets: 10 }],
+    free: [{ every: 25, tickets: 1 }, { level: 75, tickets: 1 }],
+    royal: [{ every: 25, tickets: 5 }, { level: 25, tickets: 2 }, { level: 75, tickets: 3 }],
+    ultimate: [{ every: 25, tickets: 10 }, { level: 25, tickets: 5 }, { level: 75, tickets: 5 }],
   },
 };
 
@@ -626,10 +646,10 @@ const DEFAULT_WEAPONS = {
     id: "rpg",
     name: "RPG",
     slot: 1,
-    maxAmmo: 10,
+    maxAmmo: 12, // 밸런스 패치 v0.157.0(사용자 확정) — 10발에서 버프
     reloadChunk: 2,
-    reloadTime: 1.7, // 밸런스 패치 v0.142.1(사용자 확정) — 1.9초에서 버프
-    fireDelay: 0.43, // 밸런스 패치 v0.142.1(사용자 확정) — 0.45초에서 버프
+    reloadTime: 1.55, // 밸런스 패치 v0.157.0(사용자 확정) — 1.7초에서 버프
+    fireDelay: 0.48, // 밸런스 패치 v0.157.0(사용자 확정) — 0.43초에서 늘렸다
     bodyDamage: 40,
     headDamage: 80,
     // 히트스캔이 아니라 실제로 날아가다 상대나 바닥에 닿으면 터지는 발사체다 — main.js의
@@ -1042,6 +1062,7 @@ export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
 export const SKINS = (overrides.SKINS ?? DEFAULT_SKINS).map((skin) => ({ ...skin, price: SKIN_RARITIES[skin.rarity].price }));
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
+export const ROULETTE_SKIN_RARITIES = overrides.ROULETTE_SKIN_RARITIES ?? DEFAULT_ROULETTE_SKIN_RARITIES;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
 export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
 export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);

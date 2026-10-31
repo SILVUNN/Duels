@@ -13327,3 +13327,145 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   .psGemWrap::before, .psRailCell::after, #passPanel .psLineFill, #passPanel .psTokenFill, #passPanel .psCol.milestone .psCell::before, .psUltimateBox::before { animation: none; }
 }
+
+/* 50레벨 스킨 칸 — 패스마다 등급 색으로 칠해 멀리서도 "이 칸은 다르다"가 보이게 한다. */
+.psRw.skin, .psRw.skin b { color: var(--rarity); }
+.psStats .psRw.skin { flex-basis: 100%; justify-content: center; }
+.psStats .psRw.skin .psRwIcon { width: 15px; height: 15px; }
+#passPanel .psCol.skinPick { width: 128px; }
+#passPanel .psCol.skinPick .psCell,
+#passPanel .psCol.skinPick .psCell.ultimate,
+#passPanel .psCol.skinPick .psCell.royal,
+#passPanel .psCol.skinPick .psCell.free {
+  flex-flow: column nowrap;
+  align-content: normal;
+  gap: 2px;
+  border-color: color-mix(in srgb, var(--rarity) 72%, transparent);
+  background: radial-gradient(90% 90% at 50% 18%, color-mix(in srgb, var(--rarity) 38%, transparent), rgba(12, 10, 28, 0.92));
+}
+#passPanel .psCol.skinPick .psCell[data-state="locked"],
+#passPanel .psCol.skinPick .psCell[data-state="royalLocked"] { opacity: 0.92; filter: none; }
+#passPanel .psCol.skinPick .psRw.skin {
+  flex-direction: column;
+  gap: 1px;
+  max-width: 100%;
+  font-size: 12.5px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#passPanel .psCol.skinPick .psRw.skin .psRwIcon { width: 24px; height: 24px; filter: drop-shadow(0 0 7px var(--rarity)); }
+#passPanel .psCol.skinPick .psCellState { flex: none; }
+
+/* 50레벨 스킨 고르는 창 */
+#passSkinPicker {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 3, 10, 0.72);
+  animation: npFade 0.18s ease;
+}
+#passSkinPicker[hidden] { display: none; }
+.psPickBox {
+  width: min(720px, 100%);
+  max-height: 100%;
+  overflow: hidden auto;
+  padding: 24px 28px 22px;
+  text-align: center;
+  word-break: keep-all;
+  border: 1px solid color-mix(in srgb, var(--rarity) 56%, transparent);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--rarity) 24%, transparent), transparent 72%),
+    #12101f;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
+}
+.psPickEyebrow { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; color: var(--rarity); }
+.psPickBox h3 { margin: 6px 0 4px; font-size: 24px; color: #fff; }
+.psPickHint { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.62); }
+.psPickCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.psPickCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 8px 12px;
+  font: inherit;
+  color: #fff;
+  cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--rarity) 36%, transparent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rarity) 13%, transparent), rgba(255, 255, 255, 0.03));
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
+}
+.psPickCard:hover { transform: translateY(-3px); border-color: var(--rarity); }
+.psPickCard.selected {
+  border-color: var(--rarity);
+  box-shadow: 0 0 0 1px var(--rarity), 0 0 26px color-mix(in srgb, var(--rarity) 48%, transparent);
+}
+.psPickThumb { width: 100%; aspect-ratio: 240 / 132; background: center / contain no-repeat; }
+.psPickName { font-size: 15px; font-weight: 800; }
+.psPickWeapon { font-size: 12px; color: rgba(255, 255, 255, 0.62); }
+.psPickActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.psPickConfirm {
+  padding: 10px 26px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: #12101f;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rarity);
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+.psPickConfirm:not(:disabled):hover { transform: translateY(-1px); }
+.psPickConfirm:disabled { opacity: 0.35; cursor: default; }
+#passSkinPicker.won .psPickCard:not(.selected) { opacity: 0.22; }
+#passSkinPicker.won .psPickCard.selected { animation: psPickWon 0.76s ease both; }
+#passSkinPicker.won .psPickActions { opacity: 0.4; pointer-events: none; }
+@keyframes psPickWon {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.08); box-shadow: 0 0 0 2px var(--rarity), 0 0 54px var(--rarity); }
+  100% { transform: scale(1.04); box-shadow: 0 0 0 2px var(--rarity), 0 0 30px var(--rarity); }
+}
+@media (max-width: 560px) {
+  .psPickCards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #passSkinPicker.won .psPickCard.selected { animation: none; }
+}
+
+/* 등급 룰렛 — 스킨 칸에 걸리면 휠이 번쩍이며 등급표로 바뀐다. */
+#rouletteWheelWrap.skinRound { animation: rwRoundIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes rwRoundIn {
+  0% { transform: scale(0.9); filter: brightness(2.4); }
+  100% { transform: scale(1); filter: none; }
+}
+.rouletteLabelRarity { max-width: 104px; font-size: 19px; text-align: center; word-break: keep-all; }
+#rouletteOddsList .rouletteOddsIcon { color: var(--rouletteDot); }
+#rouletteWinFx[data-rarity] .rwFlash {
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--rarity) 50%, transparent), transparent 60%);
+  box-shadow: inset 0 0 200px color-mix(in srgb, var(--rarity) 40%, transparent);
+  animation: rwFlash 1.4s ease-out forwards;
+}
+#rouletteWinFx[data-rarity] .rwRays {
+  background: repeating-conic-gradient(color-mix(in srgb, var(--rarity) 32%, transparent) 0deg 5deg, transparent 5deg 20deg);
+  animation: rwRays 2.6s linear forwards;
+}
+#rouletteWinFx[data-rarity] .rwBanner {
+  font-size: 52px;
+  color: var(--rarity);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--rarity) 88%, transparent), 0 2px 12px rgba(0, 0, 0, 0.75);
+  animation: rwBanner 2.6s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+}
+#rouletteWinFx[data-rarity="legendary"] .rwBanner { font-size: 62px; }
+@media (prefers-reduced-motion: reduce) {
+  #rouletteWheelWrap.skinRound { animation: none; }
+}

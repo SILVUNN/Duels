@@ -590,6 +590,10 @@ function getMenuHeadBuffer(trackId) {
 
 // 지금 틀 곡 — 서버가 관리자 설정을 알려주면 main.js가 이걸 바꾼다(기본값은 1번 곡).
 let currentTrack = DEFAULT_MENU_TRACK;
+// 서버가 정한 곡을 받았나. 받기 전에는 아무것도 틀지 않는다 — 기본값이 1번 곡이라 페이지가 뜰 때마다 관리자가
+// 고른 곡과 상관없이 DOOM이 먼저 나왔고, 다른 탭의 곡과 겹쳐 들렸다(사용자 지적 — "모든 노래에 THE POWER OF
+// DOOM 노래가 겹치는 버그").
+let trackKnown = false;
 
 // 관리자가 고른 곡을 반영한다. 메뉴에 머문 채로 바꿔도 그 자리에서 새 곡으로 갈린다.
 //
@@ -600,7 +604,9 @@ let currentTrack = DEFAULT_MENU_TRACK;
 // 안 나는 상태가 됐다(사용자 지적 — "왜 재생이 안되냐").
 export function setMenuTrack(id) {
   const next = trackById(id).id;
-  if (next === currentTrack) return;
+  const known = trackKnown;
+  trackKnown = true;
+  if (known && next === currentTrack) return;
   currentTrack = next;
   if (!wantPlaying) return; // 메뉴 밖이면 다음에 열 때 새 곡으로 난다
   stopMenuMusic();
@@ -622,14 +628,18 @@ let playGeneration = 0;
 // "지금 메뉴에 있어서 소리가 나야 하나" — sourceNode(실제로 소리가 나고 있나)와 다르다.
 // 곡을 구워 두는 동안에는 소리가 나야 하는데도 sourceNode가 없다(위 setMenuTrack 주석).
 let wantPlaying = false;
+// 재생은 탭마다 따로 돈다. 게임을 두 탭으로 열어 두면 곡이 겹치므로 마지막으로 튼 탭만 소리를 낸다.
+const musicChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("duels.menuMusic") : null;
+if (musicChannel) musicChannel.onmessage = () => stopMenuMusic();
 
 // 메뉴가 뜰 때(src/ui.js의 showMenu) 부른다. 이미 재생 중이거나 준비 중이면 아무 일도 안
 // 한다(멱등). 자동재생이 막혀 있으면(대부분의 첫 방문) 조용히 포기하고 돌아온다 — 그 경우
 // index.html의 음악 버튼(진짜 사용자 클릭)이 다시 이 함수를 부르면 그때는 재생된다.
 export async function startMenuMusic() {
   const ctx = getSharedAudioContext();
-  if (!ctx) return;
+  if (!ctx || document.hidden) return; // 가려진 탭은 틀지 않는다 — 돌아오면 ui.js가 다시 부른다
   wantPlaying = true; // 소리가 나야 하는 구간에 들어왔다 — 실제 재생은 아래에서
+  if (!trackKnown) return; // 서버가 곡을 알려 주면 setMenuTrack이 다시 부른다
   if (sourceNode || headNode || starting) return;
   starting = true;
   try {
@@ -664,6 +674,7 @@ export async function startMenuMusic() {
       node.connect(headGain);
       const startedAt = ctx.currentTime + 0.02;
       node.start(startedAt);
+      musicChannel?.postMessage("playing"); // 다른 탭은 끈다
       const headLength = head.duration;
       if (headLength >= totalSecondsFor(wanted) - 0.001) {
         sourceNode = node; // 앞부분이 곧 곡 전체인 짧은 곡 — 이어 붙일 것이 없다

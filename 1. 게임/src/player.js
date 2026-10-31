@@ -304,8 +304,20 @@ export class Player {
 
     slideMove(this.colliders, this.camera.position, this.feetY, dir.x, dir.z, CHARACTER);
     this._moveBlast(dt);
+    this._keepInsideMap();
 
     this._updateVertical(dt);
+  }
+
+  // 마지막 안전장치 — 평소에는 담(map.js의 buildBoundaryWalls, 두께 2)이 먼저 막아서 여기 닿지 않는다. 어떤
+  // 이동기가 담을 넘거나 건너뛰어도 맵 밖으로는 나가지 못한다(사용자 지적 — RPG로 맵 탈출).
+  _keepInsideMap() {
+    if (!this.bounds) return;
+    const pos = this.camera.position;
+    const maxX = this.bounds.halfWidth - 1 - CHARACTER.radius;
+    const maxZ = this.bounds.halfLength - 1 - CHARACTER.radius;
+    pos.x = Math.max(-maxX, Math.min(maxX, pos.x));
+    pos.z = Math.max(-maxZ, Math.min(maxZ, pos.z));
   }
 
   // 로켓 점프의 수평 이동. 걷기보다 훨씬 빨라서 프레임이 떨어지면 한 번에 벽을 건너뛸 수 있으므로
@@ -355,10 +367,12 @@ export class Player {
     // 콜라이더(map.js의 buildCeiling, 사용자 확정 "스프링으로 맵 탈출 못하게 위에 투명
     // 벽 설치")에 부딪히면 그 자리에서 멈춘다 — 다음 프레임부터는 velocityY<=0이라 위
     // hoverPending 분기가 그대로 이어받아, 천장에 닿은 그 높이에서 허버링이 시작된다.
+    // 찾을 때는 움직이기 **전** 머리 높이를 쓴다 — 움직인 뒤 높이로 찾으면 한 프레임에 천장 밑면을 지나친 순간
+    // 천장이 "머리 아래"로 빠져 그대로 뚫고 나간다. 로켓 점프를 공중에서 잇거나 프레임이 떨어지면 실제로
+    // 일어났다(사용자 지적 — "RPg를 벽쪽에다 쏘면 맵을 탈출"). 0.01은 천장에 닿아 멈춘 자리의 부동소수 오차 몫이다.
     if (this.velocityY > 0) {
-      const headY = newFeet + CHARACTER.height;
-      const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, headY, CHARACTER);
-      if (headY >= ceiling) {
+      const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, feet + CHARACTER.height - 0.01, CHARACTER);
+      if (newFeet + CHARACTER.height >= ceiling) {
         newFeet = ceiling - CHARACTER.height;
         this.velocityY = 0;
       }

@@ -60,6 +60,12 @@ ADMIN_ROOT = SCRIPT_DIR / "admin"
 KST = ZoneInfo("Asia/Seoul")
 PBKDF2_ITERATIONS = 200_000
 MAX_BODY_BYTES = 20_000
+# 패스 토큰 지급 — 한 번에 패스 전체(1000토큰)까지. 누계는 JS 안전 정수 안에 묶는다(클라이언트가 숫자로 읽는다).
+PASS_TOKEN_GRANT_MAX = 1000
+PASS_TOKEN_GRANT_LIMIT = 10 ** 15
+# 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
+ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
+ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 # /api/polls/<id>/vote, /api/polls/<id>/close처럼 id가 경로 중간에 오는 요청을 매치한다 —
 # 나머지 라우팅은 전부 고정 문자열 비교라 이 두 개만 예외적으로 정규식을 쓴다.
@@ -376,6 +382,12 @@ def default_profile():
         "pass": battle_pass.default_pass(),
         "passRoyalMonth": "",
         "passUltimateMonth": "",
+        # 관리자가 준 패스 토큰 — 지급 누계는 서버가 쥐고(handle_save_profile이 지킨다), 받아 넣은 누계는
+        # 클라이언트가 저장한다. pass.tokens를 직접 올리면 접속 중인 사람의 다음 저장에 지워지기 때문이다.
+        "passTokenGrants": 0,
+        "passTokenGrantsApplied": 0,
+        # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
+        "adminRouletteFilter": normalize_roulette_filter(None),
         # 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯. 강화·지급·무기 구매는
         # 클라이언트(1. 게임/src/profile.js)가 계산하고 여기는 모양만 맞춘다(normalize_ea_forge).
         "eaTickets": 0,
@@ -469,6 +481,16 @@ def validate_credentials(data):
 # 보석 계산은 지금도 클라이언트가 하고 서버는 인증·저장만 맡는 구조다(치트 방지는 범위 밖,
 # 2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고). 다만 모양이 깨진 값이 DB에 들어가지 않도록
 # 타입만 가볍게 검사한다.
+def normalize_roulette_filter(value):
+    """룰렛 결과 고르기 — 아는 이름만 남긴다. 둘 다 비면 원래 확률표 그대로 돈다."""
+    value = value if isinstance(value, dict) else {}
+    chosen = lambda key, allowed: [k for k in allowed if isinstance(value.get(key), list) and k in value[key]]
+    return {
+        "slots": chosen("slots", ROULETTE_FILTER_SLOTS),
+        "rarities": chosen("rarities", ROULETTE_FILTER_RARITIES),
+    }
+
+
 def normalize_profile(data):
     if not isinstance(data, dict):
         return None, "잘못된 프로필 형식입니다."
@@ -564,6 +586,8 @@ def normalize_profile(data):
         # 클라이언트가 보낸 로얄 소유 값 — handle_save_profile이 DB 값으로 다시 덮는다(위 default_profile).
         pass_royal_month = data.get("passRoyalMonth") if isinstance(data.get("passRoyalMonth"), str) else ""
         pass_ultimate_month = data.get("passUltimateMonth") if isinstance(data.get("passUltimateMonth"), str) else ""
+        pass_token_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrants", 0) or 0)))
+        pass_token_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrantsApplied", 0) or 0)))
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -615,6 +639,8 @@ def normalize_profile(data):
         "pass": pass_state,
         "passRoyalMonth": pass_royal_month[:7],
         "passUltimateMonth": pass_ultimate_month[:7],
+        "passTokenGrants": pass_token_grants,
+        "passTokenGrantsApplied": pass_token_grants_applied,
         "eaTickets": ea_tickets,
         "eaForge": ea_forge,
         "eaProtect": ea_protect,
@@ -1129,6 +1155,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_coins()
         elif self.path == "/api/admin/give-levels":
             self.handle_admin_give_levels()
+        elif self.path == "/api/admin/give-pass-tokens":
+            self.handle_admin_give_pass_tokens()
+        elif self.path == "/api/admin/roulette-filter":
+            self.handle_admin_set_roulette_filter()
         elif self.path == "/api/admin/end-season-test":
             self.handle_admin_end_season_test()
         elif self.path == "/api/admin/schedule-release":
@@ -1546,6 +1576,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             profile["rubies"] = min(profile["rubies"], max(0, int(prev.get("rubies", 0) or 0)))
         profile["passRoyalMonth"] = server_royal_month
         profile["passUltimateMonth"] = server_ultimate_month
+        profile["passTokenGrants"] = int((prev or {}).get("passTokenGrants", 0) or 0)
+        profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
@@ -2124,7 +2156,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 제거도 가능하게"). 랭크 조정과 달리 절대값을 "설정"하지 않고 현재 값에 "더하거나
     # 뺀다"(sign=+1/-1) — 0 아래로는 안 내려간다. 핸들러들의 구조가 완전히 같아 공통
     # 로직을 여기 하나로 모았다.
-    def _handle_admin_adjust(self, field, sign):
+    def _handle_admin_adjust(self, field, sign, max_amount=None):
         username = self.require_admin()
         if username is None:
             return
@@ -2139,6 +2171,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if amount is None or amount <= 0:
             self.send_json(400, {"error": "1 이상의 정수를 입력해 주세요."})
+            return
+        if max_amount is not None and amount > max_amount:
+            self.send_json(400, {"error": f"한 번에 {max_amount:,} 이하로 입력해 주세요."})
             return
         conn = get_db()
         try:
@@ -2169,6 +2204,35 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_admin_give_levels(self):
         self._handle_admin_adjust("level", 1)
+
+    # 패스 토큰 지급(사용자 요청 — "관리자 페이지에서 토큰 줄수 있음") — 지급 누계만 올린다. 실제로 토큰을
+    # 더하는 건 클라이언트다(src/profile.js의 applyPassTokenGrants, default_profile의 설명 참고).
+    def handle_admin_give_pass_tokens(self):
+        self._handle_admin_adjust("passTokenGrants", 1, PASS_TOKEN_GRANT_MAX)
+
+    # 룰렛 결과 고르기(사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수 있어") — 추첨은
+    # 클라이언트가 하므로 관리자 자기 프로필에 고른 칸을 적어 두고, 게임이 프로필을 조회할 때 받아 간다.
+    def handle_admin_set_roulette_filter(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        chosen = normalize_roulette_filter(data)
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+            profile = json.loads(row["data"])
+            profile["adminRouletteFilter"] = chosen
+            conn.execute(
+                "UPDATE profiles SET data = ? WHERE username = ?",
+                (json.dumps(profile), username),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, chosen)
 
     # 관리자 페이지의 "시즌 종료(테스트)" — 사용자 확정("관리자 계정인 wkjwjn 관리자
     # 페이지에 시즌 종료라는 걸 만들어서 관리자 계정만 시즌이 종료되게. 단, 다른 계정은

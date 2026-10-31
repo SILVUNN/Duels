@@ -218,6 +218,10 @@
         <path d="M6 5.3l0.72 1.46 1.6 0.23-1.16 1.13 0.27 1.6L6 8.97l-1.43 0.75 0.27-1.6-1.16-1.13 1.6-0.23z" fill="#ffffff" stroke="#0b6f8a" stroke-width="0.25" stroke-linejoin="round"/>
         <path d="M2.4 4.6h8" stroke="#ffffff" stroke-width="0.5" stroke-linecap="round" opacity="0.6"/>
       </symbol>
+      <symbol id="passSkinSym" viewBox="0 0 16 16">
+        <path d="M6.6 1.2 L7.9 5.4 L12.1 6.7 L7.9 8 L6.6 12.2 L5.3 8 L1.1 6.7 L5.3 5.4 Z" fill="currentColor"/>
+        <path d="M12.3 9.4 L13 11.3 L14.9 12 L13 12.7 L12.3 14.6 L11.6 12.7 L9.7 12 L11.6 11.3 Z" fill="currentColor" opacity="0.8"/>
+      </symbol>
       <symbol id="passTokenSym" viewBox="0 0 16 16">
         <polygon points="8,0.9 14.2,4.45 14.2,11.55 8,15.1 1.8,11.55 1.8,4.45" fill="url(#passTokenGrad)" stroke="#2b1a6b" stroke-width="0.7" stroke-linejoin="round"/>
         <polygon points="8,3.1 12.3,5.55 12.3,10.45 8,12.9 3.7,10.45 3.7,5.55" fill="none" stroke="#f3ecff" stroke-width="0.55" opacity="0.7"/>
@@ -1269,6 +1273,19 @@
        아래 무료, 사용자 확정 — "위에 로얄 트랙"). 아래: 오늘의 패스 퀘스트 5개(등급마다 하나)와 로얄·루비 상자.
        트랙 칸과 퀘스트 줄은 src/ui.js의 syncPassUI가 그린다. -->
   <div id="passScreen" hidden>
+    <!-- 50레벨 스킨 선택(0. 설계/13. 패스.md) — 후보 카드는 ui.js가 채운다. -->
+    <div id="passSkinPicker" hidden>
+      <section class="psPickBox" role="dialog" aria-modal="true" aria-labelledby="passSkinPickTitle">
+        <span class="psPickEyebrow">LEVEL <b id="passSkinPickLevel"></b></span>
+        <h3 id="passSkinPickTitle"></h3>
+        <p class="psPickHint" data-i18n="passSkinPickHint">고른 뒤에는 바꿀 수 없습니다</p>
+        <div id="passSkinPickCards" class="psPickCards"></div>
+        <div class="psPickActions">
+          <button type="button" id="passSkinPickLater" class="psGhostBtn" data-i18n="passSkinPickLater">나중에</button>
+          <button type="button" id="passSkinPickConfirm" class="psPickConfirm" data-i18n="passSkinPickConfirm" disabled>이 스킨 받기</button>
+        </div>
+      </section>
+    </div>
     <div id="passPanel">
       <div class="psAura" aria-hidden="true"></div>
       <header class="psHead">

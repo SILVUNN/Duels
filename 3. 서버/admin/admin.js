@@ -77,6 +77,7 @@ function showDashboard(username, admin) {
   // 일반 계정에게는 보이지 않게 한다.
   el("headerBrandTag").hidden = !admin;
   document.querySelectorAll(".adminOnly").forEach((card) => { card.hidden = !admin; });
+  if (admin) loadRouletteFilter();
   startPolling();
 }
 
@@ -880,6 +881,84 @@ el("giveLevelsButton").addEventListener("click", async () => {
   } catch (err) {
     setGiveLevelsStatus(err.message, "error");
   }
+});
+
+// ── 패스 토큰 지급(관리자 전용, 사용자 요청 — "관리자 페이지에서 토큰 줄수 있음") — 서버는 지급 누계만
+// 올리고, 대상의 게임 클라이언트가 그 차이만큼 패스에 더한다(서버의 handle_admin_give_pass_tokens 참고).
+function setGivePassTokensStatus(text, kind) {
+  const p = el("givePassTokensStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("givePassTokensButton").addEventListener("click", async () => {
+  const username = targetUsername(el("givePassTokensUsernameInput"), setGivePassTokensStatus);
+  if (!username) return;
+  const amount = Number(el("givePassTokensAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGivePassTokensStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/give-pass-tokens", { method: "POST", body: { username, amount } });
+    setGivePassTokensStatus(`${username} 계정에 패스 토큰 ${amount}개를 지급했습니다.`, "ok");
+    el("givePassTokensAmountInput").value = "";
+  } catch (err) {
+    setGivePassTokensStatus(err.message, "error");
+  }
+});
+
+// ── 룰렛 결과 고르기(관리자 전용, 사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수
+// 있어") — 추첨은 게임 클라이언트가 하므로 고른 칸을 관리자 프로필에 저장해 둔다(서버의
+// handle_admin_set_roulette_filter). 체크 중인 칸을 지우지 않게 폴링하지 않고 들어올 때 한 번만 읽는다.
+const rouletteSlotBoxes = [...document.querySelectorAll("[data-roulette-slot]")];
+const rouletteRarityBoxes = [...document.querySelectorAll("[data-roulette-rarity]")];
+
+function setRouletteFilterStatus(text, kind) {
+  const p = el("rouletteFilterStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function showRouletteFilter({ slots, rarities }) {
+  for (const box of rouletteSlotBoxes) box.checked = slots.includes(box.dataset.rouletteSlot);
+  for (const box of rouletteRarityBoxes) box.checked = rarities.includes(box.dataset.rouletteRarity);
+}
+
+async function loadRouletteFilter() {
+  try {
+    const { profile } = await request("/api/profile");
+    showRouletteFilter(profile.adminRouletteFilter ?? { slots: [], rarities: [] });
+  } catch (err) {
+    setRouletteFilterStatus(err.message, "error");
+  }
+}
+
+async function saveRouletteFilter(body, doneText) {
+  try {
+    showRouletteFilter(await request("/api/admin/roulette-filter", { method: "POST", body }));
+    setRouletteFilterStatus(doneText, "ok");
+  } catch (err) {
+    setRouletteFilterStatus(err.message, "error");
+  }
+}
+
+// 등급을 고르면 스킨 칸도 함께 켠다 — 스킨 칸에 걸려야 등급 룰렛이 돈다.
+for (const box of rouletteRarityBoxes) {
+  box.addEventListener("change", () => {
+    if (box.checked) rouletteSlotBoxes.find((b) => b.dataset.rouletteSlot === "skin").checked = true;
+  });
+}
+
+el("rouletteFilterSaveButton").addEventListener("click", () => {
+  const slots = rouletteSlotBoxes.filter((b) => b.checked).map((b) => b.dataset.rouletteSlot);
+  const rarities = rouletteRarityBoxes.filter((b) => b.checked).map((b) => b.dataset.rouletteRarity);
+  const none = slots.length === 0 && rarities.length === 0;
+  saveRouletteFilter({ slots, rarities }, none ? "원래 확률로 돌립니다." : "저장했습니다. 체크한 것만 나옵니다.");
+});
+
+el("rouletteFilterClearButton").addEventListener("click", () => {
+  saveRouletteFilter({ slots: [], rarities: [] }, "원래 확률로 돌립니다.");
 });
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에

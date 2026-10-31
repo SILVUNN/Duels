@@ -4,14 +4,14 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
 import {
   EA_MAX_STAGE, EA_PAYOUT_MS, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
   earlyAccessWeaponIds, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect,
 } from "./earlyTickets.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
-  pickPassQuests, passQuestById, normalizePass,
+  pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
@@ -112,15 +112,41 @@ const ADMIN_RANK_POINTS_FLOOR = 3600;
 const LEAVE_PENALTY_MS = [5, 30, 60].map((min) => min * 60 * 1000);
 const LEAVE_PENALTY_MAX_MS = 120 * 60 * 1000;
 
-// 룰렛에서 스킨에 당첨됐는데 이미 스킨을 전부 가진 계정이면 이 보석을 대신 준다(사용자
-// 확정 — "만약에 스킨을 다 가지고 있다면 그 대신에 100보석 주는걸로"). 스킨 가격(지금은
-// 둘 다 100보석)과는 별개로 고정된 값이다 — 나중에 스킨 가격이 달라져도 이 보상은
-// 바뀌지 않는다.
+// 룰렛에서 스킨에 당첨됐는데 등급 룰렛이 고른 등급의 스킨을 전부 가진 계정이면 이 보석을 대신
+// 준다(사용자 확정 — "만약에 스킨을 다 가지고 있다면 그 대신에 100보석 주는걸로"). 다른 등급으로
+// 다시 뽑지 않는다 — 그러면 화면에 적힌 등급 확률이 거짓이 된다(설계 결정). 스킨 가격과는 별개로
+// 고정된 값이다 — 나중에 스킨 가격이 달라져도 이 보상은 바뀌지 않는다.
 const ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS = 100;
 
 // 랜덤 무기에 당첨됐는데 받을 무기가 하나도 안 남은 계정이면 이 보석을 대신 준다
 // (사용자 확정 — "모든 무기가 다 있다면 걸릴시 대체 보상으로 50보석").
 const ROULETTE_ALL_WEAPONS_OWNED_FALLBACK_GEMS = 50;
+
+// 가중치 표에서 하나를 뽑아 그 index를 돌려준다. isAllowed를 지나는 칸만 뽑고, 남은 칸끼리의 비율은
+// 그대로다. 지나는 칸이 없으면 표 전체에서 뽑는다 — 관리자가 아무것도 안 고른 평소 상태가 이 경우다.
+function pickWeightedIndex(table, isAllowed) {
+  const all = table.map((_, i) => i);
+  const allowed = all.filter((i) => isAllowed(table[i]));
+  const pool = allowed.length > 0 ? allowed : all;
+  let roll = Math.random() * pool.reduce((sum, i) => sum + table[i].weight, 0);
+  for (const i of pool) {
+    roll -= table[i].weight;
+    if (roll < 0) return i;
+  }
+  return pool[pool.length - 1];
+}
+
+// 관리자 페이지 "룰렛 결과 고르기"가 칸을 가리키는 이름 — 서버의 ROULETTE_FILTER_SLOTS와 같다.
+function rouletteSlotKey(entry) {
+  if (entry.skin) return "skin";
+  return entry.weapon ? "weapon" : `gems${entry.gems}`;
+}
+
+// 관리자 계정이 아니면 언제나 빈 값이다 — 원래 확률표 그대로 돈다.
+function readRouletteFilter(serverProfile, username) {
+  const filter = username === ADMIN_USERNAME ? serverProfile?.adminRouletteFilter : null;
+  return { slots: filter?.slots ?? [], rarities: filter?.rarities ?? [] };
+}
 
 function leavePenaltyDuration(leaveCount) {
   return LEAVE_PENALTY_MS[leaveCount - 1] ?? LEAVE_PENALTY_MAX_MS;
@@ -219,6 +245,8 @@ export function createProfile(token, username, serverProfile) {
     rubies: normalizeCount(serverProfile.rubies),
     pass: normalizePass(serverProfile.pass),
     passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
+    // 관리자가 준 패스 토큰 중 이 계정이 이미 받아 넣은 누계 — 아래 applyPassTokenGrants 참고.
+    passTokenGrantsApplied: normalizeCount(serverProfile.passTokenGrantsApplied),
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯(단계 · 결정 시각 · 받은 횟수).
     // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
@@ -235,6 +263,8 @@ export function createProfile(token, username, serverProfile) {
   let passNotices = [];
   // 달이 바뀌며 지난달의 받지 않은 보상을 자동으로 받았을 때 — 메뉴가 한 번 알려 주고 비운다.
   let passCarryover = null;
+  // 관리자가 고른 룰렛 결과 — 서버만 바꾸는 값이라 state에 넣지 않고 조회할 때마다 받아 둔다.
+  let rouletteFilter = readRouletteFilter(serverProfile, username);
 
   // ── 서버 저장 ────────────────────────────────────────────────────────
   // 저장은 **한 번에 하나씩, 항상 최신 상태로** 보낸다. 예전엔 save()가 부를 때마다
@@ -377,6 +407,7 @@ export function createProfile(token, username, serverProfile) {
   // 바뀐 게 있으면 true — 부르는 쪽이 그때만 화면을 다시 그린다.
   function syncServerOwnedState(serverProfile) {
     let changed = false;
+    rouletteFilter = readRouletteFilter(serverProfile, state.username);
     const boundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
     if (boundary > state.dormancyBoundary) {
       state.dormancyBoundary = boundary;
@@ -397,6 +428,11 @@ export function createProfile(token, username, serverProfile) {
     }
     if (typeof serverProfile.passUltimateMonth === "string" && serverProfile.passUltimateMonth !== state.passUltimateMonth) {
       state.passUltimateMonth = serverProfile.passUltimateMonth;
+      changed = true;
+    }
+    // 관리자가 준 패스 토큰도 새로고침 없이 들어온다 — 받아 넣은 뒤 저장까지 해야 다음 조회에서 또 받지 않는다.
+    if (applyPassTokenGrants(serverProfile)) {
+      save();
       changed = true;
     }
     // 시즌이 바뀌었다 — 서버가 전원을 브론즈 1로 되돌렸다. 시즌 번호로 가린다(applyServerSeason).
@@ -423,6 +459,7 @@ export function createProfile(token, username, serverProfile) {
   ensureWeaponQuestReset();
   ensurePassReset();
   ensurePassDaily();
+  if (applyPassTokenGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰
   // 접속하지 않은 동안 지난 얼리액세스 티켓 지급 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
   let initialForge = settleForge();
   // 오늘의 무료 보호권 — 그날 처음 들어올 때 준다. 메뉴가 한 번 알린다(takeInitialForge의 protect).
@@ -870,16 +907,7 @@ export function createProfile(token, username, serverProfile) {
   // 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
   function spinRoulette() {
     if (!trySpendCoins(1)) return null;
-    const roll = Math.random() * 100;
-    let acc = 0;
-    let index = ROULETTE.length - 1;
-    for (let i = 0; i < ROULETTE.length; i++) {
-      acc += ROULETTE[i].weight;
-      if (roll < acc) {
-        index = i;
-        break;
-      }
-    }
+    const index = pickWeightedIndex(ROULETTE, (e) => rouletteFilter.slots.includes(rouletteSlotKey(e)));
     const entry = ROULETTE[index];
     if (entry.weapon) {
       const pool = rouletteWeaponPool();
@@ -895,19 +923,22 @@ export function createProfile(token, username, serverProfile) {
       return { gems: 0, index, skinId: null, weaponId: picked.id };
     }
     if (entry.skin) {
-      const unowned = SKINS.filter((s) => !isSkinOwned(s.id));
+      // 등급을 먼저 정하고(config.js의 ROULETTE_SKIN_RARITIES) 그 등급의 안 가진 스킨 중에서 고른다.
+      const { rarity } = ROULETTE_SKIN_RARITIES[
+        pickWeightedIndex(ROULETTE_SKIN_RARITIES, (e) => rouletteFilter.rarities.includes(e.rarity))
+      ];
+      const unowned = SKINS.filter((s) => s.rarity === rarity && !isSkinOwned(s.id));
       if (unowned.length === 0) {
-        // 스킨을 전부 가진 계정(스킨이 2개뿐이라 충분히 있을 수 있다)은 당첨을 그냥
-        // 날리는 대신 고정된 보석을 대신 준다 — "꽝" 취급이 아니라 값어치를 보상해 주는
-        // 셈이다.
+        // 그 등급을 전부 가진 계정은 당첨을 그냥 날리는 대신 고정된 보석을 대신 준다 — "꽝" 취급이
+        // 아니라 값어치를 보상해 주는 셈이다.
         addGems(ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS);
         save();
-        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null, weaponId: null };
+        return { gems: ROULETTE_ALL_SKINS_OWNED_FALLBACK_GEMS, index, skinId: null, weaponId: null, rarity };
       }
       const picked = unowned[Math.floor(Math.random() * unowned.length)];
       grantSkin(picked);
       save();
-      return { gems: 0, index, skinId: picked.id, weaponId: null };
+      return { gems: 0, index, skinId: picked.id, weaponId: null, rarity };
     }
     const gems = entry.gems;
     addGems(gems);
@@ -1013,6 +1044,49 @@ export function createProfile(token, username, serverProfile) {
     return state.pass.tokens - before;
   }
 
+  // 관리자가 준 패스 토큰을 받아 넣는다. pass.tokens는 클라이언트가 쥐고 저장마다 통째로 덮어쓰는 값이라
+  // 서버가 그 값을 직접 올리면 접속 중인 사람의 다음 저장에 지워진다. 그래서 서버는 지급 누계
+  // (passTokenGrants)만 쥐고, 여기서 "누계 - 이미 받은 누계"만큼 더한다. 넣은 토큰과 받은 누계가 같은
+  // 저장으로 올라가므로 저장이 실패해도 두 번 들어가거나 사라지지 않는다.
+  function applyPassTokenGrants(serverProfile) {
+    const total = normalizeCount(serverProfile?.passTokenGrants);
+    if (total <= state.passTokenGrantsApplied) return false;
+    ensurePassReset();
+    addPassTokens(total - state.passTokenGrantsApplied);
+    state.passTokenGrantsApplied = total;
+    return true;
+  }
+
+  // 50레벨 스킨을 아직 안 골랐나 — 트랙이 열려 있고 50레벨에 닿았을 때만.
+  function passSkinPending(track) {
+    return passTrackOpen(track) && passLevel() >= PASS.skinReward.level && !state.pass.skinPicks[track];
+  }
+
+  function passSkinCandidates(track) {
+    return passSkinChoices(state.username, state.pass.month, track, isSkinOwned);
+  }
+
+  // 50레벨 스킨을 받는다. 후보에 있는 스킨만 받을 수 있고, 그 등급을 다 가졌으면(후보 없음) 스킨 값을
+  // 보석으로 준다. 못 받으면 null.
+  function claimPassSkin(track, skinId) {
+    ensurePassReset();
+    if (!passSkinPending(track)) return null;
+    const choices = passSkinCandidates(track);
+    if (choices.length === 0) {
+      const gems = passSkinFallbackGems(track);
+      state.pass.skinPicks[track] = PASS_SKIN_GEMS;
+      addGems(gems);
+      save();
+      return { gems };
+    }
+    const skin = choices.find((s) => s.id === skinId);
+    if (!skin) return null;
+    state.pass.skinPicks[track] = skin.id;
+    grantSkin(skin);
+    save();
+    return { skin };
+  }
+
   // 달이 바뀌었으면 새 패스로 넘어간다. 그 전에 **지난달에 받지 않은 보상을 자동으로 넣어 준다**
   // (설계 결정 — 도달한 레벨의 보상은 이미 번 것이다. 수령 버튼을 안 눌렀다고 사라지면 억울하다).
   // 로얄 보상은 지난달에 로얄이었을 때만 — passRoyalMonth가 지난달 값으로 남아 있어 알 수 있다.
@@ -1035,10 +1109,23 @@ export function createProfile(token, username, serverProfile) {
           if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
         }
       }
+      // 고르지 않은 50레벨 스킨은 후보의 첫 번째를 넣어 준다. 장착은 바꾸지 않는다 — 고른 적 없는 스킨이
+      // 다음 매치에 갑자기 손에 들려 있으면 안 된다. 그 등급을 다 가졌으면 받을 때와 같이 보석으로 준다.
+      let skins = 0;
+      for (const track of ["free", "royal", "ultimate"]) {
+        if (!passSkinPending(track)) continue;
+        const [skin] = passSkinCandidates(track);
+        if (skin) {
+          state.ownedSkins.push(skin.id);
+          skins += 1;
+        } else {
+          gems += passSkinFallbackGems(track);
+        }
+      }
       if (gems > 0) addGems(gems);
       if (coins > 0) addCoins(coins);
       if (tickets > 0) state.eaTickets += tickets;
-      if (gems > 0 || coins > 0 || tickets > 0) passCarryover = { month: state.pass.month, gems, coins, tickets };
+      if (gems > 0 || coins > 0 || tickets > 0 || skins > 0) passCarryover = { month: state.pass.month, gems, coins, tickets, skins };
     }
     state.pass = { ...normalizePass(null), month, daily: state.pass.daily };
     passMatch.startTokens = 0;
@@ -1170,7 +1257,7 @@ export function createProfile(token, username, serverProfile) {
     for (let lv = 1; lv <= level; lv++) {
       for (const track of tracks) if (passRewardFor(track, lv) && !passClaimed(track).includes(lv)) count++;
     }
-    return count;
+    return count + tracks.filter(passSkinPending).length;
   }
 
   // 트랙 보상 하나를 받는다. 못 받으면(아직 도달 못 함·이미 받음·로얄 아님·빈 칸) null.
@@ -1259,6 +1346,13 @@ export function createProfile(token, username, serverProfile) {
       claimedRoyal: new Set(p.claimedRoyal),
       claimedUltimate: new Set(p.claimedUltimate),
       claimable: passClaimableCount(),
+      // 50레벨 스킨 — 트랙별로 고른 스킨 id와, 아직 안 골랐으면 후보. 얼티밋부터 — "모두 받기"가 이 순서로 고르게 한다.
+      skinPicks: { ...p.skinPicks },
+      skinPending: ["ultimate", "royal", "free"].filter(passSkinPending).map((track) => ({
+        track,
+        rarity: PASS.skinReward.rarities[track],
+        choices: passSkinCandidates(track),
+      })),
       streak: p.daily.streak,
       quests: p.daily.ids.map((id) => {
         const quest = passQuestById(id);
@@ -1562,6 +1656,7 @@ export function createProfile(token, username, serverProfile) {
     passOnRoundEnd,
     claimPassReward,
     claimAllPassRewards,
+    claimPassSkin,
     drawRuby,
     takePassCarryover,
     settleForge,

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, EARLY_TICKETS } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, EARLY_TICKETS, PASS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
@@ -40,7 +40,7 @@ import {
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy, attachChargePreview,
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
-  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel,
+  syncRouletteUI, onRouletteSpinClick, spinRouletteWheel, spinRouletteSkinRound, leaveRouletteSkinRound,
   onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
   showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
@@ -70,7 +70,7 @@ import {
   showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
-  onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
+  onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
   syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
   renderScoreboard, setScoreboardOpen, showRoundWin,
@@ -90,7 +90,7 @@ import { setMenuTrack } from "./menuSound.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { createMatchBoard } from "./matchBoard.js";
-import { t, getLanguage, translateWeaponName, translateSkinName } from "./language.js";
+import { t, getLanguage, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 
 // WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
 // 일찍 멈추더라도 오프닝 화면이 영원히 덮여 있지 않도록, 다른 초기화보다 먼저 시작해 둔다.
@@ -214,7 +214,10 @@ function rebuildMap(mapId) {
   spawns = result.spawns;
   mapDecorations = result.decorations ?? [];
 
-  if (player) player.colliders = colliders;
+  if (player) {
+    player.colliders = colliders;
+    player.bounds = result.bounds;
+  }
   if (practiceBot) {
     practiceBot.colliders = colliders;
     practiceBot.setBounds(result.bounds);
@@ -696,6 +699,7 @@ async function pollProfile() {
     if (!profile.syncServerOwnedState(serverProfile)) return;
     // 바뀐 것이 있다 — 메뉴·랭크 화면·휴면 바를 그 자리에서 다시 그린다.
     syncProfileUI(profile);
+    syncPassUI(profile); // 관리자가 준 패스 토큰·다른 탭에서 산 패스
     syncDormancyUI(profile);
     syncTrustUI(profile);
     maybeShowSeasonResetMotion();
@@ -809,7 +813,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   maybeShowSeasonResetMotion();
   // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
   const carryover = profile.takePassCarryover();
-  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.tickets), 3600);
+  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.tickets, carryover.skins), 3600);
   // 접속하지 않은 동안 들어온 얼리액세스 티켓 지급도 한 번 알린다.
   const forge = profile.takeInitialForge();
   if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
@@ -1101,6 +1105,7 @@ onRouletteButtonClick(() => {
 onRouletteClose(hideRoulette);
 onRouletteSpinClick(async () => {
   if (rouletteSpinning) return;
+  leaveRouletteSkinRound();
   const result = profile.spinRoulette();
   if (!result) {
     setRouletteStatus(t("rouletteNotEnoughCoins"));
@@ -1111,6 +1116,11 @@ onRouletteSpinClick(async () => {
   syncRouletteUI(profile); // 코인을 바로 깎아 보여준다 — 스핀 도중 중복 클릭도 이걸로 막는다(코인 0 → 버튼 잠김)
   setRouletteStatus("");
   await spinRouletteWheel(result.index);
+  // 스킨 칸이면 등급을 정하는 룰렛이 한 번 더 돈다(사용자 확정). 결과는 이미 정해져 있고, 이건 보여 주는 순서다.
+  if (result.rarity) {
+    setRouletteStatus(t("rouletteSkinRound"));
+    await spinRouletteSkinRound(result.rarity);
+  }
   // 스킨 당첨(사용자 요청 — "2%의 확률로 랜덤 스킨")이면 보석 문구 대신 스킨 이름을
   // 보여준다 — 스킨 상점 구매(onSkinBuyClick)와 같은 이유로, 지금 들고 있는 무기가 이
   // 스킨 대상이면 1인칭 모델도 바로 갱신한다.
@@ -1125,6 +1135,8 @@ onRouletteSpinClick(async () => {
     if (skinDef && player.activeWeapon.def.id === skinDef.weaponId) {
       viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(skinDef.weaponId));
     }
+  } else if (result.rarity) {
+    setRouletteStatus(t("rouletteResultSkinGems", translateRarity(result.rarity), result.gems));
   } else {
     setRouletteStatus(t("rouletteResult", result.gems));
   }
@@ -1208,7 +1220,25 @@ onPassCardClick(() => {
 });
 onPassClose(hidePass);
 
+// 50레벨 스킨 — 후보가 있으면 고르는 창을 열고, 그 등급을 다 가졌으면 고를 게 없으니 보석을 바로 준다.
+function openPassSkinPick(pending) {
+  if (pending.choices.length > 0) {
+    showPassSkinPicker(pending);
+    return;
+  }
+  const result = profile.claimPassSkin(pending.track);
+  hidePassSkinPicker();
+  if (!result) return;
+  setPassStatus(t("passSkinGems", result.gems));
+  refreshPass();
+}
+
 onPassClaim((track, level) => {
+  if (level === PASS.skinReward.level) {
+    const pending = profile.passStatus().skinPending.find((p) => p.track === track);
+    if (pending) openPassSkinPick(pending);
+    return;
+  }
   const reward = profile.claimPassReward(track, level);
   if (!reward) return;
   setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins, reward.tickets));
@@ -1217,8 +1247,33 @@ onPassClaim((track, level) => {
 
 onPassClaimAll(() => {
   const total = profile.claimAllPassRewards();
-  setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins, total.tickets) : t("passNothingToClaim"));
+  // 스킨은 대신 골라 줄 수 없다 — 나머지를 받은 뒤 고르는 창을 띄운다(받을 게 스킨뿐이어도 여기로 온다).
+  const [pending] = profile.passStatus().skinPending;
+  if (total.count > 0 || !pending) setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins, total.tickets) : t("passNothingToClaim"));
   refreshPass();
+  if (pending) openPassSkinPick(pending);
+});
+
+onPassSkinConfirm((track, skinId) => {
+  const result = profile.claimPassSkin(track, skinId);
+  // 창이 열린 채 달이 넘어가면 후보가 바뀐다 — 닫고 다시 그린다(지난달 스킨은 자동으로 들어갔다).
+  if (!result) {
+    hidePassSkinPicker();
+    refreshPass();
+    return;
+  }
+  setPassStatus(t("passSkinGot", translateSkinName(skinId)));
+  syncSkinShopUI(profile);
+  // 스킨 상점에서 샀을 때와 같이, 지금 든 무기의 스킨이면 1인칭 모델도 맞춰 둔다.
+  if (player.activeWeapon.def.id === result.skin.weaponId) {
+    viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(result.skin.weaponId));
+  }
+  refreshPass();
+  playPassSkinWon(() => {
+    const [next] = profile.passStatus().skinPending;
+    if (next && isPassOpen()) openPassSkinPick(next);
+    else hidePassSkinPicker();
+  });
 });
 
 onRubyDraw(() => {

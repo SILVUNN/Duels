@@ -1205,6 +1205,21 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 520, sweepTo: 1300, q: 0.8, peak: 0.34, attack: 0.05 });
     noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "bandpass", freq: 1900, q: 0.8, peak: 0.24, attack: 0.04 });
     tone(ctx, d, t, { type: "sawtooth", f0: 58, f1: 104, dur: 0.36, peak: 0.2, attack: 0.03 });
+  } else if (skin === "balisong") {
+    // 걸쇠가 풀리고, 손잡이가 축에서 도는 "차르르륵"이 빨라졌다 느려진 뒤, 잠기는 "찰칵"에 맑은 금속음이 남는다(0.9초).
+    clack(ctx, d, t + 0.05, { freq: 3000, peak: 0.12, dur: 0.012 });
+    for (let i = 0; i < 16; i++) {
+      const k = i / 15;
+      const at = 0.12 + (0.5 - Math.cos(k * Math.PI) / 2 * (1 - 0.35 * Math.sin(k * Math.PI))) * 0.6;
+      clack(ctx, d, t + at, { freq: 3400 + Math.sin(k * Math.PI) * 1800, peak: 0.05 + Math.sin(k * Math.PI) * 0.035, dur: 0.008 });
+    }
+    swing(ctx, d, t + 0.2, { freq: 1800, to: 5200, dur: 0.2, peak: 0.14 });
+    swing(ctx, d, t + 0.44, { freq: 2400, to: 6400, dur: 0.18, peak: 0.16 });
+    const lock = t + 0.76;
+    clack(ctx, d, lock, { freq: 2300, peak: 0.2, dur: 0.018 });
+    clack(ctx, d, lock + 0.035, { freq: 3400, peak: 0.13, dur: 0.012 });
+    tone(ctx, d, lock, { type: "sine", f0: 2349, dur: 0.42, peak: 0.05, attack: 0.002 });
+    tone(ctx, d, lock, { type: "sine", f0: 3520, dur: 0.3, peak: 0.028, attack: 0.002 });
   } else if (skin === "angelPistol") {
     // 하프가 쓸려 올라가고 합창이 내려앉다가, 날개가 접히는 순간(0.5초) 종이 맑게 울린다.
     [659.25, 783.99, 987.77, 1318.5, 1568, 1975.5].forEach((f, i) => {
@@ -1260,7 +1275,8 @@ export function playSkinDraw(skin) {
     tone(ctx, d, snap, { type: "triangle", f0: 680, f1: 650, dur: 0.2, peak: 0.05, attack: 0.001 });
   }
 }
-const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol"]);
+// 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와, 꺼내며 날을 돌리는 발리송(신성).
+const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong"]);
 
 const LEGEND_RELOAD = new Set(["voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.

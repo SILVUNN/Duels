@@ -163,6 +163,7 @@ def default_pass():
         "claimedFree": [],
         "claimedRoyal": [],
         "claimedUltimate": [],
+        "skinPicks": {"free": "", "royal": "", "ultimate": ""},  # 50레벨에서 고른 스킨(0. 설계/13. 패스.md)
         "daily": {"date": "", "ids": [], "progress": {}, "done": [], "streak": 0},
     }
 
@@ -186,6 +187,12 @@ def normalize_pass(value):
     base["claimedFree"] = _int_list(value.get("claimedFree"), 1, 1000)
     base["claimedRoyal"] = _int_list(value.get("claimedRoyal"), 1, 1000)
     base["claimedUltimate"] = _int_list(value.get("claimedUltimate"), 1, 1000)
+    picks = value.get("skinPicks")
+    if isinstance(picks, dict):
+        for track in base["skinPicks"]:
+            pick = picks.get(track)
+            if isinstance(pick, str) and len(pick) <= 64:
+                base["skinPicks"][track] = pick
     daily = value.get("daily")
     if isinstance(daily, dict):
         date = daily.get("date")

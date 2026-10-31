@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, ROULETTE, MATCH, PASS, EARLY_TICKETS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, EARLY_TICKETS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying } from "./menuSound.js";
@@ -8,7 +8,7 @@ import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, t
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
-import { passRewardFor, passTrackTotals } from "./pass.js";
+import { passRewardFor, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { EA_MAX_STAGE } from "./earlyTickets.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
@@ -759,6 +759,11 @@ function retryMenuMusic() {
   if (menuMusicEnabled() && !blockerEl.hidden && !isMenuMusicPlaying()) startMenuMusic();
 }
 document.addEventListener("pointerdown", retryMenuMusic, { capture: true });
+// 다른 탭으로 가면 끄고 돌아오면 다시 튼다 — 주소가 달라(localhost·LAN·배포 서버) 서로 끄라고 알릴 수 없는 탭끼리도 겹치지 않게.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopMenuMusic();
+  else retryMenuMusic();
+});
 document.addEventListener("keydown", retryMenuMusic, { capture: true });
 
 // ── 무기 상점 (구매 전용 — 장착은 라운드 시작 전 10초 무기 선택 창에서 키보드로 한다) ──
@@ -1364,6 +1369,18 @@ const ROULETTE_FACETS = [
   ["#ffb866", "#f97316", "#b84c0a"],
 ];
 
+// 등급 룰렛의 칸 색 — 가운데 값이 style.css의 [data-rarity] 색과 같다.
+const ROULETTE_RARITY_FACETS = {
+  rare: ["#9cf0b8", "#63d98b", "#2f9e58"],
+  superRare: ["#98c8ff", "#5aa9ff", "#2a6fcc"],
+  heroic: ["#d3b2ff", "#b583ff", "#7c46d6"],
+  divine: ["#ffe6a3", "#ffd166", "#c9962a"],
+  legendary: ["#ff9c96", "#ff5f57", "#c22a24"],
+};
+
+// 지금 휠이 보여 주는 표 — 스킨 칸에 걸리면 잠깐 등급표로 바뀐다(spinRouletteSkinRound).
+let rouletteTable = ROULETTE;
+
 // 휠 라벨 반지름(px). #rouletteWheelWrap이 340px(반지름 170px)이고, 라벨이 들어가는 색 칸 띠는
 // 포켓 띠(50~88px) 바깥에서 구슬 홈(#rouletteTrack, 141px~) 안쪽까지다 — 그 가운데 값이다.
 // 띠 경계(style.css의 .roulettePockets·#rouletteTrack)를 바꾸면 이 값도 같이 봐야 한다.
@@ -1377,6 +1394,8 @@ const ROULETTE_NARROW_DEG = 12;
 // 데다 라벨이 "RANDOM WEAPON"(사용자 지정)으로 길어서, 12px로는 허브와 눈금 띠를 둘 다
 // 뚫고 나간다. 8px로 줄이면 반지름 77~155px 안에 들어와 둘 다 피한다.
 const ROULETTE_XNARROW_DEG = 5;
+// 등급 이름은 숫자보다 길어서 칸이 이보다 좁으면 아이콘만 넣는다(신성 4% · 레전드 1%).
+const ROULETTE_RARITY_NARROW_DEG = 30;
 
 // config.js의 ROULETTE(확률 가중치 합 100)에서 칸의 각도를 계산한다 — 1% = 3.6deg라
 // 확률이 큰 칸이 실제로 그만큼 넓게 보인다. 예전에는 이 각도를 index.html(라벨 transform)·
@@ -1384,12 +1403,13 @@ const ROULETTE_XNARROW_DEG = 5;
 // 같이 고쳐라"는 주석으로 버텼는데, 이제 세 곳 모두 이 함수 하나에서 나온다.
 function rouletteSegments() {
   let from = 0;
-  return ROULETTE.map((entry, i) => {
+  return rouletteTable.map((entry, i) => {
     const arc = entry.weight * 3.6;
+    const facet = ROULETTE_RARITY_FACETS[entry.rarity] ?? ROULETTE_FACETS[i % ROULETTE_FACETS.length];
     const seg = {
       entry, arc, from, to: from + arc, mid: from + arc / 2,
-      color: ROULETTE_COLORS[i % ROULETTE_COLORS.length],
-      facet: ROULETTE_FACETS[i % ROULETTE_FACETS.length],
+      color: entry.rarity ? facet[1] : ROULETTE_COLORS[i % ROULETTE_COLORS.length],
+      facet,
     };
     from = seg.to;
     return seg;
@@ -1403,17 +1423,20 @@ function rouletteSegments() {
 function renderRouletteOdds() {
   // 가장 큰 칸을 100%로 보고 막대 길이를 정한다 — 2%짜리 스킨 칸이 실제 비율대로면 거의
   // 안 보이는데, 가장 큰 칸 기준으로 맞추면 "이만큼 드물다"가 한눈에 읽힌다.
-  const max = Math.max(...ROULETTE.map((e) => e.weight));
+  const max = Math.max(...rouletteTable.map((e) => e.weight));
   rouletteOddsListEl.innerHTML = rouletteSegments().map(({ entry, color }) => {
     // 보상은 휠 칸과 똑같은 모양으로 보여준다(보석 아이콘 + 숫자 / 선물 상자 + "스킨") —
     // 글자로만 적어 두면 표와 휠을 눈으로 이어 보기 어렵다.
-    const reward = entry.weapon
-      ? `${weaponShapeHtml("rouletteOddsIcon")}<b>${t("rouletteWeaponLabel")}</b>`
-      : entry.skin
-        ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
-        : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
+    const reward = entry.rarity
+      ? `${symbolShapeHtml("passSkinSym", "rouletteOddsIcon")}<b>${escapeHtml(translateRarity(entry.rarity))}</b>`
+      : entry.weapon
+        ? `${weaponShapeHtml("rouletteOddsIcon")}<b>${t("rouletteWeaponLabel")}</b>`
+        : entry.skin
+          ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
+          : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
+    const jackpot = entry.skin || entry.weapon || entry.rarity === "divine" || entry.rarity === "legendary";
     return `<li style="--rouletteDot: ${color}; --rouletteBar: ${(entry.weight / max * 100).toFixed(1)}%"` +
-      `${entry.skin || entry.weapon ? ' class="rouletteOddsJackpot"' : ""}>` +
+      `${jackpot ? ' class="rouletteOddsJackpot"' : ""}>` +
       `<span class="rouletteOddsLabel">${reward}</span>` +
       `<span class="rouletteOddsPercent">${entry.weight}%</span></li>`;
   }).join("");
@@ -1465,23 +1488,27 @@ function renderRouletteWheel() {
   if (centerEl && !centerEl.firstChild) centerEl.innerHTML = gemShapeHtml("rouletteCenterGem");
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
-    const isNarrow = seg.arc < ROULETTE_NARROW_DEG;
+    const isNarrow = seg.arc < (seg.entry.rarity ? ROULETTE_RARITY_NARROW_DEG : ROULETTE_NARROW_DEG);
     const narrow = isNarrow
       ? ` rouletteLabelIcon${seg.arc < ROULETTE_XNARROW_DEG ? " rouletteLabelXNarrow" : ""}`
       : "";
-    const icon = seg.entry.weapon
-      ? weaponShapeHtml("rouletteLabelGem")
-      : seg.entry.skin
-        ? giftShapeHtml("rouletteLabelGem")
-        : gemShapeHtml("rouletteLabelGem");
+    const icon = seg.entry.rarity
+      ? symbolShapeHtml("passSkinSym", "rouletteLabelGem")
+      : seg.entry.weapon
+        ? weaponShapeHtml("rouletteLabelGem")
+        : seg.entry.skin
+          ? giftShapeHtml("rouletteLabelGem")
+          : gemShapeHtml("rouletteLabelGem");
     // 좁은 칸은 **아이콘만** — 예전엔 글자를 90도 세워 넣었는데 호 폭이 7~15px라 글자가 옆
     // 칸과 겹쳐 읽히지 않았다(세련되게 — 사용자 요청). 무엇인지는 오른쪽 확률표가 알려 준다.
     // 아이콘은 테두리 쪽(반지름 +12px — 바로 바깥이 구슬 홈이다)에 붙인다 — 칸이 바깥으로
     // 갈수록 넓어지기 때문이다.
-    const label = seg.entry.weapon ? "" : seg.entry.skin ? "" : `<b>${seg.entry.gems}</b>`;
+    const label = seg.entry.rarity
+      ? `<b>${escapeHtml(translateRarity(seg.entry.rarity))}</b>`
+      : seg.entry.weapon || seg.entry.skin ? "" : `<b>${seg.entry.gems}</b>`;
     const inner = isNarrow ? icon : `${icon}${label}`;
     const radius = isNarrow ? ROULETTE_LABEL_RADIUS + 12 : ROULETTE_LABEL_RADIUS;
-    return `<span class="rouletteLabel${narrow}" data-mid="${seg.mid.toFixed(2)}" data-radius="${radius}"` +
+    return `<span class="rouletteLabel${narrow}${seg.entry.rarity ? " rouletteLabelRarity" : ""}" data-mid="${seg.mid.toFixed(2)}" data-radius="${radius}"` +
       ` style="transform: ${rouletteLabelTransform(seg.mid, radius, 0)}">${inner}</span>`;
   }).join("");
 }
@@ -1600,6 +1627,27 @@ const ROULETTE_FX = {
     pieces: 56, rings: 5, ms: 3300, durMs: 2600, banner: true, shake: true,
     colors: ["#f97316", "#ffd166", "#ffffff", "#7dd3fc", "#ff5f6d", "#b892ff"],
   },
+  // 등급 룰렛 — 드문 등급일수록 크게 터진다. 색은 등급 색, 모양은 style.css의 #rouletteWinFx[data-rarity].
+  rare: {
+    pieces: 22, rings: 2, ms: 2000, durMs: 1700, banner: true, shake: false,
+    colors: ["#63d98b", "#bff3d2", "#ffffff"],
+  },
+  superRare: {
+    pieces: 34, rings: 3, ms: 2500, durMs: 2000, banner: true, shake: true,
+    colors: ["#5aa9ff", "#bcdcff", "#ffffff"],
+  },
+  heroic: {
+    pieces: 48, rings: 4, ms: 3000, durMs: 2300, banner: true, shake: true,
+    colors: ["#b583ff", "#e0ccff", "#ffffff"],
+  },
+  divine: {
+    pieces: 64, rings: 5, ms: 3400, durMs: 2600, banner: true, shake: true,
+    colors: ["#ffd166", "#fff0c2", "#ffffff"],
+  },
+  legendary: {
+    pieces: 84, rings: 6, ms: 3700, durMs: 2900, banner: true, shake: true,
+    colors: ["#ff5f57", "#ffb4ae", "#ffd166", "#ffffff"],
+  },
 };
 
 // 어느 등급 연출을 쓸지 — 보석 개수를 "이상"으로 비교하는 이유는, config.js의 ROULETTE
@@ -1607,6 +1655,7 @@ const ROULETTE_FX = {
 // 하려는 것이다. 가장 흔한 칸(보석 3개)은 null — 연출 없음.
 function rouletteWinTier(entry) {
   if (!entry) return null;
+  if (entry.rarity) return entry.rarity;
   if (entry.weapon) return "weapon";
   if (entry.skin) return "skin";
   if (entry.gems >= 25) return "gem25";
@@ -1621,6 +1670,7 @@ function clearRouletteWinFx() {
   clearTimeout(rouletteFxTimer);
   rouletteWinFxEl.hidden = true;
   rouletteWinFxEl.removeAttribute("data-tier");
+  rouletteWinFxEl.removeAttribute("data-rarity");
   rouletteWinFxRingsEl.innerHTML = "";
   rouletteWinFxConfettiEl.innerHTML = "";
   rouletteWinFxBannerEl.textContent = "";
@@ -1652,14 +1702,17 @@ function playRouletteWinFx(entry) {
   }).join("");
 
   if (fx.banner) {
-    rouletteWinFxBannerEl.textContent = entry.weapon
-      ? t("rouletteWeaponLabel")
-      : entry.skin
-        ? t("rouletteSkinLabel")
-        : t("rouletteOddsGemsLabel", entry.gems);
+    rouletteWinFxBannerEl.textContent = entry.rarity
+      ? translateRarity(entry.rarity)
+      : entry.weapon
+        ? t("rouletteWeaponLabel")
+        : entry.skin
+          ? t("rouletteSkinLabel")
+          : t("rouletteOddsGemsLabel", entry.gems);
   }
 
   rouletteWinFxEl.dataset.tier = tier;
+  if (entry.rarity) rouletteWinFxEl.dataset.rarity = entry.rarity;
   rouletteWinFxEl.hidden = false;
   if (fx.shake) {
     roulettePanelEl.classList.add("rwShake");
@@ -1717,7 +1770,10 @@ function clearRouletteWin() {
 // 당첨 등급별 전구 색 — 확률표·휠 칸의 색 계열과 맞춘다.
 const ROULETTE_WIN_COLORS = {
   gem3: "#e2e8f0", gem5: "#4ade80", gem10: "#60a5fa", gem25: "#c084fc", skin: "#f472b6", weapon: "#fb923c",
+  rare: "#63d98b", superRare: "#5aa9ff", heroic: "#b583ff", divine: "#ffd166", legendary: "#ff5f57",
 };
+// 등급 룰렛은 새 소리를 만들지 않고 기존 당첨음을 드문 순서대로 쓴다.
+const ROULETTE_RARITY_SOUNDS = { rare: "gem10", superRare: "gem25", heroic: "skin", divine: "weapon", legendary: "weapon" };
 
 let roulettePointerTimers = [];
 function scheduleRoulettePointerFlicks(times) {
@@ -1791,13 +1847,45 @@ export function spinRouletteWheel(index) {
       rouletteWheelWrapEl.style.setProperty("--win", ROULETTE_WIN_COLORS[tier]);
       rouletteWheelWrapEl.classList.add("won");
       setTimeout(() => rouletteWheelWrapEl.classList.remove("won"), 2200);
-      setTimeout(() => playRouletteWin(tier), quick ? 60 : 280);
+      setTimeout(() => playRouletteWin(ROULETTE_RARITY_SOUNDS[tier] ?? tier), quick ? 60 : 280);
 
       resolve();
     };
     rouletteWheelEl.addEventListener("transitionend", finish);
     setTimeout(finish, durationMs + 200); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
   });
+}
+
+// 등급 룰렛 — 스킨 칸에서 멈춘 휠이 그 자리에서 등급표로 바뀌어 한 번 더 돈다(0. 설계/7. 경제 시스템.md).
+// 스킨 칸에 멈춘 걸 볼 틈 → 바뀐 칸을 읽을 틈 → 스핀 순서고, 결과를 본 뒤에는 원래 휠로 돌아간다.
+const rouletteWait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let rouletteRoundTimer = null;
+
+function setRouletteTable(table) {
+  rouletteTable = table;
+  rouletteWheelWrapEl.classList.toggle("skinRound", table !== ROULETTE);
+  renderRouletteOdds();
+  renderRouletteWheel();
+  updateRouletteLabels(rouletteRotation, "0s");
+}
+
+export async function spinRouletteSkinRound(rarity) {
+  const quick = rouletteQuickSpinToggleEl.checked;
+  clearTimeout(rouletteRoundTimer);
+  await rouletteWait(quick ? 450 : 1500);
+  clearRouletteWin();
+  setRouletteTable(ROULETTE_SKIN_RARITIES);
+  await rouletteWait(quick ? 250 : 900);
+  await spinRouletteWheel(ROULETTE_SKIN_RARITIES.findIndex((r) => r.rarity === rarity));
+  rouletteRoundTimer = setTimeout(leaveRouletteSkinRound, quick ? 1800 : 3800);
+}
+
+// 다음 스핀을 눌러도 바로 돌아간다 — 원래 휠의 칸 각도로 멈춰야 하기 때문이다.
+export function leaveRouletteSkinRound() {
+  clearTimeout(rouletteRoundTimer);
+  if (rouletteTable === ROULETTE) return;
+  clearRouletteWinHighlight();
+  setRouletteTable(ROULETTE);
 }
 
 // ── 패치 노트 ────────────────────────────────────────────────────────
@@ -4192,19 +4280,30 @@ function passRewardHtml(reward) {
   return parts.join("");
 }
 
+// 50레벨 스킨 칩 — 등급 색으로 칠한다. 고른 뒤에는 updatePassTrack이 글자를 고른 스킨 이름으로 바꾼다.
+function passSkinChipHtml(track) {
+  const rarity = PASS.skinReward.rarities[track];
+  return `<span class="psRw skin" data-rarity="${rarity}">${symbolShapeHtml("passSkinSym", "psRwIcon")}<b>${escapeHtml(t("passSkinChip", translateRarity(rarity)))}</b></span>`;
+}
+
 // 트랙 100칸 — 한 칸(열)은 맨 위 얼티밋 · 로얄 · 레벨 숫자 · 맨 아래 무료다. 10레벨마다 큰 칸(milestone).
 function buildPassTrack() {
   const cols = [];
   for (let lv = 1; lv <= PASS.levels; lv++) {
-    const ultimate = passRewardFor("ultimate", lv);
-    const royal = passRewardFor("royal", lv);
-    const free = passRewardFor("free", lv);
+    const skin = lv === PASS.skinReward.level;
+    const cell = (track) => {
+      const reward = passRewardFor(track, lv);
+      const empty = !skin && !reward ? " empty" : "";
+      const rarity = skin ? ` data-rarity="${PASS.skinReward.rarities[track]}"` : "";
+      const body = skin ? passSkinChipHtml(track) : passRewardHtml(reward);
+      return `<button type="button" class="psCell ${track}${empty}" data-track="${track}" data-level="${lv}"${rarity}>${body}<span class="psCellState"></span></button>`;
+    };
     cols.push(
-      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}${lv % 25 === 0 ? " ticket" : ""}${lv === PASS.levels ? " grand" : ""}" data-level="${lv}">` +
-        `<button type="button" class="psCell ultimate${ultimate ? "" : " empty"}" data-track="ultimate" data-level="${lv}">${passRewardHtml(ultimate)}<span class="psCellState"></span></button>` +
-        `<button type="button" class="psCell royal${royal ? "" : " empty"}" data-track="royal" data-level="${lv}">${passRewardHtml(royal)}<span class="psCellState"></span></button>` +
+      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}${lv % 25 === 0 ? " ticket" : ""}${lv === PASS.levels ? " grand" : ""}${skin ? " skinPick" : ""}" data-level="${lv}">` +
+        cell("ultimate") +
+        cell("royal") +
         `<div class="psLv"><span>${lv}</span></div>` +
-        `<button type="button" class="psCell free${free ? "" : " empty"}" data-track="free" data-level="${lv}">${passRewardHtml(free)}<span class="psCellState"></span></button>` +
+        cell("free") +
       `</div>`,
     );
   }
@@ -4217,9 +4316,11 @@ function updatePassTrack(status) {
   for (const cell of passTrackInnerEl.querySelectorAll(".psCell")) {
     const lv = Number(cell.dataset.level);
     const track = cell.dataset.track;
+    const skinCell = lv === PASS.skinReward.level;
+    const pick = skinCell ? status.skinPicks[track] : "";
     let state;
     if (cell.classList.contains("empty")) state = lv <= status.level ? "reached" : "locked";
-    else if ({ free: status.claimedFree, royal: status.claimedRoyal, ultimate: status.claimedUltimate }[track].has(lv)) state = "claimed";
+    else if (pick || (!skinCell && { free: status.claimedFree, royal: status.claimedRoyal, ultimate: status.claimedUltimate }[track].has(lv))) state = "claimed";
     else if (lv > status.level) state = "locked";
     else if ((track === "royal" && !status.royal) || (track === "ultimate" && !status.ultimate)) state = "royalLocked";
     else state = "claimable";
@@ -4230,7 +4331,14 @@ function updatePassTrack(status) {
     }
     cell.dataset.state = state;
     cell.disabled = state !== "claimable";
-    cell.querySelector(".psCellState").textContent = state === "claimable" ? t("passClaim") : "";
+    // 그 등급을 다 가져 후보가 없으면 고를 게 없다 — 눌러서 대체 보상을 받는 평범한 칸으로 적는다.
+    const skinChoices = skinCell && status.skinPending.some((p) => p.track === track && p.choices.length > 0);
+    cell.querySelector(".psCellState").textContent = state === "claimable" ? t(skinChoices ? "passSkinPick" : "passClaim") : "";
+    if (skinCell) {
+      cell.querySelector(".psRw.skin b").textContent = pick && pick !== PASS_SKIN_GEMS
+        ? translateSkinName(pick)
+        : t("passSkinChip", translateRarity(PASS.skinReward.rarities[track]));
+    }
   }
   // 다음에 닿을 레벨에 표시를 단다 — 100레벨을 다 채웠으면 100에.
   const next = Math.min(status.maxLevel, status.level + 1);
@@ -4327,7 +4435,7 @@ export function syncPassUI(profile) {
 
   passTierChipEl.textContent = status.ultimate ? "ULTIMATE" : status.royal ? "ROYAL" : t("passFreeTrack");
   passRoyalDescEl.textContent = t("passRoyalDesc");
-  passRoyalStatsEl.innerHTML = passRewardHtml(passTrackTotals("royal"));
+  passRoyalStatsEl.innerHTML = passRewardHtml(passTrackTotals("royal")) + passSkinChipHtml("royal");
   passRoyalOwnedEl.hidden = !status.royal;
   passRoyalOwnedEl.textContent = t("passRoyalOwnedText", passMonthText(status.month));
   passRoyalBuyEl.hidden = status.royal;
@@ -4338,7 +4446,7 @@ export function syncPassUI(profile) {
   passBuyRubiesButtonEl.classList.toggle("ready", enoughRubies);
   passBuyCashButtonEl.disabled = passBusy;
   passUltimateDescEl.textContent = t("passUltimateDesc");
-  passUltimateStatsEl.innerHTML = passRewardHtml(passTrackTotals("ultimate"));
+  passUltimateStatsEl.innerHTML = passRewardHtml(passTrackTotals("ultimate")) + passSkinChipHtml("ultimate");
   passUltimateOwnedEl.hidden = !status.ultimate;
   passUltimateOwnedEl.textContent = t("passUltimateOwnedText", passMonthText(status.month));
   passUltimateBuyEl.hidden = status.ultimate;
@@ -4373,6 +4481,7 @@ export function showPass() {
 }
 
 export function hidePass() {
+  hidePassSkinPicker();
   passScreenEl.hidden = true;
   clearInterval(passTimer);
   passTimer = null;
@@ -4380,6 +4489,98 @@ export function hidePass() {
 
 export function isPassOpen() {
   return !passScreenEl.hidden;
+}
+
+// ── 50레벨 스킨 선택(0. 설계/13. 패스.md) ──────────────────────────────────────
+// 후보를 눌러 고르고 "이 스킨 받기"로 확정한다 — 되돌릴 수 없어서 카드를 누르는 것만으로는 받지 않는다.
+const passSkinPickerEl = el("passSkinPicker");
+const passSkinPickLevelEl = el("passSkinPickLevel");
+const passSkinPickTitleEl = el("passSkinPickTitle");
+const passSkinPickCardsEl = el("passSkinPickCards");
+const passSkinPickConfirmEl = el("passSkinPickConfirm");
+const passSkinThumbs = new Map(); // 스킨 id → 찍은 그림 — 다시 열어도 또 찍지 않는다
+let passSkinPickTrack = null;
+let passSkinPickedId = null;
+let passSkinWonTimer = null;
+
+function selectPassSkinCard(skinId) {
+  passSkinPickedId = skinId;
+  for (const card of passSkinPickCardsEl.children) {
+    const on = card.dataset.skin === skinId;
+    card.classList.toggle("selected", on);
+    card.setAttribute("aria-pressed", String(on));
+  }
+  passSkinPickConfirmEl.disabled = false;
+}
+
+function paintPassSkinThumbs() {
+  for (const card of passSkinPickCardsEl.children) {
+    const url = passSkinThumbs.get(card.dataset.skin);
+    if (url) card.querySelector(".psPickThumb").style.backgroundImage = `url("${url}")`;
+  }
+}
+
+export function showPassSkinPicker({ track, rarity, choices }) {
+  clearTimeout(passSkinWonTimer);
+  passSkinPickTrack = track;
+  passSkinPickedId = null;
+  passSkinPickerEl.dataset.rarity = rarity;
+  passSkinPickerEl.dataset.track = track;
+  passSkinPickLevelEl.textContent = String(PASS.skinReward.level);
+  passSkinPickTitleEl.textContent = t("passSkinPickTitle", translateRarity(rarity));
+  passSkinPickConfirmEl.disabled = true;
+  passSkinPickCardsEl.innerHTML = choices.map((skin) => (
+    `<button type="button" class="psPickCard" data-skin="${skin.id}" data-rarity="${rarity}" aria-pressed="false">` +
+      `<span class="psPickThumb"></span>` +
+      `<span class="psPickName">${escapeHtml(translateSkinName(skin.id))}</span>` +
+      `<span class="psPickWeapon">${escapeHtml(translateWeaponName(skin.weaponId))}</span>` +
+    `</button>`
+  )).join("");
+  passSkinPickerEl.hidden = false;
+  paintPassSkinThumbs();
+  // 창을 먼저 띄우고 다음 틈에 찍는다(applyCardThumbnails와 같은 이유).
+  const missing = choices.map((skin) => skin.id).filter((id) => !passSkinThumbs.has(id));
+  if (missing.length > 0 && thumbnailRenderer) {
+    setTimeout(() => {
+      try {
+        for (const [id, url] of thumbnailRenderer(missing)) passSkinThumbs.set(id, url);
+        paintPassSkinThumbs();
+      } catch {
+        // 그림이 실패해도 이름으로 고를 수 있다.
+      }
+    }, 40);
+  }
+}
+
+export function hidePassSkinPicker() {
+  clearTimeout(passSkinWonTimer);
+  passSkinPickerEl.hidden = true;
+  passSkinPickerEl.classList.remove("won");
+}
+
+// 고른 카드가 빛나며 커진 뒤 다음으로 넘어간다 — 다음 후보가 있으면 main.js가 이어서 연다.
+export function playPassSkinWon(done) {
+  passSkinPickerEl.classList.add("won");
+  playRouletteWin("gem10");
+  clearTimeout(passSkinWonTimer);
+  passSkinWonTimer = setTimeout(() => {
+    passSkinPickerEl.classList.remove("won");
+    done();
+  }, 760);
+}
+
+export function onPassSkinConfirm(callback) {
+  // 패널과 같이 어두운 바깥을 눌러도 패스 창 전체가 닫히지 않게 여기서 끊는다.
+  passSkinPickerEl.addEventListener("click", (e) => e.stopPropagation());
+  passSkinPickCardsEl.addEventListener("click", (e) => {
+    const card = e.target.closest(".psPickCard");
+    if (card && !passSkinPickerEl.classList.contains("won")) selectPassSkinCard(card.dataset.skin);
+  });
+  passSkinPickConfirmEl.addEventListener("click", () => {
+    if (!passSkinPickedId || passSkinPickerEl.classList.contains("won")) return;
+    callback(passSkinPickTrack, passSkinPickedId);
+  });
+  el("passSkinPickLater").addEventListener("click", hidePassSkinPicker);
 }
 
 export function setPassStatus(text, isError = false) {

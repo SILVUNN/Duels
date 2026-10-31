@@ -343,6 +343,54 @@
         <p id="giveLevelsStatus" class="status"></p>
       </section>
 
+      <section data-tone="green" class="card adminOnly" id="givePassTokensCard">
+        <div class="cardHead">
+          <span class="cardIcon">🎫</span>
+          <div>
+            <h2>패스 토큰 지급</h2>
+            <p class="cardSub">10토큰이 패스 1레벨입니다. 접속 중이면 몇 초 안에, 아니면 다음 접속 때 들어갑니다</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="givePassTokensUsernameInput" placeholder="아이디">
+          <input type="number" id="givePassTokensAmountInput" min="1" max="1000" step="1" placeholder="토큰 수 (최대 1000)">
+          <button type="button" id="givePassTokensButton">지급</button>
+        </div>
+        <p id="givePassTokensStatus" class="status"></p>
+      </section>
+
+      <section data-tone="amber" class="card adminOnly" id="rouletteFilterCard">
+        <div class="cardHead">
+          <span class="cardIcon">🎰</span>
+          <div>
+            <h2>룰렛 결과 고르기</h2>
+            <p class="cardSub">관리자 계정의 룰렛에서 체크한 것만 나옵니다. 아무것도 체크하지 않으면 원래 확률로 돕니다. 게임에는 몇 초 안에 적용됩니다</p>
+          </div>
+        </div>
+        <div class="checkGroup">
+          <span class="checkGroupTitle">룰렛 칸</span>
+          <label><input type="checkbox" data-roulette-slot="gems3">보석 3개</label>
+          <label><input type="checkbox" data-roulette-slot="gems5">보석 5개</label>
+          <label><input type="checkbox" data-roulette-slot="gems10">보석 10개</label>
+          <label><input type="checkbox" data-roulette-slot="gems25">보석 25개</label>
+          <label><input type="checkbox" data-roulette-slot="skin">랜덤 스킨</label>
+          <label><input type="checkbox" data-roulette-slot="weapon">랜덤 무기</label>
+        </div>
+        <div class="checkGroup">
+          <span class="checkGroupTitle">스킨 등급</span>
+          <label><input type="checkbox" data-roulette-rarity="rare">희귀</label>
+          <label><input type="checkbox" data-roulette-rarity="superRare">초희귀</label>
+          <label><input type="checkbox" data-roulette-rarity="heroic">영웅</label>
+          <label><input type="checkbox" data-roulette-rarity="divine">신성</label>
+          <label><input type="checkbox" data-roulette-rarity="legendary">레전드</label>
+        </div>
+        <div class="buttonRow">
+          <button type="button" id="rouletteFilterSaveButton">저장</button>
+          <button type="button" id="rouletteFilterClearButton" class="secondary">원래 확률로</button>
+        </div>
+        <p id="rouletteFilterStatus" class="status"></p>
+      </section>
+
       <!-- 시험용 봇 계정(사용자 요청 — "봇 계정 73개를 더 만들어주고 ... 관리자 페이지에
            봇 모두 제거를 넣어서 한꺼번에 다 제거할수 있게"). 리더보드·랭크 경계처럼
            사람이 많아야 확인되는 것을 시험하는 데 쓴다. 봇 판별은 아이디 패턴이 아니라

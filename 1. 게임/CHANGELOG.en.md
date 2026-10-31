@@ -10,6 +10,40 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.157.0] — 2026-10-31
+
+### Added
+
+- **Choose a skin at pass level 50.** Pick one of three skins you don't own yet.
+  - The Free pass offers Rare skins, the Royal pass Super Rare, and the Ultimate pass Heroic.
+  - If you own every skin of that rarity, you get gems worth one skin instead.
+  - If the month ends before you choose, one of the options is added for you.
+- **The Random Skin slot on the roulette now spins a second rarity wheel.** It decides the rarity of your skin.
+  - Rare 50%, Super Rare 35%, Heroic 10%, Divine 4%, Legendary 1%.
+  - Each rarity has its own win effect, and rarer ones hit harder.
+  - If you own every skin of the rarity you land on, you get 100 gems instead.
+- **Give pass tokens from the admin page.** They arrive within seconds if the player is online, otherwise on their next login.
+- **Pick roulette results for the admin account from the admin page.** Only the checked slots and skin rarities come up, and other accounts' roulettes are not affected.
+
+### Changed
+
+- **The level 50 pass rewards were split between levels 25 and 75.** Level 50 now gives only the skin. Gem, coin and ticket totals for each pass stay the same.
+- **The BALISONG was rebuilt and moved up to Divine.** It now costs 150 gems.
+  - When you draw it, your hand comes to the middle of the screen, spins the blade twice, leaves a ring of light and clicks shut. Attacking cuts this short.
+  - The blade now has a Damascus pattern and gold inlay, and the handles are titanium fading from blue to gold.
+
+### Balance
+
+- **RPG** — ammo 10 → 12, reload 1.7s → 1.55s, fire delay 0.43s → 0.48s.
+
+### Fixed
+
+- **RPG rocket jumps could carry you out of the map.** Chaining rocket jumps in the air can no longer take you over the walls or ceiling.
+- **Menu music could overlap with another track.**
+  - The default track no longer plays first when the page loads; only the selected track plays.
+  - With the game open in several tabs, only the tab that started last makes sound.
+  - Music stops while you're on another tab and comes back when you return.
+
 ## [0.156.0] — 2026-10-31
 
 ### Added
