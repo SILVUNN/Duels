@@ -2124,17 +2124,25 @@ function throwGrenade() {
   const start = camera.position.clone().addScaledVector(dir, 2);
   const velocity = dir.clone().multiplyScalar(def.throwSpeed);
   const skin = equippedSkin("grenade");
-  launchGrenade(start, velocity, skin === "waterBalloon"); // 던진 뒤에 스킨을 바꿔도 이 폭탄은 그대로다
+  launchGrenade(start, velocity, grenadeStyle(skin)); // 던진 뒤에 스킨을 바꿔도 이 폭탄은 그대로다
   if (pvpMode) multiplayer.sendGrenade({ pos: start.toArray(), vel: velocity.toArray(), skin });
 }
 
 // 폭탄 하나를 띄운다. remote면 상대가 던진 것을 내 화면에 보여 줄 뿐이다 — 피해는 던진 쪽이 계산한다
 // (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
-function launchGrenade(position, velocity, water, remote = false) {
-  const mesh = water ? explosionFx.buildWaterBalloon(GRENADE_RADIUS) : new THREE.Mesh(
+function grenadeStyle(skin) {
+  return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : null;
+}
+function buildGrenadeMesh(style) {
+  if (style === "water") return explosionFx.buildWaterBalloon(GRENADE_RADIUS);
+  if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
+  return new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
   );
+}
+function launchGrenade(position, velocity, style, remote = false) {
+  const mesh = buildGrenadeMesh(style);
   mesh.position.copy(position);
   scene.add(mesh);
   activeGrenades.push({
@@ -2142,7 +2150,7 @@ function launchGrenade(position, velocity, water, remote = false) {
     velocity,
     fuse: WEAPONS.grenade.fuseTime ?? 3,
     spin: new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3),
-    water,
+    style,
     remote,
   });
 }
@@ -2156,12 +2164,16 @@ function enemyBodyCenter(enemy) {
 }
 
 // 수류탄이 터진다 — 반경 안의 적 전원에게 피해를 준다(자기 자신은 전역 규칙상 안 맞는다).
-function explodeGrenade(position, water = false, remote = false) {
+function explodeGrenade(position, style = null, remote = false) {
   const def = WEAPONS.grenade;
   // 예전엔 수류탄이 터져도 **보이는 것도 들리는 것도 없었다** — 피해만 들어갔다.
-  if (water) {
+  if (style === "water") {
     explosionFx.splash(position, { size: 0.8 });
     playWaterSplash(spatialFor(position));
+  } else if (style === "void") {
+    explosionFx.voidBlast(position, { size: 0.8, scorch: position.y < 1.2 });
+    playVoidBlast({ ...spatialFor(position), size: 0.9 });
+    shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   } else {
     explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
     playExplosion({ ...spatialFor(position), size: 0.9 });
@@ -2191,6 +2203,7 @@ function updateGrenades(dt) {
     g.mesh.rotation.x += g.spin.x * dt;
     g.mesh.rotation.y += g.spin.y * dt;
     g.mesh.rotation.z += g.spin.z * dt;
+    if (g.style === "void") explosionFx.updateVoidGrenade(g.mesh, dt);
 
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
     if (g.mesh.position.y <= GRENADE_RADIUS) {
@@ -2200,7 +2213,7 @@ function updateGrenades(dt) {
         // 눕히는 처리가 없으면 매 프레임 중력으로 조금 내려갔다 되튕기며 미세하게
         // 떨리고(테스트에서 "튕김 140회"로 드러났다) 영원히 안 멈춘다.
         if (-g.velocity.y > 2) {
-          playGrenadeBounce(-g.velocity.y);
+          playGrenadeBounce(-g.velocity.y, g.style);
           g.velocity.y = -g.velocity.y * bounce;
           g.velocity.x *= 0.72; // 바닥과의 마찰로 수평도 줄어든다
           g.velocity.z *= 0.72;
@@ -2237,14 +2250,14 @@ function updateGrenades(dt) {
     for (const enemy of opponents) {
       if (!enemy.alive) continue;
       if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
-      explodeGrenade(g.mesh.position, g.water, g.remote);
+      explodeGrenade(g.mesh.position, g.style, g.remote);
       exploded = true;
       break;
     }
 
     // ── 신관이 다 되면 놓인 자리에서 터진다 ──
     if (!exploded && g.fuse <= 0) {
-      explodeGrenade(g.mesh.position, g.water, g.remote);
+      explodeGrenade(g.mesh.position, g.style, g.remote);
       exploded = true;
     }
 
@@ -3194,7 +3207,7 @@ multiplayer.onOpponentState((msg) => {
 });
 multiplayer.onOpponentGrenade((msg) => {
   launchGrenade(
-    new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), msg.skin === "waterBalloon", true,
+    new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), grenadeStyle(msg.skin), true,
   );
 });
 multiplayer.onOpponentC4((msg) => {
@@ -3758,7 +3771,8 @@ function resolveAction(weapon, result) {
 
   if (result.throw) {
     if (weapon.def.id === "grenade") {
-      playWeaponFire("grenade");
+      viewmodel.onFire(); // 손의 던지는 동작을 시작한다
+      playWeaponFire(fireSoundId("grenade"));
       throwGrenade();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
@@ -3828,7 +3842,7 @@ function handleFirePressed() {
     // 당기기 시작한 순간의 소리 — 활은 시위가 휘는 끼익, 수류탄은 안전핀 빠지는 팅.
     if (weapon.startCharge()) {
       if (weapon.def.chargeStages) playBowDraw(equippedSkin("bow"));
-      else if (weapon.def.windup) playGrenadePin();
+      else if (weapon.def.windup) playGrenadePin(equippedSkin("grenade"));
     }
     return;
   }

@@ -876,6 +876,16 @@ function buildJumpBooster(b) {
   return { muzzle: [0, 0.14, -0.86] };
 }
 
+// 공허 수류탄 — 두 손 사이에 검은 구슬이 떠 있다.
+function buildVoidGrenade(b) {
+  b.add("voidCore", new THREE.SphereGeometry(0.3, 18, 14), [0, 0, 0]);
+  b.add("voidHalo", new THREE.SphereGeometry(0.46, 16, 12), [0, 0, 0]);
+  b.add("voidHalo", new THREE.RingGeometry(0.36, 0.6, 36), [0, 0, 0], [1.18, 0, 0]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.46, 0.016, 8, 40), [0, 0, 0], [1.18, 0, 0]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.5, 0.012, 8, 40), [0, 0, 0], [0.5, 0.8, 0]);
+  return { muzzle: [0, 0, -0.5] };
+}
+
 // 픽셀 핸드건 — 슬라이드·몸통·탄창의 도트 그림을 한데 찍는다.
 function buildPixelHandgun(b) {
   const p = 0.034;
@@ -993,6 +1003,14 @@ const MODELS = {
       pos: [0.34, 4.3, -1.0], rot: [0, 0, 0], blade: -0.3, head: [0.06, 0.03],
       right: grip([0, -0.25, 0.32], [-0.3, 0, 0]),
       left: grip([0, -0.25, -0.78], [-0.15, 0, 0]),
+    },
+  },
+  voidGrenade: {
+    build: buildVoidGrenade,
+    hold: {
+      pos: [0.02, 4.72, -1.5], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.52, -0.08, 0.02], [0, 0, 0.5]),
+      left: grip([-0.52, -0.08, 0.02], [0, 0, -0.5]),
     },
   },
   waterBalloon: {
@@ -1167,7 +1185,7 @@ const SKIN_MODEL = new Set([
   "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
   "retroStrongGun", "cannonLauncher", "voidLauncher", "voidKnife", "balisong", "voidScythe", "retroBurstRifle", "voidSniper",
-  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun",
+  "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

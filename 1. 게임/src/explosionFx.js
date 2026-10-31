@@ -685,6 +685,37 @@ export function createExplosionFx(scene) {
     return g;
   }
 
+  // 공허 수류탄 — 공허 런처의 탄에서 꼬리 불꽃만 뺀다. 수류탄 크기로 줄여 쓴다.
+  function buildVoidGrenade(radius) {
+    const orb = buildVoidOrb();
+    orb.userData.flameCore.visible = false;
+    orb.userData.flameGlow.visible = false;
+    orb.scale.setScalar((radius * 1.5) / 0.44);
+    return orb;
+  }
+  // 날아가는 동안 — 원반이 돌고 지나온 자리에 보랏빛이 남는다.
+  function updateVoidGrenade(orb, dt) {
+    const u = orb.userData;
+    u.spinner.rotation.z += dt * 11;
+    u.smokeDebt += dt * 34;
+    const n = Math.floor(u.smokeDebt);
+    u.smokeDebt -= n;
+    for (let i = 0; i < n; i++) {
+      const p = i % 2 ? sparks.take() : trail.take();
+      p.kind = i % 2 ? 10 : 9;
+      p.life = 0.5 + Math.random() * 0.5;
+      p.size0 = i % 2 ? 0.3 + Math.random() * 0.2 : 0.5;
+      p.size1 = i % 2 ? 0.06 : 2 + Math.random();
+      p.sprite.position.copy(orb.position);
+      p.vel.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3);
+      p.drag = 1.6;
+      p.grav = 0;
+      p.spin = 0;
+      p.sprite.material.color.set(0xc98bff);
+      p.sprite.visible = true;
+    }
+  }
+
   // 로켓 한 개를 한 프레임 그린다 — 돌리고, 꼬리 불꽃을 일렁이고, 지나온 자리에 연기를 깐다.
   // tailFrom/tailTo: 이번 프레임 꼬리가 지나간 구간(연기를 그 사이에 고르게 깐다 — 빠르게 날아도
   // 연기 줄이 끊기지 않게).
@@ -971,7 +1002,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.148.0] — 2026-10-31
+
+### Added
+
+- **New skin: VOID GRENADE** (GRENADE) — DIVINE, 150 gems. Draw back the tiny black hole floating over your palm and thrust it forward with a dedicated throw. It leaves a violet trail, then drinks in the light and bursts.
+
+### Fixed
+
+- Fixed the throwing animation not playing when throwing a GRENADE or WATER BALLOON.
+
 ## [0.147.0] — 2026-10-31
 
 ### Added

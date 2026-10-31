@@ -299,6 +299,7 @@ const DEFAULT_SKINS = [
   { id: "voidBomb", weaponId: "c4", name: "공허 폭발", rarity: "heroic" },
   { id: "pixelBomb", weaponId: "c4", name: "픽셀 C4", rarity: "heroic" },
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },
+  { id: "voidGrenade", weaponId: "grenade", name: "공허 수류탄", rarity: "divine" },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

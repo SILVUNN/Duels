@@ -752,6 +752,14 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.07, { type: "square", f0: 660, dur: 0.06, peak: 0.09, attack: 0.002 });
     tone(ctx, d, t + 0.14, { type: "square", f0: 990, dur: 0.09, peak: 0.08, attack: 0.002 });
   },
+  // 공허 수류탄 — 손바닥으로 밀어내는 낮은 "웅" 뒤로 구슬이 공기를 찢으며 멀어진다.
+  voidGrenade(ctx, d, t) {
+    transient(ctx, d, t, 0.3, 2600);
+    tone(ctx, d, t, { type: "sine", f0: 210, f1: 46, dur: 0.34, peak: 0.42 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 120, f1: 300, dur: 0.22, peak: 0.08, attack: 0.01 });
+    noiseHit(ctx, d, t, { dur: 0.32, kind: "pink", type: "bandpass", freq: 700, sweepTo: 3000, q: 1.2, peak: 0.2, attack: 0.02 });
+    tone(ctx, d, t + 0.04, { type: "sine", f0: 1760, f1: 880, dur: 0.3, peak: 0.04, attack: 0.008 });
+  },
   // 공허 핸드건 — 낮게 꺼져 드는 짧은 "뿌융", 뒤로 유리 같은 음이 살짝 남는다.
   voidHandgun(ctx, d, t) {
     const j = jitter(0.05);
@@ -885,9 +893,16 @@ export function playScytheDash() {
 }
 
 // 수류탄 핀(누르기 시작할 때).
-export function playGrenadePin() {
+export function playGrenadePin(skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
+  if (skin === "voidGrenade") { // 안전핀 대신 공허가 빨려 드는 낮은 소리가 차오른다
+    const d = output(ctx, { send: 0.5 });
+    const t = ctx.currentTime;
+    for (const f of [52, 55.5]) tone(ctx, d, t, { type: "sine", f0: f, f1: f * 1.7, dur: 0.7, peak: 0.16, attack: 0.1 });
+    noiseHit(ctx, d, t, { dur: 0.7, kind: "pink", type: "bandpass", freq: 500, sweepTo: 2600, q: 1.5, peak: 0.1, attack: 0.25 });
+    return;
+  }
   grenadePin(ctx, output(ctx, { send: 0.06 }), ctx.currentTime);
 }
 
@@ -1443,12 +1458,17 @@ export function startRocketLoop({ low = false } = {}) {
 }
 
 // 수류탄이 튕길 때 — 금속 공이 바닥에 "땡"(세게 부딪힐수록 크다).
-export function playGrenadeBounce(impactSpeed = 10) {
+export function playGrenadeBounce(impactSpeed = 10, style = null) {
   const ctx = readyContext();
   if (!ctx) return;
   const k = Math.max(0.15, Math.min(1, impactSpeed / 18));
   const d = output(ctx, { send: 0.15 });
   const t = ctx.currentTime;
+  if (style === "void") { // 쇠붙이가 아니다 — 낮게 울리고 만다
+    tone(ctx, d, t, { type: "sine", f0: 150, f1: 70, dur: 0.14, peak: 0.16 * k });
+    tone(ctx, d, t, { type: "sine", f0: 1400, f1: 900, dur: 0.12, peak: 0.02 * k, attack: 0.002 });
+    return;
+  }
   noiseHit(ctx, d, t, { dur: 0.03, type: "bandpass", freq: 1400, q: 2, peak: 0.25 * k });
   tone(ctx, d, t, { type: "sine", f0: 1650 * jitter(0.1), dur: 0.12, peak: 0.06 * k, attack: 0.001 });
   tone(ctx, d, t, { type: "sine", f0: 2900 * jitter(0.1), dur: 0.08, peak: 0.03 * k, attack: 0.001 });

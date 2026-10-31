@@ -4474,6 +4474,166 @@ function makeWaterBalloon() {
   return makeGrenade(waterBalloonBomb);
 }
 
+// 수류탄의 "공허 수류탄" 스킨 — 쥐는 폭탄이 아니라 펼친 손바닥 위에 뜬 작은 블랙홀이다. 던지는 동작도 다르다. 누르는 동안
+// 팔을 끌어당기면 구슬이 부풀고 사방의 빛이 빨려 들며, 떼는 순간 손바닥을 앞으로 내질러 구슬을 밀어 보낸다. 손을 떠난
+// 구슬은 고리를 남기며 앞으로 멀어지고, 빈 손바닥 위에 새 구슬이 천천히 뭉친다. 판정은 수류탄과 같다.
+function makeVoidGrenade() {
+  const g = new THREE.Group();
+  const arm = new THREE.Group();
+  g.add(arm);
+
+  const hand = new THREE.Group();
+  hand.userData.isHand = true;
+  hand.add(roundedBox(0.13, 0.04, 0.125, 0.018, SKIN, 0, -0.07, -0.06)); // 위를 향한 손바닥
+  for (let i = 0; i < 4; i++) {
+    const finger = roundedBox(0.026, 0.024, 0.075 - Math.abs(i - 1.3) * 0.006, 0.01, SKIN, -0.048 + i * 0.032, -0.056, -0.15);
+    finger.rotation.x = 0.42; // 구슬을 받치듯 끝이 살짝 올라온다
+    hand.add(finger);
+  }
+  const thumb = roundedBox(0.03, 0.026, 0.065, 0.011, SKIN, -0.083, -0.06, -0.075);
+  thumb.rotation.set(0.2, 0.6, 0);
+  hand.add(thumb);
+  hand.add(cyl(0.042, 0.05, 0.05, SKIN, { y: -0.075, z: 0.02, seg: 14 })); // 손목
+  hand.add(cyl(0.06, 0.07, 0.17, SLEEVE, { y: -0.08, z: 0.12, seg: 14 })); // 소매
+  hand.add(ring(0.058, 0.009, SLEEVE_DARK, { y: -0.078, z: 0.04, seg: 18 }));
+  arm.add(hand);
+
+  // 구슬은 팔과 따로 움직인다 — 손을 떠나면 팔은 돌아오고 구슬은 앞으로 간다.
+  const orbHolder = new THREE.Group();
+  g.add(orbHolder);
+  const orb = voidOrb(0.052);
+  orbHolder.add(orb.group);
+  const orbits = [0.6, -0.8].map((tilt) => {
+    const band = ring(0.088, 0.0016, VOID_GLOW, { seg: 48, tubeSeg: 6 });
+    band.rotation.x = 1.2 + tilt * 0.3;
+    band.rotation.y = tilt;
+    orbHolder.add(band);
+    return band;
+  });
+
+  const motes = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 4 ? 0xb06bff : 0xffffff));
+  const wave = fxRing(g, 0xd6a4ff, 0.8);
+  const flash = fxSprite(g, 0xc98bff);
+
+  const PALM = new THREE.Vector3(0, 0.03, -0.09);
+  const THROW = 0.42; // 내지르고 돌아오기까지(초)
+  const REFORM = 0.5; // 새 구슬이 뭉치는 시간
+  let windup = 0;
+  let throwT = -1; // 0 이상이면 던지는 중(진행도)
+  let reform = 1;
+  let spin = 0;
+  const palmAt = new THREE.Vector3();
+  const pushAt = new THREE.Vector3();
+
+  function setChargeAmount(ratio) {
+    if (throwT >= 0) return;
+    windup = Math.max(windup, Math.min(1, ratio));
+  }
+  function onRelease() {
+    throwT = 0;
+    pushAt.copy(palmAt);
+  }
+  function holdOrb(size) {
+    orbHolder.position.copy(palmAt);
+    orbHolder.scale.setScalar(Math.max(0.001, size));
+  }
+
+  function animate(dt) {
+    spin += dt * (2 + windup * 9);
+    orb.animate(dt * (1 + windup * 3));
+    orbits[0].rotation.z = spin;
+    orbits[1].rotation.z = -spin * 1.3;
+
+    let gathering = false;
+    if (throwT >= 0) {
+      throwT += dt / THROW;
+      if (throwT >= 1) {
+        throwT = -1;
+        windup = 0;
+        reform = 0;
+        wave.visible = flash.visible = false;
+      } else {
+        const p = throwT;
+        const push = p < 0.3 ? fxBack(p / 0.3) : 1 - fxRamp(p, 0.42, 1) ** 2;
+        // 끌어당긴 자리에서 손바닥을 앞으로 내지른다 — 손목을 세워 손바닥이 앞을 본다.
+        arm.position.set(-0.03 + push * -0.09, 0.08 - push * 0.02, 0.16 - push * 0.42);
+        arm.rotation.set(-0.5 + push * 1.75, 0.3 - push * 0.42, -0.2 + push * 0.2);
+        palmAt.copy(PALM).applyEuler(arm.rotation).add(arm.position);
+        // 구슬은 손을 떠나 앞으로 빨라지며 멀어진다. 그 뒤는 월드에 뜬 진짜 수류탄이 이어받는다.
+        const away = fxRamp(p, 0.1, 0.62);
+        orbHolder.visible = away < 1;
+        if (orbHolder.visible) {
+          orbHolder.position.copy(pushAt).lerp(palmAt, Math.min(1, p / 0.1));
+          orbHolder.position.z -= away * away * 3.2;
+          orbHolder.position.y += away * 0.2;
+          orbHolder.scale.setScalar(1.5 - away * 0.3);
+        }
+        const out = fxRamp(p, 0.14, 0.7);
+        wave.visible = out > 0 && out < 1;
+        if (wave.visible) {
+          wave.position.copy(palmAt).setZ(palmAt.z - 0.16);
+          wave.scale.setScalar(0.05 + out * 0.42);
+          wave.material.opacity = (1 - out) * 0.9;
+        }
+        const burst = Math.sin(fxRamp(p, 0.06, 0.4) * Math.PI);
+        flash.visible = burst > 0;
+        if (flash.visible) {
+          flash.position.copy(palmAt).setZ(palmAt.z - 0.14);
+          flash.scale.setScalar(0.06 + burst * 0.34);
+          flash.material.opacity = burst;
+        }
+        for (const mote of motes) mote.visible = false;
+        return;
+      }
+    }
+
+    // 끌어당긴 자세 — 팔이 뒤·위로 가고 손바닥이 몸쪽으로 말린다. 떼지 않고 그치면 천천히 풀린다.
+    if (windup > 0 && !(g.userData.holding)) windup = Math.max(0, windup - dt * 4);
+    g.userData.holding = false;
+    const w = windup;
+    arm.position.set(-w * 0.03, w * 0.08, w * 0.16);
+    arm.rotation.set(-w * 0.5, w * 0.3, -w * 0.2);
+    palmAt.copy(PALM).applyEuler(arm.rotation).add(arm.position);
+    palmAt.y += Math.sin(spin * 0.6) * 0.004; // 손바닥 위에서 살짝 떠 있다
+
+    if (reform < 1) reform = Math.min(1, reform + dt / REFORM);
+    orbHolder.visible = true;
+    holdOrb(fxBack(reform) * (1 + w * 0.5));
+    gathering = w > 0.04;
+    motes.forEach((mote, i) => {
+      mote.visible = gathering;
+      if (!gathering) return;
+      const k = (spin * 0.16 + i / motes.length) % 1;
+      const r = 0.26 * (1 - k) + 0.05;
+      const a = i * 2.4 + k * 6.5;
+      mote.position.set(palmAt.x + Math.cos(a) * r, palmAt.y + Math.sin(a) * r * 0.8, palmAt.z + Math.sin(a * 0.7) * r * 0.5);
+      mote.scale.setScalar(0.008 + k * 0.012);
+      mote.material.opacity = Math.min(1, k * 3) * w;
+    });
+  }
+
+  function reset() {
+    throwT = -1;
+    windup = 0;
+    reform = 1;
+    arm.position.set(0, 0, 0);
+    arm.rotation.set(0, 0, 0);
+    palmAt.copy(PALM);
+    holdOrb(1);
+    orbHolder.visible = true;
+    for (const fx of [...motes, wave, flash]) fx.visible = false;
+  }
+
+  reset();
+  return {
+    group: g, muzzleZ: null, onRelease, animate, reset,
+    setChargeAmount(ratio) {
+      setChargeAmount(ratio);
+      if (ratio > 0) g.userData.holding = true;
+    },
+  };
+}
+
 function makeFist() {
   const g = new THREE.Group();
   const fist = new THREE.Group();
@@ -6101,7 +6261,8 @@ export const WEAPON_MODEL_BUILDERS = {
   dualWaterGun: makeDualWaterGun, // 더블 핸드건 스킨 둘
   dualEnergyPistol: makeDualEnergyPistol,
   smokeLauncher: makeSmokeLauncher, // 화염방사기 스킨
-  waterBalloon: makeWaterBalloon, // 수류탄 스킨
+  waterBalloon: makeWaterBalloon, // 수류탄 스킨 둘
+  voidGrenade: makeVoidGrenade,
   calculator: makeCalculator, // 메디킷 스킨
   angelBow: makeAngelBow, // 활 스킨
   speakerphone: makeSpeakerphone, // 워혼 스킨 둘
