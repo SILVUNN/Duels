@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.153.1] — 2026-10-31
+
+### Changed
+
+- **ENERGY SNIPER now has its own reload.** The reload time is unchanged.
+  - The rails split apart venting steam, and the spent cell pops out.
+  - Seat a fresh cell and the coils wake one by one as lightning arcs between the rails.
+  - Once full, the rails slam shut and a shockwave bursts from the muzzle.
+
 ## [0.153.0] — 2026-10-31
 
 ### Added

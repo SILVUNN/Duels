@@ -1197,7 +1197,7 @@ export function playSkinDraw(skin) {
 }
 const LEGEND_DRAW = new Set(["angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe"]);
 
-const LEGEND_RELOAD = new Set(["forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
 export function playAkatMeow() {
   const ctx = readyContext();
@@ -1314,6 +1314,39 @@ export function playReloadSound(name, weaponId) {
       tone(ctx, d, t, { type: "sine", f0: 180, f1: 40, dur: 0.34, peak: 0.26 });
       noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 800, sweepTo: 120, q: 0.8, peak: 0.26 });
       for (const f of [1976, 2960]) tone(ctx, d, t + 0.02, { type: "sine", f0: f, f1: f * 0.84, dur: 0.46, peak: 0.03, attack: 0.008 });
+      break;
+    // 에너지 스나이퍼(재장전 3.1초 기준) — 레일이 벌어지며 갇힌 열이 뿜어지고, 코일이 하나씩 깨어나고, 닫히는 충격으로 끝난다.
+    case "railOpen":
+      clack(ctx, d, t, { freq: 900, peak: 0.16, dur: 0.03 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 140, f1: 70, dur: 0.2, peak: 0.08 });
+      tone(ctx, d, t + 0.02, { type: "sine", f0: 2400, f1: 600, dur: 0.5, peak: 0.04, attack: 0.01 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.9, kind: "pink", type: "highpass", freq: 2400, sweepTo: 900, q: 0.7, peak: 0.2, attack: 0.02 });
+      break;
+    case "railChargeStart":
+      tone(ctx, d, t, { type: "sawtooth", f0: 90, f1: 700, dur: 1.02, peak: 0.055, attack: 0.1 });
+      for (const f of [180, 184]) tone(ctx, d, t, { type: "sine", f0: f, f1: f * 8, dur: 1.02, peak: 0.06, attack: 0.1 });
+      noiseHit(ctx, d, t + 0.1, { dur: 0.92, kind: "crackle", type: "bandpass", freq: 2600, q: 0.9, peak: 0.14, attack: 0.3 });
+      break;
+    case "coilTick0":
+    case "coilTick1":
+    case "coilTick2":
+    case "coilTick3":
+    case "coilTick4":
+    case "coilTick5":
+    case "coilTick6": {
+      const f = [659, 784, 880, 1047, 1319, 1568, 2093][Number(name.at(-1))];
+      tone(ctx, d, t, { type: "square", f0: f, dur: 0.05, peak: 0.04, attack: 0.002 });
+      tone(ctx, d, t, { type: "sine", f0: f * 2, dur: 0.16, peak: 0.03, attack: 0.002 });
+      clack(ctx, d, t, { freq: 2400, peak: 0.05, dur: 0.01 });
+      break;
+    }
+    case "railLock":
+      transient(ctx, d, t, 0.42, 3000);
+      clack(ctx, d, t, { freq: 1200, peak: 0.28, dur: 0.03 });
+      tone(ctx, d, t, { type: "sine", f0: 170, f1: 42, dur: 0.42, peak: 0.5 });
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "brown", type: "lowpass", freq: 900, sweepTo: 200, q: 0.8, peak: 0.42 });
+      tone(ctx, d, t + 0.02, { type: "triangle", f0: 1760, dur: 0.6, peak: 0.04, attack: 0.002 });
+      tone(ctx, d, t + 0.05, { type: "sine", f0: 2637, dur: 0.7, peak: 0.024, attack: 0.002 });
       break;
     case "chargeFull":
       transient(ctx, d, t, 0.26, 5200);

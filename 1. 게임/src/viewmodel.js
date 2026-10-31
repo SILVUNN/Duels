@@ -1713,7 +1713,7 @@ function makeRetroSniper() {
 }
 
 // 스나이퍼의 "에너지 스나이퍼" 스킨 — 에너지 피스톨과 한 벌인 흰 전자기 포. 레일 두 줄 사이로 코일이 줄지어 있다.
-// 쏘면 코일과 뒤의 눈금이 꺼지고, 다음 발까지(1.5초) 뒤에서 앞으로 한 칸씩 다시 찬다. 쥐는 자리·재장전은 스나이퍼와 같다.
+// 쏘면 코일과 뒤의 눈금이 꺼지고, 다음 발까지(1.5초) 뒤에서 앞으로 한 칸씩 다시 찬다. 쥐는 자리는 스나이퍼와 같고 재장전은 전용이다.
 function makeEnergySniper() {
   const g = new THREE.Group();
   const bore = -0.005;
@@ -1722,14 +1722,27 @@ function makeEnergySniper() {
   g.add(box(0.074, 0.012, 0.3, ENERGY_DARK, 0, 0.004, -0.13));
   g.add(box(0.0755, 0.004, 0.26, ENERGY_GLOW, 0, 0.004, -0.13));
 
-  // 레일 — 위아래 흰 날 두 줄. 그 사이에 빛나는 심이 있고 코일이 감겨 있다.
+  // 레일 — 위아래 흰 날 두 줄. 재장전 때 벌어졌다 닫히므로 따로 묶는다. 그 사이에 빛나는 심이 있고 코일이 감겨 있다.
+  const railGlow = ENERGY_GLOW.clone(); // 재장전 때 달아올랐다 식는다 — 에너지 피스톨과 재질을 나누지 않는다
+  const rails = [1, -1].map((side) => {
+    const rail = new THREE.Group();
+    rail.add(roundedBox(0.03, 0.014, 0.56, 0.005, ENERGY_SHELL, 0, bore + side * 0.03, -0.58));
+    rail.add(box(0.012, 0.004, 0.5, railGlow, 0, bore + side * 0.0225, -0.58));
+    for (const rz of [-0.42, -0.58, -0.74]) rail.add(box(0.034, 0.016, 0.012, ENERGY_DARK, 0, bore + side * 0.03, rz)); // 레일 마디
+    g.add(rail);
+    return rail;
+  });
   for (const side of [-1, 1]) {
-    g.add(roundedBox(0.03, 0.014, 0.56, 0.005, ENERGY_SHELL, 0, bore + side * 0.03, -0.58));
-    g.add(box(0.012, 0.004, 0.5, ENERGY_GLOW, 0, bore + side * 0.0225, -0.58));
     g.add(roundedBox(0.012, 0.03, 0.03, 0.004, ENERGY_DARK, side * 0.02, bore, -0.3)); // 레일 받침
     g.add(roundedBox(0.012, 0.03, 0.03, 0.004, ENERGY_DARK, side * 0.02, bore, -0.84));
+    for (const rz of [-0.42, -0.74]) g.add(cyl(0.0034, 0.0034, 0.1, ENERGY_DARK, { x: side * 0.019, y: bore, z: rz, axis: "y", seg: 8 })); // 레일이 타고 움직이는 기둥
   }
   g.add(cyl(0.006, 0.0075, 0.52, ENERGY_DARK, { y: bore, z: -0.58, seg: 10 }));
+  const coreLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.5, 8).rotateX(Math.PI / 2), railGlow);
+  coreLine.position.set(0, bore, -0.58);
+  coreLine.visible = false; // 재장전 때 심이 드러나 빛난다
+  coreLine.userData.reloadProp = true;
+  g.add(coreLine);
   const coils = Array.from({ length: 7 }, (_, i) => {
     const mat = ENERGY_GLOW.clone();
     g.add(ring(0.0165, 0.0034, mat, { y: bore, z: -0.36 - i * 0.075, seg: 18, tubeSeg: 6 }));
@@ -1785,6 +1798,129 @@ function makeEnergySniper() {
     const lit = fxRamp(amount * mats.length, i, i + 1);
     mat.color.copy(dim).lerp(bright, lit);
   });
+
+  // 재장전의 효과들 — 진행률(0~1)에 맞춰 그린다(reloadAnim.js의 energyRail).
+  const MUZZLE = new THREE.Vector3(0, bore, -0.9);
+  const steam = Array.from({ length: 14 }, () => fxSprite(g, 0xc8fbff));
+  const bolts = [energyArc(g, 0xc8fbff), energyArc(g, 0x55efff), energyArc(g, 0xffffff)];
+  const stream = Array.from({ length: 12 }, () => fxSprite(g, 0x9ff5ff));
+  const cellGlow = fxSprite(g, 0x55efff);
+  const halo = fxSprite(g, 0x35d8ff);
+  const star = fxSprite(g, 0xffffff);
+  const wave = fxRing(g, 0xc8fbff, 0.94);
+  const waveWide = fxRing(g, 0x55efff, 0.97);
+  const seatRing = fxRing(g, 0x9ff5ff, 0.9);
+  const sparks = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 3 ? 0x55efff : 0xffffff));
+  const WHITE = new THREE.Color(0xffffff);
+  const _from = new THREE.Vector3();
+  const _to = new THREE.Vector3();
+  function railCharge(p) {
+    for (const surge of surges) surge.visible = false;
+    // 코일과 눈금 — 열리면 꺼지고, 셀을 꽂은 뒤 소리에 맞춰 뒤에서 앞으로 한 칸씩 켜진다.
+    const lit = p < 0.5 ? 0 : Math.min(coils.length, 1 + Math.floor((p - 0.5) / 0.044));
+    const fading = 1 - fxRamp(p, 0.05, 0.13);
+    coils.forEach((mat, i) => {
+      const just = i === lit - 1 ? 1 - fxRamp(p, 0.5 + i * 0.044, 0.5 + (i + 1) * 0.044) : 0; // 막 켜진 칸은 희게 번쩍인다
+      mat.color.copy(dim).lerp(bright, Math.max(fading, i < lit ? 1 : 0)).lerp(WHITE, just);
+    });
+    bars.forEach((mat, i) => mat.color.copy(dim).lerp(bright, Math.max(fading, lit > (i * 7) / 5 ? 1 : 0)));
+
+    // 레일 — 열리는 순간 하얗게 달았다가 식고, 충전하며 다시 달아오른다. 벌어진 틈으로 심이 보인다.
+    const cool = 1 - fxRamp(p, 0.1, 0.34);
+    const fill = fxRamp(p, 0.47, 0.8);
+    const burst = fxRamp(p, 0.822, 0.93);
+    const glow = p < 0.47 ? cool : fill * (1 - burst);
+    railGlow.color.copy(dim).lerp(bright, Math.max(glow, p < 0.12 ? 1 : 0.12)).lerp(WHITE, glow * glow * 0.8);
+    coreLine.visible = p > 0.1 && p < 0.84;
+
+    // 증기 — 벌어진 틈 양옆으로 뿜어져 흩어진다.
+    const venting = p > 0.08 && p < 0.34;
+    steam.forEach((puff, i) => {
+      puff.visible = venting;
+      if (!venting) return;
+      const k = ((p - 0.08) * 7 + i / steam.length) % 1;
+      const side = i % 2 ? 1 : -1;
+      puff.position.set(side * (0.03 + k * 0.2), bore + (i % 3 - 1) * 0.024 + k * 0.08, -0.36 - ((i * 37) % 11) * 0.046);
+      puff.scale.setScalar(0.05 + k * 0.2);
+      puff.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.95 * (1 - fxRamp(p, 0.26, 0.34));
+    });
+
+    // 새 셀 — 빛을 달고 올라와 꽂히는 순간 고리가 번진다.
+    cellGlow.visible = p > 0.315 && p < 0.47;
+    if (cellGlow.visible) {
+      cellGlow.position.copy(mag.position);
+      cellGlow.scale.setScalar(0.12 + Math.sin(p * 90) * 0.012);
+      cellGlow.material.opacity = 0.7;
+    }
+    const seat = fxRamp(p, 0.442, 0.5);
+    seatRing.visible = seat > 0 && seat < 1;
+    if (seatRing.visible) {
+      seatRing.position.copy(mag.position);
+      seatRing.rotation.x = Math.PI / 2;
+      seatRing.scale.setScalar(0.04 + seat * 0.2);
+      seatRing.material.opacity = (1 - seat) * 0.85;
+    }
+
+    // 번개 — 충전이 오를수록 굵고 잦아진다.
+    const arcing = p > 0.5 && p < 0.822;
+    bolts.forEach((arc, i) => {
+      if (!arcing || (i && Math.random() > 0.3 + fill * 0.6)) {
+        arc.mesh.visible = false;
+        return;
+      }
+      const rz = -0.32 - Math.random() * Math.min(0.54, 0.1 + fill * 0.5);
+      _from.set((Math.random() - 0.5) * 0.02, bore + 0.048, rz);
+      _to.set((Math.random() - 0.5) * 0.02, bore - 0.048, rz - (Math.random() - 0.5) * 0.06);
+      arc.draw(_from, _to, 0.02 + fill * 0.03, 0.0018 + (i === 2 ? 0.0016 : 0));
+    });
+    // 뒤에서 앞으로 빨려 가는 빛 — 총구에 뭉친다.
+    stream.forEach((mote, i) => {
+      mote.visible = arcing;
+      if (!arcing) return;
+      const k = (p * 7 + i / stream.length) % 1;
+      const a = i * 2.4 + k * 9;
+      mote.position.set(Math.cos(a) * 0.014, bore + Math.sin(a) * 0.014, -0.3 - k * 0.6);
+      mote.scale.setScalar(0.016 + k * 0.028);
+      mote.material.opacity = Math.min(1, k * 2);
+    });
+    const shown = p > 0.54 && burst < 1;
+    halo.visible = star.visible = shown;
+    if (shown) {
+      const flick = 0.9 + Math.random() * 0.2;
+      const size = burst > 0 ? (0.26 + Math.sin(burst * Math.PI) * 0.4) * (1 - burst) : (0.02 + fill * fill * 0.2) * flick;
+      halo.position.copy(MUZZLE);
+      star.position.copy(MUZZLE);
+      halo.scale.setScalar(size);
+      star.scale.setScalar(size * 0.42);
+    }
+    // 레일이 닫히는 충격 — 두 겹의 고리와 불티가 총구로 터진다.
+    wave.visible = waveWide.visible = burst > 0 && burst < 1;
+    if (wave.visible) {
+      wave.position.copy(MUZZLE);
+      waveWide.position.copy(MUZZLE);
+      wave.scale.setScalar(0.04 + (1 - (1 - burst) ** 2) * 0.34);
+      waveWide.scale.setScalar(0.03 + (1 - (1 - burst) ** 3) * 0.56);
+      wave.material.opacity = (1 - burst) * 0.9;
+      waveWide.material.opacity = (1 - burst) * 0.6;
+    }
+    sparks.forEach((spark, i) => {
+      spark.visible = burst > 0 && burst < 1;
+      if (!spark.visible) return;
+      const a = i * 2.4;
+      const reach = (1 - (1 - burst) ** 2) * (0.22 + (i % 4) * 0.05);
+      spark.position.set(MUZZLE.x + Math.cos(a) * reach, MUZZLE.y + Math.sin(a) * reach, MUZZLE.z - burst * 0.1);
+      spark.scale.setScalar(0.02 * (1 - burst) + 0.004);
+    });
+  }
+  function endRailCharge() {
+    charge = 1;
+    coreLine.visible = false;
+    railGlow.color.copy(bright);
+    light(coils, 1);
+    light(bars, 1);
+    for (const fx of [...steam, ...stream, ...sparks, cellGlow, halo, star, wave, waveWide, seatRing]) fx.visible = false;
+    for (const arc of bolts) arc.mesh.visible = false;
+  }
   const model = {
     sight: new THREE.Vector3(0, 0.095, 0.015), group: g, muzzleZ: -0.88, muzzleY: bore,
     animate(dt) {
@@ -1800,10 +1936,7 @@ function makeEnergySniper() {
         surge.scale.setScalar(0.02 + Math.sin(k * Math.PI) * 0.03);
       });
     },
-    reload: {
-      style: "magazine", boltStyle: "bolt", support, mag, grip: [0, -0.04, -0.08], gripRot: [1.15, 0, 0.1],
-      bolt, knob: [0.078, 0, 0], boltTravel: [0, 0, 0.08], boltHandOffset: [0.03, -0.02, 0.004], boltHandRot: [1.23, -0.3, 1.57],
-    },
+    reload: { style: "energyRail", support, mag, rails, bolt, charge: railCharge, endCharge: endRailCharge },
   };
   addShotStreaks(model, { material: ENERGY_BOLT, length: 1.3, radius: 0.016, life: 0.15, flashColor: 0x55efff }, [
     { group: g, muzzle: new THREE.Vector3(0, bore, -0.88) },
@@ -2872,6 +3005,42 @@ function makeDualVoidPistol() {
 
 // 에너지 피스톨의 충전 재장전에서 움직이는 것들 — 진행률(0~1)을 받아 그린다(src/reloadAnim.js의 energy가 부른다).
 // 두 총구 사이의 전기, 커지는 빛 구슬, 빨려 드는 입자, 뒷면 눈금. 총구 끝은 총이 움직이는 대로 매번 다시 계산한다.
+// 두 점을 잇는 들쭉날쭉한 전기 띠 — draw를 부를 때마다 꺾이는 자리를 새로 뽑아 지직거리게 보인다.
+function energyArc(g, color) {
+  const SEG = 12;
+  const positions = new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", positions);
+  const index = [];
+  for (let i = 0; i < SEG; i++) {
+    const a = i * 2;
+    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  geo.setIndex(index);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.userData.reloadProp = true;
+  g.add(mesh);
+  function draw(from, to, reach, width) {
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG;
+      const bow = Math.sin(t * Math.PI); // 양 끝은 붙어 있고 가운데가 가장 크게 튄다
+      _arcPoint.lerpVectors(from, to, t);
+      _arcPoint.x += (Math.random() - 0.5) * reach * 0.4 * bow;
+      _arcPoint.y += (Math.random() - 0.5) * reach * bow + bow * reach * 0.3;
+      _arcPoint.z += (Math.random() - 0.5) * reach * 0.5 * bow;
+      positions.setXYZ(i * 2, _arcPoint.x, _arcPoint.y - width, _arcPoint.z);
+      positions.setXYZ(i * 2 + 1, _arcPoint.x, _arcPoint.y + width, _arcPoint.z);
+    }
+    positions.needsUpdate = true;
+    mesh.visible = true;
+  }
+  return { mesh, draw };
+}
+
 function addEnergyCharge(model) {
   const g = model.group;
   const { pistols } = model.reload;
@@ -2889,42 +3058,7 @@ function addEnergyCharge(model) {
   const core = sprite(0xffffff);
   const motes = Array.from({ length: 8 }, () => sprite(0x9ff5ff));
 
-  // 전기 — 두 총구를 잇는 들쭉날쭉한 띠. 매 프레임 꺾이는 자리를 새로 뽑아 지직거리게 보인다.
-  const SEG = 12;
-  const makeArc = (color) => {
-    const positions = new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", positions);
-    const index = [];
-    for (let i = 0; i < SEG; i++) {
-      const a = i * 2;
-      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    geo.setIndex(index);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    }));
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    mesh.userData.reloadProp = true;
-    g.add(mesh);
-    return { mesh, positions };
-  };
-  const arcs = [makeArc(0xc8fbff), makeArc(0x55efff)];
-  const drawArc = ({ mesh, positions }, from, to, reach, width) => {
-    for (let i = 0; i <= SEG; i++) {
-      const t = i / SEG;
-      const bow = Math.sin(t * Math.PI); // 양 끝은 총구에 붙어 있고 가운데가 가장 크게 튄다
-      _arcPoint.lerpVectors(from, to, t);
-      _arcPoint.x += (Math.random() - 0.5) * reach * 0.4 * bow;
-      _arcPoint.y += (Math.random() - 0.5) * reach * bow + bow * reach * 0.3;
-      _arcPoint.z += (Math.random() - 0.5) * reach * 0.5 * bow;
-      positions.setXYZ(i * 2, _arcPoint.x, _arcPoint.y - width, _arcPoint.z);
-      positions.setXYZ(i * 2 + 1, _arcPoint.x, _arcPoint.y + width, _arcPoint.z);
-    }
-    positions.needsUpdate = true;
-    mesh.visible = true;
-  };
+  const arcs = [energyArc(g, 0xc8fbff), energyArc(g, 0x55efff)];
 
   const tipOf = (pistol, out) => out.set(0, 0.002, -0.282).applyEuler(pistol.group.rotation).add(pistol.group.position);
   const tipA = new THREE.Vector3();
@@ -2946,7 +3080,7 @@ function addEnergyCharge(model) {
     const charging = p > 0.2 && p < 0.79;
     for (const [i, arc] of arcs.entries()) {
       if (charging && (i === 0 || Math.random() < 0.7)) {
-        drawArc(arc, tipA, tipB, 0.016 + fill * 0.042, i === 0 ? 0.0016 : 0.0034);
+        arc.draw(tipA, tipB, 0.016 + fill * 0.042, i === 0 ? 0.0016 : 0.0034);
       } else {
         arc.mesh.visible = false;
       }

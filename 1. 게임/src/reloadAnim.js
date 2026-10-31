@@ -437,6 +437,90 @@ const PLANS = {
   // 공허 핸드건 — 총구의 구슬이 꺼지고 빈 셀이 떨어지면, 앞 허공에 검은 틈이 찢어져 열린다. 두 총이 틈 쪽으로 끌려가
   // 떨리는 동안 틈에서 흘러나온 입자로 구슬이 다시 차오르고(spec.charge), 새 셀이 끼워진다. 틈이 닫히며 터지는 힘에
   // 총이 뒤로 밀렸다가 돌아온다.
+  // 에너지 스나이퍼 — 레일이 위아래로 벌어져 갇힌 열을 뿜고, 다 쓴 셀이 튕겨 떨어진다. 새 셀을 꽂으면 코일이 뒤에서 앞으로
+  // 한 칸씩 깨어나고 레일 사이로 번개가 튀다가, 다 차는 순간 레일이 "쾅" 닫히며 충격이 총구로 터진다(재장전 3.1초 기준).
+  energyRail(spec) {
+    const H = rest(spec.support);
+    const M = rest(spec.mag);
+    const [U, D] = spec.rails.map(rest);
+    const B = rest(spec.bolt);
+    const axis = upAxis(M.rot[0]);
+    const grip = [0, -0.04, -0.08];
+    const gripRot = [1.15, 0, 0.1];
+    const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
+    const pNew = add(M.pos, [-0.05, OFF_Y + 0.02, -0.05]);
+    const newD = [-0.6, 0, -0.3];
+    const pPre = sub(M.pos, mul(axis, 0.075));
+    const pSeat = add(M.pos, mul(axis, 0.007));
+    const fall = add(M.pos, [-0.07, OFF_Y + 0.06, 0.09]);
+    const mag = track(spec.mag, [
+      K(0, M.pos, M.rot, { vis: true }),
+      K(0.135, M.pos, M.rot),
+      K(0.16, sub(M.pos, mul(axis, 0.055)), M.rot, { ease: "out" }), // 튕겨 나온다
+      K(0.29, fall, add(M.rot, [1.3, 0.4, 0.9]), { ease: "in" }),
+      K(0.295, fall, null, { vis: false }),
+      K(0.31, pNew, add(M.rot, newD), { vis: false }),
+      K(0.315, pNew, add(M.rot, newD), { vis: true }),
+      K(0.4, pPre, add(M.rot, [-0.2, 0, 0.05]), { ease: "inOut" }),
+      K(0.44, pSeat, M.rot, { ease: "in" }),
+      K(0.47, M.pos, M.rot, { ease: "out" }),
+      K(1, M.pos, M.rot),
+    ]);
+    const hand = track(spec.support, [
+      K(0, H.pos, H.rot),
+      K(0.13, H.pos, H.rot),
+      K(0.25, ...hold(pNew, newD), { ease: "inOut" }),
+      K(0.315, ...hold(pNew, newD)),
+      K(0.4, ...hold(pPre, [-0.2, 0, 0.05]), { ease: "inOut" }),
+      K(0.44, ...hold(pSeat), { ease: "in" }),
+      K(0.47, ...hold(M.pos), { ease: "out" }),
+      K(0.58, H.pos, H.rot, { ease: "inOut" }),
+      K(1, H.pos, H.rot),
+    ]);
+    const rail = (obj, R, dir) => track(obj, [
+      K(0, R.pos, R.rot),
+      K(0.07, R.pos),
+      K(0.13, add(R.pos, [0, dir * 0.026, 0]), null, { ease: "back" }),
+      K(0.795, add(R.pos, [0, dir * 0.026, 0])),
+      K(0.822, add(R.pos, [0, -dir * 0.003, 0]), null, { ease: "in" }), // 쾅 — 살짝 파고들었다
+      K(0.85, add(R.pos, [0, dir * 0.002, 0]), null, { ease: "out" }),
+      K(0.88, R.pos),
+      K(1, R.pos),
+    ]);
+    const bolt = track(spec.bolt, [ // 닫히는 힘으로 노리쇠가 혼자 앞뒤로 튄다
+      K(0, B.pos, B.rot), K(0.825, B.pos), K(0.85, add(B.pos, [0, 0, 0.06]), null, { ease: "out" }),
+      K(0.9, B.pos, null, { ease: "in" }), K(1, B.pos),
+    ]);
+    // 긴 총이라 제자리에서는 레일이 앞으로 뻗어 작게 보인다 — 옆으로 크게 돌려 레일이 화면 가운데를 가로지르게 한다.
+    const C = { pos: [0.03, 0.2, 0.24], rot: [0.06, 0.92, -0.34] }; // 셀을 가는 동안
+    const E = { pos: [0.24, 0.2, 0.28], rot: [0.12, 1.14, -0.08] }; // 충전하는 동안
+    const shake = (t, y, roll) => K(t, add(E.pos, [0, y, 0]), add(E.rot, [0, 0, roll]));
+    return {
+      tracks: [mag, hand, rail(spec.rails[0], U, 1), rail(spec.rails[1], D, -1), bolt],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z),
+        K(0.1, C.pos, C.rot, { ease: "inOut" }),
+        K(0.125, add(C.pos, [0, 0.012, 0.016]), add(C.rot, [0.05, 0, 0]), { ease: "out" }), // 레일이 열리는 충격
+        K(0.17, C.pos, C.rot),
+        K(0.435, C.pos, C.rot),
+        K(0.455, add(C.pos, [0, 0.016, 0]), add(C.rot, [0.07, 0, 0.03]), { ease: "out" }), // 셀을 꽂는 충격
+        K(0.54, E.pos, E.rot, { ease: "inOut" }),
+        shake(0.6, 0.002, 0.012), shake(0.64, -0.002, -0.012), shake(0.68, 0.003, 0.018), shake(0.72, -0.003, -0.018),
+        shake(0.755, 0.004, 0.024), shake(0.785, -0.004, -0.024),
+        K(0.8, E.pos, E.rot),
+        K(0.83, add(E.pos, [0, 0.016, 0.07]), add(E.rot, [0.2, 0, 0]), { ease: "out" }), // 레일이 닫히는 충격에 튕긴다
+        K(0.89, add(E.pos, [0, 0.004, 0.012]), add(E.rot, [0.03, 0, 0])),
+        K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.07, "railOpen"], [0.14, "cellEject"], [0.445, "cellLock"], [0.47, "railChargeStart"],
+        ...Array.from({ length: 7 }, (_, i) => [0.5 + i * 0.044, `coilTick${i}`]),
+        [0.8, "chargeFull"], [0.824, "railLock"],
+      ],
+    };
+  },
   voidRift(spec) {
     const tracks = [];
     spec.pistols.forEach((pst, i) => {
