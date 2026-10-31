@@ -24,7 +24,7 @@ import {
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
-  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies } from "./api.js";
+  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies, buyUltimatePassWithRubies } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -70,7 +70,7 @@ import {
   showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
-  onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, setPassBusy, playRubyDrawResult,
+  onPassClaimAll, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
   syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
   renderScoreboard, setScoreboardOpen, showRoundWin,
@@ -1233,17 +1233,16 @@ onRubyDraw(() => {
 
 let royalBuyBusy = false;
 
-onRoyalBuyRubies(async () => {
-  if (!sessionToken || royalBuyBusy || profile.passRoyal) return;
+async function buyPassWithRubies(buy, busyKey, doneKey) {
   royalBuyBusy = true;
   setPassBusy(true);
-  setPassStatus(t("passRoyalBuying"));
+  setPassStatus(t(busyKey));
   try {
     // 서버는 저장된 루비 개수로 판단한다 — 방금 뽑은 루비가 아직 안 올라갔으면 먼저 보낸다(보석 상품 구매와 같다).
     await profile.flushSave();
-    const { profile: serverProfile } = await buyRoyalPassWithRubies(sessionToken);
+    const { profile: serverProfile } = await buy(sessionToken);
     profile.adoptServerProfile(serverProfile);
-    setPassStatus(t("passRoyalBought"));
+    setPassStatus(t(doneKey));
     refreshPass();
   } catch (err) {
     setPassStatus(err.message, true);
@@ -1251,6 +1250,15 @@ onRoyalBuyRubies(async () => {
     royalBuyBusy = false;
     setPassBusy(false);
   }
+}
+
+onRoyalBuyRubies(() => {
+  if (!sessionToken || royalBuyBusy || profile.passRoyal) return;
+  buyPassWithRubies(buyRoyalPassWithRubies, "passRoyalBuying", "passRoyalBought");
+});
+onUltimateBuyRubies(() => {
+  if (!sessionToken || royalBuyBusy || profile.passUltimate) return;
+  buyPassWithRubies(buyUltimatePassWithRubies, "passUltimateBuying", "passUltimateBought");
 });
 
 // ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데, 이거는 얼리엑세스 버튼을 따로 만들어서",
@@ -1367,10 +1375,9 @@ setInterval(() => {
 }, 10000);
 
 // 현금(20,000원)은 무기 얼리액세스·현금 상품과 같은 결제 화면(#earlyAccessScreen)을 쓴다 — 패스 창을 닫고 연다.
-onRoyalBuyCash(async () => {
-  if (!sessionToken || profile.passRoyal) return;
+async function openPassCheckout({ nameKey, orderNameKey, tier, kind }) {
   hidePass();
-  showEarlyAccessScreen(t("passRoyalName"), "passRoyalCashTitle");
+  showEarlyAccessScreen(t(nameKey), "passRoyalCashTitle");
   setEarlyAccessStatus(t("loading"));
   try {
     chargeConfig = chargeConfig ?? await getChargeConfig();
@@ -1384,7 +1391,7 @@ onRoyalBuyCash(async () => {
   }
   setEarlyAccessBusy(true);
   try {
-    const order = await createPassPaymentOrder(sessionToken);
+    const order = await createPassPaymentOrder(sessionToken, tier);
     const widgets = await mountChargeWidget({
       clientKey: chargeConfig.clientKey,
       username: currentUsername,
@@ -1395,16 +1402,24 @@ onRoyalBuyCash(async () => {
     currentEarlyAccessOrder = {
       ...order,
       widgets,
-      orderName: t("passRoyalOrderName", order.month),
-      extraParams: { kind: "pass" },
+      orderName: t(orderNameKey, order.month),
+      extraParams: { kind },
     };
     showEarlyAccessWidgetArea();
-    setEarlyAccessStatus(t("earlyAccessStatus", t("passRoyalName"), order.amount.toLocaleString("ko-KR")));
+    setEarlyAccessStatus(t("earlyAccessStatus", t(nameKey), order.amount.toLocaleString("ko-KR")));
   } catch (err) {
     setEarlyAccessStatus(err.message);
   } finally {
     setEarlyAccessBusy(false);
   }
+}
+onRoyalBuyCash(() => {
+  if (!sessionToken || profile.passRoyal) return;
+  openPassCheckout({ nameKey: "passRoyalName", orderNameKey: "passRoyalOrderName", tier: "royal", kind: "pass" });
+});
+onUltimateBuyCash(() => {
+  if (!sessionToken || profile.passUltimate) return;
+  openPassCheckout({ nameKey: "passUltimateName", orderNameKey: "passUltimateOrderName", tier: "ultimate", kind: "passUltimate" });
 });
 
 // ── 친구(사용자 요청 — "친구추가는 어케해? 친구 버튼도 만들어줘 프로필 옆에다가") ──────────

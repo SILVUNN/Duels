@@ -10,6 +10,27 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.156.0] — 2026-10-31
+
+### Added
+
+- **Ultimate Pass is here.** A new top track above Royal, for 40,000 KRW or 15 rubies. Buying it also opens the Royal track.
+  - Every reward is double the Royal track's: 1,500 gems, 46 coins and 40 early access tickets up to level 100.
+  - Like Royal it is bought each month, and rewards from levels you have already passed can be claimed right away.
+
+### Changed
+
+- **Pass gem rewards adjusted.** Up to level 100, the free track rises from 245 to 350 gems, and the Royal track falls from 975 to 750.
+- **The pass screen has been redesigned.**
+  - Its colors follow your tier: violet for free, gold for Royal, amethyst for Ultimate.
+  - Each track has its own colored lane, big rewards stand out, and level 100 shines brightest.
+  - A beam of light marks your level, and cells pop as you claim them.
+  - Pass boxes now sit side by side with rewards shown as numbers, so everything fits without scrolling.
+
+### Fixed
+
+- Fixed the bowstring pulling away from the tips of the bow while drawing.
+
 ## [0.155.0] — 2026-10-31
 
 ### Added

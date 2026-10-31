@@ -64,10 +64,10 @@ export async function createBundlePaymentOrder(token, bundleId) {
   return createBundleOrder(token, bundleId);
 }
 
-// 로얄 패스(이번 달)의 현금 결제 주문(사용자 확정 — "로얄 트랙은 20000원 으로 살수 있어"). 금액은 서버가
-// 정하고(3. 서버/battle_pass.py), 이미 이번 달 로얄이면 주문 자체가 거부된다.
-export async function createPassPaymentOrder(token) {
-  return createPassOrder(token);
+// 로얄·얼티밋 패스(이번 달)의 현금 결제 주문(사용자 확정 — 로얄 20,000원, 얼티밋 40,000원). 금액은 서버가
+// 정하고(3. 서버/battle_pass.py), 이미 이번 달 가진 패스면 주문 자체가 거부된다.
+export async function createPassPaymentOrder(token, tier = "royal") {
+  return createPassOrder(token, tier);
 }
 
 // extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스/상품)를 구분해 다른

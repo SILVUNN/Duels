@@ -4155,6 +4155,17 @@ const passBuyRubiesButtonEl = el("passBuyRubiesButton");
 const passBuyCashButtonEl = el("passBuyCashButton");
 const passBuyRubiesPriceEl = el("passBuyRubiesPrice");
 const passBuyCashPriceEl = el("passBuyCashPrice");
+const passTierChipEl = el("passTierChip");
+const passUltimateStatsEl = el("passUltimateStats");
+const passRoyalStatsEl = el("passRoyalStats");
+const passUltimateRailEl = el("passUltimateRail");
+const passUltimateDescEl = el("passUltimateDesc");
+const passUltimateOwnedEl = el("passUltimateOwned");
+const passUltimateBuyEl = el("passUltimateBuy");
+const passUltimateRubiesButtonEl = el("passUltimateRubiesButton");
+const passUltimateCashButtonEl = el("passUltimateCashButton");
+const passUltimateRubiesPriceEl = el("passUltimateRubiesPrice");
+const passUltimateCashPriceEl = el("passUltimateCashPrice");
 const passRubyCountEl = el("passRubyCount");
 const passRubyNeedEl = el("passRubyNeed");
 const passRubyDrawButtonEl = el("passRubyDrawButton");
@@ -4181,14 +4192,16 @@ function passRewardHtml(reward) {
   return parts.join("");
 }
 
-// 트랙 100칸 — 한 칸(열)은 위 로얄 · 가운데 레벨 숫자 · 아래 무료다. 10레벨마다 큰 칸(milestone).
+// 트랙 100칸 — 한 칸(열)은 맨 위 얼티밋 · 로얄 · 레벨 숫자 · 맨 아래 무료다. 10레벨마다 큰 칸(milestone).
 function buildPassTrack() {
   const cols = [];
   for (let lv = 1; lv <= PASS.levels; lv++) {
+    const ultimate = passRewardFor("ultimate", lv);
     const royal = passRewardFor("royal", lv);
     const free = passRewardFor("free", lv);
     cols.push(
-      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}" data-level="${lv}">` +
+      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}${lv % 25 === 0 ? " ticket" : ""}${lv === PASS.levels ? " grand" : ""}" data-level="${lv}">` +
+        `<button type="button" class="psCell ultimate${ultimate ? "" : " empty"}" data-track="ultimate" data-level="${lv}">${passRewardHtml(ultimate)}<span class="psCellState"></span></button>` +
         `<button type="button" class="psCell royal${royal ? "" : " empty"}" data-track="royal" data-level="${lv}">${passRewardHtml(royal)}<span class="psCellState"></span></button>` +
         `<div class="psLv"><span>${lv}</span></div>` +
         `<button type="button" class="psCell free${free ? "" : " empty"}" data-track="free" data-level="${lv}">${passRewardHtml(free)}<span class="psCellState"></span></button>` +
@@ -4206,10 +4219,15 @@ function updatePassTrack(status) {
     const track = cell.dataset.track;
     let state;
     if (cell.classList.contains("empty")) state = lv <= status.level ? "reached" : "locked";
-    else if ((track === "free" ? status.claimedFree : status.claimedRoyal).has(lv)) state = "claimed";
+    else if ({ free: status.claimedFree, royal: status.claimedRoyal, ultimate: status.claimedUltimate }[track].has(lv)) state = "claimed";
     else if (lv > status.level) state = "locked";
-    else if (track === "royal" && !status.royal) state = "royalLocked";
+    else if ((track === "royal" && !status.royal) || (track === "ultimate" && !status.ultimate)) state = "royalLocked";
     else state = "claimable";
+    if (cell.dataset.state === "claimable" && state === "claimed") { // 방금 받았다 — 칸이 튀고 빛이 번진다
+      cell.classList.remove("pop");
+      void cell.offsetWidth;
+      cell.classList.add("pop");
+    }
     cell.dataset.state = state;
     cell.disabled = state !== "claimable";
     cell.querySelector(".psCellState").textContent = state === "claimable" ? t("passClaim") : "";
@@ -4220,6 +4238,7 @@ function updatePassTrack(status) {
     const lv = Number(col.dataset.level);
     col.classList.toggle("reached", lv <= status.level);
     col.classList.toggle("next", !status.maxed && lv === next);
+    col.classList.toggle("current", lv === status.level);
   }
   // 레벨 숫자를 잇는 줄 — 지금 레벨 칸의 가운데까지, 다음 레벨 쪽으로는 모은 토큰만큼 더 찬다.
   const partial = status.maxed ? 0 : status.intoLevel / status.tokensPerLevel;
@@ -4279,7 +4298,9 @@ function syncMenuPassCard(status) {
   const done = status.quests.filter((q) => q.done).length;
   menuPassQuestsEl.textContent = t("passCardQuests", done, status.quests.length);
   menuPassRoyalEl.hidden = !status.royal;
+  menuPassRoyalEl.textContent = status.ultimate ? "ULTIMATE" : "ROYAL";
   passCardEl.classList.toggle("royal", status.royal);
+  passCardEl.classList.toggle("ultimate", status.ultimate);
   menuPassBadgeEl.hidden = status.claimable === 0;
   menuPassBadgeEl.textContent = status.claimable > 99 ? "99+" : String(status.claimable);
 }
@@ -4291,19 +4312,22 @@ export function syncPassUI(profile) {
   syncMenuPassCard(status);
 
   passPanelEl.dataset.royal = status.royal ? "true" : "false";
+  passPanelEl.dataset.ultimate = status.ultimate ? "true" : "false";
   passMonthLabelEl.textContent = passMonthText(status.month);
   passLevelEl.textContent = String(status.level);
   passTokenTextEl.textContent = status.maxed ? t("passMaxed") : `${status.intoLevel} / ${status.tokensPerLevel}`;
   passTokenFillEl.style.width = `${status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100}%`;
   passRoyalRailEl.textContent = status.royal ? t("passRoyalActive") : t("passRoyalLocked");
+  passUltimateRailEl.textContent = status.ultimate ? t("passRoyalActive") : t("passRoyalLocked");
   passClaimCountEl.textContent = String(status.claimable);
   passClaimAllButtonEl.disabled = status.claimable === 0;
   passClaimAllButtonEl.classList.toggle("ready", status.claimable > 0);
   updatePassTrack(status);
   renderPassQuests(status);
 
-  const totals = passTrackTotals("royal");
-  passRoyalDescEl.textContent = t("passRoyalDesc", totals.gems, totals.coins, totals.tickets);
+  passTierChipEl.textContent = status.ultimate ? "ULTIMATE" : status.royal ? "ROYAL" : t("passFreeTrack");
+  passRoyalDescEl.textContent = t("passRoyalDesc");
+  passRoyalStatsEl.innerHTML = passRewardHtml(passTrackTotals("royal"));
   passRoyalOwnedEl.hidden = !status.royal;
   passRoyalOwnedEl.textContent = t("passRoyalOwnedText", passMonthText(status.month));
   passRoyalBuyEl.hidden = status.royal;
@@ -4313,8 +4337,20 @@ export function syncPassUI(profile) {
   passBuyRubiesButtonEl.disabled = passBusy || !enoughRubies;
   passBuyRubiesButtonEl.classList.toggle("ready", enoughRubies);
   passBuyCashButtonEl.disabled = passBusy;
+  passUltimateDescEl.textContent = t("passUltimateDesc");
+  passUltimateStatsEl.innerHTML = passRewardHtml(passTrackTotals("ultimate"));
+  passUltimateOwnedEl.hidden = !status.ultimate;
+  passUltimateOwnedEl.textContent = t("passUltimateOwnedText", passMonthText(status.month));
+  passUltimateBuyEl.hidden = status.ultimate;
+  passUltimateRubiesPriceEl.textContent = t("passRubyPrice", PASS.ultimateRubyPrice);
+  passUltimateCashPriceEl.textContent = t("passCashPrice", PASS.ultimateCashPriceWon.toLocaleString("ko-KR"));
+  const enoughForUltimate = status.rubies >= PASS.ultimateRubyPrice;
+  passUltimateRubiesButtonEl.disabled = passBusy || !enoughForUltimate;
+  passUltimateRubiesButtonEl.classList.toggle("ready", enoughForUltimate);
+  passUltimateCashButtonEl.disabled = passBusy;
   passRubyCountEl.textContent = String(status.rubies);
-  passRubyNeedEl.textContent = status.royal ? "" : `/ ${PASS.royalRubyPrice}`;
+  // 다음에 살 패스의 값을 옆에 적는다 — 로얄을 가졌으면 얼티밋, 둘 다 가졌으면 적지 않는다.
+  passRubyNeedEl.textContent = status.ultimate ? "" : `/ ${status.royal ? PASS.ultimateRubyPrice : PASS.royalRubyPrice}`;
   updatePassTimes();
 }
 
@@ -4355,6 +4391,8 @@ export function setPassBusy(busy) {
   passBusy = busy;
   passBuyCashButtonEl.disabled = busy;
   passBuyRubiesButtonEl.disabled = busy || !lastPassStatus || lastPassStatus.rubies < PASS.royalRubyPrice;
+  passUltimateCashButtonEl.disabled = busy;
+  passUltimateRubiesButtonEl.disabled = busy || !lastPassStatus || lastPassStatus.rubies < PASS.ultimateRubyPrice;
 }
 
 // 루비 뽑기 결과 — 루비는 붉게 터지고, 돌려받기는 하늘색, 꽝은 조용히 흐려진다.
@@ -4384,6 +4422,8 @@ export function onPassClaimAll(callback) { clickHandler(passClaimAllButtonEl, ca
 export function onRubyDraw(callback) { clickHandler(passRubyDrawButtonEl, callback); }
 export function onRoyalBuyRubies(callback) { clickHandler(passBuyRubiesButtonEl, callback); }
 export function onRoyalBuyCash(callback) { clickHandler(passBuyCashButtonEl, callback); }
+export function onUltimateBuyRubies(callback) { clickHandler(passUltimateRubiesButtonEl, callback); }
+export function onUltimateBuyCash(callback) { clickHandler(passUltimateCashButtonEl, callback); }
 
 export function onPassClose(callback) {
   clickHandler(passCloseButtonEl, callback);

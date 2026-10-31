@@ -189,25 +189,26 @@ def create_bundle_order(username, bundle_id):
     return {"orderId": order_id, "amount": amount, "bundleId": bundle_id, "name": bundle["name"]}, None
 
 
-def create_pass_order(username):
+def create_pass_order(username, tier="royal"):
     """로얄 패스(이번 달)를 현금으로 사는 주문 — 금액(battle_pass.ROYAL_PRICE_KRW, 20,000원)은
     서버가 정한다. 이미 이번 달 로얄이면 결제창을 열지 않는다. weapon_id 칸은 비어 있는 다른 주문
     종류처럼 재사용해 **주문한 달**을 적어 둔다(관리자가 주문 기록을 볼 때 어느 달 패스인지 알 수
     있게) — 실제 지급은 승인 시점의 달에 한다(confirm_order)."""
-    error = battle_pass.check_cash_purchasable(username)
+    ultimate = tier == "ultimate"
+    error = battle_pass.check_cash_purchasable(username, "ultimate" if ultimate else "royal")
     if error:
         return None, error
 
     order_id = _new_order_id()
-    amount = battle_pass.ROYAL_PRICE_KRW
+    amount = battle_pass.ULTIMATE_PRICE_KRW if ultimate else battle_pass.ROYAL_PRICE_KRW
     month = battle_pass.current_month()
 
     conn = _get_db()
     try:
         conn.execute(
             "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
-            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'pass', ?)",
-            (order_id, username, amount, _now_iso(), month),
+            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, ?, ?)",
+            (order_id, username, amount, _now_iso(), "passUltimate" if ultimate else "pass", month),
         )
         conn.commit()
     finally:
@@ -285,6 +286,8 @@ def confirm_order(username, order_id, payment_key, amount):
             # 승인되는 시점의 달로 켠다 — 월말 자정 직전에 결제창을 열고 1일에 승인돼도 돈 낸 패스가
             # 끝난 달에 걸려 사라지지 않게 한다(battle_pass.py).
             battle_pass.grant_royal(profile)
+        elif order["kind"] == "passUltimate":
+            battle_pass.grant_ultimate(profile)
         elif order["kind"] == "earlyaccess":
             unlocked = profile.setdefault("unlockedWeapons", [])
             if order["weapon_id"] not in unlocked:

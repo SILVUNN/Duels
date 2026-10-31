@@ -129,9 +129,13 @@ export const createBundleOrder = (token, bundleId) =>
 export const buyRoyalPassWithRubies = (token) =>
   request("/api/pass/royal/buy-rubies", { method: "POST", token, body: {} });
 
-// 로얄을 현금(20,000원)으로 사는 결제 주문 — 금액은 서버가 정한다.
-export const createPassOrder = (token) =>
-  request("/api/charge/pass/create-order", { method: "POST", token, body: {} });
+// 얼티밋 패스를 루비로 산다 — 쓰는 법은 위 로얄과 같다. 서버가 로얄도 함께 켠다.
+export const buyUltimatePassWithRubies = (token) =>
+  request("/api/pass/ultimate/buy-rubies", { method: "POST", token, body: {} });
+
+// 패스를 현금으로 사는 결제 주문(tier: "royal" 20,000원 / "ultimate" 40,000원) — 금액은 서버가 정한다.
+export const createPassOrder = (token, tier = "royal") =>
+  request("/api/charge/pass/create-order", { method: "POST", token, body: { tier } });
 
 // ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
 // 레벨/랭크 포인트는 클라이언트가 계산해 저장한 값을 서버가 그대로 정렬해 보여준다 —

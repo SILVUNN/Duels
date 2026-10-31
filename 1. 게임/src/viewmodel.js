@@ -4759,15 +4759,16 @@ function makeBow(look = woodBowLook()) {
   // 되살려서, 쏜 순간 새 화살이 공중에서 생겨난 것처럼 보인다(테스트로 잡았다).
   let hasArrow = true;
 
-  // 시위를 양 끝과 손가락 사이에 이어 준다 — 당긴 깊이에 따라 길이·각도가 바뀐다.
-  function restring(pull) {
+  // 시위를 양 끝과 손가락 사이에 이어 준다. 시위는 당기는 묶음(draw) 안에 있어 손가락이 그 원점이고, 활대 끝은
+  // 그만큼 앞에 있는 셈이다 — 당길수록 V자가 깊어진다.
+  function restring() {
     for (const [mesh, tip] of [[stringTop, tips[0]], [stringBottom, tips[1]]]) {
-      const nock = new THREE.Vector3(0, 0, -pull + draw.position.z); // 활대 기준 손가락 위치
-      const mid = tip.clone().add(nock).multiplyScalar(0.5);
-      mesh.position.copy(mid);
-      // 원기둥은 세로축(y)으로 서 있다. lookAt은 월드 좌표를 받고 앞축(z)을 맞추므로 시위가 엉뚱한 쪽을 향했다.
-      mesh.scale.set(1, tip.distanceTo(nock), 1);
-      mesh.quaternion.setFromUnitVectors(_stringAxis, _stringDir.subVectors(tip, nock).normalize());
+      _stringDir.copy(tip);
+      _stringDir.z -= draw.position.z;
+      mesh.position.copy(_stringDir).multiplyScalar(0.5);
+      // 원기둥은 세로축(y)으로 서 있다. lookAt은 월드 좌표를 받고 앞축(z)을 맞추므로 쓰지 않는다.
+      mesh.scale.set(1, _stringDir.length(), 1);
+      mesh.quaternion.setFromUnitVectors(_stringAxis, _stringDir.normalize());
     }
   }
 
@@ -4780,7 +4781,7 @@ function makeBow(look = woodBowLook()) {
       draw.position.z = 0;
       arrow.visible = false;
       drawHand.visible = true;
-      restring(0);
+      restring();
       return;
     }
     const pull = maxDraw * Math.max(0, Math.min(1, ratio));
@@ -4788,7 +4789,7 @@ function makeBow(look = woodBowLook()) {
     arrow.visible = true;
     arrow.position.set(0, 0, 0);
     drawHand.visible = true;
-    restring(0);
+    restring();
   }
 
   // 활을 놓는 순간(사용자 요청 — "활 놓을때 실제로 그 화살이 나가는 모션"). 당겨져 있던
@@ -4819,7 +4820,7 @@ function makeBow(look = woodBowLook()) {
     arrow.position.set(0, 0, 0);
     arrow.visible = true;
     drawHand.visible = true;
-    restring(0);
+    restring();
   }
 
   const RELEASE_TIME = 0.22; // 화살이 화면을 벗어나기까지
@@ -4840,12 +4841,12 @@ function makeBow(look = woodBowLook()) {
       draw.position.z = releasePull * snap * 0.55;
       // 당긴 손은 시위를 놓았으니 제자리로 돌아간다.
       drawHand.visible = true;
-      restring(0);
+      restring();
       if (releaseTimer === 0) {
         draw.position.z = 0;
         arrow.visible = false;
         hasArrow = false; // 다음 화살은 재장전에서 끼운다(setChargeAmount가 이걸 본다)
-        restring(0);
+        restring();
       }
       return;
     }
@@ -4859,7 +4860,7 @@ function makeBow(look = woodBowLook()) {
       arrow.position.z = (1 - Math.min(1, (p - 0.35) / 0.65)) * 0.5;
       draw.position.z = 0;
       drawHand.visible = true;
-      restring(0);
+      restring();
       if (nockTimer === 0) {
         arrow.position.set(0, 0, 0);
         arrow.visible = true;

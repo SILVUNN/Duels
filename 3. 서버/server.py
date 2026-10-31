@@ -375,6 +375,7 @@ def default_profile():
         "rubies": 0,
         "pass": battle_pass.default_pass(),
         "passRoyalMonth": "",
+        "passUltimateMonth": "",
         # 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯. 강화·지급·무기 구매는
         # 클라이언트(1. 게임/src/profile.js)가 계산하고 여기는 모양만 맞춘다(normalize_ea_forge).
         "eaTickets": 0,
@@ -562,6 +563,7 @@ def normalize_profile(data):
         ea_protect = normalize_ea_protect(data.get("eaProtect"))
         # 클라이언트가 보낸 로얄 소유 값 — handle_save_profile이 DB 값으로 다시 덮는다(위 default_profile).
         pass_royal_month = data.get("passRoyalMonth") if isinstance(data.get("passRoyalMonth"), str) else ""
+        pass_ultimate_month = data.get("passUltimateMonth") if isinstance(data.get("passUltimateMonth"), str) else ""
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -612,6 +614,7 @@ def normalize_profile(data):
         "rubies": rubies,
         "pass": pass_state,
         "passRoyalMonth": pass_royal_month[:7],
+        "passUltimateMonth": pass_ultimate_month[:7],
         "eaTickets": ea_tickets,
         "eaForge": ea_forge,
         "eaProtect": ea_protect,
@@ -1056,6 +1059,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_charge_pass_create_order()
         elif self.path == "/api/pass/royal/buy-rubies":
             self.handle_pass_buy_royal_rubies()
+        elif self.path == "/api/pass/ultimate/buy-rubies":
+            self.handle_pass_buy_ultimate_rubies()
         elif self.path == "/api/charge/confirm":
             self.handle_charge_confirm()
         elif self.path == "/api/bundles/buy":
@@ -1326,6 +1331,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
                 "coinPriceKrw": payments.COIN_PRICE_KRW,
                 "passRoyalPriceKrw": battle_pass.ROYAL_PRICE_KRW,
+                "passUltimatePriceKrw": battle_pass.ULTIMATE_PRICE_KRW,
             })
             return
         if self.path == "/api/release-state":
@@ -1533,11 +1539,13 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 if key in prev:
                     profile[key] = prev[key]
         server_royal_month = (prev or {}).get("passRoyalMonth", "") or ""
-        if prev and profile["passRoyalMonth"] != server_royal_month:
+        server_ultimate_month = (prev or {}).get("passUltimateMonth", "") or ""
+        if prev and (profile["passRoyalMonth"] != server_royal_month or profile["passUltimateMonth"] != server_ultimate_month):
             # 이 클라이언트는 아직 서버의 로얄 구매를 모른다(구매 응답을 받기 전에 떠난 저장) — 그
             # 루비 개수는 루비를 깎기 전 값일 수 있다. 큰 쪽을 믿으면 쓴 루비가 되살아나므로 작은 쪽을 쓴다.
             profile["rubies"] = min(profile["rubies"], max(0, int(prev.get("rubies", 0) or 0)))
         profile["passRoyalMonth"] = server_royal_month
+        profile["passUltimateMonth"] = server_ultimate_month
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
@@ -2341,7 +2349,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if not payments.configured():
             self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
             return
-        order, error = payments.create_pass_order(username)
+        data = self.read_json_body()
+        if data is None:
+            return
+        tier = data.get("tier") if isinstance(data, dict) else None
+        order, error = payments.create_pass_order(username, "ultimate" if tier == "ultimate" else "royal")
         if error:
             self.send_json(400, {"error": error})
             return
@@ -2354,6 +2366,17 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if username is None:
             return
         profile, error = battle_pass.buy_royal_with_rubies(username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, {"profile": profile})
+
+    # 얼티밋 패스를 루비 15개로 산다 — 로얄도 함께 켠 프로필 전체를 돌려준다(battle_pass.grant_ultimate).
+    def handle_pass_buy_ultimate_rubies(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        profile, error = battle_pass.buy_ultimate_with_rubies(username)
         if error:
             self.send_json(400, {"error": error})
             return

@@ -1273,15 +1273,17 @@
       <div class="psAura" aria-hidden="true"></div>
       <header class="psHead">
         <div class="psTitleBox">
-          <span class="psEyebrow">BATTLE PASS</span>
+          <span class="psEyebrow">BATTLE PASS <span id="passTierChip" class="psTierChip"></span></span>
           <h2><span data-i18n="passTitle">패스</span> <span id="passMonthLabel" class="psMonth"></span></h2>
           <p class="psSub"><span data-i18n="passEndsIn">이번 패스 종료까지</span> <b id="passEndsIn">-</b></p>
         </div>
         <div class="psLevelBox">
-          <div class="psLevelGem">
-            <span class="psLevelCap">LEVEL</span>
-            <b id="passLevel">0</b>
-            <span class="psLevelMax">/ 100</span>
+          <div class="psGemWrap">
+            <div class="psLevelGem">
+              <span class="psLevelCap">LEVEL</span>
+              <b id="passLevel">0</b>
+              <span class="psLevelMax">/ 100</span>
+            </div>
           </div>
           <div class="psTokenInfo">
             <div class="psTokenTop">
@@ -1297,6 +1299,7 @@
 
       <section class="psTrackWrap">
         <div class="psRail" aria-hidden="true">
+          <div class="psRailCell ultimate"><svg class="psCrownSm" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/></svg><b>ULTIMATE</b><span id="passUltimateRail"></span></div>
           <div class="psRailCell royal"><svg class="psCrownSm" viewBox="0 0 24 24"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/></svg><b>ROYAL</b><span id="passRoyalRail"></span></div>
           <div class="psRailCell lv">LV</div>
           <div class="psRailCell free"><b data-i18n="passFreeTrack">무료</b></div>
@@ -1319,6 +1322,28 @@
           <p class="psQuestNote" data-i18n="passQuestNote">다 채우면 토큰이 바로 들어옵니다 · 매일 0시(한국 시간)에 등급마다 하나씩 새로 뽑힙니다</p>
         </section>
 
+        <div class="psBuyColumn">
+        <section id="passUltimateBox" class="psRoyalBox psUltimateBox">
+          <div class="psRoyalHero">
+            <svg class="psCrown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/><path d="M5.6 20h12.8"/></svg>
+            <div>
+              <h3 data-i18n="passUltimateName">얼티밋 패스</h3>
+              <p id="passUltimateDesc" class="psRoyalDesc"></p>
+            </div>
+          </div>
+          <div id="passUltimateStats" class="psStats"></div>
+          <p id="passUltimateOwned" class="psRoyalOwned" hidden></p>
+          <div id="passUltimateBuy" class="psRoyalBuy">
+            <button type="button" id="passUltimateRubiesButton" class="psBuyBtn ruby">
+              <svg class="psBuyIcon" aria-hidden="true"><use href="#rubyIconSym"/></svg>
+              <span class="psBuyText"><b data-i18n="passBuyWithRubies">루비로 열기</b><small id="passUltimateRubiesPrice">루비 15개</small></span>
+            </button>
+            <button type="button" id="passUltimateCashButton" class="psBuyBtn cash">
+              <span class="psBuyWon">₩</span>
+              <span class="psBuyText"><b data-i18n="passBuyWithCash">결제로 열기</b><small id="passUltimateCashPrice">40,000원</small></span>
+            </button>
+          </div>
+        </section>
         <section id="passRoyalBox" class="psRoyalBox">
           <div class="psRoyalHero">
             <svg class="psCrown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5l4.2 3.6L12 5l4.3 7.1 4.2-3.6-1.7 9.5H5.2z"/><path d="M5.6 20h12.8"/></svg>
@@ -1327,6 +1352,7 @@
               <p id="passRoyalDesc" class="psRoyalDesc"></p>
             </div>
           </div>
+          <div id="passRoyalStats" class="psStats"></div>
           <p id="passRoyalOwned" class="psRoyalOwned" hidden></p>
           <div id="passRoyalBuy" class="psRoyalBuy">
             <button type="button" id="passBuyRubiesButton" class="psBuyBtn ruby">
@@ -1338,7 +1364,8 @@
               <span class="psBuyText"><b data-i18n="passBuyWithCash">결제로 열기</b><small id="passBuyCashPrice">20,000원</small></span>
             </button>
           </div>
-          <div class="psRuby">
+        </section>
+        <div class="psRuby">
             <div class="psRubyTop">
               <span class="psRubyHave"><svg class="psRubyIcon" aria-hidden="true"><use href="#rubyIconSym"/></svg><span data-i18n="passRubyTitle">루비</span> <b id="passRubyCount">0</b><small id="passRubyNeed">/ 5</small></span>
               <button type="button" id="passRubyDrawButton" class="psRubyDraw"><span data-i18n="passRubyDraw">루비 뽑기</span><span class="psRubyCost"><svg class="psRubyCostIcon" aria-hidden="true"><use href="#gemIconSym"/></svg>10</span></button>
@@ -1350,7 +1377,7 @@
             </div>
             <div id="passRubyResult" class="psRubyResult" aria-live="polite"></div>
           </div>
-        </section>
+        </div>
       </div>
     </div>
   </div>

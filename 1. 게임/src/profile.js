@@ -219,6 +219,7 @@ export function createProfile(token, username, serverProfile) {
     rubies: normalizeCount(serverProfile.rubies),
     pass: normalizePass(serverProfile.pass),
     passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
+    passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯(단계 · 결정 시각 · 받은 횟수).
     // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
     eaTickets: normalizeCount(serverProfile.eaTickets),
@@ -281,6 +282,7 @@ export function createProfile(token, username, serverProfile) {
             // 로얄 패스 소유도 서버 값이 정답이다(다른 탭에서 결제했을 수 있다) — 서버는 이 값이 다른
             // 저장의 루비를 "로얄 구매 전 값"으로 보고 깎으므로, 바로 맞춰 둬야 다음 저장부터 루비가 온전하다.
             if (typeof res?.profile?.passRoyalMonth === "string") state.passRoyalMonth = res.profile.passRoyalMonth;
+            if (typeof res?.profile?.passUltimateMonth === "string") state.passUltimateMonth = res.profile.passUltimateMonth;
             sent = true;
             break;
           } catch {
@@ -355,6 +357,7 @@ export function createProfile(token, username, serverProfile) {
     // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
     state.rubies = normalizeCount(serverProfile.rubies);
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
+    if (typeof serverProfile.passUltimateMonth === "string") state.passUltimateMonth = serverProfile.passUltimateMonth;
     // 상품으로 받은 무기와 겹칠 수 있어 티켓·슬롯도 서버 값으로 맞춘다(flushSave 뒤라 같은 값이다).
     state.eaTickets = normalizeCount(serverProfile.eaTickets);
     state.eaForge = normalizeForge(serverProfile.eaForge);
@@ -390,6 +393,10 @@ export function createProfile(token, username, serverProfile) {
     // 로얄 패스 — 다른 탭·기기에서 산 로얄도 새로고침 없이 켜진다(이 값은 서버만 바꾼다).
     if (typeof serverProfile.passRoyalMonth === "string" && serverProfile.passRoyalMonth !== state.passRoyalMonth) {
       state.passRoyalMonth = serverProfile.passRoyalMonth;
+      changed = true;
+    }
+    if (typeof serverProfile.passUltimateMonth === "string" && serverProfile.passUltimateMonth !== state.passUltimateMonth) {
+      state.passUltimateMonth = serverProfile.passUltimateMonth;
       changed = true;
     }
     // 시즌이 바뀌었다 — 서버가 전원을 브론즈 1로 되돌렸다. 시즌 번호로 가린다(applyServerSeason).
@@ -983,6 +990,18 @@ export function createProfile(token, username, serverProfile) {
     return passLevelFor(state.pass.tokens);
   }
 
+  function passUltimateActive() {
+    return state.passUltimateMonth !== "" && state.passUltimateMonth === state.pass.month;
+  }
+
+  // 트랙 → 받은 레벨 목록. 얼티밋을 사면 서버가 로얄도 함께 켠다(battle_pass.py의 grant_ultimate).
+  function passClaimed(track) {
+    return { free: state.pass.claimedFree, royal: state.pass.claimedRoyal, ultimate: state.pass.claimedUltimate }[track];
+  }
+  function passTrackOpen(track) {
+    return track === "free" || (track === "royal" && passRoyalActive()) || (track === "ultimate" && passUltimateActive());
+  }
+
   function passRoyalActive() {
     return state.passRoyalMonth !== "" && state.passRoyalMonth === state.pass.month;
   }
@@ -1004,13 +1023,15 @@ export function createProfile(token, username, serverProfile) {
     if (state.pass.month) {
       const lastLevel = passLevelFor(state.pass.tokens);
       const wasRoyal = state.passRoyalMonth === state.pass.month;
+      const wasUltimate = state.passUltimateMonth === state.pass.month;
       let gems = 0;
       let coins = 0;
       let tickets = 0;
       for (let level = 1; level <= lastLevel; level++) {
         const free = !state.pass.claimedFree.includes(level) && passRewardFor("free", level);
         const royal = wasRoyal && !state.pass.claimedRoyal.includes(level) && passRewardFor("royal", level);
-        for (const r of [free, royal]) {
+        const ultimate = wasUltimate && !state.pass.claimedUltimate.includes(level) && passRewardFor("ultimate", level);
+        for (const r of [free, royal, ultimate]) {
           if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
         }
       }
@@ -1144,11 +1165,10 @@ export function createProfile(token, username, serverProfile) {
   function passClaimableCount() {
     ensurePassReset();
     const level = passLevel();
-    const royal = passRoyalActive();
+    const tracks = ["free", "royal", "ultimate"].filter(passTrackOpen);
     let count = 0;
     for (let lv = 1; lv <= level; lv++) {
-      if (passRewardFor("free", lv) && !state.pass.claimedFree.includes(lv)) count++;
-      if (royal && passRewardFor("royal", lv) && !state.pass.claimedRoyal.includes(lv)) count++;
+      for (const track of tracks) if (passRewardFor(track, lv) && !passClaimed(track).includes(lv)) count++;
     }
     return count;
   }
@@ -1156,10 +1176,9 @@ export function createProfile(token, username, serverProfile) {
   // 트랙 보상 하나를 받는다. 못 받으면(아직 도달 못 함·이미 받음·로얄 아님·빈 칸) null.
   function claimPassReward(track, level) {
     ensurePassReset();
-    if (track !== "free" && track !== "royal") return null;
-    if (track === "royal" && !passRoyalActive()) return null;
+    if (!passTrackOpen(track)) return null;
     if (!Number.isInteger(level) || level < 1 || level > passLevel()) return null;
-    const list = track === "free" ? state.pass.claimedFree : state.pass.claimedRoyal;
+    const list = passClaimed(track);
     if (list.includes(level)) return null;
     const reward = passRewardFor(track, level);
     if (!reward) return null;
@@ -1176,11 +1195,11 @@ export function createProfile(token, username, serverProfile) {
   function claimAllPassRewards() {
     ensurePassReset();
     const level = passLevel();
-    const royal = passRoyalActive();
+    const tracks = ["free", "royal", "ultimate"].filter(passTrackOpen);
     const total = { gems: 0, coins: 0, tickets: 0, count: 0 };
     for (let lv = 1; lv <= level; lv++) {
-      for (const track of royal ? ["free", "royal"] : ["free"]) {
-        const list = track === "free" ? state.pass.claimedFree : state.pass.claimedRoyal;
+      for (const track of tracks) {
+        const list = passClaimed(track);
         const reward = passRewardFor(track, lv);
         if (!reward || list.includes(lv)) continue;
         list.push(lv);
@@ -1234,9 +1253,11 @@ export function createProfile(token, username, serverProfile) {
       intoLevel: maxed ? PASS.tokensPerLevel : p.tokens - level * PASS.tokensPerLevel,
       maxed,
       royal: passRoyalActive(),
+      ultimate: passUltimateActive(),
       rubies: state.rubies,
       claimedFree: new Set(p.claimedFree),
       claimedRoyal: new Set(p.claimedRoyal),
+      claimedUltimate: new Set(p.claimedUltimate),
       claimable: passClaimableCount(),
       streak: p.daily.streak,
       quests: p.daily.ids.map((id) => {
@@ -1493,6 +1514,7 @@ export function createProfile(token, username, serverProfile) {
     get weaponQuestResetAt() { return weaponQuestResetAt(); },
     get rubies() { return state.rubies; },
     get passRoyal() { return passRoyalActive(); },
+    get passUltimate() { return passUltimateActive(); },
     get passLevel() { return passLevel(); },
     get passClaimable() { return passClaimableCount(); },
     get eaTickets() { return state.eaTickets; },

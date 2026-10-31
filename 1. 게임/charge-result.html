@@ -67,6 +67,8 @@
         } else if (kind === "pass") {
           // 로얄 패스 — 서버가 승인과 같은 트랜잭션에서 이번 달 로얄을 켰다(3. 서버/payments.py).
           finish(t("chargeResultPassDone"), t("chargeResultPassSub"));
+        } else if (kind === "passUltimate") {
+          finish(t("chargeResultUltimateDone"), t("chargeResultUltimateSub"));
         } else if (kind === "earlyaccess") {
           const name = weaponId ? translateWeaponName(weaponId) : "";
           finish(t("chargeResultEarlyAccessDone"), t("chargeResultEarlyAccessSub", name));

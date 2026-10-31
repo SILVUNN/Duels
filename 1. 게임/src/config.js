@@ -346,17 +346,19 @@ const DEFAULT_ROULETTE = [
   { weapon: true, weight: 1 },
 ];
 
-// 패스(사용자 요청 — "패스라는 거를 만들어줘", 0. 설계/13. 패스.md가 원본). 무료 트랙(공짜)과 그
-// 위의 로얄 트랙(20,000원 또는 루비 5개)이 있고, 매달 1일 0시(KST)에 리셋된다. 토큰 10개마다 패스
+// 패스(사용자 요청 — "패스라는 거를 만들어줘", 0. 설계/13. 패스.md가 원본). 무료 트랙(공짜), 그 위의 로얄
+// 트랙(20,000원 또는 루비 5개), 맨 위의 얼티밋 트랙(40,000원 또는 루비 15개 — 사면 로얄도 함께 열린다)이
+// 있고, 매달 1일 0시(KST)에 리셋된다. 토큰 10개마다 패스
 // 레벨이 하나 오르고 100레벨까지 있다(사용자 확정). 토큰은 매치(승리 3 / 패배 1)와 일일 패스
 // 퀘스트(등급마다 1개씩 하루 5개)로 얻는다.
 //
-// 로얄 가격의 **실제 값은 서버**(3. 서버/battle_pass.py의 ROYAL_PRICE_KRW / ROYAL_PRICE_RUBIES)다 —
+// 로얄·얼티밋 가격의 **실제 값은 서버**(3. 서버/battle_pass.py의 ROYAL_PRICE_* / ULTIMATE_PRICE_*)다 —
 // 여기 숫자는 화면 표시용이라 둘을 같이 고친다(무기의 cashPriceWon ↔ weapon_prices.py와 같은 관계).
 //
 // rewards: 트랙마다 규칙을 위에서부터 보고, 레벨이 every로 나누어떨어지는 **첫 규칙**의 보석·코인을 준다.
 // 보상은 사용자 확정으로 늘렸다(2026-10 — "패스 보상을 늘려주고"): 이제 무료 트랙도 모든 레벨에 보상이 있고,
-// 100레벨까지 무료 245보석 + 12코인, 로얄 975보석 + 23코인이다(예전 80+10 / 400+12, 13. 패스.md "보상표").
+// 100레벨까지 보석 합은 사용자 확정 — "얼티밋에서 얻을수 있는 총 보석은 1500개 이고, 로얄은 750개, 무료는 350개"
+// (칸별 숫자는 그 합이 정확히 나오게 나눈 설계 결정이다, 13. 패스.md "보상표").
 // bonus: 위 규칙과 **따로 더해지는** 보상 — 25레벨마다 얼리액세스 티켓, 로얄 5장 · 무료 1장(사용자 확정 —
 // "25레벨마다 얼리엑세스 티켓 5개씩 (무료 트랙은 1개)"). 100레벨까지 로얄 20장 · 무료 4장.
 const DEFAULT_PASS = {
@@ -369,27 +371,37 @@ const DEFAULT_PASS = {
   questTokens: { easy: 3, normal: 5, hard: 10, extreme: 15, impossible: 20 },
   royalCashPriceWon: 20000,
   royalRubyPrice: 5,
+  ultimateCashPriceWon: 40000, // 사용자 확정 — "로얄 패스 위에 얼티밋 패스가 생긴다. 이거는 루비 15개 또는 4만원"
+  ultimateRubyPrice: 15,
   // 루비 뽑기(사용자 확정 — "10보석으로 얻을 수 있는 기회가 있는데, 1개가 나올 확률은 25%, 안 나올
   // 확률은 70%, 나머지 5%는 10보석 돌려주기"). 가중치 합은 100이어야 한다.
   rubyDraw: { costGems: 10, rubyWeight: 25, nothingWeight: 70, refundWeight: 5 },
   rewards: {
     free: [
-      { every: 100, gems: 30, coins: 3 },
-      { every: 10, gems: 5, coins: 1 },
+      { every: 100, gems: 50, coins: 3 },
+      { every: 10, gems: 10, coins: 1 },
       { every: 5, gems: 5 },
-      { every: 2, gems: 2 },
+      { every: 2, gems: 3 },
       { every: 1, gems: 1 },
     ],
     royal: [
-      { every: 100, gems: 150, coins: 5 },
-      { every: 10, gems: 25, coins: 2 },
-      { every: 5, gems: 20 },
-      { every: 1, gems: 5 },
+      { every: 100, gems: 100, coins: 5 },
+      { every: 10, gems: 20, coins: 2 },
+      { every: 5, gems: 15 },
+      { every: 1, gems: 4 },
+    ],
+    // 얼티밋은 가격이 로얄의 2배라 칸마다 로얄의 2배를 준다(설계 결정 — 사용자는 가격까지만 정했다).
+    ultimate: [
+      { every: 100, gems: 200, coins: 10 },
+      { every: 10, gems: 40, coins: 4 },
+      { every: 5, gems: 30 },
+      { every: 1, gems: 8 },
     ],
   },
   bonus: {
     free: [{ every: 25, tickets: 1 }],
     royal: [{ every: 25, tickets: 5 }],
+    ultimate: [{ every: 25, tickets: 10 }],
   },
 };
 
