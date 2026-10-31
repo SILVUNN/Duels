@@ -628,6 +628,20 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: i === 3 ? 2600 : 2100, dur: 0.05, peak: 0.07, attack: 0.002 });
     });
   },
+  // 컴퓨터 — 자판을 탁탁 두드리고 "확인" 음이 두 번 맑게 울린다.
+  computerMedkit(ctx, d, t) {
+    [0, 0.07, 0.13].forEach((at) => clack(ctx, d, t + at, { freq: 2100, peak: 0.1, dur: 0.012 }));
+    tone(ctx, d, t + 0.22, { type: "triangle", f0: 659.25, dur: 0.16, peak: 0.1, attack: 0.002 });
+    tone(ctx, d, t + 0.34, { type: "triangle", f0: 987.77, dur: 0.34, peak: 0.1, attack: 0.002 });
+  },
+  // 미야옹 — "냐옹" 뒤로 방울이 짤랑거린다.
+  meowMedkit(ctx, d, t) {
+    meowVoice(ctx, d, t + 0.08, jitter(0.05), 0.34);
+    [0.04, 0.16, 0.28].forEach((at, i) => {
+      tone(ctx, d, t + at, { type: "sine", f0: 3200 + i * 260, dur: 0.14, peak: 0.03, attack: 0.001 });
+      tone(ctx, d, t + at, { type: "sine", f0: 4700 + i * 260, dur: 0.1, peak: 0.016, attack: 0.001 });
+    });
+  },
   // 공허 메디킷 — 공허가 빨려 드는 숨 뒤로, 구슬이 터지는 순간(0.3초, 모형의 BURST와 맞춘다) 낮은 "쿵"과 맑은 화음.
   voidMedkit(ctx, d, t) {
     noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 500, sweepTo: 2800, q: 1.4, peak: 0.14, attack: 0.2 });
@@ -1043,7 +1057,7 @@ const SEND_BY_WEAPON = {
   bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14, pixelBombLauncher: 0.22,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
-  spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55,
+  spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
 };
 
@@ -1287,6 +1301,16 @@ export function playSkinDraw(skin) {
     clack(ctx, d, lock + 0.035, { freq: 3400, peak: 0.13, dur: 0.012 });
     tone(ctx, d, lock, { type: "sine", f0: 2349, dur: 0.42, peak: 0.05, attack: 0.002 });
     tone(ctx, d, lock, { type: "sine", f0: 3520, dur: 0.3, peak: 0.028, attack: 0.002 });
+  } else if (skin === "computerMedkit") {
+    // 전원이 들어오고 옛날 컴퓨터의 시동음이 울린다(0.7초).
+    clack(ctx, d, t, { freq: 1500, peak: 0.12, dur: 0.018 });
+    [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+      tone(ctx, d, t + 0.1 + i * 0.11, { type: "triangle", f0: f, dur: 0.34, peak: 0.075, attack: 0.008 });
+    });
+  } else if (skin === "meowMedkit") {
+    // 깜짝 놀란 "먀!"와 방울 소리(0.6초).
+    meowVoice(ctx, d, t + 0.02, 1.34, 0.2);
+    [0.12, 0.2].forEach((at) => tone(ctx, d, t + at, { type: "sine", f0: 3600, dur: 0.14, peak: 0.03, attack: 0.001 }));
   } else if (skin === "pixelPaintball") {
     // 눈금이 훑고 지나가는 소리 — 사각파 네 음이 칸칸이 올라간다(0.4초).
     [392, 523.25, 659.25, 783.99].forEach((f, i) => {
@@ -1369,16 +1393,11 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와, 꺼내며 날을 돌리는 발리송(신성).
-const LEGEND_DRAW = new Set(["pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "balisong", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
-// 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다. 목청 대역 둘로 톱니파를 깎는다.
-export function playAkatMeow() {
-  const ctx = readyContext();
-  if (!ctx) return;
-  const d = output(ctx, { send: 0.16 });
-  const t = ctx.currentTime;
-  const k = jitter(0.05);
+// 고양이 울음 — 목청 대역 둘로 톱니파를 깎는다. k는 음높이 배수다.
+function meowVoice(ctx, d, t, k, peak) {
   for (const [freq, q, gain] of [[1050, 3, 1], [2500, 4, 0.5]]) {
     const voice = ctx.createBiquadFilter();
     voice.type = "bandpass";
@@ -1387,9 +1406,15 @@ export function playAkatMeow() {
     const level = ctx.createGain();
     level.gain.value = gain;
     voice.connect(level).connect(d);
-    tone(ctx, voice, t, { type: "sawtooth", f0: 460 * k, f1: 780 * k, dur: 0.17, peak: 0.34, attack: 0.03 });
-    tone(ctx, voice, t + 0.15, { type: "sawtooth", f0: 780 * k, f1: 420 * k, dur: 0.33, peak: 0.34, attack: 0.02 });
+    tone(ctx, voice, t, { type: "sawtooth", f0: 460 * k, f1: 780 * k, dur: 0.17, peak, attack: 0.03 });
+    tone(ctx, voice, t + 0.15, { type: "sawtooth", f0: 780 * k, f1: 420 * k, dur: 0.33, peak, attack: 0.02 });
   }
+}
+// 에이캇 돌격소총의 재장전 끝 — 장전손잡이를 놓으면 고양이가 "냐아옹" 하고 운다.
+export function playAkatMeow() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  meowVoice(ctx, output(ctx, { send: 0.16 }), ctx.currentTime, jitter(0.05), 0.34);
 }
 
 export function playReloadSound(name, weaponId) {
@@ -1803,6 +1828,24 @@ export function playBandage(stage, skin = null) {
   const voidKit = skin === "voidMedkit";
   const d = output(ctx, { send: voidKit ? 0.45 : 0.06 });
   const t = ctx.currentTime;
+  if (skin === "computerMedkit") {
+    if (stage === "start") { // 하드디스크가 돌기 시작하고 설치가 시작된다
+      clack(ctx, d, t, { freq: 1900, peak: 0.12, dur: 0.016 });
+      noiseHit(ctx, d, t + 0.05, { dur: 0.4, kind: "pink", type: "bandpass", freq: 700, sweepTo: 1700, q: 1.6, peak: 0.05, attack: 0.08 });
+      tone(ctx, d, t + 0.08, { type: "triangle", f0: 523.25, dur: 0.12, peak: 0.07, attack: 0.002 });
+    } else { // 자판이 혼자 눌린다
+      for (let i = 0; i < 5; i++) clack(ctx, d, t + i * 0.09 + Math.random() * 0.03, { freq: 1800 + Math.random() * 900, peak: 0.075, dur: 0.012 });
+    }
+    return;
+  }
+  if (skin === "meowMedkit") {
+    if (stage === "start") { // 지퍼 대신 짧은 "냥?"
+      meowVoice(ctx, d, t, 1.22, 0.2);
+    } else { // 그르렁 — 낮은 숨이 빠르게 떤다
+      for (let i = 0; i < 9; i++) noiseHit(ctx, d, t + i * 0.04, { dur: 0.03, kind: "brown", type: "lowpass", freq: 340, q: 0.8, peak: 0.1, attack: 0.008 });
+    }
+    return;
+  }
   if (voidKit) {
     if (stage === "start") { // 결정 상자가 갈라지며 공허가 깨어난다
       clack(ctx, d, t, { freq: 620, peak: 0.16, dur: 0.03 });

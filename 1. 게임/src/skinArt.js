@@ -619,7 +619,8 @@ const GLYPHS = {
   A: "010101111101101", B: "110101110101110", C: "011100100100011", D: "110101101101110", E: "111100110100111",
   G: "011100101101011", H: "101101111101101", I: "111010010010111", L: "100100100100111", M: "101111111101101",
   N: "110101101101101", O: "111101101101111", R: "110101110101101", S: "011100010001110", T: "111010010010010",
-  U: "101101101101111", Y: "101101010010010",
+  U: "101101101101111", Y: "101101010010010", F: "111100110100100", K: "101101110101101", P: "110101110100100",
+  V: "101101101101010", W: "101101111111101", X: "101101010101101", "+": "000010111010000", "%": "101001010100101", ".": "000000000000010",
   0: "111101101101111", 1: "010110010010111", 2: "110001010100111", 3: "110001010001110", 4: "101101111001001",
   5: "111100110001110", 6: "011100111101111", 7: "111001010010010", 8: "111101111101111", 9: "111101111001110",
   "!": "010010010000010", x: "000101010101000",
@@ -643,6 +644,63 @@ const SCREEN_BOMB = [
   ".KWKKKKKKK..", ".KKKKKKKKK..", ".TTTTTTTTT..", ".KKKKKKKKK..", "..KKKKKKK...", "...KKKKK....",
 ];
 const css = (hex) => `#${hex.toString(16).padStart(6, "0")}`;
+// 메디킷 "컴퓨터" 스킨의 화면 — 옛날 운영체제의 바탕화면과 창. mode: boot · idle · heal · install · done. 128×96 칸으로 그린다.
+export function drawComputerScreen(g, w, h, { mode, frame = 0, progress = 0, text = "" }) {
+  if (mode === "boot") {
+    g.fillStyle = "#04060c";
+    g.fillRect(0, 0, w, h);
+    pixelText(g, "DUELS OS", 32, 26, 2, "#7dffb0");
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = i / 16 < progress ? "#7dffb0" : "#1b2a2c";
+      g.fillRect(24 + i * 5, 58, 4, 8);
+    }
+    return;
+  }
+  g.fillStyle = "#0e8080";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#c0c0c0"; // 작업 표시줄
+  g.fillRect(0, h - 11, w, 11);
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, h - 11, w, 1);
+  pixelText(g, "START", 3, h - 8, 1, "#101010");
+  const win = (title) => {
+    g.fillStyle = "#c0c0c0";
+    g.fillRect(8, 6, w - 16, h - 22);
+    g.fillStyle = "#ffffff";
+    g.fillRect(8, 6, w - 16, 1);
+    g.fillRect(8, 6, 1, h - 22);
+    g.fillStyle = "#000080";
+    g.fillRect(10, 8, w - 20, 9);
+    pixelText(g, title, 13, 10, 1, "#ffffff");
+  };
+  const center = (s, y, scale, color) => pixelText(g, s, Math.round((w - pixelTextWidth(s, scale)) / 2), y, scale, color);
+  if (mode === "idle") {
+    win("VITALS");
+    g.fillStyle = "#04140c";
+    g.fillRect(12, 20, w - 24, h - 40);
+    g.fillStyle = "#3dff8a"; // 심전도 — 옆으로 흐른다
+    for (let x = 0; x < w - 24; x++) {
+      const k = (x + frame * 2) % 40;
+      const y = k === 16 ? -3 : k === 18 ? -14 : k === 19 ? -18 : k === 20 ? 8 : k === 22 ? 2 : 0;
+      g.fillRect(12 + x, 46 + y, 1, Math.max(1, Math.abs(y) / 2));
+    }
+  } else if (mode === "heal" || mode === "done") {
+    win(mode === "heal" ? "HEAL.EXE" : "SETUP");
+    center(text, 28, 4, "#008040");
+    center("HP RESTORED", 58, 1, "#101010");
+  } else {
+    win("SETUP");
+    center("INSTALLING", 22, 1, "#101010");
+    center("BANDAGE.EXE", 30, 1, "#101010");
+    g.fillStyle = "#808080";
+    g.fillRect(16, 42, w - 32, 12);
+    const cells = Math.floor(progress * 16);
+    g.fillStyle = "#000080";
+    for (let i = 0; i < cells; i++) g.fillRect(18 + i * 6, 44, 5, 8);
+    center(`${Math.floor(progress * 100)}%`, 60, 2, "#101010");
+  }
+}
+
 // 런처 옆면의 작은 화면. mode: boot · idle · fire · load · ready · coin. frame은 8칸/초로 오르는 번호다.
 export function drawArcadeScreen(g, w, h, { mode, ammo = 0, frame = 0, progress = 0, slots = 5 }) {
   g.fillStyle = mode === "fire" ? css(ARCADE_HUES[frame % 8]) : "#07061a";

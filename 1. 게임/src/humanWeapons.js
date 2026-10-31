@@ -469,6 +469,33 @@ function buildCalculator(b) {
   return { muzzle: [0, 0, -0.2] };
 }
 
+// 컴퓨터 — 두 손으로 앞에 펴 든 노트북. 사수 쪽이 화면이고, 상대에게는 빨간 십자가 찍힌 뒷면이 보인다.
+function buildComputerMedkit(b) {
+  b.box("ivory", [1.04, 0.72, 0.07], [0, 0.26, -0.06], [-0.1, 0, 0], 0.03);
+  b.box("lcd", [0.86, 0.56, 0.012], [0, 0.26, -0.022], [-0.1, 0, 0]);
+  b.box("red", [0.3, 0.09, 0.012], [0, 0.26, -0.1], [-0.1, 0, 0]);
+  b.box("red", [0.09, 0.3, 0.012], [0, 0.26, -0.1], [-0.1, 0, 0]);
+  b.box("ivory", [1.04, 0.07, 0.62], [0, -0.14, 0.26], undefined, 0.03);
+  b.box("grey", [0.9, 0.012, 0.34], [0, -0.1, 0.2]);
+  return { muzzle: [0, 0, -0.2] };
+}
+// 미야옹 — 고양이 머리 모양의 가방. 얼굴이 사수를 보고, 상대에게는 귀와 줄무늬 뒤통수, 흔들리는 꼬리가 보인다.
+function buildMeowMedkit(b) {
+  b.box("orange", [0.98, 0.72, 0.6], [0, 0, 0], undefined, 0.16);
+  b.box("ivory", [0.6, 0.26, 0.04], [0, -0.17, 0.3], undefined, 0.08);
+  for (const s of [-1, 1]) {
+    b.add("orange", new THREE.ConeGeometry(0.19, 0.32, 4), [s * 0.34, 0.5, 0], [0, 0, -s * 0.22]);
+    b.add("pink", new THREE.ConeGeometry(0.1, 0.2, 4), [s * 0.34, 0.47, -0.08], [0, 0, -s * 0.22]);
+    b.add("dark", new THREE.SphereGeometry(0.075, 12, 10), [s * 0.22, 0.05, 0.3]);
+    b.box("tan", [0.1, 0.34, 0.02], [s * 0.18, 0.12, -0.3]);
+  }
+  b.box("tan", [0.1, 0.42, 0.02], [0, 0.12, -0.3]);
+  b.box("pink", [0.08, 0.05, 0.02], [0, -0.1, 0.31]);
+  b.box("red", [0.86, 0.07, 0.56], [0, -0.38, 0], undefined, 0.03);
+  b.add("gold", new THREE.SphereGeometry(0.08, 12, 10), [0, -0.46, 0.27]);
+  b.tube("orange", 0.06, 0.06, 0.6, [0.62, 0.2, -0.1], 10, [Math.PI / 2, 0, -0.5]);
+  return { muzzle: [0, 0, -0.3] };
+}
 // 천사의 보우 — 금 활대 위아래로 앞을 향해 펼친 날개 + 빛 고리. 왼손이 활 가운데를, 오른손이 시위를 잡는다.
 function buildAngelBow(b) {
   const limb = (s) => [[0, 0.1 * s, 0], [0.02, 0.6 * s, -0.08], [0.03, 1.1 * s, -0.26], [0.01, 1.5 * s, -0.5]];
@@ -1642,6 +1669,22 @@ const MODELS = {
       left: grip([-0.47, -0.3, 0.02], [0, 0, -0.12]),
     },
   },
+  computerMedkit: {
+    build: buildComputerMedkit,
+    hold: {
+      pos: [0.02, 4.72, -1.34], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.5, -0.18, 0.26], [0, 0, 0.12]),
+      left: grip([-0.5, -0.18, 0.26], [0, 0, -0.12]),
+    },
+  },
+  meowMedkit: {
+    build: buildMeowMedkit,
+    hold: {
+      pos: [0.02, 4.76, -1.42], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.49, -0.12, 0.04], [0, 0, 0.12]),
+      left: grip([-0.49, -0.12, 0.04], [0, 0, -0.12]),
+    },
+  },
   calculator: {
     build: buildCalculator,
     hold: {
@@ -1881,7 +1924,7 @@ const SKIN_MODEL = new Set([
   "demonBow", "pixelFlamethrower", "demonSpray", "candySpring", "jumpBooster", "voidHandgun", "voidBomb", "pixelBomb", "pixelHandgun", "voidGrenade",
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
-  "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball",
+  "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

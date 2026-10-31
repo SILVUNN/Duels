@@ -311,6 +311,8 @@ const DEFAULT_SKINS = [
   { id: "waterBalloon", weaponId: "grenade", name: "물폭탄", rarity: "rare" },
   { id: "calculator", weaponId: "medkit", name: "계산기", rarity: "heroic" },
   { id: "voidMedkit", weaponId: "medkit", name: "공허 메디킷", rarity: "legendary" },
+  { id: "computerMedkit", weaponId: "medkit", name: "컴퓨터", rarity: "divine" },
+  { id: "meowMedkit", weaponId: "medkit", name: "미야옹", rarity: "divine" },
   { id: "angelBow", weaponId: "bow", name: "천사의 보우", rarity: "legendary" },
   { id: "speakerphone", weaponId: "warhorn", name: "스피커폰", rarity: "superRare" },
   { id: "beastHorn", weaponId: "warhorn", name: "뿔", rarity: "superRare" },

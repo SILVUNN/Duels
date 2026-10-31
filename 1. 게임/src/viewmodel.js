@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import {
   PIXEL_PAINT_BODY, PIXEL_PAINT_BARREL, PIXEL_PAINT_GRIP, PIXEL_PAINT_TANK,
-  ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
+  drawComputerScreen, ARCADE_TUBE, ARCADE_BODY, ARCADE_GRIP, ARCADE_HUES, arcadeBombCells, drawArcadeScreen,
   PIXEL_LAUNCHER_TUBE, PIXEL_LAUNCHER_BODY, PIXEL_LAUNCHER_GRIP, PIXEL_RPG_TUBE, PIXEL_RPG_PARTS, PIXEL_RPG_ROCKET, PIXEL_RPG_FINS, PIXEL_RPG_SIGHT, pixelCells, pixelLathe,
   PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, pixelHelix,
   SCYTHE_BACK, SCYTHE_FRONT, scytheUv, paintReaperBlade, paintRuneRing, paintSlash, paintTatter,
@@ -9363,15 +9363,24 @@ function calculatorShell(g) {
 }
 
 // 치유할 때 떠오르는 "+" 셋 — 평소엔 안 보인다. show(t)의 t는 0~1 진행률이다.
-function healPluses(g, color, z) {
+function healPluses(g, color, z, shape = "plus") {
   const mat = new THREE.MeshBasicMaterial({
-    color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+    blending: shape === "heart" ? THREE.NormalBlending : THREE.AdditiveBlending, // 하트는 밝은 털 위에서도 분홍으로 보여야 한다
   });
   const list = [];
   for (let i = 0; i < 3; i++) {
     const p = new THREE.Group();
-    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.009), mat));
-    p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.03), mat));
+    if (shape === "heart") {
+      const s = new THREE.Shape();
+      s.moveTo(0, -0.018);
+      s.bezierCurveTo(-0.03, 0.004, -0.018, 0.024, 0, 0.01);
+      s.bezierCurveTo(0.018, 0.024, 0.03, 0.004, 0, -0.018);
+      p.add(new THREE.Mesh(new THREE.ShapeGeometry(s, 10), mat));
+    } else {
+      p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.009), mat));
+      p.add(new THREE.Mesh(new THREE.PlaneGeometry(0.009, 0.03), mat));
+    }
     p.visible = false;
     p.userData.reloadProp = true;
     g.add(p);
@@ -9429,9 +9438,10 @@ function stretchStrip(width, height, material) {
 
 function makeMedkit(buildShell = medkitShell) {
   const g = new THREE.Group();
-  const { lid, boxRoll, rollPos: BOX_ROLL_POS, glowMat, ledMat, Z, setUsing } = buildShell(g);
+  const shell = buildShell(g);
+  const { lid, boxRoll, rollPos: BOX_ROLL_POS, glowMat, ledMat, Z, setUsing } = shell;
 
-  const pluses = healPluses(g, 0x7dffb0, Z + 0.02);
+  const pluses = healPluses(g, shell.plusColor ?? 0x7dffb0, shell.plusZ ?? Z + 0.02, shell.plusShape);
 
   g.add(makeHand(0.14, -0.1, 0.06, 0.22));
   const leftHand = makeHand(-0.14, -0.1, 0.06, 0.22);
@@ -9526,6 +9536,7 @@ function makeMedkit(buildShell = medkitShell) {
   function onRelease() { useT = 0; }
   function animate(dt) {
     setUsing?.(bandT >= 0 || useT >= 0);
+    shell.tick?.(dt, bandT >= 0 ? Math.min(1, bandT / bandSeconds) : -1, useT >= 0 ? useT / USE_SECONDS : -1);
     if (bandT >= 0) stepBandage(dt);
     if (useT < 0) {
       if (bandT >= 0) return; // 붕대를 감는 동안 뚜껑은 stepBandage가 쥔다
@@ -9548,7 +9559,7 @@ function makeMedkit(buildShell = medkitShell) {
     }
   }
   // reset — 감다가 무기를 바꾸면 main.js의 취소는 이미 바뀐 무기에 닿으므로, 다시 꺼낼 때 여기서 지운다.
-  return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage, reset: cancelBandage };
+  return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage, reset: cancelBandage, onDraw: shell.onDraw };
 }
 
 // 메디킷의 "공허 메디킷" 스킨(레전드) — 검은 결정 상자가 가운데서 두 쪽으로 갈라지고, 그 속의 작은 공허가 상처를
@@ -9894,6 +9905,316 @@ function makeVoidMedkit() {
 
 function makeCalculator() {
   return makeMedkit(calculatorShell);
+}
+
+
+// 메디킷의 "컴퓨터" 스킨(신성, 사용자 요청 — "메디킷은 컴퓨터 스킨 신성") — 두 손으로 든 옛날 노트북이다. 상아색 껍데기,
+// 두꺼운 화면 테두리, 키보드. 화면은 옛날 운영체제 바탕화면에 심전도가 흐르고, 빠른 치유는 HP +25 창이, 섬세한 치유는
+// BANDAGE.EXE를 설치하는 진행률 창이 5초 동안 뜬다. 그동안 자판이 혼자 눌린다. 꺼내면 전원이 들어와 DUELS OS가 부팅한다.
+const PC_CASE = new THREE.MeshStandardMaterial({ color: 0xf2ecd8, roughness: 0.62, metalness: 0.02 });
+const PC_DARK = new THREE.MeshStandardMaterial({ color: 0x8d8876, roughness: 0.7 });
+const PC_KEY = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.55 });
+const PC_LIT = new THREE.MeshBasicMaterial({ color: 0x7dffb0 });
+function computerShell(g) {
+  const W = 0.3, T = 0.026, D = 0.19, Z = -0.05, SH = 0.2;
+  const deck = new THREE.Group();
+  deck.position.set(0, -0.1, Z);
+  deck.rotation.x = 0.5; // 자판이 사수를 본다
+  g.add(deck);
+  deck.add(roundedBox(W, T, D, 0.01, PC_CASE, 0, 0, 0, "x"));
+  deck.add(box(W - 0.03, 0.002, 0.108, PC_DARK, 0, T / 2, -0.014));
+  deck.add(box(0.075, 0.002, 0.044, PC_DARK, 0, T / 2, 0.066)); // 터치패드
+  const keys = [];
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 12; col++) keys.push([(col - 5.5) * 0.0222, -0.052 + row * 0.0246, 0.019, 0.02]);
+  }
+  keys.push([0, 0.0465, 0.11, 0.018]); // 띄어쓰기
+  const keyMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.006, 1), PC_KEY, keys.length);
+  keys.forEach(([x, z, w, d], i) => keyMesh.setMatrixAt(i, new THREE.Matrix4().makeScale(w, 1, d).setPosition(x, T / 2 + 0.004, z)));
+  deck.add(keyMesh);
+  const litKey = box(0.0195, 0.0062, 0.0205, PC_LIT, 0, T / 2 + 0.0045, 0); // 혼자 눌리는 자판
+  litKey.visible = false;
+  litKey.userData.reloadProp = true;
+  deck.add(litKey);
+  const ledMat = MEDKIT_LED.clone();
+  deck.add(box(0.016, 0.003, 0.006, ledMat, W / 2 - 0.03, T / 2 + 0.001, D / 2 - 0.012));
+
+  // 화면 뒤에 붕대를 숨겨 둔다 — 쓰면 화면이 뒤로 젖혀지며 드러난다.
+  const boxRoll = new THREE.Group();
+  boxRoll.add(cyl(0.028, 0.028, 0.07, MEDKIT_BANDAGE, { axis: "x", seg: 18 }));
+  boxRoll.add(cyl(0.012, 0.012, 0.072, MEDKIT_TRAY, { axis: "x", seg: 10 }));
+  boxRoll.scale.setScalar(0.72);
+  const rollPos = new THREE.Vector3(-0.05, T / 2 + 0.018, -D / 2 - 0.062); // 뒤로 기운 화면 뒤에 숨는다
+  boxRoll.position.copy(rollPos);
+  deck.add(boxRoll);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0x5dffa0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.03, D - 0.03), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.y = T / 2 + 0.009;
+  deck.add(glow);
+
+  // 화면 — 뒤 모서리가 경첩이다. 쉴 때 lid의 각도는 0이어야 하므로(makeMedkit) 세우는 각도는 안쪽 그룹이 맡는다.
+  const lid = new THREE.Group();
+  lid.position.set(0, T / 2, -D / 2 + 0.004);
+  deck.add(lid);
+  const stand = new THREE.Group();
+  stand.rotation.x = -0.72;
+  lid.add(stand);
+  stand.add(roundedBox(W, SH, 0.018, 0.01, PC_CASE, 0, SH / 2, 0));
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.044, SH - 0.042), new THREE.MeshBasicMaterial({ map: tex }));
+  screen.position.set(0, SH / 2 + 0.002, 0.0095);
+  stand.add(screen);
+  // 화면 뒷면 — 상대가 보는 쪽의 빨간 십자.
+  stand.add(box(0.09, 0.026, 0.002, CROSS_RED, 0, SH / 2, -0.0098));
+  stand.add(box(0.026, 0.09, 0.002, CROSS_RED, 0, SH / 2, -0.0098));
+
+  let frame = 0;
+  let time = 0;
+  let boot = 1;
+  let shown = "";
+  let lastHeal = 0;
+  let doneT = 0;
+  let keyT = 0;
+  const show = (state) => {
+    const key = `${state.mode}|${state.frame ?? 0}|${Math.round((state.progress ?? 0) * 100)}|${state.text ?? ""}`;
+    if (key === shown) return;
+    shown = key;
+    drawComputerScreen(ctx, 128, 96, state);
+    tex.needsUpdate = true;
+  };
+  show({ mode: "idle" });
+  return {
+    lid, boxRoll, rollPos, glowMat, ledMat, Z: Z + 0.02,
+    onDraw() { boot = 0; },
+    tick(dt, band, use) {
+      time += dt;
+      frame = Math.floor(time * 10);
+      doneT = Math.max(0, doneT - dt);
+      if (band >= 0) lastHeal = band;
+      else if (lastHeal > 0.5) {
+        doneT = 0.9;
+        lastHeal = 0;
+      }
+      if (boot < 1) {
+        boot = Math.min(1, boot + dt / 0.7);
+        show({ mode: "boot", progress: boot });
+      } else if (band >= 0 && band >= 0.92) show({ mode: "done", text: `+${WEAPONS.medkit.carefulHeal}` });
+      else if (band >= 0) show({ mode: "install", progress: Math.min(1, band / 0.92) });
+      else if (use >= 0) show({ mode: "heal", text: `+${WEAPONS.medkit.quickHeal}` });
+      else if (doneT > 0) show({ mode: "done", text: `+${WEAPONS.medkit.carefulHeal}` });
+      else show({ mode: "idle", frame });
+      litKey.visible = band >= 0 && band < 0.9;
+      if (litKey.visible) {
+        keyT -= dt;
+        if (keyT <= 0) {
+          keyT = 0.07 + Math.random() * 0.09;
+          const [x, z, w, d] = keys[Math.floor(Math.random() * (keys.length - 1))];
+          litKey.position.set(x, T / 2 + 0.0045, z);
+          litKey.scale.set(w / 0.0195, 1, d / 0.0205);
+        }
+      }
+    },
+  };
+}
+function makeComputerMedkit() {
+  return makeMedkit(computerShell);
+}
+
+// 메디킷의 "미야옹" 스킨(신성, 사용자 요청 — "미야옹 스킨 신성") — 고양이 머리 모양의 구급 가방이다. 사수를 보는 얼굴,
+// 빨간 십자 방울을 단 목걸이, 살랑거리는 꼬리. 쓰면 정수리가 열리고, 눈이 "^ ^"로 웃으며 초록 십자 대신 분홍 하트가 오르고
+// "냐옹" 한다. 쉬는 동안 눈을 깜빡이고 귀가 움찔거린다. 꺼내면 놀란 듯 귀가 쫑긋 서고 꼬리를 한 번 턴다.
+const MEOW_FUR = new THREE.MeshStandardMaterial({ color: 0xffc27a, roughness: 0.82 });
+const MEOW_STRIPE = new THREE.MeshStandardMaterial({ color: 0xe58a3c, roughness: 0.85 });
+const MEOW_CREAM = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.85 });
+const MEOW_PINK = new THREE.MeshStandardMaterial({ color: 0xffb3cc, roughness: 0.7 });
+const MEOW_INK = new THREE.MeshStandardMaterial({ color: 0x241a22, roughness: 0.35 });
+const MEOW_SHINE = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const MEOW_COLLAR = new THREE.MeshStandardMaterial({ color: 0xd8344a, roughness: 0.55 });
+function meowEar(side) {
+  const ear = new THREE.Group();
+  ear.add(new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.09, 4, 1), MEOW_FUR));
+  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.058, 4, 1), MEOW_PINK);
+  inner.position.set(0, -0.012, 0.022);
+  ear.add(inner);
+  ear.scale.z = 0.6;
+  ear.rotation.z = -side * 0.22;
+  return ear;
+}
+function meowShell(holder) {
+  const W = 0.27, H = 0.2, D = 0.17, Z = -0.05;
+  const face = Z + D / 2;
+  // 메디킷 자리 그대로 두면 얼굴이 화면 아래로 잘린다 — 조금 작게 해서 위로 올린다.
+  const g = new THREE.Group();
+  g.position.y = 0.085;
+  g.scale.setScalar(0.84);
+  holder.add(g);
+  // 머리 아래쪽 — 볼이 둥글다. 얼굴은 여기 붙어 있어서 정수리가 열려도 사수를 본다.
+  g.add(roundedBox(W, H * 0.62, D, 0.05, MEOW_FUR, 0, -0.05, Z, "x"));
+  g.add(roundedBox(W * 0.42, H * 0.25, 0.012, 0.028, MEOW_CREAM, 0, -0.082, face + 0.001, "x")); // 입 둘레
+  g.add(box(W - 0.04, 0.006, D - 0.04, MEDKIT_INNER, 0, 0.02, Z));
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) g.add(box(0.05, 0.009, 0.006, MEOW_STRIPE, side * (W / 2 - 0.03), -0.03 - i * 0.03, face + 0.001)); // 볼 줄무늬
+    const blush = new THREE.Mesh(new THREE.CircleGeometry(0.018, 18), MEOW_PINK);
+    blush.position.set(side * 0.085, -0.06, face + 0.0025);
+    g.add(blush);
+  }
+  // 눈 — 평소의 둥근 눈과, 쓸 때의 "^" 눈.
+  const eyes = new THREE.Group();
+  const happy = new THREE.Group();
+  happy.visible = false;
+  happy.userData.reloadProp = true;
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 14), MEOW_INK);
+    eye.scale.set(1, 1.15, 0.32);
+    eye.position.set(side * 0.062, -0.024, face + 0.002);
+    eyes.add(eye);
+    for (const [dx, dy, r] of [[-0.007, 0.011, 0.0068], [0.008, -0.008, 0.0036]]) {
+      const shine = new THREE.Mesh(new THREE.CircleGeometry(r, 12), MEOW_SHINE);
+      shine.position.set(side * 0.062 + dx, -0.024 + dy, face + 0.0105);
+      eyes.add(shine);
+    }
+    for (const s of [-1, 1]) {
+      const arc = box(0.027, 0.0065, 0.004, MEOW_INK, side * 0.062 + s * 0.0105, -0.022, face + 0.004);
+      arc.rotation.z = -s * 0.68;
+      happy.add(arc);
+    }
+  }
+  g.add(eyes, happy);
+  // 코 · 입 · 수염.
+  g.add(box(0.02, 0.0135, 0.006, MEOW_PINK, 0, -0.056, face + 0.01));
+  g.add(box(0.0036, 0.012, 0.004, MEOW_INK, 0, -0.069, face + 0.009));
+  for (const s of [-1, 1]) {
+    const mouth = box(0.02, 0.0036, 0.004, MEOW_INK, s * 0.0095, -0.0765, face + 0.009);
+    mouth.rotation.z = s * 0.36;
+    g.add(mouth);
+  }
+  const whiskers = [];
+  for (const side of [-1, 1]) {
+    for (const tilt of [-0.16, 0.04, 0.24]) {
+      const w = new THREE.Group();
+      w.position.set(side * 0.1, -0.05 + tilt * 0.05, face + 0.004);
+      w.rotation.z = side * tilt;
+      w.add(box(0.11, 0.0026, 0.002, MEOW_INK, side * 0.055, 0, 0));
+      g.add(w);
+      whiskers.push({ w, side, tilt });
+    }
+  }
+  // 목걸이 + 십자 방울.
+  g.add(roundedBox(W - 0.03, 0.018, 0.02, 0.008, MEOW_COLLAR, 0, -0.122, face - 0.006, "x"));
+  const bell = new THREE.Group();
+  bell.position.set(0, -0.138, face + 0.008);
+  bell.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), BRASS));
+  bell.add(box(0.022, 0.0075, 0.004, CROSS_RED, 0, 0, 0.0195));
+  bell.add(box(0.0075, 0.022, 0.004, CROSS_RED, 0, 0, 0.0195));
+  g.add(bell);
+  // 꼬리 — 오른쪽 뒤에서 말려 올라온다.
+  const tail = new THREE.Group();
+  tail.position.set(W / 2 - 0.03, -0.09, Z - 0.05);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.06, 0.02, 0), new THREE.Vector3(0.1, 0.09, 0),
+    new THREE.Vector3(0.095, 0.17, 0), new THREE.Vector3(0.05, 0.2, 0),
+  ]);
+  tail.add(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 28, 0.017, 10, false), MEOW_FUR));
+  for (const t of [0.35, 0.55, 0.75]) {
+    const band = ring(0.0178, 0.0035, MEOW_STRIPE, { seg: 14, tubeSeg: 6 });
+    band.position.copy(tailCurve.getPointAt(t));
+    band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tailCurve.getTangentAt(t));
+    tail.add(band);
+  }
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0185, 12, 10), MEOW_CREAM);
+  tip.position.copy(tailCurve.getPointAt(1));
+  tail.add(tip);
+  g.add(tail);
+
+  // 가방 안 — 붕대와 초록빛 자리는 메디킷과 같다.
+  const boxRoll = new THREE.Group();
+  boxRoll.add(cyl(0.028, 0.028, 0.07, MEDKIT_BANDAGE, { axis: "x", seg: 18 }));
+  boxRoll.add(cyl(0.012, 0.012, 0.072, MEDKIT_TRAY, { axis: "x", seg: 10 }));
+  const rollPos = new THREE.Vector3(-0.05, 0.045, Z);
+  boxRoll.position.copy(rollPos);
+  g.add(boxRoll);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xff9dc8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.85, D * 0.85), glowMat);
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.set(0, 0.03, Z);
+  g.add(glow);
+
+  // 정수리(뚜껑) — 귀와 이마 줄무늬가 함께 들린다.
+  const hingeY = 0.022, hingeZ = Z - D / 2;
+  const lid = new THREE.Group();
+  lid.position.set(0, hingeY, hingeZ);
+  const L = (mesh) => {
+    mesh.position.y -= hingeY;
+    mesh.position.z -= hingeZ;
+    lid.add(mesh);
+    return mesh;
+  };
+  L(roundedBox(W, H * 0.34, D, 0.05, MEOW_FUR, 0, 0.056, Z, "x"));
+  for (const [x, w] of [[-0.036, 0.011], [0, 0.013], [0.036, 0.011]]) {
+    L(box(w, 0.05, 0.006, MEOW_STRIPE, x, 0.07, face + 0.001));
+    L(box(w, 0.008, D * 0.5, MEOW_STRIPE, x, 0.092, Z + D * 0.2));
+  }
+  const ledMat = MEDKIT_LED.clone(); // 메디킷 틀이 밝기를 맡는다 — 이 스킨에서는 눈에 띄지 않게 안쪽에 둔다
+  L(box(0.03, 0.004, 0.004, ledMat, 0, 0.03, Z));
+  const ears = [];
+  for (const side of [-1, 1]) {
+    const ear = meowEar(side);
+    ear.position.set(side * (W / 2 - 0.055), 0.12, Z + 0.02);
+    L(ear);
+    ears.push({ ear, side, baseY: ear.position.y });
+  }
+  g.add(lid);
+
+  let time = 0;
+  let nextBlink = 2.4;
+  let blink = 0;
+  let twitch = 0;
+  let surprise = 1;
+  return {
+    lid, boxRoll, rollPos, glowMat, ledMat, Z, plusColor: 0xff5c9e, plusShape: "heart", plusZ: face + 0.06,
+    onDraw() { surprise = 0; },
+    tick(dt, band, use) {
+      time += dt;
+      const using = band >= 0 || use >= 0;
+      surprise = Math.min(1, surprise + dt / 0.6);
+      const jump = surprise < 1 ? Math.sin(surprise * Math.PI) : 0;
+      nextBlink -= dt;
+      if (nextBlink <= 0) {
+        nextBlink = 2 + Math.random() * 3;
+        blink = 0.14;
+        if (Math.random() < 0.5) twitch = 0.24;
+      }
+      blink = Math.max(0, blink - dt);
+      twitch = Math.max(0, twitch - dt);
+      eyes.visible = !using;
+      happy.visible = using;
+      eyes.children.forEach((eye) => { eye.scale.y = eye.geometry.type === "SphereGeometry" ? (blink > 0 ? 0.14 : 1.15) * (1 + jump * 0.3) : 1; });
+      for (const { ear, side, baseY } of ears) {
+        ear.rotation.z = -side * (0.22 - jump * 0.3) + (twitch > 0 ? side * Math.sin(twitch * 60) * 0.14 : 0);
+        ear.position.y = baseY + jump * 0.016;
+      }
+      const wag = using ? 11 : 2.1;
+      tail.rotation.z = Math.sin(time * wag) * (using ? 0.2 : 0.09) + jump * 0.4;
+      bell.rotation.z = Math.sin(time * (using ? 15 : 3)) * (using ? 0.3 : 0.05);
+      for (const { w, side, tilt } of whiskers) w.rotation.z = side * tilt + Math.sin(time * (using ? 16 : 1.3) + tilt * 6) * (using ? 0.1 : 0.025);
+    },
+  };
+}
+function makeMeowMedkit() {
+  return makeMedkit(meowShell);
 }
 
 // C4 (3번 슬롯 무기, 사용자 확정 — "C4는 3번 슬롯 무기야, 디자인 부터 리메이크 좀").
@@ -10972,6 +11293,8 @@ export const WEAPON_MODEL_BUILDERS = {
   waterBalloon: makeWaterBalloon, // 수류탄 스킨 둘
   voidGrenade: makeVoidGrenade,
   calculator: makeCalculator, // 메디킷 스킨
+  computerMedkit: makeComputerMedkit, // 메디킷 스킨
+  meowMedkit: makeMeowMedkit, // 메디킷 스킨
   voidMedkit: makeVoidMedkit, // 메디킷 스킨
   angelBow: makeAngelBow, // 활 스킨
   pixelBow: makePixelBow,

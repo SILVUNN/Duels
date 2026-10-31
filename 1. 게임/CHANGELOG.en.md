@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.160.4] — 2026-11-01
+
+### Added
+
+- **New Divine skin: COMPUTER.** A MEDIKIT skin for 150 gems.
+  - A retro laptop held in both hands. Careful healing installs a bandage on screen while the keys type by themselves.
+  - It boots up when drawn and has its own sounds.
+- **New Divine skin: MEOW.** A MEDIKIT skin for 150 gems.
+  - A cat-head first aid bag that blinks and swishes its tail.
+  - Using it opens the top of the head, floats hearts, and gives a meow. It purrs during careful healing.
+- Healing amount and time for both skins match the MEDIKIT.
+
 ## [0.160.3] — 2026-11-01
 
 ### Added
