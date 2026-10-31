@@ -16,3 +16,40 @@ export const PIXEL_SNIPER_ART = [
 ];
 export const PIXEL_SNIPER_MAG = [[0, 0, 6, 5, "D"], [0, 0, 6, 1, "M"], [0, 5, 6, 1, "A"]]; // 재장전 때 빠지는 탄창
 export const PIXEL_COLORS = { D: 0x1b2138, M: 0x34477c, L: 0x6f8fd8, A: 0xff4fa3, C: 0x8fe6ff, S: 0xb4bdd0 };
+
+// 공허 런처의 강착원반 — 가운데는 비고, 바깥으로 소용돌이치는 빛의 팔이 뻗는다. 1인칭 모형과 날아가는 탄이
+// 같은 그림을 쓴다. 가산 혼합으로 그리므로 배경은 투명하게 둔다.
+export function drawVoidDisk(g, s) {
+  const c = s / 2;
+  let seed = 41;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const base = g.createRadialGradient(c, c, c * 0.42, c, c, c);
+  base.addColorStop(0, "rgba(255,240,255,0.95)");
+  base.addColorStop(0.16, "rgba(206,132,255,0.85)");
+  base.addColorStop(0.5, "rgba(112,48,230,0.45)");
+  base.addColorStop(1, "rgba(60,16,140,0)");
+  g.fillStyle = base;
+  g.beginPath();
+  g.arc(c, c, c, 0, Math.PI * 2);
+  g.arc(c, c, c * 0.42, 0, Math.PI * 2, true);
+  g.fill();
+  g.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const a0 = rand() * Math.PI * 2;
+    const r0 = c * (0.44 + rand() * 0.3);
+    const sweep = 0.7 + rand() * 1.3;
+    g.strokeStyle = `rgba(${rand() < 0.3 ? "255,235,255" : "190,120,255"},${0.18 + rand() * 0.4})`;
+    g.lineWidth = s * (0.004 + rand() * 0.012);
+    g.beginPath();
+    for (let k = 0; k <= 20; k++) {
+      const t = k / 20;
+      const a = a0 + t * sweep;
+      const r = r0 + t * c * 0.24;
+      const x = c + Math.cos(a) * r;
+      const y = c + Math.sin(a) * r;
+      if (k === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+}

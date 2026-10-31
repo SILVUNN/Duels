@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.141.0] — 2026-10-31
+
+### Added
+
+- Added 3 skins (100 gems each) — RETRO POWERGUN and CANNON LAUNCHER for the POWERGUN, VOID LAUNCHER for the RPG.
+- Rockets fired by opponents now appear on your screen.
+
 ## [0.140.0] — 2026-10-31
 
 ### Added

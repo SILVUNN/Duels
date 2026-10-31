@@ -815,6 +815,7 @@ const T = {
       smokeLauncher: "연기 발사기", waterBalloon: "물폭탄", calculator: "계산기", angelBow: "천사의 보우",
       speakerphone: "스피커폰", beastHorn: "뿔", pixelSniper: "픽셀 스나이퍼", candyLauncher: "캔디 발사기",
       neonKnife: "네온 칼", slimeMachine: "슬라임 머신", bubbleCannon: "버블건 대포",
+      retroStrongGun: "레트로 강력총", cannonLauncher: "대포 발사기", voidLauncher: "공허 런처",
     },
   },
 
@@ -1551,6 +1552,7 @@ const T = {
       smokeLauncher: "SMOKE LAUNCHER", waterBalloon: "WATER BALLOON", calculator: "CALCULATOR", angelBow: "ANGEL BOW",
       speakerphone: "SPEAKERPHONE", beastHorn: "HORN", pixelSniper: "PIXEL SNIPER", candyLauncher: "CANDY LAUNCHER",
       neonKnife: "NEON KNIFE", slimeMachine: "SLIME MACHINE", bubbleCannon: "BUBBLE CANNON",
+      retroStrongGun: "RETRO POWERGUN", cannonLauncher: "CANNON LAUNCHER", voidLauncher: "VOID LAUNCHER",
     },
   },
 
@@ -2287,6 +2289,7 @@ const T = {
       smokeLauncher: "Дымомёт", waterBalloon: "Водяная бомба", calculator: "Калькулятор", angelBow: "Лук ангела",
       speakerphone: "Мегафон", beastHorn: "Рог", pixelSniper: "Пиксельная снайперка", candyLauncher: "Конфетомёт",
       neonKnife: "Неоновый нож", slimeMachine: "Слиземёт", bubbleCannon: "Пузырьковая пушка",
+      retroStrongGun: "Ретро-пушка", cannonLauncher: "Пушкомёт", voidLauncher: "Пустотная установка",
     },
   },
 
@@ -3023,6 +3026,7 @@ const T = {
       smokeLauncher: "スモークランチャー", waterBalloon: "水風船", calculator: "電卓", angelBow: "天使の弓",
       speakerphone: "拡声器", beastHorn: "角笛", pixelSniper: "ピクセルスナイパー", candyLauncher: "キャンディランチャー",
       neonKnife: "ネオンナイフ", slimeMachine: "スライムマシン", bubbleCannon: "バブルキャノン",
+      retroStrongGun: "レトロ強力ガン", cannonLauncher: "大砲ランチャー", voidLauncher: "虚空ランチャー",
     },
   },
 
@@ -3760,6 +3764,7 @@ const T = {
       smokeLauncher: "स्मोक लॉन्चर", waterBalloon: "पानी का गुब्बारा", calculator: "कैलकुलेटर", angelBow: "देवदूत का धनुष",
       speakerphone: "स्पीकरफ़ोन", beastHorn: "सींग", pixelSniper: "पिक्सेल स्नाइपर", candyLauncher: "कैंडी लॉन्चर",
       neonKnife: "नियॉन चाकू", slimeMachine: "स्लाइम मशीन", bubbleCannon: "बबल तोप",
+      retroStrongGun: "रेट्रो स्ट्रॉन्ग गन", cannonLauncher: "तोप लॉन्चर", voidLauncher: "शून्य लॉन्चर",
     },
   },
 };

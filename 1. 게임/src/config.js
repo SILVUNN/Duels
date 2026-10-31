@@ -272,6 +272,9 @@ const DEFAULT_SKINS = [
   { id: "neonKnife", weaponId: "knife", name: "네온 칼", price: 100 },
   { id: "slimeMachine", weaponId: "minigun", name: "슬라임 머신", price: 100 },
   { id: "bubbleCannon", weaponId: "shotgun", name: "버블건 대포", price: 100 },
+  { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", price: 100 },
+  { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", price: 100 },
+  { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", price: 100 },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

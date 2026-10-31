@@ -537,6 +537,87 @@ function buildCandyLauncher(b) {
   return { muzzle: [0, -0.01, -1.58] };
 }
 
+// 레트로 강력총 — 긴 팔각 총열, 금띠, 민짜 실린더, 뒤로 젖힌 공이치기, 밑이 벌어진 상아 손잡이.
+function buildRetroStrongGun(b) {
+  b.tube("nickel", 0.058, 0.05, 0.64, [0, 0.08, -0.64], 8); // 팔각 총열
+  b.tube("gold", 0.062, 0.062, 0.03, [0, 0.08, -0.95], 8);
+  b.tube("gold", 0.066, 0.066, 0.025, [0, 0.08, -0.33], 8);
+  b.tube("nickel", 0.026, 0.026, 0.42, [0.06, 0.0, -0.54], 10); // 탄피 배출대
+  b.box("gold", [0.014, 0.05, 0.07], [0, 0.15, -0.92]); // 가늠쇠
+  b.box("caseHard", [0.14, 0.24, 0.07], [0, 0.04, -0.33]); // 프레임 앞
+  b.box("caseHard", [0.12, 0.06, 0.44], [0, -0.1, -0.12]); // 프레임 아래
+  b.box("nickel", [0.1, 0.03, 0.44], [0, 0.185, -0.1]); // 윗띠
+  b.box("caseHard", [0.15, 0.3, 0.08], [0, 0.03, 0.1], undefined, 0.03); // 뒤 방패판
+  b.tube("nickel", 0.125, 0.125, 0.2, [0, 0.03, -0.12], 16); // 실린더
+  for (const z of [-0.21, -0.03]) b.tube("gold", 0.128, 0.128, 0.016, [0, 0.03, z], 16);
+  b.box("nickel", [0.05, 0.15, 0.04], [0, 0.2, 0.17], [0.75, 0, 0], 0.012); // 젖혀진 공이치기
+  b.box("nickel", [0.06, 0.02, 0.09], [0, 0.26, 0.24], [0.2, 0, 0], 0.008);
+  b.box("gold", [0.03, 0.025, 0.24], [0, -0.17, -0.03]); // 방아쇠울
+  b.box("ivory", [0.12, 0.3, 0.16], [0, -0.19, 0.08], [-0.25, 0, 0], 0.04); // 쟁기 손잡이
+  b.box("ivory", [0.125, 0.16, 0.22], [0, -0.33, 0.14], [-0.42, 0, 0], 0.05);
+  b.box("gold", [0.06, 0.02, 0.24], [0, -0.415, 0.175], [-0.42, 0, 0], 0.008);
+  return { muzzle: [0, 0.08, -0.98] };
+}
+
+// 대포 발사기 — 주철 포신을 나무 포가에 얹었다. 멀리서도 바퀴와 포구 입술로 알아본다.
+function buildCannonLauncher(b) {
+  b.lathe("metal", [
+    [0.12, -1.3], [0.195, -1.3], [0.215, -1.28], [0.215, -1.24], [0.185, -1.18], [0.16, -1.05], [0.16, -0.7], [0.175, -0.68],
+    [0.175, -0.62], [0.17, -0.6], [0.19, -0.26], [0.21, -0.24], [0.235, -0.2], [0.235, -0.13], [0.215, -0.1], [0.2, -0.02],
+    [0.14, 0.08], [0.06, 0.13], [0.05, 0.16], [0.085, 0.2], [0.085, 0.24], [0, 0.28],
+  ], 22);
+  b.lathe("poly", [[0, -0.95], [0.115, -0.95], [0.115, -1.27], [0.12, -1.3]], 18); // 포강
+  for (const [r, z] of [[0.18, -0.65], [0.238, -0.165]]) b.tube("gold", r, r, 0.035, [0, 0, z], 22);
+  b.tube("gold", 0.218, 0.218, 0.03, [0, 0, -1.26], 22);
+  b.tube("metal", 0.05, 0.05, 0.58, [0, -0.04, -0.42], 10, [0, Math.PI / 2, 0]); // 포이
+  for (const side of [-1, 1]) {
+    b.box("wood", [0.06, 0.26, 1.0], [side * 0.21, -0.2, -0.36], undefined, 0.012); // 볼판
+    for (const z of [-0.8, 0.02]) {
+      const pos = [side * 0.31, -0.38, z];
+      b.tube("wood", 0.13, 0.13, 0.07, pos, 16, [0, Math.PI / 2, 0]); // 바퀴
+      b.tube("metal", 0.14, 0.14, 0.04, pos, 16, [0, Math.PI / 2, 0]);
+      b.tube("gold", 0.04, 0.04, 0.09, pos, 10, [0, Math.PI / 2, 0]);
+    }
+  }
+  b.box("wood", [0.46, 0.06, 1.14], [0, -0.33, -0.36], undefined, 0.012); // 바닥판
+  b.box("metal", [0.72, 0.03, 0.03], [0, -0.38, -0.8], undefined, 0.01); // 굴대
+  b.box("metal", [0.72, 0.03, 0.03], [0, -0.38, 0.02], undefined, 0.01);
+  b.box("wood", [0.13, 0.36, 0.17], [0, -0.52, 0.12], [-0.3, 0, 0], 0.04); // 뒤 손잡이
+  b.box("wood", [0.12, 0.3, 0.15], [0, -0.48, -0.56], [-0.1, 0, 0], 0.04); // 앞 손잡이
+  return { muzzle: [0, 0, -1.34] };
+}
+
+// 공허 런처 — 각진 발사관 앞에 세 발톱이 뻗어 검은 핵과 빛나는 고리를 붙들고 있다. 쥐는 자리는 RPG와 같다.
+function buildVoidLauncher(b) {
+  b.lathe("voidShell", [[0.09, -1.02], [0.13, -1.02], [0.145, -0.98], [0.15, -0.92], [0.165, -0.8], [0.165, 0.72]], 8); // 앞이 좁아지는 발사관
+  b.lathe("voidShell", [[0.165, 0.68], [0.2, 0.8], [0.3, 1.04], [0.29, 1.08]], 8); // 각진 나팔
+  b.lathe("voidGlow", [[0.28, 1.07], [0.2, 0.95], [0.1, 0.8], [0, 0.76]], 8); // 달아오른 나팔 속
+  for (const [a, c] of [[-0.72, -0.26], [-0.12, 0.34]]) {
+    b.lathe("voidTrim", [[0.165, a], [0.205, a + 0.04], [0.205, c - 0.04], [0.165, c]], 8); // 외장판
+    for (const z of [a + 0.05, c - 0.05]) b.tube("voidGlow", 0.208, 0.208, 0.018, [0, 0, z], 8);
+  }
+  for (let i = 0; i < 4; i++) {
+    const t = (i / 4) * Math.PI * 2 + Math.PI / 8;
+    for (const [z, len] of [[-0.49, 0.32], [0.11, 0.32]]) b.box("voidGlow", [0.016, 0.016, len], [Math.cos(t) * 0.21, Math.sin(t) * 0.21, z], undefined, 0.002);
+  }
+  for (const deg of [90, 210, 330]) {
+    const a = (deg * Math.PI) / 180;
+    const at = (r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
+    b.curve("voidTrim", [at(0.16, -0.86), at(0.31, -1.06), at(0.39, -1.42), at(0.34, -1.76), at(0.18, -1.92)], 0.028, 18, 6);
+  }
+  b.add("voidCore", new THREE.SphereGeometry(0.2, 20, 14), [0, 0, -1.5]); // 핵
+  b.add("voidHalo", new THREE.SphereGeometry(0.32, 18, 12), [0, 0, -1.5]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.3, 0.02, 8, 36), [0, 0, -1.5], [1.18, 0, 0]); // 강착원반
+  b.add("voidHalo", new THREE.RingGeometry(0.24, 0.4, 36), [0, 0, -1.5], [1.18, 0, 0]);
+  b.box("voidShell", [0.13, 0.36, 0.17], [0, -0.3, 0.05], [-0.25, 0, 0], 0.04); // 뒤 손잡이
+  b.box("voidShell", [0.13, 0.32, 0.16], [0, -0.28, -0.55], [-0.12, 0, 0], 0.04); // 앞 손잡이
+  b.box("voidTrim", [0.05, 0.16, 0.3], [-0.215, 0.03, -0.3], undefined, 0.012); // 조준기 받침
+  b.box("voidTrim", [0.13, 0.12, 0.26], [-0.27, 0.18, -0.3], undefined, 0.02); // 조준기
+  b.tube("voidGlow", 0.04, 0.04, 0.01, [-0.27, 0.18, -0.435], 10);
+  b.box("voidTrim", [0.04, 0.03, 0.22], [0, -0.18, -0.12]);
+  return { muzzle: [0, 0, -1.84] };
+}
+
 function buildPistol(b) {
   b.box("metal", [0.13, 0.15, 0.7], [0, 0.08, -0.16], undefined, 0.025); // 슬라이드
   for (let z = 0.05; z < 0.17; z += 0.035) b.box("metal", [0.135, 0.1, 0.015], [0, 0.08, z], undefined, 0.004); // 톱니
@@ -703,6 +784,30 @@ const MODELS = {
     },
   },
   dualPistol: { build: buildPistol, hold: DUAL_HOLD },
+  retroStrongGun: {
+    build: buildRetroStrongGun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.08], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.28, 0.02], [-0.3, 0.35, 0]),
+    },
+  },
+  cannonLauncher: {
+    build: buildCannonLauncher,
+    hold: {
+      pos: [0.34, 4.58, -1.0], rot: [0, 0, 0], blade: -0.3, head: [0.06, 0.03],
+      right: grip([0, -0.52, 0.12], [-0.3, 0, 0]),
+      left: grip([0, -0.48, -0.56], [-0.1, 0, 0]),
+    },
+  },
+  voidLauncher: {
+    build: buildVoidLauncher,
+    hold: {
+      pos: [0.42, 5.56, -0.5], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.2],
+      right: grip([0, -0.3, 0.05], [-0.25, 0, 0]),
+      left: grip([0, -0.28, -0.55], [-0.12, 0, 0]),
+    },
+  },
 };
 
 // 무기 id → 모델. **config.js의 실제 id와 같아야 한다**(예전에 없는 이름을 적었다가 소총 모습으로
@@ -710,6 +815,7 @@ const MODELS = {
 const SKIN_MODEL = new Set([
   "ak47", "karambit", "dualWaterGun", "dualEnergyPistol", "smokeLauncher", "waterBalloon", "calculator", "angelBow",
   "speakerphone", "beastHorn", "pixelSniper", "candyLauncher", "neonKnife", "slimeMachine", "bubbleCannon",
+  "retroStrongGun", "cannonLauncher", "voidLauncher",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

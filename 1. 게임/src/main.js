@@ -77,10 +77,10 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound,
 } from "./weaponSound.js";
-import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
+import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -448,6 +448,8 @@ function onRemoteShots(remote, count) {
         streakFx.fire(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir), streak);
       } else if (remote.skinId === "bubbleCannon") {
         bubbleFx.burst(remote.muzzlePosition(_remoteMuzzle), remote.lookDirection(_remoteDir));
+      } else if (POWDER_SMOKE[remote.skinId]) {
+        remotePowderShot(remote);
       } else if (remote.weaponId === "paintballGun") {
         // 상대의 페인트볼도 날아간다. 어디에 맞았는지는 쏜 쪽만 알아서 자국은 남기지 않는다.
         const origin = remote.muzzlePosition(new THREE.Vector3());
@@ -456,6 +458,38 @@ function onRemoteShots(remote, count) {
       }
     }, i * 45);
   }
+}
+
+// 흑색화약을 쓰는 강력 총 스킨 — 쏠 때 총구에 흰 연기가 뭉친다. 내가 쏠 때는 조준을 가리지 않게 옅게,
+// 상대가 쏠 때는 멀리서도 보이게 짙게 낸다.
+const POWDER_SMOKE = {
+  retroStrongGun: { mine: { count: 5, size: 0.7, strength: 1.4 }, theirs: { count: 6, size: 1, strength: 1.8 } },
+  cannonLauncher: { mine: { count: 8, size: 1, strength: 1.5 }, theirs: { count: 12, size: 1.5, strength: 2.2 } },
+};
+function powderShot(skin, def) {
+  const smoke = POWDER_SMOKE[skin];
+  if (!smoke) return;
+  camera.getWorldDirection(_flameDir);
+  const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
+  explosionFx.muzzleSmoke(origin, _flameDir, smoke.mine);
+  if (skin !== "cannonLauncher") return;
+  const { target, normal, hit } = shotImpact(def.range ?? 400);
+  const face = normal?.clone(); // 포탄이 닿을 때쯤엔 공용 벡터가 다음 발의 값으로 바뀌어 있다
+  cannonballFx.fire(origin, target, hit ? () => cannonImpact(target, face) : null);
+}
+function remotePowderShot(remote) {
+  const origin = remote.muzzlePosition(new THREE.Vector3());
+  const dir = remote.lookDirection(new THREE.Vector3());
+  explosionFx.muzzleSmoke(origin, dir, POWDER_SMOKE[remote.skinId].theirs);
+  if (remote.skinId !== "cannonLauncher") return;
+  // 어디에 맞았는지는 쏜 쪽만 안다 — 내 화면에서는 그 방향의 첫 벽·바닥까지 날아간다.
+  const { point, normal, blocked } = firstObstacle(origin, dir);
+  cannonballFx.fire(origin, point, blocked ? () => cannonImpact(point, normal) : null);
+}
+// 포탄이 닿은 자리 — 작은 폭발만 보인다. 피해는 강력 총의 한 발 그대로라 주변에 튀지 않는다.
+function cannonImpact(at, normal) {
+  explosionFx.explode(at, { normal: normal ?? _worldUp, size: 0.3, scorch: Boolean(normal) });
+  playExplosion({ ...spatialFor(at), size: 0.4 });
 }
 
 // 상대가 화염방사기를 쏘는 동안 그 총구에서 불꽃(스킨이면 연기)이 나간다.
@@ -1979,6 +2013,7 @@ function clearThrowables() {
   paintFx.clear(); // 라운드가 바뀌면 페인트 자국도 지운다
   streakFx.clear();
   bubbleFx.clear();
+  cannonballFx.clear();
 }
 
 function updateC4(dt) {
@@ -2193,7 +2228,9 @@ const _feet = new THREE.Vector3();
 const _headTop = new THREE.Vector3();
 const _rocketRight = new THREE.Vector3();
 const _rocketUp = new THREE.Vector3();
+const _myFeet = new THREE.Vector3();
 const ROCKET_HIT_RADIUS = 1.9; // 몸통 축에서 이 거리 안을 지나가면 직격(예전 "2유닛 이내"와 같은 크기)
+const MAX_REMOTE_ROCKETS = 12; // 조작된 클라이언트가 메시지를 쏟아부어도 내 화면이 멈추지 않게
 
 // 맵의 투명 천장(담 높이에 깐 판정용 상자)은 로켓을 막지 않는다 — 하늘로 쏜 로켓이 허공에서 터지면
 // 이상하다. 담 위로 넘어간 로켓은 수명이 다하면 조용히 사라진다.
@@ -2201,24 +2238,44 @@ function rocketBlockers() {
   return colliders.filter((box) => box.min.y < MAP.wallHeight - 0.01);
 }
 
+// from에서 dir로 나아가 처음 닿는 벽·바닥(없으면 멀리 있는 점). blocked면 point에서 맞은 것이고 normal이 그 면이다.
+const _worldUp = new THREE.Vector3(0, 1, 0);
+function firstObstacle(from, dir) {
+  _rocketRay.set(from, dir);
+  let best = 400;
+  let normal = null;
+  for (const box of rocketBlockers()) {
+    if (box.containsPoint(from)) continue;
+    if (_rocketRay.intersectBox(box, _rocketHit)) {
+      const d = _rocketHit.distanceTo(from);
+      if (d < best) {
+        best = d;
+        normal = boxFaceNormal(box, _rocketHit);
+      }
+    }
+  }
+  if (dir.y < -0.01 && from.y / -dir.y < best) { // 바닥
+    best = from.y / -dir.y;
+    normal = _worldUp;
+  }
+  return { point: from.clone().addScaledVector(dir, best), normal, blocked: normal !== null };
+}
+
 // 조준점 — 크로스헤어가 가리키는 첫 장애물(없으면 멀리). 발사관이 어깨에 있어 눈과 어긋나므로,
 // 로켓은 발사관 끝에서 **이 점을 향해** 나간다(그래야 크로스헤어에 맞는다).
 function aimPoint(dir) {
-  _rocketRay.set(camera.position, dir);
-  let best = 400;
-  for (const box of rocketBlockers()) {
-    if (box.containsPoint(camera.position)) continue;
-    if (_rocketRay.intersectBox(box, _rocketHit)) {
-      const d = _rocketHit.distanceTo(camera.position);
-      if (d < best) best = d;
-    }
-  }
-  if (dir.y < -0.01) best = Math.min(best, camera.position.y / -dir.y); // 바닥
-  return camera.position.clone().addScaledVector(dir, best);
+  return firstObstacle(camera.position, dir).point;
+}
+
+// 지금 RPG에 낀 스킨의 탄 모양(공허 런처면 "void"). 쏜 뒤에 스킨을 바꿔도 날아가는 탄은 그대로다.
+function rocketStyle(skin) {
+  return skin === "voidLauncher" ? "void" : null;
 }
 
 function fireRocket() {
   const def = WEAPONS.rpg;
+  const skin = equippedSkin("rpg");
+  const style = rocketStyle(skin);
   const look = new THREE.Vector3();
   camera.getWorldDirection(look);
   _rocketRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
@@ -2238,7 +2295,8 @@ function fireRocket() {
   if (look.y < -0.01) blockedNear = Math.min(blockedNear, camera.position.y / -look.y);
   if (blockedNear <= muzzleDist) {
     const at = camera.position.clone().addScaledVector(look, Math.max(0.4, blockedNear - 0.3));
-    explodeRocket(at, def, new Set(), look.clone().negate(), true);
+    explodeRocket(at, def, new Set(), look.clone().negate(), true, style);
+    if (pvpMode) multiplayer.sendRocket({ pos: at.toArray(), dir: look.toArray(), skin }); // 바로 앞 벽에서 곧장 터진다
     return;
   }
   const target = aimPoint(look);
@@ -2247,18 +2305,41 @@ function fireRocket() {
   if (dir.dot(look) < 0.5) dir.copy(look);
   dir.normalize();
 
-  const mesh = explosionFx.buildRocket();
+  launchRocket(start, dir, style);
+  if (pvpMode) multiplayer.sendRocket({ pos: start.toArray(), dir: dir.toArray(), skin });
+}
+
+// 로켓 하나를 띄운다. remote면 다른 사람이 쏜 것을 내 화면에 보여 줄 뿐이다 — 피해는 쏜 쪽이 계산한다
+// (수류탄의 launchGrenade와 같다). 같은 속도로 날아가므로 터지는 자리도 거의 같다.
+function launchRocket(start, dir, style, remote = null) {
+  const def = WEAPONS.rpg;
+  const mesh = explosionFx.buildRocket(style);
   mesh.position.copy(start);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
   scene.add(mesh);
-  explosionFx.muzzleSmoke(start, dir);
+  explosionFx.muzzleSmoke(start, dir, style === "void" ? { count: 9, strength: 1.3, kind: 9 } : undefined);
   activeRockets.push({
     mesh,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
     age: 0,
     life: def.rocketLife ?? 4.5,
-    whoosh: startRocketLoop(),
+    whoosh: startRocketLoop({ low: style === "void" }),
+    style,
+    remote,
   });
+}
+
+// 다른 사람의 로켓이 이번 구간에서 사람에게 닿는 비율(없으면 null). 쏜 사람의 편은 지나간다.
+function remoteRocketHit(rocket, blockedAt) {
+  const bodies = rocket.remote.fromEnemy ? teammates.filter((m) => m.alive).map((m) => m.group.position) : opponents.filter((e) => e.alive).map((e) => e.group.position);
+  if (rocket.remote.fromEnemy && player.alive) bodies.push(_myFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight));
+  let first = null;
+  for (const feet of bodies) {
+    _headTop.copy(feet).setY(feet.y + CHARACTER.height);
+    const c = segmentClosest(_segA, _segB, feet, _headTop);
+    if (c.distSq <= ROCKET_HIT_RADIUS * ROCKET_HIT_RADIUS && c.s <= blockedAt && (first === null || c.s < first)) first = c.s;
+  }
+  return first;
 }
 
 function updateRockets(dt) {
@@ -2293,7 +2374,16 @@ function updateRockets(dt) {
     }
     const directHitEnemies = new Set();
     const blockedAt = hit ? hit.along : Infinity; // 벽·바닥에 먼저 닿는 지점 — 그 너머의 사람은 못 맞힌다
-    for (const enemy of opponents) {
+    if (r.remote) {
+      const along = remoteRocketHit(r, blockedAt);
+      if (along !== null) hit = { along, kind: "enemy", normal: r.direction.clone().negate() };
+    }
+    // 다른 사람의 로켓은 보여 주기만 한다 — 터지는 모습만 있고 아래 피해 계산은 쏜 사람의 화면에서 한다.
+    const blast = (at, normal, scorch) => {
+      if (r.remote) rocketBlast(at, def, normal, scorch, r.style);
+      else explodeRocket(at, def, directHitEnemies, normal, scorch, r.style);
+    };
+    for (const enemy of r.remote ? [] : opponents) {
       if (!enemy.alive) continue;
       _feet.copy(enemy.group.position);
       _headTop.copy(_feet).setY(_feet.y + CHARACTER.height);
@@ -2311,7 +2401,7 @@ function updateRockets(dt) {
       // 맞은 자리 — 면에서 살짝 앞으로 당긴다(폭발 중심이 벽 속에 박히면 차폐 검사가 어긋난다).
       const at = _segA.clone().addScaledVector(r.direction, Math.max(0, hit.along * step - 0.3));
       r.mesh.position.copy(at);
-      explodeRocket(at, def, directHitEnemies, hit.normal, hit.kind !== "enemy");
+      blast(at, hit.normal, hit.kind !== "enemy");
       removeRocket(i);
       continue;
     }
@@ -2322,7 +2412,7 @@ function updateRockets(dt) {
     r.whoosh?.update(sp.distance, sp.pan, boost);
     if (r.life <= 0) {
       // 수명이 다했다 — 아직 경기장 안(담 높이 아래)이면 그 자리에서 터지고, 담 위로 넘어갔으면 조용히 사라진다.
-      if (r.mesh.position.y < MAP.wallHeight) explodeRocket(r.mesh.position.clone(), def, directHitEnemies, new THREE.Vector3(0, 1, 0), false);
+      if (r.mesh.position.y < MAP.wallHeight) blast(r.mesh.position.clone(), new THREE.Vector3(0, 1, 0), false);
       removeRocket(i);
     }
   }
@@ -2355,10 +2445,8 @@ function blastBlocked(from, to) {
 // 스플래시로 중복 지급하지 않는다. "자기가 쏜 발에는 데미지가 안 닳는다"는 원래 규칙대로
 // 자신에게는 스플래시 데미지도 안 준다 — 뜨는 효과만 적용된다(무료 로켓 점프).
 // 스플래시·넉백·띄우기는 거리에 따라 줄고(blastFalloff), 벽·엄폐물 뒤에 있으면 가려진다(blastBlocked).
-function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.Vector3(0, 1, 0), scorch = true) {
-  explosionFx.explode(position, { normal, size: 1.15, scorch });
-  playExplosion({ ...spatialFor(position), size: 1.35 });
-  shakeCamera(position, 1.15, def.explosionRadius);
+function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.Vector3(0, 1, 0), scorch = true, style = null) {
+  rocketBlast(position, def, normal, scorch, style);
 
   for (const enemy of opponents) {
     if (!enemy.alive) continue;
@@ -2382,6 +2470,18 @@ function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.
   if (player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
     launchFromBlast(def, position, myD);
   }
+}
+
+// 터지는 모습과 소리 — 판정과 무관하다.
+function rocketBlast(position, def, normal, scorch, style) {
+  if (style === "void") {
+    explosionFx.voidBlast(position, { normal, size: 1.15, scorch });
+    playVoidBlast({ ...spatialFor(position), size: 1.35 });
+  } else {
+    explosionFx.explode(position, { normal, size: 1.15, scorch });
+    playExplosion({ ...spatialFor(position), size: 1.35 });
+  }
+  shakeCamera(position, 1.15, def.explosionRadius);
 }
 
 // 로켓 점프 — 발밑(몸 가운데에서 3)일수록 세고 반경 끝에서 5분의 1로 준다. 멀리서 터진 폭발도 예전
@@ -2423,6 +2523,7 @@ const _shakeOffset = new THREE.Vector3();
 const flameFx = createFlameFx(scene, () => colliders);
 const streakFx = createStreakFx(scene);
 const bubbleFx = createBubbleFx(scene);
+const cannonballFx = createCannonballFx(scene, (from, to) => explosionFx.smokeLine(from, to, 2));
 const _remoteMuzzle = new THREE.Vector3();
 const _remoteDir = new THREE.Vector3();
 // 페인트볼 건의 페인트 알·자국·방울(사용자 요청 — "말 그대로 페인트를 발사해서").
@@ -2457,12 +2558,12 @@ function updateFlameStream(dt) {
   flameFx.update(dt, flameActive, flameActive ? muzzleWorld(_flameOrigin, _flameDir) : null, _flameDir, def.range);
 }
 
-// 페인트볼 — 보이는 알을 쏜다. 판정은 hitscan이 이미 했고, 여기는 **같은 방향·같은
-// 사거리**로 처음 닿는 곳(벽·바닥·사람)을 찾아 그쪽으로 알을 날린다.
-const _paintHitNormal = new THREE.Vector3();
-function firePaintball(def) {
+// 보이는 탄이 닿을 자리 — 판정은 hitscan이 이미 했고, 여기는 **같은 방향·같은 사거리**로 처음 닿는
+// 곳(벽·바닥·사람)을 찾는다. 사람에게 맞으면 normal이 없다(움직이는 몸에 자국을 붙일 수 없다).
+const _shotHitNormal = new THREE.Vector3();
+function shotImpact(range) {
   camera.getWorldDirection(_flameDir);
-  raycaster.far = def.range ?? 200;
+  raycaster.far = range;
   raycaster.setFromCamera(_center, camera);
   const targets = opponents.filter((e) => e.alive).flatMap((e) => e.hittables);
   const hits = raycaster.intersectObjects([...targets, ...obstacles], false);
@@ -2471,13 +2572,18 @@ function firePaintball(def) {
   let normal = null;
   if (hit) {
     target = hit.point.clone();
-    // 사람에게 맞으면 자국을 남기지 않는다(움직이는 몸에 붙일 수 없다) — 방울만 튄다.
     if (!hit.object.userData.hitType && hit.face) {
-      normal = _paintHitNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+      normal = _shotHitNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
     }
   } else {
-    target = camera.position.clone().addScaledVector(_flameDir, raycaster.far);
+    target = camera.position.clone().addScaledVector(_flameDir, range);
   }
+  return { target, normal, hit };
+}
+
+// 페인트볼 — 보이는 알을 쏜다.
+function firePaintball(def) {
+  const { target, normal, hit } = shotImpact(def.range ?? 200);
   const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
   const palette = equippedSkin("paintballGun") === "candyLauncher" ? CANDY_COLORS : PAINT_COLORS;
   paintFx.fire(origin, target, normal, hit ? (at) => playPaintSplat(spatialFor(at)) : null, palette);
@@ -3043,6 +3149,14 @@ multiplayer.onOpponentGrenade((msg) => {
     new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), msg.skin === "waterBalloon", true,
   );
 });
+multiplayer.onOpponentRocket((msg) => {
+  if (activeRockets.filter((r) => r.remote).length >= MAX_REMOTE_ROCKETS) return;
+  const dir = new THREE.Vector3(...msg.dir);
+  if (dir.lengthSq() < 0.01) return; // 받는 쪽이 정규화한다 — 0 벡터면 어디로도 못 날아간다
+  dir.normalize();
+  const shooter = findRemoteByUsername(msg.from);
+  launchRocket(new THREE.Vector3(...msg.pos), dir, rocketStyle(msg.skin), { fromEnemy: !teammates.includes(shooter) });
+});
 
 // 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
@@ -3597,7 +3711,7 @@ function resolveAction(weapon, result) {
       viewmodel.onFire();
       shotSeq++;
       // 로켓 한 발마다가 아니라 트리거 한 번에 한 번.
-      playWeaponFire("rpg");
+      playWeaponFire(fireSoundId("rpg"));
       for (let i = 0; i < result.count; i++) fireRocket();
     }
     return;
@@ -3620,6 +3734,8 @@ function resolveAction(weapon, result) {
   }
   // 페인트볼 — 보이는 페인트 알을 쏜다(판정은 아래 hitscan 그대로).
   if (weapon.def.id === "paintballGun") firePaintball(weapon.def);
+  // 강력 총의 흑색화약 스킨 — 판정은 아래 히트스캔 그대로이고 보이는 것만 연기·포탄이다.
+  if (weapon.def.id === "strongGun") powderShot(equippedSkin("strongGun"), weapon.def);
   // 버블건 대포 — 판정은 산탄 그대로이고 보이는 것만 비눗방울이다.
   if (weapon.def.id === "shotgun" && equippedSkin("shotgun") === "bubbleCannon") {
     camera.getWorldDirection(_flameDir);
@@ -3958,6 +4074,7 @@ function animate() {
     paintFx.update(dt);
     streakFx.update(dt);
     bubbleFx.update(dt);
+    cannonballFx.update(dt);
     explosionFx.update(dt); // 폭발 연기는 라운드가 끝난 뒤에도 마저 흩어진다
     // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
     if (appState === "match" && roundManager.state === "active") {

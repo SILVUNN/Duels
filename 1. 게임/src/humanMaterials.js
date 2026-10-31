@@ -243,6 +243,13 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunNeon: new THREE.MeshBasicMaterial({ color: 0xff3fb4 }),
     gunSlime: std({ color: 0xd4ffc0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.4, depthWrite: false }, null, 1),
     gunSlimeSolid: std({ color: 0x7bf02a, roughness: 0.16, metalness: 0, emissive: 0x2f8a00, emissiveIntensity: 0.5 }, null, 0.5),
+    gunNickel: std({ color: 0xd3d7dc, roughness: 0.26, metalness: 0.55 }, null, 1),
+    gunCaseHard: std({ color: 0x4a5266, roughness: 0.3, metalness: 0.55 }, null, 0.8),
+    gunVoidShell: std({ color: 0x2e2547, roughness: 0.3, metalness: 0.5, flatShading: true }, null, 0.6),
+    gunVoidTrim: std({ color: 0x4d3b75, roughness: 0.34, metalness: 0.5, flatShading: true }, null, 0.6),
+    gunVoidGlow: new THREE.MeshBasicMaterial({ color: 0xc98bff }),
+    gunVoidCore: new THREE.MeshBasicMaterial({ color: 0x030106 }),
+    gunVoidHalo: new THREE.MeshBasicMaterial({ color: 0x8a3dff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),
   };
   _sets.set(key, set);
   return set;

@@ -21,6 +21,7 @@
 // 바꾼다 — three.js는 조명 **개수**가 바뀌면 모든 재질의 셰이더를 다시 만들어 화면이 끊긴다.
 
 import * as THREE from "three";
+import { drawVoidDisk } from "./skinArt.js";
 
 // ── 텍스처 ─────────────────────────────────────────────────────────────────────
 function canvasTex(size, draw) {
@@ -100,6 +101,15 @@ const TRAIL_SMOKE = new THREE.Color(0xc9c3ba);
 const DUST = new THREE.Color(0x8f8576);
 const SPLASH_DROP = new THREE.Color(0xa8dcff);
 const SPLASH_MIST = new THREE.Color(0xdff2ff);
+const VOID_HOT = new THREE.Color(0xf6e6ff);
+const VOID_MID = new THREE.Color(0xa64dff);
+const VOID_COOL = new THREE.Color(0x4a1fb8);
+const VOID_DARK = new THREE.Color(0x140a2e);
+const VOID_SMOKE_DARK = new THREE.Color(0x1a1030);
+const VOID_SMOKE_LIGHT = new THREE.Color(0x4a3a78);
+const VOID_LIGHT = 0xa64dff;
+const BLAST_LIGHT = 0xffa860;
+const TAIL_LIGHT = 0xff8a3a;
 
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -118,7 +128,7 @@ function pool(scene, count, tex, additive) {
     sprite.visible = false;
     sprite.renderOrder = additive ? 3 : 2;
     scene.add(sprite);
-    items.push({ sprite, vel: new THREE.Vector3(), age: 0, life: 1, size0: 1, size1: 1, alive: false, kind: 0, drag: 0, grav: 0, spin: 0, delay: 0, bounced: false });
+    items.push({ sprite, vel: new THREE.Vector3(), age: 0, life: 1, size0: 1, size1: 1, alive: false, kind: 0, drag: 0, grav: 0, spin: 0, delay: 0, bounced: false, strength: 1 });
   }
   let cursor = 0;
   return {
@@ -130,6 +140,7 @@ function pool(scene, count, tex, additive) {
       p.age = 0;
       p.delay = 0;
       p.bounced = false;
+      p.strength = 1;
       p.sprite.material.rotation = Math.random() * Math.PI * 2;
       return p;
     },
@@ -177,12 +188,23 @@ export function createExplosionFx(scene) {
   let scorchCursor = 0;
 
   // 조명 둘 — 폭발 섬광, 로켓 꼬리 불빛. 개수를 바꾸지 않으려고 늘 장면에 두고 세기만 바꾼다.
-  const blastLight = new THREE.PointLight(0xffa860, 0, 90, 2);
+  const blastLight = new THREE.PointLight(BLAST_LIGHT, 0, 90, 2);
   scene.add(blastLight);
-  const tailLight = new THREE.PointLight(0xff8a3a, 0, 26, 2);
+  const tailLight = new THREE.PointLight(TAIL_LIGHT, 0, 26, 2);
   scene.add(tailLight);
   let blastLightPeak = 0;
   let blastLightAge = 1;
+
+  // 공허 런처 폭발의 검은 구 — 입자로는 "검정"을 그릴 수 없어(가산 혼합은 밝게만 한다) 메시를 따로 둔다.
+  const voidCoreGeo = new THREE.SphereGeometry(1, 28, 20);
+  const voidCores = [];
+  for (let i = 0; i < 3; i++) {
+    const mesh = new THREE.Mesh(voidCoreGeo, new THREE.MeshBasicMaterial({ color: 0x030106 }));
+    mesh.visible = false;
+    scene.add(mesh);
+    voidCores.push({ mesh, age: 0, life: 0.34, radius: 1, alive: false });
+  }
+  let voidCoreCursor = 0;
 
   // ── 폭발 ──
   // position: 터진 자리, normal: 맞은 면이 바라보는 방향(허공이면 위), size: 크기 배율(RPG 1,
@@ -203,6 +225,7 @@ export function createExplosionFx(scene) {
     f.sprite.position.copy(position).addScaledVector(n, 0.8);
     f.sprite.material.color.set(0xfff6dc);
     f.sprite.visible = true;
+    blastLight.color.set(BLAST_LIGHT);
     blastLight.position.copy(position).addScaledVector(n, 2.5);
     blastLightPeak = 1500 * S;
     blastLightAge = 0;
@@ -231,6 +254,7 @@ export function createExplosionFx(scene) {
     ringCursor = (ringCursor + 1) % rings.length;
     r.alive = true;
     r.age = 0;
+    r.delay = 0;
     r.life = 0.42;
     r.radius = 20 * S;
     r.mesh.material.color.set(0xffe3b0);
@@ -304,6 +328,143 @@ export function createExplosionFx(scene) {
       s.mesh.rotateZ(Math.random() * Math.PI * 2);
       const sc = (11 + Math.random() * 3) * S;
       s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.85;
+      s.mesh.visible = true;
+    }
+  }
+
+  // 공허 런처의 폭발 — 불길 대신 **안으로 빨려 들었다가** 터진다. 사방의 빛 조각이 한 점으로 모이는 동안
+  // 그 자리에 검은 구가 부풀고, 0.2초 뒤 구가 꺼지며 보라색 충격파와 불티가 밖으로 퍼진다. 판정은 RPG
+  // 폭발 그대로이고 맞은 순간에 이미 끝났다 — 여기는 보이는 것만 늦게 터진다.
+  function voidBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    const center = position.clone().addScaledVector(n, 1.4 * S);
+    const burst = 0.2; // 안으로 모이는 시간
+
+    // 1) 빨려 드는 빛 조각.
+    for (let i = 0; i < 36; i++) {
+      const p = sparks.take();
+      p.kind = 11;
+      p.life = burst * (0.75 + Math.random() * 0.25);
+      p.size0 = (0.9 + Math.random() * 0.8) * S;
+      p.size1 = 0.2 * S;
+      randomHemisphere(_v, n, 0.4);
+      const far = (8 + Math.random() * 7) * S;
+      p.sprite.position.copy(center).addScaledVector(_v, far);
+      p.vel.copy(_v).multiplyScalar(-far / p.life);
+      p.drag = 0;
+      p.grav = 0;
+      p.sprite.material.color.set(Math.random() < 0.3 ? 0xffffff : 0xc98bff);
+      p.sprite.visible = true;
+    }
+
+    // 2) 검은 구.
+    const c = voidCores[voidCoreCursor];
+    voidCoreCursor = (voidCoreCursor + 1) % voidCores.length;
+    c.alive = true;
+    c.age = 0;
+    c.radius = 3.1 * S;
+    c.mesh.position.copy(center);
+    c.mesh.scale.setScalar(0.01);
+    c.mesh.visible = true;
+
+    // 3) 터짐 — 섬광·충격파·보라 불덩이·불티. 모두 burst만큼 늦게 시작한다.
+    const f = flashes.take();
+    f.kind = 0;
+    f.delay = burst;
+    f.life = 0.2;
+    f.size0 = 12 * S;
+    f.size1 = 34 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(center);
+    f.sprite.material.color.set(0xd9b0ff);
+    f.sprite.visible = false;
+    blastLight.color.set(VOID_LIGHT);
+    blastLight.position.copy(center);
+    blastLightPeak = 1300 * S;
+    blastLightAge = 0;
+
+    for (const [delay, reach] of [[burst, 22], [burst + 0.07, 15]]) {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.5;
+      r.radius = reach * S;
+      r.mesh.material.color.set(0xb98aff);
+      r.mesh.position.copy(position).addScaledVector(n, 0.15);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.material.opacity = 0;
+      r.mesh.visible = false;
+    }
+
+    const fireCount = Math.round(24 * S);
+    for (let i = 0; i < fireCount; i++) {
+      const p = fire.take();
+      p.kind = 12;
+      p.delay = burst + Math.random() * 0.05;
+      p.life = 0.5 + Math.random() * 0.5;
+      p.size0 = (3 + Math.random() * 2) * S;
+      p.size1 = (9 + Math.random() * 6) * S;
+      randomHemisphere(_v, n);
+      p.sprite.position.copy(center).addScaledVector(_v, Math.random() * 2 * S);
+      p.vel.copy(_v).multiplyScalar((14 + Math.random() * 18) * S);
+      p.drag = 3.4;
+      p.grav = -1.5;
+      p.spin = (Math.random() - 0.5) * 2;
+      p.sprite.visible = false;
+    }
+
+    const sparkCount = Math.round(40 * S);
+    for (let i = 0; i < sparkCount; i++) {
+      const p = sparks.take();
+      p.kind = 2;
+      p.delay = burst;
+      p.life = 0.6 + Math.random() * 0.8;
+      p.size0 = (0.45 + Math.random() * 0.45) * S;
+      p.size1 = p.size0 * 0.4;
+      randomHemisphere(_v, n, 0.25);
+      p.sprite.position.copy(center);
+      p.vel.copy(_v).multiplyScalar((26 + Math.random() * 36) * S);
+      p.drag = 0.7;
+      p.grav = 22; // 무거운 파편이 아니라 흩날리는 빛이라 RPG 불티보다 천천히 떨어진다
+      p.sprite.material.color.set(Math.random() < 0.5 ? 0xd9a6ff : 0x8a4dff);
+      p.sprite.visible = false;
+    }
+
+    const smokeCount = Math.round(14 * S);
+    for (let i = 0; i < smokeCount; i++) {
+      const p = smoke.take();
+      p.kind = 13;
+      p.delay = burst + 0.1 + Math.random() * 0.2;
+      p.life = 2 + Math.random() * 1.2;
+      p.size0 = (5 + Math.random() * 3) * S;
+      p.size1 = (15 + Math.random() * 8) * S;
+      randomHemisphere(_v, n);
+      p.sprite.position.copy(center).addScaledVector(_v, Math.random() * 4 * S);
+      p.vel.copy(_v).multiplyScalar((2 + Math.random() * 4) * S);
+      p.drag = 0.9;
+      p.grav = -0.5;
+      p.spin = (Math.random() - 0.5) * 0.6;
+      p.sprite.visible = false;
+    }
+
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (11 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0x9a6cff); // 그을음이 보랏빛을 띤다
       s.mesh.material.opacity = 0.85;
       s.mesh.visible = true;
     }
@@ -403,7 +564,8 @@ export function createExplosionFx(scene) {
     }
     return out;
   };
-  function buildRocket() {
+  function buildRocket(style = null) {
+    if (style === "void") return buildVoidOrb();
     const g = new THREE.Group();
     const spinner = new THREE.Group(); // 날개가 붙은 몸 전체가 제 축으로 돈다(안정 회전)
     g.add(spinner);
@@ -439,6 +601,34 @@ export function createExplosionFx(scene) {
     return g;
   }
 
+  // 공허 런처의 탄 — 검은 핵 + 빛나는 테두리 + 진행 방향에 수직으로 도는 강착원반. 그림자는 없다.
+  let voidDiskTex = null;
+  function buildVoidOrb() {
+    voidDiskTex ??= canvasTex(256, drawVoidDisk);
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 18), new THREE.MeshBasicMaterial({ color: 0x030106 })));
+    const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x9b4dff, opacity: 0.85, ...additive }));
+    halo.scale.setScalar(2.1);
+    halo.renderOrder = -1; // 핵이 그 앞에 그려져 테두리만 빛난다
+    g.add(halo);
+    const spinner = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), new THREE.MeshBasicMaterial({
+      map: voidDiskTex, side: THREE.DoubleSide, ...additive,
+    }));
+    const tilt = new THREE.Group();
+    tilt.rotation.x = 0.4;
+    tilt.add(spinner);
+    g.add(tilt);
+    const flameCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xe6c8ff, ...additive }));
+    flameCore.position.z = 0.7;
+    g.add(flameCore);
+    const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x7a2dff, opacity: 0.8, ...additive }));
+    flameGlow.position.z = 0.95;
+    g.add(flameGlow);
+    g.userData = { spinner, flameCore, flameGlow, smokeDebt: 0, style: "void" };
+    return g;
+  }
+
   // 로켓 한 개를 한 프레임 그린다 — 돌리고, 꼬리 불꽃을 일렁이고, 지나온 자리에 연기를 깐다.
   // tailFrom/tailTo: 이번 프레임 꼬리가 지나간 구간(연기를 그 사이에 고르게 깐다 — 빠르게 날아도
   // 연기 줄이 끊기지 않게).
@@ -448,6 +638,8 @@ export function createExplosionFx(scene) {
     const flick = 0.85 + Math.random() * 0.3;
     u.flameCore.scale.setScalar(0.9 * flick * (0.8 + boost * 0.4));
     u.flameGlow.scale.setScalar(2.2 * flick * (0.8 + boost * 0.5));
+    const isVoid = u.style === "void";
+    tailLight.color.set(isVoid ? VOID_LIGHT : TAIL_LIGHT);
     tailLight.position.copy(tailTo);
     tailLight.intensity = 55 * flick;
     u.smokeDebt += dt * 70;
@@ -455,7 +647,7 @@ export function createExplosionFx(scene) {
     u.smokeDebt -= n;
     for (let i = 0; i < n; i++) {
       const p = trail.take();
-      p.kind = 5;
+      p.kind = isVoid ? 9 : 5;
       p.life = 1.3 + Math.random() * 0.9;
       p.size0 = 0.55 + Math.random() * 0.3;
       p.size1 = 3.2 + Math.random() * 1.8;
@@ -465,17 +657,49 @@ export function createExplosionFx(scene) {
       p.grav = -0.4;
       p.spin = (Math.random() - 0.5) * 0.8;
       p.sprite.visible = true;
+      if (isVoid && i % 3 === 0) { // 공허의 꼬리에는 빛 조각이 섞여 뒤로 흩날린다
+        const m = sparks.take();
+        m.kind = 10;
+        m.life = 0.5 + Math.random() * 0.5;
+        m.size0 = 0.34 + Math.random() * 0.3;
+        m.size1 = 0.06;
+        m.sprite.position.copy(p.sprite.position);
+        m.vel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(5);
+        m.drag = 1.5;
+        m.grav = 0;
+        m.sprite.material.color.set(Math.random() < 0.3 ? 0xffffff : 0xc98bff);
+        m.sprite.visible = true;
+      }
     }
   }
 
-  // 발사관 앞의 연기 한 줌 — 쏘는 순간 총구에서 확 퍼졌다 흩어진다.
-  function muzzleSmoke(position, dir) {
-    for (let i = 0; i < 7; i++) {
+  // 포탄이 지나간 자리의 옅은 연기 — 구간 사이에 고르게 깐다.
+  function smokeLine(from, to, count) {
+    for (let i = 0; i < count; i++) {
       const p = trail.take();
-      p.kind = 6;
+      p.kind = 5;
+      p.life = 0.6 + Math.random() * 0.5;
+      p.size0 = 0.4 + Math.random() * 0.2;
+      p.size1 = 1.8 + Math.random() * 1;
+      p.sprite.position.lerpVectors(from, to, (i + Math.random()) / count);
+      p.vel.set((Math.random() - 0.5) * 1.4, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 1.4);
+      p.drag = 1.4;
+      p.grav = -0.3;
+      p.spin = (Math.random() - 0.5) * 0.8;
+      p.sprite.visible = true;
+    }
+  }
+
+  // 발사관 앞의 연기 한 줌 — 쏘는 순간 총구에서 확 퍼졌다 흩어진다. 흑색화약 스킨은 더 많고 짙게
+  // (count·size·strength), 공허 런처는 어두운 보라색으로(kind 9) 쓴다.
+  function muzzleSmoke(position, dir, { count = 7, size = 1, strength = 1, kind = 6 } = {}) {
+    for (let i = 0; i < count; i++) {
+      const p = trail.take();
+      p.kind = kind;
+      p.strength = strength;
       p.life = 0.7 + Math.random() * 0.6;
-      p.size0 = 0.8;
-      p.size1 = 3.5 + Math.random() * 2;
+      p.size0 = 0.8 * size;
+      p.size1 = (3.5 + Math.random() * 2) * size;
       p.sprite.position.copy(position).addScaledVector(dir, 0.5 + Math.random() * 1.5);
       p.vel.copy(dir).multiplyScalar(4 + Math.random() * 8);
       p.vel.x += (Math.random() - 0.5) * 5;
@@ -553,7 +777,7 @@ export function createExplosionFx(scene) {
           break;
         case 6: // 발사 연기
           m.color.copy(TRAIL_SMOKE);
-          m.opacity = (1 - t) * (1 - t) * 0.24;
+          m.opacity = (1 - t) * (1 - t) * 0.24 * p.strength;
           break;
         case 7: // 물방울
           m.color.copy(SPLASH_DROP);
@@ -562,6 +786,28 @@ export function createExplosionFx(scene) {
         case 8: // 물안개
           m.color.copy(SPLASH_MIST);
           m.opacity = Math.min(1, t * 6) * (1 - t) * 0.42;
+          break;
+        case 9: // 공허의 연기 줄 — 어두운 보라
+          m.color.copy(VOID_SMOKE_DARK).lerp(VOID_SMOKE_LIGHT, t);
+          m.opacity = Math.min(1, t * 8) * Math.pow(1 - t, 1.4) * 0.5 * p.strength;
+          break;
+        case 10: // 꼬리의 빛 조각
+          m.opacity = (1 - t) * 0.9;
+          break;
+        case 11: // 빨려 드는 빛 조각 — 모일수록 밝아진다
+          m.opacity = 0.25 + t * 0.75;
+          break;
+        case 12: // 보라 불덩이 — 흰빛 → 보라 → 남보라 → 어둡게
+          if (t < 0.16) _c.copy(VOID_HOT).lerp(VOID_MID, t / 0.16);
+          else if (t < 0.55) _c.copy(VOID_MID).lerp(VOID_COOL, (t - 0.16) / 0.39);
+          else _c.copy(VOID_COOL).lerp(VOID_DARK, (t - 0.55) / 0.45);
+          m.color.copy(_c);
+          m.opacity = (t < 0.08 ? t / 0.08 : 1 - Math.pow((t - 0.08) / 0.92, 1.3)) * 0.95;
+          break;
+        case 13: // 공허의 연기
+          _c.copy(VOID_SMOKE_DARK).lerp(VOID_SMOKE_LIGHT, t);
+          m.color.copy(_c);
+          m.opacity = Math.min(1, t * 5) * (1 - t) * 0.55;
           break;
         default:
           break;
@@ -577,6 +823,11 @@ export function createExplosionFx(scene) {
     stepPool(trail, dt);
     for (const r of rings) {
       if (!r.alive) continue;
+      if (r.delay > 0) {
+        r.delay -= dt;
+        continue;
+      }
+      r.mesh.visible = true;
       r.age += dt;
       const t = r.age / r.life;
       if (t >= 1) {
@@ -587,6 +838,19 @@ export function createExplosionFx(scene) {
       const sc = 0.6 + r.radius * Math.pow(t, 0.5);
       r.mesh.scale.set(sc, sc, sc);
       r.mesh.material.opacity = 0.75 * (1 - t);
+    }
+    for (const c of voidCores) {
+      if (!c.alive) continue;
+      c.age += dt;
+      const t = c.age / c.life;
+      if (t >= 1) {
+        c.alive = false;
+        c.mesh.visible = false;
+        continue;
+      }
+      // 부풀어 오르다가(앞의 6할) 터지는 순간 한 점으로 꺼진다.
+      const k = t < 0.6 ? 1 - (1 - t / 0.6) ** 3 : 1 - ((t - 0.6) / 0.4) ** 2;
+      c.mesh.scale.setScalar(Math.max(0.01, c.radius * k));
     }
     for (const s of scorches) {
       if (!s.alive) continue;
@@ -611,13 +875,14 @@ export function createExplosionFx(scene) {
   function clear() {
     for (const pl of [flashes, fire, sparks, smoke, trail]) pl.clear();
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
+    for (const c of voidCores) { c.alive = false; c.mesh.visible = false; }
     for (const s of scorches) { s.alive = false; s.mesh.visible = false; }
     blastLight.intensity = 0;
     blastLightAge = 1;
     tailLight.intensity = 0;
   }
 
-  return { explode, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, rocketGone, update, clear };
+  return { explode, voidBlast, splash, buildWaterBalloon, buildRocket, updateRocket, muzzleSmoke, smokeLine, rocketGone, update, clear };
 }
 
 // n 쪽 반구에서 고른 임의 방향(spreadDown만큼은 면 아래로도 조금 샌다).

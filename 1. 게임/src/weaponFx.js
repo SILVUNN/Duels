@@ -498,3 +498,57 @@ export function createBubbleFx(scene) {
 
   return { burst, update, clear };
 }
+
+// 대포 발사기의 포탄 — 판정은 강력 총의 히트스캔이 이미 했고, 눈에 보이는 쇠공만 맞은 자리까지 날아간다.
+// 사람이 눈으로 따라갈 수 있는 속도라 먼 곳에는 포탄이 조금 늦게 닿는다(피해는 쏜 순간 들어가 있다).
+const CANNONBALL_POOL = 8;
+const CANNONBALL_SPEED = 240;
+export function createCannonballFx(scene, onTrail) {
+  const geo = new THREE.SphereGeometry(0.34, 16, 12);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.42, metalness: 0.55 });
+  const pool = [];
+  for (let i = 0; i < CANNONBALL_POOL; i++) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.castShadow = true;
+    scene.add(mesh);
+    pool.push({ mesh, dir: new THREE.Vector3(), left: 0, onArrive: null, prev: new THREE.Vector3() });
+  }
+  let cursor = 0;
+
+  function fire(origin, target, onArrive = null) {
+    const b = pool[cursor];
+    cursor = (cursor + 1) % CANNONBALL_POOL;
+    b.mesh.position.copy(origin);
+    b.dir.copy(target).sub(origin);
+    b.left = b.dir.length();
+    b.dir.divideScalar(Math.max(0.001, b.left));
+    b.onArrive = onArrive;
+    b.mesh.visible = true;
+  }
+
+  function update(dt) {
+    for (const b of pool) {
+      if (!b.mesh.visible) continue;
+      const step = Math.min(b.left, CANNONBALL_SPEED * dt);
+      b.prev.copy(b.mesh.position);
+      b.mesh.position.addScaledVector(b.dir, step);
+      b.left -= step;
+      onTrail?.(b.prev, b.mesh.position);
+      if (b.left <= 0) {
+        b.mesh.visible = false;
+        b.onArrive?.();
+        b.onArrive = null;
+      }
+    }
+  }
+
+  function clear() {
+    for (const b of pool) {
+      b.mesh.visible = false;
+      b.onArrive = null;
+    }
+  }
+
+  return { fire, update, clear };
+}

@@ -567,6 +567,40 @@ const FIRE_RECIPES = {
 // 스킨의 발사음 — 스탯과 무관한 겉모습이라 FIRE_RECIPES(무기 표, 검사 스크립트가 config.js와 대조한다)와
 // 나눠 둔다. 상대에게도 같은 소리로 들린다(위치 보고의 스킨 id로 playEnemyShot이 고른다).
 const SKIN_FIRE_RECIPES = {
+  // 레트로 강력총 — 흑색화약의 둥글고 큰 "탕" 뒤로 탄이 튕겨 나가는 서부극의 "피유웅", 공이치기를 젖히는 소리.
+  retroStrongGun(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.6, 4200);
+    noiseHit(ctx, d, t, { dur: 0.1, type: "bandpass", freq: 1300 * j, q: 1.2, peak: 0.6 });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "pink", type: "lowpass", freq: 1500, sweepTo: 240, q: 0.6, peak: 0.34 });
+    tone(ctx, d, t, { type: "sine", f0: 78 * j, f1: 36, dur: 0.3, peak: 0.5 });
+    tone(ctx, d, t + 0.09, { type: "sine", f0: 3400 * j, f1: 1250, dur: 0.46, peak: 0.06, attack: 0.02, glide: 0.7 });
+    clack(ctx, d, t + 0.3, { freq: 2300, peak: 0.1, dur: 0.016 });
+    clack(ctx, d, t + 0.37, { freq: 3300, peak: 0.08, dur: 0.012 });
+  },
+  // 대포 발사기 — 도화선이 치익 타는 소리에 이어 땅이 울리는 "쾅", 쇠 포신의 울림, 포가 바퀴가 물러나는 덜컹.
+  cannonLauncher(ctx, d, t) {
+    const j = jitter(0.03);
+    noiseHit(ctx, d, t, { dur: 0.05, type: "highpass", freq: 4200, q: 0.7, peak: 0.16 });
+    transient(ctx, d, t + 0.015, 0.7, 2600);
+    noiseHit(ctx, d, t + 0.015, { dur: 0.62, kind: "brown", type: "lowpass", freq: 900 * j, sweepTo: 120, q: 0.7, peak: 0.92 });
+    noiseHit(ctx, d, t + 0.015, { dur: 0.8, kind: "pink", type: "lowpass", freq: 2000, sweepTo: 280, q: 0.6, peak: 0.3 });
+    tone(ctx, d, t + 0.015, { type: "sine", f0: 70 * j, f1: 24, dur: 0.62, peak: 0.78 });
+    tone(ctx, d, t + 0.015, { type: "triangle", f0: 180, f1: 50, dur: 0.2, peak: 0.36 });
+    tone(ctx, d, t + 0.03, { type: "triangle", f0: 640 * j, f1: 610, dur: 0.5, peak: 0.04, attack: 0.002 });
+    [0.2, 0.27, 0.36].forEach((at, i) => clack(ctx, d, t + at, { freq: 620 - i * 60, peak: 0.1 - i * 0.02, dur: 0.03 }));
+  },
+  // 공허 런처 — 맥놀이하는 낮은 두 음 위로 공기가 빨려 나가는 "부우웅".
+  voidLauncher(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.32, 2400);
+    tone(ctx, d, t, { type: "sawtooth", f0: 190 * j, f1: 42, dur: 0.5, peak: 0.28 });
+    tone(ctx, d, t, { type: "sine", f0: 62, f1: 26, dur: 0.7, peak: 0.56 });
+    tone(ctx, d, t, { type: "sine", f0: 97, dur: 0.6, peak: 0.16, attack: 0.03 });
+    tone(ctx, d, t, { type: "sine", f0: 103, dur: 0.6, peak: 0.16, attack: 0.03 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 1500 * j, f1: 240, dur: 0.48, peak: 0.1 });
+    noiseHit(ctx, d, t, { dur: 0.6, kind: "brown", type: "lowpass", freq: 620, sweepTo: 150, q: 0.8, peak: 0.42 });
+  },
   // 물총 — 좁은 구멍으로 물이 뿜기는 "쮹".
   dualWaterGun(ctx, d, t) {
     noiseHit(ctx, d, t, { dur: 0.1, kind: "pink", type: "bandpass", freq: 2400, sweepTo: 900, q: 2.4, peak: 0.34, attack: 0.002 });
@@ -654,7 +688,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 
 // 무기별 잔향 비율 — 큰 총일수록 공간을 많이 울린다. 근접무기는 거의 없다(바로 앞 소리).
 const SEND_BY_WEAPON = {
-  sniper: 0.42, strongGun: 0.34, shotgun: 0.32, rpg: 0.38, warhorn: 0.6,
+  sniper: 0.42, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, rpg: 0.38, voidLauncher: 0.5, warhorn: 0.6,
   assaultRifle: 0.22, burstRifle: 0.2, minigun: 0.16, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
@@ -662,17 +696,17 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  sniper: 2.6, strongGun: 2.6, shotgun: 2.8, rpg: 2.2, assaultRifle: 2.2, burstRifle: 1.8,
+  sniper: 2.6, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  sniper: 0.55, strongGun: 0.45, shotgun: 0.45, rpg: 0.5, assaultRifle: 0.32, burstRifle: 0.28,
+  sniper: 0.55, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  sniper: 0.7, strongGun: 0.55, shotgun: 0.65, rpg: 0.7, assaultRifle: 0.45, burstRifle: 0.4,
+  sniper: 0.7, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
 
@@ -993,10 +1027,34 @@ export function playExplosion({ distance = 0, pan = 0, size = 1 } = {}) {
   }
 }
 
+// 공허 런처의 폭발 — 공기가 0.2초 동안 빨려 들며 커지다가 낮게 터지고, 유리가 울리듯 맑은 잔향이 남는다.
+// 화면의 검은 구가 커졌다 터지는 시간(explosionFx.js의 voidBlast)과 맞췄다.
+export function playVoidBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.6, drive: 2.4, slap: 0.6 });
+  currentWidth = 0.85;
+  try {
+    noiseHit(ctx, d, t, { dur: 0.2, kind: "pink", type: "bandpass", freq: 300, sweepTo: 3200, q: 1.4, peak: 0.5, attack: 0.16 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 60, f1: 520, dur: 0.2, peak: 0.12, attack: 0.15 });
+    const boom = t + 0.2;
+    transient(ctx, d, boom, 0.7 * size, 3000);
+    tone(ctx, d, boom, { type: "sine", f0: 76, f1: 20, dur: 1.1 * size, peak: 0.8, glide: 0.8 });
+    tone(ctx, d, boom, { type: "sawtooth", f0: 130, f1: 36, dur: 0.4, peak: 0.26 });
+    noiseHit(ctx, d, boom, { dur: 1.5, kind: "brown", type: "lowpass", freq: 900, sweepTo: 80, q: 0.7, peak: 0.72, attack: 0.01 });
+    for (const f of [1320, 1980, 2640]) {
+      tone(ctx, d, boom + 0.02, { type: "sine", f0: f, f1: f * 0.8, dur: 0.9, peak: 0.03, attack: 0.01 });
+    }
+  } finally {
+    currentWidth = 0;
+  }
+}
+
 // 날아가는 로켓의 "쉬이익"(사용자 요청 — "더 리얼하게") — 로켓 하나마다 켜고, main.js가 매 프레임
 // 로켓 자리(거리·좌우)를 넘겨 소리가 로켓을 따라간다. 멀어질수록 작고 먹먹해지고(고역 차단),
-// 추진기가 붙을수록(boost) 음이 올라간다. 터지거나 사라지면 stop.
-export function startRocketLoop() {
+// 추진기가 붙을수록(boost) 음이 올라간다. 터지거나 사라지면 stop. low면 공허 런처의 낮은 "우웅"이다.
+export function startRocketLoop({ low = false } = {}) {
   const ctx = readyContext();
   if (!ctx) return null;
   const t = ctx.currentTime;
@@ -1034,7 +1092,7 @@ export function startRocketLoop() {
       gain.gain.setTargetAtTime(vol, now, 0.05);
       if (panner) panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.05);
       lp.frequency.setTargetAtTime(Math.max(900, 9000 - distance * 55), now, 0.08);
-      sources[0].f.frequency.setTargetAtTime(800 + boost * 700, now, 0.08);
+      sources[0].f.frequency.setTargetAtTime(low ? 260 + boost * 200 : 800 + boost * 700, now, 0.08);
     },
     stop() {
       if (stopped) return;
