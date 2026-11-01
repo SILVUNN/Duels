@@ -1339,6 +1339,95 @@ export function createExplosionFx(scene) {
       s.mesh.visible = true;
     }
   }
+  // 에너지 수류탄 — 흰 공 둘레로 빛 띠와 고리. 던질 때마다 만들지 않도록 모양과 재질은 나눠 쓴다.
+  let energyParts = null;
+  function buildEnergyGrenade(radius) {
+    energyParts ??= {
+      shell: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.34 }),
+      glow: new THREE.MeshBasicMaterial({ color: 0x55efff }),
+      ball: new THREE.SphereGeometry(radius, 16, 12),
+      band: new THREE.TorusGeometry(radius * 1.02, radius * 0.12, 8, 28),
+      gyro: new THREE.TorusGeometry(radius * 1.55, radius * 0.05, 6, 36),
+    };
+    const p = energyParts;
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(p.ball, p.shell));
+    const band = new THREE.Mesh(p.band, p.glow);
+    band.rotation.x = Math.PI / 2;
+    g.add(band);
+    const gyro = new THREE.Mesh(p.gyro, p.glow);
+    g.add(gyro);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x55efff, opacity: 0.7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(radius * 5);
+    g.add(halo);
+    g.userData = { gyro };
+    return g;
+  }
+  function updateEnergyGrenade(mesh, dt) {
+    mesh.userData.gyro.rotation.x += dt * 9;
+    mesh.userData.gyro.rotation.y += dt * 6;
+  }
+  // 에너지 수류탄의 폭발 — 불 없이 푸른 섬광과 충격파가 터지고 전기 불티가 사방으로 튄다.
+  function energyBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    blastLight.color.set(0x7ff6ff);
+    blastLight.position.copy(position).addScaledVector(n, 2.5);
+    blastLightPeak = 1500 * S;
+    blastLightAge = 0;
+    const f = flashes.take();
+    f.kind = 0;
+    f.life = 0.18;
+    f.size0 = 14 * S;
+    f.size1 = 30 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(position).addScaledVector(n, 0.8);
+    f.sprite.material.color.set(0xbff8ff);
+    f.sprite.visible = true;
+    [[0, 22, 0xbff8ff], [0.07, 14, 0x55efff], [0.15, 8, 0xffffff]].forEach(([delay, radius, color]) => {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.42;
+      r.radius = radius * S;
+      r.mesh.material.color.set(color);
+      r.mesh.position.copy(position).addScaledVector(n, 0.15);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.visible = delay === 0;
+    });
+    for (let i = 0; i < 64; i++) {
+      const p = sparks.take();
+      p.kind = 2;
+      p.life = 0.3 + Math.random() * 0.55;
+      p.size0 = (0.5 + Math.random() * 0.6) * S;
+      p.size1 = 0.08;
+      randomHemisphere(_v, n, 0.15);
+      p.sprite.position.copy(position).addScaledVector(n, 1 * S);
+      p.vel.copy(_v).multiplyScalar((16 + Math.random() * 44) * S);
+      p.drag = 2.4;
+      p.grav = 3;
+      p.sprite.material.color.set(i % 3 ? 0x55efff : 0xffffff);
+      p.sprite.visible = true;
+    }
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (9 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.75;
+      s.mesh.visible = true;
+    }
+  }
   // 코인 런처의 폭발 — 픽셀 폭발에 무지개 칸 고리 셋이 계단으로 번지고, 머리 위에 "BOOM!"이 찍힌다.
   function arcadeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
     pixelBlast(position, { normal, size, scorch });
@@ -1538,7 +1627,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

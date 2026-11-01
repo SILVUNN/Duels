@@ -67,6 +67,10 @@ const PIXEL_STEP = 0.5; // 도트 크기의 단위 — 부드럽게 커지지 �
 
 // colliders는 배열이나 "지금 배열을 돌려주는 함수" — 맵을 바꾸면 충돌 상자 배열이 통째로
 // 새로 만들어지므로(main.js의 rebuildMap) 함수로 받아야 늘 현재 맵 기준으로 막힌다.
+const VOID_FLAME_HOT = new THREE.Color(0xe3c4ff);
+const VOID_FLAME_MID = new THREE.Color(0x9a3dff);
+const VOID_FLAME_COOL = new THREE.Color(0x2a0f66);
+
 export function createFlameFx(scene, colliders) {
   const getColliders = typeof colliders === "function" ? colliders : () => colliders;
   const tex = softCircleTexture();
@@ -97,7 +101,7 @@ export function createFlameFx(scene, colliders) {
   let flameCursor = 0;
   let smokeCursor = 0;
 
-  // "fire"(기본), "smoke"(연기 발사기 스킨), "pixel"(픽셀 화염방사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다.
+  // "fire"(기본), "smoke"(연기 발사기 스킨), "pixel"(픽셀 화염방사기 스킨), "void"(공허 방사기 스킨) — 판정·사거리는 같고 보이는 것만 바뀐다.
   function setStyle(next) {
     local.style = next;
   }
@@ -135,7 +139,7 @@ export function createFlameFx(scene, colliders) {
         f.style = style;
         f.smoke = smoke;
         const m = f.sprite.material;
-        m.blending = style === "fire" ? THREE.AdditiveBlending : THREE.NormalBlending;
+        m.blending = style === "fire" ? THREE.AdditiveBlending : THREE.NormalBlending; // 공허도 일반 혼합 — 가산이면 밝은 벽 앞에서 희끗한 분홍이 된다
         m.map = style === "pixel" ? null : tex; // 그림 없는 스프라이트는 꽉 찬 네모다
         m.needsUpdate = true;
       }
@@ -149,6 +153,7 @@ export function createFlameFx(scene, colliders) {
     }
     if (!smoke) { // 연기는 빛나지 않는다
       lit = true;
+      light.color.set(style === "void" ? 0xa64dff : 0xff7a2a);
       light.position.copy(origin).addScaledVector(dir, 2.2);
       light.intensity = 26 + Math.random() * 18; // 깜빡임
     }
@@ -198,6 +203,9 @@ export function createFlameFx(scene, colliders) {
       if (f.smoke) {
         if (t < 0.4) _color.copy(SMOKE_HOT).lerp(SMOKE_MID, t / 0.4);
         else _color.copy(SMOKE_MID).lerp(SMOKE_COOL, (t - 0.4) / 0.6);
+      } else if (f.style === "void") { // 흰 보라 → 보라 → 짙은 남보라로 식는다
+        if (t < 0.3) _color.copy(VOID_FLAME_HOT).lerp(VOID_FLAME_MID, t / 0.3);
+        else _color.copy(VOID_FLAME_MID).lerp(VOID_FLAME_COOL, (t - 0.3) / 0.7);
       } else if (t < 0.25) _color.copy(FLAME_HOT).lerp(FLAME_MID, t / 0.25);
       else if (t < 0.65) _color.copy(FLAME_MID).lerp(FLAME_COOL, (t - 0.25) / 0.4);
       else _color.copy(FLAME_COOL).lerp(FLAME_EMBER, (t - 0.65) / 0.35);
@@ -304,6 +312,7 @@ export function createStreakFx(scene) {
 export const PAINT_COLORS = [0xff3b6b, 0x2ee6a6, 0x3aa0ff, 0xffd23a, 0xb45cff, 0xff8a2a];
 export const CANDY_COLORS = [0xff7eb6, 0x5fe3c0, 0xffdf5a, 0xb678ff, 0xff5a7a, 0xfff0f6]; // 캔디 발사기 스킨
 export const PIXEL_PAINT_COLORS = ARCADE_HUES; // 픽셀 페인트볼 건 스킨
+export const DEMON_PAINT_COLORS = [0xff3a1e, 0xc4101e, 0xff7a1a, 0xffb03a]; // 악마 페인트볼 건 스킨 — 끓는 용암
 const MAX_SPLATS = 90;
 const BALL_SPEED = 95;
 const DROPLETS = 9;

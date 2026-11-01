@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.163.0] — 2026-11-01
+
+### Added
+
+- **Nine new skins** — Each comes with its own sounds and effects.
+  - **DEMON PAINTBALL GUN (Legendary)**: Fires boiling lava from a skull hopper, with its own draw and reload.
+  - **VOID THROWER (Divine)**: Sprays purple void instead of fire.
+  - **AURORA BOW (Divine)**: Aurora curtains fall as you draw, and new arrows are forged from light.
+  - **ENERGY GRENADE (Heroic)**: Goes off in a blue flash and shockwave.
+  - **VOID BURST RIFLE (Heroic)**: A void orb shrinks and a ring spreads with every shot.
+  - **CYBER SHOTGUN (Heroic)**: The neon heats up, and your remaining ammo floats above it as a hologram.
+  - **VOID SPRING (Heroic)**: A ring spreads and purple light bursts when it launches you.
+  - **RETRO HANDGUN (Rare)**: An old pistol of walnut and brass.
+  - **RETRO C4 (Rare)**: A time bomb of dynamite and an alarm clock that ticks as it counts down.
+
+### Changed
+
+- **RETRO POWERGUN is now Rare** — Its price drops from 150 gems to 40.
+
 ## [0.162.0] — 2026-11-01
 
 ### Added

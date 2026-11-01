@@ -1070,6 +1070,62 @@ const SKIN_FIRE_RECIPES = {
       tone(ctx, d, t + at, { type: "square", f0: 1760 + i * 300, dur: 0.018, peak: 0.05, attack: 0.001 });
     });
   },
+  // 에너지 수류탄 — 던질 때 전기가 차오르는 "위잉".
+  energyGrenade(ctx, d, t) {
+    tone(ctx, d, t, { type: "sawtooth", f0: 220, f1: 1200, dur: 0.2, peak: 0.07, attack: 0.02 });
+    noiseHit(ctx, d, t, { dur: 0.16, kind: "crackle", type: "highpass", freq: 3000, q: 0.7, peak: 0.1, attack: 0.01 });
+    swing(ctx, d, t + 0.04, { freq: 900, to: 2200, dur: 0.14, peak: 0.16 });
+  },
+  // 레트로 핸드건 — 흑색화약이 묵직하게 터지는 옛날 권총.
+  retroHandgun(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.55, 2600);
+    tone(ctx, d, t, { type: "sine", f0: 230 * j, f1: 70, dur: 0.16, peak: 0.42, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.2, kind: "brown", type: "lowpass", freq: 1900, sweepTo: 340, q: 0.7, peak: 0.3, attack: 0.001 });
+    noiseHit(ctx, d, t + 0.01, { dur: 0.1, type: "bandpass", freq: 2400, q: 0.8, peak: 0.16, attack: 0.001 });
+  },
+  // 악마 페인트볼 건 — 공기가 "퐁" 터지고 끓는 용암이 지글거린다.
+  demonPaintball(ctx, d, t) {
+    transient(ctx, d, t, 0.4, 2000);
+    tone(ctx, d, t, { type: "sine", f0: 340, f1: 90, dur: 0.12, peak: 0.34, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.14, kind: "pink", type: "lowpass", freq: 1500, sweepTo: 400, q: 1, peak: 0.2, attack: 0.002 });
+    noiseHit(ctx, d, t + 0.02, { dur: 0.24, kind: "crackle", type: "bandpass", freq: 2200, q: 0.8, peak: 0.13, attack: 0.01 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 76, f1: 54, dur: 0.14, peak: 0.08, attack: 0.004 });
+  },
+  // 공허 점사소총 — 낮게 빨아들이는 소리 위로 끊어지는 총성.
+  voidBurstRifle(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.46, 3200);
+    tone(ctx, d, t, { type: "sine", f0: 170 * j, f1: 58, dur: 0.14, peak: 0.36, attack: 0.001 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 900 * j, f1: 120, dur: 0.1, peak: 0.1, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.08, type: "bandpass", freq: 2600, sweepTo: 700, q: 1, peak: 0.16, attack: 0.001 });
+  },
+  // 사이버 산탄총 — 전기가 터지는 굵은 "쾅".
+  cyberShotgun(ctx, d, t) {
+    transient(ctx, d, t, 0.6, 3000);
+    tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.24, peak: 0.5, attack: 0.002 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 2000, f1: 160, dur: 0.15, peak: 0.13, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.2, kind: "crackle", type: "bandpass", freq: 3000, sweepTo: 900, q: 0.9, peak: 0.26, attack: 0.002 });
+  },
+  // 오로라 보우 — 시위가 맑게 튕기고, 많이 당길수록 높은 얼음 소리가 길게 남는다.
+  auroraBow(ctx, d, t, charge = 1) {
+    swing(ctx, d, t, { freq: 1400, to: 4200, dur: 0.14, peak: 0.16 });
+    tone(ctx, d, t, { type: "triangle", f0: 620, f1: 300, dur: 0.1, peak: 0.16, attack: 0.002 });
+    [2093, 2637, 3136, 4186].slice(0, 2 + Math.round(charge * 2)).forEach((f, i) => {
+      tone(ctx, d, t + 0.02 + i * 0.035, { type: "sine", f0: f, dur: 0.3, peak: 0.04, attack: 0.002 });
+    });
+  },
+  // 공허 스프링 — 낮은 "우웅"이 튕겨 오른다.
+  voidSpring(ctx, d, t) {
+    tone(ctx, d, t, { type: "sine", f0: 120, f1: 620, dur: 0.26, peak: 0.3, attack: 0.004 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 60, f1: 310, dur: 0.22, peak: 0.07, attack: 0.01 });
+    noiseHit(ctx, d, t, { dur: 0.24, kind: "pink", type: "bandpass", freq: 500, sweepTo: 2600, q: 1.3, peak: 0.13, attack: 0.02 });
+  },
+  // 레트로 C4 — 쇠붙이가 "덜컥" 놓이고 태엽을 감는 소리.
+  retroBomb(ctx, d, t) {
+    clack(ctx, d, t, { freq: 700, peak: 0.2, dur: 0.03 });
+    for (let i = 0; i < 5; i++) clack(ctx, d, t + 0.06 + i * 0.04, { freq: 2400 + i * 120, peak: 0.07, dur: 0.008 });
+  },
   // 캔디 스프링 — 스프링의 "뾰옹" 위로 올라가는 맑은 음 세 개.
   candySpring(ctx, d, t) {
     tone(ctx, d, t, { type: "sine", f0: 240, f1: 980, dur: 0.34, peak: 0.34, attack: 0.004 });
@@ -1100,7 +1156,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
-  bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3,
+  bombLauncher: 0.3, voidBombLauncher: 0.42, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
@@ -1109,19 +1165,19 @@ const SEND_BY_WEAPON = {
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
-  bombLauncher: 1.8, voidBombLauncher: 1.6, pixelLauncher: 1.2, pixelBombLauncher: 1.4, retroBombLauncher: 2.2, auroraBurstRifle: 1.5, angelRpg: 1.5, cyberSpray: 1.8,
+  bombLauncher: 1.8, voidBombLauncher: 1.6, pixelLauncher: 1.2, pixelBombLauncher: 1.4, retroBombLauncher: 2.2, auroraBurstRifle: 1.5, angelRpg: 1.5, cyberSpray: 1.8, retroHandgun: 2, voidBurstRifle: 1.6, cyberShotgun: 2,
   sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, strongGun: 2.6, retroStrongGun: 2.4, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
-  bombLauncher: 0.36, voidBombLauncher: 0.36, pixelLauncher: 0.12, pixelBombLauncher: 0.16, retroBombLauncher: 0.5, auroraBurstRifle: 0.2, angelRpg: 0.4, cyberSpray: 0.26,
+  bombLauncher: 0.36, voidBombLauncher: 0.36, pixelLauncher: 0.12, pixelBombLauncher: 0.16, retroBombLauncher: 0.5, auroraBurstRifle: 0.2, angelRpg: 0.4, cyberSpray: 0.26, retroHandgun: 0.34, voidBurstRifle: 0.22, cyberShotgun: 0.3,
   sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, strongGun: 0.45, retroStrongGun: 0.6, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
-  bombLauncher: 0.5, voidBombLauncher: 0.65, pixelLauncher: 0.3, pixelBombLauncher: 0.45, retroBombLauncher: 0.6, auroraBurstRifle: 0.5, angelRpg: 0.75, cyberSpray: 0.6,
+  bombLauncher: 0.5, voidBombLauncher: 0.65, pixelLauncher: 0.3, pixelBombLauncher: 0.45, retroBombLauncher: 0.6, auroraBurstRifle: 0.5, angelRpg: 0.75, cyberSpray: 0.6, retroHandgun: 0.4, voidBurstRifle: 0.55, cyberShotgun: 0.6,
   sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, strongGun: 0.55, retroStrongGun: 0.55, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
@@ -1373,6 +1429,18 @@ export function playSkinDraw(skin) {
     const shut = t + 0.56;
     clack(ctx, d, shut, { freq: 1100, peak: 0.26, dur: 0.03 });
     tone(ctx, d, shut, { type: "sine", f0: 150, f1: 46, dur: 0.24, peak: 0.34 });
+  } else if (skin === "voidFlamethrower") {
+    // 사방의 공기가 빨려 들고, 낮게 "쿵" 하며 소용돌이가 깨어난다.
+    noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 400, sweepTo: 2600, q: 1.4, peak: 0.15, attack: 0.14 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 70, f1: 240, dur: 0.38, peak: 0.06, attack: 0.1 });
+    tone(ctx, d, t + 0.42, { type: "sine", f0: 120, f1: 40, dur: 0.34, peak: 0.34 });
+    transient(ctx, d, t + 0.42, 0.3, 2600);
+  } else if (skin === "auroraBow") {
+    // 얼음이 맑게 쓸려 올라가는 소리.
+    [1568, 2093, 2637, 3136, 4186].forEach((f, i) => {
+      tone(ctx, d, t + i * 0.07, { type: "sine", f0: f, dur: 0.46, peak: 0.045, attack: 0.004 });
+    });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "pink", type: "highpass", freq: 3600, sweepTo: 7000, q: 0.7, peak: 0.05, attack: 0.1 });
   } else if (skin === "cyberSpray") {
     // 전원이 끊겨 들어오는 "지직", 올라가는 전자음, 총열이 맞물리는 "철컥".
     noiseHit(ctx, d, t, { dur: 0.2, kind: "crackle", type: "highpass", freq: 2800, q: 0.7, peak: 0.12, attack: 0.002 });
@@ -1435,7 +1503,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
@@ -2117,6 +2185,24 @@ export function playAngelBlast({ distance = 0, pan = 0, size = 1 } = {}) {
   }
 }
 
+// 에너지 수류탄의 폭발 — 전기가 "지직" 터지고 낮은 충격이 받친다.
+export function playEnergyBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.4, drive: 2, slap: 0.4 });
+  currentWidth = 0.7;
+  try {
+    transient(ctx, d, t, 0.65 * size, 3200);
+    tone(ctx, d, t, { type: "sine", f0: 140, f1: 38, dur: 0.6 * size, peak: 0.58, attack: 0.002 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 3200, f1: 180, dur: 0.3 * size, peak: 0.13, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.46 * size, kind: "crackle", type: "bandpass", freq: 3600, sweepTo: 1100, q: 0.8, peak: 0.3, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.4 * size, kind: "brown", type: "lowpass", freq: 800, sweepTo: 140, q: 0.7, peak: 0.42, attack: 0.002 });
+  } finally {
+    currentWidth = 0;
+  }
+}
+
 // 사이버 C4의 폭발 — 큰 전기 방전이 끊기듯 지직거리고 낮은 울림이 받친다.
 export function playCyberBlast({ distance = 0, pan = 0, size = 1 } = {}) {
   const ctx = readyContext();
@@ -2277,6 +2363,11 @@ export function playC4Beep(urgency = 0, distance = 0, pan = 0, skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
   const d = output(ctx, { distance, pan, send: skin === "voidBomb" ? 0.3 : 0.08, volume: 0.6 });
+  if (skin === "retroBomb") { // 레트로 C4 — 자명종의 "똑딱", 터질 때가 가까우면 종이 떤다
+    clack(ctx, d, ctx.currentTime, { freq: 2600 + urgency * 500, peak: 0.1, dur: 0.008 });
+    if (urgency > 0.7) tone(ctx, d, ctx.currentTime + 0.01, { type: "triangle", f0: 2093, dur: 0.05, peak: 0.05, attack: 0.001 });
+    return;
+  }
   if (skin === "cyberBomb") { // 사이버 C4 — 맑은 전자음 두 개가 겹치고 터질 때가 가까우면 높아진다
     tone(ctx, d, ctx.currentTime, { type: "sine", f0: 1760 + urgency * 1100, dur: 0.05, peak: 0.08, attack: 0.001 });
     tone(ctx, d, ctx.currentTime + 0.03, { type: "sawtooth", f0: 2640 + urgency * 1650, dur: 0.03, peak: 0.022, attack: 0.001 });
@@ -2292,6 +2383,17 @@ export function playC4Beep(urgency = 0, distance = 0, pan = 0, skin = null) {
     return;
   }
   tone(ctx, d, ctx.currentTime, { type: "square", f0: 1900 + urgency * 1300, dur: 0.05, peak: 0.07, attack: 0.002 });
+}
+
+// 용암이 닿는 소리 — "철퍽"에 지글거림이 따라온다.
+export function playDemonSplat({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.14, volume: 0.85 });
+  const t = ctx.currentTime;
+  noiseHit(ctx, d, t, { dur: 0.09, kind: "pink", type: "lowpass", freq: 2200, sweepTo: 260, q: 2.2, peak: 0.36, attack: 0.002 });
+  noiseHit(ctx, d, t + 0.02, { dur: 0.3, kind: "crackle", type: "highpass", freq: 2600, sweepTo: 5200, q: 0.7, peak: 0.14, attack: 0.01 });
+  tone(ctx, d, t, { type: "sine", f0: 300 * jitter(0.15), f1: 90, dur: 0.1, peak: 0.16 });
 }
 
 // 페인트가 터지는 "철퍽" — 젖은 소리는 **필터를 빠르게 닫는** 잡음 + 아래로 꺾이는 음이다.
@@ -2417,6 +2519,39 @@ function startSmoke(ctx) {
 }
 
 // 픽셀 화염방사기 — 불꽃 소리를 옛 게임기처럼 거칠게 깎는다. 낮은 사각파가 떨고 잡음이 칸칸이 끊긴다.
+// 공허 방사기 — 낮은 맥놀이가 울리고 그 위로 바람이 빨려 드는 소리가 흐른다.
+function startVoidFlame(ctx) {
+  const t = ctx.currentTime;
+  const out = output(ctx, { send: 0.3 });
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(0.7, t + 0.08);
+  const { pink, brown } = noiseBuffers(ctx);
+  const nodes = [];
+  for (const [buffer, type, freq, level] of [[brown, "lowpass", 620, 0.6], [pink, "bandpass", 1300, 0.34]]) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    src.connect(f).connect(g).connect(out);
+    src.start(t, Math.random() * 1.5);
+    nodes.push(src);
+  }
+  for (const [freq, level] of [[58, 0.2], [61.5, 0.2], [116, 0.06]]) {
+    const osc = ctx.createOscillator();
+    osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    osc.connect(g).connect(out);
+    osc.start(t);
+    nodes.push(osc);
+  }
+  return { ctx, nodes, out, smoke: true };
+}
+
 function startPixelFlame(ctx) {
   const t = ctx.currentTime;
   const out = output(ctx, { send: 0.1 });
@@ -2577,7 +2712,7 @@ function stopMinigun(loop) {
 export function updateWeaponLoops({ flame = false, flameStyle = "fire", minigun = false, minigunStyle = null } = {}) {
   if (flame && !flameLoop) {
     const ctx = readyContext();
-    if (ctx) flameLoop = (flameStyle === "smoke" ? startSmoke : flameStyle === "pixel" ? startPixelFlame : startFlame)(ctx);
+    if (ctx) flameLoop = (flameStyle === "smoke" ? startSmoke : flameStyle === "pixel" ? startPixelFlame : flameStyle === "void" ? startVoidFlame : startFlame)(ctx);
   } else if (!flame && flameLoop) {
     if (flameLoop.smoke) stopLoopNodes(flameLoop, 0.25);
     else stopFlame(flameLoop);

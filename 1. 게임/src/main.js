@@ -78,10 +78,10 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
-import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
+import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
@@ -448,6 +448,8 @@ const SHOT_STREAKS = {
   dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
   cyberSpray: { color: 0x9ffbff, radius: 0.05, length: 8, life: 0.08, additive: true },
+  voidBurstRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
+  cyberShotgun: { color: 0x9ffbff, radius: 0.05, length: 8, life: 0.08, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
 const WORLD_STREAK = new Set(["voidSniper", "energySniper", "dragonSniper", "demonSpray"]);
@@ -457,6 +459,7 @@ const SHOT_SPARKS = {
   voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
   cyberScythe: { count: 14, speed: 15, spread: 0.7, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.4, size: 0.34, grav: 0 },
   cyberSpray: { count: 14, speed: 34, spread: 0.3, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.34, grav: 0 },
+  cyberShotgun: { count: 14, speed: 40, spread: 0.24, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.36, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
@@ -468,6 +471,7 @@ const STREAK_EMBERS = {
 const SPRING_SPARKS = {
   candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
   jumpBooster: { count: 26, speed: 30, spread: 0.7, colors: [0x6fe6ff, 0xffffff, 0xff9a3c], life: 0.5, size: 0.4, grav: 12 },
+  voidSpring: { count: 24, speed: 22, spread: 0.8, colors: [0xc98bff, 0xffffff, 0x7a3dff], life: 0.6, size: 0.42, grav: 4 },
 };
 // 스프링 스킨이 발밑에서 내는 것 — 사탕 가루, 또는 추진기의 불똥과 연기. 판정과 무관하다.
 function springFx(skin, feet) {
@@ -481,7 +485,7 @@ function springFx(skin, feet) {
 }
 // 화염방사기 스킨이 내는 불꽃 모양(weaponFx.js의 setStyle과 소리가 함께 쓴다).
 function flameStyle(skin) {
-  return skin === "smokeLauncher" ? "smoke" : skin === "pixelFlamethrower" ? "pixel" : "fire";
+  return skin === "smokeLauncher" ? "smoke" : skin === "pixelFlamethrower" ? "pixel" : skin === "voidFlamethrower" ? "void" : "fire";
 }
 const REMOTE_FLAME_HOLD_MS = 220; // 화염방사기는 발 단위가 아니라 쏘는 동안 계속 나간다
 function onRemoteShots(remote, count) {
@@ -521,6 +525,7 @@ function onRemoteShots(remote, count) {
 // 흑색화약을 쓰는 강력 총 스킨 — 쏠 때 총구에 흰 연기가 뭉친다. 내가 쏠 때는 조준을 가리지 않게 옅게,
 // 상대가 쏠 때는 멀리서도 보이게 짙게 낸다.
 const POWDER_SMOKE = {
+  retroHandgun: { mine: { count: 3, size: 0.5, strength: 1 }, theirs: { count: 5, size: 0.8, strength: 1.4 } },
   retroBombLauncher: { mine: { count: 6, size: 0.8, strength: 1.4 }, theirs: { count: 9, size: 1.2, strength: 2 } },
   retroStrongGun: { mine: { count: 5, size: 0.7, strength: 1.4 }, theirs: { count: 6, size: 1, strength: 1.8 } },
   retroSniper: { mine: { count: 4, size: 0.6, strength: 1.2 }, theirs: { count: 7, size: 1.1, strength: 1.9 } },
@@ -2264,7 +2269,7 @@ function throwGrenade() {
 // 폭탄 하나를 띄운다. remote면 상대가 던진 것을 내 화면에 보여 줄 뿐이다 — 피해는 던진 쪽이 계산한다
 // (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
 function grenadeStyle(skin) {
-  return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : null;
+  return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : skin === "energyGrenade" ? "energy" : null;
 }
 // 폭탄 런처의 탄 — 기본은 심지에 불이 붙은 검은 폭탄, 픽셀 스킨은 네모난 도트 폭탄, 공허 스킨은 공허 수류탄과 같은 구슬이다.
 let bombParts = null;
@@ -2378,9 +2383,11 @@ function fireBomb() {
   powderShot(skin, def);
   if (pvpMode) multiplayer.sendBomb({ pos: start.toArray(), vel: velocity.toArray(), skin });
 }
+const ENERGY_TRAIL = { count: 3, speed: 5, spread: 1, colors: [0x55efff, 0xffffff], life: 0.28, size: 0.3, grav: 0 };
 function buildGrenadeMesh(style) {
   if (style === "water") return explosionFx.buildWaterBalloon(GRENADE_RADIUS);
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
+  if (style === "energy") return explosionFx.buildEnergyGrenade(GRENADE_RADIUS);
   return new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
@@ -2418,6 +2425,10 @@ function explodeGrenade(position, style = null, remote = false) {
   } else if (style === "void") {
     explosionFx.voidBlast(position, { size: 0.8, scorch: position.y < 1.2 });
     playVoidBlast({ ...spatialFor(position), size: 0.9 });
+    shakeCamera(position, 0.8, def.explosionRadius ?? 9);
+  } else if (style === "energy") {
+    explosionFx.energyBlast(position, { size: 0.8, scorch: position.y < 1.2 });
+    playEnergyBlast({ ...spatialFor(position), size: 0.9 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   } else {
     explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
@@ -2461,6 +2472,14 @@ function updateGrenades(dt) {
     g.mesh.rotation.y += g.spin.y * dt;
     g.mesh.rotation.z += g.spin.z * dt;
     if (g.style === "void") explosionFx.updateVoidGrenade(g.mesh, dt);
+    if (g.style === "energy") {
+      explosionFx.updateEnergyGrenade(g.mesh, dt);
+      g.trail = (g.trail ?? 0) - dt;
+      if (g.trail <= 0) { // 날아가며 전기 불티를 흘린다
+        g.trail = 0.05;
+        explosionFx.burstSparks(g.mesh.position, g.velocity, ENERGY_TRAIL);
+      }
+    }
     if (g.style === "arcade") explosionFx.updateArcadeBomb(g.mesh, dt);
 
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
@@ -2922,10 +2941,16 @@ function firePaintball(def) {
   const origin = muzzleWorld(new THREE.Vector3(), _flameDir);
   const skin = equippedSkin("paintballGun");
   const pixel = skin === "pixelPaintball";
-  const onImpact = (at) => (pixel ? playPixelSplat : playPaintSplat)(spatialFor(at));
+  const demon = skin === "demonPaintball";
+  const onImpact = (at) => {
+    (pixel ? playPixelSplat : demon ? playDemonSplat : playPaintSplat)(spatialFor(at));
+    if (demon) explosionFx.burstSparks(at, normal ?? _worldUp, DEMON_SPLAT); // 용암이 닿은 자리에 불티가 튄다
+  };
   paintFx.fire(origin, target, normal, hit ? onImpact : null, paintPalette(skin), pixel);
 }
+const DEMON_SPLAT = { count: 14, speed: 16, spread: 0.7, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.5, size: 0.34, grav: 14 };
 function paintPalette(skin) {
+  if (skin === "demonPaintball") return DEMON_PAINT_COLORS;
   return skin === "candyLauncher" ? CANDY_COLORS : skin === "pixelPaintball" ? PIXEL_PAINT_COLORS : PAINT_COLORS;
 }
 
@@ -4107,7 +4132,7 @@ function resolveAction(weapon, result) {
   // 페인트볼 — 보이는 페인트 알을 쏜다(판정은 아래 hitscan 그대로).
   if (weapon.def.id === "paintballGun") firePaintball(weapon.def);
   // 강력 총의 흑색화약 스킨 — 판정은 아래 히트스캔 그대로이고 보이는 것만 연기·포탄이다.
-  if (weapon.def.id === "strongGun") powderShot(equippedSkin("strongGun"), weapon.def);
+  if (weapon.def.id === "strongGun" || weapon.def.id === "handgun") powderShot(equippedSkin(weapon.def.id), weapon.def);
   // 버블건 대포 — 판정은 산탄 그대로이고 보이는 것만 비눗방울이다.
   if (weapon.def.id === "shotgun" && equippedSkin("shotgun") === "bubbleCannon") {
     camera.getWorldDirection(_flameDir);

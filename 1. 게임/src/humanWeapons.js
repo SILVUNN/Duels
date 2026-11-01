@@ -1103,6 +1103,161 @@ function buildRetroBombLauncher(b) {
   b.tube("gold", 0.2, 0.13, 0.16, [0, 0.094, -1.34], 18);
   return out;
 }
+// 에너지 수류탄 — 흰 공에 빛 띠와 빛 고리.
+function buildEnergyGrenade(b) {
+  b.add("white", new THREE.SphereGeometry(0.3, 20, 16), [0, 0, 0]);
+  b.add("aqua", new THREE.TorusGeometry(0.3, 0.03, 8, 32), [0, 0, 0], [Math.PI / 2, 0, 0]);
+  b.add("aqua", new THREE.TorusGeometry(0.46, 0.012, 8, 40), [0, 0, 0], [1.1, 0.3, 0]);
+  b.add("aqua", new THREE.TorusGeometry(0.54, 0.01, 8, 40), [0, 0, 0], [-0.8, -0.4, 0]);
+  b.tube("dark", 0.07, 0.09, 0.12, [0, 0.34, 0], 12, [Math.PI / 2, 0, 0]);
+  return { muzzle: [0, 0, -0.4] };
+}
+
+// 레트로 핸드건 — 푸른 쇠 슬라이드, 호두나무 손잡이, 황동 띠.
+function buildRetroHandgun(b) {
+  b.box("dark", [0.15, 0.16, 0.8], [0, 0.08, -0.15], undefined, 0.012);
+  b.box("gold", [0.155, 0.014, 0.6], [0, 0.03, -0.16], undefined, 0.002);
+  b.box("metal", [0.06, 0.012, 0.74], [0, 0.164, -0.15], undefined, 0.002);
+  b.tube("gold", 0.046, 0.046, 0.05, [0, 0.08, -0.56], 14);
+  b.tube("dark", 0.036, 0.036, 0.12, [0, 0.08, -0.6], 12);
+  b.box("wood", [0.13, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.03);
+  for (const x of [-0.068, 0.068]) b.tube("gold", 0.03, 0.03, 0.006, [x, -0.2, 0.05], 12, [0, Math.PI / 2, 0]);
+  return { muzzle: [0, 0.08, -0.68] };
+}
+
+// 공허 방사기 — 흑요석 분사관이 벌어지고, 위 유리관에 구슬이 갇혀 있다.
+function buildVoidFlamethrower(b) {
+  b.box("voidShell", [0.22, 0.26, 0.66], [0, 0, 0.2], undefined, 0.02);
+  b.box("voidGlow", [0.226, 0.014, 0.56], [0, 0.05, 0.2]);
+  b.lathe("voidShell", [[0.06, -0.2], [0.07, -0.7], [0.09, -1.1], [0.14, -1.38], [0.2, -1.48], [0.21, -1.5]], 8);
+  b.lathe("voidTrim", [[0.2, -1.5], [0.13, -1.38], [0.06, -1.28], [0, -1.26]], 8);
+  for (const z of [-0.4, -0.75, -1.1]) b.tube("voidGlow", 0.09, 0.09, 0.02, [0, 0, z], 8);
+  b.add("voidGlow", new THREE.TorusGeometry(0.205, 0.012, 6, 8), [0, 0, -1.5]);
+  b.add("voidCore", new THREE.SphereGeometry(0.07, 14, 10), [0, 0, -1.34]);
+  b.tube("voidTrim", 0.1, 0.1, 0.5, [0, 0.24, 0.1], 8);
+  b.add("voidCore", new THREE.SphereGeometry(0.075, 14, 10), [0, 0.24, 0.1]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.1, 0.012, 6, 8), [0, 0.24, 0.1], [Math.PI / 2, 0, 0]);
+  b.box("voidShell", [0.14, 0.42, 0.2], [0, -0.28, 0.34], [-0.3, 0, 0], 0.03);
+  b.box("voidShell", [0.12, 0.34, 0.14], [0, -0.26, -0.46], [-0.1, 0, 0], 0.03);
+  return { muzzle: [0, 0, -1.5] };
+}
+
+// 악마 페인트볼 건 — 그을린 몸통, 해골 호퍼, 뿔, 이빨 달린 총구.
+function buildDemonPaintball(b) {
+  b.box("demonIron", [0.24, 0.28, 0.86], [0, 0, -0.22], undefined, 0.04);
+  b.box("demonRed", [0.25, 0.05, 0.6], [0, 0.14, -0.22], undefined, 0.01);
+  b.tube("demonIron", 0.062, 0.068, 0.84, [0, -0.01, -1.04], 14);
+  for (const z of [-0.8, -1.1]) b.tube("demonBone", 0.076, 0.076, 0.03, [0, -0.01, z], 14);
+  b.lathe("demonRed", [[0.06, -1.42], [0.1, -1.46], [0.115, -1.52], [0.08, -1.56]], 16, [0, -0.01, 0]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.add("demonBone", new THREE.ConeGeometry(0.022, 0.1, 7), [Math.cos(a) * 0.09, -0.01 + Math.sin(a) * 0.09, -1.6], [-Math.PI / 2, 0, 0]);
+  }
+  b.curve("demonIron", [[0, 0.1, -0.2], [-0.03, 0.22, -0.2], [-0.06, 0.32, -0.2]], 0.06, 8, 8); // 해골을 받치는 목
+  b.add("demonBone", new THREE.SphereGeometry(0.18, 16, 12), [-0.07, 0.44, -0.2]);
+  b.box("demonBone", [0.16, 0.1, 0.2], [-0.07, 0.3, -0.2], undefined, 0.03); // 턱
+  for (const s of [-1, 1]) {
+    for (const z of [-1, 1]) b.add("demonGlow", new THREE.SphereGeometry(0.036, 10, 8), [-0.07 + s * 0.07, 0.46, -0.2 + z * 0.16]); // 앞뒤 어느 쪽에서도 눈이 보인다
+    b.curve("demonBone", [[-0.07 + s * 0.12, 0.56, -0.2], [-0.07 + s * 0.2, 0.68, -0.2], [-0.07 + s * 0.2, 0.82, -0.14]], 0.03, 10, 7);
+  }
+  b.box("demonIron", [0.13, 0.42, 0.17], [0, -0.3, 0.2], [-0.32, 0, 0], 0.03);
+  b.tube("demonBone", 0.09, 0.09, 0.5, [0, -0.5, 0.4], 12, [Math.PI / 2 - 0.15, 0, 0]);
+  return { muzzle: [0, -0.01, -1.6] };
+}
+
+// 공허 점사소총 — 흑요석 몸통, 빛줄기, 세 구멍 총구.
+function buildVoidBurstRifle(b) {
+  b.box("voidShell", [0.2, 0.25, 1], [0, 0.04, -0.1], undefined, 0.02);
+  b.box("voidTrim", [0.19, 0.12, 0.56], [0, -0.09, 0.1], undefined, 0.02);
+  for (const s of [-1, 1]) b.box("voidGlow", [0.012, 0.03, 0.8], [s * 0.104, 0.09, -0.12], undefined, 0.002);
+  b.tube("voidShell", 0.066, 0.07, 0.74, [0, 0.03, -0.92], 8);
+  for (const z of [-0.7, -0.92, -1.14]) b.tube("voidGlow", 0.076, 0.076, 0.02, [0, 0.03, z], 8);
+  b.box("voidTrim", [0.2, 0.1, 0.1], [0, 0.03, -1.3], undefined, 0.02);
+  for (const x of [-0.066, 0, 0.066]) b.tube("voidCore", 0.022, 0.022, 0.03, [x, 0.03, -1.36], 8);
+  b.box("voidTrim", [0.13, 0.48, 0.22], [0, -0.32, 0.06], [-0.12, 0, 0], 0.03);
+  b.box("voidShell", [0.11, 0.3, 0.11], [0, -0.24, -0.88], [0.05, 0, 0], 0.03);
+  b.box("voidShell", [0.13, 0.42, 0.17], [0, -0.3, 0.46], [-0.34, 0, 0], 0.04);
+  b.tube("voidTrim", 0.04, 0.04, 0.3, [0, 0, 0.68], 8);
+  b.box("voidShell", [0.16, 0.24, 0.36], [0, -0.02, 0.86], undefined, 0.03);
+  b.box("voidGlow", [0.165, 0.014, 0.3], [0, 0.03, 0.86]);
+  return { muzzle: [0, 0.03, -1.45] };
+}
+
+// 사이버 산탄총 — 네모난 총열과 총구, 네온 줄.
+function buildCyberShotgun(b) {
+  b.box("cyber", [0.21, 0.26, 0.9], [0, 0.04, 0], undefined, 0.02);
+  b.box("cyberCyan", [0.216, 0.016, 0.8], [0, 0.07, 0]);
+  b.box("cyber", [0.17, 0.17, 1.5], [0, 0.07, -1.15], undefined, 0.02);
+  for (const s of [-1, 1]) {
+    b.box("cyberCyan", [0.176, 0.012, 1.3], [0, 0.07 + s * 0.04, -1.15]);
+    b.box("cyberPlate", [0.24, 0.03, 0.12], [0, 0.07 + s * 0.1, -1.9], undefined, 0.006);
+    b.box("cyberPlate", [0.03, 0.2, 0.12], [s * 0.1, 0.07, -1.9], undefined, 0.006);
+  }
+  b.box("cyberPlate", [0.12, 0.1, 1.25], [0, -0.09, -1.05], undefined, 0.01);
+  b.box("cyberPlate", [0.2, 0.18, 0.56], [0, -0.06, -0.9], undefined, 0.02);
+  for (let z = -1.12; z < -0.7; z += 0.1) b.box("cyberPink", [0.206, 0.03, 0.03], [0, -0.06, z]);
+  b.box("cyber", [0.15, 0.44, 0.2], [0, -0.3, 0.45], [-0.36, 0, 0], 0.04);
+  b.box("cyber", [0.17, 0.34, 0.62], [0, -0.04, 1], undefined, 0.03);
+  b.box("cyberPink", [0.176, 0.014, 0.5], [0, 0, 1]);
+  b.box("cyberPlate", [0.18, 0.4, 0.06], [0, -0.06, 1.33]);
+  return { muzzle: [0, 0.07, -1.97] };
+}
+
+// 오로라 보우 — 흰 활대에 빛 띠, 끝의 얼음 결정, 빛나는 시위.
+function buildAuroraBow(b) {
+  for (const s of [-1, 1]) {
+    b.curve("white", [[0, s * 0.05, 0], [0.03, s * 0.6, -0.06], [0.05, s * 1.1, -0.2], [0.03, s * 1.5, -0.42]], 0.038, 16, 8);
+    b.curve("aqua", [[0.0, s * 0.05, -0.04], [0.03, s * 0.6, -0.1], [0.05, s * 1.1, -0.24], [0.03, s * 1.48, -0.46]], 0.012, 16, 6);
+    b.curve("mint", [[0, s * 1.5, -0.42], [0, 0, 0.5]], 0.008, 2, 5);
+    for (const [y, z, size] of [[1.2, -0.3, 0.07], [0.9, -0.2, 0.06], [1.56, -0.5, 0.11]]) {
+      b.add("aqua", new THREE.ConeGeometry(size * 0.4, size * 2.4, 5), [0.03, s * y, z - 0.05], [s > 0 ? -0.6 : Math.PI + 0.6, 0, 0]);
+    }
+  }
+  b.box("dark", [0.1, 0.36, 0.11], [0, 0, 0], undefined, 0.03);
+  b.add("mint", new THREE.OctahedronGeometry(0.06), [0, 0, -0.09]);
+  b.tube("white", 0.012, 0.012, 1.7, [0, 0, -0.34], 6);
+  b.add("aqua", new THREE.ConeGeometry(0.03, 0.14, 6), [0, 0, -1.22], [-Math.PI / 2, 0, 0]);
+  return { muzzle: [0, 0, -1.3] };
+}
+
+// 공허 스프링 — 흑요석 코일에 빛줄기, 끝의 구슬과 발톱.
+function buildVoidSpring(b) {
+  const turns = 4;
+  for (let i = 0; i < turns * 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2;
+    const a1 = ((i + 1) / 8) * Math.PI * 2;
+    const point = (a, k, r) => [Math.cos(a) * r, 0.14 + Math.sin(a) * r, -0.16 - k * 0.72];
+    b.curve("voidShell", [point(a0, i / (turns * 8), 0.13), point(a1, (i + 1) / (turns * 8), 0.13)], 0.036, 2, 6);
+    b.curve("voidGlow", [point(a0, i / (turns * 8), 0.162), point(a1, (i + 1) / (turns * 8), 0.162)], 0.009, 2, 5);
+  }
+  b.tube("voidTrim", 0.17, 0.17, 0.05, [0, 0.14, -0.13], 8);
+  b.tube("voidTrim", 0.09, 0.1, 0.26, [0, 0.14, 0.08], 8);
+  b.tube("voidTrim", 0.1, 0.07, 0.05, [0, 0.14, -0.92], 8);
+  b.add("voidCore", new THREE.SphereGeometry(0.07, 14, 10), [0, 0.14, -1.02]);
+  b.add("voidGlow", new THREE.TorusGeometry(0.09, 0.012, 6, 8), [0, 0.14, -1.02]);
+  return { muzzle: [0, 0.14, -1.1] };
+}
+
+// 레트로 C4 — 다이너마이트 묶음에 자명종.
+function buildRetroBomb(b) {
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < (row ? 2 : 3); i++) {
+      const y = -0.12 + row * 0.22;
+      const z = (i - (row ? 0.5 : 1)) * 0.22;
+      b.tube("red", 0.11, 0.11, 0.9, [0, y, z], 12, [0, Math.PI / 2, 0]);
+    }
+  }
+  for (const x of [-0.24, 0.24]) b.box("wood", [0.09, 0.46, 0.66], [x, -0.02, 0], undefined, 0.02);
+  b.tube("gold", 0.17, 0.17, 0.09, [0.06, 0.36, 0], 20);
+  b.tube("ivory", 0.15, 0.15, 0.104, [0.06, 0.36, 0], 20); // 앞뒤로 조금씩 튀어나와 양쪽에서 시계판이 보인다
+  for (const z of [-1, 1]) {
+    b.box("dark", [0.016, 0.11, 0.004], [0.06, 0.4, z * 0.054]);
+    b.box("dark", [0.09, 0.016, 0.004], [0.1, 0.36, z * 0.054]);
+  }
+  for (const s of [-1, 1]) b.add("gold", new THREE.SphereGeometry(0.075, 12, 8), [0.06 + s * 0.09, 0.54, 0]);
+  return { muzzle: [0, 0, -0.3] };
+}
+
 function buildVoidBombLauncher(b) {
   const out = bombLauncherFrame(b, {
     body: "voidShell", dark: "voidTrim", metal: "voidTrim", trim: "voidGlow", round: "voidShell", nose: "voidGlow", band: "voidGlow",
@@ -2000,6 +2155,59 @@ const MODELS = {
   },
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
   cyberSpray: { build: buildCyberSpray, hold: DEMON_SPRAY_HOLD },
+  energyGrenade: {
+    build: buildEnergyGrenade,
+    hold: {
+      pos: [0.02, 4.72, -1.42], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.4, -0.08, 0.02], [0, 0, 0.5]),
+      left: grip([-0.4, -0.08, 0.02], [0, 0, -0.5]),
+    },
+  },
+  retroHandgun: {
+    build: buildRetroHandgun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.09], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.27, 0.03], [-0.3, 0.35, 0]),
+    },
+  },
+  voidFlamethrower: {
+    build: buildVoidFlamethrower,
+    hold: {
+      pos: [0.34, 4.3, -1.0], rot: [0, 0, 0], blade: -0.3, head: [0.06, 0.03],
+      right: grip([0, -0.25, 0.32], [-0.3, 0, 0]),
+      left: grip([0, -0.25, -0.46], [-0.1, 0, 0]),
+    },
+  },
+  demonPaintball: {
+    build: buildDemonPaintball,
+    hold: { ...shouldered(1.0), right: grip([0, -0.31, 0.2], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-1.0, -0.12) },
+  },
+  voidBurstRifle: {
+    build: buildVoidBurstRifle,
+    hold: { ...shouldered(1.05), right: grip([0, -0.3, 0.46], [-0.36, 0, 0]), left: grip([0, -0.24, -0.88], [0.1, 0, 0]) },
+  },
+  cyberShotgun: {
+    build: buildCyberShotgun,
+    hold: { ...shouldered(1.36), right: grip([0, -0.3, 0.45], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.62, -0.06) },
+  },
+  auroraBow: {
+    build: buildAuroraBow,
+    hold: {
+      pos: [-0.42, 5.42, -2.1], rot: [0, 0, 0], blade: -0.55, head: [0.02, 0.0],
+      right: grip([0.1, 0, 1.5], [0.3, 0, Math.PI / 2]),
+      left: grip([0, -0.02, 0], [0, 0, 0]),
+    },
+  },
+  voidSpring: { build: buildVoidSpring, hold: bladeHold(0.14, 0.08) },
+  retroBomb: {
+    build: buildRetroBomb,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.47, -0.2, 0.02], [0, 0, 0.12]),
+      left: grip([-0.47, -0.2, 0.02], [0, 0, -0.12]),
+    },
+  },
   angelRpg: {
     build: buildAngelRpg,
     hold: {
@@ -2075,6 +2283,7 @@ const SKIN_MODEL = new Set([
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
   "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray",
+  "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
