@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.4] — 2026-11-02
+
+### Changed
+
+- **CRYSTAL BOMB LAUNCHER is now Legendary** — Its price rises from 150 gems to 200.
+  - When drawn, the barrel breaks open and the drum turns as the crystal crown grows out, then light bursts as it snaps shut.
+  - Reloading shatters the empty cluster in your hand, and light gathers into a new one.
+  - Three crystals orbit the muzzle.
+- **VOID MEDKIT is now Divine** — Its price drops from 200 gems to 150. Its unique heal and draw animations stay.
+
 ## [0.164.3] — 2026-11-02
 
 ### Changed

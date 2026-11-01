@@ -1464,6 +1464,18 @@ export function playSkinDraw(skin) {
     const shut = t + 0.56;
     clack(ctx, d, shut, { freq: 1100, peak: 0.26, dur: 0.03 });
     tone(ctx, d, shut, { type: "sine", f0: 150, f1: 46, dur: 0.24, peak: 0.34 });
+  } else if (skin === "crystalBombLauncher") {
+    // 포신이 꺾이는 "철컥", 약실이 도는 톱니 소리와 차오르는 결정 음, 닫히는 "탁"과 맑은 울림.
+    clack(ctx, d, t, { freq: 1500, peak: 0.16, dur: 0.02, ring: 700 });
+    for (let i = 0; i < 7; i++) clack(ctx, d, t + 0.06 + i * 0.045, { freq: 2600 + i * 90, peak: 0.05, dur: 0.008 });
+    [1175, 1568, 2093, 2637, 3136].forEach((f, i) => {
+      tone(ctx, d, t + 0.1 + i * 0.06, { type: "sine", f0: f, dur: 0.36, peak: 0.05, attack: 0.006 });
+    });
+    const snap = t + 0.46;
+    clack(ctx, d, snap, { freq: 1900, peak: 0.2, dur: 0.02, ring: 1000 });
+    transient(ctx, d, snap, 0.3, 6400);
+    tone(ctx, d, snap, { type: "sine", f0: 150, f1: 62, dur: 0.2, peak: 0.26 });
+    for (const f of [2093, 4186, 5274]) tone(ctx, d, snap, { type: "sine", f0: f, dur: 0.7, peak: 0.05, attack: 0.002 });
   } else if (skin === "crystalBow") {
     // 빛이 활대를 타고 오르는 맑은 소리.
     [1760, 2349, 2794, 3520].forEach((f, i) => {
@@ -1551,7 +1563,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["crystalBow", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["crystalBombLauncher", "crystalBow", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고

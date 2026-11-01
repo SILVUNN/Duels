@@ -2010,6 +2010,7 @@ function bombLauncherFrame({ body, dark, metal, trim, round, nose, hazard, grip,
       next = (next + 1) % rounds.length;
       turned += (Math.PI * 2) / rounds.length;
     },
+    turnDrum(turns) { turned += turns * Math.PI * 2; }, // 레전드 스킨의 꺼내기 — 약실이 돈다(spin이 따라간다)
     spin(dt) {
       drum.rotation.z += (turned - drum.rotation.z) * Math.min(1, dt * 14);
       time += dt;
@@ -7655,8 +7656,9 @@ function makeCrystalBow() {
   return makeBow(crystalBowLook());
 }
 
-// 폭탄 런처의 "크리스탈 폭탄 런처" 스킨(신성, 사용자 요청) — 어두운 강철 포신에 결정이 박혀 있고, 포구를 결정 왕관이 두른다. 약실의 다섯 발도 결정이다. 쏘면 빛줄기와 파편이 나가고, 결정 덩어리가
-// 날아가 터지면 땅에서 결정 가시가 솟았다 부서진다(explosionFx.js의 crystalBlast). 피해·범위·재장전은 폭탄 런처와 같다.
+// 폭탄 런처의 "크리스탈 폭탄 런처" 스킨(레전드, 사용자 요청 — 신성에서 올리며 "장착 모션도 넣어주고") — 어두운 강철 포신에 결정이 박혀 있고, 포구를 결정 왕관이 두르며 그 둘레를 결정 셋이 떠서 돈다.
+// 약실의 다섯 발도 결정이다. 꺼내면 포신이 꺾여 열리고 약실이 한 바퀴 도는 동안 왕관이 자라 나온 뒤 "탁" 닫히며 빛이 터진다. 재장전은 빈 다발이 손끝에서 깨져 흩어지고, 빛이 모여 새 결정 다발이
+// 손에서 자라며, 닫는 충격에 왕관이 울린다. 쏘면 빛줄기와 파편이 나가고, 결정 덩어리가 날아가 터지면 땅에서 결정 가시가 솟았다 부서진다(explosionFx.js의 crystalBlast). 피해·범위·재장전 시간은 폭탄 런처와 같다.
 function makeCrystalBombLauncher() {
   const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
   const crystal = crystalMaterial(heat);
@@ -7666,7 +7668,7 @@ function makeCrystalBombLauncher() {
   const parts = bombLauncherFrame({
     body: steel, dark: steel, metal: steel, trim: silver, round: crystal, nose: violet, hazard: violet, grip: steel, lamp: 0xbff4ff,
   });
-  const { barrel, g } = parts;
+  const { barrel, g, shell } = parts;
   const yB = BOMB_RELOAD.chamber[1];
   const place = (parent, r, len, mat, x, py, z, rx, rz, seed) => {
     const pivot = new THREE.Group();
@@ -7676,18 +7678,26 @@ function makeCrystalBombLauncher() {
     parent.add(pivot);
     return pivot;
   };
-  // 포구의 결정 왕관 — 벌어진 포구 둘레에서 앞으로 뻗는다.
+  // 포구의 결정 왕관 — 벌어진 포구 둘레에서 앞으로 뻗는다. 꺼낼 때 하나씩 자라 나온다.
   const crown = [];
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const tilt = 0.34;
-    crown.push(place(barrel, i % 2 ? 0.0078 : 0.0098, i % 2 ? 0.052 : 0.07, i % 4 === 2 ? violet : crystal, c * 0.05, yB + s * 0.05, -0.37, -Math.PI / 2 + s * tilt, -c * tilt, i + 2));
+    const tilt = 0.42;
+    crown.push(place(barrel, i % 2 ? 0.0098 : 0.0128, i % 2 ? 0.066 : 0.094, i % 4 === 2 ? violet : crystal, c * 0.05, yB + s * 0.05, -0.37, -Math.PI / 2 + s * tilt, -c * tilt, i + 2));
   }
   const bore = new THREE.Mesh(new THREE.OctahedronGeometry(0.021), CRYSTAL_CORE);
   bore.position.set(0, yB, -0.354);
   barrel.add(bore);
+  // 왕관 둘레를 떠서 도는 결정 셋 — 레전드의 표시다.
+  const orbit = new THREE.Group();
+  orbit.position.set(0, yB, -0.4);
+  barrel.add(orbit);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    place(orbit, 0.0078, 0.04, i % 2 ? violet : crystal, Math.cos(a) * 0.082, Math.sin(a) * 0.082, 0, -Math.PI / 2, 0, i + 6);
+  }
   // 포신 옆을 따라 박힌 결정 — 내 쪽(왼쪽)이 크다.
   for (const [side, r] of [[-1, 0.0088], [1, 0.0068]]) {
     const inlay = crystalPrism(r, 0.13, r * 1.5, side + 4);
@@ -7703,51 +7713,52 @@ function makeCrystalBombLauncher() {
   ]) place(g, r, len, mat, x, py, z, rx, rz, x + z);
 
   const wave = fxRing(g, 0xbff4ff, 0.9);
-  const chips = Array.from({ length: 10 }, (_, i) => {
+  const flare = fxSprite(g, 0xd8f6ff);
+  const chipMesh = () => {
     const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(1), crystal);
     mesh.visible = false;
     mesh.userData.reloadProp = true;
     g.add(mesh);
-    return { mesh, vel: new THREE.Vector3(), spin: 9 + i * 2, life: 0 };
+    return mesh;
+  };
+  const chips = Array.from({ length: 10 }, (_, i) => ({ mesh: chipMesh(), vel: new THREE.Vector3(), spin: 9 + i * 2, life: 0 }));
+  // 재장전에 깨지는 빈 다발 조각과, 새 다발로 모이는 빛.
+  const shards = Array.from({ length: 16 }, (_, i) => {
+    const a = i * 2.4;
+    return { mesh: chipMesh(), dir: new THREE.Vector3(Math.cos(a) * (0.5 + (i % 3) * 0.3), 0.5 + (i % 4) * 0.34, Math.sin(a) * 0.6), size: 0.0055 + (i % 4) * 0.0026 };
   });
+  const motes = Array.from({ length: 14 }, (_, i) => fxSprite(g, i % 3 ? 0x9de9ff : 0xffffff));
+  const MUZZLE = new THREE.Vector3(0, 0.02, -0.5);
+  const _chamber = new THREE.Vector3();
   let time = 0;
   let glow = 0;
   let waveT = 1;
-  const model = {
-    sight: bombSight(), group: g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.2, flashColor: 0xbff4ff, recoilKick: 1.4,
-    animate(dt) {
-      parts.spin(dt);
-      time += dt;
-      glow = Math.max(0, glow - dt * 1.5);
-      heat.uCrystalTime.value = time;
-      heat.uCrystalHeat.value = 0.06 + Math.sin(time * 1.6) * 0.04 + glow;
-      bore.rotation.y += dt * (1 + glow * 10);
-      bore.scale.setScalar(1 + Math.sin(time * 3) * 0.08 + glow * 0.7);
-      crown.forEach((shard, i) => shard.scale.setScalar(1 + glow * 0.25 * (i % 2 ? 1 : 0.6)));
-      for (const chip of chips) {
-        if (chip.life <= 0) continue;
-        chip.life -= dt;
-        chip.mesh.visible = chip.life > 0;
-        chip.mesh.position.addScaledVector(chip.vel, dt);
-        chip.mesh.rotation.x += chip.spin * dt;
-        chip.mesh.rotation.z += chip.spin * 0.7 * dt;
-      }
-      wave.visible = waveT < 1;
-      if (waveT >= 1) return;
-      waveT = Math.min(1, waveT + dt / 0.22);
-      wave.position.set(0, 0.02, -0.5 - waveT * 0.12);
-      wave.scale.setScalar(0.05 + (1 - (1 - waveT) ** 2) * 0.16);
-      wave.material.opacity = (1 - waveT) * 0.9;
-    },
-    reload: bombReloadSpec(parts),
+  let wake = 1;
+  let bloomed = true;
+  let reloadGlow = 0;
+  let shatterFrom = null;
+  const WAKE = 0.7;
+  const flash = (k) => {
+    flare.visible = k > 0;
+    flare.position.copy(MUZZLE);
+    flare.scale.setScalar(0.05 + k * 0.34);
+    flare.material.opacity = k;
   };
-  addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.6, radius: 0.016, life: 0.12, flashColor: 0xbff4ff }, [
-    { group: g, muzzle: new THREE.Vector3(0, 0.02, -0.46) },
-  ]);
-  const shot = model.onRelease;
-  model.onRelease = () => {
-    shot();
-    parts.fire();
+  const quiet = () => {
+    for (const s of shards) s.mesh.visible = false;
+    for (const m of motes) m.visible = false;
+    flash(0);
+    reloadGlow = 0;
+    shatterFrom = null;
+    shell.scale.setScalar(1);
+  };
+  const settle = () => { // 꺼내던 중에 재장전·무기 교체가 끼어들면 꺼내기를 그 자리에서 끝낸다
+    wake = 1;
+    bloomed = true;
+    barrel.rotation.x = 0;
+    for (const shard of crown) shard.scale.setScalar(1);
+  };
+  const burst = () => {
     glow = 1;
     waveT = 0;
     chips.forEach((chip, i) => {
@@ -7759,10 +7770,111 @@ function makeCrystalBombLauncher() {
       chip.mesh.visible = true;
     });
   };
+  // 재장전(레전드) — 빈 다발이 깨지고(0.17~0.36), 빛이 모여 손에서 새 다발이 자라고(0.33~0.5), 약실에 들면 빛이 돌고(0.56~0.72), 닫는 충격에 왕관이 울린다(0.79~).
+  const charge = (p) => {
+    if (wake < 1) settle();
+    parts.reload(p);
+    shell.scale.setScalar(Math.max(0.001, p < 0.31 ? 1 - fxRamp(p, 0.17, 0.25) : smoothRamp(p, 0.33, 0.46)));
+    const crack = fxRamp(p, 0.17, 0.36);
+    if (crack > 0 && !shatterFrom) shatterFrom = shell.position.clone();
+    shards.forEach((s) => {
+      const on = crack > 0 && crack < 1;
+      s.mesh.visible = on;
+      if (!on) return;
+      s.mesh.scale.setScalar(s.size * (1 - crack * 0.5));
+      s.mesh.position.copy(shatterFrom).addScaledVector(s.dir, crack * 0.2);
+      s.mesh.position.y -= crack * crack * 0.26;
+      s.mesh.rotation.set(crack * 16 + s.size * 900, crack * 12, 0);
+    });
+    const gather = fxRamp(p, 0.3, 0.5);
+    motes.forEach((m, i) => {
+      const on = gather > 0 && gather < 1;
+      m.visible = on;
+      if (!on) return;
+      const k = (gather * 1.7 + i / motes.length) % 1;
+      const a = i * 2.4;
+      const r = 0.2 * (1 - k) ** 1.3;
+      m.position.set(shell.position.x + Math.cos(a) * r, shell.position.y + Math.sin(a * 1.3) * r, shell.position.z + Math.sin(a) * r * 0.7);
+      m.scale.setScalar(0.012 + k * 0.016);
+      m.material.opacity = Math.min(1, k * 2.4);
+    });
+    _chamber.set(...BOMB_RELOAD.chamber).applyEuler(barrel.rotation).add(barrel.position);
+    const seated = fxRamp(p, 0.56, 0.6) * (1 - fxRamp(p, 0.68, 0.76));
+    const snap = fxRamp(p, 0.79, 0.84) * (1 - fxRamp(p, 0.84, 1));
+    reloadGlow = Math.max(gather > 0 && gather < 1 ? 0.5 : 0, seated * 1.1, snap * 1.6);
+    if (p >= 0.79 && waveT >= 1 && glow < 0.2) burst();
+    flash(snap);
+  };
+  const model = {
+    sight: bombSight(), group: g, muzzleZ: -0.46, muzzleY: 0.02, flashScale: 1.2, flashColor: 0xbff4ff, recoilKick: 1.4,
+    animate(dt) {
+      parts.spin(dt);
+      time += dt;
+      glow = Math.max(0, glow - dt * 1.5);
+      heat.uCrystalTime.value = time;
+      heat.uCrystalHeat.value = 0.06 + Math.sin(time * 1.6) * 0.04 + glow + reloadGlow;
+      bore.rotation.y += dt * (1 + glow * 10);
+      bore.scale.setScalar(1 + Math.sin(time * 3) * 0.08 + glow * 0.7);
+      orbit.rotation.z += dt * (1.1 + glow * 9);
+      orbit.position.z = -0.4 + Math.sin(time * 1.8) * 0.006;
+      if (wake >= 1) crown.forEach((shard, i) => shard.scale.setScalar(1 + glow * 0.25 * (i % 2 ? 1 : 0.6)));
+      for (const chip of chips) {
+        if (chip.life <= 0) continue;
+        chip.life -= dt;
+        chip.mesh.visible = chip.life > 0;
+        chip.mesh.position.addScaledVector(chip.vel, dt);
+        chip.mesh.rotation.x += chip.spin * dt;
+        chip.mesh.rotation.z += chip.spin * 0.7 * dt;
+      }
+      wave.visible = waveT < 1;
+      if (waveT < 1) {
+        waveT = Math.min(1, waveT + dt / 0.22);
+        wave.position.set(0, 0.02, -0.5 - waveT * 0.12);
+        wave.scale.setScalar(0.05 + (1 - (1 - waveT) ** 2) * 0.16);
+        wave.material.opacity = (1 - waveT) * 0.9;
+      }
+      // 꺼낼 때(레전드) — 포신이 꺾여 열리고 약실이 도는 동안 왕관이 차례로 자라고, "탁" 닫히는 순간 빛이 터진다.
+      if (wake >= 1) return;
+      wake = Math.min(1, wake + dt / WAKE);
+      barrel.rotation.x = -0.5 * smoothRamp(wake, 0, 0.26) * (1 - fxRamp(wake, 0.6, 0.68));
+      crown.forEach((shard, i) => {
+        const from = 0.2 + (i / crown.length) * 0.36;
+        shard.scale.setScalar(Math.max(0.001, fxBack(fxRamp(wake, from, from + 0.22))));
+      });
+      heat.uCrystalHeat.value += Math.sin(wake * Math.PI) * 0.8;
+      flash(fxRamp(wake, 0.66, 0.72) * (1 - fxRamp(wake, 0.72, 1)));
+      if (!bloomed && wake >= 0.67) {
+        bloomed = true;
+        burst();
+      }
+      if (wake >= 1) {
+        settle();
+        flash(0);
+      }
+    },
+    onDraw() {
+      wake = 0;
+      bloomed = false;
+      parts.turnDrum(1); // 약실이 한 바퀴 돈다
+      for (const shard of crown) shard.scale.setScalar(0.001);
+    },
+    reload: { ...bombReloadSpec(parts), charge, endCharge() { parts.refill(); quiet(); }, events: [[0.04, "breakOpen"], [0.18, "crystalShatter"], [0.32, "crystalGather"], [0.55, "crystalSeat"], [0.58, "crystalGrow"], [0.79, "breakClose"], [0.8, "crystalHum"]] },
+  };
+  addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.6, radius: 0.016, life: 0.12, flashColor: 0xbff4ff }, [
+    { group: g, muzzle: new THREE.Vector3(0, 0.02, -0.46) },
+  ]);
+  const shot = model.onRelease;
+  model.onRelease = () => {
+    shot();
+    parts.fire();
+    burst();
+  };
   const resetStreaks = model.reset;
   model.reset = () => {
     resetStreaks();
     parts.refill();
+    settle();
+    quiet();
     waveT = 1;
     wave.visible = false;
     for (const chip of chips) {

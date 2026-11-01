@@ -310,7 +310,7 @@ const DEFAULT_SKINS = [
   { id: "smokeLauncher", weaponId: "flamethrower", name: "연기 발사기", rarity: "heroic" },
   { id: "waterBalloon", weaponId: "grenade", name: "물폭탄", rarity: "rare" },
   { id: "calculator", weaponId: "medkit", name: "계산기", rarity: "heroic" },
-  { id: "voidMedkit", weaponId: "medkit", name: "공허 메디킷", rarity: "legendary" },
+  { id: "voidMedkit", weaponId: "medkit", name: "공허 메디킷", rarity: "divine" }, // 사용자 요청 — 레전드에서 내렸다. 전용 동작은 그대로다
   { id: "computerMedkit", weaponId: "medkit", name: "컴퓨터", rarity: "divine" },
   { id: "meowMedkit", weaponId: "medkit", name: "미야옹", rarity: "divine" },
   { id: "angelBow", weaponId: "bow", name: "천사의 보우", rarity: "legendary" },
@@ -359,7 +359,7 @@ const DEFAULT_SKINS = [
   { id: "crystalMinigun", weaponId: "minigun", name: "크리스탈 미니건", rarity: "legendary" },
   { id: "crystalBurstRifle", weaponId: "burstRifle", name: "크리스탈 점사소총", rarity: "divine" },
   { id: "crystalBow", weaponId: "bow", name: "크리스탈 활", rarity: "divine" },
-  { id: "crystalBombLauncher", weaponId: "bombLauncher", name: "크리스탈 폭탄 런처", rarity: "divine" },
+  { id: "crystalBombLauncher", weaponId: "bombLauncher", name: "크리스탈 폭탄 런처", rarity: "legendary" },
   { id: "candySpring", weaponId: "spring", name: "캔디 스프링", rarity: "superRare" },
   { id: "jumpBooster", weaponId: "spring", name: "점프 부스터", rarity: "superRare" },
   { id: "pixelSpring", weaponId: "spring", name: "픽셀 스프링", rarity: "superRare" },
