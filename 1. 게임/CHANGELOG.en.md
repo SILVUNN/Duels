@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.2] — 2026-11-01
+
+### Added
+
+- **Two more Crystal skins**
+  - **CRYSTAL BOW (Divine)**: A bow of linked crystal segments. It heats up as you draw, a crystal ring grows around the arrowhead, and new arrows form from gathered light.
+  - **CRYSTAL BOMB LAUNCHER (Divine)**: A crown of crystals rings the muzzle. Its crystal bombs burst with spikes that erupt from the ground and shatter.
+
 ## [0.164.1] — 2026-11-01
 
 ### Added

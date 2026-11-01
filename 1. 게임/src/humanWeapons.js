@@ -1273,12 +1273,11 @@ function buildRetroBomb(b) {
 
 // 크리스탈 — 육각 기둥을 z축으로 눕혀 놓는다. 끝이 뾰족해야 결정으로 읽힌다.
 function shardZ(b, mat, r, len, pos, rot = [0, 0, 0]) {
-  b.add(mat, new THREE.CylinderGeometry(r * 0.9, r, len, 6).rotateX(Math.PI / 2), pos, rot);
-  const tip = new THREE.ConeGeometry(r * 0.9, r * 2.2, 6).rotateX(-Math.PI / 2);
-  const c = Math.cos(rot[1]);
-  const s = Math.sin(rot[1]);
-  const k = -(len / 2 + r * 1.1);
-  b.add(mat, tip, [pos[0] + s * k, pos[1], pos[2] + c * k], rot);
+  const body = new THREE.CylinderGeometry(r * 0.9, r, len, 6).rotateX(-Math.PI / 2);
+  const tip = new THREE.ConeGeometry(r * 0.9, r * 2.2, 6).rotateX(-Math.PI / 2).translate(0, 0, -(len / 2 + r * 1.1));
+  b.add(mat, mergeGeometries([body, tip], false), pos, rot); // 끝까지 한 덩어리로 돌려야 기울여도 끝이 어긋나지 않는다
+  body.dispose();
+  tip.dispose();
 }
 function buildCrystalMinigun(b) {
   for (let i = 0; i < 6; i++) {
@@ -1305,6 +1304,49 @@ function buildCrystalMinigun(b) {
   b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, -0.46], undefined, 0.02);
   b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, 0.1], undefined, 0.02);
   return { muzzle: [0, 0, -1.84] };
+}
+function buildCrystalBombLauncher(b) {
+  // trim은 약실 앞뒤의 넓은 판에도 쓰여서, 빛나는 재질을 주면 흰 원판이 된다 — 어둡게 두고 고리만 따로 두른다.
+  const out = bombLauncherFrame(b, { body: "dark", dark: "dark", metal: "dark", trim: "dark", round: "crystal", nose: "crystalViolet", band: "crystalViolet" });
+  for (const z of [-0.2, -0.54]) b.add("crystalGlow", new THREE.TorusGeometry(0.176, 0.008, 6, 26), [0, -0.01, z]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    shardZ(b, i % 4 === 2 ? "crystalViolet" : "crystal", i % 2 ? 0.026 : 0.034, i % 2 ? 0.16 : 0.22, [c * 0.17, 0.094 + s * 0.17, -1.42], [s * 0.34, -c * 0.34, 0]);
+  }
+  b.add("crystalGlow", new THREE.OctahedronGeometry(0.07), [0, 0.094, -1.34]);
+  for (const side of [-1, 1]) shardZ(b, "crystal", 0.03, 0.42, [side * 0.112, 0.1, -0.86]);
+  for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.12, 0.02, 0.04, 0.2, -1.2, 0.5], [-0.15, 0.1, 0.18, 0.032, 0.16, -1.5, 0.8]]) shardZ(b, "crystal", r, len, [x, y, z], [rx, ry, 0]);
+  return out;
+}
+// 크리스탈 활 — 결정 마디를 이은 활대와 긴 끝 결정.
+function buildCrystalBow(b) {
+  for (const s of [-1, 1]) {
+    const points = [[0, s * 0.05, 0], [0.03, s * 0.6, -0.06], [0.05, s * 1.1, -0.2], [0.03, s * 1.5, -0.42]];
+    // 활대 — 1인칭처럼 결정 마디가 이어진다. 매끈한 관이면 그냥 하늘색 호로 보인다.
+    const limb = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const SEG = 7;
+    for (let i = 0; i < SEG; i++) {
+      const from = limb.getPoint(i / SEG);
+      const to = limb.getPoint((i + 1) / SEG);
+      const dir = to.clone().sub(from);
+      const len = dir.length();
+      const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize()));
+      shardZ(b, i % 3 === 2 ? "crystalViolet" : "crystal", 0.058 - i * 0.005, len * 0.84, from.clone().lerp(to, 0.46).toArray(), [turn.x, turn.y, turn.z]);
+    }
+    b.curve("crystalGlow", points, 0.014, 12, 5);
+    b.curve("crystalGlow", [points[3], [0, 0, 0.5]], 0.008, 2, 5);
+    for (const [y, z, r, len, rx, ry] of [[0.8, -0.14, 0.04, 0.24, -0.6, 0.9], [1.02, -0.2, 0.036, 0.22, -0.5, -0.9], [1.3, -0.34, 0.032, 0.2, -0.6, 0.8]]) {
+      shardZ(b, y === 1.02 ? "crystalViolet" : "crystal", r, len, [0.04, s * y, z], [s * rx, ry, 0]);
+    }
+    shardZ(b, "crystal", 0.03, 0.24, [0.03, s * 1.57, -0.48], [s * 1.05, 0, 0]); // 활대 끝의 방향 그대로 뻗는다
+  }
+  b.box("dark", [0.1, 0.36, 0.11], [0, 0, 0], undefined, 0.03);
+  b.add("crystalViolet", new THREE.OctahedronGeometry(0.06), [0, 0, -0.09]);
+  b.tube("crystalGlow", 0.012, 0.012, 1.7, [0, 0, -0.34], 6);
+  b.add("crystal", new THREE.ConeGeometry(0.03, 0.14, 6), [0, 0, -1.22], [-Math.PI / 2, 0, 0]);
+  return { muzzle: [0, 0, -1.3] };
 }
 function buildCrystalBurstRifle(b) {
   b.box("dark", [0.2, 0.25, 1], [0, 0.04, -0.1], undefined, 0.03);
@@ -2232,6 +2274,15 @@ const MODELS = {
       left: grip([0, 0.33, -0.18], [0, 0, -Math.PI / 2]),
     },
   },
+  crystalBombLauncher: { build: buildCrystalBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  crystalBow: {
+    build: buildCrystalBow,
+    hold: {
+      pos: [-0.42, 5.42, -2.1], rot: [0, 0, 0], blade: -0.55, head: [0.02, 0.0],
+      right: grip([0.1, 0, 1.5], [0.3, 0, Math.PI / 2]),
+      left: grip([0, -0.02, 0], [0, 0, 0]),
+    },
+  },
   crystalBurstRifle: {
     build: buildCrystalBurstRifle,
     hold: { ...shouldered(1.05), right: grip([0, -0.3, 0.46], [-0.36, 0, 0]), left: grip([0, -0.24, -0.88], [0.1, 0, 0]) },
@@ -2363,7 +2414,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalBombLauncher",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {

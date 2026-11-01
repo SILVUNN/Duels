@@ -119,6 +119,7 @@ const _v = new THREE.Vector3();
 const _c = new THREE.Color();
 const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
+const SPIKE_BREAK = { count: 6, speed: 9, spread: 1, colors: [0xbff4ff, 0xffffff], life: 0.34, size: 0.3, grav: 16 };
 
 // 스프라이트 풀 하나. blending은 가산(불) 또는 일반(연기). 꺼내 쓸 때마다 다음 자리로 돈다 —
 // 다 차면 가장 오래된 입자를 덮어쓴다(폭발이 몰려도 메모리는 그대로).
@@ -215,6 +216,17 @@ export function createExplosionFx(scene) {
     return { mesh, age: 0, life: 1, radius: 1, alive: false };
   });
   let pillarCursor = 0;
+
+  // 크리스탈 폭탄이 터질 때 땅에서 솟는 결정 가시 — 터질 때마다 만들지 않도록 돌려 쓴다. 재질이 하나라 투명도를 따로 못 주니 사라질 때는 줄어든다.
+  const spikeGeo = new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
+  const spikeMat = new THREE.MeshStandardMaterial({ color: 0xa8e8ff, emissive: 0x2a7fd8, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.2, flatShading: true });
+  const spikes = Array.from({ length: 30 }, () => {
+    const mesh = new THREE.Mesh(spikeGeo, spikeMat);
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, age: 0, life: 1, width: 1, length: 1, alive: false, broken: false };
+  });
+  let spikeCursor = 0;
 
   // 코인 런처의 폭발에 뜨는 "BOOM!" — 칸으로 찍은 글자판을 돌려 쓴다.
   const boomSigns = [];
@@ -1339,6 +1351,118 @@ export function createExplosionFx(scene) {
       s.mesh.visible = true;
     }
   }
+  // 크리스탈 폭탄 — 각진 결정 덩어리가 속에서 빛난다. 던질 때마다 만들지 않도록 모양과 재질은 나눠 쓴다.
+  let crystalParts = null;
+  function buildCrystalBomb(radius) {
+    crystalParts ??= {
+      gem: new THREE.IcosahedronGeometry(radius * 1.3, 0),
+      core: new THREE.OctahedronGeometry(radius * 0.62),
+      tip: new THREE.ConeGeometry(radius * 0.34, radius * 1.3, 6),
+      shell: new THREE.MeshStandardMaterial({
+        color: 0xa8e8ff, emissive: 0x2a7fd8, emissiveIntensity: 0.8, roughness: 0.08, metalness: 0.2, flatShading: true, transparent: true, opacity: 0.84,
+      }),
+      glow: new THREE.MeshBasicMaterial({ color: 0xe8fbff }),
+      halo: new THREE.SpriteMaterial({ map: soft, color: 0x7fdfff, opacity: 0.55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    };
+    const p = crystalParts;
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(p.core, p.glow), new THREE.Mesh(p.gem, p.shell));
+    for (const [x, y, z] of [[1, 0.2, 0], [-0.7, 0.7, 0.2], [-0.2, -0.9, 0.5], [0.3, 0.5, -0.9], [-0.4, -0.2, 0.9]]) {
+      const tip = new THREE.Mesh(p.tip, p.shell);
+      const dir = new THREE.Vector3(x, y, z).normalize();
+      tip.position.copy(dir).multiplyScalar(radius * 1.2);
+      tip.quaternion.setFromUnitVectors(_up, dir);
+      g.add(tip);
+    }
+    const halo = new THREE.Sprite(p.halo);
+    halo.scale.setScalar(radius * 5);
+    g.add(halo);
+    return g;
+  }
+  // 크리스탈 폭탄의 폭발 — 맑은 섬광과 충격파가 퍼지고, 둘레의 땅에서 결정 가시가 솟았다가 부서진다.
+  function crystalBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    blastLight.color.set(0xbfefff);
+    blastLight.position.copy(position).addScaledVector(n, 2.5);
+    blastLightPeak = 1400 * S;
+    blastLightAge = 0;
+    const f = flashes.take();
+    f.kind = 0;
+    f.life = 0.2;
+    f.size0 = 13 * S;
+    f.size1 = 28 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(position).addScaledVector(n, 0.8);
+    f.sprite.material.color.set(0xd8f6ff);
+    f.sprite.visible = true;
+    [[0, 20, 0xd8f6ff], [0.08, 13, 0xc98bff]].forEach(([delay, radius, color]) => {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.42;
+      r.radius = radius * S;
+      r.mesh.material.color.set(color);
+      r.mesh.position.copy(position).addScaledVector(n, 0.15);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.visible = delay === 0;
+    });
+    // 맞은 면의 두 축 — 가시는 면 위에 둥글게 서서 바깥으로 기운다.
+    const u = new THREE.Vector3(1, 0, 0);
+    if (Math.abs(n.x) > 0.9) u.set(0, 0, 1);
+    u.cross(n).normalize();
+    const v = n.clone().cross(u);
+    const COUNT = 16;
+    for (let i = 0; i < COUNT; i++) {
+      const s = spikes[spikeCursor];
+      spikeCursor = (spikeCursor + 1) % spikes.length;
+      const a = (i / COUNT) * Math.PI * 2 + Math.random() * 0.3;
+      const dist = (i % 2 ? 2.4 : 5) * S * (0.8 + Math.random() * 0.5);
+      const out = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
+      s.mesh.position.copy(position).addScaledVector(out, dist).addScaledVector(n, 0.05);
+      s.mesh.quaternion.setFromUnitVectors(_up, n.clone().addScaledVector(out, 0.5 + Math.random() * 0.3).normalize());
+      s.width = (i % 2 ? 2.8 : 1.9) * S;
+      s.length = (i % 2 ? 11 : 7) * S * (0.8 + Math.random() * 0.5);
+      s.age = 0;
+      s.life = 0.7 + Math.random() * 0.25;
+      s.alive = true;
+      s.broken = false;
+      s.mesh.scale.set(s.width, 0.01, s.width);
+      s.mesh.visible = true;
+    }
+    for (let i = 0; i < 46; i++) {
+      const p = sparks.take();
+      p.kind = 2;
+      p.life = 0.3 + Math.random() * 0.5;
+      p.size0 = (0.45 + Math.random() * 0.6) * S;
+      p.size1 = 0.08;
+      randomHemisphere(_v, n, 0.15);
+      p.sprite.position.copy(position).addScaledVector(n, 1 * S);
+      p.vel.copy(_v).multiplyScalar((14 + Math.random() * 38) * S);
+      p.drag = 2.4;
+      p.grav = 12;
+      p.sprite.material.color.set([0xbff4ff, 0xffffff, 0xc98bff][i % 3]);
+      p.sprite.visible = true;
+    }
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (9 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.7;
+      s.mesh.visible = true;
+    }
+  }
   // 에너지 수류탄 — 흰 공 둘레로 빛 띠와 고리. 던질 때마다 만들지 않도록 모양과 재질은 나눠 쓴다.
   let energyParts = null;
   function buildEnergyGrenade(radius) {
@@ -1544,6 +1668,24 @@ export function createExplosionFx(scene) {
   }
 
   function update(dt) {
+    for (const s of spikes) {
+      if (!s.alive) continue;
+      s.age += dt;
+      const k = s.age / s.life;
+      if (k >= 1) {
+        s.alive = false;
+        s.mesh.visible = false;
+        continue;
+      }
+      const rise = 1 - (1 - Math.min(1, k / 0.1)) ** 3;
+      const sink = k > 0.62 ? 1 - (k - 0.62) / 0.38 : 1;
+      s.mesh.scale.set(s.width * sink, s.length * rise * (0.55 + 0.45 * sink), s.width * sink);
+      if (!s.broken && k > 0.62) { // 다 솟은 뒤 부서진다
+        s.broken = true;
+        _v.set(0, 1, 0).applyQuaternion(s.mesh.quaternion);
+        burstSparks(s.mesh.position.clone().addScaledVector(_v, s.length * 0.6), _v, SPIKE_BREAK);
+      }
+    }
     stepPool(flashes, dt);
     stepBoomSigns(dt);
     stepPool(pixels, dt);
@@ -1619,6 +1761,7 @@ export function createExplosionFx(scene) {
   function clear() {
     for (const pl of [flashes, pixels, feathers, fire, sparks, smoke, trail]) pl.clear();
     for (const pl of pillars) { pl.alive = false; pl.mesh.visible = false; }
+    for (const s of spikes) { s.alive = false; s.mesh.visible = false; }
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
     for (const c of voidCores) { c.alive = false; c.mesh.visible = false; }
     for (const s of scorches) { s.alive = false; s.mesh.visible = false; }
@@ -1627,7 +1770,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

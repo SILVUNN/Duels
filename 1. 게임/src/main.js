@@ -80,7 +80,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
@@ -2302,6 +2302,7 @@ let bombParts = null;
 function buildBombMesh(style) {
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
   if (style === "arcade") return explosionFx.buildArcadeBomb();
+  if (style === "crystal") return explosionFx.buildCrystalBomb(GRENADE_RADIUS);
   bombParts ??= {
     ball: new THREE.SphereGeometry(GRENADE_RADIUS * 1.15, 18, 14),
     hoop: new THREE.TorusGeometry(GRENADE_RADIUS * 1.17, 0.05, 8, 26),
@@ -2339,9 +2340,10 @@ const BOMB_TRAIL = {
   fire: { count: 2, speed: 3, spread: 1, colors: [0xffc04a, 0xff7a24], life: 0.34, size: 0.3, grav: 4 },
   void: { count: 2, speed: 3, spread: 1, colors: [0xc98bff, 0x7a3dff], life: 0.34, size: 0.3, grav: 0 },
   pixel: { count: 2, speed: 3, spread: 1, colors: [0xffd23c, 0xff4fa3], life: 0.34, size: 0.3, grav: 4 },
+  crystal: { count: 2, speed: 3, spread: 1, colors: [0xbff4ff, 0xc98bff, 0xffffff], life: 0.36, size: 0.3, grav: 6 },
 };
 function bombStyle(skin) {
-  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : skin === "pixelBombLauncher" ? "arcade" : null;
+  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : skin === "pixelBombLauncher" ? "arcade" : skin === "crystalBombLauncher" ? "crystal" : null;
 }
 function launchBomb(position, velocity, style, remote = false) {
   const mesh = buildBombMesh(style);
@@ -2856,6 +2858,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   } else if (style === "arcade") {
     explosionFx.arcadeBlast(position, { normal, size: 1.15, scorch });
     playArcadeBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "crystal") {
+    explosionFx.crystalBlast(position, { normal, size: 1.15, scorch });
+    playCrystalBlast({ ...spatialFor(position), size: 1.35 });
   } else {
     explosionFx.explode(position, { normal, size: 1.15, scorch });
     playExplosion({ ...spatialFor(position), size: 1.35 });
