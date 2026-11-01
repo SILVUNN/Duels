@@ -634,8 +634,8 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 66,
     reloadChunk: 22,
-    reloadTime: 2, // 밸런스 결정 — 2.5초에서 버프
-    fireDelay: 0.15, // 밸런스 결정 — 0.3초에서 버프 (그 전엔 0.25초, v0.3.0에서는 0.5초에서 버프했었다)
+    reloadTime: 2.1, // 밸런스 패치 v0.164.10(사용자 확정) — 2초에서 너프
+    fireDelay: 0.095, // 밸런스 패치 v0.164.10(사용자 확정) — 0.15초에서 크게 버프
     bodyDamage: 11,
     headDamage: 22,
     // 특수공격("다음 8발 데미지 2배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
@@ -649,7 +649,7 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 27,
     reloadChunk: 9,
-    reloadTime: 2.15, // 밸런스 결정 — 2.8초에서 버프
+    reloadTime: 2, // 밸런스 패치 v0.164.10(사용자 확정) — 2.15초에서 버프
     // 문서 "한번에 나오는 발의 수: 3발"을 진짜 점사(따따딱 3발 후 대기)로 구현한다 —
     // burstFireDelay가 점사 "안"의 발과 발 사이 간격, fireDelay는 점사를 다 쏜 뒤 다음
     // 점사까지의 대기시간(문서 미기재 — 설계 결정, 0.6초로 확정).
@@ -678,17 +678,17 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 20,
     reloadChunk: 1, // 한 발씩 재어 쏜다 — 한 발 쏘면 바로 재장전이 필요하다
-    reloadTime: 0.55, // 사용자 확정 — 0.7초에서 단축
-    fireDelay: 0.34,
+    reloadTime: 0.45, // 밸런스 패치 v0.164.10(사용자 확정) — 0.55초에서 버프
+    fireDelay: 0.35, // 밸런스 패치 v0.164.10(사용자 확정) — 0.34초에서 너프
     bodyDamage: 60, // = 3단계(최고) 몸통
-    headDamage: 80, // = 3단계(최고) 얼굴
+    headDamage: 90, // = 3단계(최고) 얼굴
     // 단계별 충전 시간과 데미지(설계 확정) — time은 "이 시간 이상 당기면 이 단계"다.
     // 충전 시간은 사용자 확정으로 늘렸다(0.3 · 0.5 · 1초 → 0.5 · 0.8 · 1.3초).
     chargeStages: [
       { time: 0, body: 10, head: 20 },    // 0단계 — 충전 없이 즉시 발사
       { time: 0.5, body: 25, head: 40 },  // 1단계
       { time: 0.8, body: 50, head: 75 },  // 2단계
-      { time: 1.3, body: 60, head: 80 },  // 3단계(최고)
+      { time: 1.3, body: 60, head: 90 },  // 3단계(최고) — 밸런스 패치 v0.164.10(사용자 확정), 얼굴 80에서 버프
     ],
     zoomFov: 45, // 문서 미기재 — 조준 확정값. 스나이퍼(20)보다 약하고 돌격소총(55)보다 강하다
     scope: "bowsight", // 핀 사이트 — 수직으로 늘어선 핀 세 개
@@ -705,8 +705,8 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 16,
     reloadChunk: 4,
-    reloadTime: 3.1, // 밸런스 패치 v0.142.1(사용자 확정) — 3.25초에서 버프
-    fireDelay: 1.55, // v0.3.0 이후 개선사항 — 0.9초에서 너프 (밸런스 결정)
+    reloadTime: 4, // 밸런스 패치 v0.164.10(사용자 확정) — 3.1초에서 너프
+    fireDelay: 2.16, // 밸런스 패치 v0.164.10(사용자 확정) — 1.55초에서 너프
     bodyDamage: 55, // 밸런스 패치 v0.160.5(사용자 확정) — 60에서 너프
     headDamage: 175,
     // 특수공격("다음 1발 데미지 2배, 헤드샷 제외")은 사용자 확정으로 제거했다 — 1번
@@ -719,12 +719,12 @@ const DEFAULT_WEAPONS = {
     id: "rpg",
     name: "RPG",
     slot: 1,
-    maxAmmo: 12, // 밸런스 패치 v0.157.0(사용자 확정) — 10발에서 버프
+    maxAmmo: 14, // 밸런스 패치 v0.164.10(사용자 확정) — 12발에서 버프
     reloadChunk: 2,
-    reloadTime: 1.55, // 밸런스 패치 v0.157.0(사용자 확정) — 1.7초에서 버프
+    reloadTime: 1.3, // 밸런스 패치 v0.164.10(사용자 확정) — 1.55초에서 버프
     fireDelay: 0.48, // 밸런스 패치 v0.157.0(사용자 확정) — 0.43초에서 늘렸다
-    bodyDamage: 40,
-    headDamage: 80,
+    bodyDamage: 35, // 밸런스 패치 v0.164.10(사용자 확정) — 40에서 너프
+    headDamage: 70, // 밸런스 패치 v0.164.10(사용자 확정) — 80에서 너프
     // 히트스캔이 아니라 실제로 날아가다 상대나 바닥에 닿으면 터지는 발사체다 — main.js의
     // fireRocket()/updateRockets()가 처리한다(수류탄과 같은 { throw: true } 경로를 쓰되,
     // 재장전은 일반 무기처럼 그대로 된다 — 수류탄의 throwable과 달리 projectile은 재장전
@@ -783,8 +783,8 @@ const DEFAULT_WEAPONS = {
     slot: 1,
     maxAmmo: 15,
     reloadChunk: 5,
-    reloadTime: 2.5, // 밸런스 패치 v0.102.1(사용자 확정) — 3초에서 버프
-    fireDelay: 0.95, // 밸런스 패치 v0.102.1(사용자 확정) — 0.93초에서 너프
+    reloadTime: 2, // 밸런스 패치 v0.164.10(사용자 확정) — 2.5초에서 버프
+    fireDelay: 1, // 밸런스 패치 v0.164.10(사용자 확정) — 0.95초에서 너프
     bodyDamage: 40,
     headDamage: 75,
     projectile: true,
@@ -838,15 +838,15 @@ const DEFAULT_WEAPONS = {
     // 쪽이 카메라 바로 앞에 있었던 것(아래 flameStreamMesh 주석 참고) — 그건 따로 바로잡고,
     // 사거리는 주먹(7)보다 확실히 길게 느껴지되 다른 총들의 무제한 사거리보다는 짧은 12로
     // 다시 늘렸다.
-    range: 12,
+    range: 14, // 밸런스 패치 v0.164.10(사용자 확정) — 12에서 버프
     // 불길의 범위 — 사거리 끝에서 불길 반지름(사용자 요청 — "범위가 좀 더 넓어진다"). 예전엔 조준선 한 줄만 맞아서 불길 안에 서 있어도 안 맞았다.
     // 이제 총구에서 이 반지름까지 벌어지는 원뿔이 판정이고(main.js의 flameScan), 보이는 불길도 같은 크기다(weaponFx.js, 예전엔 1.6).
     flameRadius: 2,
-    // R키 수동 재장전이 없다(weapons.js의 def.autoRegen) — 안 쏘고 있으면 3초마다 10씩
+    // R키 수동 재장전이 없다(weapons.js의 def.autoRegen) — 안 쏘고 있으면 2.5초마다 10씩
     // 저절로 찬다("재장전 대기 시간(10화염):3초"를 그대로 회복 주기로 옮겼다).
     autoRegen: true,
     regenAmount: 10,
-    regenInterval: 3,
+    regenInterval: 2.5, // 밸런스 패치 v0.164.10(사용자 확정) — 3초에서 버프
     // 특수공격("3초동안 죽지 않는다")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     // zoomFov 없음 — 근접 무기로 확정되면서 조준경 컨셉과 안 맞는다(0. 무기 개요.md
@@ -872,7 +872,7 @@ const DEFAULT_WEAPONS = {
     reloadTime: 4.15, // 밸런스 패치 v0.142.1(사용자 확정) — 3.98초에서 너프
     fireDelay: 0.1,
     bodyDamage: 4,
-    headDamage: 8,
+    headDamage: 9, // 밸런스 패치 v0.164.10(사용자 확정) — 8에서 버프
     price: 400, // 0. 무기 개요.md — 보석 400개
     // "9월 30일 오후 9시 출시"(사용자 확정) — 칼·워혼·낫과 같은 출시 예정 타이머 방식.
     releaseAt: "2026-09-30T21:00:00+09:00",

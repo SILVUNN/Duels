@@ -484,20 +484,21 @@ function formatWaited(seconds) {
 
 // 상대 체력은 일부러 표시하지 않는다 — 남은 체력을 정확히 읽고 사격 여부를
 // 계산하는 것보다, 감으로 싸우는 편을 택한 설계 결정이다.
-// 재사용 대기 중인지 — { left, total } 또는 null. 대기 시간이 2초 이상인 무기(스프링 2.4 ·
-// C4 20 · 워혼 38초)와 특수기 대기(낫 대쉬 3초)만 친다 — 총의 연사 간격(0.1~1.5초)까지 띄우면
-// 화면이 시끄럽다.
+// 재사용 무기인지 — 탄창을 갈아 쓰는 총(reloadChunk)은 대기가 길어도 아니다. 예전엔 "딜레이 2초 이상"으로만 나눠서, 스나이퍼가 2.16초가 되자
+// 쏠 때마다 탄약 칸이 남은 초로 바뀌었고, 스프링이 1.7초가 되자 표시가 사라졌다. 지금 대상은 스프링 1.7 · C4 20 · 워혼 38초다.
+const isReusableItem = (d) => !d.reloadChunk && (d.fireDelay ?? 0) >= 1.5;
+// 재사용 대기 중인지 — { left, total } 또는 null. 재사용 무기와 특수기 대기(낫 대쉬 3초)만 친다 — 총의 연사 간격까지 띄우면 화면이 시끄럽다.
 function cooldownOf(weapon) {
   const d = weapon.def;
   if (d.special?.cooldown && weapon.specialCooldownLeft > 0.05) {
     return { left: weapon.specialCooldownLeft, total: d.special.cooldown };
   }
-  if ((d.fireDelay ?? 0) >= 2 && weapon.cooldownLeft > 0.05) {
+  if (isReusableItem(d) && weapon.cooldownLeft > 0.05) {
     return { left: weapon.cooldownLeft, total: d.fireDelay };
   }
   return null;
 }
-const isReusable = (d) => Boolean(d.special?.cooldown) || (d.fireDelay ?? 0) >= 2;
+const isReusable = (d) => Boolean(d.special?.cooldown) || isReusableItem(d);
 const fmtCooldown = (sec) => (sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1));
 
 // 점수가 바뀌는 순간만 튀어 오른다 — updateHUD는 매 프레임 불리므로 값이 같으면 건드리지 않는다.

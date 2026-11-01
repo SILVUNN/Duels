@@ -10,6 +10,37 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.10] — 2026-11-02
+
+### Balance
+
+- **RIFLE**
+  - Reload: 2s → 2.1s
+  - Delay per shot: 0.15s → 0.095s
+- **BURST RIFLE** — Reload: 2.15s → 2s
+- **SNIPER**
+  - Reload: 3.1s → 4s
+  - Delay per shot: 1.55s → 2.16s
+- **RPG**
+  - Body: 40 → 35, Head: 80 → 70
+  - Reload: 1.55s → 1.3s
+  - Total ammo: 12 → 14
+- **BOMB LAUNCHER**
+  - Reload: 2.5s → 2s
+  - Delay per shot: 0.95s → 1s
+- **FLAME THROWER**
+  - Range: 12 → 14
+  - Flame recovery delay: 3s → 2.5s
+- **MINIGUN** — Head: 8 → 9
+- **BOW**
+  - Reload: 0.55s → 0.45s
+  - Delay per shot: 0.34s → 0.35s
+  - Stage 3 head: 80 → 90
+
+### Fixed
+
+- **SPRING's cooldown shows on screen again** — It had disappeared after the cooldown was shortened.
+
 ## [0.164.9] — 2026-11-02
 
 ### Balance

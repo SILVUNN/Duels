@@ -52,7 +52,7 @@ function insideAny(colliders, p) {
 const FLAME_POOL = 160;
 const SMOKE_POOL = 40;
 const FLAME_RATE = 90; // 초당 불덩이 수
-const FLAME_LIFE = 0.48; // 사거리 12를 이 시간에 날아간다(아래 속도 계산)
+const FLAME_LIFE = 0.48; // 사거리 끝까지 이 시간에 날아간다(아래 속도 계산)
 const FLAME_SPREAD = (WEAPONS.flamethrower.flameRadius * 2) / FLAME_LIFE; // 옆으로 퍼지는 속도의 폭
 // 불꽃 색 — 갓 나온 심지(흰노랑) → 주황 → 식은 빨강 → 꺼져 가는 잉걸불.
 const FLAME_HOT = new THREE.Color(0xfff1b0);
