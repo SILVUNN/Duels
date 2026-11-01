@@ -5,7 +5,7 @@ import { DEMON_GUN_DATA } from "./demonGunData.js";
 
 export const DEMON_SKULL_HOME = 0.085; // 호퍼 그룹 안에서 해골 중심의 높이
 export const DEMON_JAW_HINGE = [0, -0.024, 0.002];
-export const DEMON_PARTS = ["skull", "cap", "jaw", "receiver", "spine", "maw"];
+export const DEMON_PARTS = ["skull", "cap", "jaw", "receiver", "spine", "maw", "sprayBody", "sprayHead", "sprayJaw"];
 
 const POS_RANGE = 0.7;
 let unpacked = null;

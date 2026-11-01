@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.5] — 2026-11-02
+
+### Changed
+
+- **DEMON SPRAY rebuilt from scratch** — The gun itself is now a living beast.
+  - The barrel is a head with gaping jaws, and the lower jaw snaps open and shut with every shot.
+  - Ribs wrap a horned, demon-faced body, and lava runs through the cracks in its iron.
+  - The glow between the ribs shows your remaining ammo.
+  - Lava drips from its mouth, and the skull and chain at its side swing as you fire.
+
 ## [0.164.4] — 2026-11-02
 
 ### Changed

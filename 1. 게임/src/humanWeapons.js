@@ -1717,23 +1717,37 @@ function buildPixelFlamethrower(b) {
 
 // 악마 스프레이 — 짧고 굵은 총에 뿔이 돋고 총구는 이빨 달린 아가리다.
 function buildDemonSpray(b) {
-  b.box("demonIron", [0.2, 0.2, 0.46], [0, 0.03, -0.1], undefined, 0.03);
-  b.box("demonRed", [0.21, 0.04, 0.3], [0, 0.14, -0.1], undefined, 0.012);
-  b.tube("demonIron", 0.09, 0.1, 0.5, [0, 0.03, -0.55], 12);
-  b.lathe("demonRed", [[0.07, -0.98], [0.15, -0.98], [0.16, -0.94], [0.1, -0.8]], 14, [0, 0.03, 0]); // 아가리
-  b.lathe("demonGlow", [[0, -0.86], [0.07, -0.86], [0.07, -0.97]], 12, [0, 0.03, 0]); // 달아오른 총구 속
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const tooth = new THREE.ConeGeometry(0.024, 0.1, 6);
-    tooth.rotateX(-Math.PI / 2);
-    b.add("demonBone", tooth, [Math.cos(a) * 0.12, 0.03 + Math.sin(a) * 0.12, -1.02]);
+  const low = demonGunSculptLow(); // 1인칭과 같은 조각을 성긴 격자로 뜬 것
+  const K = 3;
+  const big = (geo) => geo.clone().scale(K, K, K);
+  const body = [0, 0.04, -0.1];
+  const head = [0, -0.05, -0.46];
+  b.add("demonIron", big(low.sprayBody), body);
+  b.add("demonIron", big(low.sprayHead), head);
+  b.add("demonIron", big(low.sprayJaw), head, [0.18, 0, 0]); // 살짝 벌린 턱 — 멀리서도 입이 보인다
+  b.add("demonGlow", new THREE.CircleGeometry(0.1, 16).rotateY(Math.PI), [0, 0.04, -0.9]);
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.03;
+    const curve = (x / 0.15) ** 2 * 0.22;
+    const tooth = new THREE.ConeGeometry(Math.abs(i) === 3 ? 0.02 : 0.015, Math.abs(i) === 3 ? 0.1 : 0.06, 6).rotateX(Math.PI);
+    b.add("demonBone", tooth, [x, 0.05, -1.17 + curve]);
   }
-  for (const s of [-1, 1]) b.curve("demonBone", [[s * 0.1, 0.12, -0.04], [s * 0.18, 0.26, 0.02], [s * 0.16, 0.4, 0.16]], 0.024, 10, 7);
-  b.add("demonBone", new THREE.SphereGeometry(0.065, 12, 10), [-0.11, 0.04, -0.1]); // 옆구리 해골
-  for (const s of [-1, 1]) b.add("demonGlow", new THREE.SphereGeometry(0.016, 8, 6), [-0.17, 0.05, -0.1 + s * 0.026]);
-  b.box("demonRed", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035);
+  for (const s of [-1, 1]) {
+    b.curve("demonBone", [[s * 0.13, 0.17, -0.05], [s * 0.19, 0.21, -0.05], [s * 0.225, 0.27, -0.01]], 0.042, 8, 7); // 뿔 — 끝으로 갈수록 가늘어진다
+    b.curve("demonBone", [[s * 0.225, 0.27, -0.01], [s * 0.25, 0.33, 0.04], [s * 0.262, 0.39, 0.1]], 0.03, 8, 6);
+    b.curve("demonBone", [[s * 0.262, 0.39, 0.1], [s * 0.255, 0.44, 0.16], [s * 0.225, 0.47, 0.21]], 0.017, 8, 6);
+    b.add("demonGlow", new THREE.SphereGeometry(0.018, 8, 6), [s * 0.1, 0.13, -0.84]); // 머리의 눈
+    b.add("demonGlow", new THREE.SphereGeometry(0.03, 8, 6).scale(1.4, 0.5, 0.6), [s * 0.072, 0.09, 0.13]); // 뒷면의 눈
+    b.tube("gold", 0.152, 0.152, 0.02, [0, 0.076, s > 0 ? -0.33 : -0.6], 16);
+  }
+  b.add("demonBone", low.skull.clone().scale(1.9, 1.9, 1.9), [-0.27, 0.0, -0.25], [0, -1.8, 0]); // 옆구리의 해골
+  b.add("demonBone", low.cap.clone().scale(1.9, 1.9, 1.9), [-0.27, 0.0, -0.25], [0, -1.8, 0]);
+  b.add("demonGlow", new THREE.SphereGeometry(0.018, 8, 6), [-0.36, 0.0, -0.2]);
+  b.add("demonGlow", new THREE.SphereGeometry(0.018, 8, 6), [-0.36, 0.0, -0.29]);
+  b.box("demonIron", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.035);
+  for (let i = 0; i < 3; i++) b.box("demonBone", [0.13, 0.024, 0.18], [0, -0.14 - i * 0.09, 0.03 + i * 0.03], [-0.3, 0, 0], 0.008);
   b.box("demonIron", [0.035, 0.03, 0.2], [0, -0.1, -0.06]);
-  return { muzzle: [0, 0.03, -1.06] };
+  return { muzzle: [0, 0.04, -1.16] };
 }
 
 // 캔디 스프링 — 분홍·흰색 코일 끝에 막대사탕.

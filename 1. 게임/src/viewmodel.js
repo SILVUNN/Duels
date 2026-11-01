@@ -18,7 +18,7 @@ import {
 import { WEAPONS } from "./config.js";
 import { studioEnv } from "./studioEnv.js";
 import { crystalMaterial, crystalPrism } from "./crystalFx.js";
-import { demonGunSculpt, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
+import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
@@ -3669,6 +3669,32 @@ const LAVA_HOT = new THREE.MeshBasicMaterial({ color: 0xffb03a });
 const LAVA_MID = new THREE.MeshBasicMaterial({ color: 0xff5a24 });
 const _lavaMouth = new THREE.Vector3();
 
+// 두 점 사이에 늘어진 사슬 — 고리를 번갈아 90도씩 돌려 잇는다. axis를 축으로 mesh를 돌리면 흔들린다.
+function sagChain(from, to, sag, links, material) {
+  const link = new THREE.TorusGeometry(0.0045, 0.00125, 6, 10);
+  link.scale(1.5, 1, 1);
+  const mesh = new THREE.InstancedMesh(link, material, links);
+  mesh.frustumCulled = false;
+  mesh.position.copy(from);
+  const span = to.clone().sub(from);
+  const at = (t, out) => out.copy(span).multiplyScalar(t).setY(span.y * t - Math.sin(t * Math.PI) * sag);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  const roll = new THREE.Quaternion();
+  const m = new THREE.Matrix4();
+  const unit = new THREE.Vector3(1, 1, 1);
+  const X = new THREE.Vector3(1, 0, 0);
+  for (let i = 0; i < links; i++) {
+    at(i / (links - 1), a);
+    at((i + 0.5) / (links - 1), b);
+    q.setFromUnitVectors(X, b.sub(a).normalize());
+    q.multiply(roll.setFromAxisAngle(X, i % 2 ? Math.PI / 2 : 0));
+    mesh.setMatrixAt(i, m.compose(a, q, unit));
+  }
+  return { mesh, axis: span.clone().normalize() };
+}
+
 function demonSight({ y = 0, z = 0 }, gold, iron) {
   const g = new THREE.Group();
   const r = 0.03;
@@ -3806,28 +3832,7 @@ function demonPaintLook() {
       // 옆구리에 늘어진 사슬 — 쏘면 흔들린다.
       const from = new THREE.Vector3(-0.05, -0.034, -0.02);
       const to = new THREE.Vector3(-0.03, -0.03, -0.232);
-      const links = 15;
-      const link = new THREE.TorusGeometry(0.0045, 0.00125, 6, 10);
-      link.scale(1.5, 1, 1);
-      chain = new THREE.InstancedMesh(link, gold, links);
-      chain.frustumCulled = false;
-      chain.position.copy(from);
-      chainAxis = to.clone().sub(from).normalize();
-      const at = (t, out) => out.copy(to).sub(from).multiplyScalar(t).setY(out.y * t + (to.y - from.y) * 0 - Math.sin(t * Math.PI) * 0.042);
-      const a = new THREE.Vector3();
-      const b = new THREE.Vector3();
-      const q = new THREE.Quaternion();
-      const roll = new THREE.Quaternion();
-      const m = new THREE.Matrix4();
-      const unit = new THREE.Vector3(1, 1, 1);
-      const X = new THREE.Vector3(1, 0, 0);
-      for (let i = 0; i < links; i++) {
-        at(i / (links - 1), a);
-        at((i + 0.5) / (links - 1), b);
-        q.setFromUnitVectors(X, b.sub(a).normalize());
-        q.multiply(roll.setFromAxisAngle(X, i % 2 ? Math.PI / 2 : 0));
-        chain.setMatrixAt(i, m.compose(a, q, unit));
-      }
+      ({ mesh: chain, axis: chainAxis } = sagChain(from, to, 0.042, 15, gold));
       g.add(chain);
       for (const p of [from, to]) {
         const eyelet = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 10, 8), gold);
@@ -4750,96 +4755,240 @@ function demonHorn(points, radius) {
   return new THREE.Mesh(geo, DEMON_HORN);
 }
 
-// 스프레이의 "악마 스프레이" 스킨 — 그을린 쇠 몸통에 뿔이 돋고, 총구는 이빨이 빙 둘러선 아가리다. 왼쪽 옆구리에 붉은 눈의
-// 해골이 박혀 있고 총구 속이 달아올라 있다. 쏘면 불티가 쏟아진다. 재장전(꺾어 열기)과 쥐는 자리는 스프레이와 같다.
+// 스프레이의 "악마 스프레이" 스킨(레전드, 사용자 요청 — 뒤에 "훨씬 고퀄하게") — 총 자체가 살아 있는 짐승이다. 총열은 벌어진 입의 머리이고 아래턱이 따로 움직여 쏠 때마다 벌어졌다 닫힌다. 몸통은 근육처럼 부풀어 뒤가 뿔 달린
+// 악마의 얼굴로 이어지고, 옆구리는 갈비뼈가 감는다. 갈비뼈 사이의 불빛이 남은 탄을 보여 주고, 왼쪽 옆구리에 작은 해골이 사슬로 매달려 있다. 쇠의 금 사이로 용암이 흐르고(demonSculpt.js) 입에서 용암이 뚝뚝 떨어진다.
+// 재장전(꺾어 열기)과 쥐는 자리는 스프레이와 같다. 조각의 원본은 demonSculptBake.js다.
 function makeDemonSpray() {
+  const sculpt = demonGunSculpt();
+  const low = demonGunSculptLow();
+  const heat = { uLavaTime: { value: 0 }, uLavaHeat: { value: 1 } };
+  const env = studioEnv();
+  const metal = { color: 0x3a2f33, metalness: 0.9, roughness: 0.38, envMap: env, envMapIntensity: 1.3 };
+  const iron = lavaMaterial({ ...metal, vertexColors: true }, heat, { scale: 46, width: 0.045, lo: 0.48, hi: 0.62 });
+  const bone = lavaMaterial({ color: 0xc9b083, metalness: 0, roughness: 0.56, envMap: env, envMapIntensity: 0.5 }, heat, { scale: 62, width: 0.035, lo: 0.56, hi: 0.72, grain: true });
+  const plain = new THREE.MeshStandardMaterial(metal);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xcf9d45, metalness: 1, roughness: 0.26, envMap: env, envMapIntensity: 1.6 });
+  const lava = lavaFlowMaterial(heat);
   const g = new THREE.Group();
-  g.add(roundedBox(0.12, 0.096, 0.16, 0.024, DEMON_IRON, 0, 0, -0.05));
-  g.add(box(0.124, 0.014, 0.1, DEMON_RED, 0, 0.042, -0.05));
-  for (const side of [-1, 1]) {
-    g.add(demonHorn([
-      new THREE.Vector3(side * 0.05, 0.04, -0.02), new THREE.Vector3(side * 0.078, 0.078, 0.0),
-      new THREE.Vector3(side * 0.082, 0.118, 0.042), new THREE.Vector3(side * 0.066, 0.13, 0.086),
-    ], 0.0165));
-  }
+  const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  const glowEye = (parent, x, y, z, size) => {
+    // 까만 구멍은 겉면 안쪽에 묻는다 — 겉에 얹으면 검은 공이 튀어나온 것처럼 보인다(찍어 보고 바꿨다).
+    const facing = z > 0 ? 1 : -1;
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(size * 4, 12, 8), RPG_SOOT);
+    socket.position.set(x, y, z - facing * size * 4.1);
+    parent.add(socket);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 8), LAVA_HOT);
+    eye.position.set(x, y, z + facing * size * 0.4);
+    parent.add(eye);
+    return eye;
+  };
 
-  // 총열 — 경첩이 원점이다. 앞이 벌어진 아가리를 이빨 둘이 두른다.
-  const barrel = new THREE.Group();
-  barrel.position.set(0, -0.03, -0.12);
-  barrel.add(cyl(0.032, 0.035, 0.2, DEMON_IRON, { y: 0.04, z: -0.03, seg: 14 }));
-  barrel.add(lathe([
-    [0.024, -0.196], [0.043, -0.196, true], [0.05, -0.19], [0.048, -0.168], [0.036, -0.135], [0.032, -0.128],
-  ], DEMON_RED, { y: 0.04, seg: 20 }));
-  barrel.add(lathe([[0, -0.15], [0.024, -0.15, true], [0.024, -0.19], [0.03, -0.196]], RPG_SOOT, { y: 0.04, seg: 18 }));
-  const emberCore = new THREE.Mesh(new THREE.CircleGeometry(0.023, 18), new THREE.MeshBasicMaterial({ color: 0xff5a24 }));
-  emberCore.position.set(0, 0.04, -0.158);
-  emberCore.rotation.y = Math.PI;
-  barrel.add(emberCore);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0095, 0.042 + (i % 2) * 0.018, 8), DEMON_BONE);
-    tooth.rotation.x = -Math.PI / 2 - Math.sin(a) * 0.5;
-    tooth.rotation.y = Math.cos(a) * 0.5;
-    tooth.position.set(Math.cos(a) * 0.041, 0.04 + Math.sin(a) * 0.041, -0.214);
-    barrel.add(tooth);
-  }
-  for (const rz of [0.03, -0.09]) barrel.add(ring(0.037, 0.0055, DEMON_BONE, { y: 0.04, z: rz, seg: 18 }));
-  g.add(barrel);
-  g.add(cyl(0.012, 0.012, 0.124, DEMON_BONE, { y: -0.03, z: -0.12, axis: "x", seg: 14 }));
+  g.add(new THREE.Mesh(sculpt.sprayBody, iron));
 
-  // 왼쪽 옆구리의 해골.
-  const skull = new THREE.Group();
-  skull.position.set(-0.068, 0.006, -0.05);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 18, 14), DEMON_BONE);
-  dome.scale.set(0.72, 1, 0.92);
-  skull.add(dome);
-  skull.add(roundedBox(0.018, 0.02, 0.03, 0.005, DEMON_BONE, -0.003, -0.026, 0));
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 10, 8), DEMON_GLOW);
-    eye.position.set(-0.019, 0.003, side * 0.0115);
-    skull.add(eye);
-  }
-  g.add(skull);
-  // 뒷면의 얼굴 — 1인칭에서는 이 면이 보인다. 치켜 뜬 붉은 눈과 어금니.
+  // 뒷면의 얼굴 — 1인칭에서 가장 크게 보인다. 금테 두른 큰 뿔, 가늘게 타는 눈, 입속의 용암과 어금니.
   const faceEyes = [];
   for (const side of [-1, 1]) {
-    const eye = box(0.03, 0.009, 0.004, DEMON_GLOW, side * 0.028, 0.016, 0.032);
-    eye.rotation.z = side * 0.34;
+    g.add(demonHorn([v(side * 0.042, 0.048, 0.016), v(side * 0.072, 0.074, 0.016), v(side * 0.09, 0.108, 0.05), v(side * 0.074, 0.138, 0.094)], 0.0172));
+    const collar = ring(0.0172, 0.0034, gold, { seg: 22, tubeSeg: 8 });
+    collar.position.set(side * 0.048, 0.053, 0.016);
+    collar.rotation.set(Math.PI / 2, 0, side * -0.74);
+    g.add(collar);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 14, 10), DEMON_GLOW);
+    eye.position.set(side * 0.024, 0.0165, 0.0668);
+    eye.scale.set(1.3, 0.42, 0.6);
+    eye.rotation.z = side * 0.35;
     g.add(eye);
     faceEyes.push(eye);
-    const fang = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.03, 8), DEMON_BONE);
-    fang.rotation.x = Math.PI;
-    fang.position.set(side * 0.02, -0.022, 0.033);
-    g.add(fang);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 12, 8), LAVA_HOT);
+    core.position.set(side * 0.024, 0.0165, 0.0684);
+    core.scale.set(0.8, 0.14, 0.5);
+    core.rotation.z = side * 0.35;
+    g.add(core);
+    for (const [x, len] of [[0.0192, 0.024], [0.0078, 0.014]]) {
+      const fang = new THREE.Mesh(new THREE.ConeGeometry(0.005, len, 8), DEMON_BONE);
+      fang.rotation.x = Math.PI;
+      fang.position.set(side * x, -0.0155 - len / 2, 0.0715);
+      g.add(fang);
+    }
+    const under = new THREE.Mesh(new THREE.ConeGeometry(0.0044, 0.016, 8), DEMON_BONE);
+    under.position.set(side * 0.0132, -0.0325 + 0.002, 0.0715);
+    g.add(under);
+    const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 10, 8), gold);
+    stud.position.set(side * 0.05, -0.012, 0.05);
+    g.add(stud);
+  }
+  g.add(box(0.05, 0.0145, 0.002, lava, 0, -0.024, 0.0585)); // 입속
+
+  // 갈비뼈 사이의 불빛 — 남은 탄이다.
+  const ribLights = [];
+  for (let i = 0; i < 5; i++) {
+    const z = -0.125 + i * 0.033 + 0.0172;
+    const pair = [-1, 1].map((side) => {
+      const light = box(0.003, 0.04, 0.0078, lava, side * 0.0598, 0.0035, z);
+      g.add(light);
+      return light;
+    });
+    ribLights.push(pair);
   }
 
-  g.add(triggerGroup(DEMON_IRON, 0, -0.058, -0.01));
-  const grip = pistolGrip(DEMON_IRON, 0, -0.125, 0.056, { w: 0.054, h: 0.135, d: 0.072, tilt: 0.3, grooves: 0 });
+  // 총열 — 짐승의 머리. 경첩이 원점이다.
+  const barrel = new THREE.Group();
+  barrel.position.set(0, -0.03, -0.12);
+  barrel.add(new THREE.Mesh(sculpt.sprayHead, iron));
+  const HINGE = [0, 0.012, -0.085];
+  const jaw = new THREE.Group();
+  jaw.position.set(...HINGE);
+  const jawMesh = new THREE.Mesh(sculpt.sprayJaw, iron);
+  jawMesh.position.set(-HINGE[0], -HINGE[1], -HINGE[2]);
+  jaw.add(jawMesh);
+  barrel.add(jaw);
+  const throat = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lava);
+  throat.position.set(0, 0.03, -0.142);
+  throat.rotation.y = Math.PI;
+  throat.scale.y = 0.62;
+  barrel.add(throat);
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.0098;
+    const curve = (x / 0.05) ** 2 * 0.075;
+    const fang = Math.abs(i) === 3;
+    const up = new THREE.Mesh(new THREE.ConeGeometry(fang ? 0.0056 : 0.0042, fang ? 0.03 : 0.017, 7), DEMON_BONE);
+    up.rotation.x = Math.PI;
+    up.position.set(x, 0.04 - (fang ? 0.015 : 0.0085), -0.238 + curve);
+    barrel.add(up);
+    if (Math.abs(i) < 4) {
+      const down = new THREE.Mesh(new THREE.ConeGeometry(fang ? 0.0048 : 0.0036, fang ? 0.022 : 0.013, 7), DEMON_BONE);
+      down.position.set(x * 0.9 - HINGE[0], 0.006 + (fang ? 0.011 : 0.0065) - HINGE[1], -0.226 + curve * 0.9 - HINGE[2]);
+      jaw.add(down);
+    }
+  }
+  const headEyes = [-1, 1].map((side) => glowEye(barrel, side * 0.033, 0.074, -0.128, 0.0036));
+  for (const side of [-1, 1]) {
+    barrel.add(demonHorn([v(side * 0.03, 0.084, -0.1), v(side * 0.05, 0.102, -0.06), v(side * 0.056, 0.114, -0.016), v(side * 0.048, 0.12, 0.02)], 0.0095));
+  }
+  for (const [r, z] of [[0.0502, 0.046], [0.0492, -0.044]]) barrel.add(ring(r, 0.0036, gold, { y: 0.042, z, seg: 30, tubeSeg: 8 }));
+  g.add(barrel);
+  g.add(cyl(0.012, 0.012, 0.128, gold, { y: -0.03, z: -0.12, axis: "x", seg: 14 }));
+
+  // 왼쪽 옆구리에 매달린 작은 해골과 사슬 — 쏘면 흔들린다.
+  const charm = new THREE.Group();
+  charm.position.set(-0.086, -0.012, -0.05);
+  charm.rotation.y = -0.93; // 얼굴이 왼쪽 뒤를 본다 — 1인칭에서 눈이 보여야 한다
+  charm.scale.setScalar(0.56);
+  charm.add(new THREE.Mesh(low.skull, bone), new THREE.Mesh(low.cap, bone), new THREE.Mesh(low.jaw, bone));
+  const charmEyes = [-1, 1].map((side) => glowEye(charm, side * 0.0225, -0.0065, 0.05, 0.0036));
+  g.add(charm);
+  const chain = sagChain(v(-0.064, 0.03, -0.09), v(-0.062, 0.028, -0.012), 0.026, 11, gold);
+  g.add(chain.mesh);
+
+  g.add(triggerGroup(plain, 0, -0.058, -0.01));
+  const grip = pistolGrip(plain, 0, -0.125, 0.056, { w: 0.054, h: 0.135, d: 0.072, tilt: 0.3, grooves: 0 });
   for (let i = 0; i < 4; i++) grip.add(box(0.058, 0.009, 0.076, DEMON_BONE, 0, 0.044 - i * 0.03, 0)); // 뼈를 감은 손잡이
   g.add(grip);
   g.add(makeHand(0, -0.1, 0.07, 0.3));
 
+  // 재장전 소품 — 쇠 띠를 두른 용암 약통.
   const shell = new THREE.Group();
-  shell.add(cyl(0.021, 0.021, 0.06, DEMON_RED, { seg: 16 }));
-  shell.add(cyl(0.023, 0.023, 0.014, DEMON_BONE, { z: 0.034, seg: 16 }));
+  shell.add(cyl(0.021, 0.021, 0.06, lava, { seg: 14 }));
+  for (const z of [-0.018, 0.012]) shell.add(ring(0.0218, 0.0028, plain, { z, seg: 18, tubeSeg: 6 }));
+  shell.add(cyl(0.023, 0.023, 0.014, gold, { z: 0.034, seg: 16 }));
   reloadProp(shell);
   g.add(shell);
   const reloadHand = reloadProp(makeHand(0, 0, 0, 0));
   g.add(reloadHand);
 
-  const embers = voidWisps(barrel, 5, (out, t, seed) => {
-    out.set(Math.sin(seed + t * 6) * 0.018, 0.05 + t * 0.09, -0.2 - Math.cos(seed) * 0.03);
+  const embers = voidWisps(barrel, 6, (out, t, seed) => {
+    out.set(Math.sin(seed + t * 6) * 0.024, 0.066 + t * 0.09, -0.21 - Math.cos(seed) * 0.03);
   }, 0xff6a2a);
-  let flare = 0;
+  // 입에서 떨어지는 용암 방울과 쏠 때 튀는 불티.
+  const drips = Array.from({ length: 6 }, () => ({ sprite: fxSprite(g, 0xff8a2e), vel: new THREE.Vector3(), life: 0 }));
+  const spit = Array.from({ length: 12 }, () => ({ sprite: fxSprite(g, 0xffb04a), vel: new THREE.Vector3(), life: 0 }));
+  const flames = Array.from({ length: 16 }, () => fxSprite(g, 0xff7a2a));
+  const shellFire = fxSprite(shell, 0xff8a2a);
+  const snapRing = fxRing(g, 0xffa040, 0.76);
+  const snapFlare = fxSprite(g, 0xffc04a);
+  const chamberAt = new THREE.Vector3();
+  const MOUTH = new THREE.Vector3(0, 0.002, -0.35);
+  const hot = new THREE.Color(0xff8a2e); // 가산 혼합이라 겹치면 밝아진다 — 처음부터 진한 주황으로 둬야 희게 타지 않는다
+  const cool = new THREE.Color(0xa81208);
+  const eyesAll = [...headEyes, ...charmEyes];
+  const blaze = (k) => {
+    for (const eye of faceEyes) eye.scale.set(1.3 + k * 0.5, 0.42 + k * 0.6, 0.6);
+    for (const eye of eyesAll) eye.scale.setScalar(1 + k * 1.2);
+  };
+  let roar = 0;
+  let refill = 0;
   let wake = 1; // 꺼낸 뒤 흐른 비율(1이면 쉬는 중)
   const DRAW = 0.62;
-  function onRelease() { flare = 1; }
+  let flare = 0;
+  let bite = 1;
+  let time = 0;
+  let level = 1;
+  let shown = 1;
+  let swing = 0;
+  let swingV = 0;
+  const swingQ = new THREE.Quaternion();
+  function letDrip(d) {
+    d.life = 0.5 + Math.random() * 0.3;
+    d.sprite.visible = true;
+    d.sprite.position.set(MOUTH.x + (Math.random() - 0.5) * 0.05, MOUTH.y - 0.02, MOUTH.z + 0.03 + Math.random() * 0.04);
+    d.sprite.scale.setScalar(0.007 + Math.random() * 0.006);
+    d.vel.set(0, -0.02, 0);
+    d.sprite.material.opacity = 1;
+  }
+  function onRelease() {
+    flare = 1;
+    bite = 0;
+    swingV += 3.6;
+    spit.forEach((s) => {
+      s.life = 0.22 + Math.random() * 0.2;
+      s.sprite.visible = true;
+      s.sprite.position.copy(MOUTH);
+      s.vel.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.35) * 0.5, -0.9 - Math.random() * 1.2);
+      s.sprite.scale.setScalar(0.01 + Math.random() * 0.014);
+    });
+    for (const d of drips) if (d.life <= 0) letDrip(d);
+  }
   function onDraw() { wake = 0; }
+  function setAmmo(n) { level = Math.min(1, Math.max(0, n / WEAPONS.spray.maxAmmo)); }
   function animate(dt) {
     embers(dt);
+    time += dt;
     flare = Math.max(0, flare - dt * 3);
-    emberCore.material.color.setRGB(1, 0.3 + flare * 0.6, 0.12 + flare * 0.5);
-    // 꺼낼 때(레전드) — 아가리를 벌려 불을 뿜고 "쾅" 하고 다문다. 불과 섬광은 재장전의 그림을 짧게 압축해 쓴다.
+    bite = Math.min(1, bite + dt / 0.34);
+    const chew = Math.sin(bite * Math.PI);
+    heat.uLavaTime.value = time;
+    heat.uLavaHeat.value = (0.5 + 0.5 * shown) * (0.82 + Math.sin(time * 2.2) * 0.12 + Math.sin(time * 7.3) * 0.06) + flare * 1.4 + roar * 1.4;
+    jaw.rotation.x = -Math.max(chew * 0.55, roar * 0.42);
+    if (wake >= 1 && !roar) blaze(flare);
+    shown += (Math.max(level, refill) - shown) * Math.min(1, dt * 8);
+    ribLights.forEach((pair, i) => {
+      const on = shown * 5 > i + 0.05; // 앞쪽 불부터 꺼진다
+      pair[0].visible = pair[1].visible = on;
+    });
+    swingV += (-swing * 80 - swingV * 4) * dt;
+    swing += swingV * dt;
+    charm.rotation.z = swing * 0.8 + Math.sin(time * 1.4) * 0.03;
+    chain.mesh.quaternion.copy(swingQ.setFromAxisAngle(chain.axis, swing + Math.sin(time * 1.4) * 0.05));
+    for (const s of spit) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.vel.y -= 2.4 * dt;
+      s.sprite.position.addScaledVector(s.vel, dt);
+      s.sprite.visible = s.life > 0;
+    }
+    for (const d of drips) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      d.vel.y -= 1.1 * dt;
+      d.sprite.position.addScaledVector(d.vel, dt);
+      d.sprite.material.opacity = Math.min(1, d.life * 4);
+      d.sprite.visible = d.life > 0;
+    }
+    if (flare <= 0 && Math.random() < dt * 0.7) { // 쉬는 동안에도 가끔 한 방울 떨어진다
+      const free = drips.find((d) => d.life <= 0);
+      if (free) letDrip(free);
+    }
+    // 꺼낼 때(레전드) — 턱을 벌려 불을 뿜고 "쾅" 하고 다문다. 불과 섬광은 재장전의 그림을 짧게 압축해 쓴다.
     if (wake < 1) {
       wake = Math.min(1, wake + dt / DRAW);
       if (wake >= 1) {
@@ -4848,28 +4997,27 @@ function makeDemonSpray() {
         return;
       }
       barrel.rotation.x = -0.5 * fxRamp(wake, 0, 0.3) * (1 - fxRamp(wake, 0.5, 0.58));
-      charge(0.06 + wake * 0.9);
+      burn(0.06 + wake * 0.9);
     }
   }
   function reset() {
     wake = 1;
+    bite = 1;
     endCharge();
     barrel.rotation.x = 0;
+    jaw.rotation.x = 0;
+    swing = swingV = 0;
+    for (const s of [...spit, ...drips]) {
+      s.life = 0;
+      s.sprite.visible = false;
+    }
   }
 
-  // 재장전(레전드) — 아가리가 열리면 약실에서 지옥불이 뿜어져 나오고, 불붙은 탄을 물리면 턱이 닫히며 총구로 불꽃이 터진다.
-  const flames = Array.from({ length: 16 }, () => fxSprite(g, 0xff7a2a));
-  const shellFire = fxSprite(shell, 0xff8a2a);
-  const snapRing = fxRing(g, 0xffa040, 0.76);
-  const snapFlare = fxSprite(g, 0xffc04a);
-  const chamberAt = new THREE.Vector3();
-  const muzzleAt = new THREE.Vector3(0, 0.01, -0.33);
-  const hot = new THREE.Color(0xffd27a);
-  const cool = new THREE.Color(0xd8281a);
-  const charge = (p) => {
+  // 재장전(레전드) — 턱이 열리면 약실에서 지옥불이 뿜어져 나오고, 불붙은 탄을 물리면 턱이 닫히며 총구로 불꽃이 터진다.
+  const burn = (p) => {
     chamberAt.set(0, 0.04, 0.07).applyEuler(barrel.rotation).add(barrel.position);
     const burning = p > 0.05 && p < 0.8;
-    const roar = fxRamp(p, 0.05, 0.16) * (1 - fxRamp(p, 0.72, 0.8));
+    roar = fxRamp(p, 0.05, 0.16) * (1 - fxRamp(p, 0.72, 0.8));
     flames.forEach((flame, i) => {
       flame.visible = burning;
       if (!burning) return;
@@ -4881,7 +5029,7 @@ function makeDemonSpray() {
       );
       flame.scale.setScalar((0.04 + Math.sin(k * Math.PI) * 0.09) * (0.6 + roar * 0.9));
       flame.material.color.copy(hot).lerp(cool, k);
-      flame.material.opacity = (1 - k) * roar;
+      flame.material.opacity = (1 - k) * roar * 0.5;
     });
     shellFire.visible = true;
     shellFire.position.set(0, 0, -0.03);
@@ -4889,22 +5037,27 @@ function makeDemonSpray() {
     const snap = fxRamp(p, 0.79, 0.95);
     snapRing.visible = snapFlare.visible = snap > 0 && snap < 1;
     if (snapRing.visible) {
-      snapRing.position.copy(muzzleAt);
+      snapRing.position.copy(MOUTH);
       snapRing.scale.setScalar(0.03 + snap * 0.3);
       snapRing.material.opacity = (1 - snap) * 0.95;
-      snapFlare.position.copy(muzzleAt);
+      snapFlare.position.copy(MOUTH);
       snapFlare.scale.setScalar(0.08 + Math.sin(snap * Math.PI) * 0.46);
     }
-    const blaze = Math.max(roar * 0.6, 1 - snap * (snap > 0 ? 1 : 0) - (snap > 0 ? 0 : 1));
-    for (const eye of faceEyes) eye.scale.set(1 + blaze * 0.5, 1 + blaze * 1.6, 1);
+    blaze(Math.max(roar * 0.6, snap > 0 ? 1 - snap : 0));
+  };
+  const charge = (p) => {
+    burn(p);
+    refill = fxRamp(p, 0.5, 0.58); // 탄이 물리면 갈비뼈 불이 차오른다
   };
   const endCharge = () => {
     for (const fx of [...flames, shellFire, snapRing, snapFlare]) fx.visible = false;
-    for (const eye of faceEyes) eye.scale.set(1, 1, 1);
+    roar = 0;
+    refill = 0;
+    blaze(0);
   };
 
   return {
-    group: g, muzzleZ: -0.33, muzzleY: 0.012, flashColor: 0xff5a24, flashScale: 1.4, onRelease, onDraw, animate, reset,
+    group: g, muzzleZ: -0.35, muzzleY: 0.002, flashColor: 0xff5a24, flashScale: 0.8, onRelease, onDraw, animate, reset, setAmmo,
     reload: {
       style: "break", barrel, reloadHand, shell, chamber: [0, 0.04, 0.07], shellInHand: [-0.006, -0.05, 0.04], holdRot: [0.7, 0, 0.3],
       charge, endCharge,
