@@ -10,7 +10,8 @@ import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
-import { createGemPreview, renderGemThumbnails } from "./gemPreview.js";
+import { createGemPreview, renderGemThumbnails, renderCoinThumbnails, gemPileFor } from "./gemPreview.js";
+import { coinPileFor } from "./coinModel.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
 import { getRankInfo } from "./ranks.js";
@@ -47,7 +48,7 @@ import {
   attachWeaponPreview, attachThumbnailRenderer, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview, playSkinUnlockMotion,
-  renderBundles, onBundleBuyClick, setBundleStatus,
+  renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
@@ -611,7 +612,11 @@ attachThumbnailRenderer(renderWeaponThumbnails);
 // 스킨 상점 미리보기도 같은 모듈을 한 번 더 만들어 쓴다(사용자 요청 — "스킨 상점도
 // 미리보기 나오고") — 스킨은 스킨 id로 모델이 등록돼 있어 넘기는 id만 다르다.
 attachSkinPreview(createWeaponPreview(document.getElementById("skinShopPreviewCanvas")));
-attachChargePreview(createGemPreview(document.getElementById("chargePreviewCanvas")), renderGemThumbnails);
+attachChargePreview(createGemPreview(document.getElementById("chargePreviewCanvas")), renderGemThumbnails, renderCoinThumbnails, coinPileFor);
+attachBundleArt({
+  preview: createGemPreview(document.getElementById("skinShopTreasureCanvas")),
+  weapons: renderWeaponThumbnails, gems: renderGemThumbnails, coins: renderCoinThumbnails, gemPile: gemPileFor, coinPile: coinPileFor,
+});
 
 // 랭크전 패널의 랭크 사다리에서 커서를 올린 랭크의 배지를 미리 보여주려면 ui.js가 이 배지를
 // 쥐고 있어야 한다(무기 상점 미리보기와 같은 구조) — 열고 닫을 때의 start/stop은 그대로

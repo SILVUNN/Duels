@@ -11,7 +11,9 @@
 // 두 겹이 투명처럼 겹치므로 깊이 검사로는 보석끼리 가려지지 않는다(더미가 흰 덩어리로 뭉쳤다). 보석은 볼록해서 안쪽 면이
 // 윤곽 전체를 덮으므로, 매 프레임 **먼 보석부터 차례로** 그리면 앞 보석이 뒤 보석을 그대로 가린다(sortGems).
 // 전용 렌더러를 두고, 충전 화면이 열려 있을 때만 start()/stop()으로 렌더 루프를 켜고 끈다(weaponPreview.js와 같다).
+// 코인도 같은 캔버스가 그린다(coinModel.js) — 충전 화면과 상점 상품의 미리보기가 칸 하나로 보석과 코인을 번갈아 보여 준다.
 import * as THREE from "three";
+import { buildCoinPile } from "./coinModel.js";
 
 const TAU = Math.PI * 2;
 
@@ -314,6 +316,11 @@ function makeScene() {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
   camera.position.set(0, 1.5, 5.6);
   camera.lookAt(0, 0, 0);
+  // 보석은 자체 셰이더라 조명을 받지 않는다 — 이 빛은 코인을 위한 것이다.
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  const key = new THREE.DirectionalLight(0xfff2d8, 2.2);
+  key.position.set(2, 4, 4);
+  scene.add(key);
   return { scene, camera };
 }
 
@@ -322,13 +329,14 @@ export function createGemPreview(canvas) {
   try {
     renderer = makeRenderer(canvas);
   } catch {
-    return { setPackage() {}, start() {}, stop() {} }; // WebGL이 없으면 카드와 글자만으로 동작한다
+    return { setPackage() {}, setCoins() {}, start() {}, stop() {} }; // WebGL이 없으면 카드와 글자만으로 동작한다
   }
   const look = createLook();
   const { scene, camera } = makeScene();
   const pivot = new THREE.Group();
   scene.add(pivot);
   const built = new Map();
+  const builtCoins = new Map();
   let current = null;
   let raf = null;
   let last = 0;
@@ -341,8 +349,21 @@ export function createGemPreview(canvas) {
       built.set(gems, pile);
     }
     for (const pile of built.values()) pile.holder.visible = false;
+    for (const coins of builtCoins.values()) coins.visible = false;
     current = built.get(gems);
     current.holder.visible = true;
+  }
+
+  function setCoins(pile) {
+    if (!builtCoins.has(pile)) {
+      const coins = buildCoinPile(pile);
+      pivot.add(coins);
+      builtCoins.set(pile, coins);
+    }
+    for (const gemPile of built.values()) gemPile.holder.visible = false;
+    for (const coins of builtCoins.values()) coins.visible = false;
+    current = null;
+    builtCoins.get(pile).visible = true;
   }
 
   function frame(now) {
@@ -372,6 +393,7 @@ export function createGemPreview(canvas) {
 
   return {
     setPackage,
+    setCoins,
     start() {
       if (raf != null) return;
       last = performance.now();
@@ -416,6 +438,43 @@ export function renderGemThumbnails(packages, { width = 200, height = 130 } = {}
     renderer.render(scene, camera);
     out.set(gems, canvas.toDataURL("image/png"));
     scene.remove(pile.holder);
+  }
+  renderer.dispose();
+  renderer.forceContextLoss?.();
+  return out;
+}
+
+// 지급량을 가장 가까운 더미 그림으로 고른다 — 상점 상품은 관리자가 정한 아무 수나 담을 수 있다.
+export function gemPileFor(gems) {
+  if (gems <= 25) return 10;
+  if (gems <= 75) return 50;
+  if (gems <= 200) return 100;
+  return 300;
+}
+
+// 코인 카드 그림 — 보석과 같은 방식으로 더미마다 한 장씩 찍는다.
+export function renderCoinThumbnails(piles, { width = 200, height = 130 } = {}) {
+  const out = new Map();
+  let renderer;
+  const canvas = document.createElement("canvas");
+  try {
+    renderer = makeRenderer(canvas);
+  } catch {
+    return out;
+  }
+  renderer.setSize(width, height, false);
+  const { scene, camera } = makeScene();
+  camera.aspect = width / height;
+  camera.position.set(0, 1.25, 4.3); // 카드가 작아 보석보다 가까이서 찍는다 — 코인은 납작해서 같은 거리면 작게 나온다
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+  for (const pile of piles) {
+    const holder = buildCoinPile(pile);
+    holder.rotation.y = pile === 1 ? 0.45 : -0.28;
+    scene.add(holder);
+    renderer.render(scene, camera);
+    out.set(pile, canvas.toDataURL("image/png"));
+    scene.remove(holder);
   }
   renderer.dispose();
   renderer.forceContextLoss?.();

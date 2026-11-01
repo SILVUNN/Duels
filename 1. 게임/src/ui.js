@@ -820,6 +820,13 @@ export function onShopBuyClick(callback) {
   }
 }
 
+// 헤더의 보석 잔액 — 사기 전에 얼마가 있는지 창을 닫지 않고 본다.
+function renderStoreBalance(profile) {
+  const html = gemPriceHtml(profile.gems);
+  el("shopBalance").innerHTML = html;
+  el("skinShopBalance").innerHTML = html;
+}
+
 export function showShop() {
   shopStatusEl.textContent = "";
   shopScreenEl.hidden = false;
@@ -846,6 +853,7 @@ export function setShopStatus(text) {
 // 눌렀을 때 출시일을 기다리지 않고 돈을 내는 "얼리액세스" 결제 창으로 가기 때문이다
 // (사용자 확정, main.js의 onShopBuyClick 참고).
 export function syncShopUI(profile) {
+  renderStoreBalance(profile);
   for (const btn of shopBuyButtons) {
     const weaponId = btn.dataset.weapon;
     const def = WEAPONS[weaponId];
@@ -970,8 +978,35 @@ function renderShopPreviewLabels() {
   shopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
   shopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   shopPreviewStateEl.classList.toggle("comingSoon", btn.classList.contains("comingSoon"));
+  el("shopPreviewBuy").hidden = btn.classList.contains("owned");
+  renderShopStats(shopPreviewWeapon);
   syncShopPreviewZoomUI();
 }
+
+// 미리보기 아래의 수치 막대 — config.js의 값을 그대로 읽고, 없는 항목은 줄째 뺀다(칼에는 탄창이 없다). 재장전은 짧을수록 막대가 길다.
+// 막대는 전 무기 중 최댓값 기준이고 제곱근으로 펴서, RPG 한 정 때문에 나머지가 다 짧아지지 않게 한다.
+const SHOP_STATS = [
+  { key: "shopStatDamage", of: (w) => (w.bodyDamage ?? 0) * (w.pelletsPerShot ?? 1), text: (v) => String(v) },
+  { key: "shopStatRate", of: (w) => (w.fireDelay ? 1 / w.fireDelay : 0), text: (v) => `${v.toFixed(1)}/s` },
+  { key: "shopStatMag", of: (w) => w.maxAmmo ?? 0, text: (v) => String(v) },
+  { key: "shopStatReload", of: (w) => w.reloadTime ?? 0, text: (v) => `${v}s`, lowIsGood: true },
+];
+for (const stat of SHOP_STATS) stat.max = Math.max(...Object.values(WEAPONS).map(stat.of));
+
+function renderShopStats(weaponId) {
+  const def = WEAPONS[weaponId];
+  el("shopPreviewStats").innerHTML = SHOP_STATS.filter((stat) => stat.of(def) > 0).map((stat) => {
+    const value = stat.of(def);
+    const fill = stat.lowIsGood ? 1 - (value / stat.max) * 0.86 : Math.sqrt(value / stat.max);
+    return `<div class="shopStat"><span>${escapeHtml(t(stat.key))}</span><span class="shopStatBar"><i style="--v:${(fill * 100).toFixed(1)}%"></i></span><b>${stat.text(value)}</b></div>`;
+  }).join("");
+}
+
+// 미리보기의 구매 버튼 — 카드를 누른 것과 똑같다. 구매·출시 대기·결제 분기는 카드 한 곳에만 둔다.
+el("shopPreviewBuy").addEventListener("click", (e) => {
+  e.stopPropagation();
+  shopBuyButtons.find((b) => b.dataset.weapon === shopPreviewWeapon)?.click();
+});
 
 function setShopPreviewWeapon(weaponId) {
   if (!weaponId || weaponId === shopPreviewWeapon) return;
@@ -1014,9 +1049,17 @@ shopPreviewEl.addEventListener("click", (e) => {
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && shopPreviewZoomed) {
-    e.stopPropagation();
+    e.stopImmediatePropagation(); // 아래 Esc(창 닫기)까지 가면 미리보기와 창이 한꺼번에 닫힌다
     setShopPreviewZoom(false);
   }
+});
+
+// Esc로 상점 창을 닫는다 — 닫는 동작은 닫기 버튼 한 곳에만 둔다.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!shopScreenEl.hidden) el("shopCloseButton").click();
+  else if (!skinShopScreenEl.hidden) el("skinShopCloseButton").click();
+  else if (!chargeScreenEl.hidden) chargeCloseButtonEl.click();
 });
 
 syncShopPreviewZoomUI();
@@ -1094,6 +1137,7 @@ export function showSkinShop() {
 
 export function hideSkinShop() {
   skinShopScreenEl.hidden = true;
+  leaveBundleShowcase();
   skinPreview?.stop();
 }
 
@@ -1115,7 +1159,6 @@ for (const btn of skinBuyButtons) {
 // 스킨을 묶는 방식(사용자 요청 — "상점에서 희귀도, 총별로 둘중 바꿀수 있게"). 카드는 그대로 두고 어느 묶음에 넣을지만
 // 바꾸므로 구매·미리보기·썸네일이 그대로 이어진다. 고른 방식은 언어처럼 이 브라우저에 남는다.
 const SKIN_SORT_KEY = "duels.skinShopSort";
-const skinShopPanelEl = el("skinShopPanel");
 const skinShopListEl = el("skinShopList");
 const skinSortButtons = [...document.querySelectorAll(".skinSortBtn")];
 // 총별 묶음은 index.html에 적혀 있다.
@@ -1173,12 +1216,13 @@ for (const btn of skinSortButtons) {
     skinSort = btn.dataset.sort;
     try { localStorage.setItem(SKIN_SORT_KEY, skinSort); } catch { /* 프라이빗 모드 — 이번 접속에만 */ }
     renderSkinGroups();
-    skinShopPanelEl.scrollTop = 0;
+    el("skinShopMain").scrollTop = 0;
   });
 }
 renderSkinGroups();
 
 export function syncSkinShopUI(profile) {
+  renderStoreBalance(profile);
   renderSkinRarityLabels();
   for (const btn of skinBuyButtons) {
     const skinId = btn.dataset.skin;
@@ -1220,10 +1264,25 @@ function renderSkinPreviewLabels() {
   skinShopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
   skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));
+  const buy = el("skinShopPreviewBuy");
+  buy.hidden = btn.classList.contains("equipped");
+  buy.textContent = t(btn.classList.contains("owned") ? "skinEquip" : "shopBuyNow");
+  skinPreview?.setAccent(getComputedStyle(btn).getPropertyValue("--rarity").trim() || "#ffd166");
 }
 
+el("skinShopPreviewBuy").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (bundleShowcase) {
+    bundleListEl.querySelector(`.bundleBuyBtn[data-bundle="${CSS.escape(bundleShowcase.bundle.bundleId)}"]`)?.click();
+    return;
+  }
+  skinBuyButtons.find((b) => b.dataset.skin === skinPreviewSkin)?.click();
+});
+
 function setSkinPreviewSkin(skinId) {
-  if (!skinId || skinId === skinPreviewSkin) return;
+  if (!skinId) return;
+  if (bundleShowcase) leaveBundleShowcase();
+  else if (skinId === skinPreviewSkin) return;
   skinPreviewSkin = skinId;
   markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinId);
   skinPreview?.setWeapon(skinId);
@@ -1271,31 +1330,6 @@ export function setBundleStatus(text) {
   bundleStatusEl.textContent = text ?? "";
 }
 
-// 상품에 담긴 것(무기 n종 / 보석 / 코인)을 한 줄로 적는다 — 무기는 번역된 이름을 그대로
-// 나열하고, 보석·코인은 재화 아이콘을 붙인다.
-//
-// 이미 가진 무기는 이름에 취소선을 긋고 받게 될 보석을 옆에 붙인다(사용자 요청 — "이미
-// 그 무기가 있다면 대체 보상으로 그 무기를 사는데 필요한 보석을 대신 지급해줘"). 사기
-// 전에 보여줘야 무기를 기대하고 샀는데 보석이 들어온 이유를 알 수 있다. 서버가
-// ownedWeapons로 어느 무기가 그 대상인지 알려준다(3. 서버/bundles.py의 visible_bundles).
-function bundleContentsHtml(bundle) {
-  const owned = new Set(bundle.ownedWeapons ?? []);
-  const parts = [];
-  if (bundle.weapons.length > 0) {
-    parts.push(
-      bundle.weapons
-        .map((id) => {
-          const name = escapeHtml(translateWeaponName(id));
-          return owned.has(id) ? `<span class="bundleOwnedWeapon">${name}</span>` : name;
-        })
-        .join(", "),
-    );
-  }
-  if (bundle.gems > 0) parts.push(gemPriceHtml(bundle.gems));
-  if (bundle.coins > 0) parts.push(coinAmountHtml(bundle.coins));
-  return parts.join(' <span class="bundleDot">·</span> ');
-}
-
 // 이미 가진 무기가 있으면 "이미 보유한 n종 → 보석 m" 한 줄을 덧붙인다. 대체 보상이 0인
 // 경우(기본 무기만 겹칠 때)는 줄을 만들지 않는다 — 받는 게 없는데 알릴 이유가 없다.
 function bundleSubstituteHtml(bundle) {
@@ -1324,7 +1358,180 @@ function bundleDeadlineText(bundle) {
 
 // 서버가 보낸 상품 목록을 그린다. 하나도 없으면 영역 전체를 숨긴다 — 팔 게 없는데
 // "상품" 머리줄만 덩그러니 남으면 고장처럼 보인다.
+// 상품에 담긴 것들 — 카드 그림과 미리보기가 같은 목록을 읽는다.
+function bundleItems(bundle) {
+  const items = bundle.weapons.map((id) => ({ kind: "weapon", id }));
+  if (bundle.gems > 0) items.push({ kind: "gem", amount: bundle.gems });
+  if (bundle.coins > 0) items.push({ kind: "coin", amount: bundle.coins });
+  return items;
+}
+
+function bundleItemLabel(item) {
+  if (item.kind === "weapon") return translateWeaponName(item.id);
+  return item.kind === "gem" ? gemPriceHtml(item.amount) : coinAmountHtml(item.amount);
+}
+
+// 그림 하나를 가리키는 이름 — 같은 그림을 여러 상품이 나눠 쓴다.
+function bundleArtKey(item) {
+  if (item.kind === "weapon") return `weapon:${item.id}`;
+  return item.kind === "gem" ? `gem:${bundleArtTools?.gemPile(item.amount)}` : `coin:${bundleArtTools?.coinPile(item.amount)}`;
+}
+
+function bundleArtHtml(bundle) {
+  const items = bundleItems(bundle);
+  const weapons = items.filter((item) => item.kind === "weapon");
+  const shown = weapons.slice(0, 3);
+  const extra = weapons.length - shown.length;
+  const img = (item, className) => `<img class="${className}" data-art="${escapeHtml(bundleArtKey(item))}" alt="" draggable="false">`;
+  return `
+    <div class="bundleArt" data-weapons="${shown.length}">
+      ${shown.map((item, i) => img(item, `bundleArtWeapon w${i}`)).join("")}
+      ${items.filter((item) => item.kind === "coin").map((item) => img(item, "bundleArtCoin")).join("")}
+      ${items.filter((item) => item.kind === "gem").map((item) => img(item, "bundleArtGem")).join("")}
+      ${extra > 0 ? `<span class="bundleArtMore">+${extra}</span>` : ""}
+    </div>`;
+}
+
+function bundleItemsHtml(bundle) {
+  const owned = new Set(bundle.ownedWeapons ?? []);
+  return bundleItems(bundle).map((item) => {
+    const struck = item.kind === "weapon" && owned.has(item.id);
+    return `<span class="bundleItem${struck ? " bundleOwnedWeapon" : ""}"><img data-art="${escapeHtml(bundleArtKey(item))}" alt="" draggable="false">${
+      item.kind === "weapon" ? escapeHtml(bundleItemLabel(item)) : bundleItemLabel(item)
+    }</span>`;
+  }).join("");
+}
+
+// 카드 그림은 무기 카드와 같은 모형으로 찍고, 한 번 찍은 것은 다시 쓴다. 창을 먼저 띄운 뒤 찍는다(applyCardThumbnails와 같은 이유).
+let bundleArtTools = null;
+const bundleArtCache = new Map();
+export function attachBundleArt(tools) {
+  bundleArtTools = tools;
+  tools.preview.setPackage(100);
+}
+
+function applyBundleArt(root = bundleListEl) {
+  for (const image of root.querySelectorAll("img[data-art]")) {
+    const url = bundleArtCache.get(image.dataset.art);
+    if (url && image.getAttribute("src") !== url) image.src = url;
+  }
+}
+
+function paintBundleArt() {
+  applyBundleArt();
+  if (!bundleArtTools) return;
+  const missing = { weapon: new Set(), gem: new Set(), coin: new Set() };
+  for (const image of bundleListEl.querySelectorAll("img[data-art]")) {
+    if (bundleArtCache.has(image.dataset.art)) continue;
+    const [kind, value] = image.dataset.art.split(":");
+    missing[kind].add(kind === "weapon" ? value : Number(value));
+  }
+  if (!missing.weapon.size && !missing.gem.size && !missing.coin.size) return;
+  setTimeout(() => {
+    try {
+      const store = (kind, shots) => { for (const [key, url] of shots) bundleArtCache.set(`${kind}:${key}`, url); };
+      if (missing.weapon.size) store("weapon", bundleArtTools.weapons([...missing.weapon], { width: 360, height: 200 }));
+      if (missing.gem.size) store("gem", bundleArtTools.gems([...missing.gem]));
+      if (missing.coin.size) store("coin", bundleArtTools.coins([...missing.coin]));
+      applyBundleArt();
+      applyBundleArt(skinShopPreviewItemsEl);
+    } catch {
+      // 그림이 실패해도 상품은 이름과 구성 글자만으로 살 수 있다.
+    }
+  }, 40);
+}
+
+// 상품 미리보기 — 카드에 커서를 올리면 오른쪽 칸이 그 상품으로 바뀌고, 담긴 것을 하나씩 돌려 보여 준다.
+const skinShopPreviewItemsEl = el("skinShopPreviewItems");
+const skinShopPreviewItemEl = el("skinShopPreviewItem");
+const skinShopCanvasEl = el("skinShopPreviewCanvas");
+const skinShopTreasureEl = el("skinShopTreasureCanvas");
+let bundleShowcase = null; // { bundle, items, index, timer }
+let bundlesNow = [];
+const BUNDLE_ITEM_SECONDS = 2.6;
+
+function showBundleItem(index) {
+  const show = bundleShowcase;
+  show.index = index;
+  const item = show.items[index];
+  const treasure = item.kind !== "weapon";
+  skinShopCanvasEl.hidden = treasure;
+  skinShopTreasureEl.hidden = !treasure;
+  if (treasure) {
+    if (item.kind === "gem") bundleArtTools?.preview.setPackage(bundleArtTools.gemPile(item.amount));
+    else bundleArtTools?.preview.setCoins(bundleArtTools.coinPile(item.amount));
+    bundleArtTools?.preview.start();
+  } else {
+    bundleArtTools?.preview.stop();
+    skinPreview?.setWeapon(item.id);
+  }
+  skinShopPreviewItemEl.innerHTML = item.kind === "weapon" ? escapeHtml(bundleItemLabel(item)) : bundleItemLabel(item);
+  [...skinShopPreviewItemsEl.children].forEach((chip, i) => chip.classList.toggle("active", i === index));
+}
+
+function enterBundleShowcase(bundleId) {
+  const bundle = bundlesNow.find((b) => b.bundleId === bundleId);
+  if (!bundle || bundleShowcase?.bundle.bundleId === bundleId) return;
+  leaveBundleShowcase(false);
+  const items = bundleItems(bundle);
+  if (items.length === 0) return;
+  bundleShowcase = { bundle, items, index: 0, timer: 0 };
+  for (const card of bundleListEl.querySelectorAll(".bundleCard")) card.classList.toggle("previewing", card.dataset.card === bundleId);
+  markPreviewing(skinBuyButtons, () => false);
+  skinShopPreviewRarityEl.textContent = t("bundleTitle");
+  skinShopPreviewRarityEl.dataset.rarity = "divine";
+  skinShopPreviewNameEl.textContent = bundle.name;
+  skinShopPreviewStateEl.classList.remove("owned", "equipped");
+  skinShopPreviewStateEl.innerHTML = bundle.currency === "cash" ? escapeHtml(t("bundlePriceCash", bundle.price.toLocaleString())) : gemPriceHtml(bundle.price);
+  const soldOut = bundle.remaining === 0;
+  const buy = el("skinShopPreviewBuy");
+  buy.hidden = Boolean(soldOut);
+  buy.textContent = t("shopBuyNow");
+  skinPreview?.setAccent("#ffd166");
+  skinShopPreviewItemEl.hidden = false;
+  skinShopPreviewItemsEl.hidden = false;
+  skinShopPreviewItemsEl.innerHTML = items.map((item, i) => `<button type="button" class="shopPreviewChip" data-index="${i}"><img data-art="${escapeHtml(bundleArtKey(item))}" alt="" draggable="false"></button>`).join("");
+  applyBundleArt(skinShopPreviewItemsEl);
+  showBundleItem(0);
+  if (items.length > 1) {
+    bundleShowcase.timer = setInterval(() => showBundleItem((bundleShowcase.index + 1) % items.length), BUNDLE_ITEM_SECONDS * 1000);
+  }
+}
+
+// 상품 보기를 끝내고 스킨 보기로 돌아간다. 다른 상품으로 바로 넘어갈 때는 스킨 글자를 다시 그리지 않는다.
+function leaveBundleShowcase(restore = true) {
+  if (!bundleShowcase) return;
+  clearInterval(bundleShowcase.timer);
+  bundleShowcase = null;
+  for (const card of bundleListEl.querySelectorAll(".bundleCard.previewing")) card.classList.remove("previewing");
+  skinShopCanvasEl.hidden = false;
+  skinShopTreasureEl.hidden = true;
+  skinShopPreviewItemEl.hidden = true;
+  skinShopPreviewItemsEl.hidden = true;
+  bundleArtTools?.preview.stop();
+  if (!restore) return;
+  skinPreview?.setWeapon(skinPreviewSkin);
+  markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinPreviewSkin);
+  renderSkinPreviewLabels();
+}
+
+skinShopPreviewItemsEl.addEventListener("click", (e) => {
+  const chip = e.target.closest(".shopPreviewChip");
+  if (!chip || !bundleShowcase) return;
+  e.stopPropagation();
+  clearInterval(bundleShowcase.timer); // 직접 고르면 넘기기를 멈춘다
+  showBundleItem(Number(chip.dataset.index));
+});
+for (const type of ["mouseover", "focusin"]) {
+  bundleListEl.addEventListener(type, (e) => {
+    const card = e.target.closest(".bundleCard");
+    if (card) enterBundleShowcase(card.dataset.card);
+  });
+}
+
 export function renderBundles(bundles) {
+  leaveBundleShowcase();
+  bundlesNow = bundles;
   bundleSectionEl.hidden = bundles.length === 0;
   if (bundles.length === 0) {
     bundleListEl.innerHTML = "";
@@ -1338,22 +1545,24 @@ export function renderBundles(bundles) {
         : gemPriceHtml(b.price);
       const deadline = bundleDeadlineText(b);
       return `
-        <div class="bundleRow${soldOut ? " soldOut" : ""}">
+        <article class="bundleCard${soldOut ? " soldOut" : ""}" data-card="${escapeHtml(b.bundleId)}">
+          ${bundleArtHtml(b)}
           <div class="bundleInfo">
             <span class="bundleName">${escapeHtml(b.name)}</span>
-            <span class="bundleContents">${bundleContentsHtml(b)}</span>
+            <div class="bundleItems">${bundleItemsHtml(b)}</div>
             ${bundleSubstituteHtml(b)}
-            <span class="bundleMeta">${escapeHtml(bundleLimitText(b))}${
-              deadline ? ` <span class="bundleDot">·</span> ${escapeHtml(deadline)}` : ""
-            }</span>
+            <div class="bundleFoot">
+              <span class="bundleMeta">${escapeHtml(bundleLimitText(b))}${deadline ? `<br>${escapeHtml(deadline)}` : ""}</span>
+              <button type="button" class="bundleBuyBtn${b.currency === "cash" ? " cash" : ""}"
+                      data-bundle="${escapeHtml(b.bundleId)}" ${soldOut ? "disabled" : ""}>
+                ${soldOut ? escapeHtml(t("bundleSoldOut")) : price}
+              </button>
+            </div>
           </div>
-          <button type="button" class="bundleBuyBtn${b.currency === "cash" ? " cash" : ""}"
-                  data-bundle="${escapeHtml(b.bundleId)}" ${soldOut ? "disabled" : ""}>
-            ${soldOut ? escapeHtml(t("bundleSoldOut")) : price}
-          </button>
-        </div>`;
+        </article>`;
     })
     .join("");
+  paintBundleArt();
 }
 
 // ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") ──────────────────────
@@ -5238,14 +5447,18 @@ export function setChargePackagePrices(gemPriceKrw) {
 // 결제로 넘어간다. 처음엔 가장 인기 있는 100개를 보여 준다.
 let chargePreview = null;
 let chargeThumbnails = null;
+let chargeCoinThumbnails = null;
+let chargeCoinPile = (coins) => coins;
 let chargeThumbsDone = false;
 let chargePreviewGems = 100;
 const chargePreviewNameEl = el("chargePreviewName");
 const chargePreviewPriceEl = el("chargePreviewPrice");
 
-export function attachChargePreview(preview, renderThumbnails) {
+export function attachChargePreview(preview, renderThumbnails, renderCoinThumbnails, coinPile) {
   chargePreview = preview;
   chargeThumbnails = renderThumbnails;
+  chargeCoinThumbnails = renderCoinThumbnails;
+  chargeCoinPile = coinPile;
 }
 
 function renderChargePreviewLabels() {
@@ -5256,6 +5469,7 @@ function renderChargePreviewLabels() {
 function setChargePreviewGems(gems) {
   chargePreviewGems = gems;
   markPreviewing(chargePackageButtons, (b) => Number(b.dataset.gems) === gems);
+  markPreviewing(coinPackageButtons, () => false);
   chargePreview?.setPackage(gems);
   renderChargePreviewLabels();
 }
@@ -5277,11 +5491,32 @@ export function onChargePackageSelect(callback) {
 // 코인 패키지(사용자 확정 — 1코인 = 1000원, 원래 500원이었다). 같은 충전 화면 안, 보석 패키지 바로 아래
 // 두 번째 묶음이라 화면 요소(위젯 자리·결제 버튼·닫기)는 그대로 공유하고 패키지 목록과
 // 가격 표시만 따로 둔다 — main.js가 kind로 어느 주문인지 구분해 서버에 보낸다.
-export function setChargeCoinPackagePrices(coinPriceKrw) {
+let chargeCoinPrice = null;
+function renderChargeCoinCards() {
   for (const btn of coinPackageButtons) {
     const coins = Number(btn.dataset.coins);
-    btn.textContent = t("chargeCoinPackageBtn", coins, (coins * coinPriceKrw).toLocaleString("ko-KR"));
+    const price = chargeCoinPrice == null ? "" : t("chargePrice", (coins * chargeCoinPrice).toLocaleString("ko-KR"));
+    btn.innerHTML = `<span class="chargeName">${t("chargeCoinName", coins)}</span><span class="chargePrice coin">${price}</span>`;
   }
+}
+
+export function setChargeCoinPackagePrices(coinPriceKrw) {
+  chargeCoinPrice = coinPriceKrw;
+  renderChargeCoinCards();
+}
+
+// 코인 카드에 커서를 올리면 같은 미리보기 칸이 코인 더미로 바뀐다.
+function setChargePreviewCoins(coins) {
+  markPreviewing(chargePackageButtons, () => false);
+  markPreviewing(coinPackageButtons, (b) => Number(b.dataset.coins) === coins);
+  chargePreview?.setCoins(chargeCoinPile(coins));
+  chargePreviewNameEl.textContent = t("chargeCoinName", coins);
+  chargePreviewPriceEl.textContent = chargeCoinPrice == null ? "" : t("chargePrice", (coins * chargeCoinPrice).toLocaleString("ko-KR"));
+}
+
+for (const btn of coinPackageButtons) {
+  btn.addEventListener("mouseenter", () => setChargePreviewCoins(Number(btn.dataset.coins)));
+  btn.addEventListener("focus", () => setChargePreviewCoins(Number(btn.dataset.coins)));
 }
 
 export function onChargeCoinPackageSelect(callback) {
@@ -5319,6 +5554,7 @@ export function showChargeScreen() {
   chargeWidgetAreaEl.hidden = true;
   setChargeStatus("");
   renderChargeCards();
+  renderChargeCoinCards();
   setChargePreviewGems(chargePreviewGems);
   chargePreview?.start(); // 캔버스 크기는 보이고 나서야 잰다 — hidden을 푼 다음에 돌린다
   if (chargeThumbnails && !chargeThumbsDone) {
@@ -5328,6 +5564,12 @@ export function showChargeScreen() {
         const shots = chargeThumbnails(chargePackageButtons.map((b) => Number(b.dataset.gems)));
         for (const btn of chargePackageButtons) {
           const url = shots.get(Number(btn.dataset.gems));
+          if (url) btn.style.setProperty("--thumb", `url("${url}")`);
+          btn.classList.toggle("hasThumb", Boolean(url));
+        }
+        const coins = chargeCoinThumbnails(coinPackageButtons.map((b) => chargeCoinPile(Number(b.dataset.coins))));
+        for (const btn of coinPackageButtons) {
+          const url = coins.get(chargeCoinPile(Number(btn.dataset.coins)));
           if (url) btn.style.setProperty("--thumb", `url("${url}")`);
           btn.classList.toggle("hasThumb", Boolean(url));
         }

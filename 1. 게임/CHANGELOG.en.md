@@ -10,6 +10,25 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.162.0] — 2026-11-01
+
+### Added
+
+- **3D coin previews for bundles and charging** — Gold coins with milled edges and an embossed star pile up to match the package size.
+- **Weapon stats in the Weapon Shop** — Bars now show damage, fire rate, magazine and reload.
+- **Drag to rotate previews** — Let go and it goes back to turning slowly.
+
+### Changed
+
+- **The Weapon Shop and Shop are redesigned like showrooms** — The list scrolls on its own on the left, while items turn in the light on a display stand on the right.
+  - The stand's light follows the skin's rarity color.
+  - Your gem balance sits at the top, you can buy right from the stand, and Esc closes the window.
+  - The text now uses the game font.
+- **Bundles are now display cards** — The weapons, gems and coins inside are shown as pictures.
+  - Bundles have moved to the top of the Shop.
+  - Hover a card to see each item in 3D, one at a time.
+- **The charge screen matches** — Coin packages now use cards and a preview, just like gems.
+
 ## [0.161.1] — 2026-11-01
 
 ### Added

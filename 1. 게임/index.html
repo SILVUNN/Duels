@@ -19,7 +19,8 @@
 <!-- "DUELS" 로고 전용 서체 — 본문(한글 포함)은 계속 Pretendard를 쓰고, 로고에만 각 잡힌
      느낌의 전술 FPS풍 디스플레이 서체를 따로 입힌다(사용자 요청 — "글씨를 좀 더 고퀄로"). -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&display=swap" />
+<!-- 상점 글자(사용자 요청 — "무기 상점이랑 상점 게임 폰트로 바꿔줘") — Rajdhani에는 한글이 없어 각진 한글 서체 Do Hyeon을 함께 받는다. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Rajdhani:wght@600;700&display=swap" />
 <link rel="stylesheet" href="./src/style.css" />
 <script src="https://js.tosspayments.com/v2/standard"></script>
 </head>
@@ -728,8 +729,17 @@
 
   <div id="shopScreen" hidden>
     <div id="shopPanel">
-      <h2 data-i18n="shopTitle">무기 상점</h2>
-      <p id="shopStatus"></p>
+      <header class="storeHead">
+        <div class="storeTitle">
+          <span class="storeEyebrow">ARMORY</span>
+          <h2 data-i18n="shopTitle">무기 상점</h2>
+        </div>
+        <p id="shopStatus"></p>
+        <div class="storeHeadRight">
+          <span id="shopBalance" class="storeBalance"></span>
+          <button type="button" id="shopCloseButton" class="storeClose"><span data-i18n="close">닫기</span><kbd>Esc</kbd></button>
+        </div>
+      </header>
 
       <!-- 왼쪽 목록 + 오른쪽 3D 미리보기(사용자 요청 — "미리보기처럼 무슨 무기인지 겉모습을
            보여주고"). 미리보기는 인게임 1인칭 뷰모델과 같은 모델을 그대로 돌려 보여준다 —
@@ -783,12 +793,15 @@
             <button type="button" id="shopPreviewZoomButton">⤢</button>
           </div>
           <p id="shopPreviewName" class="shopPreviewName"></p>
-          <p id="shopPreviewState" class="shopPreviewState"></p>
+          <!-- 수치 막대 — config.js의 값을 src/ui.js의 renderShopStats가 읽어 그린다. -->
+          <div id="shopPreviewStats" class="shopStats"></div>
+          <div class="shopPreviewBuyRow">
+            <p id="shopPreviewState" class="shopPreviewState"></p>
+            <button type="button" id="shopPreviewBuy" class="shopPreviewBuy" data-i18n="shopBuyNow">구매하기</button>
+          </div>
           <p id="shopPreviewHint" class="shopPreviewHint" data-i18n="shopPreviewHint">무기에 커서를 올리면 생김새를 볼 수 있습니다</p>
         </div>
       </div>
-
-      <button type="button" id="shopCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 
@@ -799,8 +812,27 @@
     <div id="skinShopPanel">
       <!-- 제목이 "스킨 상점"이 아니라 "상점"인 이유(사용자 확정): 관리자가 만드는 판매
            상품이 이 화면의 스킨 목록 아래로 들어오면서, 스킨만 파는 곳이 아니게 됐다. -->
-      <h2 data-i18n="shopScreenTitle">상점</h2>
-      <p id="skinShopStatus"></p>
+      <header class="storeHead">
+        <div class="storeTitle">
+          <span class="storeEyebrow">STORE</span>
+          <h2 data-i18n="shopScreenTitle">상점</h2>
+        </div>
+        <p id="skinShopStatus"></p>
+        <div class="storeHeadRight">
+          <span id="skinShopBalance" class="storeBalance"></span>
+          <button type="button" id="skinShopCloseButton" class="storeClose"><span data-i18n="close">닫기</span><kbd>Esc</kbd></button>
+        </div>
+      </header>
+      <div id="skinShopBody">
+        <div id="skinShopMain">
+      <!-- 관리자가 만든 판매 상품(사용자 요청 — "관리자 페이지에서 돈으로 살수 있는 상품"). 목록은 src/ui.js의 renderBundles가
+           /api/bundles 응답만 보고 매번 새로 그린다 — 상품은 관리자가 수시로 만들고 내리므로 index.html에 고정 행을 둘 수 없다.
+           팔 상품이 하나도 없으면 이 영역 전체가 숨는다. 스킨이 62종이라 목록 아래에서는 보이지 않아 맨 위로 올렸다(설계 결정). -->
+      <section id="bundleSection" hidden>
+        <h3 id="bundleTitle" data-i18n="bundleTitle">상품</h3>
+        <p id="bundleStatus" class="shopPreviewState"></p>
+        <div id="bundleList"></div>
+      </section>
       <!-- 스킨을 묶는 방식(사용자 요청). 카드는 그대로 두고 어느 묶음에 넣을지만 바꾼다(src/ui.js의 renderSkinGroups). -->
       <div id="skinShopSort" role="group">
         <button type="button" class="skinSortBtn" data-sort="rarity" data-i18n="skinSortRarity">희귀도별</button>
@@ -811,7 +843,6 @@
            "스킨 상점도 미리보기 나오고"). 미리보기는 같은 src/weaponPreview.js를 한 번 더
            만들어 쓰고, 스킨 id가 곧 모델 id라(viewmodel.js의 WEAPON_MODEL_BUILDERS에
            스킨 id로 등록돼 있다) 무기 상점과 완전히 같은 방식으로 돌아간다. -->
-      <div id="skinShopBody">
         <div id="skinShopList">
           <div class="shopGroup">
             <span class="shopGroupLabel" data-weapon="assaultRifle">돌격소총</span>
@@ -940,29 +971,25 @@
           </div>
         </div>
 
+        </div>
+
         <div id="skinShopPreview" class="shopPreviewCol">
           <div class="shopPreviewStage">
             <canvas id="skinShopPreviewCanvas"></canvas>
+            <!-- 상품에 담긴 보석·코인을 그린다(src/gemPreview.js). 무기를 보여 줄 때는 숨긴다. -->
+            <canvas id="skinShopTreasureCanvas" hidden></canvas>
           </div>
           <p id="skinShopPreviewRarity" class="shopPreviewRarity"></p>
           <p id="skinShopPreviewName" class="shopPreviewName"></p>
-          <p id="skinShopPreviewState" class="shopPreviewState"></p>
+          <p id="skinShopPreviewItem" class="shopPreviewItem" hidden></p>
+          <div id="skinShopPreviewItems" class="shopPreviewItems" hidden></div>
+          <div class="shopPreviewBuyRow">
+            <p id="skinShopPreviewState" class="shopPreviewState"></p>
+            <button type="button" id="skinShopPreviewBuy" class="shopPreviewBuy" data-i18n="shopBuyNow">구매하기</button>
+          </div>
           <p id="skinShopPreviewHint" class="shopPreviewHint" data-i18n="skinShopPreviewHint">스킨에 커서를 올리면 생김새를 볼 수 있습니다</p>
         </div>
       </div>
-
-      <!-- 관리자가 만든 판매 상품(사용자 요청 — "관리자 페이지에서 돈으로 살수 있는
-           상품 ... 스킨들 아래에서 확인할 수 있다"). 목록은 src/ui.js의 renderBundles가
-           /api/bundles 응답만 보고 매번 새로 그린다 — 상품은 관리자가 수시로 만들고
-           내리므로 index.html에 고정 행을 둘 수 없다. 팔 상품이 하나도 없으면
-           이 영역 전체가 숨는다(#bundleSection.hidden). -->
-      <section id="bundleSection" hidden>
-        <h3 id="bundleTitle" data-i18n="bundleTitle">상품</h3>
-        <p id="bundleStatus" class="shopPreviewState"></p>
-        <div id="bundleList"></div>
-      </section>
-
-      <button type="button" id="skinShopCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 
@@ -1882,8 +1909,16 @@
 
   <div id="chargeScreen" hidden>
     <div id="chargePanel">
-      <h2 data-i18n="chargeTitle">보석 충전</h2>
-      <p id="chargeStatus"></p>
+      <header class="storeHead">
+        <div class="storeTitle">
+          <span class="storeEyebrow">CHARGE</span>
+          <h2 data-i18n="chargeTitle">보석 충전</h2>
+        </div>
+        <p id="chargeStatus"></p>
+        <div class="storeHeadRight">
+          <button type="button" id="chargeCloseButton" class="storeClose"><span data-i18n="close">닫기</span><kbd>Esc</kbd></button>
+        </div>
+      </header>
 
       <!-- 패키지 카드 + 오른쪽 3D 미리보기(사용자 요청 — "충전 탭의 보석은 미리보기로 고퀄로 뜨게"). 카드의
            이름·가격·그림은 src/ui.js가 채운다. 무기 상점과 같은 구조다. -->
@@ -1901,10 +1936,10 @@
                    (src/ui.js/main.js가 kind로 어느 쪽 주문인지 구분한다). -->
               <span class="chargeSectionLabel" data-i18n="chargeCoinsLabel">코인</span>
               <div id="coinPackages">
-                <button type="button" class="coinPackageBtn" data-coins="1">1개</button>
-                <button type="button" class="coinPackageBtn" data-coins="5">5개</button>
-                <button type="button" class="coinPackageBtn" data-coins="10">10개</button>
-                <button type="button" class="coinPackageBtn" data-coins="20">20개</button>
+                <button type="button" class="coinPackageBtn" data-coins="1"></button>
+                <button type="button" class="coinPackageBtn" data-coins="5"></button>
+                <button type="button" class="coinPackageBtn" data-coins="10"></button>
+                <button type="button" class="coinPackageBtn" data-coins="20"></button>
               </div>
         </div>
 
@@ -1924,7 +1959,6 @@
         <button type="button" id="chargePayButton" class="matchmakingBtn" data-i18n="payButton">결제하기</button>
       </div>
 
-      <button type="button" id="chargeCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 

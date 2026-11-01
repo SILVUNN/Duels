@@ -12,6 +12,7 @@
 // "확대" 버튼으로 캔버스가 커져도(src/ui.js) 여기서 따로 할 일이 없다.
 import * as THREE from "three";
 import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
+import { studioEnv } from "./studioEnv.js";
 
 // 무기마다 실제 크기가 제각각(미니건 vs 칼)이라 그대로 두면 칼은 점처럼 작고 미니건은
 // 화면을 넘긴다. 회전해도 안 잘리는 크기로 맞추되(= 세로축 회전 반경 기준), 배율에 상한을
@@ -36,7 +37,9 @@ export function createWeaponPreview(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+  // 금속이 빛을 비추게 한다 — 무기 재질은 1인칭과 공유하므로 재질이 아니라 장면에 건다(사용자 요청 — 상점을 더 세련되게).
+  scene.environment = studioEnv();
+  scene.add(new THREE.AmbientLight(0xffffff, 0.48));
   const key = new THREE.DirectionalLight(0xffffff, 1.1);
   key.position.set(2, 3, 4);
   scene.add(key);
@@ -52,6 +55,64 @@ export function createWeaponPreview(canvas) {
   // 돌아가는 축. 무기 모델(pivot)은 이 안에 들어가고, 회전은 항상 이 그룹에만 준다.
   const holder = new THREE.Group();
   scene.add(holder);
+
+  // 진열대 — 어두운 유리판과 빛나는 테. 물건이 허공이 아니라 전시대 위에 놓여 보인다. 테의 색은 희귀도를 따른다(setAccent).
+  const plinth = new THREE.Group();
+  plinth.position.y = -0.44;
+  plinth.add(new THREE.Mesh(
+    new THREE.CylinderGeometry(0.5, 0.53, 0.026, 72),
+    new THREE.MeshStandardMaterial({ color: 0x10131a, metalness: 0.9, roughness: 0.2 }),
+  ));
+  const accentMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+  const accentRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.0028, 8, 96), accentMat);
+  accentRing.rotation.x = Math.PI / 2;
+  accentRing.position.y = 0.014;
+  plinth.add(accentRing);
+  const poolCanvas = document.createElement("canvas");
+  poolCanvas.width = poolCanvas.height = 128;
+  const poolCtx = poolCanvas.getContext("2d");
+  const poolGrad = poolCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  poolGrad.addColorStop(0, "rgba(255,255,255,0.26)");
+  poolGrad.addColorStop(0.6, "rgba(255,255,255,0.05)");
+  poolGrad.addColorStop(1, "rgba(255,255,255,0)");
+  poolCtx.fillStyle = poolGrad;
+  poolCtx.fillRect(0, 0, 128, 128);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(poolCanvas), color: 0xffd166, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.49, 48), poolMat); // 판 위에 고인 빛
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.y = 0.0135;
+  plinth.add(pool);
+  scene.add(plinth);
+
+  // 끌어서 돌려 본다 — 손을 떼면 잠시 뒤 다시 천천히 돈다.
+  let dragging = false;
+  let dragX = 0;
+  let dragY = 0;
+  let spinResumeAt = 0;
+  let pitch = 0;
+  canvas.style.touchAction = "none";
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    canvas.setPointerCapture?.(e.pointerId);
+    e.stopPropagation();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    holder.rotation.y += (e.clientX - dragX) * 0.012;
+    pitch = Math.max(-0.6, Math.min(0.8, pitch + (e.clientY - dragY) * 0.008));
+    dragX = e.clientX;
+    dragY = e.clientY;
+  });
+  const endDrag = () => {
+    dragging = false;
+    spinResumeAt = performance.now() + 1400;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
 
   // ── 잠금 해제 연출 소품 ──────────────────────────────────────────────
   // 전부 전용 재질이라 여기서 색·투명도를 바꿔도 무기 재질(viewmodel.js의 METAL/DARK 등 —
@@ -157,6 +218,7 @@ export function createWeaponPreview(canvas) {
     for (const pivot of built.values()) pivot.visible = false;
     pivotFor(weaponId).visible = true;
     holder.rotation.y = -0.7; // 바꿀 때마다 같은 3/4 각도에서 시작한다
+    pitch = 0;
     endUnlockMotion();
   }
 
@@ -182,8 +244,8 @@ export function createWeaponPreview(canvas) {
     camera.aspect = w / h;
     // 세로로 길쭉한 캔버스에서는 가로 화각이 좁아 긴 총이 잘린다 — 그만큼 카메라를 뒤로 뺀다.
     const pull = camera.aspect < 1 ? 1 / camera.aspect : 1;
-    camera.position.set(0, 0.42 * pull, 2.4 * pull);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(0, 0.26 * pull, 2.45 * pull);
+    camera.lookAt(0, -0.07, 0);
     camera.updateProjectionMatrix();
   }
 
@@ -239,7 +301,9 @@ export function createWeaponPreview(canvas) {
 
     const motion = unlockT >= 0 ? stepUnlock(dt) : null;
 
-    holder.rotation.y += dt * (motion?.spin ?? IDLE_SPIN);
+    if (motion || (!dragging && now >= spinResumeAt)) holder.rotation.y += dt * (motion?.spin ?? IDLE_SPIN);
+    if (!dragging && now >= spinResumeAt) pitch *= Math.max(0, 1 - dt * 3);
+    holder.rotation.x = pitch;
     holder.scale.setScalar(motion?.pop ?? 1);
     // 은은하게 떠 있는 느낌 + 해제 모션의 상승.
     holder.position.y = Math.sin(now / 1000 * 1.4) * 0.03 + (motion?.lift ?? 0);
@@ -262,7 +326,13 @@ export function createWeaponPreview(canvas) {
     rafId = null;
   }
 
-  return { setWeapon, playUnlockMotion, start, stop };
+  // 진열대 빛의 색 — CSS 색 문자열을 그대로 받는다(희귀도 색은 style.css가 원본이다).
+  function setAccent(color) {
+    accentMat.color.set(color);
+    poolMat.color.set(color);
+  }
+
+  return { setWeapon, setAccent, playUnlockMotion, start, stop };
 }
 
 // ── 상점 카드 썸네일 (사용자 요청 — "무기 상점이랑 상점도 더욱 더 세련되게") ────────────────
@@ -295,9 +365,10 @@ export function renderWeaponThumbnails(ids, { width = 240, height = 132 } = {}) 
   // 어두운 카드 위에서 실루엣이 묻혔다(실제로 찍어 보고 올렸다). 위에서 오는 하늘빛 반구광 +
   // 앞쪽 주광 + 뒤쪽 푸른 윤곽광으로 모서리를 살린다.
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2420, 1.6));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const key = new THREE.DirectionalLight(0xffffff, 2.3);
+  scene.environment = studioEnv(); // 카드 그림의 금속도 미리보기처럼 빛을 비춘다
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2420, 1.2));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  const key = new THREE.DirectionalLight(0xffffff, 2.1);
   key.position.set(1.5, 3, 4);
   scene.add(key);
   const rim = new THREE.DirectionalLight(0xa9ccff, 1.6);

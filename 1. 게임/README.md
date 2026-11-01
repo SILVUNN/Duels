@@ -264,6 +264,8 @@ python3 "3. 서버/server.py" 8080
     matchSound.js     라운드 시작 카운트다운 + 적 사망 효과음 — 직접 합성
     audioBus.js       효과음 공용 출력 — 직접 만든 잔향 + 스테레오 + 압축기
     preferences.js    마우스 감도와 음량 — 이 브라우저에 저장(localStorage)
+    studioEnv.js      금속이 비추는 반사 지도 — 발리송·천사 RPG·상점 미리보기·코인이 함께 쓴다
+    coinModel.js      코인 3D 모형과 패키지별 더미
     openingFx.js      오프닝 캔버스 층 — 먼지·광선·충격파·불꽃·필름 그레인
     main.js             전체 연결(씬 구성, 입력, 게임 루프)
 ```
