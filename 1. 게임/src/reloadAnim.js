@@ -906,9 +906,15 @@ const PLANS = {
         K(0.9, add(C.pos, [0, 0.004, 0.006]), add(C.rot, [0, 0, 0.02])), // 모터가 돌며 살짝 떤다
         K(1, Z, Z, { ease: "inOut" }),
       ],
-      events: [[0.18, "boxUnlatch"], [0.19, "beltOut"], [0.28, "boxOff"], [0.72, "boxOn"], [0.735, "boxLatch"], [0.77, "beltFeed"], [0.88, "motorWhir"]],
-      custom: linkVis,
-      restore: () => links.forEach((l) => { l.visible = true; }),
+      events: spec.events ?? [[0.18, "boxUnlatch"], [0.19, "beltOut"], [0.28, "boxOff"], [0.72, "boxOn"], [0.735, "boxLatch"], [0.77, "beltFeed"], [0.88, "motorWhir"]],
+      custom: (p) => {
+        linkVis(p);
+        spec.charge?.(p); // 레전드 스킨의 재장전 연출
+      },
+      restore: () => {
+        links.forEach((l) => { l.visible = true; });
+        spec.endCharge?.();
+      },
     };
   },
 

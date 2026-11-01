@@ -356,6 +356,8 @@ const DEFAULT_SKINS = [
   { id: "auroraBow", weaponId: "bow", name: "오로라 보우", rarity: "divine" },
   { id: "voidSpring", weaponId: "spring", name: "공허 스프링", rarity: "heroic" },
   { id: "retroBomb", weaponId: "c4", name: "레트로 C4", rarity: "rare" },
+  { id: "crystalMinigun", weaponId: "minigun", name: "크리스탈 미니건", rarity: "legendary" },
+  { id: "crystalBurstRifle", weaponId: "burstRifle", name: "크리스탈 점사소총", rarity: "divine" },
   { id: "candySpring", weaponId: "spring", name: "캔디 스프링", rarity: "superRare" },
   { id: "jumpBooster", weaponId: "spring", name: "점프 부스터", rarity: "superRare" },
   { id: "pixelSpring", weaponId: "spring", name: "픽셀 스프링", rarity: "superRare" },

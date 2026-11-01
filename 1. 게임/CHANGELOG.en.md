@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.1] — 2026-11-01
+
+### Added
+
+- **Two Crystal skins**
+  - **CRYSTAL MINIGUN (Legendary)**: Crystals grow from a silver body. They heat up and tremble as you fire, sprout out when you draw it, and on reload the empty geode shatters before light gathers into a new one.
+  - **CRYSTAL BURST RIFLE (Divine)**: A barrel cut from a hexagonal crystal, with three crystals on top that flash in turn with each burst.
+
 ## [0.164.0] — 2026-11-01
 
 ### Added

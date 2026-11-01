@@ -451,6 +451,8 @@ const SHOT_STREAKS = {
   voidRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
   auroraBurstRifle: { color: 0x9dffe0, radius: 0.036, length: 7, life: 0.07, additive: true },
   cyberMinigun: { color: 0x9ffbff, radius: 0.032, length: 7, life: 0.06, additive: true },
+  crystalMinigun: { color: 0xc8f4ff, radius: 0.032, length: 7, life: 0.06, additive: true },
+  crystalBurstRifle: { color: 0xc8f4ff, radius: 0.04, length: 6, life: 0.08, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
@@ -467,6 +469,8 @@ const SHOT_SPARKS = {
   voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
   cyberScythe: { count: 14, speed: 15, spread: 0.7, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.4, size: 0.34, grav: 0 },
   cyberSpray: { count: 14, speed: 34, spread: 0.3, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.34, grav: 0 },
+  crystalMinigun: { count: 5, speed: 26, spread: 0.3, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.28, size: 0.26, grav: 14 },
+  crystalBurstRifle: { count: 8, speed: 30, spread: 0.26, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.3, size: 0.3, grav: 14 },
   cyberShotgun: { count: 14, speed: 40, spread: 0.24, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.36, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
 };
@@ -4628,7 +4632,7 @@ function animate() {
     flame: flameActive,
     flameStyle: flameStyle(equippedSkin("flamethrower")),
     minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
-    minigunStyle: equippedSkin("minigun") === "cyberMinigun" ? "cyber" : null,
+    minigunStyle: { cyberMinigun: "cyber", crystalMinigun: "crystal" }[equippedSkin("minigun")] ?? null,
   });
 
   // 재장전이 **시작된 프레임**을 잡아 뷰모델에 알린다 — 활이 새 화살을 끼우는 모션에

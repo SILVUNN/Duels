@@ -17,6 +17,7 @@ import {
 } from "./skinArt.js";
 import { WEAPONS } from "./config.js";
 import { studioEnv } from "./studioEnv.js";
+import { crystalMaterial, crystalPrism } from "./crystalFx.js";
 import { demonGunSculpt, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
@@ -6985,6 +6986,460 @@ function makeCyberMinigun() {
     fire();
     spin = Math.min(30, spin + 9);
     heat = Math.min(1, heat + 0.035);
+  };
+  return model;
+}
+
+// 크리스탈 스킨의 금속 — 은은 고리처럼 작은 곳에만 쓴다. 몸통 같은 넓은 면에 거울 은을 쓰면 반사 하나가 면 전체를 덮어 흰 판·황토색 판이 된다(찍어 보고 바꿨다).
+// 넓은 면은 결정을 돋보이게 하는 어두운 푸른 강철이다.
+let CRYSTAL_SILVER = null;
+let CRYSTAL_STEEL = null;
+const crystalSilver = () => (CRYSTAL_SILVER ??= new THREE.MeshStandardMaterial({ color: 0xdfe6ef, metalness: 1, roughness: 0.2, envMap: studioEnv(), envMapIntensity: 1.5 }));
+const crystalSteel = () => (CRYSTAL_STEEL ??= new THREE.MeshStandardMaterial({ color: 0x27303f, metalness: 0.88, roughness: 0.44, envMap: studioEnv(), envMapIntensity: 0.85 }));
+const CRYSTAL_BOLT = new THREE.MeshBasicMaterial({ color: 0xc8f4ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
+const CRYSTAL_CORE = new THREE.MeshBasicMaterial({ color: 0xbff4ff });
+
+// 미니건의 "크리스탈 미니건" 스킨(레전드, 사용자 요청) — 은으로 벼린 몸통에서 얼음빛 결정이 자라난 총. 총열 여섯 개가 속이 빛나는 결정 기둥이고, 몸통 왼쪽 위로 결정 무리가 돋았으며,
+// 오른쪽 구동부에는 결정 핵이 떠서 돈다. 탄약통은 속에 결정이 찬 원석이고 탄띠는 결정 알이다. 쏘면 결정이 공명하듯 달아오르고 작은 파편이 튄다. 꺼내면 결정이 몸통에서 자라 나오고,
+// 재장전은 빈 원석이 산산이 깨진 뒤 빛이 모여 새 원석이 된다. 쥐는 자리·재장전 시간은 미니건과 같다.
+function makeCrystalMinigun() {
+  const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
+  const crystal = crystalMaterial(heat);
+  const violet = crystalMaterial(heat, { color: 0xd8b8ff, a: 0xc98bff, b: 0x62e6ff, opacity: 0.8 });
+  const silver = crystalSilver();
+  const steel = crystalSteel();
+  const g = new THREE.Group();
+  const y = 0.02;
+  const part = (parent, geo, mat, x = 0, py = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, py, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // 허브 — 앞뒤로 결정 무늬 고리를 두른 은 통.
+  g.add(cyl(0.05, 0.05, 0.14, steel, { y, z: -0.28, seg: 12 }));
+  for (const z of [-0.215, -0.345]) g.add(ring(0.052, 0.0036, CRYSTAL_CORE, { y, z, seg: 24, tubeSeg: 6 }));
+
+  // 쏘면 도는 결정 총열 — growth가 꺼낼 때 앞으로 자라 나온다(원점이 허브 앞이다).
+  const drum = new THREE.Group();
+  drum.position.y = y;
+  g.add(drum);
+  const growth = new THREE.Group();
+  growth.position.z = -0.3;
+  drum.add(growth);
+  const LENGTH = 0.4;
+  growth.add(cyl(0.022, 0.022, LENGTH, CRYSTAL_CORE, { z: -LENGTH / 2, seg: 6 }));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bx = Math.cos(a) * 0.045;
+    const by = Math.sin(a) * 0.045;
+    const prism = crystalPrism(0.0148, LENGTH + 0.03, 0.03, i + 1);
+    prism.rotateX(-Math.PI / 2);
+    part(growth, prism, crystal, bx, by, 0);
+    growth.add(cyl(0.0052, 0.0052, LENGTH, CRYSTAL_CORE, { x: bx, y: by, z: -LENGTH / 2, seg: 6 })); // 안에서 비치는 심
+  }
+  for (const z of [-0.12, -0.28]) {
+    growth.add(ring(0.0625, 0.006, silver, { z, seg: 30, tubeSeg: 8 }));
+    for (let i = 0; i < 6; i++) {
+      const a = ((i + 0.5) / 6) * Math.PI * 2;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0062), violet);
+      gem.position.set(Math.cos(a) * 0.0625, Math.sin(a) * 0.0625, z);
+      growth.add(gem);
+    }
+  }
+
+  // 몸통 — 은 판 사이로 결정 줄이 비친다.
+  g.add(roundedBox(0.125, 0.13, 0.22, 0.022, steel, 0, -0.01, -0.05));
+  for (const py of [0.022, -0.03]) g.add(box(0.1325, 0.0034, 0.19, CRYSTAL_CORE, 0, py, -0.05));
+  g.add(box(0.13, 0.02, 0.12, steel, 0, 0.062, -0.05));
+  g.add(roundedBox(0.03, 0.04, 0.14, 0.012, steel, 0, 0.095, -0.05));
+
+  // 뒷면의 큰 결정 — 1인칭에서 눈앞에 가장 크게 보이는 곳이다. 은 테에 박혀 있고 속이 빛난다.
+  const heart = crystalPrism(0.04, 0.032, 0.03, 7);
+  heart.rotateX(Math.PI / 2);
+  part(g, heart, crystal, 0, -0.008, 0.052);
+  g.add(cyl(0.013, 0.004, 0.03, CRYSTAL_CORE, { y: -0.008, z: 0.072, seg: 6 }));
+  g.add(ring(0.0425, 0.0036, silver, { y: -0.008, z: 0.0605, seg: 6, tubeSeg: 8 }));
+  for (const [x, py] of [[-0.05, 0.04], [0.05, 0.04], [-0.05, -0.058], [0.05, -0.058]]) {
+    const rivet = new THREE.Mesh(new THREE.OctahedronGeometry(0.0058), violet);
+    rivet.position.set(x, py, 0.0612);
+    g.add(rivet);
+  }
+
+  // 결정 무리 — 몸통 왼쪽 위와 뒤에서 돋는다. 꺼낼 때 밑동부터 하나씩 자라난다.
+  const cluster = [];
+  const SPROUT = [
+    [-0.058, 0.04, -0.12, 0.017, 0.09, 0.25, 0.85], [-0.062, 0.03, -0.05, 0.015, 0.08, 0.1, 1.0], [-0.06, 0.036, 0.01, 0.014, 0.07, -0.25, 0.95],
+    [-0.05, 0.056, -0.02, 0.012, 0.06, -0.1, 0.5], [-0.045, 0.058, -0.12, 0.011, 0.055, 0.3, 0.45], [-0.064, 0.0, -0.1, 0.012, 0.06, 0.2, 1.4],
+    [0.052, 0.058, -0.12, 0.012, 0.07, 0.36, -0.42], [0.05, 0.056, 0, 0.0105, 0.06, -0.3, -0.5],
+  ];
+  SPROUT.forEach(([x, py, z, r, len, rx, rz], i) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, py, z);
+    pivot.rotation.set(rx, 0, rz);
+    part(pivot, crystalPrism(r, len, r * 1.9, i + 3), i % 3 === 1 ? violet : crystal);
+    pivot.add(cyl(r * 0.32, r * 0.12, len * 0.62, CRYSTAL_CORE, { y: len * 0.3, axis: "y", seg: 6 }));
+    g.add(pivot);
+    cluster.push(pivot);
+  });
+
+  // 구동부 — 은 틀 안에 결정 핵이 떠서 돈다.
+  const coreGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.03), crystal);
+  coreGem.position.set(0.09, y, -0.05);
+  g.add(coreGem);
+  g.add(ring(0.04, 0.0036, silver, { x: 0.09, y, z: -0.05, axis: "x", seg: 28, tubeSeg: 8 }));
+  g.add(ring(0.04, 0.0036, silver, { x: 0.09, y, z: -0.05, seg: 28, tubeSeg: 8 }));
+  g.add(ring(0.046, 0.0024, CRYSTAL_CORE, { x: 0.125, y, z: -0.05, axis: "x", seg: 22, tubeSeg: 5 }));
+  g.add(cyl(0.01, 0.01, 0.04, silver, { x: 0.06, y, z: -0.05, axis: "x", seg: 10 }));
+
+  // 탄약통 — 겉은 거친 돌, 앞이 깨져 속의 결정이 비치는 원석이다.
+  const ammoBox = new THREE.Group();
+  ammoBox.position.set(-0.11, -0.09, 0.03);
+  const rock = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.066, 1),
+    new THREE.MeshStandardMaterial({ color: 0x2f2b3d, roughness: 0.88, metalness: 0.08, flatShading: true }),
+  );
+  rock.scale.set(1.05, 0.86, 0.82);
+  ammoBox.add(rock);
+  ammoBox.add(ring(0.066, 0.0042, silver, { y: 0.0, axis: "y", seg: 26, tubeSeg: 8 }));
+  for (const [x, py, z, r, len, rx, rz] of [
+    [-0.03, 0.03, 0.028, 0.0145, 0.07, 0.6, 0.6], [-0.056, 0.008, 0.03, 0.012, 0.055, 0.8, 1.1], [-0.034, -0.014, 0.04, 0.012, 0.055, 1.2, 0.7],
+    [-0.012, 0.012, 0.046, 0.0125, 0.052, 1.0, 0.2], [-0.052, 0.038, 0.0, 0.0115, 0.056, 0.2, 0.9], [-0.064, -0.012, 0.004, 0.0105, 0.05, 0.3, 1.5],
+  ]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, py, z);
+    pivot.rotation.set(rx, 0, rz);
+    part(pivot, crystalPrism(r, len, r * 1.8, x * 100), crystal);
+    ammoBox.add(pivot);
+  }
+  g.add(ammoBox);
+
+  // 탄띠 — 결정 알. 재장전 때 끝에서부터 걷히고, 처음부터 한 알씩 물린다.
+  const beltLinks = [];
+  const beadGeo = new THREE.OctahedronGeometry(0.0115);
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const link = new THREE.Mesh(beadGeo, violet);
+    link.position.set(-0.105 + t * 0.055, -0.03 + t * 0.045, 0.03);
+    link.scale.set(1, 0.72, 1);
+    g.add(link);
+    beltLinks.push(link);
+  }
+
+  g.add(triggerGroup(silver, 0, -0.08, 0.06));
+  g.add(pistolGrip(steel, 0, -0.15, 0.09, { tilt: 0.25 }));
+  const cable = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.1, -0.05, 0.05), new THREE.Vector3(-0.04, -0.086, 0.07), new THREE.Vector3(0.05, -0.086, 0.04), new THREE.Vector3(0.085, -0.02, -0.02),
+  ]);
+  g.add(new THREE.Mesh(new THREE.TubeGeometry(cable, 20, 0.003, 8, false), CRYSTAL_CORE)); // 뒷면 결정을 가리지 않게 몸통 아래로 돌린다
+
+  g.add(makeHand(0, -0.1, 0.1, 0.28));
+  const support = makeHand(0.12, -0.06, -0.1, 0.1);
+  g.add(support);
+
+  // 쏠 때 튀는 파편, 재장전에 깨지는 원석 조각, 새 원석으로 모이는 빛.
+  const chipGeo = new THREE.TetrahedronGeometry(1);
+  const chip = () => {
+    const mesh = new THREE.Mesh(chipGeo, crystal);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return mesh;
+  };
+  const ejected = Array.from({ length: 9 }, () => ({ mesh: chip(), vel: new THREE.Vector3(), life: 0 }));
+  let ejectAt = 0;
+  const shards = Array.from({ length: 18 }, (_, i) => {
+    const a = i * 2.4;
+    return { mesh: chip(), dir: new THREE.Vector3(Math.cos(a) * (0.5 + (i % 3) * 0.3), 0.5 + (i % 4) * 0.34, Math.sin(a) * 0.6), size: 0.006 + (i % 4) * 0.0028 };
+  });
+  const motes = Array.from({ length: 16 }, (_, i) => fxSprite(g, i % 3 ? 0x9de9ff : 0xffffff));
+  const flare = fxSprite(g, 0xd8f6ff);
+  const wave = fxRing(g, 0xd8f6ff, 0.9);
+  const crackFlash = fxSprite(g, 0xc8f4ff);
+  const MUZZLE = new THREE.Vector3(0, y, -0.7);
+  const cool = new THREE.Color(0xbff4ff);
+  const hot = new THREE.Color(0xffc2ee);
+  const _at = new THREE.Vector3();
+
+  let time = 0;
+  let spin = 0;
+  let glow = 0;
+  let pulse = 0;
+  let wake = 1;
+  let waveT = 1;
+  let reloadGlow = 0;
+  let bloomed = false;
+  const WAKE = 0.66;
+  const setGrowth = (k) => {
+    growth.scale.set(0.4 + k * 0.6, 0.4 + k * 0.6, Math.max(0.001, k));
+  };
+  const hideAll = () => {
+    for (const s of shards) s.mesh.visible = false;
+    for (const m of motes) m.visible = false;
+    crackFlash.visible = false;
+  };
+
+  // 재장전 — 빈 원석이 금이 가 산산이 깨지고(0.27~0.47), 빛이 모여 새 원석이 되며(0.55~0.72), 끝에 총열을 따라 빛이 달린다(0.9~).
+  const charge = (p) => {
+    const burst = fxRamp(p, 0.27, 0.47);
+    shards.forEach((s) => {
+      const on = burst > 0 && burst < 1;
+      s.mesh.visible = on;
+      if (!on) return;
+      s.mesh.scale.setScalar(s.size * (1 - burst * 0.5));
+      s.mesh.position.set(
+        -0.13 + s.dir.x * burst * 0.2, -0.1 + s.dir.y * burst * 0.2 - burst * burst * 0.28, 0.03 + s.dir.z * burst * 0.2,
+      );
+      s.mesh.rotation.set(burst * 16 + s.size * 900, burst * 12, 0);
+    });
+    const cracking = p > 0.2 && p < 0.33;
+    crackFlash.visible = cracking;
+    if (cracking) {
+      crackFlash.position.set(-0.11, -0.09, 0.05);
+      crackFlash.scale.setScalar(0.05 + fxRamp(p, 0.2, 0.3) * 0.2);
+      crackFlash.material.opacity = 1 - fxRamp(p, 0.27, 0.33);
+    }
+    const gather = fxRamp(p, 0.53, 0.73);
+    const box = ammoBox.position;
+    motes.forEach((m, i) => {
+      const on = gather > 0 && gather < 1;
+      m.visible = on;
+      if (!on) return;
+      const k = (gather * 1.6 + i / motes.length) % 1;
+      const a = i * 2.4;
+      const r = 0.2 * (1 - k) ** 1.3;
+      m.position.set(box.x + Math.cos(a) * r, box.y + Math.sin(a * 1.3) * r, box.z + Math.sin(a) * r * 0.7);
+      m.scale.setScalar(0.012 + k * 0.016);
+      m.material.opacity = Math.min(1, k * 2.4);
+    });
+    reloadGlow = Math.max(gather > 0 && gather < 1 ? 0.5 : 0, fxRamp(p, 0.88, 0.95) * (1 - fxRamp(p, 0.95, 1)) * 1.6);
+    if (p > 0.88) spin = Math.max(spin, 26 * Math.sin(fxRamp(p, 0.88, 1) * Math.PI));
+  };
+
+  const model = {
+    group: g, muzzleZ: -0.72, muzzleY: y, flashColor: 0xbff4ff,
+    onDraw() {
+      wake = 0;
+      bloomed = false;
+      setGrowth(0);
+    },
+    reset() {
+      wake = 1;
+      setGrowth(1);
+      for (const pivot of cluster) pivot.scale.setScalar(1);
+      waveT = 1;
+      wave.visible = flare.visible = false;
+      reloadGlow = 0;
+      for (const e of ejected) {
+        e.life = 0;
+        e.mesh.visible = false;
+      }
+      hideAll();
+    },
+    animate(dt) {
+      time += dt;
+      spin = Math.max(0, spin - dt * 26);
+      glow = Math.max(0, glow - dt * 0.3);
+      pulse = Math.max(0, pulse - dt * 9);
+      drum.rotation.z += spin * dt;
+      coreGem.rotation.x += (0.7 + spin * 0.5) * dt;
+      coreGem.rotation.y += (1.1 + spin * 0.7) * dt;
+      heat.uCrystalTime.value = time;
+      heat.uCrystalHeat.value = glow * 0.9 + pulse * 0.45 + reloadGlow + Math.sin(time * 1.6) * 0.04 + 0.04;
+      CRYSTAL_CORE.color.copy(cool).lerp(hot, glow);
+      const tremble = 1 + Math.sin(time * 71) * 0.022 * glow;
+      if (wake >= 1) for (const pivot of cluster) pivot.scale.set(tremble, 1 + (tremble - 1) * 1.6, tremble); // 공명하듯 떤다
+      for (const e of ejected) {
+        if (e.life <= 0) continue;
+        e.life -= dt;
+        e.vel.y -= 1.9 * dt;
+        e.mesh.position.addScaledVector(e.vel, dt);
+        e.mesh.rotation.x += 19 * dt;
+        e.mesh.rotation.z += 13 * dt;
+        e.mesh.visible = e.life > 0;
+      }
+      if (waveT < 1) {
+        waveT = Math.min(1, waveT + dt / 0.2);
+        wave.visible = waveT < 1;
+        wave.position.set(0, y, MUZZLE.z - waveT * 0.1);
+        wave.scale.setScalar(0.04 + (1 - (1 - waveT) ** 2) * 0.16);
+        wave.material.opacity = (1 - waveT) * 0.9;
+      }
+      if (wake >= 1) return;
+      // 꺼낼 때(레전드) — 총열이 앞으로 자라 나오고 결정 무리가 차례로 돋은 뒤, 총구에서 빛이 터진다.
+      wake = Math.min(1, wake + dt / WAKE);
+      setGrowth(smoothRamp(wake, 0, 0.62) ** 0.8);
+      cluster.forEach((pivot, i) => {
+        const from = 0.2 + (i / cluster.length) * 0.5;
+        pivot.scale.setScalar(Math.max(0.001, fxBack(fxRamp(wake, from, from + 0.28))));
+      });
+      heat.uCrystalHeat.value += Math.sin(wake * Math.PI) * 0.9;
+      const bloom = fxRamp(wake, 0.62, 0.72) * (1 - fxRamp(wake, 0.72, 1));
+      flare.visible = bloom > 0;
+      flare.position.copy(MUZZLE);
+      flare.scale.setScalar(0.04 + bloom * 0.3);
+      flare.material.opacity = bloom;
+      if (!bloomed && wake >= 0.62) {
+        bloomed = true;
+        waveT = 0;
+      }
+    },
+    reload: {
+      style: "box", box: ammoBox, support, links: beltLinks, holdOffset: [-0.09, -0.004, 0.002], holdRot: [0.1, 0, -1.45],
+      feed: [-0.09, -0.01, 0.03], feedRot: [0.3, 0, -0.9], charge, endCharge: hideAll,
+      events: [[0.18, "boxUnlatch"], [0.21, "crystalCrack"], [0.28, "crystalShatter"], [0.55, "crystalGather"], [0.72, "boxOn"], [0.735, "crystalSeat"], [0.78, "crystalGrow"], [0.9, "crystalHum"]],
+    },
+  };
+  addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.7, radius: 0.0085, life: 0.06, flashColor: 0xbff4ff }, [
+    { group: g, muzzle: MUZZLE },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    spin = Math.min(30, spin + 9);
+    glow = Math.min(1, glow + 0.035);
+    pulse = 1;
+    const e = ejected[ejectAt++ % ejected.length];
+    e.life = 0.3;
+    e.mesh.visible = true;
+    e.mesh.scale.setScalar(0.005 + Math.random() * 0.004);
+    e.mesh.position.set(0.07, 0.05, -0.12);
+    e.vel.set(0.5 + Math.random() * 0.35, 0.7 + Math.random() * 0.4, 0.2 + Math.random() * 0.3);
+  };
+  return model;
+}
+
+// 점사소총의 "크리스탈 점사소총" 스킨(신성, 사용자 요청) — 은 몸통의 윗면에 결정 세 개가 박혀 있고, 총열은 통째로 깎은 육각 결정이다. 쏘면 세 결정이 차례로 번쩍여 "한 번에 세 발"을 보여
+// 주고 빛줄기가 나간다. 탄창은 결정이 박힌 은 상자이고 개머리판 끝에서도 결정이 돋는다. 쥐는 자리·재장전은 점사소총과 같다.
+function makeCrystalBurstRifle() {
+  const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
+  const crystal = crystalMaterial(heat);
+  const violet = crystalMaterial(heat, { color: 0xd8b8ff, a: 0xc98bff, b: 0x62e6ff, opacity: 0.82 });
+  const silver = crystalSilver();
+  const steel = crystalSteel();
+  const g = new THREE.Group();
+  const y = 0.005;
+  const shard = (parent, r, len, mat, x, py, z, rx, rz, seed) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, py, z);
+    pivot.rotation.set(rx, 0, rz);
+    pivot.add(new THREE.Mesh(crystalPrism(r, len, r * 1.9, seed), mat));
+    parent.add(pivot);
+    return pivot;
+  };
+  g.add(roundedBox(0.074, 0.078, 0.36, 0.016, steel, 0, 0.006, -0.02));
+  g.add(roundedBox(0.066, 0.05, 0.2, 0.014, steel, 0, -0.03, 0.06));
+  g.add(box(0.0805, 0.0036, 0.33, CRYSTAL_CORE, 0, 0.02, -0.03));
+  const chargingHandle = box(0.026, 0.012, 0.024, silver, 0.046, 0.046, 0.08);
+  g.add(chargingHandle);
+
+  // 총열 — 통째로 깎은 육각 결정. 안의 심이 비친다.
+  const barrel = crystalPrism(0.0215, 0.27, 0.012, 2);
+  barrel.rotateX(-Math.PI / 2);
+  const shaft = new THREE.Mesh(barrel, crystal);
+  shaft.position.set(0, y, -0.21);
+  g.add(shaft);
+  g.add(cyl(0.0078, 0.0078, 0.25, CRYSTAL_CORE, { y, z: -0.34, seg: 6 }));
+  for (const rz of [-0.25, -0.34, -0.43]) g.add(ring(0.0232, 0.0026, silver, { y, z: rz, seg: 24, tubeSeg: 6 }));
+
+  // 세 구멍 총구.
+  g.add(box(0.074, 0.032, 0.03, steel, 0, y, -0.45));
+  for (let i = -1; i <= 1; i++) {
+    g.add(cyl(0.0095, 0.0095, 0.05, silver, { x: i * 0.024, y, z: -0.47, seg: 10 }));
+    g.add(cyl(0.0056, 0.0056, 0.054, VOID_CORE, { x: i * 0.024, y, z: -0.47, seg: 10 }));
+    g.add(ring(0.0072, 0.0015, CRYSTAL_CORE, { x: i * 0.024, y, z: -0.496, seg: 12, tubeSeg: 5 }));
+  }
+  for (const side of [-1, 1]) shard(g, 0.0078, 0.07, crystal, side * 0.03, y + 0.012, -0.47, -1.35, side * -0.24, side + 3);
+  shard(g, 0.0082, 0.075, violet, 0, y + 0.02, -0.46, -1.2, 0, 8);
+
+  g.add(rail(0.14, steel, 0, 0.05, -0.1, 5));
+  g.add(box(0.044, 0.02, 0.05, steel, 0, 0.046, -0.12));
+
+  // 윗면의 세 결정 — 쏘면 차례로 번쩍인다. 내 눈에 보이는 면이다.
+  const lamps = [0, 1, 2].map((i) => {
+    const mat = crystalMaterial({ uCrystalTime: heat.uCrystalTime, uCrystalHeat: { value: 0 } }, { color: 0xbfe8ff });
+    const pivot = shard(g, 0.0088, 0.042, mat, -0.03, 0.048, 0.1 + i * 0.03, 0.18, 0.5, i + 5);
+    return { pivot, mat, level: 0 };
+  });
+  lamps.forEach((lamp) => {
+    const inner = lamp.mat.onBeforeCompile;
+    lamp.uniform = { value: 0 };
+    lamp.mat.onBeforeCompile = (shader) => {
+      inner(shader);
+      shader.uniforms.uCrystalHeat = lamp.uniform;
+    };
+  });
+
+  const foregrip = roundedBox(0.038, 0.1, 0.038, 0.012, steel, 0, -0.09, -0.32);
+  foregrip.rotation.x = 0.05;
+  g.add(foregrip);
+  shard(g, 0.012, 0.05, violet, 0, -0.14, -0.32, Math.PI, 0, 9);
+
+  const mag = magazine(0.052, 0.17, 0.078, steel, { ribs: 3 });
+  for (const [x, py, z, r, len, rx, rz] of [[-0.022, -0.02, 0.016, 0.0115, 0.06, 0.1, 1.2], [-0.022, 0.02, 0.0, 0.0095, 0.05, 0.3, 1.45], [-0.022, -0.05, 0.03, 0.009, 0.042, -0.2, 1.0]]) {
+    shard(mag, r, len, crystal, x, py, z, rx, rz, x + py);
+  }
+  mag.rotation.x = -0.12;
+  mag.position.set(0, -0.12, 0.02);
+  g.add(mag);
+
+  g.add(triggerGroup(silver, 0, -0.045, 0.13));
+  g.add(pistolGrip(steel, 0, -0.11, 0.18, { h: 0.15, tilt: 0.3 }));
+  g.add(cyl(0.014, 0.014, 0.1, steel, { z: 0.24, seg: 12 }));
+  g.add(roundedBox(0.06, 0.082, 0.13, 0.016, steel, 0, -0.005, 0.27));
+  g.add(box(0.0625, 0.0034, 0.1, CRYSTAL_CORE, 0, 0.012, 0.27));
+  shard(g, 0.0105, 0.05, violet, -0.03, 0.03, 0.29, -0.3, 0.75, 11);
+  shard(g, 0.0088, 0.04, crystal, -0.031, 0.024, 0.25, 0.1, 0.9, 12);
+
+  g.add(makeHand(0, -0.1, 0.18, 0.3));
+  const support = makeHand(0, -0.09, -0.32, 0.15);
+  g.add(support);
+  const sight = holoSight({ y: 0.082, z: -0.1 });
+  g.add(sight.group);
+
+  const wave = fxRing(g, 0xd8f6ff, 0.9);
+  let waveT = 1;
+  let time = 0;
+  let glow = 0;
+  let shot = 0;
+  const model = {
+    sight: sight.eye, group: g, muzzleZ: -0.49, flashColor: 0xbff4ff,
+    animate(dt) {
+      time += dt;
+      glow = Math.max(0, glow - dt * 1.4);
+      heat.uCrystalTime.value = time;
+      heat.uCrystalHeat.value = glow * 0.7 + 0.05 + Math.sin(time * 1.5) * 0.04;
+      for (const lamp of lamps) {
+        lamp.level = Math.max(0, lamp.level - dt * 3.2);
+        lamp.uniform.value = 0.1 + lamp.level * 2.2;
+        lamp.pivot.scale.setScalar(1 + lamp.level * 0.16);
+      }
+      wave.visible = waveT < 1;
+      if (waveT >= 1) return;
+      waveT = Math.min(1, waveT + dt / 0.16);
+      wave.position.set(0, y, -0.52 - waveT * 0.09);
+      wave.scale.setScalar(0.03 + (1 - (1 - waveT) ** 2) * 0.075);
+      wave.material.opacity = (1 - waveT) * 0.85;
+    },
+    reset() {
+      waveT = 1;
+      wave.visible = false;
+    },
+    reload: {
+      style: "magazine", support, mag, grip: [0, -0.045, -0.085], gripRot: [1.15, 0, 0.1],
+      bolt: chargingHandle, boltTravel: [0, 0, 0.05], boltHand: [0.083, 0.03, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+    },
+  };
+  addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.75, radius: 0.0105, life: 0.08, flashColor: 0xbff4ff }, [
+    { group: g, muzzle: new THREE.Vector3(0, y, -0.49) },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    glow = 1;
+    waveT = 0;
+    lamps[shot++ % 3].level = 1; // 세 발이 세 결정을 차례로 켠다
   };
   return model;
 }
@@ -14092,6 +14547,8 @@ export const WEAPON_MODEL_BUILDERS = {
   cannonLauncher: makeCannonLauncher,
   voidLauncher: makeVoidLauncher, // RPG 스킨
   pixelRpg: makePixelRpg, // RPG 스킨
+  crystalMinigun: makeCrystalMinigun,
+  crystalBurstRifle: makeCrystalBurstRifle,
   energyGrenade: makeEnergyGrenade,
   retroHandgun: makeRetroHandgun,
   voidFlamethrower: makeVoidFlamethrower,

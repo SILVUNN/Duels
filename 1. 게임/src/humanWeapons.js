@@ -1271,6 +1271,62 @@ function buildRetroBomb(b) {
   return { muzzle: [0, 0, -0.3] };
 }
 
+// 크리스탈 — 육각 기둥을 z축으로 눕혀 놓는다. 끝이 뾰족해야 결정으로 읽힌다.
+function shardZ(b, mat, r, len, pos, rot = [0, 0, 0]) {
+  b.add(mat, new THREE.CylinderGeometry(r * 0.9, r, len, 6).rotateX(Math.PI / 2), pos, rot);
+  const tip = new THREE.ConeGeometry(r * 0.9, r * 2.2, 6).rotateX(-Math.PI / 2);
+  const c = Math.cos(rot[1]);
+  const s = Math.sin(rot[1]);
+  const k = -(len / 2 + r * 1.1);
+  b.add(mat, tip, [pos[0] + s * k, pos[1], pos[2] + c * k], rot);
+}
+function buildCrystalMinigun(b) {
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    shardZ(b, "crystal", 0.046, 1.46, [Math.cos(a) * 0.125, Math.sin(a) * 0.125, -1.05]);
+  }
+  b.tube("crystalGlow", 0.07, 0.07, 1.5, [0, 0, -1.05], 6);
+  for (const z of [-1.7, -1]) b.tube("dark", 0.21, 0.21, 0.06, [0, 0, z], 18);
+  b.tube("dark", 0.23, 0.23, 0.5, [0, 0, -0.08], 18);
+  b.add("crystalGlow", new THREE.TorusGeometry(0.235, 0.012, 6, 24), [0, 0, -0.34]);
+  b.box("dark", [0.36, 0.4, 0.46], [0, -0.02, 0.36], undefined, 0.05);
+  b.box("crystalGlow", [0.365, 0.016, 0.4], [0, 0.06, 0.36], undefined, 0.004);
+  for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.34, 0.1, 0.07, 0.42, -1.2, 0.5], [-0.2, 0.26, 0.34, 0.056, 0.32, -1.5, 0.8], [-0.1, 0.34, 0.46, 0.05, 0.28, -1.9, 0.4], [0.14, 0.3, 0.24, 0.046, 0.26, -1.4, -0.6]]) {
+    shardZ(b, x < -0.12 ? "crystalViolet" : "crystal", r, len, [x, y, z], [rx, ry, 0]);
+  }
+  b.add("dark", new THREE.IcosahedronGeometry(0.23, 1).scale(1.05, 0.86, 0.9), [-0.32, -0.2, 0.16]);
+  b.add("dark", new THREE.TorusGeometry(0.235, 0.014, 6, 26).rotateX(Math.PI / 2), [-0.32, -0.2, 0.16]);
+  for (const [x, y, z, r, rx, ry] of [[-0.42, -0.1, 0.0, 0.05, 0.5, 0.9], [-0.5, -0.2, 0.14, 0.046, 0.1, 1.5], [-0.42, -0.26, 0.04, 0.04, -0.5, 1.1]]) {
+    shardZ(b, "crystal", r, 0.2, [x, y, z], [rx, ry, 0]);
+  }
+  b.box("crystalGlow", [0.1, 0.06, 0.4], [-0.16, -0.05, 0], undefined, 0.02); // 탄띠 홈
+  b.box("dark", [0.13, 0.4, 0.17], [0, -0.32, 0.6], [-0.2, 0, 0], 0.04);
+  b.box("dark", [0.06, 0.06, 0.62], [0, 0.3, -0.18], undefined, 0.02);
+  b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, -0.46], undefined, 0.02);
+  b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, 0.1], undefined, 0.02);
+  return { muzzle: [0, 0, -1.84] };
+}
+function buildCrystalBurstRifle(b) {
+  b.box("dark", [0.2, 0.25, 1], [0, 0.04, -0.1], undefined, 0.03);
+  b.box("dark", [0.19, 0.12, 0.56], [0, -0.09, 0.1], undefined, 0.02);
+  for (const s of [-1, 1]) b.box("crystalGlow", [0.012, 0.03, 0.8], [s * 0.104, 0.09, -0.12], undefined, 0.002);
+  shardZ(b, "crystal", 0.075, 0.74, [0, 0.03, -0.92]);
+  b.tube("crystalGlow", 0.022, 0.022, 0.76, [0, 0.03, -0.92], 6);
+  for (const z of [-0.7, -0.92, -1.14]) b.tube("dark", 0.08, 0.08, 0.016, [0, 0.03, z], 14);
+  b.box("dark", [0.2, 0.1, 0.1], [0, 0.03, -1.3], undefined, 0.02);
+  for (const x of [-0.066, 0, 0.066]) b.tube("crystalGlow", 0.022, 0.022, 0.03, [x, 0.03, -1.36], 8);
+  for (const z of [0.1, 0.2, 0.3]) shardZ(b, "crystal", 0.03, 0.09, [-0.09, 0.17, z], [-1.2, 0, 0]);
+  b.box("dark", [0.13, 0.48, 0.22], [0, -0.32, 0.06], [-0.12, 0, 0], 0.03);
+  shardZ(b, "crystal", 0.04, 0.2, [-0.08, -0.32, 0.06], [1.4, 0.8, 0]);
+  b.box("dark", [0.11, 0.3, 0.11], [0, -0.24, -0.88], [0.05, 0, 0], 0.03);
+  b.box("dark", [0.13, 0.42, 0.17], [0, -0.3, 0.46], [-0.34, 0, 0], 0.04);
+  b.tube("dark", 0.04, 0.04, 0.3, [0, 0, 0.68], 10);
+  b.box("dark", [0.16, 0.24, 0.36], [0, -0.02, 0.86], undefined, 0.03);
+  b.box("crystalGlow", [0.165, 0.014, 0.3], [0, 0.03, 0.86]);
+  shardZ(b, "crystalViolet", 0.036, 0.16, [-0.09, 0.1, 0.9], [-1.3, 0.6, 0]);
+  return { muzzle: [0, 0.03, -1.45] };
+}
+
 function buildVoidBombLauncher(b) {
   const out = bombLauncherFrame(b, {
     body: "voidShell", dark: "voidTrim", metal: "voidTrim", trim: "voidGlow", round: "voidShell", nose: "voidGlow", band: "voidGlow",
@@ -2168,6 +2224,18 @@ const MODELS = {
   },
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
   cyberSpray: { build: buildCyberSpray, hold: DEMON_SPRAY_HOLD },
+  crystalMinigun: {
+    build: buildCrystalMinigun,
+    hold: {
+      pos: [0.36, 4.22, -1.05], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.03],
+      right: grip([0, -0.32, 0.6], [-0.2, 0, 0]),
+      left: grip([0, 0.33, -0.18], [0, 0, -Math.PI / 2]),
+    },
+  },
+  crystalBurstRifle: {
+    build: buildCrystalBurstRifle,
+    hold: { ...shouldered(1.05), right: grip([0, -0.3, 0.46], [-0.36, 0, 0]), left: grip([0, -0.24, -0.88], [0.1, 0, 0]) },
+  },
   energyGrenade: {
     build: buildEnergyGrenade,
     hold: {
@@ -2295,7 +2363,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {
