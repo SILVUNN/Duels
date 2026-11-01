@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.161.1] — 2026-11-01
+
+### Added
+
+- **Two new skins** — The RPG and SPRAY each get a new skin.
+  - **ANGEL RPG (Legendary)**: An ivory and gold launcher with wings and a halo. It fires a golden lance that ends in a pillar of light and a drift of feathers. Its draw, reload and sounds are all its own.
+  - **CYBER SPRAY (Divine)**: Four beams fire from a square muzzle while the neon heats up and cools back down. Your remaining ammo floats above it as a hologram.
+
+### Changed
+
+- **The BALISONG is rebuilt from scratch** — Like a real butterfly knife, its two handles and blade now move separately.
+  - It now has black-gold titanium handles, mother-of-pearl and sapphires, and a Damascus blade with a mirror edge. Light flows across the metal.
+  - On draw, it flips open from closed, spins, tosses into the air, rolls across your fingers and locks. Attacking cancels it right away.
+  - Attacks now rotate between four moves: slash, backhand, thrust and reverse-grip stab.
+  - Left idle, it plays tricks such as handle flicks, tosses, rollovers and propeller spins.
+
 ## [0.161.0] — 2026-11-01
 
 ### Added

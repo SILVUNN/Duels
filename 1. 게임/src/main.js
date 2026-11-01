@@ -77,7 +77,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
@@ -446,6 +446,7 @@ const SHOT_STREAKS = {
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
+  cyberSpray: { color: 0x9ffbff, radius: 0.05, length: 8, life: 0.08, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
 const WORLD_STREAK = new Set(["voidSniper", "energySniper", "dragonSniper", "demonSpray"]);
@@ -454,6 +455,7 @@ const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
   voidShotgun: { count: 16, speed: 46, spread: 0.2, colors: [0xc98bff, 0xe6ccff, 0x9b4dff], life: 0.3, size: 0.42, grav: 0 },
   cyberScythe: { count: 14, speed: 15, spread: 0.7, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.4, size: 0.34, grav: 0 },
+  cyberSpray: { count: 14, speed: 34, spread: 0.3, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.34, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
@@ -2584,7 +2586,7 @@ function aimPoint(dir) {
 
 // 지금 RPG에 낀 스킨의 탄 모양(공허 런처면 "void", 픽셀 RPG면 "pixel"). 쏜 뒤에 스킨을 바꿔도 날아가는 탄은 그대로다.
 function rocketStyle(skin) {
-  return skin === "voidLauncher" ? "void" : skin === "pixelRpg" ? "pixel" : null;
+  return skin === "voidLauncher" ? "void" : skin === "pixelRpg" ? "pixel" : skin === "angelRpg" ? "angel" : null;
 }
 
 function fireRocket() {
@@ -2624,6 +2626,7 @@ function fireRocket() {
   if (pvpMode) multiplayer.sendRocket({ pos: start.toArray(), dir: dir.toArray(), skin });
 }
 
+const ANGEL_MUZZLE = { count: 18, speed: 26, spread: 0.5, colors: [0xffe9a0, 0xffffff, 0xffc860], life: 0.5, size: 0.42, grav: -2 };
 // 로켓 하나를 띄운다. remote면 다른 사람이 쏜 것을 내 화면에 보여 줄 뿐이다 — 피해는 쏜 쪽이 계산한다
 // (수류탄의 launchGrenade와 같다). 같은 속도로 날아가므로 터지는 자리도 거의 같다.
 function launchRocket(start, dir, style, remote = null) {
@@ -2633,13 +2636,14 @@ function launchRocket(start, dir, style, remote = null) {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
   scene.add(mesh);
   if (style === "pixel") explosionFx.pixelPuff(start, dir);
+  else if (style === "angel") explosionFx.burstSparks(start, dir, ANGEL_MUZZLE);
   else explosionFx.muzzleSmoke(start, dir, style === "void" ? { count: 9, strength: 1.3, kind: 9 } : undefined);
   activeRockets.push({
     mesh,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
     age: 0,
     life: def.rocketLife ?? 4.5,
-    whoosh: startRocketLoop({ low: style === "void", pixel: style === "pixel" }),
+    whoosh: startRocketLoop({ low: style === "void", pixel: style === "pixel", angel: style === "angel" }),
     style,
     remote,
   });
@@ -2796,6 +2800,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   } else if (style === "pixel") {
     explosionFx.pixelBlast(position, { normal, size: 1.15, scorch });
     playPixelBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "angel") {
+    explosionFx.angelBlast(position, { normal, size: 1.15, scorch });
+    playAngelBlast({ ...spatialFor(position), size: 1.35 });
   } else if (style === "arcade") {
     explosionFx.arcadeBlast(position, { normal, size: 1.15, scorch });
     playArcadeBlast({ ...spatialFor(position), size: 1.35 });

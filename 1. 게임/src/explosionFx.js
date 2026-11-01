@@ -113,6 +113,7 @@ const PIXEL_BLAST = [0xffffff, 0xffe26a, 0xff9a24, 0xe0401e, 0x6b1a10].map((c) =
 const VOID_LIGHT = 0xa64dff;
 const BLAST_LIGHT = 0xffa860;
 const TAIL_LIGHT = 0xff8a3a;
+const ANGEL_LIGHT = 0xffe3a0;
 
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -153,6 +154,35 @@ function pool(scene, count, tex, additive) {
   };
 }
 
+// 깃털 한 장 — 가운데 깃대에서 양옆으로 결이 뻗는다.
+function featherTex() {
+  return canvasTex(64, (c, size) => {
+    const s = size / 64;
+    c.fillStyle = "#fffaf0";
+    c.beginPath();
+    c.moveTo(32 * s, 2 * s);
+    c.bezierCurveTo(44 * s, 14 * s, 42 * s, 42 * s, 31 * s, 56 * s);
+    c.bezierCurveTo(21 * s, 44 * s, 22 * s, 16 * s, 32 * s, 2 * s);
+    c.fill();
+    c.strokeStyle = "rgba(214,176,96,0.75)";
+    c.lineWidth = 0.9 * s;
+    c.beginPath();
+    c.moveTo(32 * s, 6 * s);
+    c.lineTo(32 * s, 62 * s);
+    c.stroke();
+    c.strokeStyle = "rgba(214,190,150,0.5)";
+    c.lineWidth = 0.8 * s;
+    for (let i = 0; i < 7; i++) {
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(32 * s, (16 + i * 5.4) * s);
+        c.lineTo((32 + side * 8) * s, (9 + i * 5) * s);
+        c.stroke();
+      }
+    }
+  });
+}
+
 export function createExplosionFx(scene) {
   const soft = softTex();
   const puff = puffTex();
@@ -162,6 +192,29 @@ export function createExplosionFx(scene) {
   const trail = pool(scene, 240, puff, false);
   const flashes = pool(scene, 6, soft, true);
   const pixels = pool(scene, 300, null, false); // 그림 없는 스프라이트는 꽉 찬 네모다 — 픽셀 폭탄의 파편
+  const feathers = pool(scene, 90, featherTex(), false); // 천사 RPG의 깃털
+
+  // 천사 RPG의 빛기둥 — 하늘에서 내려온 듯 바닥이 밝고 위로 갈수록 사라지는 원통. 둘씩 겹쳐 쓴다.
+  const pillarTex = canvasTex(64, (c, size) => {
+    const grad = c.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, "rgba(255,240,190,0)");
+    grad.addColorStop(0.35, "rgba(255,236,176,0.5)");
+    grad.addColorStop(1, "rgba(255,250,226,1)");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+  });
+  const pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true);
+  pillarGeo.translate(0, 0.5, 0);
+  const pillars = Array.from({ length: 4 }, () => {
+    const mesh = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({
+      map: pillarTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    }));
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    scene.add(mesh);
+    return { mesh, age: 0, life: 1, radius: 1, alive: false };
+  });
+  let pillarCursor = 0;
 
   // 코인 런처의 폭발에 뜨는 "BOOM!" — 칸으로 찍은 글자판을 돌려 쓴다.
   const boomSigns = [];
@@ -648,6 +701,7 @@ export function createExplosionFx(scene) {
   function buildRocket(style = null) {
     if (style === "void") return buildVoidOrb();
     if (style === "pixel") return buildPixelRocket();
+    const mats = style === "angel" ? (angelRocketMats ??= makeAngelRocketMats()) : rocketMats;
     const g = new THREE.Group();
     const spinner = new THREE.Group(); // 날개가 붙은 몸 전체가 제 축으로 돈다(안정 회전)
     g.add(spinner);
@@ -658,14 +712,14 @@ export function createExplosionFx(scene) {
       m.castShadow = true;
       spinner.add(m);
     };
-    part([[0, -1.03], [0.018, -1.02], [0.03, -0.99], [0.044, -0.89]], rocketMats.fuze); // 신관
-    part(warheadArc(0.06, 0.47, 9), rocketMats.body);
-    part(warheadArc(0.03, 0.06, 2), rocketMats.band); // 식별 띠
-    part([...warheadArc(0, 0.03, 2), [0.195, -0.36], [0.17, -0.29], [0.13, -0.22], [0.1, -0.17]], rocketMats.body);
-    part([[0.1, -0.17], [0.092, -0.16], [0.092, 0.36], [0.1, 0.38]], rocketMats.dark); // 추진 몸통
-    part([[0.075, 0.37], [0.1, 0.38], [0.135, 0.5], [0.1, 0.49], [0, 0.42]], rocketMats.nozzle); // 노즐(뒤로 벌어진다)
+    part([[0, -1.03], [0.018, -1.02], [0.03, -0.99], [0.044, -0.89]], mats.fuze); // 신관
+    part(warheadArc(0.06, 0.47, 9), mats.body);
+    part(warheadArc(0.03, 0.06, 2), mats.band); // 식별 띠
+    part([...warheadArc(0, 0.03, 2), [0.195, -0.36], [0.17, -0.29], [0.13, -0.22], [0.1, -0.17]], mats.body);
+    part([[0.1, -0.17], [0.092, -0.16], [0.092, 0.36], [0.1, 0.38]], mats.dark); // 추진 몸통
+    part([[0.075, 0.37], [0.1, 0.38], [0.135, 0.5], [0.1, 0.49], [0, 0.42]], mats.nozzle); // 노즐(뒤로 벌어진다)
     for (let i = 0; i < 4; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.2, 0.24), rocketMats.dark);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.2, 0.24), mats.dark);
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       fin.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.3);
       fin.rotation.z = a + Math.PI / 2;
@@ -680,7 +734,25 @@ export function createExplosionFx(scene) {
     flameGlow.position.z = 0.85;
     g.add(flameGlow);
     g.userData = { spinner, flameCore, flameGlow, smokeDebt: 0 };
+    if (style === "angel") { // 금빛 창 — 창머리 둘레에 후광이 떠 있고, 꼬리는 불이 아니라 빛이다
+      g.userData.style = "angel";
+      flameCore.material.color.set(0xfffbe6);
+      flameGlow.material.color.set(0xffd36a);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.026, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffe9a0 }));
+      halo.position.z = -0.32;
+      g.add(halo);
+      const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xffe3a0, opacity: 0.7, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+      aura.scale.setScalar(2.4);
+      aura.position.z = -0.3;
+      g.add(aura);
+    }
     return g;
+  }
+  let angelRocketMats = null;
+  function makeAngelRocketMats() {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xf0c860, roughness: 0.26, metalness: 0.6, emissive: 0xb07e1c, emissiveIntensity: 0.7 });
+    const ivory = new THREE.MeshStandardMaterial({ color: 0xfff8ea, roughness: 0.4, metalness: 0.05, emissive: 0xffeed6, emissiveIntensity: 0.4 });
+    return { fuze: gold, body: gold, band: ivory, dark: ivory, nozzle: gold };
   }
 
   // 공허 런처의 탄 — 검은 핵 + 빛나는 테두리 + 진행 방향에 수직으로 도는 강착원반. 그림자는 없다.
@@ -811,6 +883,7 @@ export function createExplosionFx(scene) {
     const u = rocket.userData;
     const isVoid = u.style === "void";
     const isPixel = u.style === "pixel";
+    const isAngel = u.style === "angel";
     const flick = 0.85 + Math.random() * 0.3;
     if (isPixel) { // 돌지 않는다 — 불꽃도 부드럽게 일렁이지 않고 몇 칸씩 끊겨 커졌다 줄었다 한다
       const blocks = 0.34 + Math.floor(Math.random() * 3) * 0.12;
@@ -821,7 +894,7 @@ export function createExplosionFx(scene) {
       u.flameCore.scale.setScalar(0.9 * flick * (0.8 + boost * 0.4));
       u.flameGlow.scale.setScalar(2.2 * flick * (0.8 + boost * 0.5));
     }
-    tailLight.color.set(isVoid ? VOID_LIGHT : TAIL_LIGHT);
+    tailLight.color.set(isVoid ? VOID_LIGHT : isAngel ? ANGEL_LIGHT : TAIL_LIGHT);
     tailLight.position.copy(tailTo);
     tailLight.intensity = 55 * flick;
     u.smokeDebt += dt * (isPixel ? 40 : 70);
@@ -841,6 +914,21 @@ export function createExplosionFx(scene) {
         b.spin = 0;
         b.sprite.material.rotation = 0;
         b.sprite.visible = true;
+        continue;
+      }
+      if (isAngel) { // 연기 대신 금빛 가루와 깃털을 흘린다
+        const m = sparks.take();
+        m.kind = 10;
+        m.life = 0.45 + Math.random() * 0.5;
+        m.size0 = 0.3 + Math.random() * 0.3;
+        m.size1 = 0.05;
+        m.sprite.position.lerpVectors(tailFrom, tailTo, (i + Math.random()) / Math.max(1, n));
+        m.vel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(3.4);
+        m.drag = 1.5;
+        m.grav = 0;
+        m.sprite.material.color.set(Math.random() < 0.35 ? 0xffffff : 0xffd98a);
+        m.sprite.visible = true;
+        if (i % 9 === 0) dropFeather(m.sprite.position, 0.5 + Math.random() * 0.3, 1.1 + Math.random() * 0.7, 1.4);
         continue;
       }
       const p = trail.take();
@@ -1040,6 +1128,11 @@ export function createExplosionFx(scene) {
           m.opacity = t > 0.72 && Math.floor(t * 24) % 2 ? 0 : 1;
           break;
         }
+        case 18: // 천사의 깃털 — 좌우로 흔들리며 내려앉고 끝에 스러진다
+          p.sprite.position.x += Math.sin(p.age * 3.2 + p.seed) * dt * 1.1;
+          p.sprite.position.z += Math.cos(p.age * 2.6 + p.seed) * dt * 0.9;
+          m.opacity = t > 0.72 ? (1 - t) / 0.28 : 1;
+          break;
         case 17: { // 사이버 데이터 조각 — 청록과 자홍, 칸으로 줄고 끝에서 지직거리며 꺼진다
           m.color.copy(CYBER_COLORS[p.hue]);
           const shrink = p.size0 * (1 - Math.floor(t * 3) / 3);
@@ -1150,6 +1243,99 @@ export function createExplosionFx(scene) {
       s.mesh.scale.set(sc, sc, 1);
       s.mesh.material.color.set(0xffffff);
       s.mesh.material.opacity = 0.85;
+      s.mesh.visible = true;
+    }
+  }
+  function dropFeather(at, size, life, speed) {
+    const p = feathers.take();
+    p.kind = 18;
+    p.life = life;
+    p.size0 = size;
+    p.size1 = size;
+    p.sprite.position.copy(at);
+    p.vel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(speed);
+    p.drag = 2.2;
+    p.grav = 1.5;
+    p.spin = (Math.random() - 0.5) * 3;
+    p.seed = Math.random() * 9;
+    p.sprite.material.color.set(0xffffff);
+    p.sprite.visible = true;
+    return p;
+  }
+  // 천사 RPG의 폭발 — 불길 없이 빛기둥이 서고, 금빛 고리 셋이 땅을 따라 번지며, 깃털이 터져 나와 천천히 내려앉는다.
+  function angelBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    blastLight.color.set(ANGEL_LIGHT);
+    blastLight.position.copy(position).addScaledVector(n, 3);
+    blastLightPeak = 1700 * S;
+    blastLightAge = 0;
+    const f = flashes.take();
+    f.kind = 0;
+    f.life = 0.2;
+    f.size0 = 15 * S;
+    f.size1 = 34 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(position).addScaledVector(n, 1);
+    f.sprite.material.color.set(0xfff4cc);
+    f.sprite.visible = true;
+    for (const [radius, height, life] of [[3.4, 42, 0.9], [1.4, 60, 1.15]]) { // 빛기둥은 면이 어디를 보든 하늘로 선다
+      const pl = pillars[pillarCursor];
+      pillarCursor = (pillarCursor + 1) % pillars.length;
+      pl.alive = true;
+      pl.age = 0;
+      pl.life = life;
+      pl.radius = radius * S;
+      pl.height = height * S;
+      pl.mesh.position.copy(position);
+      pl.mesh.visible = true;
+    }
+    [[0, 22, 0xffe3a0], [0.09, 15, 0xfff6d8], [0.2, 9, 0xffd36a]].forEach(([delay, radius, color]) => {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.5;
+      r.radius = radius * S;
+      r.mesh.material.color.set(color);
+      r.mesh.position.copy(position).addScaledVector(n, 0.15);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.visible = delay === 0;
+    });
+    for (let i = 0; i < 44; i++) { // 금빛 불티
+      const p = sparks.take();
+      p.kind = 2;
+      p.life = 0.5 + Math.random() * 0.7;
+      p.size0 = (0.5 + Math.random() * 0.5) * S;
+      p.size1 = 0.1;
+      randomHemisphere(_v, n, 0.05);
+      p.sprite.position.copy(position).addScaledVector(n, 1 * S);
+      p.vel.copy(_v).multiplyScalar((14 + Math.random() * 30) * S);
+      p.drag = 1.6;
+      p.grav = 9;
+      p.sprite.material.color.set(i % 3 ? 0xffd98a : 0xffffff);
+      p.sprite.visible = true;
+    }
+    for (let i = 0; i < 40; i++) { // 깃털 — 터져 나왔다가 천천히 내려앉는다
+      randomHemisphere(_v, n, 0.05);
+      const p = dropFeather(_v.clone().multiplyScalar(Math.random() * 2.4 * S).add(position).addScaledVector(n, 1.6 * S), (0.8 + Math.random() * 0.8) * S, 1.6 + Math.random() * 1.5, 0);
+      p.vel.copy(_v).multiplyScalar((7 + Math.random() * 15) * S);
+    }
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (9 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xffffff);
+      s.mesh.material.opacity = 0.7;
       s.mesh.visible = true;
     }
   }
@@ -1272,10 +1458,24 @@ export function createExplosionFx(scene) {
     stepPool(flashes, dt);
     stepBoomSigns(dt);
     stepPool(pixels, dt);
+    stepPool(feathers, dt);
     stepPool(fire, dt);
     stepPool(sparks, dt);
     stepPool(smoke, dt);
     stepPool(trail, dt);
+    for (const pl of pillars) {
+      if (!pl.alive) continue;
+      pl.age += dt;
+      const t = pl.age / pl.life;
+      if (t >= 1) {
+        pl.alive = false;
+        pl.mesh.visible = false;
+        continue;
+      }
+      const r = pl.radius * (t < 0.14 ? 0.3 + (t / 0.14) * 0.7 : 1 - (t - 0.14) * 0.9);
+      pl.mesh.scale.set(r, pl.height, r);
+      pl.mesh.material.opacity = (t < 0.1 ? t / 0.1 : (1 - t) / 0.9) * 0.5;
+    }
     for (const r of rings) {
       if (!r.alive) continue;
       if (r.delay > 0) {
@@ -1328,7 +1528,8 @@ export function createExplosionFx(scene) {
   }
 
   function clear() {
-    for (const pl of [flashes, pixels, fire, sparks, smoke, trail]) pl.clear();
+    for (const pl of [flashes, pixels, feathers, fire, sparks, smoke, trail]) pl.clear();
+    for (const pl of pillars) { pl.alive = false; pl.mesh.visible = false; }
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
     for (const c of voidCores) { c.alive = false; c.mesh.visible = false; }
     for (const s of scorches) { s.alive = false; s.mesh.visible = false; }
@@ -1337,7 +1538,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, cyberBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

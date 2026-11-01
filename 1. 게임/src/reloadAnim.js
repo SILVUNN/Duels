@@ -393,6 +393,41 @@ const PLANS = {
     };
   },
 
+  // 천사 RPG(레전드) — 왼손을 내밀면 빛기둥이 서고, 새 창이 그 빛을 타고 내려와 발사관에 꽂힌다(spec.charge가 빛을 그린다).
+  angelLance(spec) {
+    const Rk = rest(spec.rocket);
+    const H = rest(spec.support);
+    const above = add(Rk.pos, [0, 0.52, -0.26]);
+    const front = add(Rk.pos, [0, 0, -0.26]);
+    const C = { pos: [-0.07, 0.03, 0.0], rot: [0.16, 0.5, -0.14] };
+    return {
+      tracks: [
+        track(spec.rocket, [
+          K(0, above, Rk.rot, { vis: false }), K(0.2, above, Rk.rot), K(0.201, null, null, { vis: true }),
+          K(0.46, front, Rk.rot, { ease: "out" }), K(0.5, front, Rk.rot),
+          K(0.62, add(Rk.pos, [0, 0, -0.004]), Rk.rot, { ease: "inOut" }),
+          K(0.65, Rk.pos, Rk.rot, { ease: "out" }), K(1, Rk.pos, Rk.rot),
+        ]),
+        track(spec.support, [
+          K(0, H.pos, H.rot),
+          K(0.16, add(spec.palm, [0.02, -0.14, 0.06]), spec.palmRot, { ease: "inOut" }),
+          K(0.3, spec.palm, spec.palmRot, { ease: "out" }),
+          K(0.64, add(spec.palm, [0, 0.012, 0]), spec.palmRot),
+          K(0.7, add(spec.palm, [0.01, -0.05, 0.05]), add(spec.palmRot, [0.5, 0, 0]), { ease: "out" }),
+          K(0.9, H.pos, H.rot, { ease: "inOut" }),
+        ]),
+      ],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.16, C.pos, C.rot, { ease: "inOut" }), K(0.62, C.pos, C.rot),
+        K(0.66, add(C.pos, [0, 0.008, 0.016]), add(C.rot, [0.07, 0, 0.02]), { ease: "out" }),
+        K(0.74, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [[0.1, "angelDescend"], [0.3, "angelWing"], [0.46, "angelWing"], [0.645, "angelSeal"]],
+    };
+  },
+
   // 공허 런처(레전드) — 로켓을 들고 와 꽂는 대신 그 자리에서 새 핵을 응축한다. 왼손이 발톱 아래로 뻗어 가고 발톱이 벌어지면
   // 사방의 공허가 빨려 들고(spec.charge가 그린다), 다 뭉치면 발톱이 닫히는 충격에 발사관이 튕긴다.
   voidForge(spec) {

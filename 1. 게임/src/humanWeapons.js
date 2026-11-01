@@ -753,6 +753,55 @@ function buildCannonLauncher(b) {
 }
 
 // 공허 런처 — 각진 발사관 앞에 세 발톱이 뻗어 검은 핵과 빛나는 고리를 붙들고 있다. 쥐는 자리는 RPG와 같다.
+// 천사 RPG — 상아 발사관에 금띠와 금 나팔, 금빛 창머리와 후광, 양옆에 접힌 날개.
+function buildAngelRpg(b) {
+  b.lathe("white", [[0.13, -0.92], [0.18, -0.92], [0.19, -0.905], [0.19, -0.84], [0.161, -0.81], [0.161, 0.74]]);
+  const flare = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    flare.push([0.161 + 0.122 * Math.pow(t, 2.4), 0.69 + 0.36 * t]);
+  }
+  b.lathe("gold", [...flare, [0.29, 1.06], [0.285, 1.07]], 24);
+  b.lathe("yellow", [[0.285, 1.07], [0.27, 1.065], [0.2, 0.9], [0.1, 0.72], [0, 0.68]], 24);
+  b.lathe("ivory", [[0.161, -0.41], [0.19, -0.405], [0.2, -0.36], [0.205, -0.13], [0.2, 0.46], [0.19, 0.54], [0.161, 0.56]]);
+  for (const z of [-0.32, 0.46, 0.1]) b.tube("gold", 0.213, 0.213, 0.05, [0, 0, z], 24);
+  b.tube("gold", 0.175, 0.175, 0.09, [0, 0, -0.545], 20);
+  const R = 0.26;
+  const L = 0.7;
+  const bend = (R * R + L * L) / (2 * R);
+  const nose = [];
+  for (let i = 8; i >= 0; i--) {
+    const s = (0.64 * i) / 8;
+    nose.push([Math.sqrt(bend * bend - s * s) + R - bend, -1.3 - s]);
+  }
+  b.lathe("gold", [...nose, [0.25, -1.2], [0.19, -1.08], [0.15, -1.0]], 22);
+  b.tube("white", 0.135, 0.135, 0.16, [0, 0, -0.97], 18);
+  b.tube("white", 0.262, 0.262, 0.035, [0, 0, -1.34], 22);
+  b.add("gold", new THREE.TorusGeometry(0.36, 0.014, 8, 40), [0, 0, -1.72]); // 후광
+  b.add("feather", new THREE.TorusGeometry(0.36, 0.024, 8, 40), [0, 0, -1.72]);
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.2, 0.16, 0.22, 0.7, 0.04, 1);
+  shape.bezierCurveTo(-0.14, 0.8, -0.18, 0.2, 0, 0);
+  const feather = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: 8 });
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const a = 2.1 + i * 0.13;
+      const g = feather.clone();
+      const len = 0.74 - i * 0.05;
+      g.scale(len, len, 1);
+      b.add("feather", g, [s * 0.21, 0.12 + i * 0.016, 0.2 - i * 0.05], [a, s * 1.42, 0]);
+    }
+  }
+  b.box("white", [0.13, 0.36, 0.17], [0, -0.3, 0.05], [-0.25, 0, 0], 0.04);
+  b.box("white", [0.13, 0.32, 0.16], [0, -0.28, -0.55], [-0.12, 0, 0], 0.04);
+  b.box("gold", [0.05, 0.16, 0.3], [-0.215, 0.03, -0.3], undefined, 0.012);
+  b.box("gold", [0.13, 0.12, 0.26], [-0.27, 0.18, -0.3], undefined, 0.02);
+  b.tube("glass", 0.04, 0.04, 0.01, [-0.27, 0.18, -0.435], 10);
+  b.box("gold", [0.04, 0.03, 0.22], [0, -0.18, -0.12]);
+  return { muzzle: [0, 0, -2.02] };
+}
+
 function buildVoidLauncher(b) {
   b.lathe("voidShell", [[0.09, -1.02], [0.13, -1.02], [0.145, -0.98], [0.15, -0.92], [0.165, -0.8], [0.165, 0.72]], 8); // 앞이 좁아지는 발사관
   b.lathe("voidShell", [[0.165, 0.68], [0.2, 0.8], [0.3, 1.04], [0.29, 1.08]], 8); // 각진 나팔
@@ -810,19 +859,19 @@ function buildVoidKnife(b) {
   return { muzzle: [0, 0.14, -1.0] };
 }
 
-// 발리송 — 날 뒤에 푸른빛에서 보랏빛으로 번지는 손잡이 두 짝이 붙어 있다.
+// 발리송 — 거울 날 뒤에 흑금 손잡이 두 짝이 위아래로 나란하다. 금 테와 자개가 멀리서도 1인칭 모양과 이어지게 한다.
 function buildBalisong(b) {
-  b.add("blade", knifeBlade(0.72, 0.07), [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  b.add("blade", knifeBlade(0.78, 0.07), [0, 0.14, 0], [0, Math.PI / 2, 0]);
+  b.box("gold", [0.03, 0.012, 0.62], [0, 0.205, -0.4], undefined, 0.004); // 등의 금 상감
   for (const side of [-1, 1]) {
-    b.box("blue", [0.03, 0.09, 0.24], [side * 0.03, 0.14, 0.14], undefined, 0.01);
-    b.box("purple", [0.03, 0.09, 0.24], [side * 0.03, 0.14, 0.36], undefined, 0.01);
+    const y = 0.14 + side * 0.044;
+    b.box("dark", [0.07, 0.042, 0.56], [0, y, 0.26], undefined, 0.008);
+    b.box("gold", [0.074, 0.006, 0.54], [0, y + side * 0.021, 0.26], undefined, 0.002);
+    for (const x of [-1, 1]) b.box("ivory", [0.004, 0.022, 0.32], [x * 0.036, y, 0.26], undefined, 0.002); // 자개
+    b.tube("gold", 0.02, 0.02, 0.078, [0, y, 0], 12, [0, Math.PI / 2, 0]); // 축
   }
-  b.tube("gold", 0.03, 0.03, 0.1, [0, 0.14, 0.02], 10, [0, Math.PI / 2, 0]); // 축
-  b.box("gold", [0.05, 0.02, 0.07], [0.03, 0.08, 0.46], undefined, 0.006); // 걸쇠
-  // 신성 등급 — 등의 금 상감과 손잡이의 금 핀이 멀리서도 1인칭 모양과 이어지게 한다.
-  b.box("gold", [0.03, 0.012, 0.58], [0, 0.205, -0.38], undefined, 0.004);
-  for (const z of [0.12, 0.26, 0.4]) b.tube("gold", 0.012, 0.012, 0.1, [0, 0.14, z], 8, [0, Math.PI / 2, 0]);
-  return { muzzle: [0, 0.14, -0.74] };
+  b.box("gold", [0.05, 0.12, 0.02], [0, 0.14, 0.55], undefined, 0.006); // 걸쇠
+  return { muzzle: [0, 0.14, -0.8] };
 }
 
 // 공허의 낫 — 자루가 앞뒤로 길고 끝에 크게 휜 날이 옆으로 뻗는다.
@@ -1210,6 +1259,24 @@ function buildCyberMinigun(b) {
   return { muzzle: [0, 0, -1.84] };
 }
 // 공허 스프레이 — 뭉툭한 몸통에 벌어진 나팔, 입 속의 구슬과 발톱.
+// 사이버 스프레이 — 탄소 몸통과 네모난 총구, 네온 줄과 네 모서리의 방출구.
+function buildCyberSpray(b) {
+  b.box("cyber", [0.3, 0.26, 0.42], [0, 0, 0], undefined, 0.02);
+  b.box("cyberPlate", [0.31, 0.05, 0.28], [0, 0.11, 0], undefined, 0.006);
+  b.box("cyberCyan", [0.312, 0.016, 0.34], [0, 0.03, 0]);
+  b.box("cyberPink", [0.312, 0.07, 0.24], [0, -0.06, 0]);
+  b.box("cyber", [0.24, 0.22, 0.66], [0, 0.0, -0.5], undefined, 0.02);
+  for (const s of [-1, 1]) {
+    b.box("cyberCyan", [0.248, 0.012, 0.56], [0, s * 0.05, -0.5]);
+    b.box("cyberPlate", [0.3, 0.05, 0.1], [0, s * 0.125, -0.84], undefined, 0.006);
+    b.box("cyberPlate", [0.05, 0.3, 0.1], [s * 0.125, 0, -0.84], undefined, 0.006);
+    for (const t of [-1, 1]) b.tube("cyberCyan", 0.03, 0.034, 0.08, [s * 0.062, t * 0.062, -0.88], 8);
+  }
+  b.box("cyberPink", [0.06, 0.012, 0.3], [0, 0.135, -0.04]);
+  b.box("cyber", [0.13, 0.42, 0.18], [0, -0.3, 0.18], [-0.32, 0, 0], 0.03);
+  return { muzzle: [0, 0, -0.95] };
+}
+
 function buildVoidSpray(b) {
   b.box("voidShell", [0.3, 0.26, 0.42], [0, 0, 0], undefined, 0.03);
   b.box("voidGlow", [0.305, 0.016, 0.34], [0, 0.03, 0]);
@@ -1932,6 +1999,15 @@ const MODELS = {
     },
   },
   voidSpray: { build: buildVoidSpray, hold: DEMON_SPRAY_HOLD },
+  cyberSpray: { build: buildCyberSpray, hold: DEMON_SPRAY_HOLD },
+  angelRpg: {
+    build: buildAngelRpg,
+    hold: {
+      pos: [0.42, 5.56, -0.5], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.2],
+      right: grip([0, -0.3, 0.05], [-0.25, 0, 0]),
+      left: grip([0, -0.28, -0.55], [-0.12, 0, 0]),
+    },
+  },
   bombLauncher: { build: buildBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   voidBombLauncher: { build: buildVoidBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   retroBombLauncher: { build: buildRetroBombLauncher, hold: BOMB_LAUNCHER_HOLD },
@@ -1998,7 +2074,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
