@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.6] — 2026-11-02
+
+### Changed
+
+- **CRYSTAL BOMB LAUNCHER gained far more detail** — Refined to live up to its Legendary rank.
+  - A crystal rosette now fills the rear of the drum, and every round glows from within.
+  - Light conduits and crystal spines run along the barrel, with large crystals set into both sides of the body.
+  - A crystal pendant hangs from a silver chain and swings with every shot.
+
+### Fixed
+
+- **Heating up the CRYSTAL MINIGUN no longer tints the glow of other Crystal skins pink.**
+
 ## [0.164.5] — 2026-11-02
 
 ### Changed

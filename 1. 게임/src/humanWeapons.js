@@ -1316,6 +1316,23 @@ function buildCrystalBombLauncher(b) {
     shardZ(b, i % 4 === 2 ? "crystalViolet" : "crystal", i % 2 ? 0.026 : 0.034, i % 2 ? 0.16 : 0.22, [c * 0.17, 0.094 + s * 0.17, -1.42], [s * 0.34, -c * 0.34, 0]);
   }
   b.add("crystalGlow", new THREE.OctahedronGeometry(0.07), [0, 0.094, -1.34]);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    shardZ(b, i % 2 ? "crystalViolet" : "crystal", 0.024, 0.1, [Math.cos(a) * 0.27, 0.094 + Math.sin(a) * 0.27, -1.2]); // 포구를 도는 결정
+  }
+  // 포신 양옆의 빛 도관과 결정 가시, 약실 앞뒤의 고리, 몸통의 큰 결정, 늘어진 펜던트.
+  for (const side of [-1, 1]) {
+    b.tube("crystalGlow", 0.01, 0.01, 0.74, [side * 0.112, 0.06, -0.86], 6);
+    for (let i = 0; i < 5; i++) {
+      const dir = side * 0.9;
+      shardZ(b, i % 2 ? "crystalViolet" : "crystal", 0.016 + i * 0.002, 0.08 + i * 0.012, [side * 0.12, 0.14, -0.62 - i * 0.12], [-0.7, dir, 0]);
+    }
+    b.add("crystal", new THREE.OctahedronGeometry(0.06).scale(0.5, 1, 1), [side * 0.112, -0.03, 0.22]);
+    b.add("nickel", new THREE.TorusGeometry(0.062, 0.008, 6, 6).rotateY(Math.PI / 2), [side * 0.114, -0.03, 0.22]);
+  }
+  b.add("crystal", new THREE.OctahedronGeometry(0.06).scale(1, 1, 0.5), [0, -0.01, -0.145]); // 약실 뒤판의 큰 결정
+  b.curve("nickel", [[-0.13, 0.08, -1.14], [-0.14, -0.02, -0.92], [-0.13, 0.08, -0.68]], 0.009, 12, 5);
+  shardZ(b, "crystal", 0.028, 0.08, [-0.14, -0.08, -0.92], [Math.PI / 2, 0, 0]);
   for (const side of [-1, 1]) shardZ(b, "crystal", 0.03, 0.42, [side * 0.112, 0.1, -0.86]);
   for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.12, 0.02, 0.04, 0.2, -1.2, 0.5], [-0.15, 0.1, 0.18, 0.032, 0.16, -1.5, 0.8]]) shardZ(b, "crystal", r, len, [x, y, z], [rx, ry, 0]);
   return out;
