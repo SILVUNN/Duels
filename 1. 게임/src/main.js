@@ -516,7 +516,7 @@ function onRemoteShots(remote, count) {
         // 상대의 페인트볼도 날아간다. 어디에 맞았는지는 쏜 쪽만 알아서 자국은 남기지 않는다.
         const origin = remote.muzzlePosition(new THREE.Vector3());
         const target = origin.clone().addScaledVector(remote.lookDirection(_remoteDir), 70);
-        paintFx.fire(origin, target, null, null, paintPalette(remote.skinId), remote.skinId === "pixelPaintball");
+        paintFx.fire(origin, target, null, null, paintPalette(remote.skinId), remote.skinId === "pixelPaintball", remote.skinId === "demonPaintball" ? LAVA_SHOT : null);
       }
     }, i * 45);
   }
@@ -2946,8 +2946,10 @@ function firePaintball(def) {
     (pixel ? playPixelSplat : demon ? playDemonSplat : playPaintSplat)(spatialFor(at));
     if (demon) explosionFx.burstSparks(at, normal ?? _worldUp, DEMON_SPLAT); // 용암이 닿은 자리에 불티가 튄다
   };
-  paintFx.fire(origin, target, normal, hit ? onImpact : null, paintPalette(skin), pixel);
+  paintFx.fire(origin, target, normal, hit ? onImpact : null, paintPalette(skin), pixel, demon ? LAVA_SHOT : null);
 }
+const LAVA_TRAIL = { count: 2, speed: 3, spread: 1, colors: [0xffc04a, 0xff6a24], life: 0.3, size: 0.24, grav: 8 };
+const LAVA_SHOT = { trail: (position) => explosionFx.burstSparks(position, _worldUp, LAVA_TRAIL) };
 const DEMON_SPLAT = { count: 14, speed: 16, spread: 0.7, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.5, size: 0.34, grav: 14 };
 function paintPalette(skin) {
   if (skin === "demonPaintball") return DEMON_PAINT_COLORS;

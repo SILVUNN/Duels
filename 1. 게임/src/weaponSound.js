@@ -1091,6 +1091,7 @@ const SKIN_FIRE_RECIPES = {
     noiseHit(ctx, d, t, { dur: 0.14, kind: "pink", type: "lowpass", freq: 1500, sweepTo: 400, q: 1, peak: 0.2, attack: 0.002 });
     noiseHit(ctx, d, t + 0.02, { dur: 0.24, kind: "crackle", type: "bandpass", freq: 2200, q: 0.8, peak: 0.13, attack: 0.01 });
     tone(ctx, d, t, { type: "sawtooth", f0: 76, f1: 54, dur: 0.14, peak: 0.08, attack: 0.004 });
+    clack(ctx, d, t + 0.17, { freq: 1500, peak: 0.1, dur: 0.014 }); // 해골의 턱이 다시 맞물린다
   },
   // 공허 점사소총 — 낮게 빨아들이는 소리 위로 끊어지는 총성.
   voidBurstRifle(ctx, d, t) {

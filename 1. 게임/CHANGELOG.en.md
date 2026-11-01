@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.163.1] — 2026-11-01
+
+### Changed
+
+- **DEMON PAINTBALL GUN rebuilt from scratch** — Every part was sculpted anew to live up to its Legendary rank.
+  - A real skull hopper whose crown is the lid and whose jaw moves, a horned demon-faced body, a spine barrel and a beast's maw for a muzzle.
+  - Lava runs through the cracks in its iron and bone, and flares with every shot.
+  - A glass tube on its left side drains to show your remaining ammo.
+  - Reloading pours a stream of lava from an iron crucible.
+  - Lava rounds trail embers, and their splats glow red-hot before cooling into a crust.
+
 ## [0.163.0] — 2026-11-01
 
 ### Added

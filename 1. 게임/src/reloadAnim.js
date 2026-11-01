@@ -1041,7 +1041,8 @@ const PLANS = {
     const pOff = spec.podInHand;
     const fetch = add(above, [0.02, OFF_Y - 0.05, 0.06]);
     const upright = [0, 0, 0];
-    const pourRot = [0, 0, -2.2];
+    const pourRot = spec.pourRot ?? [0, 0, -2.2];
+    const pourHandRot = spec.pourHandRot ?? add(spec.podHandRot, [0, 0, -1.6]);
     const C = { pos: [-0.01, 0.016, 0], rot: [-0.06, 0.1, -0.16] };
     const ballVis = (p) => {
       // 0.24에 비고(뚜껑을 여는 순간 — 남은 알이 없는 채로 재장전한다고 본다), 0.6~0.8에 하나씩 찬다.
@@ -1072,8 +1073,8 @@ const PLANS = {
           K(0.27, add(lidHand, [0.02, 0.03, 0]), spec.lidHandRot, { ease: "out" }),
           K(0.4, fetch, spec.podHandRot, { ease: "in" }),
           K(0.55, add(add(above, [0.02, 0.09, 0]), pOff), spec.podHandRot, { ease: "inOut" }),
-          K(0.62, add(add(above, [0.03, 0.06, 0]), spec.pourHandOffset), add(spec.podHandRot, [0, 0, -1.6]), { ease: "inOut" }),
-          K(0.8, add(add(above, [0.03, 0.06, 0]), spec.pourHandOffset), add(spec.podHandRot, [0, 0, -1.6])),
+          K(0.62, add(add(above, [0.03, 0.06, 0]), spec.pourHandOffset), pourHandRot, { ease: "inOut" }),
+          K(0.8, add(add(above, [0.03, 0.06, 0]), spec.pourHandOffset), pourHandRot),
           K(0.86, add(add(above, [0.06, 0.12, 0.02]), pOff), add(spec.podHandRot, [0, 0, -0.4]), { ease: "inOut" }),
           K(0.93, add(fetch, [0.04, 0, 0]), spec.podHandRot, { ease: "in" }),
           K(1, H.pos, H.rot, { ease: "out" }),

@@ -314,6 +314,8 @@ export const CANDY_COLORS = [0xff7eb6, 0x5fe3c0, 0xffdf5a, 0xb678ff, 0xff5a7a, 0
 export const PIXEL_PAINT_COLORS = ARCADE_HUES; // 픽셀 페인트볼 건 스킨
 export const DEMON_PAINT_COLORS = [0xff3a1e, 0xc4101e, 0xff7a1a, 0xffb03a]; // 악마 페인트볼 건 스킨 — 끓는 용암
 const MAX_SPLATS = 90;
+const LAVA_COOL = 2.6; // 용암 자국이 식어 굳는 시간(초)
+const LAVA_CRUST = new THREE.Color(0x24120e);
 const BALL_SPEED = 95;
 const DROPLETS = 9;
 
@@ -321,6 +323,7 @@ export function createPaintFx(scene) {
   const balls = [];
   const splats = [];
   const droplets = [];
+  const cooling = []; // 식어 가는 용암 자국
   const ballGeo = new THREE.SphereGeometry(0.11, 12, 10);
   const dropGeo = new THREE.SphereGeometry(0.06, 6, 5);
   const blobGeo = new THREE.CircleGeometry(1, 18);
@@ -336,12 +339,16 @@ export function createPaintFx(scene) {
   }
 
   // 자국 — 큰 원 하나 + 둘레 작은 원 여러 개를 한 그룹으로. 면(normal)에 맞춰 눕힌다.
-  function makeSplat(point, normal, color) {
+  function makeSplat(point, normal, color, lava = false) {
     const mat = new THREE.MeshStandardMaterial({
       color, roughness: 0.35, metalness: 0.05,
       transparent: true, opacity: 0.95, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, // 면과 겹쳐 깜빡이지 않게
     });
+    if (lava) {
+      mat.emissive.set(color);
+      cooling.push({ mat, t: 0, from: new THREE.Color(color) });
+    }
     const g = new THREE.Group();
     const main = new THREE.Mesh(blobGeo, mat);
     const r = 0.55 + Math.random() * 0.3;
@@ -417,15 +424,17 @@ export function createPaintFx(scene) {
 
   // origin: 총구(월드), target: 닿을 자리(없으면 사거리 끝), normal: 닿은 면의 방향(벽·바닥이면
   // 있고, 사람·허공이면 null), onImpact: 닿는 순간 부르는 함수(소리 등).
-  function fire(origin, target, normal, onImpact, palette = PAINT_COLORS, pixel = false) {
+  // lava: 악마 페인트볼 건의 끓는 용암 알 — { trail(position) }를 넘기면 날면서 불티를 흘리고 자국이 식어 굳는다.
+  function fire(origin, target, normal, onImpact, palette = PAINT_COLORS, pixel = false, lava = null) {
     const color = nextColor(palette);
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.1, emissive: color, emissiveIntensity: 0.25 });
+    if (lava) mat.emissiveIntensity = 2.6;
     const mesh = new THREE.Mesh(pixel ? cubeGeo : ballGeo, mat);
     mesh.position.copy(origin);
     scene.add(mesh);
     const dist = origin.distanceTo(target);
     balls.push({
-      mesh, mat, color, pixel,
+      mesh, mat, color, pixel, lava, trail: 0,
       from: origin.clone(), to: target.clone(), normal: normal ? normal.clone() : null,
       t: 0, duration: Math.max(0.02, dist / BALL_SPEED), onImpact,
     });
@@ -437,16 +446,27 @@ export function createPaintFx(scene) {
       b.t += dt;
       const k = Math.min(1, b.t / b.duration);
       b.mesh.position.lerpVectors(b.from, b.to, k);
+      if (b.lava && (b.trail -= dt) <= 0) {
+        b.trail = 0.03;
+        b.lava.trail(b.mesh.position);
+      }
       if (k >= 1) {
         scene.remove(b.mesh);
         b.mat.dispose();
         balls.splice(i, 1);
-        if (b.normal) (b.pixel ? makePixelSplat : makeSplat)(b.to, b.normal, b.color);
+        if (b.normal) (b.pixel ? makePixelSplat : makeSplat)(b.to, b.normal, b.color, !!b.lava);
         if (b.onImpact) {
           burst(b.to, b.normal, b.color, b.pixel);
           b.onImpact(b.to);
         }
       }
+    }
+    for (let i = cooling.length - 1; i >= 0; i--) {
+      const c = cooling[i];
+      c.t = Math.min(1, c.t + dt / LAVA_COOL);
+      c.mat.color.copy(c.from).lerp(LAVA_CRUST, c.t);
+      c.mat.emissiveIntensity = 2.4 * (1 - c.t) ** 2;
+      if (c.t >= 1) cooling.splice(i, 1);
     }
     for (let i = droplets.length - 1; i >= 0; i--) {
       const d = droplets[i];
@@ -461,6 +481,7 @@ export function createPaintFx(scene) {
   }
 
   function clear() {
+    cooling.length = 0;
     for (const b of balls) { scene.remove(b.mesh); b.mat.dispose(); }
     balls.length = 0;
     for (const s of splats) {

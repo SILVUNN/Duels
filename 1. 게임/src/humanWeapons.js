@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { demonGunSculptLow } from "./demonSculpt.js";
 import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
@@ -1144,25 +1145,37 @@ function buildVoidFlamethrower(b) {
 
 // 악마 페인트볼 건 — 그을린 몸통, 해골 호퍼, 뿔, 이빨 달린 총구.
 function buildDemonPaintball(b) {
-  b.box("demonIron", [0.24, 0.28, 0.86], [0, 0, -0.22], undefined, 0.04);
-  b.box("demonRed", [0.25, 0.05, 0.6], [0, 0.14, -0.22], undefined, 0.01);
-  b.tube("demonIron", 0.062, 0.068, 0.84, [0, -0.01, -1.04], 14);
-  for (const z of [-0.8, -1.1]) b.tube("demonBone", 0.076, 0.076, 0.03, [0, -0.01, z], 14);
-  b.lathe("demonRed", [[0.06, -1.42], [0.1, -1.46], [0.115, -1.52], [0.08, -1.56]], 16, [0, -0.01, 0]);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    b.add("demonBone", new THREE.ConeGeometry(0.022, 0.1, 7), [Math.cos(a) * 0.09, -0.01 + Math.sin(a) * 0.09, -1.6], [-Math.PI / 2, 0, 0]);
-  }
-  b.curve("demonIron", [[0, 0.1, -0.2], [-0.03, 0.22, -0.2], [-0.06, 0.32, -0.2]], 0.06, 8, 8); // 해골을 받치는 목
-  b.add("demonBone", new THREE.SphereGeometry(0.18, 16, 12), [-0.07, 0.44, -0.2]);
-  b.box("demonBone", [0.16, 0.1, 0.2], [-0.07, 0.3, -0.2], undefined, 0.03); // 턱
+  const low = demonGunSculptLow(); // 1인칭과 같은 조각을 성긴 격자로 뜬 것
+  const K = 3;
+  const big = (geo) => geo.clone().scale(K, K, K);
+  b.add("demonIron", big(low.receiver));
+  b.add("demonBone", big(low.spine));
+  b.add("demonIron", big(low.maw));
+  b.tube("demonGlow", 0.05, 0.05, 0.86, [0, -0.015, -1.11], 10);
+  for (const z of [-0.7, -1.43]) b.tube("gold", 0.1, 0.1, 0.03, [0, -0.015, z], 16);
   for (const s of [-1, 1]) {
-    for (const z of [-1, 1]) b.add("demonGlow", new THREE.SphereGeometry(0.036, 10, 8), [-0.07 + s * 0.07, 0.46, -0.2 + z * 0.16]); // 앞뒤 어느 쪽에서도 눈이 보인다
-    b.curve("demonBone", [[-0.07 + s * 0.12, 0.56, -0.2], [-0.07 + s * 0.2, 0.68, -0.2], [-0.07 + s * 0.2, 0.82, -0.14]], 0.03, 10, 7);
+    b.add("demonGlow", new THREE.SphereGeometry(0.028, 10, 8).scale(1.4, 0.7, 0.6), [s * 0.072, 0.04, 0.228]);
+    b.curve("demonBone", [[s * 0.11, 0.13, 0.09], [s * 0.19, 0.2, 0.09], [s * 0.22, 0.28, 0.15], [s * 0.19, 0.34, 0.23]], 0.024, 10, 7);
+  }
+  b.curve("demonIron", [[-0.13, 0.09, -0.15], [-0.2, 0.11, -0.15], [-0.27, 0.13, -0.15], [-0.31, 0.2, -0.15]], 0.04, 10, 8); // 해골을 받치는 목
+  const skull = [-0.38, 0.42, -0.15];
+  const tilt = [0, Math.PI * 0.78, 0.2]; // 1인칭과 달리 얼굴이 앞쪽을 본다 — 3인칭은 상대에게 보이는 모습이다
+  b.add("demonBone", big(low.skull), skull, tilt);
+  b.add("demonBone", big(low.cap), skull, tilt);
+  b.add("demonBone", big(low.jaw), skull, tilt);
+  for (const s of [-1, 1]) {
+    const fy = Math.sin(Math.PI * 0.78); // 눈과 뿔을 얼굴 방향(앞왼쪽)으로 돌려 놓는다
+    const fz = Math.cos(Math.PI * 0.78);
+    const eye = [-0.38 + fy * 0.14 + fz * s * 0.066, 0.41, -0.15 + fz * 0.14 - fy * s * 0.066];
+    b.add("demonGlow", new THREE.SphereGeometry(0.024, 10, 8), eye);
+    b.curve("demonBone", [[-0.4 + s * 0.08, 0.57, -0.15 + s * 0.05], [-0.42 + s * 0.15, 0.62, -0.15 + s * 0.09], [-0.43 + s * 0.2, 0.68, -0.15 + s * 0.11]], 0.032, 8, 7);
+    b.curve("demonBone", [[-0.43 + s * 0.2, 0.68, -0.15 + s * 0.11], [-0.44 + s * 0.22, 0.76, -0.15 + s * 0.11], [-0.45 + s * 0.17, 0.84, -0.15 + s * 0.09]], 0.018, 8, 6);
+    b.box("demonGlow", [0.012, 0.03, 0.62], [s * 0.128, 0.02, -0.25], undefined, 0.004); // 옆구리의 용암 줄 — 멀리서도 빛이 보인다
   }
   b.box("demonIron", [0.13, 0.42, 0.17], [0, -0.3, 0.2], [-0.32, 0, 0], 0.03);
-  b.tube("demonBone", 0.09, 0.09, 0.5, [0, -0.5, 0.4], 12, [Math.PI / 2 - 0.15, 0, 0]);
-  return { muzzle: [0, -0.01, -1.6] };
+  b.tube("demonIron", 0.09, 0.09, 0.5, [0, -0.5, 0.4], 12, [Math.PI / 2 - 0.15, 0, 0]);
+  b.tube("gold", 0.096, 0.096, 0.03, [0, -0.42, 0.39], 12, [Math.PI / 2 - 0.15, 0, 0]);
+  return { muzzle: [0, -0.025, -1.77] };
 }
 
 // 공허 점사소총 — 흑요석 몸통, 빛줄기, 세 구멍 총구.
