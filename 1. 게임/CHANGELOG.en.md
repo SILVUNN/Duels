@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.14] — 2026-11-02
+
+### Balance
+
+- **WARHORN** — Move speed: +50 → +65
+
 ## [0.164.13] — 2026-11-02
 
 ### Added

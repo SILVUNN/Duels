@@ -1073,7 +1073,7 @@ const DEFAULT_WEAPONS = {
     id: "warhorn",
     name: "워혼",
     slot: 3,
-    speedBoost: { amount: 50, duration: 7 }, // 밸런스 패치 v0.164.9(사용자 확정) — +35·8초에서 변경(그 전 +25, +15·10초)
+    speedBoost: { amount: 65, duration: 7 }, // 밸런스 패치 v0.164.14(사용자 확정) — +50에서 버프(그 전 +35·8초, +25, +15·10초)
     fireDelay: 38, // 밸런스 패치 v0.164.9(사용자 확정) — 40에서 버프
     price: 50, // 밸런스 패치 v0.160.5(사용자 확정) — 45개에서 인상
     releaseAt: "2026-09-28T22:00:00+09:00",

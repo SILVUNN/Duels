@@ -204,7 +204,7 @@ export class Player {
     }
   }
 
-  // 워혼("이동속도를 +15로 만들어 준다", 지속시간 8초) — 무기를 바꿔 들어도 유지된다는
+  // 워혼(config.js의 speedBoost) — 무기를 바꿔 들어도 유지된다는
   // 점에서 칼의 moveSpeedBonus(들고 있는 동안만)와 다르다.
   applySpeedBoost(amount, duration) {
     this.speedBoostAmount = amount;
