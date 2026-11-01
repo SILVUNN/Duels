@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.7] — 2026-11-02
+
+### Changed
+
+- **CRYSTAL BURST RIFLE has a unique reload** — The reload time is unchanged.
+  - A flick of the wrist sends the empty magazine spinning away until it shatters in midair.
+  - Light gathers in your palm and grows into a new magazine.
+  - Seating it sends light up the body to wake the three crystals in turn, and the muzzle rings with light as the charging handle snaps forward.
+
 ## [0.164.6] — 2026-11-02
 
 ### Changed

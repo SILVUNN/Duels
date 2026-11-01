@@ -7466,7 +7466,7 @@ function makeCrystalMinigun() {
 }
 
 // 점사소총의 "크리스탈 점사소총" 스킨(신성, 사용자 요청) — 은 몸통의 윗면에 결정 세 개가 박혀 있고, 총열은 통째로 깎은 육각 결정이다. 쏘면 세 결정이 차례로 번쩍여 "한 번에 세 발"을 보여
-// 주고 빛줄기가 나간다. 탄창은 결정이 박힌 은 상자이고 개머리판 끝에서도 결정이 돋는다. 쥐는 자리·재장전은 점사소총과 같다.
+// 주고 빛줄기가 나간다. 탄창에 결정이 박혀 있고 개머리판 끝에서도 결정이 돋는다. 재장전은 전용이다(사용자 요청 — "재장전 모션을 더 세련되게", reloadAnim.js의 crystalMag). 쥐는 자리·재장전 시간은 점사소총과 같다.
 function makeCrystalBurstRifle() {
   const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
   const crystal = crystalMaterial(heat);
@@ -7554,17 +7554,94 @@ function makeCrystalBurstRifle() {
   g.add(sight.group);
 
   const wave = fxRing(g, 0xd8f6ff, 0.9);
+  // 재장전 소품 — 깨지는 빈 탄창의 조각, 새 탄창으로 모이는 빛, 몸통을 타고 오르는 빛.
+  const FLY = [-0.13, 0.05, 0.05]; // 탄창 자리에서 깨지는 곳까지 — 화면 안쪽이다
+  const flyAt = mag.position.clone().add(new THREE.Vector3(...FLY));
+  const shards = Array.from({ length: 16 }, (_, i) => {
+    const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(1), i % 3 ? crystal : violet);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    const a = i * 2.4;
+    return { mesh, dir: new THREE.Vector3(Math.cos(a) * (0.5 + (i % 3) * 0.3), 0.4 + (i % 4) * 0.3, Math.sin(a) * 0.6), size: 0.0048 + (i % 4) * 0.0024 };
+  });
+  const motes = Array.from({ length: 14 }, (_, i) => fxSprite(g, i % 3 ? 0x9de9ff : 0xffffff));
+  const crack = fxSprite(g, 0xd8f6ff);
+  const surge = fxSprite(g, 0xbff4ff);
+  const WELL = new THREE.Vector3(-0.04, -0.04, 0.03);
+  const LAMPS = new THREE.Vector3(-0.034, 0.048, 0.1);
   let waveT = 1;
   let time = 0;
   let glow = 0;
   let shot = 0;
+  let dim = 0; // 빈 총은 빛이 죽는다 — 새 탄창을 꽂아야 다시 켜진다
+  let forming = 0;
+  let lit = 0;
+  let rang = false;
+  // 재장전 — 빈 탄창이 돌며 날아가다 깨지고(0.3), 손바닥 위에서 빛이 모여 새 탄창이 자란다(0.34~0.5). 꽂으면 빛이 몸통을 타고 올라 결정 셋을 차례로 켜고(0.66~0.8),
+  // 장전손잡이를 놓는 순간 총구에서 빛이 울린다.
+  const charge = (p) => {
+    dim = fxRamp(p, 0.05, 0.14) * (1 - fxRamp(p, 0.66, 0.72));
+    mag.scale.setScalar(p < 0.36 ? 1 : Math.max(0.001, smoothRamp(p, 0.36, 0.5)));
+    const burst = fxRamp(p, 0.3, 0.46);
+    shards.forEach((s) => {
+      const on = burst > 0 && burst < 1;
+      s.mesh.visible = on;
+      if (!on) return;
+      s.mesh.scale.setScalar(s.size * (1 - burst * 0.5));
+      s.mesh.position.copy(flyAt).addScaledVector(s.dir, burst * 0.2);
+      s.mesh.position.y -= burst * burst * 0.22;
+      s.mesh.rotation.set(burst * 16 + s.size * 900, burst * 12, 0);
+    });
+    const cracking = p > 0.26 && p < 0.34;
+    crack.visible = cracking;
+    if (cracking) {
+      crack.position.copy(flyAt);
+      crack.scale.setScalar(0.03 + fxRamp(p, 0.26, 0.31) * 0.16);
+      crack.material.opacity = 1 - fxRamp(p, 0.3, 0.34);
+    }
+    const gather = fxRamp(p, 0.33, 0.52);
+    forming = gather > 0 && gather < 1 ? Math.sin(gather * Math.PI) : 0;
+    motes.forEach((m, i) => {
+      const on = gather > 0 && gather < 1;
+      m.visible = on;
+      if (!on) return;
+      const k = (gather * 1.7 + i / motes.length) % 1;
+      const a = i * 2.4;
+      const r = 0.16 * (1 - k) ** 1.3;
+      m.position.set(mag.position.x + Math.cos(a) * r, mag.position.y + Math.sin(a * 1.3) * r, mag.position.z + Math.sin(a) * r * 0.7);
+      m.scale.setScalar(0.01 + k * 0.014);
+      m.material.opacity = Math.min(1, k * 2.4);
+    });
+    const rise = fxRamp(p, 0.665, 0.72);
+    surge.visible = rise > 0 && rise < 1;
+    if (surge.visible) {
+      surge.position.lerpVectors(WELL, LAMPS, rise);
+      surge.scale.setScalar(0.03 + Math.sin(rise * Math.PI) * 0.03);
+      surge.material.opacity = 1;
+    }
+    while (lit < 3 && p >= 0.72 + lit * 0.03) lamps[lit++].level = 1.3;
+    if (!rang && p >= 0.858) {
+      rang = true;
+      glow = 1;
+      waveT = 0;
+    }
+  };
+  const endCharge = () => {
+    for (const s of shards) s.mesh.visible = false;
+    for (const m of motes) m.visible = false;
+    crack.visible = surge.visible = false;
+    mag.scale.setScalar(1);
+    dim = forming = lit = 0;
+    rang = false;
+  };
   const model = {
     sight: sight.eye, group: g, muzzleZ: -0.49, flashColor: 0xbff4ff,
     animate(dt) {
       time += dt;
       glow = Math.max(0, glow - dt * 1.4);
       heat.uCrystalTime.value = time;
-      heat.uCrystalHeat.value = glow * 0.7 + 0.05 + Math.sin(time * 1.5) * 0.04;
+      heat.uCrystalHeat.value = (glow * 0.7 + 0.05 + Math.sin(time * 1.5) * 0.04) * (1 - dim) + forming * 0.8;
       for (const lamp of lamps) {
         lamp.level = Math.max(0, lamp.level - dt * 3.2);
         lamp.uniform.value = 0.1 + lamp.level * 2.2;
@@ -7580,10 +7657,12 @@ function makeCrystalBurstRifle() {
     reset() {
       waveT = 1;
       wave.visible = false;
+      endCharge();
     },
     reload: {
-      style: "magazine", support, mag, grip: [0, -0.045, -0.085], gripRot: [1.15, 0, 0.1],
+      style: "crystalMag", support, mag, grip: [0, -0.045, -0.085], gripRot: [1.15, 0, 0.1], flyTo: FLY,
       bolt: chargingHandle, boltTravel: [0, 0, 0.05], boltHand: [0.083, 0.03, 0.082], boltHandRot: [1.23, -0.3, 1.57],
+      charge, endCharge,
     },
   };
   addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.75, radius: 0.0105, life: 0.08, flashColor: 0xbff4ff }, [

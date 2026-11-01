@@ -264,6 +264,77 @@ const PLANS = {
     return { tracks, rig, events };
   },
 
+  // 크리스탈 점사소총 — 빈 탄창을 손목으로 튕겨 내면 돌며 날아가다 깨지고(viewmodel.js의 charge가 조각을 뿌린다), 손바닥 위에서 새 탄창이 자라난다.
+  // 총을 기울여 맞아 주며 꽂은 뒤 장전손잡이를 당겼다 놓는다. 시간표는 점사소총의 탄창 갈기와 달리 "손에서 떠나는 동작"이 중심이다.
+  crystalMag(spec) {
+    const H = rest(spec.support);
+    const M = rest(spec.mag);
+    const B = rest(spec.bolt);
+    const { grip, gripRot, boltHand, boltHandRot, boltTravel: travel } = spec;
+    const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
+    const C = { pos: [-0.05, 0.058, 0.012], rot: [0.05, 0.3, -0.36] };
+    const pRel = add(M.pos, [0, -0.03, 0]);
+    const pFly = add(M.pos, spec.flyTo);
+    const flyRot = add(M.rot, [1.2, 0.6, 3.4]);
+    const palm = add(M.pos, [-0.11, -0.03, 0]); // 화면 안에서 일어나야 한다 — 아래로 내리면 깨지고 자라는 장면이 잘린다(찍어 보고 올렸다)
+    const pForm = add(palm, [0, 0.05, 0]);
+    const formRot = [-0.6, 0, -0.4];
+    const pLift = add(pForm, [0.012, 0.016, 0]);
+    const liftRot = [-0.72, 0, 0.5];
+    const preD = [-0.26, 0, 0.04];
+    const pPre = add(M.pos, [0, -0.085, -0.014]);
+    const pSeat = add(M.pos, [0, 0.007, 0]);
+    const t0 = 0.78;
+    const t1 = 0.84;
+    const t2 = 0.858;
+    return {
+      tracks: [
+        track(spec.mag, [
+          K(0, M.pos, M.rot, { vis: true }), K(0.12, M.pos, M.rot),
+          K(0.15, pRel, M.rot, { ease: "out" }),
+          K(0.3, pFly, flyRot, { ease: "out" }), K(0.301, pFly, flyRot, { vis: false }),
+          K(0.36, pForm, add(M.rot, formRot)), K(0.361, null, null, { vis: true }),
+          K(0.5, pLift, add(M.rot, liftRot), { ease: "inOut" }), // 손바닥 위에서 천천히 돌며 자란다
+          K(0.6, pPre, add(M.rot, preD), { ease: "inOut" }),
+          K(0.66, pSeat, M.rot, { ease: "in" }), K(0.7, M.pos, M.rot, { ease: "out" }), K(1, M.pos, M.rot),
+        ]),
+        track(spec.support, [
+          K(0, H.pos, H.rot),
+          K(0.12, ...hold(M.pos), { ease: "inOut" }),
+          K(0.15, ...hold(pRel), { ease: "out" }),
+          K(0.22, add(palm, [-0.01, -0.03, 0.03]), add(gripRot, [0.3, 0, 0.5]), { ease: "out" }), // 손목을 털어 내보낸다
+          K(0.34, ...hold(pForm, formRot), { ease: "inOut" }), // 손을 펼쳐 받는다
+          K(0.5, ...hold(pLift, liftRot), { ease: "inOut" }),
+          K(0.6, ...hold(pPre, preD), { ease: "inOut" }),
+          K(0.66, ...hold(pSeat), { ease: "in" }),
+          K(0.7, add(hold(M.pos)[0], [0, -0.016, 0.004]), gripRot, { ease: "out" }),
+          K(t0, boltHand, boltHandRot, { ease: "inOut" }),
+          K(t1, add(boltHand, travel), boltHandRot, { ease: "inOut" }),
+          K(t2, add(boltHand, mul(travel, 1.25)), boltHandRot, { ease: "out" }),
+          K(1, H.pos, H.rot, { ease: "inOut" }),
+        ]),
+        track(spec.bolt, [K(0, B.pos, B.rot), K(t0, B.pos), K(t1, add(B.pos, travel), null, { ease: "inOut" }), K(t2, B.pos, null, { ease: "in" }), K(1, B.pos)]),
+      ],
+      rig: [
+        K(0, Z, Z), K(0.14, C.pos, C.rot, { ease: "inOut" }),
+        K(0.3, add(C.pos, [0.012, 0, 0]), add(C.rot, [0, 0, 0.07])),
+        K(0.5, add(C.pos, [-0.018, 0.012, 0]), add(C.rot, [0.03, 0.06, -0.1]), { ease: "inOut" }), // 총을 손 쪽으로 기울여 맞아 준다
+        K(0.655, add(C.pos, [-0.006, 0.004, 0]), C.rot),
+        K(0.68, add(C.pos, [0, 0.016, 0]), add(C.rot, [0.07, 0, 0.03]), { ease: "out" }), // 꽂는 순간 총이 튄다
+        K(0.75, C.pos, C.rot),
+        K(t1, add(C.pos, [0, 0, 0.012]), add(C.rot, [0, 0.03, -0.05])),
+        K(t2 + 0.02, add(C.pos, [0, 0.01, -0.006]), add(C.rot, [0.05, 0, 0.02]), { ease: "out" }),
+        K(t2 + 0.06, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      events: [
+        [0.135, "magRelease"], [0.16, "magOut"], [0.24, "crystalCrack"], [0.3, "crystalShatter"], [0.34, "crystalGather"], [0.655, "magIn"],
+        [0.66, "crystalSeat"], [0.72, "crystalGrow"], [t0 + 0.01, "boltBack"], [t2, "boltForward"], [t2 + 0.006, "crystalHum"],
+      ],
+    };
+  },
+
   // 자동권총 — 멈치를 누르면 빈 탄창이 **제 무게로** 그립에서 빠져 떨어지고, 화면 아래에서 왼손이
   // 새 탄창을 들고 올라와 그립 아래로 밀어 넣은 뒤(손바닥으로 "탁") 슬라이드를 잡아 당겼다 놓는다.
   pistol(spec) {
