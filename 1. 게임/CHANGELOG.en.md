@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.12] — 2026-11-02
+
+### Changed
+
+- **Reload indicator back under the ammo count** — Moved from below the crosshair to its original spot, keeping the new design.
+
 ## [0.164.11] — 2026-11-02
 
 ### Changed

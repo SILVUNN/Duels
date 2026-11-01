@@ -504,7 +504,7 @@ function cooldownOf(weapon) {
 const isReusable = (d) => Boolean(d.special?.cooldown) || isReusableItem(d);
 const fmtCooldown = (sec) => (sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1));
 
-// 재장전 표시 — 조준선 아래에 문구·남은 초·진행 막대가 뜨고, 끝까지 차면 "장전 완료"가 잠깐 떴다 사라진다(사용자 요청 — "재장전 중이라고 뜨는 텍스트를 더 고퀄하고 세련되게").
+// 재장전 표시 — 탄약 숫자 아래에 문구·남은 초·진행 막대가 뜨고, 끝까지 차면 "장전 완료"가 잠깐 떴다 사라진다(사용자 요청 — "재장전 중이라고 뜨는 텍스트를 더 고퀄하고 세련되게").
 // 무기를 바꿔 도중에 끊긴 재장전은 완료가 아니므로 조용히 사라진다. 매 프레임 불리므로 값이 바뀔 때만 건드린다.
 const RELOAD_DONE_MS = 620;
 let reloadSeen = 0; // 직전 프레임의 진행률

@@ -538,11 +538,6 @@
 
   <div id="hud">
     <div id="crosshair">+</div>
-    <!-- 재장전 표시 — 조준선 바로 아래. 싸우는 중에 눈이 머무는 곳이라 탄약 칸까지 시선을 옮기지 않아도 된다. -->
-    <div id="reloadIndicator" aria-hidden="true">
-      <div class="reloadRow"><span id="reloadText"></span><span id="reloadSeconds"></span></div>
-      <div class="reloadTrack"><i id="reloadFill"></i></div>
-    </div>
     <div id="hitMarker"></div>
     <!-- 접안 비네트 — 망원 조준경(스나이퍼)을 눈에 붙여 들여다볼 때 주변이 어두워지는
          느낌만 남긴 층이다. 조준선 자체는 화면이 아니라 **총에 달린 조준기**에 있다
@@ -617,6 +612,11 @@
     <div id="weaponInfo">
       <span id="weaponName">돌격소총</span>
       <span id="ammoText">60</span>
+      <!-- 재장전 표시 — 탄약 숫자 바로 아래(사용자 확정 — "원래 재장전 중 텍스트가 있던 곳에 배치 좀"). -->
+      <div id="reloadIndicator" aria-hidden="true">
+        <div class="reloadRow"><span id="reloadText"></span><span id="reloadSeconds"></span></div>
+        <div class="reloadTrack"><i id="reloadFill"></i></div>
+      </div>
     </div>
 
     <!-- 재사용 대기 시간(사용자 요청 — "재사용 가능 무기들은 얼마나 남았는지도 뜨게") —
