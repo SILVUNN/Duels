@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.8] — 2026-11-02
+
+### Balance
+
+- **FLAME THROWER reworked** — Anything inside the flames is now hit, not just what's under the crosshair.
+  - Delay per flame: 0.13s → 0.15s
+  - Flame radius: 1.6 → 2, and touching the flames counts as a hit. Flames don't pass through walls, and each flame hits only the nearest enemy.
+
 ## [0.164.7] — 2026-11-02
 
 ### Changed

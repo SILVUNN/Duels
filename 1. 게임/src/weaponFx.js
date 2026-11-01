@@ -2,11 +2,12 @@
 // 사용자 요청 — "화염방사기는 불을 내뿜고 ... 페인트볼 건은 말 그대로 페인트를 발사해서".
 // 규칙은 0. 설계/2. 게임 시스템.md "무기 효과"가 원본이다.
 //
-// **데미지 판정은 여기서 하지 않는다.** 두 무기 모두 판정은 지금처럼 main.js의 hitscan이
-// 그 자리에서 한다 — 여기는 그 판정과 **같은 방향·같은 사거리**로 보이는 것만 그린다.
+// **데미지 판정은 여기서 하지 않는다.** 판정은 main.js가 그 자리에서 한다(페인트볼은 hitscan, 화염방사기는 flameScan) —
+// 여기는 그 판정과 **같은 방향·같은 사거리**로 보이는 것만 그린다.
 // 효과가 판정을 바꾸면 밸런스(config.js)가 효과 코드에 숨어 버린다.
 
 import * as THREE from "three";
+import { WEAPONS } from "./config.js";
 import { ARCADE_HUES } from "./skinArt.js";
 
 // ── 공용: 부드러운 원 텍스처 ─────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ const FLAME_POOL = 160;
 const SMOKE_POOL = 40;
 const FLAME_RATE = 90; // 초당 불덩이 수
 const FLAME_LIFE = 0.48; // 사거리 12를 이 시간에 날아간다(아래 속도 계산)
+const FLAME_SPREAD = (WEAPONS.flamethrower.flameRadius * 2) / FLAME_LIFE; // 옆으로 퍼지는 속도의 폭
 // 불꽃 색 — 갓 나온 심지(흰노랑) → 주황 → 식은 빨강 → 꺼져 가는 잉걸불.
 const FLAME_HOT = new THREE.Color(0xfff1b0);
 const FLAME_MID = new THREE.Color(0xffa030);
@@ -143,11 +145,11 @@ export function createFlameFx(scene, colliders) {
         m.map = style === "pixel" ? null : tex; // 그림 없는 스프라이트는 꽉 찬 네모다
         m.needsUpdate = true;
       }
-      // 퍼짐 — 원뿔 안에서 무작위 방향(사거리 끝에서 반지름 약 1.6).
+      // 퍼짐 — 원뿔 안에서 무작위 방향. 사거리 끝의 반지름이 판정(main.js의 flameScan)과 같은 flameRadius다.
       f.vel.copy(dir).multiplyScalar(speed * (0.85 + Math.random() * 0.3));
-      f.vel.x += (Math.random() - 0.5) * 6;
-      f.vel.y += (Math.random() - 0.5) * 4 + 1.2; // 불은 살짝 위로 뜬다
-      f.vel.z += (Math.random() - 0.5) * 6;
+      f.vel.x += (Math.random() - 0.5) * FLAME_SPREAD;
+      f.vel.y += (Math.random() - 0.5) * FLAME_SPREAD * 0.67 + 1.2; // 불은 살짝 위로 뜬다
+      f.vel.z += (Math.random() - 0.5) * FLAME_SPREAD;
       f.sprite.position.copy(origin).addScaledVector(dir, 0.2);
       f.sprite.visible = true;
     }

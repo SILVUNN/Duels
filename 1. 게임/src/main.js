@@ -4010,6 +4010,35 @@ function hitscan(maxRange) {
   return { hitType, enemy, distance: hits[0].distance };
 }
 
+// 화염방사기 판정 — 조준선 한 줄이 아니라 보이는 불길이다(사용자 요청 — "범위가 좀 더 넓어진다"). 불길은 총구에서 사거리 끝까지 def.flameRadius만큼 벌어지는
+// 원뿔이고, 몸이 그 안에 조금이라도 들면 맞는다. 벽 너머는 맞지 않는다. 1화염은 1발이라 가장 가까운 적 하나만 맞는다(2v2·3v3에서 여럿을 한꺼번에 태우지 않는다).
+// 헤드샷 구분이 없는 무기라 부위는 늘 몸통이다.
+const _flameFar = new THREE.Vector3();
+const _flameBody = new THREE.Vector3();
+const BODY_RADIUS = CHARACTER.radius * 0.75; // 충돌 반지름보다 보이는 몸이 좁다
+function flameScan(def) {
+  camera.getWorldDirection(_flameDir);
+  _flameFar.copy(camera.position).addScaledVector(_flameDir, def.range);
+  let best = null;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    const feet = enemy.group.position;
+    _headTop.copy(feet).setY(feet.y + CHARACTER.height);
+    const c = segmentClosest(camera.position, _flameFar, feet, _headTop);
+    const reach = c.s >= 1 ? BODY_RADIUS : def.flameRadius * c.s + BODY_RADIUS; // 사거리 끝을 넘어선 곳에는 원뿔이 없다
+    if (c.distSq > reach * reach) continue;
+    const distance = c.s * def.range;
+    if (best && distance >= best.distance) continue;
+    _flameBody.copy(feet).lerp(_headTop, c.t).sub(camera.position);
+    const toBody = _flameBody.length();
+    raycaster.set(camera.position, _flameBody.normalize());
+    raycaster.far = Math.max(0.01, toBody - 0.3); // 몸 바로 앞까지만 — 발끝을 겨눌 때 바닥에 막히지 않게
+    if (raycaster.intersectObjects(obstacles, false).length) continue;
+    best = { hitType: "body", enemy, distance };
+  }
+  return best;
+}
+
 // 근접 판정: 조준선에 정확히 맞출 필요 없이, 사거리 안 + 정면 각도 안이면 맞는다.
 // 3.5 units + 픽셀 단위 조준을 요구하던 예전 방식은 사실상 맞출 수 없었다.
 // def.backstabDamage가 있는 무기(칼)만 추가로 "백스탭"인지 확인한다 — 주먹 등 나머지
@@ -4161,7 +4190,8 @@ function applyDamage(weapon, hit, dmg, knockDir) {
   }
   damageOpponent(enemy, weapon.def.id, amount, isHead);
   if (weapon.def.melee) playMeleeImpact(weapon.def.id); // 휘두르는 소리와 따로, 맞았을 때만
-  noteHitLanded(enemy); // 안티치트 통계 — 명중률·반응 시간의 재료
+  // 안티치트 통계 — 명중률·반응 시간의 재료. 화염방사기는 뺀다: 원뿔 판정이라 가까이서 쏘면 정상 플레이로도 명중률이 98%를 넘는다.
+  if (!weapon.def.flameRadius) noteHitLanded(enemy);
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
   if (isHead && !isCustomMatch()) profile.addHeadshot();
   if (weapon.def.knockback) {
@@ -4239,7 +4269,7 @@ function resolveAction(weapon, result) {
   // 안티치트 통계 — 실제로 한 발 나간 순간이다(치유·대쉬·투척은 위에서 이미 return했고,
   // 탄약이 없어 못 쐈으면 result가 null이라 이 함수 자체가 일찍 돌아간다). 명중률의
   // 분모가 된다.
-  noteShotFired();
+  if (!weapon.def.flameRadius) noteShotFired();
   shotSeq++; // 관전 화면이 이 숫자가 늘 때마다 발사음을 낸다
   // 발사음 — 이제 모든 무기에 있다(사용자 요청). 점사소총은 burstCount 덕에 한 트리거에도
   // weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서 한 번 재생하면
@@ -4276,7 +4306,8 @@ function resolveAction(weapon, result) {
   // 확정, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스프링" 참고).
   if (weapon.def.launchSelf) player.applyLaunch(weapon.def.launchSelf, weapon.def.hoverDuration ?? 0);
   for (const dmg of result) {
-    applyDamage(weapon, weapon.def.melee ? meleeScan(weapon.def) : hitscan(weapon.def.range), dmg);
+    const hit = weapon.def.melee ? meleeScan(weapon.def) : weapon.def.flameRadius ? flameScan(weapon.def) : hitscan(weapon.def.range);
+    applyDamage(weapon, hit, dmg);
   }
 }
 
