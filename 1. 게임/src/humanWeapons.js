@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { demonGunSculptLow } from "./demonSculpt.js";
+import { crystalKnifeShards } from "./crystalFx.js";
 import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
@@ -858,6 +859,32 @@ function buildVoidKnife(b) {
   b.tube("voidShell", 0.05, 0.055, 0.34, [0, 0.14, 0.22], 6); // 각진 손잡이
   for (let i = 0; i < 3; i++) b.tube("voidGlow", 0.058, 0.058, 0.014, [0, 0.14, 0.12 + i * 0.09], 6);
   return { muzzle: [0, 0.14, -1.0] };
+}
+
+// 크리스탈 칼 — 1인칭과 같은 쪼개진 조각이 틈을 두고 이어진다. 멀리서도 틈이 보이게 벌렸고, 날밑에서 결정이 위아래로 벌어지며 손잡이 끝에도 돋는다.
+function buildCrystalKnife(b) {
+  const S = 2.7;
+  const Y = 0.14;
+  const ROOT = -0.06;
+  for (const s of crystalKnifeShards({ gap: 0.011 })) {
+    const at = [s.center.x * S, Y + s.center.y * S, ROOT + s.center.z * S];
+    s.body.scale(S, S, S);
+    s.core.scale(S, S, S);
+    b.add("crystal", s.body, at);
+    b.add("crystalGlow", s.core, at);
+  }
+  b.box("dark", [0.075, 0.14, 0.05], [0, Y, -0.02], undefined, 0.016); // 날밑
+  b.box("nickel", [0.082, 0.15, 0.012], [0, Y, 0.012], undefined, 0.004);
+  b.box("nickel", [0.082, 0.15, 0.012], [0, Y, -0.052], undefined, 0.004);
+  for (const side of [-1, 1]) {
+    shardZ(b, "crystal", 0.024, 0.13, [0, Y + side * 0.12, -0.09], [side * 0.98, 0, 0]);
+    shardZ(b, "crystalViolet", 0.019, 0.08, [0, Y + side * 0.075, -0.14], [side * 0.52, 0, 0]);
+  }
+  b.tube("dark", 0.04, 0.048, 0.36, [0, Y, 0.2], 8);
+  for (let i = 0; i < 4; i++) b.tube("nickel", 0.05, 0.05, 0.012, [0, Y, 0.05 + i * 0.09], 8);
+  b.tube("nickel", 0.05, 0.05, 0.04, [0, Y, 0.39], 8);
+  shardZ(b, "crystalViolet", 0.036, 0.1, [0, Y, 0.46], [Math.PI, 0, 0]); // 손잡이 끝 결정
+  return { muzzle: [0, Y, -1.08] };
 }
 
 // 발리송 — 거울 날 뒤에 흑금 손잡이 두 짝이 위아래로 나란하다. 금 테와 자개가 멀리서도 1인칭 모양과 이어지게 한다.
@@ -2236,6 +2263,7 @@ const MODELS = {
   },
   voidKnife: { build: buildVoidKnife, hold: bladeHold(0.14, 0.22) },
   balisong: { build: buildBalisong, hold: bladeHold(0.14, 0.25) },
+  crystalKnife: { build: buildCrystalKnife, hold: bladeHold(0.14, 0.22) },
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
   pixelSpring: { build: buildPixelSpring, hold: bladeHold(0.14, 0.08) },
   jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
@@ -2445,7 +2473,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalBombLauncher",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalBombLauncher",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {

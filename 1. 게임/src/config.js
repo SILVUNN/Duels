@@ -336,6 +336,7 @@ const DEFAULT_SKINS = [
   { id: "cyberScythe", weaponId: "scythe", name: "사이버 낫", rarity: "divine" },
   { id: "voidKnife", weaponId: "knife", name: "공허 칼", rarity: "heroic" },
   { id: "balisong", weaponId: "knife", name: "발리송", rarity: "divine" },
+  { id: "crystalKnife", weaponId: "knife", name: "크리스탈 칼", rarity: "divine" },
   { id: "retroBurstRifle", weaponId: "burstRifle", name: "레트로 점사소총", rarity: "rare" },
   { id: "auroraBurstRifle", weaponId: "burstRifle", name: "오로라 점사소총", rarity: "heroic" },
   { id: "voidSniper", weaponId: "sniper", name: "공허 스나이퍼", rarity: "divine" },

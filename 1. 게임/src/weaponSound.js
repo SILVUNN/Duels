@@ -1079,6 +1079,17 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "sine", f0: 300, f1: 70, dur: 0.24, peak: 0.16, attack: 0.008 });
     tone(ctx, d, t + 0.03, { type: "sine", f0: 2349, f1: 1760, dur: 0.24, peak: 0.04, attack: 0.02 });
   },
+  // 크리스탈 칼 — 칼 바람에 유리 조각이 스치는 "사르륵"과 맑은 "챙". 조각이 벌어졌다 맞물리며 끝에 작은 소리가 하나 더 난다.
+  crystalKnife(ctx, d, t) {
+    const j = jitter(0.04);
+    swing(ctx, d, t, { freq: 2200 * j, to: 6400 * j, dur: 0.13, peak: 0.19 });
+    [2794, 3520, 4186].forEach((f, i) => {
+      tone(ctx, d, t + 0.012 + i * 0.024, { type: "sine", f0: f * j, dur: 0.26, peak: 0.05, attack: 0.001 });
+    });
+    for (let i = 0; i < 4; i++) clack(ctx, d, t + 0.02 + i * 0.022, { freq: (4200 + i * 700) * j, peak: 0.045, dur: 0.006 });
+    clack(ctx, d, t + 0.27, { freq: 3300 * j, peak: 0.07, dur: 0.01 });
+    tone(ctx, d, t + 0.27, { type: "sine", f0: 3136 * j, dur: 0.18, peak: 0.03, attack: 0.001 });
+  },
   // 발리송 — 손잡이가 축에서 돌며 내는 "차르륵 찰칵"에 칼 바람이 얹힌다.
   balisong(ctx, d, t) {
     [0, 0.05, 0.1, 0.15].forEach((at, i) => clack(ctx, d, t + at, { freq: 3800 + i * 500, peak: 0.07, dur: 0.01 }));
@@ -1191,7 +1202,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
-  bombLauncher: 0.3, voidBombLauncher: 0.42, crystalBombLauncher: 0.46, crystalBow: 0.6, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36,
+  bombLauncher: 0.3, voidBombLauncher: 0.42, crystalBombLauncher: 0.46, crystalBow: 0.6, crystalKnife: 0.5, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, crystalMinigun: 0.3, crystalBurstRifle: 0.4, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
@@ -1476,6 +1487,15 @@ export function playSkinDraw(skin) {
     transient(ctx, d, snap, 0.3, 6400);
     tone(ctx, d, snap, { type: "sine", f0: 150, f1: 62, dur: 0.2, peak: 0.26 });
     for (const f of [2093, 4186, 5274]) tone(ctx, d, snap, { type: "sine", f0: f, dur: 0.7, peak: 0.05, attack: 0.002 });
+  } else if (skin === "crystalKnife") {
+    // 조각이 하나씩 날아와 박히는 "틱" 다섯과 올라가는 음, 다 맞물리면 빛이 날을 타고 지나가는 소리(0.8초).
+    [1760, 2093, 2349, 2794, 3520].forEach((f, i) => {
+      const at = 0.2 + i * 0.085;
+      clack(ctx, d, t + at, { freq: 3000 + i * 300, peak: 0.08, dur: 0.008 });
+      tone(ctx, d, t + at, { type: "sine", f0: f, dur: 0.34, peak: 0.055, attack: 0.002 });
+    });
+    noiseHit(ctx, d, t + 0.56, { dur: 0.24, kind: "pink", type: "bandpass", freq: 3200, sweepTo: 7000, q: 1.4, peak: 0.06, attack: 0.04 });
+    tone(ctx, d, t + 0.6, { type: "sine", f0: 4186, dur: 0.46, peak: 0.04, attack: 0.004 });
   } else if (skin === "crystalBow") {
     // 빛이 활대를 타고 오르는 맑은 소리.
     [1760, 2349, 2794, 3520].forEach((f, i) => {
@@ -1563,7 +1583,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["crystalBombLauncher", "crystalBow", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["crystalBombLauncher", "crystalBow", "crystalKnife", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고

@@ -55,3 +55,68 @@ export function crystalPrism(radius, length, tip = radius * 1.6, seed = 1, sides
   geo.computeVertexNormals();
   return geo;
 }
+
+// 크리스탈 칼의 날 — 결정 한 덩이가 비스듬히 쪼개진 조각들이다. 앞이 −z, 위아래가 y, 두께가 x이고 뿌리가 z=0이다.
+// 단면은 양날을 세운 육각형이라 면마다 빛이 다르게 맺힌다. 조각마다 자기 가운데를 원점으로 한 몸통과 안쪽 심, 그 가운데 자리를 돌려준다.
+export function crystalKnifeShards({ length = 0.38, gap = 0.0044 } = {}) {
+  const halfWidth = (f) => {
+    const u = Math.max(0, f / length);
+    const swell = Math.min(1, 0.6 + u * 3.6);
+    return 0.041 * swell * (u < 0.3 ? 1 : 1 - ((u - 0.3) / 0.7) ** 1.3);
+  };
+  // 한 단면의 여섯 꼭짓점 — 위 날, 옆면 둘, 아래 날, 옆면 둘. tilt만큼 위아래가 어긋나 쪼개진 선이 비스듬해진다.
+  const section = (f0, tilt, jitter = 0) => {
+    const at = (u, sideX) => {
+      const f = f0 + tilt * u;
+      const w = halfWidth(f) * (u < 0 ? 0.92 : 1);
+      const skew = jitter * Math.sin(f0 * 97 + u * 11 + sideX * 5) * w * 0.14;
+      return new THREE.Vector3(sideX * Math.max(0.0012, w * 0.3), Math.abs(u) === 1 ? u * w : u * w + skew, -f);
+    };
+    return [at(1, 0), at(0.36, 1), at(-0.36, 1), at(-1, 0), at(-0.36, -1), at(0.36, -1)];
+  };
+  const CUTS = [[0, 0], [0.084, 0.02], [0.165, -0.023], [0.24, 0.019], [0.308, -0.015]];
+  return CUTS.map(([from, tiltA], i) => {
+    const last = i === CUTS.length - 1;
+    const [to, tiltB] = last ? [length, 0] : CUTS[i + 1];
+    const start = from + (i ? gap / 2 : 0);
+    const end = to - (last ? 0 : gap / 2);
+    const rings = [section(start, tiltA)];
+    for (const k of [0.34, 0.68]) {
+      if (!last || k < 0.5) rings.push(section(start + (end - start) * k, tiltA + (tiltB - tiltA) * k, 1));
+    }
+    if (!last) rings.push(section(end, tiltB));
+    const tip = last ? new THREE.Vector3(0, 0.002, -length) : null;
+
+    const v = [];
+    const tri = (a, b, c) => v.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    const middle = (ring) => ring.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / ring.length);
+    const SIDES = rings[0].length;
+    for (let r = 0; r + 1 < rings.length; r++) {
+      for (let j = 0; j < SIDES; j++) {
+        const a0 = rings[r][j];
+        const a1 = rings[r][(j + 1) % SIDES];
+        const b0 = rings[r + 1][j];
+        const b1 = rings[r + 1][(j + 1) % SIDES];
+        tri(a0, a1, b1);
+        tri(a0, b1, b0);
+      }
+    }
+    const first = middle(rings[0]);
+    for (let j = 0; j < SIDES; j++) tri(first, rings[0][(j + 1) % SIDES], rings[0][j]);
+    const end2 = rings[rings.length - 1];
+    const cap = tip ?? middle(end2);
+    for (let j = 0; j < SIDES; j++) tri(cap, end2[j], end2[(j + 1) % SIDES]);
+
+    const body = new THREE.BufferGeometry();
+    body.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    body.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2));
+    body.computeVertexNormals();
+    body.computeBoundingBox();
+    const center = body.boundingBox.getCenter(new THREE.Vector3());
+    body.translate(-center.x, -center.y, -center.z);
+    body.computeBoundingSphere();
+    const core = body.clone();
+    core.scale(0.2, 0.34, 0.9);
+    return { body, core, center };
+  });
+}

@@ -17,7 +17,7 @@ import {
 } from "./skinArt.js";
 import { WEAPONS } from "./config.js";
 import { studioEnv } from "./studioEnv.js";
-import { crystalMaterial, crystalPrism } from "./crystalFx.js";
+import { crystalMaterial, crystalPrism, crystalKnifeShards } from "./crystalFx.js";
 import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
@@ -11436,6 +11436,425 @@ function makeBalisong() {
   return model;
 }
 
+// 공격은 베기 → 손등 베기 → 찌르기를 돌아가며 쓴다. bend는 날 조각이 손을 늦게 따라오며 휘는 정도, stretch는 조각 사이가 벌어지는 정도다.
+const CRYSTAL_KNIFE_ATTACKS = ["slash", "backhand", "thrust"];
+const CRYSTAL_KNIFE_CLIPS = {
+  slash: {
+    dur: 0.46,
+    x: [[0, 0], [0.07, 0.08, "out"], [0.2, -0.2], [0.46, 0]],
+    y: [[0, 0], [0.07, 0.05, "out"], [0.2, -0.03], [0.46, 0]],
+    z: [[0, 0], [0.07, 0.03], [0.2, -0.12], [0.46, 0]],
+    rx: [[0, 0], [0.07, 0.3], [0.2, -0.4], [0.46, 0]],
+    ry: [[0, 0], [0.07, -0.5], [0.2, 1.02], [0.46, 0]],
+    rz: [[0, 0], [0.07, 0.46], [0.2, -0.78], [0.46, 0]],
+    bend: [[0, 0], [0.07, 0.3, "out"], [0.2, -0.9], [0.31, 0.34], [0.46, 0]],
+    stretch: [[0, 0], [0.08, 0.2], [0.2, 1], [0.34, 0.3], [0.44, 0]],
+    trail: [[0.05, 0], [0.09, 1], [0.22, 1], [0.29, 0]],
+    chips: 0.17,
+  },
+  backhand: {
+    dur: 0.46,
+    x: [[0, 0], [0.08, -0.14, "out"], [0.22, 0.1], [0.46, 0]],
+    y: [[0, 0], [0.08, 0.07, "out"], [0.22, -0.05], [0.46, 0]],
+    z: [[0, 0], [0.22, -0.11], [0.46, 0]],
+    rx: [[0, 0], [0.08, -0.2], [0.22, 0.26], [0.46, 0]],
+    ry: [[0, 0], [0.08, 0.86], [0.22, -0.52], [0.46, 0]],
+    rz: [[0, 0], [0.08, -0.42], [0.22, 0.6], [0.46, 0]],
+    bend: [[0, 0], [0.08, -0.3, "out"], [0.22, 0.86], [0.33, -0.3], [0.46, 0]],
+    stretch: [[0, 0], [0.09, 0.2], [0.22, 1], [0.35, 0.3], [0.44, 0]],
+    trail: [[0.06, 0], [0.1, 1], [0.24, 1], [0.31, 0]],
+    chips: 0.19,
+  },
+  // 찌르기 — 손이 뒤로 빠졌다가 뻗는 순간 조각들이 앞으로 쏘아져 날이 길어진다.
+  thrust: {
+    dur: 0.46,
+    x: [[0, 0], [0.08, 0.03, "out"], [0.18, -0.1], [0.46, 0]],
+    y: [[0, 0], [0.08, -0.03, "out"], [0.18, 0.06], [0.46, 0]],
+    z: [[0, 0], [0.08, 0.07, "out"], [0.18, -0.2, "out"], [0.46, 0]],
+    rx: [[0, 0], [0.08, 0.14], [0.18, 0.08], [0.46, 0]],
+    ry: [[0, 0], [0.08, -0.2], [0.18, 0.42], [0.46, 0]],
+    rz: [[0, 0], [0.08, 0.2], [0.18, -0.5, "out"], [0.46, 0]],
+    stretch: [[0, 0], [0.09, 0], [0.18, 1.9, "out"], [0.31, 0.5], [0.44, 0]],
+    trail: [[0.09, 0], [0.12, 0.7], [0.19, 0.7], [0.25, 0]],
+    chips: 0.16,
+  },
+  // 가만히 들고 있으면 조각들이 풀려나 손잡이 앞에서 꽃처럼 한 바퀴 돈 뒤 다시 날로 맞물린다.
+  fidget: {
+    dur: 1.72,
+    open: [[0, 0], [0.38, 1, "out"], [1.3, 1], [1.56, 0, "in"]],
+    spin: [[0.1, 0], [1.52, TAU]],
+    rx: [[0, 0], [0.4, -0.12], [1.34, -0.12], [1.7, 0]],
+    rz: [[0, 0], [0.4, -0.18], [1.34, -0.18], [1.7, 0]],
+    y: [[0, 0], [0.4, 0.03], [1.34, 0.03], [1.7, 0]],
+    events: [[0.02, "crystalGather"], [1.55, "crystalSeat"]],
+    flare: 1.56,
+  },
+};
+const CRYSTAL_KNIFE_DRAW = 0.78; // 꺼낼 때 조각이 다 모이는 시간
+const CRYSTAL_KNIFE_FLIGHT = 0.18; // 조각 하나가 날아와 박히는 시간
+
+// 칼의 "크리스탈 칼" 스킨(신성, 사용자 요청) — 날이 한 덩이가 아니라 비스듬히 쪼개진 결정 다섯 조각이고, 빛으로 이어진 채 공중에 떠 있다. 날밑은 결정이 왕관처럼
+// 벌어져 있고 손잡이 끝에도 결정이 돋으며, 날 뿌리를 작은 파편 셋이 돈다. 휘두르면 조각들이 채찍처럼 늦게 따라오며 벌어지고, 찌르면 앞으로 쏘아져 날이 길어진다.
+// 꺼내면 흩어져 있던 조각이 뿌리부터 하나씩 날아와 박히고, 오래 들고 있으면 꽃처럼 풀려 한 바퀴 돈 뒤 다시 맞물린다. 사거리·피해는 칼과 같다.
+function makeCrystalKnife() {
+  const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
+  const crystal = crystalMaterial(heat, { color: 0x7fd6ff, a: 0x3fd2ff, b: 0x7f9dff, opacity: 0.64 });
+  const violet = crystalMaterial(heat, { color: 0xd8b8ff, a: 0xc98bff, b: 0x62e6ff, opacity: 0.84 });
+  const silver = crystalSilver();
+  const steel = crystalSteel();
+  const core = CRYSTAL_CORE.clone();
+  const AXIS_Y = -0.01;
+  const ROOT_Z = -0.058;
+
+  const g = new THREE.Group();
+  const wrist = new THREE.Group(); // 손까지 함께 움직인다
+  g.add(wrist);
+  const shardAt = (r, len, mat, x, y, z, rx, rz, seed) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    pivot.rotation.set(rx, 0, rz);
+    pivot.add(new THREE.Mesh(crystalPrism(r, len, r * 2.3, seed), mat));
+    wrist.add(pivot);
+    return pivot;
+  };
+
+  // 날 — 조각마다 자기 자리를 기억해 두고, 동작은 그 자리에서 얼마나 벗어나는지만 정한다.
+  const shards = crystalKnifeShards().map((s, i) => {
+    const pivot = new THREE.Group();
+    pivot.add(new THREE.Mesh(s.body, crystal), new THREE.Mesh(s.core, core));
+    wrist.add(pivot);
+    const home = new THREE.Vector3(s.center.x, s.center.y + AXIS_Y, s.center.z + ROOT_Z);
+    pivot.position.copy(home);
+    return { pivot, home, fwd: -s.center.z };
+  });
+  const LAST = shards.length - 1;
+  const BLADE = 0.38;
+  // 조각 사이를 잇는 빛.
+  const joints = shards.slice(1).map(() => fxSprite(wrist, 0xa9efff));
+
+  // 날밑 — 강철 받침에 은 테를 두르고, 위아래로 결정이 왕관처럼 벌어진다.
+  wrist.add(roundedBox(0.03, 0.05, 0.02, 0.007, steel, 0, AXIS_Y, -0.046));
+  wrist.add(box(0.033, 0.054, 0.004, silver, 0, AXIS_Y, -0.038));
+  wrist.add(box(0.033, 0.054, 0.004, silver, 0, AXIS_Y, -0.054));
+  for (const side of [-1, 1]) {
+    const y = AXIS_Y + side * 0.017;
+    shardAt(0.0095, 0.082, crystal, 0, y, -0.048, -Math.PI / 2 + side * 0.98, 0, 3 + side);
+    shardAt(0.007, 0.056, violet, side * 0.005, y - side * 0.006, -0.054, -Math.PI / 2 + side * 0.52, -side * 0.12, 7 + side);
+    shardAt(0.0055, 0.04, crystal, -side * 0.006, y + side * 0.005, -0.044, -Math.PI / 2 + side * 1.42, side * 0.2, 11 + side);
+  }
+
+  // 손잡이 — 팔각 강철에 은줄을 감고 양옆으로 빛나는 홈을 냈다. 끝에는 보라 결정이 뒤로 돋는다.
+  wrist.add(cyl(0.0135, 0.0165, 0.13, steel, { y: AXIS_Y, z: 0.03, seg: 8 }));
+  for (let i = 0; i < 5; i++) wrist.add(ring(0.0162 + i * 0.0002, 0.0012, silver, { y: AXIS_Y, z: -0.022 + i * 0.024, seg: 8, tubeSeg: 5 }));
+  for (const side of [-1, 1]) wrist.add(box(0.0016, 0.0058, 0.1, core, side * 0.0162, AXIS_Y, 0.03));
+  wrist.add(cyl(0.0172, 0.0172, 0.016, silver, { y: AXIS_Y, z: 0.1, seg: 8 }));
+  shardAt(0.0135, 0.05, violet, 0, AXIS_Y, 0.104, Math.PI / 2, 0, 5);
+
+  // 날 뿌리를 도는 파편 셋.
+  const orbit = new THREE.Group();
+  orbit.position.set(0, AXIS_Y, ROOT_Z - 0.052);
+  orbit.rotation.x = 0.26;
+  wrist.add(orbit);
+  const moons = [0, 1, 2].map((i) => {
+    const a = (i / 3) * TAU;
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(a) * 0.058, Math.sin(a) * 0.058, 0);
+    pivot.rotation.z = a;
+    pivot.add(new THREE.Mesh(crystalPrism(0.0042, 0.022, 0.009, i + 2), i === 1 ? violet : crystal));
+    orbit.add(pivot);
+    return pivot;
+  });
+
+  wrist.add(makeHand(0, -0.04, 0.12, 0.18));
+  g.rotation.set(0.04, 0.62, 0.08); // 날의 넓은 면이 보이게
+  g.scale.setScalar(1.06);
+
+  // 날끝이 그리는 잔상.
+  const TRAIL = 30;
+  const trailPos = new Float32Array(TRAIL * 6);
+  const trailCol = new Float32Array(TRAIL * 6);
+  const trailPower = new Float32Array(TRAIL);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+  trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol, 3));
+  const trailIndex = [];
+  for (let i = 0; i < TRAIL - 1; i++) {
+    const a = i * 2;
+    trailIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  trailGeo.setIndex(trailIndex);
+  const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  trail.frustumCulled = false; // 매 프레임 꼭짓점이 바뀐다
+  trail.userData.reloadProp = true;
+  trail.visible = false;
+  g.add(trail);
+  const _point = new THREE.Vector3();
+  const TIP_LOCAL = new THREE.Vector3(0, 0, -0.078);
+  const headColor = new THREE.Color(0xe6fbff);
+  const tailColor = new THREE.Color(0x4aa6ff);
+  function pushTrail(power) {
+    trailPos.copyWithin(6, 0, (TRAIL - 1) * 6);
+    trailPower.copyWithin(1, 0, TRAIL - 1);
+    wrist.updateMatrix();
+    _point.copy(shards[LAST].pivot.position).add(TIP_LOCAL).applyMatrix4(wrist.matrix).toArray(trailPos, 0);
+    _point.copy(shards[LAST - 1].pivot.position).applyMatrix4(wrist.matrix).toArray(trailPos, 3);
+    trailPower[0] = power;
+  }
+  function paintTrail() {
+    let lit = false;
+    for (let i = 0; i < TRAIL; i++) {
+      const k = i / (TRAIL - 1);
+      const fade = trailPower[i] * (1 - k) ** 2 * 0.42;
+      if (fade > 0.004) lit = true;
+      const r = (headColor.r + (tailColor.r - headColor.r) * k) * fade;
+      const gr = (headColor.g + (tailColor.g - headColor.g) * k) * fade;
+      const b = (headColor.b + (tailColor.b - headColor.b) * k) * fade;
+      trailCol.set([r, gr, b, r * 0.06, gr * 0.06, b * 0.06], i * 6);
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+    trailGeo.attributes.color.needsUpdate = true;
+    trail.visible = lit;
+  }
+
+  // 휘두를 때 날에서 떨어져 나가는 작은 조각.
+  const chips = Array.from({ length: 9 }, (_, i) => {
+    const mesh = new THREE.Mesh(crystalPrism(0.0034, 0.015, 0.007, i), crystal);
+    mesh.userData.reloadProp = true;
+    mesh.visible = false;
+    g.add(mesh);
+    return { mesh, vel: new THREE.Vector3(), turn: new THREE.Vector3(), t: 1 };
+  });
+  function burstChips() {
+    wrist.updateMatrix();
+    chips.forEach((c, i) => {
+      const shard = shards[1 + (i % (shards.length - 1))];
+      c.t = 0;
+      c.mesh.visible = true;
+      c.mesh.position.copy(shard.pivot.position).applyMatrix4(wrist.matrix);
+      c.mesh.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+      c.vel.set((Math.random() - 0.5) * 0.9, (Math.random() - 0.3) * 0.7, -0.2 - Math.random() * 0.5);
+      c.turn.set(Math.random() * 16 - 8, Math.random() * 16 - 8, 0);
+    });
+  }
+  function stepChips(dt) {
+    for (const c of chips) {
+      if (c.t >= 1) continue;
+      c.t = Math.min(1, c.t + dt / 0.44);
+      c.mesh.visible = c.t < 1;
+      c.vel.y -= dt * 1.5;
+      c.mesh.position.addScaledVector(c.vel, dt);
+      c.mesh.rotation.x += c.turn.x * dt;
+      c.mesh.rotation.y += c.turn.y * dt;
+      c.mesh.scale.setScalar(1.15 * (1 - c.t * c.t));
+    }
+  }
+
+  // 조각이 박히는 순간의 불빛과 다 모였을 때 날을 타고 지나가는 빛.
+  const lockGlow = fxSprite(wrist, 0xdff8ff);
+  const sweep = fxSprite(wrist, 0xffffff);
+
+  // 꺼낼 때 조각이 흩어져 있던 자리(제자리에서 얼마나 떨어졌는지)와 돌던 양.
+  const SCATTER = [[0.12, -0.1, 0.05], [-0.17, 0.05, -0.03], [0.18, 0.09, -0.08], [-0.13, -0.11, -0.13], [0.09, 0.13, -0.18]];
+  const TUMBLE = [3.2, -4, 4.6, -3.4, 4.2];
+  const lockAt = (i) => 0.2 + i * 0.085;
+
+  let time = 0;
+  let clip = null;
+  let clipT = 0;
+  let nextEvent = 0;
+  let chipsFired = false;
+  let flareFired = false;
+  let attackCount = 0;
+  let idle = 7;
+  let flare = 0;
+  let drawT = CRYSTAL_KNIFE_DRAW;
+  let bend = 0;
+  let stretch = 0;
+  let open = 0; // 꽃처럼 풀린 정도. 공격으로 끊겨도 빠르게 닫힌다
+  let spin = 0;
+
+  const v = balisongTrack;
+  function poseWrist(c, t) {
+    wrist.position.set(v(c.x, t), v(c.y, t), v(c.z, t));
+    wrist.rotation.set(v(c.rx, t), v(c.ry, t), v(c.rz, t));
+    bend = v(c.bend, t);
+    stretch = v(c.stretch, t);
+    if (c.open) {
+      open = v(c.open, t);
+      spin = v(c.spin, t);
+    }
+  }
+  function poseShards() {
+    const eased = (x) => 1 - (1 - x) ** 3;
+    let locking = -1;
+    shards.forEach((s, i) => {
+      const k = s.fwd / BLADE;
+      const p = s.pivot.position.copy(s.home);
+      const r = s.pivot.rotation;
+      r.set(0, 0, 0);
+      // 날이 손을 늦게 따라오며 휜다 — 끝으로 갈수록 크게. 가까이 있으면 조각이 살짝 숨 쉰다.
+      p.x += bend * 0.085 * k * k;
+      r.y = -bend * 0.75 * k;
+      p.z -= stretch * 0.03 * i;
+      p.y += Math.sin(time * 1.9 + i * 1.3) * 0.0011 * k;
+      r.x = Math.sin(time * 1.3 + i * 2.1) * 0.012;
+      if (open > 0) {
+        const a = (i / shards.length) * TAU + spin + Math.PI / 2;
+        p.x += (Math.cos(a) * 0.088 - p.x) * open;
+        p.y += (AXIS_Y + Math.sin(a) * 0.088 - p.y) * open;
+        p.z += (ROOT_Z - 0.17 + (i - 2) * 0.014 - p.z) * open;
+        r.z = (a - Math.PI / 2) * open;
+      }
+      if (drawT < CRYSTAL_KNIFE_DRAW) {
+        const fly = fxRamp(drawT, lockAt(i) - CRYSTAL_KNIFE_FLIGHT, lockAt(i));
+        s.pivot.visible = fly > 0;
+        const away = 1 - eased(fly);
+        p.x += SCATTER[i][0] * away;
+        p.y += SCATTER[i][1] * away;
+        p.z += SCATTER[i][2] * away;
+        r.x += TUMBLE[i] * away;
+        r.z += TUMBLE[i] * 0.7 * away;
+        if (fly >= 1 && drawT < lockAt(i) + 0.09) locking = i;
+      } else {
+        s.pivot.visible = true;
+      }
+    });
+    joints.forEach((sprite, i) => {
+      const a = shards[i];
+      const b = shards[i + 1];
+      sprite.visible = a.pivot.visible && b.pivot.visible && open < 0.4;
+      sprite.position.copy(a.pivot.position).lerp(b.pivot.position, 0.5);
+      sprite.scale.setScalar(0.02 + stretch * 0.022 + flare * 0.02);
+      sprite.material.opacity = 0.5 + Math.sin(time * 3.1 + i * 1.7) * 0.14 + stretch * 0.3;
+    });
+    lockGlow.visible = locking >= 0;
+    if (locking >= 0) {
+      const glow = 1 - (drawT - lockAt(locking)) / 0.09;
+      lockGlow.position.copy(shards[locking].pivot.position);
+      lockGlow.scale.setScalar(0.05 + glow * 0.05);
+      lockGlow.material.opacity = glow;
+    }
+    moons.forEach((pivot, i) => {
+      const a = (i / 3) * TAU;
+      const reach = 0.058 + stretch * 0.03 + open * 0.05;
+      pivot.position.set(Math.cos(a) * reach, Math.sin(a) * reach, 0);
+    });
+    orbit.visible = drawT >= lockAt(0);
+  }
+  function rest() {
+    wrist.position.set(0, 0, 0);
+    wrist.rotation.set(0, 0, 0);
+    bend = stretch = 0;
+  }
+  function play(name) {
+    clip = CRYSTAL_KNIFE_CLIPS[name];
+    clipT = 0;
+    nextEvent = 0;
+    chipsFired = false;
+    flareFired = false;
+  }
+  function onDraw() { drawT = 0; }
+  function onRelease() {
+    drawT = CRYSTAL_KNIFE_DRAW; // 꺼내는 중에 휘두르면 조각이 곧바로 제자리에 있다
+    play(CRYSTAL_KNIFE_ATTACKS[attackCount % CRYSTAL_KNIFE_ATTACKS.length]);
+    attackCount++;
+    flare = Math.max(flare, 0.5);
+  }
+  function reset() {
+    clip = null;
+    drawT = CRYSTAL_KNIFE_DRAW;
+    open = spin = flare = 0;
+    idle = 7;
+    trailPower.fill(0);
+    trail.visible = false;
+    sweep.visible = false;
+    lockGlow.visible = false;
+    for (const c of chips) {
+      c.t = 1;
+      c.mesh.visible = false;
+    }
+    rest();
+    poseShards();
+  }
+  function animate(dt) {
+    time += dt;
+    heat.uCrystalTime.value = time;
+    flare = Math.max(0, flare - dt * 2.6);
+    orbit.rotation.z = time * 1.1;
+    for (const pivot of moons) pivot.rotation.x = time * 2.3;
+    stepChips(dt);
+
+    if (drawT < CRYSTAL_KNIFE_DRAW) {
+      const before = drawT;
+      drawT = Math.min(CRYSTAL_KNIFE_DRAW, drawT + dt);
+      const up = 1 - smoothRamp(drawT, 0, 0.26);
+      if (!clip) {
+        wrist.position.set(0, -0.1 * up, 0.03 * up);
+        wrist.rotation.set(0.5 * up, 0, -0.2 * up);
+      }
+      for (let i = 0; i <= LAST; i++) {
+        if (before < lockAt(i) && drawT >= lockAt(i)) flare = Math.max(flare, 0.34);
+      }
+      if (before < lockAt(LAST) && drawT >= lockAt(LAST)) flare = 1;
+    }
+
+    // 조각이 다 박힌 직후 빛이 뿌리에서 날끝으로 지나간다.
+    const light = fxRamp(drawT, lockAt(LAST) + 0.02, CRYSTAL_KNIFE_DRAW);
+    sweep.visible = drawT < CRYSTAL_KNIFE_DRAW && light > 0;
+    if (sweep.visible) {
+      sweep.position.set(0, AXIS_Y, ROOT_Z - light * BLADE);
+      sweep.scale.setScalar(0.05 + Math.sin(light * Math.PI) * 0.07);
+    }
+
+    if (clip) {
+      // 날끝이 한 프레임에 크게 움직여도 띠가 각져 보이지 않게 프레임 사이를 잘게 나눠 기록한다.
+      const steps = Math.min(4, Math.ceil(dt * 240));
+      for (let i = 1; i <= steps; i++) {
+        const t = clipT + (dt * i) / steps;
+        poseWrist(clip, t);
+        pushTrail(v(clip.trail, t));
+      }
+      paintTrail();
+      clipT += dt;
+      if (clip.chips !== undefined && !chipsFired && clipT >= clip.chips) {
+        chipsFired = true;
+        burstChips();
+      }
+      if (clip.flare !== undefined && !flareFired && clipT >= clip.flare) {
+        flareFired = true;
+        flare = 1;
+      }
+      const events = clip.events;
+      while (events && nextEvent < events.length && clipT >= events[nextEvent][0]) model.emitSound?.(events[nextEvent++][1]);
+      if (clipT >= clip.dur) {
+        clip = null;
+        idle = 7 + Math.random() * 4;
+        rest();
+      }
+    } else {
+      if (trail.visible) { // 동작이 끝나도 남은 잔상은 마저 사라진다
+        for (let i = 0; i < 4; i++) pushTrail(0);
+        paintTrail();
+      }
+      if (drawT >= CRYSTAL_KNIFE_DRAW) {
+        // 숨 쉬듯 손목이 아주 조금 움직인다.
+        wrist.rotation.z = Math.sin(time * 0.9) * 0.012;
+        wrist.rotation.x = Math.sin(time * 0.63) * 0.009;
+        wrist.position.y = Math.sin(time * 1.3) * 0.0015;
+        idle -= dt;
+        if (idle <= 0) play("fidget");
+      }
+    }
+    if (!clip?.open) open = Math.max(0, open - dt * 9);
+    heat.uCrystalHeat.value = Math.min(1, flare + stretch * 0.34 + (Math.sin(time * 0.8) * 0.5 + 0.5) ** 8 * 0.3);
+    poseShards();
+  }
+  const model = { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
+  return model;
+}
+
 // 낫의 "공허의 낫" 스킨 — 흑요석 자루를 보랏빛 혈관이 감아 오르고, 날은 검게 갈린 뒤 바깥 날선만 빛난다. 날 뿌리에
 // 검은 구슬이 박혀 있고, 끝에서 공허가 새어 나온다. 휘두르면 날을 따라 보라색 호가 그려진다. 쥐는 자리는 낫과 같다.
 function makeVoidScythe() {
@@ -15303,6 +15722,7 @@ export const WEAPON_MODEL_BUILDERS = {
   voidLauncher: makeVoidLauncher, // RPG 스킨
   pixelRpg: makePixelRpg, // RPG 스킨
   crystalMinigun: makeCrystalMinigun,
+  crystalKnife: makeCrystalKnife,
   crystalBow: makeCrystalBow,
   crystalBombLauncher: makeCrystalBombLauncher,
   crystalBurstRifle: makeCrystalBurstRifle,

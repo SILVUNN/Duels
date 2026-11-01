@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.13] — 2026-11-02
+
+### Added
+
+- **CRYSTAL KNIFE (Divine)** — A knife whose blade is five fractured crystal shards floating in the air.
+  - Swings make the shards trail like a whip and spread apart, and thrusts shoot them forward. It cycles through a slash, a backhand and a thrust.
+  - On draw, scattered shards fly in and lock together one by one. Hold it for a while and they bloom open, then close again.
+  - It has its own swing and draw sounds. Performance matches the KNIFE.
+
 ## [0.164.12] — 2026-11-02
 
 ### Changed
