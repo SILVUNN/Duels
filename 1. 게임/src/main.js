@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, EARLY_TICKETS, PASS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
+import { registerCustomMap, customMapData } from "./customMap.js";
+import { createMapMaker } from "./mapMaker.js";
 import { Player } from "./player.js";
 import { Bot } from "./bot.js";
 import { RemotePlayer } from "./remotePlayer.js";
@@ -323,7 +325,7 @@ function trackEnemyVisibility() {
 
 function flushMatchStats() {
   const stats = matchStats;
-  const wasPvp = pvpMode;
+  const wasPvp = pvpMode && !isCustomMatch();
   resetMatchStats();
   if (!wasPvp || (stats.shots === 0 && stats.hits === 0)) return;
   multiplayer.sendMatchStats(stats);
@@ -378,6 +380,12 @@ function isRankedMatch() {
 function currentMatchKind() {
   if (pvpMode) return pvpMatchMode;
   return botRankedMatch ? "botRanked" : "practice";
+}
+
+// 맵 메이커로 만든 맵의 대전 — 연습이라 경험치·보석·랭크·퀘스트·신뢰도·전적·통계가 움직이지 않는다
+// (0. 설계/6. 맵/6. 맵 메이커.md). 친구끼리 처치를 주고받는 보상 악용을 막는다.
+function isCustomMatch() {
+  return pvpMode && pvpMatchMode === "custom";
 }
 
 function isTeamMatch() {
@@ -588,7 +596,8 @@ let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
 // startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
-let appState = "lobby"; // "lobby" | "pvpWaiting" | "match" | "spectate"(남의 매치를 관전 중)
+let appState = "lobby"; // "lobby" | "pvpWaiting" | "match" | "spectate"(남의 매치를 관전 중) | "mapTest"(맵 메이커의 시험 걷기)
+let mapEditing = false;
 
 rebuildMap("lobby");
 setHudMode("lobby");
@@ -983,6 +992,19 @@ player.controls.addEventListener("unlock", () => {
   // 1v1 상대를 기다리는 중에 Esc를 누르면 정상 메뉴로 돌아가지 않는다("매칭 상관없이
   // 바로 이동" 요청과 함께 확정 — 대기열에서 나갈 방법을 안 준다). 매칭은 백그라운드에서
   // 계속되고, 화면에는 "클릭하면 계속 대기" 안내만 뜬다.
+  if (appState === "mapTest") {
+    endMapTest();
+    return;
+  }
+  // 대전 방은 Esc로 나간다 — 대기열과 달리 친구가 오지 않으면 끝없이 기다리게 된다.
+  if (appState === "pvpWaiting" && pvpMatchMode === "custom") {
+    multiplayer.leaveQueue();
+    multiplayer.disconnect();
+    leavePvpWaitingRoom();
+    pvpMatchMode = "ranked";
+    mapMaker.open();
+    return;
+  }
   if (appState === "pvpWaiting") {
     syncMatchmakingAdmin(profile); // 관리자면 여기서 "봇과 랭크 매치"를 고를 수 있다
     showMatchmakingWaiting(() => player.controls.lock());
@@ -3034,6 +3056,10 @@ const roundManager = new RoundManager({
   onMatchEnd: (winner, playerScore, botScore, info = {}) => {
     firing = false;
     closeScoreboard();
+    if (isCustomMatch()) {
+      finishCustomMatch(winner === "draw" ? "mmResultDraw" : winner === "player" ? "mmResultWin" : "mmResultLoss", playerScore, botScore);
+      return;
+    }
     const matchKind = currentMatchKind(); // endPvpMatch가 pvpMode를 끄기 전에 잡아 둔다
     const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
     // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
@@ -3145,6 +3171,78 @@ onRestartClick(restartMatch);
 //
 // 포인터를 잠그지 않는다 — 시작 메뉴는 포인터가 풀린 상태에서 보는 화면이다. 그래서
 // 매치 중이던 상태(pvpMode·대기 타이머)를 정리하고 로비 맵으로 되돌린 뒤 메뉴를 띄운다.
+// ── 맵 메이커 (0. 설계/6. 맵/6. 맵 메이커.md) ────────────────────────────────────
+let mapTestCount = 0;
+const mapMaker = createMapMaker({
+  getToken: () => sessionToken,
+  canOpen: () => Boolean(profile) && appState === "lobby",
+  onEditingChange: (on) => { mapEditing = on; },
+  onTest: startMapTest,
+  onCreateRoom: (mapCode, teamSize) => startCustomRoom((socket) => socket.createCustomRoom(mapCode, teamSize)),
+  onJoinRoom: (code) => startCustomRoom((socket) => socket.joinCustomRoom(code)),
+});
+
+// 만든 맵을 직접 걸어 본다 — 라운드도 사격도 없다. Esc(포인터 잠금이 풀리면)로 편집 화면에 돌아간다.
+function startMapTest(data) {
+  const id = `custom:test-${++mapTestCount}`;
+  registerCustomMap(id, data);
+  appState = "mapTest";
+  hideMenu();
+  rebuildMap(id);
+  setHudMode("lobby");
+  player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight, 0));
+  showBanner(t("mmTestHint"), 3000);
+  player.controls.lock();
+}
+function endMapTest() {
+  appState = "lobby";
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  mapMaker.resumeEditor();
+}
+
+// 대전 방 — 클릭(사용자 제스처) 안에서 대기실로 옮긴다. 방 코드는 서버가 알려 주면 대기 표시에 띄운다.
+function startCustomRoom(request) {
+  pvpMatchMode = "custom";
+  hideMenu();
+  enterPvpWaitingRoom();
+  multiplayer.connect(sessionToken)
+    .then(() => request(multiplayer))
+    .catch(() => {
+      showBanner(t("matchmakingUnavailable"), 1800);
+      leavePvpWaitingRoom();
+      player.controls.unlock();
+    });
+}
+multiplayer.onCustomRoom((msg) => {
+  startMatchWaitTimer(t("mmRoomWaiting", msg.code, msg.joined, msg.total));
+  showBanner(t("mmRoomEscHint"), 3000);
+});
+// 브라우저는 Esc 직후 잠시 포인터 잠금을 거절한다 — 테스트를 곧바로 다시 누르면 잠기지 않은 채로 맵에 서게 된다. 그때는 클릭으로
+// 다시 잠그고, Esc로도 돌아갈 수 있게 한다(잠겨 있을 때의 Esc는 브라우저가 먹고 unlock 이벤트로 온다).
+document.addEventListener("keydown", (e) => {
+  if (appState === "mapTest" && e.code === "Escape" && !player.controls.isLocked) endMapTest();
+});
+renderer.domElement.addEventListener("click", () => {
+  if (appState === "mapTest" && !player.controls.isLocked) player.controls.lock();
+});
+
+// 커스텀 맵 대전의 끝 — 결과창·보상 없이 맵 메이커로 돌아온다.
+function finishCustomMatch(resultKey, myScore, theirScore) {
+  const line = `${t(resultKey)} · ${myScore} : ${theirScore}`;
+  roundManager.forceMatchEnd();
+  endPvpMatch();
+  appState = "lobby";
+  pvpMatchMode = "ranked";
+  stopMatchWaitTimer();
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  roundManager.resetMatch();
+  player.controls.unlock();
+  hideMenu();
+  mapMaker.open(line);
+}
+
 function leaveToLobby() {
   firing = false;
   hideEndScreen();
@@ -3170,6 +3268,10 @@ onEndLobbyClick(leaveToLobby);
 // 위한 Esc는 여기 해당하지 않는다(countdown 상태는 대상이 아님).
 function forfeitMatch() {
   firing = false;
+  if (isCustomMatch()) { // 보상이 없는 연습이라 나가도 신뢰도가 깎이지 않는다
+    finishCustomMatch("mmResultLeft", roundManager.playerScore, roundManager.botScore);
+    return;
+  }
   const matchKind = currentMatchKind();
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const rankResult = isRankedMatch()
@@ -3271,7 +3373,8 @@ const spectator = createSpectator({
   camera,
   dom: renderer.domElement,
   getSpawns: () => spawns,
-  setMap: (id) => {
+  setMap: (id, mapData) => {
+    if (mapData) registerCustomMap(id, mapData);
     const mapId = onlineMapId(id);
     if (mapId !== currentMapId) rebuildMap(mapId);
   },
@@ -3366,6 +3469,7 @@ function endPvpMatch() {
 // roundManager.update()가 안 불려서(위 animate() 참고) 라운드가 저절로 시작되지 않고,
 // 그냥 빈 맵을 자유롭게 돌아다니게만 된다.
 function onlineMapId(id) {
+  if (typeof id === "string" && id.startsWith("custom:") && customMapData(id)) return id;
   return MAP_CYCLE.some((m) => m.id === id) ? id : "basic";
 }
 
@@ -3376,7 +3480,7 @@ function enterPvpWaitingRoom() {
   setHudMode("pvpWaiting");
   // 얼마나 기다렸는지 HUD 맨 위에 보여준다(사용자 요청) — 무엇을 찾는 중인지도 함께.
   const size = partySearch?.teamSize ?? TEAM_SIZE_CYCLE[teamSizeIndex];
-  startMatchWaitTimer(`${t(pvpMatchMode === "normal" ? "modeNormal" : "modeRanked")} · ${size}v${size}`);
+  startMatchWaitTimer(pvpMatchMode === "custom" ? t("mmRoomOpening") : `${t(pvpMatchMode === "normal" ? "modeNormal" : "modeRanked")} · ${size}v${size}`);
   requestFullscreenIfPossible();
   player.controls.lock(); // 이 클릭(사용자 제스처) 안에서 걸어야 브라우저가 허용한다
 }
@@ -3395,7 +3499,8 @@ function leavePvpWaitingRoom() {
 // 서버의 matched 메시지 그대로다: { mySlot, teammates: [{username, rankPoints}, ...],
 // enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
 function beginPvpRound(msg) {
-  if (msg.mode === "ranked" || msg.mode === "normal") pvpMatchMode = msg.mode;
+  if (msg.mode === "ranked" || msg.mode === "normal" || msg.mode === "custom") pvpMatchMode = msg.mode;
+  if (msg.mapData) registerCustomMap(msg.map, msg.mapData); // 맵 메이커의 맵은 서버가 데이터까지 함께 보낸다
   // 맵은 서버가 방마다 고른다 — 같은 방의 모두가 같은 맵에 서야 판정이 맞는다(3. 서버/match.py의 _pick_map).
   // 대기하는 동안은 기본 맵에 있었으므로, 다른 맵이 뽑혔으면 라운드를 시작하기 전에 여기서 짓는다.
   const mapId = onlineMapId(msg.map);
@@ -3425,7 +3530,7 @@ function beginPvpRound(msg) {
   roundManager.resetMatch();
   // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
   // 전원의 이름을 쉼표로 이어 보여준다.
-  showBanner(`${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${t("mapLabels")[mapId]}`, 1800);
+  showBanner(`${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${customMapData(mapId)?.name ?? t("mapLabels")[mapId]}`, 1800);
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
@@ -3575,7 +3680,7 @@ multiplayer.onOpponentDeath((msg) => {
   // 그냥 둘 수 없는 차이가 됐다. killer는 죽은 사람이 직접 보고한 "날 맞힌 마지막 사람"이다
   // (multiplayer.js의 sendDeath 참고). killer가 없는 옛 클라이언트/자해 사망은 세지 않는다.
   if (opponents.includes(dead) && msg.killer === profile.username) {
-    profile.addKill(lastHitWeaponId);
+    if (!isCustomMatch()) profile.addKill(lastHitWeaponId);
     board.addMine("kills");
     noteKill(lastHitWasHead);
     roundKills += 1;
@@ -3613,6 +3718,10 @@ multiplayer.onOpponentLeft((msg) => {
   // 처리는 범위 밖). 나간 사람이 적이면 승리, 내 팀원이면 패배로 본다 — 1v1에서는 나갈 수
   // 있는 사람이 항상 적이라 예전과 똑같이 "상대가 나가면 승리"가 된다.
   const leaverWasEnemy = opponents.some((e) => e.username === msg.username);
+  if (isCustomMatch()) {
+    finishCustomMatch("mmResultOpponentLeft", roundManager.playerScore, roundManager.botScore);
+    return;
+  }
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const matchKills = profile.killsThisMatch;
   const matchDeaths = profile.deathsThisMatch;
@@ -3685,6 +3794,7 @@ multiplayer.onError((message) => {
   partySearch = null;
   showBanner(message, 1800);
   hideMatchmaking();
+  if (pvpMatchMode === "custom") multiplayer.disconnect(); // 방이 없거나 닫혔다 — 다음 방은 새 연결로 들어간다
   if (appState === "pvpWaiting") {
     leavePvpWaitingRoom();
     player.controls.unlock();
@@ -3969,7 +4079,7 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
     const wasAlive = enemy.alive;
     enemy.takeDamage(amount);
     if (wasAlive && !enemy.alive) {
-      profile.addKill(weaponId);
+      if (!isCustomMatch()) profile.addKill(weaponId);
       board.addMine("kills");
       board.add(BOT_ROW, "deaths");
       noteKill(isHead);
@@ -4003,7 +4113,7 @@ function damageLocalPlayer(amount, attacker = null) {
   }
   player.takeDamage(amount);
   if (wasAlive && !player.alive) {
-    profile.addDeath();
+    if (!isCustomMatch()) profile.addDeath();
     board.addMine("deaths");
     if (attacker === BOT_ROW) board.add(BOT_ROW, "kills");
     // 막타를 넣은 사람과, 이번 라운드에 나를 맞힌 나머지 사람(도움)을 함께 보고한다 — 받는 쪽은 자기 이름이
@@ -4044,7 +4154,7 @@ function applyDamage(weapon, hit, dmg, knockDir) {
   if (weapon.def.melee) playMeleeImpact(weapon.def.id); // 휘두르는 소리와 따로, 맞았을 때만
   noteHitLanded(enemy); // 안티치트 통계 — 명중률·반응 시간의 재료
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
-  if (isHead) profile.addHeadshot();
+  if (isHead && !isCustomMatch()) profile.addHeadshot();
   if (weapon.def.knockback) {
     const dir = knockDir ?? camera.getWorldDirection(_forward);
     enemy.applyKnockback?.(dir.x * weapon.def.knockback, dir.z * weapon.def.knockback);
@@ -4390,6 +4500,7 @@ let fpsElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
+  if (mapEditing) return; // 맵 메이커 편집 화면이 화면을 덮고 자기 장면을 그린다 — 뒤의 로비까지 그릴 까닭이 없다
 
   // 관전 중 — 내 캐릭터·무기·HUD는 멈추고, 관전 카메라로 남의 매치만 그린다(src/spectator.js).
   if (appState === "spectate") {
@@ -4419,7 +4530,7 @@ function animate() {
   }
 
   if (player.controls.isLocked) {
-    if (appState === "lobby" || appState === "pvpWaiting") {
+    if (appState === "lobby" || appState === "pvpWaiting" || appState === "mapTest") {
       // 로비, 그리고 1v1 상대를 기다리는 동안(대전 맵에 순간이동한 채로 대기 —
       // "매칭 상관없이 바로 이동" 요청): 둘 다 전투/라운드 없이 그냥 걸어다니기만 한다.
       // roundManager.update()를 안 부르니 state가 그대로 멈춰 있어 canPlayerAct()가

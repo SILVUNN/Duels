@@ -35,10 +35,23 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 `wkjwjn` 계정은 개발 중 기능 확인용 테스트 계정입니다(레벨/보석을 임의로 999·1000처럼
 맞춰 둔 상태) — 실제 유저 진행도가 아니니 통계·밸런스 판단에 쓰지 마세요.
 
+## 맵 메이커
+
+`maps.py`가 사람들이 만든 맵을 `duels.db`의 `custom_maps`·`custom_map_likes`에 담습니다(`0. 설계/6. 맵/6. 맵 메이커.md`).
+다른 사람의 게임이 이 데이터로 맵을 짓기 때문에 저장할 때 종류·범위·개수를 다시 검사합니다(`clean_map`).
+커스텀 대전 방은 `match.py`가 관리하고(`custom_create`·`custom_join`), 전적에 남기지 않습니다.
+
 ## API
 
 | 메서드 | 경로 | 인증 | 설명 |
 |---|---|---|---|
+| GET | `/api/maps/mine` | 필요 | 내 맵 목록 |
+| GET | `/api/maps/browse?sort=popular\|new` | 필요 | 공개된 맵 목록 |
+| GET | `/api/maps/<코드>` | 필요 | 맵 하나 (비공개는 만든 사람만) |
+| POST | `/api/maps/save` | 필요 | `{code?, map}` 저장 (code가 없으면 새로 만든다) |
+| POST | `/api/maps/delete` | 필요 | `{code}` 지우기 (관리자는 남의 맵도 지운다) |
+| POST | `/api/maps/publish` | 필요 | `{code, on}` 공개·비공개 |
+| POST | `/api/maps/like` | 필요 | `{code, on}` 좋아요 |
 | POST | `/api/signup` | — | `{username, password}` → 계정 생성, 토큰·프로필 반환 |
 | POST | `/api/login` | — | `{username, password}` → 토큰·프로필 반환 |
 | POST | `/api/logout` | 토큰 | 현재 세션 토큰 무효화 |

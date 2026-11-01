@@ -1150,6 +1150,37 @@ export const CAMERA = mergeOverride(DEFAULT_CAMERA, overrides.CAMERA);
 export const CHARACTER = mergeOverride(DEFAULT_CHARACTER, overrides.CHARACTER);
 export const MATCH = mergeOverride(DEFAULT_MATCH, overrides.MATCH);
 export const MAP = mergeOverride(DEFAULT_MAP, overrides.MAP);
+// 맵 메이커 — 0. 설계/6. 맵/6. 맵 메이커.md. 상한은 3. 서버/maps.py에도 같은 값이 있다(서버가 다시 검사한다).
+export const MAP_MAKER = {
+  maxMaps: 20, // 계정당 저장 개수
+  maxBlocks: 150, // 맵당 블록(대칭으로 생기는 짝은 세지 않는다)
+  maxNameLength: 24,
+  maxSize: 60, // 블록의 가로·세로
+  maxTop: 24, // 블록 꼭대기 높이 — 담 높이 30과 투명 천장 아래에서 움직일 틈을 남긴다
+  grid: 2, // 놓는 칸과 크기를 고치는 단위
+  history: 60, // 되돌리기 단계
+  stairRise: 1.4, // 계단 한 칸 높이 — 턱 높이(CHARACTER.stepHeight 1.5) 아래라 걸어 오른다
+  stairRun: 2.4, // 계단 한 칸 길이
+  jumpReach: 6.5, // 이 높이까지는 뛰어넘을 수 있다고 본다(공개 전 길 검사)
+  spawnSpacing: 6, // 스폰 자리 셋 사이 간격
+  sizes: {
+    small: { halfWidth: 40, halfLength: 80 },
+    medium: { halfWidth: 60, halfLength: 120 },
+    large: { halfWidth: 60, halfLength: 150 },
+  },
+  themes: ["arena", "desert", "neon", "space", "sakura", "frost"],
+  // 블록의 기본 크기 — 차례가 곧 편집 화면의 숫자 단축키다.
+  blocks: {
+    wall: { w: 20, h: 10, d: 2 },
+    cover: { w: 8, h: 4, d: 4 },
+    tall: { w: 8, h: 8, d: 4 },
+    crate: { w: 4, h: 4, d: 4 },
+    pillar: { w: 4, h: 16, d: 4 },
+    platform: { w: 16, h: 6, d: 16 },
+    stairs: { w: 8, h: 6, d: 2 },
+    sandbag: { w: 8, h: 3, d: 2 },
+  },
+};
 export const COVER = overrides.COVER ?? DEFAULT_COVER;
 export const RAMP = mergeOverride(DEFAULT_RAMP, overrides.RAMP);
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);

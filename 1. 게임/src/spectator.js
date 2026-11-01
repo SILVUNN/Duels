@@ -98,7 +98,7 @@ export function createSpectator({ scene, camera, getSpawns, setMap, ui, dom = nu
         }
         if (msg.type === "spectate_start") {
           started = true;
-          setMap(msg.map); // 스폰 자리도 맵을 따른다 — begin보다 먼저 짓는다
+          setMap(msg.map, msg.mapData); // 스폰 자리도 맵을 따른다 — begin보다 먼저 짓는다
           begin(msg, target);
           resolve(meta);
           return;

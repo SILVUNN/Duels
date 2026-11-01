@@ -93,6 +93,15 @@ export const confirmCharge = (token, { orderId, paymentKey, amount }) =>
 // 관리자 전용 판단(누가 만들고 닫을 수 있는지)·한 계정 한 표·부계정 악용 방지(기기
 // 쿠키+IP 상한)는 전부 서버(3. 서버/polls.py)가 한다 — 여기는 그대로 전달만 한다.
 
+// 맵 메이커 — 0. 설계/6. 맵/6. 맵 메이커.md
+export const fetchMyMaps = (token) => request("/api/maps/mine", { method: "GET", token });
+export const fetchBrowseMaps = (token, sort) => request(`/api/maps/browse?sort=${encodeURIComponent(sort)}`, { method: "GET", token });
+export const fetchCustomMap = (token, code) => request(`/api/maps/${encodeURIComponent(code)}`, { method: "GET", token });
+export const saveCustomMap = (token, code, map) => request("/api/maps/save", { method: "POST", token, body: { code, map } });
+export const deleteCustomMap = (token, code) => request("/api/maps/delete", { method: "POST", token, body: { code } });
+export const publishCustomMap = (token, code, on) => request("/api/maps/publish", { method: "POST", token, body: { code, on } });
+export const likeCustomMap = (token, code, on) => request("/api/maps/like", { method: "POST", token, body: { code, on } });
+
 export const fetchPolls = (token) => request("/api/polls", { method: "GET", token });
 
 export const createPoll = (token, question, options) =>

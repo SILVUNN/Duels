@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.0] — 2026-11-01
+
+### Added
+
+- **Map Maker** — Build your own maps from the new button on the start menu.
+  - Place and stack walls, cover, crates, pillars, platforms, stairs and sandbags in 3D.
+  - Choose from 6 themes and 3 sizes, and turn on Mirror to keep both teams equal automatically.
+  - Place your own spawns, and use the Test button to walk your map right away.
+  - Maps save to your account, and public maps can be browsed and liked by anyone.
+  - Open a match room and fight friends 1v1, 2v2 or 3v3 with a room code. Custom map matches are practice and give no rewards.
+
 ## [0.163.1] — 2026-11-01
 
 ### Changed

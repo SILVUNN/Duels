@@ -37,6 +37,7 @@ import currency
 import dormancy
 import friends
 import leaderboard
+import maps
 import match
 import matches
 import party
@@ -1133,6 +1134,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_friends_hide_suggestion()
         elif self.path.startswith("/api/party/"):
             self.handle_party(self.path[len("/api/party/"):])
+        elif self.path.startswith("/api/maps/"):
+            self.handle_maps_post(self.path[len("/api/maps/"):])
         elif self.path == "/api/polls":
             self.handle_create_poll()
         elif vote_match:
@@ -1219,6 +1222,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/api/announcement":
             # 로그인 여부와 무관하다 — 로그인 화면에도 띄울 수 있어야 한다.
             self.send_json(200, {"announcement": admin.active_announcement()})
+            return
+        if self.path.startswith("/api/maps/"):
+            self.handle_maps_get()
             return
         if self.path == "/api/friends":
             self.handle_friends_overview()
@@ -2618,6 +2624,56 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(201, result)
 
+    # ── 맵 메이커 (0. 설계/6. 맵/6. 맵 메이커.md) ─────────────────────────────────
+    def handle_maps_get(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        parts = urlsplit(self.path)
+        name = parts.path[len("/api/maps/"):]
+        if name == "mine":
+            self.send_json(200, {"maps": maps.list_mine(username)})
+        elif name == "browse":
+            sort = (parse_qs(parts.query).get("sort") or ["popular"])[0]
+            self.send_json(200, {"maps": maps.browse(username, sort)})
+        else:
+            item, error = maps.get_map(username, name.upper()[:12])
+            if error:
+                self.send_json(404, {"error": error})
+            else:
+                self.send_json(200, item)
+
+    def handle_maps_post(self, action):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        code = data.get("code")
+        code = code.upper()[:12] if isinstance(code, str) and code else None
+        if action == "save":
+            result, error = maps.save_map(username, code, data.get("map"))
+        elif action == "delete":
+            error = maps.delete_map(username, code, username == ADMIN_USERNAME)
+            result = {"ok": True}
+        elif action == "publish":
+            error = maps.set_published(username, code, bool(data.get("on")))
+            result = {"ok": True}
+        elif action == "like":
+            count, error = maps.set_like(username, code, bool(data.get("on")))
+            result = {"likes": count}
+        else:
+            self.send_json(404, {"error": "찾을 수 없습니다."})
+            return
+        if error:
+            self.send_json(400, {"error": error})
+        else:
+            self.send_json(200, result)
+
     def handle_vote_poll(self, poll_id):
         username = self.require_auth()
         if username is None:
@@ -2681,6 +2737,7 @@ def main():
     init_db()
     match.init(DB_PATH)
     polls.init(DB_PATH)
+    maps.init(DB_PATH)
     leaderboard.init(DB_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
     bundles.init(DB_PATH)

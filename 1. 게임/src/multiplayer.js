@@ -80,6 +80,7 @@ export function createMultiplayer() {
           case "server_paused": handlers.serverPaused?.(msg); break;
           // 방(파티)으로 같이 찾을 때(3. 서버/match.py) — 팀원이 몇 명 들어왔는지 / 다 모여
           // 대기열에 들어갔는지 / 누가 거절하거나 나가서 취소됐는지.
+          case "custom_room": handlers.customRoom?.(msg); break; // 맵 메이커의 대전 방 — 방 코드와 모인 인원
           case "party_waiting": handlers.partyWaiting?.(msg); break;
           case "party_queued": handlers.partyQueued?.(msg); break;
           case "party_cancel": handlers.partyCancel?.(msg); break;
@@ -126,6 +127,8 @@ export function createMultiplayer() {
     send({ type: "queue_join", teamSize, mode, ...(party ? { partyId: party.partyId, searchId: party.searchId } : {}) });
   }
   function leaveQueue() { send({ type: "queue_leave" }); }
+  function createCustomRoom(mapCode, teamSize) { send({ type: "custom_create", mapCode, teamSize }); }
+  function joinCustomRoom(code) { send({ type: "custom_join", code }); }
   // target은 이 데미지를 받아야 할 상대의 username이다 — 2v2/3v3부터는 적이 한 명이 아니라
   // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
   // 그대로 전달한다).
@@ -181,6 +184,8 @@ export function createMultiplayer() {
     disconnect,
     joinQueue,
     leaveQueue,
+    createCustomRoom,
+    joinCustomRoom,
     sendState,
     sendHit,
     sendMatchStats,
@@ -207,6 +212,7 @@ export function createMultiplayer() {
     onServerPaused: (cb) => { handlers.serverPaused = cb; },
     onError: (cb) => { handlers.error = cb; },
     onPartyWaiting: (cb) => { handlers.partyWaiting = cb; },
+    onCustomRoom: (cb) => { handlers.customRoom = cb; },
     onPartyQueued: (cb) => { handlers.partyQueued = cb; },
     onPartyCancel: (cb) => { handlers.partyCancel = cb; },
   };

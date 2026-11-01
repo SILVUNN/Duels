@@ -22,8 +22,10 @@ import {
 import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 import { buildSakuraMap } from "./mapSakura.js";
 import { buildFrostMap } from "./mapFrost.js";
+import { buildCustomMap, customMapData } from "./customMap.js";
 
 export function buildMap(group, mapId = "basic") {
+  if (mapId.startsWith("custom:")) return buildCustomMap(group, customMapData(mapId)); // 맵 메이커로 만든 맵
   if (mapId === "sniper") return buildSniperMap(group);
   if (mapId === "neon") return buildNeonMap(group);
   if (mapId === "universe") return buildUniverseMap(group);
@@ -54,7 +56,7 @@ function solid(group, geometry, material, colliders, obstacles) {
 }
 
 // 바닥 — 사격 차폐(obstacles)에는 들어가지만 충돌 상자는 없다(예전과 같다).
-function buildGround(group, obstacles, halfWidth, halfLength, material, uvScale) {
+export function buildGround(group, obstacles, halfWidth, halfLength, material, uvScale) {
   const geo = new THREE.PlaneGeometry(halfWidth * 2, halfLength * 2);
   geo.rotateX(-Math.PI / 2);
   worldUV(geo, uvScale);

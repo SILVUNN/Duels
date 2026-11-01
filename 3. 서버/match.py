@@ -44,6 +44,7 @@ import anticheat
 from urllib.parse import parse_qs, urlsplit
 
 import admin
+import maps
 import matches
 import party
 import ranks
@@ -100,6 +101,120 @@ def _pick_map(mode):
 
 
 MODE_KIND = {"ranked": "pvp", "normal": "normal"}  # 전적(matches.py)에 남기는 kind
+
+# 커스텀 맵 대전 — 방 코드로 모이는 연습 매치(0. 설계/6. 맵/6. 맵 메이커.md). 대기열을 거치지 않고, 전적에 남기지 않으며,
+# 랭크전·일반 매치의 맵 목록에는 들어가지 않는다. 방 코드는 말로 불러 주기 쉽게 맵 코드보다 짧다.
+CUSTOM_ROOM_CODE_LENGTH = 5
+_custom_rooms = {}  # 방 코드 -> {"code", "mapCode", "mapData", "teamSize", "host", "players": [(이름, 연결, 랭크 포인트)]}
+_custom_by_user = {}  # 이름 -> 방 코드
+
+
+def _custom_status(room):
+    return {
+        "type": "custom_room", "code": room["code"], "joined": len(room["players"]),
+        "total": room["teamSize"] * 2, "name": room["mapData"].get("name"), "host": room["host"],
+    }
+
+
+def _custom_leave_locked(username):
+    """대기 중인 방에서 뺀다 — 방장이 나가면 방이 없어진다. 소식을 전할 (연결, 메시지) 목록을 돌려준다."""
+    code = _custom_by_user.pop(username, None)
+    room = _custom_rooms.get(code)
+    if room is None:
+        return []
+    room["players"] = [p for p in room["players"] if p[0] != username]
+    if room["host"] == username or not room["players"]:
+        _custom_rooms.pop(code, None)
+        for p in room["players"]:
+            _custom_by_user.pop(p[0], None)
+        return [(p[1], {"type": "error", "message": "방장이 방을 닫았습니다."}) for p in room["players"]]
+    status = _custom_status(room)
+    return [(p[1], status) for p in room["players"]]
+
+
+def _custom_create(username, conn, rank_points, map_code, team_size):
+    data, error = maps.load_for_room(username, map_code)
+    if error:
+        return [(conn, {"type": "error", "message": error})]
+    with _lock:
+        if username in _player_room or username in _custom_by_user:
+            return [(conn, {"type": "error", "message": "이미 매치나 방에 있습니다."})]
+        code = maps.new_code(CUSTOM_ROOM_CODE_LENGTH)
+        while code in _custom_rooms:
+            code = maps.new_code(CUSTOM_ROOM_CODE_LENGTH)
+        room = {
+            "code": code, "mapCode": map_code, "mapData": data, "teamSize": team_size, "host": username,
+            "players": [(username, conn, rank_points)],
+        }
+        _custom_rooms[code] = room
+        _custom_by_user[username] = code
+        return [(conn, _custom_status(room))]
+
+
+def _custom_join(username, conn, rank_points, code):
+    with _lock:
+        room = _custom_rooms.get(code)
+        if room is None:
+            return [(conn, {"type": "error", "message": "방을 찾을 수 없습니다."})]
+        if username in _player_room or username in _custom_by_user:
+            return [(conn, {"type": "error", "message": "이미 매치나 방에 있습니다."})]
+        room["players"].append((username, conn, rank_points))
+        _custom_by_user[username] = code
+        if len(room["players"]) < room["teamSize"] * 2:
+            status = _custom_status(room)
+            return [(p[1], status) for p in room["players"]]
+        return _custom_start_locked(room)
+
+
+def _custom_start_locked(room):
+    """인원이 찼다 — 들어온 차례대로 번갈아 두 팀이 된다."""
+    _custom_rooms.pop(room["code"], None)
+    team_a = room["players"][0::2]
+    team_b = room["players"][1::2]
+    map_id = f"custom:{room['mapCode']}"
+    room_id = str(uuid.uuid4())
+    _rooms[room_id] = {
+        "id": room_id,
+        "members": {p[0]: p[1] for p in room["players"]},
+        "teams": {**{p[0]: "A" for p in team_a}, **{p[0]: "B" for p in team_b}},
+        "teamSize": room["teamSize"],
+        "mode": "custom",
+        "map": map_id,
+        "mapData": room["mapData"],
+        "startedAt": time.time(),
+        "roster": {
+            "A": [{"username": p[0], "rankPoints": p[2]} for p in team_a],
+            "B": [{"username": p[0], "rankPoints": p[2]} for p in team_b],
+        },
+        "history": collections.deque(),
+        "spectators": [],
+        "status": None,
+    }
+    start_at = time.time() + 2.0
+    messages = []
+    for p in room["players"]:
+        _custom_by_user.pop(p[0], None)
+        _player_room[p[0]] = room_id
+        p[1].room_id = room_id
+        p[1].custom = True
+        mine, enemy = (team_a, team_b) if p in team_a else (team_b, team_a)
+        messages.append((p[1], {
+            "type": "matched", "startAt": start_at, "matchId": room_id, "mode": "custom",
+            "map": map_id, "mapData": room["mapData"],
+            "side": "A" if mine is team_a else "B",
+            "mySlot": mine.index(p),
+            "teammates": [{"username": m[0], "rankPoints": m[2]} for m in mine if m[0] != p[0]],
+            "enemyTeam": [{"username": e[0], "rankPoints": e[2]} for e in enemy],
+        }))
+    threading.Thread(target=_count_play, args=(room["mapCode"],), daemon=True).start()
+    return messages
+
+
+def _count_play(map_code):
+    try:
+        maps.record_play(map_code)
+    except Exception as err:  # 판수가 안 올라간다고 매치를 못 하면 안 된다
+        print(f"[match] 맵 판수를 세지 못했습니다: {err}")
 
 
 def _mode(value):
@@ -167,6 +282,8 @@ def broadcast_pause(message):
             conns.extend(c for name, (c, _ri, _rp) in pending["members"].items() if name != ADMIN_USERNAME)
         for room in _rooms.values():
             conns.extend(c for name, c in room["members"].items() if name != ADMIN_USERNAME)
+        for room in _custom_rooms.values():
+            conns.extend(p[1] for p in room["players"] if p[0] != ADMIN_USERNAME)
     for c in conns:
         c.send({"type": "server_paused", "message": message})
 
@@ -265,6 +382,7 @@ class _Conn:
         # 이 연결이 들어간 방(= 전적 기록 id). 첫 사람이 나가면 방이 통째로 지워지므로
         # (_cleanup), 그 뒤에 도착하는 남은 사람의 결과 보고도 기록을 찾을 수 있게 따로 둔다.
         self.room_id = None
+        self.custom = False  # 커스텀 맵 대전 — 전적과 안티치트 통계에 넣지 않는다
 
     def send(self, obj):
         try:
@@ -342,6 +460,7 @@ def _cleanup(username):
     remaining = []
     ended_room = None
     with _lock:
+        custom_news = _custom_leave_locked(username)
         group_others, party_id, search_id = _pull_group_locked(username)
         room_id = _player_room.pop(username, None)
         if room_id and room_id in _rooms:
@@ -352,13 +471,17 @@ def _cleanup(username):
                     continue
                 _player_room.pop(name, None)
                 remaining.append(c)
+    for target, news in custom_news:
+        target.send(news)
     if ended_room:
         # 전적 — 아직 결과 보고가 없었으면 "이탈"로 닫는다(나간 사람의 팀이 진다). 남은 사람에게
         # opponent_left를 보내기 **전에** 해야 한다 — 그 사람의 결과 보고가 이 뒤에 온다.
-        try:
-            matches.mark_left(ended_room[0], username)
-        except Exception as err:
-            print(f"[match] 전적을 닫지 못했습니다: {err}")
+        # 커스텀 맵 대전은 연습이라 전적이 없다.
+        if ended_room[1].get("mode") != "custom":
+            try:
+                matches.mark_left(ended_room[0], username)
+            except Exception as err:
+                print(f"[match] 전적을 닫지 못했습니다: {err}")
         _end_spectators(ended_room[1])
     if party_id:
         party.end_search(party_id, search_id)
@@ -747,6 +870,7 @@ def _serve_spectator(handler, conn, username, target):
                 "teams": room["roster"],
                 "target": target,
                 "map": room.get("map", "basic"),
+                "mapData": room.get("mapData"),
             }
     if error:
         conn.send({"type": "spectate_error", "reason": error})
@@ -878,9 +1002,25 @@ def handle(handler):
                     for target_conn, payload_out in messages:
                         target_conn.send(payload_out)
 
+            elif mtype == "custom_create":
+                team_size = msg.get("teamSize") if msg.get("teamSize") in (1, 2, 3) else 1
+                map_code = msg.get("mapCode")
+                map_code = map_code.upper()[:12] if isinstance(map_code, str) else ""
+                for target, news in _custom_create(username, conn, my_rank_points, map_code, team_size):
+                    target.send(news)
+
+            elif mtype == "custom_join":
+                code = msg.get("code")
+                code = code.strip().upper()[:12] if isinstance(code, str) else ""
+                for target, news in _custom_join(username, conn, my_rank_points, code):
+                    target.send(news)
+
             elif mtype == "queue_leave":
                 with _lock:
+                    custom_news = _custom_leave_locked(username)
                     others, party_id, search_id = _pull_group_locked(username)
+                for target, news in custom_news:
+                    target.send(news)
                 if party_id:
                     party.end_search(party_id, search_id)
                 for c in others:
@@ -937,7 +1077,7 @@ def handle(handler):
             # 매치가 끝날 때 각자 보내는 결과 — 전적에 남긴다(matches.py). 방이 이미 지워졌어도
             # (먼저 나간 사람이 있으면 방이 통째로 사라진다) 이 연결이 들어갔던 방 id로 찾는다.
             elif mtype == "match_result":
-                if conn.room_id:
+                if conn.room_id and not conn.custom:
                     try:
                         matches.report(conn.room_id, username, msg.get("result"))
                     except Exception as err:
@@ -984,7 +1124,8 @@ def handle(handler):
             # 매치가 끝날 때 클라이언트가 보내는 통계 — 안티치트의 통계 탐지에만 쓴다
             # (0. 설계/10. 안티치트.md "통계 탐지"). 중계하지 않는다.
             elif mtype == "match_stats":
-                anticheat.inspect_match_stats(username, msg.get("stats"))
+                if not conn.custom:
+                    anticheat.inspect_match_stats(username, msg.get("stats"))
 
             elif mtype == "leave":
                 break
