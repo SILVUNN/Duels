@@ -1320,32 +1320,32 @@ function buildCrystalBombLauncher(b) {
   for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.12, 0.02, 0.04, 0.2, -1.2, 0.5], [-0.15, 0.1, 0.18, 0.032, 0.16, -1.5, 0.8]]) shardZ(b, "crystal", r, len, [x, y, z], [rx, ry, 0]);
   return out;
 }
-// 크리스탈 활 — 결정 마디를 이은 활대와 긴 끝 결정.
+// 크리스탈 활 — 강철 뼈대의 컴파운드 보우. 멀리서는 벌어진 자수정 날이 윤곽을 만든다(오로라 보우의 매끈한 흰 활과 달라야 한다).
 function buildCrystalBow(b) {
+  const toward = (x, y, z) => {
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(x, y, z).normalize()));
+    return [e.x, e.y, e.z];
+  };
   for (const s of [-1, 1]) {
     const points = [[0, s * 0.05, 0], [0.03, s * 0.6, -0.06], [0.05, s * 1.1, -0.2], [0.03, s * 1.5, -0.42]];
-    // 활대 — 1인칭처럼 결정 마디가 이어진다. 매끈한 관이면 그냥 하늘색 호로 보인다.
+    b.curve("dark", points, 0.028, 12, 6);
+    b.curve("amethystGlow", [points[3], [0, 0, 0.5]], 0.008, 2, 5);
     const limb = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const SEG = 7;
-    for (let i = 0; i < SEG; i++) {
-      const from = limb.getPoint(i / SEG);
-      const to = limb.getPoint((i + 1) / SEG);
-      const dir = to.clone().sub(from);
-      const len = dir.length();
-      const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir.clone().normalize()));
-      shardZ(b, i % 3 === 2 ? "crystalViolet" : "crystal", 0.058 - i * 0.005, len * 0.84, from.clone().lerp(to, 0.46).toArray(), [turn.x, turn.y, turn.z]);
-    }
-    b.curve("crystalGlow", points, 0.014, 12, 5);
-    b.curve("crystalGlow", [points[3], [0, 0, 0.5]], 0.008, 2, 5);
-    for (const [y, z, r, len, rx, ry] of [[0.8, -0.14, 0.04, 0.24, -0.6, 0.9], [1.02, -0.2, 0.036, 0.22, -0.5, -0.9], [1.3, -0.34, 0.032, 0.2, -0.6, 0.8]]) {
-      shardZ(b, y === 1.02 ? "crystalViolet" : "crystal", r, len, [0.04, s * y, z], [s * rx, ry, 0]);
-    }
-    shardZ(b, "crystal", 0.03, 0.24, [0.03, s * 1.57, -0.48], [s * 1.05, 0, 0]); // 활대 끝의 방향 그대로 뻗는다
+    [[0.14, 0.06, 0.26], [0.36, 0.072, 0.36], [0.58, 0.066, 0.32], [0.8, 0.052, 0.24]].forEach(([t, r, len], i) => {
+      const at = limb.getPoint(t);
+      const dir = [0.7, s * (0.5 - i * 0.14), -0.62];
+      const k = len / 2;
+      shardZ(b, i % 2 ? "crystalViolet" : "amethyst", r, len, [at.x + dir[0] * k, at.y + dir[1] * k, at.z + dir[2] * k], toward(...dir));
+    });
+    b.add("nickel", new THREE.CylinderGeometry(0.085, 0.085, 0.028, 20).rotateZ(Math.PI / 2), [0.03, s * 1.5, -0.42]);
+    b.add("amethyst", new THREE.CylinderGeometry(0.04, 0.04, 0.034, 6).rotateZ(Math.PI / 2), [0.03, s * 1.5, -0.42]);
+    b.add("amethyst", new THREE.OctahedronGeometry(0.06), [0, s * 0.24, 0.07]);
   }
-  b.box("dark", [0.1, 0.36, 0.11], [0, 0, 0], undefined, 0.03);
-  b.add("crystalViolet", new THREE.OctahedronGeometry(0.06), [0, 0, -0.09]);
-  b.tube("crystalGlow", 0.012, 0.012, 1.7, [0, 0, -0.34], 6);
-  b.add("crystal", new THREE.ConeGeometry(0.03, 0.14, 6), [0, 0, -1.22], [-Math.PI / 2, 0, 0]);
+  b.box("dark", [0.1, 0.66, 0.14], [0, 0, 0], undefined, 0.03);
+  b.tube("dark", 0.016, 0.016, 0.5, [0, -0.18, -0.3], 8);
+  shardZ(b, "amethyst", 0.034, 0.12, [0, -0.18, -0.6]);
+  b.tube("amethystGlow", 0.012, 0.012, 1.7, [0, 0, -0.34], 6);
+  b.add("amethyst", new THREE.ConeGeometry(0.036, 0.16, 6), [0, 0, -1.22], [-Math.PI / 2, 0, 0]);
   return { muzzle: [0, 0, -1.3] };
 }
 function buildCrystalBurstRifle(b) {

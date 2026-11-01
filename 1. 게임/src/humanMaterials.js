@@ -276,6 +276,8 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunVoidGlow: new THREE.MeshBasicMaterial({ color: 0xc98bff }),
     gunCrystal: std({ color: 0x9fe6ff, roughness: 0.08, metalness: 0.2, flatShading: true, emissive: 0x2a7fd8, emissiveIntensity: 0.55 }, null, 1.4),
     gunCrystalGlow: new THREE.MeshBasicMaterial({ color: 0xbff4ff }),
+    gunAmethyst: std({ color: 0x8f4dff, roughness: 0.1, metalness: 0.2, flatShading: true, emissive: 0x7a1fd8, emissiveIntensity: 0.7 }, null, 1.4),
+    gunAmethystGlow: new THREE.MeshBasicMaterial({ color: 0xe6c4ff }),
     gunCrystalViolet: std({ color: 0xcfa8ff, roughness: 0.1, metalness: 0.2, flatShading: true, emissive: 0x6a3dd8, emissiveIntensity: 0.55 }, null, 1.4),
     gunSoul: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), // 사신의 낫 — 핏빛 불
     gunCyber: std({ color: 0x14161f, roughness: 0.3, metalness: 0.55 }, null, 0.6),

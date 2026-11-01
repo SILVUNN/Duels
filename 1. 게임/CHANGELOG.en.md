@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.3] — 2026-11-02
+
+### Changed
+
+- **CRYSTAL BOW redesigned** — It looked too much like AURORA BOW, so it has been rebuilt from scratch.
+  - It's now a dark steel compound bow with cams at the tips, in deep amethyst.
+  - Amethyst blades folded along the limbs spread like wings as you draw, then snap shut on release.
+
 ## [0.164.2] — 2026-11-01
 
 ### Added

@@ -7444,70 +7444,96 @@ function makeCrystalBurstRifle() {
   return model;
 }
 
-// 활의 "크리스탈 활" 스킨(신성, 사용자 요청) — 활대가 통째로 결정 마디를 이어 만든 활. 마디 속으로 빛나는 심이 지나가고 끝에는 긴 결정이 뻗는다. 당길수록 결정이 달아오르고 화살촉 둘레에
-// 작은 결정 고리가 자라 돈다. 놓으면 파편과 고리가 앞으로 튀고, 재장전 때는 빛이 모여 새 화살이 된다. 시위·손 자리·판정은 활과 같다.
+// 활의 "크리스탈 활" 스킨(신성, 사용자 요청) — 어두운 강철 뼈대에 끝마다 도르래(캠)가 달린 컴파운드 보우. 활대를 따라 커다란 자수정 날이 접혀 있다가 당길수록 날개처럼 펼쳐지고, 놓으면 탁 닫힌다.
+// 오로라 보우와 너무 비슷하다는 지적을 받고 다시 만들었다(사용자 요청 — "크리스탈 활이랑 오로라 보우랑 너무 비슷하게 생겼잖아"): 저쪽이 가늘고 매끈한 흰 활에 하늘색 빛이라면 이쪽은 각진 검은 활에
+// 깊은 보랏빛이고, 저쪽은 빛의 장막이 드리우지만 이쪽은 활 자체가 펼쳐진다. 시위·손 자리·판정은 활과 같다.
+const AMETHYST_CORE = new THREE.MeshBasicMaterial({ color: 0xe6c4ff });
 function crystalBowLook() {
   const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
-  const crystal = crystalMaterial(heat);
-  const violet = crystalMaterial(heat, { color: 0xd8b8ff, a: 0xc98bff, b: 0x62e6ff, opacity: 0.8 });
+  const amethyst = crystalMaterial(heat, { color: 0x8f4dff, a: 0xb44bff, b: 0xff5fd2, opacity: 0.88 });
+  const rose = crystalMaterial(heat, { color: 0xd98bff, a: 0xff5fd2, b: 0xb44bff, opacity: 0.86 });
   const steel = crystalSteel();
   const silver = crystalSilver();
   const UP = new THREE.Vector3(0, 1, 0);
-  const shard = (parent, geoR, len, mat, from, dir, seed) => {
-    const mesh = new THREE.Mesh(crystalPrism(geoR, len, geoR * 1.6, seed), mat);
-    mesh.position.copy(from);
-    mesh.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
-    parent.add(mesh);
-    return mesh;
-  };
   return {
-    ownFrame: true, limb: steel, grip: steel, band: silver, rest: silver, string: CRYSTAL_CORE, shaft: CRYSTAL_CORE, tip: crystal, fletch: violet,
+    ownFrame: true, limb: steel, grip: steel, band: silver, rest: silver, string: AMETHYST_CORE, shaft: AMETHYST_CORE, tip: amethyst, fletch: rose,
     decorate(g, curves, arrow) {
+      const blades = [];
+      const cams = [];
       for (const { curve, sign } of curves) {
-        const SEG = 8;
-        for (let i = 0; i < SEG; i++) {
-          const a = curve.getPoint(i / SEG);
-          const b = curve.getPoint((i + 1) / SEG);
-          const dir = b.clone().sub(a);
-          shard(g, 0.0158 - (i / SEG) * 0.0075, dir.length() * 1.2, i % 3 === 2 ? violet : crystal, a, dir, i + sign * 3);
-        }
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0032, 6, false), CRYSTAL_CORE));
-        for (const [t, r, len, out, back] of [[0.28, 0.0085, 0.05, 0.9, -0.6], [0.52, 0.0078, 0.046, -0.7, -0.8], [0.76, 0.0066, 0.04, 0.8, -0.5]]) {
-          const dir = curve.getTangent(t).clone().add(new THREE.Vector3(out, 0, back));
-          shard(g, r, len, t === 0.52 ? violet : crystal, curve.getPoint(t), dir, t * 9);
-        }
-        shard(g, 0.0105, 0.095, crystal, curve.getPoint(1), curve.getTangent(1), sign + 9);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0088, 6, false), steel)); // 각진 강철 뼈대
+        // 자수정 날 — 평소엔 활대를 따라 눕고, 당기면 바깥 앞쪽으로 벌어진다.
+        [[0.14, 0.0165, 0.105], [0.36, 0.0205, 0.15], [0.58, 0.0185, 0.135], [0.8, 0.0145, 0.1]].forEach(([t, r, len], i) => {
+          const pivot = new THREE.Group();
+          pivot.position.copy(curve.getPoint(t));
+          const along = curve.getTangent(t);
+          const closed = along.clone().add(new THREE.Vector3(0.2, 0, -0.1)).normalize();
+          const open = new THREE.Vector3(0.84, sign * (0.42 - i * 0.14), -0.42).normalize();
+          const geo = crystalPrism(r, len, r * 2.4, i + sign * 4);
+          geo.scale(1, 1, 0.5); // 납작한 날이어야 펼쳤을 때 날개로 읽힌다
+          pivot.add(new THREE.Mesh(geo, i % 2 ? rose : amethyst));
+          g.add(pivot);
+          blades.push({
+            pivot, lag: i * 0.07,
+            closed: new THREE.Quaternion().setFromUnitVectors(UP, closed),
+            open: new THREE.Quaternion().setFromUnitVectors(UP, open),
+          });
+        });
+        // 끝의 도르래 — 당기면 돈다.
+        const cam = new THREE.Group();
+        cam.position.copy(curve.getPoint(1));
+        cam.add(cyl(0.025, 0.025, 0.008, steel, { axis: "x", seg: 22 })); // 판은 강철 — 은판은 반사가 면을 덮어 황토색으로 보였다
+        cam.add(ring(0.025, 0.0024, silver, { axis: "x", seg: 24, tubeSeg: 6 }));
+        cam.add(cyl(0.012, 0.012, 0.0095, amethyst, { axis: "x", seg: 6 }));
+        cam.add(cyl(0.0046, 0.0046, 0.011, steel, { y: 0.016, axis: "x", seg: 8 })); // 치우친 축 — 도는 게 눈에 보인다
+        g.add(cam);
+        cams.push(cam);
       }
-      g.add(roundedBox(0.034, 0.12, 0.036, 0.012, steel, 0, 0, 0));
-      for (const y of [-0.035, 0.035]) g.add(ring(0.0225, 0.0028, silver, { y, axis: "y", seg: 20, tubeSeg: 6 }));
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0165), violet);
-      gem.position.set(0, 0, -0.024);
-      gem.scale.set(0.8, 1.5, 0.8);
-      g.add(gem);
+      // 손잡이 틀 — 위아래 자수정이 박힌 긴 강철 틀, 앞으로 뻗은 안정봉.
+      g.add(roundedBox(0.03, 0.22, 0.044, 0.008, steel, 0, 0, 0));
+      for (const py of [0.08, -0.08]) {
+        const gemGeo = crystalPrism(0.0185, 0.02, 0.018, py * 40);
+        gemGeo.rotateX(Math.PI / 2);
+        const gem = new THREE.Mesh(gemGeo, rose);
+        gem.position.set(0, py, 0.02);
+        g.add(gem);
+        g.add(ring(0.0205, 0.0026, silver, { y: py, z: 0.0225, seg: 6, tubeSeg: 6 }));
+      }
+      g.add(cyl(0.0048, 0.0048, 0.16, steel, { y: -0.06, z: -0.1, seg: 8 }));
+      const tipGem = crystalPrism(0.0098, 0.03, 0.02, 3);
+      tipGem.rotateX(-Math.PI / 2);
+      const stab = new THREE.Mesh(tipGem, amethyst);
+      stab.position.set(0, -0.06, -0.178);
+      g.add(stab);
 
-      // 화살촉 둘레의 결정 고리 — 당길수록 자란다.
+      // 화살촉 둘레의 자수정 고리 — 당길수록 자란다.
       const halo = new THREE.Group();
       halo.position.z = -0.66;
       halo.scale.setScalar(0.001);
       halo.userData.reloadProp = true;
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        shard(halo, 0.0055, 0.036, i % 2 ? violet : crystal, new THREE.Vector3(Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0), new THREE.Vector3(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1), i);
+        const dir = new THREE.Vector3(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -1).normalize();
+        const mesh = new THREE.Mesh(crystalPrism(0.0055, 0.036, 0.009, i), i % 2 ? rose : amethyst);
+        mesh.position.set(Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0);
+        mesh.quaternion.setFromUnitVectors(UP, dir);
+        halo.add(mesh);
       }
       arrow.add(halo);
 
       const chips = Array.from({ length: 14 }, (_, i) => {
-        const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(1), crystal);
+        const mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(1), i % 2 ? rose : amethyst);
         mesh.visible = false;
         mesh.userData.reloadProp = true;
         g.add(mesh);
         return { mesh, vel: new THREE.Vector3(), spin: 8 + i * 2, life: 0 };
       });
-      const wave = fxRing(g, 0xbff4ff, 0.92);
-      const forge = fxSprite(g, 0xd8f6ff);
-      const motes = Array.from({ length: 14 }, (_, i) => fxSprite(g, i % 3 ? 0x9de9ff : 0xffffff));
+      const wave = fxRing(g, 0xe6a8ff, 0.92);
+      const forge = fxSprite(g, 0xf0d0ff);
+      const motes = Array.from({ length: 14 }, (_, i) => fxSprite(g, i % 3 ? 0xc98bff : 0xff9be0));
       let time = 0;
       let drawn = 0;
+      let spread = 0; // 날이 벌어진 정도 — 값을 쫓아가므로 놓으면 탁 닫힌다
       let waveT = 1;
       let rite = 1;
       let wake = 1;
@@ -7518,6 +7544,11 @@ function crystalBowLook() {
         forge.visible = wave.visible = false;
         for (const m of motes) m.visible = false;
       };
+      const setSpread = (k) => {
+        for (const b of blades) b.pivot.quaternion.slerpQuaternions(b.closed, b.open, Math.max(0, Math.min(1, k * (1 + b.lag) - b.lag * 0.5)));
+        cams.forEach((cam, i) => { cam.rotation.x = (i ? -1 : 1) * k * 2.6; });
+      };
+      setSpread(0);
       return {
         charge(ratio) {
           drawn = Math.max(0, Math.min(1, ratio));
@@ -7526,6 +7557,7 @@ function crystalBowLook() {
         release() {
           waveT = 0;
           shine = 1;
+          drawn = 0;
           halo.scale.setScalar(0.001);
           chips.forEach((chip, i) => {
             const a = (i / chips.length) * Math.PI * 2;
@@ -7540,8 +7572,9 @@ function crystalBowLook() {
           time += dt;
           shine = Math.max(0, shine - dt * 3);
           halo.rotation.z += dt * (1 + drawn * 5);
+          let target = drawn;
           heat.uCrystalTime.value = time;
-          heat.uCrystalHeat.value = 0.06 + Math.sin(time * 1.5) * 0.04 + drawn * 0.9 + shine * 0.9;
+          heat.uCrystalHeat.value = 0.05 + Math.sin(time * 1.5) * 0.03 + drawn * 0.7 + shine * 0.9;
           for (const chip of chips) {
             if (chip.life <= 0) continue;
             chip.life -= dt;
@@ -7557,39 +7590,45 @@ function crystalBowLook() {
             wave.scale.setScalar(0.05 + (1 - (1 - waveT) ** 2) * 0.3);
             wave.material.opacity = (1 - waveT) * 0.85;
           }
-          // 꺼낼 때 — 빛이 활대를 타고 끝까지 오른다.
+          // 꺼낼 때 — 날이 한 번 활짝 펼쳐졌다가 접힌다.
           if (wake < 1) {
             wake = Math.min(1, wake + dt / WAKE);
-            heat.uCrystalHeat.value += Math.sin(wake * Math.PI) * 1.1;
+            const bloom = Math.sin(wake * Math.PI);
+            target = Math.max(target, bloom);
+            heat.uCrystalHeat.value += bloom * 0.8;
             motes.forEach((m, i) => {
               const k = (wake * 1.4 + i / motes.length) % 1;
               m.visible = wake < 1;
-              m.position.set(Math.sin(i * 2.4) * 0.03, (i % 2 ? 1 : -1) * k * 0.46, -0.05 - k * 0.1);
+              m.position.set(0.05 + Math.sin(i * 2.4) * 0.05, (i % 2 ? 1 : -1) * k * 0.44, -0.05 - k * 0.1);
               m.scale.setScalar(0.008 + Math.sin(k * Math.PI) * 0.016);
               m.material.opacity = Math.sin(k * Math.PI);
             });
             if (wake >= 1) hide();
           }
           // 재장전 — 빛이 시위 가운데로 모여 화살이 되고, 끼워지는 순간 번쩍인다.
-          if (rite >= 1) return;
-          rite = Math.min(1, rite + dt / RITE);
-          const bell = Math.sin(rite * Math.PI);
-          heat.uCrystalHeat.value += bell * 0.7;
-          motes.forEach((m, i) => {
-            const k = (rite * 1.8 + i / motes.length) % 1;
-            const a = i * 2.4;
-            const r = 0.34 * (1 - k) ** 1.3;
-            m.visible = rite < 1;
-            m.position.set(Math.cos(a) * r, Math.sin(a) * r, -0.16);
-            m.scale.setScalar(0.007 + k * 0.016);
-            m.material.opacity = Math.min(1, k * 2.5) * bell;
-          });
-          const flash = fxRamp(rite, 0.4, 0.56) * (1 - fxRamp(rite, 0.56, 0.9));
-          forge.visible = flash > 0;
-          forge.position.set(0, 0, -0.16);
-          forge.scale.setScalar(0.05 + flash * 0.4);
-          forge.material.opacity = flash;
-          if (rite >= 1) hide();
+          if (rite < 1) {
+            rite = Math.min(1, rite + dt / RITE);
+            const bell = Math.sin(rite * Math.PI);
+            target = Math.max(target, bell * 0.5);
+            heat.uCrystalHeat.value += bell * 0.6;
+            motes.forEach((m, i) => {
+              const k = (rite * 1.8 + i / motes.length) % 1;
+              const a = i * 2.4;
+              const r = 0.34 * (1 - k) ** 1.3;
+              m.visible = rite < 1;
+              m.position.set(Math.cos(a) * r, Math.sin(a) * r, -0.16);
+              m.scale.setScalar(0.007 + k * 0.016);
+              m.material.opacity = Math.min(1, k * 2.5) * bell;
+            });
+            const flash = fxRamp(rite, 0.4, 0.56) * (1 - fxRamp(rite, 0.56, 0.9));
+            forge.visible = flash > 0;
+            forge.position.set(0, 0, -0.16);
+            forge.scale.setScalar(0.05 + flash * 0.4);
+            forge.material.opacity = flash;
+            if (rite >= 1) hide();
+          }
+          spread += (target - spread) * Math.min(1, dt * (target < spread ? 26 : 12));
+          setSpread(spread);
         },
         nock() { rite = 0; },
         draw() { wake = 0; },
@@ -7599,6 +7638,8 @@ function crystalBowLook() {
           waveT = 1;
           drawn = 0;
           shine = 0;
+          spread = 0;
+          setSpread(0);
           hide();
           halo.scale.setScalar(0.001);
           for (const chip of chips) {
