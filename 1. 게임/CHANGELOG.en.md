@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.11] — 2026-11-02
+
+### Changed
+
+- **New reload indicator** — Text, seconds left and a progress bar now appear just below the crosshair, with a brief "Reloaded" when it's done.
+
 ## [0.164.10] — 2026-11-02
 
 ### Balance

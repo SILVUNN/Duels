@@ -84,7 +84,10 @@ const cooldownTrayEl = el("cooldownTray");
 const channelBarEl = el("channelBar");
 const channelLabelEl = el("channelLabel");
 const channelFillEl = el("channelFill");
+const reloadIndicatorEl = el("reloadIndicator");
 const reloadTextEl = el("reloadText");
+const reloadSecondsEl = el("reloadSeconds");
+const reloadFillEl = el("reloadFill");
 const bannerEl = el("banner");
 const hitMarkerEl = el("hitMarker");
 const scopeOverlayEl = el("scopeOverlay");
@@ -501,6 +504,44 @@ function cooldownOf(weapon) {
 const isReusable = (d) => Boolean(d.special?.cooldown) || isReusableItem(d);
 const fmtCooldown = (sec) => (sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1));
 
+// 재장전 표시 — 조준선 아래에 문구·남은 초·진행 막대가 뜨고, 끝까지 차면 "장전 완료"가 잠깐 떴다 사라진다(사용자 요청 — "재장전 중이라고 뜨는 텍스트를 더 고퀄하고 세련되게").
+// 무기를 바꿔 도중에 끊긴 재장전은 완료가 아니므로 조용히 사라진다. 매 프레임 불리므로 값이 바뀔 때만 건드린다.
+const RELOAD_DONE_MS = 620;
+let reloadSeen = 0; // 직전 프레임의 진행률
+let reloadWeapon = null;
+let reloadDoneUntil = 0;
+function setReloadLook(cls, text, seconds, fill) {
+  if (reloadIndicatorEl.className !== cls) reloadIndicatorEl.className = cls;
+  if (reloadTextEl.textContent !== text) reloadTextEl.textContent = text;
+  if (reloadSecondsEl.textContent !== seconds) reloadSecondsEl.textContent = seconds;
+  reloadFillEl.style.width = `${(fill * 100).toFixed(1)}%`;
+}
+function renderReload(weapon) {
+  if (weapon.reloading) {
+    const p = weapon.reloadProgress;
+    reloadSeen = p;
+    reloadWeapon = weapon;
+    reloadDoneUntil = 0;
+    setReloadLook("show", t("reloading"), ((1 - p) * weapon.def.reloadTime).toFixed(1), p);
+    return;
+  }
+  const now = performance.now();
+  if (reloadSeen > 0) {
+    if (reloadWeapon === weapon && reloadSeen > 0.85) {
+      reloadDoneUntil = now + RELOAD_DONE_MS;
+      setReloadLook("show done", t("reloadDone"), "", 1);
+    } else {
+      setReloadLook("", "", "", 0);
+    }
+    reloadSeen = 0;
+    reloadWeapon = null;
+  }
+  if (reloadDoneUntil && now >= reloadDoneUntil) {
+    reloadDoneUntil = 0;
+    reloadIndicatorEl.className = ""; // 문구는 사라지는 동안 남겨 둔다
+  }
+}
+
 // 점수가 바뀌는 순간만 튀어 오른다 — updateHUD는 매 프레임 불리므로 값이 같으면 건드리지 않는다.
 function setTeamScore(scoreEl, value) {
   const text = String(value);
@@ -638,7 +679,7 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
     channelLabelEl.textContent = t(channel.pet ? "channelPet" : "channelBandage", left.toFixed(1));
     channelFillEl.style.width = `${Math.min(100, (channel.t / channel.seconds) * 100).toFixed(1)}%`;
   }
-  reloadTextEl.textContent = weapon.reloading ? t("reloading") : "";
+  renderReload(weapon);
 
   // 활 충전 게이지 — 활을 들었을 때만 보인다. 당긴 비율로 막대를 채우고 지금 단계를
   // 숫자로 적는다(단계가 올라가는 순간 색이 바뀌어 "올랐다"가 눈에 들어온다).

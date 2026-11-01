@@ -1599,12 +1599,79 @@ canvas { display: block; }
   font-weight: 800;
 }
 
-#reloadText {
-  display: block;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 600;
+/* 재장전 표시 — 조준선 아래. 게임 글꼴의 넓은 자간, 남은 초, 비스듬한 막대. 위아래로 살짝 떠오르며 나타나고 끝나면 초록으로 바뀐다. */
+#reloadIndicator {
+  position: absolute;
+  top: calc(50% + 46px);
+  left: 50%;
+  width: 184px;
+  margin-left: -92px;
+  font-family: var(--font-game);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(7px) scale(0.97);
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.25);
 }
+#reloadIndicator.show { opacity: 1; transform: none; }
+#hud.lobby-mode #reloadIndicator { display: none; }
+.reloadRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+  text-shadow: 0 0 9px rgba(0, 0, 0, 0.95), 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+#reloadText {
+  color: #f4f7fb;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#reloadSeconds {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#reloadSeconds:not(:empty)::after { content: "s"; margin-left: 1px; font-size: 12px; opacity: 0.8; }
+.reloadTrack {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  background: rgba(8, 12, 18, 0.62);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.55);
+  transform: skewX(-26deg);
+}
+#reloadFill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  background: linear-gradient(90deg, #b8862e 0%, var(--accent) 72%, #fff3cf 100%);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.85);
+}
+/* 막대 위를 지나가는 빛 — 멈춘 게 아니라 진행 중이라는 표시다. */
+.reloadTrack::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: reloadSheen 0.9s linear infinite;
+}
+@keyframes reloadSheen { to { left: 110%; } }
+#reloadIndicator.done #reloadText { color: #9df5c4; }
+#reloadIndicator.done #reloadFill {
+  background: linear-gradient(90deg, #3fd88c, #c8ffe0);
+  box-shadow: 0 0 14px rgba(120, 255, 190, 0.95);
+}
+#reloadIndicator.done .reloadTrack::after { animation: none; opacity: 0; }
 
 #banner {
   position: absolute;
