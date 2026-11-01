@@ -10,6 +10,37 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.9] — 2026-11-02
+
+### Balance
+
+- **PAINTBALL GUN** — Fires far faster, but each shot is weaker.
+  - Delay per shot: 0.75s → 0.26s
+  - Body: 25 → 18, Head: 40 → 35
+- **SHOTGUN**
+  - Reload: 2.5s → 1.85s
+  - Delay per shot: 0.78s → 0.9s
+  - Total ammo: 18 → 21, Rounds per reload: 6 → 7
+- **POWERGUN**
+  - Total ammo: 4 → 6
+  - Reload: 0.55s → 0.63s
+  - Delay per shot: 0.6s → 0.655s
+- **HANDGUN** — Delay per shot: 0.4s → 0.3s
+- **FIST**
+  - Attack delay: 0.6s → 0.5s
+  - Range: 7 → 9
+- **WARHORN**
+  - Move speed: +35 → +50
+  - Cooldown: 40s → 38s
+  - Duration: 8s → 7s
+- **KNIFE**
+  - Move speed: +10 → +15
+  - Front stab: 50 → 40, Backstab: 150 → 160
+- **SPRING**
+  - Cooldown: 2.4s → 1.7s
+  - Graze damage: 20 → 25
+  - It no longer launches you as high.
+
 ## [0.164.8] — 2026-11-02
 
 ### Balance

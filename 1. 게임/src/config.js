@@ -810,9 +810,9 @@ const DEFAULT_WEAPONS = {
     maxAmmo: 36,
     reloadChunk: 12,
     reloadTime: 1.65,
-    fireDelay: 0.75,
-    bodyDamage: 25, // 밸런스 패치 v0.142.1(사용자 확정) — 20에서 버프
-    headDamage: 40,
+    fireDelay: 0.26, // 밸런스 패치 v0.164.9(사용자 확정) — 0.75에서 크게 버프, 대신 한 발이 약해졌다
+    bodyDamage: 18, // 밸런스 패치 v0.164.9(사용자 확정) — 25에서 너프
+    headDamage: 35, // 밸런스 패치 v0.164.9(사용자 확정) — 40에서 너프
     // 특수공격("다음 1발 데미지 3배")은 사용자 확정으로 제거했다 — 1번 슬롯 무기들은
     // 이제 기본 사격만 한다(보조 동작 키를 눌러도 아무 효과가 없다).
     zoomFov: 52, // 문서 미기재 — 조준 확정값
@@ -893,10 +893,10 @@ const DEFAULT_WEAPONS = {
     id: "shotgun",
     name: "산탄총",
     slot: 1,
-    maxAmmo: 18,
-    reloadChunk: 6,
-    reloadTime: 2.5, // 문서 미기재 — 설계 결정. 펌프액션 느낌으로 느리게 잡았다
-    fireDelay: 0.78, // 문서 미기재 — 설계 결정. 1번 슬롯 중 가장 느린 연사(미니건 0.1초의 반대편)
+    maxAmmo: 21, // 밸런스 패치 v0.164.9(사용자 확정) — 18에서 버프
+    reloadChunk: 7, // 밸런스 패치 v0.164.9(사용자 확정) — 6에서 버프
+    reloadTime: 1.85, // 밸런스 패치 v0.164.9(사용자 확정) — 2.5에서 버프
+    fireDelay: 0.9, // 밸런스 패치 v0.164.9(사용자 확정) — 0.78에서 너프. 1번 슬롯 중 가장 느린 연사(미니건 0.1초의 반대편)
     bodyDamage: 70,
     headDamage: 140,
     // 거리 기준(유닛)과 그 기준에서의 몸통/헤드 데미지 — 4유닛(근접) 이내면 near 값
@@ -915,7 +915,7 @@ const DEFAULT_WEAPONS = {
     maxAmmo: 40,
     reloadChunk: 20,
     reloadTime: 1.0,
-    fireDelay: 0.4,
+    fireDelay: 0.3, // 밸런스 패치 v0.164.9(사용자 확정) — 0.4에서 버프
     bodyDamage: 9,
     headDamage: 15,
     // 특수공격("한번에 5발이 나간다")은 사용자 확정으로 제거했다 — 보조 동작 키를 눌러도
@@ -941,10 +941,10 @@ const DEFAULT_WEAPONS = {
     id: "strongGun",
     name: "강력 총",
     slot: 2,
-    maxAmmo: 4,
+    maxAmmo: 6, // 밸런스 패치 v0.164.9(사용자 확정) — 4에서 버프
     reloadChunk: 1,
-    reloadTime: 0.55,
-    fireDelay: 0.6,
+    reloadTime: 0.63, // 밸런스 패치 v0.164.9(사용자 확정) — 0.55에서 너프
+    fireDelay: 0.655, // 밸런스 패치 v0.164.9(사용자 확정) — 0.6에서 너프
     bodyDamage: 50,
     headDamage: 100,
     price: 60, // 밸런스 결정(사용자 확정) — 원래 75개였다가 하락
@@ -975,9 +975,9 @@ const DEFAULT_WEAPONS = {
     name: "주먹",
     slot: 3,
     melee: true,
-    range: 7,
+    range: 9, // 밸런스 패치 v0.164.9(사용자 확정) — 7에서 버프
     meleeAngle: 45,
-    fireDelay: 0.6,
+    fireDelay: 0.5, // 밸런스 패치 v0.164.9(사용자 확정) — 0.6에서 버프
     bodyDamage: 25,
     headDamage: 25,
   },
@@ -1020,10 +1020,10 @@ const DEFAULT_WEAPONS = {
     range: 7,
     meleeAngle: 45,
     fireDelay: 0.6,
-    bodyDamage: 50,
-    headDamage: 50, // 근접무기는 부위 구분 판정이 없어 실질적으로 안 쓰인다(주먹과 같은 이유)
-    backstabDamage: 150, // 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md — HP 200 기준 원샷킬은 아니게 확정된 값
-    moveSpeedBonus: 10,
+    bodyDamage: 40, // 밸런스 패치 v0.164.9(사용자 확정) — 50에서 너프
+    headDamage: 40, // 근접무기는 부위 구분 판정이 없어 실질적으로 안 쓰인다(주먹과 같은 이유)
+    backstabDamage: 160, // 밸런스 패치 v0.164.9(사용자 확정) — 150에서 버프. HP 200 기준 원샷킬은 아니게 확정된 값
+    moveSpeedBonus: 15, // 밸런스 패치 v0.164.9(사용자 확정) — 10에서 버프
     price: 30, // 0. 무기 개요.md — 보석 30개
     releaseAt: "2026-09-26T23:00:00+09:00",
   },
@@ -1072,14 +1072,14 @@ const DEFAULT_WEAPONS = {
     id: "warhorn",
     name: "워혼",
     slot: 3,
-    speedBoost: { amount: 35, duration: 8 }, // 밸런스 패치 v0.160.7(사용자 확정) — +25에서 버프(v0.160.5에 +15·10초에서 변경)
-    fireDelay: 40,
+    speedBoost: { amount: 50, duration: 7 }, // 밸런스 패치 v0.164.9(사용자 확정) — +35·8초에서 변경(그 전 +25, +15·10초)
+    fireDelay: 38, // 밸런스 패치 v0.164.9(사용자 확정) — 40에서 버프
     price: 50, // 밸런스 패치 v0.160.5(사용자 확정) — 45개에서 인상
     releaseAt: "2026-09-28T22:00:00+09:00",
   },
   // 문서: "점프력을 더 올려준다" — 근접 공격(스치면 데미지) 겸 이동기다. 사거리/각도는
   // 문서 미기재라 주먹과 동일하게 맞췄다(설계 결정, 칼·낫과 같은 이유). "1번 쓰고 대기
-  // 시간:2.4초"는 그대로 fireDelay로 쓴다. launchSelf(점프 세기)는 문서 미기재 — "점프력을
+  // 시간"은 그대로 fireDelay로 쓴다. launchSelf(점프 세기)는 문서 미기재 — "점프력을
   // 더 올려준다"가 이 무기의 핵심 용도라, RPG 로켓 점프(부수 효과, 70)보다는 세게,
   // 순수 이동기인 낫의 대쉬(당시 90, 조준 방향까지 탄다)보다는 살짝 약하게 잡았다(설계 결정).
   // 낫과 달리 방향을 타지 않고 수직으로만 뜬다(main.js의 resolveAction이 fire()가 반환하는
@@ -1094,10 +1094,10 @@ const DEFAULT_WEAPONS = {
     melee: true,
     range: 7,
     meleeAngle: 45,
-    fireDelay: 2.4,
-    bodyDamage: 20,
-    headDamage: 20,
-    launchSelf: 85,
+    fireDelay: 1.7, // 밸런스 패치 v0.164.9(사용자 확정) — 2.4에서 버프
+    bodyDamage: 25, // 밸런스 패치 v0.164.9(사용자 확정) — 20에서 버프
+    headDamage: 25,
+    launchSelf: 72, // 밸런스 패치 v0.164.9(사용자 확정) — "덜 높게". 85에서 낮췄다(도달 높이 16.4 → 11.8). RPG 로켓 점프 70보다는 살짝 세다
     hoverDuration: 0.6,
     price: 100, // 0. 무기 개요.md — 보석 100개
     releaseAt: "2026-10-01T22:00:00+09:00", // 사용자 확정 — 10월 1일 오후 10시
