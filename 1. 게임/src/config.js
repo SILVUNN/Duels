@@ -328,6 +328,11 @@ const DEFAULT_SKINS = [
   { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", rarity: "rare" }, // 사용자 요청 — 신성에서 내렸다
   { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", rarity: "superRare" },
   { id: "crystalStrongGun", weaponId: "strongGun", name: "크리스탈 강력 총", rarity: "divine" },
+  // 핸드건의 공허 스킨 — 더블 핸드건에도 같은 이름(voidHandgun, 신성)이 있어서 id만 달리했다. 상점은 무기별로 묶어 보여 주므로 이름이 겹쳐도 헷갈리지 않는다.
+  { id: "voidPistol", weaponId: "handgun", name: "공허 핸드건", rarity: "heroic" },
+  { id: "pixelGrenade", weaponId: "grenade", name: "픽셀 수류탄", rarity: "superRare" },
+  { id: "retroRpg", weaponId: "rpg", name: "레트로 RPG", rarity: "rare" },
+  { id: "pixelSpray", weaponId: "spray", name: "픽셀 스프레이", rarity: "heroic" },
   { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", rarity: "legendary" },
   { id: "pixelRpg", weaponId: "rpg", name: "픽셀 RPG", rarity: "superRare" },
   { id: "angelRpg", weaponId: "rpg", name: "천사 RPG", rarity: "legendary" },

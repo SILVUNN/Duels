@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.19] — 2026-11-02
+
+### Added
+
+- **Four new skins**
+  - **VOID HANDGUN (Heroic, HANDGUN)** — The void glows through a split obsidian slide, which cracks open and fires a purple beam.
+  - **PIXEL GRENADE (Super Rare)** — A pineapple grenade built from pixels that bursts in a pixel explosion.
+  - **RETRO RPG (Rare)** — A vintage bazooka that puffs white powder smoke when fired.
+  - **PIXEL SPRAY (Heroic)** — A pixel-built scattergun that throws four square pellets with each shot.
+
 ## [0.164.18] — 2026-11-02
 
 ### Changed

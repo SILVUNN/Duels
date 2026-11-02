@@ -1079,6 +1079,36 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t, { type: "sine", f0: 300, f1: 70, dur: 0.24, peak: 0.16, attack: 0.008 });
     tone(ctx, d, t + 0.03, { type: "sine", f0: 2349, f1: 1760, dur: 0.24, peak: 0.04, attack: 0.02 });
   },
+  // 공허 핸드건(핸드건) — 갈라진 틈이 "쩍" 벌어지며 낮게 꺼져 드는 한 발. 더블 핸드건의 같은 이름 스킨보다 무겁다.
+  voidPistol(ctx, d, t) {
+    const j = jitter(0.05);
+    transient(ctx, d, t, 0.4, 3400);
+    tone(ctx, d, t, { type: "sawtooth", f0: 700 * j, f1: 110, dur: 0.15, peak: 0.16, attack: 0.001 });
+    tone(ctx, d, t, { type: "sine", f0: 240 * j, f1: 48, dur: 0.24, peak: 0.4, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.12, kind: "pink", type: "bandpass", freq: 900, sweepTo: 300, q: 1.1, peak: 0.16, attack: 0.002 });
+    tone(ctx, d, t + 0.03, { type: "sine", f0: 1568, f1: 1175, dur: 0.2, peak: 0.03, attack: 0.01 });
+  },
+  // 픽셀 수류탄 — 던질 때 게임기의 "뾰옹".
+  pixelGrenade(ctx, d, t) {
+    tone(ctx, d, t, { type: "square", f0: 260, f1: 900, dur: 0.14, peak: 0.1, attack: 0.002 });
+    tone(ctx, d, t + 0.1, { type: "square", f0: 900, f1: 420, dur: 0.12, peak: 0.06, attack: 0.002 });
+    swing(ctx, d, t + 0.03, { freq: 900, to: 2000, dur: 0.12, peak: 0.12 });
+  },
+  // 레트로 RPG — 옛 로켓에 불이 붙어 "치이익" 나가는 소리와 둔한 "펑".
+  retroRpg(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.5, 2200);
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 1800 * j, sweepTo: 600, q: 0.8, peak: 0.34, attack: 0.004 });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 900, sweepTo: 200, q: 0.7, peak: 0.5, attack: 0.002 });
+    tone(ctx, d, t, { type: "sine", f0: 120 * j, f1: 40, dur: 0.34, peak: 0.5 });
+  },
+  // 픽셀 스프레이 — 사각파 "뿌앙"에 도트 알 네 개가 "삐삐삐삐" 흩어진다.
+  pixelSpray(ctx, d, t) {
+    const j = jitter(0.04);
+    tone(ctx, d, t, { type: "square", f0: 480 * j, f1: 70, dur: 0.18, peak: 0.26, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.1, kind: "crackle", type: "lowpass", freq: 3200, peak: 0.34, attack: 0.001 });
+    [0, 0.02, 0.04, 0.06].forEach((at, i) => tone(ctx, d, t + at, { type: "square", f0: (1320 + i * 220) * j, dur: 0.03, peak: 0.05, attack: 0.001 }));
+  },
   // 크리스탈 강력 총 — 묵직한 "쿵"에 유리가 갈라지는 "챙"이 얹히고, 맑은 잔향 위로 실린더가 "틱" 돌아간다.
   crystalStrongGun(ctx, d, t) {
     const j = jitter(0.03);

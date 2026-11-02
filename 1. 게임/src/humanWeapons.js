@@ -19,7 +19,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { demonGunSculptLow } from "./demonSculpt.js";
 import { crystalKnifeShards } from "./crystalFx.js";
-import { pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_SPRAY_BODY, PIXEL_SPRAY_SHELLS, PIXEL_SPRAY_GRIP, pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -597,6 +597,7 @@ function buildBeastHorn(b) {
 const PIXEL_MAT = {
   D: "dark", M: "blue", L: "white", A: "red", C: "glow", S: "metal", R: "red", O: "orange", Y: "yellow", G: "grey", E: "red",
   K: "dark", P: "voidShell", V: "voidGlow", T: "gold", H: "yellow", W: "white",
+  N: "olive", B: "slimeSolid",
 };
 function buildPixelSniper(b) {
   const p = 0.06; // 도트 한 칸
@@ -724,6 +725,82 @@ function buildRetroStrongGun(b) {
   b.box("ivory", [0.125, 0.16, 0.22], [0, -0.33, 0.14], [-0.42, 0, 0], 0.05);
   b.box("gold", [0.06, 0.02, 0.24], [0, -0.415, 0.175], [-0.42, 0, 0], 0.008);
   return { muzzle: [0, 0.08, -0.98] };
+}
+
+// 공허 핸드건(핸드건) — 위로 갈라진 흑요석 슬라이드 사이로 공허가 빛나고, 총구가 세로로 찢어진 눈이다.
+function buildVoidSlitHandgun(b) {
+  for (const x of [-1, 1]) b.box("voidShell", [0.064, 0.15, 0.74], [x * 0.042, 0.08, -0.13], undefined, 0.016);
+  b.box("voidGlow", [0.02, 0.03, 0.72], [0, 0.13, -0.13], undefined, 0.004);
+  b.box("voidTrim", [0.13, 0.08, 0.5], [0, -0.03, -0.05], undefined, 0.014);
+  b.tube("voidTrim", 0.04, 0.036, 0.22, [0, 0.07, -0.6], 6);
+  b.add("voidShell", new THREE.TorusGeometry(0.045, 0.01, 5, 14).scale(0.62, 1.3, 1), [0, 0.07, -0.71]);
+  b.box("voidGlow", [0.012, 0.08, 0.01], [0, 0.07, -0.715], undefined, 0.002);
+  b.box("voidShell", [0.12, 0.38, 0.17], [0, -0.22, 0.06], [-0.3, 0, 0], 0.03);
+  for (const x of [-1, 1]) b.box("voidGlow", [0.008, 0.012, 0.14], [x * 0.062, -0.2, 0.06], [0.6, 0, 0], 0.002);
+  return { muzzle: [0, 0.07, -0.74] };
+}
+
+// 픽셀 수류탄 — 칸으로 쌓은 국방색 공에 레버와 노란 핀.
+function buildPixelGrenade(b) {
+  const p = 0.07;
+  for (let y = -2; y <= 2; y++) {
+    for (let x = -2; x <= 2; x++) {
+      for (let z = -2; z <= 2; z++) {
+        if (x * x + y * y * 0.8 + z * z > 5.4) continue;
+        b.add(y % 2 ? "slimeSolid" : "olive", new THREE.BoxGeometry(p, p, p), [x * p, y * p, z * p]);
+      }
+    }
+  }
+  b.add("metal", new THREE.BoxGeometry(0.1, 0.08, 0.1), [0, 0.2, 0]);
+  b.add("metal", new THREE.BoxGeometry(0.05, 0.24, 0.04), [0, 0.08, 0.2]);
+  b.add("yellow", new THREE.TorusGeometry(0.05, 0.012, 4, 4), [0.1, 0.24, 0]);
+  return { muzzle: [0, 0, -0.4] };
+}
+
+// 레트로 RPG — 곧고 긴 올리브색 발사관, 뒤의 철사 고리, 나무 어깨받침, 노란 띠의 옛 로켓.
+function buildRetroRpg(b) {
+  b.lathe("olive", [[0.14, -0.95], [0.175, -0.95], [0.175, -0.87], [0.155, -0.86], [0.155, 0.85], [0.18, 0.96], [0.195, 1.03]], 22);
+  b.add("metal", new THREE.TorusGeometry(0.25, 0.01, 6, 30), [0, 0, 1.0]);
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (i / 3) * Math.PI * 2;
+    b.box("metal", [0.012, 0.1, 0.012], [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 1.0], [0, 0, a - Math.PI / 2], 0.003);
+  }
+  for (const z of [-0.78, -0.18, 0.18, 0.7]) b.tube("dark", 0.17, 0.17, 0.05, [0, 0, z], 22);
+  b.tube("yellow", 0.16, 0.16, 0.04, [0, 0, -0.95], 22);
+  b.lathe("wood", [[0.155, 0.3], [0.2, 0.32], [0.205, 0.6], [0.155, 0.62]], 22);
+  b.box("olive", [0.07, 0.12, 0.2], [-0.2, -0.04, -0.06], undefined, 0.012);
+  const R = 0.25;
+  const L = 0.62;
+  const bend = (R * R + L * L) / (2 * R);
+  const nose = [];
+  for (let i = 8; i >= 0; i--) {
+    const s = (0.6 * i) / 8;
+    nose.push([Math.sqrt(bend * bend - s * s) + R - bend, -1.25 - s]);
+  }
+  b.lathe("olive", [...nose, [0.24, -1.15], [0.18, -1.03], [0.14, -0.98]], 22);
+  b.tube("yellow", 0.252, 0.252, 0.035, [0, 0, -1.22], 22);
+  b.box("wood", [0.13, 0.36, 0.17], [0, -0.3, 0.05], [-0.25, 0, 0], 0.04);
+  b.box("wood", [0.13, 0.32, 0.16], [0, -0.28, -0.55], [-0.12, 0, 0], 0.04);
+  return { muzzle: [0, 0, -1.84] };
+}
+
+// 픽셀 스프레이 — 도트 몸통, 옆구리의 네 발, 굵은 도트 총열.
+function buildPixelSpray(b) {
+  const p = 0.03;
+  const place = (rects, top, rear, width) => {
+    for (const [col, row, w, h, key] of rects) {
+      b.add(PIXEL_MAT[key], new THREE.BoxGeometry(width, h * p, w * p), [0, top - (row + (h - 1) / 2) * p, rear - (col + (w - 1) / 2) * p]);
+    }
+  };
+  place(PIXEL_SPRAY_BODY, 0.12, 0.2, 0.28);
+  place(PIXEL_SPRAY_SHELLS, 0.12, 0.2, 0.3);
+  place(PIXEL_SPRAY_GRIP, -0.12, 0.4, 0.16);
+  b.box("blue", [0.2, 0.2, 0.66], [0, 0.0, -0.52], undefined, 0.004);
+  b.box("white", [0.2, 0.03, 0.66], [0, 0.09, -0.52], undefined, 0.002);
+  for (const z of [-0.3, -0.62]) b.box("metal", [0.21, 0.21, 0.06], [0, 0.0, z], undefined, 0.002);
+  b.box("dark", [0.22, 0.22, 0.1], [0, 0.0, -0.86], undefined, 0.004);
+  for (const [x, y] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.box("yellow", [0.05, 0.05, 0.02], [x * 0.045, y * 0.045, -0.915], undefined, 0.002);
+  return { muzzle: [0, 0, -0.95] };
 }
 
 // 크리스탈 강력 총 — 뼈대 사이에 끼운 굵은 결정 기둥과 보석 실린더, 총구의 결정 왕관으로 멀리서도 알아본다.
@@ -2531,6 +2608,31 @@ const MODELS = {
       left: grip([-0.05, -0.28, 0.02], [-0.3, 0.35, 0]),
     },
   },
+  voidPistol: {
+    build: buildVoidSlitHandgun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.09], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.27, 0.03], [-0.3, 0.35, 0]),
+    },
+  },
+  pixelGrenade: {
+    build: buildPixelGrenade,
+    hold: {
+      pos: [0.02, 4.72, -1.42], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.4, -0.08, 0.02], [0, 0, 0.5]),
+      left: grip([-0.4, -0.08, 0.02], [0, 0, -0.5]),
+    },
+  },
+  retroRpg: {
+    build: buildRetroRpg,
+    hold: {
+      pos: [0.42, 5.56, -0.5], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.2],
+      right: grip([0, -0.3, 0.05], [-0.25, 0, 0]),
+      left: grip([0, -0.28, -0.55], [-0.12, 0, 0]),
+    },
+  },
+  pixelSpray: { build: buildPixelSpray, hold: DEMON_SPRAY_HOLD },
   crystalStrongGun: {
     build: buildCrystalStrongGun,
     hold: {
@@ -2567,7 +2669,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalBombLauncher",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalBombLauncher",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {

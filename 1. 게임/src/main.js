@@ -454,6 +454,7 @@ const SHOT_STREAKS = {
   crystalMinigun: { color: 0xc8f4ff, radius: 0.032, length: 7, life: 0.06, additive: true },
   crystalBurstRifle: { color: 0xc8f4ff, radius: 0.04, length: 6, life: 0.08, additive: true },
   crystalStrongGun: { color: 0xc8f4ff, radius: 0.065, length: 9, life: 0.1, additive: true },
+  voidPistol: { color: 0xc98bff, radius: 0.045, length: 6, life: 0.08, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
@@ -472,6 +473,7 @@ const SHOT_SPARKS = {
   cyberSpray: { count: 14, speed: 34, spread: 0.3, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.34, grav: 0 },
   crystalMinigun: { count: 5, speed: 26, spread: 0.3, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.28, size: 0.26, grav: 14 },
   crystalBurstRifle: { count: 8, speed: 30, spread: 0.26, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.3, size: 0.3, grav: 14 },
+  pixelSpray: { count: 10, speed: 30, spread: 0.3, colors: [0xffd23c, 0xff4fa3, 0x8fe6ff], life: 0.3, size: 0.32, grav: 10 },
   crystalStrongGun: { count: 12, speed: 32, spread: 0.3, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.34, size: 0.34, grav: 14 },
   cyberShotgun: { count: 14, speed: 40, spread: 0.24, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.36, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
@@ -545,6 +547,7 @@ const POWDER_SMOKE = {
   retroSniper: { mine: { count: 4, size: 0.6, strength: 1.2 }, theirs: { count: 7, size: 1.1, strength: 1.9 } },
   voidSpray: { mine: { count: 6, size: 0.8, strength: 1.3, kind: 9 }, theirs: { count: 9, size: 1.1, strength: 1.5, kind: 9 } },
   cannonLauncher: { mine: { count: 8, size: 1, strength: 1.5 }, theirs: { count: 12, size: 1.5, strength: 2.2 } },
+  retroRpg: { mine: { count: 7, size: 0.9, strength: 1.4 }, theirs: { count: 10, size: 1.3, strength: 2 } },
 };
 function powderShot(skin, def) {
   const smoke = POWDER_SMOKE[skin];
@@ -2297,7 +2300,7 @@ function throwGrenade() {
 // 폭탄 하나를 띄운다. remote면 상대가 던진 것을 내 화면에 보여 줄 뿐이다 — 피해는 던진 쪽이 계산한다
 // (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
 function grenadeStyle(skin) {
-  return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : skin === "energyGrenade" ? "energy" : null;
+  return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : skin === "energyGrenade" ? "energy" : skin === "pixelGrenade" ? "pixel" : null;
 }
 // 폭탄 런처의 탄 — 기본은 심지에 불이 붙은 검은 폭탄, 픽셀 스킨은 네모난 도트 폭탄, 공허 스킨은 공허 수류탄과 같은 구슬이다.
 let bombParts = null;
@@ -2418,10 +2421,38 @@ function buildGrenadeMesh(style) {
   if (style === "water") return explosionFx.buildWaterBalloon(GRENADE_RADIUS);
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
   if (style === "energy") return explosionFx.buildEnergyGrenade(GRENADE_RADIUS);
+  if (style === "pixel") return pixelGrenadeMesh();
   return new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
   );
+}
+// 픽셀 수류탄 — 국방색 도트 칸으로 쌓은 작은 공. 위에 회색 신관과 노란 핀이 얹혀 있다.
+let pixelGrenadeParts = null;
+function pixelGrenadeMesh() {
+  pixelGrenadeParts ??= {
+    cube: new THREE.BoxGeometry(1, 1, 1),
+    dark: new THREE.MeshStandardMaterial({ color: 0x3c6b2c, roughness: 0.6 }),
+    light: new THREE.MeshStandardMaterial({ color: 0x6fa046, roughness: 0.6 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0xb4bdd0, roughness: 0.5, metalness: 0.1 }),
+    pin: new THREE.MeshStandardMaterial({ color: 0xffd23c, roughness: 0.5 }),
+  };
+  const p = pixelGrenadeParts;
+  const group = new THREE.Group();
+  const s = GRENADE_RADIUS * 0.56;
+  const cell = (mat, x, y, z, k = 1) => {
+    const mesh = new THREE.Mesh(p.cube, mat);
+    mesh.position.set(x * s, y * s, z * s);
+    mesh.scale.setScalar(s * k);
+    group.add(mesh);
+  };
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
+    if (Math.abs(x) + Math.abs(y) + Math.abs(z) > 2) continue;
+    cell(y === 0 ? p.light : p.dark, x, y, z);
+  }
+  cell(p.metal, 0, 1.6, 0, 0.7);
+  cell(p.pin, 0.7, 1.7, 0, 0.35);
+  return group;
 }
 function launchGrenade(position, velocity, style, remote = false) {
   const mesh = buildGrenadeMesh(style);
@@ -2459,6 +2490,10 @@ function explodeGrenade(position, style = null, remote = false) {
   } else if (style === "energy") {
     explosionFx.energyBlast(position, { size: 0.8, scorch: position.y < 1.2 });
     playEnergyBlast({ ...spatialFor(position), size: 0.9 });
+    shakeCamera(position, 0.8, def.explosionRadius ?? 9);
+  } else if (style === "pixel") {
+    explosionFx.pixelBlast(position, { size: 0.8, scorch: position.y < 1.2 });
+    playPixelBlast({ ...spatialFor(position), size: 0.9 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   } else {
     explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
@@ -2677,6 +2712,7 @@ function fireRocket() {
   dir.normalize();
 
   launchRocket(start, dir, style);
+  powderShot(skin, def); // 레트로 RPG의 흰 화약 연기
   if (pvpMode) multiplayer.sendRocket({ pos: start.toArray(), dir: dir.toArray(), skin });
 }
 
