@@ -10193,6 +10193,446 @@ function makeRetroStrongGun() {
   };
 }
 
+// 강력 총의 "크리스탈 강력 총" 스킨(신성, 사용자 요청) — 실린더가 통째로 깎은 보석이라 약실 여섯의 결정 탄이 속으로 비치고, 총열은 위아래 강철 뼈대 사이에 끼운 굵은 육각 결정 기둥이다.
+// 총구는 결정 왕관이 둘러 있고 공이치기도 결정이다. 남은 탄만큼 약실과 윗면 눈금이 켜져 있다. 쏘면 공이치기가 떨어지고 실린더가 한 칸 돌며, 빛이 기둥을 달려 나가 왕관이 벌어졌다 닫히고 찬 김이 오른다.
+// 꺼내면 실린더가 빠르게 돌며 약실이 하나씩 켜진 뒤 빛이 총구까지 달린다. 재장전은 강력 총과 같은 동작으로 다 쓴 탄이 부서져 떨어지고 새 결정 탄이 맞물린다. 피해·재장전 시간은 강력 총과 같다.
+function makeCrystalStrongGun() {
+  const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
+  const crystal = crystalMaterial(heat, { color: 0x8fdcff, a: 0x3fd2ff, b: 0xa98bff, opacity: 0.58 });
+  const facet = crystalMaterial(heat, { color: 0xc8f0ff, a: 0x62e6ff, b: 0xc98bff, opacity: 0.72 });
+  const violet = crystalMaterial(heat, { color: 0xd8b8ff, a: 0xc98bff, b: 0x62e6ff, opacity: 0.88 });
+  const silver = crystalSilver();
+  const steel = crystalSteel();
+  const etched = crystalEtched();
+  const core = CRYSTAL_CORE.clone();
+  const dim = new THREE.MeshStandardMaterial({ color: 0x1a2230, metalness: 0.6, roughness: 0.5 });
+  const BORE_Y = 0.036;
+  const g = new THREE.Group();
+  const deco = new THREE.Group(); // 움직이지 않는 잔부품 — 맨 끝에서 한 덩이로 합친다
+  g.add(deco);
+  const prism = (parent, r, len, mat, x, y, z, seed, tip = r * 2.2) => {
+    const geo = crystalPrism(r, len, tip, seed);
+    geo.rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // 뼈대 — 옆모습을 그려 밀어낸 강철. 실린더 자리가 뚫려 있어 옆에서 보석이 보인다.
+  const outline = new THREE.Shape();
+  outline.moveTo(0.084, 0.046);
+  outline.lineTo(0.058, 0.088);
+  outline.lineTo(-0.122, 0.088);
+  outline.lineTo(-0.136, 0.07);
+  outline.lineTo(-0.136, -0.05);
+  outline.lineTo(-0.12, -0.066);
+  outline.lineTo(0.02, -0.07);
+  outline.lineTo(0.064, -0.09);
+  outline.lineTo(0.098, -0.03);
+  outline.closePath();
+  const gap = new THREE.Path();
+  gap.moveTo(-0.114, 0.0735);
+  gap.lineTo(-0.114, -0.058);
+  gap.lineTo(-0.004, -0.058);
+  gap.lineTo(-0.004, 0.0735);
+  gap.closePath();
+  outline.holes.push(gap);
+  const FRAME_W = 0.046;
+  const frameGeo = new THREE.ExtrudeGeometry(outline, { depth: FRAME_W, curveSegments: 4, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.0028, bevelSegments: 2 });
+  frameGeo.translate(0, 0, -FRAME_W / 2);
+  frameGeo.rotateY(-Math.PI / 2); // 윤곽의 가로가 앞뒤(+Z)가 되게
+  deco.add(new THREE.Mesh(frameGeo, steel));
+  const SIDE = FRAME_W / 2 + 0.0048;
+  for (const sx of [-1, 1]) {
+    deco.add(box(0.0016, 0.062, 0.07, etched, sx * SIDE, 0.012, 0.046)); // 뒤쪽 옆판의 격자
+    deco.add(box(0.0024, 0.0026, 0.074, silver, sx * (SIDE + 0.0004), 0.0445, 0.046));
+    deco.add(box(0.0024, 0.0026, 0.074, silver, sx * (SIDE + 0.0004), -0.0205, 0.046));
+    for (const [bz, by] of [[0.016, 0.038], [0.076, 0.038], [0.016, -0.014], [0.076, -0.014]]) deco.add(cyl(0.0032, 0.0032, 0.003, silver, { axis: "x", x: sx * (SIDE + 0.0012), y: by, z: bz, seg: 6 }));
+    deco.add(box(0.0016, 0.08, 0.012, etched, sx * SIDE, 0.006, -0.125)); // 앞 기둥
+  }
+  // 뒷면 — 1인칭에서 가장 크게 보이는 곳이다. 격자판에 은 테를 두르고 가운데 결정을 박았다.
+  const rear = new THREE.Group();
+  rear.position.set(0, 0.0065, 0.0945);
+  rear.rotation.x = -0.182;
+  rear.add(box(0.036, 0.07, 0.0016, etched));
+  // 테는 어두운 강철에 가는 빛줄 — 은 테는 1인칭에서 하얀 액자처럼 날아갔다(찍어 보고 바꿨다).
+  for (const sy of [-1, 1]) {
+    rear.add(box(0.04, 0.0034, 0.003, steel, 0, sy * 0.036, 0.0008));
+    rear.add(box(0.034, 0.0009, 0.0008, core, 0, sy * 0.036, 0.0026));
+  }
+  for (const sx of [-1, 1]) {
+    rear.add(box(0.0034, 0.07, 0.003, steel, sx * 0.0186, 0, 0.0008));
+    rear.add(box(0.0009, 0.064, 0.0008, core, sx * 0.0186, 0, 0.0026));
+  }
+  rear.add(cyl(0.0122, 0.0122, 0.003, steel, { z: 0.002, seg: 6 }));
+  rear.add(ring(0.0124, 0.0014, silver, { z: 0.0034, seg: 6, tubeSeg: 4 }));
+  const rearGem = crystalPrism(0.0096, 0.012, 0.009, 5);
+  rearGem.rotateX(Math.PI / 2);
+  const rearGemMesh = new THREE.Mesh(rearGem, violet);
+  rearGemMesh.position.z = 0.0032;
+  rear.add(rearGemMesh);
+  deco.add(rear);
+  const nape = new THREE.Group(); // 공이치기 아래 비탈
+  nape.position.set(0, 0.0685, 0.0735);
+  nape.rotation.x = -0.554;
+  nape.add(box(0.03, 0.03, 0.0016, etched));
+  deco.add(nape);
+  deco.add(box(0.0014, 0.012, 0.03, silver, -(SIDE + 0.0006), 0.012, 0.01)); // 실린더 멈치
+  deco.add(cyl(0.0052, 0.0052, 0.004, core, { axis: "x", x: -(SIDE + 0.0016), y: 0.012, z: 0.01, seg: 6 }));
+
+  // 윗면 — 가운데 빛나는 홈과 남은 탄 눈금. 실린더는 뒤에서 잘 안 보여서 들고 있는 사람은 이 눈금을 본다.
+  deco.add(box(0.03, 0.0016, 0.158, etched, 0, 0.0914, -0.04));
+  for (const sx of [-1, 1]) deco.add(box(0.0024, 0.0028, 0.16, silver, sx * 0.0162, 0.0918, -0.04));
+  const pips = [];
+  for (let i = 0; i < 6; i++) {
+    const pip = cyl(0.0052, 0.0052, 0.002, core, { y: 0.0932, z: -0.112 + i * 0.0245, axis: "y", seg: 6 });
+    g.add(pip);
+    deco.add(cyl(0.0066, 0.0066, 0.0012, silver, { y: 0.0924, z: -0.112 + i * 0.0245, axis: "y", seg: 6 }));
+    pips.push(pip);
+  }
+  deco.add(rearSight(steel, 0, 0.09, 0.046));
+  for (const sx of [-1, 1]) deco.add(cyl(0.0016, 0.0016, 0.002, core, { x: sx * 0.0072, y: 0.1, z: 0.0475, seg: 6 }));
+
+  // 총열 — 위 리브와 아래 받침 사이에 결정 기둥을 끼웠다. 리브에는 환기 구멍, 받침에는 추출봉이 있다.
+  deco.add(roundedBox(0.03, 0.015, 0.3, 0.005, steel, 0, 0.0785, -0.28));
+  deco.add(box(0.008, 0.0016, 0.286, core, 0, 0.0882, -0.28));
+  for (let i = 0; i < 9; i++) {
+    for (const sx of [-1, 1]) deco.add(box(0.0076, 0.0026, 0.012, silver, sx * 0.0118, 0.0878, -0.156 - i * 0.03));
+  }
+  deco.add(roundedBox(0.026, 0.022, 0.3, 0.006, steel, 0, -0.018, -0.28));
+  deco.add(cyl(0.0058, 0.0058, 0.25, silver, { y: -0.0405, z: -0.255, seg: 10 }));
+  deco.add(cyl(0.0084, 0.0084, 0.014, silver, { y: -0.0405, z: -0.386, seg: 6 }));
+  const bore = prism(g, 0.034, 0.362, crystal, 0, BORE_Y, -0.118, 4, 0.066);
+  g.add(cyl(0.0032, 0.0032, 0.3, core, { y: BORE_Y, z: -0.272, seg: 6 }));
+  // 기둥 속에 떠 있는 결정 알 — 빛줄기를 따라 천천히 돈다.
+  const grains = Array.from({ length: 7 }, (_, i) => {
+    const grain = new THREE.Mesh(new THREE.OctahedronGeometry(0.0062 + (i % 3) * 0.0014), i % 2 ? violet : facet);
+    const a = i * 2.1;
+    grain.position.set(Math.cos(a) * 0.013, BORE_Y + Math.sin(a) * 0.013, -0.148 - i * 0.042);
+    g.add(grain);
+    return grain;
+  });
+  for (const z of [-0.2, -0.3]) {
+    deco.add(ring(0.0372, 0.0034, silver, { y: BORE_Y, z, seg: 6, tubeSeg: 5 }));
+    deco.add(ring(0.0345, 0.0012, core, { y: BORE_Y, z: z - 0.008, seg: 6, tubeSeg: 4 }));
+    deco.add(box(0.012, 0.012, 0.016, steel, 0, BORE_Y + 0.0385, z));
+    deco.add(box(0.012, 0.012, 0.016, steel, 0, BORE_Y - 0.0415, z));
+  }
+  deco.add(ring(0.0416, 0.0062, silver, { y: BORE_Y, z: -0.428, seg: 6, tubeSeg: 6 })); // 총구 고리
+  deco.add(box(0.018, 0.016, 0.02, steel, 0, BORE_Y + 0.0425, -0.428));
+  deco.add(box(0.018, 0.016, 0.02, steel, 0, BORE_Y - 0.0465, -0.428));
+  // 가늠쇠 — 강철 받침에 세운 작은 결정.
+  deco.add(box(0.012, 0.01, 0.022, steel, 0, 0.0895, -0.408));
+  const blade = new THREE.Group();
+  blade.position.set(0, 0.094, -0.408);
+  blade.add(new THREE.Mesh(crystalPrism(0.0042, 0.018, 0.009, 8), violet));
+  g.add(blade);
+
+  // 총구의 결정 왕관 — 쏘면 벌어졌다 닫힌다.
+  const crown = Array.from({ length: 6 }, (_, i) => {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(a) * 0.0405, BORE_Y + Math.sin(a) * 0.0405, -0.432);
+    pivot.rotation.z = a - Math.PI / 2;
+    const tilt = new THREE.Group();
+    tilt.add(new THREE.Mesh(crystalPrism(i % 2 ? 0.0066 : 0.0088, i % 2 ? 0.046 : 0.07, 0.02, i + 3), i % 2 ? violet : facet));
+    pivot.add(tilt);
+    g.add(pivot);
+    return tilt;
+  });
+  const CROWN_TILT = 0.36;
+  const setCrown = (open) => { for (const tilt of crown) tilt.rotation.x = -Math.PI / 2 + CROWN_TILT + open * 0.42; };
+  setCrown(0);
+
+  // 실린더 — 보석처럼 깎은 드럼 속에 결정 탄 여섯이 비친다. 재장전 동작은 바깥 그룹을 움직이고, 쏠 때 도는 건 안쪽 그룹이다.
+  const cylinder = new THREE.Group();
+  const spinner = new THREE.Group();
+  cylinder.add(spinner);
+  spinner.add(lathe([[0.04, -0.046], [0.056, -0.046, true], [0.0615, -0.036, true], [0.0615, 0.036, true], [0.056, 0.046, true], [0.04, 0.046]], crystal, { seg: 12 }));
+  spinner.add(cyl(0.0415, 0.0415, 0.004, steel, { z: -0.0462, seg: 12 }));
+  spinner.add(cyl(0.0415, 0.0415, 0.004, steel, { z: 0.0462, seg: 12 }));
+  spinner.add(cyl(0.0135, 0.0135, 0.098, steel, { seg: 6 })); // 굴대
+  spinner.add(ring(0.0135, 0.0012, silver, { z: 0.0496, seg: 6, tubeSeg: 4 }));
+  const cases = [];
+  const chamberCore = [];
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 2 + (i / 6) * Math.PI * 2;
+    const cx = Math.cos(a) * 0.0385;
+    const cy = Math.sin(a) * 0.0385;
+    prism(spinner, 0.0108, 0.078, violet, cx, cy, 0.039, i + 2, 0.02);
+    const glow = cyl(0.0034, 0.0034, 0.058, core, { x: cx, y: cy, z: 0.004, seg: 5 });
+    spinner.add(glow);
+    chamberCore.push(glow);
+    const shell = cyl(0.0122, 0.0122, 0.009, steel, { x: cx, y: cy, z: 0.049, seg: 6 }); // 넓은 은 면은 하얗게 날아간다(찍어 보고 바꿨다)
+    spinner.add(shell);
+    cases.push(shell);
+    spinner.add(ring(0.0122, 0.0013, silver, { x: cx, y: cy, z: -0.0485, seg: 6, tubeSeg: 4 }));
+    spinner.add(ring(0.0118, 0.0011, silver, { x: cx, y: cy, z: 0.0538, seg: 6, tubeSeg: 4 }));
+    const flute = box(0.0034, 0.0034, 0.064, silver, Math.cos(a + Math.PI / 6) * 0.0612, Math.sin(a + Math.PI / 6) * 0.0612, 0);
+    flute.rotation.z = a + Math.PI / 6;
+    spinner.add(flute);
+  }
+  cylinder.position.set(0, 0.005, -0.06);
+  g.add(cylinder);
+  const seatGlow = fxSprite(cylinder, 0xd8f6ff);
+  seatGlow.position.set(0.0385, 0, 0.05);
+
+  // 공이치기 — 강철 팔에 결정 가시. 젖혀 둔 채로 있다가 쏠 때 떨어진다.
+  const hammer = new THREE.Group();
+  hammer.position.set(0, 0.058, 0.084);
+  hammer.add(roundedBox(0.012, 0.036, 0.014, 0.004, steel, 0, 0.016, 0.004));
+  const spur = new THREE.Group();
+  spur.position.set(0, 0.03, 0.006);
+  spur.rotation.x = 0.5;
+  spur.add(new THREE.Mesh(crystalPrism(0.0072, 0.04, 0.018, 6), facet));
+  hammer.add(spur);
+  g.add(hammer);
+  const COCKED = 0.95;
+
+  g.add(triggerGroup(silver, 0, -0.055, 0.03));
+  const grip = pistolGrip(steel, 0, -0.15, 0.082, { w: 0.066, h: 0.19, d: 0.09, tilt: -0.22, grooves: 0 }); // 앞으로 기울면 손잡이가 총구 쪽으로 꺾여 보인다
+  for (const sx of [-1, 1]) {
+    grip.add(box(0.0014, 0.128, 0.058, etched, sx * 0.0392, 0.002, 0));
+    for (const [gy, gh] of [[0.0675, 0.003], [-0.0635, 0.003]]) grip.add(box(0.002, gh, 0.06, silver, sx * 0.0394, gy, 0));
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0078), violet);
+    gem.position.set(sx * 0.0398, 0.002, 0);
+    gem.scale.x = 0.42;
+    grip.add(gem);
+  }
+  grip.add(box(0.05, 0.006, 0.072, silver, 0, -0.103, 0.004));
+  g.add(grip);
+  // 손잡이 끝에 매단 작은 결정.
+  const charm = new THREE.Group();
+  charm.position.set(0, -0.247, 0.106);
+  charm.rotation.x = Math.PI;
+  charm.add(new THREE.Mesh(crystalPrism(0.0072, 0.026, 0.012, 2), violet));
+  g.add(charm);
+
+  g.add(makeHand(0, -0.12, 0.08, 0.28));
+  const support = makeHand(0.1, -0.08, -0.1, 0.15);
+  g.add(support);
+  // 재장전 소품 — 새 결정 탄.
+  const round = new THREE.Group();
+  round.add(cyl(0.0122, 0.0122, 0.01, silver, { z: 0.0225, seg: 6 }));
+  prism(round, 0.0105, 0.066, violet, 0, 0, 0.02, 3, 0.02);
+  round.add(cyl(0.0034, 0.0034, 0.05, core, { seg: 5 }));
+  reloadProp(round);
+  g.add(round);
+
+  // 효과 — 기둥을 달리는 빛, 총구의 고리 둘, 찬 김, 재장전 때 부서지는 탄 조각.
+  const MUZZLE = new THREE.Vector3(0, BORE_Y, -0.488);
+  const runner = fxSprite(g, 0xeafcff);
+  const waveA = fxRing(g, 0xd8f6ff, 0.9);
+  const waveB = fxRing(g, 0xbff4ff, 0.96);
+  const mist = Array.from({ length: 5 }, () => ({ sprite: fxSprite(g, 0xbfeaff), vel: new THREE.Vector3(), t: 1 }));
+  let mistAt = 0;
+  const chipGeo = new THREE.TetrahedronGeometry(1);
+  const muzzleChips = Array.from({ length: 8 }, () => {
+    const mesh = new THREE.Mesh(chipGeo, facet);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return { mesh, vel: new THREE.Vector3(), t: 1 };
+  });
+  const spent = Array.from({ length: 10 }, (_, i) => {
+    const mesh = new THREE.Mesh(chipGeo, violet);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    const a = i * 2.4;
+    return { mesh, dir: new THREE.Vector3(-0.3 + Math.cos(a) * 0.5, 0.3 + (i % 3) * 0.3, 0.5 + Math.sin(a) * 0.4), size: 0.0034 + (i % 3) * 0.0014 };
+  });
+
+  let time = 0;
+  let shots = 0;
+  let turn = 0;
+  let turnTo = 0;
+  let shot = 1;
+  let flare = 0;
+  let runT = 1;
+  let ringT = 1;
+  let awaken = 1;
+  let reloadGlow = 0;
+  let ammoNow = 6;
+  let litShown = -1;
+  const DRAW = 0.74;
+  const paintRounds = () => {
+    const n = awaken < 1 ? Math.min(ammoNow, Math.floor(fxRamp(awaken, 0.14, 0.66) * 6.99)) : Math.min(6, ammoNow);
+    const key = n * 10 + (((-shots % 6) + 6) % 6);
+    if (key === litShown) return;
+    litShown = key;
+    chamberCore.forEach((glow, i) => {
+      const wait = (((-shots - i) % 6) + 6) % 6; // 이 약실이 앞으로 몇 발 뒤에 쏘이는가
+      glow.material = wait < n ? core : dim;
+    });
+    pips.forEach((pip, i) => { pip.material = i < n ? core : dim; });
+  };
+  const hideReloadFx = () => {
+    seatGlow.visible = false;
+    for (const s of spent) s.mesh.visible = false;
+    reloadGlow = 0;
+  };
+  // 재장전 — 다 쓴 탄이 밀려 나오며 부서지고(0.24~0.5), 새 탄이 들어가면 약실이 빛나며(0.5), 닫히는 충격에 빛이 번진다(0.67~).
+  const charge = (p) => {
+    const burst = fxRamp(p, 0.24, 0.5);
+    for (const s of spent) {
+      const on = burst > 0 && burst < 1;
+      s.mesh.visible = on;
+      if (!on) continue;
+      s.mesh.scale.setScalar(s.size * (1 - burst * 0.6));
+      s.mesh.position.set(
+        cylinder.position.x + s.dir.x * burst * 0.16, cylinder.position.y + s.dir.y * burst * 0.13 - burst * burst * 0.26, cylinder.position.z + 0.05 + s.dir.z * burst * 0.12,
+      );
+      s.mesh.rotation.set(burst * 14 + s.size * 800, burst * 10, 0);
+    }
+    const seat = fxRamp(p, 0.47, 0.5) * (1 - fxRamp(p, 0.52, 0.66));
+    seatGlow.visible = seat > 0;
+    if (seat > 0) {
+      seatGlow.scale.setScalar(0.03 + seat * 0.05);
+      seatGlow.material.opacity = seat;
+    }
+    reloadGlow = fxRamp(p, 0.67, 0.72) * (1 - fxRamp(p, 0.74, 0.96));
+  };
+
+  function animate(dt) {
+    time += dt;
+    heat.uCrystalTime.value = time;
+    shot = Math.min(1, shot + dt / 0.5);
+    flare = Math.max(0, flare - dt * 3.4);
+    turn += (turnTo - turn) * Math.min(1, dt * 15);
+    const fallen = shot < 0.07 ? shot / 0.07 : Math.max(0, 1 - (shot - 0.3) / 0.7);
+    hammer.rotation.x = COCKED * (1 - Math.min(1, fallen));
+    charm.rotation.z = Math.sin(time * 1.4) * 0.05 + flare * Math.sin(time * 19) * 0.2;
+    grains.forEach((grain, i) => {
+      grain.rotation.x += (0.7 + flare * 6) * dt;
+      grain.rotation.y += (0.9 + i * 0.1 + flare * 8) * dt;
+    });
+    let spin = 0;
+    let crownOpen = fxBack(Math.min(1, flare * 1.5)) * (flare > 0 ? 1 : 0);
+    if (awaken < 1) {
+      // 꺼낼 때 — 실린더가 빠르게 돌다 멈추며 약실이 하나씩 켜지고, 빛이 기둥을 달려 왕관이 한 번 벌어졌다 닫힌다.
+      const before = awaken;
+      awaken = Math.min(1, awaken + dt / DRAW);
+      spin = (1 - fxRamp(awaken, 0, 0.7)) ** 2 * Math.PI * 5;
+      hammer.rotation.x = COCKED * smoothRamp(awaken, 0.56, 0.7);
+      if (before < 0.7 && awaken >= 0.7) runT = 0;
+      if (before < 0.86 && awaken >= 0.86) {
+        ringT = 0;
+        flare = Math.max(flare, 0.8);
+      }
+      crownOpen = Math.max(crownOpen, Math.sin(fxRamp(awaken, 0.74, 1) * Math.PI));
+    }
+    spinner.rotation.z = turn + spin;
+    setCrown(crownOpen);
+    paintRounds();
+
+    if (runT < 1) {
+      runT = Math.min(1, runT + dt / 0.12);
+      runner.visible = runT < 1;
+      runner.position.set(0, BORE_Y, -0.13 - runT * 0.35);
+      runner.scale.setScalar(0.06 + Math.sin(runT * Math.PI) * 0.06);
+    }
+    if (ringT < 1) {
+      ringT = Math.min(1, ringT + dt / 0.26);
+      const k = 1 - (1 - ringT) ** 2;
+      waveA.visible = waveB.visible = ringT < 1;
+      waveA.position.copy(MUZZLE).setZ(MUZZLE.z - ringT * 0.1);
+      waveB.position.copy(MUZZLE).setZ(MUZZLE.z - ringT * 0.2);
+      waveA.scale.setScalar(0.05 + k * 0.17);
+      waveB.scale.setScalar(0.04 + k * 0.3);
+      waveA.material.opacity = (1 - ringT) * 0.9;
+      waveB.material.opacity = (1 - ringT) * 0.55;
+    }
+    for (const m of mist) {
+      if (m.t >= 1) continue;
+      m.t = Math.min(1, m.t + dt / 0.75);
+      m.sprite.visible = m.t < 1;
+      m.sprite.position.addScaledVector(m.vel, dt);
+      m.sprite.scale.setScalar(0.02 + m.t * 0.07);
+      m.sprite.material.opacity = Math.sin(m.t * Math.PI) * 0.2;
+    }
+    for (const c of muzzleChips) {
+      if (c.t >= 1) continue;
+      c.t = Math.min(1, c.t + dt / 0.34);
+      c.mesh.visible = c.t < 1;
+      c.vel.y -= dt * 2.4;
+      c.mesh.position.addScaledVector(c.vel, dt);
+      c.mesh.rotation.x += dt * 18;
+      c.mesh.rotation.y += dt * 13;
+    }
+    const idle = (Math.sin(time * 0.8) * 0.5 + 0.5) ** 8 * 0.3;
+    heat.uCrystalHeat.value = Math.min(1.2, flare * 0.9 + reloadGlow + idle);
+    etched.emissiveIntensity = 0.62 + flare * 1.5 + reloadGlow * 1.2;
+  }
+  function onDraw() {
+    awaken = 0;
+    litShown = -1;
+  }
+  function reset() {
+    awaken = 1;
+    shot = 1;
+    flare = 0;
+    runT = ringT = 1;
+    turn = turnTo = 0;
+    shots = 0;
+    litShown = -1;
+    spinner.rotation.z = 0;
+    setCrown(0);
+    hammer.rotation.x = COCKED;
+    runner.visible = waveA.visible = waveB.visible = false;
+    for (const m of mist) {
+      m.t = 1;
+      m.sprite.visible = false;
+    }
+    for (const c of muzzleChips) {
+      c.t = 1;
+      c.mesh.visible = false;
+    }
+    hideReloadFx();
+  }
+
+  bakeStatic(deco);
+  hammer.rotation.x = COCKED;
+  const model = {
+    group: g, muzzleZ: -0.47, muzzleY: BORE_Y, flashScale: 1.25, recoilKick: 1.25, flashColor: 0xbff4ff, animate, reset, onDraw,
+    setAmmo(ammo) { ammoNow = ammo; },
+    reload: {
+      style: "revolver", cylinder, support, round, cases, cranePivot: [-0.05, -0.05, 0], chamber: [0.0385, 0, 0.045],
+      roundHandOffset: [0.012, -0.04, 0.055], roundHandRot: [0.6, 0, 0.4],
+      closeHandOffset: [-0.075, -0.012, 0.0], closeHandRot: [0.2, 0, 1.3], charge, endCharge: hideReloadFx,
+      events: [[0.05, "cylOpen"], [0.24, "crystalCrack"], [0.5, "crystalSeat"], [0.67, "cylClose"], [0.72, "crystalGrow"]],
+    },
+  };
+  addShotStreaks(model, { material: CRYSTAL_BOLT, length: 0.95, radius: 0.017, life: 0.08, flashColor: 0xbff4ff }, [{ group: g, muzzle: MUZZLE }]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    shot = 0;
+    shots++;
+    turnTo += Math.PI / 3;
+    flare = 1;
+    runT = 0;
+    ringT = 0;
+    for (let i = 0; i < 2; i++) {
+      const m = mist[mistAt++ % mist.length];
+      m.t = 0;
+      m.sprite.visible = true;
+      m.sprite.position.copy(MUZZLE).setZ(MUZZLE.z + 0.03 + i * 0.03);
+      m.vel.set((Math.random() - 0.5) * 0.04, 0.09 + Math.random() * 0.05, 0.02);
+    }
+    for (const c of muzzleChips) {
+      const a = Math.random() * Math.PI * 2;
+      c.t = 0;
+      c.mesh.visible = true;
+      c.mesh.scale.setScalar(0.003 + Math.random() * 0.003);
+      c.mesh.position.set(Math.cos(a) * 0.04, BORE_Y + Math.sin(a) * 0.04, -0.47);
+      c.vel.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5 + 0.1, -0.9 - Math.random() * 0.6);
+    }
+  };
+  return model;
+}
+
 // 강력 총의 "대포 발사기" 스킨 — 작은 함포를 나무 포가에 얹어 그대로 손에 들었다. 판정은 강력 총의
 // 한 발이고, 재장전은 왼손이 쇠 포탄을 들고 와 포구로 밀어 넣는다(RPG의 "rocket" 동작을 포탄으로 쓴다).
 // 쏘면 포신이 포가 위에서 뒤로 물러났다 돌아오고, 도화선 끝의 불씨는 쉬는 동안에도 깜빡인다.
@@ -16070,7 +16510,8 @@ export const WEAPON_MODEL_BUILDERS = {
   neonKnife: makeNeonKnife, // 칼 스킨(카람빗 말고 하나 더)
   slimeMachine: makeSlimeMachine, // 미니건 스킨
   bubbleCannon: makeBubbleCannon, // 산탄총 스킨
-  retroStrongGun: makeRetroStrongGun, // 강력 총 스킨 둘
+  retroStrongGun: makeRetroStrongGun, // 강력 총 스킨 셋
+  crystalStrongGun: makeCrystalStrongGun,
   cannonLauncher: makeCannonLauncher,
   voidLauncher: makeVoidLauncher, // RPG 스킨
   pixelRpg: makePixelRpg, // RPG 스킨

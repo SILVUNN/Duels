@@ -726,6 +726,45 @@ function buildRetroStrongGun(b) {
   return { muzzle: [0, 0.08, -0.98] };
 }
 
+// 크리스탈 강력 총 — 뼈대 사이에 끼운 굵은 결정 기둥과 보석 실린더, 총구의 결정 왕관으로 멀리서도 알아본다.
+function buildCrystalStrongGun(b) {
+  const Y = 0.12;
+  shardZ(b, "crystal", 0.088, 0.78, [0, Y, -0.68]);
+  b.tube("crystalGlow", 0.02, 0.02, 0.72, [0, Y, -0.68], 6);
+  b.box("dark", [0.085, 0.045, 0.82], [0, 0.235, -0.68], undefined, 0.012); // 위 리브
+  b.box("crystalGlow", [0.022, 0.008, 0.76], [0, 0.26, -0.68], undefined, 0.002);
+  b.box("dark", [0.075, 0.06, 0.8], [0, -0.03, -0.67], undefined, 0.012); // 아래 받침
+  b.tube("nickel", 0.016, 0.016, 0.66, [0, -0.075, -0.6], 10); // 추출봉
+  for (const z of [-0.54, -0.82]) {
+    b.add("nickel", new THREE.TorusGeometry(0.098, 0.01, 6, 6), [0, Y, z]);
+    b.box("dark", [0.03, 0.05, 0.04], [0, 0.215, z], undefined, 0.008);
+    b.box("dark", [0.03, 0.05, 0.04], [0, 0.02, z], undefined, 0.008);
+  }
+  b.add("nickel", new THREE.TorusGeometry(0.112, 0.018, 6, 6), [0, Y, -1.1]);
+  for (let i = 0; i < 6; i++) { // 총구의 결정 왕관
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    const r = 0.112;
+    shardZ(b, i % 2 ? "crystalViolet" : "crystal", i % 2 ? 0.018 : 0.024, i % 2 ? 0.09 : 0.14, [Math.cos(a) * r, Y + Math.sin(a) * r, -1.17], [Math.sin(a) * 0.36, -Math.cos(a) * 0.36, 0]);
+  }
+  b.box("dark", [0.13, 0.34, 0.05], [0, 0.07, -0.31], undefined, 0.012); // 뼈대 앞
+  b.box("dark", [0.13, 0.38, 0.24], [0, 0.04, 0.12], undefined, 0.02); // 뼈대 뒤
+  b.box("dark", [0.12, 0.05, 0.5], [0, 0.235, -0.08], undefined, 0.012); // 윗띠
+  b.box("dark", [0.12, 0.05, 0.5], [0, -0.13, -0.08], undefined, 0.012); // 아랫띠
+  b.lathe("crystal", [[0.09, -0.25], [0.14, -0.25], [0.158, -0.22], [0.158, -0.04], [0.14, -0.01], [0.09, -0.01]], 12, [0, 0.04, 0]);
+  b.tube("dark", 0.095, 0.095, 0.25, [0, 0.04, -0.13], 12);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.tube("crystalViolet", 0.03, 0.03, 0.23, [Math.cos(a) * 0.1, 0.04 + Math.sin(a) * 0.1, -0.13], 6);
+  }
+  b.box("nickel", [0.04, 0.04, 0.03], [0, 0.18, 0.25], [0.8, 0, 0], 0.01); // 공이치기
+  shardZ(b, "crystal", 0.02, 0.09, [0, 0.24, 0.31], [-0.8, 0, 0]);
+  b.box("nickel", [0.03, 0.025, 0.24], [0, -0.2, -0.03]); // 방아쇠울
+  b.box("dark", [0.12, 0.38, 0.18], [0, -0.28, 0.14], [-0.28, 0, 0], 0.04); // 손잡이
+  for (const x of [-1, 1]) b.box("crystalGlow", [0.008, 0.2, 0.012], [x * 0.062, -0.28, 0.14], [-0.28, 0, 0], 0.002);
+  shardZ(b, "crystalViolet", 0.026, 0.05, [0, -0.5, 0.2], [Math.PI / 2, 0, 0]);
+  return { muzzle: [0, Y, -1.24] };
+}
+
 // 대포 발사기 — 주철 포신을 나무 포가에 얹었다. 멀리서도 바퀴와 포구 입술로 알아본다.
 function buildCannonLauncher(b) {
   b.lathe("metal", [
@@ -2470,6 +2509,14 @@ const MODELS = {
       left: grip([-0.05, -0.28, 0.02], [-0.3, 0.35, 0]),
     },
   },
+  crystalStrongGun: {
+    build: buildCrystalStrongGun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.08], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.28, 0.02], [-0.3, 0.35, 0]),
+    },
+  },
   cannonLauncher: {
     build: buildCannonLauncher,
     hold: {
@@ -2498,7 +2545,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalBombLauncher",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalBombLauncher",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {

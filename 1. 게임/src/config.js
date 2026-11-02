@@ -327,6 +327,7 @@ const DEFAULT_SKINS = [
   { id: "voidShotgun", weaponId: "shotgun", name: "공허 산탄총", rarity: "heroic" },
   { id: "retroStrongGun", weaponId: "strongGun", name: "레트로 강력총", rarity: "rare" }, // 사용자 요청 — 신성에서 내렸다
   { id: "cannonLauncher", weaponId: "strongGun", name: "대포 발사기", rarity: "superRare" },
+  { id: "crystalStrongGun", weaponId: "strongGun", name: "크리스탈 강력 총", rarity: "divine" },
   { id: "voidLauncher", weaponId: "rpg", name: "공허 런처", rarity: "legendary" },
   { id: "pixelRpg", weaponId: "rpg", name: "픽셀 RPG", rarity: "superRare" },
   { id: "angelRpg", weaponId: "rpg", name: "천사 RPG", rarity: "legendary" },

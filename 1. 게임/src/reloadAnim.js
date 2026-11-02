@@ -878,12 +878,14 @@ const PLANS = {
     const C = { pos: [-0.02, 0.03, 0], rot: [0.28, 0.14, -0.2] };
     return {
       tracks,
+      custom: spec.charge,
+      restore: spec.endCharge,
       rig: [
         K(0, Z, Z), K(0.15, C.pos, C.rot, { ease: "out" }), K(0.66, C.pos, C.rot),
         K(0.7, add(C.pos, [0, 0.012, 0]), add(C.rot, [0.05, 0, 0.08]), { ease: "out" }),
         K(0.78, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
       ],
-      events: [[0.05, "cylOpen"], [0.24, "caseEject"], [0.5, "roundIn"], [0.67, "cylClose"], [0.72, "cylSpin"]],
+      events: spec.events ?? [[0.05, "cylOpen"], [0.24, "caseEject"], [0.5, "roundIn"], [0.67, "cylClose"], [0.72, "cylSpin"]],
     };
   },
 

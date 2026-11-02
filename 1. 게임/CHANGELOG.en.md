@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.17] — 2026-11-02
+
+### Added
+
+- **CRYSTAL POWERGUN (Divine)** — A revolver with a cylinder cut from a gem and a crystal-pillar barrel.
+  - The crystal rounds in the cylinder and the gauge on top light up for the ammo you have left.
+  - Each shot sends light racing down the barrel, flares the crystal crown at the muzzle and leaves a cold mist.
+  - On draw the cylinder spins and lights its chambers one by one; on reload spent rounds shatter and new crystal rounds lock in.
+  - It has its own firing and draw sounds. Performance matches the POWERGUN.
+
 ## [0.164.16] — 2026-11-02
 
 ### Balance
