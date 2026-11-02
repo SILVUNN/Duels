@@ -80,11 +80,12 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
+import { createKillFx } from "./killFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
@@ -2208,6 +2209,7 @@ function clearThrowables() {
   }
   activeRockets.length = 0;
   explosionFx.clear(); // 남은 불덩이·연기·그을음도 라운드가 바뀌면 지운다
+  killFx.clear();
 
   flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
   cancelBandage();
@@ -2624,6 +2626,15 @@ function updateGrenades(dt) {
 //     움직여, 점 판정이면 사람·얇은 벽을 건너뛸 수 있다.
 //   - 날아가는 동안 꼬리 불꽃·연기 줄·불빛, 지나가는 "쉬이익"(소리가 로켓을 따라간다).
 const explosionFx = createExplosionFx(scene);
+const killFx = createKillFx(scene, explosionFx, CHARACTER.height); // 레전드 스킨의 처치 이펙트
+// 처치 이펙트(사용자 요청 — "죽일떄 레전드 스킨들은 처치 이펙트 넣어줘 (다)") — 쓰러진 자리(발밑)에 막타 친 무기의 스킨 상징을 띄운다.
+// 레전드가 아니면 killFx.play가 아무것도 하지 않는다. 보이는 것뿐이고 판정·보상과는 상관없다.
+const _killAt = new THREE.Vector3();
+function killFlourish(feet, skinId) {
+  if (!feet || !skinId) return;
+  const theme = killFx.play(skinId, feet);
+  if (theme) playKillFlourish(theme, spatialFor(_killAt.copy(feet).setY(feet.y + CHARACTER.eyeHeight * 0.6)));
+}
 const _rocketRay = new THREE.Ray();
 const _rocketHit = new THREE.Vector3();
 const _segA = new THREE.Vector3();
@@ -3721,6 +3732,11 @@ multiplayer.onOpponentDeath((msg) => {
   if (dead && opponents.includes(dead)) {
     playDeathSound(spatialFor(dead.group.position));
   }
+  // 처치 이펙트 — 막타가 내 것이면 그 무기에 낀 스킨, 남의 것이면 그 사람이 들고 있는 스킨(위치 보고의 sk)으로 그린다.
+  if (dead?.group) {
+    const killerSkin = msg.killer === profile.username ? equippedSkin(lastHitWeaponId) : findRemoteByUsername(msg.killer)?.skinId;
+    killFlourish(dead.group.position, killerSkin);
+  }
   // 적이 죽었고 **그 막타가 내 것일 때만** 내 처치로 센다. 예전엔 적이 누구 손에 죽었든
   // 전부 내 킬로 셌는데(1v1에선 죽일 수 있는 사람이 나뿐이라 결과가 같았다), 2v2/3v3에서는
   // 팀원이 잡은 적까지 내 처치가 돼 버린다 — 처치 수가 그대로 경험치가 되면서(사용자 확정)
@@ -4167,6 +4183,7 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
       // 적이 쓰러지는 소리(사용자 요청). 피격음과 섞이지 않게 아래로 꺾여 내려가는
       // 소리로 만들어 뒀다 — matchSound.js 참고.
       playDeathSound(spatialFor(enemy.group.position));
+      killFlourish(enemy.group.position, equippedSkin(weaponId));
     }
   }
 }
@@ -4195,6 +4212,9 @@ function damageLocalPlayer(amount, attacker = null) {
     // 막타를 넣은 사람과, 이번 라운드에 나를 맞힌 나머지 사람(도움)을 함께 보고한다 — 받는 쪽은 자기 이름이
     // 어느 쪽에 있는지로 처치·도움을 센다.
     if (pvpMode) multiplayer.sendDeath({ killer: attacker, assists: [...roundAttackers].filter((name) => name !== attacker) });
+    if (attacker && attacker !== BOT_ROW) {
+      killFlourish(_killAt.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight), findRemoteByUsername(attacker)?.skinId);
+    }
   }
 }
 
@@ -4588,6 +4608,7 @@ function animate() {
       else deco.rotation.y += dt * (deco.userData.spinSpeed ?? 0.3);
     }
     explosionFx.update(dt);
+    killFx.update(dt);
     renderer.render(scene, camera);
     return;
   }
@@ -4675,6 +4696,7 @@ function animate() {
     bubbleFx.update(dt);
     cannonballFx.update(dt);
     explosionFx.update(dt); // 폭발 연기는 라운드가 끝난 뒤에도 마저 흩어진다
+    killFx.update(dt);
     // 지금 든 무기를 들고 있던 시간 — 교전 중(active)에만 센다(무기별 통계용).
     if (appState === "match" && roundManager.state === "active") {
       weaponStatFor(player.activeWeapon.def.id).heldMs += dt * 1000;

@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.165.0] — 2026-11-02
+
+### Added
+
+- **Legendary skin kill effects** — Finishing an enemy with a legendary-skinned weapon raises that skin's emblem where they fall.
+  - Angel, demon, void, crystal, reaper, dragon and arcade themes each have their own emblem, light pillar, ground rings, sparks and sound.
+  - All 12 legendary skins have one, and in matches every player present can see it.
+
 ## [0.164.19] — 2026-11-02
 
 ### Added

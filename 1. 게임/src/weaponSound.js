@@ -2307,6 +2307,39 @@ export function playExplosion({ distance = 0, pan = 0, size = 1 } = {}) {
 }
 
 // 픽셀 폭탄의 폭발 — 옛 게임기의 폭발음. 사각파가 뚝뚝 떨어지고 거친 잡음이 뒤를 잇는다.
+// 레전드 스킨의 처치 이펙트 소리(killFx.js와 짝) — 테마마다 짧은 한 마디. 쓰러지는 소리(playDeathSound) 위에 얹힌다.
+export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.05;
+  const d = output(ctx, { distance, pan, send: 0.55 });
+  if (theme === "angel") { // 합창 화음이 차오르고 맑은 종
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, d, t + i * 0.03, { type: "triangle", f0: f, dur: 0.9, peak: 0.06, attack: 0.08 }));
+    tone(ctx, d, t + 0.18, { type: "sine", f0: 2093, dur: 0.9, peak: 0.07, attack: 0.002 });
+  } else if (theme === "demon") { // 낮게 으르렁거리고 불이 확 붙는다
+    tone(ctx, d, t, { type: "sawtooth", f0: 70, f1: 46, dur: 0.6, peak: 0.22, attack: 0.03 });
+    noiseHit(ctx, d, t, { dur: 0.6, kind: "crackle", type: "bandpass", freq: 1500, sweepTo: 700, q: 0.8, peak: 0.24, attack: 0.02 });
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 600, q: 0.7, peak: 0.3, attack: 0.04 });
+  } else if (theme === "void") { // 빨려 들어가는 "우웅"과 닫히는 "뚝"
+    tone(ctx, d, t, { type: "sine", f0: 420, f1: 50, dur: 0.6, peak: 0.34, attack: 0.02 });
+    noiseHit(ctx, d, t, { dur: 0.55, kind: "pink", type: "bandpass", freq: 3000, sweepTo: 300, q: 1.2, peak: 0.12, attack: 0.05 });
+    clack(ctx, d, t + 0.58, { freq: 700, peak: 0.16, dur: 0.03 });
+  } else if (theme === "crystal") { // 결정이 솟는 "챙"과 맑은 잔향
+    [2637, 3136, 3951, 4699, 5274].forEach((f, i) => tone(ctx, d, t + i * 0.035, { type: "sine", f0: f, dur: 0.7, peak: 0.045, attack: 0.001 }));
+    clack(ctx, d, t, { freq: 3200, peak: 0.16, dur: 0.016, ring: 1600 });
+  } else if (theme === "reaper") { // 멀리서 울리는 조종 한 번과 바람
+    [110, 220, 331, 441].forEach((f, i) => tone(ctx, d, t, { type: "sine", f0: f, dur: 1.3 - i * 0.2, peak: 0.12 / (i + 1), attack: 0.002 }));
+    swing(ctx, d, t + 0.05, { freq: 500, to: 1400, dur: 0.5, peak: 0.1 });
+  } else if (theme === "dragon") { // 숨을 들이켰다 내뿜는 불의 포효
+    noiseHit(ctx, d, t, { dur: 0.7, kind: "brown", type: "bandpass", freq: 300, sweepTo: 900, q: 1, peak: 0.42, attack: 0.08 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 90, f1: 140, dur: 0.6, peak: 0.16, attack: 0.08 });
+    noiseHit(ctx, d, t + 0.1, { dur: 0.5, kind: "crackle", type: "highpass", freq: 2200, q: 0.7, peak: 0.12, attack: 0.03 });
+  } else if (theme === "arcade") { // 동전이 쏟아지는 "띠링"과 "K.O." 팡파르
+    [988, 1319, 1976].forEach((f, i) => tone(ctx, d, t + i * 0.06, { type: "square", f0: f, dur: 0.07, peak: 0.07, attack: 0.001 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, d, t + 0.24 + i * 0.07, { type: "square", f0: f, dur: i === 3 ? 0.3 : 0.07, peak: 0.07, attack: 0.001 }));
+  }
+}
+
 export function playPixelBlast({ distance = 0, pan = 0, size = 1 } = {}) {
   const ctx = readyContext();
   if (!ctx) return;
