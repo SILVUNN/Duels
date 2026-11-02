@@ -47,6 +47,7 @@ import { AFTERGLOW_TRACK } from "./musicAfterglow.js";
 // 4번 곡도 같은 이유로 따로 — 퓨처 베이스(src/musicHorizon.js).
 import { HORIZON_TRACK } from "./musicHorizon.js";
 import { OVERDRIVE_TRACK } from "./musicOverdrive.js";
+import { PIXEL_RUSH_TRACK } from "./musicPixelRush.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -483,6 +484,8 @@ export const MENU_TRACKS = [
   HORIZON_TRACK,
   // 5번 — 140 BPM 드리프트 폰크(사용자 요청 — "노래랑 맵 1개씩 더 추가해줘"). src/musicOverdrive.js 참고.
   OVERDRIVE_TRACK,
+  // 6번 — 160 BPM 칩튠(사용자 요청 — "노래 1개 더 만들어줘"). src/musicPixelRush.js 참고.
+  PIXEL_RUSH_TRACK,
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";

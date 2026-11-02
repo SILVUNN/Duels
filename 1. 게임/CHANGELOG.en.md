@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.166.0] — 2026-11-02
+
+### Added
+
+- **New menu track "DUELS (PIXEL RUSH)"** — A 160 BPM chiptune built from retro console sounds.
+  - Thin pulse-wave melodies, rapid arpeggios and a bouncing octave bass drive the track.
+  - The second chorus lifts a whole step, then eases back to the start so it loops seamlessly.
+
 ## [0.165.2] — 2026-11-02
 
 ### Balance
