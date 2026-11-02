@@ -22,6 +22,7 @@ import {
 import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 import { buildSakuraMap } from "./mapSakura.js";
 import { buildFrostMap } from "./mapFrost.js";
+import { buildHarborMap } from "./mapHarbor.js";
 import { buildCustomMap, customMapData } from "./customMap.js";
 
 export function buildMap(group, mapId = "basic") {
@@ -31,6 +32,7 @@ export function buildMap(group, mapId = "basic") {
   if (mapId === "universe") return buildUniverseMap(group);
   if (mapId === "sakura") return buildSakuraMap(group);
   if (mapId === "frost") return buildFrostMap(group);
+  if (mapId === "harbor") return buildHarborMap(group);
   if (mapId === "lobby") return buildLobby(group);
   return buildBasicMap(group);
 }

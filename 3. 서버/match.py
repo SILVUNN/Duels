@@ -93,7 +93,7 @@ MODES = ("ranked", "normal")
 # 매치 맵 — 방을 만들 때 서버가 고른다. 랭크전은 기존 다섯 맵만 나온다(사용자 확정 — "랭크는 현재 있는 맵 5개만 할 수
 # 있다"), 일반 매치에는 오로라 설원이 더해진다. id는 1. 게임/src/main.js의 MAP_CYCLE과 같다.
 RANKED_MAPS = ("basic", "sniper", "neon", "universe", "sakura")
-NORMAL_MAPS = RANKED_MAPS + ("frost",)
+NORMAL_MAPS = RANKED_MAPS + ("frost", "harbor")  # 일반 매치 전용 — 오로라 설원, 항구 야적장(사용자 확정: 랭크전은 기존 다섯 맵만)
 
 
 def _pick_map(mode):

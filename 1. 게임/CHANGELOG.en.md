@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.167.0] — 2026-11-02
+
+### Added
+
+- **New map "Harbor Yard"** — A large map set in a rainy container port. It appears in normal matches.
+  - About twice the size of Aurora Field with over 90 obstacles: containers stacked one to three high form alleys, filled in with barriers, cargo, drums, forklifts and cable reels.
+  - A gantry crane spanning the middle carries a hanging container out to a cargo ship at sea.
+  - Rain falls and drops ripple across the puddles. There is no straight line of sight between the two spawns.
+
 ## [0.166.0] — 2026-11-02
 
 ### Added

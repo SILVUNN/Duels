@@ -175,6 +175,48 @@ const DEFAULT_FROST_MAP = {
   ],
 };
 
+// 항구 야적장(사용자 요청 — "맵의 크기가 크고, 장애물이 많은 맵 만들어줘", 0. 설계/6. 맵/7. 항구 야적장 맵.md) — 일반 매치 전용 맵이다.
+// 비 오는 컨테이너 항구. 오로라 설원의 약 2배 넓이(200 × 400)에 판정 상자 93개를 둔다. 사분면 하나만 적고 네 방향으로
+// 뒤집으며(quad), axis는 z축 위(x = 0)에 있어 앞뒤로만 뒤집고, center는 한가운데 하나다. 컨테이너 한 단은 9.2 × 9.8 × 23
+// (키 6.8인 사람 기준으로 20피트 컨테이너), tiers는 쌓은 단 수다. 사람이 올라설 수 있는 높이(1.5) 넘는 것만 둔다.
+const HARBOR_CONTAINER = { width: 9.2, height: 9.8, length: 23 };
+const DEFAULT_HARBOR_MAP = {
+  halfWidth: 100,
+  halfLength: 200,
+  spawnZoneDepth: 22,
+  center: [
+    { kind: "stack", w: 23, h: 29.4, d: 9.2, tiers: 3 }, // 한가운데 3단 — 가로로 누워 양쪽 스폰 사이의 시야를 가른다
+  ],
+  axis: [
+    { kind: "stack", z: 104, w: 23, h: 9.8, d: 9.2, tiers: 1 }, // 가운데 길을 막아 돌아가게 한다
+    { kind: "jersey", z: 42, w: 12, h: 3.6, d: 2 },
+  ],
+  quad: [
+    { kind: "jersey", x: 16, z: 162, w: 12, h: 3.6, d: 2 }, // 스폰 앞 방호벽
+    { kind: "crates", x: 42, z: 166, w: 6, h: 4.2, d: 6 },
+    { kind: "stack", x: 74, z: 160, w: 23, h: 9.8, d: 9.2, tiers: 1 },
+    { kind: "stack", x: 14, z: 146, w: 9.2, h: 19.6, d: 23, tiers: 2 }, // 스폰 옆자리(x ±12)에서 상대 스폰까지 곧게 뚫린 줄을 막는다(점검해 보니 열려 있었다)
+    { kind: "stack", x: 24, z: 134, w: 9.2, h: 19.6, d: 23, tiers: 2 },
+    { kind: "stack", x: 52, z: 140, w: 9.2, h: 9.8, d: 23, tiers: 1 },
+    { kind: "drums", x: 68, z: 124, w: 5.2, h: 3.4, d: 5.2 },
+    { kind: "stack", x: 86, z: 132, w: 23, h: 9.8, d: 9.2, tiers: 1 },
+    { kind: "forklift", x: 36, z: 104, w: 5, h: 5.6, d: 9 },
+    { kind: "stack", x: 62, z: 100, w: 9.2, h: 29.4, d: 23, tiers: 3 }, // 3단 탑
+    { kind: "jersey", x: 86, z: 102, w: 2, h: 3.6, d: 14 },
+    { kind: "stack", x: 28, z: 74, w: 23, h: 9.8, d: 9.2, tiers: 1 },
+    { kind: "reel", x: 52, z: 80, w: 7, h: 6.4, d: 7 }, // 케이블 릴
+    { kind: "stack", x: 82, z: 70, w: 9.2, h: 19.6, d: 23, tiers: 2 },
+    { kind: "crates", x: 10, z: 56, w: 5, h: 4.2, d: 5 },
+    { kind: "crates", x: 15.5, z: 60, w: 3.6, h: 2.8, d: 3.6 },
+    { kind: "stack", x: 40, z: 40, w: 9.2, h: 9.8, d: 23, tiers: 1 },
+    { kind: "jersey", x: 62, z: 46, w: 12, h: 3.6, d: 2 },
+    { kind: "drums", x: 90, z: 36, w: 5.2, h: 3.4, d: 5.2 },
+    { kind: "craneLeg", x: 48, z: 12, w: 4.4, h: 30, d: 4.4 }, // 한가운데를 넘어가는 크레인의 다리
+    { kind: "crates", x: 22, z: 18, w: 6, h: 4.2, d: 6 },
+    { kind: "stack", x: 80, z: 14, w: 9.2, h: 9.8, d: 23, tiers: 1 },
+  ],
+};
+
 const DEFAULT_SAKURA_MAP = {
   halfWidth: 62,
   halfLength: 150,
@@ -1202,6 +1244,8 @@ export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);
 export const UNIVERSE_MAP = mergeOverride(DEFAULT_UNIVERSE_MAP, overrides.UNIVERSE_MAP);
 export const SAKURA_MAP = mergeOverride(DEFAULT_SAKURA_MAP, overrides.SAKURA_MAP);
 export const FROST_MAP = mergeOverride(DEFAULT_FROST_MAP, overrides.FROST_MAP);
+export const HARBOR_MAP = mergeOverride(DEFAULT_HARBOR_MAP, overrides.HARBOR_MAP);
+export { HARBOR_CONTAINER };
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);
 export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;

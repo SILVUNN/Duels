@@ -3939,7 +3939,8 @@ onTeamSizePick((size) => selectTeamSize(size - 1));
 // 오로라 설원(사용자 요청 — "노래랑 맵 1개씩 더 추가해줘. 단 랭크는 현재 있는 맵 5개만")은 0. 설계/6. 맵/5. 오로라 설원 맵.md.
 // normalOnly는 랭크전에 나오지 않는 맵이다 — 사람과 하는 매치의 맵은 서버가 고르므로(match.py의 RANKED_MAPS) 이 표식은
 // 관리자의 봇 랭크 매치에서만 쓰인다.
-const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }, { id: "sakura" }, { id: "frost", normalOnly: true }];
+// 항구 야적장(사용자 요청 — "맵의 크기가 크고, 장애물이 많은 맵 만들어줘")은 0. 설계/6. 맵/7. 항구 야적장 맵.md — 오로라 설원처럼 일반 매치 전용이다.
+const MAP_CYCLE = [{ id: "basic" }, { id: "sniper" }, { id: "neon" }, { id: "universe" }, { id: "sakura" }, { id: "frost", normalOnly: true }, { id: "harbor", normalOnly: true }];
 const DIFFICULTY_CYCLE = [{ id: "easy" }, { id: "normal" }, { id: "hard" }];
 // 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") — 연습 모드와는 무관
 // 하고, "대전 찾기"로 큐에 들어갈 때 이 값을 서버에 함께 보낸다(onPvpFindClick 참고).
