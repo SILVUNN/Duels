@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.16] — 2026-11-02
+
+### Balance
+
+- **DOUBLE HANDGUN**
+  - Price: 80 → 120 gems
+  - Rounds per reload: 60 → 100
+  - Total ammo: 180 → 200
+
 ## [0.164.15] — 2026-11-02
 
 ### Changed
