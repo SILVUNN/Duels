@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.165.1] — 2026-11-02
+
+### Changed
+
+- **WARHORN is now a slot 2 weapon** — It equips in the secondary slot alongside the handguns, so slot 3 is free for another utility like the KNIFE or MEDIKIT. Its stats are unchanged.
+
 ## [0.165.0] — 2026-11-02
 
 ### Added

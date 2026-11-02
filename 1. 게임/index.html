@@ -690,6 +690,7 @@
         <span class="weaponSelectOption" data-slot="2" data-index="1" data-weapon="spray">스프레이</span>
         <span class="weaponSelectOption" data-slot="2" data-index="2" data-weapon="strongGun">강력 총</span>
         <span class="weaponSelectOption" data-slot="2" data-index="3" data-weapon="doubleHandgun">더블 핸드건</span>
+        <span class="weaponSelectOption" data-slot="2" data-index="4" data-weapon="warhorn">워혼</span>
       </div>
       <div class="weaponSelectGroup">
         <span class="weaponSelectLabel" id="weaponSelectSlotLabel3">3번 슬롯</span>
@@ -697,10 +698,9 @@
         <span class="weaponSelectOption" data-slot="3" data-index="1" data-weapon="medkit">메디킷</span>
         <span class="weaponSelectOption" data-slot="3" data-index="2" data-weapon="grenade">수류탄</span>
         <span class="weaponSelectOption" data-slot="3" data-index="3" data-weapon="knife">칼</span>
-        <span class="weaponSelectOption" data-slot="3" data-index="4" data-weapon="warhorn">워혼</span>
-        <span class="weaponSelectOption" data-slot="3" data-index="5" data-weapon="scythe">낫</span>
-        <span class="weaponSelectOption" data-slot="3" data-index="6" data-weapon="spring">스프링</span>
-        <span class="weaponSelectOption" data-slot="3" data-index="7" data-weapon="c4">C4</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="4" data-weapon="scythe">낫</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="5" data-weapon="spring">스프링</span>
+        <span class="weaponSelectOption" data-slot="3" data-index="6" data-weapon="c4">C4</span>
       </div>
     </div>
     <div id="lobbyHint" hidden>Enter를 눌러 매치 시작</div>
@@ -764,20 +764,20 @@
             <!-- 활 — 이 목록은 무기마다 손으로 적는다. 여기 빠뜨리면 config.js에 있어도
                  상점에서 살 수 없다(C4에서 실제로 그랬다). -->
             <button type="button" class="shopBuyBtn" data-weapon="bow"><span data-i18n-weapon="bow">활</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>15</span></button>
-            <button type="button" class="shopBuyBtn" data-weapon="bombLauncher"><span data-i18n-weapon="bombLauncher">폭탄 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>15</span></button>
+            <button type="button" class="shopBuyBtn" data-weapon="bombLauncher"><span data-i18n-weapon="bombLauncher">폭탄 런처</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>350</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" id="shopSlotLabel2">2번 슬롯</span>
             <button type="button" class="shopBuyBtn" data-weapon="spray"><span data-i18n-weapon="spray">스프레이</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>5</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="strongGun"><span data-i18n-weapon="strongGun">강력 총</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>60</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="doubleHandgun"><span data-i18n-weapon="doubleHandgun">더블 핸드건</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>120</span></button>
+            <button type="button" class="shopBuyBtn" data-weapon="warhorn"><span data-i18n-weapon="warhorn">워혼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>50</span></button>
           </div>
           <div class="shopGroup">
             <span class="shopGroupLabel" id="shopSlotLabel3">3번 슬롯</span>
             <button type="button" class="shopBuyBtn" data-weapon="medkit"><span data-i18n-weapon="medkit">메디킷</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>200</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="grenade"><span data-i18n-weapon="grenade">수류탄</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>10</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="knife"><span data-i18n-weapon="knife">칼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>30</span></button>
-            <button type="button" class="shopBuyBtn" data-weapon="warhorn"><span data-i18n-weapon="warhorn">워혼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>50</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="scythe"><span data-i18n-weapon="scythe">낫</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>40</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="spring"><span data-i18n-weapon="spring">스프링</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="c4"><span data-i18n-weapon="c4">C4</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>45</span></button>

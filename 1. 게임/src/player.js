@@ -59,10 +59,11 @@ export class Player {
       2: [
         createWeapon(WEAPONS.handgun), createWeapon(WEAPONS.spray),
         createWeapon(WEAPONS.strongGun), createWeapon(WEAPONS.doubleHandgun),
+        createWeapon(WEAPONS.warhorn), // 사용자 확정 — 3번 슬롯에서 옮겼다
       ],
       3: [
         createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade),
-        createWeapon(WEAPONS.knife), createWeapon(WEAPONS.warhorn), createWeapon(WEAPONS.scythe),
+        createWeapon(WEAPONS.knife), createWeapon(WEAPONS.scythe),
         createWeapon(WEAPONS.spring), createWeapon(WEAPONS.c4),
       ],
     };
