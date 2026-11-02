@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.165.2] — 2026-11-02
+
+### Balance
+
+- **WARHORN** — Duration: 7s → 12s
+
 ## [0.165.1] — 2026-11-02
 
 ### Changed
