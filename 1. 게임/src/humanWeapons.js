@@ -834,7 +834,29 @@ function buildAngelRpg(b) {
       b.add("feather", g, [s * 0.21, 0.12 + i * 0.016, 0.2 - i * 0.05], [a, s * 1.42, 0]);
     }
   }
+  // 진주 띠·날개 문장·나팔의 물결 테·창머리 날개·별 장식(사용자 요청 — "천사 RPG도 더 디테일 하게").
+  for (const z of [-0.36, -0.28, 0.42, 0.5]) b.add("ivory", new THREE.TorusGeometry(0.214, 0.011, 5, 36), [0, 0, z]);
+  for (const s of [-1, 1]) {
+    b.tube("gold", 0.075, 0.075, 0.016, [s * 0.207, 0, 0.08], 24, [0, Math.PI / 2, 0]);
+    b.tube("ivory", 0.056, 0.056, 0.02, [s * 0.209, 0, 0.08], 24, [0, Math.PI / 2, 0]);
+    b.add("gold", new THREE.OctahedronGeometry(0.035).scale(0.3, 1, 1), [s * 0.222, 0, 0.08]);
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    b.add("gold", new THREE.SphereGeometry(0.024, 6, 4).scale(1, 1, 0.4), [Math.cos(a) * 0.29, Math.sin(a) * 0.29, 1.07]);
+  }
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const g2 = feather.clone();
+      const len = 0.3 - k * 0.05;
+      g2.scale(len, len, 1);
+      b.add("feather", g2, [s * 0.15, 0.03 + k * 0.03, -1.15], [-0.9 - k * 0.25, s * 0.7, s * 0.4]);
+    }
+  }
+  b.curve("gold", [[-0.12, -0.19, -0.6], [-0.12, -0.27, -0.6], [-0.12, -0.33, -0.6]], 0.008, 8, 5);
+  b.add("gold", new THREE.OctahedronGeometry(0.05).scale(0.35, 1, 1), [-0.12, -0.38, -0.6]);
   b.box("white", [0.13, 0.36, 0.17], [0, -0.3, 0.05], [-0.25, 0, 0], 0.04);
+  b.box("gold", [0.14, 0.03, 0.18], [0, -0.47, 0.1], [-0.25, 0, 0], 0.01);
   b.box("white", [0.13, 0.32, 0.16], [0, -0.28, -0.55], [-0.12, 0, 0], 0.04);
   b.box("gold", [0.05, 0.16, 0.3], [-0.215, 0.03, -0.3], undefined, 0.012);
   b.box("gold", [0.13, 0.12, 0.26], [-0.27, 0.18, -0.3], undefined, 0.02);

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.18] — 2026-11-02
+
+### Changed
+
+- **ANGEL RPG reworked with far more detail** — It now carries much richer ornament.
+  - Gold vines are carved into the ivory cover, and every gold band is lined with pearls.
+  - New winged crests on the sides, a sunburst and gold rim inside the bell, and small wings behind the spearhead.
+  - The halo gains rays and a counter-spinning pearl ring, with light twinkling around it.
+  - A gold star hanging under the tube swings with each shot, and feathers drift down now and then while you hold it. The third-person model changes too.
+
 ## [0.164.17] — 2026-11-02
 
 ### Added

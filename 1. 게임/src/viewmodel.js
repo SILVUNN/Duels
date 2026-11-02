@@ -6105,6 +6105,93 @@ function makePixelRpg() {
 // 내밀면 빛기둥을 타고 새 창이 내려와 꽂히고(reloadAnim.js의 angelLance), 터지면 불길 대신 빛기둥이 서고 깃털이 흩날린다
 // (explosionFx.js의 angelBlast). 피해·범위·로켓 점프는 RPG와 같다.
 let ANGEL_RPG_GOLD = null;
+let ANGEL_CARVED = null;
+let ANGEL_PEARL = null;
+// 상아에 새긴 금 덩굴 — 둘레를 따라 두 줄기가 흐르고, 덩굴손이 말리며 잎이 돋는다. 선은 살짝 패여(요철) 빛을 받는다.
+function angelCarvedIvory() {
+  if (ANGEL_CARVED) return ANGEL_CARVED;
+  const S = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = S;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#fff8ea";
+  c.fillRect(0, 0, S, S);
+  c.lineCap = "round";
+  const stem = (x0, y) => x0 + Math.sin((y / S) * Math.PI * 4) * 38;
+  for (const x0 of [128, 384]) {
+    c.strokeStyle = "rgba(196,146,48,0.95)";
+    c.lineWidth = 4.5;
+    c.beginPath();
+    for (let y = 0; y <= S; y += 4) {
+      if (y === 0) c.moveTo(stem(x0, y), y);
+      else c.lineTo(stem(x0, y), y);
+    }
+    c.stroke();
+    for (let k = 0; k < 8; k++) {
+      const y = ((k + 0.5) * S) / 8;
+      const x = stem(x0, y);
+      const dir = k % 2 ? 1 : -1;
+      c.lineWidth = 2.6;
+      c.beginPath();
+      for (let s = 0; s <= 32; s++) {
+        const tt = s / 32;
+        const ang = tt * Math.PI * 1.7;
+        const r = 26 * (1 - tt * 0.72);
+        const px = x + dir * (Math.sin(ang) * r + tt * 8);
+        const py = y - Math.cos(ang) * r + r - 4;
+        if (s === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.stroke();
+      c.fillStyle = "rgba(210,162,62,0.92)";
+      for (const [lx, ly, rot] of [[dir * 16, -10, dir * 0.7], [-dir * 12, 14, -dir * 0.5]]) {
+        c.beginPath();
+        c.ellipse(x + lx, y + ly, 8, 3.4, rot, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+  c.fillStyle = "rgba(220,176,80,0.9)";
+  for (let i = 0; i < 16; i++) {
+    c.beginPath();
+    c.arc(((i * 97) % 256) + (i % 2) * 256, (i * 151) % S, 2.6, 0, Math.PI * 2);
+    c.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  tex.anisotropy = 4;
+  ANGEL_CARVED = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.4, metalness: 0.05, emissive: 0xffeed6, emissiveMap: tex, emissiveIntensity: 0.42, bumpMap: tex, bumpScale: 0.8,
+  });
+  return ANGEL_CARVED;
+}
+const angelPearl = () => (ANGEL_PEARL ??= new THREE.MeshStandardMaterial({
+  color: 0xfffaf0, roughness: 0.22, metalness: 0.15, emissive: 0xfff0dc, emissiveIntensity: 0.32, envMap: studioEnv(), envMapIntensity: 1.2,
+}));
+// 진주 한 줄 — 축이 z인 고리 위에 알을 늘어놓는다.
+function pearlString(parent, r, z, count, size, mat, cy = 0) {
+  const geo = new THREE.SphereGeometry(size, 8, 6);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const bead = new THREE.Mesh(geo, mat);
+    bead.position.set(Math.cos(a) * r, cy + Math.sin(a) * r, z);
+    parent.add(bead);
+  }
+}
+// 별 — 끝이 n개인 납작한 별 윤곽.
+function starShape(points, outer, inner) {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < points * 2; i++) {
+    const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+    const r = i % 2 ? inner : outer;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  shape.closePath();
+  return shape;
+}
 function makeAngelRpg() {
   angelFeather ??= featherStamp();
   // 천사 피스톨의 금보다 깊은 거울 금 — 발사관이 크고 정면으로 보여서 반사가 없으면 겨자색 판이 된다(찍어 보고 바꿨다).
@@ -6143,20 +6230,91 @@ function makeAngelRpg() {
   g.add(lathe([
     [0.0565, -0.222], [0.0665, -0.22, true], [0.0695, -0.205], [0.071, -0.13], [0.072, -0.05],
     [0.071, 0.03], [0.0695, 0.095], [0.0665, 0.112, true], [0.0565, 0.114],
-  ], PISTOL_IVORY, { y }));
+  ], angelCarvedIvory(), { y, seg: 48 }));
   for (const bz of [-0.19, 0.082]) g.add(band(bz, 0.02, 0.0755, gold));
   g.add(band(-0.27, 0.03, 0.0625, gold));
   g.add(box(0.016, 0.003, 0.26, gold, 0, y + 0.0718, -0.055));
   g.add(box(0.006, 0.0034, 0.25, ANGEL_GLOW, 0, y + 0.0722, -0.055));
   for (const sx of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
+    for (const i of [3]) { // 앞쪽 고리 자리에는 날개 문장이 있다
       const rz = -0.145 + i * 0.062;
       g.add(ring(0.013, 0.0016, gold, { axis: "x", x: sx * 0.0728, y, z: rz, seg: 18, tubeSeg: 5 }));
       g.add(cyl(0.0036, 0.0036, 0.0016, gold, { axis: "x", x: sx * 0.0732, y, z: rz, seg: 10 }));
     }
   }
 
+  // ── 장식(사용자 요청 — "천사 RPG도 더 디테일 하게") ── 움직이지 않는 것은 deco에 모아 끝에서 한 덩이로 합친다.
+  const pearl = angelPearl();
+  const deco = new THREE.Group();
+  g.add(deco);
+  for (const bz of [-0.19, 0.082]) for (const side of [-1, 1]) pearlString(deco, 0.0762, bz + side * 0.0122, 34, 0.0026, pearl, y);
+  pearlString(deco, 0.0702, -0.3712, 30, 0.0024, pearl, y);
+  pearlString(deco, 0.0648, 0.181, 28, 0.0024, pearl, y);
+  // 옆구리의 날개 문장 — 금 테 안의 상아 판에 금별이 돋고, 양옆으로 작은 날개가 편다.
+  const star8 = new THREE.ExtrudeGeometry(starShape(8, 0.0128, 0.0058), { depth: 0.0018, bevelEnabled: false });
+  for (const sx of [-1, 1]) {
+    const crest = new THREE.Group();
+    crest.position.set(sx * 0.0768, y, -0.136); // 덮개(반지름 0.072) 밖, 접힌 날개(z −0.09~0.04)가 덮지 않는 앞쪽
+    crest.rotation.y = sx * Math.PI / 2; // 앞(+z)이 바깥을 본다
+    crest.add(cyl(0.0236, 0.0236, 0.004, gold, { seg: 32 }));
+    crest.add(cyl(0.0178, 0.0178, 0.0048, PISTOL_IVORY, { z: 0.0004, seg: 32 }));
+    const star = new THREE.Mesh(star8, gold);
+    star.position.z = 0.0028;
+    crest.add(star);
+    pearlString(crest, 0.0208, 0.0026, 18, 0.0014, pearl);
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 5; k++) {
+        const ang = 0.5 + k * 0.24;
+        angelFeather(crest, new THREE.Vector3(side * 0.018, 0.004, -0.0006), new THREE.Vector3(side * Math.cos(ang), Math.sin(ang), 0), 0.042 - k * 0.004, 0.02, new THREE.Vector3(0, 0, 1));
+      }
+    }
+    deco.add(crest);
+  }
+  // 나팔 — 안쪽에 햇살이 돋을새김되고, 테두리가 물결진다.
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const pts = [[0.034, 0.17], [0.05, 0.19], [0.066, 0.225], [0.08, 0.262], [0.0905, 0.29]].map(([r, z]) => new THREE.Vector3(Math.cos(a) * (r - 0.0024), y + Math.sin(a) * (r - 0.0024), z));
+    deco.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, i % 2 ? 0.0009 : 0.0014, 4, false), PISTOL_GOLD));
+  }
+  const scallop = new THREE.SphereGeometry(0.0074, 10, 6);
+  scallop.scale(1, 1, 0.34);
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    const bead = new THREE.Mesh(scallop, gold);
+    bead.position.set(Math.cos(a) * 0.1015, y + Math.sin(a) * 0.1015, 0.2965);
+    deco.add(bead);
+  }
+  // 손잡이 — 금 밑판과 옆줄, 앞손잡이에 금띠.
+  const gripTrim = new THREE.Group();
+  gripTrim.position.set(0, -0.122, 0.075);
+  gripTrim.rotation.x = 0.3;
+  gripTrim.add(box(0.064, 0.008, 0.084, gold, 0, -0.084, 0.004));
+  for (const sx of [-1, 1]) {
+    gripTrim.add(box(0.0016, 0.13, 0.004, gold, sx * 0.0334, -0.004, -0.03));
+    gripTrim.add(box(0.0016, 0.13, 0.004, gold, sx * 0.0334, -0.004, 0.034));
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.0058, 12, 8), pearl);
+    gem.position.set(sx * 0.0334, 0.004, 0.002);
+    gem.scale.x = 0.5;
+    gripTrim.add(gem);
+  }
+  deco.add(gripTrim);
+  const foreTrim = new THREE.Group();
+  foreTrim.position.set(0, -0.082, -0.27);
+  foreTrim.rotation.x = 0.1;
+  for (const py of [0.034, -0.04]) foreTrim.add(box(0.044, 0.006, 0.05, gold, 0, py, 0));
+  deco.add(foreTrim);
+
   const rocket = rpgRocket(y, { head: gold, band: PISTOL_IVORY, fuze: gold, neck: gold, vane: PISTOL_IVORY });
+  // 창머리 뒤의 작은 날개와 진주 띠 — 창이 날개 달린 모양이 된다(재장전 때 창과 함께 움직인다).
+  const spearDeco = new THREE.Group();
+  pearlString(spearDeco, 0.0592, 0.077, 26, 0.0022, pearl);
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      const up = 0.3 + k * 0.32;
+      angelFeather(spearDeco, new THREE.Vector3(sx * 0.05, 0.012 + k * 0.006, 0.064), new THREE.Vector3(sx * 0.62, up, 0.62), 0.07 - k * 0.012, 0.03, new THREE.Vector3(0, -sx * 0.3, 1));
+    }
+  }
+  rocket.add(bakeStatic(spearDeco));
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.017), ANGEL_GLOW); // 창끝의 빛
   gem.position.z = -0.3;
   rocket.add(gem);
@@ -6174,7 +6332,22 @@ function makeAngelRpg() {
     point.scale.set(1, 1, 0.4);
     halo.add(point);
   }
+  // 후광 바깥으로 뻗은 빛살과 거꾸로 도는 안쪽 고리.
+  const haloRays = new THREE.Group();
+  for (let i = 0; i < 16; i++) {
+    const a = ((i + 0.5) / 16) * Math.PI * 2;
+    const long = i % 2 === 0;
+    const ray = box(0.0024, long ? 0.022 : 0.012, 0.0016, PISTOL_GOLD, Math.cos(a) * (0.134 + (long ? 0.011 : 0.006)), Math.sin(a) * (0.134 + (long ? 0.011 : 0.006)), 0);
+    ray.rotation.z = a - Math.PI / 2;
+    haloRays.add(ray);
+  }
+  halo.add(bakeStatic(haloRays));
+  const haloInner = new THREE.Group();
+  haloInner.add(ring(0.106, 0.0017, gold, { seg: 64, tubeSeg: 6 }));
+  pearlString(haloInner, 0.106, 0, 12, 0.003, pearl);
+  halo.add(haloInner);
   g.add(halo);
+  const sparkles = Array.from({ length: 7 }, (_, i) => fxSprite(g, i % 2 ? 0xfff2c0 : 0xffffff));
 
   // 날개 — 뿌리를 축으로 접혔다 펴진다. 펼치면 바깥·위로 부채처럼 벌어져 나를 향한다.
   const wings = [-1, 1].map((outer) => {
@@ -6211,6 +6384,28 @@ function makeAngelRpg() {
   const foreGrip = roundedBox(0.034, 0.09, 0.04, 0.014, PISTOL_IVORY, 0, -0.082, -0.27);
   foreGrip.rotation.x = 0.1;
   g.add(foreGrip);
+  const charm = new THREE.Group();
+  charm.position.set(-0.04, y - 0.058, -0.205);
+  g.add(charm);
+  g.add(ring(0.0052, 0.0014, gold, { x: -0.04, y: y - 0.0565, z: -0.205, axis: "x", seg: 12, tubeSeg: 5 }));
+  const charmChain = sagChain(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.044, 0), 0.002, 7, gold);
+  charm.add(charmChain.mesh);
+  const charmStar = new THREE.Group();
+  charmStar.position.y = -0.058;
+  charmStar.add(new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(5, 0.015, 0.0068), { depth: 0.003, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1 }).translate(0, 0, -0.0015), gold));
+  const charmPearl = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 12, 8), pearl);
+  charmStar.add(charmPearl);
+  charmStar.rotation.y = Math.PI / 2;
+  charm.add(charmStar);
+  for (const sx of [-1, 1]) { // 별 밑으로 늘어진 리본 두 가닥
+    const ribbon = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.006, 0), new THREE.Vector3(0, -0.026, sx * 0.008), new THREE.Vector3(0, -0.046, sx * 0.004), new THREE.Vector3(0, -0.06, sx * 0.012),
+    ]), 12, 0.0016, 4, false), PISTOL_IVORY);
+    ribbon.scale.x = 0.5;
+    charm.add(ribbon);
+  }
+  bakeStatic(deco);
+
   g.add(makeHand(0, -0.112, 0.075, 0.3));
   const support = makeHand(0.095, -0.02, -0.28, 0.05);
   g.add(support);
@@ -6303,16 +6498,44 @@ function makeAngelRpg() {
   let kick = 0;
   let shotRing = 1;
   let time = 0;
+  let swing = 0;
+  let swingV = 0;
+  let idleShed = 4;
   function animate(dt) {
     time += dt;
     feathers.animate(dt);
     spin += dt * (0.7 + spinBoost);
     halo.rotation.z = spin;
+    haloInner.rotation.z = -spin * 2.4;
+    // 별 장식이 흔들린다 — 쏘거나 재장전하면 크게.
+    swingV += (-swing * 70 - swingV * 3.4) * dt;
+    swing += swingV * dt;
+    charm.rotation.x = swing + Math.sin(time * 1.3) * 0.05;
+    charm.rotation.z = swing * 0.4;
+    charmStar.rotation.x = Math.sin(time * 0.9) * 0.3;
+    // 후광 둘레에서 반짝이는 빛.
+    sparkles.forEach((sp, i) => {
+      const a = i * 0.9 + time * (0.4 + (i % 3) * 0.12);
+      const r = 0.1 + (i % 3) * 0.03;
+      const tw = Math.max(0, Math.sin(time * (2.1 + i * 0.37) + i * 1.7));
+      sp.visible = tw > 0.02;
+      sp.position.set(halo.position.x + Math.cos(a) * r, halo.position.y + Math.sin(a) * r, halo.position.z + Math.sin(a * 1.7) * 0.03);
+      sp.scale.setScalar(0.006 + tw * 0.016);
+      sp.material.opacity = tw;
+    });
     gem.rotation.y = time * 2;
     gold.envMapRotation.y = time * 0.12; // 빛이 금 위를 천천히 흐른다
-    if (charging) return;
+    if (charging) {
+      swingV += Math.sin(time * 9) * dt * 3;
+      return;
+    }
     kick = Math.max(0, kick - dt / 0.42);
     if (awaken >= 1) {
+      idleShed -= dt;
+      if (idleShed <= 0) { // 가만히 있어도 날개 끝에서 깃털이 가끔 한 장씩 떨어진다
+        idleShed = 3.5 + Math.random() * 3;
+        feathers.shed((Math.random() < 0.5 ? -1 : 1) * 0.09, y + 0.05, 0.0, 0.05);
+      }
       halo.position.y = y + Math.sin(time * 1.8) * 0.004;
       wings.forEach((w) => setWing(w, kick * 0.3, -kick * 0.3));
       halo.scale.setScalar(1 + kick * 0.3);
@@ -6363,11 +6586,16 @@ function makeAngelRpg() {
   function onRelease() {
     kick = 1;
     shotRing = 0;
+    swingV += 5;
     for (let i = 0; i < 3; i++) feathers.shed((Math.random() - 0.5) * 0.14, y + 0.06, -0.56 - Math.random() * 0.1, 0.34);
   }
-  function onDraw() { awaken = 0; }
+  function onDraw() {
+    awaken = 0;
+    swingV += 3;
+  }
   function reset() {
     awaken = 1;
+    swing = swingV = 0;
     kick = 0;
     shotRing = 1;
     endCharge();
