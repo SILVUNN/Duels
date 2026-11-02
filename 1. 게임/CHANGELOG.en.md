@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.164.15] — 2026-11-02
+
+### Changed
+
+- **CRYSTAL MINIGUN reworked with far more detail** — The whole gun has been rebuilt with much finer parts.
+  - The body has an etched crystal lattice that heats up as you fire, plus turning gears and spinning armillary rings.
+  - The back now shows an ammo gauge and glass tubes that fill with heat.
+  - The barrels show their crystal facets, and a ring of light runs along them with every shot.
+  - The handle, muzzle crystals, belt guide and bands around the ammo stone are all new. The third-person model changes too.
+
 ## [0.164.14] — 2026-11-02
 
 ### Balance

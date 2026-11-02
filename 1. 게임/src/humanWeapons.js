@@ -1312,11 +1312,34 @@ function buildCrystalMinigun(b) {
     shardZ(b, "crystal", 0.046, 1.46, [Math.cos(a) * 0.125, Math.sin(a) * 0.125, -1.05]);
   }
   b.tube("crystalGlow", 0.07, 0.07, 1.5, [0, 0, -1.05], 6);
-  for (const z of [-1.7, -1]) b.tube("dark", 0.21, 0.21, 0.06, [0, 0, z], 18);
+  for (const z of [-1.76, -1.4, -1]) b.tube("dark", 0.21, 0.21, 0.05, [0, 0, z], 18);
+  for (const z of [-1.76, -1]) b.add("nickel", new THREE.TorusGeometry(0.212, 0.012, 6, 24), [0, 0, z]);
+  for (let i = 0; i < 6; i++) { // 총구 고리와 뿌리 슬리브, 총열 사이로 벌어진 결정 가시
+    const a = (i / 6) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    b.tube("nickel", 0.058, 0.058, 0.11, [c * 0.125, s * 0.125, -0.42], 6);
+    b.tube("nickel", 0.056, 0.05, 0.05, [c * 0.125, s * 0.125, -1.68], 6);
+    const m = a + Math.PI / 6;
+    shardZ(b, i % 2 ? "crystalViolet" : "crystal", 0.02, 0.1, [Math.cos(m) * 0.19, Math.sin(m) * 0.19, -1.84], [Math.sin(m) * 0.34, -Math.cos(m) * 0.34, 0]);
+  }
+  shardZ(b, "crystalViolet", 0.05, 0.14, [0, 0, -1.92]);
   b.tube("dark", 0.23, 0.23, 0.5, [0, 0, -0.08], 18);
+  for (let i = 0; i < 14; i++) { // 방열판
+    const a = (i / 14) * Math.PI * 2;
+    b.box(i % 3 ? "dark" : "nickel", [0.012, 0.05, 0.3], [Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.02], [0, 0, a - Math.PI / 2], 0.004);
+  }
   b.add("crystalGlow", new THREE.TorusGeometry(0.235, 0.012, 6, 24), [0, 0, -0.34]);
   b.box("dark", [0.36, 0.4, 0.46], [0, -0.02, 0.36], undefined, 0.05);
   b.box("crystalGlow", [0.365, 0.016, 0.4], [0, 0.06, 0.36], undefined, 0.004);
+  b.box("crystalGlow", [0.365, 0.012, 0.4], [0, -0.1, 0.36], undefined, 0.004);
+  for (const x of [-1, 1]) { // 옆판 띠와 볼트
+    for (const y of [0.13, -0.17]) b.box("nickel", [0.37, 0.012, 0.42], [0, y, 0.36], undefined, 0.003);
+    for (let i = 0; i < 4; i++) b.tube("nickel", 0.012, 0.012, 0.012, [x * 0.184, 0.11, 0.2 + i * 0.1], 6, [0, Math.PI / 2, 0]);
+  }
+  b.add("nickel", new THREE.TorusGeometry(0.13, 0.012, 6, 28), [0.26, 0.05, 0.36], [0, Math.PI / 2, 0]); // 혼천의 고리
+  b.add("nickel", new THREE.TorusGeometry(0.11, 0.009, 6, 28), [0.26, 0.05, 0.36], [0.8, Math.PI / 2, 0]);
+  b.add("crystal", new THREE.OctahedronGeometry(0.075), [0.26, 0.05, 0.36]);
   for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.34, 0.1, 0.07, 0.42, -1.2, 0.5], [-0.2, 0.26, 0.34, 0.056, 0.32, -1.5, 0.8], [-0.1, 0.34, 0.46, 0.05, 0.28, -1.9, 0.4], [0.14, 0.3, 0.24, 0.046, 0.26, -1.4, -0.6]]) {
     shardZ(b, x < -0.12 ? "crystalViolet" : "crystal", r, len, [x, y, z], [rx, ry, 0]);
   }
@@ -1327,9 +1350,11 @@ function buildCrystalMinigun(b) {
   }
   b.box("crystalGlow", [0.1, 0.06, 0.4], [-0.16, -0.05, 0], undefined, 0.02); // 탄띠 홈
   b.box("dark", [0.13, 0.4, 0.17], [0, -0.32, 0.6], [-0.2, 0, 0], 0.04);
-  b.box("dark", [0.06, 0.06, 0.62], [0, 0.3, -0.18], undefined, 0.02);
-  b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, -0.46], undefined, 0.02);
-  b.box("dark", [0.06, 0.12, 0.06], [0, 0.24, 0.1], undefined, 0.02);
+  b.curve("dark", [[0, 0.2, 0.1], [0, 0.31, 0.15], [0, 0.34, 0.36], [0, 0.31, 0.56], [0, 0.2, 0.6]], 0.024); // 아치 손잡이
+  for (let i = 0; i < 6; i++) b.box("nickel", [0.058, 0.058, 0.01], [0, 0.337, 0.24 + i * 0.05], undefined, 0.004);
+  for (let i = 0; i < 7; i++) b.box("nickel", [0.32, 0.01, 0.03], [0, 0.208, 0.18 + i * 0.058], [0.5, 0, 0], 0.003); // 비늘 환기구
+  b.add("crystal", new THREE.OctahedronGeometry(0.03), [0, 0.42, 0.24]);
+  for (const z of [0.02, 0.1]) b.curve("nickel", [[-0.36, -0.14, z], [-0.3, -0.06, z], [-0.2, 0.0, z]], 0.008, 10, 5); // 탄띠 가이드
   return { muzzle: [0, 0, -1.84] };
 }
 function buildCrystalBombLauncher(b) {
