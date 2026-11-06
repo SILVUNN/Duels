@@ -15196,3 +15196,222 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .mmDialog > div { max-width: 440px; padding: 22px 24px; border-radius: 13px; background: #0e141c; border: 1px solid rgba(255, 255, 255, 0.13); }
 .mmDialog h2 { margin: 0; font-size: 26px; }
 .mmDialog p { margin: 6px 0 0; color: var(--text-dim); font-family: var(--font); font-size: 14px; line-height: 1.55; }
+
+/* ── 3D 룰렛 (사용자 요청 — "룰렛도 훨씬 더 고퀄하게") ──────────────────────────────────
+   휠은 src/roulette3d.js가 캔버스에 그린다. 그게 붙으면(.is3d) 예전 CSS 휠 층들은 visibility로만 숨긴다 —
+   display: none이면 transition이 돌지 않아 transitionend가 안 뜨고, 틱 시각표·칸 각도 계산도 예전 그대로
+   쓰고 있어서 숨긴 채로 계속 돌게 둔다. */
+#rouletteCanvas { display: none; }
+
+#rouletteWheelWrap.is3d {
+  width: 520px;
+  height: 450px;
+  margin: 0 auto 8px;
+}
+
+#rouletteWheelWrap.is3d #rouletteCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#rouletteWheelWrap.is3d > :is(#rouletteRim, #rouletteBulbs, #roulettePointer, #rouletteWheel, #rouletteTrack,
+  #rouletteCenter, #rouletteWinWedge, #rouletteWinBurst, #rouletteGlare, #rouletteBall) {
+  visibility: hidden;
+}
+
+/* 휠 뒤 무대 — 위에서 떨어지는 조명 웅덩이와 금빛 공기. */
+#rouletteWheelWrap.is3d::before {
+  inset: -10px -40px 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(50% 44% at 50% 52%, rgba(255, 196, 92, 0.2), transparent 70%),
+    radial-gradient(60% 60% at 50% 50%, rgba(255, 209, 102, 0.06), transparent 75%);
+}
+
+#rouletteWheelWrap.is3d.skinRound { animation: none; }
+#rouletteWheelWrap.is3d.skinRound #rouletteCanvas { animation: rwRoundIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+#rouletteWheelWrap.is3d + #rouletteStatus { margin-top: 0; }
+
+/* 룰렛 창 — 3D 휠에 맞춰 다시 짰다(사용자 요청 — "룰렛도 훨씬 더 고퀄하게"). 카지노 테이블처럼 휠 쪽에
+   따뜻한 조명이 고이고, 오른쪽은 확률표 · 보유 코인 · 빠른 스핀 스위치 · 금색 [돌리기]. */
+#roulettePanel {
+  width: min(1100px, 100%);
+  min-width: 0;
+  padding: 28px 36px 30px;
+  border: 1px solid rgba(255, 209, 102, 0.26);
+  background:
+    radial-gradient(55% 60% at 30% 58%, rgba(255, 176, 72, 0.14), transparent 70%),
+    linear-gradient(160deg, #18150f 0%, #0f0e0c 55%, #0a0a0c 100%);
+  box-shadow: var(--shadow-panel), 0 0 90px rgba(255, 196, 80, 0.14);
+}
+
+/* 위 테두리의 금빛 줄 */
+#roulettePanel::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #ffd166, transparent);
+}
+
+.rouletteEyebrow {
+  display: block;
+  margin: 0 0 2px;
+  font-family: var(--font-game);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #ffd166;
+}
+
+#roulettePanel h2 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 0.04em;
+}
+
+#roulettePanel .rouletteRule { margin: 10px auto 12px; }
+#roulettePanel .rouletteDesc { margin: 0 0 6px; font-size: 14px; }
+
+#rouletteBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr);
+  align-items: center;
+  gap: 26px;
+}
+
+#rouletteStage { flex: none; min-width: 0; }
+
+#rouletteSide { min-width: 0; padding-top: 0; gap: 12px; }
+
+#roulettePanel .rouletteCard {
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+#roulettePanel .rouletteCardTitle {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(255, 220, 150, 0.7);
+}
+
+#roulettePanel #rouletteOddsList { gap: 6px; font-size: 14px; }
+#roulettePanel #rouletteOddsList li { padding: 9px 12px 9px 15px; border-radius: 10px; }
+
+/* 보유 코인 — 제목은 왼쪽, 숫자는 오른쪽 한 줄. */
+#roulettePanel .rouletteBalanceCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+#roulettePanel .rouletteBalanceCard .rouletteCardTitle { margin: 0; }
+#roulettePanel #rouletteCoinBalance { font-size: 24px; }
+
+/* 빠른 스핀 — 체크 상자 대신 스위치. */
+#roulettePanel #rouletteQuickSpinLabel {
+  justify-content: space-between;
+  margin: 0;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+#roulettePanel #rouletteQuickSpinLabel span { order: -1; }
+
+#roulettePanel #rouletteQuickSpinToggle {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: background 0.18s ease;
+}
+
+#roulettePanel #rouletteQuickSpinToggle::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e8ebf0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  transition: transform 0.18s ease;
+}
+
+#roulettePanel #rouletteQuickSpinToggle:checked { background: linear-gradient(90deg, #f0b22c, #ffd166); }
+#roulettePanel #rouletteQuickSpinToggle:checked::after { transform: translateX(18px); background: #fff; }
+
+/* [코인 1개로 돌리기] — 금 주화가 박힌 큰 금색 버튼. */
+#roulettePanel #rouletteSpinButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin: 2px 0 0;
+  padding: 17px 20px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #1a1407;
+  background: linear-gradient(180deg, #ffe39a 0%, #ffcb4a 55%, #f0b22c 100%);
+  box-shadow: 0 12px 30px rgba(255, 196, 64, 0.3), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+#roulettePanel #rouletteSpinButton::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6cf, #f5c542 45%, #b9861c 100%);
+  box-shadow: 0 0 0 2px rgba(26, 20, 7, 0.25), inset 0 0 0 3px rgba(255, 240, 190, 0.5);
+}
+
+#roulettePanel #rouletteSpinButton:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(255, 196, 64, 0.4), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+#roulettePanel #rouletteSpinButton:disabled { filter: grayscale(0.85); opacity: 0.45; }
+
+#roulettePanel #rouletteCloseButton { width: 100%; margin: 0; padding: 13px 20px; font-size: 15px; }
+
+@media (max-width: 960px) {
+  #rouletteBody { grid-template-columns: minmax(0, 1fr); }
+  #rouletteWheelWrap.is3d { width: min(520px, 100%); }
+}
+
+@media (max-height: 780px) {
+  #rouletteWheelWrap.is3d { height: 390px; }
+  #roulettePanel { padding-top: 20px; padding-bottom: 20px; }
+  #roulettePanel .rouletteDesc { display: none; }
+}

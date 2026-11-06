@@ -1644,11 +1644,41 @@ export function onRouletteClose(callback) {
 export function showRoulette() {
   rouletteScreenEl.hidden = false;
   setRouletteStatus("");
+  roulette3d?.start();
 }
 
 export function hideRoulette() {
   rouletteScreenEl.hidden = true;
   clearRouletteWin(); // 지난 당첨 강조가 다음에 열었을 때까지 남지 않게
+  roulette3d?.stop();
+}
+
+// 3D 휠(사용자 요청 — "룰렛도 훨씬 더 고퀄하게", src/roulette3d.js). WebGL은 main.js가 만들어 넘기고(랭크 배지·
+// 상점 미리보기와 같은 구조), 이 파일은 "어느 칸을 몇 도로"만 정한다. 넘어오면 예전 CSS 휠 층은 보이지 않게
+// 숨는다(style.css의 #rouletteWheelWrap.is3d) — 숨기만 하고 계속 돌리므로, 예전 경로(칸 각도 · 틱 시각표 ·
+// transitionend)는 그대로 살아 있다.
+let roulette3d = null;
+// style.css의 #rouletteWheel transition · uiSound.js의 SPIN_EASE와 같은 곡선 — 3D 휠도 같은 감속으로 돈다.
+const ROULETTE_SPIN_EASE = [0.13, 0.71, 0.13, 1];
+
+export function attachRoulette3D(wheel) {
+  roulette3d = wheel;
+  rouletteWheelWrapEl.classList.add("is3d");
+  const segs = rouletteSegments();
+  roulette3d.setSegments(segs, rouletteLabelSpecs(segs));
+  roulette3d.setRotation(rouletteRotation);
+}
+
+// 3D 휠의 칸 라벨 — 아이콘 종류와 글자. 좁은 칸은 아이콘만(예전 CSS 휠과 같은 기준).
+function rouletteLabelSpecs(segs) {
+  return segs.map((seg) => {
+    const e = seg.entry;
+    return {
+      kind: e.rarity ? "rarity" : e.weapon ? "weapon" : e.skin ? "gift" : "gem",
+      text: e.rarity ? translateRarity(e.rarity) : e.weapon || e.skin ? "" : String(e.gems),
+      narrow: seg.arc < (e.rarity ? ROULETTE_RARITY_NARROW_DEG : ROULETTE_NARROW_DEG),
+    };
+  });
 }
 
 export function setRouletteStatus(text) {
@@ -1814,6 +1844,7 @@ function renderRouletteWheel() {
     return `<span class="rouletteLabel${narrow}${seg.entry.rarity ? " rouletteLabelRarity" : ""}" data-mid="${seg.mid.toFixed(2)}" data-radius="${radius}"` +
       ` style="transform: ${rouletteLabelTransform(seg.mid, radius, 0)}">${inner}</span>`;
   }).join("");
+  roulette3d?.setSegments(segs, rouletteLabelSpecs(segs));
 }
 
 // 칸 라벨이 **늘 똑바로 서 있게**(세련되게 — 사용자 요청). 예전엔 칸 방향대로 돌아가 있어서
@@ -2060,6 +2091,7 @@ let rouletteWinTimer = null;
 // 등급 연출(#rouletteWinFx)은 등급마다 길이가 1.3~2.9초로 달라 자기 타이머로 따로 걷는다.
 function clearRouletteWinHighlight() {
   clearTimeout(rouletteWinTimer);
+  roulette3d?.clearWin();
   rouletteWinWedgeEl.hidden = true;
   rouletteWinBurstEl.hidden = true;
 }
@@ -2086,6 +2118,7 @@ function scheduleRoulettePointerFlicks(times) {
   if (!pointer) return;
   for (const tSec of times) {
     roulettePointerTimers.push(setTimeout(() => {
+      roulette3d?.flick();
       pointer.classList.add("flick");
       setTimeout(() => pointer.classList.remove("flick"), 45);
     }, tSec * 1000));
@@ -2111,6 +2144,11 @@ export function spinRouletteWheel(index) {
   rouletteRotation = baseSpins * 360 + (360 - target.mid);
   rouletteWheelEl.style.transform = `rotate(${rouletteRotation}deg)`;
   updateRouletteLabels(rouletteRotation, spinDuration);
+  // 3D 휠도 같은 각도 · 같은 길이 · 같은 감속으로 돈다(구슬은 반대로, 빠른 스핀이면 두 바퀴만).
+  roulette3d?.setSpinning(!quick);
+  const spin3d = roulette3d?.spin({
+    from: prevRotation, to: rouletteRotation, durationMs, ease: ROULETTE_SPIN_EASE, ballTurns: quick ? 2 : 7,
+  });
 
   // 전용 회전음(사용자 요청) — 실제로 돌 각도와 transition 길이를 그대로 넘겨, 눈에 보이는
   // 감속과 귀에 들리는 틱 간격이 어긋나지 않게 한다(src/uiSound.js 주석 참고).
@@ -2136,6 +2174,10 @@ export function spinRouletteWheel(index) {
       rouletteBallEl.style.transitionDuration = `${BALL_DROP_MS}ms`;
       rouletteBallEl.style.transform = `rotate(${rouletteBallRotation}deg) translateY(-${BALL_POCKET_RADIUS}px)`;
 
+      // 3D 휠 — 멈춘 칸을 등급 색으로 밝히고, 구슬을 포켓에 떨어뜨리고, 전구를 번쩍인다.
+      roulette3d?.setSpinning(false);
+      roulette3d?.win(target, ROULETTE_WIN_COLORS[rouletteWinTier(target.entry) ?? "gem3"]);
+
       // 멈춘 칸을 밝히고 금색 고리를 터뜨린다 — 어느 칸에 멈춘 건지 눈으로 바로 잡히게.
       rouletteWinWedgeEl.style.setProperty("--wedgeFrom", `${(-target.arc / 2).toFixed(2)}deg`);
       rouletteWinWedgeEl.style.setProperty("--wedgeArc", `${target.arc.toFixed(2)}deg`);
@@ -2155,6 +2197,7 @@ export function spinRouletteWheel(index) {
       resolve();
     };
     rouletteWheelEl.addEventListener("transitionend", finish);
+    spin3d?.then(finish); // 3D 휠이 다 돌았을 때 — 숨은 CSS 휠의 transitionend와 같은 순간이다
     setTimeout(finish, durationMs + 200); // transitionend가 안 뜨는 드문 경우를 위한 안전장치
   });
 }

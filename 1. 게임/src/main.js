@@ -11,6 +11,7 @@ import { createSpectator } from "./spectator.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
+import { createRoulette3D } from "./roulette3d.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
 import { createGemPreview, renderGemThumbnails, renderCoinThumbnails, gemPileFor } from "./gemPreview.js";
 import { coinPileFor } from "./coinModel.js";
@@ -54,7 +55,7 @@ import {
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
-  onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick,
+  onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick, attachRoulette3D,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
   setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
@@ -646,6 +647,9 @@ attachBundleArt({
 // 쥐고 있어야 한다(무기 상점 미리보기와 같은 구조) — 열고 닫을 때의 start/stop은 그대로
 // 아래 onRankButtonClick/onRankClose가 맡는다.
 attachRankBadge(rankBadge);
+// 3D 룰렛 휠(src/roulette3d.js) — 랭크 배지와 같은 이유로 여기서 만들어 ui.js에 넘긴다. 열고 닫을 때의
+// start/stop과 "어느 칸에 멈출지"는 ui.js가 맡는다.
+attachRoulette3D(createRoulette3D(document.getElementById("rouletteCanvas")));
 
 let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는 시작 메뉴 자체가 가려져 있다.
 // pollServerStatus()가 로그인 전부터(관리자 예외 판단용) 참조해야 해서 "로그인" 절의

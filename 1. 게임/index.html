@@ -1027,6 +1027,7 @@
        아래에 뜨고"). -->
   <div id="rouletteScreen" hidden>
     <div id="roulettePanel">
+      <span class="rouletteEyebrow" aria-hidden="true">DAILY ROULETTE</span>
       <h2 data-i18n="rouletteTitle">룰렛</h2>
       <!-- 제목 아래 금색 장식선 — 오프닝 화면의 .openingLine/.openingLineGem과 같은
            모티프를 재사용해 화면끼리 한 브랜드로 묶는다(사용자 요청 — "룰렛 더 세련되고
@@ -1051,6 +1052,9 @@
                  #rouletteWinWedge 당첨 칸 강조, #rouletteWinBurst 당첨 고리
                  #rouletteGlare  유리 반사, #rouletteBall 구슬 -->
           <div id="rouletteWheelWrap">
+            <!-- 3D 휠(사용자 요청 — "룰렛도 훨씬 더 고퀄하게") — src/roulette3d.js가 그리고, 그게 붙으면
+                 (.is3d) 아래의 CSS 휠 층들은 보이지 않게 숨어 계속 돈다(칸 각도·틱 시각표가 그대로 맞게). -->
+            <canvas id="rouletteCanvas"></canvas>
             <div id="rouletteRim"></div>
             <!-- 테두리에 박힌 전구(사용자 요청 — "룰렛을 훨씬더 세련되게"). 전구 자체는
                  src/ui.js의 renderRouletteBulbs가 만든다. -->

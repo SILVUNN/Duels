@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.168.1] — 2026-11-07
+
+### Changed
+
+- **The roulette is now a real 3D wheel** — the odds and rewards are unchanged; only the look is completely new.
+  - A wooden cabinet with gold trim, gold frets rising between the pockets, a gold turret with a spinning gem on top, and 28 bulbs around the rim.
+  - The ball runs the opposite way to the wheel and drops into the pocket in front of the pointer. The winning slot always comes to the front.
+  - The winning slot glows in its prize colour and the bulbs flash the same colour.
+  - The roulette window has been tidied up too — Quick Spin is now a switch and the [Spin for 1 coin] button is bigger.
+
 ## [0.168.0] — 2026-11-07
 
 ### Added
