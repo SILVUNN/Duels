@@ -12,10 +12,10 @@
 // 네온 = 밤의 네온 도시.
 
 import * as THREE from "three";
-import { MAP, COVER, RAMP, SNIPER_MAP, NEON_MAP, UNIVERSE_MAP } from "./config.js";
+import { MAP, COVER, RAMP, NEON_MAP, UNIVERSE_MAP } from "./config.js";
 import {
   Batch, blockGeometry, floorPlane, wallPlane, trimBlock, skyDome, standard, glow, decal, worldUV, rng, tone,
-  floorTileTexture, wallPanelTexture, seamGlowTexture, concreteTexture, hazardTexture, sandbagTexture,
+  floorTileTexture, wallPanelTexture, seamGlowTexture, concreteTexture, hazardTexture,
   neonGridTexture, windowTexture, textTexture, seatTexture, chevronTexture,
   radialGlowTexture, beamTexture, signTexture, planetTexture, ringBandTexture, moonTexture, galaxyTexture,
 } from "./mapArt.js";
@@ -23,6 +23,8 @@ import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 import { buildSakuraMap } from "./mapSakura.js";
 import { buildFrostMap } from "./mapFrost.js";
 import { buildHarborMap } from "./mapHarbor.js";
+// 저격 맵(해 질 녘 사막 요새, 사용자 요청 — "맵을 훨씬 더 고퀄하게")은 따로 떼어 냈다 — 0. 설계/6. 맵/1. 저격 맵.md.
+import { buildSniperMap } from "./mapDesert.js";
 import { buildCustomMap, customMapData } from "./customMap.js";
 
 export function buildMap(group, mapId = "basic") {
@@ -818,149 +820,6 @@ function buildRamps(group, rampMat, uvScale) {
 // 조명등, 모래주머니 엄폐물, 노란 차선·구역 번호(A1~A5 / B1~B5), 담 밖의 붉은 메사(탁자 모양
 // 바위산)·감시탑·깜빡이는 무선 철탑, 해가 옆(+x)에서 낮게 비쳐 그림자가 길게 눕는다 — 해를
 // 옆에 둔 건 어느 팀도 해를 정면으로 보지 않게 하려는 것이다.
-function buildSniperMap(group) {
-  const colliders = [];
-  const obstacles = [];
-  const decorations = [];
-  const art = new Batch();
-  const outside = new Batch();
-  const { halfWidth: W, halfLength: L, spawnZoneDepth: sd, cover } = SNIPER_MAP;
-  const H = MAP.wallHeight;
-
-  const floorMat = standard(0xffffff, {
-    map: floorTileTexture({ key: "sniper", base: 0x8e897e, grout: 0x5c5851, tiles: 1, variation: 0.07, stains: 0x2c241c, stainAlpha: 0.16 }),
-    roughness: 0.9,
-  });
-  buildGround(group, obstacles, W, L, floorMat, 10);
-
-  const wallMat = standard(0xffffff, {
-    map: wallPanelTexture({ key: "sniper", base: 0x80848a, seam: 0x484b4f, inset: false, streaks: 0.14 }), roughness: 0.92,
-  });
-  addPart(buildBoundaryWalls(group, wallMat, W, L, [6, 30]), colliders, obstacles);
-  colliders.push(...buildCeiling(W, L).colliders);
-  const sandbag = standard(0xffffff, { map: sandbagTexture({ key: "sniper", base: 0xb59c74 }), roughness: 0.95 });
-  const coverPart = buildCover(group, cover, { high: sandbag, low: sandbag }, 6);
-  addPart(coverPart, colliders, obstacles);
-  const wood = standard(0x5a4632, { roughness: 0.85 });
-  for (const b of coverPart.boxes) trimBlock(art, { edge: wood, kick: standard(0x3b3027) }, b, { edge: 0.6, kick: 0.5 });
-
-  // 구역 번호 판(아래)이 붙는 자리는 기둥을 건너뛴다.
-  const sectorStep = (L - sd) / 5;
-  const sectorZs = [0, 1, 2, 3, 4].map((i) => L - sd - sectorStep * (i + 0.5));
-  dressBoundary(art, {
-    halfWidth: W, halfLength: L, height: H, pilasterEvery: 30, skipX: [0], skipZ: [...sectorZs, ...sectorZs.map((z) => -z)], skipR: 8.5,
-    mats: { kick: standard(0x3b3e42), coping: standard(0x7d8186), pilaster: standard(0xffffff, { map: concreteTexture({ key: "sniper-pil", base: 0x5c6065 }) }) },
-  });
-
-  // 담 위 조명등 — 긴 담을 따라 40 간격. 기둥은 담 위에, 등은 경기장 쪽으로 내민다(사람이 닿지
-  // 않는 높이라 튀어나와도 된다).
-  const pole = standard(0x2e3135, { metalness: 0.6, roughness: 0.4 });
-  const lampMat = glow(0xffd49a, 2.2);
-  for (let z = -L + 30; z <= L - 30 + 0.1; z += 40) {
-    for (const sx of [-1, 1]) {
-      art.cylinder(pole, 0.35, 0.45, 9, sx * W, H + 4.5, z, 8);
-      art.box(pole, 3.2, 0.5, 1.6, sx * (W - 1.4), H + 9, z);
-      art.box(lampMat, 2.4, 0.25, 1.1, sx * (W - 1.9), H + 8.7, z);
-    }
-  }
-
-  // 구역 번호 — 긴 담에 크게(A = 빨강 쪽, B = 파랑 쪽, 숫자는 스폰에서 멀어질수록 커진다).
-  const signMat = (key, text) => new THREE.MeshStandardMaterial({
-    map: textTexture({ key, text, color: 0xf1ede4 }), transparent: true, depthWrite: false, color: 0xffffff, roughness: 0.9,
-  });
-  sectorZs.forEach((zFromSpawn, i) => {
-    for (const [team, sz] of [["A", -1], ["B", 1]]) {
-      const mat = signMat(`sector-${team}${i + 1}`, `${team}${i + 1}`);
-      const floorMat = decal({ map: textTexture({ key: `sector-${team}${i + 1}`, text: `${team}${i + 1}` }), color: 0xe8c54a, opacity: 0.45 });
-      for (const sx of [-1, 1]) {
-        art.add(mat, wallPlane(12, 6, sx * (W - 1.02), 16, sz * zFromSpawn, sx > 0 ? "-x" : "+x"));
-        // 바닥 글자는 자기 스폰에서 앞으로 걸어가며 바로 읽히게 돌린다.
-        art.add(floorMat, floorPlane(10, 2.6, sx * W * 0.72, sz * zFromSpawn, 0.04, sz > 0 ? 0 : Math.PI));
-      }
-    }
-  });
-
-  // 바닥 차선 — 가운데 점선, 양쪽 차선, 가운데 가로선 + "MID".
-  const yellow = decal({ color: 0xe3b93f, opacity: 0.6 });
-  dashedLineZ(art, yellow, 0, -L + sd + 2, L - sd - 2, { width: 0.5, dash: 6, gap: 5 });
-  for (const sx of [-1, 1]) art.add(yellow, floorPlane(0.4, L * 2 - sd * 2, sx * W * 0.5, 0, 0.034));
-  art.add(yellow, floorPlane(W * 2 - 4, 0.6, 0, 0, 0.036));
-  const midDecal = decal({ map: textTexture({ key: "mid-floor", text: "MID" }), color: 0xe3b93f, opacity: 0.5 });
-  art.add(midDecal, floorPlane(12, 3.2, -W * 0.3, -3, 0.04, Math.PI));
-  art.add(midDecal, floorPlane(12, 3.2, W * 0.3, 3, 0.04));
-
-  const spawns = {
-    red: teamSpawns(-L + sd / 2, 10),
-    blue: teamSpawns(L - sd / 2, 10),
-  };
-  buildSpawnZone(group, art, { team: "red", halfWidth: W, depth: sd, zCenter: -L + sd / 2, forward: 1, points: spawns.red });
-  buildSpawnZone(group, art, { team: "blue", halfWidth: W, depth: sd, zCenter: L - sd / 2, forward: -1, points: spawns.blue });
-  endWallBanner(art, { team: "red", halfLength: L });
-  endWallBanner(art, { team: "blue", halfLength: L });
-
-  // 담 밖 — 지평선을 두르는 메사(평평한 꼭대기의 바위산). 안개가 먼 것부터 노을빛으로 삼킨다.
-  const r = rng(220);
-  const mesaMats = [0x8a4f37, 0x7a4532, 0x9b5c3e].map((c) => standard(c, { roughness: 1, flatShading: true }));
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + r() * 0.15;
-    const dist = 430 + r() * 200;
-    const rad = 30 + r() * 55;
-    const hgt = 40 + r() * 70;
-    const geo = new THREE.CylinderGeometry(rad * (0.55 + r() * 0.2), rad, hgt, 7, 1);
-    geo.translate(Math.cos(a) * dist, hgt / 2 - 2, Math.sin(a) * dist);
-    outside.add(mesaMats[i % mesaMats.length], geo);
-  }
-  // 감시탑 — 네 모서리 담 밖. 다리 넷 + 불 켜진 초소 + 지붕.
-  const towerMat = standard(0x3d3a36, { roughness: 0.8 });
-  const cabinMat = standard(0x55504a, { roughness: 0.8 });
-  const windowGlow = glow(0xffc47a, 1.6);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const x = sx * (W + 18);
-      const z = sz * (L + 18);
-      for (const ox of [-3, 3]) for (const oz of [-3, 3]) outside.box(towerMat, 0.8, 46, 0.8, x + ox, 23, z + oz);
-      outside.box(cabinMat, 9, 6, 9, x, 49, z);
-      outside.box(windowGlow, 9.2, 1.8, 9.2, x, 49.6, z);
-      outside.box(towerMat, 11, 0.8, 11, x, 52.4, z);
-    }
-  }
-  // 무선 철탑 — 꼭대기 빨간 등이 천천히 깜빡인다(decorations의 animate).
-  outside.cylinder(standard(0x6b6f74, { metalness: 0.5 }), 0.6, 1.6, 110, W + 90, 55, -40, 6);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 8), glow(0xff3030, 3));
-  beacon.position.set(W + 90, 111, -40);
-  let blink = 0;
-  beacon.userData.animate = (dt) => {
-    blink += dt;
-    beacon.material.emissiveIntensity = blink % 1.6 < 0.5 ? 3.2 : 0.25;
-  };
-  group.add(beacon);
-  decorations.push(beacon);
-
-  // 몇 개의 따뜻한 점광원 — 담 위 등 아래가 실제로 밝아진다(전부 달면 무거워서 가운데 넷만).
-  for (const sx of [-1, 1]) {
-    for (const z of [-70, 70]) {
-      const light = new THREE.PointLight(0xffc98a, 30, 70, 1.6);
-      light.position.set(sx * (W - 6), H + 4, z);
-      group.add(light);
-    }
-  }
-
-  skyDome(group, { top: 0x1b2a4d, horizon: 0xf2a36c, bottom: 0x3b2c28, sunDir: [0.9, 0.16, 0.35], sunColor: 0xffb06a, sunSize: 0.006 });
-  art.flush(group);
-  outside.flush(group, { castShadow: false });
-
-  const bounds = { halfWidth: W, halfLength: L, wallGapHalfWidth: W };
-  const env = {
-    // 저격 맵은 멀리 있는 상대가 보여야 하는 맵이라 노을이라도 어둡게 누르지 않는다(찍어 보니 처음
-    // 값으로는 담과 바닥이 가라앉아 멀리 선 사람이 묻혔다).
-    background: 0xe8a27a, fog: [0xd9946f, 320, 1150], ambient: 0.4,
-    hemi: [0xaec2ea, 0x7a5642, 0.8], sun: { color: 0xffbb86, intensity: 1.4, dir: [0.85, 0.42, 0.32] },
-    shadowRadius: 232,
-  };
-
-  return { colliders, obstacles, spawns, bounds, env, decorations };
-}
-
 // ── 네온 맵 ─────────────────────────────────────────────────────────────────────────
 // 네온 맵(사용자 요청 — "맵도 추가해줘, 엄청 기깔나게") — 규칙은 저격 맵과 똑같은 "중앙을
 // 막는 벽이 없는 탁 트인 구조"를 그대로 쓴다(config.js의 NEON_MAP 주석 참고). 대신 로비

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.168.2] — 2026-11-07
+
+### Changed
+
+- **The Sniper Map is now a desert fortress at sunset** — cover positions and map size are unchanged; only the look has been rebuilt.
+  - The floor is sun-baked sandstone flagging, with wind-blown sand piled against the walls and behind cover.
+  - The walls are mud-brick fortress walls with buttresses, battlements, wooden beams, team-coloured banners and iron lanterns.
+  - Cover is now built from hundreds of stacked sandbags.
+  - Outside the walls stand four watchtowers, striped mesas, dunes and a ruined arch, with eagles circling under the sunset clouds.
+
 ## [0.168.1] — 2026-11-07
 
 ### Changed
