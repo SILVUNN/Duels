@@ -54,7 +54,7 @@ import {
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
-  onRankButtonClick, onRankClose, showRank, hideRank, onEndLobbyClick,
+  onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
   setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
@@ -1266,11 +1266,18 @@ onRankButtonClick(async () => {
   await refreshMyRankPosition();
   rankBadge.setTier(syncProfileUI(profile));
 });
-onRankClose(() => {
+function closeRankPanel() {
   rankBadge.stop();
   stopDormancyTimer();
   clearLadderPin(); // 다음에 열 때 남의 랭크가 고정된 채로 떠 있지 않게
   hideRank();
+}
+onRankClose(closeRankPanel);
+// 랭크전 허브의 [랭크전 시작](사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘") — 메뉴의 [랭크전 매치]와
+// 같은 길이다. 막혔으면(이탈 페널티 · 신뢰도 · 방장 아님) findMatch가 배너로 이유를 알리고 패널은 그대로 둔다.
+// 클릭 안에서 부르므로 대기실로 옮기며 포인터를 잠글 수 있다.
+onRankPlay(() => {
+  if (findMatch("ranked")) closeRankPanel();
 });
 
 // 신뢰도 화면(사용자 요청 — "현재 자기 계정의 신뢰도를 볼 수 있게 신뢰도 버튼도 넣어줘").

@@ -827,8 +827,8 @@ canvas { display: block; }
    랭크 이름은 작은 라벨에서 패널의 주인공으로 키웠다(사용자 요청 — "랭크도 좀 더 고퀄로
    디자인") — 랭크색에서 밝은 색으로 흐르는 그라디언트 글자다. */
 #rankLabel {
-  margin: 2px 0 0;
-  font-size: 30px;
+  margin: 0;
+  font-size: 36px;
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.1;
@@ -5824,7 +5824,11 @@ select:focus-visible {
   font-size: 0.92em;
 }
 
-/* "랭크전" 버튼을 눌러야 뜨는 패널 — 티어 모델(3D, rankBadge.js)이 점수 바 위에 있다. */
+/* ── 랭크전 허브 (사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘") ──────────────────────────
+   예전엔 세로로 좁은 카드(460px) 하나에 엠블럼·바·사다리를 쌓았다. 이제 넓은 2단이다 — 왼쪽은
+   3D 티어 엠블럼(rankBadge.js)이 주인공인 무대, 오른쪽은 이번 시즌 기록 · 한 판에 걸린 점수 ·
+   매칭 범위 · 휴면 방지, 아래는 랭크 10개를 잇는 길과 [랭크전 시작]. 색은 전부 지금 랭크의 고유색
+   하나(--rank-color, ui.js의 syncProfileUI가 RANK_COLORS에서 넣는다)에서 뽑는다. */
 #rankScreen {
   position: fixed;
   inset: 0;
@@ -5832,82 +5836,186 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 5, 8, 0.85);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  padding: 16px;
+  background: rgba(4, 5, 8, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 #rankPanel {
+  --rk-line: rgba(255, 255, 255, 0.07);
+  --rk-tile: rgba(255, 255, 255, 0.035);
   position: relative;
-  text-align: center;
-  width: 460px;
-  max-width: 92vw;
-  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 100%);
+  max-height: 100%;
   overflow-y: auto;
-  padding: 40px 48px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel-strong);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel);
-  /* 테두리 위쪽에 지금 랭크 색으로 은은한 선을 둬서 패널 전체가 그 랭크 톤으로 보이게
-     한다(사용자 요청 — "더 세련되게") — --rank-color는 syncProfileUI가 심어 준다. */
-  border-top: 2px solid var(--rank-color, var(--purple));
-  transition: border-top-color 0.2s ease;
+  overflow-x: hidden;
+  border: 1px solid color-mix(in srgb, var(--rank-color, var(--purple)) 34%, #2a2f37);
+  border-radius: 22px;
+  background:
+    radial-gradient(60% 55% at 24% 30%, color-mix(in srgb, var(--rank-color, var(--purple)) 15%, transparent), transparent 70%),
+    linear-gradient(160deg, #151922 0%, #0d1016 58%, #0a0c11 100%);
+  box-shadow: var(--shadow-panel), 0 0 80px color-mix(in srgb, var(--rank-color, var(--purple)) 12%, transparent);
+  transition: border-color 0.2s ease;
 }
 
-/* 위쪽에서 아래로 옅게 깔리는 랭크색 — 선 하나만 있던 것보다 패널 전체가 그 랭크의
-   톤으로 물든다(사용자 요청 — "랭크도 좀 더 고퀄로 디자인"). 내용 뒤에 깔리도록
-   ::before로 두고 클릭도 받지 않는다. */
+/* 위 테두리에 랭크색 빛줄 — 가운데가 가장 밝다. */
 #rankPanel::before {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 2px;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--rank-color, var(--purple)) 16%, transparent),
-    transparent 46%
-  );
+  background: linear-gradient(90deg, transparent, var(--rank-color-light, #c6b0ff), transparent);
+  opacity: 0.85;
 }
 
-#rankPanel > * {
-  position: relative; /* 위 ::before 위로 올라오게 */
+.rkHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 26px 0;
 }
 
-/* 엠블럼이 놓이는 자리 — 뒤에는 숨쉬듯 번지는 랭크색 후광, 아래에는 빛이 고인 자리를
-   둬서 엠블럼이 배경에서 떠올라 보이게 한다. 3D 쪽 받침(플린스)을 없애고 정면을 보는
-   엠블럼으로 바꾼 뒤로는(src/rankBadge.js) 이 빛무리가 바닥 역할을 한다. */
+.rkTitle { display: flex; flex-direction: column; gap: 2px; }
+
+.rkEyebrow {
+  font-family: var(--font-game);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  color: var(--rank-color-light, var(--accent));
+}
+
+.rkTitle h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.rkSeason {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 0 auto;
+  padding: 7px 13px;
+  border: 1px solid var(--rk-line);
+  border-radius: 999px;
+  background: var(--rk-tile);
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.rkSeason b {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rkSeasonDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rank-color-light, var(--accent));
+  box-shadow: 0 0 8px var(--rank-color, var(--accent));
+  animation: rkDot 2.4s ease-in-out infinite;
+}
+
+@keyframes rkDot { 50% { opacity: 0.35; } }
+
+.rkCloseX {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--rk-line);
+  border-radius: 50%;
+  background: var(--rk-tile);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.rkCloseX svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.rkCloseX:hover { color: var(--text); border-color: var(--border-hover); background: rgba(255, 255, 255, 0.07); }
+
+.rkBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  gap: 18px;
+  padding: 18px 26px 4px;
+}
+
+/* 왼쪽 무대 — 엠블럼 뒤로 천천히 도는 빛살(.rkHalo)과 랭크색 바닥빛. */
+.rkHero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 22px 22px;
+  text-align: center;
+  border: 1px solid var(--rk-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 52% at 50% 34%, color-mix(in srgb, var(--rank-color, var(--purple)) 24%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+}
+
+.rkHero > * { position: relative; }
+
 #rankBadgeStage {
   position: relative;
-  width: 236px;
-  height: 236px;
-  margin: 12px auto 0;
+  width: 252px;
+  height: 252px;
+  margin: 0 auto;
 }
+
+/* 빛살 — 원뿔 그라디언트를 가운데서 바깥으로 흐리게 지운다. 3D 엠블럼(canvas, alpha)이 그 위에 뜬다. */
+.rkHalo {
+  position: absolute;
+  inset: -34%;
+  pointer-events: none;
+  background: repeating-conic-gradient(from 0deg,
+    color-mix(in srgb, var(--rank-color-light, #c6b0ff) 22%, transparent) 0deg 4deg,
+    transparent 4deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.55) 26%, transparent 62%);
+  mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.55) 26%, transparent 62%);
+  animation: rkHaloSpin 48s linear infinite;
+}
+
+@keyframes rkHaloSpin { to { transform: rotate(360deg); } }
 
 #rankBadgeStage::before {
   content: "";
   position: absolute;
-  inset: -12%;
+  inset: -6%;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--rank-color, var(--purple)) 38%, transparent) 0%, transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--rank-color, var(--purple)) 34%, transparent) 0%, transparent 66%);
   animation: rankGlowPulse 3.6s ease-in-out infinite;
 }
 
+/* 엠블럼 아래 빛이 고인 자리 — 받침 대신 이 빛무리가 바닥 역할을 한다. */
 #rankBadgeStage::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 30px;
-  width: 152px;
+  bottom: 26px;
+  width: 160px;
   height: 22px;
   transform: translateX(-50%);
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color, var(--purple)) 42%, transparent), transparent 72%);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--rank-color, var(--purple)) 46%, transparent), transparent 72%);
   filter: blur(5px);
 }
 
@@ -5926,10 +6034,7 @@ select:focus-visible {
 
 /* 단계(division) 점 — 3D 엠블럼 아래 리본에 박힌 보석과 같은 개수를 평면으로도 보여준다.
    랭크마다 단계 수가 3/4/5로 다르고 프로는 아예 없어서, src/ui.js가 RANK_TIERS에서 세어
-   그린다.
-   모양은 회전한 사각형(마름모)이었던 걸 3D 엠블럼과 같은 방패 실루엣으로 바꿨다(사용자
-   요청 — "모양만 리모델링"). 윤곽은 최상단 --crest-shape 하나다(사다리 칩도 예전엔 이걸
-   같이 썼는데, 지금은 엠블럼 SVG를 직접 그린다).
+   그린다. 모양은 3D 엠블럼과 같은 방패 실루엣(--crest-shape)이다.
    clip-path로 자르면 border와 바깥 box-shadow는 잘려서 안 보이므로, 테는 "밝은 판 +
    조금 작은 어두운 판" 두 겹으로 내고 그림자는 실루엣을 따라가는 drop-shadow()로 낸다. */
 #rankDivisionPips {
@@ -5938,7 +6043,7 @@ select:focus-visible {
   justify-content: center;
   gap: 7px;
   min-height: 14px;
-  margin: 12px 0 20px;
+  margin: 10px 0 18px;
 }
 
 .rankPip {
@@ -5969,7 +6074,8 @@ select:focus-visible {
 }
 
 #rankProgressBlock {
-  margin: 0 0 24px;
+  margin: 0;
+  text-align: left;
 }
 
 .rankProgressTop {
@@ -5977,7 +6083,7 @@ select:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 0 7px;
+  margin: 0 0 8px;
 }
 
 #rankNextHint {
@@ -5985,78 +6091,275 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
-/* 랭크 사다리 — 10개 랭크를 그 랭크의 작은 엠블럼(src/rankEmblem.js의 mini 판 — 방패
-   윤곽·왕관·보석 컷)으로 늘어놓는다. 예전엔 모든 칩이 같은 방패(--crest-shape)에 색만
-   달랐는데, 이제 위로 갈수록 엠블럼이 화려해지는 게 사다리에서 바로 보인다(사용자 요청 —
-   "랭크 티어들도 디자인을 훨씬 더 세련되게"). 이미 지나온 랭크는 제 색으로, 아직 못 간
-   랭크는 어둡게. 지금 랭크는 더 크게 + 빛을 둘러 표시한다. 커서를 올리면 그 랭크의 3D
-   엠블럼을 미리 본다(src/ui.js). --chip은 ui.js가 RANK_COLORS에서 넣는다. */
-#rankLadder {
+/* 오른쪽 기둥 — 숫자 칸 셋 + 카드들. */
+.rkSide {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+
+.rkStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rkStat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 13px 14px 12px;
+  border: 1px solid var(--rk-line);
+  border-radius: 14px;
+  background: var(--rk-tile);
+}
+
+.rkStatLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rkStat b {
+  font-family: var(--font-game);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 최대 랭크는 그 랭크의 색으로(--chip은 ui.js가 넣는다). */
+#rankPeak { color: color-mix(in srgb, var(--chip, #c08a5a) 62%, white); }
+
+.rkCard {
+  padding: 14px 16px 15px;
+  border: 1px solid var(--rk-line);
+  border-radius: 14px;
+  background: var(--rk-tile);
+}
+
+.rkCardTitle {
   margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+.rkStakeRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rkStake {
+  --stake: var(--green);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  border: 1px solid color-mix(in srgb, var(--stake) 32%, transparent);
+  border-radius: 11px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--stake) 13%, transparent), transparent);
+}
+
+.rkStake.lose { --stake: var(--red); }
+
+.rkStake span {
+  font-size: 12px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--stake) 70%, white);
+}
+
+.rkStake b {
+  font-family: var(--font-game);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--stake);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rkCardNote {
+  margin: 9px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.rkRange {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rkRangeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 11px 3px 4px;
+  border: 1px solid color-mix(in srgb, var(--chip) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chip) 10%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--chip) 55%, white);
+}
+
+.rkRangeChip svg { display: block; flex: none; }
+
+.rkRangeChip.mine {
+  border-color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 22%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--chip) 35%, transparent);
+  color: #fff;
+}
+
+/* 아래 길 — 랭크 10개를 한 줄로 잇는다. 선은 첫 칸 가운데(5%)부터 마지막 칸 가운데(95%)까지이고,
+   지금 점수만큼(--road-fill, ui.js) 랭크색이 차 있다. 채움은 10개 랭크색을 차례로 이은
+   그라디언트(--road-gradient, ui.js가 RANK_COLORS로 만든다)를 clip-path로 잘라 낸다 — 지나온
+   구간이 각 랭크의 색으로 물든다. */
+.rkRoad {
+  padding: 16px 26px 0;
+}
+
+#rankLadder {
+  --road-fill: 0%;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  margin: 0 0 6px;
+}
+
+#rankLadder::before,
+#rankLadder::after {
+  content: "";
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: 21px;
+  height: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#rankLadder::before { background: rgba(255, 255, 255, 0.07); }
+
+#rankLadder::after {
+  background: var(--road-gradient, var(--rank-color, var(--purple)));
+  clip-path: inset(0 calc(100% - var(--road-fill)) 0 0 round 2px);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--rank-color, var(--purple)) 45%, transparent);
 }
 
 .rankLadderItem {
   position: relative;
-  width: 31px;
-  height: 31px;
-  padding: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 0 4px;
   border: 0;
   background: none;
+  font: inherit;
+  color: var(--text-dim);
   cursor: pointer;
-  flex-shrink: 0;
-  align-self: center;
 }
 
 /* 내 랭크가 아니면 눌러도 고정되지 않으므로(사용자 확정 — "자신이 속하지 않는 랭크는
    고정 불가능") 손가락 커서를 주지 않는다. 커서를 올려 훑어보는 건 그대로 된다. */
 .rankLadderItem:not(.current) { cursor: default; }
 
-/* 엠블럼 — SVG에 박힌 크기(40px)를 칩 크기에 맞춰 줄인다. 확대·빛은 SVG에 건다. */
+/* 엠블럼 뒤 어두운 원판 — 길 선이 엠블럼 사이로 비쳐 보이지 않고, 칩이 선 위에 "얹힌" 것처럼 보인다. */
+.rlEmblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+
+.rlEmblem::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #0e1117;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
 .rankLadderItem .rankEmblem {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
   transition: transform 0.16s ease, filter 0.16s ease;
 }
 
-/* 아직 못 간 랭크 — 흑백으로 눌러 둔다. filter는 겹쳐지지 않고 덮어쓰기라서, SVG가 아니라
-   버튼 자체에 걸어야 한다 — SVG에 걸면 같은 특이도의 :hover 규칙이 이걸 지우고 잠긴
-   랭크가 호버에서 제 색으로 빛나 버린다. 버튼에 걸면 호버 빛까지 함께 눌린다. */
-.rankLadderItem.locked {
-  filter: grayscale(0.85) brightness(0.5);
+.rlName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--chip, #888) 50%, #e8ebf0);
 }
 
-.rankLadderItem.current {
-  width: 42px;
-  height: 42px;
+.rlRp {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 아직 못 간 랭크 — 흑백으로 눌러 둔다. filter는 겹쳐지지 않고 덮어쓰기라서, SVG가 아니라
+   버튼 자체에 건다 — SVG에 걸면 같은 특이도의 :hover 규칙이 이걸 지우고 잠긴 랭크가 호버에서
+   제 색으로 빛나 버린다. */
+.rankLadderItem.locked {
+  filter: grayscale(0.85) brightness(0.55);
 }
 
 .rankLadderItem.current .rankEmblem {
-  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--chip, #888) 85%, transparent));
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--chip, #888) 85%, transparent));
 }
+
+.rankLadderItem.current .rlEmblem::before {
+  box-shadow: 0 0 0 2px var(--chip, #888), 0 0 14px color-mix(in srgb, var(--chip, #888) 60%, transparent);
+}
+
+.rankLadderItem.current .rlName { color: #fff; }
+.rankLadderItem.current .rlRp { color: var(--text-dim); }
 
 .rankLadderItem:hover .rankEmblem {
-  transform: scale(1.16) translateY(-1px);
-  filter: drop-shadow(0 0 6px var(--chip, #888));
+  transform: scale(1.18) translateY(-2px);
+  filter: drop-shadow(0 0 7px var(--chip, #888));
 }
 
-/* 눌러서 고정해 둔 랭크 — 어느 걸 눌렀는지 보이지 않으면 "왜 내 랭크로 안 돌아오지?"가
-   된다. 커서를 떼도 유지돼야 하므로 :hover가 아니라 클래스로 표시한다(src/ui.js). 확대만으로는
-   그냥 호버와 구분이 안 되므로 아래에 랭크색 점을 하나 찍는다. */
+.rankLadderItem.current:hover .rankEmblem { transform: scale(1.3) translateY(-2px); }
+
+/* 눌러서 고정해 둔 랭크 — 커서를 떼도 유지돼야 하므로 :hover가 아니라 클래스로 표시한다
+   (src/ui.js). 이름 아래에 랭크색 점을 하나 찍는다. */
 .rankLadderItem.pinned .rankEmblem {
-  transform: scale(1.16) translateY(-1px);
-  filter: drop-shadow(0 0 10px var(--chip, #888));
+  transform: scale(1.3) translateY(-2px);
+  filter: drop-shadow(0 0 11px var(--chip, #888));
 }
 
 .rankLadderItem.pinned::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: -5px;
+  bottom: -4px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -6066,21 +6369,378 @@ select:focus-visible {
 }
 
 #rankLadderHint {
-  margin: 0 0 16px;
+  margin: 4px 0 0;
   font-size: 11px;
   line-height: 1.5;
+  text-align: center;
   color: var(--text-muted);
 }
 
-#rankPeak {
-  margin: 0 0 22px;
-  font-size: 12px;
-  color: var(--text-faint);
+.rkFoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 16px 26px 22px;
+  border-top: 1px solid var(--rk-line);
+  background: rgba(0, 0, 0, 0.16);
 }
 
-#rankPeak b {
+.rkFootHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rkFoot .matchmakingBtn { margin: 0; padding: 13px 24px; font-size: 15px; }
+
+/* [랭크전 시작] — 메뉴의 랭크전 카드와 같은 금색. 인원 칩(1v1)이 오른쪽에 붙는다. */
+.rkPlay {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 18px 13px 26px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #1a1407;
+  background: linear-gradient(180deg, #ffe39a 0%, #ffcb4a 55%, #f0b22c 100%);
+  box-shadow: 0 10px 26px rgba(255, 196, 64, 0.28), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.rkPlay b {
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(26, 20, 7, 0.16);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rkPlay:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(255, 196, 64, 0.38), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+}
+
+.rkPlay:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.9);
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.rkGoals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rkGoal {
+  display: grid;
+  grid-template-columns: 30px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.rkGoal svg { display: block; }
+
+.rkGoal b {
+  font-size: 14px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--chip) 55%, white);
+  white-space: nowrap;
+}
+
+.rkGoal span {
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rkGoalNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.rkFootHint .key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border-hover);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* ── 허브 마감(사용자 요청 — "더 고퀄하게") ─────────────────────────────────────── */
+
+/* 내 랭크 엠블럼 그림을 오른쪽 위에 크게, 아주 옅게 깐다 — 패널 전체가 그 랭크의 것으로 읽힌다. */
+.rkWatermark {
+  position: absolute;
+  top: -70px;
+  right: -90px;
+  width: 560px;
+  height: 560px;
+  pointer-events: none;
+  opacity: 0.07;
+  filter: blur(0.6px) saturate(1.2);
+  -webkit-mask: radial-gradient(circle at 45% 45%, #000 30%, transparent 70%);
+  mask: radial-gradient(circle at 45% 45%, #000 30%, transparent 70%);
+}
+
+.rkWatermark svg { width: 100%; height: 100%; }
+
+.rkHead, .rkBody, .rkRoad, .rkFoot { position: relative; z-index: 1; }
+
+.rkSeason { position: relative; overflow: hidden; }
+
+.rkSeasonBar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.rkSeasonBar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--rank-color-light, var(--accent)));
+}
+
+/* 칸 제목·숫자 칸 이름 앞의 작은 선 아이콘 — 랭크색. */
+.rkIco {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: var(--rank-color-light, var(--accent));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.rkStatLabel, .rkCardTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rkStatLabel > span { overflow: hidden; text-overflow: ellipsis; }
+
+/* 무대 네 귀퉁이의 꺾쇠 — 조준경 틀처럼 엠블럼을 감싼다. */
+.rkCorner {
+  position: absolute;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  border: 0 solid color-mix(in srgb, var(--rank-color-light, #c6b0ff) 70%, transparent);
+}
+
+.rkCorner.tl { top: 12px; left: 12px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 5px; }
+.rkCorner.tr { top: 12px; right: 12px; border-top-width: 2px; border-right-width: 2px; border-top-right-radius: 5px; }
+.rkCorner.bl { bottom: 12px; left: 12px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 5px; }
+.rkCorner.br { bottom: 12px; right: 12px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 5px; }
+
+/* 무대 바닥에 깔린 점 격자 — 위로 갈수록 사라진다. */
+.rkHero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.11) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  -webkit-mask: linear-gradient(0deg, #000, transparent 70%);
+  mask: linear-gradient(0deg, #000, transparent 70%);
+}
+
+/* 떠오르는 불티 — 자리·크기·속도는 ui.js가 알갱이마다 흩뿌려 둔다. */
+.rkSparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rkSparks i {
+  position: absolute;
+  left: var(--x);
+  bottom: 30%;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--rank-color-light, #c6b0ff);
+  box-shadow: 0 0 6px var(--rank-color, var(--purple));
+  opacity: 0;
+  animation: rkSpark var(--t) linear var(--d) infinite;
+}
+
+@keyframes rkSpark {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  15% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--w), -230px) scale(0.3); }
+}
+
+.rkKicker {
+  margin: -6px 0 2px;
+  font-family: var(--font-game);
+  font-size: 13px;
   font-weight: 700;
+  letter-spacing: 0.46em;
+  text-indent: 0.46em;
+  color: color-mix(in srgb, var(--rank-color-light, #c6b0ff) 80%, white);
+  opacity: 0.85;
+}
+
+/* 점수 바 — 10% 눈금과, 채움 끝에 맺히는 빛. */
+#rankPanel .rankBarTrack { height: 12px; }
+
+#rankPanel .rankBarTrack::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.45) calc(10% - 1px) 10%);
+}
+
+/* 채움 끝의 빛 — 채움 안쪽에 그린다(광택 ::after가 채움 밖 빈 칸까지 흐르지 않게 채움이 자기 안을 자른다). */
+#rankPanel .rankBarFill {
+  overflow: hidden;
+  background:
+    radial-gradient(circle at calc(100% - 5px) 50%, #fff 0 2.6px, transparent 4.5px),
+    linear-gradient(270deg, rgba(255, 255, 255, 0.55), transparent 22px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(90deg, var(--rank-color-light, #9a72e6), var(--rank-color, var(--purple)));
+}
+
+/* 등장할 때·짧은 화면 — 세로가 낮으면 무대를 줄여 스크롤 없이 한 화면에 들어오게 한다. */
+@media (max-height: 820px) {
+  #rankBadgeStage { width: 200px; height: 200px; }
+  .rkHead { padding-top: 16px; }
+  .rkBody { padding-top: 12px; }
+  .rkRoad { padding-top: 16px; }
+  .rkFoot { margin-top: 10px; padding-top: 12px; padding-bottom: 16px; }
+}
+
+@media (max-height: 760px) {
+  #rankBadgeStage { width: 168px; height: 168px; }
+  #rankLabel { font-size: 30px; }
+  #rankDivisionPips { margin: 8px 0 12px; }
+  .rkHero { padding-bottom: 16px; }
+  .rkStat { padding: 10px 12px 9px; }
+  .rkCard { padding: 11px 14px 12px; }
+  #rankLadderHint { display: none; }
+  .rkRoad { padding-top: 12px; }
+  .rkFoot { margin-top: 6px; padding-top: 10px; padding-bottom: 12px; }
+}
+
+/* 길 위의 내 자리 — 원판 둘레로 번지는 고리와 위의 작은 화살표. */
+.rankLadderItem.current .rlEmblem::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--chip, #888);
+  pointer-events: none;
+  animation: rkYouPulse 2s ease-out infinite;
+}
+
+@keyframes rkYouPulse {
+  0% { opacity: 0.9; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+.rankLadderItem.current::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--chip, #888);
+  filter: drop-shadow(0 0 4px var(--chip, #888));
+}
+
+.rkRoad { padding-top: 22px; }
+
+/* 여는 순간의 등장 — 패널이 떠오르고 → 칸들이 차례로 → 길과 점수 바가 0에서 차오른다.
+   ui.js의 showRank가 열 때마다 .intro를 다시 붙여 처음부터 튼다. */
+#rankPanel.intro { animation: rkPanelIn 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#rankPanel.intro .rkHero { animation: rkRise 0.55s cubic-bezier(0.2, 0.9, 0.25, 1) 0.06s both; }
+#rankPanel.intro .rkStat { animation: rkRise 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#rankPanel.intro .rkStat:nth-child(1) { animation-delay: 0.12s; }
+#rankPanel.intro .rkStat:nth-child(2) { animation-delay: 0.17s; }
+#rankPanel.intro .rkStat:nth-child(3) { animation-delay: 0.22s; }
+#rankPanel.intro .rkSide > .rkCard { animation: rkRise 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#rankPanel.intro .rkSide > .rkCard:nth-child(2) { animation-delay: 0.27s; }
+#rankPanel.intro .rkSide > .rkCard:nth-child(3) { animation-delay: 0.32s; }
+#rankPanel.intro .rkSide > .rkCard:nth-child(4) { animation-delay: 0.37s; }
+#rankPanel.intro .rkSide > .rkCard:nth-child(5) { animation-delay: 0.42s; }
+#rankPanel.intro .rankLadderItem { animation: rkRise 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) calc(0.3s + var(--i, 0) * 0.04s) both; }
+#rankPanel.intro #rankLadder::after { animation: rkRoadFill 1.1s cubic-bezier(0.3, 0.8, 0.3, 1) 0.45s both; }
+#rankPanel.intro .rankBarFill { animation: rkBarFill 0.9s cubic-bezier(0.3, 0.8, 0.3, 1) 0.35s both; }
+#rankPanel.intro .rkKicker,
+#rankPanel.intro #rankLabel { animation: rkRise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) 0.2s both; }
+
+@keyframes rkPanelIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.975); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rkRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes rkRoadFill {
+  from { clip-path: inset(0 100% 0 0 round 2px); }
+}
+
+@keyframes rkBarFill {
+  from { width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rankPanel.intro, #rankPanel.intro *, #rankPanel.intro #rankLadder::after { animation: none !important; }
+  .rkSparks, .rankLadderItem.current .rlEmblem::after { display: none; }
+}
+
+#rankPanel #dormancyBlock { margin: 0; }
+
+@media (max-width: 860px) {
+  .rkBody { grid-template-columns: minmax(0, 1fr); }
+  .rlRp { display: none; }
+  .rlName { font-size: 10px; }
+  .rkFootHint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rkHalo, .rkSeasonDot, #rankBadgeStage::before { animation: none; }
 }
 
 /* 관리자 전용 — 매치메이킹 화면의 봇 랭크 선택(사용자 확정: 내 랭크 ±2단계까지).

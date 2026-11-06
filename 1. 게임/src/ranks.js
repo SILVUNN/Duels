@@ -314,6 +314,29 @@ export function computeRankDelta(myTierIndex, opponentTierIndex, won, performanc
   return Math.min(-1, total);
 }
 
+// 한 판에 걸린 점수 — 성과 점수를 뺀 범위 점수 + 랭크 보너스의 양 끝이다(랭크전 허브와 매치 시작
+// 인트로가 "승리 +24 ~ +29 · 패배 -15 ~ -23"처럼 보여 준다, 0. 설계/4. 랭크 시스템.md "랭크전
+// 허브"). 계산은 computeRankDelta를 그대로 부른다 — 무작위 값을 범위의 양 끝에 고정할 뿐이라
+// 최소 ±1 보장까지 실제 정산과 같은 규칙을 탄다. 돌려주는 쌍은 [작은 값, 큰 값]이다.
+export function rankStakes(myTierIndex, opponentTierIndex) {
+  const ends = (won) => {
+    const a = computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0);
+    const b = computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0.999999);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  return { win: ends(true), loss: ends(false) };
+}
+
+// 매칭 범위 — 내 랭크 ±2랭크(0. 설계/4. 랭크 시스템.md "랭크 매치 시스템", 서버의
+// `3. 서버/ranks.py`와 같은 공식). 랭크 이름 배열을 낮은 쪽부터 돌려준다.
+const MATCH_RANK_SPAN = 2;
+export function matchRankRange(rankIndex) {
+  const names = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
+  const lo = Math.max(0, rankIndex - MATCH_RANK_SPAN);
+  const hi = Math.min(names.length - 1, rankIndex + MATCH_RANK_SPAN);
+  return names.slice(lo, hi + 1);
+}
+
 // 프로필 UI의 랭크 진행 바용. current/needed는 화면에 "700 / 800 RP"처럼 절대 점수로
 // 보여주는 값이라(사용자 요청) current는 현재 RP 그대로, needed는 다음 단계 시작 점수
 // 그대로 돌려준다 — 바 채움 비율(percent)만 현재 단계 안에서의 상대적 진행도로 따로

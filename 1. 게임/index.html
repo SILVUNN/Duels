@@ -1446,54 +1446,125 @@
     </div>
   </div>
 
-  <!-- 랭크전 — 3D 티어 엠블럼(src/rankBadge.js) + 지금 랭크/단계 + 점수 바 + 랭크 10개를
-       늘어놓은 사다리(ladder). 단계 점(#rankDivisionPips)과 사다리(#rankLadder)는
-       src/ui.js가 src/ranks.js의 RANK_TIERS/RANK_COLORS에서 그린다 — 랭크나 단계 수가
-       바뀌면 화면도 그대로 따라온다. 둘 다 3D 엠블럼과 같은 방패 실루엣이다. 사다리의
-       랭크에 커서를 올리면 그 랭크의 엠블럼을 미리 보고, 커서를 떼면 내 랭크로 돌아온다. -->
+  <!-- 랭크전 허브(사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘"). 예전엔 세로로 좁은 카드 하나였다.
+       위: 시즌 줄(RANKED · 시즌 N 종료까지)과 닫기 ×. 왼쪽: 3D 티어 엠블럼(src/rankBadge.js) · 랭크 이름 ·
+       단계 점 · 점수 바. 오른쪽: 이번 시즌 기록 · 한 판에 걸린 점수 · 매칭 범위 · 휴면 방지. 아래: 랭크 10개를
+       잇는 길(#rankLadder — 커서를 올리면 그 랭크의 엠블럼을 미리 보고, 내 랭크를 누르면 고정) · 랭크전 시작 버튼.
+       단계 점·길·매칭 범위는 src/ui.js가 src/ranks.js의 RANK_TIERS/RANK_COLORS에서 그린다 — 랭크나 단계 수가
+       바뀌면 화면도 그대로 따라온다. 규칙은 0. 설계/4. 랭크 시스템.md "랭크전 허브". -->
   <div id="rankScreen" hidden>
     <div id="rankPanel">
-      <h2 data-i18n="rankTitle">랭크전</h2>
-      <p class="questResetTimer"><span id="seasonLabelText"></span> <span id="seasonCountdownTimer">--:--:--</span></p>
+      <!-- 패널 오른쪽 위에 크게 깔리는 내 랭크 엠블럼 그림(아주 옅게) — src/ui.js가 랭크가 바뀔 때만 다시 그린다. -->
+      <div id="rankWatermark" class="rkWatermark" aria-hidden="true"></div>
+      <header class="rkHead">
+        <div class="rkTitle">
+          <span class="rkEyebrow">RANKED</span>
+          <h2 data-i18n="rankTitle">랭크전</h2>
+        </div>
+        <!-- 시즌 줄 — 아래 가는 선은 이번 시즌이 얼마나 지났는지(src/ui.js의 startSeasonCountdownTimer). -->
+        <p class="rkSeason"><i class="rkSeasonDot" aria-hidden="true"></i><span id="seasonLabelText"></span> <b id="seasonCountdownTimer">--:--:--</b><span class="rkSeasonBar" aria-hidden="true"><i id="seasonProgressFill"></i></span></p>
+        <button type="button" id="rankCloseX" class="rkCloseX" data-i18n-title="close" title="닫기" aria-label="close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+        </button>
+      </header>
 
-      <div id="rankBadgeStage">
-        <canvas id="rankBadgeCanvas"></canvas>
+      <div class="rkBody">
+        <section class="rkHero">
+          <i class="rkCorner tl" aria-hidden="true"></i><i class="rkCorner tr" aria-hidden="true"></i>
+          <i class="rkCorner bl" aria-hidden="true"></i><i class="rkCorner br" aria-hidden="true"></i>
+          <!-- 엠블럼 둘레에서 천천히 떠오르는 랭크색 불티 — 알갱이는 src/ui.js가 한 번만 만든다. -->
+          <div id="rankSparks" class="rkSparks" aria-hidden="true"></div>
+          <div id="rankBadgeStage">
+            <div class="rkHalo" aria-hidden="true"></div>
+            <canvas id="rankBadgeCanvas"></canvas>
+          </div>
+          <p id="rankKicker" class="rkKicker">BRONZE · I</p>
+          <p id="rankLabel">브론즈 1</p>
+          <div id="rankDivisionPips" aria-hidden="true"></div>
+          <div id="rankProgressBlock">
+            <div class="rankProgressTop">
+              <span id="rankNextHint"></span>
+              <span id="rankPointsText">0 / 100 RP</span>
+            </div>
+            <div id="rankBar">
+              <div class="rankBarTrack"><div id="rankBarFill" class="rankBarFill"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="rkSide">
+          <div class="rkStats">
+            <div class="rkStat">
+              <span class="rkStatLabel"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5l8.5 8.5M13 2.5L4.5 11M10 12.5l3-3M6 12.5l-3-3M12 12l1.5 1.5M4 12l-1.5 1.5"/></svg><span data-i18n="rankStatMatches">이번 시즌 랭크전</span></span>
+              <b id="rankStatMatches">0</b>
+            </div>
+            <div class="rkStat">
+              <span class="rkStatLabel"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0zM5 3.5H3.2a2 2 0 0 0 2 3M11 3.5h1.8a2 2 0 0 1-2 3M8 8.7v2.8M5.5 13.5h5M6.6 11.5h2.8"/></svg><span data-i18n="rankStatPosition">리더보드 순위</span></span>
+              <b id="rankStatPosition">-</b>
+            </div>
+            <div class="rkStat">
+              <span class="rkStatLabel"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 11.5L2 5l3.4 2.8L8 3l2.6 4.8L14 5l-.6 6.5zM3 13.5h10"/></svg><span data-i18n="profileStatMaxRank">최대 랭크</span></span>
+              <b id="rankPeak">-</b>
+            </div>
+          </div>
+
+          <!-- 다음 목표 — 다음 단계와 다음 랭크까지 남은 RP, 같은 단계 상대를 이긴다고 쳤을 때 대략 몇 승인지.
+               줄은 src/ui.js의 renderRankGoals가 그린다(최고 랭크면 한 줄 안내만). -->
+          <div class="rkCard">
+            <p class="rkCardTitle"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 14V2.5M4 3h8.5l-2 3 2 3H4"/></svg><span data-i18n="rankGoalTitle">다음 목표</span></p>
+            <div id="rankGoals" class="rkGoals"></div>
+          </div>
+
+          <!-- 한 판에 걸린 점수 — 같은 단계 상대와 붙었을 때 범위 점수 + 랭크 보너스(src/ranks.js의
+               rankStakes). 성과 점수(라운드 차 · 처치/사망)는 판마다 달라서 아래 한 줄로만 적는다. -->
+          <div class="rkCard">
+            <p class="rkCardTitle"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l5 6-5 6-5-6zM3 8h10M8 2v12"/></svg><span data-i18n="rankStakesTitle">한 판에 걸린 점수</span></p>
+            <div class="rkStakeRow">
+              <div class="rkStake win"><span data-i18n="rankStakeWin">승리</span><b id="rankStakeWin">+0</b></div>
+              <div class="rkStake lose"><span data-i18n="rankStakeLose">패배</span><b id="rankStakeLose">-0</b></div>
+            </div>
+            <p class="rkCardNote" data-i18n="rankStakesNote">같은 단계 상대 기준 · 라운드 차와 처치/사망으로 ±10 RP까지 더 움직입니다</p>
+          </div>
+
+          <!-- 매칭 범위 — 내 랭크 ±2랭크(0. 설계/4. 랭크 시스템.md "랭크 매치 시스템"). -->
+          <div class="rkCard">
+            <p class="rkCardTitle"><svg class="rkIco" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.2"/><path d="M8 1v2.4M8 12.6V15M1 8h2.4M12.6 8H15"/></svg><span data-i18n="rankRangeTitle">매칭 범위</span></p>
+            <div id="rankRangeChips" class="rkRange"></div>
+          </div>
+
+          <!-- 휴면 방지 랭크 매치 바(사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크
+               매치라는 바가 생기고"). 다이아 미만이면 통째로 숨는다. 값은 src/ui.js의
+               syncDormancyUI가 채우고, 남은 시간은 1초마다 갱신한다. 규칙은
+               0. 설계/9. 휴면 방지.md. -->
+          <div id="dormancyBlock" class="rkCard" hidden>
+            <div class="dormancyTop">
+              <span class="dormancyLabel" data-i18n="dormancyLabel">휴면 방지 랭크 매치</span>
+              <span id="dormancyCount" class="dormancyCount">0 / 3</span>
+            </div>
+            <div id="dormancyBar">
+              <div class="dormancyBarTrack"><div id="dormancyBarFill" class="dormancyBarFill"></div></div>
+            </div>
+            <p id="dormancyDeadline" class="dormancyDeadline"></p>
+            <p id="dormancyPenalty" class="dormancyPenalty" hidden></p>
+          </div>
+        </section>
       </div>
 
-      <p id="rankLabel">브론즈 1</p>
-      <div id="rankDivisionPips" aria-hidden="true"></div>
-
-      <div id="rankProgressBlock">
-        <div class="rankProgressTop">
-          <span id="rankNextHint"></span>
-          <span id="rankPointsText">0 / 100 RP</span>
-        </div>
-        <div id="rankBar">
-          <div class="rankBarTrack"><div id="rankBarFill" class="rankBarFill"></div></div>
-        </div>
+      <div class="rkRoad">
+        <div id="rankLadder"></div>
+        <p id="rankLadderHint" data-i18n="rankLadderHint">커서를 올리면 그 랭크를 미리 봅니다 · 내 랭크를 누르면 고정됩니다</p>
       </div>
 
-      <!-- 휴면 방지 랭크 매치 바(사용자 요청 — "다이아 이상부터 아래에 휴먼 방지 랭크
-           매치라는 바가 생기고"). 다이아 미만이면 통째로 숨는다. 값은 src/ui.js의
-           syncDormancyUI가 채우고, 남은 시간은 1초마다 갱신한다. 규칙은
-           0. 설계/9. 휴면 방지.md. -->
-      <div id="dormancyBlock" hidden>
-        <div class="dormancyTop">
-          <span class="dormancyLabel" data-i18n="dormancyLabel">휴면 방지 랭크 매치</span>
-          <span id="dormancyCount" class="dormancyCount">0 / 3</span>
-        </div>
-        <div id="dormancyBar">
-          <div class="dormancyBarTrack"><div id="dormancyBarFill" class="dormancyBarFill"></div></div>
-        </div>
-        <p id="dormancyDeadline" class="dormancyDeadline"></p>
-        <p id="dormancyPenalty" class="dormancyPenalty" hidden></p>
-      </div>
-
-      <div id="rankLadder"></div>
-      <p id="rankLadderHint" data-i18n="rankLadderHint">랭크에 커서를 올리면 그 랭크의 배지를 봅니다</p>
-      <p id="rankPeak"></p>
-
-      <button type="button" id="rankCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+      <footer class="rkFoot">
+        <p class="rkFootHint"><span class="key">T</span> <span data-i18n="teamSizeSettingPrefix">랭크전 인원</span></p>
+        <button type="button" id="rankCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+        <!-- 여기서 바로 랭크전 큐에 들어간다 — 메뉴의 [랭크전 매치]와 같은 길(main.js의 findMatch("ranked")).
+             이탈 페널티 · 신뢰도로 그 버튼이 잠겨 있으면 이것도 잠긴다(src/ui.js의 syncPvpPenaltyUI). -->
+        <button type="button" id="rankPlayButton" class="rkPlay">
+          <span data-i18n="rankPlayButton">랭크전 시작</span>
+          <b id="rankPlaySize">1v1</b>
+        </button>
+      </footer>
     </div>
   </div>
 

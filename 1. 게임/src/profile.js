@@ -1590,6 +1590,8 @@ export function createProfile(token, username, serverProfile) {
     get gems() { return state.gems; },
     get coins() { return state.coins; },
     get rankPoints() { return state.rankPoints; },
+    // 이번 시즌 랭크전 판수 — 랭크전 허브의 "이번 시즌 랭크전" 칸(src/ui.js)이 읽는다.
+    get rankMatchesPlayed() { return state.rankMatchesPlayed; },
     get rankLabel() { return getRankInfo(state.rankPoints).label; },
     get rankProgress() { return getRankProgress(state.rankPoints); },
     // 프로필 화면(사용자 요청)의 "최대 랭크" — 역대 최고 랭크 포인트 기준이다.

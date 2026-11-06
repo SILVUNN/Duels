@@ -9,7 +9,7 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { playButtonClick } from "./uiSound.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
-import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
+import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { EA_MAX_STAGE, isEarlyAccessWeapon, eaWeaponTicketPrice, eaPayout, eaTicketsPerDay } from "./earlyTickets.js";
@@ -272,6 +272,21 @@ const rankDivisionPipsEl = el("rankDivisionPips");
 const rankProgressNextEl = el("rankNextHint");
 const rankLadderEl = el("rankLadder");
 const rankPeakEl = el("rankPeak");
+// 랭크전 허브(사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘") — 시즌 기록 · 한 판에 걸린 점수 · 매칭 범위 ·
+// 바로 시작 버튼.
+const rankStatMatchesEl = el("rankStatMatches");
+const rankStatPositionEl = el("rankStatPosition");
+const rankStakeWinEl = el("rankStakeWin");
+const rankStakeLoseEl = el("rankStakeLose");
+const rankRangeChipsEl = el("rankRangeChips");
+const rankGoalsEl = el("rankGoals");
+const rankKickerEl = el("rankKicker");
+const rankWatermarkEl = el("rankWatermark");
+const rankSparksEl = el("rankSparks");
+const seasonProgressFillEl = el("seasonProgressFill");
+const rankCloseXEl = el("rankCloseX");
+const rankPlayButtonEl = el("rankPlayButton");
+const rankPlaySizeEl = el("rankPlaySize");
 const questRows = [...document.querySelectorAll(".questRow")];
 const questResetTimerEl = el("questResetTimer");
 const weaponQuestListEl = el("weaponQuestList");
@@ -3066,21 +3081,99 @@ function renderRankDivisionPips(progress) {
 }
 
 // 랭크 10개를 그 랭크의 작은 엠블럼으로 늘어놓는다 — 지나온 랭크는 제 색, 아직 못 간 랭크는
-// 어둡게, 지금 랭크는 크게 + 빛을 둘러. 예전엔 모든 칩이 같은 방패 모양(style.css의
-// --crest-shape)에 색만 달랐는데, 이제 3D 엠블럼과 같은 랭크별 방패 윤곽·왕관·보석 컷을
-// 그린 mini 판이라(사용자 요청 — "랭크 티어들도 디자인을 훨씬 더 세련되게") 사다리만 봐도
-// 위로 갈수록 엠블럼이 화려해지는 게 보인다. 색은 3D 엠블럼·점수 바와 같은 RANK_COLORS다.
+// 어둡게, 지금 랭크는 크게 + 빛을 둘러. 엠블럼은 3D 엠블럼과 같은 랭크별 방패 윤곽·왕관·보석 컷을
+// 그린 mini 판이라(사용자 요청 — "랭크 티어들도 디자인을 훨씬 더 세련되게") 위로 갈수록 화려해지는
+// 게 보인다. 색은 3D 엠블럼·점수 바와 같은 RANK_COLORS다.
+// 랭크전 허브(사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘")부터는 칩 아래에 이름과 시작 점수를 적고,
+// 칩들을 한 줄의 길로 잇는다 — 길은 지금 점수만큼 랭크색으로 차 있다(--road-fill, 지금 랭크
+// 안에서 얼마나 왔는지까지 반영). "어디까지 왔고 어디가 남았는지"가 한 줄로 읽힌다.
+const RANK_START_RP = new Map(RANK_ORDER.map((rank) => [rank, RANK_TIERS.find((tier) => tier.rank === rank).min]));
+
+function rankRoadFill(progress) {
+  const last = RANK_ORDER.length - 1;
+  const index = progress.rankIndex;
+  if (index >= last) return 100;
+  const from = RANK_START_RP.get(RANK_ORDER[index]);
+  const to = RANK_START_RP.get(RANK_ORDER[index + 1]);
+  const within = Math.max(0, Math.min(0.98, (progress.rp - from) / (to - from)));
+  return ((index + within) / last) * 100;
+}
+
+const RANK_ROAD_GRADIENT = `linear-gradient(90deg, ${RANK_ORDER.map((rank) => RANK_COLORS[rank]).join(", ")})`;
+
 function renderRankLadder(progress) {
+  rankLadderEl.style.setProperty("--road-fill", `${rankRoadFill(progress).toFixed(2)}%`);
+  rankLadderEl.style.setProperty("--road-gradient", RANK_ROAD_GRADIENT);
   rankLadderEl.innerHTML = RANK_ORDER.map((rank) => {
     const rankIndex = RANK_INDEX_OF.get(rank);
     // current(내 랭크)만 눌러서 고정할 수 있다 — 나머지는 누르는 시늉도 하지 않게
     // 커서를 바꾼다(.rankLadderItem:not(.current)의 cursor, style.css).
     const state = rankIndex === progress.rankIndex ? " current" : rankIndex > progress.rankIndex ? " locked" : "";
     const name = translateRankLabel(rank, null);
-    return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}"` +
-      ` data-rank="${rank}" title="${name}" aria-label="${name}">${rankMiniEmblemHtml(rank, 40)}</button>`;
+    const startRp = RANK_START_RP.get(rank);
+    const rpText = rankIndex === RANK_ORDER.length - 1 ? `${startRp}+` : String(startRp);
+    return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}; --i: ${rankIndex}"` +
+      ` data-rank="${rank}" title="${name}" aria-label="${name}">` +
+      `<span class="rlEmblem">${rankMiniEmblemHtml(rank, 40)}</span>` +
+      `<span class="rlName">${name}</span><span class="rlRp">${rpText}</span></button>`;
   }).join("");
   markPinnedLadder(); // innerHTML을 갈아끼웠으니 고정 표시를 다시 입힌다
+}
+
+// 매칭 범위 — 내 랭크 ±2랭크(src/ranks.js의 matchRankRange). 내 랭크 칩만 테를 두른다.
+function renderRankRange(progress) {
+  rankRangeChipsEl.innerHTML = matchRankRange(progress.rankIndex).map((rank) => {
+    const mine = rank === progress.rank ? " mine" : "";
+    return `<span class="rkRangeChip${mine}" style="--chip: ${RANK_COLORS[rank]}">` +
+      `${rankMiniEmblemHtml(rank, 22)}${translateRankLabel(rank, null)}</span>`;
+  }).join("");
+}
+
+// 랭크 이름 위의 작은 영문 줄("EMERALD · II") — 로고 글씨처럼 쓰는 장식이라 번역하지 않는다(위의
+// "RANKED"와 같다). 표기는 영어 화면의 랭크 이름(language.js)을 대문자로 쓴 것이라, 영어로 바꿔도
+// 큰 이름과 어긋나지 않는다.
+const RANK_LATIN = {
+  브론즈: "BRONZE", 실버: "SILVER", 골드: "GOLD", 루비: "RUBY", 에메랄드: "EMERALD",
+  다이아: "DIAMOND", 신화: "MYTHIC", 마스터: "MASTER", 듀얼: "DUEL", 프로: "PRO",
+};
+const ROMAN = ["", "I", "II", "III", "IV", "V"];
+
+function rankKickerText(progress) {
+  const name = RANK_LATIN[progress.rank] ?? "";
+  return progress.division ? `${name} · ${ROMAN[progress.division] ?? progress.division}` : `${name} · TOP ${PRO_RANK_CUTOFF}`;
+}
+
+// 엠블럼 둘레에서 떠오르는 불티 — 자리·크기·속도를 한 번만 흩뿌려 둔다(색은 CSS가 랭크색으로 칠한다).
+rankSparksEl.innerHTML = Array.from({ length: 18 }, () =>
+  `<i style="--x:${(8 + Math.random() * 84).toFixed(1)}%;--s:${(2 + Math.random() * 3).toFixed(1)}px;` +
+  `--d:${(-Math.random() * 7).toFixed(2)}s;--t:${(4.5 + Math.random() * 4).toFixed(2)}s;--w:${(Math.random() * 30 - 15).toFixed(0)}px"></i>`,
+).join("");
+
+// 다음 목표 — 다음 단계, 그리고 그게 다음 랭크의 첫 단계가 아니면 다음 랭크까지. 남은 RP와 "같은 단계
+// 상대를 이기면 대략 몇 승"(승리 점수 범위의 가운데 값으로 나눈 올림)을 적는다. 등수에 눌려 듀얼 5로
+// 보이는 경우는 점수가 아니라 등수가 막고 있으니 그 이유만 적는다.
+function renderRankGoals(progress, rp, winStake) {
+  if (progress.proCapped || progress.needed === null) {
+    const text = progress.proCapped ? t("rankProCutoffHint", PRO_RANK_CUTOFF, myRankPosition) : t("rankTopTierHint");
+    rankGoalsEl.innerHTML = `<p class="rkGoalNote">${escapeHtml(text)}</p>`;
+    return;
+  }
+  const next = RANK_TIERS[progress.tierIndex + 1];
+  const nextRank = RANK_TIERS.find((tier) => tier.rankIndex > progress.rankIndex);
+  const goals = nextRank && nextRank !== next ? [next, nextRank] : [next];
+  const perWin = Math.max(1, (winStake[0] + winStake[1]) / 2);
+  rankGoalsEl.innerHTML = goals.map((tier) => {
+    const left = Math.max(0, tier.min - rp);
+    const label = translateRankLabel(tier.rank, tier.division);
+    return `<div class="rkGoal" style="--chip: ${RANK_COLORS[tier.rank]}">${rankMiniEmblemHtml(tier.rank, 30)}` +
+      `<b>${label}</b><span>${t("rankGoalLeft", left, Math.ceil(left / perWin))}</span></div>`;
+  }).join("");
+}
+
+// 한 판에 걸린 점수 — 같은 단계 상대 기준(src/ranks.js의 rankStakes). 양 끝이 같으면 숫자 하나만.
+function stakeText([lo, hi]) {
+  const fmt = (n) => (n > 0 ? `+${n}` : String(n));
+  return lo === hi ? `${fmt(lo)} RP` : `${fmt(lo)} ~ ${fmt(hi)} RP`;
 }
 
 // 사다리에서 고정해 둔 랭크(눌러서 고른 것). null이면 커서를 따라 미리 보여주고, 사다리를
@@ -3154,14 +3247,29 @@ export function onRankButtonClick(callback) {
 }
 
 export function onRankClose(callback) {
-  rankCloseButtonEl.addEventListener("click", (e) => {
+  for (const button of [rankCloseButtonEl, rankCloseXEl]) {
+    button.addEventListener("click", (e) => {
+      e.stopPropagation();
+      callback();
+    });
+  }
+}
+
+// 허브의 [랭크전 시작] — main.js가 패널을 닫고 메뉴의 [랭크전 매치]와 같은 길로 큐에 넣는다.
+export function onRankPlay(callback) {
+  rankPlayButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
     callback();
   });
 }
 
+// 열 때마다 등장 연출(패널이 떠오르고 → 칸들이 차례로 들어오고 → 길과 점수 바가 차오른다)을 처음부터
+// 다시 튼다(style.css의 #rankPanel.intro).
 export function showRank() {
   rankScreenEl.hidden = false;
+  rankPanelEl.classList.remove("intro");
+  void rankPanelEl.offsetWidth;
+  rankPanelEl.classList.add("intro");
 }
 
 export function hideRank() {
@@ -3702,8 +3810,24 @@ export function syncProfileUI(profile) {
       : t("rankNextHint", rankProgress.needed - rankProgress.current);
   renderRankDivisionPips(rankProgress);
   renderRankLadder(rankProgress);
+  renderRankRange(rankProgress);
+  rankKickerEl.textContent = rankKickerText(rankProgress);
+  if (rankWatermarkEl.dataset.key !== emblemKey) {
+    rankWatermarkEl.dataset.key = emblemKey;
+    rankWatermarkEl.innerHTML = rankEmblemSvg(rankProgress.rank, rankProgress.division, { size: 560, id: "rankWm" });
+  }
   const peak = profile.maxRankInfo;
-  rankPeakEl.innerHTML = `${t("profileStatMaxRank")} <b>${translateRankLabel(peak.rank, peak.division)}</b>`;
+  rankPeakEl.textContent = translateRankLabel(peak.rank, peak.division);
+  rankPeakEl.style.setProperty("--chip", RANK_COLORS[peak.rank] ?? RANK_COLORS.브론즈);
+  rankStatMatchesEl.textContent = String(profile.rankMatchesPlayed ?? 0);
+  rankStatPositionEl.textContent = myRankPosition ? `#${myRankPosition}` : "-";
+  // 걸린 점수는 실제 정산과 같은 기준 — 등수로 눌러 보인 랭크가 아니라 점수로 정해진 단계다
+  // (profile.js의 applyRankResult가 getRankInfo(rankPoints)로 계산한다).
+  const myTierIndex = getRankInfo(profile.rankPoints).tierIndex;
+  const stakes = rankStakes(myTierIndex, myTierIndex);
+  rankStakeWinEl.textContent = stakeText(stakes.win);
+  rankStakeLoseEl.textContent = stakeText(stakes.loss);
+  renderRankGoals(rankProgress, profile.rankPoints, stakes.win);
 
   const statuses = profile.questStatus();
   for (const row of questRows) {
@@ -3815,6 +3939,9 @@ export function startSeasonCountdownTimer() {
     const upcoming = now < season.startAt;
     seasonLabelTextEl.textContent = t(upcoming ? "seasonUpcomingLabel" : "seasonEndingLabel", season.number);
     seasonCountdownTimerEl.textContent = formatReleaseCountdown(upcoming ? season.startAt - now : season.endAt - now);
+    // 랭크전 허브의 시즌 줄 아래 가는 선 — 이번 시즌이 얼마나 지났는지.
+    const passed = upcoming ? 0 : (now - season.startAt) / (season.endAt - season.startAt);
+    seasonProgressFillEl.style.width = `${(Math.max(0, Math.min(1, passed)) * 100).toFixed(2)}%`;
   };
   tick();
   setInterval(tick, 1000);
@@ -4201,6 +4328,7 @@ export function setTeamSizeLabel(text) {
   teamSizeLabelEl.textContent = text;
   // 메뉴의 랭크전 인원 칸과 랭크전 카드의 칩도 같은 값으로(사용자 요청 — "로비도 훨씬 세련되게").
   pvpFindSizeEl.textContent = text;
+  rankPlaySizeEl.textContent = text;
   for (const b of teamSizeSegEl.querySelectorAll("button")) b.classList.toggle("on", `${b.dataset.size}v${b.dataset.size}` === text);
 }
 
@@ -4417,6 +4545,7 @@ export function syncPvpPenaltyUI(profile) {
     trustLockTextEl.textContent = t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust));
   }
   pvpFindButtonEl.disabled = remaining > 0 || trustBlocked;
+  rankPlayButtonEl.disabled = pvpFindButtonEl.disabled; // 랭크전 허브의 시작 버튼도 같은 이유로 잠긴다
   if (remaining <= 0) {
     pvpPenaltyTextEl.hidden = true;
     if (pvpPenaltyTimerId !== null) {

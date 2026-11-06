@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.168.0] — 2026-11-07
+
+### Added
+
+- **The Rank window has been rebuilt** — the window that opens from [My Rank] on the home screen is now a wide two-column screen.
+  - On the left, your emblem floats among light rays and sparks, with your rank name, tier and point bar below it.
+  - On the right you see your ranked matches this season, your leaderboard position and your peak rank at a glance.
+  - **Next goals** — how many points are left to your next tier and next rank, and about how many wins that takes.
+  - **At stake per match** — how much you gain for a win and lose for a loss against the same tier.
+  - **Matchmaking range** — which ranks you can be matched against.
+  - Along the bottom, a road links all 10 ranks and fills with the colours of the ranks you have passed.
+  - A **[Play Ranked]** button lets you search for a ranked match straight from this window.
+  - Each time the window opens, the panels slide in one by one and the road and point bar fill up.
+
 ## [0.167.0] — 2026-11-02
 
 ### Added
