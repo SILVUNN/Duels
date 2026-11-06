@@ -25,6 +25,9 @@ import { buildFrostMap } from "./mapFrost.js";
 import { buildHarborMap } from "./mapHarbor.js";
 // 저격 맵(해 질 녘 사막 요새, 사용자 요청 — "맵을 훨씬 더 고퀄하게")은 따로 떼어 냈다 — 0. 설계/6. 맵/1. 저격 맵.md.
 import { buildSniperMap } from "./mapDesert.js";
+// 기본 · 네온 · 유니버스 맵 다듬기(사용자 요청 — "다른 맵(기본·네온·유니버스 등)의 고퀄화") — 판정 위에 보이는 것만 얹는다.
+import { polishBasic, polishNeon, polishUniverse, arenaFloorTexture, deckTexture, deckGlowTexture } from "./mapPolish.js";
+import { studioEnv } from "./studioEnv.js";
 import { buildCustomMap, customMapData } from "./customMap.js";
 
 export function buildMap(group, mapId = "basic") {
@@ -600,6 +603,7 @@ function lobbyWeaponModel(weaponId) {
 // 파랑 쪽은 파랑), 엄폐물엔 모서리 보호대·덮개·팀 색 띠, 중앙 통로 위 "MID" 문틀, 계단 끝
 // 미끄럼 방지 줄, 바닥 도색, 담 밖의 관중석·지붕·전광판·조명탑과 파란 하늘.
 function buildBasicMap(group) {
+  const decorations = [];
   const colliders = []; // 이동 충돌용 Box3
   const obstacles = []; // 사격 차폐용 메시 (레이캐스트 대상)
   const art = new Batch();
@@ -610,11 +614,11 @@ function buildBasicMap(group) {
   const gap = MAP.wallGapHalfWidth;
   const sd = MAP.spawnZoneDepth;
 
+  // 광택 수지 바닥 — 하늘 · 조명이 은은하게 비친다(studioEnv 반사 지도).
   const floorMat = standard(0xffffff, {
-    map: floorTileTexture({ key: "basic", base: 0xecebe6, grout: 0xc6c5be, tiles: 2, variation: 0.03, stains: 0x6b6252, stainAlpha: 0.035 }),
-    roughness: 0.72,
+    map: arenaFloorTexture(), roughness: 0.38, metalness: 0.08, envMap: studioEnv(), envMapIntensity: 0.45,
   });
-  buildGround(group, obstacles, W, L, floorMat, 12);
+  buildGround(group, obstacles, W, L, floorMat, 24);
 
   const wallMat = standard(0xffffff, { map: wallPanelTexture({ key: "basic", base: 0xf1f1ed, seam: 0xb7b8b3, bolt: 0xa4a6a2 }), roughness: 0.7 });
   const sideWallWidth = W - gap;
@@ -749,6 +753,8 @@ function buildBasicMap(group) {
     }
   }
 
+  polishBasic({ group, art, outside, decorations, W, L, standLen, coverBoxes: cover.boxes });
+
   skyDome(group, { top: 0x4f87c4, horizon: 0xe6edf3, bottom: 0xd5dade, sunDir: [0.45, 0.75, 0.35], sunColor: 0xfff1d6, sunSize: 0.003 });
   art.flush(group);
   outside.flush(group, { castShadow: false });
@@ -760,7 +766,7 @@ function buildBasicMap(group) {
     shadowRadius: 165,
   };
 
-  return { colliders, obstacles, spawns, bounds, env };
+  return { colliders, obstacles, spawns, bounds, env, decorations };
 }
 
 // 올라갈 수 있는 경사(계단형, 사용자 요청 — "올라갈 수 있는 경사를 추가해줘", 위치는
@@ -1042,6 +1048,8 @@ function buildNeonMap(group) {
     decorations.push(lamp);
   });
 
+  polishNeon({ group, art, outside, decorations, W, L, floorMat, shinyMats: [wallMat, coverMat, pillarMat], towers, facadeMats: facades });
+
   skyDome(group, { top: 0x06030d, horizon: 0x3c1552, bottom: 0x0b0612, sunDir: [-0.3, 0.55, -0.6], sunColor: 0x8fa8ff, sunSize: 0.0025, stars: 0.9 });
   art.flush(group);
   outside.flush(group, { castShadow: false });
@@ -1079,11 +1087,12 @@ function buildUniverseMap(group) {
   });
 
   // ── 갑판 — 어두운 금속 타일 + 레인 선. 바닥 아래로 정거장 밑면이 내려다보인다.
+  // 갑판 판 — 모따기 · 리벳 · 점검 뚜껑 · 환기 창살, 판 이음매만 시안으로 빛난다.
   const floorMat = standard(0xffffff, {
-    map: floorTileTexture({ key: "universe", base: 0x1b1f2b, grout: 0x0c0e15, tiles: 2, variation: 0.05, stains: 0x6a5aa8, stainAlpha: 0.03 }),
-    roughness: 0.42, metalness: 0.45,
+    map: deckTexture(), emissiveMap: deckGlowTexture(), emissive: 0xffffff, emissiveIntensity: 0.7,
+    roughness: 0.36, metalness: 0.5, envMap: studioEnv(), envMapIntensity: 0.35,
   });
-  buildGround(group, obstacles, W, L, floorMat, 8);
+  buildGround(group, obstacles, W, L, floorMat, 16);
   const hull = standard(0x141823, { roughness: 0.55, metalness: 0.5 });
   art.box(hull, W * 2 + 6, 5, L * 2 + 6, 0, -2.52, 0);
   art.box(standard(0x0e1119, { roughness: 0.6, metalness: 0.4 }), W * 2 - 30, 10, L * 2 - 40, 0, -9, 0);
@@ -1272,6 +1281,8 @@ function buildUniverseMap(group) {
     if (sz < 0) sign.rotation.y = 0; else sign.rotation.y = Math.PI;
     group.add(sign);
   }
+
+  polishUniverse({ group, glowArt, art, decorations, W, L, H, sd: spawnZoneDepth, coverBoxes: coverPart.boxes, planetPos: planet.position });
 
   art.flush(group);
   glowArt.flush(group, { castShadow: false, receiveShadow: false });

@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.168.4] — 2026-11-07
+
+### Changed
+
+- **The Basic Map, Neon Map and Universe have been polished** — cover positions and map size are unchanged; only the look is new.
+  - Basic Map: about 1,500 fans now fill the stands and do the wave. A centre-hung scoreboard, scrolling LED ribbon boards on the walls, a cable cam gliding over the arena and a blimp circling the sky have been added.
+  - Neon Map: neon now reflects off the wet floor and puddles. String lights overhead, flying cars, searchlights, rising steam and holographic billboards have been added.
+  - Universe: the deck plate seams glow, energy pulses run along the floor lines and a hexagon pattern ripples across the force field. A rotating space station, a cruiser, shuttles and shooting stars fill the sky.
+
 ## [0.168.3] — 2026-11-07
 
 ### Changed
