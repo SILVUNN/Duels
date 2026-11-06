@@ -303,7 +303,7 @@
   <div id="blocker" hidden>
     <!-- 시작 메뉴 — 대시보드(사용자 요청 — "로비도 훨씬 세련되게"). 위: 로고·버전·접속자 | 계정.
          그 아래 레벨·재화 줄, 가운데 두 칸: 왼쪽 PLAY(매치 찾기 카드 둘·랭크전 인원·내 랭크),
-         오른쪽 퀘스트. 아래에 아이콘 메뉴, 맨 아래 접히는 조작법. 화면 아무 데나 클릭하면 로비로
+         오른쪽 퀘스트. 아래에 아이콘 메뉴(조작법은 설정 → 조작에 있다). 화면 아무 데나 클릭하면 로비로
          들어가는 동작은 그대로다(버튼들은 클릭이 번지지 않게 막는다). 뒤로 3D 로비가 비친다. -->
     <div id="menu">
       <div class="mAura" aria-hidden="true"></div>
@@ -478,18 +478,6 @@
         <button type="button" id="trustButton" class="mNav trustMenuBtn"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 2.8v5.6c0 4.4-3 7.7-7 9.6-4-1.9-7-5.2-7-9.6V5.8z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></svg><span data-i18n="trustButton">신뢰도</span><span id="trustButtonValue" class="trustChip">100</span></button>
       </nav>
 
-      <details class="mHelp">
-        <summary data-i18n="menuHelpTitle">조작법</summary>
-        <ul>
-        <li id="hintLine1"><span class="key" id="hintKeyForward">W</span><span class="key" id="hintKeyLeft">A</span><span class="key" id="hintKeyBack">S</span><span class="key" id="hintKeyRight">D</span> 이동 · <span class="key" id="hintKeyJump">Space</span> 점프 · <span class="key" id="hintKeySlide">Shift</span> 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
-        <li id="hintLine2"><b><span class="key" id="hintKeyFire">좌클릭</span>을 누르고 있으면 연사</b> · <b><span class="key" id="hintKeyAim">X</span>로 조준(스코프)</b> · <span class="key" id="hintKeyReload">R</span> 재장전 · <span class="key" id="hintKeySpecial">F</span> 보조 동작</li>
-        <li id="hintLine3"><span class="key" id="hintKeyC4">G</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
-        <li id="hintLine4">클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 일반 매치 찾기</b></li>
-        <li id="hintLine5">라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제</li>
-        <li id="hintLine6">무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다</li>
-        <li id="hintLine7">조작 키는 <b>설정</b> 화면에서 바꿀 수 있습니다</li>
-      </ul>
-      </details>
     </div>
   </div>
 
@@ -1422,6 +1410,20 @@
             <h3 data-i18n="settingsTabControls">조작</h3>
             <p data-i18n="settingsControlsDesc">마우스 감도와 조작 키를 손에 맞게 바꿉니다.</p>
           </header>
+
+          <!-- 조작법(사용자 요청 — "조작법도 설정안에 넣어줘"). 예전엔 시작 메뉴 맨 아래 접히는 칸이었다. 줄은
+               src/ui.js의 syncKeybindHints가 실제 배정된 키와 지금 언어로 다시 그린다 — 아래에서 키를 바꾸면 여기도 바로 바뀐다. -->
+          <div class="settingsSection settingsGuide">
+            <p class="settingsSectionLabel" data-i18n="menuHelpTitle">조작법</p>
+            <ul class="settingsGuideList">
+              <li id="hintLine1"><span class="key" id="hintKeyForward">W</span><span class="key" id="hintKeyLeft">A</span><span class="key" id="hintKeyBack">S</span><span class="key" id="hintKeyRight">D</span> 이동 · <span class="key" id="hintKeyJump">Space</span> 점프 · <span class="key" id="hintKeySlide">Shift</span> 슬라이딩(점프하면 풀림) · 마우스로 시점 조작</li>
+              <li id="hintLine2"><b><span class="key" id="hintKeyFire">좌클릭</span>을 누르고 있으면 연사</b> · <b><span class="key" id="hintKeyAim">X</span>로 조준(스코프)</b> · <span class="key" id="hintKeyReload">R</span> 재장전 · <span class="key" id="hintKeySpecial">F</span> 보조 동작</li>
+              <li id="hintLine3"><span class="key" id="hintKeyC4">G</span> C4 설치 · 1/2/3 키로 슬롯 전환 · 라운드 시작 전 같은 키를 다시 누르면 슬롯 안 무기가 바뀝니다</li>
+              <li id="hintLine4">클릭하면 먼저 걸어다니는 로비로 들어갑니다 · <b>Enter로 일반 매치 찾기</b></li>
+              <li id="hintLine5">라운드마다 10초 무기 선택 시간 후 시작 · Esc 시점 잠금 해제</li>
+              <li id="hintLine6">무기 상점에서 보석으로 무기를 구매할 수 있습니다 · 일일 퀘스트를 깨면 보석을 받습니다</li>
+            </ul>
+          </div>
 
           <div class="settingsSection">
             <div class="settingsRow">

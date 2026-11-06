@@ -608,7 +608,8 @@ canvas { display: block; }
 
 /* 안내문·설정 칩 안의 키 표시 — 설정 화면의 키 버튼(.keybindBtn)과 같은 키캡 모양으로
    맞췄다. 두 화면에서 같은 키가 같은 모양으로 보여야 "이게 키"라는 게 바로 읽힌다. */
-#menu .key {
+#menu .key,
+.settingsGuideList .key {
   display: inline-block;
   min-width: 1.6em;
   padding: 2px 7px;
@@ -15415,3 +15416,37 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   #roulettePanel { padding-top: 20px; padding-bottom: 20px; }
   #roulettePanel .rouletteDesc { display: none; }
 }
+
+/* 설정 → 조작의 조작법(사용자 요청 — "조작법도 설정안에 넣어줘"). 예전 시작 메뉴의 접히는 칸에 있던 줄들을 카드 안
+   목록으로 — 줄마다 왼쪽에 금색 점, 키는 메뉴와 같은 키캡 모양(.key). */
+.settingsGuideList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settingsGuideList li {
+  position: relative;
+  padding: 0 0 0 16px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-dim);
+}
+
+.settingsGuideList li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.72em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgba(255, 209, 102, 0.6);
+}
+
+.settingsGuideList b { color: var(--text); font-weight: 700; }
+.settingsGuideList .key:first-child { margin-left: 0; }

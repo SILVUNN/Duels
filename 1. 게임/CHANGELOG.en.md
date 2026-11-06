@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.168.3] — 2026-11-07
+
+### Changed
+
+- **The controls guide now lives in Settings** — the folding Controls section at the bottom of the start menu has moved to the top of **Settings → Controls**.
+  - Change a key just below it and the guide updates on the spot.
+
 ## [0.168.2] — 2026-11-07
 
 ### Changed

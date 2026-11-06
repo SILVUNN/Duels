@@ -2715,11 +2715,12 @@ keybindResetButtonEl.addEventListener("click", (e) => {
   showSettingsStatus(t("keybindResetDone"));
 });
 
-// 시작 메뉴 하단의 조작 안내(WASD/좌클릭/X 등)도 실제 배정된 키로, 그리고 지금 언어로 늘
+// 설정 → 조작의 조작법(WASD/좌클릭/X 등 — 예전엔 시작 메뉴 하단에 있었다)도 실제 배정된 키로, 그리고 지금 언어로 늘
 // 맞춰 둔다 — 안 그러면 키를 바꾸거나 언어를 바꾼 뒤 안내문이 거짓말을 하게 된다. 라인
 // 1~3은 키 라벨이 문장 중간중간에 섞여 있어(예: "X로 조준") 개별 span을 따로 갱신하는
-// 대신 t()로 라인 전체 HTML을 매번 다시 만든다 — hintLine4~7은 키가 안 섞여 있어 보통의
-// data-i18n으로 충분하다(단, 4/7번엔 <b> 태그가 있어 innerHTML로 넣는다).
+// 대신 t()로 라인 전체 HTML을 매번 다시 만든다 — hintLine4~6은 키가 안 섞여 있어 보통의
+// data-i18n으로 충분하다(단, 4번엔 <b> 태그가 있어 innerHTML로 넣는다). "조작 키는 설정에서 바꾼다"던
+// 7번 줄은 조작법이 설정 안으로 들어오면서 뺐다(바로 아래가 키 바꾸는 칸이다).
 const HINT_KEY_ACTIONS = [
   "moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide",
   "fire", "aim", "reload", "special", "scoreboard",
@@ -2734,7 +2735,6 @@ function syncKeybindHints() {
   el("hintLine4").innerHTML = practiceAllowed ? t("hintLine4") : t("hintLine4Normal");
   el("hintLine5").textContent = t("hintLine5");
   el("hintLine6").textContent = t("hintLine6");
-  el("hintLine7").innerHTML = t("hintLine7");
 }
 
 syncKeybindHints();
@@ -4444,7 +4444,6 @@ document.querySelector("#menu .mHelp")?.addEventListener("click", (e) => e.stopP
 // (#blocker[data-layout], style.css) 버튼·기능은 둘 다 똑같다. 고른 값은 이 브라우저에 남긴다 —
 // 계정이 아니라 화면 취향이라 언어 설정과 같은 자리(localStorage)에 둔다.
 const MENU_LAYOUT_KEY = "duels.menuLayout";
-const menuHelpEl = document.querySelector("#menu .mHelp");
 const layoutOptionButtons = [...document.querySelectorAll(".layoutOption")];
 
 function storedMenuLayout() {
@@ -4457,8 +4456,6 @@ function storedMenuLayout() {
 
 function applyMenuLayout(layout) {
   blockerEl.dataset.layout = layout;
-  // 이전 디자인은 조작법이 늘 펼쳐져 있었다 — 새 디자인에서는 접어 둔다.
-  if (menuHelpEl) menuHelpEl.open = layout === "classic";
   for (const btn of layoutOptionButtons) btn.classList.toggle("active", btn.dataset.layout === layout);
 }
 
