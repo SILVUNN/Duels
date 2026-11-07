@@ -33,6 +33,7 @@ export class RemotePlayer {
     this.username = null; // main.js가 생성 직후 채운다
     this.hp = CHARACTER.maxHP;
     this.alive = true;
+    this.deathAt = null; // 죽은 서버 시각(ms) — death 메시지에 서버가 붙여 준다. 동시 사망 판정(round.js)
 
     this._targetPos = new THREE.Vector3();
     this._targetRotY = 0;
@@ -61,6 +62,7 @@ export class RemotePlayer {
     this.group.visible = true;
     this.hp = CHARACTER.maxHP;
     this.alive = true;
+    this.deathAt = null;
   }
 
   // 서버에서 릴레이된 상대의 자기보고(15Hz)를 보간 목표로 반영한다.
@@ -108,10 +110,12 @@ export class RemotePlayer {
   }
 
   // death 메시지(즉시 이벤트) 수신 시 — 다음 state 틱을 기다리지 않고 바로 반영한다.
-  reportDeath() {
+  // at은 서버가 정한 사망 시각(ms)이다.
+  reportDeath(at) {
     this.hp = 0;
     this.alive = false;
     this.group.visible = false;
+    if (typeof at === "number") this.deathAt = at;
   }
 
   update(dt) {

@@ -731,6 +731,25 @@ def _clamp_num(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+# 동시 사망 판정(0. 설계/2. 게임 시스템.md "동시 사망") — 라운드 승패는 화면마다 따로 정하므로, 두 사람이
+# 거의 같은 순간에 죽었을 때 양쪽이 같은 답을 내려면 **같은 시계**가 필요하다. 그 시계가 이 서버다.
+# 이 프로세스 안에서만 비교하므로 벽시계가 아닌 단조 시계를 쓴다(ms, 소수점 셋째 자리 = 1µs).
+_DEATH_HIT_MAX_AGE_MS = 10_000  # 막타 시각(hitSt)이 이보다 오래됐거나 미래면 믿지 않고 받은 시각을 쓴다
+
+
+def _server_ms():
+    return round(time.monotonic() * 1000, 3)
+
+
+def _death_time(msg):
+    """사망 시각 — 상대에게 맞아 죽었으면 그 피격을 중계한 시각(hitSt), 스스로 죽었으면 death를 받은 지금."""
+    now = _server_ms()
+    hit_st = msg.get("hitSt")
+    if isinstance(hit_st, (int, float)) and not isinstance(hit_st, bool) and now - _DEATH_HIT_MAX_AGE_MS <= hit_st <= now:
+        return round(float(hit_st), 3)
+    return now
+
+
 def _clean_round_stats(msg):
     """상세 정보 표의 한 줄 — 킬·도움·데스·데미지. 숫자가 아니면 그 메시지를 버린다."""
     out = {}
@@ -1066,6 +1085,11 @@ def handle(handler):
                 out = dict(msg)
                 out["type"] = "opponent_state" if mtype == "state" else "opponent_death"
                 out["from"] = username
+                if mtype == "death":
+                    # 사망 시각은 서버가 정해 모두에게 같은 값을 준다 — 죽은 본인에게도 돌려준다(동시 사망 판정).
+                    out.pop("hitSt", None)
+                    out["at"] = _death_time(msg)
+                    conn.send({"type": "death_at", "at": out["at"]})
                 for member_conn in _other_members(username):
                     member_conn.send(out)
                 _record_for_spectators(username, {**out, "type": "spec_state" if mtype == "state" else "spec_death"})
@@ -1100,6 +1124,7 @@ def handle(handler):
                     out = dict(msg)
                     out["type"] = "opponent_hit"
                     out["from"] = username
+                    out["st"] = _server_ms()  # 이 피격으로 죽으면 그 사람의 사망 시각이 된다(위 _death_time)
                     target_conn.send(out)
 
             # 라운드가 끝날 때 각자 보내는 자기 기록 — 상세 정보(V) 표(0. 설계/2. 게임 시스템.md). 같은 방

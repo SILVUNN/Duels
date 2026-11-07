@@ -16,6 +16,7 @@ export class Player {
 
     this.hp = CHARACTER.maxHP;
     this.alive = true;
+    this.deathAt = null; // 사람과 하는 매치에서 죽은 서버 시각(ms) — 동시 사망 판정(round.js)
     this.speedBoostTimer = 0; // 워혼 — 이 값이 0보다 크면 speedBoostAmount만큼 이동속도가 오른다
     this.speedBoostAmount = 0;
     // 낫 특수공격("쳐다보는 방향으로 대쉬") — 이 값이 0보다 큰 동안 입력을 무시하고
@@ -192,6 +193,7 @@ export class Player {
     this.camera.position.copy(position);
     this.hp = CHARACTER.maxHP;
     this.alive = true;
+    this.deathAt = null;
     this.speedBoostTimer = 0;
     this.dashTimer = 0;
     this.blastVel.set(0, 0);

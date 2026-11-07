@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.169.3] — 2026-11-07
+
+### Fixed
+
+- **If both players go down at the same time, the round is now a draw** — fixed an issue where trading kills counted the round as a loss for both players.
+  - Going down within 0.001 seconds of each other is a draw; otherwise whoever went down first loses. Both screens now always show the same score.
+  - In matches against people, the round result now appears 0.5 seconds later so this can be decided accurately.
+
 ## [0.169.2] — 2026-11-07
 
 ### Fixed

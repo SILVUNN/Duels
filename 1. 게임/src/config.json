@@ -21,7 +21,9 @@
     "countdownTime": 10,
     "roundTransitionTime": 2.5,
     "drawTransitionTime": 1,
-    "matchTimeLimit": 600
+    "matchTimeLimit": 600,
+    "simultaneousDeathWindow": 0.001,
+    "deathSettleTime": 0.5
   },
   "MAP": {
     "halfWidth": 60,

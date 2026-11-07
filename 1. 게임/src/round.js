@@ -17,10 +17,19 @@
 // 정확히 같다. playerScore/botScore·승자 문자열("player"/"bot")은 이름을 그대로 뒀다 —
 // 랭크 2v2/3v3도 "내 편"이 player 자리, "상대 편"이 bot 자리라는 뜻으로 읽으면 된다.
 
+//
+// 동시 사망(사용자 확정 — "둘다 동시에 죽으면 무승부로 뜨게, 단 오차범위는 0.001초"): 두 팀이 함께 전멸하면
+// 각 팀이 전멸한 시각(그 팀에서 마지막으로 죽은 사람의 사망 시각)을 비교해, 차이가
+// MATCH.simultaneousDeathWindow 이내면 무승부, 아니면 먼저 전멸한 팀이 진다. 사람과 하는 매치는 화면마다
+// 판정을 따로 내리므로 반드시 **같은 시계**로 재야 한다 — 그래서 사망 시각은 서버가 정하고(deathTimeOf로
+// 받는다), 한 팀이 전멸해도 MATCH.deathSettleTime만큼 상대의 사망 소식을 기다린 뒤 닫는다. 예전엔 자기
+// 죽음은 즉시, 상대 죽음은 네트워크를 건너 늦게 알아서 맞교환하면 두 화면 모두 "내가 졌다"가 됐다(검수 06).
+// 봇 매치는 모두 이 화면 안의 일이라 기다리지 않고, 사망 시각은 이 매니저가 처음 본 순간으로 잰다.
+
 import { MATCH } from "./config.js";
 
 export class RoundManager {
-  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot }) {
+  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot, isNetworked = () => false, deathTimeOf = () => null }) {
     this.player = player; // 배열 — [나] 또는 [나, 팀원...]
     this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
     this.onRoundEnd = onRoundEnd;
@@ -34,6 +43,12 @@ export class RoundManager {
     this._lastCountdownSecond = null; // 직전 프레임에 보여 주던 초 — 바뀌는 순간만 잡는다
     this.respawnPlayer = respawnPlayer;
     this.respawnBot = respawnBot;
+    // 사람과 하는 매치인가 — 그때는 사망 시각을 서버 시각(ms)으로 deathTimeOf(사람)에서 받는다. 아직 모르면 null.
+    this.isNetworked = isNetworked;
+    this.deathTimeOf = deathTimeOf;
+    this._clockMs = 0; // 이 매니저가 흘려 온 시간 — 봇 매치의 사망 시각을 재는 시계
+    this._seenDeath = new Map(); // 봇 매치에서 사람·봇이 쓰러진 걸 처음 본 시각
+    this._settleTimer = 0; // 한 팀이 전멸한 뒤 흐른 시간
 
     this.playerScore = 0;
     this.botScore = 0;
@@ -107,13 +122,23 @@ export class RoundManager {
 
     if (this.state === "active") {
       this.timeLeft -= dt;
+      this._clockMs += dt * 1000;
+      if (!this.isNetworked()) {
+        for (const p of [...this.player, ...this.bot]) {
+          if (!p.alive && !this._seenDeath.has(p)) this._seenDeath.set(p, this._clockMs);
+        }
+      }
 
       // 라운드 종료는 "팀 전멸"로 판정한다 — 1v1은 배열 길이가 1이라 "그 한 명이 죽으면"과
-      // 똑같이 동작한다.
+      // 똑같이 동작한다. 전멸을 본 뒤에는 시간 초과 판정을 하지 않는다(사망 소식을 기다리는 중일 수 있다).
       const playerTeamAlive = this.player.some((p) => p.alive);
       const botTeamAlive = this.bot.some((p) => p.alive);
-      if (!playerTeamAlive) return this._endRound("bot");
-      if (!botTeamAlive) return this._endRound("player");
+      if (!playerTeamAlive || !botTeamAlive) {
+        this._settleTimer += dt;
+        const winner = this._wipeWinner(playerTeamAlive, botTeamAlive);
+        if (winner) this._endRound(winner);
+        return;
+      }
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
         // 시간초과 판정도 "팀 체력 합"으로 한다 — 1v1에선 그 한 명의 체력 그대로다.
@@ -130,6 +155,34 @@ export class RoundManager {
       this.transitionTimer -= dt;
       if (this.transitionTimer <= 0) this._startRound();
     }
+  }
+
+  // 팀 전멸로 끝난 라운드의 승자 — 아직 정할 수 없으면(사망 소식을 기다리는 중) null.
+  _wipeWinner(playerTeamAlive, botTeamAlive) {
+    const settleTime = this.isNetworked() ? MATCH.deathSettleTime : 0;
+    if (!playerTeamAlive && !botTeamAlive) {
+      const mine = this._teamWipeTime(this.player);
+      const theirs = this._teamWipeTime(this.bot);
+      if (mine != null && theirs != null) {
+        if (Math.abs(mine - theirs) <= MATCH.simultaneousDeathWindow * 1000) return "draw";
+        return mine < theirs ? "bot" : "player";
+      }
+      // 한쪽 사망 시각이 끝내 안 오면 무승부로 닫는다 — 한쪽만 아는 정보로 승패를 가르면 두 화면이 어긋난다.
+      return this._settleTimer >= settleTime * 2 ? "draw" : null;
+    }
+    if (this._settleTimer < settleTime) return null;
+    return playerTeamAlive ? "player" : "bot";
+  }
+
+  // 그 팀이 전멸한 시각 = 마지막으로 쓰러진 사람의 사망 시각(ms). 한 명이라도 아직 모르면 null.
+  _teamWipeTime(team) {
+    let latest = -Infinity;
+    for (const p of team) {
+      const at = this.isNetworked() ? this.deathTimeOf(p) : this._seenDeath.get(p);
+      if (typeof at !== "number") return null;
+      latest = Math.max(latest, at);
+    }
+    return latest;
   }
 
   _endRound(winner) {
@@ -157,6 +210,8 @@ export class RoundManager {
     this.countdownLeft = MATCH.countdownTime;
     this.state = "countdown";
     this._lastCountdownSecond = null;
+    this._seenDeath.clear();
+    this._settleTimer = 0;
     this.respawnPlayer();
     this.respawnBot();
     this.onCountdownStart?.();

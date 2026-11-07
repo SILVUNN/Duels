@@ -3072,6 +3072,10 @@ function cycleLoadoutSlot(slot) {
 const roundManager = new RoundManager({
   player: [player],
   bot: opponents,
+  // 동시 사망 판정(사용자 확정 — 0.001초 안에 함께 죽으면 무승부) — 사람과 하는 매치는 서버가 정한 사망
+  // 시각으로 잰다. 봇 매치는 round.js가 스스로 잰다.
+  isNetworked: () => pvpMode,
+  deathTimeOf: (who) => who.deathAt ?? null,
   respawnPlayer: () => {
     clearThrowables();
     // mySlot(사용자 요청 — "2대2 및 3대3도 추가해줘")은 1v1/연습 모드에선 항상 0이라
@@ -3728,7 +3732,11 @@ multiplayer.onOpponentRocket((msg) => {
 
 // 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
-multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from));
+multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from, msg.st));
+// 서버가 정한 내 사망 시각 — 다른 사람들도 같은 값을 받는다. 그 사이 되살아났으면(다음 라운드) 지난 판 소식이다.
+multiplayer.onDeathAt((msg) => {
+  if (!player.alive && typeof msg.at === "number") player.deathAt = msg.at;
+});
 
 // 라운드가 끝날 때 다른 사람이 보낸 자기 기록 — 상세 정보 표의 그 사람 줄을 채운다.
 multiplayer.onOpponentRoundStats((msg) => {
@@ -3738,7 +3746,7 @@ multiplayer.onOpponentRoundStats((msg) => {
 
 multiplayer.onOpponentDeath((msg) => {
   const dead = findRemoteByUsername(msg.from);
-  dead?.reportDeath?.();
+  dead?.reportDeath?.(msg.at);
   // 도움 — 막타는 아니지만 그 라운드에 그 적을 맞힌 사람. 죽은 사람이 자기를 맞힌 사람들을 함께 보고한다.
   if (opponents.includes(dead) && msg.killer !== profile.username && Array.isArray(msg.assists) && msg.assists.includes(profile.username)) {
     board.addMine("assists");
@@ -4214,7 +4222,10 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
 // 중복으로 셀 수 있다.
 // attacker는 날 맞힌 사람의 username — 상대의 hit 통보로 들어온 경우에만 있다(봇 공격,
 // C4 자해처럼 상대가 아닌 원인은 null이라 아무에게도 처치가 붙지 않는다).
-function damageLocalPlayer(amount, attacker = null) {
+// hitSt — 사람과 하는 매치에서 이 피해를 서버가 중계한 시각(ms). 이 피해로 죽으면 그게 내 사망 시각이 된다
+// (동시 사망 판정, round.js). 내 폭발물에 내가 맞는 것처럼 서버를 거치지 않은 피해에는 이 값이 없다 — 그때는
+// 서버가 death를 받은 시각으로 정해 돌려준다(multiplayer.onDeathAt).
+function damageLocalPlayer(amount, attacker = null, hitSt = null) {
   const wasAlive = player.alive;
   if (wasAlive && amount > 0) {
     roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
@@ -4228,7 +4239,14 @@ function damageLocalPlayer(amount, attacker = null) {
     if (attacker === BOT_ROW) board.add(BOT_ROW, "kills");
     // 막타를 넣은 사람과, 이번 라운드에 나를 맞힌 나머지 사람(도움)을 함께 보고한다 — 받는 쪽은 자기 이름이
     // 어느 쪽에 있는지로 처치·도움을 센다.
-    if (pvpMode) multiplayer.sendDeath({ killer: attacker, assists: [...roundAttackers].filter((name) => name !== attacker) });
+    if (pvpMode) {
+      player.deathAt = typeof hitSt === "number" ? hitSt : null;
+      multiplayer.sendDeath({
+        killer: attacker,
+        assists: [...roundAttackers].filter((name) => name !== attacker),
+        ...(typeof hitSt === "number" ? { hitSt } : {}),
+      });
+    }
     if (attacker && attacker !== BOT_ROW) {
       killFlourish(_killAt.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight), findRemoteByUsername(attacker)?.skinId);
     }

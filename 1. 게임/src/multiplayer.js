@@ -25,6 +25,7 @@ export function createMultiplayer() {
     opponentState: null,
     opponentHit: null,
     opponentDeath: null,
+    deathAt: null,
     opponentLeft: null,
     serverPaused: null,
     error: null,
@@ -69,6 +70,8 @@ export function createMultiplayer() {
           case "opponent_state": handlers.opponentState?.(msg); break;
           case "opponent_hit": handlers.opponentHit?.(msg); break;
           case "opponent_death": handlers.opponentDeath?.(msg); break;
+          // 내 death에 서버가 정해 준 사망 시각 — 동시 사망 판정은 모두가 같은 시각을 써야 한다(round.js).
+          case "death_at": handlers.deathAt?.(msg); break;
           case "opponent_round_stats": handlers.opponentRoundStats?.(msg); break;
           case "opponent_grenade": handlers.opponentGrenade?.(msg); break;
           case "opponent_rocket": handlers.opponentRocket?.(msg); break;
@@ -140,6 +143,7 @@ export function createMultiplayer() {
   // 넣은 사람에게만 정확히 붙이려면 이 정보가 필요하다(경험치가 처치 수에 걸려 있다,
   // 0. 설계/3. 레벨 시스템.md). 피격 통보(opponent_hit)에 서버가 실어 주는 from이 그
   // 값이고, 서버는 death의 추가 필드를 그대로 복사해 전원에게 뿌린다(3. 서버/match.py).
+  // hitSt는 막타 피격 통보(opponent_hit)에 서버가 찍어 준 시각(st)이다 — 서버가 이걸로 사망 시각(at)을 정한다.
   function sendDeath(payload = {}) { send({ type: "death", ...payload }); }
   // 라운드가 끝날 때 내 판 전체 기록 { k, a, d, dmg } — 상세 정보(V) 표를 채운다. 데미지는 쏜 사람만 정확히
   // 알아서(hit는 맞은 사람에게만 간다) 각자 자기 기록을 보낸다.
@@ -207,6 +211,7 @@ export function createMultiplayer() {
     onOpponentC4: (cb) => { handlers.opponentC4 = cb; },
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
+    onDeathAt: (cb) => { handlers.deathAt = cb; },
     onOpponentRoundStats: (cb) => { handlers.opponentRoundStats = cb; },
     onOpponentLeft: (cb) => { handlers.opponentLeft = cb; },
     onServerPaused: (cb) => { handlers.serverPaused = cb; },
