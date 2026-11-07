@@ -37,7 +37,9 @@ async function request(path, { method = "GET", token, body, keepalive = false } 
   // 확정 범위는 클라이언트 화면 글씨 — 서버 응답 문구까지 바꾸려면 서버도 언어를 알아야
   // 해서 범위 밖으로 남겨 뒀다). 클라이언트에서만 나는 네트워크/HTTP 상태 에러만 번역한다.
   if (!res.ok) {
-    throw new Error(data?.error ?? t("requestFailed", res.status));
+    const err = new Error(data?.error ?? t("requestFailed", res.status));
+    err.status = res.status; // 부르는 쪽이 "서버가 이 API를 모른다(404)"처럼 상태로 가를 때 쓴다
+    throw err;
   }
   return data;
 }

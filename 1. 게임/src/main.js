@@ -944,7 +944,14 @@ async function tryResumeSession() {
   }
   try {
     // 먼저 플레이 자리를 잡는다 — 다른 기기·브라우저가 이 계정으로 플레이 중이면 들어가지 않고 기다린다.
-    await claimPresence(token, PRESENCE_ID);
+    // 서버가 이 API를 모르면(404) 제한 없이 들어간다 — 게임 파일은 저장하는 즉시 바뀌지만 서버 코드는 서버를
+    // 다시 켜야 바뀐다. 예전엔 이 404를 세션 만료로 보고 로그아웃시켜, 관리자 계정은 로그인 직후 새로고침
+    // (enterGame의 freshLogin)마다 다시 로그아웃돼 아예 들어갈 수 없었다(사용자 지적).
+    try {
+      await claimPresence(token, PRESENCE_ID);
+    } catch (err) {
+      if (err.status !== 404) throw err;
+    }
     hideAlreadyPlaying();
     const { profile: serverProfile, username } = await fetchProfile(token);
     enterGame(token, username, serverProfile);

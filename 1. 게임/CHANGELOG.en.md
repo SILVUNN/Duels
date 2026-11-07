@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.170.2] — 2026-11-07
+
+### Fixed
+
+- **Fixed being unable to log in with the admin account** — you were logged out again right after logging in while the server was still on an older version. This also fixes other accounts being logged out on refresh.
+
 ## [0.170.1] — 2026-11-07
 
 ### Fixed
