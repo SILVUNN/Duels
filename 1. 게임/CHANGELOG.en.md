@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.169.2] — 2026-11-07
+
+### Fixed
+
+- **Pressing Enter on the results screen no longer does anything** — fixed an issue where pressing Enter twice or holding it down made your movement and shots stop reaching your opponent in the next match. To play again, click [Find Another] on the results screen ([Play Again] in bot matches).
+
 ## [0.169.1] — 2026-11-07
 
 ### Changed

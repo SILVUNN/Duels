@@ -4355,6 +4355,10 @@ export function hideEndScreen() {
   endScreenEl.hidden = true;
 }
 
+export function isEndScreenOpen() {
+  return !endScreenEl.hidden;
+}
+
 // 메뉴 화면에서 M/N 키로 맵·봇 난이도를 고를 때 지금 선택된 값을 보여 준다.
 export function setMapLabel(text) {
   mapLabelEl.textContent = text;

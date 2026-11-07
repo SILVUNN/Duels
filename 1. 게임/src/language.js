@@ -706,7 +706,6 @@ const T = {
     restartButton: "다시 하기",
     restartButtonFind: "한 판 더 찾기",
     endLobbyButton: "로비로 나가기",
-    restartHint: "Enter 를 눌러도 다시 시작합니다",
 
     // 서버 연결 / 결제 공통 에러
     serverUnreachable: "서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인해 주세요.",
@@ -1614,7 +1613,6 @@ const T = {
     restartButton: "Play Again",
     restartButtonFind: "Find Another",
     endLobbyButton: "BACK TO LOBBY",
-    restartHint: "Press Enter to restart as well",
 
     serverUnreachable: "Unable to connect to the server. Please check that the server is running.",
     requestFailed: (status) => `Request failed (${status})`,
@@ -2509,7 +2507,6 @@ const T = {
     restartButton: "Играть снова",
     restartButtonFind: "Искать ещё",
     endLobbyButton: "В ЛОББИ",
-    restartHint: "Enter также перезапускает матч",
 
     serverUnreachable: "Не удалось подключиться к серверу. Убедитесь, что сервер запущен.",
     requestFailed: (status) => `Запрос не выполнен (${status})`,
@@ -3404,7 +3401,6 @@ const T = {
     restartButton: "もう一度プレイ",
     restartButtonFind: "もう一戦探す",
     endLobbyButton: "ロビーへ戻る",
-    restartHint: "Enterキーでも再スタートします",
 
     serverUnreachable: "サーバーに接続できません。サーバーが起動しているか確認してください。",
     requestFailed: (status) => `リクエストに失敗しました (${status})`,
@@ -4300,7 +4296,6 @@ const T = {
     restartButton: "फिर से खेलें",
     restartButtonFind: "एक और खोजें",
     endLobbyButton: "लॉबी में वापस",
-    restartHint: "Enter दबाने पर भी फिर से शुरू होगा",
 
     serverUnreachable: "सर्वर से जुड़ नहीं सके। जांचें कि सर्वर चल रहा है या नहीं।",
     requestFailed: (status) => `रिक्वेस्ट विफल हुई (${status})`,

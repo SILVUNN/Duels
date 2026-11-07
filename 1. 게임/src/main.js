@@ -32,7 +32,7 @@ import {
 import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
-  showEndScreen, hideEndScreen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
+  showEndScreen, hideEndScreen, isEndScreenOpen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
@@ -4574,9 +4574,12 @@ document.addEventListener("contextmenu", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  // 결과창에서는 포인터 잠금이 풀려 있으므로 잠금 검사보다 먼저 처리한다.
-  if (e.code === "Enter" && roundManager.state === "matchEnd") {
-    restartMatch();
+  // 결과창에서는 Enter가 아무것도 하지 않는다(사용자 요청 — "결과창에서는 엔터를 눌러도 아무일도 안
+  // 일어나게"). 예전엔 "다시 하기"였는데, 두 번 누르거나 꾹 누르면 매치 찾기가 겹쳐 대기열 연결이 둘
+  // 생겼다 — 다음 판에서 내 움직임·사격이 상대에게 가지 않았다(검수 체크리스트 01). 버튼에 포커스가
+  // 남아 있어도 눌리지 않게 기본 동작까지 막는다. 다시 하려면 결과창의 버튼을 누른다.
+  if (e.code === "Enter" && isEndScreenOpen()) {
+    e.preventDefault();
     return;
   }
   if (!player.controls.isLocked) return;
