@@ -456,6 +456,7 @@ const SHOT_STREAKS = {
   crystalMinigun: { color: 0xc8f4ff, radius: 0.032, length: 7, life: 0.06, additive: true },
   crystalBurstRifle: { color: 0xc8f4ff, radius: 0.04, length: 6, life: 0.08, additive: true },
   crystalStrongGun: { color: 0xc8f4ff, radius: 0.065, length: 9, life: 0.1, additive: true },
+  cyberStrongGun: { color: 0x9ffbff, radius: 0.06, length: 9, life: 0.09, additive: true },
   voidPistol: { color: 0xc98bff, radius: 0.045, length: 6, life: 0.08, additive: true },
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
@@ -479,6 +480,9 @@ const SHOT_SPARKS = {
   crystalStrongGun: { count: 12, speed: 32, spread: 0.3, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.34, size: 0.34, grav: 14 },
   cyberShotgun: { count: 14, speed: 40, spread: 0.24, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.36, grav: 0 },
   reaperScythe: { count: 16, speed: 15, spread: 0.7, colors: [0xff2a3a, 0xffc9a0, 0xb0101e], life: 0.5, size: 0.42, grav: -4 },
+  crystalScythe: { count: 16, speed: 16, spread: 0.7, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.45, size: 0.36, grav: 14 },
+  cyberStrongGun: { count: 10, speed: 30, spread: 0.28, colors: [0x2ff3ff, 0xff2fb4, 0xc8feff], life: 0.3, size: 0.32, grav: 0 },
+  pixelDoubleHandgun: { count: 6, speed: 26, spread: 0.3, colors: [0xffd23c, 0xd8342a, 0x6f8fd8], life: 0.26, size: 0.28, grav: 10 },
 };
 const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0xff6a24, 0xe0301e], life: 0.55, size: 0.42, grav: 16 };
 // 줄기와 함께 총구에서 튀는 불티 — 내 화면과 상대 화면이 같다.
@@ -490,6 +494,7 @@ const SPRING_SPARKS = {
   candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
   jumpBooster: { count: 26, speed: 30, spread: 0.7, colors: [0x6fe6ff, 0xffffff, 0xff9a3c], life: 0.5, size: 0.4, grav: 12 },
   voidSpring: { count: 24, speed: 22, spread: 0.8, colors: [0xc98bff, 0xffffff, 0x7a3dff], life: 0.6, size: 0.42, grav: 4 },
+  crystalSpring: { count: 26, speed: 24, spread: 0.8, colors: [0xbff4ff, 0xffffff, 0xc98bff], life: 0.7, size: 0.4, grav: 18 },
 };
 // 스프링 스킨이 발밑에서 내는 것 — 사탕 가루, 또는 추진기의 불똥과 연기. 판정과 무관하다.
 function springFx(skin, feet) {
@@ -4740,7 +4745,7 @@ function animate() {
     flame: flameActive,
     flameStyle: flameStyle(equippedSkin("flamethrower")),
     minigun: holdingFire && player.activeWeapon.def.id === "minigun" && player.activeWeapon.ammo > 0,
-    minigunStyle: { cyberMinigun: "cyber", crystalMinigun: "crystal" }[equippedSkin("minigun")] ?? null,
+    minigunStyle: { cyberMinigun: "cyber", crystalMinigun: "crystal", retroMinigun: "retro" }[equippedSkin("minigun")] ?? null,
   });
 
   // 재장전이 **시작된 프레임**을 잡아 뷰모델에 알린다 — 활이 새 화살을 끼우는 모션에

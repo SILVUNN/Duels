@@ -19,7 +19,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { demonGunSculptLow } from "./demonSculpt.js";
 import { crystalKnifeShards } from "./crystalFx.js";
-import { PIXEL_SPRAY_BODY, PIXEL_SPRAY_SHELLS, PIXEL_SPRAY_GRIP, pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP } from "./skinArt.js";
+import { PIXEL_SPRAY_BODY, PIXEL_SPRAY_SHELLS, PIXEL_SPRAY_GRIP, pixelBowArt, PIXEL_BOW_ARROW, ARCADE_TUBE, PIXEL_PAINT_BARREL, PIXEL_LAUNCHER_TUBE, PIXEL_RPG_TUBE, PIXEL_RPG_ROCKET, PIXEL_SPRING_BASE, PIXEL_SPRING_STAR, PIXEL_SCYTHE_SHAFT, pixelScytheBlade, pixelHelix, pixelLathe, scytheUv, PIXEL_SNIPER_ART, PIXEL_SNIPER_MAG, PIXEL_FLAME_ART, PIXEL_HANDGUN_SLIDE, PIXEL_HANDGUN_BODY, PIXEL_C4_ART, PIXEL_C4_TOP, pixelDualArt } from "./skinArt.js";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -2129,6 +2129,109 @@ function buildPixelHandgun(b) {
   return { muzzle: [0, 0.1, -0.72] };
 }
 
+// ── 스킨 다섯(사용자 요청) ─────────────────────────────────────────────────────────
+// 크리스탈 스프링 — 결정 조각을 이은 나선, 새긴 육각 캡, 끝의 결정 꽃.
+function buildCrystalSpring(b) {
+  const turns = 4;
+  for (let i = 0; i < turns * 8; i++) {
+    const a0 = (i / 8) * Math.PI * 2;
+    const a1 = ((i + 1) / 8) * Math.PI * 2;
+    const point = (a, k, r) => [Math.cos(a) * r, 0.14 + Math.sin(a) * r, -0.16 - k * 0.72];
+    b.curve(i % 5 === 4 ? "crystalViolet" : "crystal", [point(a0, i / (turns * 8), 0.13), point(a1, (i + 1) / (turns * 8), 0.13)], 0.034, 2, 6);
+  }
+  b.tube("crystalGlow", 0.012, 0.012, 0.72, [0, 0.14, -0.52], 6);
+  b.tube("dark", 0.17, 0.17, 0.05, [0, 0.14, -0.13], 6);
+  b.add("nickel", new THREE.TorusGeometry(0.17, 0.012, 5, 6), [0, 0.14, -0.1]);
+  b.tube("dark", 0.09, 0.1, 0.26, [0, 0.14, 0.08], 6);
+  b.tube("nickel", 0.08, 0.06, 0.05, [0, 0.14, -0.92], 6);
+  shardZ(b, "crystal", 0.05, 0.16, [0, 0.14, -1.02]);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    shardZ(b, i % 2 ? "crystalViolet" : "crystal", 0.03, 0.1, [Math.cos(a) * 0.08, 0.14 + Math.sin(a) * 0.08, -1.0], [Math.sin(a) * 0.6, -Math.cos(a) * 0.6, 0]);
+  }
+  return { muzzle: [0, 0.14, -1.14] };
+}
+
+// 크리스탈 낫 — 새긴 강철 육각 자루, 결정 날과 등의 가시, 소켓의 보랏빛 결정.
+function buildCrystalScythe(b) {
+  b.tube("dark", 0.05, 0.042, 2.2, [0, 0, -0.45], 6);
+  b.box("crystalGlow", [0.012, 0.012, 1.9], [0, 0.046, -0.5], undefined, 0.003);
+  for (const z of [-1.3, -0.95, -0.6]) {
+    b.tube("nickel", 0.058, 0.058, 0.07, [0, 0, z], 6);
+  }
+  b.tube("nickel", 0.06, 0.06, 0.28, [0, 0, 0.3], 6);
+  shardZ(b, "crystalViolet", 0.045, 0.12, [0, 0, 0.5], [Math.PI, 0, 0]);
+  b.tube("nickel", 0.08, 0.07, 0.2, [0, 0.03, -1.58], 6);
+  shardZ(b, "crystalViolet", 0.04, 0.14, [0, 0.12, -1.58], [-Math.PI / 2, 0, 0]);
+  scytheBlade(b, "crystal", "crystalGlow");
+  return { muzzle: [0.9, -0.5, -1.6] };
+}
+
+// 사이버 강력총 — 각진 탄소 총열과 네모난 총구, 육각 드럼의 빛나는 전지, 분홍 방열 틈.
+function buildCyberStrongGun(b) {
+  b.box("cyber", [0.15, 0.15, 0.78], [0, 0.08, -0.62], undefined, 0.012);
+  b.box("cyberPlate", [0.12, 0.04, 0.72], [0, 0.17, -0.62], undefined, 0.006);
+  for (let i = 0; i < 5; i++) b.box("cyberPink", [0.09, 0.012, 0.035], [0, 0.192, -0.86 + i * 0.1]);
+  for (const s of [-1, 1]) b.box("cyberCyan", [0.004, 0.012, 0.74], [s * 0.077, 0.1, -0.62]);
+  b.box("cyberPlate", [0.19, 0.19, 0.12], [0, 0.08, -1.06], undefined, 0.01);
+  for (const s of [-1, 1]) {
+    b.box("cyberCyan", [0.19, 0.012, 0.012], [0, 0.08 + s * 0.09, -1.125]);
+    b.box("cyberCyan", [0.012, 0.19, 0.012], [s * 0.09, 0.08, -1.125]);
+  }
+  b.tube("cyberCyan", 0.018, 0.018, 0.5, [0, -0.02, -0.6], 8);
+  b.tube("cyber", 0.15, 0.15, 0.22, [0, 0.04, -0.12], 6);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.tube("cyberCyan", 0.028, 0.028, 0.226, [Math.cos(a) * 0.09, 0.04 + Math.sin(a) * 0.09, -0.12], 6);
+  }
+  b.box("cyber", [0.14, 0.36, 0.2], [0, 0.06, 0.12], undefined, 0.02);
+  b.box("cyberPink", [0.05, 0.03, 0.04], [0, 0.25, 0.22], [0.6, 0, 0], 0.006);
+  b.box("cyberPlate", [0.03, 0.025, 0.24], [0, -0.17, -0.03]);
+  b.box("cyber", [0.13, 0.38, 0.18], [0, -0.28, 0.14], [-0.28, 0, 0], 0.04);
+  for (const x of [-1, 1]) b.box("cyberCyan", [0.008, 0.22, 0.012], [x * 0.067, -0.28, 0.14], [-0.28, 0, 0], 0.002);
+  b.add("cyberBlade", new THREE.PlaneGeometry(0.2, 0.1), [0.12, 0.3, -0.1], [0, -0.5, 0]); // 홀로그램 조준판
+  return { muzzle: [0, 0.08, -1.14] };
+}
+
+// 레트로 미니건 — 쇠 총열 여섯을 묶은 놋쇠 판, 놋쇠 약실통, 나무 몸통과 세로 탄창, 오른쪽 크랭크, 나무 탄약 상자.
+function buildRetroMinigun(b) {
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.tube("metal", 0.036, 0.036, 1.5, [Math.cos(a) * 0.12, Math.sin(a) * 0.12, -1.05], 10);
+    b.tube("gold", 0.042, 0.042, 0.06, [Math.cos(a) * 0.12, Math.sin(a) * 0.12, -1.8], 10);
+  }
+  for (const z of [-1.62, -1.0]) b.tube("gold", 0.19, 0.19, 0.05, [0, 0, z], 20);
+  b.tube("gold", 0.2, 0.2, 0.36, [0, 0, -0.5], 20); // 약실통
+  b.tube("metal", 0.05, 0.05, 1.5, [0, 0, -1.05], 10);
+  b.box("wood", [0.36, 0.36, 0.56], [0, -0.03, 0.02], undefined, 0.04); // 나무 몸통
+  for (const z of [-0.2, 0.24]) b.box("gold", [0.37, 0.37, 0.04], [0, -0.03, z]);
+  b.box("gold", [0.12, 0.42, 0.18], [0, 0.34, -0.1], undefined, 0.02); // 세로 탄창
+  b.tube("gold", 0.045, 0.045, 0.08, [0.22, -0.03, 0.02], 10, [0, Math.PI / 2, 0]); // 크랭크 축
+  b.box("metal", [0.03, 0.26, 0.04], [0.26, -0.15, 0.02]);
+  b.tube("wood", 0.035, 0.035, 0.14, [0.31, -0.27, 0.02], 8, [0, Math.PI / 2, 0]);
+  b.box("wood", [0.34, 0.42, 0.5], [-0.32, -0.2, 0.16], undefined, 0.03); // 탄약 상자
+  for (const y of [-0.4, 0.0]) b.box("tan", [0.35, 0.04, 0.51], [-0.32, y, 0.16]);
+  b.box("gold", [0.1, 0.06, 0.4], [-0.16, -0.05, 0.0], undefined, 0.02); // 탄띠
+  b.box("wood", [0.13, 0.4, 0.17], [0, -0.32, 0.6], [-0.2, 0, 0], 0.04);
+  return { muzzle: [0, 0, -1.86] };
+}
+
+// 픽셀 더블 핸드건 — 두 손이 같은 모양을 든다(DUAL_HOLD) — 2P 파랑 슬라이드에 1P 빨강 몸통을 섞어 둘 다 읽히게 했다.
+function buildPixelDoubleHandgun(b) {
+  const p = 0.034;
+  const place = (rects, width = 0.13) => {
+    for (const [col, row, w, h, key] of rects) {
+      b.add(PIXEL_MAT[key], new THREE.BoxGeometry(width, h * p, w * p), [
+        0, 0.14 - (row + (h - 1) / 2) * p, 0.26 - (col + (w - 1) / 2) * p,
+      ]);
+    }
+  };
+  place(pixelDualArt("red").body);
+  place(pixelDualArt("blue").slide, 0.145);
+  place([[1, 19, 5, 3, "M"]]);
+  return { muzzle: [0, 0.1, -0.72] };
+}
+
 // 픽셀 C4 — 두 손으로 든 도트 폭약 다발.
 function buildPixelBomb(b) {
   const p = 0.062;
@@ -2633,6 +2736,32 @@ const MODELS = {
     },
   },
   pixelSpray: { build: buildPixelSpray, hold: DEMON_SPRAY_HOLD },
+  crystalSpring: { build: buildCrystalSpring, hold: bladeHold(0.14, 0.08) },
+  crystalScythe: {
+    build: buildCrystalScythe,
+    hold: {
+      pos: [0.4, 5.0, -1.0], rot: [0.8, 0, 0], blade: -0.3, head: [0.05, 0.0],
+      right: grip([0, 0, 0.3], [-1.0, 0, 0]),
+      left: grip([0, 0, -0.5], [-1.0, 0, 0]),
+    },
+  },
+  cyberStrongGun: {
+    build: buildCyberStrongGun,
+    hold: {
+      pos: [0.12, 5.2, -1.86], rot: [0, 0, 0], blade: -0.05, head: [0.05, 0.0],
+      right: grip([0, -0.22, 0.08], [-0.3, 0, 0]),
+      left: grip([-0.05, -0.28, 0.02], [-0.3, 0.35, 0]),
+    },
+  },
+  retroMinigun: {
+    build: buildRetroMinigun,
+    hold: {
+      pos: [0.36, 4.22, -1.05], rot: [0, 0, 0], blade: -0.3, head: [0.05, 0.03],
+      right: grip([0, -0.32, 0.6], [-0.2, 0, 0]),
+      left: grip([0, 0.33, -0.18], [0, 0, -Math.PI / 2]),
+    },
+  },
+  pixelDoubleHandgun: { build: buildPixelDoubleHandgun, hold: DUAL_HOLD },
   crystalStrongGun: {
     build: buildCrystalStrongGun,
     hold: {
@@ -2669,7 +2798,7 @@ const SKIN_MODEL = new Set([
   "pixelRpg", "voidMedkit", "voidRifle", "akat", "voidShotgun", "reaperScythe", "pixelSpring",
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
-  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalBombLauncher",
+  "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalSpring", "crystalScythe", "cyberStrongGun", "retroMinigun", "pixelDoubleHandgun", "crystalBombLauncher",
   "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {

@@ -426,6 +426,12 @@ const DEFAULT_SKINS = [
   { id: "pixelHandgun", weaponId: "handgun", name: "픽셀 핸드건", rarity: "heroic" },
   { id: "cyberHandgun", weaponId: "handgun", name: "사이버 핸드건", rarity: "superRare" },
   { id: "voidGrenade", weaponId: "grenade", name: "공허 수류탄", rarity: "divine" },
+  // 사용자 요청 — "크리스탈 스프링 신성, 크리스탈 낫 레전드, 사이버 강력총 영웅, 레트로 미니건은 희긔, 픽셀 더블 핸드건은 영웅".
+  { id: "crystalSpring", weaponId: "spring", name: "크리스탈 스프링", rarity: "divine" },
+  { id: "crystalScythe", weaponId: "scythe", name: "크리스탈 낫", rarity: "legendary" },
+  { id: "cyberStrongGun", weaponId: "strongGun", name: "사이버 강력총", rarity: "heroic" },
+  { id: "retroMinigun", weaponId: "minigun", name: "레트로 미니건", rarity: "rare" },
+  { id: "pixelDoubleHandgun", weaponId: "doubleHandgun", name: "픽셀 더블 핸드건", rarity: "heroic" },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

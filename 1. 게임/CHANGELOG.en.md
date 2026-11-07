@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.169.0] — 2026-11-07
+
+### Added
+
+- **Five new skins** — available in the skin shop.
+  - **CRYSTAL SCYTHE (LEGENDARY, SCYTHE)** — a huge cracked crystal blade with crystal spikes along its back. Swinging leaves an icy arc and scatters shards, and drawing it grows the blade out of the socket. Kills show the crystal kill effect.
+  - **CRYSTAL SPRING (DIVINE, SPRING)** — a coil of linked crystal shards with a crystal flower at the tip. Using it sends out a ring of light and scatters shards, and drawing it grows the crystals one by one.
+  - **CYBER POWERGUN (HEROIC, POWERGUN)** — an angular revolver lined with neon. The energy cells in its drum turn one step per shot and fire a cyan beam.
+  - **PIXEL DOUBLE HANDGUN (HEROIC, DOUBLE HANDGUN)** — a pair of pixel pistols in 1P red and 2P blue game-pad colours that fire with alternating "pew" sounds.
+  - **RETRO MINIGUN (RARE, MINIGUN)** — an old Gatling gun of brass and wood. Firing spins the barrels and the crank together.
+
 ## [0.168.4] — 2026-11-07
 
 ### Changed

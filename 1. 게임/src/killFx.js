@@ -10,7 +10,7 @@ export const KILL_THEME_BY_SKIN = {
   angelBow: "angel", angelRpg: "angel", angelPistol: "angel",
   demonBow: "demon", demonSpray: "demon", demonPaintball: "demon",
   voidLauncher: "void",
-  crystalMinigun: "crystal", crystalBombLauncher: "crystal",
+  crystalMinigun: "crystal", crystalBombLauncher: "crystal", crystalScythe: "crystal",
   reaperScythe: "reaper",
   dragonSniper: "dragon",
   pixelBombLauncher: "arcade",
