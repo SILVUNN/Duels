@@ -2,9 +2,10 @@
 // - 라운드 제한시간 1분, 사망 즉시 라운드 종료(생존측 +1점)
 // - 시간초과 시 체력 높은 쪽 승리, 동률이면 무승부 라운드로 즉시 재시작
 // - 먼저 3점 선취하면 매치 승리
-// - **매치 전체 제한시간 10분** — 무승부 라운드가 반복되면 3점이 영원히 안 나올 수 있어서
-//   둔 상한이다(사용자 확정 — "10분동안 승패가 안 갈라지면 자동으로 게임이 끝나게 되고").
-//   이 시간이 지나면 라운드 점수가 앞선 쪽을 우세로 보고 그 자리에서 매치를 끝낸다.
+// - **매치 전체 제한시간 10분, 랭크전은 20분** — 무승부 라운드가 반복되면 3점이 영원히 안 나올 수 있어서
+//   둔 상한이다(사용자 확정 — "10분동안 승패가 안 갈라지면 자동으로 게임이 끝나게 되고", "랭크전은 더 긴
+//   20분"). 이 시간이 지나면 라운드 점수가 앞선 쪽을 우세로 보고 그 자리에서 매치를 끝낸다. 어느 쪽인지는
+//   main.js가 matchTimeLimit()으로 알려 준다.
 //
 // 상태: countdown(시작 대기·무기 선택) → active(교전) → transition(라운드 정산) → 다시
 // countdown, 3점을 먼저 채우면 matchEnd. 라운드마다 카운트다운을 두는 이유는 스폰하자마자
@@ -29,7 +30,8 @@
 import { MATCH } from "./config.js";
 
 export class RoundManager {
-  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot, isNetworked = () => false, deathTimeOf = () => null }) {
+  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot, isNetworked = () => false, deathTimeOf = () => null, matchTimeLimit = () => MATCH.matchTimeLimit }) {
+    this.matchTimeLimit = matchTimeLimit; // 이번 매치의 전체 제한시간(초) — 새 판을 시작할 때마다 묻는다
     this.player = player; // 배열 — [나] 또는 [나, 팀원...]
     this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
     this.onRoundEnd = onRoundEnd;
@@ -58,7 +60,7 @@ export class RoundManager {
     this.transitionTimer = 0;
     // 매치 전체에 걸쳐 흐르는 시계 — 라운드 시계(timeLeft)와 달리 라운드가 바뀌어도
     // 이어진다. 카운트다운·정산 시간까지 포함해 "매치에 들어간 실제 시간"을 센다.
-    this.matchTimeLeft = MATCH.matchTimeLimit;
+    this.matchTimeLeft = this.matchTimeLimit();
   }
 
   // 이 두 상태에서만 이동·사격이 허용된다 (main.js가 참조한다).
@@ -220,7 +222,7 @@ export class RoundManager {
   resetMatch() {
     this.playerScore = 0;
     this.botScore = 0;
-    this.matchTimeLeft = MATCH.matchTimeLimit;
+    this.matchTimeLeft = this.matchTimeLimit();
     this.onMatchReset?.();
     this._startRound();
   }

@@ -3131,6 +3131,10 @@ const roundManager = new RoundManager({
   // 시각으로 잰다. 봇 매치는 round.js가 스스로 잰다.
   isNetworked: () => pvpMode,
   deathTimeOf: (who) => who.deathAt ?? null,
+  // 매치 전체 제한시간 — 랭크전(봇 랭크 매치 포함)은 20분, 일반 매치·맵 메이커 대전은 10분(사용자 확정, 2. 게임
+  // 시스템.md "매치 제한시간과 무승부"). 새 판을 시작할 때 묻는다 — 그때는 매치 종류가 이미 정해져 있다
+  // (beginPvpRound가 pvpMatchMode를, startBotRankedMatch가 botRankedMatch를 resetMatch 전에 정한다).
+  matchTimeLimit: () => (isRankedMatch() ? MATCH.rankedMatchTimeLimit : MATCH.matchTimeLimit),
   respawnPlayer: () => {
     clearThrowables();
     // mySlot(사용자 요청 — "2대2 및 3대3도 추가해줘")은 1v1/연습 모드에선 항상 0이라
@@ -3948,7 +3952,14 @@ multiplayer.onError((message) => {
   if (pvpMatchMode === "custom") multiplayer.disconnect(); // 방이 없거나 닫혔다 — 다음 방은 새 연결로 들어간다
   if (appState === "pvpWaiting") {
     leavePvpWaitingRoom();
-    player.controls.unlock();
+    // 잠겨 있으면 잠금을 풀고 "unlock" 처리가 메뉴를 띄운다. 이미 풀려 있었으면(대기 중 Esc를 눌러 "계속 대기"
+    // 안내를 띄워 둔 채 방장이 방을 닫았다) 풀 잠금이 없어 그 처리가 오지 않는다 — 예전엔 메뉴도 없는 빈 로비에
+    // 갇혔다(사용자 확정 — "한쪽이 나가면 나갈수 있다"). 그때는 여기서 바로 메뉴를 띄운다.
+    if (player.controls.isLocked) player.controls.unlock();
+    else {
+      showMenu();
+      syncProfileUI(profile);
+    }
   }
 });
 

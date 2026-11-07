@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.170.3] — 2026-11-07
+
+### Changed
+
+- **Ranked matches now end automatically after 20 minutes** — Normal matches and Map Maker battles still end after 10 minutes. This limit keeps drawn rounds from going on forever, and matches with rank points at stake get more time to reach a result.
+
+### Fixed
+
+- **Fixed being stuck on an empty screen when the host closed a Map Maker battle room** — even if you had pressed Esc while waiting, you now return to the start menu.
+
 ## [0.170.2] — 2026-11-07
 
 ### Fixed

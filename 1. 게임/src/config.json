@@ -22,6 +22,7 @@
     "roundTransitionTime": 2.5,
     "drawTransitionTime": 1,
     "matchTimeLimit": 600,
+    "rankedMatchTimeLimit": 1200,
     "simultaneousDeathWindow": 0.001,
     "deathSettleTime": 0.5
   },
