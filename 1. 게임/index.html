@@ -2274,6 +2274,17 @@
     </div>
   </div>
 
+  <!-- 한 계정 한 곳 접속(사용자 확정 — "이미 누가 플레이중입니다라고 뜨고, 한쪽이 나갈때까지 못하게",
+       3. 서버/presence.py) — 다른 기기·브라우저가 이 계정으로 플레이 중일 때 덮는다. 그쪽이 나가면
+       src/main.js가 몇 초마다 다시 시도하다 그대로 들어간다. 점검 화면(60)보다는 아래다. -->
+  <div id="alreadyPlayingOverlay" hidden>
+    <div id="alreadyPlayingPanel">
+      <h2 data-i18n="alreadyPlayingTitle">이미 누가 플레이 중입니다</h2>
+      <p data-i18n="alreadyPlayingMessage">다른 기기나 브라우저에서 이 계정으로 플레이하고 있습니다. 그쪽에서 나가면 자동으로 들어갑니다.</p>
+      <button type="button" id="alreadyPlayingSwitchButton" class="matchmakingBtn" data-i18n="alreadyPlayingSwitch">다른 계정으로 로그인</button>
+    </div>
+  </div>
+
   <!-- 관리자 페이지의 "전체 공지"(사용자 요청) — src/main.js가 30초마다 /api/announcement를
        폴링해 새 공지(이전에 확인한 적 없는 id)가 있으면 띄운다. 확인을 누르면 그 id를
        localStorage에 남겨 같은 공지를 또 띄우지 않는다. -->

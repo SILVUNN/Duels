@@ -42,11 +42,25 @@ async function request(path, { method = "GET", token, body, keepalive = false } 
   return data;
 }
 
-export const signup = (username, password) =>
-  request("/api/signup", { method: "POST", body: { username, password } });
+// pid — 이 페이지의 번호(main.js의 PRESENCE_ID). 한 계정은 한 곳에서만 플레이한다(3. 서버/presence.py) —
+// 다른 기기·브라우저가 플레이 중이면 로그인이 "ALREADY_PLAYING"으로 거절된다.
+export const signup = (username, password, pid) =>
+  request("/api/signup", { method: "POST", body: { username, password, pid } });
 
-export const login = (username, password) =>
-  request("/api/login", { method: "POST", body: { username, password } });
+export const login = (username, password, pid) =>
+  request("/api/login", { method: "POST", body: { username, password, pid } });
+
+// 저장된 세션으로 다시 들어올 때 먼저 자리를 잡는다 — 다른 곳에서 플레이 중이면 "ALREADY_PLAYING".
+export const claimPresence = (token, pid) =>
+  request("/api/presence/claim", { method: "POST", token, body: { pid } });
+
+// 창을 닫거나 새로고침할 때 자리를 바로 푼다 — 안 그러면 다른 기기는 90초를 기다려야 한다. 떠나는 중이라
+// fetch 대신 sendBeacon을 쓰고, 헤더를 못 붙여 토큰을 본문에 싣는다.
+export function leavePresence(token, pid) {
+  try {
+    navigator.sendBeacon?.("/api/presence/leave", JSON.stringify({ token, pid }));
+  } catch { /* 못 보내도 90초 뒤 저절로 풀린다 */ }
+}
 
 export const logout = (token) => request("/api/logout", { method: "POST", token });
 
@@ -57,7 +71,8 @@ export const fetchOnlineCount = () => request("/api/online-count", { method: "GE
 // ── 관리자 페이지(3. 서버/admin/) 연동 ──────────────────────────────────
 // 접속자 현황판이 "지금 메뉴/상점에 머무는 사람"까지 보려면 매치 중이 아닌 로그인
 // 세션도 스스로 알려야 한다 — match.py의 대기열/방에는 안 잡히기 때문이다.
-export const sendHeartbeat = (token) => request("/api/heartbeat", { method: "POST", token });
+// 이 창이 계속 플레이 중이라는 소식도 겸한다(pid) — 그 사이 다른 기기가 자리를 잡았으면 "ALREADY_PLAYING".
+export const sendHeartbeat = (token, pid) => request("/api/heartbeat", { method: "POST", token, body: { pid } });
 
 // 로그인 여부와 무관하다 — 로그인 화면에도 공지를 띄울 수 있어야 한다.
 export const fetchAnnouncement = () => request("/api/announcement", { method: "GET" });

@@ -5887,6 +5887,28 @@ export function hideAnnouncementModal() {
   announcementModalEl.hidden = true;
 }
 
+// 한 계정 한 곳 접속(3. 서버/presence.py) — 다른 기기·브라우저가 이 계정으로 플레이 중이라 들어가지 못하고
+// 기다리는 화면. 재시도는 main.js가 몇 초마다 하고, 여기는 보여 주기와 "다른 계정으로 로그인" 버튼만 맡는다.
+const alreadyPlayingEl = el("alreadyPlayingOverlay");
+let alreadyPlayingSwitch = null;
+el("alreadyPlayingSwitchButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  alreadyPlayingSwitch?.();
+});
+
+export function showAlreadyPlaying() {
+  alreadyPlayingEl.hidden = false;
+}
+
+export function hideAlreadyPlaying() {
+  alreadyPlayingEl.hidden = true;
+}
+
+// 콜백은 하나만 쥔다 — 재시도마다 다시 불러도 쌓이지 않는다.
+export function onAlreadyPlayingSwitch(callback) {
+  alreadyPlayingSwitch = callback;
+}
+
 export function onAnnouncementClose(callback) {
   announcementCloseButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();

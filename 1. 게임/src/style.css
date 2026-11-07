@@ -8711,6 +8711,43 @@ select:focus-visible {
   overflow-wrap: break-word;
 }
 
+/* 한 계정 한 곳 접속 — 로그인 화면·오프닝(50)까지 덮고, 점검 화면(60)보다는 아래다. 모양은 공지 창을 따른다. */
+#alreadyPlayingOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#alreadyPlayingPanel {
+  text-align: center;
+  max-width: min(560px, 90vw);
+  padding: 40px 52px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+}
+
+#alreadyPlayingPanel h2 {
+  margin: 0 0 14px;
+  font-size: clamp(24px, 3.4vw, 34px);
+  font-weight: 800;
+  color: var(--red);
+}
+
+#alreadyPlayingPanel p {
+  margin: 0 0 26px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
 /* 관리자 페이지의 "전체 공지"(사용자 요청) — 메뉴/HUD(최대 z-index 30) 위에는 뜨지만
    일시정지 화면(60)보다는 아래다. */
 #announcementModal {

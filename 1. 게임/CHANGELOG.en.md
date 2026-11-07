@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.170.0] — 2026-11-07
+
+### Added
+
+- **An account can now be played in only one place at a time** — if the account is already being played on another device or browser, you'll see "Someone is already playing" and can't get in.
+  - As soon as the other side logs out or closes the window, you can get in. The waiting screen checks again every 5 seconds and lets you in automatically.
+  - If the other side lost its connection or the browser crashed, the lock is released after 90 seconds.
+  - Tabs in the same browser are not blocked from each other.
+  - This also fixes an issue where searching for a match with the same account in two places left one of them waiting forever.
+
 ## [0.169.3] — 2026-11-07
 
 ### Fixed

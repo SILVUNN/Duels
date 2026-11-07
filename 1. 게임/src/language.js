@@ -59,6 +59,10 @@ const T = {
     // onServerPaused가 띄운다.
     pauseTitle: "서버가 일시 정지되었습니다",
     pauseDefaultMessage: "관리자에 의해 서버가 잠시 멈췄습니다. 잠시 후 다시 접속해 주세요.",
+    alreadyPlayingTitle: "이미 누가 플레이 중입니다",
+    alreadyPlayingMessage: "다른 기기나 브라우저에서 이 계정으로 플레이하고 있습니다. 그쪽에서 나가면 자동으로 들어갑니다.",
+    alreadyPlayingSwitch: "다른 계정으로 로그인",
+    alreadyPlayingLogin: "이미 누가 이 계정으로 플레이 중입니다. 다른 기기나 브라우저에서 나간 뒤 다시 로그인해 주세요.",
 
     // 전체 공지(관리자 페이지, 사용자 요청) — src/main.js의 pollAnnouncement가 띄운다.
     announcementTitle: "공지",
@@ -1009,6 +1013,10 @@ const T = {
 
     pauseTitle: "The server has been paused",
     pauseDefaultMessage: "An admin has paused the server for a moment. Please try again shortly.",
+    alreadyPlayingTitle: "Someone is already playing",
+    alreadyPlayingMessage: "This account is being played on another device or browser. You'll get in automatically once it leaves.",
+    alreadyPlayingSwitch: "Log in with another account",
+    alreadyPlayingLogin: "Someone is already playing on this account. Log in again after they leave on the other device or browser.",
 
     announcementTitle: "Announcement",
     announcementCloseButton: "OK",
@@ -1903,6 +1911,10 @@ const T = {
 
     pauseTitle: "Сервер на паузе",
     pauseDefaultMessage: "Администратор временно приостановил сервер. Попробуйте зайти ещё раз через некоторое время.",
+    alreadyPlayingTitle: "Кто-то уже играет",
+    alreadyPlayingMessage: "С этой учётной записью уже играют на другом устройстве или в другом браузере. Как только там выйдут, вы войдёте автоматически.",
+    alreadyPlayingSwitch: "Войти в другую учётную запись",
+    alreadyPlayingLogin: "С этой учётной записью уже кто-то играет. Войдите снова, когда на другом устройстве или в другом браузере выйдут из игры.",
 
     announcementTitle: "Объявление",
     announcementCloseButton: "ОК",
@@ -2797,6 +2809,10 @@ const T = {
 
     pauseTitle: "サーバーが一時停止中です",
     pauseDefaultMessage: "管理者によってサーバーが一時停止されています。しばらくしてから再度お試しください。",
+    alreadyPlayingTitle: "すでに誰かがプレイ中です",
+    alreadyPlayingMessage: "このアカウントは別の端末またはブラウザでプレイ中です。そちらが終了すると自動的に入ります。",
+    alreadyPlayingSwitch: "別のアカウントでログイン",
+    alreadyPlayingLogin: "このアカウントはすでに誰かがプレイ中です。別の端末またはブラウザで終了してから、もう一度ログインしてください。",
 
     announcementTitle: "お知らせ",
     announcementCloseButton: "OK",
@@ -3692,6 +3708,10 @@ const T = {
 
     pauseTitle: "सर्वर अस्थायी रूप से रोका गया है",
     pauseDefaultMessage: "एडमिन ने सर्वर को कुछ समय के लिए रोक दिया है। कृपया थोड़ी देर बाद फिर से कोशिश करें।",
+    alreadyPlayingTitle: "कोई पहले से खेल रहा है",
+    alreadyPlayingMessage: "यह खाता किसी दूसरे डिवाइस या ब्राउज़र पर खेला जा रहा है। वहाँ से बाहर निकलते ही आप अपने-आप अंदर आ जाएँगे।",
+    alreadyPlayingSwitch: "दूसरे खाते से लॉग इन करें",
+    alreadyPlayingLogin: "इस खाते पर कोई पहले से खेल रहा है। दूसरे डिवाइस या ब्राउज़र से बाहर निकलने के बाद फिर से लॉग इन करें।",
 
     announcementTitle: "घोषणा",
     announcementCloseButton: "ठीक है",

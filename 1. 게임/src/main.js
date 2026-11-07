@@ -23,7 +23,7 @@ import { getRankInfo } from "./ranks.js";
 import { pointsToUnlockRanked } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
@@ -73,6 +73,7 @@ import {
   showSpectateHud, hideSpectateHud, updateSpectateHud, updateSpectateTags, addSpectateFeed, showSpectateEnd,
   showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
+  showAlreadyPlaying, hideAlreadyPlaying, onAlreadyPlayingSwitch,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
@@ -801,6 +802,8 @@ setInterval(pollAnnouncement, 30000);
 // (3. 서버/server.py)에 저장한다 — 0. 설계/7. 경제 시스템.md "저장" 참고.
 const SESSION_KEY = "duels.session.token";
 let currentUsername = null;
+// 이 페이지의 번호 — 페이지를 열 때마다 새로 만든다. 한 계정 한 곳 접속(아래)에서 "어느 창이 자리를 잡았나"를 가른다.
+const PRESENCE_ID = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 function storeToken(token) {
   try { localStorage.setItem(SESSION_KEY, token); } catch { /* 프라이빗 모드 등 — 세션 유지만 안 될 뿐 */ }
@@ -821,16 +824,52 @@ function clearStoredToken() {
 function sendHeartbeatIfLoggedIn() {
   if (!sessionToken) return;
   const token = sessionToken;
-  sendHeartbeat(token)
+  sendHeartbeat(token, PRESENCE_ID)
     .then((res) => {
       if (!profile || token !== sessionToken || !(res?.trustRev > profile.trustRev)) return null;
       return fetchProfile(token).then((data) => {
         if (profile && token === sessionToken) profile.applyServerTrust(data?.profile ?? data);
       });
     })
-    .catch(() => {});
+    .catch((err) => {
+      // 이 창이 오래 잠든 사이 다른 기기·브라우저가 이 계정으로 들어왔다 — 이 창은 밀려났다. 새로고침하면
+      // 지금 상태를 다 버리고 "이미 누가 플레이 중입니다" 화면에서 그쪽이 나가기를 기다린다(tryResumeSession).
+      if (err.message === "ALREADY_PLAYING" && token === sessionToken) location.reload();
+    });
 }
 setInterval(sendHeartbeatIfLoggedIn, 20000);
+
+// ── 한 계정 한 곳 접속(사용자 확정 — "이미 다른곳에 로그인이 되어 있고 다른 기기또는 브라우저로 접속을 시도하면,
+// 이미 누가 플레이중입니다라고 뜨고, 한쪽이 나갈때까지 못하게", 3. 서버/presence.py) ────────────────────────
+// 같은 브라우저의 탭들은 로그인 토큰을 함께 쓰므로 같은 자리로 본다. 창을 닫거나 새로고침하면 자리를 바로 풀고
+// (안 그러면 다른 기기는 90초를 기다린다), 뒤로 가기 캐시에서 되살아나면 바로 다시 잡는다.
+window.addEventListener("pagehide", () => {
+  if (sessionToken) leavePresence(sessionToken, PRESENCE_ID);
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) sendHeartbeatIfLoggedIn();
+});
+
+// 저장된 세션으로 들어오려는데 다른 곳이 플레이 중일 때 — 안내를 띄우고 몇 초마다 다시 잡아 본다. 그쪽이
+// 나가면 그대로 이어서 들어간다. 다른 계정으로 로그인하려면 이 세션을 버린다.
+const PRESENCE_RETRY_MS = 5000;
+let presenceRetryTimer = null;
+function waitForPresence(token) {
+  showAlreadyPlaying();
+  clearTimeout(presenceRetryTimer);
+  presenceRetryTimer = setTimeout(() => {
+    presenceRetryTimer = null;
+    tryResumeSession();
+  }, PRESENCE_RETRY_MS);
+  onAlreadyPlayingSwitch(() => {
+    clearTimeout(presenceRetryTimer);
+    presenceRetryTimer = null;
+    hideAlreadyPlaying();
+    logout(token).catch(() => {});
+    clearStoredToken();
+    showAuthGate();
+  });
+}
 
 // freshLogin: 방금 아이디/비밀번호로 로그인·회원가입했을 때만 true다(세션 재사용 때는
 // false) — 서버가 이번 응답에서 "관리자" 쿠키를 막 심어 줬는데, 이미 로드된 페이지는
@@ -904,14 +943,22 @@ async function tryResumeSession() {
     return;
   }
   try {
+    // 먼저 플레이 자리를 잡는다 — 다른 기기·브라우저가 이 계정으로 플레이 중이면 들어가지 않고 기다린다.
+    await claimPresence(token, PRESENCE_ID);
+    hideAlreadyPlaying();
     const { profile: serverProfile, username } = await fetchProfile(token);
     enterGame(token, username, serverProfile);
   } catch (err) {
+    if (err.message === "ALREADY_PLAYING") {
+      waitForPresence(token);
+      return;
+    }
     // 서버 일시정지 중이면 세션은 멀쩡해도 /api/profile이 503(SERVER_PAUSED)을 준다 —
     // 이걸 "세션 만료"로 착각해 토큰을 지워버리면 일시정지가 풀린 뒤 또 로그인해야
     // 한다(실제로 겪은 버그). 토큰은 그대로 두고 아무것도 안 한다 — pollServerStatus()가
     // 곧 점검 화면을 띄우고, 해제되면 새로고침되면서 이 함수가 다시 정상적으로 이어간다.
     if (err.message === "SERVER_PAUSED") return;
+    hideAlreadyPlaying();
     clearStoredToken(); // 세션이 만료됐거나 서버가 안 떠 있는 상태 — 다시 로그인하게 한다
     showAuthGate();
   }
@@ -926,10 +973,11 @@ onAuthSubmit({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const { token, profile: serverProfile, username: name } = await login(username, password);
+      const { token, profile: serverProfile, username: name } = await login(username, password, PRESENCE_ID);
       enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
-      setAuthError(err.message);
+      // 다른 기기·브라우저에서 이 계정으로 플레이 중이다 — 그쪽이 나간 뒤 다시 로그인해야 한다.
+      setAuthError(err.message === "ALREADY_PLAYING" ? t("alreadyPlayingLogin") : err.message);
     } finally {
       setAuthBusy(false);
     }
@@ -942,7 +990,7 @@ onAuthSubmit({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const { token, profile: serverProfile, username: name } = await signup(username, password);
+      const { token, profile: serverProfile, username: name } = await signup(username, password, PRESENCE_ID);
       enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
       setAuthError(err.message);

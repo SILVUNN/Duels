@@ -43,6 +43,7 @@ import matches
 import party
 import payments
 import polls
+import presence
 import season
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -98,7 +99,11 @@ DEVICE_COOKIE = "duels_device"
 # 서버 일시정지 중에도 반드시 열려 있어야 하는 API(관리자 페이지 자체 로그인이 막히면
 # 아무도 못 풀 수 있다 — "자물쇠 안에 열쇠" 문제를 피한다). /api/admin/*는 require_admin()이
 # 따로 권한을 검사하므로 pause 여부와 무관하게 항상 통과시켜도 안전하다.
-PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement"}
+PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave"}
+
+# 한 계정 한 곳 접속(presence.py) — 다른 기기·브라우저에서 이미 플레이 중일 때 보내는 오류 코드. 화면 문구는
+# 클라이언트가 언어에 맞춰 띄운다(SERVER_PAUSED와 같은 방식).
+ALREADY_PLAYING = "ALREADY_PLAYING"
 
 # "시간당 평균 동접자 수"(사용자 요청) 집계 주기 — 이 간격으로 지금 접속자 수를 한 번씩
 # 재서 admin.record_online_sample()에 쌓는다. 1분이면 시간당 최대 60개 샘플이라 평균이
@@ -1086,6 +1091,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_logout()
         elif self.path == "/api/heartbeat":
             self.handle_heartbeat()
+        elif self.path == "/api/presence/claim":
+            self.handle_presence_claim()
+        elif self.path == "/api/presence/leave":
+            self.handle_presence_leave()
         elif self.path == "/api/charge/create-order":
             self.handle_charge_create_order()
         elif self.path == "/api/charge/coin/create-order":
@@ -1477,6 +1486,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
+        if isinstance(data.get("pid"), str):
+            presence.claim(username, token, data["pid"])  # 게임에서 만든 새 계정 — 이 세션이 자리를 잡는다
         # 관리자가 아니면 명시적으로 쿠키를 지운다 — 안 그러면 admin 계정으로 로그인했다가
         # 로그아웃 없이 바로 다른 계정으로 로그인할 때(계정 전환) 예전 쿠키가 그대로 남아
         # 그 다른 계정까지 관리자로 취급되는 버그가 생긴다(사용자가 실제로 겪었다).
@@ -1513,13 +1524,19 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if ban:
                 self.send_json(403, {"error": ban_message(ban)})
                 return
+            # 게임에서 로그인할 때만 pid가 온다(관리자 페이지는 안 보낸다) — 다른 기기·브라우저에서 이 계정으로
+            # 플레이 중이면 세션을 만들지 않고 거절한다(presence.py). 비밀번호를 확인한 뒤라 남의 접속 여부가 새지 않는다.
+            pid = data.get("pid") if isinstance(data.get("pid"), str) else None
+            token = secrets.token_hex(32)
+            if pid is not None and not presence.claim(username, token, pid):
+                self.send_json(409, {"error": ALREADY_PLAYING})
+                return
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = apply_daily_reset(json.loads(row["data"]))
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), username),
             )
-            token = secrets.token_hex(32)
             conn.execute(
                 "INSERT INTO sessions (token, username, created_at) VALUES (?, ?, ?)",
                 (token, username, datetime.now(KST).isoformat()),
@@ -1537,6 +1554,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def handle_logout(self):
         token = self.bearer_token()
         if token:
+            presence.release_token(token)
             conn = get_db()
             try:
                 conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
@@ -1549,6 +1567,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def handle_save_profile(self):
         username = self.require_auth()
         if username is None:
+            return
+        # 다른 기기·브라우저가 이 계정으로 플레이 중이면 이 세션의 저장은 받지 않는다 — 저장은 프로필을 통째로
+        # 덮어써서, 밀려난 창의 옛 상태가 지금 플레이 중인 쪽의 진행 상황을 지운다(presence.py).
+        if not presence.claim(username, self.bearer_token()):
+            self.send_json(409, {"error": ALREADY_PLAYING})
             return
         data = self.read_json_body()
         if data is None:
@@ -1625,6 +1648,32 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
         self.send_json(200, {"profile": profile})
 
+    # ── 한 계정 한 곳 접속(presence.py) ─────────────────────────────────
+    # 저장된 세션으로 다시 들어올 때(새로고침·재방문) 게임이 먼저 부른다. 다른 기기·브라우저가 플레이 중이면
+    # 409 — 게임은 "이미 누가 플레이 중입니다" 화면을 띄우고, 그쪽이 나갈 때까지 몇 초마다 다시 부른다.
+    def handle_presence_claim(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        pid = data.get("pid") if isinstance(data, dict) and isinstance(data.get("pid"), str) else None
+        if not presence.claim(username, self.bearer_token(), pid):
+            self.send_json(409, {"error": ALREADY_PLAYING})
+            return
+        self.send_json(200, {"ok": True})
+
+    # 창을 닫거나 새로고침할 때 navigator.sendBeacon으로 온다 — 헤더를 못 붙여서 토큰을 본문에 싣는다. 그 페이지가
+    # 잡은 자리만 풀므로 토큰이 맞아도 pid가 다르면 아무 일도 없다. 기다리는 쪽이 90초를 기다리지 않게 하는 길이다.
+    def handle_presence_leave(self):
+        data = self.read_json_body()
+        if data is None:
+            return
+        if isinstance(data, dict) and isinstance(data.get("token"), str) and isinstance(data.get("pid"), str):
+            presence.leave(data["token"], data["pid"])
+        self.send_json(200, {"ok": True})
+
     # ── 관리자(접속자 현황·전체 공지·서버 일시정지) ─────────────────────
     def handle_heartbeat(self):
         # 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 20초마다 알려준다(src/main.js의
@@ -1632,6 +1681,17 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 현황판(handle_admin_online_users)이 보여줄 수 있게 한다.
         username = self.require_auth()
         if username is None:
+            return
+        # 이 창이 계속 플레이 중이라는 소식이기도 하다(presence.py) — 그 사이 다른 기기가 자리를 잡았으면
+        # (이 창이 오래 잠들어 있었다) 이 창은 밀려났다고 알린다.
+        pid = None
+        if int(self.headers.get("Content-Length", 0) or 0) > 0:
+            body = self.read_json_body()
+            if body is None:
+                return
+            pid = body.get("pid") if isinstance(body, dict) and isinstance(body.get("pid"), str) else None
+        if not presence.claim(username, self.bearer_token(), pid):
+            self.send_json(409, {"error": ALREADY_PLAYING})
             return
         admin.touch(username)
         # 관리자가 신뢰도를 바꿨으면 메뉴에 가만히 있는 사람도 20초 안에 알 수 있게 조정 번호를 같이
@@ -1992,6 +2052,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
+        presence.release_user(target)
         self.send_json(200, {"ok": True})
 
     # "강제 로그아웃"과 달리 지정한 기간 동안 로그인 자체를 막는다(사용자 요청 — "플레이어를
@@ -2025,6 +2086,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.commit()
         finally:
             conn.close()
+        presence.release_user(target)
         self.send_json(200, {"ban": result})
 
     def handle_admin_unban(self):
