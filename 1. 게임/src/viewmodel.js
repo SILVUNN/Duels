@@ -7639,6 +7639,9 @@ let CRYSTAL_SILVER = null;
 let CRYSTAL_STEEL = null;
 const crystalSilver = () => (CRYSTAL_SILVER ??= new THREE.MeshStandardMaterial({ color: 0xdfe6ef, metalness: 1, roughness: 0.2, envMap: studioEnv(), envMapIntensity: 1.5 }));
 const crystalSteel = () => (CRYSTAL_STEEL ??= new THREE.MeshStandardMaterial({ color: 0x27303f, metalness: 0.88, roughness: 0.44, envMap: studioEnv(), envMapIntensity: 0.85 }));
+// 샴페인 금 — 크리스탈 낫의 세공(덩굴 · 보석 테 · 발톱)에만 쓴다. 은처럼 가는 선에만 써야 판이 되지 않는다.
+let CRYSTAL_GOLD = null;
+const crystalGold = () => (CRYSTAL_GOLD ??= new THREE.MeshStandardMaterial({ color: 0xf0d6a2, metalness: 1, roughness: 0.17, envMap: studioEnv(), envMapIntensity: 1.6 }));
 // 강철에 새긴 결정 격자 — 어두운 바탕에 선만 밝아서, 달아오를수록 무늬가 따라 빛난다. 넓은 판이 민짜로 보이지 않게 한다.
 let CRYSTAL_ETCH = null;
 function crystalEtchTexture() {
@@ -17178,10 +17181,46 @@ function makeCrystalSpring() {
   return { group: g, muzzleZ: null, flashColor: 0xbff4ff, onRelease, animate, reset, onDraw };
 }
 
-// 낫의 "크리스탈 낫" 스킨(레전드) — 새긴 강철 육각 자루에 빛줄이 흐르고, 날은 통째로 깎은 커다란 결정이다. 날 속으로 빛나는 심이
-// 지나가고, 날 등을 따라 결정 가시 여섯이 자라 있다. 소켓에는 보랏빛 심장 결정이 박혔고 그 둘레를 작은 결정 셋이 돈다. 자루 끝에도
-// 결정이 꽂혀 있다. 휘두르면 얼음빛 호가 그어지고 날이 달아오르며 잔상이 남고 조각이 흩어진다. 꺼내면 소켓에서 결정이 자라 날이 되고,
-// 가시가 차례로 돋은 뒤 맑게 울린다. 쥐는 자리와 휘두르는 판정은 낫과 같다.
+// 크리스탈 낫의 별빛 — 네 갈래로 뻗는 차가운 빛(날 속 별자리 · 날선을 타고 흐르는 반짝임 · 휘두른 호의 반짝임).
+let crystalStarTex = null;
+function crystalStarTexture() {
+  if (crystalStarTex) return crystalStarTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext("2d");
+  const glow = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, "rgba(255,255,255,1)");
+  glow.addColorStop(0.14, "rgba(205,240,255,0.6)");
+  glow.addColorStop(1, "rgba(150,200,255,0)");
+  c.fillStyle = glow;
+  c.fillRect(0, 0, 128, 128);
+  c.fillStyle = "rgba(255,255,255,0.95)";
+  c.beginPath();
+  for (const [x, y] of [[64, 0], [67, 61], [128, 64], [67, 67], [64, 128], [61, 67], [0, 64], [61, 61]]) c.lineTo(x, y);
+  c.closePath();
+  c.fill();
+  crystalStarTex = new THREE.CanvasTexture(canvas);
+  return crystalStarTex;
+}
+// 반투명한 결정 날보다 나중에 그린다(renderOrder) — 먼저 그리면 날에 덮여 흐려진다.
+function crystalStar(color, size, opacity) {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: crystalStarTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  sprite.scale.setScalar(size);
+  sprite.renderOrder = 2;
+  return sprite;
+}
+
+// 낫의 "크리스탈 낫" 스킨(레전드) — 보석 세공품처럼 꾸민 결정 낫. 새긴 강철 육각 자루를 샴페인 금 덩굴 두 가닥이 엇갈려 감아 오르며
+// 마름모 격자를 짜고, 띠마다 금 테에 박힌 보석 셋이 빛난다. 손잡이는 은실로 감고 양 끝을 금 테로 맺었으며, 자루 끝은 금 발톱 넷이
+// 움켜쥔 결정 꽃이다. 날은 통째로 깎은 커다란 결정이라 속으로 빛나는 심과 갈라진 금이 비치고, 등은 금 테가 물고 있으며 그 위로 금
+// 받침에 앉은 결정 가시 여섯이 자랐다. 날 뿌리 양면엔 마주 말린 금 소용돌이, 날 속엔 별자리처럼 반짝이는 별 일곱이 있고, 이따금
+// 별빛 하나가 날선을 타고 끝까지 달린다. 소켓에는 보랏빛 심장 결정이 박혔고, 그 둘레로 금 궤도 고리를 탄 결정 셋과 비스듬한 은
+// 고리를 탄 빛 구슬 둘이 엇갈려 돈다. 소켓에서 날 반대쪽으로는 꼬리 결정이 뻗었고, 날 둘레로 빛 알갱이가 천천히 피어오른다.
+// 휘두르면 세 겹 호(흰 심 · 얼음빛 · 보랏빛 테)에 별빛이 반짝이고, 날이 달아오르며 잔상이 남고 끝에서 조각이 흩어진다.
+// 대쉬하면 눈앞의 결정 장막이 "쨍" 깨져 조각이 사방으로 튀고, 결정 빛줄기가 곁을 스쳐 지나가며, 낫이 앞으로 내밀려 보랏빛 잔상을 끈다.
+// 꺼내면 소켓에서 결정이 자라 날이 되고, 가시 · 고리 · 꼬리 결정이 차례로 돋은 뒤 맑게 울린다. 쥐는 자리와 휘두르는 판정은 낫과 같다.
 function makeCrystalScythe() {
   const heat = { uCrystalTime: { value: 0 }, uCrystalHeat: { value: 0 } };
   const crystal = crystalMaterial(heat, { color: 0xa8e8ff, a: 0x3fd2ff, b: 0xa98bff, opacity: 0.72 });
@@ -17189,44 +17228,107 @@ function makeCrystalScythe() {
   const silver = crystalSilver();
   const steel = crystalSteel();
   const etched = crystalEtched();
+  const gold = crystalGold();
   const core = CRYSTAL_CORE.clone();
   const g = new THREE.Group();
+  // 낫 본체 — 대쉬할 때 이 그룹만 앞으로 내민다. 화면 기준으로 터지는 대쉬 연출(screenFx)은 바깥 g에 둔다.
+  const rig = new THREE.Group();
+  g.add(rig);
+  const jewelry = new THREE.Group(); // 움직이지 않는 잔세공 — 다 붙인 뒤 재질별로 한 덩이로 합친다(bakeStatic)
+  rig.add(jewelry);
+  let seed = 23;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const _z = new THREE.Vector3(0, 0, 1);
+  // 보석 하나 — 바깥(out)을 보는 금 테에 납작하게 깎은 알이 박혔다.
+  const GEM = new THREE.OctahedronGeometry(0.0052, 0);
+  function setGem(at, out, mat) {
+    const q = new THREE.Quaternion().setFromUnitVectors(_z, out);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.0054, 0.0012, 4, 12), gold);
+    bezel.position.copy(at);
+    bezel.quaternion.copy(q);
+    const gem = new THREE.Mesh(GEM, mat);
+    gem.position.copy(at).addScaledVector(out, 0.0012);
+    gem.quaternion.copy(q);
+    gem.scale.set(1, 1, 0.8);
+    jewelry.add(bezel, gem);
+  }
+  // 육각 기둥(cyl의 seg 6) 겉면까지의 거리 — 꼭짓점이 위(90°)에 오고, 면 가운데는 0° · 60° · 120° …에 있다.
+  const hexR = (corner, a) => {
+    const face = Math.round(a / (Math.PI / 3)) * (Math.PI / 3);
+    return (corner * Math.cos(Math.PI / 6)) / Math.cos(a - face);
+  };
+  const hexRing = (radius, tube, mat, z, y = -0.02) => {
+    const r = ring(radius, tube, mat, { y, z, seg: 6, tubeSeg: 4 });
+    r.rotation.z = Math.PI / 6; // 고리의 모서리를 기둥 모서리에 맞춘다
+    return r;
+  };
 
   // 자루 — 육각 강철, 새긴 띠, 위쪽을 달리는 빛줄.
-  g.add(cyl(0.019, 0.016, 0.6, steel, { y: -0.02, z: -0.22, seg: 6 }));
-  g.add(box(0.0036, 0.0022, 0.52, core, 0, -0.0014, -0.23));
-  for (const z of [-0.4, -0.27, -0.14]) {
-    g.add(cyl(0.0215, 0.0215, 0.03, etched, { y: -0.02, z, seg: 6 }));
-    g.add(ring(0.0212, 0.0022, silver, { y: -0.02, z: z - 0.016, seg: 6, tubeSeg: 4 }));
-    g.add(ring(0.0212, 0.0022, silver, { y: -0.02, z: z + 0.016, seg: 6, tubeSeg: 4 }));
+  rig.add(cyl(0.019, 0.016, 0.6, steel, { y: -0.02, z: -0.22, seg: 6 }));
+  rig.add(box(0.0036, 0.0022, 0.52, core, 0, -0.0014, -0.23));
+  // 금 덩굴 두 가닥 — 서로 반대로 감겨 마름모 격자를 짠다. 육각 면을 그대로 타고 가서 떠 보이지 않고, 자루가 뒤로 갈수록 가늘어지는 만큼 따라 좁아진다.
+  for (const turn of [1, -1]) {
+    const pts = [];
+    for (let i = 0; i <= 180; i++) {
+      const t = i / 180;
+      const z = -0.455 + t * 0.445;
+      const a = turn * t * Math.PI * 12;
+      const r = hexR(0.019 - ((z + 0.52) / 0.6) * 0.003, ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) + 0.0008;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, -0.02 + Math.sin(a) * r, z));
+    }
+    jewelry.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 540, 0.0011, 4, false), gold));
   }
-  // 손이 쥐는 자리 — 은실을 감은 손잡이.
-  g.add(cyl(0.023, 0.023, 0.1, etched, { y: -0.02, z: 0.06, seg: 6 }));
+  for (const z of [-0.4, -0.27, -0.14]) {
+    rig.add(cyl(0.0215, 0.0215, 0.03, etched, { y: -0.02, z, seg: 6 }));
+    rig.add(ring(0.0212, 0.0022, silver, { y: -0.02, z: z - 0.016, seg: 6, tubeSeg: 4 }));
+    rig.add(ring(0.0212, 0.0022, silver, { y: -0.02, z: z + 0.016, seg: 6, tubeSeg: 4 }));
+    // 띠마다 금 테에 박힌 보석 셋 — 눈에 드는 위쪽 면 둘과 왼쪽 면에.
+    [Math.PI / 3, (Math.PI * 2) / 3, Math.PI].forEach((a, k) => {
+      const out = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
+      setGem(new THREE.Vector3(0, -0.02, z).addScaledVector(out, hexR(0.0215, a) + 0.0003), out, k === 1 ? violet : crystal);
+    });
+  }
+  // 손이 쥐는 자리 — 은실을 감은 손잡이, 양 끝은 금 테.
+  rig.add(cyl(0.023, 0.023, 0.1, etched, { y: -0.02, z: 0.06, seg: 6 }));
   const wire = [];
   for (let i = 0; i <= 80; i++) {
     const t = i / 80;
     const a = t * Math.PI * 12;
     wire.push(new THREE.Vector3(Math.cos(a) * 0.0238, -0.02 + Math.sin(a) * 0.0238, 0.012 + t * 0.096));
   }
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 240, 0.0016, 4, false), silver));
-  // 자루 끝 — 은 받침에 꽂힌 결정.
-  g.add(cyl(0.024, 0.02, 0.016, silver, { y: -0.02, z: 0.116, seg: 6 }));
-  g.add(prismAlong(violet, 0.014, new THREE.Vector3(0, -0.02, 0.12), new THREE.Vector3(0, -0.02, 0.17), 3, 0.02));
+  rig.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wire), 240, 0.0016, 4, false), silver));
+  for (const z of [0.01, 0.11]) jewelry.add(hexRing(0.0252, 0.0017, gold, z));
+  // 자루 끝 — 은 받침 위에서 금 발톱 넷이 움켜쥔 결정 꽃(가운데 보랏빛 큰 결정 + 비스듬히 벌어진 얼음빛 넷).
+  rig.add(cyl(0.024, 0.02, 0.016, silver, { y: -0.02, z: 0.116, seg: 6 }));
+  jewelry.add(hexRing(0.0214, 0.0016, gold, 0.123));
+  rig.add(prismAlong(violet, 0.014, new THREE.Vector3(0, -0.02, 0.12), new THREE.Vector3(0, -0.02, 0.18), 3, 0.024));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    jewelry.add(prismAlong(crystal, 0.0062, new THREE.Vector3(c * 0.009, -0.02 + s * 0.009, 0.124), new THREE.Vector3(c * 0.027, -0.02 + s * 0.027, 0.156), 60 + i, 0.011));
+    const [cb, sb] = [Math.cos(a + Math.PI / 4), Math.sin(a + Math.PI / 4)];
+    jewelry.add(prismAlong(gold, 0.0022, new THREE.Vector3(cb * 0.019, -0.02 + sb * 0.019, 0.12), new THREE.Vector3(cb * 0.0105, -0.02 + sb * 0.0105, 0.152), 70 + i, 0.006));
+  }
 
-  // 소켓 — 은 잔 + 새긴 깃, 보랏빛 심장 결정.
-  g.add(cyl(0.026, 0.03, 0.06, etched, { y: 0, z: -0.49, seg: 6 }));
-  g.add(ring(0.029, 0.003, silver, { y: 0, z: -0.462, seg: 6, tubeSeg: 4 }));
-  g.add(ring(0.027, 0.003, silver, { y: 0, z: -0.518, seg: 6, tubeSeg: 4 }));
+  // 소켓 — 은 잔 + 새긴 깃, 보랏빛 심장 결정. 심장 결정이 없는 오른쪽 · 아래 면엔 보석을 박았다.
+  rig.add(cyl(0.026, 0.03, 0.06, etched, { y: 0, z: -0.49, seg: 6 }));
+  rig.add(ring(0.029, 0.003, silver, { y: 0, z: -0.462, seg: 6, tubeSeg: 4 }));
+  rig.add(ring(0.027, 0.003, silver, { y: 0, z: -0.518, seg: 6, tubeSeg: 4 }));
+  for (const a of [0, -Math.PI / 3, (-Math.PI * 2) / 3]) {
+    const out = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
+    setGem(new THREE.Vector3(0, 0, -0.49).addScaledVector(out, hexR(0.028, a) + 0.0003), out, a ? crystal : violet);
+  }
   const heart = new THREE.Group();
   heart.position.set(0, 0.012, -0.49);
-  for (const [dx, dy, len, r, seed] of [[0, 1, 0.07, 0.016, 7], [0.7, 0.7, 0.05, 0.011, 8], [-0.7, 0.7, 0.045, 0.01, 9], [0.95, 0.2, 0.034, 0.008, 10], [-0.95, 0.25, 0.03, 0.007, 11]]) {
-    heart.add(prismAlong(violet, r, new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx * len, dy * len, 0.01), seed, r * 1.8));
+  for (const [dx, dy, len, r, sd] of [[0, 1, 0.07, 0.016, 7], [0.7, 0.7, 0.05, 0.011, 8], [-0.7, 0.7, 0.045, 0.01, 9], [0.95, 0.2, 0.034, 0.008, 10], [-0.95, 0.25, 0.03, 0.007, 11]]) {
+    heart.add(prismAlong(violet, r, new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx * len, dy * len, 0.01), sd, r * 1.8));
   }
   heart.add(softGlow(0xc98bff, 0.14, 0.55));
-  g.add(heart);
-  // 소켓 둘레를 도는 결정 셋.
+  rig.add(heart);
+  // 금 궤도 고리를 타고 도는 결정 셋.
   const orbit = new THREE.Group();
-  orbit.position.set(0, -0.0, -0.49);
+  orbit.position.set(0, 0, -0.49);
+  orbit.add(ring(0.058, 0.0011, gold, { seg: 56, tubeSeg: 4 }));
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     const bit = new THREE.Mesh(crystalPrism(0.0055, 0.022, 0.008, 20 + i), i ? crystal : violet);
@@ -17235,7 +17337,33 @@ function makeCrystalScythe() {
     orbit.add(bit);
   }
   orbit.rotation.x = 0.4;
-  g.add(orbit);
+  rig.add(orbit);
+  // 비스듬히 기운 은 고리 — 궤도 고리와 엇갈려 돌고, 빛 구슬 둘이 그 위를 탄다.
+  const gimbal = new THREE.Group();
+  gimbal.position.set(0, 0.006, -0.49);
+  gimbal.rotation.set(-0.9, 0.7, 0);
+  const gimbalSpin = new THREE.Group();
+  gimbalSpin.add(ring(0.068, 0.0009, silver, { seg: 64, tubeSeg: 4 }));
+  for (const a of [0, Math.PI]) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 6), core);
+    bead.position.set(Math.cos(a) * 0.068, Math.sin(a) * 0.068, 0);
+    const glow = softGlow(0xbff4ff, 0.026, 0.55);
+    glow.position.copy(bead.position);
+    gimbalSpin.add(bead, glow);
+  }
+  gimbal.add(gimbalSpin);
+  rig.add(gimbal);
+  // 꼬리 결정 — 소켓에서 날 반대쪽(왼쪽 조금 아래)으로 뻗어 날과 무게를 맞춘다. 금 잔에 꽂힌 보랏빛 큰 결정 + 얼음빛 작은 결정.
+  const tail = new THREE.Group();
+  tail.position.set(-0.024, 0.002, -0.49);
+  const tailDir = new THREE.Vector3(-0.96, -0.28, 0).normalize();
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.011, 0.012, 6), gold);
+  cup.quaternion.setFromUnitVectors(_yAxis, tailDir);
+  cup.position.copy(tailDir).multiplyScalar(0.005);
+  tail.add(cup);
+  tail.add(prismAlong(violet, 0.0115, tailDir.clone().multiplyScalar(0.004), tailDir.clone().multiplyScalar(0.088), 80, 0.028));
+  tail.add(prismAlong(crystal, 0.0065, tailDir.clone().multiplyScalar(0.008).add(new THREE.Vector3(0, -0.004, 0.006)), new THREE.Vector3(-0.045, -0.034, 0.012), 81, 0.014));
+  rig.add(tail);
 
   // 날 — reap은 소켓을 축으로 자라 나오고, 그 안의 tilt가 자루에 붙는 각도다(다른 낫과 같은 자리 · 각도).
   const reap = new THREE.Group();
@@ -17247,6 +17375,7 @@ function makeCrystalScythe() {
   const back = quadPath(SCYTHE_BACK.map(vec));
   const front = quadPath(SCYTHE_FRONT.map(vec));
   const blade = groundBlade(back, front, { thick: 0.022, grind: 0.85, segments: 64, axis: new THREE.Vector3(0, 0, 1) });
+  const halfAt = (t) => 0.011 * (1 - t ** 3 * 0.86); // groundBlade가 깎은 등 두께의 절반(thick 0.022)
   tilt.add(new THREE.Mesh(blade.body, crystal));
   tilt.add(new THREE.Mesh(blade.bevel, violet));
   // 날 속의 빛나는 심 — 등과 날 사이의 가운데를 따라간다.
@@ -17256,7 +17385,7 @@ function makeCrystalScythe() {
     spine.push(back.getPoint(t).lerp(front.getPoint(t), 0.42));
   }
   tilt.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spine), 80, 0.0032, 5, false), core));
-  // 날선 — 바깥 곡선을 따라 가늘게 빛난다. 날 속의 균열 — 등에서 날로 비스듬히 갈라진 빛줄 여섯이 깎인 면처럼 보인다.
+  // 날선 — 바깥 곡선을 따라 가늘게 빛난다. 날 속의 균열 — 등에서 날로 비스듬히 갈라진 빛줄이 깎인 면처럼 보인다.
   const edgeLine = [];
   for (let i = 0; i <= 48; i++) edgeLine.push(front.getPoint(0.04 + (i / 48) * 0.95));
   for (const zs of [-1, 1]) {
@@ -17286,7 +17415,42 @@ function makeCrystalScythe() {
       }
     }
   });
-  // 날 등의 결정 가시 — 뿌리 쪽이 크고 끝으로 갈수록 작다. 등에서 안쪽(자루 쪽)으로 비스듬히 자란다.
+  // 등의 금 테 — 등의 두 모서리를 따라 금줄이 결정을 물고 있다. 끝으로 갈수록 날이 얇아지는 만큼 둘이 좁혀 든다.
+  for (const zs of [-1, 1]) {
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = 0.01 + (i / 40) * 0.9;
+      pts.push(back.getPoint(t).setZ(zs * halfAt(t)));
+    }
+    tilt.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.0021, 5, false), gold));
+  }
+  // 날 뿌리 양면의 금 소용돌이 — 한 점에서 갈라져 서로 반대로 말려 들어가는 두 소용돌이(리라 모양)와, 뿌리 쪽으로 내린 짧은 줄기.
+  {
+    const b0 = back.getPoint(0.15);
+    const f0 = front.getPoint(0.15);
+    const mid = b0.clone().lerp(f0, 0.5);
+    const u = f0.clone().sub(b0).normalize(); // 등 → 날 방향
+    const toRoot = back.getPoint(0.03).lerp(front.getPoint(0.03), 0.5).sub(mid).normalize();
+    const v = new THREE.Vector3(-u.y, u.x, 0);
+    const w = 0.019;
+    for (const zs of [-1, 1]) {
+      const z = zs * (halfAt(0.15) + 0.0006);
+      for (const side of [1, -1]) {
+        const center = mid.clone().addScaledVector(u, side * w);
+        const pts = [];
+        for (let i = 0; i <= 40; i++) {
+          const f = i / 40;
+          const a = (side > 0 ? Math.PI : 0) + side * f * Math.PI * 3;
+          const r = w * (1 - 0.82 * f);
+          pts.push(center.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r).setZ(z));
+        }
+        tilt.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.0013, 4, false), gold));
+      }
+      const stem = new THREE.CatmullRomCurve3([mid.clone().setZ(z), mid.clone().addScaledVector(toRoot, 0.03).setZ(z)]);
+      tilt.add(new THREE.Mesh(new THREE.TubeGeometry(stem, 6, 0.0013, 4, false), gold));
+    }
+  }
+  // 날 등의 결정 가시 — 뿌리 쪽이 크고 끝으로 갈수록 작다. 등에서 안쪽(자루 쪽)으로 비스듬히 자라고, 밑동은 금 받침에 앉았다(가시와 함께 자란다).
   const spikes = [];
   for (let i = 0; i < 6; i++) {
     const t = 0.18 + i * 0.12;
@@ -17294,35 +17458,72 @@ function makeCrystalScythe() {
     const n = back.getTangent(t);
     const outward = new THREE.Vector3(n.y, -n.x, 0).normalize(); // 등의 바깥(날 반대쪽)
     const len = 0.075 - i * 0.008;
-    const spike = prismAlong(i % 2 ? violet : crystal, 0.013 - i * 0.0012, p, p.clone().addScaledVector(outward, len).add(new THREE.Vector3(0, 0, 0.004)), 30 + i, 0.018);
+    const r = 0.013 - i * 0.0012;
+    const spike = prismAlong(i % 2 ? violet : crystal, r, p, p.clone().addScaledVector(outward, len).add(new THREE.Vector3(0, 0, 0.004)), 30 + i, 0.018);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.32, r * 1.05, 0.009, 6), gold);
+    seat.position.y = 0.0025;
+    spike.add(seat);
     tilt.add(spike);
     spikes.push(spike);
   }
   const tipGlow = softGlow(0xbff4ff, 0.08, 0.5);
   tipGlow.position.copy(back.getPoint(1));
   tilt.add(tipGlow);
-  g.add(reap);
-
-  // 휘두를 때 — 얼음빛 호, 날 잔상 둘, 끝에서 흩어지는 조각.
-  const slashMat = new THREE.MeshBasicMaterial({
-    color: 0x9fe6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  // 날 속의 별자리 — 일곱 별이 제 박자로 반짝인다. 날 앞면 바로 위에 띄운다.
+  const stars = [[0.2, 0.55, 0.026], [0.3, 0.3, 0.02], [0.41, 0.66, 0.03], [0.53, 0.42, 0.022], [0.64, 0.68, 0.026], [0.75, 0.38, 0.02], [0.86, 0.6, 0.024]].map(([t, k, size], i) => {
+    const s = crystalStar(i % 3 === 1 ? 0xd8b8ff : 0xe8fbff, size, 0.4);
+    s.position.copy(back.getPoint(t).lerp(front.getPoint(t), k)).setZ(halfAt(t) + 0.003);
+    tilt.add(s);
+    return { s, size, phase: i * 1.9 + rand() * 2 };
   });
-  const sweep = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.52, 56, 1, -1.5, 2.3), slashMat);
+  // 날선을 타고 달리는 별빛 하나(쉬는 동안 이따금).
+  const glint = crystalStar(0xffffff, 0.05, 0);
+  glint.visible = false;
+  glint.userData.reloadProp = true;
+  tilt.add(glint);
+  // 날 둘레로 천천히 피어오르는 빛 알갱이.
+  const drift = Array.from({ length: 9 }, (_, i) => {
+    const sprite = fxSprite(tilt, i % 3 ? 0xbff4ff : 0xd8b8ff);
+    sprite.renderOrder = 2;
+    const t = 0.12 + rand() * 0.8;
+    const home = back.getPoint(t).lerp(front.getPoint(t), 0.2 + rand() * 0.7).setZ((rand() - 0.5) * 0.05);
+    return { sprite, home, phase: rand(), speed: 0.26 + rand() * 0.2 };
+  });
+  rig.add(reap);
+  bakeStatic(jewelry);
+
+  // 휘두를 때 — 세 겹 호(흰 심 · 얼음빛 · 보랏빛 테)와 호 위의 별빛, 날 잔상 둘, 끝에서 흩어지는 조각.
+  const ARC = [-1.5, 2.3];
+  const arcMat = (color) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  const slashMat = arcMat(0x9fe6ff);
+  const slashCore = arcMat(0xffffff);
+  const slashRim = arcMat(0xc98bff);
+  const sweep = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.52, 56, 1, ...ARC), slashMat);
+  sweep.add(new THREE.Mesh(new THREE.RingGeometry(0.494, 0.518, 56, 1, ...ARC), slashCore));
+  sweep.add(new THREE.Mesh(new THREE.RingGeometry(0.52, 0.6, 56, 1, ...ARC), slashRim));
+  const arcStars = [-1.25, -0.7, -0.15, 0.4].map((a, i) => {
+    const s = crystalStar(0xe8fbff, 0.04 + (i % 2) * 0.016, 0);
+    s.position.set(Math.cos(a) * 0.51, Math.sin(a) * 0.51, 0.002);
+    sweep.add(s);
+    return s;
+  });
   sweep.position.set(-0.05, 0.05, -0.52);
   sweep.visible = false;
   sweep.userData.reloadProp = true;
-  g.add(sweep);
-  const ghostMat = new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  rig.add(sweep);
+  const ghostMat = arcMat(0x9fe6ff);
   const ghosts = [0.5, 1].map((lag) => {
     const mesh = new THREE.Mesh(blade.body, ghostMat);
     mesh.position.set(-0.05, 0.05, -0.5);
     mesh.visible = false;
     mesh.userData.reloadProp = true;
-    g.add(mesh);
+    rig.add(mesh);
     return { mesh, lag };
   });
   const tipLocal = back.getPoint(1);
-  const shardsOut = Array.from({ length: 10 }, (_, i) => {
+  const shardsOut = Array.from({ length: 14 }, (_, i) => {
     const piece = new THREE.Mesh(crystalPrism(0.005, 0.02, 0.007, 50 + i), i % 2 ? violet : crystal);
     piece.visible = false;
     piece.userData.reloadProp = true;
@@ -17330,34 +17531,108 @@ function makeCrystalScythe() {
     return { piece, vel: new THREE.Vector3(), t: 1 };
   });
   const _tipWorld = new THREE.Vector3();
+  let nextShard = 0;
   function scatter(n, speed) {
     tilt.updateWorldMatrix(true, false);
     _tipWorld.copy(tipLocal).applyMatrix4(tilt.matrixWorld);
     g.worldToLocal(_tipWorld);
     for (let i = 0; i < n; i++) {
-      const s = shardsOut[i % shardsOut.length];
+      const s = shardsOut[nextShard++ % shardsOut.length];
       s.t = 0;
       s.piece.position.copy(_tipWorld);
       s.vel.set((Math.random() - 0.3) * speed, (Math.random() - 0.2) * speed, (Math.random() - 0.5) * speed * 0.6);
     }
   }
 
-  // 꺼낼 때 — 빛 알갱이가 소켓으로 모이고, 날이 자라 나온 뒤 가시가 돋고, 고리가 퍼진다.
+  // 대쉬 — 낫이 앞으로 내밀리며 보랏빛 잔상 셋을 끌고, 눈앞의 결정 장막이 깨져 조각이 사방으로 튀며, 결정 빛줄기가 곁을 스쳐 간다.
+  // 장막 · 빛줄기는 카메라 기준 자리다 — EYE는 이 모델 좌표에서 본 1인칭 카메라 자리(createViewmodel의 BASE를 뒤집은 값)다.
+  const dashGhosts = [1, 2, 3].map((k) => {
+    const mat = arcMat(0xc98bff);
+    const mesh = new THREE.Mesh(blade.body, mat);
+    mesh.position.set(-0.05, 0.05, -0.5);
+    mesh.rotation.z = -0.3;
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    rig.add(mesh);
+    return { mesh, mat, k };
+  });
+  const EYE = new THREE.Vector3(-0.26, 0.22, 0.62);
+  const PANE = EYE.clone().add(new THREE.Vector3(0, 0, -0.85));
+  const screenFx = new THREE.Group();
+  screenFx.visible = false;
+  screenFx.userData.reloadProp = true;
+  g.add(screenFx);
+  // 장막 — 육각 판이 바큇살 여섯 줄로 갈라진 조각 열여덟(안쪽 삼각형 여섯 + 바깥 고리 열둘). 조각마다 제 가운데를 축으로 돈다.
+  const paneFill = arcMat(0xbfeeff);
+  const paneEdge = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const PANE_R = 0.2;
+  const spokes = Array.from({ length: 6 }, (_, i) => ({ a: (i / 6) * Math.PI * 2 + (rand() - 0.5) * 0.35, k: 0.36 + rand() * 0.2 }));
+  const at = (a, r) => new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0);
+  const tris = [];
+  spokes.forEach((s, i) => {
+    const n = spokes[(i + 1) % 6];
+    const a1 = i === 5 ? n.a + Math.PI * 2 : n.a;
+    const [inA, inB] = [at(s.a, PANE_R * s.k), at(a1, PANE_R * n.k)];
+    tris.push([new THREE.Vector3(), inA, inB], [inA, at(s.a, PANE_R), at(a1, PANE_R)], [inA, at(a1, PANE_R), inB]);
+  });
+  const paneShards = tris.map((pts) => {
+    const mid = pts[0].clone().add(pts[1]).add(pts[2]).divideScalar(3);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts.map((p) => p.clone().sub(mid)));
+    const piece = new THREE.Group();
+    piece.add(new THREE.Mesh(geo, paneFill), new THREE.LineLoop(geo, paneEdge));
+    screenFx.add(piece);
+    return { piece, home: mid, out: mid.clone().normalize(), vel: new THREE.Vector3(), spin: new THREE.Vector3() };
+  });
+  // 빛줄기 — 화면 가장자리 둘레에서 앞에서 뒤로 스쳐 지나간다(대쉬 동안 되풀이).
+  const streakMats = [0x9fe6ff, 0xc98bff, 0xffffff].map(arcMat);
+  const streakGeo = new THREE.BoxGeometry(0.003, 0.003, 1);
+  const streaks = Array.from({ length: 18 }, (_, i) => {
+    const mesh = new THREE.Mesh(streakGeo, streakMats[i % 3]);
+    const a = (i / 18) * Math.PI * 2 + rand() * 0.3;
+    const r = 0.2 + rand() * 0.32;
+    mesh.position.set(EYE.x + Math.cos(a) * r, EYE.y + Math.sin(a) * r * 0.7, 0);
+    mesh.scale.z = 0.22 + rand() * 0.24;
+    screenFx.add(mesh);
+    return { mesh, z0: -1.2 - rand() * 1.6, speed: 7 + rand() * 4 };
+  });
+  const dashWave = fxRing(screenFx, 0xbff4ff, 0.93);
+  const dashWave2 = fxRing(screenFx, 0xc98bff, 0.95);
+  const dashFlare = fxSprite(screenFx, 0xe8fbff);
+
+  // 꺼낼 때 — 빛 알갱이가 소켓으로 모이고, 날이 자라 나온 뒤 가시 · 고리 · 꼬리 결정이 돋고, 고리가 퍼진다.
   const motes = Array.from({ length: 14 }, (_, i) => fxSprite(g, i % 3 ? 0x9fe6ff : 0xffffff));
   const wave = fxRing(g, 0xbff4ff, 0.95);
   const flare = fxSprite(g, 0xd8f6ff);
   const CENTER = new THREE.Vector3(0, 0.03, -0.5);
 
   const DRAW = 0.7;
+  const DASH = 0.6;
   let time = 0;
   let swing = 1;
   let awaken = 1;
+  let dash = 1;
   let rung = true;
   let flash = 0;
+  let spin = 0; // 대쉬 직후 고리들이 빨리 돌았다가 잦아든다
   function onRelease() {
     swing = 0;
     flash = 1;
-    scatter(6, 1.2);
+    scatter(9, 1.3);
+  }
+  function onDash() {
+    dash = 0;
+    flash = 1.3;
+    spin = 1;
+    scatter(12, 2.2);
+    screenFx.visible = true;
+    for (const s of paneShards) {
+      s.piece.position.copy(PANE).add(s.home);
+      s.piece.rotation.set(0, 0, 0);
+      s.vel.copy(s.out).multiplyScalar(1.3 + Math.random() * 1.3);
+      s.vel.z = 0.9 + Math.random() * 0.9; // 카메라 쪽으로 — 몸이 장막을 뚫고 지나간다
+      s.spin.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6);
+    }
+    for (const ghost of dashGhosts) ghost.mesh.visible = true;
   }
   function onDraw() {
     awaken = 0;
@@ -17369,12 +17644,23 @@ function makeCrystalScythe() {
     reap.rotation.z = 0;
     for (const s of spikes) s.scale.setScalar(1);
     orbit.scale.setScalar(1);
+    gimbal.scale.setScalar(1);
+    tail.scale.setScalar(1);
     for (const fx of [...motes, wave, flare]) fx.visible = false;
+  }
+  function endDash() {
+    dash = 1;
+    rig.position.set(0, 0, 0);
+    rig.rotation.set(0, 0, 0);
+    screenFx.visible = false;
+    for (const ghost of dashGhosts) ghost.mesh.visible = false;
   }
   function reset() {
     endDraw();
+    endDash();
     swing = 1;
     flash = 0;
+    spin = 0;
     sweep.visible = false;
     for (const ghost of ghosts) ghost.mesh.visible = false;
     for (const s of shardsOut) {
@@ -17385,15 +17671,48 @@ function makeCrystalScythe() {
   function animate(dt) {
     time += dt;
     flash = Math.max(0, flash - dt * 2.2);
+    spin = Math.max(0, spin - dt * 2.4);
     heat.uCrystalTime.value = time;
     heat.uCrystalHeat.value = flash + 0.12 + (Math.sin(time * 1.8) * 0.5 + 0.5) * 0.16;
-    orbit.rotation.z += dt * 1.1;
+    orbit.rotation.z += dt * (1.1 + spin * 16);
+    gimbalSpin.rotation.z -= dt * (0.7 + spin * 11);
     tipGlow.material.opacity = 0.38 + Math.sin(time * 3) * 0.1 + flash * 0.5;
+
+    // 별자리 — 별마다 제 박자로 날카롭게 켜졌다 스러진다.
+    for (const { s, size, phase } of stars) {
+      const tw = Math.max(0, Math.sin(time * 2.1 + phase)) ** 4;
+      s.material.opacity = 0.18 + tw * 0.75 + flash * 0.3;
+      s.scale.setScalar(size * (0.7 + tw * 0.6));
+    }
+    // 날선을 타고 달리는 별빛 — 2.6초마다 뿌리에서 끝까지 한 번(0.7초).
+    const run = (time % 2.6) / 0.7;
+    glint.visible = run < 1 && awaken >= 1;
+    if (glint.visible) {
+      const f = run * (edgeLine.length - 1);
+      const i = Math.min(edgeLine.length - 2, Math.floor(f));
+      glint.position.lerpVectors(edgeLine[i], edgeLine[i + 1], f - i);
+      glint.position.z = 0.006;
+      const k = Math.sin(run * Math.PI);
+      glint.material.opacity = k;
+      glint.scale.setScalar(0.03 + k * 0.035);
+    }
+    for (const m of drift) {
+      m.sprite.visible = awaken >= 1;
+      if (!m.sprite.visible) continue;
+      const life = (time * m.speed + m.phase) % 1;
+      const k = Math.sin(life * Math.PI);
+      m.sprite.position.set(m.home.x + Math.sin(time * 1.3 + m.phase * 9) * 0.008, m.home.y + life * 0.08, m.home.z);
+      m.sprite.material.opacity = k * 0.65;
+      m.sprite.scale.setScalar(0.006 + k * 0.006);
+    }
 
     swing = Math.min(1, swing + dt / 0.3);
     const lash = 1 - swing;
     sweep.visible = swing < 1;
     slashMat.opacity = Math.min(1, lash * 1.7) * 0.85;
+    slashCore.opacity = Math.min(1, lash * 2.2) * 0.9;
+    slashRim.opacity = lash * 0.32;
+    arcStars.forEach((s, i) => { s.material.opacity = lash * (0.6 + 0.4 * Math.sin(time * 40 + i * 2)); });
     sweep.rotation.z = 0.7 - swing * 1.9;
     ghostMat.opacity = lash * 0.12;
     for (const ghost of ghosts) {
@@ -17411,6 +17730,53 @@ function makeCrystalScythe() {
       s.piece.scale.setScalar(1 - s.t * 0.7);
     }
 
+    if (dash < 1) {
+      dash = Math.min(1, dash + dt / DASH);
+      const d = dash;
+      // 낫이 앞으로 쑥 내밀리며 머리가 살짝 숙여졌다가 돌아온다. 잔상은 그 뒤(카메라 쪽)로 끌린다.
+      const lunge = smoothRamp(d, 0, 0.1) * (1 - smoothRamp(d, 0.35, 0.9));
+      rig.position.set(-0.02 * lunge, 0.012 * lunge, -0.08 * lunge);
+      rig.rotation.set(-0.16 * lunge, 0, 0.12 * lunge);
+      for (const { mesh, mat, k } of dashGhosts) {
+        mesh.position.set(-0.05, 0.05 + k * 0.012 * lunge, -0.5 + k * 0.075 * lunge);
+        mat.opacity = (0.22 / k) * lunge;
+      }
+      // 장막 — 두 프레임쯤 금 간 채 멈춰 있다가 깨져 사방으로 튄다.
+      paneFill.opacity = 0.3 * (1 - fxRamp(d, 0.12, 0.6));
+      paneEdge.opacity = 0.95 * (1 - fxRamp(d, 0.1, 0.65));
+      if (d > 0.05) {
+        for (const s of paneShards) {
+          s.piece.position.addScaledVector(s.vel, dt);
+          s.vel.y -= dt * 1.2;
+          s.piece.rotation.x += s.spin.x * dt;
+          s.piece.rotation.y += s.spin.y * dt;
+          s.piece.rotation.z += s.spin.z * dt;
+        }
+      }
+      const rush = fxRamp(d, 0, 0.06) * (1 - fxRamp(d, 0.45, 0.85));
+      for (const m of streakMats) m.opacity = rush * 0.85;
+      for (const s of streaks) {
+        const z = ((((s.z0 + s.speed * d * DASH + 2.8) % 3.2) + 3.2) % 3.2) - 2.8;
+        s.mesh.position.z = EYE.z + z;
+      }
+      const w = fxRamp(d, 0.02, 0.5);
+      dashWave.visible = w > 0 && w < 1;
+      dashWave.position.copy(PANE);
+      dashWave.scale.setScalar(0.06 + (1 - (1 - w) ** 2) * 0.6);
+      dashWave.material.opacity = (1 - w) * 0.8;
+      const w2 = fxRamp(d, 0.1, 0.6);
+      dashWave2.visible = w2 > 0 && w2 < 1;
+      dashWave2.position.copy(PANE);
+      dashWave2.scale.setScalar(0.05 + (1 - (1 - w2) ** 2) * 0.45);
+      dashWave2.material.opacity = (1 - w2) * 0.6;
+      const f = fxRamp(d, 0, 0.25);
+      dashFlare.visible = f < 1;
+      dashFlare.position.copy(PANE);
+      dashFlare.scale.setScalar(0.12 + f * 0.3);
+      dashFlare.material.opacity = (1 - f) ** 2 * 0.55;
+      if (d >= 1) endDash();
+    }
+
     if (awaken < 1) {
       awaken = Math.min(1, awaken + dt / DRAW);
       const a = awaken;
@@ -17420,6 +17786,8 @@ function makeCrystalScythe() {
       reap.rotation.z = (1 - grow) * 1.4;
       spikes.forEach((s, i) => s.scale.setScalar(Math.max(0.02, fxBack(fxRamp(a, 0.46 + i * 0.05, 0.62 + i * 0.05)))));
       orbit.scale.setScalar(Math.max(0.02, fxBack(fxRamp(a, 0.3, 0.7))));
+      gimbal.scale.setScalar(Math.max(0.02, fxBack(fxRamp(a, 0.36, 0.76))));
+      tail.scale.setScalar(Math.max(0.02, fxBack(fxRamp(a, 0.5, 0.78))));
       heat.uCrystalHeat.value += (1 - fxRamp(a, 0.6, 1)) * 0.8;
       const gathering = a < 0.55;
       motes.forEach((mote, i) => {
@@ -17450,7 +17818,7 @@ function makeCrystalScythe() {
       if (a >= 1) endDraw();
     }
   }
-  return { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
+  return { group: g, muzzleZ: null, onRelease, onDash, animate, reset, onDraw };
 }
 
 // 강력 총의 "사이버 강력총" 스킨(영웅) — 각진 탄소 외장에 청록 네온 줄이 달리는 리볼버. 실린더 자리는 육각 드럼이고 약실마다 빛나는
@@ -18036,6 +18404,9 @@ export function createViewmodel(aspect) {
     current?.onReloadStart?.();
   }
 
+  // 낫 대쉬 순간 — 전용 대쉬 연출이 있는 스킨(크리스탈 낫의 onDash)만 받는다. main.js가 부른다.
+  function onDash() { current?.onDash?.(); }
+
   // 메디킷 섬세한 치유 — 붕대를 꺼내 감는 모션(makeMedkit의 startBandage). 다른 무기는 무시한다.
   function startBandage(seconds) { current?.startBandage?.(seconds); }
   function cancelBandage() { current?.cancelBandage?.(); }
@@ -18043,5 +18414,5 @@ export function createViewmodel(aspect) {
   // 재장전 소리 사건(탄창 멈치·빠짐·꽂힘·노리쇠…)을 받을 곳 — main.js가 소리를 낸다.
   function onReloadEvent(fn) { reloadEventHandler = fn; }
 
-  return { scene, camera, setWeapon, onFire, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent };
+  return { scene, camera, setWeapon, onFire, onDash, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent };
 }

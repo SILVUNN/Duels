@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.169.1] — 2026-11-07
+
+### Changed
+
+- **The CRYSTAL SCYTHE has been redesigned to look far more luxurious** — hit detection and dash distance are unchanged.
+  - Gold vines wind up the shaft, every band is set with gems, and the end of the shaft is now a crystal flower held in gold claws. A gold rim grips the back of the blade, and the crystal spikes sit on gold mounts.
+  - Stars twinkle like a constellation inside the blade, and every so often a glint runs along the edge to the tip. A gold ring and a silver ring orbit the socket in opposite directions, and a tail crystal juts out opposite the blade.
+  - Swinging now leaves a three-layered arc of light with twinkling stars.
+  - **Its own dash effect and sound** — the scythe thrusts forward trailing violet afterimages, a crystal barrier shatters right in front of you with a ringing "ching" and sends shards flying, and streaks of crystal light rush past.
+
 ## [0.169.0] — 2026-11-07
 
 ### Added

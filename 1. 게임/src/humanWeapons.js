@@ -2153,17 +2153,69 @@ function buildCrystalSpring(b) {
 }
 
 // 크리스탈 낫 — 새긴 강철 육각 자루, 결정 날과 등의 가시, 소켓의 보랏빛 결정.
+// 크리스탈 낫 — 1인칭처럼 보석 세공품이다: 자루를 감아 오르는 금 덩굴 두 가닥, 띠마다 박힌 보석, 소켓 둘레의 금 궤도 고리와
+// 결정 셋, 날 반대쪽으로 뻗은 꼬리 결정, 금 테가 문 날 등과 그 위로 금 받침에 앉은 결정 가시 넷.
 function buildCrystalScythe(b) {
   b.tube("dark", 0.05, 0.042, 2.2, [0, 0, -0.45], 6);
   b.box("crystalGlow", [0.012, 0.012, 1.9], [0, 0.046, -0.5], undefined, 0.003);
+  for (const turn of [1, -1]) {
+    const pts = [];
+    for (let i = 0; i <= 72; i++) {
+      const t = i / 72;
+      const a = turn * t * Math.PI * 12;
+      const r = 0.05 - t * 0.006;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r, -1.46 + t * 1.5]);
+    }
+    b.curve("gold", pts, 0.0065, 216, 4);
+  }
   for (const z of [-1.3, -0.95, -0.6]) {
     b.tube("nickel", 0.058, 0.058, 0.07, [0, 0, z], 6);
+    for (const dz of [-0.04, 0.04]) b.add("gold", new THREE.TorusGeometry(0.058, 0.007, 4, 6), [0, 0, z + dz], [0, 0, Math.PI / 6]);
+    for (const a of [Math.PI / 3, (Math.PI * 2) / 3]) b.add("crystalViolet", new THREE.OctahedronGeometry(0.02), [Math.cos(a) * 0.058, Math.sin(a) * 0.058, z]);
   }
   b.tube("nickel", 0.06, 0.06, 0.28, [0, 0, 0.3], 6);
+  for (const z of [0.16, 0.44]) b.add("gold", new THREE.TorusGeometry(0.062, 0.008, 4, 6), [0, 0, z], [0, 0, Math.PI / 6]);
   shardZ(b, "crystalViolet", 0.045, 0.12, [0, 0, 0.5], [Math.PI, 0, 0]);
   b.tube("nickel", 0.08, 0.07, 0.2, [0, 0.03, -1.58], 6);
+  b.add("gold", new THREE.TorusGeometry(0.082, 0.009, 4, 6), [0, 0.03, -1.58], [0, 0, Math.PI / 6]);
   shardZ(b, "crystalViolet", 0.04, 0.14, [0, 0.12, -1.58], [-Math.PI / 2, 0, 0]);
+  // 금 궤도 고리와 그 위의 결정 셋(1인칭에서는 돈다).
+  const orbitRot = new THREE.Euler(0.4, 0, 0);
+  b.add("gold", new THREE.TorusGeometry(0.19, 0.006, 4, 40), [0, 0.03, -1.58], [0.4, 0, 0]);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.5;
+    const at = new THREE.Vector3(Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0).applyEuler(orbitRot);
+    b.add(i ? "crystal" : "crystalViolet", new THREE.OctahedronGeometry(0.028).scale(1, 1.8, 1), [at.x, 0.03 + at.y, -1.58 + at.z], [0.4, 0, a - Math.PI / 2]);
+  }
+  // 꼬리 결정 — 소켓에서 날 반대쪽(왼쪽 조금 아래)으로. 방향 d로 눕히는 회전은 [π/2, atan2(−dx, dy), 0]이다(shardZ는 −Z를 향한다).
+  const tailDir = new THREE.Vector3(-0.96, -0.28, 0).normalize();
+  const tailRot = [Math.PI / 2, Math.atan2(-tailDir.x, tailDir.y), 0];
+  const tailBase = new THREE.Vector3(-0.07, 0.01, -1.58);
+  b.tube("gold", 0.038, 0.05, 0.035, tailBase.clone().addScaledVector(tailDir, 0.012).toArray(), 6, tailRot);
+  shardZ(b, "crystalViolet", 0.034, 0.22, tailBase.clone().addScaledVector(tailDir, 0.12).toArray(), tailRot);
   scytheBlade(b, "crystal", "crystalGlow");
+  // 날 등(안쪽 곡선) — scytheBlade와 같은 윤곽 · 자리. 끝에서 뿌리 쪽으로 따라가며 금 테를 두르고 가시를 세운다.
+  const bladeAt = new THREE.Matrix4().compose(new THREE.Vector3(-0.12, 0.14, -1.58), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.3)), new THREE.Vector3(1, 1, 1));
+  const inner = new THREE.CurvePath();
+  inner.add(new THREE.QuadraticBezierCurve(new THREE.Vector2(0.98, -1.2), new THREE.Vector2(0.6, -0.84), new THREE.Vector2(0.28, -0.4)));
+  inner.add(new THREE.QuadraticBezierCurve(new THREE.Vector2(0.28, -0.4), new THREE.Vector2(0.12, -0.14), new THREE.Vector2(0, -0.08)));
+  const onBlade = (t, z = 0) => {
+    const p = inner.getPoint(t);
+    return new THREE.Vector3(p.x, p.y, z).applyMatrix4(bladeAt);
+  };
+  for (const z of [-0.016, 0.016]) {
+    b.curve("gold", Array.from({ length: 17 }, (_, i) => onBlade(0.06 + (i / 16) * 0.9, z).toArray()), 0.009, 48, 5);
+  }
+  [0.8, 0.64, 0.48, 0.32].forEach((t, i) => {
+    const tan = inner.getTangent(t);
+    const out = new THREE.Vector3(-tan.y, tan.x, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), -0.3); // 날 몸통의 반대쪽
+    const rot = [Math.PI / 2, Math.atan2(-out.x, out.y), 0];
+    const base = onBlade(t);
+    const len = 0.2 - i * 0.03;
+    const r = 0.03 - i * 0.004;
+    b.tube("gold", r * 1.35, r * 1.2, 0.026, base.clone().addScaledVector(out, 0.008).toArray(), 6, rot);
+    shardZ(b, i % 2 ? "crystalViolet" : "crystal", r, len, base.clone().addScaledVector(out, len / 2).toArray(), rot);
+  });
   return { muzzle: [0.9, -0.5, -1.6] };
 }
 

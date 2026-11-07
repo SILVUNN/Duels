@@ -4307,6 +4307,7 @@ function resolveAction(weapon, result) {
     // "쳐다보는 방향으로 대쉬"(사용자 확정) — 카메라가 지금 보는 3D 방향(피치 포함)을
     // 그대로 player.applyDash에 넘긴다. 위를 보면 위로, 정면을 보면 앞으로 튀어 나간다.
     playScytheDash(equippedSkin("scythe"));
+    viewmodel.onDash(); // 크리스탈 낫은 손의 낫이 앞으로 내밀리며 눈앞의 결정 장막이 깨진다
     player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
     blastSeq++; // 대쉬 순간 속도는 평소 상한을 넘는다 — 로켓 점프처럼 서버에 미리 알린다(3. 서버/anticheat.py)
     return;

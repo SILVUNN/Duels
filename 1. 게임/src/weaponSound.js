@@ -464,6 +464,23 @@ function scytheDash(ctx, d, t) {
   tone(ctx, d, t, { type: "sine", f0: 90, f1: 180, dur: 0.25, peak: 0.25 });
 }
 
+// 크리스탈 낫의 대쉬 — 눈앞의 결정 장막이 "쨍" 깨지며 박차고 나가는 "쿵", 조각이 "차라락" 쏟아지고, 맑은 화음이 위로 쓸려
+// 오르며 결정 날이 끄는 바람이 높게 지나간다. 끝에 유리가 떨며 운다(살짝 어긋난 두 음이 맥놀이를 낸다).
+function crystalScytheDash(ctx, d, t) {
+  const j = jitter(0.03);
+  transient(ctx, d, t, 0.55, 7600);
+  noiseHit(ctx, d, t, { dur: 0.16, kind: "crackle", type: "highpass", freq: 3600, q: 0.8, peak: 0.22, attack: 0.001 });
+  tone(ctx, d, t, { type: "sine", f0: 120 * j, f1: 46, dur: 0.26, peak: 0.3 });
+  noiseHit(ctx, d, t + 0.01, { dur: 0.42, kind: "pink", type: "bandpass", freq: 700, sweepTo: 5200, sweepTime: 0.24, q: 1.3, peak: 0.26, attack: 0.03 });
+  [1318.5, 1661.2, 1975.5, 2637, 3322.4, 3951].forEach((f, i) => {
+    tone(ctx, d, t + 0.02 + i * 0.028, { type: "sine", f0: f * j, dur: 0.5 - i * 0.04, peak: 0.055, attack: 0.002 });
+  });
+  for (let i = 0; i < 9; i++) {
+    clack(ctx, d, t + 0.05 + i * 0.024 + Math.random() * 0.012, { freq: (3200 + Math.random() * 3600) * j, peak: 0.05 - i * 0.003, dur: 0.006 });
+  }
+  for (const f of [2637, 2643.5]) tone(ctx, d, t + 0.12, { type: "sine", f0: f, dur: 0.9, peak: 0.035, attack: 0.01 });
+}
+
 // 스프링 — 만화처럼 "뾰오옹". 사인파 음높이를 위로 미끄러뜨리면서 **빠르게 떨리게**
 // (비브라토가 시간이 갈수록 줄어든다) + 코일이 우는 금속음 + 튀어 오르는 바람.
 function spring(ctx, d, t) {
@@ -1369,6 +1386,10 @@ export const playEnemyRifleShot = (distance = 0) => playEnemyShot("assaultRifle"
 export function playScytheDash(skin = null) {
   const ctx = readyContext();
   if (!ctx) return;
+  if (skin === "crystalScythe") { // 크리스탈 낫 — 바람 대신 결정 장막이 깨지는 전용 소리
+    crystalScytheDash(ctx, output(ctx, { send: 0.45 }), ctx.currentTime);
+    return;
+  }
   const reaper = skin === "reaperScythe";
   const d = output(ctx, { send: reaper ? 0.5 : 0.12 });
   const t = ctx.currentTime;
