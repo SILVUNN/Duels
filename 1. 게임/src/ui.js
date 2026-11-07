@@ -4003,14 +4003,36 @@ export function setOnlineCount(n) {
 
 // 라운드 시작 전 10초 무기 선택 창의 표시를 지금 로드아웃·보유 여부에 맞춰 갱신한다 —
 // 매 라운드 카운트다운이 시작될 때(onCountdownStart)와 키보드로 무기를 순환할 때 부른다.
-export function syncWeaponSelectPanel(loadoutIndex, profile) {
+// access — { isUnlocked(id): 이번 판에 쓸 수 있나, banned: 이번 판에 밴된 무기(Set), free: 이번 시즌 랭크전 무료 무기 }.
+// 프로필을 그대로 넘겨도 된다(밴·무료 무기가 없는 매치).
+export function syncWeaponSelectPanel(loadoutIndex, access) {
   for (const opt of weaponSelectOptions) {
     const slot = Number(opt.dataset.slot);
     const index = Number(opt.dataset.index);
     const weaponId = opt.dataset.weapon;
+    const banned = Boolean(access.banned?.has(weaponId));
     opt.classList.toggle("active", loadoutIndex[slot] === index);
-    opt.classList.toggle("locked", !profile.isUnlocked(weaponId));
+    opt.classList.toggle("locked", !banned && !access.isUnlocked(weaponId));
+    opt.classList.toggle("banned", banned);
+    opt.classList.toggle("seasonFree", Boolean(access.free?.includes(weaponId)));
   }
+}
+
+// 랭크전 창의 "이 구간 규칙" 칸(0. 설계/4. 랭크 시스템.md "구역별 규칙") — main.js가 계산해 넘긴다.
+// info: { zone, need: {1,2,3}|null, have: {1,2,3}, free: {1,2,3} }
+export function syncRankRules({ zone, need, have, free }) {
+  el("rankRulesText").textContent = t(`rankRulesZone${zone}`);
+  const needEl = el("rankWeaponNeed");
+  if (!need) {
+    needEl.textContent = t("rankWeaponNeedNone");
+    needEl.classList.remove("short");
+  } else {
+    const ok = [1, 2, 3].every((slot) => have[slot] >= need[slot]);
+    const detail = [1, 2, 3].map((slot) => t("rankedWeaponsSlot", slot, have[slot], need[slot])).join(" · ");
+    needEl.textContent = t("rankWeaponNeedLine", detail, ok);
+    needEl.classList.toggle("short", !ok);
+  }
+  el("rankFreeWeapons").textContent = t("rankFreeWeaponsLine", ...[1, 2, 3].map((slot) => translateWeaponName(free[slot])));
 }
 
 // 매치가 끝나면 배너가 아니라 화면을 덮는 결과창을 띄운다. 예전에는 4초짜리

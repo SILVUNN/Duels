@@ -1,0 +1,79 @@
+"""랭크 구역별 규칙 — 매칭 구역·밴픽·3판2선·무기 보유 조건·시즌 무료 무기(0. 설계/4. 랭크 시스템.md "구역별 규칙").
+
+사용자 확정 — "랭크는 브론즈, 실버, 골드는 그대로, 루비, 에메랄드, 다이아는 매치 시작전 밴픽 ... 신화 이상은 밴픽 +
+3판2선이 적용된다 ... 각 구역별로만 만날수 있다".
+
+| 구역 | 랭크(rankIndex) | 밴픽 | 3판2선 | 슬롯별 최소 무기 |
+|---|---|---|---|---|
+| 0 | 브론즈·실버·골드 (0~2) | — | — | — |
+| 1 | 루비·에메랄드·다이아 (3~5) | O | — | 1번 3 · 2번 3 · 3번 3 |
+| 2 | 신화·마스터·듀얼·프로 (6~9) | O | O | 1번 5 · 2번 4 · 3번 5 |
+
+`1. 게임/src/config.js`의 RANKED_RULES와 `src/rankRules.js`가 같은 표·같은 공식을 들고 있다 — 바꾸면 세 곳을 함께
+고친다. 서버가 따로 들고 있는 이유는 매칭(구역)과 참가 조건을 클라이언트 말만 믿고 정하지 않기 위해서다.
+"""
+
+import weapon_prices
+
+# 구역마다 (가장 높은 rankIndex, 밴픽, 몇 판 중 이기기, 슬롯별 최소 무기 수 또는 None)
+ZONES = (
+    (2, False, 1, None),
+    (5, True, 1, {1: 3, 2: 3, 3: 3}),
+    (9, True, 3, {1: 5, 2: 4, 3: 5}),
+)
+BAN_SECONDS = 30  # 밴 시간 — 양 팀이 동시에 고른다(사용자 확정)
+
+# 슬롯별 무기 — `1. 게임/src/player.js`의 loadout 배열과 같은 목록·같은 순서다(2. 개발/scripts/check-loadout.mjs가
+# 어긋나지 않았는지 검사한다).
+SLOT_WEAPONS = {
+    1: ("assaultRifle", "burstRifle", "sniper", "rpg", "paintballGun", "flamethrower", "minigun", "shotgun", "bow", "bombLauncher"),
+    2: ("handgun", "spray", "strongGun", "doubleHandgun", "warhorn"),
+    3: ("fist", "medkit", "grenade", "knife", "scythe", "spring", "c4"),
+}
+
+
+def zone_for(rank_index):
+    for zone, (top, _bans, _best_of, _need) in enumerate(ZONES):
+        if rank_index <= top:
+            return zone
+    return len(ZONES) - 1
+
+
+def rules_for(rank_index):
+    _top, bans, best_of, need = ZONES[zone_for(rank_index)]
+    return {"zone": zone_for(rank_index), "bans": bans, "bestOf": best_of, "minWeapons": need}
+
+
+def _is_free_default(weapon_id):
+    """가격이 없는 기본 무기(돌격소총·핸드건·주먹) — 모든 계정이 처음부터 가진다(src/profile.js의 isUnlocked와 같다)."""
+    return weapon_id not in weapon_prices.WEAPON_GEM_PRICES and weapon_id not in weapon_prices.WEAPON_CASH_PRICES_WON
+
+
+def season_free_weapons(season_number):
+    """이번 시즌 랭크전에서 슬롯마다 하나씩 무료로 쓰게 해 주는 무기 — 시즌 번호로 정해져 모두에게 같다.
+    기본 무기와 현금 전용 무기(산탄총)는 후보에서 뺀다. src/rankRules.js의 seasonFreeWeapons와 같은 공식이다."""
+    out = {}
+    for slot, ids in SLOT_WEAPONS.items():
+        pool = [w for w in ids if not _is_free_default(w) and w not in weapon_prices.WEAPON_CASH_PRICES_WON]
+        out[slot] = pool[(season_number * 7 + slot * 3) % len(pool)]
+    return out
+
+
+def weapon_counts(unlocked, season_number):
+    """슬롯마다 랭크전에서 쓸 수 있는 무기 수 — 가진 무기 + 기본 무기 + 이번 시즌 무료 무기."""
+    owned = set(unlocked or [])
+    free = season_free_weapons(season_number)
+    return {
+        slot: sum(1 for w in ids if w in owned or _is_free_default(w) or free[slot] == w)
+        for slot, ids in SLOT_WEAPONS.items()
+    }
+
+
+def missing_weapons(unlocked, rank_index, season_number):
+    """랭크전 참가 조건을 못 채웠으면 {슬롯: (가진 수, 필요한 수)}, 채웠으면 None."""
+    need = rules_for(rank_index)["minWeapons"]
+    if not need:
+        return None
+    have = weapon_counts(unlocked, season_number)
+    short = {slot: (have[slot], n) for slot, n in need.items() if have[slot] < n}
+    return short or None

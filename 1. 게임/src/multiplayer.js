@@ -72,6 +72,12 @@ export function createMultiplayer() {
           case "opponent_death": handlers.opponentDeath?.(msg); break;
           // 내 death에 서버가 정해 준 사망 시각 — 동시 사망 판정은 모두가 같은 시각을 써야 한다(round.js).
           case "death_at": handlers.deathAt?.(msg); break;
+          // 밴픽·3판2선(루비 이상 랭크전, 3. 서버/match.py "밴픽 · 3판2선") — 판마다 밴 시작·우리 팀 밴·마감과
+          // 양 팀 공개, 그리고 3판2선에서 한 판이 끝날 때마다 서버가 정한 시리즈 점수.
+          case "ban_start": handlers.banStart?.(msg); break;
+          case "ban_update": handlers.banUpdate?.(msg); break;
+          case "ban_done": handlers.banDone?.(msg); break;
+          case "series": handlers.series?.(msg); break;
           case "opponent_round_stats": handlers.opponentRoundStats?.(msg); break;
           case "opponent_grenade": handlers.opponentGrenade?.(msg); break;
           case "opponent_rocket": handlers.opponentRocket?.(msg); break;
@@ -159,6 +165,10 @@ export function createMultiplayer() {
   // 끝난 매치의 내 쪽 결과 — 서버가 전적에 남긴다(3. 서버/matches.py).
   function sendMatchResult(result) { send({ type: "match_result", result }); }
   function leaveMatch() { send({ type: "leave" }); }
+  // 밴 하나 — 서버가 규칙을 검사하고 우리 팀에 ban_update로 알린다.
+  function sendBan(slot, weapon) { send({ type: "ban", slot, weapon }); }
+  // 3판2선 — 한 판이 끝났을 때 내가 본 승자(팀 A/B, 무승부면 null). 서버가 모두의 보고를 모아 정한다.
+  function sendGameEnd(game, winner) { send({ type: "game_end", game, winner }); }
 
   // 위치/회전/체력은 매 프레임이 아니라 초당 STATE_HZ회로 쓰로틀한다 — 매 프레임 보내면
   // 로컬 테스트에서도 불필요하게 소켓을 두들긴다.
@@ -202,6 +212,8 @@ export function createMultiplayer() {
     sendStatus,
     sendMatchResult,
     leaveMatch,
+    sendBan,
+    sendGameEnd,
     getPing,
     onMatched: (cb) => { handlers.matched = cb; },
     onOpponentState: (cb) => { handlers.opponentState = cb; },
@@ -212,6 +224,10 @@ export function createMultiplayer() {
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
     onDeathAt: (cb) => { handlers.deathAt = cb; },
+    onBanStart: (cb) => { handlers.banStart = cb; },
+    onBanUpdate: (cb) => { handlers.banUpdate = cb; },
+    onBanDone: (cb) => { handlers.banDone = cb; },
+    onSeries: (cb) => { handlers.series = cb; },
     onOpponentRoundStats: (cb) => { handlers.opponentRoundStats = cb; },
     onOpponentLeft: (cb) => { handlers.opponentLeft = cb; },
     onServerPaused: (cb) => { handlers.serverPaused = cb; },

@@ -69,6 +69,23 @@ else {
   }
 }
 
+// ── 1-1. 로드아웃 배열 ↔ 서버의 슬롯별 무기(rank_rules.py) ──────────────────────
+// 랭크전 밴과 무기 보유 조건을 서버가 이 목록으로 판정한다 — 무기를 추가하고 여기 빼먹으면 그 무기는 밴할 수
+// 없고, 가진 무기 수에서도 빠져 랭크전이 막힐 수 있다.
+let rankRulesSrc = "";
+try { rankRulesSrc = readText("3. 서버/rank_rules.py"); } catch { note("3. 서버/rank_rules.py를 읽을 수 없다"); }
+const slotBlock = /SLOT_WEAPONS = \{([\s\S]*?)\n\}/.exec(rankRulesSrc)?.[1];
+if (rankRulesSrc && !slotBlock) note("rank_rules.py에서 SLOT_WEAPONS를 못 찾았다 (코드 구조가 바뀐 듯)");
+else if (slotBlock && loadoutBlock) {
+  for (const slot of ["1", "2", "3"]) {
+    const code = [...(new RegExp(`\\n      ${slot}: \\[([\\s\\S]*?)\\]`).exec(loadoutBlock)?.[1] ?? "").matchAll(/WEAPONS\.(\w+)/g)].map((m) => m[1]);
+    const server = [...(new RegExp(`\\n    ${slot}: \\(([^)]*)\\)`).exec(slotBlock)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    if (JSON.stringify(code) !== JSON.stringify(server)) {
+      note(`${slot}번 슬롯 목록이 서버(rank_rules.py)와 어긋났다\n    player.js    : ${code.join(", ")}\n    rank_rules.py: ${server.join(", ")}`);
+    }
+  }
+}
+
 // ── 3·4. 상점 가격 ↔ config ────────────────────────────────────────────────
 const weaponBlock = configSrc.slice(configSrc.indexOf("const DEFAULT_WEAPONS"));
 function weaponField(id, field) {

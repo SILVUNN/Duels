@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.171.0] — 2026-11-07
+
+### Added
+
+- **Ranked now has rules by tier group** — there are three groups: Bronze–Gold, Ruby–Diamond, and Mythic and above.
+  - **You only meet players from your own group.** The ±2 rank range is unchanged, but Silver and Gold no longer meet Ruby.
+  - **Ruby and above use weapon bans.** Before every game, both teams ban at the same time for 30 seconds — 3 weapons per team, one per slot — and banned weapons can't be used by either team that game. In teams of 2, each player must ban 1 and either player bans the last one; in teams of 3, each player bans 1. Anything not chosen in time is banned at random.
+  - **Mythic and above add a best of 3 on top of bans.** The map stays the same, bans are redone every game, and the first to win 2 games wins. Rank points are applied once when the series ends.
+  - **Each season gives one free Ranked weapon per slot.** You can use them in Ranked even if you don't own them.
+  - **From Ruby, you need weapons to play Ranked.** Counting the free weapons, you need 3 per slot, and from Mythic 5 (4 in slot 2).
+  - The Ranked window has a new "Rules for this group" card showing the rules, how many weapons you have, and this season's free weapons.
+
+### Fixed
+
+- **Fixed your round timer staying frozen until you clicked after an opponent was found** — if you had pressed Esc while waiting, you no longer start later than your opponent.
+
 ## [0.170.4] — 2026-11-07
 
 ### Balance

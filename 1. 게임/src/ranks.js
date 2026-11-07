@@ -1,3 +1,5 @@
+import { RANKED_RULES } from "./config.js";
+
 // 0. 설계/4. 랭크 시스템.md 표를 그대로 옮긴 값이다. 단계 폭은 전부 100점 균일이다
 // (사용자 확정 — "이제부터는 1티어당 동일하게 100점으로 맟춰줘"). 다만 랭크마다 단계
 // "개수"는 균일하지 않다(사용자 확정 — "루비, 에메랄드, 다이아는 4티어가 있고, 신화,
@@ -328,12 +330,17 @@ export function rankStakes(myTierIndex, opponentTierIndex) {
 }
 
 // 매칭 범위 — 내 랭크 ±2랭크(0. 설계/4. 랭크 시스템.md "랭크 매치 시스템", 서버의
-// `3. 서버/ranks.py`와 같은 공식). 랭크 이름 배열을 낮은 쪽부터 돌려준다.
+// `3. 서버/ranks.py`와 같은 공식)이되 **같은 구역 안에서만**이다(사용자 확정 — "원래 범위는 그대로 적용이 되지만,
+// 각 구역별로만 만날수 있다", config.js의 RANKED_RULES). 랭크 이름 배열을 낮은 쪽부터 돌려준다.
 const MATCH_RANK_SPAN = 2;
 export function matchRankRange(rankIndex) {
   const names = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
-  const lo = Math.max(0, rankIndex - MATCH_RANK_SPAN);
-  const hi = Math.min(names.length - 1, rankIndex + MATCH_RANK_SPAN);
+  const zones = RANKED_RULES.zones;
+  const zone = Math.max(0, zones.findIndex((z) => rankIndex <= z.maxRankIndex));
+  const zoneLo = zone === 0 ? 0 : zones[zone - 1].maxRankIndex + 1;
+  const zoneHi = zones[zone].maxRankIndex;
+  const lo = Math.max(0, zoneLo, rankIndex - MATCH_RANK_SPAN);
+  const hi = Math.min(names.length - 1, zoneHi, rankIndex + MATCH_RANK_SPAN);
   return names.slice(lo, hi + 1);
 }
 

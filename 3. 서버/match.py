@@ -47,7 +47,9 @@ import admin
 import maps
 import matches
 import party
+import rank_rules
 import ranks
+import season
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -303,19 +305,35 @@ def _lookup_username(token):
 # 랭크전(="대전 찾기") 매치메이킹에 쓸 랭크 포인트 — 클라이언트가 아니라 서버가 DB에서
 # 직접 읽는다. 상대가 자기 랭크를 속여서 유리한 상대를 고를 수 없게 하려는 것이다
 # (2. 개발/3. 서버 기술 선택.md "실시간 대전" 절의 판정 권위 원칙과 같은 이유).
-def _lookup_rank_points(username):
+def _lookup_profile(username):
     conn = sqlite3.connect(str(_db_path))
     conn.row_factory = sqlite3.Row
     try:
         row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
     finally:
         conn.close()
-    if not row:
-        return 0
     try:
-        return int(json.loads(row["data"]).get("rankPoints", 0))
-    except (json.JSONDecodeError, TypeError, ValueError):
+        return json.loads(row["data"]) if row else {}
+    except (json.JSONDecodeError, TypeError):
+        return {}
+
+
+def _lookup_rank_points(username):
+    try:
+        return int(_lookup_profile(username).get("rankPoints", 0))
+    except (TypeError, ValueError):
         return 0
+
+
+def _ranked_weapons_error(username, rank_index):
+    """랭크전 무기 조건(rank_rules.missing_weapons)을 못 채웠으면 화면에 띄울 문구, 채웠으면 None.
+    루비 1을 찍은 순간부터 막힌다 — 그래서 큐에 들어갈 때마다 DB의 지금 보유 무기로 다시 본다."""
+    unlocked = _lookup_profile(username).get("unlockedWeapons")
+    short = rank_rules.missing_weapons(unlocked if isinstance(unlocked, list) else [], rank_index, season.current_season_number())
+    if not short:
+        return None
+    detail = " · ".join(f"{slot}번 {have}/{need}개" for slot, (have, need) in sorted(short.items()))
+    return f"{username}님은 랭크전에 필요한 무기가 부족합니다({detail}, 이번 시즌 무료 무기 포함)."
 
 
 def _do_handshake(handler):
@@ -431,10 +449,10 @@ def _pull_group_locked(username):
     return [], None, None
 
 
-def _cancel_party_search(party_id, reason):
+def _cancel_party_search(party_id, reason, message=None):
     """party.py가 부른다 — 찾는 도중 팀원이 거절·이탈해 방의 찾기가 취소됐을 때. 이미
     대기열(또는 모이는 중)에 들어가 있는 팀원 전원에게 party_cancel을 보내 대기실에서
-    빼낸다(src/main.js의 onPartyCancel)."""
+    빼낸다(src/main.js의 onPartyCancel). message가 있으면 화면에 그 문구를 그대로 띄운다."""
     conns = []
     with _lock:
         pending = _party_pending.pop(party_id, None)
@@ -446,7 +464,7 @@ def _cancel_party_search(party_id, reason):
                     bucket.remove(group)
                     conns.extend(m[1] for m in group["members"])
     for c in conns:
-        c.send({"type": "party_cancel", "reason": reason})
+        c.send({"type": "party_cancel", "reason": reason, **({"message": message} if message else {})})
 
 
 party.on_search_cancelled = _cancel_party_search
@@ -489,6 +507,166 @@ def _cleanup(username):
         c.send({"type": "party_cancel", "reason": "left", "username": username})
     for c in remaining:
         c.send({"type": "opponent_left", "username": username})
+
+
+# ── 밴픽 · 3판2선 (0. 설계/4. 랭크 시스템.md "구역별 규칙") ──────────────────────────────────
+# 루비 이상 랭크전은 판마다 시작 전에 무기를 밴한다. 양 팀이 **동시에**(서로의 밴을 모른 채) 30초 안에
+# 팀당 3개 — 슬롯마다 1개씩 — 를 고르고, 밴된 무기는 그 판에서 **양 팀 모두** 못 쓴다(사용자 확정).
+# 1명 팀은 혼자 3개, 2명 팀은 한 사람당 1개는 필수이고 남은 1개는 누구든, 3명 팀은 한 사람당 1개다.
+# 서버가 판정 권위다 — 누가 무엇을 밴했는지, 언제 끝나는지를 모두가 같은 값으로 받아야 해서다.
+# 시간 안에 못 고른 몫은 서버가 무작위로 채운다(필수 밴이니까).
+#
+# 신화 이상은 여기에 3판2선이 붙는다 — 판마다 밴을 새로 하고 맵은 그대로다(사용자 확정 — "맵은 그대로 하되,
+# 밴픽은 다시"). 판의 승패는 각 클라이언트가 정해 보고하고(game_end), 서버가 모아 시리즈 점수를 매긴다.
+GAME_REPORT_WAIT = 5.0  # 한 사람이 판 결과를 보고한 뒤 나머지를 기다리는 시간
+SERIES_BREAK = 4.0  # 판이 끝나고 다음 판 밴을 시작하기까지 — 결과를 볼 틈
+
+
+def _team_members(room, team):
+    return [name for name, side in room["teams"].items() if side == team]
+
+
+def _begin_ban_locked(room, game):
+    room["ban"] = {"game": game, "teams": {"A": {}, "B": {}}, "counts": {name: 0 for name in room["members"]}, "done": False}
+
+
+def _schedule_ban_timeout(room_id, game):
+    # 화면이 뜨는 데 걸리는 틈을 조금 더 준다 — 클라이언트의 시계가 0이 된 뒤에 서버가 마감한다.
+    timer = threading.Timer(rank_rules.BAN_SECONDS + 1.5, _ban_timeout, args=(room_id, game))
+    timer.daemon = True
+    timer.start()
+
+
+def _ban_team_update(room, team):
+    ban = room["ban"]
+    payload = {"type": "ban_update", "game": ban["game"], "teamBans": ban["teams"][team]}
+    return [(room["members"][name], payload) for name in _team_members(room, team) if name in room["members"]]
+
+
+def _apply_ban(username, slot, weapon):
+    """한 사람의 밴 — 받아들였든 아니든 그 팀에 지금 팀 밴을 다시 알린다(화면을 서버 값에 맞춘다)."""
+    with _lock:
+        room = _rooms.get(_player_room.get(username))
+        ban = room.get("ban") if room else None
+        if not ban or ban["done"]:
+            return []
+        team = room["teams"][username]
+        team_bans = ban["teams"][team]
+        ok = slot in rank_rules.SLOT_WEAPONS and weapon in rank_rules.SLOT_WEAPONS[slot] and slot not in team_bans
+        if ok:
+            # 나머지 팀원 중 아직 하나도 못 한 사람이 있으면 그 사람 몫(1개씩)은 남겨 둔다.
+            waiting = sum(1 for n in _team_members(room, team) if n != username and ban["counts"].get(n, 0) == 0)
+            ok = 3 - (len(team_bans) + 1) >= waiting
+        if not ok:
+            return _ban_team_update(room, team)
+        team_bans[slot] = {"weapon": weapon, "by": username}
+        ban["counts"][username] = ban["counts"].get(username, 0) + 1
+        messages = _ban_team_update(room, team)
+        if all(len(ban["teams"][t]) == 3 for t in ("A", "B")):
+            messages += _finish_ban_locked(room)
+        return messages
+
+
+def _finish_ban_locked(room):
+    """밴을 마감한다 — 못 채운 몫은 무작위로 채우고, 양 팀의 밴을 모두에게 공개한다."""
+    ban = room["ban"]
+    for team in ("A", "B"):
+        team_bans = ban["teams"][team]
+        free_slots = lambda: [s for s in (1, 2, 3) if s not in team_bans]  # noqa: E731
+        # 필수 밴(한 사람당 1개)을 못 한 사람 몫부터, 그다음 남은 칸을 채운다.
+        for name in _team_members(room, team):
+            if ban["counts"].get(name, 0) == 0 and free_slots():
+                slot = random.choice(free_slots())
+                team_bans[slot] = {"weapon": random.choice(rank_rules.SLOT_WEAPONS[slot]), "by": name, "auto": True}
+                ban["counts"][name] = 1
+        for slot in free_slots():
+            team_bans[slot] = {"weapon": random.choice(rank_rules.SLOT_WEAPONS[slot]), "by": None, "auto": True}
+    ban["done"] = True
+    payload = {"type": "ban_done", "game": ban["game"], "bans": {t: ban["teams"][t] for t in ("A", "B")}}
+    return [(c, payload) for c in room["members"].values()]
+
+
+def _ban_timeout(room_id, game):
+    with _lock:
+        room = _rooms.get(room_id)
+        ban = room.get("ban") if room else None
+        if not ban or ban["game"] != game or ban["done"]:
+            return
+        messages = _finish_ban_locked(room)
+    for target, payload in messages:
+        target.send(payload)
+
+
+def _report_game(username, game, winner):
+    """3판2선 — 한 판의 결과 보고. 방 전원이 보고하면(또는 첫 보고 뒤 GAME_REPORT_WAIT초가 지나면) 정한다."""
+    with _lock:
+        room = _rooms.get(_player_room.get(username))
+        series = room.get("series") if room else None
+        if not series or series["over"] or game != series["game"]:
+            return []
+        first = not series["reports"]
+        series["reports"][username] = winner if winner in ("A", "B") else None
+        if len(series["reports"]) < len(room["members"]):
+            if first:
+                timer = threading.Timer(GAME_REPORT_WAIT, _resolve_game_late, args=(room["id"], game))
+                timer.daemon = True
+                timer.start()
+            return []
+        return _resolve_game_locked(room)
+
+
+def _resolve_game_late(room_id, game):
+    with _lock:
+        room = _rooms.get(room_id)
+        series = room.get("series") if room else None
+        if not series or series["over"] or series["game"] != game or not series["reports"]:
+            return
+        messages = _resolve_game_locked(room)
+    for target, payload in messages:
+        target.send(payload)
+
+
+def _resolve_game_locked(room):
+    """보고를 모아 판의 승자를 정한다 — 가장 많이 나온 답, 동률이면 무승부. 시리즈가 끝났는지도 정한다."""
+    series = room["series"]
+    votes = collections.Counter(series["reports"].values())
+    ranked_votes = votes.most_common()
+    winner = ranked_votes[0][0]
+    if len(ranked_votes) > 1 and ranked_votes[1][1] == ranked_votes[0][1]:
+        winner = None
+    game = series["game"]
+    if winner:
+        series["wins"][winner] += 1
+    wins = series["wins"]
+    best_of = room["rules"]["bestOf"]
+    need = best_of // 2 + 1
+    over = wins["A"] >= need or wins["B"] >= need or game >= best_of
+    series_winner = "A" if wins["A"] > wins["B"] else "B" if wins["B"] > wins["A"] else None
+    series["over"] = over
+    series["game"] = game + 1
+    series["reports"] = {}
+    payload = {
+        "type": "series", "game": game, "winner": winner, "wins": dict(wins), "over": over,
+        "seriesWinner": series_winner if over else None, **({} if over else {"nextGame": game + 1, "breakSeconds": SERIES_BREAK}),
+    }
+    if not over:
+        timer = threading.Timer(SERIES_BREAK, _start_next_game, args=(room["id"], game + 1))
+        timer.daemon = True
+        timer.start()
+    return [(c, payload) for c in room["members"].values()]
+
+
+def _start_next_game(room_id, game):
+    with _lock:
+        room = _rooms.get(room_id)
+        series = room.get("series") if room else None
+        if not series or series["over"] or series["game"] != game:
+            return
+        _begin_ban_locked(room, game)
+        conns = list(room["members"].values())
+    for c in conns:
+        c.send({"type": "ban_start", "game": game, "seconds": rank_rules.BAN_SECONDS})
+    _schedule_ban_timeout(room_id, game)
 
 
 def _split_teams(groups, team_size):
@@ -551,8 +729,14 @@ def _try_form_room(group, team_size, mode="ranked"):
 
         # 랭크 범위는 묶음의 **가장 높은** 랭크 단계로 잰다 — 높은 친구가 낮은 친구와 묶여
         # 낮은 판에 내려가 쉽게 이기는 길을 막는다(설계 결정). 일반 매치는 범위를 보지 않는다.
+        # 랭크전은 ±2랭크 안이면서 **같은 구역**끼리만 만난다(사용자 확정 — "각 구역별로만 만날수 있다. 예를 들어,
+        # 실버가 예전처럼 루비를 만날수 없다", rank_rules.py). 구역마다 밴픽·3판2선 규칙이 달라서다.
         if mode == "ranked":
-            candidates = [g for g in bucket if abs(g["rank_index"] - group["rank_index"]) <= MAX_RANK_GAP]
+            zone = rank_rules.zone_for(group["rank_index"])
+            candidates = [
+                g for g in bucket
+                if abs(g["rank_index"] - group["rank_index"]) <= MAX_RANK_GAP and rank_rules.zone_for(g["rank_index"]) == zone
+            ]
         else:
             candidates = list(bucket)
         picked = _pick_groups(candidates, group, team_size)
@@ -563,6 +747,8 @@ def _try_form_room(group, team_size, mode="ranked"):
         for g in chosen:
             bucket.remove(g)
         all_players = team_a + team_b
+        # 구역 규칙(밴픽·3판2선) — 같은 구역끼리만 잡히므로 누구 랭크로 재도 같다. 일반 매치는 규칙이 없다.
+        rules = rank_rules.rules_for(max(p[2] for p in all_players)) if mode == "ranked" else rank_rules.rules_for(0)
 
         room_id = str(uuid.uuid4())
         _rooms[room_id] = {
@@ -571,6 +757,8 @@ def _try_form_room(group, team_size, mode="ranked"):
             "teams": {**{p[0]: "A" for p in team_a}, **{p[0]: "B" for p in team_b}},
             "teamSize": team_size,
             "mode": mode,
+            "rules": rules,
+            "series": {"game": 1, "wins": {"A": 0, "B": 0}, "reports": {}, "over": False} if rules["bestOf"] > 1 else None,
             "map": _pick_map(mode),
             "startedAt": time.time(),
             "roster": {
@@ -585,6 +773,8 @@ def _try_form_room(group, team_size, mode="ranked"):
         for p in all_players:
             _player_room[p[0]] = room_id
             p[1].room_id = room_id
+        if rules["bans"]:
+            _begin_ban_locked(_rooms[room_id], 1)
         finished_parties = [(g["party"], g.get("search_id")) for g in chosen + [group] if g.get("party")]
 
     # 방(파티)의 찾기는 여기서 끝난다 — 방 자체는 남아 다음 판도 같이 찾을 수 있다.
@@ -621,7 +811,12 @@ def _try_form_room(group, team_size, mode="ranked"):
             "mySlot": my_slot,
             "teammates": [{"username": m[0], "rankPoints": m[3]} for m in my_team if m[0] != name],
             "enemyTeam": [{"username": e[0], "rankPoints": e[3]} for e in enemy_team],
+            # 구역 규칙 — 밴픽이면 첫 판의 밴이 이 메시지와 함께 시작된다(아래 "밴픽").
+            "rules": {"bans": rules["bans"], "bestOf": rules["bestOf"], "banSeconds": rank_rules.BAN_SECONDS},
+            **({"ban": {"game": 1, "seconds": rank_rules.BAN_SECONDS}} if rules["bans"] else {}),
         }))
+    if rules["bans"]:
+        _schedule_ban_timeout(room_id, 1)
     return messages
 
 
@@ -643,7 +838,7 @@ def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_
     """방(파티)으로 찾는 팀원 한 명이 웹소켓으로 들어왔을 때 — 방의 찾기가 지금 유효한지
     확인하고 모이는 자리에 넣는다. 팀원이 다 모이면 한 묶음으로 대기열에 넣는다.
     돌려주는 값: ("error", 메시지) | ("waiting", (소켓들, 들어온 이름들, 정원)) |
-    ("messages", [...]) | ("queued", None)."""
+    ("messages", [...]) | ("queued", None) | ("zone", 소켓들 — 랭크 구역이 다른 팀원이 섞였다)."""
     snap = party.party_of(username)
     if (not snap or snap["id"] != party_id or snap["status"] != "searching"
             or snap["searchId"] != search_id or snap["teamSize"] != team_size
@@ -662,6 +857,10 @@ def _join_party_queue(username, conn, team_size, rank_index, rank_points, party_
         _party_pending.pop(party_id, None)
         # 방장이 앞에 오도록 방의 순서대로 — 팀 안 자리(mySlot) 순서가 방 순서와 같아진다.
         members = [(name, *pending["members"][name]) for name in snap["members"]]
+        # 랭크전은 구역마다 따로 만나므로(rank_rules.py), 구역이 다른 친구끼리는 같이 찾을 수 없다.
+        if mode == "ranked" and len({rank_rules.zone_for(m[2]) for m in members}) > 1:
+            conns = [m[1] for m in members]
+            return ("zone", conns)
     group = {
         "members": members,
         "rank_index": max(m[2] for m in members),
@@ -992,6 +1191,17 @@ def handle(handler):
                 if team_size not in (1, 2, 3):
                     team_size = 1
                 party_id = msg.get("partyId")
+                # 루비부터는 슬롯마다 무기가 일정 수 이상 있어야 랭크전을 할 수 있다(rank_rules.py). 방으로 찾는
+                # 중이면 한 사람이라도 모자라면 방 전체의 찾기를 멈춘다 — 혼자 빠지면 묶음이 깨진다.
+                weapons_error = _ranked_weapons_error(username, my_rank_index) if mode == "ranked" else None
+                if weapons_error:
+                    if isinstance(party_id, str) and party_id:
+                        party.end_search(party_id, msg.get("searchId"))
+                        _cancel_party_search(party_id, "weapons", weapons_error)
+                        conn.send({"type": "party_cancel", "reason": "weapons", "message": weapons_error})
+                    else:
+                        conn.send({"type": "error", "message": weapons_error})
+                    continue
                 if isinstance(party_id, str) and party_id:
                     # 방(파티)으로 같이 찾기 — 0. 설계/11. 친구.md "초대와 방".
                     kind, value = _join_party_queue(
@@ -1000,6 +1210,13 @@ def handle(handler):
                     )
                     if kind == "error":
                         conn.send({"type": "party_cancel", "reason": "stale", "message": value})
+                    elif kind == "zone":
+                        party.end_search(party_id, msg.get("searchId"))
+                        for member_conn in value:
+                            member_conn.send({
+                                "type": "party_cancel", "reason": "zone",
+                                "message": "랭크 구역이 다른 친구와는 랭크전을 함께 할 수 없습니다(브론즈~골드 · 루비~다이아 · 신화 이상).",
+                            })
                     elif kind == "waiting":
                         conns, joined, total = value
                         for member_conn in conns:
@@ -1151,6 +1368,21 @@ def handle(handler):
             elif mtype == "match_stats":
                 if not conn.custom:
                     anticheat.inspect_match_stats(username, msg.get("stats"))
+
+            # 밴픽 — 슬롯 하나에 무기 하나. 서버가 규칙을 검사하고 팀에 알린다(위 "밴픽 · 3판2선").
+            elif mtype == "ban":
+                slot = msg.get("slot")
+                weapon = msg.get("weapon")
+                if isinstance(slot, int) and isinstance(weapon, str):
+                    for target, payload_out in _apply_ban(username, slot, weapon):
+                        target.send(payload_out)
+
+            # 3판2선 — 한 판이 끝났을 때 각자 보고하는 승자(A/B, 무승부면 null).
+            elif mtype == "game_end":
+                game = msg.get("game")
+                if isinstance(game, int):
+                    for target, payload_out in _report_game(username, game, msg.get("winner")):
+                        target.send(payload_out)
 
             elif mtype == "leave":
                 break

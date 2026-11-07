@@ -22,6 +22,9 @@ import { getRankInfo } from "./ranks.js";
 // (0. 설계/8. 신뢰도.md, src/trust.js).
 import { pointsToUnlockRanked } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
+// 랭크 구역별 규칙 — 밴픽·3판2선·무기 조건·시즌 무료 무기(0. 설계/4. 랭크 시스템.md "구역별 규칙").
+import { rankedRulesFor, rankedWeaponCounts, rankedWeaponShortfall, seasonFreeWeapons } from "./rankRules.js";
+import { createBanScreen } from "./banScreen.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
@@ -73,7 +76,7 @@ import {
   showSpectateHud, hideSpectateHud, updateSpectateHud, updateSpectateTags, addSpectateFeed, showSpectateEnd,
   showSpectateLost, onSpectateExit, onSpectatePrev, onSpectateNext, onSpectateView,
   showPauseOverlay, hidePauseOverlay, showAnnouncementModal, hideAnnouncementModal, onAnnouncementClose,
-  showAlreadyPlaying, hideAlreadyPlaying, onAlreadyPlayingSwitch,
+  showAlreadyPlaying, hideAlreadyPlaying, onAlreadyPlayingSwitch, syncRankRules,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
@@ -247,6 +250,13 @@ let opponents = [practiceBot];
 // 렌더링한다(히트스캔 대상이 아니다 — 프렌들리 파이어 없음, 0. 설계/2. 게임 시스템.md).
 let teammates = [];
 let pvpMode = false;
+// 이번 매치의 구역 규칙(서버가 matched로 알려 준다, 3. 서버/rank_rules.py) — 밴픽을 하나, 몇 판 중 이기나.
+const NO_RANKED_RULES = { bans: false, bestOf: 1 };
+let matchRules = NO_RANKED_RULES;
+// 이번 판에 밴된 무기 — 양 팀 모두 못 쓴다(사용자 확정). 판마다 새로 정한다.
+let bannedWeapons = new Set();
+// 3판2선 — { game: 지금 몇 번째 판, wins: { A, B } }. 서버가 판마다 정해 준 점수다. 3판2선이 아니면 null.
+let series = null;
 // 이번 매치에서 내가 배정받은 팀 안 스폰 자리(0~2) — 서버의 matched 메시지가 알려준다.
 // 1v1/연습 모드는 항상 0(가운데 자리, map.js의 teamSpawns 참고).
 let mySlot = 0;
@@ -1044,6 +1054,8 @@ player.controls.addEventListener("lock", () => {
 });
 player.controls.addEventListener("unlock", () => {
   closeScoreboard();
+  // 밴 중에는 커서로 고르느라 일부러 풀어 둔다 — 이탈이 아니다(아래 "밴픽 · 3판2선").
+  if (appState === "ban") return;
   // 매치가 시작된 뒤(무기 선택 시간 포함) 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다
   // — 사용자 확정: "봇 매치든 사람 매치든 잡히고 총 고르는 순간부터 나가면 지게".
   //
@@ -1316,9 +1328,23 @@ async function refreshMyRankPosition() {
   }
 }
 
+// 랭크전 창의 "이 구간 규칙" 칸 — 내 구역의 규칙, 무기 조건과 지금 가진 수, 이번 시즌 무료 무기.
+function refreshRankRules() {
+  if (!profile) return;
+  const rules = rankedRulesFor(profile.rankPoints);
+  const slots = slotWeaponIds();
+  syncRankRules({
+    zone: rules.zone,
+    need: rules.minWeapons,
+    have: rankedWeaponCounts(profile.isUnlocked, slots),
+    free: seasonFreeWeapons(slots),
+  });
+}
+
 onRankButtonClick(async () => {
   // 먼저 지금 아는 값으로 바로 띄운다 — 네트워크를 기다리느라 패널이 늦게 뜨면 안 된다.
   rankBadge.setTier(syncProfileUI(profile));
+  refreshRankRules();
   rankBadge.start();
   // 휴면 방지 바(0. 설계/9. 휴면 방지.md) — 다이아 미만이면 스스로 숨는다. 기한까지
   // 남은 시간을 보여줘야 해서 화면이 떠 있는 동안만 1초 타이머를 돌린다.
@@ -3114,14 +3140,47 @@ function paintPalette(skin) {
 // 구분할 수 없다 — 그래서 이 파일이 직접 마지막으로 누른 슬롯 숫자를 따로 기억한다.
 let lastDigitSlot = null;
 
+// 슬롯별 무기 id — player.js의 loadout 순서 그대로(랭크 구역 규칙·밴 화면이 쓴다).
+function slotWeaponIds() {
+  return { 1: player.loadout[1].map((w) => w.def.id), 2: player.loadout[2].map((w) => w.def.id), 3: player.loadout[3].map((w) => w.def.id) };
+}
+
+// 이번 판에 이 무기를 들 수 있나 — 밴된 무기는 누구도 못 들고, 랭크전에서는 이번 시즌 무료 무기도 든다
+// (0. 설계/4. 랭크 시스템.md "구역별 규칙").
+function canUseWeapon(weaponId) {
+  if (bannedWeapons.has(weaponId)) return false;
+  if (profile?.isUnlocked(weaponId)) return true;
+  return isRankedMatch() && Object.values(seasonFreeWeapons(slotWeaponIds())).includes(weaponId);
+}
+
+// 무기 선택 창에 넘기는 값 — 들 수 있는지, 밴, 이번 시즌 무료 무기(랭크전일 때만 표시).
+function weaponAccess() {
+  return {
+    isUnlocked: canUseWeapon,
+    banned: bannedWeapons,
+    free: isRankedMatch() ? Object.values(seasonFreeWeapons(slotWeaponIds())) : [],
+  };
+}
+
+// 지금 고른 무기를 이번 판에 못 들면(밴됐거나, 지난 랭크전에서 고른 무료 무기를 일반 매치에서는 못 들거나) 그
+// 슬롯에서 들 수 있는 첫 무기로 바꾼다. 루비 이상은 슬롯마다 무기가 3개 이상이라 밴 둘을 빼도 하나는 남는다.
+function ensureUsableLoadout() {
+  for (const slot of [1, 2, 3]) {
+    const list = player.loadout[slot];
+    if (canUseWeapon(list[player.loadoutIndex[slot]].def.id)) continue;
+    const usable = list.findIndex((w) => canUseWeapon(w.def.id));
+    if (usable !== -1) player.selectLoadout(slot, usable);
+  }
+}
+
 function cycleLoadoutSlot(slot) {
   const list = player.loadout[slot];
-  const unlockedIdx = list.map((_, i) => i).filter((i) => profile.isUnlocked(list[i].def.id));
+  const unlockedIdx = list.map((_, i) => i).filter((i) => canUseWeapon(list[i].def.id));
   if (unlockedIdx.length <= 1) return; // 고를 게 하나뿐이면 순환할 게 없다
   const pos = unlockedIdx.indexOf(player.loadoutIndex[slot]);
   const next = unlockedIdx[(pos + 1) % unlockedIdx.length];
   player.selectLoadout(slot, next); // 활성 슬롯이면 onSlotChange가 뷰모델(1인칭 총 모델)도 갱신한다
-  syncWeaponSelectPanel(player.loadoutIndex, profile);
+  syncWeaponSelectPanel(player.loadoutIndex, weaponAccess());
 }
 
 const roundManager = new RoundManager({
@@ -3147,7 +3206,8 @@ const roundManager = new RoundManager({
   respawnBot: () => opponents.forEach((enemy, i) => enemy.spawnAt(getSpawnPoint(spawns, mySide === "red" ? "blue" : "red", 0, i))),
   onCountdownStart: () => {
     lastDigitSlot = null;
-    syncWeaponSelectPanel(player.loadoutIndex, profile);
+    ensureUsableLoadout();
+    syncWeaponSelectPanel(player.loadoutIndex, weaponAccess());
   },
   // 10 → 1 숫자가 바뀔 때마다 틱, 0에서 시작음(0. 설계/2. 게임 시스템.md "라운드 시작
   // 카운트다운"). 소리를 내는 것 말고는 아무것도 하지 않는다.
@@ -3197,83 +3257,99 @@ const roundManager = new RoundManager({
       finishCustomMatch(winner === "draw" ? "mmResultDraw" : winner === "player" ? "mmResultWin" : "mmResultLoss", playerScore, botScore);
       return;
     }
-    const matchKind = currentMatchKind(); // endPvpMatch가 pvpMode를 끄기 전에 잡아 둔다
-    const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
-    // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
-    const matchKills = profile.killsThisMatch;
-    const matchDeaths = profile.deathsThisMatch;
-    // addMatchResult와 applyRankResult 둘 다 recordMatchKillCount보다 먼저 불러야 한다 —
-    // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
-    // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
-    // 매치 중에 나가면 그 자리에서 패배 처리되므로(위 unlock 핸들러의 forfeitMatch) 여기
-    // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다. 단 랭크전(봇 랭크 매치
-    // 포함)은 경험치를 주지 않는다(사용자 확정 — "랭크를 할때엔 경험치를 주지 않는다").
-    const progress = profile.addMatchResult({
-      won: winner === "player",
-      myScore: playerScore,
-      oppScore: botScore,
-      timedOut: Boolean(info.timedOut),
-      teamMode: isTeamMatch(),
-      ranked: isRankedMatch(),
-    });
-    // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
-    // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
-    // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
-    // 봇 연습 매치는 랭크 대상이 아니고, 제한시간 무승부(winner === "draw")도 승패가
-    // 갈리지 않았으니 랭크 포인트를 건드리지 않는다(설계 결정 — 0. 설계/4. 랭크 시스템.md).
-    // 관리자의 봇 랭크 매치는 상대 랭크 포인트를 내 것과 같게 둬서(티어 차이 0) 승 +22 /
-    // 패 -19가 나오게 한다 — 시험용이라 결과가 예측 가능한 게 낫다.
-    const rankResult = isRankedMatch() && winner !== "draw"
-      ? profile.applyRankResult(
-          winner === "player",
-          botRankedMatch ? [botRankPoints] : currentEnemyRankPoints,
-          {
-            testMatch: botRankedMatch,
-            // 그 매치에서 어떻게 이기고 졌는지 — 라운드 스코어와 처치/사망이 성과 점수로
-            // 더해져 **판마다 점수가 조금씩 달라진다**(사용자 확정 — "그 얻는 점수가 매판
-            // 조금씩은 달라져야지", 0. 설계/4. 랭크 시스템.md "성과 점수").
-            // recordMatchKillCount()가 이 값을 0으로 되돌리기 **전에** 읽어야 한다.
-            performance: {
-              myScore: playerScore,
-              oppScore: botScore,
-              kills: profile.killsThisMatch,
-              deaths: profile.deathsThisMatch,
-            },
-          },
-        )
-      : undefined;
-    // 처치·사망 수를 0으로 되돌리는 건 **applyRankResult 뒤**다 — 성과 점수가 이 값을
-    // 읽기 때문이다(위 performance). 앞에서 부르면 K/D 항이 늘 0이 된다.
-    profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
-    flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
-    // 전적 — 이것도 소켓이 닫히기 전에(봇 랭크 매치는 HTTP로). botRankedMatch를 끄기 전이다.
-    reportMatchResult({
-      myScore: playerScore, oppScore: botScore, rankResult, kills: matchKills, deaths: matchDeaths,
-      reason: info.timedOut ? "timeout" : "score",
-      outcome: winner === "player" ? "win" : winner === "bot" ? "loss" : "draw",
-    });
-    // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
-    // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은
-    // 한걸로 인정되지 않습니다". 제한시간 무승부도 끝까지 한 판이라 센다.
-    // botRankedMatch를 끄기 **전에** 불러야 isRankedMatch()가 아직 참이다.
-    if (isRankedMatch()) profile.recordRankedMatchForDormancy();
-    player.controls.unlock();
-    if (pvpMode) endPvpMatch();
-    botRankedMatch = false;
-    lastMatchKind = matchKind;
-    // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
-    // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
-    syncTrustUI(profile);
-    const saved = commitMatchResult();
-    // 단계가 바뀌었으면 전환 모션을 **먼저** 보여주고, 끝난 뒤에 결과창을 띄운다(사용자
-    // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
-    // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
-    showAfterRankMotion(rankResult, () => {
-      showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind });
-      saved.then(setEndSaveWarning);
-    });
+    // 3판2선의 한 판 — 보상·랭크 포인트는 시리즈가 끝날 때 한 번이다(아래 finishMatch, 위 onSeries).
+    if (series && pvpMode) {
+      reportSeriesGame(winner);
+      return;
+    }
+    finishMatch(winner, playerScore, botScore, info);
   },
 });
+
+// 매치를 마무리한다 — 경험치·랭크 포인트·전적·결과창. 보통은 매치가 끝나는 순간(onMatchEnd), 3판2선이면 시리즈가
+// 끝났을 때(onSeries) 판 점수(예: 2 : 1)를 playerScore/botScore로 받아 한 번 부른다(info.series).
+function finishMatch(winner, playerScore, botScore, info = {}) {
+  firing = false;
+  closeScoreboard();
+  // 3판2선은 서버가 시리즈를 끝낸다 — 이 화면의 판이 아직 돌고 있었어도 여기서 멈춘다. 안 그러면 그 판이 나중에
+  // 끝날 때 onMatchEnd가 (시리즈가 이미 비워져) 이 함수를 한 번 더 불러 보상이 두 번 들어간다.
+  roundManager.forceMatchEnd();
+  const matchKind = currentMatchKind(); // endPvpMatch가 pvpMode를 끄기 전에 잡아 둔다
+  const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
+  // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
+  const matchKills = profile.killsThisMatch;
+  const matchDeaths = profile.deathsThisMatch;
+  // addMatchResult와 applyRankResult 둘 다 recordMatchKillCount보다 먼저 불러야 한다 —
+  // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
+  // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
+  // 매치 중에 나가면 그 자리에서 패배 처리되므로(위 unlock 핸들러의 forfeitMatch) 여기
+  // 오는 건 끝까지 한 매치뿐이다 — 평소 경험치 계산을 그대로 쓴다. 단 랭크전(봇 랭크 매치
+  // 포함)은 경험치를 주지 않는다(사용자 확정 — "랭크를 할때엔 경험치를 주지 않는다").
+  const progress = profile.addMatchResult({
+    won: winner === "player",
+    myScore: playerScore,
+    oppScore: botScore,
+    timedOut: Boolean(info.timedOut),
+    teamMode: isTeamMatch(),
+    ranked: isRankedMatch(),
+  });
+  // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
+  // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
+  // 상대 팀 평균 티어, profile.js의 applyRankResult 참고).
+  // 봇 연습 매치는 랭크 대상이 아니고, 제한시간 무승부(winner === "draw")도 승패가
+  // 갈리지 않았으니 랭크 포인트를 건드리지 않는다(설계 결정 — 0. 설계/4. 랭크 시스템.md).
+  // 관리자의 봇 랭크 매치는 상대 랭크 포인트를 내 것과 같게 둬서(티어 차이 0) 승 +22 /
+  // 패 -19가 나오게 한다 — 시험용이라 결과가 예측 가능한 게 낫다.
+  const rankResult = isRankedMatch() && winner !== "draw"
+    ? profile.applyRankResult(
+        winner === "player",
+        botRankedMatch ? [botRankPoints] : currentEnemyRankPoints,
+        {
+          testMatch: botRankedMatch,
+          // 그 매치에서 어떻게 이기고 졌는지 — 라운드 스코어와 처치/사망이 성과 점수로
+          // 더해져 **판마다 점수가 조금씩 달라진다**(사용자 확정 — "그 얻는 점수가 매판
+          // 조금씩은 달라져야지", 0. 설계/4. 랭크 시스템.md "성과 점수").
+          // recordMatchKillCount()가 이 값을 0으로 되돌리기 **전에** 읽어야 한다.
+          performance: {
+            myScore: playerScore,
+            oppScore: botScore,
+            kills: profile.killsThisMatch,
+            deaths: profile.deathsThisMatch,
+          },
+        },
+      )
+    : undefined;
+  // 처치·사망 수를 0으로 되돌리는 건 **applyRankResult 뒤**다 — 성과 점수가 이 값을
+  // 읽기 때문이다(위 performance). 앞에서 부르면 K/D 항이 늘 0이 된다.
+  profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
+  flushMatchStats(); // 안티치트 통계 — endPvpMatch가 소켓을 닫기 전에 보내야 한다
+  // 전적 — 이것도 소켓이 닫히기 전에(봇 랭크 매치는 HTTP로). botRankedMatch를 끄기 전이다.
+  reportMatchResult({
+    myScore: playerScore, oppScore: botScore, rankResult, kills: matchKills, deaths: matchDeaths,
+    reason: info.timedOut ? "timeout" : "score",
+    outcome: winner === "player" ? "win" : winner === "bot" ? "loss" : "draw",
+  });
+  // 끝까지 한 랭크전은 휴면 방지 판수로 센다(0. 설계/9. 휴면 방지.md). 도중 이탈
+  // (forfeitMatch)에서는 일부러 부르지 않는다 — 사용자 확정 "매치 도중에 이탈한 판은
+  // 한걸로 인정되지 않습니다". 제한시간 무승부도 끝까지 한 판이라 센다.
+  // botRankedMatch를 끄기 **전에** 불러야 isRankedMatch()가 아직 참이다.
+  if (isRankedMatch()) profile.recordRankedMatchForDormancy();
+  player.controls.unlock();
+  if (pvpMode) endPvpMatch();
+  botRankedMatch = false;
+  lastMatchKind = matchKind;
+  // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
+  // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
+  syncTrustUI(profile);
+  const saved = commitMatchResult();
+  // 단계가 바뀌었으면 전환 모션을 **먼저** 보여주고, 끝난 뒤에 결과창을 띄운다(사용자
+  // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
+  // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
+  showAfterRankMotion(rankResult, () => {
+    showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind });
+    saved.then(setEndSaveWarning);
+  });
+}
 
 roundManager.respawnPlayer();
 roundManager.respawnBot();
@@ -3410,13 +3486,14 @@ function forfeitMatch() {
     return;
   }
   const matchKind = currentMatchKind();
+  const [myScoreNow, oppScoreNow] = resultScores(); // 3판2선이면 판 점수
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const rankResult = isRankedMatch()
     ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
     : undefined;
   flushMatchStats(); // 도중 이탈도 그때까지의 통계는 보낸다(소켓이 닫히기 전에)
   reportMatchResult({
-    myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
+    myScore: myScoreNow, oppScore: oppScoreNow, rankResult,
     kills: profile.killsThisMatch, deaths: profile.deathsThisMatch, reason: "forfeit", outcome: "loss",
   });
   // 신뢰도는 **어느 매치에서든** 나가면 깎인다 — 랭크전·일반 매치·봇 매치(관리자 연습 포함,
@@ -3434,7 +3511,7 @@ function forfeitMatch() {
   syncTrustUI(profile);
   const saved = commitMatchResult();
   showAfterRankMotion(rankResult, () => {
-    showEndScreen("bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { matchKind });
+    showEndScreen("bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind });
     saved.then(setEndSaveWarning);
   });
 }
@@ -3577,6 +3654,10 @@ window.addEventListener("keydown", (e) => {
 // 끊긴 소켓으로 이어서 재시작하지 않는다).
 function endPvpMatch() {
   pvpMode = false;
+  matchRules = NO_RANKED_RULES;
+  bannedWeapons = new Set();
+  series = null;
+  banScreen.close();
   suggestTeammatesAsFriends(); // 아군 목록을 비우기 전에 — 추천 친구(0. 설계/11. 친구.md)
   // 2v2/3v3부터는 매치마다 RemotePlayer를 최대 5개(적 최대 3 + 팀원 최대 2) 새로 만든다 —
   // 참조만 끊고 scene에 남겨두면 매치를 반복할수록 안 보이는 메시가 계속 쌓인다.
@@ -3636,6 +3717,21 @@ function leavePvpWaitingRoom() {
 // 서버의 matched 메시지 그대로다: { mySlot, teammates: [{username, rankPoints}, ...],
 // enemyTeam: [{username, rankPoints}, ...] } — teammates는 1v1이면 빈 배열이다.
 function beginPvpRound(msg) {
+  preparePvpMatch(msg);
+  roundManager.resetMatch();
+  // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
+  // 전원의 이름을 쉼표로 이어 보여준다.
+  showBanner(opponentBannerText(msg), 1800);
+}
+
+function opponentBannerText(msg) {
+  const mapId = onlineMapId(msg.map);
+  return `${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${customMapData(mapId)?.name ?? t("mapLabels")[mapId]}`;
+}
+
+// 매치 자리를 차린다 — 맵·팀·상대를 맞추고 매치 상태로 들어가되, 라운드는 아직 시작하지 않는다(밴픽이 있으면
+// 밴이 끝난 뒤에 startPvpGame이 시작한다).
+function preparePvpMatch(msg) {
   if (msg.mode === "ranked" || msg.mode === "normal" || msg.mode === "custom") pvpMatchMode = msg.mode;
   if (msg.mapData) registerCustomMap(msg.map, msg.mapData); // 맵 메이커의 맵은 서버가 데이터까지 함께 보낸다
   // 맵은 서버가 방마다 고른다 — 같은 방의 모두가 같은 맵에 서야 판정이 맞는다(3. 서버/match.py의 _pick_map).
@@ -3664,10 +3760,102 @@ function beginPvpRound(msg) {
   roundManager.setMyTeam([player, ...teammates]);
   setHudMode("match");
   stopMatchWaitTimer(); // 상대를 찾았다 — 대기 시간 표시를 걷는다
+}
+
+// ── 밴픽 · 3판2선(사용자 확정, 0. 설계/4. 랭크 시스템.md "구역별 규칙") ──────────────────────────────
+// 루비 이상 랭크전은 판마다 시작 전에 밴을 한다. 밴은 커서로 고르므로 그동안은 포인터를 풀고 "ban" 상태로 둔다 —
+// 라운드 시계가 돌지 않고, 잠금이 풀려도 이탈로 치지 않는다(위 unlock 처리). 판정·마감은 서버가 한다.
+// 신화 이상은 3판2선이다 — 판이 끝날 때마다 내가 본 승자를 서버에 보고하고(sideOf), 서버가 정한 시리즈 점수를 받아
+// 끝났으면 매치를 마무리하고(finishMatch), 아니면 같은 맵에서 다음 판 밴을 기다린다.
+const BAN_REVEAL_MS = 2500; // 밴이 끝나고 양 팀 밴을 보여 주는 시간 — 그 뒤에 판이 시작된다
+const banScreen = createBanScreen({ onBan: (slot, weapon) => multiplayer.sendBan(slot, weapon) });
+
+const mySideLetter = () => (mySide === "blue" ? "B" : "A");
+const enemySideLetter = () => (mySide === "blue" ? "A" : "B");
+
+function startBanPhase({ game, seconds }) {
+  appState = "ban";
+  firing = false;
+  bannedWeapons = new Set();
+  hideBanner();
+  if (player.controls.isLocked) player.controls.unlock();
+  banScreen.open({
+    game,
+    bestOf: matchRules.bestOf,
+    seconds,
+    slotWeapons: slotWeaponIds(),
+    me: currentUsername,
+    team: [currentUsername, ...teammates.map((tm) => tm.username)],
+  });
+}
+
+// 밴이 끝나 판을 시작한다(첫 판이든 3판2선의 다음 판이든) — 라운드 점수·시계는 판마다 새로, 맵은 그대로다.
+function startPvpGame() {
+  banScreen.close();
+  appState = "match";
+  setHudMode("match");
   roundManager.resetMatch();
-  // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
-  // 전원의 이름을 쉼표로 이어 보여준다.
-  showBanner(`${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${customMapData(mapId)?.name ?? t("mapLabels")[mapId]}`, 1800);
+  const label = series ? t("seriesGameStart", series.game, series.wins[mySideLetter()], series.wins[enemySideLetter()]) : "";
+  promptClickToPlay(label);
+}
+
+// 잠금이 풀린 채 판이 시작됐으면 "클릭하면 조작" 안내를 띄운다(위 document 클릭이 잠근다). 잠겨 있으면 앞말만 잠깐.
+function promptClickToPlay(prefix = "") {
+  if (player.controls.isLocked) {
+    if (prefix) showBanner(prefix, 2200);
+    return;
+  }
+  clickToPlayHintShown = true;
+  showBanner(prefix ? `${prefix} · ${t("clickToPlayHint")}` : t("clickToPlayHint"), MATCH.countdownTime * 1000);
+}
+
+multiplayer.onBanStart((msg) => {
+  if (!pvpMode || !matchRules.bans) return;
+  if (series) series.game = msg.game;
+  startBanPhase(msg);
+});
+multiplayer.onBanUpdate((msg) => {
+  if (appState === "ban") banScreen.update(msg.teamBans);
+});
+multiplayer.onBanDone((msg) => {
+  if (appState !== "ban") return;
+  const bans = msg.bans ?? {};
+  bannedWeapons = new Set(Object.values(bans).flatMap((team) => Object.values(team ?? {}).map((b) => b.weapon)));
+  banScreen.reveal(bans[mySideLetter()], bans[enemySideLetter()]);
+  const game = msg.game;
+  setTimeout(() => {
+    // 그 사이 매치가 끝났으면(상대가 나갔다 등) 시작하지 않는다.
+    if (appState === "ban" && pvpMode && (!series || series.game === game)) startPvpGame();
+  }, BAN_REVEAL_MS);
+});
+
+// 3판2선의 한 판이 끝났다 — 내가 본 승자를 보고하고 서버의 판정을 기다린다(보상은 시리즈가 끝날 때 한 번).
+function reportSeriesGame(winner) {
+  const side = winner === "player" ? mySideLetter() : winner === "bot" ? enemySideLetter() : null;
+  multiplayer.sendGameEnd(series.game, side);
+  if (player.controls.isLocked) player.controls.unlock(); // 다음 판 밴은 커서로 고른다
+  const key = winner === "player" ? "seriesGameWon" : winner === "bot" ? "seriesGameLost" : "seriesGameDraw";
+  showBanner(`${t(key, series.game)} · ${t("seriesWaiting")}`, 6000);
+}
+
+multiplayer.onSeries((msg) => {
+  if (!series || !pvpMode) return;
+  series.wins = { A: msg.wins?.A ?? 0, B: msg.wins?.B ?? 0 };
+  const mine = series.wins[mySideLetter()];
+  const theirs = series.wins[enemySideLetter()];
+  if (!msg.over) {
+    const key = msg.winner === mySideLetter() ? "seriesGameWon" : msg.winner ? "seriesGameLost" : "seriesGameDraw";
+    showBanner(`${t(key, msg.game)} · ${t("seriesScore", mine, theirs)}`, (msg.breakSeconds ?? 4) * 1000);
+    return;
+  }
+  const winner = msg.seriesWinner === mySideLetter() ? "player" : msg.seriesWinner ? "bot" : "draw";
+  finishMatch(winner, mine, theirs, { series: true });
+});
+
+// 결과에 쓰는 점수 — 3판2선이면 판 점수(예: 2 : 1), 아니면 라운드 점수.
+function resultScores() {
+  if (!series) return [roundManager.playerScore, roundManager.botScore];
+  return [series.wins[mySideLetter()], series.wins[enemySideLetter()]];
 }
 
 // 로비에서 Enter를 누르면 봇 연습 매치를 시작한다 — 이미 포인터락 상태라 재잠금은 필요 없고,
@@ -3846,7 +4034,8 @@ multiplayer.onOpponentLeft((msg) => {
   // 아직 판이 시작되기 전(대기실)에 누가 나갔다 — 잡히는 순간 곧바로 시작하므로(아래 onMatched) 드물다.
   // 판이 시작되지도 않았으니 승패·랭크 포인트를 매기지 않고 취소만 한다. 예전엔 여기서도
   // 아래 결과 처리를 그대로 타서, 들어가 보지도 못한 판이 패배(랭크전이면 점수 하락)로 남았다.
-  if (appState !== "match") {
+  // 밴 중("ban")에 나간 건 이미 잡힌 매치에서 나간 것이라 아래 결과 처리를 탄다.
+  if (appState === "pvpWaiting") {
     hideMatchmaking();
     endPvpMatch();
     leavePvpWaitingRoom();
@@ -3859,6 +4048,9 @@ multiplayer.onOpponentLeft((msg) => {
   // 이걸 안 해서, 상대가 나가 이긴 사람의 결과창이 곧바로 "패배 · 경험치 0"으로 뒤집혔다 —
   // 이제는 어느 매치든 이탈하면 신뢰도가 깎이니 남은 사람의 신뢰도까지 깎였을 것이다.
   roundManager.forceMatchEnd();
+  banScreen.close(); // 밴 중에 나갔으면 밴 화면도 걷는다
+  // 결과에 남길 점수 — 3판2선이면 판 점수(resultScores). endPvpMatch가 시리즈를 지우기 전에 잡아 둔다.
+  const [myScoreNow, oppScoreNow] = resultScores();
   // 2v2/3v3부터는 "상대"가 아니라 적이든 내 팀원이든 누구나 나갈 수 있다 — 단순화를 위해
   // 누구든 한 명이라도 나가면 그 자리에서 매치를 끝낸다(인원이 모자란 채로 계속하는
   // 처리는 범위 밖). 나간 사람이 적이면 승리, 내 팀원이면 패배로 본다 — 1v1에서는 나갈 수
@@ -3877,8 +4069,8 @@ multiplayer.onOpponentLeft((msg) => {
   // 랭크전이면 경험치는 없다(위 onMatchEnd와 같은 규칙) — endPvpMatch 전이라 isRankedMatch()가 아직 맞다.
   const progress = profile.addMatchResult({
     won: leaverWasEnemy,
-    myScore: roundManager.playerScore,
-    oppScore: roundManager.botScore,
+    myScore: myScoreNow,
+    oppScore: oppScoreNow,
     timedOut: true,
     teamMode: isTeamMatch(),
     ranked: isRankedMatch(),
@@ -3889,7 +4081,7 @@ multiplayer.onOpponentLeft((msg) => {
   const rankResult = isRankedMatch() ? profile.applyRankResult(leaverWasEnemy, currentEnemyRankPoints) : undefined;
   // 전적 — 서버가 이미 "이탈"로 닫아 뒀다(match.py의 _cleanup). 스코어와 내 처치·RP만 채운다.
   reportMatchResult({
-    myScore: roundManager.playerScore, oppScore: roundManager.botScore, rankResult,
+    myScore: myScoreNow, oppScore: oppScoreNow, rankResult,
     kills: matchKills, deaths: matchDeaths, reason: "left", outcome: leaverWasEnemy ? "win" : "loss",
   });
   showBanner(t("opponentLeft"), 1500);
@@ -3897,7 +4089,7 @@ multiplayer.onOpponentLeft((msg) => {
   // 저장 결과도 그 뒤에 바로 반영한다.
   const saved = commitMatchResult();
   lastMatchKind = matchKind;
-  showEndScreen(leaverWasEnemy ? "player" : "bot", roundManager.playerScore, roundManager.botScore, progress, rankResult, expBefore, { matchKind });
+  showEndScreen(leaverWasEnemy ? "player" : "bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind });
   saved.then(setEndSaveWarning);
   player.controls.unlock();
   endPvpMatch();
@@ -3930,11 +4122,17 @@ multiplayer.onMatched((msg) => {
   partySearch = null; // 방으로 찾던 중이었다면 찾기는 여기서 끝난다(방은 남는다)
   hidePartyToast();
   hideMatchmaking();
-  beginPvpRound(msg);
-  if (!player.controls.isLocked) {
-    clickToPlayHintShown = true;
-    showBanner(t("clickToPlayHint"), MATCH.countdownTime * 1000);
+  // 구역 규칙 — 루비 이상 랭크전은 밴부터(msg.ban), 신화 이상은 3판2선이다(위 "밴픽 · 3판2선").
+  matchRules = msg.rules ?? NO_RANKED_RULES;
+  series = matchRules.bestOf > 1 ? { game: 1, wins: { A: 0, B: 0 } } : null;
+  bannedWeapons = new Set();
+  if (msg.ban && matchRules.bans) {
+    preparePvpMatch(msg);
+    startBanPhase(msg.ban);
+    return;
   }
+  beginPvpRound(msg);
+  if (!player.controls.isLocked) promptClickToPlay();
 });
 document.addEventListener("click", () => {
   if (appState === "match" && !player.controls.isLocked && roundManager.state !== "matchEnd") player.controls.lock();
@@ -3984,6 +4182,14 @@ function findMatch(mode) {
     if (!profile.canPlayRanked) {
       showBanner(t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)), 2200);
       syncTrustUI(profile);
+      return false;
+    }
+    // 루비 1을 찍은 순간부터는 슬롯마다 무기가 일정 수 이상 있어야 한다 — 이번 시즌 무료 무기 포함(사용자 확정,
+    // 0. 설계/4. 랭크 시스템.md "구역별 규칙"). 방으로 찾으면 팀원의 무기는 서버가 따로 검사한다.
+    const short = rankedWeaponShortfall(profile.isUnlocked, profile.rankPoints, slotWeaponIds());
+    if (short) {
+      const detail = Object.entries(short).map(([slot, s]) => t("rankedWeaponsSlot", slot, s.have, s.need)).join(" · ");
+      showBanner(t("rankedWeaponsShort", detail), 4500);
       return false;
     }
   }
@@ -4742,7 +4948,10 @@ function animate() {
     fpsElapsed = 0;
   }
 
-  if (player.controls.isLocked) {
+  // 사람과 하는 매치는 포인터가 풀려 있어도 돌린다 — 잡히는 순간 클릭 없이 시작하거나(대기 중 Esc를 눌러 둔 채
+  // 잡혔을 때) 밴을 마치고 판을 시작하면, 클릭할 때까지 잠금이 없다. 예전엔 그동안 이 화면만 라운드 시계가 멈춰
+  // 상대보다 늦게 시작했다(검수 체크리스트 02). 사격은 canPlayerAct()가 잠금을 보므로 여전히 막힌다.
+  if (player.controls.isLocked || (pvpMode && appState === "match")) {
     if (appState === "lobby" || appState === "pvpWaiting" || appState === "mapTest") {
       // 로비, 그리고 1v1 상대를 기다리는 동안(대전 맵에 순간이동한 채로 대기 —
       // "매칭 상관없이 바로 이동" 요청): 둘 다 전투/라운드 없이 그냥 걸어다니기만 한다.

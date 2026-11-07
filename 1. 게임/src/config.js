@@ -1224,6 +1224,20 @@ try {
 export const CAMERA = mergeOverride(DEFAULT_CAMERA, overrides.CAMERA);
 export const CHARACTER = mergeOverride(DEFAULT_CHARACTER, overrides.CHARACTER);
 export const MATCH = mergeOverride(DEFAULT_MATCH, overrides.MATCH);
+
+// 랭크 구역별 규칙(사용자 확정 — "랭크는 브론즈, 실버, 골드는 그대로, 루비, 에메랄드, 다이아는 매치 시작전 밴픽 ...
+// 신화 이상은 밴픽 + 3판2선", 0. 설계/4. 랭크 시스템.md "구역별 규칙"). 구역은 rankIndex로 가른다 — 0~2 브론즈·
+// 실버·골드, 3~5 루비·에메랄드·다이아, 6~9 신화·마스터·듀얼·프로. 랭크전은 같은 구역끼리만 만난다.
+// minWeapons — 그 구역에서 랭크전을 하려면 슬롯마다 있어야 하는 무기 수(가진 무기 + 기본 무기 + 이번 시즌 무료
+// 무기). 2번 슬롯은 무기가 5개뿐이라 신화도 4개다. `3. 서버/rank_rules.py`가 같은 표를 들고 있다 — 함께 고친다.
+export const RANKED_RULES = {
+  zones: [
+    { maxRankIndex: 2, bans: false, bestOf: 1, minWeapons: null },
+    { maxRankIndex: 5, bans: true, bestOf: 1, minWeapons: { 1: 3, 2: 3, 3: 3 } },
+    { maxRankIndex: 9, bans: true, bestOf: 3, minWeapons: { 1: 5, 2: 4, 3: 5 } },
+  ],
+  banSeconds: 30, // 밴 시간 — 양 팀이 동시에 고른다. 못 고른 몫은 서버가 무작위로 채운다
+};
 export const MAP = mergeOverride(DEFAULT_MAP, overrides.MAP);
 // 맵 메이커 — 0. 설계/6. 맵/6. 맵 메이커.md. 상한은 3. 서버/maps.py에도 같은 값이 있다(서버가 다시 검사한다).
 export const MAP_MAKER = {
