@@ -322,7 +322,6 @@ const pvpPenaltyTextEl = el("pvpPenaltyText");
 const matchmakingScreenEl = el("matchmakingScreen");
 const matchmakingTitleEl = el("matchmakingTitle");
 const matchmakingSubEl = el("matchmakingSub");
-const matchEnterButtonEl = el("matchEnterButton");
 const chargeButtonEl = el("chargeButton");
 const chargeScreenEl = el("chargeScreen");
 const chargeBodyEl = el("chargeBody");
@@ -739,6 +738,13 @@ export function showBanner(text, duration = 1400) {
   bannerEl.classList.add("show");
   if (bannerTimeout) clearTimeout(bannerTimeout);
   bannerTimeout = setTimeout(() => bannerEl.classList.remove("show"), duration);
+}
+
+// 할 일을 마친 안내를 시간 전에 걷는다 — 예: "클릭하면 조작" 안내를 클릭한 뒤.
+export function hideBanner() {
+  if (bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout = null;
+  bannerEl.classList.remove("show");
 }
 
 // 상대를 맞췄을 때 부위(헤드/몸통)나 백스탭 여부와 데미지를 잠깐 보여준다 — 체력바는
@@ -5589,31 +5595,12 @@ export function showMatchmakingWaiting(onResume) {
   matchmakingTitleEl.textContent = t("matchmakingSearching");
   // 기다린 시간을 여기에도 적는다 — HUD 표시는 이 오버레이에 덮여 안 보이기 때문이다.
   matchmakingSubEl.textContent = `${t("matchmakingWaited", formatWaited(matchWaitSeconds()))} · ${t("matchmakingClickToWait")}`;
-  matchEnterButtonEl.hidden = true;
   matchmakingScreenEl.hidden = false;
   matchmakingScreenEl.classList.add("clickToEnter");
   matchmakingScreenEl.onclick = () => {
     matchmakingScreenEl.onclick = null;
     matchmakingScreenEl.classList.remove("clickToEnter");
     onResume();
-  };
-}
-
-// "1v1 대전 찾기"를 누르면 바로 대전 맵으로 이동해 포인터가 잠긴 채 대기하므로(main.js의
-// enterPvpWaitingRoom), 보통은 매칭이 성공해도 이미 잠겨 있는 포인터에 곧바로 상대를
-// 붙여 넣을 뿐 이 화면은 뜨지 않는다. 이 화면은 그 드문 예외 — 대기 중 Esc 등으로 포인터
-// 잠금이 풀린 상태에서 매칭이 성공한 경우에만 뜬다. requestPointerLock()은 사용자 제스처
-// 직후에만 허용되므로, 그럴 때만 클릭을 한 번 거쳐 다시 잠근 뒤 입장한다.
-export function showMatchmakingFound(opponentName, onEnter) {
-  matchmakingTitleEl.textContent = t("matchmakingFound");
-  matchmakingSubEl.textContent = t("matchmakingFoundSub", opponentName);
-  matchEnterButtonEl.hidden = false;
-  matchmakingScreenEl.hidden = false;
-  matchmakingScreenEl.classList.add("clickToEnter");
-  matchmakingScreenEl.onclick = () => {
-    matchmakingScreenEl.onclick = null;
-    matchmakingScreenEl.classList.remove("clickToEnter");
-    onEnter();
   };
 }
 

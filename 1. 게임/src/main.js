@@ -35,7 +35,7 @@ import {
   showEndScreen, hideEndScreen, isEndScreenOpen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
   syncWeaponSelectPanel, showHitMarker, setScopeOverlay, syncProfileUI, onQuestClaim, onWeaponQuestClaim,
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
-  onPvpFindClick, showMatchmakingWaiting, showMatchmakingFound, hideMatchmaking,
+  onPvpFindClick, showMatchmakingWaiting, hideMatchmaking, hideBanner,
   syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, onTeamSizePick, showNormalPicker, onNormalPick, botRankPointsFor, playRankMotion, clearLadderPin,
   syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
@@ -3832,8 +3832,8 @@ multiplayer.onOpponentDeath((msg) => {
 multiplayer.onOpponentLeft((msg) => {
   if (!pvpMode) return;
   firing = false;
-  // 아직 들어가기 전(포인터가 풀려 있어 "상대를 찾았습니다 — 클릭하면 입장"이 떠 있던 중)에 누가
-  // 나갔다 — 판이 시작되지도 않았으니 승패·랭크 포인트를 매기지 않고 취소만 한다. 예전엔 여기서도
+  // 아직 판이 시작되기 전(대기실)에 누가 나갔다 — 잡히는 순간 곧바로 시작하므로(아래 onMatched) 드물다.
+  // 판이 시작되지도 않았으니 승패·랭크 포인트를 매기지 않고 취소만 한다. 예전엔 여기서도
   // 아래 결과 처리를 그대로 타서, 들어가 보지도 못한 판이 패배(랭크전이면 점수 하락)로 남았다.
   if (appState !== "match") {
     hideMatchmaking();
@@ -3908,21 +3908,30 @@ multiplayer.onServerPaused((msg) => {
   showPauseOverlay(msg.message);
 });
 
-// 이미 맵에 들어와 기다리던 중이므로(enterPvpWaitingRoom), 포인터가 여전히 잠겨 있는
-// 보통의 경우엔 클릭 한 번 없이 그 자리에서 곧장 라운드가 시작된다. 대기 중 Esc를 눌러
-// 잠금이 풀려 있던 드문 경우에만 "상대를 찾았습니다 — 클릭하면 입장" 화면을 잠깐 보여준다
-// (그 클릭이 requestPointerLock에 필요한 새 사용자 제스처 역할을 한다).
+// 이미 맵에 들어와 기다리던 중이므로(enterPvpWaitingRoom), 클릭 한 번 없이 그 자리에서 곧장 라운드가 시작된다.
+//
+// 대기 중 Esc를 눌러 잠금이 풀려 있어도 "입장" 화면 없이 곧바로 시작한다(사용자 확정 — "잡혔으면 입장하기 그딴건
+// 안뜨고, 바로 이동되게, 그래야 평등하니"). 예전엔 클릭할 때까지 이 화면만 라운드를 시작하지 않아, 상대 화면에서는
+// 라운드가 먼저 흐르고 점수·시간이 어긋났다(검수 체크리스트 02). 브라우저는 클릭 없이 마우스를 잡지 못하므로 조작만
+// 클릭 뒤에 된다 — 그 사이에도 카운트다운(무기 선택 10초)은 상대와 똑같이 흐른다. 클릭은 아래 document 클릭이 받는다.
+let clickToPlayHintShown = false;
 multiplayer.onMatched((msg) => {
   partySearch = null; // 방으로 찾던 중이었다면 찾기는 여기서 끝난다(방은 남는다)
   hidePartyToast();
-  if (player.controls.isLocked) {
-    beginPvpRound(msg);
-  } else {
-    showMatchmakingFound(msg.enemyTeam.map((e) => e.username).join(", "), () => {
-      player.controls.lock();
-      beginPvpRound(msg);
-    });
+  hideMatchmaking();
+  beginPvpRound(msg);
+  if (!player.controls.isLocked) {
+    clickToPlayHintShown = true;
+    showBanner(t("clickToPlayHint"), MATCH.countdownTime * 1000);
   }
+});
+document.addEventListener("click", () => {
+  if (appState === "match" && !player.controls.isLocked && roundManager.state !== "matchEnd") player.controls.lock();
+});
+player.controls.addEventListener("lock", () => {
+  if (!clickToPlayHintShown) return;
+  clickToPlayHintShown = false;
+  hideBanner();
 });
 
 multiplayer.onError((message) => {

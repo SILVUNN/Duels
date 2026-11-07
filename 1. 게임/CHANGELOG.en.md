@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.170.1] — 2026-11-07
+
+### Fixed
+
+- **When an opponent is found, the match now starts right away with no "click to enter" screen** — fixed an issue where, if you had pressed Esc while waiting, only your opponent's round started until you clicked, putting the score and timer out of sync.
+  - Both players' rounds now start at the same moment. Browsers require a click to capture the mouse, so click the screen once and you can play immediately.
+
 ## [0.170.0] — 2026-11-07
 
 ### Added

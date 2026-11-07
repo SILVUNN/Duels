@@ -1998,8 +1998,8 @@ select:focus-visible {
   -webkit-backdrop-filter: blur(6px);
 }
 
-/* 매칭에 성공하면 화면 전체가 "클릭하면 입장" 영역이 된다(src/ui.js의 showMatchmakingFound)
-   — 작은 버튼 하나만 누르게 하지 않고 화면 어디를 눌러도 바로 입장하게 해 마찰을 줄인다. */
+/* 대기 중 Esc를 누르면 화면 전체가 "클릭하면 계속 대기" 영역이 된다(src/ui.js의 showMatchmakingWaiting)
+   — 작은 버튼 하나만 누르게 하지 않고 화면 어디를 눌러도 되게 해 마찰을 줄인다. */
 #matchmakingScreen.clickToEnter { cursor: pointer; }
 
 #matchmakingPanel {
