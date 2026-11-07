@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.170.4] — 2026-11-07
+
+### Balance
+
+- **SCYTHE** — the dash now goes higher and farther. Dash strength 110 → 135, dash duration 0.3s → 0.36s. An angled dash climbs about 1.5× higher, and a straight-ahead dash travels about 1.5× farther. The map ceiling height is unchanged.
+
 ## [0.170.3] — 2026-11-07
 
 ### Changed
