@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.172.0] — 2026-11-08
+
+### Added
+
+- **Pro regulation** — from Pro (3600 points), the higher your points, the harder it is to climb and the easier it is to drop.
+  - Every 100 points is one step: a win gives that many fewer points, and a loss takes twice that many more. For example, at 3600–3699 a win gives 1 fewer and a loss takes 2 more; at 3700–3799 it's 2 fewer and 4 more.
+  - A win always gives at least 2 points, and a loss takes at most 100.
+  - It appears as its own "Pro regulation" line in the rank breakdown on the results screen, and the stakes in the Ranked window include it.
+
 ## [0.171.0] — 2026-11-07
 
 ### Added

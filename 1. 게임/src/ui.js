@@ -3873,7 +3873,7 @@ export function syncProfileUI(profile) {
   // 걸린 점수는 실제 정산과 같은 기준 — 등수로 눌러 보인 랭크가 아니라 점수로 정해진 단계다
   // (profile.js의 applyRankResult가 getRankInfo(rankPoints)로 계산한다).
   const myTierIndex = getRankInfo(profile.rankPoints).tierIndex;
-  const stakes = rankStakes(myTierIndex, myTierIndex);
+  const stakes = rankStakes(myTierIndex, myTierIndex, profile.rankPoints); // 프로면 레귤레이션까지 건 값
   rankStakeWinEl.textContent = stakeText(stakes.win);
   rankStakeLoseEl.textContent = stakeText(stakes.loss);
   renderRankGoals(rankProgress, profile.rankPoints, stakes.win);

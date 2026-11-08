@@ -15,7 +15,7 @@ import {
 } from "./pass.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
-import { getRankInfo, rankTransition, computeRankDelta, getRankProgress, rankBonusBreakdown } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -827,10 +827,11 @@ export function createProfile(token, username, serverProfile) {
       state.username === ADMIN_USERNAME && !testMatch && before >= ADMIN_RANK_POINTS_FLOOR
         ? ADMIN_RANK_POINTS_FLOOR
         : 0;
-    state.rankPoints = Math.max(
-      floor,
-      before + computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance),
-    );
+    // 프로 점수 레귤레이션 — 프로(3600점) 위로 100점마다 이기면 덜 받고 지면 더 잃는다(ranks.js의
+    // applyProRegulation). 단계는 매치에 들어갈 때의 점수(before)로 잰다 — 랭크 보너스와 같은 기준이다.
+    const rawDelta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance);
+    const regulatedDelta = applyProRegulation(rawDelta, before, won);
+    state.rankPoints = Math.max(floor, before + regulatedDelta);
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;
@@ -848,7 +849,11 @@ export function createProfile(token, username, serverProfile) {
       // 결과창에 "브론즈 +10 RP · 라운드 +12 RP"처럼 왜 그 점수인지 적기 위한 내역
       // (사용자 확정). 랭크 보너스는 **매치 전** 랭크(myTierIndex)로 판정한다 — 그 판에서
       // 랭크가 바뀌어도 그 판의 보너스는 들어갈 때의 랭크를 따른다.
-      performance: rankBonusBreakdown(myTierIndex, won, performance),
+      // 레귤레이션으로 바뀐 몫도 한 줄로 적는다 — 안 그러면 내역을 더한 값과 실제 증감이 어긋나 보인다.
+      performance: [
+        ...rankBonusBreakdown(myTierIndex, won, performance),
+        ...(regulatedDelta !== rawDelta ? [{ kind: "proRegulation", rp: regulatedDelta - rawDelta }] : []),
+      ],
     };
   }
 
