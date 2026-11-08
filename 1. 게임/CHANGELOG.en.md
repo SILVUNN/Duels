@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.172.1] — 2026-11-08
+
+### Changed
+
+- **The Pass window has been redesigned** — wider and calmer, so only what matters stands out. Rewards and rules are unchanged.
+  - Only the cells you can claim light up; the rest step back, so you can see at a glance what to collect.
+  - A ring around the level hexagon fills with your tokens toward the next level.
+  - A new **Next reward** card on the right shows what each pass gives at the next level.
+  - Today's quest progress and the tokens left to level 100 appear under the title.
+  - It now fits on one screen without scrolling, even on shorter laptop displays.
+
 ## [0.172.0] — 2026-11-08
 
 ### Added

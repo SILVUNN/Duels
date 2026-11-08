@@ -15158,6 +15158,455 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   #passSkinPicker.won .psPickCard.selected { animation: none; }
 }
 
+/* ── 패스 다시 짬 (사용자 요청 — "이제는 패스를 훨씬 고퀄하게", "아니, 더 세련되게") ─────────────────────────────
+   절제가 기준이다. 빛 · 네온 테 · 흐르고 깜빡이는 움직임을 걷어 내고, 어두운 무채색 면 위에 가는 선과 또렷한 글자로
+   위계를 세운다. 색은 두 군데에만 쓴다 — 트랙을 가르는 칸 위의 가는 선(얼티밋 자수정 · 로얄 금 · 무료 청록, --c)과
+   "지금"(받을 수 있는 칸 · 지금 레벨 · 토큰, --ps-tier). 위 두 겹(기본 · 고급화)을 덮어쓰므로 선택자를
+   #passScreen #passPanel로 한 단계 높였다. 900px 높이에서 스크롤 없이 다 들어온다. */
+#passScreen { background: rgba(4, 5, 8, 0.9); }
+#passScreen #passPanel {
+  --cell-h: 84px;
+  --lv-h: 34px;
+  --ps-line: rgba(255, 255, 255, 0.07);
+  --ps-card: #13161d;
+  --ps-ink: #0d0f14;
+  --ps-text: #eef1f5;
+  width: min(1480px, calc(100vw - 40px));
+  max-height: calc(100vh - 28px);
+  padding: 22px 28px 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: radial-gradient(60% 240px at 16% 0%, rgba(var(--ps-tier), 0.1), transparent 100%), var(--ps-ink);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#passScreen #passPanel .psAura { display: none; }
+
+/* 머리말 — 제목 · 레벨 · 다음 보상 · 닫기 */
+#passScreen #passPanel .psHead {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 1.05fr) minmax(280px, 0.95fr) auto;
+  align-items: stretch;
+  gap: 14px;
+}
+#passScreen #passPanel .psTitleBox { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+#passScreen #passPanel .psEyebrow { gap: 10px; font-size: 10.5px; letter-spacing: 0.42em; color: var(--text-muted); }
+#passScreen #passPanel .psTierChip {
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgb(var(--ps-tier));
+  border: 1px solid rgba(var(--ps-tier), 0.4);
+  background: rgba(var(--ps-tier), 0.1);
+  box-shadow: none;
+}
+#passScreen #passPanel .psHead h2 {
+  margin: 6px 0 4px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: none;
+  color: var(--ps-text);
+  -webkit-text-fill-color: var(--ps-text);
+}
+#passScreen #passPanel .psMonth { font-size: 20px; font-weight: 600; color: var(--text-muted); -webkit-text-fill-color: var(--text-muted); }
+#passScreen #passPanel .psSub { font-size: 12.5px; color: var(--text-muted); }
+#passScreen #passPanel .psSub b { color: var(--text-dim); font-weight: 600; }
+.psHeroChips { display: flex; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.psHeroChip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text-dim); }
+.psHeroChip + .psHeroChip::before { content: ""; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--text-muted); }
+.psHeroChipIcon { width: 14px; height: 14px; }
+
+#passScreen #passPanel .psLevelBox {
+  gap: 18px;
+  padding: 12px 20px 12px 14px;
+  overflow: visible;
+  border-radius: 16px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-card);
+  box-shadow: none;
+}
+#passScreen #passPanel .psGemWrap { width: 96px; height: 96px; }
+#passScreen #passPanel .psGemWrap::before { display: none; }
+.psRing { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.psRingTrack { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 3; }
+.psRingFill {
+  fill: none;
+  stroke: rgb(var(--ps-tier));
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#passScreen #passPanel .psLevelGem { width: 64px; height: 72px; box-shadow: none; }
+#passScreen #passPanel .psLevelGem b { font-size: 29px; }
+#passScreen #passPanel .psLevelCap { font-size: 8.5px; }
+#passScreen #passPanel .psLevelMax { font-size: 9.5px; }
+#passScreen #passPanel .psTokenTop { font-size: 12.5px; color: var(--text-muted); }
+#passScreen #passPanel .psTokenTop b { font-size: 20px; font-weight: 700; color: var(--ps-text); }
+#passScreen #passPanel .psTokenIcon { filter: none; }
+#passScreen #passPanel .psTokenBar { height: 6px; background: rgba(255, 255, 255, 0.08); box-shadow: none; }
+#passScreen #passPanel .psTokenFill { background: rgb(var(--ps-tier)); box-shadow: none; animation: none; }
+#passScreen #passPanel .psTokenTicks { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--ps-card) calc(10% - 2px) 10%); }
+#passScreen #passPanel .psTokenRule { font-size: 11px; }
+
+.psNextBox {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-card);
+}
+.psNextHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+.psNextHead b { font-family: var(--font-logo); font-size: 13px; letter-spacing: 0.06em; color: var(--ps-text); }
+.psNextRows { display: grid; }
+.psNextRow {
+  --c: 111, 224, 207;
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 27px;
+  border-top: 1px solid var(--ps-line);
+}
+.psNextRow:first-child { border-top: 0; }
+.psNextRow.ultimate { --c: 216, 168, 255; }
+.psNextRow.royal { --c: 243, 201, 105; }
+.psNextTrack { display: flex; align-items: center; gap: 7px; font-family: var(--font-logo); font-size: 10px; font-weight: 800; letter-spacing: 0.14em; color: rgb(var(--c)); }
+.psNextTrack::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--c)); }
+.psNextRw { display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.psNextRw .psRw { font-size: 13.5px; font-weight: 700; text-shadow: none; }
+.psNextRw .psRw b { color: var(--ps-text); }
+.psNextRw .psRwIcon { width: 17px; height: 17px; filter: none; }
+.psNextRw .psRw.skin b { color: var(--rarity); font-size: 12px; }
+.psNextRow.locked .psNextRw { opacity: 0.4; }
+.psNextLock { font-size: 11px; color: var(--text-muted); }
+#passScreen #passPanel .psClose { width: 36px; height: 36px; border-color: var(--ps-line); background: transparent; }
+
+/* 트랙 — 이름표는 글자뿐, 칸은 같은 무채색 판 위에 트랙 색 선 한 줄. */
+#passScreen #passPanel .psTrackWrap {
+  margin-top: 16px;
+  grid-template-columns: 96px minmax(0, 1fr);
+  border-radius: 16px;
+  border: 1px solid var(--ps-line);
+  background: #0a0c10;
+  box-shadow: none;
+}
+#passScreen #passPanel .psRail {
+  border-right: 0;
+  background: var(--ps-ink);
+  box-shadow: 1px 0 0 var(--ps-line), 14px 0 18px -14px rgba(0, 0, 0, 0.9);
+}
+#passScreen #passPanel .psRail,
+#passScreen #passPanel .psCol { grid-template-rows: var(--cell-h) var(--cell-h) var(--lv-h) var(--cell-h); }
+#passScreen #passPanel .psRailCell { gap: 4px; font-size: 10.5px; color: var(--text-muted); border-radius: 0; background: none; box-shadow: none; }
+#passScreen #passPanel .psRailCell::after { display: none; }
+#passScreen #passPanel .psRailCell b,
+#passScreen #passPanel .psRailCell.ultimate b { font-size: 10.5px; letter-spacing: 0.16em; margin-right: -0.16em; }
+#passScreen #passPanel .psRailCell span { font-size: 10.5px; color: var(--text-muted); }
+#passScreen #passPanel .psRailCell.ultimate b { color: #d8a8ff; }
+#passScreen #passPanel .psRailCell.royal b { color: #f3c969; }
+#passScreen #passPanel .psRailCell.free b { color: #6fe0cf; }
+#passScreen #passPanel[data-royal="true"] .psRailCell.royal span,
+#passScreen #passPanel[data-ultimate="true"] .psRailCell.ultimate span { color: var(--text-dim); }
+#passScreen #passPanel .psCrownSm { width: 18px; height: 18px; filter: none; }
+#passScreen #passPanel .psRailCell.ultimate .psCrownSm { fill: #d8a8ff; }
+#passScreen #passPanel .psRailCell.royal .psCrownSm { fill: #f3c969; }
+#passScreen #passPanel .psTrackInner { background: none; }
+#passScreen #passPanel .psLine { top: calc((var(--cell-h) + 6px) * 2 + var(--lv-h) / 2 - 1px); height: 2px; background: rgba(255, 255, 255, 0.08); }
+#passScreen #passPanel .psLineFill { background: rgb(var(--ps-tier)); box-shadow: none; animation: none; }
+#passScreen #passPanel .psCol { width: 84px; }
+#passScreen #passPanel .psCol.milestone { width: 100px; }
+#passScreen #passPanel .psCol.ticket { width: 112px; }
+#passScreen #passPanel .psCol.skinPick { width: 132px; }
+#passScreen #passPanel .psCol.grand { width: 150px; }
+#passScreen #passPanel .psCol.current::before {
+  inset: -12px -3px;
+  border-radius: 12px;
+  background: rgba(var(--ps-tier), 0.06);
+  border-inline: 1px solid rgba(var(--ps-tier), 0.22);
+}
+
+/* 칸 */
+#passScreen #passPanel .psCell {
+  --c: 111, 224, 207;
+  gap: 3px;
+  padding: 8px 4px 7px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--ps-line);
+  background: linear-gradient(180deg, #181c25, #12151c);
+  box-shadow: inset 0 2px 0 rgba(var(--c), 0.7);
+}
+#passScreen #passPanel .psCell.ultimate { --c: 216, 168, 255; }
+#passScreen #passPanel .psCell.royal { --c: 243, 201, 105; }
+#passScreen #passPanel .psCol.milestone .psCell::before { display: none; }
+#passScreen #passPanel .psCol.milestone .psCell,
+#passScreen #passPanel .psCol.ticket .psCell {
+  border-width: 1px;
+  border-color: rgba(var(--c), 0.24);
+  background: radial-gradient(90% 70% at 50% 0%, rgba(var(--c), 0.14), transparent 72%), linear-gradient(180deg, #1a1e28, #13161d);
+}
+#passScreen #passPanel .psCol.grand .psCell {
+  border-width: 1px;
+  border-color: rgba(var(--c), 0.45);
+  background: radial-gradient(100% 80% at 50% 0%, rgba(var(--c), 0.26), transparent 75%), linear-gradient(180deg, #1d2230, #14171f);
+  box-shadow: inset 0 2px 0 rgb(var(--c));
+}
+#passScreen #passPanel .psCol.skinPick .psCell {
+  border-color: color-mix(in srgb, var(--rarity) 45%, transparent);
+  background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--rarity) 24%, transparent), transparent 75%), linear-gradient(180deg, #1a1d27, #13161d);
+  box-shadow: inset 0 2px 0 var(--rarity);
+}
+#passScreen #passPanel .psCell.empty { border-style: dashed; background: transparent; box-shadow: none; }
+
+/* 보상 — 숫자는 흰 글자로 통일, 아이콘이 무엇인지 말한다. */
+#passScreen #passPanel .psRw { gap: 4px; font-size: 16px; font-weight: 700; text-shadow: none; }
+#passScreen #passPanel .psRw b { color: var(--ps-text); }
+#passScreen #passPanel .psRw.skin b { color: var(--rarity); }
+#passScreen #passPanel .psRwIcon { width: 24px; height: 24px; filter: none; }
+#passScreen #passPanel .psCell:has(.psRw + .psRw) .psRw { font-size: 14px; }
+#passScreen #passPanel .psCell:has(.psRw + .psRw) .psRwIcon { width: 20px; height: 20px; }
+#passScreen #passPanel .psCol.grand .psRw.gem { font-size: 19px; }
+#passScreen #passPanel .psCol.grand .psRw.gem .psRwIcon { width: 26px; height: 26px; }
+/* 25 · 75 · 100레벨처럼 보상이 셋인 칸 — 보석을 윗줄에, 코인 · 티켓을 아랫줄에, "받기"는 그 밑 가운데에.
+   (위 고급화 겹은 줄바꿈 flex로 "받기"를 칸 너비만큼 늘려 막대처럼 보였다.) */
+#passScreen #passPanel .psCol.ticket:not(.skinPick) .psCell:not(.empty) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-content: center;
+  gap: 1px 8px;
+}
+#passScreen #passPanel .psCol.ticket:not(.skinPick) .psRw.gem { grid-column: 1 / -1; justify-content: center; }
+#passScreen #passPanel .psCol.ticket:not(.skinPick) .psCellState { grid-column: 1 / -1; flex-basis: auto; justify-self: center; }
+#passScreen #passPanel .psCol.skinPick .psRw.skin { font-size: 12px; }
+#passScreen #passPanel .psCol.skinPick .psRw.skin .psRwIcon { width: 20px; height: 20px; filter: none; }
+
+/* 상태 — 받을 칸만 밝게 선다. 나머지는 물러나 있다. */
+#passScreen #passPanel .psCell[data-state="locked"] { opacity: 0.42; filter: none; }
+#passScreen #passPanel .psCol.milestone .psCell[data-state="locked"],
+#passScreen #passPanel .psCol.ticket .psCell[data-state="locked"],
+#passScreen #passPanel .psCol.skinPick .psCell[data-state="locked"],
+#passScreen #passPanel .psCol.grand .psCell[data-state="locked"] { opacity: 0.68; filter: none; }
+#passScreen #passPanel .psCell.empty[data-state="locked"] { opacity: 0.3; }
+#passScreen #passPanel .psCell[data-state="claimed"] { opacity: 0.32; filter: grayscale(0.6); }
+#passScreen #passPanel .psCell[data-state="royalLocked"] { opacity: 0.42; filter: grayscale(0.5); border-style: solid; }
+#passScreen #passPanel .psCell[data-state="royalLocked"]::after { top: 7px; right: 7px; width: 12px; height: 12px; opacity: 0.85; }
+#passScreen #passPanel .psCell[data-state="claimable"] {
+  transform: none;
+  animation: none;
+  border-color: rgba(var(--c), 0.75);
+  background: radial-gradient(100% 80% at 50% 0%, rgba(var(--c), 0.2), transparent 75%), linear-gradient(180deg, #1c212c, #151820);
+  box-shadow: inset 0 2px 0 rgb(var(--c));
+}
+#passScreen #passPanel .psCell[data-state="claimable"]:hover { transform: translateY(-2px); border-color: rgb(var(--c)); }
+#passScreen #passPanel .psCell[data-state="claimable"] .psCellState {
+  margin-top: 2px;
+  padding: 2px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ps-ink);
+  background: rgb(var(--c));
+  box-shadow: none;
+}
+
+/* 레벨 줄 — 가는 선 위의 작은 숫자. 지나온 레벨은 밝게, 지금 레벨은 등급 색으로 채운다. */
+#passScreen #passPanel .psLv span,
+#passScreen #passPanel .psCol.ticket .psLv span,
+#passScreen #passPanel .psCol.grand .psLv span,
+#passScreen #passPanel .psCol.milestone .psLv span {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border: 1px solid var(--ps-line);
+  background: var(--ps-ink);
+  box-shadow: none;
+  animation: none;
+}
+#passScreen #passPanel .psCol.milestone .psLv span,
+#passScreen #passPanel .psCol.grand .psLv span { height: 24px; font-size: 13.5px; }
+#passScreen #passPanel .psCol.reached .psLv span { color: var(--ps-text); border-color: rgba(var(--ps-tier), 0.4); background: #151922; }
+#passScreen #passPanel .psCol.next .psLv span { color: var(--ps-text); border-color: rgb(var(--ps-tier)); }
+#passScreen #passPanel .psCol.current .psLv span {
+  min-width: 40px;
+  height: 28px;
+  font-size: 15px;
+  color: var(--ps-ink);
+  border-color: transparent;
+  background: rgb(var(--ps-tier));
+  box-shadow: 0 0 0 4px rgba(var(--ps-tier), 0.15);
+}
+
+/* 발치 */
+#passScreen #passPanel .psTrackFoot { margin-top: 12px; }
+#passScreen #passPanel .psGhostBtn { padding: 7px 14px; font-size: 12.5px; border-color: var(--ps-line); background: transparent; }
+#passScreen #passPanel .psStatus { color: var(--text-dim); }
+#passScreen #passPanel .psClaimAll {
+  padding: 9px 18px;
+  font-size: 14px;
+  color: var(--ps-ink);
+  border-radius: 12px;
+  background: rgb(var(--ps-tier));
+  box-shadow: none;
+}
+#passScreen #passPanel .psClaimAll.ready { box-shadow: 0 10px 28px rgba(var(--ps-tier), 0.22); }
+#passScreen #passPanel .psClaimCount { color: var(--ps-text); background: rgba(13, 15, 20, 0.85); }
+
+/* 아래 — 퀘스트 목록 · 패스 상자 · 루비 */
+#passScreen #passPanel .psLower { margin-top: 12px; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+#passScreen #passPanel .psQuests,
+#passScreen #passPanel .psRoyalBox {
+  border-radius: 16px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-card);
+  box-shadow: none;
+}
+#passScreen #passPanel .psQuests { padding: 12px 16px 10px; }
+#passScreen #passPanel .psSecHead { margin-bottom: 4px; }
+#passScreen #passPanel .psSecHead h3 { font-size: 14.5px; font-weight: 700; }
+#passScreen #passPanel .psQuest {
+  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  margin: 0;
+  padding: 7px 0;
+  border: 0;
+  border-top: 1px solid var(--ps-line);
+  border-radius: 0;
+  background: none;
+}
+#passScreen #passPanel .psQuest:first-child { border-top: 0; }
+#passScreen #passPanel .psGrade,
+#passScreen #passPanel .psQuest.g-impossible .psGrade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: left;
+  color: var(--g);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+#passScreen #passPanel .psGrade::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--g); }
+#passScreen #passPanel .psQuestLabel { font-size: 13px; font-weight: 600; }
+#passScreen #passPanel .psQuestBar { height: 4px; margin-top: 5px; background: rgba(255, 255, 255, 0.07); }
+#passScreen #passPanel .psQuestBar i { background: var(--g); box-shadow: none; }
+#passScreen #passPanel .psQuestProg { font-size: 11.5px; }
+#passScreen #passPanel .psQuestReward { font-size: 13px; font-weight: 700; color: var(--ps-text); }
+#passScreen #passPanel .psQuestTok { width: 15px; height: 15px; }
+#passScreen #passPanel .psQuest.done { background: none; }
+#passScreen #passPanel .psQuest.done .psQuestLabel { color: var(--text-muted); }
+#passScreen #passPanel .psQuestNote { margin: 6px 0 0; font-size: 11px; }
+
+#passScreen #passPanel .psRoyalBox {
+  --box: 243, 201, 105;
+  padding: 14px 16px;
+  background: radial-gradient(80% 60% at 100% 0%, rgba(var(--box), 0.08), transparent 70%), var(--ps-card);
+  box-shadow: inset 0 2px 0 rgba(var(--box), 0.8);
+}
+#passScreen #passPanel .psUltimateBox { --box: 216, 168, 255; }
+#passScreen #passPanel .psRoyalBox::before { display: none; }
+#passScreen #passPanel .psRoyalHero { gap: 10px; }
+#passScreen #passPanel .psCrown { width: 28px; height: 28px; fill: rgb(var(--box)); stroke: none; filter: none; }
+#passScreen #passPanel .psRoyalHero h3 { font-size: 16.5px; color: var(--ps-text); background: none; -webkit-text-fill-color: var(--ps-text); }
+#passScreen #passPanel .psRoyalDesc { font-size: 11.5px; color: var(--text-muted); }
+#passScreen #passPanel .psStats { gap: 4px 14px; margin: 12px 0; }
+#passScreen #passPanel .psStats .psRw { font-size: 14px; }
+#passScreen #passPanel .psStats .psRwIcon { width: 18px; height: 18px; }
+#passScreen #passPanel .psStats .psRw.skin { flex-basis: auto; font-size: 12.5px; }
+#passScreen #passPanel .psStats .psRw.skin .psRwIcon { width: 14px; height: 14px; }
+#passScreen #passPanel .psBuyBtn { padding: 8px 12px; border-radius: 10px; box-shadow: none; }
+#passScreen #passPanel .psBuyBtn:hover:not(:disabled) { transform: none; filter: brightness(1.08); }
+#passScreen #passPanel .psBuyBtn.ruby { color: var(--ps-text); border: 1px solid var(--ps-line); background: #181c25; }
+#passScreen #passPanel .psBuyBtn.ruby.ready:not(:disabled) { border-color: rgba(255, 110, 140, 0.55); box-shadow: none; }
+#passScreen #passPanel .psBuyBtn.cash { color: var(--ps-ink); border: 0; background: rgb(var(--box)); }
+#passScreen #passPanel .psBuyIcon { width: 22px; height: 22px; filter: none; }
+#passScreen #passPanel .psBuyWon { width: 24px; height: 24px; font-size: 12px; background: rgba(13, 15, 20, 0.14); }
+#passScreen #passPanel .psBuyText b { font-size: 13px; }
+#passScreen #passPanel .psBuyText small { font-size: 11.5px; }
+#passScreen #passPanel .psRoyalBox .psRoyalOwned {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgb(var(--box));
+  border-radius: 10px;
+  border: 1px solid rgba(var(--box), 0.32);
+  background: rgba(var(--box), 0.06);
+  box-shadow: none;
+}
+#passScreen #passPanel .psRoyalBox .psRoyalOwned[hidden] { display: none; }
+#passScreen #passPanel .psRoyalBox .psRoyalOwned::before {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background:
+    no-repeat center / 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%230d0f14' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    rgb(var(--box));
+}
+#passScreen #passPanel .psRuby {
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-card);
+}
+#passScreen #passPanel .psRubyHave b { font-size: 20px; color: #ff8fa3; }
+#passScreen #passPanel .psRubyIcon { width: 24px; height: 24px; filter: none; }
+#passScreen #passPanel .psRubyDraw { background: #e0456a; box-shadow: none; }
+
+@media (max-width: 1180px) {
+  #passScreen #passPanel .psHead { grid-template-columns: minmax(0, 1fr) minmax(300px, 1.2fr) auto; }
+  #passScreen #passPanel .psNextBox { display: none; }
+}
+/* 낮은 화면(노트북 768px 등) — 칸과 머리말을 줄여 스크롤 없이 한 화면에 넣는다. */
+@media (max-height: 840px) {
+  #passScreen #passPanel { --cell-h: 70px; --lv-h: 30px; padding: 14px 22px 12px; }
+  #passScreen #passPanel .psHead h2 { margin: 4px 0 2px; font-size: 28px; }
+  #passScreen #passPanel .psHeroChips { margin-top: 6px; }
+  #passScreen #passPanel .psLevelBox { padding: 8px 16px 8px 10px; }
+  #passScreen #passPanel .psGemWrap { width: 78px; height: 78px; }
+  #passScreen #passPanel .psLevelGem { width: 54px; height: 61px; }
+  #passScreen #passPanel .psLevelGem b { font-size: 24px; }
+  #passScreen #passPanel .psTokenRule { display: none; }
+  #passScreen #passPanel .psNextBox { padding: 8px 14px; gap: 2px; }
+  .psNextRow { height: 23px; }
+  #passScreen #passPanel .psTrackWrap { margin-top: 10px; }
+  #passScreen #passPanel .psTrack,
+  #passScreen #passPanel .psRail { padding-block: 9px; }
+  #passScreen #passPanel .psCell { padding: 5px 4px; }
+  #passScreen #passPanel .psRw { font-size: 14.5px; }
+  #passScreen #passPanel .psRwIcon { width: 20px; height: 20px; }
+  #passScreen #passPanel .psCell:has(.psRw + .psRw) .psRw { font-size: 12.5px; }
+  #passScreen #passPanel .psCell:has(.psRw + .psRw) .psRwIcon { width: 16px; height: 16px; }
+  #passScreen #passPanel .psTrackFoot { margin-top: 8px; }
+  #passScreen #passPanel .psLower { margin-top: 8px; }
+  #passScreen #passPanel .psQuests { padding: 10px 16px 8px; }
+  #passScreen #passPanel .psQuest { padding: 4px 0; }
+  #passScreen #passPanel .psQuestNote { display: none; }
+  #passScreen #passPanel .psRoyalBox { padding: 10px 14px; }
+  #passScreen #passPanel .psStats { margin: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .psRingFill { transition: none; }
+}
+
 /* 등급 룰렛 — 스킨 칸에 걸리면 휠이 번쩍이며 등급표로 바뀐다. */
 #rouletteWheelWrap.skinRound { animation: rwRoundIn 0.7s cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes rwRoundIn {

@@ -4824,6 +4824,10 @@ const passRubyCountEl = el("passRubyCount");
 const passRubyNeedEl = el("passRubyNeed");
 const passRubyDrawButtonEl = el("passRubyDrawButton");
 const passRubyResultEl = el("passRubyResult");
+const passRingEl = el("passRing");
+const passHeroChipsEl = el("passHeroChips");
+const passNextLevelLabelEl = el("passNextLevelLabel");
+const passNextRowsEl = el("passNextRows");
 const endPassEl = el("endPass");
 
 const PASS_GRADE_KEYS = {
@@ -4945,6 +4949,34 @@ function renderPassQuests(status) {
   }).join("");
 }
 
+// 머리말의 칩 — 오늘 패스 퀘스트 몇 개 했나, 100레벨까지 토큰이 몇 개 남았나.
+function renderPassHeroChips(status) {
+  const done = status.quests.filter((q) => q.done).length;
+  const left = Math.max(0, status.maxLevel * status.tokensPerLevel - status.tokens);
+  passHeroChipsEl.innerHTML =
+    `<span class="psHeroChip">${symbolShapeHtml("passTokenSym", "psHeroChipIcon")}${escapeHtml(t("passCardQuests", done, status.quests.length))}</span>` +
+    `<span class="psHeroChip">${escapeHtml(status.maxed ? t("passHeroMaxed") : t("passHeroToMax", left.toLocaleString("ko-KR")))}</span>`;
+}
+
+// 다음에 닿을 레벨의 보상 — 트랙마다 한 줄(위에서부터 얼티밋 · 로얄 · 무료, 트랙과 같은 순서). 아직 사지 않은 패스의
+// 줄은 흐리게 하고 잠김을 적는다 — 무엇을 놓치고 있는지가 보여야 한다.
+function renderPassNext(status) {
+  const next = status.maxed ? status.maxLevel : Math.min(status.maxLevel, status.level + 1);
+  passNextLevelLabelEl.textContent = status.maxed ? t("passMaxed") : `LV ${next}`;
+  passNextRowsEl.innerHTML = ["ultimate", "royal", "free"].map((track) => {
+    const owned = track === "free" || (track === "royal" ? status.royal : status.ultimate);
+    const body = next === PASS.skinReward.level ? passSkinChipHtml(track) : passRewardHtml(passRewardFor(track, next));
+    const name = track === "free" ? escapeHtml(t("passFreeTrack")) : track.toUpperCase();
+    return (
+      `<div class="psNextRow ${track}${owned ? "" : " locked"}">` +
+        `<span class="psNextTrack">${name}</span>` +
+        `<span class="psNextRw">${body || "—"}</span>` +
+        (owned ? "" : `<span class="psNextLock">${escapeHtml(t("passRoyalLocked"))}</span>`) +
+      `</div>`
+    );
+  }).join("");
+}
+
 function passMonthText(month) {
   const [y, m] = month.split("-");
   return y && m ? `${y}.${m}` : "";
@@ -4991,6 +5023,12 @@ export function syncPassUI(profile) {
   passLevelEl.textContent = String(status.level);
   passTokenTextEl.textContent = status.maxed ? t("passMaxed") : `${status.intoLevel} / ${status.tokensPerLevel}`;
   passTokenFillEl.style.width = `${status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100}%`;
+  // 레벨 보석 둘레의 고리(pathLength 100) — 비운 만큼을 dashoffset으로 민다.
+  passRingEl.style.strokeDashoffset = String(100 - (status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100));
+  // 머리말 뒤에 크게 깔리는 이번 달 숫자(style.css의 #passPanel::after).
+  passPanelEl.dataset.monthNum = String(Number(status.month.split("-")[1]) || "");
+  renderPassHeroChips(status);
+  renderPassNext(status);
   passRoyalRailEl.textContent = status.royal ? t("passRoyalActive") : t("passRoyalLocked");
   passUltimateRailEl.textContent = status.ultimate ? t("passRoyalActive") : t("passRoyalLocked");
   passClaimCountEl.textContent = String(status.claimable);

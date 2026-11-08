@@ -1615,9 +1615,16 @@
           <span class="psEyebrow">BATTLE PASS <span id="passTierChip" class="psTierChip"></span></span>
           <h2><span data-i18n="passTitle">패스</span> <span id="passMonthLabel" class="psMonth"></span></h2>
           <p class="psSub"><span data-i18n="passEndsIn">이번 패스 종료까지</span> <b id="passEndsIn">-</b></p>
+          <!-- 오늘 패스 퀘스트 · 100레벨까지 남은 토큰 — ui.js의 syncPassUI가 채운다. -->
+          <div id="passHeroChips" class="psHeroChips"></div>
         </div>
         <div class="psLevelBox">
           <div class="psGemWrap">
+            <!-- 다음 레벨까지의 토큰을 육각 둘레의 고리로도 보여 준다(pathLength 100 — 채운 비율이 그대로 길이다). -->
+            <svg class="psRing" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="psRingTrack" cx="60" cy="60" r="55"/>
+              <circle id="passRing" class="psRingFill" cx="60" cy="60" r="55" pathLength="100"/>
+            </svg>
             <div class="psLevelGem">
               <span class="psLevelCap">LEVEL</span>
               <b id="passLevel">0</b>
@@ -1632,6 +1639,11 @@
             <div class="psTokenBar"><div id="passTokenFill" class="psTokenFill"></div><div class="psTokenTicks" aria-hidden="true"></div></div>
             <span class="psTokenRule" data-i18n="passTokenRule">승리 +3 · 패배 +1 · 일일 패스 퀘스트 · 레벨당 토큰 10개</span>
           </div>
+        </div>
+        <!-- 다음에 닿을 레벨의 보상 — 트랙마다 한 줄. 가진 적 없는 패스의 줄은 잠김으로 적는다. -->
+        <div class="psNextBox">
+          <p class="psNextHead"><span data-i18n="passNextReward">다음 보상</span> <b id="passNextLevelLabel">LV 1</b></p>
+          <div id="passNextRows" class="psNextRows"></div>
         </div>
         <button type="button" id="passCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
       </header>
