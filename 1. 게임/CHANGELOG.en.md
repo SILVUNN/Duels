@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.173.2] — 2026-11-09
+
+### Balance
+
+- **RIFLE** — delay per shot 0.095s → 0.12s
+- **SNIPER** — delay per shot 2.16s → 2s
+- **BOW** — reload time 0.45s → 0.28s, stage 3 body damage 60 → 75, stage 3 head damage 90 → 100
+- **RPG** — delay per shot 0.48s → 0.52s
+- **BOMB LAUNCHER** — delay per shot 1s → 0.78s, head damage 75 → 70
+- **FLAME THROWER** — delay per flame 0.15s → 0.09s, range 14 → 18
+- **MINIGUN** — delay per shot 0.1s → 0.075s
+- **HANDGUN** — delay per shot 0.3s → 0.5s, body damage 9 → 10
+- **POWERGUN** — reload time 0.63s → 0.7s
+- **WARHORN** — duration 12s → 15s, movement speed +65 → +55
+- **LANDMINE** — price 45 → 55 gems
+
 ## [0.173.1] — 2026-11-09
 
 ### Changed
