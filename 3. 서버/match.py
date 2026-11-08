@@ -982,6 +982,10 @@ def _clean_projectile(msg):
         out[key] = clean
     skin = msg.get("skin")
     out["skin"] = skin if isinstance(skin, str) and len(skin) <= 32 else None
+    # 지뢰(예전 C4)는 번호가 붙는다 — 밟혀 터졌다는 소식(c4_boom)이 어느 지뢰인지 가리킨다.
+    if msg.get("type") == "c4":
+        mine_id = msg.get("id")
+        out["id"] = mine_id if isinstance(mine_id, int) and not isinstance(mine_id, bool) and 0 < mine_id < 1_000_000 else 0
     return out
 
 
@@ -1360,6 +1364,14 @@ def handle(handler):
                 if out:
                     out["type"] = f"opponent_{mtype}"
                     out["from"] = username
+                    for member_conn in _other_members(username):
+                        member_conn.send(out)
+
+            # 지뢰가 밟혀 터졌다 — 깐 사람이 판정해 알린다. 다른 화면들도 같은 지뢰(from · id)를 터뜨린다(피해는 hit로 따로 온다).
+            elif mtype == "c4_boom":
+                mine_id = msg.get("id")
+                if isinstance(mine_id, int) and not isinstance(mine_id, bool) and 0 < mine_id < 1_000_000:
+                    out = {"type": "opponent_c4_boom", "id": mine_id, "from": username}
                     for member_conn in _other_members(username):
                         member_conn.send(out)
 

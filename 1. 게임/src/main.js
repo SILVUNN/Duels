@@ -2264,26 +2264,31 @@ const activeC4 = [];
 const activeGrenades = [];
 const activeRockets = [];
 
-// C4를 발 밑에 설치한다. 재사용 대기시간은 더 이상 여기서 세지 않는다 — 3번 슬롯 무기가
-// 되면서(사용자 확정) 무기 자신의 fireTimer(def.fireDelay 15초)가 그 역할을 한다.
-// 예전엔 G키로 어느 무기를 들고 있든 쓸 수 있어 별도 c4Cooldown 변수가 필요했다.
+// 지뢰(예전 C4)를 발 밑에 놓는다(사용자 확정 — "C4는 지뢰로 개편 ... 설치하면 상대가 밟으면 터져. 제한시간은 없어. 단,
+// 개수를 3개", 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "지뢰"). 개수는 무기 자신의 탄약(라운드당 3개)이 센다.
+// 깔린 지뢰는 시간이 지나도 터지지 않고, 적이 밟을 때까지(또는 라운드가 끝날 때까지) 남는다.
+let mineSeq = 0; // 내가 깐 지뢰의 번호 — 터졌다는 소식(c4_boom)을 다른 화면이 어느 지뢰인지 찾는 데 쓴다
 function placeC4() {
   const skin = equippedSkin("c4");
-  // 모델의 원점이 바닥이라 y를 그대로 0에 둔다(예전 구체는 반지름만큼 떠 있어야 했다).
-  const at = camera.position.clone().setY(0);
+  // 모델의 원점이 바닥이다 — 지금 서 있는 바닥(엄폐물 위일 수도 있다)에 놓는다.
+  const at = camera.position.clone().setY(Math.max(0, player.feetY));
   // 설치할 때 보던 방향으로 눕혀 둔다 — 늘 같은 방향을 보고 있으면 "놓았다"는 느낌이 없다.
   const look = camera.getWorldDirection(_forward);
-  setC4(at, look.x, look.z, skin);
-  if (pvpMode) multiplayer.sendC4({ pos: at.toArray(), dir: [look.x, 0, look.z], skin });
+  const id = ++mineSeq;
+  setC4(at, look.x, look.z, skin, false, { id });
+  const sp = spatialFor(at);
+  playC4Beep(0, sp.distance, sp.pan, skin); // 깔리는 순간 한 번 — 작동을 시작한다는 신호
+  if (pvpMode) multiplayer.sendC4({ pos: at.toArray(), dir: [look.x, 0, look.z], skin, id });
 }
 
-// 폭탄 하나를 놓는다. remote면 다른 사람이 놓은 것을 내 화면에 보여 줄 뿐이다 — 피해는 놓은 쪽이 계산한다.
-function setC4(position, faceX, faceZ, skin, remote = false) {
+// 지뢰 하나를 놓는다. remote면 다른 사람이 깐 것을 내 화면에 보여 줄 뿐이다 — 밟혔는지 판정하고 피해를 매기는 건 깐 쪽이고,
+// 터지면 그쪽이 c4_boom으로 알려 온다(owner · id로 찾는다).
+function setC4(position, faceX, faceZ, skin, remote = false, { id = 0, owner = null } = {}) {
   const mesh = buildC4WorldMesh(skin);
   mesh.position.copy(position);
   mesh.rotation.y = Math.atan2(faceX, faceZ);
   scene.add(mesh);
-  activeC4.push({ mesh, timer: WEAPONS.c4.fuseTime, light: mesh.userData.light, skin, remote });
+  activeC4.push({ mesh, armLeft: WEAPONS.c4.armTime, age: 0, light: mesh.userData.light, skin, remote, id, owner });
 }
 
 // 섬세한 치유(붕대 감기) 진행 상태 — { weapon, t, seconds, amount, nextWrap } 또는 null.
@@ -2316,35 +2321,41 @@ function clearThrowables() {
   cannonballFx.clear();
 }
 
+// 깔린 지뢰 — 작동하기 전(armTime)에는 경고등이 빠르게, 작동한 뒤에는 느리게 숨 쉬듯 깜빡인다. 내가 깐 지뢰는 적의 발이
+// 가까이 오면(triggerRadius, 높이도 비슷해야 한다 — 엄폐물 위아래로 지나가는 건 밟은 게 아니다) 그 자리에서 터진다.
+const _mineFeet = new THREE.Vector3();
 function updateC4(dt) {
+  const def = WEAPONS.c4;
   for (let i = activeC4.length - 1; i >= 0; i--) {
-    const bomb = activeC4[i];
-    bomb.timer -= dt;
-    // 폭발이 가까워질수록 경고등이 빨라진다 — 3초라는 도화선을 눈으로 읽을 수 있어야
-    // 피할 기회가 생긴다(터지기 직전엔 거의 깜빡이지 않고 계속 켜져 있다).
-    bomb.mesh.userData.tick?.(dt, Math.max(0, bomb.timer));
-    if (bomb.light) {
-      const left = Math.max(0, bomb.timer);
-      const hz = 2 + (WEAPONS.c4.fuseTime - left) * 3;
-      const on = Math.sin(left * hz * Math.PI * 2) > -0.3;
-      bomb.light.material.emissiveIntensity = on ? 2.6 : 0.25;
-      // 불이 켜지는 순간마다 "삑" — 빨라지는 깜빡임을 귀로도 읽게 한다(터지기 직전엔 높다).
-      if (on && !bomb.wasOn) {
-        const sp = spatialFor(bomb.mesh.position);
-        playC4Beep(1 - left / WEAPONS.c4.fuseTime, sp.distance, sp.pan, bomb.skin);
-      }
-      bomb.wasOn = on;
+    const mine = activeC4[i];
+    mine.age += dt;
+    mine.armLeft = Math.max(0, mine.armLeft - dt);
+    mine.mesh.userData.idle?.(dt);
+    if (mine.light) {
+      const armed = mine.armLeft <= 0;
+      const on = armed ? mine.age % 1.6 < 0.14 : Math.sin(mine.age * Math.PI * 2 * 6) > 0;
+      mine.light.material.emissiveIntensity = on ? 2.6 : 0.2;
     }
-    if (bomb.timer <= 0) {
-      detonateC4(bomb);
+    if (mine.remote || mine.armLeft > 0) continue;
+    const stepped = opponents.some((enemy) => {
+      if (!enemy.alive) return false;
+      _mineFeet.copy(enemy.group.position);
+      const dy = Math.abs(_mineFeet.y - mine.mesh.position.y);
+      _mineFeet.y = mine.mesh.position.y;
+      return dy <= 2.5 && _mineFeet.distanceTo(mine.mesh.position) <= def.triggerRadius;
+    });
+    if (stepped) {
       activeC4.splice(i, 1);
+      detonateC4(mine);
     }
   }
 }
 
 function detonateC4(bomb) {
   scene.remove(bomb.mesh);
-  // 수류탄과 마찬가지로 예전엔 소리·효과가 없었다. C4가 가장 크게 터진다.
+  // 밟히는 순간의 "딸깍" — 터지는 소리와 겹쳐 들린다.
+  const sp0 = spatialFor(bomb.mesh.position);
+  playC4Beep(1, sp0.distance, sp0.pan, bomb.skin);
   if (bomb.skin === "voidBomb") {
     explosionFx.voidBlast(bomb.mesh.position, { size: 1.3 });
     playVoidBlast({ ...spatialFor(bomb.mesh.position), size: 1.45 });
@@ -2359,7 +2370,8 @@ function detonateC4(bomb) {
     playExplosion({ ...spatialFor(bomb.mesh.position), size: 1.45 });
   }
   shakeCamera(bomb.mesh.position, 1.3, WEAPONS.c4.explosionRadius);
-  if (bomb.remote) return; // 다른 사람의 폭탄은 터지는 모습만 — 피해는 놓은 쪽이 보낸다
+  if (bomb.remote) return; // 다른 사람의 지뢰는 터지는 모습만 — 피해는 깐 쪽이 보낸다
+  if (pvpMode) multiplayer.sendC4Boom({ id: bomb.id }); // 다른 화면에서도 같은 지뢰가 터지게
   const radius = WEAPONS.c4.explosionRadius;
 
   // 2v2/3v3(사용자 요청)에서는 폭발 반경 안의 적이 여러 명일 수 있어 전부 돈다 —
@@ -3966,7 +3978,14 @@ multiplayer.onOpponentBomb((msg) => {
 multiplayer.onOpponentC4((msg) => {
   if (activeC4.filter((bomb) => bomb.remote).length >= MAX_REMOTE_BOMBS) return;
   const skin = SKINS.some((s) => s.id === msg.skin && s.weaponId === "c4") ? msg.skin : null; // 받는 쪽은 스킨 id를 믿지 않는다
-  setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], skin, true);
+  setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], skin, true, { id: msg.id, owner: msg.from });
+});
+// 다른 사람이 깐 지뢰를 누군가 밟았다 — 깐 쪽이 판정해 알려 온다. 피해는 따로 hit로 온다.
+multiplayer.onOpponentC4Boom((msg) => {
+  const i = activeC4.findIndex((mine) => mine.remote && mine.owner === msg.from && mine.id === msg.id);
+  if (i === -1) return;
+  const [mine] = activeC4.splice(i, 1);
+  detonateC4(mine);
 });
 multiplayer.onOpponentRocket((msg) => {
   if (activeRockets.filter((r) => r.remote).length >= MAX_REMOTE_ROCKETS) return;
@@ -4612,7 +4631,7 @@ function resolveAction(weapon, result) {
     return;
   }
 
-  // C4 — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
+  // 지뢰(예전 C4) — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
   if (result.place) {
     viewmodel.onFire();
     playWeaponFire(fireSoundId("c4"));

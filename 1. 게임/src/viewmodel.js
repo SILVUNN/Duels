@@ -15599,79 +15599,79 @@ function makeMeowMedkit() {
   };
 }
 
-// C4 (3번 슬롯 무기, 사용자 확정 — "C4는 3번 슬롯 무기야, 디자인 부터 리메이크 좀").
+// 지뢰(예전 C4, 3번 슬롯 무기 — 무기 id는 저장 호환 때문에 "c4" 그대로다).
 //
-// 예전에는 손에 드는 모델이 **아예 없었고**(G키로 설치만 했다) 바닥에 놓인 폭탄은 빨간
-// 구체 하나였다. 3번 슬롯 무기가 되면서 손에 들고 다니게 됐으므로 제대로 만든다.
-//
-// 모양은 실제 해체용 폭약 묶음을 따른다 — 카키색 점토 블록 두 장을 검은 띠로 묶고, 그
-// 위에 기폭 장치(숫자판 + 빨간 경고등 + 안테나)를 얹었다. 총·칼과 실루엣이 확실히
-// 달라야 3번 슬롯 안에서 눈으로 바로 구분된다.
-//
-// buildC4Block(s)이 블록 자체를 만들고, 손에 드는 모델과 바닥에 놓이는 모델이 그걸
-// 공유한다 — 같은 물건이 손에 있을 때와 놓였을 때 달라 보이면 "내가 놓은 그것"으로
-// 읽히지 않는다. 바닥 쪽은 월드 스케일(캐릭터 키 ≈ 1.8)에 맞춰 훨씬 크게 쓴다.
-const C4_CLAY = new THREE.MeshStandardMaterial({ color: 0x7d7a4e, roughness: 0.95, metalness: 0.02 });
-const C4_WRAP = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.85, metalness: 0.08 });
-const C4_PANEL = new THREE.MeshStandardMaterial({ color: 0x33383f, roughness: 0.55, metalness: 0.35 });
-const C4_SCREEN = new THREE.MeshStandardMaterial({
-  color: 0x0b1a12, emissive: 0x2ad17a, emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.1,
-});
+// 처음에는 G키로 까는 빨간 구체였고, 3번 슬롯 무기가 되며 점토 블록 두 장에 기폭 장치를 얹은 C4가 됐다가(사용자 확정 —
+// "디자인 부터 리메이크 좀"), 밟으면 터지는 지뢰로 바뀌며(사용자 확정 — "C4는 지뢰로 개편, 디자인은 바꿔줘, 스킨은 그대로")
+// 기본 모양이 원반 지뢰(아래 buildLandmine)가 됐다. 아래 붉은 전선 재질은 지뢰의 안전 마개가 쓴다.
+// 손에 드는 모델과 바닥에 놓이는 모델은 같은 함수를 공유한다 — 같은 물건이 손에 있을 때와 놓였을 때 달라 보이면
+// "내가 놓은 그것"으로 읽히지 않는다. 바닥 쪽은 월드 스케일(캐릭터 키 ≈ 1.8)에 맞춰 훨씬 크게 쓴다.
 const C4_WIRE_RED = new THREE.MeshStandardMaterial({ color: 0xc23a2a, roughness: 0.8, metalness: 0.05 });
 
-// 경고등 메시를 따로 돌려줘서, 바닥에 놓인 C4가 도화선이 타는 동안 깜빡일 수 있게 한다
-// (main.js의 updateC4).
-function buildC4Block(s = 1) {
+
+
+// ── 지뢰(예전 C4, 사용자 확정 — "C4는 지뢰로 개편, 디자인은 바꿔줘, 스킨은 그대로") ──────────────────────────────
+// 둥글납작한 대인 지뢰 — 올리브색 금속 몸통 위에 검은 압력판, 가운데 신관과 비스듬히 솟은 세 갈래 감지침, 옆을 두른 노란
+// 식별 띠와 운반 고리. 바닥에 깔렸을 때 멀리서도 "밟으면 터지는 것"으로 읽히는 실루엣이 목표다. 스킨(공허 · 픽셀 · 사이버 ·
+// 레트로)은 예전 모양 그대로다 — 기본 모양만 바뀐다.
+const MINE_BODY = new THREE.MeshStandardMaterial({ color: 0x4e5532, roughness: 0.62, metalness: 0.35 });
+const MINE_DARK = new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.5, metalness: 0.55 });
+const MINE_BAND = new THREE.MeshStandardMaterial({ color: 0xd7b03a, roughness: 0.55, metalness: 0.2 });
+const MINE_PRONG = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.32, metalness: 0.75 });
+
+function buildLandmine(s = 1) {
   const g = new THREE.Group();
-
-  // 점토 블록 두 장 — 하나만 있으면 "비누"처럼 보인다.
-  g.add(roundedBox(0.3 * s, 0.075 * s, 0.17 * s, 0.014 * s, C4_CLAY, 0, 0.038 * s, 0, "x"));
-  g.add(roundedBox(0.3 * s, 0.075 * s, 0.17 * s, 0.014 * s, C4_CLAY, 0, 0.113 * s, 0, "x"));
-  g.add(box(0.302 * s, 0.006 * s, 0.172 * s, C4_WRAP, 0, 0.0755 * s, 0)); // 두 장 사이 이음선
-
-  // 묶은 띠 두 줄 + 버클.
-  for (const x of [-0.075 * s, 0.075 * s]) {
-    g.add(box(0.026 * s, 0.158 * s, 0.178 * s, C4_WRAP, x, 0.0755 * s, 0));
-    g.add(box(0.034 * s, 0.022 * s, 0.016 * s, STEEL, x, 0.0755 * s, 0.094 * s));
+  // 몸통 — 아래가 넓고 위가 완만한 돔인 원반(세로축 회전체).
+  const profile = [[0, 0], [0.148, 0], [0.153, 0.006], [0.153, 0.03], [0.146, 0.04], [0.118, 0.048], [0.066, 0.054], [0, 0.056]]
+    .map(([r, y]) => new THREE.Vector2(r * s, y * s));
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 44), MINE_BODY));
+  // 노란 식별 띠 — 몸통 옆을 한 바퀴 두른다. 그 위아래로 가는 홈.
+  g.add(cyl(0.1545 * s, 0.1545 * s, 0.009 * s, MINE_BAND, { y: 0.018 * s, axis: "y", seg: 44, open: true }));
+  for (const y of [0.008, 0.029]) {
+    const groove = new THREE.Mesh(new THREE.TorusGeometry(0.1538 * s, 0.0022 * s, 6, 48), MINE_DARK);
+    groove.rotation.x = Math.PI / 2;
+    groove.position.y = y * s;
+    g.add(groove);
   }
-
-  // 기폭 장치 — 블록 위에 얹힌 납작한 상자 + 초록 액정 + 키패드 점 네 개.
-  g.add(roundedBox(0.14 * s, 0.045 * s, 0.1 * s, 0.01 * s, C4_PANEL, 0.055 * s, 0.173 * s, 0, "x"));
-  g.add(box(0.07 * s, 0.026 * s, 0.004 * s, C4_SCREEN, 0.055 * s, 0.18 * s, 0.051 * s));
-  for (const dx of [-0.022, 0.022]) {
-    for (const dz of [-0.02, 0.012]) {
-      g.add(box(0.014 * s, 0.006 * s, 0.014 * s, C4_WRAP, (0.055 + dx) * s, 0.197 * s, dz * s));
-    }
+  // 돔 둘레의 볼트 여섯.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    g.add(cyl(0.007 * s, 0.007 * s, 0.007 * s, MINE_DARK, { x: Math.cos(a) * 0.104 * s, y: 0.05 * s, z: Math.sin(a) * 0.104 * s, axis: "y", seg: 6 }));
   }
-
-  // 빨간 경고등 — 바닥에 놓였을 때 폭발이 가까워질수록 빠르게 깜빡인다.
-  const lightMat = new THREE.MeshStandardMaterial({
+  // 압력판 — 가운데 검은 원판과 금속 테.
+  g.add(cyl(0.058 * s, 0.062 * s, 0.013 * s, MINE_DARK, { y: 0.06 * s, axis: "y", seg: 36 }));
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.06 * s, 0.003 * s, 6, 40), MINE_PRONG);
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = 0.067 * s;
+  g.add(lip);
+  // 신관 — 압력판 가운데의 짧은 기둥과 붉은 안전 마개.
+  g.add(cyl(0.016 * s, 0.019 * s, 0.018 * s, MINE_PRONG, { y: 0.076 * s, axis: "y", seg: 16 }));
+  g.add(cyl(0.012 * s, 0.014 * s, 0.006 * s, C4_WIRE_RED, { y: 0.088 * s, axis: "y", seg: 16 }));
+  // 세 갈래 감지침 — 신관에서 바깥으로 비스듬히 솟는다.
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const prong = cyl(0.0028 * s, 0.0036 * s, 0.042 * s, MINE_PRONG, { axis: "y", seg: 6 });
+    prong.position.set(Math.cos(a) * 0.013 * s, 0.1 * s, Math.sin(a) * 0.013 * s);
+    prong.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38);
+    g.add(prong);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0042 * s, 8, 6), MINE_PRONG);
+    tip.position.set(Math.cos(a) * 0.021 * s, 0.12 * s, Math.sin(a) * 0.021 * s);
+    g.add(tip);
+  }
+  // 운반 고리 — 한쪽 옆에서 바깥으로 누운 반원 손잡이.
+  const handle = new THREE.Group();
+  const loop = new THREE.Mesh(new THREE.TorusGeometry(0.03 * s, 0.0045 * s, 6, 16, Math.PI), MINE_DARK);
+  loop.rotation.x = -Math.PI / 2;
+  handle.add(loop);
+  handle.position.set(0.15 * s, 0.022 * s, 0);
+  handle.rotation.y = -Math.PI / 2;
+  g.add(handle);
+  // 경고등 — 몸통 위 가장자리의 작은 등. 작동 전에는 빠르게, 작동하면 느리게 깜빡인다(main.js의 updateC4).
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.011 * s, 12, 10), new THREE.MeshStandardMaterial({
     color: 0x3a0a0a, emissive: 0xff2a22, emissiveIntensity: 2.2, roughness: 0.25, metalness: 0.1,
-  });
-  const light = new THREE.Mesh(new THREE.SphereGeometry(0.017 * s, 12, 10), lightMat);
-  light.position.set(-0.055 * s, 0.182 * s, 0.035 * s);
+  }));
+  light.position.set(-0.098 * s, 0.05 * s, 0.072 * s);
   g.add(light);
-  g.add(cyl(0.022 * s, 0.024 * s, 0.03 * s, C4_PANEL, { x: -0.055 * s, y: 0.168 * s, z: 0.035 * s, axis: "y", seg: 14 }));
-
-  // 안테나 — 뒤로 비스듬히 선 가는 막대. 실루엣에 "장치"라는 신호를 준다.
-  const ant = cyl(0.004 * s, 0.005 * s, 0.14 * s, C4_WRAP, { x: -0.09 * s, y: 0.245 * s, z: -0.05 * s, axis: "y", seg: 8 });
-  ant.rotation.z = 0.28;
-  ant.rotation.x = -0.18;
-  g.add(ant);
-
-  // 기폭 장치와 블록을 잇는 피복 전선 두 가닥 — 빨강/검정으로 갈라 둔다.
-  for (const [zOff, bend] of [[0.06, 0.05], [-0.055, -0.04]]) {
-    const pts = [
-      new THREE.Vector3(0.02 * s, 0.168 * s, zOff * s),
-      new THREE.Vector3((-0.03 + bend) * s, 0.2 * s, (zOff + bend) * s),
-      new THREE.Vector3(-0.1 * s, 0.155 * s, zOff * 0.6 * s),
-    ];
-    g.add(new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0055 * s, 6, false),
-      zOff > 0 ? C4_WIRE_RED : C4_WRAP,
-    ));
-  }
-
   return { group: g, light };
 }
 
@@ -15868,12 +15868,6 @@ function buildCyberBomb(s = 1) {
     group: g,
     light,
     animate: (dt) => spin(dt, 0),
-    tick(dt, left) {
-      const heat = 1 - Math.min(1, left / WEAPONS.c4.fuseTime);
-      spin(dt, heat);
-      neon.color.copy(COOL).lerp(HOT, heat * heat);
-      showText(left.toFixed(1), heat > 0.65 ? "#ff2fb4" : "#2ff3ff");
-    },
     reset() {
       neon.color.copy(COOL);
       showText("ARM", "#2ff3ff");
@@ -15898,16 +15892,17 @@ function buildPixelBomb(s = 1) {
 }
 
 export function buildC4WorldMesh(skin = null) {
+  // 지뢰는 터질 때까지 남은 시간이 없다(밟히면 터진다) — 스킨은 기다리는 동안의 움직임(idle)만 돈다.
   if (skin === "retroBomb") {
-    const { group, light, tick } = buildRetroBomb(3.2);
+    const { group, light, animate } = buildRetroBomb(3.2);
     group.userData.light = light;
-    group.userData.tick = tick;
+    group.userData.idle = animate;
     return group;
   }
   if (skin === "cyberBomb") {
-    const { group, light, tick } = buildCyberBomb(3.2);
+    const { group, light, animate } = buildCyberBomb(3.2);
     group.userData.light = light;
-    group.userData.tick = tick;
+    group.userData.idle = animate;
     return group;
   }
   if (skin === "pixelBomb") {
@@ -15918,15 +15913,11 @@ export function buildC4WorldMesh(skin = null) {
   if (skin === "voidBomb") {
     const { group, light, orb } = buildVoidBomb(3.2);
     group.userData.light = light;
-    // 도화선이 1초 남으면 구슬이 부풀기 시작한다 — 경고등과 함께 눈으로 읽는 경고다.
-    group.userData.tick = (dt, left) => {
-      orb.animate(dt);
-      orb.group.scale.setScalar(1 + Math.max(0, 1 - left) * 0.7);
-    };
+    group.userData.idle = (dt) => orb.animate(dt);
     return group;
   }
-  const { group, light } = buildC4Block(3.2);
-  light.material = light.material.clone();
+  // 기본 지뢰 — 바닥에서 멀리서도 보이게 스킨보다 크게 깐다(지름 약 1.5).
+  const { group, light } = buildLandmine(5);
   group.userData.light = light;
   return group;
 }
@@ -15941,8 +15932,18 @@ function holdC4(block) {
   g.add(makeHand(-0.13, -0.11, -0.12, 0.26));
   return g;
 }
+// 손에 든 지뢰 — 윗면(압력판 · 감지침)이 보이게 앞으로 기울여 두 손으로 받친다.
+function holdMine(mine) {
+  const g = new THREE.Group();
+  mine.position.set(0, -0.06, -0.12);
+  mine.rotation.set(0.24, -0.35, 0);
+  g.add(mine);
+  g.add(makeHand(0.16, -0.07, -0.03, 0.2));
+  g.add(makeHand(-0.15, -0.05, -0.16, 0.26));
+  return g;
+}
 function makeC4() {
-  return { group: holdC4(buildC4Block(1).group), muzzleZ: null };
+  return { group: holdMine(buildLandmine(1).group), muzzleZ: null };
 }
 function makePixelBomb() {
   return { group: holdC4(buildPixelBomb(1).group), muzzleZ: null };
@@ -16103,9 +16104,6 @@ function buildRetroBomb(s = 1) {
     group: g,
     light,
     animate: (dt) => spin(dt, 0),
-    tick(dt, left) {
-      spin(dt, 1 - Math.min(1, left / WEAPONS.c4.fuseTime));
-    },
   };
 }
 function makeRetroBomb() {

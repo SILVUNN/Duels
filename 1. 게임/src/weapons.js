@@ -13,7 +13,7 @@
 // - { dash: n }          : 자기 자신을 조준 방향(쳐다보는 곳)으로 n 세기만큼 튀어 나가게
 //   한다(낫의 "이동기" 특수공격, 사용자 확정). main.js가 카메라 방향을 구해
 //   player.applyDash(n, direction)으로 옮긴다.
-// - { place: true }      : 자기 발 밑에 설치물을 놓는다(C4). main.js가 placeC4()로 옮긴다.
+// - { place: true }      : 자기 발 밑에 지뢰를 놓는다(예전 C4). main.js가 placeC4()로 옮긴다.
 //
 // 활(def.chargeStages)만 **발사 방식 자체가 다르다**: 트리거를 누르는 동안 "당기고"
 // (startCharge/update), 떼는 순간 발사된다(releaseCharge) — 다른 무기처럼 fire()로 쏘지
@@ -61,8 +61,10 @@ export function createWeapon(def) {
 
   function canFire() {
     if (state.fireTimer > 0) return false;
-    // 워혼·C4처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
-    if (def.melee || def.speedBoost || def.placeable) return true;
+    // 워혼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
+    if (def.melee || def.speedBoost) return true;
+    // 지뢰는 라운드당 개수(maxAmmo)만큼만 깐다 — 재장전은 없다.
+    if (def.placeable) return state.ammo > 0;
     return !state.reloading && state.ammo > 0;
   }
 
@@ -147,10 +149,10 @@ export function createWeapon(def) {
       return { throw: true };
     }
 
-    // C4(사용자 확정 — "C4는 3번 슬롯 무기야") — 던지는 게 아니라 자기 발 밑에 놓는다.
-    // 탄약이 없고 재사용 대기시간(fireDelay 15초)만으로 제한되는 점은 워혼과 같다.
+    // 지뢰(예전 C4, 사용자 확정) — 던지는 게 아니라 자기 발 밑에 놓는다. 라운드당 개수만큼(maxAmmo)이고 재장전은 없다.
     if (def.placeable) {
       state.fireTimer = def.fireDelay;
+      state.ammo--;
       return { place: true };
     }
 
@@ -202,7 +204,7 @@ export function createWeapon(def) {
     // 당기던 중에 R을 누르면 당기기는 취소된다(활) — 재장전과 동시에 당길 수는 없다.
     if (state.charging) cancelCharge();
     // autoRegen(화염방사기)은 안 쏘고 있으면 자동으로 채워져서 수동 재장전 개념이 없다.
-    if (def.melee || def.heal || def.throwable || def.autoRegen || def.speedBoost) return;
+    if (def.melee || def.heal || def.throwable || def.autoRegen || def.speedBoost || def.placeable) return;
     if (state.reloading) return;
     if (state.ammo >= def.reloadChunk) return; // 탄창이 이미 꽉 찼다
     if (state.reserveAmmo <= 0) return; // 채울 예비 탄약이 없다

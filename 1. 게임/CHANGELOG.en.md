@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.173.1] — 2026-11-09
+
+### Changed
+
+- **C4 is now the LANDMINE** — place it and it explodes the moment an enemy steps on it.
+  - There is no time limit. If no one steps on it, it stays until the round ends.
+  - You can place **3** per round. The old 20-second cooldown is gone, and the number left shows in the ammo slot.
+  - Damage: 60 → **75**
+  - It arms 0.8 seconds after you place it. The warning light blinks fast until it's armed, then slowly. You can see mines the enemy has placed.
+  - It now looks like a round disc mine (yellow band, pressure plate, three sensor prongs). Skins keep their names and looks.
+
 ## [0.173.0] — 2026-11-09
 
 ### Added
