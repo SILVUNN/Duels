@@ -161,8 +161,19 @@ export function getRankInfo(rp) {
     else break;
   }
   const tier = RANK_TIERS[tierIndex];
-  const label = tier.division ? `${tier.rank} ${tier.division}` : tier.rank;
-  return { rp, tierIndex, rankIndex: tier.rankIndex, rank: tier.rank, division: tier.division, label };
+  const division = tier.rank === "프로" ? proDivisionFor(rp) : tier.division;
+  const label = division ? `${tier.rank} ${division}` : tier.rank;
+  return { rp, tierIndex, rankIndex: tier.rankIndex, rank: tier.rank, division, label };
+}
+
+// 프로 단계(사용자 확정 — "프로 몇인지 뜨게, 3600점은 프로 1, 3700점은 프로 2, 3800점은 프로 3.... 4000점은 프로 5
+// 이런식으로 백점 단위로", 0. 설계/4. 랭크 시스템.md "프로"). 100점마다 하나씩 끝없이 오른다(4100점은 프로 6).
+// **표시만** 나눈다 — 위 RANK_TIERS의 프로는 여전히 한 칸(tierIndex 36)이라, 티어 차이로 매기는 승패 점수와 랭크
+// 보너스는 예전 그대로다(프로끼리는 단계가 달라도 같은 티어). 점수에 걸리는 건 프로 점수 레귤레이션(아래)이다.
+export const PRO_DIVISION_RP = 100;
+export function proDivisionFor(rp) {
+  const proMin = RANK_TIERS[RANK_TIERS.length - 1].min;
+  return Math.max(1, Math.floor((rp - proMin) / PRO_DIVISION_RP) + 1);
 }
 
 // 승패 포인트(범위 점수) — 0. 설계/4. 랭크 시스템.md의 "N티어 미만/이상" 차이별 증감표를
@@ -416,8 +427,9 @@ export function rankStepRp(rp, rankStep) {
   const info = getRankInfo(rp);
   const target = Math.max(0, Math.min(MAX_RANK_INDEX, info.rankIndex + rankStep));
   const tiers = RANK_TIERS.filter((t) => t.rankIndex === target);
-  // 프로처럼 단계가 없는 랭크에서 내려올 때는 "마지막 단계"에 해당하는 자리로 본다.
-  const wanted = info.division ?? tiers.length;
+  // 프로처럼 단계가 없는 랭크에서 내려올 때는 "마지막 단계"에 해당하는 자리로 본다. 프로 단계(proDivisionFor)는 표시용이라
+  // 여기서는 세지 않는다 — 프로 3에서 한 랭크 내려가도 듀얼 3이 아니라 예전처럼 듀얼 5다.
+  const wanted = (info.rank === "프로" ? null : info.division) ?? tiers.length;
   return tiers[Math.min(tiers.length, Math.max(1, wanted)) - 1].min;
 }
 
@@ -425,6 +437,12 @@ export function getRankProgress(rp) {
   const info = getRankInfo(rp);
   const tier = RANK_TIERS[info.tierIndex];
   const nextTier = RANK_TIERS[info.tierIndex + 1];
+  // 프로는 다음 랭크가 없지만 100점마다 단계가 오른다(proDivisionFor) — 바는 지금 프로 단계 안에서 찬다.
+  if (!nextTier && info.rank === "프로") {
+    const base = tier.min + (info.division - 1) * PRO_DIVISION_RP;
+    const percent = Math.max(0, Math.min(100, ((rp - base) / PRO_DIVISION_RP) * 100));
+    return { ...info, current: rp, needed: base + PRO_DIVISION_RP, percent };
+  }
   if (!nextTier) return { ...info, current: rp, needed: null, percent: 100 };
   const percent = Math.max(0, Math.min(100, ((rp - tier.min) / (nextTier.min - tier.min)) * 100));
   return { ...info, current: rp, needed: nextTier.min, percent };

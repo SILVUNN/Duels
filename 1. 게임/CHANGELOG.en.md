@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.173.0] — 2026-11-09
+
+### Added
+
+- **Pro now has divisions** — one division every 100 points: 3600 is Pro 1, 3700 is Pro 2, 4000 is Pro 5, and 4100 is Pro 6.
+  - "Pro N" appears everywhere ranks are shown: the menu, the Ranked window, the results screen, your profile, the leaderboard, and match history.
+  - The points bar fills within your current Pro division, and the Ranked window's next goal is the next Pro division.
+  - The Pro division number is also your Pro regulation step. Outside the top 100, you still appear as Duel 5.
+
 ## [0.172.1] — 2026-11-08
 
 ### Changed

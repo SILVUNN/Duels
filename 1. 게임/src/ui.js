@@ -3037,14 +3037,14 @@ function renderRankMotionFragments(from, beats) {
 }
 
 // 단계 눈금 — 새 랭크의 단계 수만큼(3 · 4 · 5칸). 닿은 단계까지 하나씩 켜지고, 방금 닿은 칸은 터지듯 빛난다.
-// 단계가 없는 프로는 눈금이 없다.
+// 프로는 단계가 끝없이 오르므로(100점마다) 눈금이 없다 — 표에서 한 칸뿐인 랭크는 눈금을 그리지 않는다.
 function renderRankMotionPips(kind, to) {
-  if (!to.division) {
+  const count = RANK_TIERS.filter((tier) => tier.rankIndex === to.rankIndex).length;
+  if (!to.division || count < 2) {
     rankMotionPipsEl.innerHTML = "";
     rankMotionPipsEl.hidden = true;
     return;
   }
-  const count = RANK_TIERS.filter((tier) => tier.rankIndex === to.rankIndex).length;
   const up = isRankUpKind(kind);
   rankMotionPipsEl.hidden = false;
   rankMotionPipsEl.innerHTML = Array.from({ length: count }, (_, i) => {
@@ -3189,6 +3189,8 @@ const ROMAN = ["", "I", "II", "III", "IV", "V"];
 
 function rankKickerText(progress) {
   const name = RANK_LATIN[progress.rank] ?? "";
+  // 프로 단계는 끝없이 오르므로 로마 숫자 대신 그냥 숫자다(프로 6부터 로마 숫자가 없다).
+  if (progress.rank === "프로" && progress.division) return `${name} · ${progress.division}`;
   return progress.division ? `${name} · ${ROMAN[progress.division] ?? progress.division}` : `${name} · TOP ${PRO_RANK_CUTOFF}`;
 }
 
@@ -3207,7 +3209,8 @@ function renderRankGoals(progress, rp, winStake) {
     rankGoalsEl.innerHTML = `<p class="rkGoalNote">${escapeHtml(text)}</p>`;
     return;
   }
-  const next = RANK_TIERS[progress.tierIndex + 1];
+  // 프로는 표에 다음 칸이 없다 — 100점마다 오르는 다음 프로 단계 하나가 목표다(ranks.js의 proDivisionFor).
+  const next = RANK_TIERS[progress.tierIndex + 1] ?? { rank: progress.rank, division: progress.division + 1, min: progress.needed };
   const nextRank = RANK_TIERS.find((tier) => tier.rankIndex > progress.rankIndex);
   const goals = nextRank && nextRank !== next ? [next, nextRank] : [next];
   const perWin = Math.max(1, (winStake[0] + winStake[1]) / 2);
