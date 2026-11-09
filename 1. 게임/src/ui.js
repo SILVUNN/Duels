@@ -4016,8 +4016,12 @@ export function syncWeaponSelectPanel(loadoutIndex, access) {
 
 // 랭크전 창의 "이 구간 규칙" 칸(0. 설계/4. 랭크 시스템.md "구역별 규칙") — main.js가 계산해 넘긴다.
 // info: { zone, need: {1,2,3}|null, have: {1,2,3}, free: {1,2,3} }
-export function syncRankRules({ zone, need, have, free }) {
+export function syncRankRules({ zone, need, have, free, entry = null, level = 1, minLevel = 20, minDays = 3 }) {
   el("rankRulesText").textContent = t(`rankRulesZone${zone}`);
+  // 참가 조건 — 레벨 · 계정 나이(사용자 확정 — "20레벨 이상 ... 계정이 생성된지 3일"). 못 채운 쪽이 있으면 붉게.
+  const entryEl = el("rankEntryNeed");
+  entryEl.textContent = t("rankEntryLine", level, minLevel, minDays, entry?.hoursLeft ?? 0);
+  entryEl.classList.toggle("short", Boolean(entry));
   const needEl = el("rankWeaponNeed");
   if (!need) {
     needEl.textContent = t("rankWeaponNeedNone");

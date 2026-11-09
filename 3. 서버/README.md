@@ -267,9 +267,11 @@ WebSocket API가 커스텀 헤더를 못 보내 쿼리 스트링으로 받는다
   받습니다. 자세한 건 `0. 설계/12. 전적과 관전.md`.
 - `matched`에 `side`(A/B — A 빨간 스폰, B 파란 스폰)와 `matchId`가 실립니다.
 - **구역 규칙 · 밴픽 · 3판2선**(`rank_rules.py`, `0. 설계/4. 랭크 시스템.md` "구역별 규칙") — 랭크전은 ±2랭크이면서
-  같은 구역(브론즈~골드 · 루비~다이아 · 신화 이상)끼리만 잡는다. 루비부터는 `queue_join` 때 DB의 보유 무기로
-  슬롯별 무기 수를 검사해 모자라면 `error`(방이면 `party_cancel`)로 막는다. `matched`에 `rules`(`bans`·`bestOf`·
-  `banSeconds`)가 실리고, 밴픽이면 `ban`(첫 판)도 함께 온다.
+  같은 구역(브론즈~에메랄드 · 다이아 이상)끼리만 잡는다. 모든 랭크가 밴픽이고 다이아부터 3판2선이다. `queue_join` 때
+  DB의 레벨(20 이상) · 계정 생성 시각(3일 이후) · 보유 무기(슬롯별 3개, 신화부터 5·4·5)를 검사해 모자라면
+  `error`(방이면 `party_cancel`)로 막는다(`match.py`의 `_ranked_entry_error`). `matched`에 `rules`(`bans`·`bestOf`·
+  `banSeconds`)가 실리고, 밴픽이면 `ban`(첫 판)도 함께 온다. 프로필 · 로그인 응답에는 `accountCreatedAt`이 실린다
+  (랭크전 창의 참가 조건 표시용).
   - 밴: 클라이언트가 `ban` `{slot, weapon}` → 서버가 규칙(팀당 슬롯마다 1개, 팀원 몫 남기기)을 검사해 그 팀에만
     `ban_update` `{teamBans}`. 양 팀이 다 고르거나 30초(+1.5초)가 지나면 못 고른 몫을 무작위로 채워 전원에게
     `ban_done` `{bans: {A, B}}`. 판정 권위는 서버다.

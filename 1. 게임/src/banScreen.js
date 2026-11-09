@@ -1,4 +1,4 @@
-// 밴 화면 — 루비 이상 랭크전에서 판마다 시작 전에 무기를 밴한다(0. 설계/4. 랭크 시스템.md "구역별 규칙",
+// 밴 화면 — 랭크전에서 판마다 시작 전에 무기를 밴한다(사용자 확정 — 이제 모든 랭크, 봇 랭크전도)(0. 설계/4. 랭크 시스템.md "구역별 규칙",
 // 사용자 확정 — "1명이면 3개 밴, 2명이면 1명당 1개 밴은 필수, 나머지 1개는 아무나 밴 가능, 3명이면 각각 1개씩 밴.
 // 단, 슬롯마다 1개씩만 밴 가능").
 //
@@ -111,13 +111,13 @@ export function createBanScreen({ onBan }) {
   });
 
   return {
-    // game: 몇 번째 판, bestOf: 3이면 3판2선, team: 나를 포함한 우리 팀 이름들
-    open({ game, bestOf, seconds, slotWeapons, me, team }) {
+    // game: 몇 번째 판, bestOf: 3이면 3판2선, team: 나를 포함한 우리 팀 이름들, mapName: 이번 매치의 맵(이미 정해져 있다)
+    open({ game, bestOf, seconds, slotWeapons, me, team, mapName = "" }) {
       state = {
         me, team, slotWeapons, teamBans: {}, enemyBans: {}, selected: null, pending: false, revealed: false,
         deadline: performance.now() + seconds * 1000,
       };
-      gameEl.textContent = bestOf > 1 ? t("banGameOf", game, bestOf) : "";
+      gameEl.textContent = [mapName ? t("banMapLabel", mapName) : "", bestOf > 1 ? t("banGameOf", game, bestOf) : ""].filter(Boolean).join(" · ");
       hintEl.textContent = team.length === 1 ? t("banHintSolo") : team.length === 2 ? t("banHintDuo") : t("banHintTrio");
       root.hidden = false;
       clearInterval(timer);

@@ -33,6 +33,7 @@ import base64
 import collections
 import hashlib
 import json
+from datetime import datetime
 import random
 import sqlite3
 import struct
@@ -325,10 +326,39 @@ def _lookup_rank_points(username):
         return 0
 
 
-def _ranked_weapons_error(username, rank_index):
-    """랭크전 무기 조건(rank_rules.missing_weapons)을 못 채웠으면 화면에 띄울 문구, 채웠으면 None.
-    루비 1을 찍은 순간부터 막힌다 — 그래서 큐에 들어갈 때마다 DB의 지금 보유 무기로 다시 본다."""
-    unlocked = _lookup_profile(username).get("unlockedWeapons")
+def _account_age_days(username):
+    """계정을 만든 지 며칠이 지났나(소수) — 모르면 None."""
+    conn = sqlite3.connect(str(_db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        row = conn.execute("SELECT created_at FROM accounts WHERE username = ?", (username,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    try:
+        created = datetime.fromisoformat(row["created_at"])
+    except (TypeError, ValueError):
+        return None
+    now = datetime.now(created.tzinfo) if created.tzinfo else datetime.now()
+    return (now - created).total_seconds() / 86400
+
+
+def _ranked_entry_error(username, rank_index):
+    """랭크전 참가 조건(사용자 확정 — 레벨 20 이상 · 계정 생성 3일 이후 · 슬롯별 무기, rank_rules.py)을 못 채웠으면 화면에
+    띄울 문구, 채웠으면 None. 큐에 들어갈 때마다 DB의 지금 값으로 다시 본다 — 클라이언트 말만 믿지 않는다."""
+    profile = _lookup_profile(username)
+    try:
+        level = int(profile.get("level", 1))
+    except (TypeError, ValueError):
+        level = 1
+    if level < rank_rules.MIN_LEVEL:
+        return f"{username}님은 레벨 {rank_rules.MIN_LEVEL}부터 랭크전을 할 수 있습니다(지금 레벨 {level})."
+    age = _account_age_days(username)
+    if age is not None and age < rank_rules.MIN_ACCOUNT_DAYS:
+        hours = max(1, int((rank_rules.MIN_ACCOUNT_DAYS - age) * 24 + 0.999))
+        return f"{username}님은 계정을 만든 지 {rank_rules.MIN_ACCOUNT_DAYS}일이 지나야 랭크전을 할 수 있습니다({hours}시간 남음)."
+    unlocked = profile.get("unlockedWeapons")
     short = rank_rules.missing_weapons(unlocked if isinstance(unlocked, list) else [], rank_index, season.current_season_number())
     if not short:
         return None
@@ -510,13 +540,13 @@ def _cleanup(username):
 
 
 # ── 밴픽 · 3판2선 (0. 설계/4. 랭크 시스템.md "구역별 규칙") ──────────────────────────────────
-# 루비 이상 랭크전은 판마다 시작 전에 무기를 밴한다. 양 팀이 **동시에**(서로의 밴을 모른 채) 30초 안에
+# 랭크전은 판마다 시작 전에 무기를 밴한다(사용자 확정, 2026-11 — 모든 랭크). 양 팀이 **동시에**(서로의 밴을 모른 채) 30초 안에
 # 팀당 3개 — 슬롯마다 1개씩 — 를 고르고, 밴된 무기는 그 판에서 **양 팀 모두** 못 쓴다(사용자 확정).
 # 1명 팀은 혼자 3개, 2명 팀은 한 사람당 1개는 필수이고 남은 1개는 누구든, 3명 팀은 한 사람당 1개다.
 # 서버가 판정 권위다 — 누가 무엇을 밴했는지, 언제 끝나는지를 모두가 같은 값으로 받아야 해서다.
 # 시간 안에 못 고른 몫은 서버가 무작위로 채운다(필수 밴이니까).
 #
-# 신화 이상은 여기에 3판2선이 붙는다 — 판마다 밴을 새로 하고 맵은 그대로다(사용자 확정 — "맵은 그대로 하되,
+# 다이아 이상은 여기에 3판2선이 붙는다 — 판마다 밴을 새로 하고 맵은 그대로다(사용자 확정 — "맵은 그대로 하되,
 # 밴픽은 다시"). 판의 승패는 각 클라이언트가 정해 보고하고(game_end), 서버가 모아 시리즈 점수를 매긴다.
 GAME_REPORT_WAIT = 5.0  # 한 사람이 판 결과를 보고한 뒤 나머지를 기다리는 시간
 SERIES_BREAK = 4.0  # 판이 끝나고 다음 판 밴을 시작하기까지 — 결과를 볼 틈
@@ -729,8 +759,8 @@ def _try_form_room(group, team_size, mode="ranked"):
 
         # 랭크 범위는 묶음의 **가장 높은** 랭크 단계로 잰다 — 높은 친구가 낮은 친구와 묶여
         # 낮은 판에 내려가 쉽게 이기는 길을 막는다(설계 결정). 일반 매치는 범위를 보지 않는다.
-        # 랭크전은 ±2랭크 안이면서 **같은 구역**끼리만 만난다(사용자 확정 — "각 구역별로만 만날수 있다. 예를 들어,
-        # 실버가 예전처럼 루비를 만날수 없다", rank_rules.py). 구역마다 밴픽·3판2선 규칙이 달라서다.
+        # 랭크전은 ±2랭크 안이면서 **같은 구역**끼리만 만난다(사용자 확정 — "각 구역별로만 만날수 있다", rank_rules.py).
+        # 구역은 규칙이 같은 둘(브론즈~에메랄드 밴픽 · 다이아 이상 밴픽 + 3판2선)이라 한 판 안의 규칙이 늘 같다.
         if mode == "ranked":
             zone = rank_rules.zone_for(group["rank_index"])
             candidates = [
@@ -748,7 +778,7 @@ def _try_form_room(group, team_size, mode="ranked"):
             bucket.remove(g)
         all_players = team_a + team_b
         # 구역 규칙(밴픽·3판2선) — 같은 구역끼리만 잡히므로 누구 랭크로 재도 같다. 일반 매치는 규칙이 없다.
-        rules = rank_rules.rules_for(max(p[2] for p in all_players)) if mode == "ranked" else rank_rules.rules_for(0)
+        rules = rank_rules.rules_for(max(p[2] for p in all_players)) if mode == "ranked" else rank_rules.NO_RULES
 
         room_id = str(uuid.uuid4())
         _rooms[room_id] = {
@@ -1195,9 +1225,9 @@ def handle(handler):
                 if team_size not in (1, 2, 3):
                     team_size = 1
                 party_id = msg.get("partyId")
-                # 루비부터는 슬롯마다 무기가 일정 수 이상 있어야 랭크전을 할 수 있다(rank_rules.py). 방으로 찾는
-                # 중이면 한 사람이라도 모자라면 방 전체의 찾기를 멈춘다 — 혼자 빠지면 묶음이 깨진다.
-                weapons_error = _ranked_weapons_error(username, my_rank_index) if mode == "ranked" else None
+                # 랭크전 참가 조건 — 레벨 20 · 계정 생성 3일 · 슬롯별 무기(rank_rules.py). 방으로 찾는 중이면 한 사람이라도
+                # 모자라면 방 전체의 찾기를 멈춘다 — 혼자 빠지면 묶음이 깨진다.
+                weapons_error = _ranked_entry_error(username, my_rank_index) if mode == "ranked" else None
                 if weapons_error:
                     if isinstance(party_id, str) and party_id:
                         party.end_search(party_id, msg.get("searchId"))
@@ -1219,7 +1249,7 @@ def handle(handler):
                         for member_conn in value:
                             member_conn.send({
                                 "type": "party_cancel", "reason": "zone",
-                                "message": "랭크 구역이 다른 친구와는 랭크전을 함께 할 수 없습니다(브론즈~골드 · 루비~다이아 · 신화 이상).",
+                                "message": "랭크 구역이 다른 친구와는 랭크전을 함께 할 수 없습니다(브론즈~에메랄드 · 다이아 이상).",
                             })
                     elif kind == "waiting":
                         conns, joined, total = value

@@ -377,10 +377,13 @@ export function rankStakes(myTierIndex, opponentTierIndex, myRankPoints = null) 
 const MATCH_RANK_SPAN = 2;
 export function matchRankRange(rankIndex) {
   const names = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
+  // 매칭 구역(matchZone)이 같은 줄들이 차지하는 rankIndex 범위 — 지금은 0~4(브론즈~에메랄드) / 5~9(다이아 이상).
   const zones = RANKED_RULES.zones;
-  const zone = Math.max(0, zones.findIndex((z) => rankIndex <= z.maxRankIndex));
-  const zoneLo = zone === 0 ? 0 : zones[zone - 1].maxRankIndex + 1;
-  const zoneHi = zones[zone].maxRankIndex;
+  const row = Math.max(0, zones.findIndex((z) => rankIndex <= z.maxRankIndex));
+  const rowLo = (i) => (i === 0 ? 0 : zones[i - 1].maxRankIndex + 1);
+  const same = zones.map((z, i) => i).filter((i) => zones[i].matchZone === zones[row].matchZone);
+  const zoneLo = rowLo(same[0]);
+  const zoneHi = zones[same[same.length - 1]].maxRankIndex;
   const lo = Math.max(0, zoneLo, rankIndex - MATCH_RANK_SPAN);
   const hi = Math.min(names.length - 1, zoneHi, rankIndex + MATCH_RANK_SPAN);
   return names.slice(lo, hi + 1);

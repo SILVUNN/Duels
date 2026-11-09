@@ -6472,7 +6472,8 @@ select:focus-visible {
 
 /* 구간 규칙 칸 — 무기가 모자라 랭크전이 막혔으면 붉게, 무료 무기는 청록으로. */
 #rankRulesText { color: var(--text-dim); font-size: 12px; }
-#rankWeaponNeed.short { color: var(--red); }
+#rankWeaponNeed.short,
+#rankEntryNeed.short { color: var(--red); }
 #rankFreeWeapons { color: var(--cyan); }
 
 .rkRange {

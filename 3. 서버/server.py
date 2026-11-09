@@ -756,6 +756,17 @@ def init_db():
         conn.close()
 
 
+
+def account_created_at(username):
+    """계정을 만든 시각(ISO 문자열) — 랭크전 참가 조건(계정 생성 3일, 0. 설계/4. 랭크 시스템.md)을 화면에 보여 주는 데 쓴다.
+    판정은 서버가 큐에 들어올 때 다시 한다(match.py의 _ranked_entry_error)."""
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT created_at FROM accounts WHERE username = ?", (username,)).fetchone()
+    finally:
+        conn.close()
+    return row["created_at"] if row else None
+
 class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_ROOT), **kwargs)
@@ -1402,7 +1413,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 conn.commit()
         finally:
             conn.close()
-        self.send_json(200, {"profile": profile, "username": username})
+        self.send_json(200, {"profile": profile, "username": username, "accountCreatedAt": account_created_at(username)})
 
     def handle_signup(self):
         data = self.read_json_body()
@@ -1443,7 +1454,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 그 다른 계정까지 관리자로 취급되는 버그가 생긴다(사용자가 실제로 겪었다).
         _, device_headers = self.device_id_and_headers()
         headers = self.admin_cookie_header(username == ADMIN_USERNAME) + device_headers
-        self.send_json(201, {"token": token, "profile": profile, "username": username}, headers)
+        self.send_json(201, {"token": token, "profile": profile, "username": username, "accountCreatedAt": account_created_at(username)}, headers)
 
     def handle_login(self):
         data = self.read_json_body()
@@ -1499,7 +1510,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 그 다른 계정까지 관리자로 취급되는 버그가 생긴다(사용자가 실제로 겪었다).
         _, device_headers = self.device_id_and_headers()
         headers = self.admin_cookie_header(username == ADMIN_USERNAME) + device_headers
-        self.send_json(200, {"token": token, "profile": profile, "username": username}, headers)
+        self.send_json(200, {"token": token, "profile": profile, "username": username, "accountCreatedAt": account_created_at(username)}, headers)
 
     def handle_logout(self):
         token = self.bearer_token()

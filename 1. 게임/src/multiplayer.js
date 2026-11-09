@@ -72,7 +72,7 @@ export function createMultiplayer() {
           case "opponent_death": handlers.opponentDeath?.(msg); break;
           // 내 death에 서버가 정해 준 사망 시각 — 동시 사망 판정은 모두가 같은 시각을 써야 한다(round.js).
           case "death_at": handlers.deathAt?.(msg); break;
-          // 밴픽·3판2선(루비 이상 랭크전, 3. 서버/match.py "밴픽 · 3판2선") — 판마다 밴 시작·우리 팀 밴·마감과
+          // 밴픽·3판2선(랭크전 — 모든 랭크가 밴픽, 다이아 이상은 3판2선, 3. 서버/match.py "밴픽 · 3판2선") — 판마다 밴 시작·우리 팀 밴·마감과
           // 양 팀 공개, 그리고 3판2선에서 한 판이 끝날 때마다 서버가 정한 시리즈 점수.
           case "ban_start": handlers.banStart?.(msg); break;
           case "ban_update": handlers.banUpdate?.(msg); break;

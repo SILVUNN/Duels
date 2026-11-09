@@ -8,15 +8,30 @@
 import { WEAPONS, RANKED_RULES } from "./config.js";
 import { getRankInfo, seasonAt } from "./ranks.js";
 
+// 그 rankIndex가 규칙표(RANKED_RULES.zones)의 몇째 줄인가 — 0 브론즈~에메랄드, 1 다이아, 2 신화 이상.
 export function zoneForRankIndex(rankIndex) {
   const i = RANKED_RULES.zones.findIndex((zone) => rankIndex <= zone.maxRankIndex);
   return i === -1 ? RANKED_RULES.zones.length - 1 : i;
 }
 
-// 그 랭크 포인트의 구역 규칙 — { zone, bans, bestOf, minWeapons }
+// 그 랭크 포인트의 구역 규칙 — { zone(규칙표 줄), matchZone, bans, bestOf, minWeapons }
 export function rankedRulesFor(rankPoints) {
   const zone = zoneForRankIndex(getRankInfo(rankPoints).rankIndex);
   return { zone, ...RANKED_RULES.zones[zone] };
+}
+
+// 랭크전 참가 조건 중 레벨 · 계정 나이(사용자 확정 — "20레벨 이상 ... 계정이 생성된지 3일") — 못 채운 것만 담아 돌려준다.
+// createdAt은 서버가 알려 준 계정 생성 시각(ISO), 모르면 계정 나이는 보지 않는다(판정은 서버가 큐에서 다시 한다).
+// { level: { have, need }?, hoursLeft? } — 다 채웠으면 null.
+export function rankedEntryShortfall(level, createdAt, now = Date.now()) {
+  const out = {};
+  if (level < RANKED_RULES.minLevel) out.level = { have: level, need: RANKED_RULES.minLevel };
+  const created = createdAt ? Date.parse(createdAt) : NaN;
+  if (Number.isFinite(created)) {
+    const left = created + RANKED_RULES.minAccountDays * 86400000 - now;
+    if (left > 0) out.hoursLeft = Math.max(1, Math.ceil(left / 3600000));
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // 가격이 없는 기본 무기(돌격소총·핸드건·주먹) — profile.js의 isUnlocked가 공짜로 보는 무기와 같다.
@@ -41,7 +56,7 @@ export function rankedWeaponCounts(isUnlocked, slotWeapons, seasonNumber = seaso
   return counts;
 }
 
-// 랭크전 참가 조건을 못 채웠으면 { 슬롯: { have, need } }, 채웠으면 null. 루비 1을 찍은 순간부터 적용된다.
+// 랭크전 무기 조건을 못 채웠으면 { 슬롯: { have, need } }, 채웠으면 null. 모든 랭크에 적용된다(신화부터는 더 많다).
 export function rankedWeaponShortfall(isUnlocked, rankPoints, slotWeapons, seasonNumber = seasonAt().number) {
   const need = rankedRulesFor(rankPoints).minWeapons;
   if (!need) return null;

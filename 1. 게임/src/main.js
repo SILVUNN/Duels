@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, PASS, SKIN_DRAW } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, PASS, SKIN_DRAW, RANKED_RULES } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { registerCustomMap, customMapData } from "./customMap.js";
 import { createMapMaker } from "./mapMaker.js";
@@ -23,7 +23,7 @@ import { getRankInfo } from "./ranks.js";
 import { pointsToUnlockRanked } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
 // 랭크 구역별 규칙 — 밴픽·3판2선·무기 조건·시즌 무료 무기(0. 설계/4. 랭크 시스템.md "구역별 규칙").
-import { rankedRulesFor, rankedWeaponCounts, rankedWeaponShortfall, seasonFreeWeapons } from "./rankRules.js";
+import { rankedRulesFor, rankedWeaponCounts, rankedWeaponShortfall, rankedEntryShortfall, seasonFreeWeapons } from "./rankRules.js";
 import { createBanScreen } from "./banScreen.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
@@ -250,6 +250,8 @@ let teammates = [];
 let pvpMode = false;
 // 이번 매치의 구역 규칙(서버가 matched로 알려 준다, 3. 서버/rank_rules.py) — 밴픽을 하나, 몇 판 중 이기나.
 const NO_RANKED_RULES = { bans: false, bestOf: 1 };
+// 계정을 만든 시각(서버가 프로필과 함께 알려 준다) — 랭크전 참가 조건 "계정 생성 3일"을 화면에 보여 주는 데 쓴다.
+let accountCreatedAt = null;
 let matchRules = NO_RANKED_RULES;
 // 이번 판에 밴된 무기 — 양 팀 모두 못 쓴다(사용자 확정). 판마다 새로 정한다.
 let bannedWeapons = new Set();
@@ -368,6 +370,8 @@ function flushWeaponStats() {
 // 혼자서 티어업·강등 모션을 시험해 보라고 둔 길이라, 팀전은 지원하지 않고 봇 하나와
 // 1v1로만 붙는다(모션을 보는 데는 그걸로 충분하다).
 let botRankedMatch = false;
+let botRankedMap = "basic"; // 봇 랭크전의 맵 — 시작할 때 랭크 맵 다섯 중 무작위(startBotRankedMatch)
+let botBan = null; // 봇 랭크전의 밴 — { game, mine: { 슬롯: { weapon, by } }, timer }
 // 사람과 하는 매치의 종류 — "ranked"(랭크전) | "normal"(일반 매치, 랭크 포인트가 안 움직인다).
 // 대기열에 들어갈 때 정하고, 서버의 matched가 한 번 더 확정해 준다(3. 서버/match.py).
 //
@@ -756,7 +760,8 @@ async function pollProfile() {
   if (appState !== "lobby") return;
   if (profile.hasPendingSave()) return;
   try {
-    const { profile: serverProfile } = await fetchProfile(sessionToken);
+    const { profile: serverProfile, accountCreatedAt: created } = await fetchProfile(sessionToken);
+    if (created) accountCreatedAt = created;
     if (!profile.syncServerOwnedState(serverProfile)) return;
     // 바뀐 것이 있다 — 메뉴·랭크 화면·휴면 바를 그 자리에서 다시 그린다.
     syncProfileUI(profile);
@@ -957,7 +962,8 @@ async function tryResumeSession() {
       if (err.status !== 404) throw err;
     }
     hideAlreadyPlaying();
-    const { profile: serverProfile, username } = await fetchProfile(token);
+    const { profile: serverProfile, username, accountCreatedAt: created } = await fetchProfile(token);
+    accountCreatedAt = created ?? null;
     enterGame(token, username, serverProfile);
   } catch (err) {
     if (err.message === "ALREADY_PLAYING") {
@@ -984,7 +990,8 @@ onAuthSubmit({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const { token, profile: serverProfile, username: name } = await login(username, password, PRESENCE_ID);
+      const { token, profile: serverProfile, username: name, accountCreatedAt: created } = await login(username, password, PRESENCE_ID);
+      accountCreatedAt = created ?? null;
       enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
       // 다른 기기·브라우저에서 이 계정으로 플레이 중이다 — 그쪽이 나간 뒤 다시 로그인해야 한다.
@@ -1001,7 +1008,8 @@ onAuthSubmit({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const { token, profile: serverProfile, username: name } = await signup(username, password, PRESENCE_ID);
+      const { token, profile: serverProfile, username: name, accountCreatedAt: created } = await signup(username, password, PRESENCE_ID);
+      accountCreatedAt = created ?? new Date().toISOString();
       enterGame(token, name, serverProfile, { freshLogin: true });
     } catch (err) {
       setAuthError(err.message);
@@ -1312,6 +1320,10 @@ function refreshRankRules() {
     need: rules.minWeapons,
     have: rankedWeaponCounts(profile.isUnlocked, slots),
     free: seasonFreeWeapons(slots),
+    entry: rankedEntryShortfall(profile.level, accountCreatedAt),
+    level: profile.level,
+    minLevel: RANKED_RULES.minLevel,
+    minDays: RANKED_RULES.minAccountDays,
   });
 }
 
@@ -3189,6 +3201,10 @@ const roundManager = new RoundManager({
       reportSeriesGame(winner);
       return;
     }
+    if (series && botRankedMatch) {
+      botRankedSeriesGame(winner);
+      return;
+    }
     finishMatch(winner, playerScore, botScore, info);
   },
 });
@@ -3263,7 +3279,7 @@ function finishMatch(winner, playerScore, botScore, info = {}) {
   if (isRankedMatch()) profile.recordRankedMatchForDormancy();
   player.controls.unlock();
   if (pvpMode) endPvpMatch();
-  botRankedMatch = false;
+  endBotRankedMatch();
   lastMatchKind = matchKind;
   // 끝까지 한 매치는 신뢰도를 되돌려 준다(profile.addMatchResult) — 기준치를 다시
   // 넘었으면 이 호출로 랭크전 버튼이 풀린다(0. 설계/8. 신뢰도.md).
@@ -3299,6 +3315,10 @@ function restartMatch() {
     return;
   }
   hideEndScreen();
+  if (lastMatchKind === "botRanked") { // 봇 랭크전은 밴픽 · 맵 고르기부터 새로 한다
+    startBotRankedMatch();
+    return;
+  }
   roundManager.resetMatch();
   player.controls.lock();
 }
@@ -3387,7 +3407,7 @@ function leaveToLobby() {
   firing = false;
   hideEndScreen();
   if (pvpMode) endPvpMatch(); // 소켓이 남아 있으면 닫는다(이미 끝났으면 아무 일 없음)
-  botRankedMatch = false;
+  endBotRankedMatch();
   appState = "lobby";
   pvpMode = false;
   stopMatchWaitTimer();
@@ -3431,7 +3451,7 @@ function forfeitMatch() {
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
-  botRankedMatch = false;
+  endBotRankedMatch();
   lastMatchKind = matchKind;
   // 신뢰도가 깎여 랭크전이 막혔을 수 있다 — syncTrustUI가 신뢰도 화면과 랭크전 버튼
   // 잠금(큐 페널티 포함)을 한 번에 갱신한다.
@@ -3690,12 +3710,12 @@ function preparePvpMatch(msg) {
 }
 
 // ── 밴픽 · 3판2선(사용자 확정, 0. 설계/4. 랭크 시스템.md "구역별 규칙") ──────────────────────────────
-// 루비 이상 랭크전은 판마다 시작 전에 밴을 한다. 밴은 커서로 고르므로 그동안은 포인터를 풀고 "ban" 상태로 둔다 —
+// 랭크전은 판마다 시작 전에 밴을 한다(사용자 확정, 2026-11 — 모든 랭크). 밴은 커서로 고르므로 그동안은 포인터를 풀고 "ban" 상태로 둔다 —
 // 라운드 시계가 돌지 않고, 잠금이 풀려도 이탈로 치지 않는다(위 unlock 처리). 판정·마감은 서버가 한다.
-// 신화 이상은 3판2선이다 — 판이 끝날 때마다 내가 본 승자를 서버에 보고하고(sideOf), 서버가 정한 시리즈 점수를 받아
+// 다이아 이상은 3판2선이다 — 판이 끝날 때마다 내가 본 승자를 서버에 보고하고(sideOf), 서버가 정한 시리즈 점수를 받아
 // 끝났으면 매치를 마무리하고(finishMatch), 아니면 같은 맵에서 다음 판 밴을 기다린다.
 const BAN_REVEAL_MS = 2500; // 밴이 끝나고 양 팀 밴을 보여 주는 시간 — 그 뒤에 판이 시작된다
-const banScreen = createBanScreen({ onBan: (slot, weapon) => multiplayer.sendBan(slot, weapon) });
+const banScreen = createBanScreen({ onBan: (slot, weapon) => (pvpMode ? multiplayer.sendBan(slot, weapon) : botRankedBan(slot, weapon)) });
 
 const mySideLetter = () => (mySide === "blue" ? "B" : "A");
 const enemySideLetter = () => (mySide === "blue" ? "A" : "B");
@@ -3713,6 +3733,8 @@ function startBanPhase({ game, seconds }) {
     slotWeapons: slotWeaponIds(),
     me: currentUsername,
     team: [currentUsername, ...teammates.map((tm) => tm.username)],
+    // 맵은 매치가 잡힐 때(봇 랭크전은 시작할 때) 랭크 맵 다섯 중 무작위로 이미 정해져 있다 — 밴하면서 미리 본다.
+    mapName: currentMapId ? customMapData(currentMapId)?.name ?? t("mapLabels")[currentMapId] : "",
   });
 }
 
@@ -3838,8 +3860,95 @@ function startBotRankedMatch() {
   // 고른 봇 랭크를 지금 고정한다 — 매치가 끝날 때 다시 물으면 그 사이 바뀐 내 점수를
   // 기준으로 계산돼 "고른 차이"와 어긋난다.
   botRankPoints = botRankPointsFor(profile);
+  // 봇 랭크전도 사람과 하는 랭크전과 같은 규칙이다(사용자 확정 — "총 밴픽할 수 있게, AI랑 해도", "티어대로 똑같이") —
+  // 높은 쪽 랭크의 밴픽 · 3판2선을 따르고, 맵은 랭크 맵 다섯 중 무작위로 정해진다("랭크전은 매치 시작전에 랜덤으로 맵이
+  // 정해져. 그 5개 중에"). 사람과 할 때는 서버가 같은 일을 한다(3. 서버/match.py).
+  matchRules = rankedRulesFor(Math.max(profile.rankPoints, botRankPoints));
+  series = matchRules.bestOf > 1 ? { game: 1, wins: { A: 0, B: 0 } } : null;
+  bannedWeapons = new Set();
+  const rankedMaps = MAP_CYCLE.filter((m) => !m.normalOnly);
+  botRankedMap = rankedMaps[Math.floor(Math.random() * rankedMaps.length)].id;
   startPracticeMatch();
-  player.controls.lock();
+  if (appState !== "ban") player.controls.lock();
+}
+
+// 봇 랭크전이 끝났다(마쳤든 나갔든) — 규칙 · 시리즈 · 밴을 거둔다.
+function endBotRankedMatch() {
+  if (botBan) clearTimeout(botBan.timer);
+  botBan = null;
+  if (botRankedMatch && !pvpMode) {
+    matchRules = NO_RANKED_RULES;
+    series = null;
+    bannedWeapons = new Set();
+    banScreen.close();
+  }
+  botRankedMatch = false;
+}
+
+// ── 봇 랭크전의 밴픽 · 3판2선 — 서버 대신 게임이 판정한다(사람과 할 때의 규칙과 같다, 위 "밴픽 · 3판2선") ──
+function startBotRankedBan() {
+  const game = series?.game ?? 1;
+  botBan = { game, mine: {}, timer: setTimeout(finishBotRankedBan, (RANKED_RULES.banSeconds + 0.5) * 1000) };
+  startBanPhase({ game, seconds: RANKED_RULES.banSeconds });
+}
+function botRankedBan(slot, weapon) {
+  if (!botBan) return;
+  if (!botBan.mine[slot] && slotWeaponIds()[slot]?.includes(weapon)) botBan.mine[slot] = { weapon, by: currentUsername };
+  banScreen.update({ ...botBan.mine });
+  if (Object.keys(botBan.mine).length === 3) finishBotRankedBan();
+}
+// AI의 밴 — 슬롯마다 하나, 내가 랭크전에서 쓸 수 있는 무기(가진 무기 + 시즌 무료 무기) 가운데서 고른다. 아무거나 밴하면
+// 내가 갖지도 않은 무기를 밴하는 일이 잦아 밴이 아무 의미가 없다.
+function botRankedBanPick(slot) {
+  const slots = slotWeaponIds();
+  const free = seasonFreeWeapons(slots)[slot];
+  const usable = slots[slot].filter((id) => profile.isUnlocked(id) || id === free);
+  const pool = usable.length ? usable : slots[slot];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function finishBotRankedBan() {
+  if (!botBan) return;
+  clearTimeout(botBan.timer);
+  const slots = slotWeaponIds();
+  const mine = { ...botBan.mine };
+  for (const slot of [1, 2, 3]) {
+    if (!mine[slot]) mine[slot] = { weapon: slots[slot][Math.floor(Math.random() * slots[slot].length)], by: null, auto: true };
+  }
+  const ai = {};
+  for (const slot of [1, 2, 3]) ai[slot] = { weapon: botRankedBanPick(slot), by: "AI" };
+  const game = botBan.game;
+  botBan = null;
+  bannedWeapons = new Set([...Object.values(mine), ...Object.values(ai)].map((b) => b.weapon));
+  banScreen.reveal(mine, ai);
+  setTimeout(() => {
+    if (appState === "ban" && botRankedMatch && !pvpMode && (!series || series.game === game)) startBotRankedGame();
+  }, BAN_REVEAL_MS);
+}
+function startBotRankedGame() {
+  banScreen.close();
+  appState = "match";
+  setHudMode("match");
+  setPracticeBotWeapon();
+  roundManager.resetMatch();
+  promptClickToPlay(series ? t("seriesGameStart", series.game, series.wins.A, series.wins.B) : "");
+}
+// 3판2선의 한 판이 끝났다 — 시리즈 점수를 매기고, 끝났으면 매치를 마무리하고 아니면 4초 쉬고 다음 판 밴을 한다(맵은 그대로).
+function botRankedSeriesGame(winner) {
+  if (winner === "player") series.wins.A += 1;
+  else if (winner === "bot") series.wins.B += 1;
+  const mine = series.wins.A;
+  const theirs = series.wins.B;
+  if (mine >= 2 || theirs >= 2 || series.game >= 3) {
+    finishMatch(mine > theirs ? "player" : theirs > mine ? "bot" : "draw", mine, theirs, { series: true });
+    return;
+  }
+  if (player.controls.isLocked) player.controls.unlock(); // 다음 판 밴은 커서로 고른다
+  const key = winner === "player" ? "seriesGameWon" : winner === "bot" ? "seriesGameLost" : "seriesGameDraw";
+  showBanner(`${t(key, series.game)} · ${t("seriesScore", mine, theirs)}`, 4000);
+  const next = ++series.game;
+  setTimeout(() => {
+    if (botRankedMatch && !pvpMode && series?.game === next) startBotRankedBan();
+  }, 4000);
 }
 
 // 연습 모드 봇이 들 무기 — 매치마다 바꿔서 여러 총을 상대해 보게 한다(사용자 요청 —
@@ -3856,15 +3965,26 @@ function startPracticeMatch() {
   aiMatchStartedAt = performance.now();
   opponents = [practiceBot];
   // 매치마다 무기를 새로 골라 준다 — 늘 소총만 상대하지 않게.
-  practiceBot.setWeapon(BOT_WEAPON_POOL[Math.floor(Math.random() * BOT_WEAPON_POOL.length)]);
+  setPracticeBotWeapon();
   teammates = [];
   mySlot = 0;
   roundManager.setOpponent(opponents);
   roundManager.setMyTeam([player]);
-  const picked = MAP_CYCLE[mapIndex];
-  rebuildMap(botRankedMatch && picked.normalOnly ? "basic" : picked.id);
+  rebuildMap(botRankedMatch ? botRankedMap : MAP_CYCLE[mapIndex].id);
   setHudMode("match");
+  // 봇 랭크전에 밴이 있으면 판을 바로 시작하지 않고 밴부터 한다(위 startBotRankedMatch).
+  if (botRankedMatch && matchRules.bans) {
+    startBotRankedBan();
+    return;
+  }
   roundManager.resetMatch();
+}
+
+// 연습 봇의 무기 — 밴된 무기는 들지 않는다(봇 랭크전).
+function setPracticeBotWeapon() {
+  const pool = BOT_WEAPON_POOL.filter((id) => !bannedWeapons.has(id));
+  const list = pool.length ? pool : ["assaultRifle"];
+  practiceBot.setWeapon(list[Math.floor(Math.random() * list.length)]);
 }
 
 // msg.from(상태/사망을 보고한 사람의 username)으로 적 팀·내 팀원 중 누구 얘기인지 찾는다 —
@@ -4056,7 +4176,7 @@ multiplayer.onMatched((msg) => {
   partySearch = null; // 방으로 찾던 중이었다면 찾기는 여기서 끝난다(방은 남는다)
   hidePartyToast();
   hideMatchmaking();
-  // 구역 규칙 — 루비 이상 랭크전은 밴부터(msg.ban), 신화 이상은 3판2선이다(위 "밴픽 · 3판2선").
+  // 구역 규칙 — 랭크전은 밴부터(msg.ban), 다이아 이상은 3판2선이다(위 "밴픽 · 3판2선").
   matchRules = msg.rules ?? NO_RANKED_RULES;
   series = matchRules.bestOf > 1 ? { game: 1, wins: { A: 0, B: 0 } } : null;
   bannedWeapons = new Set();
@@ -4118,7 +4238,18 @@ function findMatch(mode) {
       syncTrustUI(profile);
       return false;
     }
-    // 루비 1을 찍은 순간부터는 슬롯마다 무기가 일정 수 이상 있어야 한다 — 이번 시즌 무료 무기 포함(사용자 확정,
+    // 랭크전 참가 조건(사용자 확정 — "20레벨 이상 ... 계정이 생성된지 3일이 되야됨") — 레벨과 계정 나이. 서버도 큐에 들어올 때
+    // 다시 본다(3. 서버/match.py의 _ranked_entry_error) — 방으로 찾으면 팀원의 조건은 서버가 따로 검사한다.
+    const entry = rankedEntryShortfall(profile.level, accountCreatedAt);
+    if (entry?.level) {
+      showBanner(t("rankedLevelShort", entry.level.need, entry.level.have), 4000);
+      return false;
+    }
+    if (entry?.hoursLeft) {
+      showBanner(t("rankedAccountTooNew", RANKED_RULES.minAccountDays, entry.hoursLeft), 4000);
+      return false;
+    }
+    // 슬롯마다 무기가 일정 수 이상 있어야 한다 — 이번 시즌 무료 무기 포함(사용자 확정 — 모두 3개, 신화부터 5·4·5,
     // 0. 설계/4. 랭크 시스템.md "구역별 규칙"). 방으로 찾으면 팀원의 무기는 서버가 따로 검사한다.
     const short = rankedWeaponShortfall(profile.isUnlocked, profile.rankPoints, slotWeaponIds());
     if (short) {

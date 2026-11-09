@@ -10,6 +10,23 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.179.0] — 2026-11-09
+
+### Added
+
+- **Ranked now has entry requirements** — you need level 20+, an account at least 3 days old, and 3+ weapons per slot
+  (including this season's free Ranked weapons; Mythic and above still need 5 · 4 · 5). The Ranked panel shows where you
+  stand and tells you what is missing.
+- **Ranked against the AI now has weapon bans too** — same rules as against players (best of 3 from Diamond), and the AI bans
+  one weapon per slot as well. The map is picked at random from the 5 ranked maps.
+- **The ban screen shows this match's map** — the map is chosen at random from the 5 ranked maps the moment the match is found.
+
+### Changed
+
+- **Ranked rules have changed** — Bronze, Silver, Gold, Ruby and Emerald play with bans; Diamond, Mythic, Master, Duel and Pro
+  play with bans plus best of 3. Matchmaking groups now follow the rules: Bronze–Emerald and Diamond and above (the ±2 rank
+  range is unchanged).
+
 ## [0.178.1] — 2026-11-09
 
 ### Changed
