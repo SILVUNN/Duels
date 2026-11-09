@@ -88,7 +88,7 @@ export function passSkinFallbackGems(track) {
 
 // 50레벨 스킨 후보 — 그 등급 스킨을 계정·달·트랙으로 정해지는 순서로 늘어놓고, 안 가진 것의 앞에서
 // 3개를 쓴다. 저장 없이 계산만 하므로 새로고침해도 후보가 바뀌지 않고(다시 뽑기가 안 된다), 후보 하나를
-// 상점에서 사면 그 자리만 다음 스킨으로 채워진다. 해시가 스킨 id부터 먹어야 순서가 고르게 섞인다.
+// 룰렛 · 뽑기로 받으면 그 자리만 다음 스킨으로 채워진다. 해시가 스킨 id부터 먹어야 순서가 고르게 섞인다.
 export function passSkinChoices(username, month, track, isOwned) {
   const rarity = PASS.skinReward.rarities[track];
   const rank = new Map(SKINS.map((skin) => [skin.id, hashString(`${skin.id}:${username}:${month}:${track}`)]));

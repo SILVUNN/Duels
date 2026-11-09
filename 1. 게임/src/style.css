@@ -4012,6 +4012,13 @@ select:focus-visible {
 /* 이미 샀지만 지금은 장착 안 한 상태 — 눌러서 다시 장착할 수 있다. */
 .skinBuyBtn.owned .price { color: var(--text); }
 
+/* 안 가진 스킨 — 상점에서 스킨을 팔지 않게 되며(사용자 요청) 미리보기만 되는 카드다. 그림과 글씨를 흐리게 누르고
+   "미보유"를 작게 단다. 등급 테두리 색은 남겨 무엇이 있는지는 보이게 한다. */
+.skinBuyBtn.locked { color: var(--text-dim); }
+.skinBuyBtn.locked::before { filter: grayscale(0.85) brightness(0.55) drop-shadow(0 8px 8px rgba(0, 0, 0, 0.55)); }
+.skinBuyBtn.locked .price { font-size: 12.5px; font-weight: 700; letter-spacing: 0.03em; color: var(--text-faint); }
+.skinBuyBtn.locked:hover::before { filter: grayscale(0.3) brightness(0.85) drop-shadow(0 8px 8px rgba(0, 0, 0, 0.55)); }
+
 /* 스킨을 묶는 방식. */
 #skinShopSort {
   display: inline-flex;
@@ -4116,7 +4123,6 @@ select:focus-visible {
   background-clip: text;
   animation: ultTextFlow 4s linear infinite;
 }
-.skinRouletteOnly { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #d9c9ff; }
 @keyframes ultBorderSpin { to { --ultAngle: 360deg; } }
 @keyframes ultGlow {
   0%, 100% { box-shadow: 0 0 0 rgba(200, 170, 255, 0); }

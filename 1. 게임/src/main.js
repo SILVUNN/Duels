@@ -53,7 +53,7 @@ import {
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   attachWeaponPreview, attachThumbnailRenderer, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
-  syncSkinShopUI, setSkinShopStatus, attachSkinPreview, playSkinUnlockMotion,
+  syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -1200,30 +1200,20 @@ onBundleBuyClick(async (bundleId) => {
     bundleBuyBusy = false;
   }
 });
+// 스킨 카드 — 가진 스킨은 장착/해제만 한다. 상점에서 스킨을 팔지 않게 됐다(사용자 요청 — "그냥 스킨을 상점에서 보석으로
+// 살수 있는걸 삭제해줘. 그냥 무슨 스킨 가지고 있는지, 장착만 하고 볼수 있게"). 안 가진 스킨은 얻는 곳만 알려 준다.
 onSkinBuyClick((skinId) => {
   const def = SKINS.find((s) => s.id === skinId);
-  const alreadyOwned = profile.isSkinOwned(skinId);
-  if (!alreadyOwned && def.price == null) {
-    // 얼티밋 — 상점에서 팔지 않는다. 보석이 모자란다는 문구가 뜨면 사면 되는 줄 안다.
-    setSkinShopStatus(t("skinRouletteOnlyStatus", translateSkinName(skinId)));
+  const skinName = translateSkinName(skinId);
+  if (!profile.isSkinOwned(skinId)) {
+    setSkinShopStatus(t("skinNotOwnedStatus", skinName));
     return;
   }
-  const ok = alreadyOwned ? profile.toggleSkin(skinId) : profile.purchaseSkin(skinId);
-  if (!ok) {
-    setSkinShopStatus(t("shopNotEnoughGems"));
-    return;
-  }
+  if (!profile.toggleSkin(skinId)) return;
   syncProfileUI(profile);
   syncSkinShopUI(profile);
-  // 산 순간에만 미리보기에서 잠금 해제 모션을 돌린다(장착/해제는 그냥 상태 변경이다).
-  if (!alreadyOwned) playSkinUnlockMotion(skinId);
   const nowEquipped = profile.equippedSkinFor(def.weaponId) === skinId;
-  const skinName = translateSkinName(skinId);
-  setSkinShopStatus(
-    alreadyOwned
-      ? nowEquipped ? t("skinEquippedStatus", skinName) : t("skinUnequippedStatus", skinName)
-      : t("skinPurchaseComplete", skinName),
-  );
+  setSkinShopStatus(nowEquipped ? t("skinEquippedStatus", skinName) : t("skinUnequippedStatus", skinName));
   // 지금 들고 있는 무기가 이 스킨의 대상이면 1인칭 모델도 바로 갱신한다 — 상점은 매치
   // 중이 아니라 화면엔 안 보이지만, 다음 매치에서 곧장 반영되도록 상태를 맞춰 둔다.
   if (player.activeWeapon.def.id === def.weaponId) {

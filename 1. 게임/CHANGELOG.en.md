@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.175.2] — 2026-11-09
+
+### Changed
+
+- **Skins can no longer be bought with gems in the shop** — the shop is now where you view and equip or unequip the skins you own. Skins you don't own appear dimmed as "Not owned" and can only be previewed. Get skins from the roulette, pass level 50 and skin draws. Skins you already bought stay yours.
+
 ## [0.175.1] — 2026-11-09
 
 ### Fixed

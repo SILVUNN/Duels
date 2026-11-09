@@ -550,25 +550,11 @@ export function createProfile(token, username, serverProfile) {
     return state.equippedSkins[weaponId] ?? null;
   }
 
-  // 스킨을 보유시키고 바로 장착한다 — 상점 구매(purchaseSkin)와 룰렛 당첨(spinRoulette)이
-  // 둘 다 쓰는 공통 로직이다. 사자마자/뽑자마자 바로 장착되는 이유는 지금은 무기 하나당
-  // 스킨이 최대 1개뿐이라 "가졌는데 안 낀" 상태가 어색해서다(사용자 확정, 상점 쪽에서
-  // 먼저 정한 원칙을 룰렛 당첨에도 그대로 적용한다).
+  // 스킨을 보유시키고 바로 장착한다 — 룰렛 당첨 · 패스 50레벨 · 스킨 뽑기가 함께 쓴다. 받자마자 바로 장착되는 건
+  // 예전 상점 구매 때 정한 원칙(사용자 확정)을 그대로 이어 쓴 것이다. 상점에서 보석으로 사는 길은 없어졌다(사용자 요청).
   function grantSkin(def) {
     state.ownedSkins.push(def.id);
     state.equippedSkins[def.weaponId] = def.id;
-  }
-
-  // 스킨 상점(무기 상점과는 분리된 별도 화면, 사용자 확정)에서 산다.
-  function purchaseSkin(skinId) {
-    if (isSkinOwned(skinId)) return true;
-    const def = SKINS.find((s) => s.id === skinId);
-    if (!def) return false;
-    if (def.price == null) return false; // 얼티밋 — 상점에서 팔지 않는다(룰렛으로만 나온다)
-    if (!trySpendGems(def.price)) return false;
-    grantSkin(def);
-    save();
-    return true;
   }
 
   // 이미 산 스킨을 장착/해제 토글한다 — 장착 중이면 기본 모양으로 되돌리고, 해제돼 있으면
@@ -1484,7 +1470,6 @@ export function createProfile(token, username, serverProfile) {
     purchaseWeapon,
     isSkinOwned,
     equippedSkinFor,
-    purchaseSkin,
     toggleSkin,
     addMatchResult,
     addForfeitResult,

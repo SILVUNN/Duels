@@ -342,8 +342,10 @@ const DEFAULT_WEAPON_QUEST_TIERS = [
 // 분리 — 사용자 확정), weaponId로 어느 무기의 스킨인지 표시해 다른 무기에도 나중에 스킨을
 // 추가할 수 있게 해 둔다. price는 무기 상점 가격대(5~500)와 비슷한 선에서 코스메틱이라는
 // 성격에 맞춰 다소 높게 잡았다.
-// 스킨 희귀도 — 스킨의 가격은 희귀도가 정한다(사용자 확정, 0. 설계/7. 경제 시스템.md "스킨 희귀도"). 판정·스탯과는
-// 무관하다. 화면에 보이는 등급 이름은 language.js의 skinRarities, 색은 style.css의 data-rarity가 맡는다.
+// 스킨 희귀도(사용자 확정, 0. 설계/7. 경제 시스템.md "스킨 희귀도"). 판정·스탯과는 무관하다. 화면에 보이는 등급 이름은
+// language.js의 skinRarities, 색은 style.css의 data-rarity가 맡는다. price는 예전엔 상점 가격이었는데, 상점에서 스킨을
+// 팔지 않게 되며(사용자 요청 — "스킨을 상점에서 보석으로 살수 있는걸 삭제해줘") 지금은 룰렛 · 패스에서 그 등급을 다 가졌을 때
+// 대신 주는 보석 값으로만 쓴다.
 const DEFAULT_SKIN_RARITIES = {
   rare: { name: "희귀", price: 40 },
   superRare: { name: "초희귀", price: 60 },
@@ -1289,8 +1291,8 @@ export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
 export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
-// 뽑기 전용 스킨(drawOnly)은 상점에서 팔지 않는다 — 얼티밋처럼 가격이 없다.
-export const SKINS = (overrides.SKINS ?? DEFAULT_SKINS).map((skin) => ({ ...skin, price: skin.drawOnly ? null : SKIN_RARITIES[skin.rarity].price }));
+// 스킨은 상점에서 팔지 않는다(사용자 요청) — 룰렛 · 패스 50레벨 · 스킨 뽑기로만 얻는다. 상점은 가진 스킨을 보고 장착하는 곳이다.
+export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const ROULETTE_SKIN_RARITIES = overrides.ROULETTE_SKIN_RARITIES ?? DEFAULT_ROULETTE_SKIN_RARITIES;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);

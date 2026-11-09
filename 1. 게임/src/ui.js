@@ -1282,15 +1282,11 @@ export function syncSkinShopUI(profile) {
     const equipped = owned && profile.equippedSkinFor(def.weaponId) === skinId;
     btn.classList.toggle("owned", owned && !equipped);
     btn.classList.toggle("equipped", equipped);
+    btn.classList.toggle("locked", !owned);
     const priceEl = btn.querySelector(".price");
-    if (!owned && def.price == null) {
-      // 얼티밋 — 상점에서 팔지 않는다. 룰렛의 등급 룰렛으로만 나온다(config.js의 SKIN_RARITIES.ultimate).
-      priceEl.innerHTML = `<span class="skinRouletteOnly">${escapeHtml(t("skinRouletteOnly"))}</span>`;
-    } else if (!owned) {
-      priceEl.innerHTML = gemPriceHtml(def.price);
-    } else {
-      priceEl.textContent = equipped ? t("skinEquipped") : t("skinEquip");
-    }
+    // 상점에서 스킨을 팔지 않는다(사용자 요청 — "그냥 무슨 스킨 가지고 있는지, 장착만 하고 볼수 있게"). 안 가진 스킨은
+    // 미리보기만 되고 "미보유"로 흐리게 보인다.
+    priceEl.textContent = !owned ? t("skinNotOwned") : equipped ? t("skinEquipped") : t("skinEquip");
   }
   renderSkinPreviewLabels();
 }
@@ -1319,9 +1315,8 @@ function renderSkinPreviewLabels() {
   skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));
   const buy = el("skinShopPreviewBuy");
-  const unbuyable = !btn.classList.contains("owned") && SKINS.find((s) => s.id === skinPreviewSkin)?.price == null;
-  buy.hidden = btn.classList.contains("equipped") || unbuyable; // 얼티밋은 가진 뒤에만 "장착하기"가 뜬다
-  buy.textContent = t(btn.classList.contains("owned") ? "skinEquip" : "shopBuyNow");
+  buy.hidden = !btn.classList.contains("owned"); // 가졌고 장착하지 않은 스킨만 "장착하기"
+  buy.textContent = t("skinEquip");
   skinPreview?.setAccent(getComputedStyle(btn).getPropertyValue("--rarity").trim() || "#ffd166");
 }
 
@@ -1348,13 +1343,6 @@ for (const btn of skinBuyButtons) {
   const preview = () => setSkinPreviewSkin(btn.dataset.skin);
   btn.addEventListener("mouseenter", preview);
   btn.addEventListener("focus", preview);
-}
-
-// 보석으로 스킨을 산 직후 main.js가 부른다 — 무기 잠금 해제와 같은 3D 모션을 돌려준다
-// (장착/해제만 한 경우에는 부르지 않는다, 산 순간에만 쓰는 연출이라).
-export function playSkinUnlockMotion(skinId) {
-  setSkinPreviewSkin(skinId);
-  skinPreview?.playUnlockMotion();
 }
 
 // ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ────────────────────────────────
