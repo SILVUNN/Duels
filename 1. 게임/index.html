@@ -1795,7 +1795,7 @@
       <div class="dwActions">
         <button type="button" id="drawOne" class="dwBtn primary"><span data-i18n="drawOne">1회 뽑기</span></button>
         <button type="button" id="drawTen" class="dwBtn primary"><span data-i18n="drawTen">10회 뽑기</span></button>
-        <button type="button" id="drawExchange" class="dwBtn"><span data-i18n="drawExchange">조각 1개 → 뽑기 1개</span></button>
+        <button type="button" id="drawExchange" class="dwBtn"><span>조각 10개 → 뽑기 1개</span></button>
         <button type="button" id="drawBuyOne" class="dwBtn cash"><span data-i18n="drawBuyOne">뽑기 1개</span><b></b></button>
         <button type="button" id="drawBuyTen" class="dwBtn cash"><span data-i18n="drawBuyTen">뽑기 10개</span><b></b></button>
       </div>
@@ -2318,6 +2318,19 @@
     <div id="pausePanel">
       <h2 data-i18n="pauseTitle">서버가 일시 정지되었습니다</h2>
       <p id="pauseMessage"></p>
+    </div>
+  </div>
+
+  <!-- 랭크전 참가 조건 창(사용자 요청 — "랭크전 만약 20레벨이 안 넘거나 조건 미달성시, 눌렀을때 조건이 뜨면서 못 들어감") — 랭크전을
+       눌렀는데 조건을 못 채웠으면 조건 전체를 ✓/✕로 보여 주고 들어가지 않는다(src/main.js의 findMatch). 줄은 스크립트가 채운다. -->
+  <div id="rankGateScreen" hidden>
+    <div id="rankGatePanel" role="dialog" aria-modal="true" aria-labelledby="rankGateTitle">
+      <span class="rgEyebrow">RANKED</span>
+      <h2 id="rankGateTitle" data-i18n="rankGateTitle">랭크전 참가 조건</h2>
+      <p class="rgSub" data-i18n="rankGateSub">아래 조건을 모두 채워야 랭크전에 들어갈 수 있습니다.</p>
+      <ul id="rankGateList"></ul>
+      <p id="rankGateHint" class="rgHint"></p>
+      <button type="button" id="rankGateClose" class="rgClose" data-i18n="rankGateClose">확인</button>
     </div>
   </div>
 

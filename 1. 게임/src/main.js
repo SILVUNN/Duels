@@ -9,7 +9,7 @@ import { RemotePlayer } from "./remotePlayer.js";
 import { createMultiplayer } from "./multiplayer.js";
 import { createSpectator } from "./spectator.js";
 import { RoundManager } from "./round.js";
-import { createViewmodel, buildC4WorldMesh } from "./viewmodel.js";
+import { createViewmodel, buildC4WorldMesh, thrownGrenadeLook } from "./viewmodel.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createRoulette3D } from "./roulette3d.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
@@ -20,10 +20,10 @@ import { createProfile } from "./profile.js";
 import { getRankInfo } from "./ranks.js";
 // 신뢰도 기준치까지 몇 점 남았는지 — 막는 조건과 안내 문구가 같은 곳에서 나오게 한다
 // (0. 설계/8. 신뢰도.md, src/trust.js).
-import { pointsToUnlockRanked } from "./trust.js";
+import { pointsToUnlockRanked, TRUST_RANKED_MIN } from "./trust.js";
 import { startVersionCheck } from "./versionCheck.js";
 // 랭크 구역별 규칙 — 밴픽·3판2선·무기 조건·시즌 무료 무기(0. 설계/4. 랭크 시스템.md "구역별 규칙").
-import { rankedRulesFor, rankedWeaponCounts, rankedWeaponShortfall, rankedEntryShortfall, seasonFreeWeapons } from "./rankRules.js";
+import { rankedRulesFor, rankedWeaponCounts, rankedEntryShortfall, seasonFreeWeapons } from "./rankRules.js";
 import { createBanScreen } from "./banScreen.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
@@ -40,7 +40,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, hideMatchmaking, hideBanner,
   syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, onTeamSizePick, showNormalPicker, onNormalPick, botRankPointsFor, playRankMotion, clearLadderPin,
-  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition,
+  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition, showRankGate,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
@@ -1533,7 +1533,7 @@ setDrawHandlers({
       return;
     }
     refreshDraws();
-    setDrawStatus(t("drawExchanged"), "good");
+    setDrawStatus(t("drawExchanged", SKIN_DRAW.shardsPerDraw), "good");
   },
   buy(count) {
     hideDrawScreen();
@@ -2327,8 +2327,10 @@ function throwGrenade() {
 // 폭탄 하나를 띄운다. remote면 상대가 던진 것을 내 화면에 보여 줄 뿐이다 — 피해는 던진 쪽이 계산한다
 // (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
 function grenadeStyle(skin) {
+  if (THROWN_LOOK_SKINS.has(skin)) return skin; // 달빛 스킨 — 손에 든 폭탄 모양 그대로 날아간다(viewmodel.js의 thrownGrenadeLook)
   return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : skin === "energyGrenade" ? "energy" : skin === "pixelGrenade" ? "pixel" : null;
 }
+const THROWN_LOOK_SKINS = new Set(["moonRabbitGrenade", "moonGrenade"]);
 // 폭탄 런처의 탄 — 기본은 심지에 불이 붙은 검은 폭탄, 픽셀 스킨은 네모난 도트 폭탄, 공허 스킨은 공허 수류탄과 같은 구슬이다.
 let bombParts = null;
 function buildBombMesh(style) {
@@ -2449,6 +2451,10 @@ function buildGrenadeMesh(style) {
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
   if (style === "energy") return explosionFx.buildEnergyGrenade(GRENADE_RADIUS);
   if (style === "pixel") return pixelGrenadeMesh();
+  if (THROWN_LOOK_SKINS.has(style)) {
+    const look = thrownGrenadeLook(style, GRENADE_RADIUS);
+    if (look) return look;
+  }
   return new THREE.Mesh(
     new THREE.SphereGeometry(GRENADE_RADIUS, 12, 10),
     new THREE.MeshStandardMaterial({ color: 0x4a5a2a, roughness: 0.75 }),
@@ -4221,6 +4227,35 @@ multiplayer.onError((message) => {
 
 onBotRankedClick(startBotRankedMatch);
 
+// 랭크전 참가 조건 — 하나라도 못 채웠으면 조건 창(ui.js의 showRankGate)을 띄우고 true. 레벨 20 · 계정 생성 3일 · 슬롯별 무기
+// (이번 시즌 무료 무기 포함, 신화부터 5·4·5) · 신뢰도(0. 설계/4. 랭크 시스템.md "참가 조건", 8. 신뢰도.md). 방으로 찾으면 팀원의 조건은
+// 서버가 따로 검사한다(3. 서버/match.py의 _ranked_entry_error).
+function showRankGateIfBlocked() {
+  const entry = rankedEntryShortfall(profile.level, accountCreatedAt);
+  const need = rankedRulesFor(profile.rankPoints).minWeapons;
+  const have = rankedWeaponCounts(profile.isUnlocked, slotWeaponIds());
+  const weaponsOk = !need || [1, 2, 3].every((slot) => have[slot] >= need[slot]);
+  const rows = [
+    { ok: !entry?.level, label: t("rankGateLevel", RANKED_RULES.minLevel), detail: t("rankGateLevelNow", profile.level) },
+    {
+      ok: !entry?.hoursLeft,
+      label: t("rankGateAccount", RANKED_RULES.minAccountDays),
+      detail: entry?.hoursLeft ? t("rankGateAccountLeft", entry.hoursLeft) : t("rankGateOk"),
+    },
+    {
+      ok: weaponsOk,
+      label: t("rankGateWeapons", need ? need[1] : 0, need ? need[2] : 0, need ? need[3] : 0),
+      detail: [1, 2, 3].map((slot) => t("rankedWeaponsSlot", slot, have[slot], need?.[slot] ?? 0)).join(" · "),
+    },
+    { ok: profile.canPlayRanked, label: t("rankGateTrust", TRUST_RANKED_MIN), detail: t("rankGateTrustNow", profile.trust) },
+  ];
+  if (rows.every((row) => row.ok)) return false;
+  const hint = !weaponsOk ? t("rankGateHintWeapons") : !profile.canPlayRanked ? t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)) : "";
+  showRankGate(rows, hint);
+  syncTrustUI(profile);
+  return true;
+}
+
 // 사람과 매치를 찾는다 — mode: "ranked"(랭크전) | "normal"(일반 매치, 랭크 포인트가 안 움직인다).
 // 시작 메뉴의 두 버튼, 로비의 Enter(일반 계정), 결과창의 "다시 하기"가 전부 여기로 온다.
 // 사용자 제스처(클릭·키) 안에서 불려야 한다 — 대기실로 옮기며 포인터를 잠근다.
@@ -4234,33 +4269,10 @@ function findMatch(mode) {
       showBanner(t("pvpPenaltyBanner"), 2200);
       return false;
     }
-    // 신뢰도가 기준치(70) 이하면 랭크전에 들어갈 수 없다(사용자 요청, 0. 설계/8. 신뢰도.md).
-    // 버튼도 잠겨 있지만(ui.js의 syncPvpPenaltyUI) 여기서 한 번 더 막고, 왜 막혔는지
-    // 배너로 알려 준다 — 잠긴 버튼만 보면 이유를 알 수 없다.
-    if (!profile.canPlayRanked) {
-      showBanner(t("trustLockRanked", profile.trust, pointsToUnlockRanked(profile.trust)), 2200);
-      syncTrustUI(profile);
-      return false;
-    }
-    // 랭크전 참가 조건(사용자 확정 — "20레벨 이상 ... 계정이 생성된지 3일이 되야됨") — 레벨과 계정 나이. 서버도 큐에 들어올 때
-    // 다시 본다(3. 서버/match.py의 _ranked_entry_error) — 방으로 찾으면 팀원의 조건은 서버가 따로 검사한다.
-    const entry = rankedEntryShortfall(profile.level, accountCreatedAt);
-    if (entry?.level) {
-      showBanner(t("rankedLevelShort", entry.level.need, entry.level.have), 4000);
-      return false;
-    }
-    if (entry?.hoursLeft) {
-      showBanner(t("rankedAccountTooNew", RANKED_RULES.minAccountDays, entry.hoursLeft), 4000);
-      return false;
-    }
-    // 슬롯마다 무기가 일정 수 이상 있어야 한다 — 이번 시즌 무료 무기 포함(사용자 확정 — 모두 3개, 신화부터 5·4·5,
-    // 0. 설계/4. 랭크 시스템.md "구역별 규칙"). 방으로 찾으면 팀원의 무기는 서버가 따로 검사한다.
-    const short = rankedWeaponShortfall(profile.isUnlocked, profile.rankPoints, slotWeaponIds());
-    if (short) {
-      const detail = Object.entries(short).map(([slot, s]) => t("rankedWeaponsSlot", slot, s.have, s.need)).join(" · ");
-      showBanner(t("rankedWeaponsShort", detail), 4500);
-      return false;
-    }
+    // 참가 조건(사용자 요청 — "랭크전 만약 20레벨이 안 넘거나 조건 미달성시, 눌렀을때 조건이 뜨면서 못 들어감") — 레벨 · 계정 나이 ·
+    // 슬롯별 무기 · 신뢰도를 한꺼번에 보고, 하나라도 못 채웠으면 조건 창을 띄우고 들어가지 않는다. 서버도 큐에서 다시 본다.
+    if (showRankGateIfBlocked()) return false;
+
   }
   // 친구와 방에 있으면(2명 이상) 방장만 찾을 수 있고, 방 사람들과 같은 팀으로 찾는다.
   const party = partyState.party;

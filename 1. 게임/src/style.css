@@ -1791,6 +1791,80 @@ canvas { display: block; }
 }
 
 /* ── 밴 화면(src/banScreen.js) — 루비 이상 랭크전에서 판마다 시작 전에 뜬다. 결과창(30)보다 위, 점검 화면보다 아래. ── */
+/* 랭크전 참가 조건 창(사용자 요청 — "조건 미달성시, 눌렀을때 조건이 뜨면서 못 들어감") — 밴 화면과 같은 어두운 유리 판에 붉은빛,
+   조건마다 ✓(초록) / ✕(빨강) 한 줄. */
+#rankGateScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(90% 70% at 50% 0%, rgba(140, 16, 36, 0.32), transparent 62%), rgba(3, 4, 8, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#rankGateScreen[hidden] { display: none; }
+#rankGatePanel {
+  width: min(520px, 94vw);
+  padding: 26px 28px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(24, 26, 35, 0.97), rgba(11, 12, 18, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+#rankGateScreen.show #rankGatePanel { animation: bwIn 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.rgEyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.32em; color: #ff5d6e; }
+#rankGatePanel h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: #ffffff; }
+.rgSub { margin: 0 0 16px; font-size: 13.5px; color: var(--text-dim); }
+#rankGateList { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#rankGateList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+#rankGateScreen.show #rankGateList li { animation: bwCardIn 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both; animation-delay: calc(0.08s + var(--i, 0) * 60ms); }
+#rankGateList li.no { border-color: rgba(255, 93, 110, 0.45); background: rgba(255, 60, 84, 0.08); }
+.rgMark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 900;
+  color: #0b1a12;
+  background: #6ee7a8;
+}
+#rankGateList li.no .rgMark { color: #ffffff; background: #ff4d5e; box-shadow: 0 0 12px rgba(255, 77, 94, 0.5); }
+.rgText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rgText b { font-size: 14px; color: var(--text); }
+.rgText em { font-size: 12.5px; font-style: normal; color: var(--text-faint); }
+#rankGateList li.no .rgText em { color: #ff9aa5; }
+.rgHint { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+.rgHint[hidden] { display: none; }
+.rgClose {
+  width: 100%;
+  height: 46px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(180deg, #ff5d6e, #d62f45);
+  box-shadow: 0 10px 24px rgba(214, 47, 69, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+}
+.rgClose:hover { filter: brightness(1.08); }
+
 /* 밴 화면(사용자 요청 — "좀 더 고급지게 밴 픽 화면 나오는거, 이것도 총 미리보기 같은게 나오면서, 그리고 훨씬 더 세련되게") —
    어두운 유리 판 위에 붉은빛이 번지고, 왼쪽은 슬롯별 무기 그림 카드, 오른쪽은 3D 진열대. 밴은 붉은 도장, 상대 밴은 주황 도장. */
 #banScreen {

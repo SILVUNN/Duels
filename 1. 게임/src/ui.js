@@ -4016,6 +4016,32 @@ export function syncWeaponSelectPanel(loadoutIndex, access) {
 
 // 랭크전 창의 "이 구간 규칙" 칸(0. 설계/4. 랭크 시스템.md "구역별 규칙") — main.js가 계산해 넘긴다.
 // info: { zone, need: {1,2,3}|null, have: {1,2,3}, free: {1,2,3} }
+// 랭크전 참가 조건 창 — rows: [{ ok, label, detail }]. 하나라도 못 채웠을 때 main.js의 findMatch가 띄운다.
+export function showRankGate(rows, hint = "") {
+  el("rankGateList").innerHTML = rows.map((row, i) =>
+    `<li class="${row.ok ? "ok" : "no"}" style="--i:${i}"><span class="rgMark">${row.ok ? "✓" : "✕"}</span><span class="rgText"><b>${escapeHtml(row.label)}</b><em>${escapeHtml(row.detail)}</em></span></li>`,
+  ).join("");
+  const hintEl = el("rankGateHint");
+  hintEl.textContent = hint;
+  hintEl.hidden = !hint;
+  const screen = el("rankGateScreen");
+  screen.hidden = false;
+  screen.classList.remove("show");
+  void screen.offsetWidth;
+  screen.classList.add("show");
+}
+export function hideRankGate() {
+  el("rankGateScreen").hidden = true;
+}
+el("rankGateClose").addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideRankGate();
+});
+el("rankGateScreen").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (e.target === el("rankGateScreen")) hideRankGate();
+});
+
 export function syncRankRules({ zone, need, have, free, entry = null, level = 1, minLevel = 20, minDays = 3 }) {
   el("rankRulesText").textContent = t(`rankRulesZone${zone}`);
   // 참가 조건 — 레벨 · 계정 나이(사용자 확정 — "20레벨 이상 ... 계정이 생성된지 3일"). 못 채운 쪽이 있으면 붉게.
@@ -5357,6 +5383,7 @@ export function syncDrawUI(profile) {
   drawOneEl.disabled = drawRevealing || profile.draws < 1;
   drawTenEl.disabled = drawRevealing || profile.draws < 10;
   drawExchangeEl.disabled = drawRevealing || profile.skinShards < SKIN_DRAW.shardsPerDraw;
+  drawExchangeEl.querySelector("span").textContent = t("drawExchange", SKIN_DRAW.shardsPerDraw); // 개수는 config.js에서
   drawBuyOneEl.querySelector("b").textContent = t("cashPriceWon", drawPriceWon(1).toLocaleString("ko-KR"));
   drawBuyTenEl.querySelector("b").textContent = t("cashPriceWon", drawPriceWon(10).toLocaleString("ko-KR"));
   drawPanelEl.dataset.zone = drawZone;

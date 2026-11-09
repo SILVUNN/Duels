@@ -19260,6 +19260,27 @@ function dressMoonlight(model, tier, opts = {}) {
 // 기본 모델 이름과 등급으로 만드는 함수를 돌려준다.
 const moonSkin = (base, tier, opts) => () => dressMoonlight(WEAPON_MODEL_BUILDERS[base](), tier, opts);
 
+// 던진 수류탄의 모양 — 손에 든 폭탄을 그대로 크게 만든다(사용자 지적 — "달토끼 수류탄 스킨 던지면 스킨이 풀린다": 예전엔 던지는
+// 순간 기본 국방색 공으로 바뀌었다). 전용 탄(공허 · 에너지 · 픽셀 · 물풍선, main.js의 buildGrenadeMesh)이 없는 달빛 스킨만 여기서
+// 만든다. radius는 월드의 수류탄 반지름이다. 해당 없으면 null.
+export function thrownGrenadeLook(skinId, radius) {
+  let bomb = null;
+  let size = 0.05;
+  if (skinId === "moonRabbitGrenade") {
+    bomb = moonRabbitBomb();
+    size = 0.046;
+  } else if (skinId === "moonGrenade") {
+    bomb = fragBomb();
+    moonRecolor(bomb);
+    size = 0.055;
+  }
+  if (!bomb) return null;
+  const g = new THREE.Group();
+  bomb.scale.setScalar(radius / size);
+  g.add(bomb);
+  return g;
+}
+
 // 달토끼 수류탄(영웅) — 손에 쥔 것이 수류탄이 아니라 보름달 떡 같은 구슬이고, 위로 토끼 귀 둘이 솟아 있다(안전핀 고리는 은빛
 // 초승달). 던지는 동작은 수류탄 그대로다(makeGrenade의 폭탄 자리만 바꿨다).
 function moonRabbitBomb() {

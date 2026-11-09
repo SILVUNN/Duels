@@ -1384,7 +1384,7 @@ export function createProfile(token, username, serverProfile) {
     return { rarity, skinId: skin.id, duplicate: false, shards: 0 };
   }
 
-  // 조각으로 뽑기 1개를 산다(사용자 확정 — "조각 1개로 뽑기 1개 교환"). 조각이 모자라면 false.
+  // 조각으로 뽑기 1개를 산다(사용자 확정 — 조각 10개로 뽑기 1개, 원래 1개였다. SKIN_DRAW.shardsPerDraw). 조각이 모자라면 false.
   function exchangeShardsForDraw() {
     const cost = Math.round(SKIN_DRAW.shardsPerDraw * 10);
     if (state.skinShardTenths < cost) return false;

@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.179.2] — 2026-11-10
+
+### Balance
+
+- **Sniper headshot 175 → 200** — a headshot now takes a player down in one hit.
+- **Knife backstab 160 → 200** — a backstab now takes a player down in one hit.
+- **Shard exchange 1 → 10** — you now need 10 shards to trade for 1 skin draw.
+
+### Changed
+
+- **Clicking Ranked without meeting the requirements now opens a requirements window** — it shows level, account age, weapons
+  per slot and trust at once with ✓/✕, and keeps you out.
+
+### Fixed
+
+- **Fixed the MOON RABBIT GRENADE losing its skin when thrown** — it now flies as the eared full-moon orb (the MOONLIGHT GRENADE
+  was fixed too).
+
 ## [0.179.1] — 2026-11-10
 
 ### Changed
