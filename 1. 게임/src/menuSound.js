@@ -48,6 +48,7 @@ import { AFTERGLOW_TRACK } from "./musicAfterglow.js";
 import { HORIZON_TRACK } from "./musicHorizon.js";
 import { OVERDRIVE_TRACK } from "./musicOverdrive.js";
 import { PIXEL_RUSH_TRACK } from "./musicPixelRush.js";
+import { MIRRORBALL_TRACK } from "./musicMirrorball.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -486,6 +487,8 @@ export const MENU_TRACKS = [
   OVERDRIVE_TRACK,
   // 6번 — 160 BPM 칩튠(사용자 요청 — "노래 1개 더 만들어줘"). src/musicPixelRush.js 참고.
   PIXEL_RUSH_TRACK,
+  // 7번 — 118 BPM 누디스코(필터 하우스)(사용자 요청 — "노래 1개 새로 만들어줘"). src/musicMirrorball.js 참고.
+  MIRRORBALL_TRACK,
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";

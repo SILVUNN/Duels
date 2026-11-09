@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.178.0] — 2026-11-09
+
+### Added
+
+- **New menu track "DUELS (MIRRORBALL)"** — A 118 BPM nu-disco track made for dancing under a mirrorball.
+  - An octave-bouncing bassline, offbeat open hi-hats, scratchy 16th-note funk guitar and a Rhodes piano drive the groove.
+  - A robotic talkbox sings the chorus, and sweeping disco strings run up the scale into it.
+  - The intro opens up from a muffled filter, the break dips underwater before bursting back, and the ending flows straight into the start so it loops seamlessly.
+
 ## [0.177.4] — 2026-11-09
 
 ### Changed
