@@ -2508,34 +2508,53 @@ export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
   }
 }
 
-// 달빛 칼의 처치(약 3.5초) — killFx.js의 시각표와 맞춘다. 공기가 빨려 들었다가(0~0.25초) 하늘 끝까지 울리는 "쿵"과 함께
-// 빛기둥이 서고(0.25초), 넓은 화음이 열린다. 그 뒤 맵 곳곳에서 불꽃이 차례로 터지는 "펑 · 타다닥"(0.7~2.6초), 마지막에
-// 별이 쏟아지는 반짝임과 높은 종으로 닫는다.
+// 달빛 칼의 처치(약 5초, 사용자 요청 — "처치 이펙트는 더 화려하게") — killFx.js의 시각표와 맞춘다.
+//   0~0.3초 불티가 빨려 드는 숨 → 0.3초 하늘 끝까지 울리는 "쿵"과 넓은 화음 → 0.5초부터 불꽃이 솟는 휘파람 →
+//   1~3초 첫 물결 · 둘째 물결의 "펑 · 타다닥"과 지나가는 별똥별의 "슈욱" → 3초 마지막 불꽃이 솟고 3.5초 가장 큰 "쾅"과
+//   길게 이어지는 "타다다닥", 금빛 버들이 늘어지며 내려앉는 반짝임과 높은 종으로 닫는다.
 function ultimateKillFlourish(ctx, d, t) {
   currentWidth = 0.9;
   try {
-    noiseHit(ctx, d, t, { dur: 0.26, kind: "pink", type: "bandpass", freq: 600, sweepTo: 6000, q: 1.2, peak: 0.12, attack: 0.2 });
-    const hit = t + 0.25;
-    transient(ctx, d, hit, 0.6, 4200);
-    tone(ctx, d, hit, { type: "sine", f0: 82.4, f1: 30, dur: 1.6, peak: 0.55 });
+    noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 600, sweepTo: 7000, q: 1.2, peak: 0.14, attack: 0.24 });
+    tone(ctx, d, t, { type: "sine", f0: 220, f1: 880, dur: 0.3, peak: 0.04, attack: 0.25, glide: 1 });
+    const hit = t + 0.3;
+    transient(ctx, d, hit, 0.65, 4200);
+    tone(ctx, d, hit, { type: "sine", f0: 82.4, f1: 30, dur: 1.7, peak: 0.55 });
     noiseHit(ctx, d, hit, { dur: 1.4, kind: "brown", type: "lowpass", freq: 700, sweepTo: 120, q: 0.7, peak: 0.3, attack: 0.004 });
-    for (const [f, peak] of [[164.8, 0.07], [246.9, 0.06], [329.6, 0.06], [415.3, 0.05], [493.9, 0.05], [622.3, 0.04]]) {
-      tone(ctx, d, hit + 0.02, { type: "triangle", f0: f, dur: 2.6, peak, attack: 0.25 });
-      tone(ctx, d, hit + 0.02, { type: "sine", f0: f * 1.004, dur: 2.6, peak: peak * 0.6, attack: 0.3 });
+    for (const [f, peak] of [[164.8, 0.07], [246.9, 0.06], [329.6, 0.06], [415.3, 0.05], [493.9, 0.05], [622.3, 0.04], [740, 0.03]]) {
+      tone(ctx, d, hit + 0.02, { type: "triangle", f0: f, dur: 3.2, peak, attack: 0.25 });
+      tone(ctx, d, hit + 0.02, { type: "sine", f0: f * 1.004, dur: 3.2, peak: peak * 0.6, attack: 0.3 });
     }
-    // 불꽃 — 멀리서 터지는 "펑"과 꼬리의 "타다닥".
-    for (let i = 0; i < 9; i++) {
-      const at = hit + 0.45 + i * 0.21 + Math.random() * 0.08;
-      const far = 0.5 + Math.random() * 0.5;
+    // 불꽃이 솟는 휘파람.
+    for (let i = 0; i < 6; i++) {
+      const at = t + 0.5 + i * 0.24 + Math.random() * 0.06;
+      tone(ctx, d, at, { type: "sine", f0: 900 + Math.random() * 300, f1: 2600 + Math.random() * 600, dur: 0.5, peak: 0.022, attack: 0.05, glide: 1 });
+    }
+    // 멀리서 터지는 "펑"과 꼬리의 "타다닥" — 첫 물결 12 · 둘째 물결 10.
+    const pop = (at, far) => {
       tone(ctx, d, at, { type: "sine", f0: 110 + Math.random() * 40, f1: 45, dur: 0.3, peak: 0.16 * far });
       noiseHit(ctx, d, at, { dur: 0.08, type: "lowpass", freq: 2400, q: 0.7, peak: 0.2 * far });
-      noiseHit(ctx, d, at + 0.08, { dur: 0.5, kind: "crackle", type: "highpass", freq: 2600, q: 0.7, peak: 0.07 * far, attack: 0.04 });
+      noiseHit(ctx, d, at + 0.08, { dur: 0.55, kind: "crackle", type: "highpass", freq: 2600, q: 0.7, peak: 0.07 * far, attack: 0.04 });
+    };
+    for (let i = 0; i < 12; i++) pop(t + 1.05 + i * 0.15 + Math.random() * 0.06, 0.5 + Math.random() * 0.5);
+    for (let i = 0; i < 10; i++) pop(t + 2.3 + i * 0.14 + Math.random() * 0.06, 0.55 + Math.random() * 0.45);
+    // 별똥별 — 높고 가는 "슈욱".
+    for (const at of [1.0, 1.7, 2.5, 3.2]) {
+      noiseHit(ctx, d, t + at, { dur: 0.45, kind: "pink", type: "bandpass", freq: 5200, sweepTo: 1800, q: 2.2, peak: 0.035, attack: 0.08 });
     }
-    for (let i = 0; i < 16; i++) {
-      tone(ctx, d, hit + 1.6 + i * 0.07 + Math.random() * 0.04, { type: "sine", f0: 2637 * 2 ** (Math.floor(Math.random() * 14) / 12), dur: 0.3, peak: 0.022, attack: 0.002 });
+    // 마지막 — 솟는 소리, 가장 큰 "쾅", 여덟 발이 겹쳐 터지는 "펑", 길게 이어지는 "타다다닥", 금빛 버들의 반짝임과 높은 종.
+    noiseHit(ctx, d, t + 3.0, { dur: 0.5, kind: "pink", type: "bandpass", freq: 700, sweepTo: 4200, q: 1.4, peak: 0.08, attack: 0.3 });
+    const fin = t + 3.5;
+    transient(ctx, d, fin, 0.6, 3600);
+    tone(ctx, d, fin, { type: "sine", f0: 70, f1: 26, dur: 1.9, peak: 0.6 });
+    noiseHit(ctx, d, fin, { dur: 0.6, kind: "brown", type: "lowpass", freq: 1200, sweepTo: 150, q: 0.7, peak: 0.42 });
+    for (let i = 0; i < 8; i++) pop(fin + i * 0.03 + Math.random() * 0.03, 0.9);
+    noiseHit(ctx, d, fin + 0.15, { dur: 1.7, kind: "crackle", type: "highpass", freq: 3000, q: 0.7, peak: 0.1, attack: 0.1 });
+    for (let i = 0; i < 22; i++) {
+      tone(ctx, d, fin + 0.25 + i * 0.07 + Math.random() * 0.04, { type: "sine", f0: 3951 * 2 ** (-(i % 12) / 12), dur: 0.4, peak: 0.02, attack: 0.002 });
     }
-    tone(ctx, d, hit + 2.2, { type: "sine", f0: 3951, dur: 1.3, peak: 0.04, attack: 0.002 });
-    tone(ctx, d, hit + 2.2, { type: "sine", f0: 2637, dur: 1.5, peak: 0.035, attack: 0.002 });
+    tone(ctx, d, fin + 0.6, { type: "sine", f0: 3951, dur: 1.4, peak: 0.04, attack: 0.002 });
+    tone(ctx, d, fin + 0.6, { type: "sine", f0: 2637, dur: 1.6, peak: 0.035, attack: 0.002 });
   } finally {
     currentWidth = 0;
   }

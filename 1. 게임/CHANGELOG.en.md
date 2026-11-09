@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.174.2] — 2026-11-09
+
+### Changed
+
+- **The MOONLIGHT KNIFE's colours are back to the original** — the shape (curved single edge, moon phases, crescent, halo ring) stays, and the colours return to the first ULTIMATE KNIFE's obsidian, nebula, stars, rainbow edge, platinum and opal. Swing trails are rainbow again.
+- **The MOONLIGHT KNIFE's kill effect is now flashier** (about 5 seconds).
+  - Rainbow sparks are pulled in before the blast, and three spirals of sparks wind up around a rainbow pillar of light.
+  - A rainbow aurora drifts across the night sky, the full moon gets a rainbow halo, and shooting stars streak across the sky.
+  - Fireworks burst in two waves of 22 shells in five kinds: peony, ring, crossette, golden willow and double peony.
+  - In the finale, 8 shells burst at once above the kill spot, the sky flashes and another shockwave spreads. The sound follows the same sequence.
+
 ## [0.174.1] — 2026-11-09
 
 ### Changed

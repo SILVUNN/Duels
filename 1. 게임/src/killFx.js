@@ -3,9 +3,9 @@
 // 무기 자체의 탄착·폭발과 섞이지 않게 "누가 무엇으로 잡았는지"를 알리는 표식으로 만들었다. 상징은 캔버스로 그린다.
 // 판정과는 상관없는 보이는 것뿐이다 — 대전에서는 죽은 사람이 보고한 막타 주인의 스킨(위치 보고의 sk)으로 보는 사람마다 그린다.
 //
-// 얼티밋 스킨인 달빛 칼(사용자 요청 — "상대 죽였을떄 맵 전체에 화려하게 터지는 킬 이펙트")은 위의 표식에 더해 맵 전체가 무대가
-// 된다: 하늘이 밤으로 저물며 처치한 쪽 하늘에 큰 보름달이 떠오르고, 달빛 기둥이 솟고, 은빛 충격파가 맵 끝까지 바닥을 쓸고,
-// 맵 곳곳으로 날아간 은빛 불꽃이 터진다. 맵 어디에 있든 보이도록 안개를 받지 않고(fog: false), 크기는 그 맵의 넓이(getBounds)에,
+// 얼티밋 스킨인 달빛 칼(사용자 요청 — "상대 죽였을떄 맵 전체에 화려하게 터지는 킬 이펙트", "더 화려하게")은 위의 표식에 더해
+// 맵 전체가 무대가 된다: 하늘이 밤으로 저물며 무지갯빛 오로라가 일렁이고 처치한 쪽 하늘에 보름달이 떠오르며, 무지갯빛 빛기둥 ·
+// 충격파 · 별똥별, 맵 곳곳에서 두 물결로 터지는 다섯 가지 불꽃과 처치한 자리 위의 마지막 큰 불꽃이 이어진다(아래 createGrand). 맵 어디에 있든 보이도록 안개를 받지 않고(fog: false), 크기는 그 맵의 넓이(getBounds)에,
 // 하늘과 달은 보는 사람의 카메라(getCamera)에 맞춘다.
 
 import * as THREE from "three";
@@ -30,7 +30,7 @@ const THEMES = {
   reaper: { ring: 0xb0101e, pillar: 0xff4050, sparks: [0xff2a3a, 0xffc9a0, 0x5a0a12], grav: -4 },
   dragon: { ring: 0xff7a1a, pillar: 0xffb35a, sparks: [0xffd36a, 0xff8a2a, 0xd8401a], grav: -8 },
   arcade: { ring: 0xff4fa3, pillar: 0xfff0a8, sparks: [0xffd23c, 0xff4fa3, 0x8fe6ff, 0x6a3df0], grav: 18 },
-  ultimate: { ring: 0xcfe0ff, pillar: 0xeaf2ff, sparks: [0xffffff, 0xdfe9ff, 0x9cc0ff, 0xc9c2ff], grav: 4 },
+  ultimate: { ring: 0xe6d8ff, pillar: 0xffffff, sparks: [0x7af0ff, 0xb79bff, 0xff8fd1, 0xffe59a, 0xffffff], grav: 4 },
 };
 
 // ── 상징 그림 ──────────────────────────────────────────────────────
@@ -290,16 +290,22 @@ const DRAW = {
     }
   },
 };
-// 달빛 칼(얼티밋) — 은빛 초승달과 그 품에 안긴 네 갈래 별, 둘레의 가는 달무리. 날밑의 초승달과 달무리 고리에서 왔다.
+// 달빛 칼(얼티밋) — 초승달과 그 품에 안긴 네 갈래 별, 둘레의 무지갯빛 달무리. 날밑의 초승달과 달무리 고리에서 왔다.
 DRAW.ultimate = (c) => {
-  glowBehind(c, "rgba(200,220,255,0.8)", 122);
+  glowBehind(c, "rgba(220,210,255,0.85)", 122);
+  const prism = c.createLinearGradient(30, 30, 226, 226);
+  ["#7af0ff", "#b79bff", "#ff8fd1", "#ffe59a", "#8affc8"].forEach((col, i, all) => prism.addColorStop(i / (all.length - 1), col));
   c.save();
-  c.shadowColor = "#dfe9ff";
-  c.shadowBlur = 14;
-  c.strokeStyle = "rgba(226,236,255,0.9)";
-  c.lineWidth = 2.5;
+  c.shadowColor = "#efe6ff";
+  c.shadowBlur = 16;
+  c.strokeStyle = prism;
+  c.lineWidth = 4;
   c.beginPath();
   c.arc(128, 128, 100, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(128, 128, 108, 0, Math.PI * 2);
   c.stroke();
   c.restore();
   // 초승달 — 큰 원에서 오른쪽 위로 비낀 원을 덜어 낸다.
@@ -471,23 +477,41 @@ export function createKillFx(scene, explosionFx, height = 6.8, getBounds = () =>
   return { play, update, clear };
 }
 
-// ── 달빛 칼 — 맵 전체가 무대가 되는 처치 이펙트(약 3.8초) ─────────────────────────────────
-// 시각표(weaponSound.js의 ultimateKillFlourish와 같다): 0~0.25초 빛이 한 점으로 빨려 들고 → 0.25초 달빛 기둥이 하늘까지 솟으며
-// 은빛 충격파가 바닥을 따라 맵 끝까지 번지고(0.25~2초), 하늘이 밤으로 저물며 처치한 쪽 하늘에 큰 보름달이 떠오른다 →
-// 0.45초부터 처치한 자리에서 은빛 불꽃이 맵 곳곳으로 날아가 차례로 터지고, 달가루가 천천히 떨어진다 → 2.8초부터 모두 사그라든다.
-// 처음(얼티밋 칼)엔 무지갯빛 오로라였는데, 이름이 달빛 칼이 되며(사용자 요청 — "좀 더 고퀄이고, 세련되게") 색을 은 · 달빛의 푸름 ·
-// 밤하늘로 줄였다.
-const GRAND_LIFE = 3.8;
-const BOOM = 0.25;
-const SHELLS = 12;
-const MAX_PARTICLES = 2400;
-// 불꽃 색 — 흰빛 · 은청 · 달빛의 푸름 · 옅은 보라 · 옅은 금(달무리의 테두리 색). 불꽃마다 하나를 고른다.
-const MOON_SHELL_COLORS = [0xffffff, 0xdfe9ff, 0x9cc0ff, 0xc9c2ff, 0xffe9bf, 0xbfe3ff].map((c) => new THREE.Color(c));
+// ── 달빛 칼 — 맵 전체가 무대가 되는 처치 이펙트(약 5초) ─────────────────────────────────
+// 사용자 요청 — "상대 죽였을떄 맵 전체에 화려하게 터지는 킬 이펙트", 뒤에 "처치 이펙트는 더 화려하게". 시각표(weaponSound.js의
+// ultimateKillFlourish와 같다):
+//   0~0.3초   무지갯빛 불티가 처치한 자리로 빨려 든다.
+//   0.3초     터진다 — 무지갯빛 달빛 기둥이 하늘까지 솟고 그 둘레를 불티 세 줄기가 나선으로 감아 오르며, 충격파 셋이 맵 끝까지 번진다.
+//             하늘이 밤으로 저물고, 무지갯빛 오로라가 일렁이며, 처치한 쪽 하늘에 무지개 달무리를 두른 보름달이 떠오른다.
+//   0.5초~    첫 불꽃 12발이 맵 곳곳으로 날아가 터진다. 0.8초부터 별똥별이 하늘을 가로지른다.
+//   1.7초~    둘째 불꽃 10발이 더 높이 터진다. 불꽃은 다섯 가지 — 국화(구) · 고리 · 갈라지는 별(크로세트) · 버들(금빛으로 늘어진다) · 겹국화.
+//   3.0초     마지막 — 처치한 자리 위로 7발과 큰 금빛 버들이 한꺼번에 터지며 하늘이 번쩍이고 넷째 충격파가 번진다.
+//   4~5초     모두 사그라든다.
+// 맵 어디서든 보이도록 안개를 받지 않고, 불꽃은 맵 넓이에 맞춰 퍼지며, 하늘 · 달 · 별똥별은 보는 사람의 카메라를 따라다닌다.
+const GRAND_LIFE = 5.0;
+const BOOM = 0.3;
+const FINALE = 3.0;
+const MAX_PARTICLES = 6000;
+const SKY_PARTICLES = 1800;
 const MOON_SKY_R = 300; // 저무는 하늘(보는 사람 둘레의 반구) — 카메라 시야 1000 안
 const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 const easeOut = (x) => 1 - (1 - x) ** 3;
+// 무지갯빛 — 진한 쪽(불꽃)과 옅은 쪽(빛기둥 · 고리).
+const vividRgb = (h, out) => out.setRGB(
+  0.5 + 0.5 * Math.cos(Math.PI * 2 * h),
+  0.5 + 0.5 * Math.cos(Math.PI * 2 * (h + 0.33)),
+  0.5 + 0.5 * Math.cos(Math.PI * 2 * (h + 0.67)),
+);
+const prismRgb = (h, out) => out.setRGB(
+  0.56 + 0.44 * Math.cos(Math.PI * 2 * h),
+  0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.33)),
+  0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.67)),
+);
+const PRISM_GLSL = "vec3 prism(float h) { return 0.56 + 0.44 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }";
+const GOLD = new THREE.Color(0xffd68a);
+const WHITE = new THREE.Color(0xffffff);
 
-// 달빛 기둥 — 가로는 가운데만 밝고, 세로는 바닥에서 하늘로 갈수록 옅어진다.
+// 빛기둥 — 가로는 가운데만 밝고, 세로는 바닥에서 하늘로 갈수록 옅어진다.
 let BEAM = null;
 function beamTexture() {
   if (BEAM) return BEAM;
@@ -560,100 +584,26 @@ function fullMoonTexture() {
   return FULL_MOON;
 }
 
-function createGrand(scene, feet, height, bounds, getCamera) {
-  const root = new THREE.Group();
-  root.position.copy(feet);
-  scene.add(root);
-  const sky = new THREE.Group(); // 보는 사람을 따라다니는 하늘 — 저무는 하늘과 달
-  scene.add(sky);
-  const reach = Math.hypot(bounds.halfWidth, bounds.halfLength) + Math.hypot(feet.x, feet.z) + 10; // 맵 끝까지
-  const disposables = [];
-  const keep = (x) => { disposables.push(x); return x; };
-  const additive = (map, color, parent = root) => {
-    const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-    parent.add(sp);
-    return sp;
-  };
-
-  // 저무는 하늘 — 보는 사람 둘레의 반구 안쪽을 밤하늘색으로 덮는다(보통 섞기라 하늘이 실제로 어두워진다). 지형은 그 앞에 있어
-  // 어두워지지 않는다 — 다음 교전의 시야를 가리지 않는다. 별이 돋고, 달이 뜬 쪽은 달무리처럼 밝다.
-  const skyU = { uAlpha: { value: 0 }, uTime: { value: 0 }, uMoonDir: { value: new THREE.Vector3(0, 0.4, -1).normalize() } };
-  const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(MOON_SKY_R, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.56)), keep(new THREE.ShaderMaterial({
-    uniforms: skyU, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
-    vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: /* glsl */ `uniform float uAlpha; uniform float uTime; uniform vec3 uMoonDir; varying vec3 vDir;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      void main() {
-        float up = vDir.y;
-        float toMoon = max(dot(vDir, uMoonDir), 0.0);
-        vec3 night = mix(vec3(0.05, 0.07, 0.16), vec3(0.015, 0.02, 0.06), smoothstep(0.0, 0.8, up));
-        // 달빛 번짐과 22도 달무리.
-        float glow = pow(toMoon, 18.0) * 0.55 + pow(toMoon, 4.0) * 0.18;
-        float halo = exp(-pow((toMoon - 0.927) * 70.0, 2.0)) * 0.22;
-        vec3 col = night + vec3(0.55, 0.68, 0.95) * glow + vec3(0.75, 0.82, 1.0) * halo;
-        // 별 — 방위각 · 고도로 나눈 칸마다 드물게 하나, 저마다 다른 박자로 반짝인다.
-        vec2 g = vec2(atan(vDir.z, vDir.x) * 70.0, up * 140.0);
-        vec2 cell = floor(g);
-        float h = hash(cell);
-        float star = step(0.965, h) * smoothstep(0.32, 0.0, length(fract(g) - 0.5)) * smoothstep(0.02, 0.15, up);
-        col += vec3(0.85, 0.9, 1.0) * star * (0.4 + 0.6 * (0.5 + 0.5 * sin(uTime * (2.0 + h * 5.0) + h * 30.0)));
-        float a = uAlpha * mix(0.62, 0.86, smoothstep(0.0, 0.5, up));
-        gl_FragColor = vec4(col, a);
-        #include <colorspace_fragment>
-      }`,
-  })));
-  dome.renderOrder = -1; // 반투명 중 가장 먼저 — 달 · 불꽃이 그 위에 그려진다
-  sky.add(dome);
-  // 보름달 — 처치한 쪽 하늘에서 떠오른다. 달 원반은 보통 섞기(밤하늘 위에 단단히 보인다), 둘레의 빛은 더하기.
-  const moonHalo = additive(softTexture(), 0xbcd4ff, sky);
-  const moon = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: fullMoonTexture(), transparent: true, depthWrite: false, fog: false })));
-  moon.renderOrder = 1;
-  sky.add(moon);
-
-  // 달빛 기둥과 그 밑의 섬광.
-  const pillar = additive(beamTexture(), 0xdfeaff);
-  const core = additive(softTexture(), 0xffffff);
-  core.position.y = height * 0.55;
-
-  // 바닥을 쓸고 가는 은빛 충격파 — 납작한 고리 둘과 낮은 빛의 벽.
-  const ringGeo = keep(new THREE.RingGeometry(0.97, 1, 160)); // 가는 띠 — 굵으면 바닥에 흰 원판이 깔린 것처럼 보인다(찍어 보고 줄였다)
-  const rings = [0xeaf1ff, 0x9cc0ff].map((color, i) => {
-    const mesh = new THREE.Mesh(ringGeo, keep(new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-    })));
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = 0.12 + i * 0.03;
-    root.add(mesh);
-    return mesh;
-  });
-  const wallU = { uAlpha: { value: 0 } };
-  const wall = new THREE.Mesh(keep(new THREE.CylinderGeometry(1, 1, 1, 160, 1, true)), keep(new THREE.ShaderMaterial({
-    uniforms: wallU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float uAlpha; varying vec2 vUv;
-      void main() { gl_FragColor = vec4(mix(vec3(0.62, 0.76, 1.0), vec3(1.0), 0.5 + 0.5 * sin(vUv.x * 62.83)), pow(1.0 - vUv.y, 2.2) * uAlpha); }`,
-  })));
-  root.add(wall);
-
-  // 불꽃 — 점 하나에 크기 · 색 · 투명도를 따로 둔다.
-  const pos = new Float32Array(MAX_PARTICLES * 3);
-  const col = new Float32Array(MAX_PARTICLES * 3);
-  const alpha = new Float32Array(MAX_PARTICLES);
-  const size = new Float32Array(MAX_PARTICLES);
-  const pGeo = keep(new THREE.BufferGeometry());
-  pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  pGeo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
-  pGeo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
-  pGeo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
-  const pU = { uHalfH: { value: window.innerHeight * 0.5 * Math.min(window.devicePixelRatio || 1, 2) } };
-  const points = new THREE.Points(pGeo, keep(new THREE.ShaderMaterial({
-    uniforms: pU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+// 불티 묶음 — 점 하나에 크기 · 색 · 투명도를 따로 둔다. split이 있는 점은 수명의 그 자리에서 여러 개로 갈라진다(크로세트).
+function particleField(parent, max, keep) {
+  const pos = new Float32Array(max * 3);
+  const col = new Float32Array(max * 3);
+  const alpha = new Float32Array(max);
+  const size = new Float32Array(max);
+  const geo = keep(new THREE.BufferGeometry());
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+  geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+  const uniforms = { uHalfH: { value: window.innerHeight * 0.5 * Math.min(window.devicePixelRatio || 1, 2) } };
+  const points = new THREE.Points(geo, keep(new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; uniform float uHalfH;
       varying vec3 vColor; varying float vAlpha;
       void main() {
         vColor = aColor; vAlpha = aAlpha;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = aAlpha <= 0.0 ? 0.0 : clamp(aSize * projectionMatrix[1][1] * uHalfH / max(0.5, -mv.z), 1.0, 96.0);
+        gl_PointSize = aAlpha <= 0.0 ? 0.0 : clamp(aSize * projectionMatrix[1][1] * uHalfH / max(0.5, -mv.z), 1.0, 110.0);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying vec3 vColor; varying float vAlpha;
@@ -661,157 +611,36 @@ function createGrand(scene, feet, height, bounds, getCamera) {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d);
         float hot = smoothstep(0.16, 0.0, d);
-        gl_FragColor = vec4(vColor + hot * 0.6, a * a * vAlpha);
+        gl_FragColor = vec4(vColor + hot * 0.65, a * a * vAlpha);
       }`,
   })));
   points.frustumCulled = false;
   points.renderOrder = 2;
-  root.add(points);
-  const P = [];
-  const free = Array.from({ length: MAX_PARTICLES }, (_, i) => MAX_PARTICLES - 1 - i);
+  parent.add(points);
+  const live = [];
+  const free = Array.from({ length: max }, (_, i) => max - 1 - i);
   const _c = new THREE.Color();
-  const _white = new THREE.Color(0xffffff);
-  function emit(x, y, z, vx, vy, vz, { life, drag = 0, grav = 0, sz, color, white = 0, twinkle = false }) {
+  function emit(x, y, z, vx, vy, vz, { life, drag = 0, grav = 0, sz, color, white = 0, twinkle = false, split = null }) {
     const i = free.pop();
     if (i === undefined) return;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-    _c.copy(color).lerp(_white, white);
+    _c.copy(color).lerp(WHITE, white);
     col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
     size[i] = sz;
     alpha[i] = 1;
-    P.push({ i, vx, vy, vz, life, t: 0, drag, grav, sz, seed: Math.random() * 40, twinkle });
+    live.push({ i, vx, vy, vz, life, t: 0, drag, grav, sz, seed: Math.random() * 40, twinkle, split });
   }
-
-  // 불꽃이 날아갈 자리 — 맵을 4×3 칸으로 나눠 칸마다 하나씩(맵 전체에 고르게 흩어진다). 좌표는 처치한 자리 기준이다.
-  const shells = [];
-  const order = Array.from({ length: SHELLS }, (_, i) => i).sort(() => Math.random() - 0.5);
-  order.forEach((cell, k) => {
-    const cx = cell % 4;
-    const cz = Math.floor(cell / 4);
-    const wx = -bounds.halfWidth * 0.85 + (cx + 0.2 + Math.random() * 0.6) * (bounds.halfWidth * 1.7 / 4);
-    const wz = -bounds.halfLength * 0.85 + (cz + 0.2 + Math.random() * 0.6) * (bounds.halfLength * 1.7 / 3);
-    const to = new THREE.Vector3(wx - feet.x, height * (4.5 + Math.random() * 3.5), wz - feet.z);
-    const flight = 0.55 + Math.min(0.6, to.length() / 400);
-    const color = MOON_SHELL_COLORS[k % MOON_SHELL_COLORS.length];
-    shells.push({ at: 0.45 + k * 0.13 + Math.random() * 0.06, flight, to, color, state: 0, pos: new THREE.Vector3(), flash: null });
-  });
-  const flashes = shells.map((sh) => {
-    const sp = additive(softTexture(), 0xffffff);
-    sp.visible = false;
-    sh.flash = sp;
-    return sp;
-  });
-  const start = new THREE.Vector3(0, height * 0.6, 0);
-  const _toKill = new THREE.Vector3();
-
-  let t = 0;
-  function update(dt) {
-    t += dt;
-    if (t >= GRAND_LIFE + 1.2) return false;
-    const fadeAll = 1 - ramp(t, GRAND_LIFE - 1.0, GRAND_LIFE);
-
-    // 0~0.25초 빛이 한 점으로 빨려 들었다가 터진다.
-    const pull = ramp(t, 0, BOOM);
-    const burst = ramp(t, BOOM, BOOM + 0.5);
-    core.visible = t < BOOM + 0.8;
-    core.scale.setScalar(t < BOOM ? height * (1.6 - pull * 1.3) : height * (0.3 + easeOut(burst) * 3.2));
-    core.material.opacity = t < BOOM ? 0.4 + pull * 0.6 : 1 - burst;
-
-    // 달빛 기둥 — 솟아올라 굵게 섰다가 가늘어지며 꺼진다.
-    const rise = easeOut(ramp(t, BOOM, BOOM + 0.35));
-    const beamFade = 1 - ramp(t, BOOM + 1.2, GRAND_LIFE - 0.4);
-    const pillarH = 180 * rise;
-    pillar.visible = rise > 0 && beamFade > 0;
-    pillar.scale.set(height * (1.3 - ramp(t, BOOM, BOOM + 1.6) * 0.85) * (0.3 + rise * 0.7), Math.max(0.01, pillarH), 1);
-    pillar.position.y = pillarH / 2;
-    pillar.material.opacity = beamFade * 0.9;
-
-    // 은빛 충격파 — 맵 끝까지 번진다. 둘째 고리는 조금 늦게 따라간다.
-    rings.forEach((ring, i) => {
-      const k = ramp(t, BOOM + i * 0.2, BOOM + 1.7 + i * 0.2);
-      ring.visible = k > 0 && k < 1;
-      ring.scale.setScalar(Math.max(0.01, 2 + easeOut(k) * reach));
-      ring.material.opacity = (1 - k) * 0.55;
-    });
-    const wk = ramp(t, BOOM, BOOM + 1.7);
-    wall.visible = wk > 0 && wk < 1;
-    const wallH = height * (0.9 - wk * 0.5);
-    wall.scale.set(Math.max(0.01, 2 + easeOut(wk) * reach), wallH, Math.max(0.01, 2 + easeOut(wk) * reach));
-    wall.position.y = wallH / 2;
-    wallU.uAlpha.value = (1 - wk) * 0.35;
-
-    // 저무는 하늘과 달 — 보는 사람의 카메라를 따라다니고, 달은 그 사람이 처치한 자리를 보는 쪽 하늘에 뜬다.
-    const camera = getCamera?.();
-    const night = ramp(t, BOOM, BOOM + 0.8) * fadeAll;
-    sky.visible = !!camera && night > 0;
-    if (camera) {
-      sky.position.copy(camera.position);
-      _toKill.copy(feet).sub(camera.position).setY(0);
-      if (_toKill.lengthSq() < 1) _toKill.set(0, 0, -1);
-      _toKill.normalize();
-      const moonRise = easeOut(ramp(t, BOOM, BOOM + 1.3));
-      const elev = 0.08 + moonRise * 0.32; // 지평선 가까이에서 떠올라 약 23도까지
-      skyU.uMoonDir.value.set(_toKill.x * Math.cos(elev), Math.sin(elev), _toKill.z * Math.cos(elev));
-      const dist = MOON_SKY_R * 0.8;
-      moon.position.copy(skyU.uMoonDir.value).multiplyScalar(dist);
-      moonHalo.position.copy(moon.position);
-      const ms = dist * 0.2 * (0.85 + moonRise * 0.15);
-      moon.scale.set(ms, ms, 1);
-      moon.material.opacity = night;
-      moonHalo.scale.setScalar(ms * 3.2);
-      moonHalo.material.opacity = 0.55 * night;
-    }
-    skyU.uAlpha.value = night;
-    skyU.uTime.value = t;
-
-    // 은빛 불꽃 — 처치한 자리에서 맵 곳곳으로 날아가 터진다.
-    for (const sh of shells) {
-      if (sh.state === 0 && t >= sh.at) sh.state = 1;
-      if (sh.state === 1) {
-        const k = Math.min(1, (t - sh.at) / sh.flight);
-        const e = 1 - (1 - k) ** 2;
-        sh.pos.copy(start).lerp(sh.to, e);
-        sh.pos.y += Math.sin(k * Math.PI) * height * 2.2;
-        for (let n = 0; n < 2; n++) {
-          emit(sh.pos.x, sh.pos.y, sh.pos.z, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2 - 1, (Math.random() - 0.5) * 2,
-            { life: 0.45, drag: 2, grav: -2, sz: height * 0.1, color: sh.color, white: 0.6 });
-        }
-        if (k >= 1) {
-          sh.state = 2;
-          sh.burstAt = t;
-          const speed = height * (2.4 + Math.random() * 0.6);
-          for (let n = 0; n < 92; n++) {
-            const a = Math.random() * Math.PI * 2;
-            const b = Math.acos(Math.random() * 2 - 1);
-            const v = speed * (0.75 + Math.random() * 0.3);
-            const glitter = n % 4 === 0;
-            emit(sh.pos.x, sh.pos.y, sh.pos.z, Math.sin(b) * Math.cos(a) * v, Math.cos(b) * v, Math.sin(b) * Math.sin(a) * v, {
-              life: glitter ? 2.4 + Math.random() * 0.6 : 1.3 + Math.random() * 0.5,
-              drag: glitter ? 2.6 : 1.7, grav: glitter ? -1.2 : -height * 0.9,
-              sz: glitter ? height * 0.06 : height * 0.12, color: sh.color, white: glitter ? 0.6 : Math.random() * 0.3, twinkle: glitter,
-            });
-          }
-        }
-      }
-      if (sh.state === 2) {
-        const k = (t - sh.burstAt) / 0.4;
-        sh.flash.visible = k < 1;
-        if (k < 1) {
-          sh.flash.position.copy(sh.pos);
-          sh.flash.scale.setScalar(height * (1.5 + easeOut(k) * 3.5));
-          sh.flash.material.opacity = 1 - k;
-          sh.flash.material.color.copy(sh.color).lerp(_white, 0.5);
-        }
-      }
-    }
-    for (let n = P.length - 1; n >= 0; n--) {
-      const p = P[n];
+  const splits = [];
+  function step(dt, time) {
+    for (let n = live.length - 1; n >= 0; n--) {
+      const p = live[n];
       p.t += dt / p.life;
       const i = p.i;
-      if (p.t >= 1) {
+      if (p.split && p.t >= p.split.at) splits.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], p.split]);
+      if (p.t >= 1 || (p.split && p.t >= p.split.at)) {
         alpha[i] = 0;
         free.push(i);
-        P.splice(n, 1);
+        live.splice(n, 1);
         continue;
       }
       const damp = Math.max(0, 1 - p.drag * dt);
@@ -822,14 +651,362 @@ function createGrand(scene, feet, height, bounds, getCamera) {
       pos[i * 3 + 1] += p.vy * dt;
       pos[i * 3 + 2] += p.vz * dt;
       let a = p.t < 0.7 ? 1 : 1 - (p.t - 0.7) / 0.3;
-      if (p.twinkle) a *= 0.55 + 0.45 * Math.sin(t * 22 + p.seed);
+      if (p.twinkle) a *= 0.55 + 0.45 * Math.sin(time * 22 + p.seed);
       alpha[i] = a;
       size[i] = p.sz * (1 - p.t * 0.4);
     }
-    pGeo.attributes.position.needsUpdate = true;
-    pGeo.attributes.aColor.needsUpdate = true;
-    pGeo.attributes.aAlpha.needsUpdate = true;
-    pGeo.attributes.aSize.needsUpdate = true;
+    // 크로세트 — 갈라진 자리에서 작은 별 몇 개가 사방으로 다시 퍼진다.
+    for (const [x, y, z, sp] of splits.splice(0)) {
+      for (let k = 0; k < sp.count; k++) {
+        const a = (k / sp.count) * Math.PI * 2 + Math.random() * 0.4;
+        const b = (Math.random() - 0.5) * 1.2;
+        emit(x, y, z, Math.cos(a) * Math.cos(b) * sp.speed, Math.sin(b) * sp.speed, Math.sin(a) * Math.cos(b) * sp.speed,
+          { life: 0.9 + Math.random() * 0.3, drag: 1.8, grav: sp.grav, sz: sp.sz, color: sp.color, white: 0.2 });
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.aColor.needsUpdate = true;
+    geo.attributes.aAlpha.needsUpdate = true;
+    geo.attributes.aSize.needsUpdate = true;
+  }
+  return { emit, step };
+}
+
+function createGrand(scene, feet, height, bounds, getCamera) {
+  const root = new THREE.Group();
+  root.position.copy(feet);
+  scene.add(root);
+  const sky = new THREE.Group(); // 보는 사람을 따라다니는 하늘 — 저무는 하늘 · 오로라 · 달 · 별똥별
+  scene.add(sky);
+  const reach = Math.hypot(bounds.halfWidth, bounds.halfLength) + Math.hypot(feet.x, feet.z) + 10; // 맵 끝까지
+  const disposables = [];
+  const keep = (x) => { disposables.push(x); return x; };
+  const additive = (map, color, parent = root) => {
+    const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+    parent.add(sp);
+    return sp;
+  };
+  const _c = new THREE.Color();
+
+  // 저무는 하늘 — 보는 사람 둘레의 반구 안쪽을 밤하늘로 덮는다(보통 섞기라 하늘이 실제로 어두워진다). 지형은 그 앞에 있어
+  // 어두워지지 않는다 — 다음 교전의 시야를 가리지 않는다. 별이 돋고, 무지갯빛 오로라가 일렁이고, 달이 뜬 쪽은 무지개 달무리가 둘린다.
+  const skyU = {
+    uAlpha: { value: 0 }, uAurora: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },
+    uMoonDir: { value: new THREE.Vector3(0, 0.4, -1).normalize() },
+  };
+  const dome = new THREE.Mesh(keep(new THREE.SphereGeometry(MOON_SKY_R, 64, 28, 0, Math.PI * 2, 0, Math.PI * 0.56)), keep(new THREE.ShaderMaterial({
+    uniforms: skyU, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false,
+    vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: /* glsl */ `uniform float uAlpha; uniform float uAurora; uniform float uFlash; uniform float uTime; uniform vec3 uMoonDir; varying vec3 vDir;
+      ${PRISM_GLSL}
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      void main() {
+        float up = vDir.y;
+        float az = atan(vDir.z, vDir.x);
+        float toMoon = max(dot(vDir, uMoonDir), 0.0);
+        vec3 col = mix(vec3(0.05, 0.06, 0.15), vec3(0.015, 0.02, 0.06), smoothstep(0.0, 0.8, up));
+        // 달빛 번짐과 22도 달무리 — 진짜 달무리처럼 안쪽은 붉고 바깥은 푸른 무지개다.
+        col += vec3(0.55, 0.62, 0.95) * (pow(toMoon, 18.0) * 0.55 + pow(toMoon, 4.0) * 0.16);
+        float ring = (toMoon - 0.927) * 70.0;
+        col += prism(0.02 - clamp(ring, -1.5, 1.5) * 0.12) * exp(-ring * ring) * 0.42;
+        // 무지갯빛 오로라 — 하늘 가운데 높이에 커튼처럼 드리워 접히며 흐른다.
+        float curtain = smoothstep(0.08, 0.32, up) * smoothstep(0.92, 0.45, up);
+        float folds = 0.5 + 0.5 * sin(az * 5.0 + uTime * 0.9 + sin(az * 2.0 - uTime * 0.6) * 1.6 + up * 7.0);
+        float rays = 0.55 + 0.45 * sin(az * 23.0 + up * 3.0 - uTime * 0.5);
+        float aur = curtain * folds * rays * uAurora;
+        col += prism(az / 6.28318 + up * 0.35 + uTime * 0.07) * aur * 0.75;
+        // 별 — 방위각 · 고도로 나눈 칸마다 드물게 하나, 저마다 다른 박자로 반짝인다.
+        vec2 g = vec2(az * 70.0, up * 140.0);
+        vec2 cell = floor(g);
+        float h = hash(cell);
+        float star = step(0.962, h) * smoothstep(0.32, 0.0, length(fract(g) - 0.5)) * smoothstep(0.02, 0.15, up);
+        col += vec3(0.85, 0.9, 1.0) * star * (0.4 + 0.6 * (0.5 + 0.5 * sin(uTime * (2.0 + h * 5.0) + h * 30.0)));
+        // 마지막 불꽃이 터질 때 하늘 전체가 한 번 번쩍인다.
+        col += vec3(0.85, 0.8, 1.0) * uFlash * 0.3; // 세면 화면이 하얗게 날아가 다음 교전을 가린다(찍어 보고 줄였다)
+        float a = uAlpha * mix(0.62, 0.86, smoothstep(0.0, 0.5, up));
+        gl_FragColor = vec4(col, clamp(a + aur * 0.25 * uAlpha, 0.0, 1.0));
+        #include <colorspace_fragment>
+      }`,
+  })));
+  dome.renderOrder = -1; // 반투명 중 가장 먼저 — 달 · 불꽃이 그 위에 그려진다
+  sky.add(dome);
+  // 보름달 — 처치한 쪽 하늘에서 떠오른다. 달 원반은 보통 섞기(밤하늘 위에 단단히 보인다), 둘레의 빛은 더하기.
+  const moonHalo = additive(softTexture(), 0xd9d0ff, sky);
+  const moon = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: fullMoonTexture(), transparent: true, depthWrite: false, fog: false })));
+  moon.renderOrder = 1;
+  sky.add(moon);
+  const skyField = particleField(sky, SKY_PARTICLES, keep); // 별똥별
+
+  // 빛기둥 — 무지갯빛 겉기둥과 흰 속기둥. 그 밑의 섬광.
+  const pillar = additive(beamTexture(), 0xffffff);
+  const pillarCore = additive(beamTexture(), 0xffffff);
+  const core = additive(softTexture(), 0xffffff);
+  core.position.y = height * 0.55;
+
+  // 바닥을 쓸고 가는 충격파 — 무지갯빛 가는 고리 넷(넷째는 마지막 불꽃 때)과 낮은 빛의 벽.
+  const ringGeo = keep(new THREE.RingGeometry(0.97, 1, 160)); // 가는 띠 — 굵으면 바닥에 흰 원판이 깔린 것처럼 보인다
+  const RING_AT = [BOOM, BOOM + 0.18, BOOM + 0.36, FINALE + 0.45];
+  const rings = RING_AT.map((at, i) => {
+    const mesh = new THREE.Mesh(ringGeo, keep(new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    })));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.12 + i * 0.02;
+    mesh.userData.at = at;
+    root.add(mesh);
+    return mesh;
+  });
+  const wallU = { uAlpha: { value: 0 }, uTime: { value: 0 } };
+  const wall = new THREE.Mesh(keep(new THREE.CylinderGeometry(1, 1, 1, 160, 1, true)), keep(new THREE.ShaderMaterial({
+    uniforms: wallU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float uAlpha; uniform float uTime; varying vec2 vUv; ${PRISM_GLSL}
+      void main() { gl_FragColor = vec4(prism(vUv.x * 3.0 + uTime * 0.3), pow(1.0 - vUv.y, 2.2) * uAlpha); }`,
+  })));
+  root.add(wall);
+
+  const field = particleField(root, MAX_PARTICLES, keep);
+  const chest = new THREE.Vector3(0, height * 0.6, 0);
+
+  // 빨려 드는 불티 — 터지기 전 0.3초 동안 사방에서 처치한 자리로 모인다.
+  for (let n = 0; n < 80; n++) {
+    const a = Math.random() * Math.PI * 2;
+    const b = (Math.random() - 0.3) * 1.4;
+    const r = height * (1.6 + Math.random() * 0.8);
+    const x = Math.cos(a) * Math.cos(b) * r;
+    const y = chest.y + Math.sin(b) * r;
+    const z = Math.sin(a) * Math.cos(b) * r;
+    vividRgb(Math.random(), _c);
+    field.emit(x, y, z, -x / BOOM, (chest.y - y) / BOOM, -z / BOOM, { life: BOOM, sz: height * 0.09, color: _c, white: 0.3 });
+  }
+
+  // 불꽃 — 첫 물결 12발 · 둘째 물결 10발은 맵을 칸으로 나눠 고르게, 마지막 7발과 금빛 버들은 처치한 자리 위에서 한꺼번에 터진다.
+  const TYPES = ["peony", "ring", "crossette", "willow", "double"];
+  const shells = [];
+  function wave(count, cols, rows, at0, gap, lift) {
+    const order = Array.from({ length: count }, (_, i) => i).sort(() => Math.random() - 0.5);
+    order.forEach((cell, k) => {
+      const cx = cell % cols;
+      const cz = Math.floor(cell / cols) % rows;
+      const wx = -bounds.halfWidth * 0.85 + (cx + 0.2 + Math.random() * 0.6) * (bounds.halfWidth * 1.7 / cols);
+      const wz = -bounds.halfLength * 0.85 + (cz + 0.2 + Math.random() * 0.6) * (bounds.halfLength * 1.7 / rows);
+      const to = new THREE.Vector3(wx - feet.x, height * (lift + Math.random() * 3.5), wz - feet.z);
+      shells.push({
+        at: at0 + k * gap + Math.random() * 0.06, flight: 0.55 + Math.min(0.6, to.length() / 400), to,
+        hue: Math.random(), type: TYPES[(k + shells.length) % TYPES.length], scale: 1, state: 0, pos: new THREE.Vector3(),
+      });
+    });
+  }
+  wave(12, 4, 3, 0.5, 0.12, 4.5);
+  wave(10, 5, 2, 1.7, 0.12, 6.5);
+  for (let k = 0; k < 7; k++) { // 마지막 — 처치한 자리 위로 왕관처럼
+    const a = (k / 7) * Math.PI * 2;
+    shells.push({
+      at: FINALE, flight: 0.5, to: new THREE.Vector3(Math.cos(a) * height * 4, height * 10, Math.sin(a) * height * 4),
+      hue: k / 7, type: k % 2 ? "ring" : "peony", scale: 1.25, state: 0, pos: new THREE.Vector3(), finale: true,
+    });
+  }
+  shells.push({ at: FINALE + 0.05, flight: 0.55, to: new THREE.Vector3(0, height * 12.5, 0), hue: 0.12, type: "willow", scale: 1.8, state: 0, pos: new THREE.Vector3(), finale: true });
+  for (const sh of shells) {
+    sh.flash = additive(softTexture(), 0xffffff);
+    sh.flash.visible = false;
+  }
+
+  const _u = new THREE.Vector3();
+  const _v = new THREE.Vector3();
+  function burst(sh) {
+    const { x, y, z } = sh.pos;
+    const speed = height * (2.4 + Math.random() * 0.6) * sh.scale;
+    const sphere = (n, v, opts) => {
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const b = Math.acos(Math.random() * 2 - 1);
+        const s = v * (0.8 + Math.random() * 0.25);
+        field.emit(x, y, z, Math.sin(b) * Math.cos(a) * s, Math.cos(b) * s, Math.sin(b) * Math.sin(a) * s, opts(k));
+      }
+    };
+    const hueColor = (h) => vividRgb(h, new THREE.Color());
+    if (sh.type === "peony") {
+      sphere(Math.round(96 * sh.scale), speed, (k) => ({
+        life: 1.3 + Math.random() * 0.5, drag: 1.7, grav: -height * 0.9, sz: height * 0.12,
+        color: hueColor(sh.hue + (Math.random() - 0.5) * 0.14), white: k % 6 === 0 ? 0.6 : 0, twinkle: k % 6 === 0,
+      }));
+    } else if (sh.type === "double") { // 겹국화 — 바깥은 한 색, 안쪽은 반대색
+      const outer = hueColor(sh.hue);
+      const inner = hueColor(sh.hue + 0.5);
+      sphere(80, speed, () => ({ life: 1.4 + Math.random() * 0.4, drag: 1.7, grav: -height * 0.9, sz: height * 0.12, color: outer, white: 0.1 }));
+      sphere(44, speed * 0.5, () => ({ life: 1.2 + Math.random() * 0.3, drag: 1.7, grav: -height * 0.7, sz: height * 0.1, color: inner, white: 0.2 }));
+    } else if (sh.type === "ring") { // 고리 — 기울어진 한 평면 위의 원, 두 색이 번갈아
+      _u.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).normalize();
+      _v.set(0, 1, 0).cross(_u).normalize();
+      const n = Math.round(72 * sh.scale);
+      const a1 = hueColor(sh.hue);
+      const a2 = hueColor(sh.hue + 0.5);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2;
+        const dx = Math.cos(a) * _u.x + Math.sin(a) * _v.x;
+        const dy = Math.cos(a) * _u.y + Math.sin(a) * _v.y;
+        const dz = Math.cos(a) * _u.z + Math.sin(a) * _v.z;
+        field.emit(x, y, z, dx * speed, dy * speed, dz * speed, { life: 1.4 + Math.random() * 0.3, drag: 1.6, grav: -height * 0.6, sz: height * 0.13, color: k % 2 ? a1 : a2, white: 0.1 });
+      }
+      sphere(24, speed * 0.3, () => ({ life: 1.0, drag: 2, grav: -height * 0.5, sz: height * 0.09, color: WHITE, twinkle: true }));
+    } else if (sh.type === "crossette") { // 갈라지는 별 — 굵은 별 열둘이 날아가다 각각 다섯으로 갈라진다
+      sphere(12, speed * 0.9, (k) => ({
+        life: 1.6, drag: 1.4, grav: -height * 0.5, sz: height * 0.17, color: hueColor(sh.hue + k * 0.03), white: 0.3,
+        split: { at: 0.28, count: 5, speed: height * 1.6, grav: -height * 0.9, sz: height * 0.1, color: hueColor(sh.hue + 0.33 + k * 0.03) },
+      }));
+    } else { // 버들 — 금빛 불티가 천천히 늘어지며 반짝인다
+      sphere(Math.round(110 * sh.scale), speed * 0.85, () => ({
+        life: 2.6 + Math.random() * 0.7, drag: 2.6, grav: -height * 0.35, sz: height * 0.08, color: GOLD, white: Math.random() * 0.4, twinkle: true,
+      }));
+    }
+  }
+
+  // 별똥별 — 처치한 쪽 하늘을 중심으로 열여덟 줄기가 비스듬히 떨어진다(하늘 좌표 — 보는 사람 기준).
+  const meteors = Array.from({ length: 18 }, () => ({
+    at: 0.8 + Math.random() * 3.0, life: 0.45 + Math.random() * 0.3, t: -1,
+    az: (Math.random() - 0.5) * 2.6, el: 0.4 + Math.random() * 0.45, side: Math.random() < 0.5 ? -1 : 1, hue: Math.random(),
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(),
+  }));
+
+  const _toKill = new THREE.Vector3();
+  let killAz = 0;
+  let t = 0;
+  function update(dt) {
+    t += dt;
+    if (t >= GRAND_LIFE + 1.4) return false;
+    const fadeAll = 1 - ramp(t, GRAND_LIFE - 1.0, GRAND_LIFE);
+
+    // 0~0.3초 빛이 한 점으로 빨려 들었다가 터진다. 마지막 불꽃 때 한 번 더 번쩍인다.
+    const pull = ramp(t, 0, BOOM);
+    const blast = ramp(t, BOOM, BOOM + 0.5);
+    core.visible = t < BOOM + 0.8;
+    core.scale.setScalar(t < BOOM ? height * (1.6 - pull * 1.3) : height * (0.3 + easeOut(blast) * 3.6));
+    core.material.opacity = t < BOOM ? 0.4 + pull * 0.6 : 1 - blast;
+
+    // 빛기둥 — 솟아올라 굵게 섰다가 가늘어진다. 겉은 무지개가 흐르고, 마지막 불꽃 때 다시 굵어진다.
+    const rise = easeOut(ramp(t, BOOM, BOOM + 0.35));
+    const finaleK = Math.max(0, 1 - Math.abs(t - FINALE - 0.5) / 0.6);
+    const beamFade = 1 - ramp(t, GRAND_LIFE - 1.2, GRAND_LIFE - 0.2);
+    const pillarH = 200 * rise;
+    const thick = height * ((1.4 - ramp(t, BOOM, BOOM + 1.6) * 0.9) + finaleK * 0.8) * (0.3 + rise * 0.7);
+    for (const [beam, w, op] of [[pillar, 1, 0.85], [pillarCore, 0.35, 1]]) {
+      beam.visible = rise > 0 && beamFade > 0;
+      beam.scale.set(thick * w, Math.max(0.01, pillarH), 1);
+      beam.position.y = pillarH / 2;
+      beam.material.opacity = beamFade * op;
+    }
+    prismRgb(t * 0.35, pillar.material.color);
+
+    // 기둥을 감아 오르는 나선 불티 세 줄기.
+    if (t > BOOM && t < 2.8) {
+      for (let k = 0; k < 3; k++) {
+        const a = t * 9 + (k * Math.PI * 2) / 3;
+        const r = height * 0.55;
+        vividRgb(k / 3 + t * 0.2, _c);
+        field.emit(Math.cos(a) * r, chest.y, Math.sin(a) * r, -Math.sin(a) * height * 1.2, height * 7.5, Math.cos(a) * height * 1.2,
+          { life: 1.1, drag: 0.4, sz: height * 0.1, color: _c, white: 0.25 });
+      }
+    }
+
+    // 충격파 — 맵 끝까지 번진다.
+    rings.forEach((ring, i) => {
+      const k = ramp(t, ring.userData.at, ring.userData.at + 1.7);
+      ring.visible = k > 0 && k < 1;
+      ring.scale.setScalar(Math.max(0.01, 2 + easeOut(k) * reach));
+      ring.material.opacity = (1 - k) * 0.6;
+      prismRgb(t * 0.4 + i * 0.25, ring.material.color);
+    });
+    const wk = ramp(t, BOOM, BOOM + 1.7);
+    wall.visible = wk > 0 && wk < 1;
+    const wallH = height * (0.9 - wk * 0.5);
+    wall.scale.set(Math.max(0.01, 2 + easeOut(wk) * reach), wallH, Math.max(0.01, 2 + easeOut(wk) * reach));
+    wall.position.y = wallH / 2;
+    wallU.uAlpha.value = (1 - wk) * 0.4;
+    wallU.uTime.value = t;
+
+    // 저무는 하늘 · 오로라 · 달 — 보는 사람의 카메라를 따라다니고, 달은 처치한 자리 쪽 하늘에 뜬다.
+    const camera = getCamera?.();
+    const night = ramp(t, BOOM, BOOM + 0.8) * fadeAll;
+    sky.visible = !!camera && (night > 0 || t < GRAND_LIFE);
+    if (camera) {
+      sky.position.copy(camera.position);
+      _toKill.copy(feet).sub(camera.position).setY(0);
+      if (_toKill.lengthSq() < 1) _toKill.set(0, 0, -1);
+      _toKill.normalize();
+      killAz = Math.atan2(_toKill.z, _toKill.x);
+      const moonRise = easeOut(ramp(t, BOOM, BOOM + 1.3));
+      const elev = 0.08 + moonRise * 0.32; // 지평선 가까이에서 떠올라 약 23도까지
+      skyU.uMoonDir.value.set(_toKill.x * Math.cos(elev), Math.sin(elev), _toKill.z * Math.cos(elev));
+      const dist = MOON_SKY_R * 0.8;
+      moon.position.copy(skyU.uMoonDir.value).multiplyScalar(dist);
+      moonHalo.position.copy(moon.position);
+      const ms = dist * 0.2 * (0.85 + moonRise * 0.15);
+      moon.scale.set(ms, ms, 1);
+      moon.material.opacity = night;
+      moonHalo.scale.setScalar(ms * 3.4);
+      moonHalo.material.opacity = 0.6 * night;
+      prismRgb(t * 0.12, moonHalo.material.color).lerp(WHITE, 0.55);
+    }
+    skyU.uAlpha.value = night;
+    skyU.uAurora.value = ramp(t, BOOM + 0.2, BOOM + 1.2) * fadeAll;
+    skyU.uFlash.value = Math.max(0, 1 - Math.abs(t - FINALE - 0.52) / 0.35) * night;
+    skyU.uTime.value = t;
+
+    // 별똥별.
+    for (const m of meteors) {
+      if (m.t < 0 && t >= m.at) {
+        m.t = 0;
+        const a = killAz + m.az;
+        const R = MOON_SKY_R * 0.75;
+        m.pos.set(Math.cos(a) * Math.cos(m.el) * R, Math.sin(m.el) * R, Math.sin(a) * Math.cos(m.el) * R);
+        // 하늘을 비스듬히 가로질러 아래로 — 접선 방향(옆)과 아래를 섞는다.
+        m.vel.set(-Math.sin(a) * m.side, -0.55, Math.cos(a) * m.side).normalize().multiplyScalar(R * 1.1);
+      }
+      if (m.t >= 0 && m.t < 1) {
+        m.t += dt / m.life;
+        m.pos.addScaledVector(m.vel, dt);
+        const k = Math.sin(Math.min(1, m.t) * Math.PI);
+        prismRgb(m.hue, _c);
+        for (let n = 0; n < 3; n++) {
+          skyField.emit(m.pos.x - m.vel.x * dt * n / 3, m.pos.y - m.vel.y * dt * n / 3, m.pos.z - m.vel.z * dt * n / 3, 0, 0, 0,
+            { life: 0.35, sz: (n === 0 ? 2.6 : 1.6) * k + 0.3, color: _c, white: 0.6 });
+        }
+      }
+    }
+
+    // 불꽃 — 처치한 자리에서 날아가 터진다.
+    for (const sh of shells) {
+      if (sh.state === 0 && t >= sh.at) sh.state = 1;
+      if (sh.state === 1) {
+        const k = Math.min(1, (t - sh.at) / sh.flight);
+        const e = 1 - (1 - k) ** 2;
+        sh.pos.copy(chest).lerp(sh.to, e);
+        if (!sh.finale) sh.pos.y += Math.sin(k * Math.PI) * height * 2.2;
+        vividRgb(sh.hue, _c);
+        for (let n = 0; n < 2; n++) {
+          field.emit(sh.pos.x, sh.pos.y, sh.pos.z, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2 - 1, (Math.random() - 0.5) * 2,
+            { life: 0.45, drag: 2, grav: -2, sz: height * 0.1, color: _c, white: 0.6 });
+        }
+        if (k >= 1) {
+          sh.state = 2;
+          sh.burstAt = t;
+          burst(sh);
+        }
+      }
+      if (sh.state === 2) {
+        const k = (t - sh.burstAt) / 0.45;
+        sh.flash.visible = k < 1;
+        if (k < 1) {
+          sh.flash.position.copy(sh.pos);
+          sh.flash.scale.setScalar(height * (1.6 + easeOut(k) * 3.8) * Math.min(sh.scale, 1.15));
+          sh.flash.material.opacity = (1 - k) * (sh.finale ? 0.55 : 1); // 마지막 8발은 한자리에 겹쳐 터져 섬광을 줄인다
+          vividRgb(sh.hue, sh.flash.material.color).lerp(WHITE, 0.5);
+        }
+      }
+    }
+    field.step(dt, t);
+    skyField.step(dt, t);
     return true;
   }
   function dispose() {

@@ -13175,8 +13175,9 @@ function makeCrystalKnife() {
 // 날선 한 줄이 은은히 빛난다. 등 쪽에는 초승달에서 보름달까지 차오르는 달의 위상 다섯이 상감돼 있고, 가운데에 가는 홈이 난다.
 // 날밑은 은 초승달이 보름달 구슬을 감싸고, 그 앞에 달무리 같은 가는 고리 하나가 돈다. 손잡이는 밤하늘색 끈을 은실로 엇갈려 감아
 // 마름모 무늬가 지고, 끝에는 작은 초승달이 떠서 돈다.
-// 색은 은 · 달빛의 옅은 푸름 · 밤하늘색 셋뿐이다 — 처음(얼티밋 칼)의 무지갯빛 날선 · 성운 · 고리 둘은 화려했지만 "세련되게"와는
-// 멀어 걷어 냈다. 화려함은 빛의 움직임이 맡는다. 겉면의 금속은 three.js 재질 그대로 두고, 달빛 · 상감 · 꺼낼 때의 빛만 셰이더로 얹었다.
+// 색은 처음(얼티밋 칼)의 것으로 되돌렸다(사용자 요청 — "달빛 칼 색깔은 원래대로") — 날은 흑요석 속에 성운이 흐르고 별이 반짝이며
+// 날선은 무지갯빛이고, 날밑 · 고리 · 손잡이 선은 백금, 구슬은 보는 각도마다 색이 흐르는 오팔, 손잡이는 검은 칠이다. 은빛 금속 날 ·
+// 서리 결 · 밤하늘색 끈이었던 달빛 색은 걷어 냈고, 모양(휘어 오르는 외날 · 달의 위상 상감 · 초승달 · 달무리 고리)은 그대로다.
 // 꺼내면 달무리 고리가 펼쳐지고 보름달 구슬이 밝아진 뒤, 날이 뿌리부터 달빛으로 그려지며 차오르다 날끝에서 별빛이 한 번 터진다.
 // 휘두르면 흰빛에서 달빛으로 옅어지는 잔상이 남고, 앞을 찌르면 날끝에서 빛이 튀며, 뒤를 찌르면 고리가 번쩍이고 빛이 크게 터진다.
 // 사거리 · 피해는 칼과 같다. 무기 id는 저장 호환 때문에 ultimateKnife 그대로다.
@@ -13196,9 +13197,13 @@ const MOON_GLSL = /* glsl */ `
   float moonC(float t) { return ${MOON_CURVE.toFixed(4)} * t * t; }
   float moonH(float t) { return ${MOON_H.toFixed(4)} * (1.0 + 0.16 * sin(3.14159 * t)) * (1.0 - pow(t, 2.4)); }
 `;
-const MOON_WHITE = new THREE.Color(0xf2f6ff);
-const MOON_BLUE = new THREE.Color(0x9cc0ff);
-const MOON_LILAC = new THREE.Color(0x8a86d6);
+const MOON_WHITE = new THREE.Color(0xffffff);
+// 무지갯빛 — 셰이더의 prism()과 같은 식(코사인 팔레트). 잔상 · 달가루 · 빛 조각 · 고리 빛에 쓴다.
+const moonPrism = (h, out) => out.setRGB(
+  0.56 + 0.44 * Math.cos(TAU * h),
+  0.56 + 0.44 * Math.cos(TAU * (h + 0.33)),
+  0.56 + 0.44 * Math.cos(TAU * (h + 0.67)),
+);
 
 // 날 — 위(등)는 좁고 아래(날)는 넓은 외날 윤곽을 얇게 밀어내고 모서리를 깎았다. 로컬 X가 날 길이, Y가 높이다.
 function moonBladeGeometry() {
@@ -13221,110 +13226,107 @@ function moonBladeGeometry() {
   return geo;
 }
 
-// 날의 재질 — 반사 지도를 받는 실제 금속(MeshPhysicalMaterial)에, 날 쪽의 서리 결 · 일렁이는 달빛 · 날선 · 달의 위상 상감 ·
-// 가운데 홈 · 날을 달리는 빛 · 꺼낼 때 그려지는 앞줄을 끼워 넣는다(onBeforeCompile). 날선까지의 거리는 꼭짓점 값이 아니라 위치로
-// 계산한다 — 압출 면은 윤곽에만 꼭짓점이 있어서, 꼭짓점 값으로 나누면 면 전체가 같은 값이 된다.
-function moonBladeMaterial(uniforms, env) {
-  const mat = new THREE.MeshPhysicalMaterial({
-    color: 0xe8edf6, metalness: 0.94, roughness: 0.16, envMap: env, envMapIntensity: 2.3, clearcoat: 0.45, clearcoatRoughness: 0.08,
-  });
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = "varying vec3 vMoonPos;\n" + shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\n  vMoonPos = position;",
-    );
-    shader.fragmentShader = /* glsl */ `
+// 날의 재질 — 흑요석 바탕에 흐르는 성운 · 반짝이는 별 · 유리 같은 반사 · 무지갯빛 날선(등에도 가는 무지갯빛 한 줄) · 달의 위상 상감 ·
+// 가운데 홈 · 날을 달리는 빛 · 꺼낼 때 그려지는 앞줄. 처음(얼티밋 칼)의 셰이더를 휘어 오르는 외날에 맞춘 것이다. 날선까지의 거리는
+// 꼭짓점 값이 아니라 위치로 계산한다 — 압출 면은 윤곽에만 꼭짓점이 있어서, 꼭짓점 값으로 나누면 면 전체가 같은 값이 된다.
+function moonBladeMaterial(uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vPos;
+      varying vec3 vN;
+      varying vec3 vView;
+      void main() {
+        vPos = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uReveal;
       uniform float uFlare;
       uniform float uSweep;
-      varying vec3 vMoonPos;
+      varying vec3 vPos;
+      varying vec3 vN;
+      varying vec3 vView;
       ${MOON_GLSL}
-    ` + shader.fragmentShader
-      .replace("#include <clipping_planes_fragment>", /* glsl */ `#include <clipping_planes_fragment>
-        float mt = clamp(vMoonPos.x / MOON_LEN, 0.0, 1.0);
-        float mFront = uReveal * 1.1 - 0.05; // 꺼내는 중 — 날이 이 자리까지만 그려져 있다
-        if (mt > mFront) discard;
-        float mh = max(moonH(mt), 0.0005);
-        float mEdge = (moonC(mt) - vMoonPos.y) / mh; // 날선 1 → 등 -0.78
-        float hamon = 0.42 + 0.07 * sin(mt * 46.0 + 0.6) + 0.035 * sin(mt * 103.0);
-        float mZone = smoothstep(hamon - 0.05, hamon + 0.05, mEdge); // 서리 낀 날 쪽
-        float groove = smoothstep(0.09, 0.0, abs(mEdge - 0.05)) * smoothstep(0.66, 0.5, mt) * smoothstep(0.02, 0.07, mt);
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.84, 0.9, 1.03), mZone) * (1.0 - groove * 0.45);`)
-      .replace("#include <roughnessmap_fragment>", /* glsl */ `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.36, mZone) + groove * 0.2;`)
-      .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
-        vec3 moonBlue = vec3(0.55, 0.72, 1.0);
-        vec3 moonWhite = vec3(0.9, 0.95, 1.0);
-        // 은빛 바탕 — 반사 지도의 어두운 방만 비치면 날이 검게 보인다(찍어 보고 더했다). 비스듬한 면일수록 조금 더 밝다.
-        totalEmissiveRadiance += vec3(0.075, 0.085, 0.11) * (1.0 - mZone) * (0.7 + 0.6 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0));
-        // 물에 비친 달빛 — 서리 결 위에서 가는 물결이 날을 따라 천천히 흐른다.
-        float ripple = (0.5 + 0.5 * sin(mt * 58.0 - uTime * 2.2 + sin(mt * 11.0 + uTime * 0.7) * 1.8)) * (0.5 + 0.5 * sin(mt * 23.0 + uTime * 1.3));
-        totalEmissiveRadiance += moonBlue * mZone * (0.05 + 0.14 * ripple);
-        // 날선 한 줄.
-        totalEmissiveRadiance += moonWhite * smoothstep(0.9, 1.02, mEdge) * (0.32 + 0.14 * sin(uTime * 1.7));
-        // 등의 달 위상 상감 — 뿌리 쪽 초승달에서 보름달까지 차오른다.
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float s = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; }
+        return s;
+      }
+      vec3 prism(float h) { return 0.56 + 0.44 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }
+      void main() {
+        float t = clamp(vPos.x / MOON_LEN, 0.0, 1.0);
+        float front = uReveal * 1.1 - 0.05; // 꺼내는 중 — 날이 이 자리까지만 그려져 있다
+        if (t > front) discard;
+        float mh = max(moonH(t), 0.0005);
+        float e = (moonC(t) - vPos.y) / mh; // 날선 1 → 등 -0.78
+        vec3 N = normalize(vN);
+        vec3 V = normalize(vView);
+        float facing = abs(dot(N, V));
+        // 흑요석 바탕 위의 성운 — 날을 따라 뿌리에서 끝으로 천천히 흐른다.
+        vec2 p = vPos.xy * vec2(30.0, 60.0);
+        float neb = fbm(p + vec2(-uTime * 0.35, uTime * 0.08));
+        float neb2 = fbm(p * 1.6 + vec2(uTime * 0.21, -uTime * 0.12) + 3.7);
+        vec3 col = vec3(0.010, 0.012, 0.028);
+        col += vec3(0.05, 0.08, 0.26) * smoothstep(0.42, 0.9, neb);
+        col += vec3(0.20, 0.07, 0.30) * smoothstep(0.58, 0.95, neb2) * 0.7;
+        // 별 — 칸마다 하나씩, 반짝이는 박자가 다 다르다(음수가 되면 별이 검은 점이 된다).
+        vec2 sp = vPos.xy * 230.0;
+        vec2 cell = floor(sp);
+        float h = hash(cell);
+        vec2 off = vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5;
+        float d = length(fract(sp) - 0.5 - off * 0.5);
+        float star = step(0.82, h) * smoothstep(0.26, 0.0, d);
+        float tw = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * (1.5 + h * 4.0) + h * 40.0));
+        float rim = smoothstep(0.84, 0.99, e);
+        float spine = smoothstep(-0.66, -0.76, e);
+        col += vec3(0.88, 0.92, 1.0) * star * tw * 1.5 * (1.0 - rim);
+        // 가운데 가는 홈 — 뿌리에서 끝으로 갈수록 흐려진다.
+        col += vec3(0.42, 0.48, 0.72) * smoothstep(0.09, 0.0, abs(e - 0.05)) * smoothstep(0.66, 0.5, t) * 0.22;
+        // 유리처럼 매끈한 겉면 — 비스듬한 면의 푸른 반사와 날카로운 하이라이트.
+        col += vec3(0.5, 0.6, 1.0) * pow(1.0 - facing, 3.0) * 0.4;
+        vec3 L = normalize(vec3(-0.35, 0.75, 0.55));
+        col += vec3(1.0) * pow(max(dot(N, normalize(L + V)), 0.0), 120.0) * 1.1;
+        // 등의 달 위상 상감 — 뿌리 쪽 초승달에서 보름달까지 차오른다. 별빛과 같은 흰빛이다.
         float inlay = 0.0;
         for (int i = 0; i < 5; i++) {
           float ti = 0.1 + float(i) * 0.075;
           float k = float(i + 1) / 5.0;
-          vec2 q = (vMoonPos.xy - vec2(ti * MOON_LEN, moonC(ti) + 0.36 * moonH(ti))) / 0.0034;
-          float d = length(q);
-          inlay += smoothstep(0.16, 0.0, abs(d - 1.0)) * 0.35;
-          inlay += step(d, 1.0) * step((1.0 - 2.0 * k) * sqrt(max(0.0, 1.0 - q.y * q.y)), q.x);
+          vec2 q = (vPos.xy - vec2(ti * MOON_LEN, moonC(ti) + 0.36 * moonH(ti))) / 0.0034;
+          float dq = length(q);
+          inlay += smoothstep(0.16, 0.0, abs(dq - 1.0)) * 0.35;
+          inlay += step(dq, 1.0) * step((1.0 - 2.0 * k) * sqrt(max(0.0, 1.0 - q.y * q.y)), q.x);
         }
-        totalEmissiveRadiance += moonWhite * inlay * (0.36 + 0.14 * sin(uTime * 1.1) + uFlare * 0.6);
+        col += vec3(0.86, 0.9, 1.0) * inlay * (0.55 + 0.2 * sin(uTime * 1.1) + uFlare * 0.6);
+        // 날선은 무지갯빛이 날을 따라 흐르고, 등에도 가는 무지갯빛 한 줄이 비친다.
+        vec3 pc = prism(t * 0.85 - uTime * 0.16 + e * 0.05);
+        col = mix(col, pc * 1.15 + 0.08, rim * 0.95);
+        col = mix(col, pc * 0.9 + 0.05, spine * 0.6);
+        col += pc * (rim + spine * 0.5) * uFlare * 0.9;
         // 빛이 뿌리에서 날끝으로 달린다(꺼낼 때 · 가만히 들고 있을 때 가끔 · 뒤 찌르기).
-        float sw = uSweep < 0.0 ? 0.0 : exp(-pow((mt - uSweep) * 14.0, 2.0));
-        totalEmissiveRadiance += moonWhite * sw * (0.5 + mZone * 0.9);
-        // 꺼내는 중 — 날이 그려지는 맨 앞줄.
-        totalEmissiveRadiance += moonWhite * (uReveal < 1.0 ? smoothstep(0.07, 0.0, mFront - mt) * 2.2 : 0.0);
-        totalEmissiveRadiance += moonBlue * uFlare * (0.08 + mZone * 0.3);`);
-  };
-  mat.customProgramCacheKey = () => "moonlightBlade";
-  return mat;
-}
-
-// 보름달 구슬의 겉 — 옅은 바다(얼룩)와 크레이터. 같은 씨앗이라 늘 같은 달이다.
-let moonSurfaceTex = null;
-function moonSurfaceTexture() {
-  if (moonSurfaceTex) return moonSurfaceTex;
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 128;
-  const c = canvas.getContext("2d");
-  c.fillStyle = "#eef1f7";
-  c.fillRect(0, 0, 256, 128);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 9; i++) {
-    const x = rnd() * 256;
-    const y = 22 + rnd() * 84;
-    const r = 10 + rnd() * 26;
-    const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, "rgba(146,158,186,0.55)");
-    g.addColorStop(1, "rgba(146,158,186,0)");
-    c.fillStyle = g;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let i = 0; i < 40; i++) {
-    const x = rnd() * 256;
-    const y = 8 + rnd() * 112;
-    const r = 1.5 + rnd() * 5;
-    c.fillStyle = "rgba(158,168,194,0.38)";
-    c.beginPath();
-    c.arc(x + 0.6, y + 0.6, r * 0.8, 0, TAU);
-    c.fill();
-    c.strokeStyle = "rgba(255,255,255,0.55)";
-    c.lineWidth = 1;
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-    c.stroke();
-  }
-  moonSurfaceTex = new THREE.CanvasTexture(canvas);
-  moonSurfaceTex.colorSpace = THREE.SRGBColorSpace;
-  return moonSurfaceTex;
+        float sw = uSweep < 0.0 ? 0.0 : exp(-pow((t - uSweep) * 13.0, 2.0));
+        col += mix(vec3(1.0), pc, 0.35) * sw * (0.45 + rim * 1.3);
+        // 꺼내는 중 — 날이 그려지는 맨 앞줄이 밝게 빛난다.
+        float fr = uReveal < 1.0 ? smoothstep(0.07, 0.0, front - t) : 0.0;
+        col += mix(vec3(1.0), pc, 0.5) * fr * 2.4;
+        col *= 1.0 + uFlare * 0.25;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 // 초승달 — 큰 원에서 앞으로 비낀 원을 덜어 낸 모양(날밑 · 손잡이 끝). R 큰 원, d 비낀 거리, r 덜어 낼 원.
@@ -13431,17 +13433,19 @@ function makeMoonlightKnife() {
   const uniforms = {
     uTime: { value: 1.7 }, uReveal: { value: 1 }, uFlare: { value: 0 }, uSweep: { value: -1 },
   };
-  const bladeMat = moonBladeMaterial(uniforms, env);
-  const silver = new THREE.MeshStandardMaterial({ color: 0xdfe4ec, metalness: 1, roughness: 0.15, envMap: env, envMapIntensity: 1.6 });
-  const cord = new THREE.MeshStandardMaterial({ color: 0x17203a, roughness: 0.78, metalness: 0.05 });
-  const moonPearl = new THREE.MeshStandardMaterial({
-    map: moonSurfaceTexture(), emissiveMap: moonSurfaceTexture(), emissive: 0xc8d6ff, emissiveIntensity: 0.6,
-    roughness: 0.85, metalness: 0,
+  const bladeMat = moonBladeMaterial(uniforms);
+  const silver = new THREE.MeshStandardMaterial({ color: 0xe9e1d2, metalness: 1, roughness: 0.18, envMap: env, envMapIntensity: 1.6 }); // 백금
+  const cord = new THREE.MeshPhysicalMaterial({ // 검은 칠
+    color: 0x0a0b12, metalness: 0.3, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: 1,
   });
-  const diamond = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff, metalness: 0, roughness: 0.04, clearcoat: 1, envMap: env, envMapIntensity: 2.4,
-    emissive: 0x8fa6d8, emissiveIntensity: 0.25, flatShading: true,
+  // 보름달 구슬 · 금강석 — 얇은 막의 간섭(iridescence)이라 보는 각도마다 색이 흐르는 오팔이다.
+  const moonPearl = new THREE.MeshPhysicalMaterial({
+    color: 0xf4f0ff, metalness: 0.1, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03,
+    iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [160, 640],
+    envMap: env, envMapIntensity: 2.4, emissive: 0x241a4a, emissiveIntensity: 0.35,
   });
+  const diamond = moonPearl.clone();
+  diamond.flatShading = true;
 
   const g = new THREE.Group();
   const wrist = new THREE.Group(); // 손까지 함께 움직인다
@@ -13471,7 +13475,7 @@ function makeMoonlightKnife() {
       wrist.add(stud);
     }
   }
-  // 보름달 구슬 — 날이 여기서 솟는다. 천천히 돌아 바다 무늬가 흐른다.
+  // 보름달 구슬(오팔) — 날이 여기서 솟는다. 천천히 돌며 보는 각도마다 색이 흐른다.
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.0094, 40, 28), moonPearl);
   orb.position.set(0, MOON_AXIS_Y, -0.05);
   wrist.add(orb);
@@ -13495,7 +13499,7 @@ function makeMoonlightKnife() {
     haloSpin.add(stud);
   }
   const haloGlow = new THREE.Mesh(new THREE.TorusGeometry(HALO_R, 0.0032, 8, 96), new THREE.MeshBasicMaterial({
-    color: 0xbcd4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   haloGlow.userData.reloadProp = true;
   haloSpin.add(haloGlow);
@@ -13536,7 +13540,7 @@ function makeMoonlightKnife() {
 
   // 날끝 별빛과 날선에서 피어오르는 달가루.
   const glint = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: moonGlintTexture(), color: 0xe6f0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: moonGlintTexture(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   glint.visible = false;
   glint.userData.reloadProp = true;
@@ -13551,7 +13555,7 @@ function makeMoonlightKnife() {
     m.life = 1.4 + Math.random() * 1;
     m.pos.set((Math.random() - 0.5) * 0.004, MOON_AXIS_Y + moonCenter(t) - moonHalf(t) - 0.0012, MOON_ROOT_Z - t * MOON_LEN);
     m.vel.set((Math.random() - 0.5) * 0.005, 0.004 + Math.random() * 0.008, (Math.random() - 0.5) * 0.005);
-    m.sprite.material.color.copy(MOON_WHITE).lerp(MOON_BLUE, Math.random() * 0.6);
+    moonPrism(Math.random(), m.sprite.material.color).lerp(MOON_WHITE, 0.55);
   }
   motes.forEach((m, i) => { // 한꺼번에 피지 않게 수명의 서로 다른 자리에서 시작한다
     spawnMote(m);
@@ -13568,11 +13572,11 @@ function makeMoonlightKnife() {
       const a = Math.random() * TAU;
       const b = Math.acos(Math.random() * 2 - 1);
       s.vel.set(Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a), Math.cos(b)).multiplyScalar(speed * (0.5 + Math.random() * 0.7));
-      s.sprite.material.color.copy(MOON_WHITE).lerp(i % 3 ? MOON_BLUE : MOON_LILAC, Math.random() * 0.8);
+      moonPrism(i / count + Math.random() * 0.1, s.sprite.material.color);
     }
   }
 
-  // 날끝이 그리는 잔상 — 머리는 흰빛, 꼬리로 갈수록 달빛의 푸름에서 옅은 보라로 사라진다.
+  // 날끝이 그리는 잔상 — 머리는 흰빛, 꼬리로 갈수록 무지갯빛.
   const TRAIL = 30;
   const trailPos = new Float32Array(TRAIL * 6);
   const trailCol = new Float32Array(TRAIL * 6);
@@ -13610,8 +13614,7 @@ function makeMoonlightKnife() {
       const k = i / (TRAIL - 1);
       const fade = trailPower[i] * (1 - k) ** 2 * 0.4;
       if (fade > 0.004) lit = true;
-      if (k < 0.5) _col.copy(MOON_WHITE).lerp(MOON_BLUE, k * 2);
-      else _col.copy(MOON_BLUE).lerp(MOON_LILAC, (k - 0.5) * 2);
+      moonPrism(k * 0.9 - time * 0.3, _col).lerp(MOON_WHITE, (1 - k) ** 6 * 0.7);
       trailCol.set([_col.r * fade, _col.g * fade, _col.b * fade, _col.r * fade * 0.05, _col.g * fade * 0.05, _col.b * fade * 0.05], i * 6);
     }
     trailGeo.attributes.position.needsUpdate = true;
@@ -13752,13 +13755,15 @@ function makeMoonlightKnife() {
     haloTilt.rotation.set(HALO_TILT[0] * (1 - align), HALO_TILT[1] * (1 - align), 0);
     haloPrecess.scale.setScalar(Math.max(0.001, haloOpen * (1 + ringPulse * 0.12)));
     haloGlow.material.opacity = Math.min(1, ringPulse * 0.85 + align * 0.3);
+    moonPrism(time * 0.15, haloGlow.material.color);
 
     // 보름달 구슬과 손잡이 끝 초승달 — 천천히 돌고, 구슬은 숨 쉬듯 빛난다.
     orb.rotation.y = time * 0.35;
+    moonPrism(time * 0.1, orbGlow.material.color).lerp(MOON_WHITE, 0.5);
     pommel.rotation.z = Math.sin(time * 0.6) * 0.5;
     pommel.rotation.y = time * 0.7;
     const breathe = 0.5 + 0.5 * Math.sin(time * 1.6);
-    moonPearl.emissiveIntensity = (0.45 + breathe * 0.15 + flare * 0.5) * (0.25 + pearlUp * 0.75);
+    moonPearl.emissiveIntensity = (0.3 + breathe * 0.15 + flare * 0.6) * (0.25 + pearlUp * 0.75);
     orbGlow.scale.setScalar((0.03 + breathe * 0.007 + flare * 0.03 + ringPulse * 0.03) * (0.4 + pearlUp * 0.6));
     orbGlow.material.opacity = (0.3 + breathe * 0.15 + flare * 0.4) * pearlUp;
 

@@ -1025,9 +1025,9 @@ function buildCrystalKnife(b) {
   return { muzzle: [0, Y, -1.08] };
 }
 
-// 달빛 칼(얼티밋) — 1인칭 모양(viewmodel.js의 makeMoonlightKnife)을 3인칭 크기로 옮겼다. 등 쪽으로 휘어 오르는 은빛 외날 아래로
-// 달빛 날선이 비치고(날 쪽만 조금 넓힌 얇은 판을 안에 깔았다), 은 초승달 날밑이 보름달 구슬을 감싸며, 그 앞에 달무리 고리 하나가
-// 기운다. 손잡이는 밤하늘색에 은 고리, 끝에 작은 초승달이 있다.
+// 달빛 칼(얼티밋) — 1인칭 모양(viewmodel.js의 makeMoonlightKnife)을 3인칭 크기로 옮겼다. 등 쪽으로 휘어 오르는 흑요석 외날 아래로
+// 무지갯빛 날선이 비치고(날 쪽만 조금 넓힌 얇은 판을 안에 깔았다 — 꼭짓점 색이 날 길이를 따라 무지개로 바뀐다), 백금 초승달 날밑이
+// 오팔 구슬을 감싸며, 그 앞에 달무리 고리 하나가 기운다. 손잡이는 검은 칠에 백금 고리, 끝에 작은 초승달이 있다.
 function moonBladeShape(len, h, curve, spine, grow = 0) {
   const N = 32;
   const c = (t) => curve * t * t;
@@ -1060,7 +1060,17 @@ function buildUltimateKnife(b) {
     geo.translate(0, 0, -depth / 2);
     return geo;
   };
-  b.add("ultEdge", extrude(moonBladeShape(LEN, H, CURVE, 0.78, 0.012), 0.008), [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  const edge = extrude(moonBladeShape(LEN, H, CURVE, 0.78, 0.012), 0.008).toNonIndexed();
+  const p = edge.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getX(i) / LEN) * 0.85;
+    colors[i * 3] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * h);
+    colors[i * 3 + 1] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.33));
+    colors[i * 3 + 2] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.67));
+  }
+  edge.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  b.add("ultEdge", edge, [0, Y, ROOT], [0, Math.PI / 2, 0]);
   b.add("ultBlade", extrude(moonBladeShape(LEN, H, CURVE, 0.78), 0.022), [0, Y, ROOT], [0, Math.PI / 2, 0]);
   b.add("ultPlat", extrude(crescent3p(0.034 * S, 0.011 * S, 0.03 * S), 0.016), [0, Y, ROOT + 0.011], [0, Math.PI / 2, 0]);
   b.add("ultOrb", new THREE.SphereGeometry(0.026, 18, 12), [0, Y, ROOT + 0.011]);

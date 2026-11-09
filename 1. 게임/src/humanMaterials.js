@@ -288,12 +288,12 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunReaperBlade: std({ map: reaperBladeMaps().base, emissiveMap: reaperBladeMaps().glow, emissive: 0xffffff, roughness: 0.3, metalness: 0.5 }, null, 0.5),
     gunVoidCore: new THREE.MeshBasicMaterial({ color: 0x030106 }),
     gunVoidHalo: new THREE.MeshBasicMaterial({ color: 0x8a3dff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }),
-    // 달빛 칼(얼티밋) — 은빛 날, 달빛 날선, 은, 보름달 구슬, 밤하늘색 손잡이 끈.
-    gunUltBlade: std({ color: 0xdfe5ef, roughness: 0.16, metalness: 0.85, emissive: 0x1c2438, emissiveIntensity: 0.45 }, null, 1.6),
-    gunUltEdge: new THREE.MeshBasicMaterial({ color: 0xcfe2ff }),
-    gunUltPlat: std({ color: 0xdfe4ec, roughness: 0.18, metalness: 0.85 }, null, 1.2),
-    gunUltOrb: std({ color: 0xf2f5fb, roughness: 0.6, metalness: 0, emissive: 0xc8d6ff, emissiveIntensity: 0.6 }, null, 0.4),
-    gunUltCord: std({ color: 0x17203a, roughness: 0.78, metalness: 0.05 }, null, 0.2),
+    // 달빛 칼(얼티밋) — 흑요석 날, 무지갯빛 날선(꼭짓점 색), 백금, 오팔 구슬, 검은 칠 손잡이(사용자 요청 — "색깔은 원래대로").
+    gunUltBlade: std({ color: 0x0b0d1c, roughness: 0.12, metalness: 0.3, emissive: 0x161c50, emissiveIntensity: 0.55 }, null, 1.2),
+    gunUltEdge: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
+    gunUltPlat: std({ color: 0xe9e1d2, roughness: 0.2, metalness: 0.85 }, null, 1),
+    gunUltOrb: std({ color: 0xf6f2ff, roughness: 0.08, metalness: 0.1, emissive: 0xb79bff, emissiveIntensity: 0.65 }, null, 1),
+    gunUltCord: std({ color: 0x0a0b12, roughness: 0.34, metalness: 0.3 }, null, 0.6),
   };
   _sets.set(key, set);
   return set;
