@@ -1295,7 +1295,10 @@ export function syncSkinShopUI(profile) {
     btn.classList.toggle("owned", owned && !equipped);
     btn.classList.toggle("equipped", equipped);
     const priceEl = btn.querySelector(".price");
-    if (!owned) {
+    if (!owned && def.price == null) {
+      // 얼티밋 — 상점에서 팔지 않는다. 룰렛의 등급 룰렛으로만 나온다(config.js의 SKIN_RARITIES.ultimate).
+      priceEl.innerHTML = `<span class="skinRouletteOnly">${escapeHtml(t("skinRouletteOnly"))}</span>`;
+    } else if (!owned) {
       priceEl.innerHTML = gemPriceHtml(def.price);
     } else {
       priceEl.textContent = equipped ? t("skinEquipped") : t("skinEquip");
@@ -1328,7 +1331,8 @@ function renderSkinPreviewLabels() {
   skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));
   const buy = el("skinShopPreviewBuy");
-  buy.hidden = btn.classList.contains("equipped");
+  const unbuyable = !btn.classList.contains("owned") && SKINS.find((s) => s.id === skinPreviewSkin)?.price == null;
+  buy.hidden = btn.classList.contains("equipped") || unbuyable; // 얼티밋은 가진 뒤에만 "장착하기"가 뜬다
   buy.textContent = t(btn.classList.contains("owned") ? "skinEquip" : "shopBuyNow");
   skinPreview?.setAccent(getComputedStyle(btn).getPropertyValue("--rarity").trim() || "#ffd166");
 }
@@ -1683,6 +1687,7 @@ function rouletteLabelSpecs(segs) {
       kind: e.rarity ? "rarity" : e.weapon ? "weapon" : e.skin ? "gift" : "gem",
       text: e.rarity ? translateRarity(e.rarity) : e.weapon || e.skin ? "" : String(e.gems),
       narrow: seg.arc < (e.rarity ? ROULETTE_RARITY_NARROW_DEG : ROULETTE_NARROW_DEG),
+      hidden: seg.arc < ROULETTE_HAIRLINE_DEG,
     };
   });
 }
@@ -1715,6 +1720,7 @@ const ROULETTE_RARITY_FACETS = {
   heroic: ["#d3b2ff", "#b583ff", "#7c46d6"],
   divine: ["#ffe6a3", "#ffd166", "#c9962a"],
   legendary: ["#ff9c96", "#ff5f57", "#c22a24"],
+  ultimate: ["#ffffff", "#f1e6ff", "#c9b2ff"], // 얼티밋 0.1%(0.36도) — 머리카락 한 올이라 가장 밝은 흰빛으로 띄운다
 };
 
 // 지금 휠이 보여 주는 표 — 스킨 칸에 걸리면 잠깐 등급표로 바뀐다(spinRouletteSkinRound).
@@ -1735,6 +1741,9 @@ const ROULETTE_NARROW_DEG = 12;
 const ROULETTE_XNARROW_DEG = 5;
 // 등급 이름은 숫자보다 길어서 칸이 이보다 좁으면 아이콘만 넣는다(신성 4% · 레전드 1%).
 const ROULETTE_RARITY_NARROW_DEG = 30;
+// 이보다 좁은 칸은 아이콘도 넣지 않는다 — 얼티밋 0.1%(0.36도)는 아이콘을 넣으면 옆의 레전드 아이콘과 겹친다.
+// 휠에는 밝은 한 줄로만 보이고, 무엇인지는 오른쪽 확률표가 알려 준다.
+const ROULETTE_HAIRLINE_DEG = 1;
 
 // config.js의 ROULETTE(확률 가중치 합 100)에서 칸의 각도를 계산한다 — 1% = 3.6deg라
 // 확률이 큰 칸이 실제로 그만큼 넓게 보인다. 예전에는 이 각도를 index.html(라벨 transform)·
@@ -1773,7 +1782,7 @@ function renderRouletteOdds() {
         : entry.skin
           ? `${giftShapeHtml("rouletteOddsIcon")}<b>${t("rouletteSkinLabel")}</b>`
           : `${gemShapeHtml("rouletteOddsIcon")}<b>${entry.gems}</b>`;
-    const jackpot = entry.skin || entry.weapon || entry.rarity === "divine" || entry.rarity === "legendary";
+    const jackpot = entry.skin || entry.weapon || entry.rarity === "divine" || entry.rarity === "legendary" || entry.rarity === "ultimate";
     return `<li style="--rouletteDot: ${color}; --rouletteBar: ${(entry.weight / max * 100).toFixed(1)}%"` +
       `${jackpot ? ' class="rouletteOddsJackpot"' : ""}>` +
       `<span class="rouletteOddsLabel">${reward}</span>` +
@@ -1827,6 +1836,7 @@ function renderRouletteWheel() {
   if (centerEl && !centerEl.firstChild) centerEl.innerHTML = gemShapeHtml("rouletteCenterGem");
 
   rouletteLabelsEl.innerHTML = segs.map((seg) => {
+    if (seg.arc < ROULETTE_HAIRLINE_DEG) return ""; // 얼티밋 — 휠에는 빛나는 한 줄만
     const isNarrow = seg.arc < (seg.entry.rarity ? ROULETTE_RARITY_NARROW_DEG : ROULETTE_NARROW_DEG);
     const narrow = isNarrow
       ? ` rouletteLabelIcon${seg.arc < ROULETTE_XNARROW_DEG ? " rouletteLabelXNarrow" : ""}`
@@ -1988,6 +1998,11 @@ const ROULETTE_FX = {
     pieces: 84, rings: 6, ms: 3700, durMs: 2900, banner: true, shake: true,
     colors: ["#ff5f57", "#ffb4ae", "#ffd166", "#ffffff"],
   },
+  // 얼티밋 — 0.1%. 가장 오래, 가장 크게, 무지갯빛으로 터진다(style.css의 #rouletteWinFx[data-rarity="ultimate"]).
+  ultimate: {
+    pieces: 130, rings: 8, ms: 5200, durMs: 3900, banner: true, shake: true,
+    colors: ["#7af0ff", "#b79bff", "#ff8fd1", "#ffe59a", "#8affc8", "#ffffff"],
+  },
 };
 
 // 어느 등급 연출을 쓸지 — 보석 개수를 "이상"으로 비교하는 이유는, config.js의 ROULETTE
@@ -2111,10 +2126,10 @@ function clearRouletteWin() {
 // 당첨 등급별 전구 색 — 확률표·휠 칸의 색 계열과 맞춘다.
 const ROULETTE_WIN_COLORS = {
   gem3: "#e2e8f0", gem5: "#4ade80", gem10: "#60a5fa", gem25: "#c084fc", skin: "#f472b6", weapon: "#fb923c",
-  rare: "#63d98b", superRare: "#5aa9ff", heroic: "#b583ff", divine: "#ffd166", legendary: "#ff5f57",
+  rare: "#63d98b", superRare: "#5aa9ff", heroic: "#b583ff", divine: "#ffd166", legendary: "#ff5f57", ultimate: "#f1e6ff",
 };
-// 등급 룰렛은 새 소리를 만들지 않고 기존 당첨음을 드문 순서대로 쓴다.
-const ROULETTE_RARITY_SOUNDS = { rare: "gem10", superRare: "gem25", heroic: "skin", divine: "weapon", legendary: "weapon" };
+// 등급 룰렛은 기존 당첨음을 드문 순서대로 쓴다. 얼티밋만 전용 당첨음이 있다(uiSound.js의 playUltimateReveal).
+const ROULETTE_RARITY_SOUNDS = { rare: "gem10", superRare: "gem25", heroic: "skin", divine: "weapon", legendary: "weapon", ultimate: "ultimate" };
 
 let roulettePointerTimers = [];
 function scheduleRoulettePointerFlicks(times) {

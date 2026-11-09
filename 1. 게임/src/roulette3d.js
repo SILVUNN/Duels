@@ -630,7 +630,7 @@ export function createRoulette3D(canvas) {
     }
     segs.forEach((seg, i) => {
       const spec = labelSpecs[i];
-      if (!spec) return;
+      if (!spec || spec.hidden) return; // 얼티밋 0.1%처럼 머리카락만 한 칸 — 아이콘이 옆 칸 아이콘과 겹친다
       const narrow = spec.narrow;
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawLabel(spec, seg.facet[1], narrow), transparent: true, depthWrite: false, toneMapped: false }));
       const r = narrow ? NARROW_LABEL_R : LABEL_R;

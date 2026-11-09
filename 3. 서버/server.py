@@ -69,7 +69,7 @@ PASS_TOKEN_GRANT_LIMIT = 10 ** 15
 EA_TICKET_GRANT_MAX = 100_000
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
-ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary")
+ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary", "ultimate")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 # /api/polls/<id>/vote, /api/polls/<id>/close처럼 id가 경로 중간에 오는 요청을 매치한다 —
 # 나머지 라우팅은 전부 고정 문자열 비교라 이 두 개만 예외적으로 정규식을 쓴다.

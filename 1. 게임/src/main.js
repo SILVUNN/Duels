@@ -1224,6 +1224,11 @@ onBundleBuyClick(async (bundleId) => {
 onSkinBuyClick((skinId) => {
   const def = SKINS.find((s) => s.id === skinId);
   const alreadyOwned = profile.isSkinOwned(skinId);
+  if (!alreadyOwned && def.price == null) {
+    // 얼티밋 — 상점에서 팔지 않는다. 보석이 모자란다는 문구가 뜨면 사면 되는 줄 안다.
+    setSkinShopStatus(t("skinRouletteOnlyStatus", translateSkinName(skinId)));
+    return;
+  }
   const ok = alreadyOwned ? profile.toggleSkin(skinId) : profile.purchaseSkin(skinId);
   if (!ok) {
     setSkinShopStatus(t("shopNotEnoughGems"));
@@ -2735,14 +2740,18 @@ function updateGrenades(dt) {
 //     움직여, 점 판정이면 사람·얇은 벽을 건너뛸 수 있다.
 //   - 날아가는 동안 꼬리 불꽃·연기 줄·불빛, 지나가는 "쉬이익"(소리가 로켓을 따라간다).
 const explosionFx = createExplosionFx(scene);
-const killFx = createKillFx(scene, explosionFx, CHARACTER.height); // 레전드 스킨의 처치 이펙트
+// 레전드 스킨의 처치 이펙트. 얼티밋은 맵 전체로 퍼지므로 지금 맵의 크기(player.bounds — rebuildMap이 정한다)를 그때그때 읽는다.
+const killFx = createKillFx(scene, explosionFx, CHARACTER.height, () => player.bounds);
 // 처치 이펙트(사용자 요청 — "죽일떄 레전드 스킨들은 처치 이펙트 넣어줘 (다)") — 쓰러진 자리(발밑)에 막타 친 무기의 스킨 상징을 띄운다.
 // 레전드가 아니면 killFx.play가 아무것도 하지 않는다. 보이는 것뿐이고 판정·보상과는 상관없다.
 const _killAt = new THREE.Vector3();
 function killFlourish(feet, skinId) {
   if (!feet || !skinId) return;
   const theme = killFx.play(skinId, feet);
-  if (theme) playKillFlourish(theme, spatialFor(_killAt.copy(feet).setY(feet.y + CHARACTER.eyeHeight * 0.6)));
+  if (!theme) return;
+  const where = spatialFor(_killAt.copy(feet).setY(feet.y + CHARACTER.eyeHeight * 0.6));
+  // 얼티밋은 맵 전체에서 터지는 이펙트라 소리도 맵 어디서나 크게 들린다 — 거리는 방향(좌우)만 남기고 거의 줄이지 않는다.
+  playKillFlourish(theme, theme === "ultimate" ? { ...where, distance: where.distance * 0.12 } : where);
 }
 const _rocketRay = new THREE.Ray();
 const _rocketHit = new THREE.Vector3();
@@ -4582,7 +4591,11 @@ function applyDamage(weapon, hit, dmg, knockDir) {
     amount = falloffDamage(weapon.def.damageFalloff, distance, isHead);
   }
   damageOpponent(enemy, weapon.def.id, amount, isHead);
-  if (weapon.def.melee) playMeleeImpact(weapon.def.id); // 휘두르는 소리와 따로, 맞았을 때만
+  if (weapon.def.melee) {
+    // 휘두르는 소리와 따로, 맞았을 때만. 얼티밋 칼은 앞 찌르기·뒤 찌르기의 소리와 빛이 다르다(사용자 요청).
+    playMeleeImpact(weapon.def.id, { skin: equippedSkin(weapon.def.id), backstab: isBackstabHit });
+    viewmodel.onMeleeHit(isBackstabHit ? "back" : "front");
+  }
   // 안티치트 통계 — 명중률·반응 시간의 재료. 화염방사기는 뺀다: 원뿔 판정이라 가까이서 쏘면 정상 플레이로도 명중률이 98%를 넘는다.
   if (!weapon.def.flameRadius) noteHitLanded(enemy);
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");

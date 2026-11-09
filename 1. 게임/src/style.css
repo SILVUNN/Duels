@@ -4052,6 +4052,7 @@ select:focus-visible {
 [data-rarity="heroic"] { --rarity: #b583ff; }
 [data-rarity="divine"] { --rarity: #ffd166; }
 [data-rarity="legendary"] { --rarity: #ff5f57; }
+[data-rarity="ultimate"] { --rarity: #eadcff; }
 
 .skinBuyBtn:where([data-rarity]) {
   background:
@@ -4081,6 +4082,41 @@ select:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .skinBuyBtn:where([data-rarity="legendary"]) { animation: none; }
+}
+
+/* 얼티밋(사용자 요청 — 레전드 위의 등급) — 테두리를 무지갯빛 띠가 천천히 돌고, 등급 글자도 무지갯빛이다. 색을 카드 전체에
+   칠하지 않고 테두리 한 줄과 글자에만 둔다 — 화려함은 움직임이 맡고, 바탕은 다른 카드처럼 어둡게 가라앉혀 둔다. */
+@property --ultAngle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.skinBuyBtn:where([data-rarity="ultimate"]) {
+  border-color: transparent;
+  background:
+    radial-gradient(72% 52% at 50% 42%, rgba(196, 170, 255, 0.17), transparent 74%) padding-box,
+    linear-gradient(180deg, #191a25, #0e0f16) padding-box,
+    conic-gradient(from var(--ultAngle), #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #7af0ff) border-box;
+  animation: ultBorderSpin 6s linear infinite, ultGlow 3.2s ease-in-out infinite;
+}
+.skinBuyBtn:where([data-rarity="ultimate"]) .skinRarity,
+.rarityLabel[data-rarity="ultimate"],
+#skinShopPreviewRarity[data-rarity="ultimate"] {
+  color: transparent;
+  background: linear-gradient(100deg, #7af0ff, #c9a8ff, #ff9ad5, #ffe59a, #7af0ff);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ultTextFlow 4s linear infinite;
+}
+.skinRouletteOnly { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #d9c9ff; }
+@keyframes ultBorderSpin { to { --ultAngle: 360deg; } }
+@keyframes ultGlow {
+  0%, 100% { box-shadow: 0 0 0 rgba(200, 170, 255, 0); }
+  50% { box-shadow: 0 0 22px rgba(200, 170, 255, 0.36); }
+}
+@keyframes ultTextFlow { to { background-position: 240% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skinBuyBtn:where([data-rarity="ultimate"]),
+  .skinBuyBtn:where([data-rarity="ultimate"]) .skinRarity,
+  .rarityLabel[data-rarity="ultimate"],
+  #skinShopPreviewRarity[data-rarity="ultimate"] { animation: none; }
 }
 
 .skinBuyBtn.equipped {
@@ -15631,6 +15667,28 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   animation: rwBanner 2.6s cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
 }
 #rouletteWinFx[data-rarity="legendary"] .rwBanner { font-size: 62px; }
+/* 얼티밋 — 화면 전체가 흰빛으로 한 번 비었다가, 무지갯빛 빛살이 돌고 글자가 가장 크게 오래 남는다. */
+#rouletteWinFx[data-rarity="ultimate"] .rwFlash {
+  background: radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.85), rgba(214, 196, 255, 0.4) 34%, transparent 66%);
+  box-shadow: inset 0 0 260px rgba(190, 160, 255, 0.5);
+  animation: rwFlash 2.2s ease-out forwards;
+}
+#rouletteWinFx[data-rarity="ultimate"] .rwRays {
+  background: repeating-conic-gradient(rgba(122, 240, 255, 0.3) 0deg 4deg, transparent 4deg 15deg,
+    rgba(255, 143, 209, 0.3) 15deg 19deg, transparent 19deg 30deg, rgba(255, 229, 154, 0.3) 30deg 34deg, transparent 34deg 45deg);
+  animation: rwRays 3.8s linear forwards;
+}
+#rouletteWinFx[data-rarity="ultimate"] .rwBanner {
+  font-size: 72px;
+  color: transparent;
+  background: linear-gradient(100deg, #7af0ff, #c9a8ff, #ff9ad5, #ffe59a, #8affc8, #7af0ff);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 0 22px rgba(214, 190, 255, 0.85)) drop-shadow(0 2px 12px rgba(0, 0, 0, 0.75));
+  animation: rwBanner 3.9s cubic-bezier(0.2, 1.5, 0.4, 1) forwards, rwBannerHue 1.8s linear infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   #rouletteWheelWrap.skinRound { animation: none; }
 }

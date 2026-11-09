@@ -350,6 +350,10 @@ const DEFAULT_SKIN_RARITIES = {
   heroic: { name: "영웅", price: 100 },
   divine: { name: "신성", price: 150 },
   legendary: { name: "레전드", price: 200 },
+  // 얼티밋(사용자 요청 — "레전드 위에는 얼티밋이라는 스킨 등급을 만들고, 이 스킨 등급은 일반적으로는 얻을수 없고, 그 룰렛에 스킨
+  // 그게 나오면 0.1%의 확률로 나올수 있어"). 상점에서 팔지 않으므로 price가 없다 — 룰렛의 등급 룰렛으로만 나온다.
+  // rouletteGems: 얼티밋 스킨을 이미 다 가진 계정이 또 얼티밋에 걸렸을 때 대신 받는 보석(설계 결정 — 레전드 값의 2.5배).
+  ultimate: { name: "얼티밋", price: null, rouletteGems: 500 },
 };
 
 const DEFAULT_SKINS = [
@@ -442,6 +446,8 @@ const DEFAULT_SKINS = [
   { id: "cyberStrongGun", weaponId: "strongGun", name: "사이버 강력총", rarity: "heroic" },
   { id: "retroMinigun", weaponId: "minigun", name: "레트로 미니건", rarity: "rare" },
   { id: "pixelDoubleHandgun", weaponId: "doubleHandgun", name: "픽셀 더블 핸드건", rarity: "heroic" },
+  // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게".
+  { id: "ultimateKnife", weaponId: "knife", name: "얼티밋 칼", rarity: "ultimate" },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일
@@ -475,12 +481,14 @@ const DEFAULT_ROULETTE = [
 // 스킨 칸에 걸리면 한 번 더 도는 등급 룰렛(사용자 확정 — "룰렛에서 랜덤 스킨 2% 뜨면 또 룰렛이 돌아가면서
 // 희긔 스킨은 50%, 초희긔 스킨은 35%, 영웅 스킨은 10%, 신성 스킨은 4%, 레전드 스킨은 1%"). ROULETTE와 같이
 // 합은 100이고, 휠 모양도 src/ui.js의 rouletteSegments()가 이 표에서 계산한다.
+// 얼티밋 0.1%는 희귀에서 떼어 왔다(사용자 확정 — "희긔에서 확률 뺴서") — 희귀 50 → 49.9.
 const DEFAULT_ROULETTE_SKIN_RARITIES = [
-  { rarity: "rare", weight: 50 },
+  { rarity: "rare", weight: 49.9 },
   { rarity: "superRare", weight: 35 },
   { rarity: "heroic", weight: 10 },
   { rarity: "divine", weight: 4 },
   { rarity: "legendary", weight: 1 },
+  { rarity: "ultimate", weight: 0.1 },
 ];
 
 // 패스(사용자 요청 — "패스라는 거를 만들어줘", 0. 설계/13. 패스.md가 원본). 무료 트랙(공짜), 그 위의 로얄

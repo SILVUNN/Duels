@@ -477,6 +477,8 @@ export function playRouletteWin(tier) {
     playGemCascade(ctx, t);
   } else if (tier === "skin") {
     playSkinReveal(ctx, t);
+  } else if (tier === "ultimate") {
+    playUltimateReveal(ctx, t);
   } else {
     playWeaponUnlock(ctx, t);
   }
@@ -485,7 +487,7 @@ export function playRouletteWin(tier) {
 // 25보석 — 유리 보석이 쏟아진다(약 2.2초).
 // 세 소리의 크기는 구워서 RMS를 재 맞췄다 — 드문 칸일수록 크다(25보석 < 스킨 < 무기), 그리고
 // 예전 당첨음과 비슷한 크기로 들린다(VOICE_GAIN).
-const VOICE_GAIN = { gem25: 2.0, skin: 1.6, weapon: 0.85 };
+const VOICE_GAIN = { gem25: 2.0, skin: 1.6, weapon: 0.85, ultimate: 1.1 };
 
 function playGemCascade(ctx, t) {
   const wet = createVoice(ctx, { send: 0.5 });
@@ -539,6 +541,31 @@ function playWeaponUnlock(ctx, t) {
   glassBell(ctx, hit + 0.5, NOTE.G6, 0.035, panned(ctx, wet, -0.2), 1.4);
   coinShower(ctx, hit + 0.5, 30, 1.3, wet);
   sparkle(ctx, hit + 0.45, 24, 1.5, 0.035, wet);
+}
+
+// 얼티밋(등급 룰렛 0.1%) — 공기가 빨려 들어 한순간 멎은 뒤, 별이 터지듯 하프가 세 옥타브를 훑어 오르고 넓은 화음 위로
+// 종이 겹겹이 울린다(약 3.8초). 무기 팡파르보다 길고 넓게 — 가장 드문 칸이다.
+function playUltimateReveal(ctx, t) {
+  const dry = createVoice(ctx, { send: 0.25 });
+  const wet = createVoice(ctx, { send: 0.62 });
+  dry.gain.value = VOICE_GAIN.ultimate;
+  wet.gain.value = VOICE_GAIN.ultimate;
+  suckIn(ctx, t, 0.6, 0.09, wet, 300, 9000);
+  const hit = t + 0.62;
+  impactBoom(ctx, hit, 0.3, dry);
+  tone(ctx, hit, { type: "sine", from: 98, to: 41, duration: 1.6, peak: 0.26, dest: dry });
+  // E 리디안(E F# G# A# B C# D#) — 올림 4음이 "하늘로 떠오르는" 느낌을 준다.
+  const lydian = [0, 2, 4, 6, 7, 9, 11];
+  for (let i = 0; i < 18; i++) {
+    const semi = -5 + lydian[i % 7] + 12 * Math.floor(i / 7);
+    harpPluck(ctx, hit - 0.5 + i * 0.028, HZ(semi), 0.04, panned(ctx, wet, -0.85 + (i / 17) * 1.7));
+  }
+  widePad(ctx, hit, [HZ(-17), HZ(-10), HZ(-5), HZ(-1), HZ(2), HZ(6)], 3.0, 0.03, wet);
+  [HZ(19), HZ(23), HZ(26), HZ(30), HZ(31)].forEach((f, i) => {
+    glassBell(ctx, hit + 0.05 + i * 0.09, f, 0.04, panned(ctx, wet, i % 2 ? 0.35 : -0.35), 2.2, 2.76);
+  });
+  glassBell(ctx, hit + 0.55, HZ(35), 0.035, panned(ctx, wet, 0), 2.4, 3.5);
+  sparkle(ctx, hit + 0.1, 40, 2.6, 0.03, wet);
 }
 
 // 버튼을 누를 때. 짧은 고역 클릭 + 아주 작은 음정 하나로 "딸깍"을 만든다. 메뉴를 빠르게

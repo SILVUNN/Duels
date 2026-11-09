@@ -1025,6 +1025,66 @@ function buildCrystalKnife(b) {
   return { muzzle: [0, Y, -1.08] };
 }
 
+// 얼티밋 칼 — 1인칭 모양(viewmodel.js의 makeUltimateKnife)을 3인칭 크기로 옮겼다. 흑요석 버들잎 날 둘레로 무지갯빛 날선이
+// 비치고(날보다 조금 넓은 판을 뒤에 깔았다 — 꼭짓점 색이 날 길이를 따라 무지개로 바뀐다), 백금 초승달 날밑이 빛나는 구슬을
+// 감싸며, 그 앞에서 고리 둘이 엇갈린다. 손잡이는 검고 끝에 별 보석이 있다.
+function ultimateLeaf(scale, half, len, depth) {
+  const N = 32;
+  const shape = new THREE.Shape();
+  const hw = (t) => half * scale * (1 + 0.62 * Math.sin(Math.PI * t * 0.92)) * (1 - t ** 2.6) + (scale - 1) * 0.012;
+  shape.moveTo(0, hw(0));
+  for (let i = 1; i <= N; i++) shape.lineTo((i / N) * len, hw(i / N));
+  for (let i = N - 1; i >= 0; i--) shape.lineTo((i / N) * len, -hw(i / N));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+function buildUltimateKnife(b) {
+  const S = 2.7;
+  const Y = 0.14;
+  const ROOT = -0.06;
+  const LEN = 0.37 * S;
+  const HALF = 0.0148 * S;
+  const edge = ultimateLeaf(1.16, HALF, LEN * 1.02, 0.008).toNonIndexed();
+  const p = edge.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getX(i) / LEN) * 0.85;
+    colors[i * 3] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * h);
+    colors[i * 3 + 1] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.33));
+    colors[i * 3 + 2] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.67));
+  }
+  edge.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  b.add("ultEdge", edge, [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  b.add("ultBlade", ultimateLeaf(1, HALF, LEN, 0.02), [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  // 초승달 날밑 — 큰 원에서 앞으로 비낀 원을 덜어 낸다.
+  const R = 0.034 * S;
+  const d = 0.011 * S;
+  const r = 0.03 * S;
+  const ix = (R * R - r * r + d * d) / (2 * d);
+  const iy = Math.sqrt(R * R - ix * ix);
+  const outerA = Math.atan2(iy, ix);
+  const innerA = Math.atan2(iy, ix - d);
+  const moon = new THREE.Shape();
+  moon.absarc(0, 0, R, outerA, Math.PI * 2 - outerA, false);
+  moon.absarc(d, 0, r, Math.PI * 2 - innerA, innerA, true);
+  const moonGeo = new THREE.ExtrudeGeometry(moon, { depth: 0.016, bevelEnabled: false, curveSegments: 16 });
+  moonGeo.translate(0, 0, -0.008);
+  b.add("ultPlat", moonGeo, [0, Y, ROOT + 0.011], [0, Math.PI / 2, 0]);
+  b.add("ultOrb", new THREE.SphereGeometry(0.024, 16, 12), [0, Y, ROOT + 0.011]);
+  // 엇갈린 고리 둘.
+  b.add("ultPlat", new THREE.TorusGeometry(0.044 * S, 0.0042, 6, 40), [0, Y, ROOT - 0.054], [0.34, 0.1, 0]);
+  b.add("ultPlat", new THREE.TorusGeometry(0.0385 * S, 0.0034, 6, 40), [0, Y, ROOT - 0.054], [-0.12, -0.4, 0]);
+  // 손잡이 — 검은 칠, 백금 고리 둘, 끝의 별 보석.
+  b.tube("dark", 0.04, 0.035, 0.36, [0, Y, 0.17], 12);
+  b.tube("ultPlat", 0.043, 0.043, 0.014, [0, Y, 0.0], 12);
+  b.tube("ultPlat", 0.046, 0.046, 0.014, [0, Y, 0.34], 12);
+  const gem = new THREE.OctahedronGeometry(0.03);
+  gem.scale(1, 1, 1.5);
+  b.add("ultOrb", gem, [0, Y, 0.41]);
+  return { muzzle: [0, Y, -1.08] };
+}
+
 // 발리송 — 거울 날 뒤에 흑금 손잡이 두 짝이 위아래로 나란하다. 금 테와 자개가 멀리서도 1인칭 모양과 이어지게 한다.
 function buildBalisong(b) {
   b.add("blade", knifeBlade(0.78, 0.07), [0, 0.14, 0], [0, Math.PI / 2, 0]);
@@ -2582,6 +2642,7 @@ const MODELS = {
   voidKnife: { build: buildVoidKnife, hold: bladeHold(0.14, 0.22) },
   balisong: { build: buildBalisong, hold: bladeHold(0.14, 0.25) },
   crystalKnife: { build: buildCrystalKnife, hold: bladeHold(0.14, 0.22) },
+  ultimateKnife: { build: buildUltimateKnife, hold: bladeHold(0.14, 0.22) },
   candySpring: { build: buildCandySpring, hold: bladeHold(0.14, 0.08) },
   pixelSpring: { build: buildPixelSpring, hold: bladeHold(0.14, 0.08) },
   jumpBooster: { build: buildJumpBooster, hold: bladeHold(0.14, 0.02) },
@@ -2851,7 +2912,7 @@ const SKIN_MODEL = new Set([
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
   "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalSpring", "crystalScythe", "cyberStrongGun", "retroMinigun", "pixelDoubleHandgun", "crystalBombLauncher",
-  "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
+  "ultimateKnife", "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.174.0] — 2026-11-09
+
+### Added
+
+- **New ULTIMATE rarity and the ULTIMATE KNIFE** — a new skin rarity above LEGENDARY. It isn't sold in the shop; it only drops from the rarity roulette at **0.1%** when the roulette lands on a skin (RARE 50% → 49.9%).
+  - **ULTIMATE KNIFE**: a nebula drifts and stars twinkle inside an obsidian blade with a rainbow edge. It has a platinum crescent guard, two rings spinning at the base of the blade, and a floating star gem.
+  - When you draw it, the rings unfold and the blade is drawn in light from the base, ending in a starburst at the tip. Swings leave a rainbow trail.
+  - It has its own swing and draw sounds, and **front stabs and backstabs have different sounds and effects.**
+  - Kills set off an **effect across the whole map** — a pillar of light up to the sky, a shockwave reaching the edge of the map, an aurora across the sky, and fireworks all over the map.
+  - If you already own the ULTIMATE KNIFE and land on ULTIMATE again, you get 500 gems instead.
+  - The admin page's roulette result picker can now choose ULTIMATE too.
+
 ## [0.173.2] — 2026-11-09
 
 ### Balance

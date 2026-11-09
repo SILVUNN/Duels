@@ -577,6 +577,7 @@ export function createProfile(token, username, serverProfile) {
     if (isSkinOwned(skinId)) return true;
     const def = SKINS.find((s) => s.id === skinId);
     if (!def) return false;
+    if (def.price == null) return false; // 얼티밋 — 상점에서 팔지 않는다(룰렛으로만 나온다)
     if (!trySpendGems(def.price)) return false;
     grantSkin(def);
     save();
@@ -931,8 +932,8 @@ export function createProfile(token, username, serverProfile) {
       if (unowned.length === 0) {
         // 그 등급을 전부 가진 계정은 그 등급의 스킨 값만큼 보석을 받는다(사용자 확정 — "룰렛에서 그 등급에
         // 맞는 스킨을 전부 보유할시, 그 등급의 보석 많큼을 얻고"). 다른 등급으로 다시 뽑지 않는다 — 그러면
-        // 화면에 적힌 등급 확률이 거짓이 된다(설계 결정).
-        const gems = SKIN_RARITIES[rarity].price;
+        // 화면에 적힌 등급 확률이 거짓이 된다(설계 결정). 얼티밋은 상점 값이 없어 따로 정해 둔 보석을 준다.
+        const gems = SKIN_RARITIES[rarity].price ?? SKIN_RARITIES[rarity].rouletteGems ?? 0;
         addGems(gems);
         save();
         return { gems, index, skinId: null, weaponId: null, rarity };
