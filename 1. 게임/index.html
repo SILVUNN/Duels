@@ -2321,23 +2321,42 @@
     </div>
   </div>
 
-  <!-- 밴 화면 — 루비 이상 랭크전에서 판마다 시작 전에 무기를 밴한다(src/banScreen.js, 0. 설계/4. 랭크 시스템.md
-       "구역별 규칙"). 슬롯별 칸은 스크립트가 채운다. -->
+  <!-- 밴 화면 — 랭크전에서 판마다 시작 전에 무기를 밴한다(src/banScreen.js, 0. 설계/4. 랭크 시스템.md "구역별 규칙").
+       사용자 요청 — "좀 더 고급지게 ... 총 미리보기 같은게 나오면서, 그리고 훨씬 더 세련되게": 왼쪽은 슬롯별 무기 그림 카드(스크립트가
+       채운다), 오른쪽은 고른 무기가 3D로 도는 진열대 · 수치 · 밴 버튼, 공개 뒤에는 양 팀의 밴 정리. -->
   <div id="banScreen" hidden>
     <div id="banPanel">
-      <div class="banHead">
-        <div>
+      <div class="bwGlow" aria-hidden="true"></div>
+      <header class="bwHead">
+        <div class="bwTitleBox">
+          <span class="bwEyebrow" data-i18n="banEyebrow">RANKED · WEAPON BAN</span>
           <h2 data-i18n="banTitle">무기 밴</h2>
-          <p id="banGameLabel"></p>
+          <div class="bwChips"><span id="banMapChip" class="bwChip map"></span><span id="banGameLabel" class="bwChip"></span></div>
         </div>
-        <div id="banTimer"></div>
-      </div>
+        <div id="banTimer">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="bwTimerTrack" cx="32" cy="32" r="28"/><circle id="banTimerBar" class="bwTimerBar" cx="32" cy="32" r="28"/></svg>
+          <span id="banTimerNum"></span>
+        </div>
+      </header>
       <p id="banHint"></p>
-      <div id="banColumns"></div>
-      <div class="banFoot">
-        <span id="banStatus"></span>
-        <button type="button" id="banConfirm" class="matchmakingBtn" data-i18n="banConfirm">밴하기</button>
+      <div class="bwBody">
+        <div id="banRows"></div>
+        <aside class="bwSide">
+          <div class="bwStage">
+            <canvas id="banPreviewCanvas"></canvas>
+            <span id="banPreviewStamp" class="bwStageStamp">BAN</span>
+          </div>
+          <div class="bwInfo"><span id="banPreviewMeta"></span><b id="banPreviewName"></b></div>
+          <div id="banPreviewStats" class="shopStats"></div>
+          <p id="banPreviewNote"></p>
+          <button type="button" id="banConfirm" class="bwConfirm" data-i18n="banConfirm">밴하기</button>
+          <div id="banResult" hidden>
+            <div class="bwResultCol"><span data-i18n="banOurTeam">우리 팀 밴</span><div id="banResultOurs"></div></div>
+            <div class="bwResultCol enemy"><span data-i18n="banTheirTeam">상대 팀 밴</span><div id="banResultTheirs"></div></div>
+          </div>
+        </aside>
       </div>
+      <div class="bwFoot"><span id="banStatus"></span></div>
     </div>
   </div>
 

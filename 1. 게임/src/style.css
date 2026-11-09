@@ -1791,6 +1791,8 @@ canvas { display: block; }
 }
 
 /* ── 밴 화면(src/banScreen.js) — 루비 이상 랭크전에서 판마다 시작 전에 뜬다. 결과창(30)보다 위, 점검 화면보다 아래. ── */
+/* 밴 화면(사용자 요청 — "좀 더 고급지게 밴 픽 화면 나오는거, 이것도 총 미리보기 같은게 나오면서, 그리고 훨씬 더 세련되게") —
+   어두운 유리 판 위에 붉은빛이 번지고, 왼쪽은 슬롯별 무기 그림 카드, 오른쪽은 3D 진열대. 밴은 붉은 도장, 상대 밴은 주황 도장. */
 #banScreen {
   position: fixed;
   inset: 0;
@@ -1798,137 +1800,290 @@ canvas { display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 5, 8, 0.82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  padding: 18px;
   overflow-y: auto;
-  padding: 24px 0;
+  background:
+    radial-gradient(110% 80% at 50% -10%, rgba(140, 16, 36, 0.38), transparent 62%),
+    radial-gradient(80% 60% at 50% 110%, rgba(18, 28, 64, 0.55), transparent 70%),
+    rgba(3, 4, 8, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
+#banScreen[hidden] { display: none; }
 
 #banPanel {
-  width: min(920px, 94vw);
-  padding: 28px 32px 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  box-shadow: var(--shadow-panel);
+  position: relative;
+  width: min(1260px, 97vw);
   margin: auto;
+  padding: 24px 28px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(24, 26, 35, 0.97), rgba(11, 12, 18, 0.98));
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
+#banScreen.entering #banPanel { animation: bwIn 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.bwGlow {
+  position: absolute;
+  inset: -45% -10% auto;
+  height: 75%;
+  pointer-events: none;
+  background: radial-gradient(48% 55% at 50% 45%, rgba(255, 58, 82, 0.2), transparent 70%);
+}
+#banScreen.revealed .bwGlow { background: radial-gradient(48% 55% at 50% 45%, rgba(255, 150, 70, 0.16), transparent 70%); }
 
-.banHead {
+.bwHead {
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 20px;
 }
+.bwEyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  color: #ff5d6e;
+}
+.bwHead h2 {
+  margin: 4px 0 8px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+.bwChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bwChip {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.bwChip:empty { display: none; }
+.bwChip.map { color: #ffd166; border-color: rgba(255, 209, 102, 0.35); background: rgba(255, 209, 102, 0.08); }
 
-.banHead h2 {
-  margin: 0;
+#banTimer { position: relative; flex: none; width: 78px; height: 78px; }
+#banTimer svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.bwTimerTrack { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 5; }
+.bwTimerBar {
+  fill: none;
+  stroke: #ff5d6e;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.12s linear, stroke 0.2s;
+  filter: drop-shadow(0 0 6px rgba(255, 93, 110, 0.7));
+}
+#banTimerNum {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   font-size: 26px;
   font-weight: 800;
-  color: var(--red);
-}
-
-#banGameLabel {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: var(--accent);
-}
-
-#banTimer {
-  min-width: 64px;
-  font-size: 40px;
-  font-weight: 800;
-  text-align: right;
-  color: var(--text);
   font-variant-numeric: tabular-nums;
+  color: #ffffff;
 }
+#banTimer.urgent #banTimerNum { color: #ff5d6e; animation: bwPulse 0.5s ease-in-out infinite alternate; }
+#banTimer.done .bwTimerBar { stroke: #6ee7a8; filter: none; }
+#banTimer.done #banTimerNum { color: #6ee7a8; }
 
 #banHint {
-  margin: 10px 0 18px;
-  font-size: 14px;
+  position: relative;
+  max-width: 820px;
+  margin: 10px 0 16px;
+  font-size: 13.5px;
   line-height: 1.55;
   color: var(--text-dim);
 }
 
-#banColumns {
+.bwBody {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 20px;
+  align-items: start;
 }
-
-.banColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+#banRows { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bwRow {
+  padding: 12px 14px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.025);
 }
-
-.banColumnHead {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.banColumnSummary {
-  min-height: 18px;
-  margin-bottom: 4px;
-  font-size: 12.5px;
-  color: var(--text-faint);
-}
-
-.banColumnSummary.enemy {
-  color: var(--red);
-}
-
-.banWeapon {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
+.bwRowHead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.bwSlotNo {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  font: inherit;
   font-size: 14px;
-  text-align: left;
-  cursor: pointer;
+  font-weight: 800;
+  color: #0c0d12;
+  background: linear-gradient(180deg, #ffffff, #c4c8d6);
 }
+.bwSlotName { font-size: 14px; font-weight: 700; color: var(--text); }
+.bwRowState { display: flex; gap: 10px; margin-left: auto; font-size: 12px; color: var(--text-faint); }
+.bwRowState .ours { color: #ff8a96; font-weight: 700; }
+.bwRowState .theirs { color: #ffb36b; font-weight: 700; }
 
-.banWeapon:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.banWeapon:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.banWeapon.selected {
-  border-color: var(--accent);
-  background: rgba(255, 209, 102, 0.14);
-  opacity: 1;
-}
-
-.banWeapon.banned {
-  border-color: var(--red);
-  color: var(--red);
-  text-decoration: line-through;
-  opacity: 1;
-}
-
-.banFoot {
+.bwCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.bwCard {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 18px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease, filter 0.2s ease;
 }
+#banScreen.entering .bwCard { animation: bwCardIn 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both; animation-delay: calc(var(--i, 0) * 22ms + var(--row, 0) * 70ms + 0.1s); }
+.bwThumb {
+  height: 56px;
+  border-radius: 8px;
+  background:
+    var(--thumb, none) center / contain no-repeat,
+    radial-gradient(70% 70% at 50% 58%, rgba(255, 255, 255, 0.08), transparent 75%);
+  transition: filter 0.2s ease;
+}
+.bwName { overflow: hidden; font-size: 12px; font-weight: 700; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.bwTag { overflow: hidden; font-size: 10.5px; text-align: center; color: #ff9aa5; white-space: nowrap; text-overflow: ellipsis; }
+.bwTag:empty { display: none; }
+.bwCard:not(.locked):hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.3); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); }
+.bwCard.selected {
+  border-color: #ff5d6e;
+  background: linear-gradient(180deg, rgba(255, 93, 110, 0.18), rgba(255, 93, 110, 0.04));
+  box-shadow: 0 0 0 1px #ff5d6e, 0 0 20px rgba(255, 93, 110, 0.35);
+}
+.bwCard.locked { cursor: default; opacity: 0.4; filter: saturate(0.6); }
+.bwCard.bannedOurs,
+.bwCard.bannedTheirs { opacity: 1; filter: none; }
+.bwCard.bannedOurs { border-color: rgba(255, 93, 110, 0.75); background: linear-gradient(180deg, rgba(255, 60, 84, 0.24), rgba(60, 8, 16, 0.55)); }
+.bwCard.bannedTheirs { border-color: rgba(255, 162, 77, 0.75); background: linear-gradient(180deg, rgba(255, 140, 50, 0.22), rgba(60, 26, 8, 0.55)); }
+.bwCard.bannedTheirs .bwTag { color: #ffc28a; }
+.bwCard.bannedOurs .bwThumb,
+.bwCard.bannedTheirs .bwThumb { filter: grayscale(0.85) brightness(0.65); }
+.bwStamp,
+.bwStageStamp {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  padding: 2px 10px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ff4d5e;
+  text-shadow: 0 0 10px rgba(255, 77, 94, 0.6);
+  box-shadow: 0 0 12px rgba(255, 77, 94, 0.35), inset 0 0 8px rgba(255, 77, 94, 0.25);
+  transform: translate(-50%, -50%) rotate(-14deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.bwCard.bannedTheirs .bwStamp,
+.bwStageStamp.theirs { color: #ffa24d; text-shadow: 0 0 10px rgba(255, 162, 77, 0.6); box-shadow: 0 0 12px rgba(255, 162, 77, 0.35), inset 0 0 8px rgba(255, 162, 77, 0.25); }
+.bwCard.bannedOurs .bwStamp,
+.bwCard.bannedTheirs .bwStamp { opacity: 1; }
+.bwCard.stampIn .bwStamp { animation: bwStamp 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) both; animation-delay: var(--stampDelay, 0s); }
 
-#banStatus {
-  font-size: 13px;
-  color: var(--text-dim);
+.bwSide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+}
+.bwStage {
+  position: relative;
+  height: 210px;
+  overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(60% 70% at 50% 62%, rgba(255, 77, 94, 0.16), transparent 70%),
+    linear-gradient(180deg, #171923, #0a0b11);
+}
+#banScreen.revealed .bwStage { background: radial-gradient(60% 70% at 50% 62%, rgba(255, 162, 77, 0.14), transparent 70%), linear-gradient(180deg, #171923, #0a0b11); }
+#banPreviewCanvas { display: block; width: 100%; height: 100%; }
+.bwStageStamp { top: 46%; font-size: 30px; padding: 4px 18px; border-width: 3px; }
+.bwStageStamp.ours,
+.bwStageStamp.theirs { opacity: 0.92; }
+.bwInfo { display: flex; flex-direction: column; gap: 2px; }
+#banPreviewMeta { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; color: var(--text-faint); text-transform: uppercase; }
+#banPreviewName { font-size: 22px; font-weight: 800; color: #ffffff; }
+#banPreviewStats { display: flex; flex-direction: column; gap: 6px; }
+#banPreviewStats .shopStat { grid-template-columns: 62px minmax(0, 1fr) 46px; font-size: 12.5px; }
+#banPreviewStats .shopStatBar i { background: linear-gradient(90deg, #ff5d6e, #ffa0aa); }
+#banPreviewNote { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-faint); }
+.bwConfirm {
+  height: 50px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: linear-gradient(180deg, #ff5d6e, #d62f45);
+  box-shadow: 0 10px 24px rgba(214, 47, 69, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+.bwConfirm:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.bwConfirm:disabled { opacity: 0.38; cursor: default; box-shadow: none; }
+.bwConfirm[hidden] { display: none; }
+#banResult { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#banResult[hidden] { display: none; }
+.bwResultCol > span { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: #ff8a96; }
+.bwResultCol.enemy > span { color: #ffb36b; }
+.bwMini {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border: 1px solid rgba(255, 93, 110, 0.35);
+  border-radius: 9px;
+  background: rgba(255, 60, 84, 0.08);
+  animation: bwMiniIn 0.36s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation-delay: var(--d, 0s);
+}
+.bwMini.enemy { border-color: rgba(255, 162, 77, 0.4); background: rgba(255, 140, 50, 0.08); }
+.bwMini i { grid-row: span 2; height: 26px; background: var(--thumb, none) center / contain no-repeat; filter: grayscale(0.6); }
+.bwMini b { overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
+.bwMini em { overflow: hidden; font-size: 10px; font-style: normal; color: var(--text-faint); white-space: nowrap; text-overflow: ellipsis; }
+.bwFoot { position: relative; display: flex; justify-content: space-between; margin-top: 14px; }
+#banStatus { font-size: 12.5px; color: var(--text-dim); }
+
+@keyframes bwIn { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+@keyframes bwCardIn { from { opacity: 0; transform: translateY(8px); } }
+@keyframes bwMiniIn { from { opacity: 0; transform: scale(0.85); } }
+@keyframes bwStamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(2.4); }
+  60% { opacity: 1; transform: translate(-50%, -50%) rotate(-14deg) scale(0.92); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(-14deg) scale(1); }
+}
+@keyframes bwPulse { to { transform: scale(1.12); } }
+@media (max-width: 980px) {
+  .bwBody { grid-template-columns: 1fr; }
+  .bwStage { height: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #banScreen.entering #banPanel, #banScreen.entering .bwCard, .bwCard.stampIn .bwStamp, .bwMini, #banTimer.urgent #banTimerNum { animation: none !important; }
 }
 
 /* 로비에서만 보이는 힌트 — 카운트다운 자리와 같은 위치를 쓰되 훨씬 차분하다. */

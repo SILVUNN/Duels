@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.179.1] — 2026-11-10
+
+### Changed
+
+- **The weapon ban screen has been redesigned to look far more polished** — weapons are laid out as picture cards, and the
+  selected one spins in 3D on a display stand with its stats (damage · fire rate · magazine · reload). Bans land with a BAN
+  stamp, enemy bans are revealed one by one, and both teams' bans are summarized side by side. The map, game number and a
+  shrinking ring timer sit at the top.
+
 ## [0.179.0] — 2026-11-09
 
 ### Added

@@ -3715,7 +3715,11 @@ function preparePvpMatch(msg) {
 // 다이아 이상은 3판2선이다 — 판이 끝날 때마다 내가 본 승자를 서버에 보고하고(sideOf), 서버가 정한 시리즈 점수를 받아
 // 끝났으면 매치를 마무리하고(finishMatch), 아니면 같은 맵에서 다음 판 밴을 기다린다.
 const BAN_REVEAL_MS = 2500; // 밴이 끝나고 양 팀 밴을 보여 주는 시간 — 그 뒤에 판이 시작된다
-const banScreen = createBanScreen({ onBan: (slot, weapon) => (pvpMode ? multiplayer.sendBan(slot, weapon) : botRankedBan(slot, weapon)) });
+const banScreen = createBanScreen({
+  onBan: (slot, weapon) => (pvpMode ? multiplayer.sendBan(slot, weapon) : botRankedBan(slot, weapon)),
+  createPreview: createWeaponPreview, // 진열대의 3D 미리보기 — 상점과 같은 것
+  renderThumbnails: renderWeaponThumbnails, // 무기 카드 그림 — 상점 카드와 같은 것
+});
 
 const mySideLetter = () => (mySide === "blue" ? "B" : "A");
 const enemySideLetter = () => (mySide === "blue" ? "A" : "B");

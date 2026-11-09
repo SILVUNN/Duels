@@ -570,6 +570,16 @@ function playUltimateReveal(ctx, t) {
 
 // 버튼을 누를 때. 짧은 고역 클릭 + 아주 작은 음정 하나로 "딸깍"을 만든다. 메뉴를 빠르게
 // 연타해도 뭉개지지 않도록 전체 길이를 40ms 아래로 묶는다.
+// 밴 도장 — 낮게 "쿵" 찍히는 소리와 짧은 쇳소리(사용자 요청 — 밴 화면을 더 고급지게). 상대 팀 밴은 조금 낮다.
+export function playBanStamp(enemy = false) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const when = ctx.currentTime;
+  tone(ctx, when, { type: "sine", from: enemy ? 140 : 175, to: 52, duration: 0.24, peak: 0.3 });
+  noiseClick(ctx, when, { duration: 0.07, filterType: "lowpass", freq: 900, q: 0.7, peak: 0.26 });
+  noiseClick(ctx, when + 0.004, { duration: 0.03, filterType: "bandpass", freq: enemy ? 2300 : 3100, q: 2, peak: 0.12 });
+}
+
 export function playButtonClick() {
   const ctx = readyContext();
   if (!ctx) return;
