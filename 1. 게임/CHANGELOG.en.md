@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.175.1] — 2026-11-09
+
+### Fixed
+
+- **Fixed the game not loading in v0.175.0** — removing early access also removed the round-win sound, which stopped the game from loading.
+
 ## [0.175.0] — 2026-11-09
 
 ### Added

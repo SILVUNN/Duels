@@ -599,6 +599,28 @@ export function attachButtonClickSound() {
   );
 }
 
+// 라운드 승리 — 묵직한 한 방 뒤에 금관이 한 계단 올라 열리고, 종소리가 위로 쏟아진다(약 1.6초). 다음 라운드
+// 카운트다운이 곧 이어지므로 짧게 끝낸다. 사용자 요청 — "더 화려하게 이겼다고 뜨게".
+export function playRoundWinFanfare() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const dry = createVoice(ctx, { send: 0.22 });
+  const wet = createVoice(ctx, { send: 0.5 });
+  dry.gain.value = 0.9;
+  wet.gain.value = 1.05;
+  impactBoom(ctx, t, 0.2, dry);
+  const C = HZ(3) / 2;
+  const chord = (r) => [r, r * 1.5, r * 2, r * 2.52, r * 3];
+  brassChord(ctx, t, chord(C * Math.pow(2, -2 / 12)), 0.16, 0.06, wet); // bVII
+  brassChord(ctx, t + 0.17, chord(C), 1.0, 0.078, wet); // I
+  tone(ctx, t + 0.17, { type: "sine", from: C / 2, to: C / 2, duration: 0.7, peak: 0.16, dest: dry });
+  [0, 4, 7, 12, 16, 19, 24].forEach((semi, i) => {
+    glassBell(ctx, t + 0.2 + i * 0.055, C * 4 * Math.pow(2, semi / 12), 0.032, panned(ctx, wet, -0.75 + i * 0.25), 1.0, 4.1);
+  });
+  sparkle(ctx, t + 0.3, 22, 1.1, 0.03, wet);
+}
+
 // ── 승급 모션 소리(사용자 요청 — "승급 모션을 더 디테일하게 구현해줘") ─────────────────────────────────────
 // 화면의 막(src/ui.js의 RANK_MOTION_BEATS)과 **같은 박자**로 미리 예약한다. beats.break가 깨지는 순간이다.
 //
