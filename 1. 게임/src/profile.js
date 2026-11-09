@@ -9,7 +9,7 @@ import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
-import { drawPoolFor } from "./skinDraw.js";
+import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown } from "./ranks.js";
@@ -1362,13 +1362,14 @@ export function createProfile(token, username, serverProfile) {
   }
 
   // ── 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) ──────────────────────────────────────────────
-  // 등급을 먼저 정하고(SKIN_DRAW.rarities — 사용자 확정 확률), 그 등급의 뽑기 스킨 중 하나를 고르게 뽑는다. 이미 가진
+  // 등급을 먼저 정하고(구역의 확률표 — skinDraw.js의 drawRaritiesFor, 사용자 확정 확률), 그 등급의 뽑기 스킨 중 하나를 고르게 뽑는다. 이미 가진
   // 스킨이 나오면 그 등급의 조각을 준다(사용자 확정 — "다 있다면 조각, 다 없는데 중복이면 조각"). 룰렛과 달리 안 가진
   // 것만 골라 주지 않는다 — 중복이 조각이 되는 게 이 뽑기의 규칙이다. 룰렛과 같은 신뢰 모델로 여기서 굴린다.
-  // zone — 뽑기 창의 구역("moon" 달빛 뽑기 · "classic" 기본 스킨 뽑기, skinDraw.js의 DRAW_ZONES). 나오는 스킨만 다르다.
+  // zone — 뽑기 창의 구역("moon" 달빛 뽑기 · "classic" 기본 스킨 뽑기, skinDraw.js의 DRAW_ZONES). 나오는 스킨과 확률이 다르다.
   function drawSkin(zone = "moon") {
     if (state.draws <= 0) return null;
-    const { rarity } = SKIN_DRAW.rarities[pickWeightedIndex(SKIN_DRAW.rarities, () => true)];
+    const rarities = drawRaritiesFor(zone);
+    const { rarity } = rarities[pickWeightedIndex(rarities, () => true)];
     const pool = drawPoolFor(rarity, zone);
     const skin = pool[Math.floor(Math.random() * pool.length)] ?? null;
     state.draws -= 1;

@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.177.2] — 2026-11-09
+
+### Balance
+
+- **The MOONLIGHT KNIFE no longer drops from the Classic Skin Draw** — its 0.3% moved to Divine, raising Divine from 7.2% to 7.5%.
+  The Moonlight Draw odds (including the MOONLIGHT KNIFE at 0.3%) are unchanged.
+
 ## [0.177.1] — 2026-11-09
 
 ### Fixed

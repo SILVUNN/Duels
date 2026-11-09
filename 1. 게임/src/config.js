@@ -657,6 +657,15 @@ const DEFAULT_SKIN_DRAW = {
     { rarity: "legendary", weight: 3 },
     { rarity: "ultimate", weight: 0.3 },
   ],
+  // 기본 스킨 뽑기 구역의 확률(사용자 요청 — "기본 스킨 뽑기에서 달빛 칼 없애주고, 대신에 신성을 7.2%에서 7.5%") —
+  // 얼티밋이 없고 그 0.3%가 신성으로 갔다. 달빛 뽑기는 위 rarities 그대로다.
+  classicRarities: [
+    { rarity: "rare", weight: 45 },
+    { rarity: "superRare", weight: 29.5 },
+    { rarity: "heroic", weight: 15 },
+    { rarity: "divine", weight: 7.5 },
+    { rarity: "legendary", weight: 3 },
+  ],
   shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
   shardsPerDraw: 1,
   priceWon: 5000,

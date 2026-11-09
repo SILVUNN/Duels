@@ -12,7 +12,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { drawPoolFor, drawShardsFor, DRAW_ZONES } from "./skinDraw.js";
+import { drawPoolFor, drawRaritiesFor, drawShardsFor, DRAW_ZONES } from "./skinDraw.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -5301,7 +5301,7 @@ try {
   if (DRAW_ZONES.includes(saved)) drawZone = saved;
 } catch { /* 프라이빗 모드 — 달빛으로 시작한다 */ }
 
-// 등급 순서 — 확률표(SKIN_DRAW.rarities) 순서 그대로(흔한 것 → 드문 것).
+// 등급 순서 — 달빛 뽑기 확률표(SKIN_DRAW.rarities) 순서 그대로(흔한 것 → 드문 것). 기본 스킨 뽑기는 여기서 얼티밋만 빠진다.
 const DRAW_RARITIES = SKIN_DRAW.rarities.map((r) => r.rarity);
 const DRAW_SOUND = { rare: "gem5", superRare: "gem10", heroic: "gem25", divine: "skin", legendary: "weapon", ultimate: "ultimate" };
 const fmtShards = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
@@ -5327,7 +5327,7 @@ function drawThumbStyle(skinId) {
 // 등급표 — 등급마다 확률 · 중복 조각 · 가진 수, 그 밑에 나오는 스킨을 그림 카드로(사용자 요청 — "단지 글씨만 나오는게 아니라
 // 그림도 같이"). 가진 카드는 등급 색 테두리에 ✓, 안 가진 카드는 그림이 흐리다.
 function renderDrawOdds(profile) {
-  drawOddsEl.innerHTML = SKIN_DRAW.rarities.map(({ rarity, weight }) => {
+  drawOddsEl.innerHTML = drawRaritiesFor(drawZone).map(({ rarity, weight }) => {
     const pool = drawPoolFor(rarity, drawZone);
     const owned = pool.filter((s) => profile.isSkinOwned(s.id)).length;
     const skins = pool.map((s) =>
