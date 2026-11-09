@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.177.0] — 2026-11-09
+
+### Added
+
+- **Skin draws can now be bought on the Charge screen** — pick 1, 5, 10 or 20 from the new "Skin Draws" section below gems and coins (5,000 KRW each).
+  Hovering a card shows the moonlight draw card art on the right.
+
 ## [0.176.0] — 2026-11-09
 
 ### Added

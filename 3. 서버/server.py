@@ -1337,6 +1337,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "clientKey": payments.client_key(),
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
                 "coinPriceKrw": payments.COIN_PRICE_KRW,
+                "drawPriceKrw": payments.DRAW_PRICE_KRW,  # 스킨 뽑기 1개 — 충전 화면의 뽑기 묶음이 쓴다
                 "passRoyalPriceKrw": battle_pass.ROYAL_PRICE_KRW,
                 "passUltimatePriceKrw": battle_pass.ULTIMATE_PRICE_KRW,
             })

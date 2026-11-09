@@ -485,6 +485,9 @@ const T = {
     shopStatMag: "탄창",
     shopStatReload: "재장전",
     chargeCoinPackageBtn: (coins, amountKrw) => `${coins}개 · ${amountKrw}원`,
+    chargeDrawsLabel: "스킨 뽑기",
+    chargeDrawName: (n) => `스킨 뽑기 ${n}개`,
+    chargeDrawPackageBtn: (n, amountKrw) => `스킨 뽑기 ${n}개 · ${amountKrw}원`,
     coinsOrderName: (coins) => `코인 ${coins}개`,
 
     // 룰렛(사용자 확정) — 일일 퀘스트 3개를 하루 안에 전부 받으면 생기는 코인을 써서
@@ -1403,6 +1406,9 @@ const T = {
     shopStatMag: "Magazine",
     shopStatReload: "Reload",
     chargeCoinPackageBtn: (coins, amountKrw) => `${coins} · ${amountKrw} KRW`,
+    chargeDrawsLabel: "Skin Draws",
+    chargeDrawName: (n) => `${n} Skin Draw${n === 1 ? "" : "s"}`,
+    chargeDrawPackageBtn: (n, amountKrw) => `${n} skin draw${n === 1 ? "" : "s"} · ${amountKrw} KRW`,
     coinsOrderName: (coins) => `${coins} Coins`,
 
     rouletteTitle: "Roulette",
@@ -2291,6 +2297,9 @@ const T = {
     shopStatMag: "Магазин",
     shopStatReload: "Перезарядка",
     chargeCoinPackageBtn: (coins, amountKrw) => `${coins} · ${amountKrw} ₩`,
+    chargeDrawsLabel: "Розыгрыши скинов",
+    chargeDrawName: (n) => `Розыгрыши: ${n}`,
+    chargeDrawPackageBtn: (n, amountKrw) => `Розыгрыши: ${n} · ${amountKrw} ₩`,
     coinsOrderName: (coins) => `${coins} монет`,
 
     rouletteTitle: "Рулетка",
@@ -3179,6 +3188,9 @@ const T = {
     shopStatMag: "マガジン",
     shopStatReload: "リロード",
     chargeCoinPackageBtn: (coins, amountKrw) => `${coins}個 · ${amountKrw}円`,
+    chargeDrawsLabel: "スキンガチャ",
+    chargeDrawName: (n) => `スキンガチャ ${n}回`,
+    chargeDrawPackageBtn: (n, amountKrw) => `スキンガチャ${n}回 · ${amountKrw}ウォン`,
     coinsOrderName: (coins) => `コイン${coins}個`,
 
     rouletteTitle: "ルーレット",
@@ -4068,6 +4080,9 @@ const T = {
     shopStatMag: "मैगज़ीन",
     shopStatReload: "रीलोड",
     chargeCoinPackageBtn: (coins, amountKrw) => `${coins} · ₩${amountKrw}`,
+    chargeDrawsLabel: "स्किन ड्रॉ",
+    chargeDrawName: (n) => `${n} स्किन ड्रॉ`,
+    chargeDrawPackageBtn: (n, amountKrw) => `${n} स्किन ड्रॉ · ₩${amountKrw}`,
     coinsOrderName: (coins) => `${coins} सिक्के`,
 
     rouletteTitle: "रूलेट",

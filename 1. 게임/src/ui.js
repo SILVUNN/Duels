@@ -330,6 +330,8 @@ const chargePackagesEl = el("chargePackages");
 const chargePackageButtons = [...document.querySelectorAll(".chargePackageBtn")];
 const coinPackagesEl = el("coinPackages");
 const coinPackageButtons = [...document.querySelectorAll(".coinPackageBtn")];
+const drawPackagesEl = el("drawPackages");
+const drawPackageButtons = [...document.querySelectorAll(".drawPackageBtn")];
 const chargeWidgetAreaEl = el("chargeWidgetArea");
 const chargePayButtonEl = el("chargePayButton");
 const chargeCloseButtonEl = el("chargeCloseButton");
@@ -5634,6 +5636,8 @@ function setChargePreviewGems(gems) {
   chargePreviewGems = gems;
   markPreviewing(chargePackageButtons, (b) => Number(b.dataset.gems) === gems);
   markPreviewing(coinPackageButtons, () => false);
+  markPreviewing(drawPackageButtons, () => false);
+  showChargeDrawArt(null);
   chargePreview?.setPackage(gems);
   renderChargePreviewLabels();
 }
@@ -5673,6 +5677,8 @@ export function setChargeCoinPackagePrices(coinPriceKrw) {
 function setChargePreviewCoins(coins) {
   markPreviewing(chargePackageButtons, () => false);
   markPreviewing(coinPackageButtons, (b) => Number(b.dataset.coins) === coins);
+  markPreviewing(drawPackageButtons, () => false);
+  showChargeDrawArt(null);
   chargePreview?.setCoins(chargeCoinPile(coins));
   chargePreviewNameEl.textContent = t("chargeCoinName", coins);
   chargePreviewPriceEl.textContent = chargeCoinPrice == null ? "" : t("chargePrice", (coins * chargeCoinPrice).toLocaleString("ko-KR"));
@@ -5692,6 +5698,47 @@ export function onChargeCoinPackageSelect(callback) {
   }
 }
 
+// 스킨 뽑기 묶음(사용자 요청 — "충전에서 살 수 있게, 1개당 5000원으로", 0. 설계/14. 스킨 뽑기.md). 코인 묶음과 같이 화면
+// 요소(위젯 자리 · 결제 버튼 · 닫기)를 함께 쓰고 카드와 가격만 따로 둔다. 미리보기 칸에는 3D 대신 달빛 뽑기 카드 그림이 뜬다.
+let chargeDrawPrice = null;
+const chargeDrawArtEl = el("chargeDrawArt");
+function renderChargeDrawCards() {
+  for (const btn of drawPackageButtons) {
+    const n = Number(btn.dataset.draws);
+    const price = chargeDrawPrice == null ? "" : t("chargePrice", (n * chargeDrawPrice).toLocaleString("ko-KR"));
+    btn.innerHTML = `${symbolShapeHtml("drawSym", "chargeDrawIcon")}<span class="chargeDrawStack">×${n}</span>` +
+      `<span class="chargeName">${escapeHtml(t("chargeDrawName", n))}</span><span class="chargePrice draw">${price}</span>`;
+  }
+}
+export function setChargeDrawPackagePrices(drawPriceKrw) {
+  chargeDrawPrice = drawPriceKrw;
+  renderChargeDrawCards();
+}
+function showChargeDrawArt(n) {
+  chargeDrawArtEl.hidden = n == null;
+  if (n != null) el("chargeDrawArtCount").textContent = `×${n}`;
+}
+function setChargePreviewDraws(n) {
+  markPreviewing(chargePackageButtons, () => false);
+  markPreviewing(coinPackageButtons, () => false);
+  markPreviewing(drawPackageButtons, (b) => Number(b.dataset.draws) === n);
+  showChargeDrawArt(n);
+  chargePreviewNameEl.textContent = t("chargeDrawName", n);
+  chargePreviewPriceEl.textContent = chargeDrawPrice == null ? "" : t("chargePrice", (n * chargeDrawPrice).toLocaleString("ko-KR"));
+}
+for (const btn of drawPackageButtons) {
+  btn.addEventListener("mouseenter", () => setChargePreviewDraws(Number(btn.dataset.draws)));
+  btn.addEventListener("focus", () => setChargePreviewDraws(Number(btn.dataset.draws)));
+}
+export function onChargeDrawPackageSelect(callback) {
+  for (const btn of drawPackageButtons) {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      callback(Number(btn.dataset.draws));
+    });
+  }
+}
+
 export function onChargePayClick(callback) {
   chargePayButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -5707,6 +5754,7 @@ export function setChargeStatus(text) {
 export function setChargeBusy(busy) {
   for (const btn of chargePackageButtons) btn.disabled = busy;
   for (const btn of coinPackageButtons) btn.disabled = busy;
+  for (const btn of drawPackageButtons) btn.disabled = busy;
   chargePayButtonEl.disabled = busy;
 }
 
@@ -5715,10 +5763,12 @@ export function showChargeScreen() {
   chargeBodyEl.hidden = false;
   chargePackagesEl.hidden = false;
   coinPackagesEl.hidden = false;
+  drawPackagesEl.hidden = false;
   chargeWidgetAreaEl.hidden = true;
   setChargeStatus("");
   renderChargeCards();
   renderChargeCoinCards();
+  renderChargeDrawCards();
   setChargePreviewGems(chargePreviewGems);
   chargePreview?.start(); // 캔버스 크기는 보이고 나서야 잰다 — hidden을 푼 다음에 돌린다
   if (chargeThumbnails && !chargeThumbsDone) {
@@ -5754,6 +5804,7 @@ export function showChargeWidgetArea() {
   chargeBodyEl.hidden = true;
   chargePackagesEl.hidden = true;
   coinPackagesEl.hidden = true;
+  drawPackagesEl.hidden = true;
   chargeWidgetAreaEl.hidden = false;
   chargePreview?.stop();
 }

@@ -45,7 +45,7 @@ import {
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
   showChargeScreen, hideChargeScreen, showChargeWidgetArea, setChargeStatus, setChargeBusy, attachChargePreview,
-  setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
+  setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setChargeDrawPackagePrices, onChargeDrawPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
   syncRouletteUI, onRouletteSpinClick, spinRouletteWheel, spinRouletteSkinRound, leaveRouletteSkinRound,
   onCashPayClick, onCashPayClose, showCashPayScreen, hideCashPayScreen,
@@ -1968,6 +1968,7 @@ onChargeButtonClick(async () => {
   setChargeStatus("");
   setChargePackagePrices(chargeConfig.gemPriceKrw);
   setChargeCoinPackagePrices(chargeConfig.coinPriceKrw);
+  setChargeDrawPackagePrices(chargeConfig.drawPriceKrw ?? SKIN_DRAW.priceWon); // 예전 서버면 화면 값으로(실제 금액은 주문 때 서버가 정한다)
 });
 
 onChargeCloseClick(() => {
@@ -2024,17 +2025,43 @@ onChargeCoinPackageSelect(async (coins) => {
   }
 });
 
+// 스킨 뽑기 묶음(사용자 요청 — "충전에서 살 수 있게, 1개당 5000원으로") — 코인과 같은 흐름이고 주문만 뽑기 주문이다.
+// 승인되면 서버가 지급 누계(drawGrants)에 더하고 게임이 받아 넣는다(뽑기 창의 구매 버튼과 같은 주문).
+onChargeDrawPackageSelect(async (count) => {
+  if (!chargeConfig?.enabled) return;
+  setChargeBusy(true);
+  setChargeStatus(t("creatingOrder"));
+  try {
+    const order = await createDrawPaymentOrder(sessionToken, count);
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#chargeMethods",
+      agreementSelector: "#chargeAgreement",
+    });
+    currentChargeOrder = { ...order, widgets, kind: "draws" };
+    showChargeWidgetArea();
+    setChargeStatus(t("chargeDrawPackageBtn", order.count, order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setChargeStatus(err.message);
+  } finally {
+    setChargeBusy(false);
+  }
+});
+
 onChargePayClick(async () => {
   if (!currentChargeOrder) return;
   setChargeBusy(true);
   try {
-    const isCoins = currentChargeOrder.kind === "coins";
+    const kind = currentChargeOrder.kind;
     await requestChargePayment(currentChargeOrder.widgets, {
       orderId: currentChargeOrder.orderId,
       gems: currentChargeOrder.gems,
-      orderName: isCoins ? t("coinsOrderName", currentChargeOrder.coins) : undefined,
+      orderName: kind === "coins" ? t("coinsOrderName", currentChargeOrder.coins)
+        : kind === "draws" ? t("drawOrderName", currentChargeOrder.count) : undefined,
       username: currentUsername,
-      extraParams: isCoins ? { kind: "coins" } : {},
+      extraParams: kind === "coins" ? { kind: "coins" } : kind === "draws" ? { kind: "draws", count: String(currentChargeOrder.count) } : {},
     });
     // 성공하면 브라우저가 토스 결제창으로 이동한다 — 보통 여기 이후 코드는 실행되지 않는다.
   } catch (err) {

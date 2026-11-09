@@ -2170,11 +2170,23 @@
                 <button type="button" class="coinPackageBtn" data-coins="10"></button>
                 <button type="button" class="coinPackageBtn" data-coins="20"></button>
               </div>
+
+              <!-- 스킨 뽑기(사용자 요청 — "충전에서 살 수 있게, 1개당 5000원으로", 0. 설계/14. 스킨 뽑기.md) — 코인과 같은
+                   세 번째 묶음이다. 가격은 서버가 정한다(3. 서버/payments.py의 DRAW_PRICE_KRW). -->
+              <span class="chargeSectionLabel" data-i18n="chargeDrawsLabel">스킨 뽑기</span>
+              <div id="drawPackages">
+                <button type="button" class="drawPackageBtn" data-draws="1"></button>
+                <button type="button" class="drawPackageBtn" data-draws="5"></button>
+                <button type="button" class="drawPackageBtn" data-draws="10"></button>
+                <button type="button" class="drawPackageBtn" data-draws="20"></button>
+              </div>
         </div>
 
         <div id="chargePreview" class="shopPreviewCol">
           <div class="shopPreviewStage">
             <canvas id="chargePreviewCanvas"></canvas>
+            <!-- 스킨 뽑기 카드에 커서를 올렸을 때 — 3D 대신 달빛 뽑기 카드 그림이 뜬다. -->
+            <div id="chargeDrawArt" hidden><svg aria-hidden="true"><use href="#drawSym"/></svg><b id="chargeDrawArtCount"></b></div>
           </div>
           <p id="chargePreviewName" class="shopPreviewName"></p>
           <p id="chargePreviewPrice" class="shopPreviewState"></p>

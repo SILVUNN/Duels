@@ -2120,6 +2120,7 @@ canvas { display: block; }
 .musicBtn:active,
 .chargePackageBtn:active,
 .coinPackageBtn:active,
+.drawPackageBtn:active,
 .shopBuyBtn:not(.owned):active,
 .skinBuyBtn:active,
 .leaderboardTab:active,
@@ -2334,6 +2335,72 @@ select:focus-visible {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+
+/* 스킨 뽑기 묶음(사용자 요청 — "충전에서 살 수 있게") — 코인 카드와 같은 판에 달빛 뽑기 카드 그림, 달빛 색. */
+#drawPackages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+#coinPackages + .chargeSectionLabel { margin-top: 20px; }
+.drawPackageBtn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 10px 11px;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background:
+    radial-gradient(70% 55% at 50% 36%, rgba(185, 200, 255, 0.16), transparent 72%),
+    linear-gradient(180deg, #151935, #0c0f22);
+  border: 1px solid rgba(185, 200, 255, 0.14);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.drawPackageBtn .chargeDrawIcon {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: 54px;
+  height: 54px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 10px rgba(185, 200, 255, 0.5));
+}
+.drawPackageBtn .chargeDrawStack {
+  position: absolute;
+  top: 18px;
+  left: calc(50% + 24px);
+  font-size: 13px;
+  font-weight: 800;
+  color: #c9d4ff;
+}
+.drawPackageBtn:hover { border-color: #c9d4ff; transform: translateY(-2px); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35); }
+.drawPackageBtn.previewing { border-color: rgba(201, 212, 255, 0.6); box-shadow: 0 0 0 1px rgba(201, 212, 255, 0.2); }
+.chargePrice.draw { color: #c9d4ff; }
+#chargeDrawArt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  /* 뒤의 3D 캔버스(보석/코인)를 가리도록 불투명한 밤하늘 */
+  background:
+    radial-gradient(60% 60% at 50% 45%, rgba(140, 160, 255, 0.22), transparent 70%),
+    linear-gradient(180deg, #0d1130, #070918);
+}
+#chargeDrawArt[hidden] { display: none; }
+#chargeDrawArt svg { width: 46%; height: 46%; filter: drop-shadow(0 0 26px rgba(185, 200, 255, 0.55)); }
+#chargeDrawArtCount { font-size: 34px; font-weight: 800; color: #eef2ff; text-shadow: 0 0 18px rgba(185, 200, 255, 0.6); }
 
 #chargeWidgetArea {
   overflow-y: auto;
@@ -4393,6 +4460,7 @@ select:focus-visible {
   .shopGroup { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   #bundleList { grid-template-columns: minmax(0, 1fr); }
   #coinPackages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #drawPackages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* 보석으로 잠금 해제한 순간에만 잠깐 켜지는 연출(사용자 요청 — "보석으로 잠금해제하면 얻는
