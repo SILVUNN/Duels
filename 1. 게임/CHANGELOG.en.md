@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.178.1] — 2026-11-09
+
+### Changed
+
+- **The MOON PALACE BOW has been rebuilt to look far more luxurious** — the bow itself is now a single crescent moon.
+  - A starry night sky is inlaid down its moonstone body with silver filigree, and ten moon-phase gems along the back slowly turn through their phases.
+  - Added a full-moon medallion, golden osmanthus flowers, a swaying silk tassel under the grip, and pearl arrows with silver crescent heads.
+  - Drawing it fills the crescent from the grip to both tips; pulling the string swirls petals into the arrowhead; releasing sends a crescent of light forward.
+- **The ECLIPSE LAUNCHER now has its own reload, projectile, explosion, sounds and kill effect.**
+  - A black moon shell sits in the muzzle instead of a rocket, so from behind it looks like an eclipse inside the corona.
+  - Reload: the moon slides away to reveal the sun, light gathers in the palm into a new black moon, and a diamond ring flashes as it is loaded.
+  - The shell flies wrapped in a corona trailing silver moon dust; on impact a total eclipse holds for a moment before bursting into silver light.
+  - New fire, flight, explosion and reload sounds, and its own eclipse kill emblem instead of sharing the moon rabbit with the MOON PALACE BOW.
+
 ## [0.178.0] — 2026-11-09
 
 ### Added

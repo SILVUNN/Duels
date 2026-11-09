@@ -84,7 +84,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEclipseBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
 } from "./weaponSound.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
@@ -2704,7 +2704,7 @@ function aimPoint(dir) {
 
 // 지금 RPG에 낀 스킨의 탄 모양(공허 런처면 "void", 픽셀 RPG면 "pixel"). 쏜 뒤에 스킨을 바꿔도 날아가는 탄은 그대로다.
 function rocketStyle(skin) {
-  return skin === "voidLauncher" ? "void" : skin === "pixelRpg" ? "pixel" : skin === "angelRpg" ? "angel" : null;
+  return skin === "voidLauncher" ? "void" : skin === "pixelRpg" ? "pixel" : skin === "angelRpg" ? "angel" : skin === "eclipseLauncher" ? "eclipse" : null;
 }
 
 function fireRocket() {
@@ -2746,6 +2746,8 @@ function fireRocket() {
 }
 
 const ANGEL_MUZZLE = { count: 18, speed: 26, spread: 0.5, colors: [0xffe9a0, 0xffffff, 0xffc860], life: 0.5, size: 0.42, grav: -2 };
+// 월식 런처 — 발사관 앞으로 은빛 달가루가 퍼진다(불이 아니라 빛이다).
+const ECLIPSE_MUZZLE = { count: 22, speed: 22, spread: 0.6, colors: [0xffffff, 0xdfe8ff, 0xffe9bf], life: 0.6, size: 0.4, grav: -1 };
 // 로켓 하나를 띄운다. remote면 다른 사람이 쏜 것을 내 화면에 보여 줄 뿐이다 — 피해는 쏜 쪽이 계산한다
 // (수류탄의 launchGrenade와 같다). 같은 속도로 날아가므로 터지는 자리도 거의 같다.
 function launchRocket(start, dir, style, remote = null) {
@@ -2756,13 +2758,14 @@ function launchRocket(start, dir, style, remote = null) {
   scene.add(mesh);
   if (style === "pixel") explosionFx.pixelPuff(start, dir);
   else if (style === "angel") explosionFx.burstSparks(start, dir, ANGEL_MUZZLE);
+  else if (style === "eclipse") explosionFx.burstSparks(start, dir, ECLIPSE_MUZZLE);
   else explosionFx.muzzleSmoke(start, dir, style === "void" ? { count: 9, strength: 1.3, kind: 9 } : undefined);
   activeRockets.push({
     mesh,
     direction: dir.clone(), // 넉백 방향 — 명중 시점 카메라가 아니라 발사 당시 방향을 쓴다
     age: 0,
     life: def.rocketLife ?? 4.5,
-    whoosh: startRocketLoop({ low: style === "void", pixel: style === "pixel", angel: style === "angel" }),
+    whoosh: startRocketLoop({ low: style === "void", pixel: style === "pixel", angel: style === "angel", eclipse: style === "eclipse" }),
     style,
     remote,
   });
@@ -2922,6 +2925,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   } else if (style === "angel") {
     explosionFx.angelBlast(position, { normal, size: 1.15, scorch });
     playAngelBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "eclipse") {
+    explosionFx.eclipseBlast(position, { normal, size: 1.15, scorch });
+    playEclipseBlast({ ...spatialFor(position), size: 1.35 });
   } else if (style === "arcade") {
     explosionFx.arcadeBlast(position, { normal, size: 1.15, scorch });
     playArcadeBlast({ ...spatialFor(position), size: 1.35 });

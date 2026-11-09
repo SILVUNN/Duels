@@ -623,6 +623,8 @@ const SKIN_FIRE_RECIPES = {
   eclipseLauncher(ctx, d, t) {
     const j = jitter(0.03);
     transient(ctx, d, t, 0.34, 2600);
+    noiseHit(ctx, d, t + 0.01, { dur: 0.4, kind: "pink", type: "bandpass", freq: 900, sweepTo: 4600, q: 1.4, peak: 0.08, attack: 0.03 }); // 코로나가 번지는 숨
+    for (const [f, peak] of [[1318.5, 0.04], [1975.5, 0.03], [2637, 0.022]]) tone(ctx, d, t + 0.05, { type: "sine", f0: f * j, dur: 0.7, peak, attack: 0.01 });
     tone(ctx, d, t, { type: "sine", f0: 70, f1: 28, dur: 0.75, peak: 0.55 });
     tone(ctx, d, t, { type: "sawtooth", f0: 170 * j, f1: 40, dur: 0.45, peak: 0.22 });
     noiseHit(ctx, d, t, { dur: 0.55, kind: "brown", type: "lowpass", freq: 700, sweepTo: 140, q: 0.8, peak: 0.42 });
@@ -1787,7 +1789,7 @@ export function playSkinDraw(skin) {
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
 const LEGEND_DRAW = new Set(["moonPalaceBow", "eclipseLauncher", "ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
 // 음높이는 올라갔다 내려온다. 아래의 meowVoice보다 비싸서 미야옹 스킨에만 쓴다.
 function catMeow(ctx, d, t, { k = 1, peak = 0.26, len = 0.62 } = {}) {
@@ -1874,6 +1876,28 @@ export function playReloadSound(name, weaponId) {
   switch (name) {
     // 발리송 — 칼의 동작마다 viewmodel.js가 부른다. 꺼내기를 공격으로 끊으면 남은 소리도 같이 끊긴다.
     // 사이버 스프레이 — 꺾이며 김 빠지는 "치익", 전지가 꽂히는 "딸깍", 닫히는 "철컥"과 전자음 둘.
+    // 월식 런처 — 달이 돌판처럼 미끄러져 비켜나며 해가 확 드러나고, 빛이 손바닥으로 감겨 들며 차오르고, 검은 달이 입구에 "쿵" 물리고,
+    // 다시 해를 가리는 순간 다이아몬드 반지가 맑게 울린다(viewmodel.js · reloadAnim.js의 eclipseRite).
+    case "eclipseOpen":
+      noiseHit(ctx, d, t, { dur: 0.22, kind: "brown", type: "bandpass", freq: 420, sweepTo: 260, q: 1.2, peak: 0.22, attack: 0.01 });
+      noiseHit(ctx, d, t + 0.05, { dur: 0.35, kind: "pink", type: "bandpass", freq: 900, sweepTo: 5200, q: 1.5, peak: 0.1, attack: 0.08 });
+      tone(ctx, d, t + 0.06, { type: "sine", f0: 523.25, f1: 1046.5, dur: 0.35, peak: 0.04, attack: 0.08, glide: 0.9 });
+      break;
+    case "eclipseGather":
+      noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 4800, sweepTo: 900, q: 1.6, peak: 0.08, attack: 0.25 });
+      [659.25, 987.77, 1318.5, 1975.5].forEach((f, i) => tone(ctx, d, t + i * 0.07, { type: "sine", f0: f, dur: 0.5, peak: 0.035, attack: 0.05 }));
+      tone(ctx, d, t, { type: "sine", f0: 55, f1: 82.4, dur: 0.45, peak: 0.14, attack: 0.2 });
+      break;
+    case "eclipseSeat":
+      transient(ctx, d, t, 0.36, 1800);
+      clack(ctx, d, t, { freq: 640 * k, peak: 0.22, dur: 0.035 });
+      tone(ctx, d, t, { type: "sine", f0: 120, f1: 44, dur: 0.32, peak: 0.36 });
+      break;
+    case "eclipseRing":
+      transient(ctx, d, t, 0.18, 8000);
+      for (const [f0, dur, peak] of [[2637, 1.1, 0.06], [3951, 0.9, 0.05], [5274, 0.7, 0.035]]) tone(ctx, d, t, { type: "sine", f0, dur, peak, attack: 0.002 });
+      tone(ctx, d, t, { type: "sine", f0: 82.4, f1: 55, dur: 0.6, peak: 0.18 });
+      break;
     case "cyberBreak":
       clack(ctx, d, t, { freq: 1300, peak: 0.14, dur: 0.02 });
       noiseHit(ctx, d, t + 0.02, { dur: 0.2, kind: "pink", type: "highpass", freq: 3000, sweepTo: 1500, q: 0.7, peak: 0.1, attack: 0.004 });
@@ -2536,6 +2560,12 @@ export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
     tone(ctx, d, t, { type: "sine", f0: 147, f1: 140, dur: 1.1, peak: 0.08, attack: 0.004 });
     [1318.5, 1661.2, 1975.5, 2637].forEach((f, i) => tone(ctx, d, t + 0.08 + i * 0.05, { type: "sine", f0: f, dur: 0.9, peak: 0.045, attack: 0.003 }));
     for (const at of [0.42, 0.62]) clack(ctx, d, t + at, { freq: 700, peak: 0.12, dur: 0.03 });
+  } else if (theme === "eclipse") { // 월식 — 먹먹하게 가라앉는 낮은 징, 다이아몬드 반지의 "팅", 은빛 화음이 차오른다
+    tone(ctx, d, t, { type: "sine", f0: 73.4, f1: 65.4, dur: 1.5, peak: 0.2, attack: 0.004 });
+    noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 2200, sweepTo: 420, q: 1.2, peak: 0.06, attack: 0.15 });
+    tone(ctx, d, t + 0.32, { type: "sine", f0: 3951, dur: 0.7, peak: 0.06, attack: 0.002 });
+    tone(ctx, d, t + 0.32, { type: "sine", f0: 5274, dur: 0.5, peak: 0.035, attack: 0.002 });
+    [659.25, 987.77, 1318.5, 1975.5].forEach((f, i) => tone(ctx, d, t + 0.36 + i * 0.05, { type: "sine", f0: f, dur: 1.1, peak: 0.045, attack: 0.01 }));
   } else if (theme === "arcade") { // 동전이 쏟아지는 "띠링"과 "K.O." 팡파르
     [988, 1319, 1976].forEach((f, i) => tone(ctx, d, t + i * 0.06, { type: "square", f0: f, dur: 0.07, peak: 0.07, attack: 0.001 }));
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, d, t + 0.24 + i * 0.07, { type: "square", f0: f, dur: i === 3 ? 0.3 : 0.07, peak: 0.07, attack: 0.001 }));
@@ -2627,6 +2657,34 @@ export function playAngelBlast({ distance = 0, pan = 0, size = 1 } = {}) {
     for (const [f0, dur, peak] of [[523.25, 1.5, 0.1], [1046.5, 1.3, 0.08], [1568, 1.1, 0.06], [2637, 0.9, 0.035]]) {
       tone(ctx, d, t + 0.01, { type: "triangle", f0, dur, peak, attack: 0.002 });
     }
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 월식 런처의 폭발(사용자 요청 — "전용 소리") — explosionFx.js의 eclipseBlast와 같은 시각표. 검은 달이 해를 가리는 0.24초 동안은
+// 소리가 빨려 들며 먹먹해지고(낮은 울림이 차오른다), 터지기 직전 다이아몬드 반지가 "팅", 0.24초에 깊은 "쾅"과 함께 은빛 화음이
+// 길게 퍼진다.
+export function playEclipseBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.6, drive: 1.5, slap: 0.4 });
+  currentWidth = 0.8;
+  try {
+    tone(ctx, d, t, { type: "sine", f0: 46, f1: 58, dur: 0.26, peak: 0.34, attack: 0.2 });
+    noiseHit(ctx, d, t, { dur: 0.26, kind: "pink", type: "bandpass", freq: 2600, sweepTo: 380, q: 1.3, peak: 0.12, attack: 0.18 });
+    tone(ctx, d, t + 0.15, { type: "sine", f0: 3951, dur: 0.5, peak: 0.06, attack: 0.002 });
+    tone(ctx, d, t + 0.15, { type: "sine", f0: 5274, dur: 0.35, peak: 0.035, attack: 0.002 });
+    const hit = t + 0.24;
+    transient(ctx, d, hit, 0.62 * size, 2400);
+    tone(ctx, d, hit, { type: "sine", f0: 110, f1: 30, dur: 0.9 * size, peak: 0.62, attack: 0.002 });
+    noiseHit(ctx, d, hit, { dur: 0.7 * size, kind: "brown", type: "lowpass", freq: 900, sweepTo: 120, q: 0.7, peak: 0.44, attack: 0.002 });
+    noiseHit(ctx, d, hit + 0.02, { dur: 1.1, kind: "pink", type: "highpass", freq: 4200, sweepTo: 1800, q: 0.7, peak: 0.07, attack: 0.03 });
+    for (const [f0, dur, peak] of [[659.25, 1.6, 0.06], [1318.5, 1.5, 0.07], [1975.5, 1.3, 0.055], [2637, 1.1, 0.04], [3322, 0.9, 0.03]]) {
+      tone(ctx, d, hit + 0.01, { type: "sine", f0, dur, peak, attack: 0.004 });
+    }
+    tone(ctx, d, hit + 0.01, { type: "triangle", f0: 987.77, dur: 1.2, peak: 0.035, attack: 0.004 });
   } finally {
     currentWidth = 0;
   }
@@ -2730,7 +2788,7 @@ export function playVoidBlast({ distance = 0, pan = 0, size = 1 } = {}) {
 // 날아가는 로켓의 "쉬이익"(사용자 요청 — "더 리얼하게") — 로켓 하나마다 켜고, main.js가 매 프레임
 // 로켓 자리(거리·좌우)를 넘겨 소리가 로켓을 따라간다. 멀어질수록 작고 먹먹해지고(고역 차단),
 // 추진기가 붙을수록(boost) 음이 올라간다. 터지거나 사라지면 stop. low면 공허 런처의 낮은 "우웅"이다.
-export function startRocketLoop({ low = false, pixel = false, angel = false } = {}) {
+export function startRocketLoop({ low = false, pixel = false, angel = false, eclipse = false } = {}) {
   const ctx = readyContext();
   if (!ctx) return null;
   const t = ctx.currentTime;
@@ -2759,6 +2817,17 @@ export function startRocketLoop({ low = false, pixel = false, angel = false } = 
   }
   if (angel) { // 금빛 창 — 맑은 화음이 뒤따른다
     for (const [freq, peak] of [[1046.5, 0.05], [1568, 0.04], [2093, 0.03]]) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = freq;
+      const level = ctx.createGain();
+      level.gain.value = peak;
+      osc.connect(level).connect(lp);
+      osc.start(t);
+      sources.push({ src: osc });
+    }
+  }
+  if (eclipse) { // 월식탄 — 맥놀이하는 맑은 두 음이 은빛으로 떨고, 그 밑에 낮은 울림이 깔린다
+    for (const [freq, peak] of [[659.25, 0.035], [663.1, 0.035], [1318.5, 0.018], [82.4, 0.09]]) {
       const osc = ctx.createOscillator();
       osc.frequency.value = freq;
       const level = ctx.createGain();

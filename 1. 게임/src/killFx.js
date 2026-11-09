@@ -20,7 +20,8 @@ export const KILL_THEME_BY_SKIN = {
   dragonSniper: "dragon",
   pixelBombLauncher: "arcade",
   ultimateKnife: "ultimate",
-  moonPalaceBow: "lunar", eclipseLauncher: "lunar", // 달빛 뽑기 레전드 — 둘이 상징을 함께 쓴다(같은 계열)
+  moonPalaceBow: "lunar", // 달빛 뽑기 레전드 — 월궁 활은 달토끼
+  eclipseLauncher: "eclipse", // 월식 런처는 전용 상징(사용자 요청 — "처치할때 뜨는거")
 };
 
 const THEMES = {
@@ -32,6 +33,7 @@ const THEMES = {
   dragon: { ring: 0xff7a1a, pillar: 0xffb35a, sparks: [0xffd36a, 0xff8a2a, 0xd8401a], grav: -8 },
   arcade: { ring: 0xff4fa3, pillar: 0xfff0a8, sparks: [0xffd23c, 0xff4fa3, 0x8fe6ff, 0x6a3df0], grav: 18 },
   lunar: { ring: 0xcfdcff, pillar: 0xeaf1ff, sparks: [0xffffff, 0xdfe9ff, 0x9cc0ff, 0xffe9bf], grav: 3 },
+  eclipse: { ring: 0xfff0d2, pillar: 0xfff7e8, sparks: [0xffffff, 0xffe9bf, 0xdfe8ff, 0xffd98a], grav: 2 },
   ultimate: { ring: 0xe6d8ff, pillar: 0xffffff, sparks: [0x7af0ff, 0xb79bff, 0xff8fd1, 0xffe59a, 0xffffff], grav: 4 },
 };
 
@@ -384,6 +386,66 @@ DRAW.lunar = (c) => {
   c.lineWidth = 5;
   c.strokeStyle = "rgba(96,110,150,0.85)";
   c.stroke(); // 공이
+};
+// 월식 런처 — 해를 가린 검은 달. 둘레에 코로나가 빛살로 타오르고, 오른쪽 위 가장자리에 다이아몬드 반지가 번쩍인다.
+DRAW.eclipse = (c) => {
+  glowBehind(c, "rgba(255,240,210,0.85)", 124);
+  c.save();
+  c.translate(128, 128);
+  c.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 40; i++) { // 코로나 빛살
+    const a = (i / 40) * Math.PI * 2;
+    const len = 96 + ((i * 37) % 11) * 2.6 + (i % 3 === 0 ? 14 : 0);
+    const g = c.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
+    g.addColorStop(0.7, "rgba(255,246,226,0.75)");
+    g.addColorStop(1, "rgba(255,240,210,0)");
+    c.strokeStyle = g;
+    c.lineWidth = i % 3 === 0 ? 4 : 2;
+    c.beginPath();
+    c.moveTo(Math.cos(a) * 70, Math.sin(a) * 70);
+    c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    c.stroke();
+  }
+  c.restore();
+  c.save();
+  c.shadowColor = "#fff4dc";
+  c.shadowBlur = 30;
+  c.fillStyle = "#fffaf0";
+  c.beginPath();
+  c.arc(128, 128, 76, 0, Math.PI * 2);
+  c.fill(); // 해의 가장자리 — 검은 달보다 조금 크다
+  c.restore();
+  const moon = c.createRadialGradient(118, 118, 4, 128, 128, 72);
+  moon.addColorStop(0, "#1a1f3a");
+  moon.addColorStop(1, "#05060f");
+  c.fillStyle = moon;
+  c.beginPath();
+  c.arc(128, 128, 71, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "rgba(200,214,255,0.7)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(128, 128, 71, 0, Math.PI * 2);
+  c.stroke();
+  // 다이아몬드 반지 — 네 갈래 별빛.
+  const bx = 128 + Math.cos(-Math.PI / 4) * 72;
+  const by = 128 + Math.sin(-Math.PI / 4) * 72;
+  c.save();
+  c.shadowColor = "#ffffff";
+  c.shadowBlur = 22;
+  c.fillStyle = "#ffffff";
+  c.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    const r = k % 2 === 0 ? 30 : 5;
+    const x = bx + Math.cos(a) * r;
+    const y = by + Math.sin(a) * r;
+    if (k === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.closePath();
+  c.fill();
+  c.restore();
 };
 const ICONS = new Map();
 function iconTexture(name) {

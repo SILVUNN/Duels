@@ -114,6 +114,67 @@ const VOID_LIGHT = 0xa64dff;
 const BLAST_LIGHT = 0xffa860;
 const TAIL_LIGHT = 0xff8a3a;
 const ANGEL_LIGHT = 0xffe3a0;
+const ECLIPSE_LIGHT = 0xe8eeff;
+const ECLIPSE_MIST_LIGHT = new THREE.Color(0xe2e9ff); // 월식 런처의 달가루 안개 — 은빛에서 푸른 회색으로 식는다
+const ECLIPSE_MIST_DARK = new THREE.Color(0x7d88b4);
+
+// 월식 런처 — 해의 코로나. 가운데는 비고(검은 달이 들어앉는다) 가장자리가 하얗게 타며, 바깥으로 길고 짧은 빛살이 뻗는다.
+function drawCorona(c, size) {
+  const h = size / 2;
+  const glow = c.createRadialGradient(h, h, h * 0.3, h, h, h);
+  glow.addColorStop(0, "rgba(255,255,255,0)");
+  glow.addColorStop(0.4, "rgba(255,255,255,0)");
+  glow.addColorStop(0.45, "rgba(255,255,255,1)");
+  glow.addColorStop(0.52, "rgba(255,246,226,0.75)");
+  glow.addColorStop(0.7, "rgba(230,236,255,0.22)");
+  glow.addColorStop(1, "rgba(220,230,255,0)");
+  c.fillStyle = glow;
+  c.fillRect(0, 0, size, size);
+  c.save();
+  c.translate(h, h);
+  c.globalCompositeOperation = "lighter";
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2 + rnd() * 0.08;
+    const len = h * (0.62 + rnd() * 0.36);
+    const g = c.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
+    g.addColorStop(0.42, "rgba(255,250,236,0.55)");
+    g.addColorStop(1, "rgba(220,230,255,0)");
+    c.strokeStyle = g;
+    c.lineWidth = 1 + rnd() * 2.5;
+    c.beginPath();
+    c.moveTo(Math.cos(a) * h * 0.44, Math.sin(a) * h * 0.44);
+    c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    c.stroke();
+  }
+  c.restore();
+}
+// 다이아몬드 반지 — 네 갈래로 길게 뻗는 별빛.
+function drawGlint(c, size) {
+  const h = size / 2;
+  const core = c.createRadialGradient(h, h, 0, h, h, h * 0.35);
+  core.addColorStop(0, "rgba(255,255,255,1)");
+  core.addColorStop(1, "rgba(255,255,255,0)");
+  c.fillStyle = core;
+  c.fillRect(0, 0, size, size);
+  for (const [w, l] of [[0.07, 1], [0.035, 0.62]]) {
+    for (const rot of l === 1 ? [0, Math.PI / 2] : [Math.PI / 4, -Math.PI / 4]) {
+      c.save();
+      c.translate(h, h);
+      c.rotate(rot);
+      const g = c.createLinearGradient(-h * l, 0, h * l, 0);
+      g.addColorStop(0, "rgba(255,255,255,0)");
+      g.addColorStop(0.5, "rgba(255,255,255,0.95)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(0, 0, h * l, h * w, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+}
 
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -297,6 +358,25 @@ export function createExplosionFx(scene) {
     voidCores.push({ mesh, age: 0, life: 0.34, radius: 1, alive: false });
   }
   let voidCoreCursor = 0;
+
+  // 월식 런처 — 폭발 때 검은 달 뒤에서 타오르는 코로나와, 터지기 직전 가장자리에 번쩍이는 다이아몬드 반지.
+  const coronaTex = canvasTex(256, drawCorona);
+  const glintTex = canvasTex(128, drawGlint);
+  const eclipseSprite = (map) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    sprite.visible = false;
+    scene.add(sprite);
+    return { sprite, age: 0, life: 1, radius: 1, delay: 0, alive: false };
+  };
+  const coronas = Array.from({ length: 3 }, () => eclipseSprite(coronaTex));
+  const glints = Array.from({ length: 3 }, () => {
+    const gl = eclipseSprite(glintTex);
+    gl.sprite.material.depthTest = false; // 검은 달 가장자리의 빛 한 점 — 달에 가려지지 않게 늘 위에 그린다
+    gl.sprite.renderOrder = 6;
+    return gl;
+  });
+  let coronaCursor = 0;
+  let glintCursor = 0;
 
   // ── 폭발 ──
   // position: 터진 자리, normal: 맞은 면이 바라보는 방향(허공이면 위), size: 크기 배율(RPG 1,
@@ -511,6 +591,7 @@ export function createExplosionFx(scene) {
     voidCoreCursor = (voidCoreCursor + 1) % voidCores.length;
     c.alive = true;
     c.age = 0;
+    c.life = 0.34;
     c.radius = 3.1 * S;
     c.mesh.position.copy(center);
     c.mesh.scale.setScalar(0.01);
@@ -616,6 +697,124 @@ export function createExplosionFx(scene) {
     }
   }
 
+
+  // 월식 런처의 폭발(사용자 요청 — "전용 이펙트") — 먼저 맞은 자리에 검은 달이 부풀며 해를 가리고(코로나만 둘레에서 타오르는 일식,
+  // 0.24초), 터지기 직전 가장자리에서 다이아몬드 반지가 번쩍인다. 그 뒤 은빛 섬광과 충격파, 은 · 금빛 불티가 퍼지고 달빛 안개가
+  // 남는다. 빛은 터지는 순간까지 꺼져 있어 한순간 어두워진다.
+  function eclipseBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const n = normal.clone().normalize();
+    const S = size;
+    const center = position.clone().addScaledVector(n, 1.4 * S);
+    const burst = 0.24;
+
+    const c = voidCores[voidCoreCursor];
+    voidCoreCursor = (voidCoreCursor + 1) % voidCores.length;
+    c.alive = true;
+    c.age = 0;
+    c.life = burst / 0.6; // 6할까지 부풀었다가 터지며 꺼진다(update의 voidCores)
+    c.radius = 2.6 * S;
+    c.mesh.position.copy(center);
+    c.mesh.scale.setScalar(0.01);
+    c.mesh.visible = true;
+
+    const co = coronas[coronaCursor];
+    coronaCursor = (coronaCursor + 1) % coronas.length;
+    Object.assign(co, { alive: true, age: 0, delay: 0, life: 1.05, burst, radius: 12 * S });
+    co.sprite.position.copy(center);
+    co.sprite.material.color.set(0xfff4e2);
+    co.sprite.scale.setScalar(0.01);
+    co.sprite.visible = true;
+
+    // 다이아몬드 반지 — 다 부푼 검은 달의 가장자리(면 쪽 위 · 옆으로 비낀 자리) 한 점.
+    const side = Math.abs(n.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(n).normalize();
+    const gl = glints[glintCursor];
+    glintCursor = (glintCursor + 1) % glints.length;
+    Object.assign(gl, { alive: true, age: 0, delay: burst - 0.09, life: 0.5, radius: 16 * S });
+    gl.sprite.position.copy(center).addScaledVector(n, 2.6 * S * 0.72).addScaledVector(side, 2.6 * S * 0.72);
+    gl.sprite.material.color.set(0xffffff);
+    gl.sprite.visible = false;
+
+    const f = flashes.take();
+    f.kind = 0;
+    f.delay = burst;
+    f.life = 0.22;
+    f.size0 = 14 * S;
+    f.size1 = 36 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(center);
+    f.sprite.material.color.set(0xeef3ff);
+    f.sprite.visible = false;
+    blastLight.color.set(ECLIPSE_LIGHT);
+    blastLight.position.copy(center);
+    blastLightPeak = 1500 * S;
+    blastLightAge = -burst;
+
+    [[burst, 22, 0xe6eeff], [burst + 0.07, 15, 0xffe9bf], [burst + 0.15, 9, 0xffffff]].forEach(([delay, reach, color]) => {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.5;
+      r.radius = reach * S;
+      r.mesh.material.color.set(color);
+      r.mesh.position.copy(position).addScaledVector(n, 0.15);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.material.opacity = 0;
+      r.mesh.visible = false;
+    });
+
+    const sparkCount = Math.round(48 * S);
+    for (let i = 0; i < sparkCount; i++) { // 은 · 흰 · 연한 금빛 불티 — 천천히 떨어진다(달빛 가루)
+      const p = sparks.take();
+      p.kind = 2;
+      p.delay = burst;
+      p.life = 0.7 + Math.random() * 0.9;
+      p.size0 = (0.45 + Math.random() * 0.5) * S;
+      p.size1 = p.size0 * 0.3;
+      randomHemisphere(_v, n, 0.2);
+      p.sprite.position.copy(center);
+      p.vel.copy(_v).multiplyScalar((22 + Math.random() * 34) * S);
+      p.drag = 1;
+      p.grav = 10;
+      p.sprite.material.color.set([0xffffff, 0xdfe8ff, 0xffe9bf, 0xbfd2ff][i % 4]);
+      p.sprite.visible = false;
+    }
+    const mistCount = Math.round(14 * S);
+    for (let i = 0; i < mistCount; i++) {
+      const p = smoke.take();
+      p.kind = 19;
+      p.delay = burst + 0.05 + Math.random() * 0.15;
+      p.life = 1.8 + Math.random() * 1.2;
+      p.size0 = (5 + Math.random() * 3) * S;
+      p.size1 = (14 + Math.random() * 7) * S;
+      randomHemisphere(_v, n);
+      p.sprite.position.copy(center).addScaledVector(_v, Math.random() * 3.5 * S);
+      p.vel.copy(_v).multiplyScalar((2 + Math.random() * 4) * S);
+      p.drag = 0.9;
+      p.grav = -0.4;
+      p.spin = (Math.random() - 0.5) * 0.5;
+      p.sprite.visible = false;
+    }
+
+    if (scorch) {
+      const s = scorches[scorchCursor];
+      scorchCursor = (scorchCursor + 1) % scorches.length;
+      s.alive = true;
+      s.age = 0;
+      s.mesh.position.copy(position).addScaledVector(n, 0.04);
+      s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      s.mesh.rotateZ(Math.random() * Math.PI * 2);
+      const sc = (10 + Math.random() * 3) * S;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.color.set(0xb9c6ff); // 그을음이 은빛 푸른색을 띤다
+      s.mesh.material.opacity = 0.8;
+      s.mesh.visible = true;
+    }
+  }
+
   // ── 로켓 ──
   // 물폭탄 스킨 — 수류탄과 같은 자리에서 불·연기·그을음 대신 물이 터진다. 판정은 main.js 그대로다.
   // 물방울은 위로 솟구쳤다 떨어지고, 낮은 물안개가 퍼지고, 바닥을 따라 물결 고리가 번진다.
@@ -713,6 +912,7 @@ export function createExplosionFx(scene) {
   function buildRocket(style = null) {
     if (style === "void") return buildVoidOrb();
     if (style === "pixel") return buildPixelRocket();
+    if (style === "eclipse") return buildEclipseOrb();
     const mats = style === "angel" ? (angelRocketMats ??= makeAngelRocketMats()) : rocketMats;
     const g = new THREE.Group();
     const spinner = new THREE.Group(); // 날개가 붙은 몸 전체가 제 축으로 돈다(안정 회전)
@@ -844,6 +1044,33 @@ export function createExplosionFx(scene) {
     return g;
   }
 
+  // 월식 런처의 탄 — 은빛 테를 두른 검은 달이 코로나에 싸여 날아간다(뒤에서 보면 일식이다). 가장자리 한 점에 다이아몬드 반지가
+  // 반짝이고, 꼬리는 불이 아니라 은빛 달빛이다.
+  const eclipseDark = new THREE.MeshBasicMaterial({ color: 0x020208 });
+  const eclipseOrbGeo = new THREE.SphereGeometry(0.4, 24, 18);
+  function buildEclipseOrb() {
+    const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+    const g = new THREE.Group();
+    const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTex, color: 0xfff4e2, ...additive }));
+    corona.scale.setScalar(1.9);
+    g.add(corona);
+    g.add(new THREE.Mesh(eclipseOrbGeo, eclipseDark));
+    const bead = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: 0xffffff, ...additive }));
+    bead.scale.setScalar(0.85);
+    bead.position.set(0.3, 0.3, 0);
+    g.add(bead);
+    const spinner = new THREE.Group();
+    g.add(spinner);
+    const flameCore = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xf4f7ff, ...additive }));
+    flameCore.position.z = 0.7;
+    g.add(flameCore);
+    const flameGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xbfd2ff, opacity: 0.7, ...additive }));
+    flameGlow.position.z = 0.95;
+    g.add(flameGlow);
+    g.userData = { spinner, flameCore, flameGlow, smokeDebt: 0, style: "eclipse", corona, bead };
+    return g;
+  }
+
   // 공허 수류탄 — 공허 런처의 탄에서 꼬리 불꽃만 뺀다. 수류탄 크기로 줄여 쓴다.
   const gyroGeo = new THREE.TorusGeometry(0.92, 0.022, 6, 48); // 고리는 모양·재질을 나눠 쓴다
   const gyroMat = new THREE.MeshBasicMaterial({ color: 0xd6a4ff });
@@ -896,6 +1123,7 @@ export function createExplosionFx(scene) {
     const isVoid = u.style === "void";
     const isPixel = u.style === "pixel";
     const isAngel = u.style === "angel";
+    const isEclipse = u.style === "eclipse";
     const flick = 0.85 + Math.random() * 0.3;
     if (isPixel) { // 돌지 않는다 — 불꽃도 부드럽게 일렁이지 않고 몇 칸씩 끊겨 커졌다 줄었다 한다
       const blocks = 0.34 + Math.floor(Math.random() * 3) * 0.12;
@@ -906,7 +1134,12 @@ export function createExplosionFx(scene) {
       u.flameCore.scale.setScalar(0.9 * flick * (0.8 + boost * 0.4));
       u.flameGlow.scale.setScalar(2.2 * flick * (0.8 + boost * 0.5));
     }
-    tailLight.color.set(isVoid ? VOID_LIGHT : isAngel ? ANGEL_LIGHT : TAIL_LIGHT);
+    if (isEclipse) { // 코로나가 천천히 돌고 다이아몬드 반지가 깜빡인다
+      u.corona.material.rotation += dt * 1.2;
+      u.corona.scale.setScalar(1.9 * (0.96 + Math.random() * 0.08));
+      u.bead.material.opacity = 0.65 + Math.random() * 0.35;
+    }
+    tailLight.color.set(isVoid ? VOID_LIGHT : isAngel ? ANGEL_LIGHT : isEclipse ? ECLIPSE_LIGHT : TAIL_LIGHT);
     tailLight.position.copy(tailTo);
     tailLight.intensity = 55 * flick;
     u.smokeDebt += dt * (isPixel ? 40 : 70);
@@ -926,6 +1159,33 @@ export function createExplosionFx(scene) {
         b.spin = 0;
         b.sprite.material.rotation = 0;
         b.sprite.visible = true;
+        continue;
+      }
+      if (isEclipse) { // 연기 대신 은빛 달가루와 옅은 달빛 안개를 흘린다
+        const m = sparks.take();
+        m.kind = 10;
+        m.life = 0.5 + Math.random() * 0.6;
+        m.size0 = 0.3 + Math.random() * 0.35;
+        m.size1 = 0.05;
+        m.sprite.position.lerpVectors(tailFrom, tailTo, (i + Math.random()) / Math.max(1, n));
+        m.vel.set(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(2.6);
+        m.drag = 1.4;
+        m.grav = 0.6;
+        m.sprite.material.color.set([0xffffff, 0xdfe8ff, 0xffe9bf][i % 3]);
+        m.sprite.visible = true;
+        if (i % 2 === 0) {
+          const p = trail.take();
+          p.kind = 19;
+          p.life = 0.9 + Math.random() * 0.7;
+          p.size0 = 0.45 + Math.random() * 0.25;
+          p.size1 = 2.4 + Math.random() * 1.2;
+          p.sprite.position.copy(m.sprite.position);
+          p.vel.set((Math.random() - 0.5) * 1.2, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2);
+          p.drag = 1.3;
+          p.grav = -0.3;
+          p.spin = (Math.random() - 0.5) * 0.6;
+          p.sprite.visible = true;
+        }
         continue;
       }
       if (isAngel) { // 연기 대신 금빛 가루와 깃털을 흘린다
@@ -1172,6 +1432,11 @@ export function createExplosionFx(scene) {
           else _c.copy(VOID_COOL).lerp(VOID_DARK, (t - 0.55) / 0.45);
           m.color.copy(_c);
           m.opacity = (t < 0.08 ? t / 0.08 : 1 - Math.pow((t - 0.08) / 0.92, 1.3)) * 0.95;
+          break;
+        case 19: // 월식의 달빛 안개 — 은빛으로 나와 푸른 회색으로 식으며 옅어진다
+          _c.copy(ECLIPSE_MIST_LIGHT).lerp(ECLIPSE_MIST_DARK, t);
+          m.color.copy(_c);
+          m.opacity = Math.min(1, t * 8) * Math.pow(1 - t, 1.4) * 0.34;
           break;
         case 13: // 공허의 연기
           _c.copy(VOID_SMOKE_DARK).lerp(VOID_SMOKE_LIGHT, t);
@@ -1738,6 +2003,44 @@ export function createExplosionFx(scene) {
       const k = t < 0.6 ? 1 - (1 - t / 0.6) ** 3 : 1 - ((t - 0.6) / 0.4) ** 2;
       c.mesh.scale.setScalar(Math.max(0.01, c.radius * k));
     }
+    for (const co of coronas) {
+      if (!co.alive) continue;
+      if (co.delay > 0) {
+        co.delay -= dt;
+        continue;
+      }
+      co.sprite.visible = true;
+      co.age += dt;
+      if (co.age >= co.life) {
+        co.alive = false;
+        co.sprite.visible = false;
+        continue;
+      }
+      // 터지기 전(0.24초)엔 자라나는 검은 달 둘레에 붙어 타오르고, 터지면 두 배 넘게 번지며 사라진다.
+      const hold = co.age < co.burst;
+      const k = hold ? 1 - (1 - co.age / co.burst) ** 3 : 1 + 1.3 * (1 - (1 - (co.age - co.burst) / (co.life - co.burst)) ** 2);
+      co.sprite.scale.setScalar(Math.max(0.01, co.radius * k));
+      co.sprite.material.opacity = hold ? 0.95 : 0.95 * (1 - (co.age - co.burst) / (co.life - co.burst)) ** 1.2;
+      co.sprite.material.rotation += dt * 0.7;
+    }
+    for (const gl of glints) {
+      if (!gl.alive) continue;
+      if (gl.delay > 0) {
+        gl.delay -= dt;
+        continue;
+      }
+      gl.sprite.visible = true;
+      gl.age += dt;
+      const t = gl.age / gl.life;
+      if (t >= 1) {
+        gl.alive = false;
+        gl.sprite.visible = false;
+        continue;
+      }
+      gl.sprite.scale.setScalar(gl.radius * (0.25 + Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) * 0.75));
+      gl.sprite.material.opacity = t < 0.4 ? 1 : 1 - (t - 0.4) / 0.6;
+      gl.sprite.material.rotation = t * 0.6;
+    }
     for (const s of scorches) {
       if (!s.alive) continue;
       s.age += dt;
@@ -1753,7 +2056,7 @@ export function createExplosionFx(scene) {
       blastLightAge += dt;
       // 0.04초 만에 최고로 밝았다가 0.5초에 걸쳐 꺼진다(불덩이가 식는 속도와 맞춘다).
       const t = blastLightAge;
-      blastLight.intensity = blastLightPeak * (t < 0.04 ? t / 0.04 : Math.max(0, 1 - (t - 0.04) / 0.5) ** 2);
+      blastLight.intensity = t < 0 ? 0 : blastLightPeak * (t < 0.04 ? t / 0.04 : Math.max(0, 1 - (t - 0.04) / 0.5) ** 2); // 월식은 터질 때까지 어둡다(나이가 음수)
       if (blastLightAge >= 1) blastLight.intensity = 0;
     }
   }
@@ -1764,13 +2067,14 @@ export function createExplosionFx(scene) {
     for (const s of spikes) { s.alive = false; s.mesh.visible = false; }
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
     for (const c of voidCores) { c.alive = false; c.mesh.visible = false; }
+    for (const fx of [...coronas, ...glints]) { fx.alive = false; fx.sprite.visible = false; }
     for (const s of scorches) { s.alive = false; s.mesh.visible = false; }
     blastLight.intensity = 0;
     blastLightAge = 1;
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, eclipseBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

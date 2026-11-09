@@ -824,6 +824,44 @@ const PLANS = {
     };
   },
 
+  // 월식 런처(레전드, 사용자 요청 — "재장전 모션") — 달이 비켜나 해가 드러나고(spec.charge가 그린다) 왼손바닥 위에 빛이 모여 새 검은 달
+  // (월식탄)이 응축된다. 손이 그 달을 들어 발사관 입구로 밀어 넣으면 달이 다시 해를 가리고 다이아몬드 반지가 번쩍인다.
+  eclipseRite(spec) {
+    const Sh = rest(spec.shell);
+    const H = rest(spec.support);
+    const palm = spec.palm;
+    const lift = add(palm, spec.shellOnPalm); // 손바닥 위 달 자리
+    const front = add(Sh.pos, [0, 0, -0.08]);
+    const hand = (at) => add(palm, sub(at, lift)); // 달을 받친 채 따라가는 손 자리
+    const C = { pos: [-0.07, 0.03, 0.0], rot: [0.16, 0.5, -0.14] };
+    return {
+      tracks: [
+        track(spec.shell, [
+          K(0, lift, Sh.rot, { vis: false }), K(0.2, lift, Sh.rot), K(0.201, null, null, { vis: true }),
+          K(0.46, lift, Sh.rot), K(0.56, front, Sh.rot, { ease: "inOut" }), K(0.62, Sh.pos, Sh.rot, { ease: "out" }), K(1, Sh.pos, Sh.rot),
+        ]),
+        track(spec.support, [
+          K(0, H.pos, H.rot),
+          K(0.16, add(palm, [0.02, -0.12, 0.06]), spec.palmRot, { ease: "inOut" }),
+          K(0.26, palm, spec.palmRot, { ease: "out" }),
+          K(0.46, add(palm, [0, 0.008, 0]), spec.palmRot),
+          K(0.56, hand(front), spec.palmRot, { ease: "inOut" }),
+          K(0.62, hand(Sh.pos), spec.palmRot, { ease: "out" }),
+          K(0.7, add(hand(Sh.pos), [0.01, -0.06, 0.05]), add(spec.palmRot, [0.4, 0, 0]), { ease: "out" }),
+          K(0.9, H.pos, H.rot, { ease: "inOut" }),
+        ]),
+      ],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z), K(0.15, C.pos, C.rot, { ease: "inOut" }), K(0.6, C.pos, C.rot),
+        K(0.64, add(C.pos, [0, 0.008, 0.02]), add(C.rot, [0.06, 0, 0.02]), { ease: "out" }),
+        K(0.74, C.pos, C.rot), K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [[0.04, "eclipseOpen"], [0.18, "eclipseGather"], [0.62, "eclipseSeat"], [0.68, "eclipseRing"]],
+    };
+  },
+
   // 리볼버 — 실린더가 왼쪽으로 젖혀져 나오고(크레인), 추출봉이 빈 탄피를 밀어내고, 받친 손이 새
   // 탄 한 발을 약실에 꽂은 뒤, 손목을 꺾어 실린더를 닫고 한 칸 돌려 맞춘다(재장전이 0.55초라 아주
   // 빠르다 — 강력 총은 한 번에 한 발씩 넣는다).
