@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.177.1] — 2026-11-09
+
+### Fixed
+
+- **Skin draw result cards now show the skin's picture** — flipping a card reveals the weapon skin's image over a glow in its rarity color.
+  Long names no longer spill out of the card.
+
 ## [0.177.0] — 2026-11-09
 
 ### Added

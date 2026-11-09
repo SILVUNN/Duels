@@ -15545,7 +15545,9 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 .dwFront {
   transform: rotateY(180deg);
-  align-content: center;
+  /* 등급 · 그림 · 이름 · 무기 · 태그 — 그림 줄이 남는 높이를 다 받는다(이름이 두 줄이어도 카드 밖으로 넘치지 않게). */
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  align-content: stretch;
   gap: 4px;
   padding: 12px 10px;
   text-align: center;
@@ -15556,10 +15558,31 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   box-shadow: 0 0 22px color-mix(in srgb, var(--rarity, #c9d4ff) 35%, transparent), 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 .dwFrontRarity { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--rarity); }
-.dwFrontThumb { width: 100%; height: 44%; background: var(--thumb, none) center / contain no-repeat; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
-.dwFrontName { font-size: 15px; line-height: 1.2; color: #f2f5ff; }
+/* 나온 스킨의 그림(사용자 요청 — "뽑을때 카드에도 그림 있게 그 무기 스킨 그림"). 예전엔 높이를 %로 줘서 내용대로 정해지는
+   격자 줄 안에서 0이 됐다 — 이제 그림 줄(1fr)을 꽉 채운다. 그림 뒤에 등급 색 빛이 깔린다. */
+.dwFrontThumb {
+  display: block;
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: 0;
+  margin: 2px 0;
+  border-radius: 10px;
+  background:
+    var(--thumb, none) center / contain no-repeat,
+    radial-gradient(55% 60% at 50% 55%, color-mix(in srgb, var(--rarity, #c9d4ff) 30%, transparent), transparent 75%);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+}
+.dwFrontName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.2;
+  color: #f2f5ff;
+}
 .dwStage[data-state="single"] .dwFrontName { font-size: 18px; }
-.dwFrontWeapon { font-size: 12px; color: #9aa6d6; }
+.dwFrontWeapon { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #9aa6d6; }
 .dwTag { margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
 .dwTag.new { color: #0c1030; background: linear-gradient(180deg, #ffffff, #c9d4ff); }
 .dwTag.dup { color: #c9d4ff; border: 1px solid rgba(185, 200, 255, 0.35); }

@@ -5420,13 +5420,14 @@ export function playDrawReveal(results) {
           `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
       `</div></div>`;
   }).join(""));
+  // 아직 안 찍은 그림은 나온 스킨 것만 먼저 찍는다 — 구역 전체(기본 구역은 80개가 넘는다)를 찍느라 카드가 늦게 뒤집히지 않게.
   ensureDrawThumbs(() => {
     for (const [i, card] of [...drawStageEl.querySelectorAll(".dwCard")].entries()) {
       const id = results[i].skinId;
       const thumb = card.querySelector(".dwFrontThumb");
       if (id && passSkinThumbs.has(id)) thumb.style.setProperty("--thumb", `url('${passSkinThumbs.get(id)}')`);
     }
-  });
+  }, [...new Set(results.map((r) => r.skinId).filter(Boolean))]);
   const cards = [...drawStageEl.querySelectorAll(".dwCard")];
   const step = single ? 0 : 260;
   const lead = single ? 650 : 420;
