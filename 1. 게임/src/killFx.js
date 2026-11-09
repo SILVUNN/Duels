@@ -20,6 +20,7 @@ export const KILL_THEME_BY_SKIN = {
   dragonSniper: "dragon",
   pixelBombLauncher: "arcade",
   ultimateKnife: "ultimate",
+  moonPalaceBow: "lunar", eclipseLauncher: "lunar", // 달빛 뽑기 레전드 — 둘이 상징을 함께 쓴다(같은 계열)
 };
 
 const THEMES = {
@@ -30,6 +31,7 @@ const THEMES = {
   reaper: { ring: 0xb0101e, pillar: 0xff4050, sparks: [0xff2a3a, 0xffc9a0, 0x5a0a12], grav: -4 },
   dragon: { ring: 0xff7a1a, pillar: 0xffb35a, sparks: [0xffd36a, 0xff8a2a, 0xd8401a], grav: -8 },
   arcade: { ring: 0xff4fa3, pillar: 0xfff0a8, sparks: [0xffd23c, 0xff4fa3, 0x8fe6ff, 0x6a3df0], grav: 18 },
+  lunar: { ring: 0xcfdcff, pillar: 0xeaf1ff, sparks: [0xffffff, 0xdfe9ff, 0x9cc0ff, 0xffe9bf], grav: 3 },
   ultimate: { ring: 0xe6d8ff, pillar: 0xffffff, sparks: [0x7af0ff, 0xb79bff, 0xff8fd1, 0xffe59a, 0xffffff], grav: 4 },
 };
 
@@ -346,6 +348,42 @@ DRAW.ultimate = (c) => {
   c.closePath();
   c.fill();
   c.restore();
+};
+// 달빛 뽑기 레전드 — 보름달 속에서 방아를 찧는 달토끼의 실루엣(한국의 달 이야기). 둘레에 가는 달무리.
+DRAW.lunar = (c) => {
+  glowBehind(c, "rgba(200,216,255,0.8)", 122);
+  const face = c.createRadialGradient(112, 112, 8, 128, 128, 86);
+  face.addColorStop(0, "#ffffff");
+  face.addColorStop(0.7, "#e6ecfa");
+  face.addColorStop(1, "#aebde0");
+  c.save();
+  c.shadowColor = "#dfe9ff";
+  c.shadowBlur = 24;
+  c.fillStyle = face;
+  c.beginPath();
+  c.arc(128, 128, 84, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+  c.strokeStyle = "rgba(220,232,255,0.8)";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.arc(128, 128, 100, 0, Math.PI * 2);
+  c.stroke();
+  // 토끼 — 몸 · 머리 · 긴 귀 둘, 앞에 절구와 공이.
+  c.fillStyle = "rgba(96,110,150,0.85)";
+  const blob = (x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); c.fill(); };
+  blob(110, 150, 26, 22);
+  blob(104, 118, 15, 14);
+  blob(96, 90, 5, 20, -0.25);
+  blob(110, 88, 5, 20, 0.15);
+  blob(130, 160, 9, 6);
+  c.fillRect(146, 150, 26, 22); // 절구
+  c.beginPath();
+  c.moveTo(126, 128);
+  c.lineTo(160, 140);
+  c.lineWidth = 5;
+  c.strokeStyle = "rgba(96,110,150,0.85)";
+  c.stroke(); // 공이
 };
 const ICONS = new Map();
 function iconTexture(name) {

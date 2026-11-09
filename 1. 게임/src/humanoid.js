@@ -30,7 +30,7 @@
 // 걸으면 어떻하고" — 사용자 지적). 질주할 때는 총구를 조금 내리고, 공중에서는 무릎을 당긴다.
 
 import * as THREE from "three";
-import { CHARACTER } from "./config.js";
+import { CHARACTER, SKINS } from "./config.js";
 import {
   BONES, BONE_POS, ANKLE_Y, HIP_JOINT_Y, LEG_X, THIGH_LEN, SHIN_LEN, UPPER_ARM_LEN, FOREARM_LEN, HAND_WRIST,
   EYE_CENTER,
@@ -303,15 +303,27 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     ultBlade: "gunUltBlade", ultEdge: "gunUltEdge", ultPlat: "gunUltPlat", ultOrb: "gunUltOrb", ultCord: "gunUltCord",
     blade: "gunBlade", soul: "gunSoul", reaperBlade: "gunReaperBlade", voidShell: "gunVoidShell", voidTrim: "gunVoidTrim", voidGlow: "gunVoidGlow", voidCore: "gunVoidCore", voidHalo: "gunVoidHalo",
   };
+  // 달빛 뽑기 스킨(뽑기 전용) — 3인칭은 따로 깎지 않고 기본 무기 모양을 달빛으로 다시 칠한다(1인칭 viewmodel.js의 moonRecolor와
+  // 같은 규칙: 어두운 몸통 → 밤하늘색(영웅 이상은 은은히 빛난다), 중간 → 푸른 강철, 밝은 쇠 → 은, 빛나는 것 → 달빛).
+  const _moonLum = new THREE.Color();
+  function moonGunMaterial(mat, rarity) {
+    if (mat.isMeshBasicMaterial || (mat.emissive && mat.emissiveIntensity > 0.4)) return mats.gunMoonGlow;
+    _moonLum.copy(mat.color).convertLinearToSRGB();
+    const l = 0.2126 * _moonLum.r + 0.7152 * _moonLum.g + 0.0722 * _moonLum.b;
+    if (l < 0.24) return ["heroic", "divine", "legendary"].includes(rarity) ? mats.gunMoonSky : mats.gunMoonNavy;
+    return l < 0.55 ? mats.gunMoonSteel : mats.gunMoonSilver;
+  }
   function setGunModel(weaponId, skinId = null) {
     for (const m of gunMeshes) m.parent.remove(m);
     gunMeshes.length = 0;
     gun = gunModel(modelNameFor(weaponId, skinId));
     muzzle.set(...gun.muzzle);
+    const moon = SKINS.find((s) => s.id === skinId && s.drawOnly);
     for (const [root, on] of [[gunRoot, true], [gunLRoot, !!gun.hold.dual]]) {
       if (!on) continue;
       for (const [k, geo] of Object.entries(gun.geos)) {
-        const m = new THREE.Mesh(geo, mats[GUN_MAT[k]]);
+        const base = mats[GUN_MAT[k]];
+        const m = new THREE.Mesh(geo, moon && base ? moonGunMaterial(base, moon.rarity) : base);
         m.castShadow = true;
         root.add(m);
         gunMeshes.push(m);

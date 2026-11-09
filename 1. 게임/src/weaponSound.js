@@ -618,6 +618,19 @@ const SKIN_FIRE_RECIPES = {
     [0.2, 0.27, 0.36].forEach((at, i) => clack(ctx, d, t + at, { freq: 620 - i * 60, peak: 0.1 - i * 0.02, dur: 0.03 }));
   },
   // 공허 런처 — 맥놀이하는 낮은 두 음 위로 공기가 빨려 나가는 "부우웅".
+  // 월식 런처(달빛 뽑기 레전드) — 깊게 울리는 발사음 아래로, 해를 가린 달처럼 소리가 한순간 먹먹해졌다가(낮은 울림) 가장자리에서
+  // 맑은 빛 한 점이 "칭" 하고 튄다(다이아몬드 반지).
+  eclipseLauncher(ctx, d, t) {
+    const j = jitter(0.03);
+    transient(ctx, d, t, 0.34, 2600);
+    tone(ctx, d, t, { type: "sine", f0: 70, f1: 28, dur: 0.75, peak: 0.55 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 170 * j, f1: 40, dur: 0.45, peak: 0.22 });
+    noiseHit(ctx, d, t, { dur: 0.55, kind: "brown", type: "lowpass", freq: 700, sweepTo: 140, q: 0.8, peak: 0.42 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 207.7, dur: 0.7, peak: 0.12, attack: 0.04 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 211, dur: 0.7, peak: 0.12, attack: 0.04 });
+    tone(ctx, d, t + 0.12, { type: "sine", f0: 3951 * j, dur: 0.5, peak: 0.05, attack: 0.002 });
+    tone(ctx, d, t + 0.12, { type: "sine", f0: 5274 * j, dur: 0.35, peak: 0.03, attack: 0.002 });
+  },
   voidLauncher(ctx, d, t) {
     const j = jitter(0.03);
     transient(ctx, d, t, 0.32, 2400);
@@ -823,6 +836,15 @@ const SKIN_FIRE_RECIPES = {
     for (const [f, peak] of [[1568, 0.07], [2349, 0.06], [3136, 0.04]]) tone(ctx, d, t + 0.01, { type: "sine", f0: f * j, dur: 0.46, peak, attack: 0.002 });
   },
   // 크리스탈 활 — 시위가 맑게 튕기고, 많이 당길수록 유리 울림이 겹친다.
+  // 월궁 활(달빛 뽑기 레전드) — 은 시위가 "팅" 하고 울린 뒤, 당긴 만큼 높은 종이 차례로 겹치며 달빛이 쏟아지는 숨이 따른다.
+  moonPalaceBow(ctx, d, t, charge = 1) {
+    swing(ctx, d, t, { freq: 1400, to: 6200, dur: 0.14, peak: 0.16 });
+    tone(ctx, d, t, { type: "triangle", f0: 620, f1: 300, dur: 0.1, peak: 0.16, attack: 0.002 });
+    [1975.5, 2489, 2960, 3951, 4978].slice(0, 2 + Math.round(charge * 3)).forEach((f, i) => {
+      tone(ctx, d, t + 0.02 + i * 0.03, { type: "sine", f0: f, dur: 0.6 - i * 0.06, peak: 0.05, attack: 0.002 });
+    });
+    noiseHit(ctx, d, t + 0.03, { dur: 0.45, kind: "pink", type: "highpass", freq: 4200, sweepTo: 8000, q: 0.7, peak: 0.05 * charge, attack: 0.05 });
+  },
   crystalBow(ctx, d, t, charge = 1) {
     swing(ctx, d, t, { freq: 1600, to: 5200, dur: 0.12, peak: 0.16 });
     tone(ctx, d, t, { type: "triangle", f0: 700, f1: 340, dur: 0.09, peak: 0.15, attack: 0.002 });
@@ -1324,7 +1346,7 @@ export const SKIN_SOUNDS = new Set(Object.keys(SKIN_FIRE_RECIPES)); // 발사음
 const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
-  bombLauncher: 0.3, voidBombLauncher: 0.42, crystalBombLauncher: 0.46, crystalBow: 0.6, crystalKnife: 0.5, ultimateKnife: 0.55, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36, crystalSpring: 0.4, crystalScythe: 0.5,
+  bombLauncher: 0.3, voidBombLauncher: 0.42, crystalBombLauncher: 0.46, crystalBow: 0.6, moonPalaceBow: 0.62, eclipseLauncher: 0.5, crystalKnife: 0.5, ultimateKnife: 0.55, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36, crystalSpring: 0.4, crystalScythe: 0.5,
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, crystalStrongGun: 0.5, cyberStrongGun: 0.36, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, crystalMinigun: 0.3, retroMinigun: 0.22, crystalBurstRifle: 0.4, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18, pixelDoubleHandgun: 0.12,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
@@ -1669,6 +1691,13 @@ export function playSkinDraw(skin) {
     }
     tone(ctx, d, glint, { type: "sine", f0: 164.8, f1: 82.4, dur: 0.5, peak: 0.12 });
     noiseHit(ctx, d, t + 0.72, { dur: 0.3, kind: "pink", type: "highpass", freq: 4200, sweepTo: 9000, q: 0.8, peak: 0.05, attack: 0.08 });
+  } else if (skin === "moonPalaceBow" || skin === "eclipseLauncher") {
+    // 달빛 뽑기 레전드(0.9초) — viewmodel.js의 꺼내기와 같은 시각표: 달이 떠오르는 맑은 상승음(0.05~0.5초), 고리가 펼쳐지는
+    // "위잉"(0.25~0.75초), 다 펼쳐지면 은은한 종. 월식 런처는 마지막에 낮은 울림이 한 번 더 깔린다.
+    tone(ctx, d, t + 0.05, { type: "sine", f0: 392, f1: 1568, dur: 0.48, peak: 0.05, attack: 0.3, glide: 1 });
+    noiseHit(ctx, d, t + 0.25, { dur: 0.5, kind: "pink", type: "bandpass", freq: 900, sweepTo: 3600, q: 2, peak: 0.06, attack: 0.15 });
+    for (const [f, peak] of [[1318.5, 0.05], [1975.5, 0.045], [2637, 0.035]]) tone(ctx, d, t + 0.72, { type: "sine", f0: f, dur: 1.1, peak, attack: 0.002 });
+    if (skin === "eclipseLauncher") tone(ctx, d, t + 0.7, { type: "sine", f0: 82.4, f1: 55, dur: 0.6, peak: 0.2 });
   } else if (skin === "crystalBow") {
     // 빛이 활대를 타고 오르는 맑은 소리.
     [1760, 2349, 2794, 3520].forEach((f, i) => {
@@ -1756,7 +1785,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["moonPalaceBow", "eclipseLauncher", "ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
@@ -2502,6 +2531,11 @@ export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
     noiseHit(ctx, d, t + 0.1, { dur: 0.5, kind: "crackle", type: "highpass", freq: 2200, q: 0.7, peak: 0.12, attack: 0.03 });
   } else if (theme === "ultimate") {
     ultimateKillFlourish(ctx, d, t);
+  } else if (theme === "lunar") { // 달빛 뽑기 레전드 — 멀리서 울리는 낮은 징과 차오르는 맑은 화음, 떡방아 소리 둘
+    tone(ctx, d, t, { type: "sine", f0: 98, f1: 92, dur: 1.4, peak: 0.16, attack: 0.004 });
+    tone(ctx, d, t, { type: "sine", f0: 147, f1: 140, dur: 1.1, peak: 0.08, attack: 0.004 });
+    [1318.5, 1661.2, 1975.5, 2637].forEach((f, i) => tone(ctx, d, t + 0.08 + i * 0.05, { type: "sine", f0: f, dur: 0.9, peak: 0.045, attack: 0.003 }));
+    for (const at of [0.42, 0.62]) clack(ctx, d, t + at, { freq: 700, peak: 0.12, dur: 0.03 });
   } else if (theme === "arcade") { // 동전이 쏟아지는 "띠링"과 "K.O." 팡파르
     [988, 1319, 1976].forEach((f, i) => tone(ctx, d, t + i * 0.06, { type: "square", f0: f, dur: 0.07, peak: 0.07, attack: 0.001 }));
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(ctx, d, t + 0.24 + i * 0.07, { type: "square", f0: f, dur: i === 3 ? 0.3 : 0.07, peak: 0.07, attack: 0.001 }));

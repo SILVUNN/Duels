@@ -12,7 +12,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { drawPoolFor, drawShardsFor } from "./skinDraw.js";
+import { drawPoolFor, drawShardsFor, DRAW_ZONES } from "./skinDraw.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -5272,8 +5272,8 @@ export function onPassClaim(callback) {
 }
 
 // ── 스킨 뽑기(사용자 요청 — 얼리액세스를 완전히 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md) ─────────────
-// 이번 뽑기는 달빛 테마다(사용자 확정) — 창도 밤하늘과 보름달로 꾸몄다. 위: 가진 뽑기 · 조각. 가운데: 카드가 뒤집히는 무대.
-// 아래: 뽑기 · 조각 교환 · 현금 구매 버튼과, 등급마다 확률 · 중복 조각 · 나오는 스킨 목록.
+// 이번 뽑기는 달빛 테마다(사용자 확정) — 창도 밤하늘과 보름달로 꾸몄다. 위: 구역 탭(달빛 뽑기 · 기본 스킨 뽑기)과 가진 뽑기 · 조각.
+// 가운데: 카드가 뒤집히는 무대. 아래: 뽑기 · 조각 교환 · 현금 구매 버튼과, 등급마다 확률 · 중복 조각 · 나오는 스킨 그림 카드.
 const drawButtonEl = el("drawButton");
 const drawButtonBadgeEl = el("drawButtonBadge");
 const drawScreenEl = el("drawScreen");
@@ -5287,17 +5287,25 @@ const drawTenEl = el("drawTen");
 const drawExchangeEl = el("drawExchange");
 const drawBuyOneEl = el("drawBuyOne");
 const drawBuyTenEl = el("drawBuyTen");
+const drawPanelEl = el("drawPanel");
+const drawZoneButtons = [...document.querySelectorAll(".dwZone")];
 let drawHandlers = null;
 let drawRevealing = false;
+// 지금 고른 구역 — 고른 것은 언어처럼 이 브라우저에 남는다.
+const DRAW_ZONE_KEY = "duels.drawZone";
+let drawZone = "moon";
+try {
+  const saved = localStorage.getItem(DRAW_ZONE_KEY);
+  if (DRAW_ZONES.includes(saved)) drawZone = saved;
+} catch { /* 프라이빗 모드 — 달빛으로 시작한다 */ }
 
 // 등급 순서 — 확률표(SKIN_DRAW.rarities) 순서 그대로(흔한 것 → 드문 것).
 const DRAW_RARITIES = SKIN_DRAW.rarities.map((r) => r.rarity);
 const DRAW_SOUND = { rare: "gem5", superRare: "gem10", heroic: "gem25", divine: "skin", legendary: "weapon", ultimate: "ultimate" };
 const fmtShards = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 
-// 뽑기 스킨의 그림 — 패스 50레벨 스킨 그림(passSkinThumbs)과 같은 캐시를 쓴다. 창을 연 다음 틈에 한 번 찍는다.
-function ensureDrawThumbs(onDone) {
-  const ids = DRAW_RARITIES.flatMap((r) => drawPoolFor(r).map((s) => s.id));
+// 뽑기 스킨의 그림 — 패스 50레벨 스킨 그림(passSkinThumbs)과 같은 캐시를 쓴다. 창을 연 다음 틈에 지금 구역의 것만 찍는다.
+function ensureDrawThumbs(onDone, ids = DRAW_RARITIES.flatMap((r) => drawPoolFor(r, drawZone).map((s) => s.id))) {
   const missing = ids.filter((id) => !passSkinThumbs.has(id));
   if (missing.length === 0 || !thumbnailRenderer) return;
   setTimeout(() => {
@@ -5314,13 +5322,17 @@ function drawThumbStyle(skinId) {
   return url ? ` style="--thumb: url('${url}')"` : "";
 }
 
+// 등급표 — 등급마다 확률 · 중복 조각 · 가진 수, 그 밑에 나오는 스킨을 그림 카드로(사용자 요청 — "단지 글씨만 나오는게 아니라
+// 그림도 같이"). 가진 카드는 등급 색 테두리에 ✓, 안 가진 카드는 그림이 흐리다.
 function renderDrawOdds(profile) {
   drawOddsEl.innerHTML = SKIN_DRAW.rarities.map(({ rarity, weight }) => {
-    const pool = drawPoolFor(rarity);
+    const pool = drawPoolFor(rarity, drawZone);
     const owned = pool.filter((s) => profile.isSkinOwned(s.id)).length;
     const skins = pool.map((s) =>
-      `<span class="dwSkin${profile.isSkinOwned(s.id) ? " owned" : ""}" title="${escapeHtml(translateWeaponName(s.weaponId))}">` +
-        `<i class="dwSkinThumb"${drawThumbStyle(s.id)}></i>${escapeHtml(translateSkinName(s.id))}</span>`,
+      `<span class="dwSkin${profile.isSkinOwned(s.id) ? " owned" : ""}">` +
+        `<i class="dwSkinThumb"${drawThumbStyle(s.id)}></i>` +
+        `<b class="dwSkinName">${escapeHtml(translateSkinName(s.id))}</b>` +
+        `<em class="dwSkinWeapon">${escapeHtml(translateWeaponName(s.weaponId))}</em></span>`,
     ).join("");
     return `<div class="dwRow" data-rarity="${rarity}">` +
       `<div class="dwRowHead"><b class="dwRarity">${escapeHtml(translateRarity(rarity))}</b>` +
@@ -5341,6 +5353,12 @@ export function syncDrawUI(profile) {
   drawExchangeEl.disabled = drawRevealing || profile.skinShards < SKIN_DRAW.shardsPerDraw;
   drawBuyOneEl.querySelector("b").textContent = t("cashPriceWon", SKIN_DRAW.priceWon.toLocaleString("ko-KR"));
   drawBuyTenEl.querySelector("b").textContent = t("cashPriceWon", (SKIN_DRAW.priceWon * 10).toLocaleString("ko-KR"));
+  drawPanelEl.dataset.zone = drawZone;
+  for (const btn of drawZoneButtons) {
+    const on = btn.dataset.zone === drawZone;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", String(on));
+  }
   renderDrawOdds(profile);
   if (!drawRevealing && !drawStageEl.querySelector(".dwCard")) drawStageEl.dataset.state = "idle";
   lastDrawProfile = profile;
@@ -5350,6 +5368,21 @@ let lastDrawProfile = null;
 export function showDrawScreen() {
   drawScreenEl.hidden = false;
   ensureDrawThumbs(() => { if (lastDrawProfile) renderDrawOdds(lastDrawProfile); });
+}
+
+// 구역 탭 — 바꾸면 무대를 비우고 그 구역의 등급표를 그린다. 카드가 뒤집히는 중에는 바꾸지 않는다.
+for (const btn of drawZoneButtons) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (drawRevealing || btn.dataset.zone === drawZone) return;
+    drawZone = btn.dataset.zone;
+    try { localStorage.setItem(DRAW_ZONE_KEY, drawZone); } catch { /* 이번 접속에만 */ }
+    drawStageEl.querySelectorAll(".dwCard").forEach((c) => c.remove());
+    drawStageEl.dataset.state = "idle";
+    setDrawStatus("");
+    if (lastDrawProfile) syncDrawUI(lastDrawProfile);
+    ensureDrawThumbs(() => { if (lastDrawProfile) renderDrawOdds(lastDrawProfile); });
+  });
 }
 export function hideDrawScreen() {
   if (drawRevealing) return; // 카드가 뒤집히는 중에는 닫지 않는다 — 결과를 못 보고 지나치지 않게
@@ -5368,7 +5401,9 @@ export function playDrawReveal(results) {
   const single = results.length === 1;
   const best = Math.max(...results.map((r) => DRAW_RARITIES.indexOf(r.rarity)));
   drawStageEl.dataset.state = single ? "single" : "multi";
-  drawStageEl.innerHTML = results.map((r) => {
+  // 기다릴 때의 초승달(.dwIdle)은 남겨 둔다 — 구역을 바꾸면 다시 보여야 한다. 지난 카드만 걷고 새 카드를 단다.
+  drawStageEl.querySelectorAll(".dwCard").forEach((c) => c.remove());
+  drawStageEl.insertAdjacentHTML("beforeend", results.map((r) => {
     const skin = SKINS.find((s) => s.id === r.skinId);
     const name = skin ? translateSkinName(skin.id) : translateRarity(r.rarity);
     const sub = skin ? translateWeaponName(skin.weaponId) : "";
@@ -5382,7 +5417,7 @@ export function playDrawReveal(results) {
           `<i class="dwFrontThumb"${skin ? drawThumbStyle(skin.id) : ""}></i>` +
           `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
       `</div></div>`;
-  }).join("");
+  }).join(""));
   ensureDrawThumbs(() => {
     for (const [i, card] of [...drawStageEl.querySelectorAll(".dwCard")].entries()) {
       const id = results[i].skinId;
@@ -5427,8 +5462,8 @@ export function setDrawHandlers(handlers) {
   drawHandlers = handlers;
 }
 for (const [btn, act] of [
-  [drawOneEl, () => drawHandlers?.draw(1)],
-  [drawTenEl, () => drawHandlers?.draw(10)],
+  [drawOneEl, () => drawHandlers?.draw(1, drawZone)],
+  [drawTenEl, () => drawHandlers?.draw(10, drawZone)],
   [drawExchangeEl, () => drawHandlers?.exchange()],
   [drawBuyOneEl, () => drawHandlers?.buy(1)],
   [drawBuyTenEl, () => drawHandlers?.buy(10)],

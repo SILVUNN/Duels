@@ -294,6 +294,12 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunUltPlat: std({ color: 0xe9e1d2, roughness: 0.2, metalness: 0.85 }, null, 1),
     gunUltOrb: std({ color: 0xf6f2ff, roughness: 0.08, metalness: 0.1, emissive: 0xb79bff, emissiveIntensity: 0.65 }, null, 1),
     gunUltCord: std({ color: 0x0a0b12, roughness: 0.34, metalness: 0.3 }, null, 0.6),
+    // 달빛 뽑기 스킨(뽑기 전용 27개) — 3인칭은 기본 무기 모양 그대로 이 재질로 다시 칠한다(humanoid.js의 moonGunMaterial).
+    gunMoonNavy: std({ color: 0x161d44, roughness: 0.32, metalness: 0.45 }, null, 0.8),
+    gunMoonSky: std({ color: 0x141b46, roughness: 0.25, metalness: 0.4, emissive: 0x1d2a70, emissiveIntensity: 0.55 }, null, 1),
+    gunMoonSteel: std({ color: 0x3b4780, roughness: 0.28, metalness: 0.75 }, null, 1),
+    gunMoonSilver: std({ color: 0xdfe4ee, roughness: 0.16, metalness: 0.9 }, null, 1.4),
+    gunMoonGlow: new THREE.MeshBasicMaterial({ color: 0xbfd2ff }),
   };
   _sets.set(key, set);
   return set;

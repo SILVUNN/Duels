@@ -15419,7 +15419,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   justify-content: center;
   gap: 12px;
   min-height: 300px;
-  margin: 18px 0 6px;
+  margin: 12px 0 6px;
   padding: 18px;
   border-radius: 18px;
   border: 1px solid rgba(185, 200, 255, 0.12);
@@ -15568,21 +15568,65 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .dwPct { font-weight: 800; font-variant-numeric: tabular-nums; color: #eef2ff; }
 .dwDup { font-size: 12.5px; color: #9aa6d6; }
 .dwOwned { margin-left: auto; font-size: 12.5px; color: #9aa6d6; font-variant-numeric: tabular-nums; }
-.dwSkins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* 나오는 스킨 — 그림 카드(사용자 요청 — "단지 글씨만 나오는게 아니라 그림도 같이"). 그림 · 이름 · 무기. 가진 것은 등급 색
+   테두리에 ✓, 안 가진 것은 그림이 흐리다. */
+.dwSkins { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
 .dwSkin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 6px 7px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid rgba(185, 200, 255, 0.12);
+  background: radial-gradient(80% 60% at 50% 38%, color-mix(in srgb, var(--rarity) 12%, transparent), transparent 75%), rgba(255, 255, 255, 0.025);
+}
+.dwSkinThumb {
+  width: 100%;
+  height: 58px;
+  background: var(--thumb, none) center / contain no-repeat;
+  filter: grayscale(0.45) brightness(0.8) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); /* 너무 누르면 어두운 무기가 안 보인다 */
+}
+.dwSkinName { font-size: 12.5px; line-height: 1.2; color: #c9d0ee; }
+.dwSkinWeapon { font-size: 11px; font-style: normal; color: #8a95c2; }
+.dwSkin.owned { border-color: color-mix(in srgb, var(--rarity) 55%, transparent); }
+.dwSkin.owned .dwSkinThumb { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+.dwSkin.owned .dwSkinName { color: #f2f5ff; }
+.dwSkin.owned::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rarity);
+}
+
+/* 구역 탭 — 달빛 뽑기 · 기본 스킨 뽑기. 고른 탭은 달빛으로 밝다. */
+.dwZones { display: flex; gap: 8px; margin-top: 16px; }
+.dwZone {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 4px;
-  font-size: 12.5px;
+  gap: 8px;
+  padding: 9px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: #9aa6d6;
   border-radius: 999px;
-  border: 1px solid rgba(185, 200, 255, 0.14);
-  color: #c9d0ee;
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(185, 200, 255, 0.18);
+  background: rgba(14, 18, 48, 0.7);
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
-.dwSkin.owned { color: #eef2ff; border-color: color-mix(in srgb, var(--rarity) 45%, transparent); }
-.dwSkin.owned::after { content: "✓"; color: var(--rarity); font-weight: 800; }
-.dwSkinThumb { width: 30px; height: 20px; background: var(--thumb, none) center / contain no-repeat; }
+.dwZone:hover { color: #e6ebff; }
+.dwZone.active { color: #0c1030; border-color: transparent; background: linear-gradient(180deg, #ffffff, #c9d4ff 60%, #9fb0f0); box-shadow: 0 0 18px rgba(185, 200, 255, 0.3); }
+.dwZoneIcon { width: 16px; height: 16px; border-radius: 50%; }
+.dwZoneIcon.moon { box-shadow: inset -5px 2px 0 0 currentColor; transform: rotate(-20deg); }
+.dwZoneIcon.classic { border: 2px solid currentColor; border-radius: 4px; transform: rotate(45deg) scale(0.75); }
+#drawPanel:not([data-zone="classic"]) .dwZoneOnly.classic,
+#drawPanel[data-zone="classic"] .dwZoneOnly.moon { display: none; }
 
 @media (max-width: 760px) {
   .dwHead { grid-template-columns: minmax(0, 1fr) auto; }

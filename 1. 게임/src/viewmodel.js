@@ -18799,6 +18799,649 @@ function makePixelDoubleHandgun() {
   return model;
 }
 
+// ── 달빛 뽑기 스킨(뽑기 전용 — 사용자 요청 "스킨을 따로 만들어줘 희긔는 10개, 초희긔는 7개, 영웅은 5개, 신성은 3개, 레전드는 2개",
+// "이번 뽑기 테마는 달빛임", 0. 설계/14. 스킨 뽑기.md) ─────────────────────────────────────────────────────────────
+// 27개를 한 테마로 묶으면서 등급의 차이가 눈에 보이게, 무기 기본 모델 위에 달빛을 등급만큼 쌓는다(설계 결정):
+//   희귀(1)   몸통은 밤하늘색, 쇠는 푸른 강철 · 은으로 다시 칠하고, 옆으로 달빛 줄 하나와 작은 초승달 장식을 단다.
+//   초희귀(2) 위에 더해 위로 초승달 날개 둘이 서고, 달빛 줄 위로 빛이 천천히 흐른다.
+//   영웅(3)   몸통이 별이 흐르는 밤하늘 재질이 되고, 위에 보름달 구슬이 떠서 달무리 고리가 그 둘레를 돈다. 둘레에 달가루가 핀다.
+//   신성(4)   위에 더해 구슬이 초승달 → 보름달 → 그믐달로 차고 기울며, 옆에 달의 위상 상감이 빛나고, 총구 불꽃이 푸른 달빛이다.
+//   레전드(5) 위에 더해 꺼낼 때 달이 떠오르고(구슬이 커지며 고리가 펼쳐진다), 쏠 때 달빛이 터진다. 전용 소리 · 처치 이펙트가 있다.
+// 장식 자리는 무기마다 좌표를 적지 않고 그 무기 모양(손을 뺀 경계 상자)에서 비율로 잡는다 — 카메라는 총의 왼쪽 · 위를 보므로
+// 장식은 왼쪽 면과 윗면에 단다. 같은 무기에 달빛 스킨이 둘이면 낮은 등급과 높은 등급을 짝지어 윤곽(날개 · 구슬 · 고리)이 갈린다.
+let MOONKIT = null;
+function moonKit() {
+  if (MOONKIT) return MOONKIT;
+  const env = studioEnv();
+  MOONKIT = {
+    navy: new THREE.MeshStandardMaterial({ color: 0x161d44, metalness: 0.45, roughness: 0.32, envMap: env, envMapIntensity: 1.1 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x3b4780, metalness: 0.75, roughness: 0.28, envMap: env, envMapIntensity: 1.3 }),
+    silver: new THREE.MeshStandardMaterial({ color: 0xdfe4ee, metalness: 1, roughness: 0.16, envMap: env, envMapIntensity: 1.6 }),
+    pearl: new THREE.MeshStandardMaterial({ color: 0xf3f5ff, metalness: 0.1, roughness: 0.35, emissive: 0xb9c8ff, emissiveIntensity: 0.35, envMap: env }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xbfd2ff }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x9fb6ff, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.5, envMap: env, envMapIntensity: 2 }),
+    dark: new THREE.MeshBasicMaterial({ color: 0x05060f }),
+  };
+  return MOONKIT;
+}
+const MOON_GLOW = 0xbfd2ff;
+
+// 별이 흐르는 밤하늘 재질(영웅 이상의 몸통) — 모델 좌표에서 성운과 별을 계산한다. 조명은 받지 않는 대신 비스듬한 면의 푸른 반사와
+// 하이라이트를 직접 그린다(달빛 칼의 날과 같은 방식).
+function moonSkyMaterial(uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vPos;
+      varying vec3 vN;
+      varying vec3 vView;
+      void main() {
+        vPos = position;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vPos;
+      varying vec3 vN;
+      varying vec3 vView;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float s = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= 0.5; }
+        return s;
+      }
+      void main() {
+        vec3 N = normalize(vN);
+        vec3 V = normalize(vView);
+        vec2 p = vec2(vPos.z * 26.0 + vPos.x * 9.0, vPos.y * 26.0 - vPos.x * 7.0);
+        float neb = fbm(p + vec2(uTime * 0.12, -uTime * 0.05));
+        float neb2 = fbm(p * 1.7 - vec2(uTime * 0.08, uTime * 0.1) + 4.2);
+        vec3 col = vec3(0.016, 0.02, 0.05);
+        col += vec3(0.06, 0.09, 0.28) * smoothstep(0.4, 0.88, neb);
+        col += vec3(0.18, 0.08, 0.3) * smoothstep(0.6, 0.95, neb2) * 0.6;
+        vec2 sp = vec2(vPos.z * 210.0 + vPos.x * 60.0, vPos.y * 210.0 + vPos.x * 40.0);
+        vec2 cell = floor(sp);
+        float h = hash(cell);
+        float star = step(0.84, h) * smoothstep(0.3, 0.0, length(fract(sp) - 0.5));
+        col += vec3(0.9, 0.93, 1.0) * star * (0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * (1.5 + h * 4.0) + h * 40.0)));
+        col += vec3(0.5, 0.62, 1.0) * pow(1.0 - abs(dot(N, V)), 3.0) * 0.45;
+        col += vec3(1.0) * pow(max(dot(N, normalize(normalize(vec3(-0.35, 0.75, 0.55)) + V)), 0.0), 90.0) * 0.8;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// 보름달 구슬 — 옅은 바다와 크레이터. phase가 참이면 빛이 구슬을 한 바퀴 돌아 초승달 → 보름달 → 그믐달로 차고 기운다(신성 이상).
+function moonOrbMaterial(uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vLocal;
+      varying vec3 vN;
+      varying vec3 vView;
+      void main() {
+        vLocal = normalize(position);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uPhase;
+      uniform float uGlow;
+      varying vec3 vLocal;
+      varying vec3 vN;
+      varying vec3 vView;
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float vnoise(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y);
+        float b = mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y);
+        return mix(a, b, f.z);
+      }
+      void main() {
+        float sea = vnoise(vLocal * 3.2) * 0.6 + vnoise(vLocal * 7.0) * 0.4;
+        vec3 day = mix(vec3(0.97, 0.98, 1.0), vec3(0.68, 0.73, 0.88), smoothstep(0.45, 0.75, sea));
+        // 위상 — 빛이 구슬 둘레를 천천히 돈다. uPhase가 0이면 늘 보름달(보는 쪽에서 빛이 온다).
+        float a = uTime * 0.55;
+        vec3 L = mix(normalize(vN * 0.0 + normalize(vView)), normalize(vec3(cos(a), 0.12, sin(a))), uPhase);
+        vec3 n = uPhase > 0.5 ? vLocal : normalize(vN);
+        float lit = smoothstep(-0.06, 0.14, dot(n, L));
+        vec3 col = mix(vec3(0.05, 0.07, 0.16), day, lit);
+        col += vec3(0.6, 0.72, 1.0) * pow(1.0 - abs(dot(normalize(vN), normalize(vView))), 2.5) * 0.55;
+        col *= 1.0 + uGlow * 0.5;
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// 다시 칠하기 — 손(isHand)과 재장전 소품(reloadProp)은 건드리지 않는다. 색의 밝기로 나눈다: 어두운 몸통 → 밤하늘색(영웅 이상은
+// 밤하늘 재질), 중간 → 푸른 강철, 밝은 쇠 → 은, 스스로 빛나는 것 → 달빛, 반투명 → 푸른 유리.
+const _moonSrgb = new THREE.Color();
+function moonRecolor(group, sky) {
+  const kit = moonKit();
+  const cache = new Map();
+  const lum = (c) => {
+    _moonSrgb.copy(c).convertLinearToSRGB();
+    return 0.2126 * _moonSrgb.r + 0.7152 * _moonSrgb.g + 0.0722 * _moonSrgb.b;
+  };
+  const pick = (mat) => {
+    if (cache.has(mat)) return cache.get(mat);
+    let out = mat;
+    if (mat.isShaderMaterial || mat.isSpriteMaterial || mat.blending === THREE.AdditiveBlending) {
+      out = mat; // 이펙트 · 전용 셰이더는 그대로
+    } else if (mat.isMeshBasicMaterial) {
+      out = lum(mat.color) > 0.45 ? kit.glow : kit.dark;
+    } else if (mat.transparent && mat.opacity < 0.9) {
+      out = kit.glass;
+    } else if (mat.emissive && mat.emissiveIntensity * lum(mat.emissive) > 0.2) {
+      out = kit.glow;
+    } else {
+      const l = mat.map ? 0.3 : lum(mat.color);
+      out = l < 0.24 ? (sky ?? kit.navy) : l < 0.55 ? kit.steel : kit.silver;
+    }
+    cache.set(mat, out);
+    return out;
+  };
+  const walk = (obj) => {
+    if (obj.userData.isHand || obj.userData.reloadProp) return;
+    if (obj.isMesh && obj.material) obj.material = Array.isArray(obj.material) ? obj.material.map(pick) : pick(obj.material);
+    for (const child of obj.children) walk(child);
+  };
+  walk(group);
+}
+
+// 손 · 소품 · 숨은 것을 뺀 무기 몸의 경계 상자(모델 좌표)와 그 메시들 — 장식을 겉면에 붙일 때 광선을 쏠 대상이다.
+function moonBounds(group) {
+  const box = new THREE.Box3();
+  const part = new THREE.Box3();
+  const meshes = [];
+  group.updateMatrixWorld(true);
+  const walk = (obj) => {
+    if (obj.userData.isHand || obj.userData.reloadProp || !obj.visible) return;
+    if (obj.isMesh && obj.geometry) {
+      obj.geometry.computeBoundingBox();
+      part.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+      box.union(part);
+      meshes.push(obj);
+    }
+    for (const child of obj.children) walk(child);
+  };
+  walk(group);
+  return { box, meshes };
+}
+const _moonRay = new THREE.Raycaster();
+const _moonFrom = new THREE.Vector3();
+const _moonDir = new THREE.Vector3();
+// 왼쪽(-X)에서 쏜 광선이 처음 닿는 겉면의 x, 위에서 쏜 광선이 처음 닿는 윗면의 y — 안 닿으면 null.
+function moonHit(meshes, from, dir) {
+  _moonRay.set(_moonFrom.copy(from), _moonDir.copy(dir));
+  const hit = _moonRay.intersectObjects(meshes, false)[0];
+  return hit ? hit.point : null;
+}
+
+// 초승달 판 — 가장자리에 달빛이 도는 은 초승달. 판의 앞(+Z)이 바라보는 쪽이다.
+function moonCrescentMesh(radius, mat) {
+  const geo = new THREE.ExtrudeGeometry(crescentShape(radius, radius * 0.32, radius * 0.88), {
+    depth: radius * 0.12, curveSegments: 20, bevelEnabled: true, bevelThickness: radius * 0.04, bevelSize: radius * 0.035, bevelSegments: 2,
+  });
+  geo.translate(0, 0, -radius * 0.06);
+  return new THREE.Mesh(geo, mat);
+}
+
+// 달의 위상 상감(신성 이상) — 초승달에서 보름달까지 다섯 칸을 그린 가는 판. 스스로 빛난다.
+let moonPhaseTex = null;
+function moonPhaseTexture() {
+  if (moonPhaseTex) return moonPhaseTex;
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 64;
+  const c = canvas.getContext("2d");
+  for (let i = 0; i < 5; i++) {
+    const cx = 32 + i * 64;
+    const k = (i + 1) / 5;
+    c.strokeStyle = "rgba(220,230,255,0.85)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(cx, 32, 22, 0, TAU);
+    c.stroke();
+    // 빛나는 쪽 — 오른쪽에서 차오른다(타원 경계).
+    c.fillStyle = "#f2f6ff";
+    c.beginPath();
+    c.arc(cx, 32, 22, -Math.PI / 2, Math.PI / 2, false);
+    c.ellipse(cx, 32, Math.abs(1 - 2 * k) * 22, 22, 0, Math.PI / 2, -Math.PI / 2, k < 0.5);
+    c.fill();
+  }
+  moonPhaseTex = new THREE.CanvasTexture(canvas);
+  moonPhaseTex.colorSpace = THREE.SRGBColorSpace;
+  return moonPhaseTex;
+}
+
+// 기본 모델을 받아 등급만큼 달빛을 입힌다. opts.extra(model, ctx)로 무기마다 덧붙일 것을 더할 수 있다.
+function dressMoonlight(model, tier, opts = {}) {
+  const kit = moonKit();
+  const g = model.group;
+  const skyU = { uTime: { value: 1.3 } };
+  const sky = tier >= 3 ? moonSkyMaterial(skyU) : null;
+  moonRecolor(g, sky);
+  const { box: B, meshes } = moonBounds(g);
+  const S = B.getSize(new THREE.Vector3());
+  const C = B.getCenter(new THREE.Vector3());
+  const at = (fx, fy, fz) => new THREE.Vector3(B.min.x + S.x * fx, B.min.y + S.y * fy, B.min.z + S.z * fz);
+  const minor = Math.max(0.012, Math.min(S.x, S.y, S.z));
+  // 왼쪽 겉면 · 윗면 찾기 — 경계 상자 모서리에 붙이면 몸이 가는 곳에서 장식이 허공에 뜬다(찍어 보고 바꿨다).
+  const sideX = (y, z) => moonHit(meshes, new THREE.Vector3(B.min.x - 0.2, y, z), new THREE.Vector3(1, 0, 0))?.x ?? null;
+  const topY = (x, z) => moonHit(meshes, new THREE.Vector3(x, B.max.y + 0.2, z), new THREE.Vector3(0, -1, 0))?.y ?? null;
+  const ctx = { B, S, C, at, kit, tier, sideX, topY };
+  const updates = [];
+
+  // 달빛 줄 — 몸통 왼쪽 겉면을 따라 가운데 몸통 구간에만(개머리판은 카메라 코앞이라 뺀다). 겉면이 고르게 이어지는 가장 긴
+  // 구간을 높이 셋 중에서 골라 그 위에 붙인다. 초희귀부터는 그 위로 빛이 흐른다.
+  let best = null;
+  for (const fy of [0.62, 0.5, 0.75, 0.38]) {
+    const y = B.min.y + S.y * fy;
+    const N = 11;
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const z = C.z - S.z * 0.3 + (S.z * 0.42 * i) / (N - 1);
+      pts.push({ z, x: sideX(y, z) });
+    }
+    const xs = pts.filter((p) => p.x !== null).map((p) => p.x).sort((a, b) => a - b);
+    if (xs.length < 3) continue;
+    const mid = xs[Math.floor(xs.length / 2)];
+    let run = [];
+    let longest = [];
+    for (const p of pts) {
+      if (p.x !== null && Math.abs(p.x - mid) < 0.0045) run.push(p);
+      else run = [];
+      if (run.length > longest.length) longest = [...run];
+    }
+    if (longest.length >= 3 && (!best || longest.length > best.run.length)) best = { y, x: mid, run: longest };
+  }
+  if (best) {
+    const z0 = best.run[0].z;
+    const z1 = best.run[best.run.length - 1].z;
+    const len = Math.abs(z1 - z0);
+    const stripeX = Math.min(...best.run.map((p) => p.x)) - 0.0009;
+    g.add(box(0.0012, 0.0026, len, kit.glow, stripeX, best.y, (z0 + z1) / 2));
+    if (tier >= 2) {
+      const runner = fxSprite(g, 0xffffff);
+      let t = 0;
+      updates.push((dt) => {
+        t = (t + dt / 2.6) % 1;
+        runner.visible = true;
+        runner.position.set(stripeX - 0.001, best.y, z1 + (z0 - z1) * t);
+        runner.scale.setScalar(0.012 + Math.sin(t * Math.PI) * 0.01);
+        runner.material.opacity = Math.sin(t * Math.PI) * 0.9;
+      });
+    }
+  }
+
+  // 작은 초승달 장식 — 왼쪽 겉면, 몸통 가운데쯤. 영웅 이상은 조금 크다.
+  const charmR = Math.min(0.026, minor * (tier >= 3 ? 0.38 : 0.3));
+  for (const fz of [0.55, 0.45, 0.65, 0.35]) {
+    const y = best ? best.y - charmR * 1.6 : C.y;
+    const z = B.min.z + S.z * fz;
+    const x = sideX(y, z);
+    if (x === null) continue;
+    const charm = moonCrescentMesh(charmR, kit.silver);
+    charm.rotation.y = -Math.PI / 2;
+    charm.position.set(x - charmR * 0.08, y, z);
+    g.add(charm);
+    break;
+  }
+
+  // 초승달 날개 — 윗면에 둘, 앞을 향해 벌어진다(초희귀 · 신성 · 레전드).
+  if (tier === 2 || tier >= 4) {
+    const finR = Math.min(0.034, Math.max(0.016, S.y * 0.26));
+    for (const [fz, k] of [[0.3, 1], [0.5, 0.8]]) {
+      const z = B.min.z + S.z * fz;
+      const y = topY(C.x, z);
+      if (y === null) continue;
+      for (const [mat, grow, depth] of [[kit.silver, 1, 1], [kit.glow, 1.05, 0.4]]) {
+        const fin = moonCrescentMesh(finR * k * grow, mat);
+        fin.rotation.set(0, -Math.PI / 2, -Math.PI / 2 + 0.35);
+        fin.position.set(C.x, y + finR * k * 0.55, z);
+        fin.scale.z = depth;
+        g.add(fin);
+      }
+    }
+  }
+
+  // 보름달 구슬 + 달무리 고리 + 달가루(영웅 이상).
+  let orb = null;
+  let orbGlow = null;
+  let halo = null;
+  const orbU = { uTime: { value: 0 }, uPhase: { value: tier >= 4 ? 1 : 0 }, uGlow: { value: 0 } };
+  if (tier >= 3) {
+    const r = Math.min(0.026, Math.max(0.012, minor * 0.4));
+    const anchor = opts.orbAt ? opts.orbAt(ctx) : at(0.5, 1, 0.45).add(new THREE.Vector3(0, r * 1.7, 0));
+    orb = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), moonOrbMaterial(orbU));
+    orb.position.copy(anchor);
+    g.add(orb);
+    orbGlow = fxSprite(g, 0xcfdcff);
+    orbGlow.visible = true;
+    orbGlow.position.copy(anchor);
+    halo = new THREE.Group();
+    halo.position.copy(anchor);
+    const spin = new THREE.Group();
+    spin.add(ring(r * 1.9, r * 0.05, kit.silver, { seg: 64, tubeSeg: 6 }));
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU;
+      const stud = new THREE.Mesh(new THREE.OctahedronGeometry(r * (i === 0 ? 0.16 : 0.11)), kit.pearl);
+      stud.position.set(Math.cos(a) * r * 1.9, Math.sin(a) * r * 1.9, 0);
+      spin.add(stud);
+    }
+    halo.add(spin);
+    halo.rotation.set(1.15, 0.2, 0);
+    g.add(halo);
+    let haloT = 0;
+    updates.push((dt, state) => {
+      haloT += dt * (0.9 + state.boost * 6);
+      spin.rotation.z = haloT;
+      halo.rotation.y = 0.2 + Math.sin(haloT * 0.3) * 0.12;
+      orb.rotation.y += dt * 0.3;
+      const pulse = 0.5 + 0.5 * Math.sin(haloT * 1.7);
+      orbGlow.scale.setScalar((r * 4.2 + pulse * r * 0.6) * (1 + state.flare * 0.8) * state.rise);
+      orbGlow.material.opacity = (0.35 + pulse * 0.15 + state.flare * 0.4) * state.rise;
+      orbU.uGlow.value = state.flare;
+      orb.scale.setScalar(Math.max(0.001, state.rise));
+      halo.scale.setScalar(Math.max(0.001, state.ring));
+    });
+    // 달가루 — 무기 둘레에서 피어올라 흩어진다.
+    const motes = Array.from({ length: 7 }, (_, i) => ({ s: fxSprite(g, 0xffffff), t: i / 7, life: 1.8, p: new THREE.Vector3(), v: new THREE.Vector3() }));
+    const spawn = (m) => {
+      m.t = 0;
+      m.life = 1.5 + Math.random();
+      m.p.copy(at(Math.random() < 0.5 ? 0 : 1, 0.4 + Math.random() * 0.6, 0.1 + Math.random() * 0.8));
+      m.v.set((Math.random() - 0.5) * 0.01, 0.008 + Math.random() * 0.01, (Math.random() - 0.5) * 0.01);
+    };
+    motes.forEach(spawn);
+    motes.forEach((m, i) => { m.t = i / motes.length; });
+    updates.push((dt) => {
+      for (const m of motes) {
+        m.t += dt / m.life;
+        if (m.t >= 1) spawn(m);
+        m.p.addScaledVector(m.v, dt);
+        m.s.visible = true;
+        m.s.position.copy(m.p);
+        m.s.scale.setScalar(0.004 + Math.sin(m.t * Math.PI) * 0.004);
+        m.s.material.opacity = Math.sin(m.t * Math.PI) * 0.7;
+      }
+    });
+  }
+
+  // 달의 위상 상감(신성 이상) — 왼쪽 면, 달빛 줄 아래.
+  if (tier >= 4) {
+    const w = Math.min(0.11, S.z * 0.34);
+    const py = (best ? best.y : C.y) - Math.max(0.014, S.y * 0.12);
+    const px = sideX(py, C.z - S.z * 0.08);
+    if (px !== null) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 5), new THREE.MeshBasicMaterial({ map: moonPhaseTexture(), transparent: true, depthWrite: false }));
+      plate.rotation.y = -Math.PI / 2;
+      plate.position.set(px - 0.0012, py, C.z - S.z * 0.08);
+      g.add(plate);
+    }
+    model.flashColor = MOON_GLOW;
+  }
+
+  opts.extra?.(model, ctx, updates);
+
+  // 레전드 — 꺼낼 때 달이 떠오르고 고리가 펼쳐진다(0.9초), 쏠 때 달빛이 터진다.
+  const state = { rise: 1, ring: 1, flare: 0, boost: 0 };
+  let drawT = 1;
+  const burst = tier >= 5 ? fxSprite(g, 0xe6eeff) : null;
+  const muzzle = opts.muzzleAt ? opts.muzzleAt(ctx) : at(0.5, 0.62, 0);
+  let burstT = 1;
+  if (tier >= 5) {
+    const baseDraw = model.onDraw;
+    model.onDraw = () => {
+      baseDraw?.();
+      drawT = 0;
+    };
+    const baseRelease = model.onRelease;
+    model.onRelease = (...args) => {
+      baseRelease?.(...args);
+      burstT = 0;
+      state.flare = 1;
+      state.boost = 1;
+    };
+  }
+  const baseAnimate = model.animate;
+  model.animate = (dt, ...rest) => {
+    baseAnimate?.(dt, ...rest);
+    skyU.uTime.value += dt;
+    orbU.uTime.value += dt;
+    if (drawT < 1) {
+      drawT = Math.min(1, drawT + dt / 0.9);
+      state.rise = smoothRamp(drawT, 0.05, 0.5);
+      state.ring = fxBack(fxRamp(drawT, 0.25, 0.75));
+      state.flare = Math.max(state.flare, 1 - fxRamp(drawT, 0.5, 1));
+      if (burst && drawT > 0.7 && drawT - dt / 0.9 <= 0.7) burstT = 0;
+    }
+    state.flare = Math.max(0, state.flare - dt * 1.6);
+    state.boost = Math.max(0, state.boost - dt * 1.4);
+    if (burst) {
+      burstT = Math.min(1, burstT + dt / 0.35);
+      burst.visible = burstT < 1;
+      burst.position.copy(muzzle);
+      burst.scale.setScalar(0.03 + burstT * 0.09);
+      burst.material.opacity = 1 - burstT;
+    }
+    for (const u of updates) u(dt, state);
+  };
+  const baseReset = model.reset;
+  model.reset = () => {
+    baseReset?.();
+    drawT = 1;
+    state.rise = state.ring = 1;
+    state.flare = state.boost = 0;
+  };
+  return model;
+}
+
+// 기본 모델 이름과 등급으로 만드는 함수를 돌려준다.
+const moonSkin = (base, tier, opts) => () => dressMoonlight(WEAPON_MODEL_BUILDERS[base](), tier, opts);
+
+// 달토끼 수류탄(영웅) — 손에 쥔 것이 수류탄이 아니라 보름달 떡 같은 구슬이고, 위로 토끼 귀 둘이 솟아 있다(안전핀 고리는 은빛
+// 초승달). 던지는 동작은 수류탄 그대로다(makeGrenade의 폭탄 자리만 바꿨다).
+function moonRabbitBomb() {
+  const kit = moonKit();
+  const b = new THREE.Group();
+  const orbU = { uTime: { value: 0.6 }, uPhase: { value: 0 }, uGlow: { value: 0.2 } };
+  b.add(new THREE.Mesh(new THREE.SphereGeometry(0.046, 36, 26), moonOrbMaterial(orbU)));
+  const inner = new THREE.MeshStandardMaterial({ color: 0xffc8dc, roughness: 0.6, emissive: 0x6a3050, emissiveIntensity: 0.25 });
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), kit.pearl);
+    outer.scale.set(0.012, 0.042, 0.007);
+    const pink = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), inner);
+    pink.scale.set(0.006, 0.032, 0.003);
+    pink.position.z = -0.005;
+    ear.add(outer, pink);
+    ear.position.set(side * 0.018, 0.074, 0.006);
+    ear.rotation.set(-0.15, 0, side * -0.28);
+    b.add(ear);
+  }
+  const pin = moonCrescentMesh(0.016, kit.silver);
+  pin.rotation.y = Math.PI / 2;
+  pin.position.set(0.03, 0.04, 0.012);
+  b.add(pin);
+  // 얼굴 쪽 — 작은 계수나무 무늬(달의 바다 대신).
+  const tree = box(0.002, 0.02, 0.002, kit.steel, 0, -0.005, -0.046);
+  b.add(tree);
+  return b;
+}
+
+// 월궁 활(레전드) — 커다란 은 초승달이 활대 뒤에 서서 활 전체가 초승달처럼 읽히고, 쥠쇠에 보름달 구슬이 박혀 달무리가 돈다.
+// 시위는 달빛 한 줄이고, 당길수록 화살촉에 달빛이 모인다. 놓으면 초승달이 번쩍이고, 끼울 때 고리가 빨라진다.
+function moonPalaceBowLook() {
+  const kit = moonKit();
+  return {
+    limb: kit.silver, grip: kit.navy, band: kit.silver, rest: kit.silver, string: kit.glow,
+    shaft: kit.steel, tip: kit.pearl, fletch: kit.glow,
+    decorate(g, curves, arrow) {
+      // 활대 뒤의 큰 초승달 — 위아래 끝이 활 끝과 맞는다. 거울 같은 은으로 두면 반사 지도의 어두운 방이 비쳐 검게 보여서(찍어 보고
+      // 바꿨다) 스스로 은은히 빛나는 달빛 재질로 한다.
+      const moon = moonCrescentMesh(0.42, new THREE.MeshStandardMaterial({
+        color: 0xf2f5ff, metalness: 0.1, roughness: 0.4, emissive: 0xc9d6ff, emissiveIntensity: 0.55,
+      }));
+      moon.rotation.set(0, Math.PI / 2, Math.PI);
+      moon.position.set(0.004, 0, 0.11);
+      moon.scale.set(1, 1, 0.12);
+      g.add(moon);
+      const rim = moonCrescentMesh(0.425, kit.glow);
+      rim.rotation.copy(moon.rotation);
+      rim.position.set(0.006, 0, 0.11);
+      rim.scale.set(1, 1, 0.04);
+      g.add(rim);
+      const orbU = { uTime: { value: 0 }, uPhase: { value: 1 }, uGlow: { value: 0 } };
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 32, 24), moonOrbMaterial(orbU));
+      orb.position.set(-0.012, 0, 0.012);
+      g.add(orb);
+      const glow = fxSprite(g, 0xcfdcff);
+      glow.visible = true;
+      glow.position.copy(orb.position);
+      const halo = new THREE.Group();
+      halo.position.copy(orb.position);
+      halo.rotation.set(0.2, 1.3, 0);
+      const spin = new THREE.Group();
+      spin.add(ring(0.045, 0.0011, kit.silver, { seg: 64, tubeSeg: 6 }));
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU;
+        const stud = new THREE.Mesh(new THREE.OctahedronGeometry(i === 0 ? 0.004 : 0.0028), kit.pearl);
+        stud.position.set(Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0);
+        spin.add(stud);
+      }
+      halo.add(spin);
+      g.add(halo);
+      const tipGlow = fxSprite(arrow, 0xe6eeff);
+      let t = 0;
+      let flare = 0;
+      let boost = 0;
+      let charge = 0;
+      let drawT = 1;
+      return {
+        animate(dt) {
+          t += dt;
+          orbU.uTime.value = t;
+          flare = Math.max(0, flare - dt * 1.6);
+          boost = Math.max(0, boost - dt * 1.2);
+          if (drawT < 1) drawT = Math.min(1, drawT + dt / 0.9);
+          const rise = smoothRamp(drawT, 0.05, 0.5);
+          const open = fxBack(fxRamp(drawT, 0.2, 0.7));
+          spin.rotation.z += dt * (0.8 + boost * 6);
+          orb.scale.setScalar(Math.max(0.001, rise));
+          halo.scale.setScalar(Math.max(0.001, open));
+          moon.scale.set(Math.max(0.001, open), Math.max(0.001, open), 0.12);
+          rim.scale.set(Math.max(0.001, open), Math.max(0.001, open), 0.04);
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2);
+          glow.scale.setScalar((0.09 + pulse * 0.015) * (1 + flare) * rise);
+          glow.material.opacity = (0.4 + pulse * 0.15 + flare * 0.4) * rise;
+          orbU.uGlow.value = flare;
+          tipGlow.visible = charge > 0.05;
+          tipGlow.position.set(0, 0, -0.62);
+          tipGlow.scale.setScalar(0.015 + charge * 0.05);
+          tipGlow.material.opacity = charge;
+          rim.material.opacity = 1;
+        },
+        charge(k) { charge = k; },
+        release() { flare = 1; boost = 1; charge = 0; },
+        nock() { boost = Math.max(boost, 0.6); },
+        draw() { drawT = 0; },
+        reset() { charge = 0; flare = 0; drawT = 1; },
+      };
+    },
+  };
+}
+const makeMoonPalaceBow = () => makeBow(moonPalaceBowLook());
+
+// 월식 런처(레전드) — 발사관 앞쪽을 검은 원반이 감싸고 그 둘레로 달무리 빛(코로나)이 타오른다 — 달이 해를 가린 월식이다. 쏘면
+// 코로나가 번쩍 커지며 고리가 빨라진다. 몸통은 밤하늘 재질, 위에는 위상이 차고 기우는 구슬.
+function eclipseExtra(model, ctx, updates) {
+  const g = model.group;
+  // makeRPG의 발사관은 반지름 0.0665, 중심 높이 0.02, 앞 입구 고리가 z -0.4~-0.36이다 — 그 바로 뒤를 감싼다.
+  const r = 0.104;
+  const front = new THREE.Vector3(0, 0.02, -0.33);
+  const disc = new THREE.Mesh(new THREE.RingGeometry(0.069, r, 64), moonKit().dark);
+  disc.position.copy(front);
+  g.add(disc);
+  const corona = new THREE.Mesh(new THREE.RingGeometry(r * 0.98, r * 1.35, 96), new THREE.MeshBasicMaterial({
+    color: 0xe6eeff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  }));
+  corona.position.copy(front);
+  corona.userData.reloadProp = true;
+  g.add(corona);
+  const bead = fxSprite(g, 0xffffff); // 다이아몬드 반지 — 월식 가장자리에서 반짝이는 한 점
+  updates.push((dt, state) => {
+    const k = 0.5 + 0.5 * Math.sin(performance.now() / 600);
+    corona.scale.setScalar(1 + state.flare * 0.45 + k * 0.04);
+    corona.material.opacity = 0.4 + k * 0.15 + state.flare * 0.45;
+    corona.rotation.z += dt * (0.2 + state.boost * 3);
+    bead.visible = true;
+    bead.position.copy(front).add(new THREE.Vector3(0, r * 0.98, 0));
+    bead.scale.setScalar(0.03 + state.flare * 0.05 + k * 0.006);
+    bead.material.opacity = 0.7 + state.flare * 0.3;
+  });
+}
+
+// 달빛 뽑기 스킨 — id → 만드는 함수. config.js의 SKINS(drawOnly)와 같은 id다.
+const MOON_SKIN_BUILDERS = {
+  // 희귀 — 달빛
+  moonRifle: moonSkin("assaultRifle", 1),
+  moonBurstRifle: moonSkin("burstRifle", 1),
+  moonHandgun: moonSkin("handgun", 1),
+  moonGrenade: moonSkin("grenade", 1),
+  moonMedkit: moonSkin("medkit", 1),
+  moonSpray: moonSkin("spray", 1),
+  moonPaintball: moonSkin("paintballGun", 1),
+  moonSpring: moonSkin("spring", 1),
+  moonMine: moonSkin("c4", 1),
+  moonFlamethrower: moonSkin("flamethrower", 1),
+  // 초희귀 — 초승달
+  crescentShotgun: moonSkin("shotgun", 2),
+  crescentStrongGun: moonSkin("strongGun", 2),
+  crescentDoubleHandgun: moonSkin("doubleHandgun", 2),
+  crescentWarhorn: moonSkin("warhorn", 2),
+  crescentBombLauncher: moonSkin("bombLauncher", 2),
+  crescentMinigun: moonSkin("minigun", 2),
+  crescentRpg: moonSkin("rpg", 2),
+  // 영웅
+  moonbeamSniper: moonSkin("sniper", 3),
+  waningScythe: moonSkin("scythe", 3),
+  haloHandgun: moonSkin("handgun", 3),
+  moonRabbitGrenade: () => makeGrenade(moonRabbitBomb), // 폭탄 자리 자체가 달토끼라 따로 장식하지 않는다
+  milkyWaySpray: moonSkin("spray", 3),
+  // 신성
+  moonbeamMedkit: moonSkin("medkit", 4),
+  fullMoonMinigun: moonSkin("minigun", 4),
+  moonfireThrower: moonSkin("flamethrower", 4),
+  // 레전드
+  moonPalaceBow: () => {
+    const model = makeMoonPalaceBow();
+    model.flashColor = MOON_GLOW;
+    return model;
+  },
+  eclipseLauncher: moonSkin("rpg", 5, { extra: eclipseExtra, muzzleAt: () => new THREE.Vector3(0, 0.02, -0.42) }),
+};
+
 export const WEAPON_MODEL_BUILDERS = {
   assaultRifle: makeRifle,
   burstRifle: makeBurstRifle,
@@ -18909,6 +19552,7 @@ export const WEAPON_MODEL_BUILDERS = {
   candySpring: makeCandySpring, // 스프링 스킨 둘
   jumpBooster: makeJumpBooster,
   pixelSpring: makePixelSpring,
+  ...MOON_SKIN_BUILDERS, // 달빛 뽑기 스킨 27개(뽑기 전용)
 };
 
 export function createViewmodel(aspect) {

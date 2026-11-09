@@ -1484,12 +1484,12 @@ onDrawClose(hideDrawScreen);
 
 let drawBusy = false;
 setDrawHandlers({
-  // count번 뽑는다(1번 · 10번). 결과는 이미 정해져 있고, 화면은 카드를 한 장씩 뒤집어 보여 준다.
-  async draw(count) {
+  // zone 구역에서 count번 뽑는다(1번 · 10번). 결과는 이미 정해져 있고, 화면은 카드를 한 장씩 뒤집어 보여 준다.
+  async draw(count, zone) {
     if (drawBusy) return;
     const results = [];
     for (let i = 0; i < count; i++) {
-      const r = profile.drawSkin();
+      const r = profile.drawSkin(zone);
       if (!r) break;
       results.push(r);
     }

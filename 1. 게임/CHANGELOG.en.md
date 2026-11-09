@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.176.0] — 2026-11-09
+
+### Added
+
+- **27 Moonlight skins** — they only come from the Moonlight section of skin draws.
+  - RARE: MOONLIGHT RIFLE · BURST RIFLE · HANDGUN · GRENADE · MEDIKIT · SPRAY · PAINTBALL GUN · SPRING · LANDMINE · FLAME THROWER
+  - SUPER RARE: CRESCENT SHOTGUN · POWERGUN · DOUBLE HANDGUN · WARHORN · BOMB LAUNCHER · MINIGUN · RPG
+  - HEROIC: MOONBEAM SNIPER · WANING MOON SCYTHE · MOON HALO HANDGUN · MILKY WAY SPRAY · MOON RABBIT GRENADE
+  - DIVINE: MOONBEAM MEDIKIT · FULL MOON MINIGUN · MOONFIRE THROWER
+  - LEGENDARY: MOON PALACE BOW · ECLIPSE LAUNCHER — the moon rises when you draw them, and they have their own sounds and a moon rabbit kill effect.
+  - Higher rarities add more moonlight: a crescent charm → crescent fins → a starry night-sky body with a full-moon orb → a moon that waxes and wanes, plus blue moonlight muzzle flashes.
+- **The draw window now has two sections** — use the tabs at the top to switch between **Moonlight** (Moonlight skins) and **Classic skins** (the original skins). Draws, odds and shards are shared.
+- The odds table in the draw window now shows each skin as a **picture card**, not just its name (skins you own are checked).
+
 ## [0.175.2] — 2026-11-09
 
 ### Changed

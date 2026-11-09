@@ -451,6 +451,36 @@ const DEFAULT_SKINS = [
   // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게". 뒤에 "이름을 달빛 칼로 바꿔줘" —
   // id는 이미 받은 사람의 저장 때문에 처음 이름(ultimateKnife) 그대로다.
   { id: "ultimateKnife", weaponId: "knife", name: "달빛 칼", rarity: "ultimate" },
+  // 달빛 뽑기 스킨(뽑기 전용 — 사용자 요청 "스킨을 따로 만들어줘 희긔는 10개, 초희긔는 7개, 영웅은 5개, 신성은 3개, 레전드는 2개",
+  // "이번 뽑기 테마는 달빛임", 0. 설계/14. 스킨 뽑기.md). 스킨 뽑기에서만 나온다(drawOnly). 이름은 등급마다 달빛 → 초승달 →
+  // 월광 · 그믐달 · 달무리 · 달토끼 · 은하수 → 월광 · 보름달 · 월화 → 월궁 · 월식으로 올라간다(설계 결정).
+  { id: "moonRifle", weaponId: "assaultRifle", name: "달빛 돌격소총", rarity: "rare", drawOnly: true },
+  { id: "moonBurstRifle", weaponId: "burstRifle", name: "달빛 점사소총", rarity: "rare", drawOnly: true },
+  { id: "moonHandgun", weaponId: "handgun", name: "달빛 핸드건", rarity: "rare", drawOnly: true },
+  { id: "moonGrenade", weaponId: "grenade", name: "달빛 수류탄", rarity: "rare", drawOnly: true },
+  { id: "moonMedkit", weaponId: "medkit", name: "달빛 메디킷", rarity: "rare", drawOnly: true },
+  { id: "moonSpray", weaponId: "spray", name: "달빛 스프레이", rarity: "rare", drawOnly: true },
+  { id: "moonPaintball", weaponId: "paintballGun", name: "달빛 페인트볼 건", rarity: "rare", drawOnly: true },
+  { id: "moonSpring", weaponId: "spring", name: "달빛 스프링", rarity: "rare", drawOnly: true },
+  { id: "moonMine", weaponId: "c4", name: "달빛 지뢰", rarity: "rare", drawOnly: true },
+  { id: "moonFlamethrower", weaponId: "flamethrower", name: "달빛 화염방사기", rarity: "rare", drawOnly: true },
+  { id: "crescentShotgun", weaponId: "shotgun", name: "초승달 산탄총", rarity: "superRare", drawOnly: true },
+  { id: "crescentStrongGun", weaponId: "strongGun", name: "초승달 강력 총", rarity: "superRare", drawOnly: true },
+  { id: "crescentDoubleHandgun", weaponId: "doubleHandgun", name: "초승달 더블 핸드건", rarity: "superRare", drawOnly: true },
+  { id: "crescentWarhorn", weaponId: "warhorn", name: "초승달 워혼", rarity: "superRare", drawOnly: true },
+  { id: "crescentBombLauncher", weaponId: "bombLauncher", name: "초승달 폭탄 런처", rarity: "superRare", drawOnly: true },
+  { id: "crescentMinigun", weaponId: "minigun", name: "초승달 미니건", rarity: "superRare", drawOnly: true },
+  { id: "crescentRpg", weaponId: "rpg", name: "초승달 RPG", rarity: "superRare", drawOnly: true },
+  { id: "moonbeamSniper", weaponId: "sniper", name: "월광 스나이퍼", rarity: "heroic", drawOnly: true },
+  { id: "waningScythe", weaponId: "scythe", name: "그믐달 낫", rarity: "heroic", drawOnly: true },
+  { id: "haloHandgun", weaponId: "handgun", name: "달무리 핸드건", rarity: "heroic", drawOnly: true },
+  { id: "moonRabbitGrenade", weaponId: "grenade", name: "달토끼 수류탄", rarity: "heroic", drawOnly: true },
+  { id: "milkyWaySpray", weaponId: "spray", name: "은하수 스프레이", rarity: "heroic", drawOnly: true },
+  { id: "moonbeamMedkit", weaponId: "medkit", name: "월광 메디킷", rarity: "divine", drawOnly: true },
+  { id: "fullMoonMinigun", weaponId: "minigun", name: "보름달 미니건", rarity: "divine", drawOnly: true },
+  { id: "moonfireThrower", weaponId: "flamethrower", name: "월화 방사기", rarity: "divine", drawOnly: true },
+  { id: "moonPalaceBow", weaponId: "bow", name: "월궁 활", rarity: "legendary", drawOnly: true },
+  { id: "eclipseLauncher", weaponId: "rpg", name: "월식 런처", rarity: "legendary", drawOnly: true },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일
