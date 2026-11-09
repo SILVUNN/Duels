@@ -5353,8 +5353,8 @@ export function syncDrawUI(profile) {
   drawOneEl.disabled = drawRevealing || profile.draws < 1;
   drawTenEl.disabled = drawRevealing || profile.draws < 10;
   drawExchangeEl.disabled = drawRevealing || profile.skinShards < SKIN_DRAW.shardsPerDraw;
-  drawBuyOneEl.querySelector("b").innerHTML = drawPriceHtml(1, SKIN_DRAW, "cashPriceWon");
-  drawBuyTenEl.querySelector("b").innerHTML = drawPriceHtml(10, SKIN_DRAW, "cashPriceWon");
+  drawBuyOneEl.querySelector("b").textContent = t("cashPriceWon", drawPriceWon(1).toLocaleString("ko-KR"));
+  drawBuyTenEl.querySelector("b").textContent = t("cashPriceWon", drawPriceWon(10).toLocaleString("ko-KR"));
   drawPanelEl.dataset.zone = drawZone;
   for (const btn of drawZoneButtons) {
     const on = btn.dataset.zone === drawZone;
@@ -5701,26 +5701,27 @@ export function onChargeCoinPackageSelect(callback) {
 
 // 스킨 뽑기 묶음(사용자 요청 — "충전에서 살 수 있게, 1개당 5000원으로", 0. 설계/14. 스킨 뽑기.md). 코인 묶음과 같이 화면
 // 요소(위젯 자리 · 결제 버튼 · 닫기)를 함께 쓰고 카드와 가격만 따로 둔다. 미리보기 칸에는 3D 대신 달빛 뽑기 카드 그림이 뜬다.
-// 5개 이상은 1개 값이 내려간다(사용자 요청 — "많이 샀을때 가격 인하") — 깎인 값 옆에 원래 값을 줄 그어 보여 준다.
+// 5개 이상은 1개 값이 내려간다(사용자 요청 — "많이 샀을때 가격 인하"). 깎인 값은 덤으로 보여 준다(사용자 요청 — "그냥 +1, +2,
+// +4 이렇게 뜨게") — 5개 20,000원은 "4개 +1", 10개 40,000원은 "8개 +2", 20개 80,000원은 "16개 +4"(1개 5,000원으로 치면 그만큼).
 let chargeDrawPrices = null; // { priceWon, bulkPriceWon, bulkMin } — 서버의 충전 설정
 const chargeDrawArtEl = el("chargeDrawArt");
-function drawPriceHtml(n, prices, key = "chargePrice") {
-  const price = drawPriceWon(n, prices);
-  const full = n * prices.priceWon;
-  const text = t(key, price.toLocaleString("ko-KR"));
-  return price < full ? `${text} <s>${t(key, full.toLocaleString("ko-KR"))}</s>` : text;
+// n개 묶음을 "값을 내는 개수 + 덤"으로 나눈다. 값이 1개 값으로 딱 나눠떨어지지 않으면 덤 없이 n개로 보인다.
+function drawBonusSplit(n, prices) {
+  const paid = prices ? drawPriceWon(n, prices) / prices.priceWon : n;
+  return Number.isInteger(paid) && paid < n ? { base: paid, bonus: n - paid } : { base: n, bonus: 0 };
 }
-function drawSalePercent(n, prices) {
-  return Math.round((1 - drawPriceWon(n, prices) / (n * prices.priceWon)) * 100);
+function drawPackNameHtml(n) {
+  const { base, bonus } = drawBonusSplit(n, chargeDrawPrices);
+  return escapeHtml(t("chargeDrawName", base)) + (bonus > 0 ? ` <b class="chargeDrawBonus">+${bonus}</b>` : "");
+}
+function drawPackPrice(n) {
+  return chargeDrawPrices ? t("chargePrice", drawPriceWon(n, chargeDrawPrices).toLocaleString("ko-KR")) : "";
 }
 function renderChargeDrawCards() {
   for (const btn of drawPackageButtons) {
     const n = Number(btn.dataset.draws);
-    const price = chargeDrawPrices ? drawPriceHtml(n, chargeDrawPrices) : "";
-    const sale = chargeDrawPrices ? drawSalePercent(n, chargeDrawPrices) : 0;
-    btn.innerHTML = `${symbolShapeHtml("drawSym", "chargeDrawIcon")}<span class="chargeDrawStack">×${n}</span>` +
-      (sale > 0 ? `<span class="chargeDrawSale">-${sale}%</span>` : "") +
-      `<span class="chargeName">${escapeHtml(t("chargeDrawName", n))}</span><span class="chargePrice draw">${price}</span>`;
+    btn.innerHTML = symbolShapeHtml("drawSym", "chargeDrawIcon") +
+      `<span class="chargeName">${drawPackNameHtml(n)}</span><span class="chargePrice draw">${drawPackPrice(n)}</span>`;
   }
 }
 export function setChargeDrawPackagePrices(prices) {
@@ -5729,15 +5730,17 @@ export function setChargeDrawPackagePrices(prices) {
 }
 function showChargeDrawArt(n) {
   chargeDrawArtEl.hidden = n == null;
-  if (n != null) el("chargeDrawArtCount").textContent = `×${n}`;
+  if (n == null) return;
+  const { base, bonus } = drawBonusSplit(n, chargeDrawPrices);
+  el("chargeDrawArtCount").innerHTML = `×${base}` + (bonus > 0 ? ` <b class="chargeDrawBonus">+${bonus}</b>` : "");
 }
 function setChargePreviewDraws(n) {
   markPreviewing(chargePackageButtons, () => false);
   markPreviewing(coinPackageButtons, () => false);
   markPreviewing(drawPackageButtons, (b) => Number(b.dataset.draws) === n);
   showChargeDrawArt(n);
-  chargePreviewNameEl.textContent = t("chargeDrawName", n);
-  chargePreviewPriceEl.innerHTML = chargeDrawPrices ? drawPriceHtml(n, chargeDrawPrices) : "";
+  chargePreviewNameEl.innerHTML = drawPackNameHtml(n);
+  chargePreviewPriceEl.textContent = drawPackPrice(n);
 }
 for (const btn of drawPackageButtons) {
   btn.addEventListener("mouseenter", () => setChargePreviewDraws(Number(btn.dataset.draws)));

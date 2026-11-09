@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.177.4] — 2026-11-09
+
+### Changed
+
+- **Skin draw packs on the Charge screen now show bonus draws** — instead of "-20%" and a struck-through price, they read "4 Skin Draws +1", "8 +2" and "16 +4".
+  Prices (20,000 / 40,000 / 80,000 KRW) and the number of draws you get (5 / 10 / 20) are unchanged.
+
 ## [0.177.3] — 2026-11-09
 
 ### Changed
