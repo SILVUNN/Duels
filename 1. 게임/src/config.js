@@ -505,8 +505,9 @@ const DEFAULT_ROULETTE_SKIN_RARITIES = [
 // 보상은 사용자 확정으로 늘렸다(2026-10 — "패스 보상을 늘려주고"): 이제 무료 트랙도 모든 레벨에 보상이 있고,
 // 100레벨까지 보석 합은 사용자 확정 — "얼티밋에서 얻을수 있는 총 보석은 1500개 이고, 로얄은 750개, 무료는 350개"
 // (칸별 숫자는 그 합이 정확히 나오게 나눈 설계 결정이다, 13. 패스.md "보상표").
-// bonus: 위 규칙과 **따로 더해지는** 보상 — 25레벨마다 얼리액세스 티켓, 로얄 5장 · 무료 1장(사용자 확정 —
-// "25레벨마다 얼리엑세스 티켓 5개씩 (무료 트랙은 1개)"). 100레벨까지 로얄 20장 · 무료 4장.
+// bonus: 위 규칙과 **따로 더해지는** 보상 — 50레벨에 스킨 뽑기, 얼티밋 5개 · 로얄 3개 · 무료 1개(사용자 확정 —
+// "얼티밋에서 5개, 로얄에서는 3개, 무료는 1개", "50레벨에 한번"). 예전 자리엔 25레벨마다 얼리액세스 티켓이 있었는데,
+// 얼리액세스가 없어지며(사용자 요청) 뽑기로 바뀌었다.
 const DEFAULT_PASS = {
   levels: 100,
   tokensPerLevel: 10,
@@ -525,7 +526,7 @@ const DEFAULT_PASS = {
   // 50레벨 스킨 선택(사용자 확정 — "무료 패스는 50레벨에 랜덤 희긔 스킨, 로얄 패스는 랜덤 초희긔 스킨,
   // 얼티밋 패스는 랜덤 영웅 스킨을 골라서 1개 얻을 수 있음"). 후보 3개는 설계 결정이다.
   skinReward: { level: 50, choices: 3, rarities: { free: "rare", royal: "superRare", ultimate: "heroic" } },
-  // 50레벨은 스킨만 주는 칸이다. 거기 있던 보석·코인·티켓은 패스마다 25·75레벨로 반씩 나눴고, 홀수면
+  // 50레벨은 스킨(과 뽑기, 아래 bonus)만 주는 칸이다. 거기 있던 보석·코인은 패스마다 25·75레벨로 반씩 나눴고, 홀수면
   // 75레벨에 하나 더 준다(사용자 확정 — "50레벨에 있던 보상들은 각 패스별로 분배되게"). 합계는 그대로다.
   rewards: {
     free: [
@@ -554,9 +555,9 @@ const DEFAULT_PASS = {
     ],
   },
   bonus: {
-    free: [{ every: 25, tickets: 1 }, { level: 75, tickets: 1 }],
-    royal: [{ every: 25, tickets: 5 }, { level: 25, tickets: 2 }, { level: 75, tickets: 3 }],
-    ultimate: [{ every: 25, tickets: 10 }, { level: 25, tickets: 5 }, { level: 75, tickets: 5 }],
+    free: [{ level: 50, draws: 1 }],
+    royal: [{ level: 50, draws: 3 }],
+    ultimate: [{ level: 50, draws: 5 }],
   },
 };
 
@@ -609,34 +610,25 @@ const DEFAULT_PASS_QUEST_RULES = {
   longKillDistance: 60, // x_longKill — 60m 넘게 떨어진 적 처치
 };
 
-// 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데, 이거는 얼리엑세스 버튼을 따로 만들어서
-// 거기서 얻을 수 있어", 0. 설계/14. 얼리액세스 티켓.md가 원본). 슬롯에서 0단계부터 강화하고(1번에 보석 10개,
-// 실패하면 깨져 0단계로), 원하는 단계에서 "최종 결정"하면 그때부터 24시간마다 그 단계의 장수를 3번 받고
-// 깨진다. 티켓으로는 얼리액세스(출시 전) 무기를 산다 — 그 무기의 보석 가격 ÷ 5장(사용자 확정).
-//   successChance[n]: n단계 → n+1단계 성공 확률(%) — 사용자 확정 75 / 50 / 25 / 10 / 5 / 1 / 0.1
-//   ticketsPerDay[n]: n단계로 결정했을 때 하루 장수 — 사용자 확정 1 / 2 / 3 / 5 / 8 / 15 / 30(0단계는 없음)
-//   maxSlots: 슬롯을 늘릴 수 있는 한도 — 사용자는 "슬롯 1개 추가는 500보석"까지만 정했다. 끝없이 늘리면
-//     화면이 무너지고 티켓이 사실상 보석과 같은 값이 돼서 5칸에서 멈춘다(설계 결정).
-const DEFAULT_EARLY_TICKETS = {
-  upgradeCostGems: 10, // 사용자 확정 — "업그레이드 1번에 10보석"
-  // 사용자 확정(2026-10) — "0에서 1단계는 75% 에서 90%, … 6에서 7단계는 0.1%에서 3%, 7단계에서 8단계는 1%
-  // 8단계는 티켓 50장". 8단계가 새로 생겼다.
-  // 사용자 확정 — "8단계 -> 9단계는 0.5%, 9단계 -> 10단계는 0.1%", "없어지는건 4일로 하는 대신 9단계는 시간당 3개에서
-  // 2개, 10단계는 시간당 5개에서 3개".
-  successChance: [90, 75, 50, 25, 15, 7.5, 3, 1, 0.5, 0.1],
-  ticketsPerDay: [0, 1, 2, 3, 5, 8, 15, 30, 50], // 1~8단계 — 하루에 한 번 들어온다
-  ticketsPerHour: { 9: 2, 10: 3 }, // 9·10단계 — 한 시간마다 들어온다
-  hourlyPayoutDays: 4, // 9·10단계만 4일 뒤에 깨진다(1~8단계는 3일 그대로)
-  payoutCount: 3, // 사용자 확정 — "3일 지나면 깨져", "매일 ... 24시간 뒤에 받아" → 24·48·72시간에 한 번씩
-  payoutIntervalHours: 24,
-  discardCostGems: 100, // 사용자 확정 — "최종 결정을 누르면 3일동안 버리기는 100보석 내면 가능"
-  extraSlotCostGems: 500, // 사용자 확정 — "슬롯 1개 추가는 500보석으로 가능"
-  startSlots: 1,
-  maxSlots: 5,
-  weaponTicketDivisor: 5, // 사용자 확정 — "그 얼리엑세스 무기 사는데 원래 필요한 보석의 수 나누기 5"
-  // 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
-  // 최대 보유량: 3개) 3개가 있다면 더 이상 못 산다"). 강화에 실패해도 깨지지 않고 그 단계를 지킨다.
-  protect: { freePerDay: 1, priceGems: 50, buyPerDay: 3, max: 3 },
+// 스킨 뽑기(사용자 요청 — 얼리액세스를 완전히 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md가 원본).
+// 이번 뽑기의 테마는 달빛이다(사용자 확정) — 뽑기에서만 나오는 달빛 스킨(SKINS의 drawOnly)이 등급마다 있고, 얼티밋은 달빛 칼이다.
+//   rarities: 등급 확률(%) — 사용자 확정 "희긔 45%, 초희긔 29.5%, 영웅 15%, 신성 7.2%, 레전드 3%, 얼티밋 0.3%". 합은 100.
+//   shards: 이미 가진 스킨이 나오면(그 등급을 다 가졌을 때도 마찬가지) 대신 주는 조각 — 사용자 확정 "0.1, 0.5, 1, 2, 3, 5".
+//   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "조각 1개로 뽑기 1개 교환".
+//   priceWon: 뽑기 1개의 현금 가격 — 사용자 확정 5,000원. **실제 값은 서버**(3. 서버/payments.py의 DRAW_PRICE_KRW)다.
+const DEFAULT_SKIN_DRAW = {
+  rarities: [
+    { rarity: "rare", weight: 45 },
+    { rarity: "superRare", weight: 29.5 },
+    { rarity: "heroic", weight: 15 },
+    { rarity: "divine", weight: 7.2 },
+    { rarity: "legendary", weight: 3 },
+    { rarity: "ultimate", weight: 0.3 },
+  ],
+  shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
+  shardsPerDraw: 1,
+  priceWon: 5000,
+  maxBuy: 100, // 한 번에 살 수 있는 개수(서버의 create_draw_order와 같다)
 };
 
 // 보석·코인 보유 한도 — 각각 이 자릿수까지(10^30 - 1) 가진다(사용자 요청 — "최대 표시 가능한
@@ -872,8 +864,8 @@ const DEFAULT_WEAPONS = {
     launchStrength: 40,
     zoomFov: 60,
     scope: "iron",
-    // 사용자 확정 — "정식 출시는 11월 15일이고 얼리엑세스 티켓은 70개가 필요해 (보석으로는 350개, 나올때)". 티켓은
-    // 보석 가격 ÷ 5로 계산되어 70장이 된다(earlyTickets.js). 시각을 주지 않아 KST 자정으로 잡았다(강력 총과 같은 관례).
+    // 사용자 확정 — "정식 출시는 11월 15일이고 ... 보석으로는 350개, 나올때". 시각을 주지 않아 KST 자정으로 잡았다
+    // (강력 총과 같은 관례).
     price: 350,
     releaseAt: "2026-11-15T00:00:00+09:00",
   },
@@ -953,8 +945,8 @@ const DEFAULT_WEAPONS = {
   },
   // 현질 무기(사용자 요청 — "현질 무기 만들어줘 ... 가격은 1500 보석 또는 20만원", 이후
   // "너무 비싸다"는 피드백으로 7,500원까지 내리고 "보석으로 못 삼"이라고 확정 — 보석
-  // 가격은 없고 오직 현금으로만 산다). 현금 결제는 얼리액세스와 같은 흐름을 재사용하지만
-  // 출시일 대기와는 무관하다(3. 서버/weapon_prices.py의 WEAPON_CASH_PRICES_WON,
+  // 가격은 없고 오직 현금으로만 산다). 현금 결제는 패스 · 판매 상품과 같은 흐름이다
+  // (3. 서버/weapon_prices.py의 WEAPON_CASH_PRICES_WON,
   // payments.py 참고). 보석 가격(price)이 없다 — profile.js의 isUnlocked가
   // cashPriceWon도 "공짜가 아닌 무기"로 보도록 함께 고쳤다(안 그러면 price 없는 무기를
   // 기본 무기로 취급해 누구나 공짜로 쓰게 된다).
@@ -1297,11 +1289,12 @@ export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
 export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
-export const SKINS = (overrides.SKINS ?? DEFAULT_SKINS).map((skin) => ({ ...skin, price: SKIN_RARITIES[skin.rarity].price }));
+// 뽑기 전용 스킨(drawOnly)은 상점에서 팔지 않는다 — 얼티밋처럼 가격이 없다.
+export const SKINS = (overrides.SKINS ?? DEFAULT_SKINS).map((skin) => ({ ...skin, price: skin.drawOnly ? null : SKIN_RARITIES[skin.rarity].price }));
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const ROULETTE_SKIN_RARITIES = overrides.ROULETTE_SKIN_RARITIES ?? DEFAULT_ROULETTE_SKIN_RARITIES;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
 export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
 export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);
-export const EARLY_TICKETS = mergeOverride(DEFAULT_EARLY_TICKETS, overrides.EARLY_TICKETS);
+export const SKIN_DRAW = mergeOverride(DEFAULT_SKIN_DRAW, overrides.SKIN_DRAW);
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

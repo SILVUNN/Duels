@@ -908,27 +908,27 @@ el("givePassTokensButton").addEventListener("click", async () => {
   }
 });
 
-// ── 얼리액세스 티켓 지급(관리자 전용, 사용자 요청 — "얼리엑세스 티켓 줄 수 있게 관리자 페이지에서") — 패스 토큰과 같다.
-function setGiveEaTicketsStatus(text, kind) {
-  const p = el("giveEaTicketsStatus");
+// ── 스킨 뽑기 지급(관리자 전용) — 얼리액세스 티켓 지급 자리를 이었다(얼리액세스는 사용자 요청으로 없어졌다). 패스 토큰과 같다.
+function setGiveDrawsStatus(text, kind) {
+  const p = el("giveDrawsStatus");
   p.textContent = text;
   p.className = `status ${kind ?? ""}`;
 }
 
-el("giveEaTicketsButton").addEventListener("click", async () => {
-  const username = targetUsername(el("giveEaTicketsUsernameInput"), setGiveEaTicketsStatus);
+el("giveDrawsButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveDrawsUsernameInput"), setGiveDrawsStatus);
   if (!username) return;
-  const amount = Number(el("giveEaTicketsAmountInput").value);
+  const amount = Number(el("giveDrawsAmountInput").value);
   if (!Number.isInteger(amount) || amount <= 0) {
-    setGiveEaTicketsStatus("1 이상의 정수를 입력해 주세요.", "error");
+    setGiveDrawsStatus("1 이상의 정수를 입력해 주세요.", "error");
     return;
   }
   try {
-    await request("/api/admin/give-ea-tickets", { method: "POST", body: { username, amount } });
-    setGiveEaTicketsStatus(`${username} 계정에 얼리액세스 티켓 ${amount}장을 지급했습니다.`, "ok");
-    el("giveEaTicketsAmountInput").value = "";
+    await request("/api/admin/give-draws", { method: "POST", body: { username, amount } });
+    setGiveDrawsStatus(`${username} 계정에 스킨 뽑기 ${amount}개를 지급했습니다.`, "ok");
+    el("giveDrawsAmountInput").value = "";
   } catch (err) {
-    setGiveEaTicketsStatus(err.message, "error");
+    setGiveDrawsStatus(err.message, "error");
   }
 });
 

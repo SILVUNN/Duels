@@ -95,8 +95,13 @@ export const fetchChargeConfig = () => request("/api/charge/config", { method: "
 export const createChargeOrder = (token, gems) =>
   request("/api/charge/create-order", { method: "POST", token, body: { gems } });
 
-export const createEarlyAccessOrder = (token, weaponId) =>
-  request("/api/charge/early-access/create-order", { method: "POST", token, body: { weaponId } });
+// 현금 전용 무기(산탄총) 주문 — 클라이언트는 weaponId만 말하고 금액은 서버가 가격표에서 읽는다.
+export const createWeaponOrder = (token, weaponId) =>
+  request("/api/charge/weapon/create-order", { method: "POST", token, body: { weaponId } });
+
+// 스킨 뽑기 주문(1개 5,000원, 사용자 확정) — 개수만 말하고 금액은 서버가 계산한다.
+export const createDrawOrder = (token, count) =>
+  request("/api/charge/draws/create-order", { method: "POST", token, body: { count } });
 
 // 코인 현질(사용자 확정 — 1코인 = 1000원, 원래 500원이었다). 보석 현질과 같은 원칙으로 클라이언트는 "몇
 // 개" 살지만 말하고 금액은 서버(3. 서버/payments.py)가 계산한다.

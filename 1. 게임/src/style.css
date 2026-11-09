@@ -929,13 +929,15 @@ canvas { display: block; }
 .gemIcon { filter: drop-shadow(0 1px 1px rgba(2, 16, 34, 0.6)) drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
 .coinIcon { filter: drop-shadow(0 1px 1px rgba(40, 24, 2, 0.6)) drop-shadow(0 0 4px rgba(255, 209, 102, 0.4)); }
 .rubyIcon { filter: drop-shadow(0 1px 1px rgba(40, 2, 12, 0.6)) drop-shadow(0 0 4px rgba(255, 77, 109, 0.45)); }
+.drawIcon { filter: drop-shadow(0 1px 1px rgba(4, 6, 24, 0.6)) drop-shadow(0 0 4px rgba(185, 200, 255, 0.5)); }
 
 /* 메뉴의 보석·코인 — 숫자가 바닥에 그냥 놓여 있던 걸 **재화 칩**으로 감쌌다. 재화 색으로
    아주 옅게 물든 알약 + 안쪽 윤곽선 + 아이콘이 칩 왼쪽 끝에 걸쳐 앉는다. 숫자는 자릿수가
    바뀌어도 폭이 흔들리지 않게 고정폭 숫자(tabular-nums). */
 #profileGems,
 #profileCoins,
-#profileRubies {
+#profileRubies,
+#profileDraws {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -951,7 +953,8 @@ canvas { display: block; }
 }
 #profileGems .currencyIcon,
 #profileCoins .currencyIcon,
-#profileRubies .currencyIcon { margin-right: 3px; }
+#profileRubies .currencyIcon,
+#profileDraws .currencyIcon { margin-right: 3px; }
 
 #profileGems {
   color: #8fe1ff;
@@ -973,6 +976,14 @@ canvas { display: block; }
   --chip-edge: rgba(255, 77, 109, 0.34);
   --chip-top: rgba(255, 77, 109, 0.15);
   --chip-bottom: rgba(70, 6, 20, 0.35);
+}
+
+/* 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) — 이번 뽑기의 테마(달빛)대로 달빛의 옅은 푸름. */
+#profileDraws {
+  color: #c9d4ff;
+  --chip-edge: rgba(185, 200, 255, 0.34);
+  --chip-top: rgba(185, 200, 255, 0.15);
+  --chip-bottom: rgba(14, 18, 52, 0.4);
 }
 
 /* 메뉴 배경음악 켜기/끄기(src/menuSound.js) — 자동재생이 막힌 브라우저에서는 이 버튼을
@@ -2330,9 +2341,9 @@ select:focus-visible {
   text-align: left;
 }
 
-/* 얼리액세스 결제 — 보석 충전과 같은 톤이지만 고를 패키지가 없어 화면 하나에 이름/가격/
-   결제 위젯이 바로 뜬다(사용자 확정). */
-#earlyAccessScreen {
+/* 현금 결제 창(현금 전용 무기 · 스킨 뽑기 · 판매 상품 · 패스) — 보석 충전과 같은 톤이지만 고를 패키지가 없어 화면 하나에
+   이름/가격/결제 위젯이 바로 뜬다(사용자 확정). 예전 얼리액세스 결제 창이다. */
+#cashPayScreen {
   position: fixed;
   inset: 0;
   z-index: 26;
@@ -2345,7 +2356,7 @@ select:focus-visible {
   overflow-y: auto;
 }
 
-#earlyAccessPanel {
+#cashPayPanel {
   text-align: center;
   min-width: 520px;
   max-width: 90vw;
@@ -2360,18 +2371,18 @@ select:focus-visible {
   box-shadow: var(--shadow-panel);
 }
 
-#earlyAccessStatus {
+#cashPayStatus {
   margin: 0 0 20px;
   font-size: 15px;
   color: var(--text-dim);
 }
 
-#earlyAccessWidgetArea {
+#cashPayWidgetArea {
   text-align: left;
   margin: 0 0 20px;
 }
 
-/* 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 보석/얼리액세스 결제
+/* 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 보석/현금 결제
    화면과 같은 오버레이 톤을 쓰되, 실제 재산 구매가 아니라 확률 뽑기라 가운데 원판(휠)
    하나가 화면의 중심이 되도록 짰다. */
 #rouletteScreen {
@@ -3795,8 +3806,8 @@ select:focus-visible {
 .shopBuyBtn.owned .price { color: var(--green); }
 .shopBuyBtn.owned .price::before { content: "✓"; margin-right: 3px; }
 
-/* 아직 출시 전인 무기 — 가격 대신 남은 시간이 뜬다. 눌러도 보통 구매는 안 되지만, 대신 돈을 내고 바로 받는 얼리액세스
-   결제 창으로 갈 수 있어 버튼은 그대로 클릭 가능하다(사용자 확정). */
+/* 아직 출시 전인 무기 — 가격 대신 남은 시간이 뜬다. 누르면 출시 전이라고 알려 준다(예전엔 돈이나 티켓으로 먼저 받는
+   얼리액세스가 있었는데 사용자 요청으로 없어졌다). */
 .shopBuyBtn.comingSoon { color: var(--text-dim); border-color: rgba(184, 146, 255, 0.28); }
 .shopBuyBtn.comingSoon::before { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)) saturate(0.7) brightness(0.8); }
 .shopBuyBtn.comingSoon:hover { border-color: var(--purple); }
@@ -4321,7 +4332,7 @@ select:focus-visible {
 .bundleBuyBtn:hover { transform: translateY(-1px); }
 .bundleBuyBtn:active { transform: translateY(1px); }
 
-/* 현금 결제 상품은 얼리액세스·현금 무기처럼 하늘색으로 구분한다. */
+/* 현금 결제 상품은 현금 무기처럼 하늘색으로 구분한다. */
 .bundleBuyBtn.cash { color: #06222e; background: linear-gradient(180deg, #c4f1ff, #7ee0ff); }
 
 .bundleBuyBtn:disabled {
@@ -11322,7 +11333,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .mSide #weaponQuestList { margin-bottom: 0; }
 .mSide .questLabel { width: 116px; font-size: 13px; }
 
-/* 아이콘 메뉴 — 열 칸이 한 줄(얼리액세스가 더해졌다). 무기 상점만 금색으로 먼저 눈에 띈다. */
+/* 아이콘 메뉴 — 열 칸이 한 줄(스킨 뽑기 — 예전 얼리액세스 자리). 무기 상점만 금색으로 먼저 눈에 띈다. */
 .menuActionRow {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -12450,6 +12461,8 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .psRwIcon { width: 24px; height: 24px; }
 .psRw.gem .psRwIcon { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
 .psRw.coin .psRwIcon { filter: drop-shadow(0 0 4px rgba(255, 209, 102, 0.4)); }
+.psRw.draw b { color: #c9d4ff; }
+.psRw.draw .psRwIcon { filter: drop-shadow(0 0 4px rgba(185, 200, 255, 0.5)); }
 .psCol.milestone .psRwIcon { width: 28px; height: 28px; }
 .psCol.milestone .psRw { font-size: 16px; }
 /* 보석과 코인이 같이 든 칸은 두 줄이 된다 — 줄 사이를 좁혀 "받기" 알약까지 칸 안에 들어오게. */
@@ -12960,692 +12973,6 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .epQuest b { padding: 1px 7px; font-size: 10.5px; color: var(--g); border-radius: 999px; background: color-mix(in srgb, var(--g) 16%, transparent); }
 .epQuest em { font-style: normal; font-weight: 800; color: #c4b5fd; }
 
-/* ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데 ... 얼리엑세스 버튼을 따로 만들어서",
-   0. 설계/14. 얼리액세스 티켓.md) ──────────────────────────────────────────────────────────────
-   색: 티켓은 하늘색. 단계는 0(회색) → 1 초록 → 2 청록 → 3 파랑 → 4 보라 → 5 주황 → 6 빨강 → 7 금색으로
-   점점 뜨거워진다 — 패스 퀘스트 등급과 같은 흐름이다. */
-.s-0 { --s: #6b7280; }
-.s-1 { --s: #7ee0a1; }
-.s-2 { --s: #5eead4; }
-.s-3 { --s: #38bdf8; }
-.s-4 { --s: #a78bfa; }
-.s-5 { --s: #ffa94d; }
-.s-6 { --s: #ff5c7a; }
-.s-7 { --s: #ffd166; }
-/* 8단계(사용자 확정 — "7단계에서 8단계는 1%") — 금색 위의 무지갯빛. 고리·숫자·테두리가 색을 돌며 흐른다. */
-.s-8 { --s: #ff8ef0; }
-.s-9 { --s: #e8b4a0; } /* 로즈골드 */
-.s-10 { --s: #dfe8fb; } /* 플래티넘 */
-
-.ticketIcon { filter: drop-shadow(0 1px 1px rgba(2, 30, 40, 0.6)) drop-shadow(0 0 4px rgba(63, 216, 242, 0.45)); }
-
-#profileTickets {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 12px 2px 3px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  color: #9eeefc;
-  border-radius: 999px;
-  border: 1px solid rgba(63, 216, 242, 0.32);
-  background: linear-gradient(180deg, rgba(63, 216, 242, 0.15), rgba(6, 50, 64, 0.35));
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-#profileTickets .currencyIcon { margin-right: 3px; }
-
-.mNav .eaChip {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 0 5px;
-  font-size: 11px;
-  color: #032a35;
-  background: linear-gradient(180deg, #c8f7ff, #3fd8f2);
-}
-
-#blocker[data-layout="classic"] .mNav .eaChip { position: static; padding: 1px 7px; font-size: 13px; }
-
-#eaTicketScreen {
-  position: fixed;
-  inset: 0;
-  z-index: 24;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(ellipse at 50% 28%, rgba(6, 46, 60, 0.6), rgba(3, 4, 8, 0.92) 72%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  animation: npFade 0.22s ease;
-}
-
-#eaPanel {
-  position: relative;
-  isolation: isolate;
-  width: min(1200px, 96vw);
-  max-height: 94vh;
-  overflow: hidden auto;
-  padding: 22px 26px;
-  word-break: keep-all;
-  border: 1px solid rgba(63, 216, 242, 0.26);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(80% 50% at 50% 0%, rgba(63, 216, 242, 0.13), transparent 70%),
-    var(--panel-strong);
-  box-shadow: var(--shadow-panel), 0 0 80px rgba(63, 216, 242, 0.1);
-  animation: psRise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
-
-.eaAura {
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: -190px;
-  width: 760px;
-  height: 360px;
-  margin-left: -380px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(63, 216, 242, 0.2), transparent);
-  filter: blur(10px);
-  pointer-events: none;
-  animation: tGlowBreath 6s ease-in-out infinite;
-}
-
-.eaHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 20px;
-}
-
-.eaEyebrow {
-  font-family: var(--font-logo);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.46em;
-  color: #67e8f9;
-}
-
-.eaHead h2 { margin: 2px 0 4px; font-size: 28px; letter-spacing: 0.02em; }
-.eaSub { margin: 0; font-size: 13px; color: var(--text-muted); }
-
-.eaWallet {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 18px 10px 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(63, 216, 242, 0.3);
-  background: linear-gradient(180deg, rgba(63, 216, 242, 0.14), rgba(6, 50, 64, 0.3));
-  box-shadow: 0 0 24px rgba(63, 216, 242, 0.12);
-}
-
-.eaWallet span { display: block; font-size: 12px; color: var(--text-dim); }
-.eaWallet b { font-size: 26px; line-height: 1.05; color: #c8f7ff; font-variant-numeric: tabular-nums; }
-.eaWalletIcon { width: 44px; height: 44px; filter: drop-shadow(0 0 10px rgba(63, 216, 242, 0.55)); }
-
-.eaRules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.eaRules li {
-  padding: 6px 12px;
-  font-size: 12.5px;
-  color: var(--text-dim);
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.eaRules li.up { border-color: rgba(255, 92, 122, 0.25); }
-.eaRules li.pay { border-color: rgba(63, 216, 242, 0.28); }
-.eaRules li.slot { border-color: rgba(255, 209, 102, 0.25); }
-
-/* 강화 슬롯 카드 — 가운데 티켓 고리가 단계 색으로 물들고, 아래 7칸 눈금이 차오른다. */
-.eaSlots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
-  gap: 14px;
-  margin-top: 16px;
-}
-
-.eaSlot {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 14px 14px;
-  overflow: hidden;
-  text-align: center;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--s) 34%, transparent);
-  background:
-    radial-gradient(90% 55% at 50% 22%, color-mix(in srgb, var(--s) 18%, transparent), transparent 72%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.eaSlot.active {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--s) 30%, transparent) inset, 0 0 26px color-mix(in srgb, var(--s) 18%, transparent);
-}
-
-.eaSlot.s-7 {
-  border-color: rgba(255, 209, 102, 0.6);
-  box-shadow: 0 0 30px rgba(255, 209, 102, 0.25);
-}
-
-.eaSlot.s-8 {
-  border: 2px solid transparent;
-  background:
-    linear-gradient(180deg, #141822, #0c0f16) padding-box,
-    conic-gradient(from var(--ea8, 0deg), #ff8ef0, #ffd166, #7ee0a1, #38bdf8, #a78bfa, #ff8ef0) border-box;
-  box-shadow: 0 0 34px rgba(255, 142, 240, 0.32), 0 0 60px rgba(56, 189, 248, 0.18);
-  animation: eaPrism 4s linear infinite;
-}
-@property --ea8 { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes eaPrism { to { --ea8: 360deg; } }
-
-.eaSlotTop {
-  display: flex;
-  justify-content: space-between;
-  align-self: stretch;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.eaSlotName { font-weight: 800; color: var(--text-dim); }
-
-.eaSlotState {
-  padding: 1px 8px;
-  font-weight: 700;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.eaSlot.active .eaSlotState { color: #032a35; background: linear-gradient(180deg, #c8f7ff, #3fd8f2); }
-
-.eaCore {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 104px;
-  height: 104px;
-  margin-top: 4px;
-}
-
-.eaRing {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side, rgba(5, 8, 14, 0.92) 70%, transparent 71%),
-    conic-gradient(from 210deg, var(--s), color-mix(in srgb, var(--s) 25%, transparent), var(--s));
-  box-shadow: 0 0 22px color-mix(in srgb, var(--s) 40%, transparent);
-  animation: eaSpin 9s linear infinite;
-}
-
-.eaSlot.s-0 .eaRing { animation: none; box-shadow: none; opacity: 0.6; }
-
-@keyframes eaSpin { to { transform: rotate(360deg); } }
-
-.eaCoreIcon {
-  position: relative;
-  width: 62px;
-  height: 62px;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--s) 70%, transparent));
-}
-
-.eaSlot.s-0 .eaCoreIcon { filter: grayscale(1) brightness(0.65); }
-
-.eaStageNum {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  display: grid;
-  place-items: center;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 6px;
-  font-family: var(--font-logo);
-  font-size: 22px;
-  color: #10131a;
-  border-radius: 999px;
-  background: var(--s);
-  box-shadow: 0 0 0 3px rgba(5, 8, 14, 0.95), 0 0 14px color-mix(in srgb, var(--s) 60%, transparent);
-}
-
-.eaSlot.s-7 .eaStageNum {
-  background: linear-gradient(135deg, #fff6d8, #ffd166 45%, #ff9f43);
-}
-.eaSlot.s-8 .eaStageNum {
-  background: linear-gradient(135deg, #ffe0fb, #ff8ef0 30%, #ffd166 55%, #7ee0f2 80%, #a78bfa);
-  background-size: 200% 200%;
-  animation: eaPrismNum 3s ease-in-out infinite alternate;
-}
-@keyframes eaPrismNum { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-
-.eaStageName { font-size: 16px; font-weight: 800; color: var(--s); }
-.eaSlot.s-0 .eaStageName { color: var(--text-dim); }
-
-.eaPips { display: flex; gap: 3px; }
-
-.eaPips i {
-  width: 14px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
-}
-
-.eaPips i.on { background: var(--s); box-shadow: 0 0 8px color-mix(in srgb, var(--s) 60%, transparent); }
-
-.eaYield { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-
-.eaActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 8px;
-  align-self: stretch;
-  margin-top: 4px;
-}
-
-.eaUpgrade,
-.eaFinalize,
-.eaDiscard,
-.eaBuy {
-  font: inherit;
-  cursor: pointer;
-  border-radius: 12px;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease, background 0.2s ease;
-}
-
-.eaUpgrade:disabled,
-.eaFinalize:disabled,
-.eaBuy:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.eaUpgrade:hover:not(:disabled),
-.eaFinalize:hover:not(:disabled),
-.eaDiscard:hover,
-.eaBuy:hover:not(:disabled) { transform: translateY(-2px); }
-
-.eaUpgrade {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 6px;
-  color: #10131a;
-  border: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--s) 55%, #ffffff), var(--s));
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--s) 30%, transparent);
-}
-
-.eaSlot.s-0 .eaUpgrade { background: linear-gradient(180deg, #d7f9ff, #3fd8f2); box-shadow: 0 6px 16px rgba(63, 216, 242, 0.3); }
-
-.eaBtnMain { font-size: 14px; font-weight: 800; }
-.eaBtnSub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; opacity: 0.85; }
-.eaBtnSub em { font-style: normal; }
-
-.eaCost { display: inline-flex; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; }
-.eaCostIcon { width: 16px; height: 16px; }
-
-.eaFinalize {
-  padding: 8px 6px;
-  font-size: 13px;
-  font-weight: 800;
-  color: #c8f7ff;
-  border: 1px solid rgba(63, 216, 242, 0.45);
-  background: rgba(63, 216, 242, 0.1);
-}
-
-.eaFinalize.confirm,
-.eaDiscard.confirm {
-  color: #10131a;
-  border-color: transparent;
-  background: #ffd166;
-  animation: eaConfirmPulse 0.9s ease-in-out infinite;
-}
-
-@keyframes eaConfirmPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.5); }
-  50% { box-shadow: 0 0 0 5px rgba(255, 209, 102, 0); }
-}
-
-.eaWarn { margin: 0; font-size: 11px; color: #ff9aac; }
-.eaWarn.safe { color: #8fd8ff; }
-
-/* ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘 … 3개가 있다면 더 이상 못 산다") ── 방패 칸 + 사용 스위치 + 구매. */
-.eaProtect {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 14px;
-  margin-top: 14px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(110, 190, 255, 0.22);
-  background:
-    radial-gradient(120% 140% at 0% 50%, rgba(80, 170, 255, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-}
-.eaProtect.armed {
-  border-color: rgba(120, 200, 255, 0.5);
-  box-shadow: 0 0 22px rgba(90, 180, 255, 0.18), inset 0 0 0 1px rgba(120, 200, 255, 0.12);
-}
-.eaShieldBig { width: 40px; height: 46px; color: #6fc3ff; filter: drop-shadow(0 0 10px rgba(90, 180, 255, 0.45)); }
-.eaProtect:not(.armed) .eaShieldBig { color: #5d6b80; filter: none; }
-.eaProtectText { min-width: 0; }
-.eaProtectHead { display: flex; align-items: center; gap: 10px; }
-.eaProtectHead b { font-size: 16px; color: #dff1ff; }
-.eaProtectPips { display: inline-flex; align-items: center; gap: 4px; }
-.eaShieldPip { width: 16px; height: 18px; color: #39414f; }
-.eaShieldPip.on { color: #7cc8ff; filter: drop-shadow(0 0 5px rgba(110, 190, 255, 0.6)); }
-.eaProtectCount { margin-left: 4px; font-size: 12.5px; font-weight: 800; color: #9fd6ff; font-variant-numeric: tabular-nums; }
-.eaProtectDesc { margin: 4px 0 0; font-size: 12px; color: var(--text-dim); }
-.eaProtectRule { margin: 2px 0 0; font-size: 11.5px; color: #8fb6d8; }
-.eaProtectActions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 150px; }
-.eaProtectUse { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #cfe8ff; cursor: pointer; user-select: none; }
-.eaProtectUse input { position: absolute; opacity: 0; pointer-events: none; }
-.eaSwitch {
-  position: relative;
-  width: 34px;
-  height: 18px;
-  border-radius: 999px;
-  background: #2a313d;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  transition: background 0.2s ease;
-}
-.eaSwitch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #aab4c4;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-.eaProtectUse input:checked + .eaSwitch { background: linear-gradient(180deg, #4fb4ff, #2a7fd6); }
-.eaProtectUse input:checked + .eaSwitch::after { transform: translateX(16px); background: #ffffff; }
-.eaProtectUse input:focus-visible + .eaSwitch { outline: 2px solid #7cc8ff; outline-offset: 2px; }
-.eaProtectBuy {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 10px;
-  color: #071422;
-  font-weight: 800;
-  background: linear-gradient(180deg, #c9ecff, #59b8ff);
-  box-shadow: 0 6px 16px rgba(89, 184, 255, 0.28);
-  cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-.eaProtectBuy:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
-.eaProtectBuy:active:not(:disabled) { transform: translateY(1px); }
-.eaProtectBuy:disabled { cursor: default; color: var(--text-faint); background: rgba(255, 255, 255, 0.06); box-shadow: none; }
-@media (max-width: 640px) {
-  .eaProtect { grid-template-columns: auto 1fr; }
-  .eaProtectActions { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
-}
-
-/* 강화 버튼의 방패 표시 — 보호권이 이 강화를 지켜 줄 때. */
-.eaUpgrade { position: relative; }
-.eaUpgrade.armed { box-shadow: 0 0 0 2px rgba(124, 200, 255, 0.75), 0 6px 16px rgba(89, 184, 255, 0.3); }
-.eaArmed {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 22px;
-  height: 25px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-}
-.eaArmed .eaShieldPip { width: 22px; height: 25px; }
-
-/* 보호권이 막았을 때 — 금이 가다 파란 방패 빛이 덮는다. */
-.eaSlot.fx-protect { animation: eaShake 0.32s ease; }
-.eaSlot.fx-protect::after {
-  background:
-    linear-gradient(115deg, transparent 46%, rgba(255, 140, 160, 0.6) 47%, transparent 48.5%),
-    radial-gradient(circle at 50% 32%, rgba(110, 200, 255, 0.7), rgba(80, 160, 255, 0.25) 40%, transparent 68%);
-  animation: eaFlash 1.0s ease-out;
-}
-
-.eaPayout { align-self: stretch; margin-top: 4px; }
-
-.eaPayBar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-
-.eaPayBar i {
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.eaPayBar i.on { background: linear-gradient(90deg, #3fd8f2, #c8f7ff); box-shadow: 0 0 8px rgba(63, 216, 242, 0.5); }
-
-.eaPayout p {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.eaCountdown { font-size: 14px; color: #c8f7ff; font-variant-numeric: tabular-nums; }
-.eaPaid { color: var(--text-dim); font-weight: 700; }
-
-.eaDiscard {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  align-self: stretch;
-  padding: 7px 10px;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #ffb3c0;
-  border: 1px solid rgba(255, 92, 122, 0.35);
-  background: rgba(255, 92, 122, 0.08);
-}
-
-/* 슬롯 추가 — 점선 빈 칸. */
-.eaAddSlot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 260px;
-  font: inherit;
-  color: var(--text-dim);
-  cursor: pointer;
-  border-radius: 16px;
-  border: 1.5px dashed rgba(255, 209, 102, 0.35);
-  background: rgba(255, 209, 102, 0.03);
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
-}
-
-.eaAddSlot:hover { transform: translateY(-2px); border-color: rgba(255, 209, 102, 0.7); background: rgba(255, 209, 102, 0.07); color: #fff; }
-.eaAddSlot b { font-size: 15px; }
-.eaAddSlot small { font-size: 12px; color: var(--text-muted); }
-
-.eaPlus {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  font-size: 30px;
-  font-weight: 300;
-  color: var(--accent);
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 209, 102, 0.5);
-}
-
-/* 강화 연출 — 성공: 빛이 터지며 숫자가 튀어 오른다 · 깨짐: 흔들리며 붉게 갈라진다 · 결정: 하늘색 물결. */
-.eaSlot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-}
-
-.eaSlot.fx-success::after {
-  background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--s) 70%, #ffffff), transparent 60%);
-  animation: eaFlash 0.8s ease-out;
-}
-
-.eaSlot.fx-success .eaStageNum { animation: eaNumPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
-.eaSlot.fx-success .eaCoreIcon { animation: eaNumPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
-
-.eaSlot.fx-broken { animation: eaShake 0.5s ease; }
-
-.eaSlot.fx-broken::after {
-  background:
-    linear-gradient(115deg, transparent 46%, rgba(255, 92, 122, 0.95) 47%, transparent 48.5%),
-    linear-gradient(65deg, transparent 52%, rgba(255, 92, 122, 0.8) 53%, transparent 54%),
-    linear-gradient(160deg, transparent 38%, rgba(255, 92, 122, 0.7) 39%, transparent 40%),
-    radial-gradient(circle at 50% 32%, rgba(255, 60, 90, 0.45), transparent 65%);
-  animation: eaFlash 1.1s ease-out;
-}
-
-.eaSlot.fx-final::after {
-  background: radial-gradient(circle at 50% 32%, rgba(63, 216, 242, 0.55), transparent 65%);
-  animation: eaFlash 0.9s ease-out;
-}
-
-@keyframes eaFlash {
-  0% { opacity: 0; }
-  15% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-@keyframes eaNumPop {
-  0% { transform: scale(0.7); }
-  55% { transform: scale(1.3); }
-  100% { transform: scale(1); }
-}
-
-@keyframes eaShake {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-8px) rotate(-1deg); }
-  30% { transform: translateX(7px) rotate(1deg); }
-  45% { transform: translateX(-5px); }
-  60% { transform: translateX(4px); }
-  80% { transform: translateX(-2px); }
-}
-
-.eaStatus { min-height: 1.2em; margin: 12px 0 0; font-size: 14px; font-weight: 800; text-align: center; color: #c8f7ff; }
-.eaStatus[data-tone="good"] { color: var(--green); }
-.eaStatus[data-tone="bad"],
-.eaStatus[data-tone="error"] { color: #ff8a9e; }
-
-.eaLower {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 12px;
-}
-
-.eaOdds,
-.eaWeapons {
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
-}
-
-.eaOdds h3,
-.eaWeapons h3 { margin: 0 0 10px; font-size: 15px; }
-
-.eaOddsRow {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr 0.7fr 0.9fr 1.1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  border-radius: 10px;
-}
-
-.eaOddsRow + .eaOddsRow { margin-top: 3px; }
-.eaOddsRow:not(.head) { background: linear-gradient(90deg, color-mix(in srgb, var(--s) 10%, transparent), transparent 70%); }
-.eaOddsRow.head { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
-.eaOddsStage { font-weight: 800; color: var(--s); }
-.eaOddsChance { font-weight: 800; color: var(--text); }
-.eaOddsDay,
-.eaOddsTotal { color: #9eeefc; font-weight: 700; }
-.eaOddsStreak { font-size: 12px; color: var(--text-muted); }
-
-.eaNote { margin: -4px 0 10px; font-size: 12px; color: var(--text-muted); }
-
-.eaEmpty {
-  margin: 0;
-  padding: 26px 12px;
-  font-size: 13px;
-  text-align: center;
-  color: var(--text-muted);
-  border-radius: 12px;
-  border: 1px dashed rgba(255, 255, 255, 0.1);
-}
-
-.eaWeapon {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(63, 216, 242, 0.18);
-  background: rgba(63, 216, 242, 0.05);
-}
-
-.eaWeapon + .eaWeapon { margin-top: 8px; }
-.eaWeapon.owned { opacity: 0.6; }
-.eaWeaponInfo { display: flex; flex-direction: column; min-width: 0; }
-.eaWeaponInfo b { font-size: 14.5px; }
-.eaRelease { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.eaPrice { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 800; color: #c8f7ff; font-variant-numeric: tabular-nums; }
-.eaPriceIcon { width: 24px; height: 24px; }
-
-.eaBuy {
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 800;
-  color: #032a35;
-  border: 0;
-  background: linear-gradient(180deg, #c8f7ff, #3fd8f2);
-}
-
-.eaBuy.ready { box-shadow: 0 0 18px rgba(63, 216, 242, 0.45); }
-.eaOwned { font-size: 13px; font-weight: 800; color: var(--green); }
-
-@media (max-width: 900px) {
-  .eaHead { grid-template-columns: minmax(0, 1fr) auto; }
-  .eaWallet { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
-  .eaLower { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* ── 버튼 다시 짬(사용자 요청 — "버튼이랑 그런거 훨씬 고퀄하게") ───────────────────────────────────────
    모든 버튼이 같은 네 겹을 갖는다:
      1. 테두리 그라디언트 — 위가 밝고 아래로 갈수록 버튼 고유색으로 물든다(배경을 padding-box · border-box
@@ -13659,7 +12986,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 /* 시작 메뉴 아이콘 줄 — 버튼마다 고유색. 아이콘은 그 색으로 빛나는 칸 안에 앉는다. */
 #shopButton { --nav-c: #ffd166; }
 #skinShopButton { --nav-c: #f9a8d4; }
-#eaTicketButton { --nav-c: #3fd8f2; }
+
 #rouletteButton { --nav-c: #fbbf24; }
 #patchNotesButton { --nav-c: #93c5fd; }
 #rulesButton { --nav-c: #a5b4fc; }
@@ -13667,6 +12994,8 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #pollButton { --nav-c: #c4b5fd; }
 #leaderboardButton { --nav-c: #fcd34d; }
 #trustButton { --nav-c: #5eead4; }
+#drawButton { --nav-c: #c9d4ff; }
+.mNav .drawChip { color: #0c1030; background: linear-gradient(180deg, #ffffff, #b9c8ff); }
 
 #blocker:not([data-layout="classic"]) .mNav {
   isolation: isolate;
@@ -13832,7 +13161,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
     linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1)) border-box;
 }
 
-/* 광택을 얹는 작은 버튼들 — 충전 · 퀘스트 받기 · 다시 하기 · 패스/얼리액세스 창의 주요 버튼. */
+/* 광택을 얹는 작은 버튼들 — 충전 · 퀘스트 받기 · 다시 하기 · 패스 창의 주요 버튼. */
 .chargeBtn,
 .questClaim,
 #restartButton,
@@ -13840,11 +13169,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .psClaimAll,
 .psBuyBtn,
 .psRubyDraw,
-.psGhostBtn,
-.eaUpgrade,
-.eaFinalize,
-.eaDiscard,
-.eaBuy {
+.psGhostBtn{
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -13857,11 +13182,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .psClaimAll::after,
 .psBuyBtn::after,
 .psRubyDraw::after,
-.psGhostBtn::after,
-.eaUpgrade::after,
-.eaFinalize::after,
-.eaDiscard::after,
-.eaBuy::after {
+.psGhostBtn::after{
   content: "";
   position: absolute;
   inset: 0;
@@ -13874,8 +13195,6 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .endLobbyBtn::after,
 .psGhostBtn::after,
-.eaFinalize::after,
-.eaDiscard::after,
 .psBuyBtn.ruby::after { background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.16) 50%, transparent 68%); }
 
 .chargeBtn:hover::after,
@@ -13885,11 +13204,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .psClaimAll:hover:not(:disabled)::after,
 .psBuyBtn:hover:not(:disabled)::after,
 .psRubyDraw:hover::after,
-.psGhostBtn:hover::after,
-.eaUpgrade:hover:not(:disabled)::after,
-.eaFinalize:hover:not(:disabled)::after,
-.eaDiscard:hover::after,
-.eaBuy:hover:not(:disabled)::after { transform: translateX(130%); }
+.psGhostBtn:hover::after{ transform: translateX(130%); }
 
 /* 충전 — 금속 금 알약. */
 .chargeBtn {
@@ -14038,7 +13353,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
     linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.12)) border-box;
 }
 
-/* 패스 · 얼리액세스 창 버튼 — 같은 금속판 촉감에 각자 색. */
+/* 패스 창 버튼 — 같은 금속판 촉감에 각자 색. */
 .psClaimAll {
   border: 1px solid transparent;
   background:
@@ -14085,63 +13400,10 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 -2px 0 rgba(80, 4, 20, 0.35) inset, 0 8px 20px rgba(214, 31, 74, 0.4);
 }
 
-.eaUpgrade {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--s) 40%, #ffffff), var(--s) 60%, color-mix(in srgb, var(--s) 80%, #000000)) padding-box,
-    linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--s) 60%, #000000)) border-box;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 -2px 0 rgba(0, 0, 0, 0.2) inset, 0 8px 18px color-mix(in srgb, var(--s) 32%, transparent);
-}
-
-.eaSlot.s-0 .eaUpgrade {
-  background:
-    linear-gradient(180deg, #ecfdff, #3fd8f2 60%, #0e94ad) padding-box,
-    linear-gradient(180deg, #ffffff, #0b6f8a) border-box;
-}
-
-.eaFinalize {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(180deg, rgba(63, 216, 242, 0.16), rgba(63, 216, 242, 0.04)) padding-box,
-    linear-gradient(180deg, #171b23, #0d1016) padding-box,
-    linear-gradient(180deg, rgba(200, 247, 255, 0.75), rgba(63, 216, 242, 0.2)) border-box;
-}
-
-.eaDiscard {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(180deg, rgba(255, 92, 122, 0.14), rgba(255, 92, 122, 0.04)) padding-box,
-    linear-gradient(180deg, #171b23, #0d1016) padding-box,
-    linear-gradient(180deg, rgba(255, 170, 185, 0.6), rgba(255, 92, 122, 0.18)) border-box;
-}
-
-.eaFinalize.confirm,
-.eaDiscard.confirm {
-  background:
-    linear-gradient(180deg, #fff3c9, #ffd166 55%, #e7a83a) padding-box,
-    linear-gradient(180deg, #fffaf0, #a87522) border-box;
-}
-
-.eaBuy {
-  border: 1px solid transparent;
-  background:
-    linear-gradient(180deg, #ecfdff, #3fd8f2 60%, #0e94ad) padding-box,
-    linear-gradient(180deg, #ffffff, #0b6f8a) border-box;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 -2px 0 rgba(0, 0, 0, 0.2) inset, 0 6px 16px rgba(63, 216, 242, 0.3);
-}
-
-.eaAddSlot { transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.2s ease; }
-.eaAddSlot:hover { box-shadow: 0 0 30px rgba(255, 209, 102, 0.16); }
-.eaAddSlot:hover .eaPlus { background: rgba(255, 209, 102, 0.12); box-shadow: 0 0 18px rgba(255, 209, 102, 0.35); }
-
 /* 누르면 내려앉는다 — 새로 다듬은 버튼 전부. */
 .psClaimAll:active:not(:disabled),
 .psBuyBtn:active:not(:disabled),
 .psGhostBtn:active,
-.eaUpgrade:active:not(:disabled),
-.eaFinalize:active:not(:disabled),
-.eaDiscard:active,
-.eaBuy:active:not(:disabled),
 .questClaim:active,
 .endLobbyBtn:active {
   transform: translateY(1px) scale(0.98);
@@ -14150,8 +13412,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   #blocker:not([data-layout="classic"]) .mNav::after,
   .chargeBtn::after, .questClaim::after, #restartButton::after, .endLobbyBtn::after,
-  .psClaimAll::after, .psBuyBtn::after, .psRubyDraw::after, .psGhostBtn::after,
-  .eaUpgrade::after, .eaFinalize::after, .eaDiscard::after, .eaBuy::after { display: none; }
+  .psClaimAll::after, .psBuyBtn::after, .psRubyDraw::after, .psGhostBtn::after{ display: none; }
   .questClaim { animation: none; }
 }
 
@@ -14391,8 +13652,6 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   stroke-dashoffset: 1;
   animation: rmCrack 0.32s var(--d) cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
-
-
 
 @keyframes rmCrack { to { stroke-dashoffset: 0; } }
 
@@ -14949,9 +14208,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #passPanel .psCol.milestone .psRwIcon { width: 30px; height: 30px; }
 #passPanel .psCol.milestone .psCell[data-state="locked"] { opacity: 0.8; filter: saturate(0.9); }
 /* 25레벨마다 — 티켓이 붙는 칸은 금테. */
-#passPanel .psCol.ticket .psCell.royal, #passPanel .psCol.ticket .psCell.ultimate, #passPanel .psCol.ticket .psCell.free { border-color: rgba(255, 225, 150, 0.7); }
-#passPanel .psCol.ticket { width: 112px; }
-#passPanel .psCol.ticket .psLv span { color: #2a1d00; border-color: transparent; background: linear-gradient(180deg, #ffe9b0, #e7ad3e); }
+
 /* 100레벨 — 이번 달의 끝. */
 #passPanel .psCol.grand { width: 150px; }
 #passPanel .psCol.grand .psCell {
@@ -14963,11 +14220,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #passPanel .psCol.grand .psCell.free { background: radial-gradient(90% 90% at 50% 20%, rgba(170, 255, 240, 0.4), rgba(40, 160, 140, 0.26) 60%, rgba(10, 60, 56, 0.5)); }
 #passPanel .psCol.grand .psCell[data-state="locked"] { opacity: 0.95; filter: none; }
 /* 보상이 셋인 칸은 세로로 쌓으면 넘친다 — 보석을 윗줄에, 코인·티켓을 아랫줄에 놓는다. */
-#passPanel .psCol.ticket .psCell { flex-flow: row wrap; align-content: center; justify-content: center; gap: 1px 8px; }
-#passPanel .psCol.ticket .psRw.gem { flex-basis: 100%; justify-content: center; }
-#passPanel .psCol.ticket .psCellState { flex-basis: 100%; text-align: center; }
-#passPanel .psCol.ticket .psRwIcon { width: 24px; height: 24px; }
-#passPanel .psCol.ticket .psRw { font-size: 15px; }
+
 #passPanel .psCol.grand .psRw { font-size: 17px; }
 #passPanel .psCol.grand .psRw.gem { font-size: 21px; }
 #passPanel .psCol.grand .psRwIcon { width: 26px; height: 26px; }
@@ -15356,7 +14609,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #passScreen #passPanel .psLineFill { background: rgb(var(--ps-tier)); box-shadow: none; animation: none; }
 #passScreen #passPanel .psCol { width: 84px; }
 #passScreen #passPanel .psCol.milestone { width: 100px; }
-#passScreen #passPanel .psCol.ticket { width: 112px; }
+
 #passScreen #passPanel .psCol.skinPick { width: 132px; }
 #passScreen #passPanel .psCol.grand { width: 150px; }
 #passScreen #passPanel .psCol.current::before {
@@ -15380,8 +14633,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #passScreen #passPanel .psCell.ultimate { --c: 216, 168, 255; }
 #passScreen #passPanel .psCell.royal { --c: 243, 201, 105; }
 #passScreen #passPanel .psCol.milestone .psCell::before { display: none; }
-#passScreen #passPanel .psCol.milestone .psCell,
-#passScreen #passPanel .psCol.ticket .psCell {
+#passScreen #passPanel .psCol.milestone .psCell{
   border-width: 1px;
   border-color: rgba(var(--c), 0.24);
   background: radial-gradient(90% 70% at 50% 0%, rgba(var(--c), 0.14), transparent 72%), linear-gradient(180deg, #1a1e28, #13161d);
@@ -15410,22 +14662,13 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #passScreen #passPanel .psCol.grand .psRw.gem .psRwIcon { width: 26px; height: 26px; }
 /* 25 · 75 · 100레벨처럼 보상이 셋인 칸 — 보석을 윗줄에, 코인 · 티켓을 아랫줄에, "받기"는 그 밑 가운데에.
    (위 고급화 겹은 줄바꿈 flex로 "받기"를 칸 너비만큼 늘려 막대처럼 보였다.) */
-#passScreen #passPanel .psCol.ticket:not(.skinPick) .psCell:not(.empty) {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
-  align-content: center;
-  gap: 1px 8px;
-}
-#passScreen #passPanel .psCol.ticket:not(.skinPick) .psRw.gem { grid-column: 1 / -1; justify-content: center; }
-#passScreen #passPanel .psCol.ticket:not(.skinPick) .psCellState { grid-column: 1 / -1; flex-basis: auto; justify-self: center; }
+
 #passScreen #passPanel .psCol.skinPick .psRw.skin { font-size: 12px; }
 #passScreen #passPanel .psCol.skinPick .psRw.skin .psRwIcon { width: 20px; height: 20px; filter: none; }
 
 /* 상태 — 받을 칸만 밝게 선다. 나머지는 물러나 있다. */
 #passScreen #passPanel .psCell[data-state="locked"] { opacity: 0.42; filter: none; }
 #passScreen #passPanel .psCol.milestone .psCell[data-state="locked"],
-#passScreen #passPanel .psCol.ticket .psCell[data-state="locked"],
 #passScreen #passPanel .psCol.skinPick .psCell[data-state="locked"],
 #passScreen #passPanel .psCol.grand .psCell[data-state="locked"] { opacity: 0.68; filter: none; }
 #passScreen #passPanel .psCell.empty[data-state="locked"] { opacity: 0.3; }
@@ -15453,7 +14696,6 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 /* 레벨 줄 — 가는 선 위의 작은 숫자. 지나온 레벨은 밝게, 지금 레벨은 등급 색으로 채운다. */
 #passScreen #passPanel .psLv span,
-#passScreen #passPanel .psCol.ticket .psLv span,
 #passScreen #passPanel .psCol.grand .psLv span,
 #passScreen #passPanel .psCol.milestone .psLv span {
   min-width: 30px;
@@ -15691,92 +14933,6 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 @media (prefers-reduced-motion: reduce) {
   #rouletteWheelWrap.skinRound { animation: none; }
-}
-
-/* 얼리액세스 무기의 상점 카드 — 티켓 장수 옆에 출시까지 남은 시간. */
-.shopTicketIcon { width: 18px; height: 18px; margin-right: 3px; vertical-align: -4px; }
-.shopReleaseLeft { margin-left: 8px; font-size: 0.82em; font-weight: 600; opacity: 0.8; font-variant-numeric: tabular-nums; }
-
-/* 얼리액세스 9·10단계(사용자 요청 — "색깔을 훨씬 고급지게") — 형광 대신 금속 재질로 간다. 9는 흑요석에 로즈골드, 10은 짙은
-   밤색에 플래티넘과 진주빛 오로라다. 테두리는 8단계처럼 천천히 돌고, 카드 위로 빛이 사선으로 지나간다. */
-.eaSlot.s-9, .eaSlot.s-10 {
-  position: relative;
-  overflow: hidden;
-  border: 1.5px solid transparent;
-  animation: eaPrism 7s linear infinite;
-}
-.eaSlot.s-9 {
-  background:
-    radial-gradient(90% 58% at 50% 16%, rgba(232, 180, 160, 0.17), transparent 72%) padding-box,
-    linear-gradient(170deg, #1d1416, #0d090b) padding-box,
-    conic-gradient(from var(--ea8, 0deg), #fbe6d6, #b9745f, #4d2b27, #e8b4a0, #fff3e8, #8f5243, #fbe6d6) border-box;
-  box-shadow: 0 0 0 1px rgba(255, 224, 205, 0.07) inset, 0 12px 38px rgba(183, 110, 90, 0.3);
-}
-.eaSlot.s-10 {
-  background:
-    radial-gradient(90% 58% at 50% 16%, rgba(220, 230, 255, 0.16), transparent 72%) padding-box,
-    linear-gradient(170deg, #14161f, #07080d) padding-box,
-    conic-gradient(from var(--ea8, 0deg), #ffffff, #cfe2ff, #efdcff, #ffeadb, #d8fff2, #ffffff) border-box;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset, 0 12px 44px rgba(190, 210, 255, 0.34);
-}
-/* 광택은 ::before에 그린다 — ::after는 강화 성공·깨짐·결정 연출이 쓰는 자리다. */
-.eaSlot.s-9::before, .eaSlot.s-10::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(112deg, transparent 42%, rgba(255, 244, 232, 0.13) 50%, transparent 58%) 220% 0 / 280% 100% no-repeat;
-  animation: eaLuxSheen 5.5s ease-in-out infinite;
-}
-.eaSlot.s-10::before {
-  background-image: linear-gradient(112deg, transparent 40%, rgba(255, 255, 255, 0.2) 49%, rgba(214, 228, 255, 0.1) 52%, transparent 60%);
-  animation-duration: 4.2s;
-}
-@keyframes eaLuxSheen {
-  0%, 45% { background-position: 220% 0; }
-  100% { background-position: -120% 0; }
-}
-.eaSlot.s-9 .eaRing {
-  background:
-    radial-gradient(closest-side, rgba(13, 9, 11, 0.95) 72%, transparent 73%),
-    conic-gradient(from 210deg, #fff3e8, #b9745f, #e8b4a0, #5c332d, #fbe6d6, #8f5243, #fff3e8);
-  box-shadow: 0 0 20px rgba(232, 180, 160, 0.34);
-  animation-duration: 14s;
-}
-.eaSlot.s-10 .eaRing {
-  background:
-    radial-gradient(closest-side, rgba(7, 8, 13, 0.95) 72%, transparent 73%),
-    conic-gradient(from 210deg, #ffffff, #bcd2f5, #f3e6ff, #9fb2d4, #ffeedd, #d8fff2, #ffffff);
-  box-shadow: 0 0 24px rgba(214, 228, 255, 0.46);
-  animation-duration: 14s;
-}
-.eaSlot.s-9 .eaStageNum, .eaSlot.s-10 .eaStageNum {
-  background-size: 200% 200%;
-  animation: eaPrismNum 4s ease-in-out infinite alternate;
-}
-.eaSlot.s-9 .eaStageNum {
-  color: #2c1510;
-  background-image: linear-gradient(135deg, #fff3e8, #e8b4a0 38%, #a7604e 62%, #fbe6d6);
-  box-shadow: 0 0 0 3px rgba(13, 9, 11, 0.95), 0 0 12px rgba(232, 180, 160, 0.5);
-}
-.eaSlot.s-10 .eaStageNum {
-  color: #12141d;
-  background-image: linear-gradient(135deg, #ffffff, #d4dff2 36%, #93a5c6 58%, #f6f0ff 82%, #ffffff);
-  box-shadow: 0 0 0 3px rgba(7, 8, 13, 0.95), 0 0 14px rgba(214, 228, 255, 0.6);
-}
-.eaSlot.s-9 .eaStageName, .eaSlot.s-10 .eaStageName {
-  color: transparent;
-  background-clip: text;
-  -webkit-background-clip: text;
-  letter-spacing: 0.02em;
-}
-.eaSlot.s-9.active .eaSlotState { color: #2c1510; background: linear-gradient(180deg, #fbe6d6, #d79a84); }
-.eaSlot.s-10.active .eaSlotState { color: #12141d; background: linear-gradient(180deg, #ffffff, #c4d3ec); }
-.eaSlot.s-9 .eaStageName { background-image: linear-gradient(180deg, #fff3e8, #e8b4a0 60%, #b9745f); }
-.eaSlot.s-10 .eaStageName { background-image: linear-gradient(180deg, #ffffff, #d7e2f6 55%, #a9b9d6); }
-@media (prefers-reduced-motion: reduce) {
-  .eaSlot.s-9, .eaSlot.s-10, .eaSlot.s-9::before, .eaSlot.s-10::before,
-  .eaSlot.s-9 .eaStageNum, .eaSlot.s-10 .eaStageNum { animation: none; }
 }
 
 /* ── 맵 메이커 ─────────────────────────────────────────────────────────────
@@ -16152,3 +15308,281 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .settingsGuideList b { color: var(--text); font-weight: 700; }
 .settingsGuideList .key:first-child { margin-left: 0; }
+
+/* ── 스킨 뽑기 창(사용자 요청 — 얼리액세스를 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md) ─────────────────
+   이번 뽑기는 달빛 테마다(사용자 확정) — 깊은 밤하늘에 별이 깔리고, 오른쪽 위에 큰 보름달이 떠 있다. 카드는 뒷면이 밤하늘 위
+   초승달이고, 뒤집히면 등급 색 테두리가 빛난다. 색은 달빛의 옅은 푸름 · 밤하늘색 · 은빛으로 묶고, 등급 색은 카드에만 쓴다. */
+#drawScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 5, 16, 0.72);
+  backdrop-filter: blur(6px);
+}
+#drawScreen[hidden] { display: none; }
+#drawPanel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden auto;
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 48px);
+  padding: 22px 26px 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(185, 200, 255, 0.22);
+  background: linear-gradient(180deg, #0d1233 0%, #080b22 55%, #05061a 100%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  color: #e6ebff;
+}
+.dwSky { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.dwStars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(255, 255, 255, 0.9), transparent 60%),
+    radial-gradient(1px 1px at 27% 62%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 44% 12%, rgba(220, 230, 255, 0.85), transparent 60%),
+    radial-gradient(1px 1px at 58% 44%, rgba(255, 255, 255, 0.6), transparent 60%),
+    radial-gradient(1.2px 1.2px at 71% 78%, rgba(255, 255, 255, 0.75), transparent 60%),
+    radial-gradient(1px 1px at 86% 34%, rgba(255, 255, 255, 0.65), transparent 60%),
+    radial-gradient(1.3px 1.3px at 6% 84%, rgba(220, 230, 255, 0.8), transparent 60%),
+    radial-gradient(1px 1px at 93% 88%, rgba(255, 255, 255, 0.6), transparent 60%);
+  background-size: 340px 260px;
+  animation: dwTwinkle 5s ease-in-out infinite alternate;
+}
+@keyframes dwTwinkle { from { opacity: 0.55; } to { opacity: 1; } }
+.dwBigMoon {
+  position: absolute;
+  top: -70px;
+  right: -40px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 34%, rgba(255, 255, 255, 0.98), rgba(228, 234, 250, 0.95) 45%, rgba(176, 190, 225, 0.92) 100%);
+  box-shadow: 0 0 60px rgba(200, 214, 255, 0.45), 0 0 160px rgba(140, 160, 255, 0.25);
+  opacity: 0.22;
+}
+.dwHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+}
+.dwEyebrow { font-size: 11.5px; font-weight: 800; letter-spacing: 0.32em; color: #9fb0ff; }
+.dwHead h2 {
+  margin: 2px 0 4px;
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff, #c9d4ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 14px rgba(185, 200, 255, 0.35));
+}
+.dwSub { margin: 0; font-size: 13px; color: #9aa6d6; }
+.dwWallet { display: flex; gap: 10px; }
+.dwWalletItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(185, 200, 255, 0.22);
+  background: rgba(20, 26, 64, 0.6);
+}
+.dwWalletItem span { display: block; font-size: 12px; color: #9aa6d6; }
+.dwWalletItem b { font-size: 24px; line-height: 1.05; color: #eef2ff; font-variant-numeric: tabular-nums; }
+.dwWalletIcon { width: 38px; height: 38px; filter: drop-shadow(0 0 10px rgba(185, 200, 255, 0.5)); }
+.dwShardIcon {
+  width: 30px;
+  height: 30px;
+  clip-path: polygon(50% 0, 88% 30%, 74% 100%, 26% 100%, 12% 30%);
+  background: linear-gradient(160deg, #ffffff, #c9d4ff 45%, #7d8fe0);
+  filter: drop-shadow(0 0 8px rgba(185, 200, 255, 0.55));
+}
+
+/* 무대 — 기다릴 때는 큰 초승달 하나, 뽑으면 카드가 줄지어 뒤집힌다. */
+.dwStage {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 300px;
+  margin: 18px 0 6px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(185, 200, 255, 0.12);
+  background: radial-gradient(70% 90% at 50% 40%, rgba(120, 140, 255, 0.12), transparent 70%), rgba(6, 8, 28, 0.55);
+  perspective: 1200px;
+}
+.dwIdle { display: grid; justify-items: center; gap: 14px; color: #9aa6d6; font-size: 14px; }
+.dwIdle p { margin: 0; }
+.dwStage:not([data-state="idle"]) .dwIdle { display: none; }
+.dwIdleMoon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  box-shadow: inset -26px 8px 0 0 #e9eeff, 0 0 40px rgba(185, 200, 255, 0.25);
+  transform: rotate(-20deg);
+  animation: dwFloat 4s ease-in-out infinite;
+}
+@keyframes dwFloat { 50% { transform: rotate(-20deg) translateY(-8px); } }
+
+.dwCard { width: 150px; height: 214px; animation: dwDeal 0.4s cubic-bezier(0.2, 1, 0.3, 1) both; }
+.dwStage[data-state="single"] .dwCard { width: 210px; height: 296px; }
+@keyframes dwDeal { from { opacity: 0; transform: translateY(24px) scale(0.92); } }
+.dwCardInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+.dwCard.flipped .dwCardInner { transform: rotateY(180deg); }
+.dwBack,
+.dwFront {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  backface-visibility: hidden;
+}
+.dwBack {
+  border: 1px solid rgba(185, 200, 255, 0.35);
+  background:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 70% 20%, #fff, transparent 60%),
+    radial-gradient(1px 1px at 40% 80%, #dfe6ff, transparent 60%),
+    linear-gradient(160deg, #1d2560, #0b0e2c);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(185, 200, 255, 0.06);
+}
+.dwMoon {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset -14px 4px 0 0 #e9eeff, 0 0 26px rgba(185, 200, 255, 0.3);
+  transform: rotate(-20deg);
+}
+.dwFront {
+  transform: rotateY(180deg);
+  align-content: center;
+  gap: 4px;
+  padding: 12px 10px;
+  text-align: center;
+  border: 1.5px solid var(--rarity, #c9d4ff);
+  background:
+    radial-gradient(80% 60% at 50% 38%, color-mix(in srgb, var(--rarity, #c9d4ff) 22%, transparent), transparent 75%),
+    linear-gradient(180deg, #151a3c, #090b20);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--rarity, #c9d4ff) 35%, transparent), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+.dwFrontRarity { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--rarity); }
+.dwFrontThumb { width: 100%; height: 44%; background: var(--thumb, none) center / contain no-repeat; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.dwFrontName { font-size: 15px; line-height: 1.2; color: #f2f5ff; }
+.dwStage[data-state="single"] .dwFrontName { font-size: 18px; }
+.dwFrontWeapon { font-size: 12px; color: #9aa6d6; }
+.dwTag { margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
+.dwTag.new { color: #0c1030; background: linear-gradient(180deg, #ffffff, #c9d4ff); }
+.dwTag.dup { color: #c9d4ff; border: 1px solid rgba(185, 200, 255, 0.35); }
+/* 가장 드문 등급이 나온 카드 — 영웅부터는 크게 빛난다. */
+.dwCard[data-best].flipped[data-rarity="heroic"] .dwFront,
+.dwCard[data-best].flipped[data-rarity="divine"] .dwFront,
+.dwCard[data-best].flipped[data-rarity="legendary"] .dwFront { animation: dwGlow 1.6s ease-in-out infinite; }
+.dwCard[data-rarity="ultimate"] .dwFront {
+  border-color: transparent;
+  background:
+    radial-gradient(80% 60% at 50% 38%, rgba(214, 196, 255, 0.28), transparent 75%) padding-box,
+    linear-gradient(180deg, #171a3e, #090b20) padding-box,
+    conic-gradient(from var(--ultAngle), #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #7af0ff) border-box;
+  animation: ultBorderSpin 4s linear infinite, dwGlow 1.6s ease-in-out infinite;
+}
+@keyframes dwGlow { 50% { box-shadow: 0 0 46px color-mix(in srgb, var(--rarity, #c9d4ff) 65%, transparent), 0 10px 24px rgba(0, 0, 0, 0.45); } }
+/* 영웅 이상이 뒤집히면 무대 전체에 그 등급 색의 빛이 한 번 번진다. */
+.dwStage.burst::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--burst, #c9d4ff) 45%, transparent), transparent 65%);
+  animation: dwBurst 1.1s ease-out forwards;
+}
+.dwStage[data-burst="heroic"] { --burst: #b583ff; }
+.dwStage[data-burst="divine"] { --burst: #ffd166; }
+.dwStage[data-burst="legendary"] { --burst: #ff5f57; }
+.dwStage[data-burst="ultimate"] { --burst: #eadcff; }
+@keyframes dwBurst { from { opacity: 1; transform: scale(0.8); } to { opacity: 0; transform: scale(1.2); } }
+
+.dwStatus { min-height: 1.3em; margin: 4px 0 10px; text-align: center; font-size: 14px; color: #c9d4ff; }
+.dwStatus[data-tone="error"] { color: #ff9aac; }
+.dwStatus[data-tone="good"] { color: #e6ebff; }
+.dwActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dwBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #e6ebff;
+  border-radius: 12px;
+  border: 1px solid rgba(185, 200, 255, 0.3);
+  background: rgba(24, 30, 72, 0.75);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.dwBtn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 22px rgba(185, 200, 255, 0.25); }
+.dwBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.dwBtn.primary { color: #0c1030; border-color: transparent; background: linear-gradient(180deg, #ffffff, #c9d4ff 60%, #9fb0f0); }
+.dwBtn.cash b { color: #8fe1ff; font-variant-numeric: tabular-nums; }
+
+.dwOddsBox { margin-top: 18px; }
+.dwOddsBox h3 { margin: 0 0 8px; font-size: 14px; color: #9fb0ff; letter-spacing: 0.04em; }
+.dwOdds { display: grid; gap: 8px; }
+.dwRow {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--rarity) 28%, rgba(255, 255, 255, 0.05));
+  background: rgba(10, 13, 36, 0.6);
+}
+.dwRowHead { display: flex; align-items: baseline; gap: 12px; }
+.dwRarity { min-width: 64px; color: var(--rarity); }
+.dwRow[data-rarity="ultimate"] .dwRarity {
+  color: transparent;
+  background: linear-gradient(100deg, #7af0ff, #c9a8ff, #ff9ad5, #ffe59a);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.dwPct { font-weight: 800; font-variant-numeric: tabular-nums; color: #eef2ff; }
+.dwDup { font-size: 12.5px; color: #9aa6d6; }
+.dwOwned { margin-left: auto; font-size: 12.5px; color: #9aa6d6; font-variant-numeric: tabular-nums; }
+.dwSkins { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.dwSkin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  font-size: 12.5px;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 200, 255, 0.14);
+  color: #c9d0ee;
+  background: rgba(255, 255, 255, 0.03);
+}
+.dwSkin.owned { color: #eef2ff; border-color: color-mix(in srgb, var(--rarity) 45%, transparent); }
+.dwSkin.owned::after { content: "✓"; color: var(--rarity); font-weight: 800; }
+.dwSkinThumb { width: 30px; height: 20px; background: var(--thumb, none) center / contain no-repeat; }
+
+@media (max-width: 760px) {
+  .dwHead { grid-template-columns: minmax(0, 1fr) auto; }
+  .dwWallet { grid-column: 1 / -1; grid-row: 2; }
+  .dwCard { width: 120px; height: 176px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dwStars, .dwIdleMoon, .dwCard, .dwCardInner, .dwFront { animation: none !important; transition: none !important; }
+}

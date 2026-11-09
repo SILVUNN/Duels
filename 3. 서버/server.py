@@ -65,8 +65,8 @@ MAX_BODY_BYTES = 20_000
 # 패스 토큰 지급 — 한 번에 패스 전체(1000토큰)까지. 누계는 JS 안전 정수 안에 묶는다(클라이언트가 숫자로 읽는다).
 PASS_TOKEN_GRANT_MAX = 1000
 PASS_TOKEN_GRANT_LIMIT = 10 ** 15
-# 얼리액세스 티켓 지급 — 한 번에 이만큼까지. 누계의 상한은 패스 토큰과 같다.
-EA_TICKET_GRANT_MAX = 100_000
+# 스킨 뽑기 지급(관리자) — 한 번에 이만큼까지. 누계의 상한은 패스 토큰과 같다.
+DRAW_GRANT_MAX = 10_000
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
 ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary", "ultimate")
@@ -394,69 +394,16 @@ def default_profile():
         # 클라이언트가 저장한다. pass.tokens를 직접 올리면 접속 중인 사람의 다음 저장에 지워지기 때문이다.
         "passTokenGrants": 0,
         "passTokenGrantsApplied": 0,
-        # 얼리액세스 티켓 지급도 같은 방식이다 — eaTickets 역시 클라이언트가 저장마다 덮어쓴다.
-        "eaTicketGrants": 0,
-        "eaTicketGrantsApplied": 0,
+        # 스킨 뽑기(0. 설계/14. 스킨 뽑기.md)도 같은 방식이다 — 현금으로 산 뽑기와 관리자가 준 뽑기는 지급 누계
+        # (drawGrants)에 쌓이고, 클라이언트가 그 차이만큼 draws에 더한다. draws는 클라이언트가 저장마다 덮어쓰므로
+        # 서버가 draws를 직접 올리면 열려 있던 다른 창의 저장에 지워진다.
+        "drawGrants": 0,
+        "drawGrantsApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
-        # 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯. 강화·지급·무기 구매는
-        # 클라이언트(1. 게임/src/profile.js)가 계산하고 여기는 모양만 맞춘다(normalize_ea_forge).
-        "eaTickets": 0,
-        "eaForge": {"slots": 1, "items": [{"stage": 0, "finalizedAt": 0, "paid": 0}]},
-        # 보호권(0. 설계/14. 얼리액세스 티켓.md "보호권") — 가진 장수(0~3) · 무료를 준 날 · 그날 산 횟수(0~3).
-        "eaProtect": {"count": 0, "freeDay": "", "buyDay": "", "buys": 0},
-    }
-
-
-# 얼리액세스 티켓 강화 슬롯의 모양을 맞춘다 — 클라이언트의 normalizeForge(src/earlyTickets.js)와 같은 규칙이다.
-# 깨진 칸은 저장을 거부하지 않고 빈 슬롯으로 되돌린다(패스와 같은 이유 — 새로 생긴 덩어리 하나가 프로필 저장
-# 전체를 막으면 안 된다). 한도(슬롯 5칸 · 8단계 · 지급 3번)는 config.js의 EARLY_TICKETS와 같다.
-EA_MAX_SLOTS = 5
-EA_HOURLY_STAGE = 9  # 이 단계부터 한 시간마다 지급한다 — 받은 횟수의 상한이 4일 × 24번이다
-EA_HOURLY_PAYOUT_COUNT = 96
-EA_MAX_STAGE = 10  # 1. 게임/src/config.js의 EARLY_TICKETS.successChance 칸 수(8단계 — 사용자 확정)
-EA_PAYOUT_COUNT = 3
-
-
-def normalize_ea_forge(value):
-    raw = value if isinstance(value, dict) else {}
-    slots = raw.get("slots")
-    slots = slots if isinstance(slots, int) and not isinstance(slots, bool) else 1
-    slots = max(1, min(EA_MAX_SLOTS, slots))
-    items_in = raw.get("items") if isinstance(raw.get("items"), list) else []
-    items = []
-    for i in range(slots):
-        it = items_in[i] if i < len(items_in) and isinstance(items_in[i], dict) else {}
-        stage = it.get("stage")
-        stage = max(0, min(EA_MAX_STAGE, stage)) if isinstance(stage, int) and not isinstance(stage, bool) else 0
-        fin = it.get("finalizedAt")
-        fin = fin if isinstance(fin, (int, float)) and not isinstance(fin, bool) and 0 < fin < 1e15 and stage > 0 else 0
-        paid = it.get("paid")
-        paid_top = EA_HOURLY_PAYOUT_COUNT if stage >= EA_HOURLY_STAGE else EA_PAYOUT_COUNT
-        paid = max(0, min(paid_top, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
-        items.append({"stage": stage, "finalizedAt": fin, "paid": paid})
-    return {"slots": slots, "items": items}
-
-
-# 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_TICKETS.protect와 같다. 깨진 값은 0으로 되돌린다.
-EA_PROTECT_MAX = 3
-EA_PROTECT_BUY_PER_DAY = 3
-
-
-def normalize_ea_protect(value):
-    raw = value if isinstance(value, dict) else {}
-
-    def day(v):
-        return v if isinstance(v, str) and len(v) == 10 and v[4] == "-" and v[7] == "-" and v.replace("-", "").isdigit() else ""
-
-    def count(v, top):
-        return max(0, min(top, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
-
-    return {
-        "count": count(raw.get("count"), EA_PROTECT_MAX),
-        "freeDay": day(raw.get("freeDay")),
-        "buyDay": day(raw.get("buyDay")),
-        "buys": count(raw.get("buys"), EA_PROTECT_BUY_PER_DAY),
+        # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
+        "draws": 0,
+        "skinShardTenths": 0,
     }
 
 
@@ -594,16 +541,15 @@ def normalize_profile(data):
         # 보석·코인 같은 큰 수 처리(currency.py)는 쓰지 않는다. 음수는 0으로 끌어올린다.
         rubies = max(0, min(1_000_000, int(data.get("rubies", 0) or 0)))
         pass_state = battle_pass.normalize_pass(data.get("pass"))
-        ea_tickets = max(0, min(10_000_000, int(data.get("eaTickets", 0) or 0)))
-        ea_forge = normalize_ea_forge(data.get("eaForge"))
-        ea_protect = normalize_ea_protect(data.get("eaProtect"))
+        draws = max(0, min(10_000_000, int(data.get("draws", 0) or 0)))
+        skin_shard_tenths = max(0, min(10_000_000_000, int(data.get("skinShardTenths", 0) or 0)))
         # 클라이언트가 보낸 로얄 소유 값 — handle_save_profile이 DB 값으로 다시 덮는다(위 default_profile).
         pass_royal_month = data.get("passRoyalMonth") if isinstance(data.get("passRoyalMonth"), str) else ""
         pass_ultimate_month = data.get("passUltimateMonth") if isinstance(data.get("passUltimateMonth"), str) else ""
         pass_token_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrants", 0) or 0)))
         pass_token_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrantsApplied", 0) or 0)))
-        ea_ticket_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("eaTicketGrants", 0) or 0)))
-        ea_ticket_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("eaTicketGrantsApplied", 0) or 0)))
+        draw_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrants", 0) or 0)))
+        draw_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrantsApplied", 0) or 0)))
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -657,11 +603,10 @@ def normalize_profile(data):
         "passUltimateMonth": pass_ultimate_month[:7],
         "passTokenGrants": pass_token_grants,
         "passTokenGrantsApplied": pass_token_grants_applied,
-        "eaTicketGrants": ea_ticket_grants,
-        "eaTicketGrantsApplied": ea_ticket_grants_applied,
-        "eaTickets": ea_tickets,
-        "eaForge": ea_forge,
-        "eaProtect": ea_protect,
+        "drawGrants": draw_grants,
+        "drawGrantsApplied": draw_grants_applied,
+        "draws": draws,
+        "skinShardTenths": skin_shard_tenths,
     }, None
 
 
@@ -1099,8 +1044,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_charge_create_order()
         elif self.path == "/api/charge/coin/create-order":
             self.handle_charge_coin_create_order()
-        elif self.path == "/api/charge/early-access/create-order":
-            self.handle_charge_early_access_create_order()
+        elif self.path == "/api/charge/weapon/create-order":
+            self.handle_charge_weapon_create_order()
+        elif self.path == "/api/charge/draws/create-order":
+            self.handle_charge_draw_create_order()
         elif self.path == "/api/charge/bundle/create-order":
             self.handle_charge_bundle_create_order()
         elif self.path == "/api/charge/pass/create-order":
@@ -1181,8 +1128,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_levels()
         elif self.path == "/api/admin/give-pass-tokens":
             self.handle_admin_give_pass_tokens()
-        elif self.path == "/api/admin/give-ea-tickets":
-            self.handle_admin_give_ea_tickets()
+        elif self.path == "/api/admin/give-draws":
+            self.handle_admin_give_draws()
         elif self.path == "/api/admin/roulette-filter":
             self.handle_admin_set_roulette_filter()
         elif self.path == "/api/admin/end-season-test":
@@ -1621,7 +1568,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["passRoyalMonth"] = server_royal_month
         profile["passUltimateMonth"] = server_ultimate_month
         profile["passTokenGrants"] = int((prev or {}).get("passTokenGrants", 0) or 0)
-        profile["eaTicketGrants"] = int((prev or {}).get("eaTicketGrants", 0) or 0)
+        profile["drawGrants"] = int((prev or {}).get("drawGrants", 0) or 0) # 현금 · 관리자 지급 누계는 서버 값
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
@@ -2294,9 +2241,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def handle_admin_give_pass_tokens(self):
         self._handle_admin_adjust("passTokenGrants", 1, PASS_TOKEN_GRANT_MAX)
 
-    # 얼리액세스 티켓 지급(사용자 요청 — "얼리엑세스 티켓 줄 수 있게 관리자 페이지에서") — 패스 토큰과 같은 지급 누계 방식이다.
-    def handle_admin_give_ea_tickets(self):
-        self._handle_admin_adjust("eaTicketGrants", 1, EA_TICKET_GRANT_MAX)
+    # 스킨 뽑기 지급 — 얼리액세스 티켓 지급 자리를 그대로 이었다(얼리액세스는 사용자 요청으로 없어졌다). 패스 토큰과
+    # 같은 지급 누계 방식이다.
+    def handle_admin_give_draws(self):
+        self._handle_admin_adjust("drawGrants", 1, DRAW_GRANT_MAX)
 
     # 룰렛 결과 고르기(사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수 있어") — 추첨은
     # 클라이언트가 하므로 관리자 자기 프로필에 고른 칸을 적어 두고, 게임이 프로필을 조회할 때 받아 간다.
@@ -2454,7 +2402,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
-    def handle_charge_early_access_create_order(self):
+    # 현금 전용 무기(산탄총)를 사는 주문. 예전엔 얼리액세스 주문과 길을 같이 썼는데, 얼리액세스가 없어지며
+    # (사용자 요청) 이 길만 남았다.
+    def handle_charge_weapon_create_order(self):
         username = self.require_auth()
         if username is None:
             return
@@ -2465,14 +2415,32 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if data is None:
             return
         weapon_id = data.get("weaponId") if isinstance(data, dict) else None
-        order, error = payments.create_early_access_order(username, weapon_id)
+        order, error = payments.create_weapon_order(username, weapon_id)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
+    # 스킨 뽑기를 현금으로 사는 주문(사용자 확정 — 1개 5,000원). 개수만 받고 금액은 서버가 계산한다.
+    def handle_charge_draw_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        count = data.get("count") if isinstance(data, dict) else None
+        order, error = payments.create_draw_order(username, count)
         if error:
             self.send_json(400, {"error": error})
             return
         self.send_json(200, order)
 
     # 관리자가 만든 판매 상품(bundles.py)을 현금으로 사는 주문 — 금액은 보내지 않는다,
-    # 서버가 상품 정의에서 직접 읽는다(얼리액세스 주문과 같은 원칙).
+    # 서버가 상품 정의에서 직접 읽는다(무기 · 뽑기 주문과 같은 원칙).
     def handle_charge_bundle_create_order(self):
         username = self.require_auth()
         if username is None:

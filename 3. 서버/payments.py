@@ -22,17 +22,13 @@ from datetime import datetime, timezone
 import battle_pass
 import bundles
 import currency
-from weapon_prices import EARLY_ACCESS_GEM_MULTIPLIER, WEAPON_GEM_PRICES, WEAPON_CASH_PRICES_WON
+from weapon_prices import WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
 COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — "코인 가격을 다 2배로 올려줘",
 # 0. 설계/7. 경제 시스템.md "코인과 룰렛", 원래 500원이었다)
 
-# 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기) 가격 배율(사용자 확정): 그
-# 무기의 보석 가격 × 50원. 예) 300보석 무기 → 15,000원. 보석을 사서 쓰는 정가(보석 ×
-# GEM_PRICE_KRW)보다 훨씬 싸다 — 이건 보석을 사는 게 아니라 "기다림을 건너뛰는" 값이라
-# 별도로 정한 값이다. 정의는 가격표(weapon_prices.py)에 있다 — 판매 상품의 대체 보상
-# (substitute_gems_for)이 같은 배율을 써야 해서 가격 데이터 옆으로 옮겼다.
+DRAW_PRICE_KRW = 5000  # 스킨 뽑기 1개 = 5,000원(사용자 확정, 0. 설계/14. 스킨 뽑기.md). 1. 게임/src/config.js의 SKIN_DRAW.priceWon과 같다.
 
 _db_path = None
 _client_key = None
@@ -112,7 +108,7 @@ def create_coin_order(username, coins):
     """coins 개수만 받아 금액(coins × COIN_PRICE_KRW)은 서버가 직접 계산해 pending 주문을
     만든다 — 보석 현질(create_order)과 완전히 같은 원칙이다. orders 테이블에 코인 전용
     컬럼을 새로 만들지 않고, 이미 있는 gems 컬럼(주문한 "개수")을 그대로 재사용한다 —
-    kind='earlyaccess' 주문이 weapon_id 컬럼을 재사용하는 것과 같은 방식이다."""
+    kind='weapon' 주문이 weapon_id 컬럼을 재사용하는 것과 같은 방식이다."""
     if not isinstance(coins, int) or coins <= 0 or coins > 100_000:
         return None, "코인 개수가 올바르지 않습니다."
 
@@ -133,25 +129,21 @@ def create_coin_order(username, coins):
     return {"orderId": order_id, "amount": amount, "coins": coins}, None
 
 
-def create_early_access_order(username, weapon_id):
-    """weaponId만 받아 가격은 서버가 직접 계산해 pending 주문을 만든다 — 클라이언트가
-    가격을 대신 불러주게 하면 더 싼 무기인 척 속일 수 있어서다. 산탄총처럼
-    WEAPON_CASH_PRICES_WON에 정액이 있는 현질 전용 무기는 그 금액을 그대로 쓰고
-    (출시일이 없어 "기다림을 건너뛴다"는 의미가 없다), 그 외(강력 총 등 출시 전 무기의
-    얼리액세스)는 기존처럼 보석 가격 × 50원으로 계산한다."""
-    cash_price = WEAPON_CASH_PRICES_WON.get(weapon_id)
-    gem_price = WEAPON_GEM_PRICES.get(weapon_id)
-    if cash_price is None and gem_price is None:
-        return None, "얼리액세스로 살 수 없는 무기입니다."
+def create_weapon_order(username, weapon_id):
+    """현금 전용 무기(산탄총처럼 WEAPON_CASH_PRICES_WON에 정액이 있는 무기)를 사는 주문 — weaponId만 받아
+    금액은 서버가 가격표에서 읽는다. 클라이언트가 가격을 불러주게 하면 더 싼 무기인 척 속일 수 있어서다.
+    예전엔 출시 전 무기를 보석 가격 × 50원에 미리 받는 얼리액세스 주문도 이 길로 왔는데, 얼리액세스가
+    없어지며(사용자 요청) 현금 전용 무기만 남았다."""
+    amount = WEAPON_CASH_PRICES_WON.get(weapon_id)
+    if amount is None:
+        return None, "현금으로 살 수 없는 무기입니다."
 
     order_id = _new_order_id()
-    amount = cash_price if cash_price is not None else gem_price * EARLY_ACCESS_GEM_MULTIPLIER
-
     conn = _get_db()
     try:
         conn.execute(
             "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
-            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'earlyaccess', ?)",
+            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'weapon', ?)",
             (order_id, username, amount, _now_iso(), weapon_id),
         )
         conn.commit()
@@ -161,9 +153,31 @@ def create_early_access_order(username, weapon_id):
     return {"orderId": order_id, "amount": amount, "weaponId": weapon_id}, None
 
 
+def create_draw_order(username, count):
+    """스킨 뽑기 count개를 사는 주문 — 금액(count × DRAW_PRICE_KRW)은 서버가 계산한다. 코인 주문처럼
+    gems 컬럼에 "개수"를 적는다. 승인되면 지급 누계(drawGrants)에 더해, 클라이언트가 그 차이만큼 받아 넣는다."""
+    if not isinstance(count, int) or isinstance(count, bool) or count <= 0 or count > 100:
+        return None, "뽑기 개수가 올바르지 않습니다."
+
+    order_id = _new_order_id()
+    amount = count * DRAW_PRICE_KRW
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
+            "VALUES (?, ?, ?, ?, 'pending', NULL, ?, 'draws', NULL)",
+            (order_id, username, count, amount, _now_iso()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"orderId": order_id, "amount": amount, "count": count}, None
+
+
 def create_bundle_order(username, bundle_id):
     """관리자가 만든 판매 상품(bundles.py)을 현금으로 사는 주문 — 금액은 클라이언트가
-    말하지 않고 서버가 상품 정의에서 직접 읽는다(보석·얼리액세스 주문과 같은 원칙).
+    말하지 않고 서버가 상품 정의에서 직접 읽는다(보석·무기 주문과 같은 원칙).
 
     주문을 만들기 전에 bundles.check_cash_purchasable로 판매 기간·구매 한도를 먼저
     확인한다 — 기간이 끝났거나 이미 다 산 상품의 결제창이 열리는 것부터 막는다.
@@ -288,10 +302,12 @@ def confirm_order(username, order_id, payment_key, amount):
             battle_pass.grant_royal(profile)
         elif order["kind"] == "passUltimate":
             battle_pass.grant_ultimate(profile)
-        elif order["kind"] == "earlyaccess":
+        elif order["kind"] in ("weapon", "earlyaccess"):  # earlyaccess — 얼리액세스가 없어지기 전에 만든 주문
             unlocked = profile.setdefault("unlockedWeapons", [])
             if order["weapon_id"] not in unlocked:
                 unlocked.append(order["weapon_id"])
+        elif order["kind"] == "draws":
+            profile["drawGrants"] = int(profile.get("drawGrants", 0) or 0) + int(order["gems"])
         elif order["kind"] == "coins":
             profile["coins"] = currency.clamp(profile.get("coins", 0) + int(order["gems"]))
         else:

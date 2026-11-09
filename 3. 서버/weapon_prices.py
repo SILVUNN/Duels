@@ -1,9 +1,8 @@
 """`1. 게임/src/config.js`의 WEAPONS 표 중 `price`(보석 가격)만 그대로 들고 있는다 —
-얼리액세스 결제(payments.py) 금액을 서버가 클라이언트를 신뢰하지 않고 직접 계산하는 데
-쓴다(2. 개발/3. 서버 기술 선택.md "현질"·"얼리액세스" 절과 같은 원칙 — 실제 돈이 걸린
+현금 결제(payments.py)와 판매 상품(bundles.py)의 금액 · 대체 보상을 서버가 클라이언트를 신뢰하지
+않고 직접 계산하는 데 쓴다(2. 개발/3. 서버 기술 선택.md "현질" 절과 같은 원칙 — 실제 돈이 걸린
 계산은 클라이언트 말을 그대로 믿지 않는다). `1. 게임/src/config.js`와 같은 표다 — 무기
-가격이 바뀌면 두 파일을 함께 고친다. 가격이 없는 기본 무기(돌격소총·핸드건·주먹 등)는
-얼리액세스 대상이 아니므로 여기 없다.
+가격이 바뀌면 두 파일을 함께 고친다. 가격이 없는 기본 무기(돌격소총·핸드건·주먹 등)는 여기 없다.
 """
 
 WEAPON_GEM_PRICES = {
@@ -11,7 +10,7 @@ WEAPON_GEM_PRICES = {
     "bow": 15,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
     "sniper": 70,
     "rpg": 45,
-    "bombLauncher": 350,  # 사용자 확정 — 출시 때 보석 350개, 얼리액세스 티켓 70장(보석 가격 ÷ 5)
+    "bombLauncher": 350,  # 사용자 확정 — 출시 때 보석 350개
     "paintballGun": 350,
     "flamethrower": 275,
     "minigun": 400,
@@ -30,9 +29,8 @@ WEAPON_GEM_PRICES = {
 }
 
 # 현질 전용 무기(산탄총, 사용자 확정 — "보석으로 못 삼")의 정액 현금 가격 — 보석 가격이
-# 전혀 없고 이 금액으로만 산다. 보석 가격 × 50원 공식(얼리액세스)과는 무관한 별도 가격이라
-# WEAPON_GEM_PRICES에는 올리지 않는다. payments.create_early_access_order가 weapon_id가
-# 여기 있으면 이 금액을 그대로 쓴다. 원래 20만원이었는데 "너무 비싸다"(사용자 피드백)는
+# 전혀 없고 이 금액으로만 산다 — WEAPON_GEM_PRICES에는 올리지 않는다. payments.create_weapon_order가
+# 이 금액을 그대로 쓴다. 원래 20만원이었는데 "너무 비싸다"(사용자 피드백)는
 # 이유로 7,500원으로 내렸다.
 WEAPON_CASH_PRICES_WON = {
     "shotgun": 7_500,
@@ -69,10 +67,10 @@ ALL_WEAPON_IDS = (
 )
 
 
-# 보석 가격 ↔ 현금 가격 환산 배율(사용자 확정): 1보석 = 50원. 얼리액세스 금액(payments.py)과
-# 현금 전용 무기의 "보석으로 치면 얼마"(아래 substitute_gems_for)가 같은 배율을 쓰도록
-# 가격표 옆에 둔다 — 예전엔 payments.py에만 있었다.
-EARLY_ACCESS_GEM_MULTIPLIER = 50
+# 현금 전용 무기를 "보석으로 치면 얼마"로 바꾸는 배율(사용자 확정): 1보석 = 50원 — 아래
+# substitute_gems_for가 쓴다. 예전엔 얼리액세스 금액(보석 가격 × 50원)도 이 배율을 썼는데, 얼리액세스가
+# 없어지며(사용자 요청) 대체 보상에만 남았다.
+CASH_WON_PER_SUBSTITUTE_GEM = 50
 
 # 가격이 아예 없는 무기 — 모든 계정이 처음부터 가지고 있는 기본 무기다(돌격소총·핸드건·
 # 주먹·C4). `1. 게임/src/profile.js`의 isUnlocked()가 "price도 cashPriceWon도 없으면 공짜"로
@@ -103,5 +101,5 @@ def substitute_gems_for(weapon_id):
         return gem_price
     cash_price = WEAPON_CASH_PRICES_WON.get(weapon_id)
     if cash_price is not None:
-        return cash_price // EARLY_ACCESS_GEM_MULTIPLIER
+        return cash_price // CASH_WON_PER_SUBSTITUTE_GEM
     return 0

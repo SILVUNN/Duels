@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, EARLY_TICKETS, PASS } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, PASS, SKIN_DRAW } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { registerCustomMap, customMapData } from "./customMap.js";
 import { createMapMaker } from "./mapMaker.js";
@@ -32,7 +32,7 @@ import {
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
   startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies, buyUltimatePassWithRubies } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, createEarlyAccessPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+import { getChargeConfig, createOrder as createChargeOrder, createWeaponPaymentOrder, createDrawPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, isEndScreenOpen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
@@ -48,8 +48,8 @@ import {
   setChargePackagePrices, setChargeCoinPackagePrices, onChargeCoinPackageSelect, setHudMode,
   onRouletteButtonClick, onRouletteClose, showRoulette, hideRoulette, setRouletteStatus,
   syncRouletteUI, onRouletteSpinClick, spinRouletteWheel, spinRouletteSkinRound, leaveRouletteSkinRound,
-  onEarlyAccessPayClick, onEarlyAccessClose, showEarlyAccessScreen, hideEarlyAccessScreen,
-  showEarlyAccessWidgetArea, setEarlyAccessStatus, setEarlyAccessBusy,
+  onCashPayClick, onCashPayClose, showCashPayScreen, hideCashPayScreen,
+  showCashPayWidgetArea, setCashPayStatus, setCashPayBusy,
   onShopButtonClick, onShopClose, onShopBuyClick, showShop, hideShop, syncShopUI, setShopStatus,
   attachWeaponPreview, attachThumbnailRenderer, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
@@ -79,8 +79,7 @@ import {
   showAlreadyPlaying, hideAlreadyPlaying, onAlreadyPlayingSwitch, syncRankRules,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
-  onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
-  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
+  onDrawButtonClick, onDrawClose, showDrawScreen, hideDrawScreen, syncDrawUI, setDrawStatus, setDrawHandlers, playDrawReveal,
   renderScoreboard, setScoreboardOpen, showRoundWin,
 } from "./ui.js";
 import {
@@ -96,7 +95,6 @@ import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./roc
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
 import { setMenuTrack } from "./menuSound.js";
-import { isEarlyAccessWeapon } from "./earlyTickets.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { getPreference } from "./preferences.js";
@@ -919,11 +917,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   maybeShowSeasonResetMotion();
   // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
   const carryover = profile.takePassCarryover();
-  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.tickets, carryover.skins), 3600);
-  // 접속하지 않은 동안 들어온 얼리액세스 티켓 지급도 한 번 알린다.
-  const forge = profile.takeInitialForge();
-  if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
-  else if (forge.protect > 0) showBanner(t("eaProtectFree"), 2800);
+  if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.draws, carryover.skins), 3600);
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
@@ -1114,28 +1108,13 @@ onShopBuyClick((weaponId) => {
   // 산탄총처럼 보석 가격이 없고 정액 현금으로만 사는 "현질 전용 무기"(사용자 확정 —
   // "보석으로 못 삼") — isReleased 체크 없이 항상 현금 결제 화면으로 보낸다.
   if (def.cashPriceWon) {
-    openEarlyAccessScreen(weaponId, "cashPurchaseTitle", "cashPurchaseOrderName");
+    openWeaponPurchase(weaponId);
     return;
   }
-  // 얼리액세스 중인 무기는 상점에서 티켓으로 바로 산다(사용자 확정 — "무기 상점에서 얼리엑세스 티켓으로"). 티켓이
-  // 모자라면 알려 주고 끝난다. 관리자 계정은 출시일과 무관하게 살 수 있으므로 티켓이 없으면 아래 보석 구매로 내려간다.
-  if (isEarlyAccessWeapon(weaponId)) {
-    const result = profile.buyWeaponWithTickets(weaponId);
-    if (result.ok) {
-      syncProfileUI(profile);
-      syncShopUI(profile);
-      setShopStatus(t("eaBought", translateWeaponName(weaponId)));
-      playShopUnlockMotion(weaponId);
-      return;
-    }
-    if (!profile.isReleased(weaponId)) {
-      if (result.reason === "noTickets") setShopStatus(t("eaNoTickets", result.price));
-      return;
-    }
-  }
-  // 티켓 가격이 없는 출시 전 무기는 돈을 내고 바로 받는 얼리액세스로 보낸다(사용자 확정, 아래 "얼리액세스" 절).
+  // 출시 전 무기는 출시될 때까지 기다린다 — 예전엔 티켓이나 돈으로 먼저 받는 얼리액세스가 있었는데, 사용자 요청으로
+  // 없어졌다. 관리자 계정은 isReleased가 늘 참이라 여기 걸리지 않는다.
   if (!profile.isReleased(weaponId)) {
-    openEarlyAccessScreen(weaponId);
+    setShopStatus(t("shopNotReleasedYet", translateWeaponName(weaponId)));
     return;
   }
   if (!profile.purchaseWeapon(weaponId)) {
@@ -1408,7 +1387,8 @@ function openPassSkinPick(pending) {
   const result = profile.claimPassSkin(pending.track);
   hidePassSkinPicker();
   if (!result) return;
-  setPassStatus(t("passSkinGems", result.gems));
+  setPassStatus(t("passSkinGems", result.gems, result.draws));
+  syncProfileUI(profile);
   refreshPass();
 }
 
@@ -1420,7 +1400,7 @@ onPassClaim((track, level) => {
   }
   const reward = profile.claimPassReward(track, level);
   if (!reward) return;
-  setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins, reward.tickets));
+  setPassStatus(t("passClaimedOne", level, reward.gems, reward.coins, reward.draws));
   refreshPass();
 });
 
@@ -1428,7 +1408,7 @@ onPassClaimAll(() => {
   const total = profile.claimAllPassRewards();
   // 스킨은 대신 골라 줄 수 없다 — 나머지를 받은 뒤 고르는 창을 띄운다(받을 게 스킨뿐이어도 여기로 온다).
   const [pending] = profile.passStatus().skinPending;
-  if (total.count > 0 || !pending) setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins, total.tickets) : t("passNothingToClaim"));
+  if (total.count > 0 || !pending) setPassStatus(total.count > 0 ? t("passClaimedAll", total.count, total.gems, total.coins, total.draws) : t("passNothingToClaim"));
   refreshPass();
   if (pending) openPassSkinPick(pending);
 });
@@ -1441,7 +1421,7 @@ onPassSkinConfirm((track, skinId) => {
     refreshPass();
     return;
   }
-  setPassStatus(t("passSkinGot", translateSkinName(skinId)));
+  setPassStatus(t("passSkinGot", translateSkinName(skinId), result.draws));
   syncSkinShopUI(profile);
   // 스킨 상점에서 샀을 때와 같이, 지금 든 무기의 스킨이면 1인칭 모델도 맞춰 둔다.
   if (player.activeWeapon.def.id === result.skin.weaponId) {
@@ -1495,157 +1475,77 @@ onUltimateBuyRubies(() => {
   buyPassWithRubies(buyUltimatePassWithRubies, "passUltimateBuying", "passUltimateBought");
 });
 
-// ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데, 이거는 얼리엑세스 버튼을 따로 만들어서",
-// 0. 설계/14. 얼리액세스 티켓.md) ──────────────────────────────────────────────────────────────
-// 강화·결정·버리기·슬롯 추가·무기 구매 모두 프로필(클라이언트) 계산이다 — 그 자리에서 다시 그린다.
-function refreshEarlyTickets() {
-  syncEarlyTicketUI(profile);
-  syncProfileUI(profile); // 보석·티켓 칩
-  syncShopUI(profile); // 티켓으로 받은 무기가 무기 상점에서 "보유"로
+// ── 스킨 뽑기(사용자 요청 — 얼리액세스를 완전히 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md) ──────────
+// 이번 뽑기는 달빛 테마다(사용자 확정). 뽑기 · 조각 교환은 프로필(클라이언트) 계산이고, 현금 구매만 서버를 거친다.
+function refreshDraws() {
+  syncDrawUI(profile);
+  syncProfileUI(profile); // 메뉴의 뽑기 칩
+  syncSkinShopUI(profile); // 뽑은 스킨이 상점에서 "장착중"으로
 }
 
-onEarlyTicketButtonClick(() => {
+onDrawButtonClick(() => {
   if (!profile) return;
-  profile.settleForge();
-  // 창을 연 채로 자정을 넘겼을 수도 있다 — 그날의 무료 보호권을 여기서도 챙긴다.
-  setEarlyTicketStatus(profile.ensureProtectDaily() > 0 ? t("eaProtectFree") : "", "good");
-  syncEarlyTicketUI(profile);
-  showEarlyTickets();
+  setDrawStatus("");
+  syncDrawUI(profile);
+  showDrawScreen();
+  pollProfile(); // 막 결제했거나 관리자가 준 뽑기를 받아 둔다
 });
-onEarlyTicketClose(hideEarlyTickets);
+onDrawClose(hideDrawScreen);
 
-setEarlyTicketHandlers({
-  upgrade(index) {
-    const result = profile.upgradeForge(index, { protect: isEaProtectOn() });
-    if (!result) return;
-    if (result.outcome === "noGems") {
-      setEarlyTicketStatus(t("eaNoGems", EARLY_TICKETS.upgradeCostGems), "error");
+let drawBusy = false;
+setDrawHandlers({
+  // count번 뽑는다(1번 · 10번). 결과는 이미 정해져 있고, 화면은 카드를 한 장씩 뒤집어 보여 준다.
+  async draw(count) {
+    if (drawBusy) return;
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      const r = profile.drawSkin();
+      if (!r) break;
+      results.push(r);
+    }
+    if (results.length === 0) {
+      setDrawStatus(t("drawNoDraws"), "error");
       return;
     }
-    refreshEarlyTickets();
-    playEarlyTicketFx(index, result.outcome, result.stage, result.from);
-    if (result.outcome === "protected") {
-      setEarlyTicketStatus(t("eaProtected", result.from, result.protectLeft), "good");
+    drawBusy = true;
+    syncDrawUI(profile);
+    syncProfileUI(profile);
+    // 지금 들고 있는 무기의 스킨을 뽑았으면 1인칭 모델도 바로 바꾼다(룰렛 당첨과 같다).
+    for (const r of results) {
+      const def = !r.duplicate && SKINS.find((s) => s.id === r.skinId);
+      if (def && player.activeWeapon.def.id === def.weaponId) viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(def.weaponId));
+    }
+    try {
+      await playDrawReveal(results);
+    } finally {
+      drawBusy = false;
+    }
+    const got = results.filter((r) => !r.duplicate).length;
+    const shards = results.reduce((sum, r) => sum + r.shards, 0);
+    setDrawStatus(t("drawResult", got, Math.round(shards * 10) / 10), "good");
+    refreshDraws();
+  },
+  exchange() {
+    if (!profile.exchangeShardsForDraw()) {
+      setDrawStatus(t("drawNoShards", SKIN_DRAW.shardsPerDraw), "error");
       return;
     }
-    setEarlyTicketStatus(
-      result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
-      result.outcome === "success" ? "good" : "bad",
-    );
+    refreshDraws();
+    setDrawStatus(t("drawExchanged"), "good");
   },
-  // 보호권 사기 — 보석 50개, 하루 3번, 3장을 가지고 있으면 못 산다(사용자 확정).
-  buyProtect() {
-    const result = profile.buyProtect();
-    if (!result.ok) {
-      const P = EARLY_TICKETS.protect;
-      setEarlyTicketStatus(
-        result.reason === "full" ? t("eaProtectFullMsg", P.max) : result.reason === "limit" ? t("eaProtectLimitMsg", P.buyPerDay) : t("eaNoGems", P.priceGems),
-        "error",
-      );
-      syncEarlyTicketUI(profile);
-      return;
-    }
-    refreshEarlyTickets();
-    setEarlyTicketStatus(t("eaProtectBought", result.count, EARLY_TICKETS.protect.max), "good");
-  },
-  finalize(index) {
-    if (!profile.finalizeForge(index)) return;
-    refreshEarlyTickets();
-    playEarlyTicketFx(index, "final");
-    const slot = profile.forgeStatus().slots[index];
-    setEarlyTicketStatus(slot.payout.hourly ? t("eaFinalizedHourly", slot.stage, slot.payout.amount) : t("eaFinalized", slot.stage, slot.perDay), "good");
-  },
-  discard(index) {
-    const result = profile.discardForge(index);
-    if (!result) return;
-    if (!result.ok) {
-      setEarlyTicketStatus(t("eaNoGems", EARLY_TICKETS.discardCostGems), "error");
-      syncEarlyTicketUI(profile);
-      return;
-    }
-    refreshEarlyTickets();
-    setEarlyTicketStatus(t("eaDiscarded"));
-  },
-  addSlot() {
-    const result = profile.addForgeSlot();
-    if (!result.ok) {
-      setEarlyTicketStatus(result.reason === "max" ? t("eaSlotsMax") : t("eaNoGems", EARLY_TICKETS.extraSlotCostGems), "error");
-      return;
-    }
-    refreshEarlyTickets();
-    setEarlyTicketStatus(t("eaSlotAdded", result.slots), "good");
-  },
-  buy(weaponId) {
-    const result = profile.buyWeaponWithTickets(weaponId);
-    if (!result.ok) {
-      if (result.reason === "noTickets") setEarlyTicketStatus(t("eaNoTickets", result.price), "error");
-      return;
-    }
-    refreshEarlyTickets();
-    setEarlyTicketStatus(t("eaBought", translateWeaponName(weaponId)), "good");
-  },
-  // 창이 열려 있는 동안 1초마다 — 지급 시각이 지나면 그 자리에서 넣고 다시 그린다.
-  tick() {
-    if (profile?.ensureProtectDaily() > 0) {
-      syncEarlyTicketUI(profile);
-      setEarlyTicketStatus(t("eaProtectFree"), "good");
-    }
-    const result = profile?.settleForge();
-    if (!result || (result.gained === 0 && result.expired === 0)) return;
-    refreshEarlyTickets();
-    if (result.gained > 0) setEarlyTicketStatus(t("eaPayoutBanner", result.gained), "good");
+  buy(count) {
+    hideDrawScreen();
+    openDrawPurchase(count);
   },
 });
 
-// 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 티켓 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다.
-setInterval(() => {
-  if (!profile || isEarlyTicketsOpen()) return;
-  // 접속한 채로 자정을 넘기면 그날의 무료 보호권을 넣고 알린다.
-  if (profile.ensureProtectDaily() > 0 && appState !== "match") showBanner(t("eaProtectFree"), 2600);
-  const result = profile.settleForge();
-  if (result.gained === 0 && result.expired === 0) return;
-  syncProfileUI(profile);
-  if (result.gained > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.gained), 2600);
-}, 10000);
-
-// 현금(20,000원)은 무기 얼리액세스·현금 상품과 같은 결제 화면(#earlyAccessScreen)을 쓴다 — 패스 창을 닫고 연다.
-async function openPassCheckout({ nameKey, orderNameKey, tier, kind }) {
+// 현금(20,000원)은 현금 전용 무기 · 스킨 뽑기 · 판매 상품과 같은 결제 화면(#cashPayScreen)을 쓴다 — 패스 창을 닫고 연다.
+function openPassCheckout({ nameKey, orderNameKey, tier, kind }) {
   hidePass();
-  showEarlyAccessScreen(t(nameKey), "passRoyalCashTitle");
-  setEarlyAccessStatus(t("loading"));
-  try {
-    chargeConfig = chargeConfig ?? await getChargeConfig();
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-    return;
-  }
-  if (!chargeConfig.enabled) {
-    setEarlyAccessStatus(t("chargeUnavailable"));
-    return;
-  }
-  setEarlyAccessBusy(true);
-  try {
-    const order = await createPassPaymentOrder(sessionToken, tier);
-    const widgets = await mountChargeWidget({
-      clientKey: chargeConfig.clientKey,
-      username: currentUsername,
-      amount: order.amount,
-      methodsSelector: "#earlyAccessMethods",
-      agreementSelector: "#earlyAccessAgreement",
-    });
-    currentEarlyAccessOrder = {
-      ...order,
-      widgets,
-      orderName: t(orderNameKey, order.month),
-      extraParams: { kind },
-    };
-    showEarlyAccessWidgetArea();
-    setEarlyAccessStatus(t("earlyAccessStatus", t(nameKey), order.amount.toLocaleString("ko-KR")));
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-  } finally {
-    setEarlyAccessBusy(false);
-  }
+  openCashCheckout(t(nameKey), "passRoyalCashTitle", () => createPassPaymentOrder(sessionToken, tier), (order) => ({
+    orderName: t(orderNameKey, order.month),
+    extraParams: { kind },
+  }));
 }
 onRoyalBuyCash(() => {
   if (!sessionToken || profile.passRoyal) return;
@@ -2153,115 +2053,92 @@ onChargePayClick(async () => {
   }
 });
 
-// ── 얼리액세스 결제(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) ──────────
-// 가격은 서버가 정한다(3. 서버/payments.py) — 보석 충전과 같은 원칙으로, 클라이언트는
-// weaponId만 말하고 금액(보석 가격 × 50원)은 서버가 계산한다.
-let currentEarlyAccessOrder = null;
+// ── 현금 결제 창(#cashPayScreen) — 현금 전용 무기 · 스킨 뽑기 · 판매 상품 · 패스가 함께 쓴다 ──────────
+// 금액은 서버가 정한다(3. 서버/payments.py) — 클라이언트는 무엇을 몇 개 살지만 말한다. 예전엔 출시 전 무기를 돈 내고 먼저
+// 받는 얼리액세스도 이 창을 썼는데, 사용자 요청으로 없어졌다.
+let currentCashOrder = null;
 
-// titleKey/orderNameKey는 같은 결제 흐름을 산탄총 같은 "현질 전용 무기"의 직접 구매에도
-// 재사용하기 위한 것이다(위 onShopBuyClick) — 그 무기는 출시일이 없어 기본값인
-// "얼리액세스" 문구가 틀린 설명이 되므로, 호출하는 쪽이 다른 번역 키를 넘겨준다.
-async function openEarlyAccessScreen(weaponId, titleKey = "earlyAccessDefaultTitle", orderNameKey = "earlyAccessOrderName") {
+// 창을 열고 주문을 만들어 결제 위젯을 띄운다 — createOrder는 주문을 만드는 함수, describe는 그 주문의 주문명과 결제창에 실을 값이다.
+async function openCashCheckout(title, titleKey, createOrder, describe) {
+  showCashPayScreen(title, titleKey);
+  setCashPayStatus(t("loading"));
+  try {
+    chargeConfig = chargeConfig ?? await getChargeConfig();
+  } catch (err) {
+    setCashPayStatus(err.message);
+    return;
+  }
+  if (!chargeConfig.enabled) {
+    setCashPayStatus(t("chargeUnavailable"));
+    return;
+  }
+  setCashPayBusy(true);
+  try {
+    const order = await createOrder();
+    const widgets = await mountChargeWidget({
+      clientKey: chargeConfig.clientKey,
+      username: currentUsername,
+      amount: order.amount,
+      methodsSelector: "#cashPayMethods",
+      agreementSelector: "#cashPayAgreement",
+    });
+    currentCashOrder = { ...order, widgets, ...describe(order) };
+    showCashPayWidgetArea();
+    setCashPayStatus(t("cashPayStatus", title, order.amount.toLocaleString("ko-KR")));
+  } catch (err) {
+    setCashPayStatus(err.message);
+  } finally {
+    setCashPayBusy(false);
+  }
+}
+
+// 현금 전용 무기(산탄총, 사용자 확정 — "보석으로 못 삼")를 산다.
+function openWeaponPurchase(weaponId) {
   const weaponName = translateWeaponName(weaponId);
-  showEarlyAccessScreen(weaponName, titleKey);
-  setEarlyAccessStatus(t("loading"));
-  try {
-    chargeConfig = chargeConfig ?? await getChargeConfig();
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-    return;
-  }
-  if (!chargeConfig.enabled) {
-    setEarlyAccessStatus(t("chargeUnavailable"));
-    return;
-  }
-  setEarlyAccessBusy(true);
-  try {
-    const order = await createEarlyAccessPaymentOrder(sessionToken, weaponId);
-    const widgets = await mountChargeWidget({
-      clientKey: chargeConfig.clientKey,
-      username: currentUsername,
-      amount: order.amount,
-      methodsSelector: "#earlyAccessMethods",
-      agreementSelector: "#earlyAccessAgreement",
-    });
-    currentEarlyAccessOrder = {
-      ...order,
-      widgets,
-      orderName: t(orderNameKey, weaponName),
-      extraParams: { kind: "earlyaccess", weaponId },
-    };
-    showEarlyAccessWidgetArea();
-    setEarlyAccessStatus(t("earlyAccessStatus", weaponName, order.amount.toLocaleString("ko-KR")));
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-  } finally {
-    setEarlyAccessBusy(false);
-  }
+  openCashCheckout(weaponName, "cashPurchaseTitle", () => createWeaponPaymentOrder(sessionToken, weaponId), () => ({
+    orderName: t("cashPurchaseOrderName", weaponName),
+    extraParams: { kind: "weapon", weaponId },
+  }));
 }
 
-// 관리자가 만든 판매 상품을 현금으로 살 때 — 무기 얼리액세스와 같은 결제 화면
-// (#earlyAccessScreen)을 그대로 쓴다. "한 가지를 돈으로 사고 토스 결제창으로 넘어간다"는
-// 흐름이 완전히 같아서, 화면을 하나 더 만들 이유가 없다(제목·주문명만 다르다).
-async function openBundleChargeScreen(bundle) {
-  showEarlyAccessScreen(bundle.name, "cashPurchaseTitle");
-  setEarlyAccessStatus(t("loading"));
-  try {
-    chargeConfig = chargeConfig ?? await getChargeConfig();
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-    return;
-  }
-  if (!chargeConfig.enabled) {
-    setEarlyAccessStatus(t("chargeUnavailable"));
-    return;
-  }
-  setEarlyAccessBusy(true);
-  try {
-    const order = await createBundlePaymentOrder(sessionToken, bundle.bundleId);
-    const widgets = await mountChargeWidget({
-      clientKey: chargeConfig.clientKey,
-      username: currentUsername,
-      amount: order.amount,
-      methodsSelector: "#earlyAccessMethods",
-      agreementSelector: "#earlyAccessAgreement",
-    });
-    currentEarlyAccessOrder = {
-      ...order,
-      widgets,
-      orderName: t("cashPurchaseOrderName", bundle.name),
-      extraParams: { kind: "bundle", bundleId: bundle.bundleId },
-    };
-    showEarlyAccessWidgetArea();
-    setEarlyAccessStatus(t("earlyAccessStatus", bundle.name, order.amount.toLocaleString("ko-KR")));
-  } catch (err) {
-    setEarlyAccessStatus(err.message);
-  } finally {
-    setEarlyAccessBusy(false);
-  }
+// 스킨 뽑기 count개를 산다(1개 5,000원, 사용자 확정).
+function openDrawPurchase(count) {
+  const title = t("drawOrderName", count);
+  openCashCheckout(title, "cashPurchaseTitle", () => createDrawPaymentOrder(sessionToken, count), () => ({
+    orderName: title,
+    extraParams: { kind: "draws", count: String(count) },
+  }));
 }
 
-onEarlyAccessClose(() => {
-  hideEarlyAccessScreen();
-  currentEarlyAccessOrder = null;
+// 관리자가 만든 판매 상품을 현금으로 살 때 — 같은 현금 결제 창을 쓴다(제목 · 주문명만 다르다).
+function openBundleChargeScreen(bundle) {
+  openCashCheckout(bundle.name, "cashPurchaseTitle", () => createBundlePaymentOrder(sessionToken, bundle.bundleId), () => ({
+    orderName: t("cashPurchaseOrderName", bundle.name),
+    extraParams: { kind: "bundle", bundleId: bundle.bundleId },
+  }));
+}
+
+onCashPayClose(() => {
+  hideCashPayScreen();
+  currentCashOrder = null;
 });
 
-onEarlyAccessPayClick(async () => {
-  if (!currentEarlyAccessOrder) return;
-  setEarlyAccessBusy(true);
+onCashPayClick(async () => {
+  if (!currentCashOrder) return;
+  setCashPayBusy(true);
   try {
-    // orderName/extraParams는 화면을 연 쪽이 미리 정해 둔다 — 같은 결제 화면을 무기
-    // 얼리액세스·현질 전용 무기·판매 상품(묶음)이 함께 쓰기 때문이다.
-    await requestChargePayment(currentEarlyAccessOrder.widgets, {
-      orderId: currentEarlyAccessOrder.orderId,
-      orderName: currentEarlyAccessOrder.orderName,
+    // orderName/extraParams는 화면을 연 쪽이 미리 정해 둔다 — 같은 결제 화면을 현금 전용 무기 · 스킨 뽑기 ·
+    // 판매 상품(묶음) · 패스가 함께 쓰기 때문이다.
+    await requestChargePayment(currentCashOrder.widgets, {
+      orderId: currentCashOrder.orderId,
+      orderName: currentCashOrder.orderName,
       username: currentUsername,
-      extraParams: currentEarlyAccessOrder.extraParams,
+      extraParams: currentCashOrder.extraParams,
     });
     // 성공하면 브라우저가 토스 결제창으로 이동한다 — 보통 여기 이후 코드는 실행되지 않는다.
   } catch (err) {
-    setEarlyAccessStatus(err.message);
-    setEarlyAccessBusy(false);
+    setCashPayStatus(err.message);
+    setCashPayBusy(false);
   }
 });
 

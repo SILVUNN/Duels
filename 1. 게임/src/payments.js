@@ -6,7 +6,7 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder, createEarlyAccessOrder, createCoinChargeOrder, createBundleOrder, createPassOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createWeaponOrder, createDrawOrder, createCoinChargeOrder, createBundleOrder, createPassOrder } from "./api.js";
 import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
@@ -44,11 +44,15 @@ export async function createOrder(token, gems) {
   return createChargeOrder(token, gems);
 }
 
-// 얼리액세스(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) 주문 — 가격(보석
-// 가격 × 50원)은 클라이언트가 정하지 않는다, 서버가 weaponId만 받아 직접 계산한다
-// (3. 서버/payments.py의 create_early_access_order).
-export async function createEarlyAccessPaymentOrder(token, weaponId) {
-  return createEarlyAccessOrder(token, weaponId);
+// 현금 전용 무기(산탄총, 사용자 확정 — "보석으로 못 삼") 주문 — 가격은 클라이언트가 정하지 않는다, 서버가 weaponId만
+// 받아 가격표에서 읽는다(3. 서버/payments.py의 create_weapon_order).
+export async function createWeaponPaymentOrder(token, weaponId) {
+  return createWeaponOrder(token, weaponId);
+}
+
+// 스킨 뽑기 count개 주문(1개 5,000원, 사용자 확정) — 금액은 서버가 계산한다(3. 서버/payments.py의 create_draw_order).
+export async function createDrawPaymentOrder(token, count) {
+  return createDrawOrder(token, count);
 }
 
 // 코인 현질(사용자 확정 — 1코인 = 1000원, 원래 500원이었다). 가격은 보석과 마찬가지로 서버가 정한다

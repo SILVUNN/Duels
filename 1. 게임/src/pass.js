@@ -9,34 +9,37 @@ export const PASS_GRADES = ["easy", "normal", "hard", "extreme", "impossible"];
 // 100레벨 × 10토큰. 이보다 많이 모은 토큰은 쓸 데가 없어 여기서 멈춘다.
 export const PASS_MAX_TOKENS = PASS.levels * PASS.tokensPerLevel;
 
-// 트랙("free" | "royal" | "ultimate")의 그 레벨 보상 — { gems, coins, tickets } 또는 빈 칸이면 null. 보석·코인은 위에서부터
-// 보고 레벨이 every로 나누어떨어지는 첫 규칙을 쓰고(config.js의 PASS.rewards), 얼리액세스 티켓은 따로 더해지는
-// 보너스(PASS.bonus — 25레벨마다)다. 규칙은 every 대신 level로 그 레벨 하나만 가리킬 수 있다. 스킨을 고르는
-// 레벨(PASS.skinReward)은 보상표에 없는 칸이다 — 받았는지는 pass.skinPicks로 따로 센다.
+// 트랙("free" | "royal" | "ultimate")의 그 레벨 보상 — { gems, coins, draws } 또는 빈 칸이면 null. 보석·코인은 위에서부터
+// 보고 레벨이 every로 나누어떨어지는 첫 규칙을 쓰고(config.js의 PASS.rewards), 스킨 뽑기는 따로 더해지는 보너스(PASS.bonus)다.
+// 규칙은 every 대신 level로 그 레벨 하나만 가리킬 수 있다. 스킨을 고르는 레벨(PASS.skinReward — 50레벨)은 보상표에 없는
+// 칸이다 — 받았는지는 pass.skinPicks로 따로 세고, 그 칸의 뽑기(passBonusDraws)는 스킨을 받을 때 함께 준다.
 function ruleMatches(rule, level) {
   return rule.level ? rule.level === level : level % rule.every === 0;
+}
+
+export function passBonusDraws(track, level) {
+  return (PASS.bonus?.[track] ?? [])
+    .filter((b) => ruleMatches(b, level))
+    .reduce((sum, b) => sum + (b.draws ?? 0), 0);
 }
 
 export function passRewardFor(track, level) {
   if (level === PASS.skinReward.level) return null;
   const rule = (PASS.rewards[track] ?? []).find((r) => ruleMatches(r, level));
-  const tickets = (PASS.bonus?.[track] ?? [])
-    .filter((b) => ruleMatches(b, level))
-    .reduce((sum, b) => sum + (b.tickets ?? 0), 0);
-  const reward = { gems: rule?.gems ?? 0, coins: rule?.coins ?? 0, tickets };
-  return reward.gems || reward.coins || reward.tickets ? reward : null;
+  const reward = { gems: rule?.gems ?? 0, coins: rule?.coins ?? 0, draws: passBonusDraws(track, level) };
+  return reward.gems || reward.coins || reward.draws ? reward : null;
 }
 
-// 한 트랙을 끝까지 채우면 받는 합 — 패스 상자의 숫자 칩(보석 750 · 코인 23 · 티켓 20)에 쓴다.
+// 한 트랙을 끝까지 채우면 받는 합 — 패스 상자의 숫자 칩(보석 · 코인 · 뽑기)에 쓴다. 50레벨(스킨 칸)의 뽑기도 센다.
 export function passTrackTotals(track) {
   let gems = 0;
   let coins = 0;
-  let tickets = 0;
+  let draws = passBonusDraws(track, PASS.skinReward.level);
   for (let level = 1; level <= PASS.levels; level++) {
     const r = passRewardFor(track, level);
-    if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
+    if (r) { gems += r.gems; coins += r.coins; draws += r.draws; }
   }
-  return { gems, coins, tickets };
+  return { gems, coins, draws };
 }
 
 export function passLevelFor(tokens) {
@@ -90,7 +93,7 @@ export function passSkinChoices(username, month, track, isOwned) {
   const rarity = PASS.skinReward.rarities[track];
   const rank = new Map(SKINS.map((skin) => [skin.id, hashString(`${skin.id}:${username}:${month}:${track}`)]));
   return SKINS
-    .filter((skin) => skin.rarity === rarity)
+    .filter((skin) => skin.rarity === rarity && !skin.drawOnly) // 뽑기 전용 스킨은 뽑기에서만 나온다
     .sort((a, b) => rank.get(a.id) - rank.get(b.id))
     .filter((skin) => !isOwned(skin.id))
     .slice(0, PASS.skinReward.choices);

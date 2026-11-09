@@ -46,7 +46,7 @@
       const orderId = params.get("orderId");
       const paymentKey = params.get("paymentKey");
       const amount = Number(params.get("amount"));
-      // "earlyaccess"면 무기 하나, "coins"면 코인, "bundle"이면 관리자가 만든 판매
+      // "weapon"이면 현금 전용 무기 하나, "draws"면 스킨 뽑기, "coins"면 코인, "bundle"이면 관리자가 만든 판매
       // 상품(무기·보석·코인 묶음)을, "pass"면 이번 달 로얄 패스를, 그 외(기본)는 보석을 준다.
       const kind = params.get("kind");
       const weaponId = params.get("weaponId");
@@ -69,9 +69,12 @@
           finish(t("chargeResultPassDone"), t("chargeResultPassSub"));
         } else if (kind === "passUltimate") {
           finish(t("chargeResultUltimateDone"), t("chargeResultUltimateSub"));
-        } else if (kind === "earlyaccess") {
+        } else if (kind === "weapon" || kind === "earlyaccess") { // earlyaccess — 얼리액세스가 없어지기 전에 연 결제창
           const name = weaponId ? translateWeaponName(weaponId) : "";
-          finish(t("chargeResultEarlyAccessDone"), t("chargeResultEarlyAccessSub", name));
+          finish(t("chargeResultWeaponDone"), t("chargeResultWeaponSub", name));
+        } else if (kind === "draws") {
+          // 스킨 뽑기 — 서버가 지급 누계(drawGrants)에 더했고, 게임이 다음 조회 때 받아 넣는다(3. 서버/payments.py).
+          finish(t("chargeResultDrawsDone"), t("chargeResultDrawsSub", Number(params.get("count")) || 0));
         } else if (kind === "coins") {
           finish(t("chargeResultDone"), t("chargeResultCoins", profile.coins));
         } else {

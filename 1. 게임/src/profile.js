@@ -4,15 +4,12 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, EARLY_TICKETS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW } from "./config.js";
 import {
-  EA_MAX_STAGE, eaPayout, eaTicketsPerDay, eaSuccessChance, eaWeaponTicketPrice, isEarlyAccessWeapon,
-  earlyAccessWeaponIds, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect,
-} from "./earlyTickets.js";
-import {
-  PASS_MAX_TOKENS, passRewardFor, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
+  PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
+import { drawPoolFor } from "./skinDraw.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown } from "./ranks.js";
@@ -241,14 +238,12 @@ export function createProfile(token, username, serverProfile) {
     passRoyalMonth: typeof serverProfile.passRoyalMonth === "string" ? serverProfile.passRoyalMonth : "",
     // 관리자가 준 패스 토큰 중 이 계정이 이미 받아 넣은 누계 — 아래 applyPassTokenGrants 참고.
     passTokenGrantsApplied: normalizeCount(serverProfile.passTokenGrantsApplied),
-    eaTicketGrantsApplied: normalizeCount(serverProfile.eaTicketGrantsApplied), // 얼리액세스 티켓 — 같은 방식이다
+    drawGrantsApplied: normalizeCount(serverProfile.drawGrantsApplied), // 스킨 뽑기(현금 · 관리자 지급) — 같은 방식이다
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
-    // 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) — 티켓 장수와 강화 슬롯(단계 · 결정 시각 · 받은 횟수).
-    // 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
-    eaTickets: normalizeCount(serverProfile.eaTickets),
-    eaForge: normalizeForge(serverProfile.eaForge),
-    // 보호권 — 가진 장수 · 무료를 준 날 · 그날 산 횟수(0. 설계/14. 얼리액세스 티켓.md "보호권"). 같은 신뢰 모델.
-    eaProtect: normalizeProtect(serverProfile.eaProtect),
+    // 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) — 가진 뽑기 수와 모은 조각. 조각은 0.1개 단위라 10배한 정수로 쥔다
+    // (0.1을 소수로 계속 더하면 오차가 쌓인다). 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
+    draws: normalizeCount(serverProfile.draws),
+    skinShardTenths: normalizeCount(serverProfile.skinShardTenths),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -383,10 +378,6 @@ export function createProfile(token, username, serverProfile) {
     state.rubies = normalizeCount(serverProfile.rubies);
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
     if (typeof serverProfile.passUltimateMonth === "string") state.passUltimateMonth = serverProfile.passUltimateMonth;
-    // 상품으로 받은 무기와 겹칠 수 있어 티켓·슬롯도 서버 값으로 맞춘다(flushSave 뒤라 같은 값이다).
-    state.eaTickets = normalizeCount(serverProfile.eaTickets);
-    state.eaForge = normalizeForge(serverProfile.eaForge);
-    state.eaProtect = normalizeProtect(serverProfile.eaProtect);
   }
 
   // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
@@ -454,11 +445,7 @@ export function createProfile(token, username, serverProfile) {
   ensureWeaponQuestReset();
   ensurePassReset();
   ensurePassDaily();
-  if (applyAdminGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰·얼리액세스 티켓
-  // 접속하지 않은 동안 지난 얼리액세스 티켓 지급 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
-  let initialForge = settleForge();
-  // 오늘의 무료 보호권 — 그날 처음 들어올 때 준다. 메뉴가 한 번 알린다(takeInitialForge의 protect).
-  initialForge.protect = ensureProtectDaily();
+  if (applyAdminGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰, 사거나 받은 스킨 뽑기
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -928,7 +915,7 @@ export function createProfile(token, username, serverProfile) {
       const { rarity } = ROULETTE_SKIN_RARITIES[
         pickWeightedIndex(ROULETTE_SKIN_RARITIES, (e) => rouletteFilter.rarities.includes(e.rarity))
       ];
-      const unowned = SKINS.filter((s) => s.rarity === rarity && !isSkinOwned(s.id));
+      const unowned = SKINS.filter((s) => s.rarity === rarity && !s.drawOnly && !isSkinOwned(s.id)); // 뽑기 전용 스킨은 뽑기에서만
       if (unowned.length === 0) {
         // 그 등급을 전부 가진 계정은 그 등급의 스킨 값만큼 보석을 받는다(사용자 확정 — "룰렛에서 그 등급에
         // 맞는 스킨을 전부 보유할시, 그 등급의 보석 많큼을 얻고"). 다른 등급으로 다시 뽑지 않는다 — 그러면
@@ -1047,7 +1034,7 @@ export function createProfile(token, username, serverProfile) {
     return state.pass.tokens - before;
   }
 
-  // 관리자가 준 패스 토큰·얼리액세스 티켓을 받아 넣는다. 둘 다 클라이언트가 쥐고 저장마다 통째로 덮어쓰는 값이라
+  // 관리자가 준 패스 토큰, 현금으로 사거나 관리자가 준 스킨 뽑기를 받아 넣는다. 둘 다 클라이언트가 쥐고 저장마다 통째로 덮어쓰는 값이라
   // 서버가 그 값을 직접 올리면 접속 중인 사람의 다음 저장에 지워진다. 그래서 서버는 지급 누계만 쥐고, 여기서
   // "누계 - 이미 받은 누계"만큼 더한다. 넣은 값과 받은 누계가 같은 저장으로 올라가므로 저장이 실패해도 두 번
   // 들어가거나 사라지지 않는다.
@@ -1060,10 +1047,10 @@ export function createProfile(token, username, serverProfile) {
       state.passTokenGrantsApplied = tokens;
       changed = true;
     }
-    const tickets = normalizeCount(serverProfile?.eaTicketGrants);
-    if (tickets > state.eaTicketGrantsApplied) {
-      state.eaTickets += tickets - state.eaTicketGrantsApplied;
-      state.eaTicketGrantsApplied = tickets;
+    const draws = normalizeCount(serverProfile?.drawGrants);
+    if (draws > state.drawGrantsApplied) {
+      state.draws += draws - state.drawGrantsApplied;
+      state.drawGrantsApplied = draws;
       changed = true;
     }
     return changed;
@@ -1079,24 +1066,27 @@ export function createProfile(token, username, serverProfile) {
   }
 
   // 50레벨 스킨을 받는다. 후보에 있는 스킨만 받을 수 있고, 그 등급을 다 가졌으면(후보 없음) 스킨 값을
-  // 보석으로 준다. 못 받으면 null.
+  // 보석으로 준다. 그 칸의 스킨 뽑기(얼티밋 5 · 로얄 3 · 무료 1, 사용자 확정)도 이때 함께 준다. 못 받으면 null.
   function claimPassSkin(track, skinId) {
     ensurePassReset();
     if (!passSkinPending(track)) return null;
+    const draws = passBonusDraws(track, PASS.skinReward.level);
     const choices = passSkinCandidates(track);
     if (choices.length === 0) {
       const gems = passSkinFallbackGems(track);
       state.pass.skinPicks[track] = PASS_SKIN_GEMS;
       addGems(gems);
+      state.draws += draws;
       save();
-      return { gems };
+      return { gems, draws };
     }
     const skin = choices.find((s) => s.id === skinId);
     if (!skin) return null;
     state.pass.skinPicks[track] = skin.id;
     grantSkin(skin);
+    state.draws += draws;
     save();
-    return { skin };
+    return { skin, draws };
   }
 
   // 달이 바뀌었으면 새 패스로 넘어간다. 그 전에 **지난달에 받지 않은 보상을 자동으로 넣어 준다**
@@ -1112,13 +1102,13 @@ export function createProfile(token, username, serverProfile) {
       const wasUltimate = state.passUltimateMonth === state.pass.month;
       let gems = 0;
       let coins = 0;
-      let tickets = 0;
+      let draws = 0;
       for (let level = 1; level <= lastLevel; level++) {
         const free = !state.pass.claimedFree.includes(level) && passRewardFor("free", level);
         const royal = wasRoyal && !state.pass.claimedRoyal.includes(level) && passRewardFor("royal", level);
         const ultimate = wasUltimate && !state.pass.claimedUltimate.includes(level) && passRewardFor("ultimate", level);
         for (const r of [free, royal, ultimate]) {
-          if (r) { gems += r.gems; coins += r.coins; tickets += r.tickets; }
+          if (r) { gems += r.gems; coins += r.coins; draws += r.draws; }
         }
       }
       // 고르지 않은 50레벨 스킨은 후보의 첫 번째를 넣어 준다. 장착은 바꾸지 않는다 — 고른 적 없는 스킨이
@@ -1126,6 +1116,7 @@ export function createProfile(token, username, serverProfile) {
       let skins = 0;
       for (const track of ["free", "royal", "ultimate"]) {
         if (!passSkinPending(track)) continue;
+        draws += passBonusDraws(track, PASS.skinReward.level);
         const [skin] = passSkinCandidates(track);
         if (skin) {
           state.ownedSkins.push(skin.id);
@@ -1136,8 +1127,8 @@ export function createProfile(token, username, serverProfile) {
       }
       if (gems > 0) addGems(gems);
       if (coins > 0) addCoins(coins);
-      if (tickets > 0) state.eaTickets += tickets;
-      if (gems > 0 || coins > 0 || tickets > 0 || skins > 0) passCarryover = { month: state.pass.month, gems, coins, tickets, skins };
+      if (draws > 0) state.draws += draws;
+      if (gems > 0 || coins > 0 || draws > 0 || skins > 0) passCarryover = { month: state.pass.month, gems, coins, draws, skins };
     }
     state.pass = { ...normalizePass(null), month, daily: state.pass.daily };
     passMatch.startTokens = 0;
@@ -1284,8 +1275,7 @@ export function createProfile(token, username, serverProfile) {
     list.push(level);
     if (reward.gems > 0) addGems(reward.gems);
     if (reward.coins > 0) addCoins(reward.coins);
-    // 25레벨마다 붙는 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md — 슬롯 강화 말고 패스로도 들어온다).
-    if (reward.tickets > 0) state.eaTickets += reward.tickets;
+    if (reward.draws > 0) state.draws += reward.draws;
     save();
     return reward;
   }
@@ -1295,7 +1285,7 @@ export function createProfile(token, username, serverProfile) {
     ensurePassReset();
     const level = passLevel();
     const tracks = ["free", "royal", "ultimate"].filter(passTrackOpen);
-    const total = { gems: 0, coins: 0, tickets: 0, count: 0 };
+    const total = { gems: 0, coins: 0, draws: 0, count: 0 };
     for (let lv = 1; lv <= level; lv++) {
       for (const track of tracks) {
         const list = passClaimed(track);
@@ -1304,13 +1294,13 @@ export function createProfile(token, username, serverProfile) {
         list.push(lv);
         total.gems += reward.gems;
         total.coins += reward.coins;
-        total.tickets += reward.tickets;
+        total.draws += reward.draws;
         total.count += 1;
       }
     }
     if (total.gems > 0) addGems(total.gems);
     if (total.coins > 0) addCoins(total.coins);
-    if (total.tickets > 0) state.eaTickets += total.tickets;
+    if (total.draws > 0) state.draws += total.draws;
     if (total.count > 0) save();
     return total;
   }
@@ -1379,208 +1369,41 @@ export function createProfile(token, username, serverProfile) {
     };
   }
 
-  function takeInitialForge() {
-    const value = initialForge;
-    initialForge = { gained: 0, expired: 0 };
-    return value;
-  }
-
   function takePassCarryover() {
     const value = passCarryover;
     passCarryover = null;
     return value;
   }
 
-  // ── 얼리액세스 티켓(0. 설계/14. 얼리액세스 티켓.md) ──────────────────────────
-  // 슬롯마다 0단계에서 강화한다(보석 10개, 실패하면 깨져 0단계로). "최종 결정"하면 그 시각부터 24시간마다
-  // 그 단계의 장수를 받고, 3번 받으면 깨진다(빈 0단계 슬롯으로). 결정한 슬롯은 보석 100개로 버릴 수 있다.
-
-  // 결정한 슬롯의 지급을 따라잡는다 — 지난 지급 시각만큼 한꺼번에 넣고, 3번을 다 받았으면 깨뜨린다.
-  // 접속하지 않은 동안 지난 지급도 다음 접속 때 그대로 들어온다. 넣은 장수와 깨진 슬롯 수를 돌려준다.
-  function settleForge(now = Date.now()) {
-    let gained = 0;
-    let expired = 0;
-    state.eaForge.items.forEach((item, index) => {
-      if (!item.finalizedAt) return;
-      const payout = eaPayout(item.stage);
-      const due = Math.max(0, Math.min(payout.count, Math.floor((now - item.finalizedAt) / payout.intervalMs)));
-      if (due > item.paid) {
-        gained += (due - item.paid) * payout.amount;
-        item.paid = due;
-      }
-      if (item.paid >= payout.count) {
-        state.eaForge.items[index] = eaEmptySlot();
-        expired += 1;
-      }
-    });
-    if (gained > 0) state.eaTickets += gained;
-    if (gained > 0 || expired > 0) save();
-    return { gained, expired };
-  }
-
-  function forgeItem(index) {
-    return Number.isInteger(index) ? state.eaForge.items[index] ?? null : null;
-  }
-
-  // 강화 한 번 — 결정하지 않은 슬롯만. 보석이 모자라면 { outcome: "noGems" }. 성공하면 단계가 하나 오르고,
-  // 실패하면 깨져 0단계로 돌아간다(사용자 확정 — "실패하면 깨지면서 처음부터 해야됨").
-  // protect가 켜져 있고 보호권이 있으면, 실패해도 깨지지 않고 단계를 지킨다 — 보호권은 **실패해서 실제로 막았을
-  // 때만** 1장 쓴다(성공하면 그대로 남는다). 0단계는 깨져도 잃을 게 없어 쓰지 않는다(설계 결정).
-  function upgradeForge(index, { protect = false } = {}) {
-    settleForge();
-    const item = forgeItem(index);
-    if (!item || item.finalizedAt || item.stage >= EA_MAX_STAGE) return null;
-    if (!trySpendGems(EARLY_TICKETS.upgradeCostGems)) return { outcome: "noGems" };
-    const from = item.stage;
-    const chance = eaSuccessChance(from);
-    const success = Math.random() * 100 < chance;
-    if (success) {
-      item.stage = from + 1;
-    } else if (protect && from > 0 && (hasUnlimitedProtect() || state.eaProtect.count > 0)) {
-      if (!hasUnlimitedProtect()) state.eaProtect.count -= 1;
+  // ── 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) ──────────────────────────────────────────────
+  // 등급을 먼저 정하고(SKIN_DRAW.rarities — 사용자 확정 확률), 그 등급의 뽑기 스킨 중 하나를 고르게 뽑는다. 이미 가진
+  // 스킨이 나오면 그 등급의 조각을 준다(사용자 확정 — "다 있다면 조각, 다 없는데 중복이면 조각"). 룰렛과 달리 안 가진
+  // 것만 골라 주지 않는다 — 중복이 조각이 되는 게 이 뽑기의 규칙이다. 룰렛과 같은 신뢰 모델로 여기서 굴린다.
+  function drawSkin() {
+    if (state.draws <= 0) return null;
+    const { rarity } = SKIN_DRAW.rarities[pickWeightedIndex(SKIN_DRAW.rarities, () => true)];
+    const pool = drawPoolFor(rarity);
+    const skin = pool[Math.floor(Math.random() * pool.length)] ?? null;
+    state.draws -= 1;
+    if (!skin || isSkinOwned(skin.id)) {
+      const tenths = Math.round((SKIN_DRAW.shards[rarity] ?? 0) * 10);
+      state.skinShardTenths += tenths;
       save();
-      return { outcome: "protected", from, stage: from, protectLeft: hasUnlimitedProtect() ? "∞" : state.eaProtect.count };
-    } else {
-      item.stage = 0;
+      return { rarity, skinId: skin?.id ?? null, duplicate: true, shards: tenths / 10 };
     }
+    grantSkin(skin);
     save();
-    return { outcome: success ? "success" : "broken", from, stage: item.stage };
+    return { rarity, skinId: skin.id, duplicate: false, shards: 0 };
   }
 
-  // ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
-  // 최대 보유량: 3개) 3개가 있다면 더 이상 못 산다") ──────────────────────────────────────────
-  // 날짜는 일일 퀘스트와 같은 한국 날짜(KST 자정)다.
-
-  // 그날 처음 볼 때 무료 1장. 이미 3장이면 그날 몫은 없다(최대 보유량이 3장이라). 넣은 장수를 돌려준다.
-  function ensureProtectDaily() {
-    const today = todayKeyKST();
-    const p = state.eaProtect;
-    if (p.freeDay === today) return 0;
-    p.freeDay = today;
-    const give = Math.max(0, Math.min(EA_PROTECT.freePerDay, EA_PROTECT.max - p.count));
-    p.count += give;
-    save();
-    return give;
-  }
-
-  // 보석 50개로 1장 — 하루 3번까지, 3장을 가지고 있으면 못 산다.
-  function buyProtect() {
-    ensureProtectDaily();
-    const today = todayKeyKST();
-    const p = state.eaProtect;
-    if (p.buyDay !== today) {
-      p.buyDay = today;
-      p.buys = 0;
-    }
-    if (p.count >= EA_PROTECT.max) return { ok: false, reason: "full" };
-    if (p.buys >= EA_PROTECT.buyPerDay) return { ok: false, reason: "limit" };
-    if (!trySpendGems(EA_PROTECT.priceGems)) return { ok: false, reason: "noGems" };
-    p.count += 1;
-    p.buys += 1;
-    save();
-    return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
-  }
-
-  // 관리자 계정은 보호권이 줄지 않는다(사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권"). 저장된 장수는 건드리지 않는다.
-  function hasUnlimitedProtect() {
-    return state.username === ADMIN_USERNAME;
-  }
-
-  function protectStatus() {
-    const today = todayKeyKST();
-    const p = state.eaProtect;
-    const buys = p.buyDay === today ? p.buys : 0;
-    if (hasUnlimitedProtect()) {
-      return {
-        count: EA_PROTECT.max, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
-        canBuy: false, freeToday: true, unlimited: true,
-      };
-    }
-    return {
-      count: p.count,
-      max: EA_PROTECT.max,
-      price: EA_PROTECT.priceGems,
-      buys,
-      buyLimit: EA_PROTECT.buyPerDay,
-      canBuy: p.count < EA_PROTECT.max && buys < EA_PROTECT.buyPerDay,
-      freeToday: p.freeDay === today,
-    };
-  }
-
-  // 최종 결정 — 1단계 이상에서만. 그 순간부터 24시간마다 지급이 시작되고 더는 강화할 수 없다.
-  function finalizeForge(index) {
-    settleForge();
-    const item = forgeItem(index);
-    if (!item || item.finalizedAt || item.stage < 1) return false;
-    item.finalizedAt = Date.now();
-    item.paid = 0;
+  // 조각으로 뽑기 1개를 산다(사용자 확정 — "조각 1개로 뽑기 1개 교환"). 조각이 모자라면 false.
+  function exchangeShardsForDraw() {
+    const cost = Math.round(SKIN_DRAW.shardsPerDraw * 10);
+    if (state.skinShardTenths < cost) return false;
+    state.skinShardTenths -= cost;
+    state.draws += 1;
     save();
     return true;
-  }
-
-  // 결정한 슬롯을 3일이 다 가기 전에 버린다 — 보석 100개(사용자 확정). 남은 지급은 사라지고 빈 슬롯이 된다.
-  function discardForge(index) {
-    settleForge();
-    const item = forgeItem(index);
-    if (!item || !item.finalizedAt) return null;
-    if (!trySpendGems(EARLY_TICKETS.discardCostGems)) return { ok: false, reason: "noGems" };
-    state.eaForge.items[index] = eaEmptySlot();
-    save();
-    return { ok: true };
-  }
-
-  // 슬롯 한 칸 추가 — 보석 500개(사용자 확정), 5칸까지.
-  function addForgeSlot() {
-    if (state.eaForge.slots >= EARLY_TICKETS.maxSlots) return { ok: false, reason: "max" };
-    if (!trySpendGems(EARLY_TICKETS.extraSlotCostGems)) return { ok: false, reason: "noGems" };
-    state.eaForge.slots += 1;
-    state.eaForge.items.push(eaEmptySlot());
-    save();
-    return { ok: true, slots: state.eaForge.slots };
-  }
-
-  // 얼리액세스 무기를 티켓으로 산다 — 보석 가격 ÷ 5장(사용자 확정). 한 번 받으면 출시된 뒤에도 계속 가진다
-  // (사용자 확정 — "얼리엑세스가 끝나도 계속 소유한다") — 다른 무기와 같은 unlockedWeapons에 들어간다.
-  function buyWeaponWithTickets(weaponId) {
-    if (isUnlocked(weaponId)) return { ok: false, reason: "owned" };
-    if (!isEarlyAccessWeapon(weaponId)) return { ok: false, reason: "notEarly" };
-    const price = eaWeaponTicketPrice(weaponId);
-    if (state.eaTickets < price) return { ok: false, reason: "noTickets", price };
-    state.eaTickets -= price;
-    state.unlockedWeapons.push(weaponId);
-    save();
-    return { ok: true, price };
-  }
-
-  // 얼리액세스 화면이 그대로 그릴 수 있는 한 덩어리.
-  function forgeStatus(now = Date.now()) {
-    return {
-      tickets: state.eaTickets,
-      protect: protectStatus(),
-      slotCount: state.eaForge.slots,
-      maxSlots: EARLY_TICKETS.maxSlots,
-      slots: state.eaForge.items.map((item, index) => {
-        const finalized = Boolean(item.finalizedAt);
-        const payout = eaPayout(item.stage);
-        return {
-          index,
-          stage: item.stage,
-          finalized,
-          paid: item.paid,
-          perDay: eaTicketsPerDay(item.stage),
-          payout,
-          nextChance: finalized ? null : eaSuccessChance(item.stage),
-          nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * payout.intervalMs : null,
-          endsAt: finalized ? item.finalizedAt + payout.count * payout.intervalMs : null,
-        };
-      }),
-      weapons: earlyAccessWeaponIds(now).map((id) => ({
-        id,
-        price: eaWeaponTicketPrice(id),
-        releaseAt: new Date(WEAPONS[id].releaseAt).getTime(),
-        owned: isUnlocked(id),
-      })),
-    };
   }
 
   // 다음 무기 퀘스트 초기화 시각(epoch ms) — 카운트다운 표시용.
@@ -1639,7 +1462,8 @@ export function createProfile(token, username, serverProfile) {
     get passUltimate() { return passUltimateActive(); },
     get passLevel() { return passLevel(); },
     get passClaimable() { return passClaimableCount(); },
-    get eaTickets() { return state.eaTickets; },
+    get draws() { return state.draws; },
+    get skinShards() { return state.skinShardTenths / 10; },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
     // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
@@ -1676,6 +1500,8 @@ export function createProfile(token, username, serverProfile) {
     questStatus,
     claimQuest,
     weaponQuestStatus,
+    drawSkin,
+    exchangeShardsForDraw,
     claimWeaponQuest,
     spinRoulette,
     passStatus,
@@ -1687,16 +1513,6 @@ export function createProfile(token, username, serverProfile) {
     claimPassSkin,
     drawRuby,
     takePassCarryover,
-    settleForge,
-    takeInitialForge,
-    upgradeForge,
-    ensureProtectDaily,
-    buyProtect,
-    finalizeForge,
-    discardForge,
-    addForgeSlot,
-    buyWeaponWithTickets,
-    forgeStatus,
     // 매치 종료처럼 "지금 확실히 저장됐는지"가 중요한 곳에서 기다린다 — 다 보냈으면
     // true, 재시도까지 실패했으면 false(위 저장 큐 주석 참고).
     flushSave,

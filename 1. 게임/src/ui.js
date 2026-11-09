@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, EARLY_TICKETS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -11,9 +11,9 @@ import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, t
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
-import { passRewardFor, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { EA_MAX_STAGE, isEarlyAccessWeapon, eaWeaponTicketPrice, eaPayout, eaTicketsPerDay } from "./earlyTickets.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playEaUpgrade, playEaProtected, playEaBreak, playEaFinalize, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
+import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
+import { drawPoolFor, drawShardsFor } from "./skinDraw.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -264,7 +264,7 @@ const profileExpTextEl = el("profileExpText");
 const profileGemsEl = el("profileGems");
 const profileCoinsEl = el("profileCoins");
 const profileRubiesEl = el("profileRubies");
-const profileTicketsEl = el("profileTickets");
+const profileDrawsEl = el("profileDraws");
 const rankLabelEl = el("rankLabel");
 const rankBarFillEl = el("rankBarFill");
 const rankPointsTextEl = el("rankPointsText");
@@ -354,12 +354,12 @@ const rouletteCoinBalanceEl = el("rouletteCoinBalance");
 const rouletteSpinButtonEl = el("rouletteSpinButton");
 const rouletteQuickSpinToggleEl = el("rouletteQuickSpinToggle");
 const rouletteCloseButtonEl = el("rouletteCloseButton");
-const earlyAccessScreenEl = el("earlyAccessScreen");
-const earlyAccessTitleEl = el("earlyAccessTitle");
-const earlyAccessStatusEl = el("earlyAccessStatus");
-const earlyAccessWidgetAreaEl = el("earlyAccessWidgetArea");
-const earlyAccessPayButtonEl = el("earlyAccessPayButton");
-const earlyAccessCloseButtonEl = el("earlyAccessCloseButton");
+const cashPayScreenEl = el("cashPayScreen");
+const cashPayTitleEl = el("cashPayTitle");
+const cashPayStatusEl = el("cashPayStatus");
+const cashPayWidgetAreaEl = el("cashPayWidgetArea");
+const cashPayButtonEl = el("cashPayButton");
+const cashPayCloseButtonEl = el("cashPayCloseButton");
 
 let bannerTimeout = null;
 
@@ -923,17 +923,13 @@ export function syncShopUI(profile) {
     const owned = profile.isUnlocked(weaponId);
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
-    // 얼리액세스 무기는 관리자 화면에서도 같게 보인다 — 무엇이 티켓으로 팔리는지 그대로 시험할 수 있어야 한다.
-    const early = !owned && isEarlyAccessWeapon(weaponId);
-    btn.classList.toggle("comingSoon", !owned && (!released || early));
+    btn.classList.toggle("comingSoon", !owned && !released);
     // 현금으로만 사는 무기(산탄총) — 카드에 금빛 알약을 쓴다(style.css의 .shopBuyBtn.cash).
     btn.classList.toggle("cash", !owned && released && Boolean(def.cashPriceWon));
     btn.setAttribute("aria-disabled", String(owned));
     const priceEl = btn.querySelector(".price");
     if (owned) {
       priceEl.textContent = t("shopOwned");
-    } else if (early) {
-      priceEl.innerHTML = earlyAccessPriceHtml(weaponId, new Date(def.releaseAt).getTime() - Date.now());
     } else if (!released) {
       priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
     } else if (def.cashPriceWon) {
@@ -945,12 +941,6 @@ export function syncShopUI(profile) {
     }
   }
   renderShopPreviewLabels();
-}
-
-// 얼리액세스 무기의 카드 — 티켓 장수와 출시까지 남은 시간.
-function earlyAccessPriceHtml(weaponId, remainingMs) {
-  return `${symbolShapeHtml("eaTicketSym", "shopTicketIcon ticketIcon")}${eaWeaponTicketPrice(weaponId)}` +
-    `<small class="shopReleaseLeft">${escapeHtml(formatReleaseCountdown(remainingMs))}</small>`;
 }
 
 // "N일 HH:MM:SS" 형태로 남은 시간을 보여준다 — 일일 퀘스트 타이머(하루 이내)와 달리
@@ -976,8 +966,6 @@ function tickShopCountdowns() {
     if (remaining <= 0) {
       btn.classList.remove("comingSoon");
       priceEl.innerHTML = gemPriceHtml(def.price);
-    } else if (isEarlyAccessWeapon(btn.dataset.weapon)) {
-      priceEl.innerHTML = earlyAccessPriceHtml(btn.dataset.weapon, remaining);
     } else {
       priceEl.textContent = formatReleaseCountdown(remaining);
     }
@@ -3831,8 +3819,8 @@ export function syncProfileUI(profile) {
   profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
   profileRubiesEl.innerHTML = rubyAmountHtml(profile.rubies);
-  profileTicketsEl.innerHTML = `${symbolShapeHtml("eaTicketSym", "currencyIcon ticketIcon")}${profile.eaTickets}`;
-  eaButtonBadgeEl.textContent = String(profile.eaTickets);
+  profileDrawsEl.innerHTML = `${symbolShapeHtml("drawSym", "currencyIcon drawIcon")}${profile.draws}`;
+  drawButtonBadgeEl.textContent = String(profile.draws);
   // 패스 — 메뉴 카드(레벨·토큰·받을 보상 수)와, 열려 있으면 패스 창까지 같은 값으로 다시 그린다.
   syncPassUI(profile);
 
@@ -4864,7 +4852,7 @@ function passRewardHtml(reward) {
   const parts = [];
   if (reward.gems > 0) parts.push(`<span class="psRw gem">${symbolShapeHtml("gemIconSym", "psRwIcon")}<b>${reward.gems}</b></span>`);
   if (reward.coins > 0) parts.push(`<span class="psRw coin">${symbolShapeHtml("coinIconSym", "psRwIcon")}<b>${reward.coins}</b></span>`);
-  if (reward.tickets > 0) parts.push(`<span class="psRw ticket">${symbolShapeHtml("eaTicketSym", "psRwIcon")}<b>${reward.tickets}</b></span>`);
+  if (reward.draws > 0) parts.push(`<span class="psRw draw">${symbolShapeHtml("drawSym", "psRwIcon")}<b>${reward.draws}</b></span>`);
   return parts.join("");
 }
 
@@ -4883,11 +4871,12 @@ function buildPassTrack() {
       const reward = passRewardFor(track, lv);
       const empty = !skin && !reward ? " empty" : "";
       const rarity = skin ? ` data-rarity="${PASS.skinReward.rarities[track]}"` : "";
-      const body = skin ? passSkinChipHtml(track) : passRewardHtml(reward);
+      // 50레벨은 스킨 칸 — 그 칸의 스킨 뽑기(얼티밋 5 · 로얄 3 · 무료 1)를 스킨 칩 옆에 함께 보인다.
+      const body = skin ? passSkinChipHtml(track) + passRewardHtml({ draws: passBonusDraws(track, lv) }) : passRewardHtml(reward);
       return `<button type="button" class="psCell ${track}${empty}" data-track="${track}" data-level="${lv}"${rarity}>${body}<span class="psCellState"></span></button>`;
     };
     cols.push(
-      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}${lv % 25 === 0 ? " ticket" : ""}${lv === PASS.levels ? " grand" : ""}${skin ? " skinPick" : ""}" data-level="${lv}">` +
+      `<div class="psCol${lv % 10 === 0 ? " milestone" : ""}${lv === PASS.levels ? " grand" : ""}${skin ? " skinPick" : ""}" data-level="${lv}">` +
         cell("ultimate") +
         cell("royal") +
         `<div class="psLv"><span>${lv}</span></div>` +
@@ -5294,300 +5283,172 @@ export function onPassClaim(callback) {
   });
 }
 
-// ── 얼리액세스 티켓(사용자 요청 — "얼리엑세스 티켓이라는 게 있는데 ... 얼리엑세스 버튼을 따로 만들어서",
-// 0. 설계/14. 얼리액세스 티켓.md) ───────────────────────────────────────────────────────────────
-// 강화 슬롯 카드 · 단계표 · 티켓으로 사는 얼리액세스 무기 목록. 값은 profile.forgeStatus() 한 덩어리에서 온다.
-const eaTicketButtonEl = el("eaTicketButton");
-const eaButtonBadgeEl = el("eaButtonBadge");
-const eaTicketScreenEl = el("eaTicketScreen");
-const eaCloseButtonEl = el("eaCloseButton");
-const eaTicketCountEl = el("eaTicketCount");
-const eaSlotsEl = el("eaSlots");
-const eaStatusEl = el("eaStatus");
-const eaProtectPipsEl = el("eaProtectPips");
-const eaProtectRuleEl = el("eaProtectRule");
-const eaProtectUseEl = el("eaProtectUse");
-const eaProtectBuyEl = el("eaProtectBuy");
-const eaProtectEl = el("eaProtect");
-const eaOddsTableEl = el("eaOddsTable");
-const eaWeaponListEl = el("eaWeaponList");
+// ── 스킨 뽑기(사용자 요청 — 얼리액세스를 완전히 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md) ─────────────
+// 이번 뽑기는 달빛 테마다(사용자 확정) — 창도 밤하늘과 보름달로 꾸몄다. 위: 가진 뽑기 · 조각. 가운데: 카드가 뒤집히는 무대.
+// 아래: 뽑기 · 조각 교환 · 현금 구매 버튼과, 등급마다 확률 · 중복 조각 · 나오는 스킨 목록.
+const drawButtonEl = el("drawButton");
+const drawButtonBadgeEl = el("drawButtonBadge");
+const drawScreenEl = el("drawScreen");
+const drawCountEl = el("drawCount");
+const drawShardEl = el("drawShardCount");
+const drawStageEl = el("drawStage");
+const drawStatusEl = el("drawStatus");
+const drawOddsEl = el("drawOdds");
+const drawOneEl = el("drawOne");
+const drawTenEl = el("drawTen");
+const drawExchangeEl = el("drawExchange");
+const drawBuyOneEl = el("drawBuyOne");
+const drawBuyTenEl = el("drawBuyTen");
+let drawHandlers = null;
+let drawRevealing = false;
 
-let eaLastStatus = null;
-let eaTimer = null;
-// 최종 결정·버리기는 되돌릴 수 없어 두 번 눌러야 한다 — 첫 번째 누름을 4초 동안 기억한다.
-let eaConfirm = null; // { act, index, until }
-const EA_CONFIRM_MS = 4000;
-let eaHandlers = {};
+// 등급 순서 — 확률표(SKIN_DRAW.rarities) 순서 그대로(흔한 것 → 드문 것).
+const DRAW_RARITIES = SKIN_DRAW.rarities.map((r) => r.rarity);
+const DRAW_SOUND = { rare: "gem5", superRare: "gem10", heroic: "gem25", divine: "skin", legendary: "weapon", ultimate: "ultimate" };
+const fmtShards = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 
-function eaGemCost(amount) {
-  return `<span class="eaCost">${symbolShapeHtml("gemIconSym", "eaCostIcon")}${amount}</span>`;
+// 뽑기 스킨의 그림 — 패스 50레벨 스킨 그림(passSkinThumbs)과 같은 캐시를 쓴다. 창을 연 다음 틈에 한 번 찍는다.
+function ensureDrawThumbs(onDone) {
+  const ids = DRAW_RARITIES.flatMap((r) => drawPoolFor(r).map((s) => s.id));
+  const missing = ids.filter((id) => !passSkinThumbs.has(id));
+  if (missing.length === 0 || !thumbnailRenderer) return;
+  setTimeout(() => {
+    try {
+      for (const [id, url] of thumbnailRenderer(missing)) passSkinThumbs.set(id, url);
+      onDone?.();
+    } catch {
+      // 그림이 실패해도 이름으로 보인다.
+    }
+  }, 40);
+}
+function drawThumbStyle(skinId) {
+  const url = passSkinThumbs.get(skinId);
+  return url ? ` style="--thumb: url('${url}')"` : "";
 }
 
-function eaConfirming(act, index) {
-  return Boolean(eaConfirm && eaConfirm.act === act && eaConfirm.index === index && eaConfirm.until > Date.now());
-}
-
-function renderEaSlot(slot) {
-  const { amount, count, days, hourly } = slot.payout;
-  const isMax = slot.stage >= EA_MAX_STAGE;
-  // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
-  const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
-  const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
-  const yieldText = slot.stage === 0 ? t("eaYieldNone")
-    : hourly ? t("eaYieldHourly", amount, days, amount * count) : t("eaYield", slot.perDay, days, slot.perDay * days);
-  let body;
-  if (!slot.finalized) {
-    const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
-    body =
-      `<div class="eaActions">` +
-        `<button type="button" class="eaUpgrade${armed ? " armed" : ""}" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
-          (armed ? `<span class="eaArmed" title="${escapeHtml(t("eaProtectArmed"))}">${shieldIcon(true)}</span>` : "") +
-          `<span class="eaBtnMain">${escapeHtml(isMax ? t("eaMaxStage") : t("eaUpgrade"))}</span>` +
-          (isMax ? "" : `<span class="eaBtnSub">${eaGemCost(EARLY_TICKETS.upgradeCostGems)}<em>${escapeHtml(t("eaUpgradeChance", slot.nextChance))}</em></span>`) +
-        `</button>` +
-        `<button type="button" class="eaFinalize${eaConfirming("finalize", slot.index) ? " confirm" : ""}" data-act="finalize" data-index="${slot.index}"${slot.stage < 1 ? " disabled" : ""}>${escapeHtml(finalizeLabel)}</button>` +
-      `</div>` +
-      `<p class="eaWarn${armed ? " safe" : ""}">${escapeHtml(armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
-  } else {
-    // 시간당 지급은 칸이 96개라 하루를 한 칸으로 묶어 그린다 — 칸 하나가 언제나 하루다.
-    const daysPaid = hourly ? Math.floor(slot.paid / (count / days)) : slot.paid;
-    const segs = Array.from({ length: days }, (_, i) => `<i class="${i < daysPaid ? "on" : ""}"></i>`).join("");
-    const discardConfirm = eaConfirming("discard", slot.index);
-    body =
-      `<div class="eaPayout">` +
-        `<div class="eaPayBar">${segs}</div>` +
-        `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(t("eaPaidCount", slot.paid, count))}</span></p>` +
-      `</div>` +
-      `<button type="button" class="eaDiscard${discardConfirm ? " confirm" : ""}" data-act="discard" data-index="${slot.index}">` +
-        `<span>${escapeHtml(discardConfirm ? t("eaConfirmDiscard") : t("eaDiscard"))}</span>${eaGemCost(EARLY_TICKETS.discardCostGems)}` +
-      `</button>`;
-  }
-  return (
-    `<div class="eaSlot s-${slot.stage}${slot.finalized ? " active" : ""}" data-index="${slot.index}">` +
-      `<div class="eaSlotTop"><span class="eaSlotName">${escapeHtml(t("eaSlotLabel", slot.index + 1))}</span>` +
-        `<span class="eaSlotState">${escapeHtml(slot.finalized ? t("eaStateActive") : t("eaStateUpgrading"))}</span></div>` +
-      `<div class="eaCore"><span class="eaRing" aria-hidden="true"></span>${symbolShapeHtml("eaTicketSym", "eaCoreIcon")}<b class="eaStageNum">${slot.stage}</b></div>` +
-      `<div class="eaStageName">${escapeHtml(t("eaStage", slot.stage))}</div>` +
-      `<div class="eaPips" aria-hidden="true">${pips}</div>` +
-      `<p class="eaYield">${escapeHtml(yieldText)}</p>` +
-      body +
-    `</div>`
-  );
-}
-
-function renderEaOdds() {
-  const days = EARLY_TICKETS.payoutCount;
-  let streak = 1;
-  const rows = [];
-  for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
-    const chance = EARLY_TICKETS.successChance[stage - 1];
-    streak *= chance / 100;
-    const perDay = eaTicketsPerDay(stage);
-    const payout = eaPayout(stage);
-    const streakPct = streak * 100;
-    // 아주 작은 확률도 지수(4.7e-7)가 아니라 0.00000047%처럼 풀어 쓴다 — 유효숫자 두 자리까지.
-    const streakText = streakPct >= 1
-      ? `${+streakPct.toFixed(1)}%`
-      : `${streakPct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(streakPct))))}%`;
-    rows.push(
-      `<div class="eaOddsRow s-${stage}"><span class="eaOddsStage">${escapeHtml(t("eaStage", stage))}</span>` +
-      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${payout.hourly ? escapeHtml(t("eaOddsHourly", payout.amount)) : perDay}</span>` +
-      `<span class="eaOddsTotal">${escapeHtml(payout.days === days ? String(payout.amount * payout.count) : t("eaOddsTotalDays", payout.amount * payout.count, payout.days))}</span><span class="eaOddsStreak">${streakText}</span></div>`,
-    );
-  }
-  eaOddsTableEl.innerHTML =
-    `<div class="eaOddsRow head"><span>${escapeHtml(t("eaOddsStage"))}</span><span>${escapeHtml(t("eaOddsChance"))}</span>` +
-    `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", days))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
-    rows.join("");
-}
-
-function renderEaWeapons(status) {
-  if (status.weapons.length === 0) {
-    eaWeaponListEl.innerHTML = `<p class="eaEmpty">${escapeHtml(t("eaWeaponsEmpty"))}</p>`;
-    return;
-  }
-  eaWeaponListEl.innerHTML = status.weapons.map((w) => {
-    const enough = status.tickets >= w.price;
-    const button = w.owned
-      ? `<span class="eaOwned">${escapeHtml(t("eaWeaponOwned"))}</span>`
-      : `<button type="button" class="eaBuy${enough ? " ready" : ""}" data-weapon="${w.id}"${enough ? "" : " disabled"}>${escapeHtml(t("eaWeaponBuy"))}</button>`;
-    return (
-      `<div class="eaWeapon${w.owned ? " owned" : ""}">` +
-        `<div class="eaWeaponInfo"><b>${escapeHtml(translateWeaponName(w.id))}</b>` +
-          `<span class="eaRelease" data-release="${w.releaseAt}">${escapeHtml(t("eaWeaponReleaseIn", formatReleaseCountdown(w.releaseAt - Date.now())))}</span></div>` +
-        `<span class="eaPrice">${symbolShapeHtml("eaTicketSym", "eaPriceIcon")}${w.price}</span>` +
-        button +
-      `</div>`
-    );
+function renderDrawOdds(profile) {
+  drawOddsEl.innerHTML = SKIN_DRAW.rarities.map(({ rarity, weight }) => {
+    const pool = drawPoolFor(rarity);
+    const owned = pool.filter((s) => profile.isSkinOwned(s.id)).length;
+    const skins = pool.map((s) =>
+      `<span class="dwSkin${profile.isSkinOwned(s.id) ? " owned" : ""}" title="${escapeHtml(translateWeaponName(s.weaponId))}">` +
+        `<i class="dwSkinThumb"${drawThumbStyle(s.id)}></i>${escapeHtml(translateSkinName(s.id))}</span>`,
+    ).join("");
+    return `<div class="dwRow" data-rarity="${rarity}">` +
+      `<div class="dwRowHead"><b class="dwRarity">${escapeHtml(translateRarity(rarity))}</b>` +
+      `<span class="dwPct">${weight}%</span>` +
+      `<span class="dwDup">${escapeHtml(t("drawDupShards", fmtShards(drawShardsFor(rarity))))}</span>` +
+      `<span class="dwOwned">${owned} / ${pool.length}</span></div>` +
+      `<div class="dwSkins">${skins}</div></div>`;
   }).join("");
 }
 
-function tickEaTimers() {
-  const now = Date.now();
-  for (const node of eaSlotsEl.querySelectorAll(".eaCountdown")) {
-    node.textContent = formatReleaseCountdown(Number(node.dataset.at) - now);
-  }
-  for (const node of eaWeaponListEl.querySelectorAll(".eaRelease")) {
-    node.textContent = t("eaWeaponReleaseIn", formatReleaseCountdown(Number(node.dataset.release) - now));
-  }
-  // 두 번 누르기 대기가 끝났으면 버튼 글자를 되돌린다.
-  if (eaConfirm && eaConfirm.until <= now) {
-    eaConfirm = null;
-    if (eaLastStatus) renderEaSlots(eaLastStatus);
-  }
-  eaHandlers.tick?.();
-}
-
-function renderEaSlots(status) {
-  const cards = status.slots.map(renderEaSlot);
-  if (status.slotCount < status.maxSlots) {
-    cards.push(
-      `<button type="button" class="eaAddSlot" data-act="addSlot">` +
-        `<span class="eaPlus" aria-hidden="true">+</span><b>${escapeHtml(t("eaAddSlot"))}</b>${eaGemCost(EARLY_TICKETS.extraSlotCostGems)}` +
-        `<small>${status.slotCount} / ${status.maxSlots}</small>` +
-      `</button>`,
-    );
-  }
-  eaSlotsEl.innerHTML = cards.join("");
-  tickEaTimers();
-}
-
-// ── 보호권(사용자 확정 — "1일 1회 보호권을 무료로 줘. 보석으로는 50보석으로 하루에 3번까지 살수 있어. (한번에
-// 최대 보유량: 3개) 3개가 있다면 더 이상 못 산다") ───────────────────────────────────────────
-// "강화에 사용" 스위치는 이 브라우저에 남긴다(기본 켜짐) — 화면 취향이라 계정이 아니라 localStorage다. 켜 두면
-// 실패해서 실제로 깨질 때만 1장 쓴다(profile.js의 upgradeForge).
-const EA_PROTECT_USE_KEY = "duels.eaProtectUse";
-function storedProtectUse() {
-  try {
-    return localStorage.getItem(EA_PROTECT_USE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
-let eaProtectOn = storedProtectUse();
-eaProtectUseEl.checked = eaProtectOn;
-export function isEaProtectOn() {
-  return eaProtectOn;
-}
-eaProtectUseEl.addEventListener("click", (e) => e.stopPropagation());
-eaProtectUseEl.addEventListener("change", () => {
-  eaProtectOn = eaProtectUseEl.checked;
-  try { localStorage.setItem(EA_PROTECT_USE_KEY, eaProtectOn ? "on" : "off"); } catch { /* 이번 접속에만 */ }
-  if (eaLastStatus) renderEaSlots(eaLastStatus);
-  renderEaProtectState();
-});
-eaProtectBuyEl.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (eaProtectBuyEl.disabled) return;
-  eaHandlers.buyProtect?.();
-});
-
-const shieldIcon = (on) => `<svg class="eaShieldPip${on ? " on" : ""}" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>`;
-
-function renderEaProtectState() {
-  const p = eaLastStatus?.protect;
-  eaProtectEl.classList.toggle("armed", Boolean(p && p.count > 0 && eaProtectOn));
-}
-
-function renderEaProtect(status) {
-  const p = status.protect;
-  eaProtectPipsEl.innerHTML = Array.from({ length: p.max }, (_, i) => shieldIcon(i < p.count)).join("") +
-    `<span class="eaProtectCount">${p.unlimited ? "∞" : `${p.count} / ${p.max}`}</span>`;
-  eaProtectRuleEl.textContent = t("eaProtectRule", p.price, p.buyLimit, p.max);
-  const full = p.count >= p.max;
-  const limit = p.buys >= p.buyLimit;
-  eaProtectBuyEl.disabled = !p.canBuy;
-  eaProtectBuyEl.innerHTML = full
-    ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectFull"))}</span>`
-    : limit
-      ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectLimitBtn"))}</span>`
-      : `<span class="eaBtnMain">${escapeHtml(t("eaProtectBuy"))}</span><span class="eaBtnSub">${eaGemCost(p.price)}<em>${escapeHtml(t("eaProtectBuys", p.buys, p.buyLimit))}</em></span>`;
-  renderEaProtectState();
-}
-
-export function syncEarlyTicketUI(profile) {
+export function syncDrawUI(profile) {
   if (!profile) return;
-  const status = profile.forgeStatus();
-  eaLastStatus = status;
-  eaTicketCountEl.textContent = String(status.tickets);
-  eaButtonBadgeEl.textContent = String(status.tickets);
-  renderEaProtect(status);
-  renderEaSlots(status);
-  renderEaOdds();
-  renderEaWeapons(status);
+  drawCountEl.textContent = String(profile.draws);
+  drawShardEl.textContent = fmtShards(profile.skinShards);
+  drawButtonBadgeEl.textContent = String(profile.draws);
+  drawOneEl.disabled = drawRevealing || profile.draws < 1;
+  drawTenEl.disabled = drawRevealing || profile.draws < 10;
+  drawExchangeEl.disabled = drawRevealing || profile.skinShards < SKIN_DRAW.shardsPerDraw;
+  drawBuyOneEl.querySelector("b").textContent = t("cashPriceWon", SKIN_DRAW.priceWon.toLocaleString("ko-KR"));
+  drawBuyTenEl.querySelector("b").textContent = t("cashPriceWon", (SKIN_DRAW.priceWon * 10).toLocaleString("ko-KR"));
+  renderDrawOdds(profile);
+  if (!drawRevealing && !drawStageEl.querySelector(".dwCard")) drawStageEl.dataset.state = "idle";
+  lastDrawProfile = profile;
+}
+let lastDrawProfile = null;
+
+export function showDrawScreen() {
+  drawScreenEl.hidden = false;
+  ensureDrawThumbs(() => { if (lastDrawProfile) renderDrawOdds(lastDrawProfile); });
+}
+export function hideDrawScreen() {
+  if (drawRevealing) return; // 카드가 뒤집히는 중에는 닫지 않는다 — 결과를 못 보고 지나치지 않게
+  drawScreenEl.hidden = true;
+}
+export function setDrawStatus(text, tone = "") {
+  drawStatusEl.textContent = text ?? "";
+  drawStatusEl.dataset.tone = tone;
 }
 
-export function showEarlyTickets() {
-  eaTicketScreenEl.hidden = false;
-  clearInterval(eaTimer);
-  eaTimer = setInterval(tickEaTimers, 1000);
-}
-
-export function hideEarlyTickets() {
-  eaTicketScreenEl.hidden = true;
-  clearInterval(eaTimer);
-  eaTimer = null;
-  eaConfirm = null;
-}
-
-export function isEarlyTicketsOpen() {
-  return !eaTicketScreenEl.hidden;
-}
-
-export function setEarlyTicketStatus(text, tone = "") {
-  eaStatusEl.textContent = text ?? "";
-  eaStatusEl.dataset.tone = tone;
-}
-
-// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다. 소리는 단계마다
-// 다르고(uiSound.js의 playEaUpgrade), 깨짐은 높은 단계에서 깨질수록 크다(playEaBreak — from이 깨지기 전 단계).
-export function playEarlyTicketFx(index, outcome, stage = 0, from = 0) {
-  const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
-  if (!card) return;
-  card.classList.remove("fx-success", "fx-broken", "fx-final", "fx-protect");
-  void card.offsetWidth;
-  card.classList.add({ success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[outcome] ?? "fx-final");
-  if (outcome === "success") playEaUpgrade(stage);
-  else if (outcome === "broken") playEaBreak(from);
-  else if (outcome === "protected") playEaProtected(from);
-  else if (outcome === "final") playEaFinalize();
-}
-
-// 슬롯 카드의 버튼들 — 결정·버리기는 4초 안에 한 번 더 눌러야 실행된다.
-eaSlotsEl.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const btn = e.target.closest("[data-act]");
-  if (!btn || btn.disabled) return;
-  const act = btn.dataset.act;
-  const index = Number(btn.dataset.index);
-  if (act === "finalize" || act === "discard") {
-    if (!eaConfirming(act, index)) {
-      eaConfirm = { act, index, until: Date.now() + EA_CONFIRM_MS };
-      if (eaLastStatus) renderEaSlots(eaLastStatus);
-      return;
+// 결과 카드를 한 장씩 뒤집는다 — 한 번 뽑기는 천천히 크게, 열 번은 빠르게 줄지어. 가장 드문 등급이 나온 카드가 가장
+// 크게 빛난다. 다 뒤집으면 resolve.
+export function playDrawReveal(results) {
+  drawRevealing = true;
+  drawOneEl.disabled = drawTenEl.disabled = drawExchangeEl.disabled = true;
+  const single = results.length === 1;
+  const best = Math.max(...results.map((r) => DRAW_RARITIES.indexOf(r.rarity)));
+  drawStageEl.dataset.state = single ? "single" : "multi";
+  drawStageEl.innerHTML = results.map((r) => {
+    const skin = SKINS.find((s) => s.id === r.skinId);
+    const name = skin ? translateSkinName(skin.id) : translateRarity(r.rarity);
+    const sub = skin ? translateWeaponName(skin.weaponId) : "";
+    const tag = r.duplicate
+      ? `<span class="dwTag dup">${escapeHtml(t("drawDupTag", fmtShards(r.shards)))}</span>`
+      : `<span class="dwTag new">NEW</span>`;
+    return `<div class="dwCard" data-rarity="${r.rarity}"${DRAW_RARITIES.indexOf(r.rarity) === best ? ' data-best=""' : ""}>` +
+      `<div class="dwCardInner">` +
+        `<div class="dwBack"><span class="dwMoon"></span></div>` +
+        `<div class="dwFront"><span class="dwFrontRarity">${escapeHtml(translateRarity(r.rarity))}</span>` +
+          `<i class="dwFrontThumb"${skin ? drawThumbStyle(skin.id) : ""}></i>` +
+          `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
+      `</div></div>`;
+  }).join("");
+  ensureDrawThumbs(() => {
+    for (const [i, card] of [...drawStageEl.querySelectorAll(".dwCard")].entries()) {
+      const id = results[i].skinId;
+      const thumb = card.querySelector(".dwFrontThumb");
+      if (id && passSkinThumbs.has(id)) thumb.style.setProperty("--thumb", `url('${passSkinThumbs.get(id)}')`);
     }
-    eaConfirm = null;
-  }
-  eaHandlers[act]?.(index);
-});
-
-eaWeaponListEl.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const btn = e.target.closest(".eaBuy");
-  if (!btn || btn.disabled) return;
-  eaHandlers.buy?.(btn.dataset.weapon);
-});
-
-export function onEarlyTicketButtonClick(callback) { clickHandler(eaTicketButtonEl, callback); }
-export function onEarlyTicketClose(callback) {
-  clickHandler(eaCloseButtonEl, callback);
-  eaTicketScreenEl.addEventListener("click", (e) => {
-    if (e.target === eaTicketScreenEl) callback();
+  });
+  const cards = [...drawStageEl.querySelectorAll(".dwCard")];
+  const step = single ? 0 : 260;
+  const lead = single ? 650 : 420;
+  return new Promise((resolve) => {
+    cards.forEach((card, i) => {
+      setTimeout(() => {
+        card.classList.add("flipped");
+        const rarity = results[i].rarity;
+        const big = DRAW_RARITIES.indexOf(rarity) >= DRAW_RARITIES.indexOf("heroic");
+        if (single || big || i === cards.length - 1) playRouletteWin(DRAW_SOUND[rarity] ?? "gem5");
+        if (big) {
+          drawStageEl.classList.remove("burst");
+          void drawStageEl.offsetWidth;
+          drawStageEl.dataset.burst = rarity;
+          drawStageEl.classList.add("burst");
+        }
+      }, lead + i * step);
+    });
+    setTimeout(() => {
+      drawRevealing = false;
+      resolve();
+    }, lead + (cards.length - 1) * step + (single ? 900 : 600));
   });
 }
-// { upgrade(index), finalize(index), discard(index), addSlot(), buy(weaponId), buyProtect(), tick() }
-export function setEarlyTicketHandlers(handlers) {
-  eaHandlers = handlers;
+
+export function onDrawButtonClick(callback) { clickHandler(drawButtonEl, callback); }
+export function onDrawClose(callback) {
+  el("drawCloseButton").addEventListener("click", (e) => { e.stopPropagation(); callback(); });
+  drawScreenEl.addEventListener("click", (e) => {
+    if (e.target === drawScreenEl) callback();
+  });
+}
+// { draw(count), exchange(), buy(count) }
+export function setDrawHandlers(handlers) {
+  drawHandlers = handlers;
+}
+for (const [btn, act] of [
+  [drawOneEl, () => drawHandlers?.draw(1)],
+  [drawTenEl, () => drawHandlers?.draw(10)],
+  [drawExchangeEl, () => drawHandlers?.exchange()],
+  [drawBuyOneEl, () => drawHandlers?.buy(1)],
+  [drawBuyTenEl, () => drawHandlers?.buy(10)],
+]) {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!btn.disabled) act();
+  });
 }
 
 // 결과창의 패스 줄 — 이번 판 토큰(승리 3 · 패배 1, 도중 이탈은 0) + 이 판에 끝낸 패스 퀘스트 + 레벨 바.
@@ -5874,45 +5735,41 @@ export function showChargeWidgetArea() {
   chargePreview?.stop();
 }
 
-// ── 얼리액세스 결제(아직 출시일이 안 된 무기를 돈 내고 바로 받기, 사용자 확정) ──────────
-// 보석 충전과 달리 고를 패키지가 없다 — 무기 하나, 가격 하나뿐이라 상점에서 누른 그
-// 자리에서 바로 결제 위젯으로 넘어간다.
-
-// titleKey는 같은 결제 화면을 산탄총 같은 "현질 전용 무기"의 직접 구매에도 재사용하기
-// 위한 것이다 — 그 무기는 출시일 자체가 없어 "얼리액세스"(기다림을 건너뛰기)라는 문구가
-// 틀린 설명이 되므로, main.js가 그 경로에서는 "cashPurchaseTitle"을 넘긴다.
-export function showEarlyAccessScreen(weaponName, titleKey = "earlyAccessDefaultTitle") {
-  earlyAccessScreenEl.hidden = false;
-  earlyAccessTitleEl.textContent = t(titleKey, weaponName);
-  earlyAccessWidgetAreaEl.hidden = true;
-  setEarlyAccessStatus("");
+// ── 현금 결제 창 — 현금 전용 무기 · 스킨 뽑기 · 판매 상품 · 패스가 함께 쓴다 ──────────
+// 보석 충전과 달리 고를 패키지가 없다 — 살 것 하나, 가격 하나뿐이라 누른 그 자리에서 바로 결제 위젯으로 넘어간다.
+// 예전엔 출시 전 무기를 돈 내고 먼저 받는 얼리액세스 창이었는데, 사용자 요청으로 얼리액세스가 없어지며 이름을 바꿨다.
+export function showCashPayScreen(name, titleKey = "cashPurchaseTitle") {
+  cashPayScreenEl.hidden = false;
+  cashPayTitleEl.textContent = t(titleKey, name);
+  cashPayWidgetAreaEl.hidden = true;
+  setCashPayStatus("");
 }
 
-export function hideEarlyAccessScreen() {
-  earlyAccessScreenEl.hidden = true;
+export function hideCashPayScreen() {
+  cashPayScreenEl.hidden = true;
 }
 
-export function showEarlyAccessWidgetArea() {
-  earlyAccessWidgetAreaEl.hidden = false;
+export function showCashPayWidgetArea() {
+  cashPayWidgetAreaEl.hidden = false;
 }
 
-export function setEarlyAccessStatus(text) {
-  earlyAccessStatusEl.textContent = text ?? "";
+export function setCashPayStatus(text) {
+  cashPayStatusEl.textContent = text ?? "";
 }
 
-export function setEarlyAccessBusy(busy) {
-  earlyAccessPayButtonEl.disabled = busy;
+export function setCashPayBusy(busy) {
+  cashPayButtonEl.disabled = busy;
 }
 
-export function onEarlyAccessPayClick(callback) {
-  earlyAccessPayButtonEl.addEventListener("click", (e) => {
+export function onCashPayClick(callback) {
+  cashPayButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
     callback();
   });
 }
 
-export function onEarlyAccessClose(callback) {
-  earlyAccessCloseButtonEl.addEventListener("click", (e) => {
+export function onCashPayClose(callback) {
+  cashPayCloseButtonEl.addEventListener("click", (e) => {
     e.stopPropagation();
     callback();
   });

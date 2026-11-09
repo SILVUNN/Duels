@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.175.0] — 2026-11-09
+
+### Added
+
+- **Skin draws are here (this draw's theme: Moonlight)** — open them with the new **DRAW** button on the start menu.
+  - Rarity odds: RARE 45% · SUPER RARE 29.5% · HEROIC 15% · DIVINE 7.2% · LEGENDARY 3% · ULTIMATE 0.3%.
+  - If you draw a skin you already own, you get **shards** instead: RARE 0.1 · SUPER RARE 0.5 · HEROIC 1 · DIVINE 2 · LEGENDARY 3 · ULTIMATE 5. 1 shard can be exchanged for 1 draw.
+  - Where to get draws: pass level 50 (5 on Ultimate, 3 on Royal, 1 on Free), or buy them for 5,000 KRW each.
+  - A single draw flips one large card, and a 10x draw flips ten cards in a row. The odds and the skins in each rarity are listed at the bottom of the window.
+
+### Removed
+
+- **Early access has been removed** — early access tickets (slot upgrades and protection), buying unreleased weapons with tickets, and paying to get unreleased weapons early are all gone. Unreleased weapons now unlock when they're released. The ticket rewards every 25 pass levels are gone too (gem and coin rewards are unchanged). Buying the SHOTGUN with cash still works.
+
 ## [0.174.2] — 2026-11-09
 
 ### Changed
