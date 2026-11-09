@@ -446,8 +446,9 @@ const DEFAULT_SKINS = [
   { id: "cyberStrongGun", weaponId: "strongGun", name: "사이버 강력총", rarity: "heroic" },
   { id: "retroMinigun", weaponId: "minigun", name: "레트로 미니건", rarity: "rare" },
   { id: "pixelDoubleHandgun", weaponId: "doubleHandgun", name: "픽셀 더블 핸드건", rarity: "heroic" },
-  // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게".
-  { id: "ultimateKnife", weaponId: "knife", name: "얼티밋 칼", rarity: "ultimate" },
+  // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게". 뒤에 "이름을 달빛 칼로 바꿔줘" —
+  // id는 이미 받은 사람의 저장 때문에 처음 이름(ultimateKnife) 그대로다.
+  { id: "ultimateKnife", weaponId: "knife", name: "달빛 칼", rarity: "ultimate" },
 ];
 
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일

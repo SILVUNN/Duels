@@ -1025,42 +1025,20 @@ function buildCrystalKnife(b) {
   return { muzzle: [0, Y, -1.08] };
 }
 
-// 얼티밋 칼 — 1인칭 모양(viewmodel.js의 makeUltimateKnife)을 3인칭 크기로 옮겼다. 흑요석 버들잎 날 둘레로 무지갯빛 날선이
-// 비치고(날보다 조금 넓은 판을 뒤에 깔았다 — 꼭짓점 색이 날 길이를 따라 무지개로 바뀐다), 백금 초승달 날밑이 빛나는 구슬을
-// 감싸며, 그 앞에서 고리 둘이 엇갈린다. 손잡이는 검고 끝에 별 보석이 있다.
-function ultimateLeaf(scale, half, len, depth) {
+// 달빛 칼(얼티밋) — 1인칭 모양(viewmodel.js의 makeMoonlightKnife)을 3인칭 크기로 옮겼다. 등 쪽으로 휘어 오르는 은빛 외날 아래로
+// 달빛 날선이 비치고(날 쪽만 조금 넓힌 얇은 판을 안에 깔았다), 은 초승달 날밑이 보름달 구슬을 감싸며, 그 앞에 달무리 고리 하나가
+// 기운다. 손잡이는 밤하늘색에 은 고리, 끝에 작은 초승달이 있다.
+function moonBladeShape(len, h, curve, spine, grow = 0) {
   const N = 32;
+  const c = (t) => curve * t * t;
+  const hw = (t) => h * (1 + 0.16 * Math.sin(Math.PI * t)) * (1 - t ** 2.4);
   const shape = new THREE.Shape();
-  const hw = (t) => half * scale * (1 + 0.62 * Math.sin(Math.PI * t * 0.92)) * (1 - t ** 2.6) + (scale - 1) * 0.012;
-  shape.moveTo(0, hw(0));
-  for (let i = 1; i <= N; i++) shape.lineTo((i / N) * len, hw(i / N));
-  for (let i = N - 1; i >= 0; i--) shape.lineTo((i / N) * len, -hw(i / N));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
-  geo.translate(0, 0, -depth / 2);
-  return geo;
+  shape.moveTo(0, c(0) + hw(0) * spine);
+  for (let i = 1; i <= N; i++) shape.lineTo((i / N) * len, c(i / N) + hw(i / N) * spine);
+  for (let i = N - 1; i >= 0; i--) shape.lineTo((i / N) * len * (1 + grow * 2), c(i / N) - hw(i / N) - grow);
+  return shape;
 }
-function buildUltimateKnife(b) {
-  const S = 2.7;
-  const Y = 0.14;
-  const ROOT = -0.06;
-  const LEN = 0.37 * S;
-  const HALF = 0.0148 * S;
-  const edge = ultimateLeaf(1.16, HALF, LEN * 1.02, 0.008).toNonIndexed();
-  const p = edge.attributes.position;
-  const colors = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const h = (p.getX(i) / LEN) * 0.85;
-    colors[i * 3] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * h);
-    colors[i * 3 + 1] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.33));
-    colors[i * 3 + 2] = 0.56 + 0.44 * Math.cos(Math.PI * 2 * (h + 0.67));
-  }
-  edge.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  b.add("ultEdge", edge, [0, Y, ROOT], [0, Math.PI / 2, 0]);
-  b.add("ultBlade", ultimateLeaf(1, HALF, LEN, 0.02), [0, Y, ROOT], [0, Math.PI / 2, 0]);
-  // 초승달 날밑 — 큰 원에서 앞으로 비낀 원을 덜어 낸다.
-  const R = 0.034 * S;
-  const d = 0.011 * S;
-  const r = 0.03 * S;
+function crescent3p(R, d, r) {
   const ix = (R * R - r * r + d * d) / (2 * d);
   const iy = Math.sqrt(R * R - ix * ix);
   const outerA = Math.atan2(iy, ix);
@@ -1068,20 +1046,29 @@ function buildUltimateKnife(b) {
   const moon = new THREE.Shape();
   moon.absarc(0, 0, R, outerA, Math.PI * 2 - outerA, false);
   moon.absarc(d, 0, r, Math.PI * 2 - innerA, innerA, true);
-  const moonGeo = new THREE.ExtrudeGeometry(moon, { depth: 0.016, bevelEnabled: false, curveSegments: 16 });
-  moonGeo.translate(0, 0, -0.008);
-  b.add("ultPlat", moonGeo, [0, Y, ROOT + 0.011], [0, Math.PI / 2, 0]);
-  b.add("ultOrb", new THREE.SphereGeometry(0.024, 16, 12), [0, Y, ROOT + 0.011]);
-  // 엇갈린 고리 둘.
-  b.add("ultPlat", new THREE.TorusGeometry(0.044 * S, 0.0042, 6, 40), [0, Y, ROOT - 0.054], [0.34, 0.1, 0]);
-  b.add("ultPlat", new THREE.TorusGeometry(0.0385 * S, 0.0034, 6, 40), [0, Y, ROOT - 0.054], [-0.12, -0.4, 0]);
-  // 손잡이 — 검은 칠, 백금 고리 둘, 끝의 별 보석.
-  b.tube("dark", 0.04, 0.035, 0.36, [0, Y, 0.17], 12);
+  return moon;
+}
+function buildUltimateKnife(b) {
+  const S = 2.7;
+  const Y = 0.14;
+  const ROOT = -0.06;
+  const LEN = 0.37 * S;
+  const H = 0.0172 * S;
+  const CURVE = 0.026 * S;
+  const extrude = (shape, depth) => {
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 });
+    geo.translate(0, 0, -depth / 2);
+    return geo;
+  };
+  b.add("ultEdge", extrude(moonBladeShape(LEN, H, CURVE, 0.78, 0.012), 0.008), [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  b.add("ultBlade", extrude(moonBladeShape(LEN, H, CURVE, 0.78), 0.022), [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  b.add("ultPlat", extrude(crescent3p(0.034 * S, 0.011 * S, 0.03 * S), 0.016), [0, Y, ROOT + 0.011], [0, Math.PI / 2, 0]);
+  b.add("ultOrb", new THREE.SphereGeometry(0.026, 18, 12), [0, Y, ROOT + 0.011]);
+  b.add("ultPlat", new THREE.TorusGeometry(0.044 * S, 0.0036, 6, 48), [0, Y, ROOT - 0.054], [0.3, 0.12, 0]);
+  b.tube("ultCord", 0.04, 0.035, 0.36, [0, Y, 0.17], 12);
   b.tube("ultPlat", 0.043, 0.043, 0.014, [0, Y, 0.0], 12);
   b.tube("ultPlat", 0.046, 0.046, 0.014, [0, Y, 0.34], 12);
-  const gem = new THREE.OctahedronGeometry(0.03);
-  gem.scale(1, 1, 1.5);
-  b.add("ultOrb", gem, [0, Y, 0.41]);
+  b.add("ultPlat", extrude(crescent3p(0.034, 0.011, 0.03), 0.008), [0, Y, 0.39]);
   return { muzzle: [0, Y, -1.08] };
 }
 

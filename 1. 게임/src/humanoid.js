@@ -300,7 +300,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     neon: "gunNeon", slime: "gunSlime", slimeSolid: "gunSlimeSolid", nickel: "gunNickel", caseHard: "gunCaseHard",
     demonIron: "gunDemonIron", demonBone: "gunDemonBone", demonRed: "gunDemonRed", demonWing: "gunDemonWing", demonGlow: "gunDemonGlow",
     cyber: "gunCyber", cyberPlate: "gunCyberPlate", cyberCyan: "gunCyberCyan", cyberPink: "gunCyberPink", cyberBlade: "gunCyberBlade",
-    ultBlade: "gunUltBlade", ultEdge: "gunUltEdge", ultPlat: "gunUltPlat", ultOrb: "gunUltOrb",
+    ultBlade: "gunUltBlade", ultEdge: "gunUltEdge", ultPlat: "gunUltPlat", ultOrb: "gunUltOrb", ultCord: "gunUltCord",
     blade: "gunBlade", soul: "gunSoul", reaperBlade: "gunReaperBlade", voidShell: "gunVoidShell", voidTrim: "gunVoidTrim", voidGlow: "gunVoidGlow", voidCore: "gunVoidCore", voidHalo: "gunVoidHalo",
   };
   function setGunModel(weaponId, skinId = null) {

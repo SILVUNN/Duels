@@ -1201,8 +1201,8 @@ const SKIN_FIRE_RECIPES = {
     clack(ctx, d, t + 0.27, { freq: 3300 * j, peak: 0.07, dur: 0.01 });
     tone(ctx, d, t + 0.27, { type: "sine", f0: 3136 * j, dur: 0.18, peak: 0.03, attack: 0.001 });
   },
-  // 얼티밋 칼 — 맑게 갈라지는 칼바람 위로 별빛이 스치는 높은 화음(E 리디안)이 흩어지고, 밑에 낮은 숨이 한 번 깔린다.
-  // 크리스탈 칼의 "유리 조각 사르륵"과 달리 금속성 잡음 없이 공기와 빛만으로 만든 소리다.
+  // 달빛 칼 — 맑게 갈라지는 칼바람 위로 별빛이 스치는 높은 화음(E 리디안)이 흩어지고, 밑에 낮은 숨이 한 번 깔린다.
+  // 크리스탈 칼의 "유리 조각 사르륵"과 달리 금속성 잡음 없이 공기와 달빛만으로 만든 소리다.
   ultimateKnife(ctx, d, t) {
     const j = jitter(0.03);
     swing(ctx, d, t, { freq: 1800 * j, to: 7600 * j, dur: 0.15, peak: 0.2 });
@@ -1654,7 +1654,7 @@ export function playSkinDraw(skin) {
     noiseHit(ctx, d, t + 0.56, { dur: 0.24, kind: "pink", type: "bandpass", freq: 3200, sweepTo: 7000, q: 1.4, peak: 0.06, attack: 0.04 });
     tone(ctx, d, t + 0.6, { type: "sine", f0: 4186, dur: 0.46, peak: 0.04, attack: 0.004 });
   } else if (skin === "ultimateKnife") {
-    // 얼티밋 칼(1초) — viewmodel.js의 꺼내기와 같은 시각표다. 고리가 펼쳐지며 도는 "위잉"(0~0.36초), 날이 뿌리부터
+    // 달빛 칼(1초) — viewmodel.js의 꺼내기와 같은 시각표다. 달무리 고리가 펼쳐지며 도는 "위잉"(0~0.36초), 날이 뿌리부터
     // 그려지며 차오르는 맑은 음(0.16~0.7초), 날끝 별빛의 "팅"과 화음(0.7초), 빛이 날을 따라 달리는 숨(0.72초~).
     noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 700, sweepTo: 3200, q: 2.2, peak: 0.07, attack: 0.08 });
     tone(ctx, d, t, { type: "triangle", f0: 220, f1: 660, dur: 0.38, peak: 0.035, attack: 0.05 });
@@ -2242,7 +2242,7 @@ export function playReloadSound(name, weaponId) {
       for (let i = 0; i < 9; i++) tone(ctx, d, t + i * 0.024 + Math.random() * 0.02, { type: "sine", f0: 2200 + Math.random() * 4200, dur: 0.14, peak: 0.05, attack: 0.001 });
       tone(ctx, d, t, { type: "sine", f0: 150, f1: 60, dur: 0.14, peak: 0.2 });
       break;
-    // 얼티밋 칼 — 날을 세워 들여다볼 때 고리가 빨라지는 낮은 울림, 두 고리가 한 평면으로 맞물리는 맑은 화음.
+    // 달빛 칼 — 날을 세워 달빛에 비춰 볼 때 고리가 빨라지는 낮은 울림, 달무리 고리가 똑바로 서는 순간의 맑은 화음.
     case "ultimateHum":
       tone(ctx, d, t, { type: "sine", f0: 164.8, f1: 329.6, dur: 0.9, peak: 0.05, attack: 0.3, glide: 0.9 });
       noiseHit(ctx, d, t, { dur: 0.9, kind: "pink", type: "bandpass", freq: 900, sweepTo: 2400, q: 2.4, peak: 0.04, attack: 0.4 });
@@ -2397,7 +2397,7 @@ export function playMeleeImpact(weaponId, { skin = null, backstab = false } = {}
   }
 }
 
-// 얼티밋 칼이 맞혔을 때(사용자 요청 — "찌르는 소리 (앞이랑 뒤 둘다 다르게)").
+// 달빛 칼이 맞혔을 때(사용자 요청 — "찌르는 소리 (앞이랑 뒤 둘다 다르게)").
 //   앞 찌르기 — 날이 파고드는 짧은 "칙"과 맑은 "칭" 하나. 빠르게 끝나 연속으로 찔러도 겹치지 않는다.
 //   뒤 찌르기 — 숨을 들이켜듯 빨려 드는 소리 뒤에 가슴을 치는 "쿵", 그 위로 별이 터지듯 화음이 번지고 반짝임이 흩어진다.
 function ultimateStab(ctx, t, backstab) {
@@ -2508,7 +2508,7 @@ export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
   }
 }
 
-// 얼티밋 칼의 처치(약 3.5초) — killFx.js의 시각표와 맞춘다. 공기가 빨려 들었다가(0~0.25초) 하늘 끝까지 울리는 "쿵"과 함께
+// 달빛 칼의 처치(약 3.5초) — killFx.js의 시각표와 맞춘다. 공기가 빨려 들었다가(0~0.25초) 하늘 끝까지 울리는 "쿵"과 함께
 // 빛기둥이 서고(0.25초), 넓은 화음이 열린다. 그 뒤 맵 곳곳에서 불꽃이 차례로 터지는 "펑 · 타다닥"(0.7~2.6초), 마지막에
 // 별이 쏟아지는 반짝임과 높은 종으로 닫는다.
 function ultimateKillFlourish(ctx, d, t) {

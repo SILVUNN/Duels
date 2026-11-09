@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.174.1] — 2026-11-09
+
+### Changed
+
+- **The ULTIMATE KNIFE is now the MOONLIGHT KNIFE** — renamed and rebuilt from scratch with a more refined look.
+  - It's a silver single-edged dagger whose tip curves up slightly like a crescent moon. Moonlight ripples over a wavy frosted band along the edge, and five moon phases, from crescent to full moon, are engraved along the spine.
+  - A silver crescent guard cradles a full-moon pearl, with a single halo ring spinning in front of it. The grip is night-blue cord wrapped in silver thread, with a small floating crescent at the end.
+  - The rainbow edge and nebula are gone, and the colours are down to three: silver, moonlight and night sky. Swing trails now fade from white into moonlight.
+  - Kill effect: the sky darkens to night and a large full moon rises in the direction of the kill, followed by a moonbeam, a silver shockwave and silver fireworks all over the map.
+  - If you already own it, it simply becomes the MOONLIGHT KNIFE.
+
 ## [0.174.0] — 2026-11-09
 
 ### Added
