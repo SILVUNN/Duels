@@ -648,6 +648,8 @@ const DEFAULT_PASS_QUEST_RULES = {
 //   shards: 이미 가진 스킨이 나오면(그 등급을 다 가졌을 때도 마찬가지) 대신 주는 조각 — 사용자 확정 "0.1, 0.5, 1, 2, 3, 5".
 //   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "조각 1개로 뽑기 1개 교환".
 //   priceWon: 뽑기 1개의 현금 가격 — 사용자 확정 5,000원. **실제 값은 서버**(3. 서버/payments.py의 DRAW_PRICE_KRW)다.
+//   bulkPriceWon · bulkMin: 많이 살 때의 1개 값 — 사용자 요청 "많이 샀을때 가격 인하: 5개: 20000원, 10개: 40000원, 20개: 80000원"
+//     → 셋 다 1개 4,000원이라 "5개 이상이면 1개 4,000원". 실제 값은 서버(DRAW_BULK_PRICE_KRW · DRAW_BULK_MIN)다.
 const DEFAULT_SKIN_DRAW = {
   rarities: [
     { rarity: "rare", weight: 45 },
@@ -669,6 +671,8 @@ const DEFAULT_SKIN_DRAW = {
   shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
   shardsPerDraw: 1,
   priceWon: 5000,
+  bulkPriceWon: 4000,
+  bulkMin: 5,
   maxBuy: 100, // 한 번에 살 수 있는 개수(서버의 create_draw_order와 같다)
 };
 

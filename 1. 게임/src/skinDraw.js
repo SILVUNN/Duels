@@ -23,6 +23,12 @@ export function drawPoolFor(rarity, zone = "moon") {
   return pool.length ? pool : SKINS.filter((s) => s.rarity === rarity);
 }
 
+// 뽑기 count개의 현금 값 — bulkMin개 이상이면 1개 값이 내려간다(사용자 요청 — "많이 샀을때 가격 인하"). prices는 서버가 충전
+// 설정으로 알려 준 값이 있으면 그것을 넘긴다. 실제로 받는 금액은 주문 때 서버가 정한다(3. 서버/payments.py의 draw_amount).
+export function drawPriceWon(count, prices = SKIN_DRAW) {
+  return count * (count >= prices.bulkMin ? prices.bulkPriceWon : prices.priceWon);
+}
+
 // 이미 가진 스킨이 나왔을 때 대신 받는 조각(사용자 확정).
 export function drawShardsFor(rarity) {
   return SKIN_DRAW.shards[rarity] ?? 0;

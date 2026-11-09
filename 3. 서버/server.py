@@ -1338,6 +1338,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "gemPriceKrw": payments.GEM_PRICE_KRW,
                 "coinPriceKrw": payments.COIN_PRICE_KRW,
                 "drawPriceKrw": payments.DRAW_PRICE_KRW,  # 스킨 뽑기 1개 — 충전 화면의 뽑기 묶음이 쓴다
+                "drawBulkPriceKrw": payments.DRAW_BULK_PRICE_KRW,  # drawBulkMin개 이상 살 때의 1개 값
+                "drawBulkMin": payments.DRAW_BULK_MIN,
                 "passRoyalPriceKrw": battle_pass.ROYAL_PRICE_KRW,
                 "passUltimatePriceKrw": battle_pass.ULTIMATE_PRICE_KRW,
             })

@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.177.3] — 2026-11-09
+
+### Changed
+
+- **Skin draws are cheaper in bulk** — 5 or more cost 4,000 KRW each (20% off): 5 for 20,000, 10 for 40,000, 20 for 80,000 KRW;
+  a single draw stays 5,000 KRW. Charge screen cards show a "-20%" tag with the original price, and "10 draws" in the draw window is now 40,000 KRW.
+
 ## [0.177.2] — 2026-11-09
 
 ### Balance

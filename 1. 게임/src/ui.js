@@ -12,7 +12,7 @@ import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
-import { drawPoolFor, drawRaritiesFor, drawShardsFor, DRAW_ZONES } from "./skinDraw.js";
+import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
 import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -5353,8 +5353,8 @@ export function syncDrawUI(profile) {
   drawOneEl.disabled = drawRevealing || profile.draws < 1;
   drawTenEl.disabled = drawRevealing || profile.draws < 10;
   drawExchangeEl.disabled = drawRevealing || profile.skinShards < SKIN_DRAW.shardsPerDraw;
-  drawBuyOneEl.querySelector("b").textContent = t("cashPriceWon", SKIN_DRAW.priceWon.toLocaleString("ko-KR"));
-  drawBuyTenEl.querySelector("b").textContent = t("cashPriceWon", (SKIN_DRAW.priceWon * 10).toLocaleString("ko-KR"));
+  drawBuyOneEl.querySelector("b").innerHTML = drawPriceHtml(1, SKIN_DRAW, "cashPriceWon");
+  drawBuyTenEl.querySelector("b").innerHTML = drawPriceHtml(10, SKIN_DRAW, "cashPriceWon");
   drawPanelEl.dataset.zone = drawZone;
   for (const btn of drawZoneButtons) {
     const on = btn.dataset.zone === drawZone;
@@ -5701,18 +5701,30 @@ export function onChargeCoinPackageSelect(callback) {
 
 // 스킨 뽑기 묶음(사용자 요청 — "충전에서 살 수 있게, 1개당 5000원으로", 0. 설계/14. 스킨 뽑기.md). 코인 묶음과 같이 화면
 // 요소(위젯 자리 · 결제 버튼 · 닫기)를 함께 쓰고 카드와 가격만 따로 둔다. 미리보기 칸에는 3D 대신 달빛 뽑기 카드 그림이 뜬다.
-let chargeDrawPrice = null;
+// 5개 이상은 1개 값이 내려간다(사용자 요청 — "많이 샀을때 가격 인하") — 깎인 값 옆에 원래 값을 줄 그어 보여 준다.
+let chargeDrawPrices = null; // { priceWon, bulkPriceWon, bulkMin } — 서버의 충전 설정
 const chargeDrawArtEl = el("chargeDrawArt");
+function drawPriceHtml(n, prices, key = "chargePrice") {
+  const price = drawPriceWon(n, prices);
+  const full = n * prices.priceWon;
+  const text = t(key, price.toLocaleString("ko-KR"));
+  return price < full ? `${text} <s>${t(key, full.toLocaleString("ko-KR"))}</s>` : text;
+}
+function drawSalePercent(n, prices) {
+  return Math.round((1 - drawPriceWon(n, prices) / (n * prices.priceWon)) * 100);
+}
 function renderChargeDrawCards() {
   for (const btn of drawPackageButtons) {
     const n = Number(btn.dataset.draws);
-    const price = chargeDrawPrice == null ? "" : t("chargePrice", (n * chargeDrawPrice).toLocaleString("ko-KR"));
+    const price = chargeDrawPrices ? drawPriceHtml(n, chargeDrawPrices) : "";
+    const sale = chargeDrawPrices ? drawSalePercent(n, chargeDrawPrices) : 0;
     btn.innerHTML = `${symbolShapeHtml("drawSym", "chargeDrawIcon")}<span class="chargeDrawStack">×${n}</span>` +
+      (sale > 0 ? `<span class="chargeDrawSale">-${sale}%</span>` : "") +
       `<span class="chargeName">${escapeHtml(t("chargeDrawName", n))}</span><span class="chargePrice draw">${price}</span>`;
   }
 }
-export function setChargeDrawPackagePrices(drawPriceKrw) {
-  chargeDrawPrice = drawPriceKrw;
+export function setChargeDrawPackagePrices(prices) {
+  chargeDrawPrices = prices;
   renderChargeDrawCards();
 }
 function showChargeDrawArt(n) {
@@ -5725,7 +5737,7 @@ function setChargePreviewDraws(n) {
   markPreviewing(drawPackageButtons, (b) => Number(b.dataset.draws) === n);
   showChargeDrawArt(n);
   chargePreviewNameEl.textContent = t("chargeDrawName", n);
-  chargePreviewPriceEl.textContent = chargeDrawPrice == null ? "" : t("chargePrice", (n * chargeDrawPrice).toLocaleString("ko-KR"));
+  chargePreviewPriceEl.innerHTML = chargeDrawPrices ? drawPriceHtml(n, chargeDrawPrices) : "";
 }
 for (const btn of drawPackageButtons) {
   btn.addEventListener("mouseenter", () => setChargePreviewDraws(Number(btn.dataset.draws)));

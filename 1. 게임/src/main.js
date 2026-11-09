@@ -1968,7 +1968,12 @@ onChargeButtonClick(async () => {
   setChargeStatus("");
   setChargePackagePrices(chargeConfig.gemPriceKrw);
   setChargeCoinPackagePrices(chargeConfig.coinPriceKrw);
-  setChargeDrawPackagePrices(chargeConfig.drawPriceKrw ?? SKIN_DRAW.priceWon); // 예전 서버면 화면 값으로(실제 금액은 주문 때 서버가 정한다)
+  // 예전 서버면 화면 값으로(실제 금액은 주문 때 서버가 정한다). 5개 이상은 1개 값이 내려간다(사용자 요청).
+  setChargeDrawPackagePrices({
+    priceWon: chargeConfig.drawPriceKrw ?? SKIN_DRAW.priceWon,
+    bulkPriceWon: chargeConfig.drawBulkPriceKrw ?? SKIN_DRAW.bulkPriceWon,
+    bulkMin: chargeConfig.drawBulkMin ?? SKIN_DRAW.bulkMin,
+  });
 });
 
 onChargeCloseClick(() => {

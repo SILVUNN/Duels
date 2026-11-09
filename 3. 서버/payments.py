@@ -29,6 +29,15 @@ COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — "코인 가격�
 # 0. 설계/7. 경제 시스템.md "코인과 룰렛", 원래 500원이었다)
 
 DRAW_PRICE_KRW = 5000  # 스킨 뽑기 1개 = 5,000원(사용자 확정, 0. 설계/14. 스킨 뽑기.md). 1. 게임/src/config.js의 SKIN_DRAW.priceWon과 같다.
+# 많이 사면 1개 값이 내려간다(사용자 요청 — "많이 샀을때 가격 인하: 5개: 20000원, 10개: 40000원, 20개: 80000원") — 셋 다
+# 1개 4,000원이라 "5개 이상이면 1개 4,000원"으로 정했다. config.js의 SKIN_DRAW.bulkPriceWon · bulkMin과 같다.
+DRAW_BULK_PRICE_KRW = 4000
+DRAW_BULK_MIN = 5
+
+
+def draw_amount(count):
+    """스킨 뽑기 count개의 값 — 5개 이상이면 1개 4,000원, 그 밑은 5,000원."""
+    return count * (DRAW_BULK_PRICE_KRW if count >= DRAW_BULK_MIN else DRAW_PRICE_KRW)
 
 _db_path = None
 _client_key = None
@@ -154,13 +163,13 @@ def create_weapon_order(username, weapon_id):
 
 
 def create_draw_order(username, count):
-    """스킨 뽑기 count개를 사는 주문 — 금액(count × DRAW_PRICE_KRW)은 서버가 계산한다. 코인 주문처럼
+    """스킨 뽑기 count개를 사는 주문 — 금액(draw_amount — 5개 이상이면 싸다)은 서버가 계산한다. 코인 주문처럼
     gems 컬럼에 "개수"를 적는다. 승인되면 지급 누계(drawGrants)에 더해, 클라이언트가 그 차이만큼 받아 넣는다."""
     if not isinstance(count, int) or isinstance(count, bool) or count <= 0 or count > 100:
         return None, "뽑기 개수가 올바르지 않습니다."
 
     order_id = _new_order_id()
-    amount = count * DRAW_PRICE_KRW
+    amount = draw_amount(count)
     conn = _get_db()
     try:
         conn.execute(
