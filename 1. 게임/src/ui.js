@@ -9,7 +9,7 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { playButtonClick } from "./uiSound.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
-import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
+import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
@@ -3053,7 +3053,7 @@ function renderRankMotionRp(to) {
   rankMotionRpEl.style.setProperty("--p", `${prog.percent}%`);
   rankMotionRpTextEl.textContent = prog.needed === null
     ? t("rankMotionRpMax", to.rp ?? 0)
-    : t("rankMotionRpNext", prog.needed - (to.rp ?? 0));
+    : t("rankMotionRpNext", rankPointsGap(prog.needed, to.rp ?? 0));
 }
 
 function closeRankMotion() {
@@ -3137,7 +3137,7 @@ function rankRoadFill(progress) {
   if (index >= last) return 100;
   const from = RANK_START_RP.get(RANK_ORDER[index]);
   const to = RANK_START_RP.get(RANK_ORDER[index + 1]);
-  const within = Math.max(0, Math.min(0.98, (progress.rp - from) / (to - from)));
+  const within = Math.max(0, Math.min(0.98, (Number(progress.rp) - from) / (to - from)));
   return ((index + within) / last) * 100;
 }
 
@@ -3203,12 +3203,12 @@ function renderRankGoals(progress, rp, winStake) {
     return;
   }
   // 프로는 표에 다음 칸이 없다 — 100점마다 오르는 다음 프로 단계 하나가 목표다(ranks.js의 proDivisionFor).
-  const next = RANK_TIERS[progress.tierIndex + 1] ?? { rank: progress.rank, division: progress.division + 1, min: progress.needed };
+  const next = RANK_TIERS[progress.tierIndex + 1] ?? { rank: progress.rank, division: addRankPoints(progress.division, 1), min: progress.needed };
   const nextRank = RANK_TIERS.find((tier) => tier.rankIndex > progress.rankIndex);
   const goals = nextRank && nextRank !== next ? [next, nextRank] : [next];
   const perWin = Math.max(1, (winStake[0] + winStake[1]) / 2);
   rankGoalsEl.innerHTML = goals.map((tier) => {
-    const left = Math.max(0, tier.min - rp);
+    const left = Math.max(0, Number(rankPointsGap(tier.min, rp)));
     const label = translateRankLabel(tier.rank, tier.division);
     return `<div class="rkGoal" style="--chip: ${RANK_COLORS[tier.rank]}">${rankMiniEmblemHtml(tier.rank, 30)}` +
       `<b>${label}</b><span>${t("rankGoalLeft", left, Math.ceil(left / perWin))}</span></div>`;
@@ -3852,7 +3852,7 @@ export function syncProfileUI(profile) {
     ? t("rankProCutoffHint", PRO_RANK_CUTOFF, myRankPosition)
     : rankProgress.needed === null
       ? t("rankTopTierHint")
-      : t("rankNextHint", rankProgress.needed - rankProgress.current);
+      : t("rankNextHint", rankPointsGap(rankProgress.needed, rankProgress.current));
   renderRankDivisionPips(rankProgress);
   renderRankLadder(rankProgress);
   renderRankRange(rankProgress);
@@ -4333,7 +4333,7 @@ function signed(n) {
 function animateEndRankBar(rankResult) {
   endRankCardEl.hidden = false;
   const after = rankResult.rankPoints;
-  const beforeRp = after - rankResult.delta;
+  const beforeRp = addRankPoints(after, -rankResult.delta);
   const beforeProgress = getDisplayRankProgress(beforeRp, myRankPosition);
   const afterProgress = getDisplayRankProgress(after, myRankPosition);
   const display = getDisplayRankInfo(after, myRankPosition);

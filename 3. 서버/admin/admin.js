@@ -627,11 +627,14 @@ async function lookupRank() {
   }
 }
 
+// rankPoints는 숫자 또는 숫자 문자열 — 랭크 포인트는 100자리까지라(0. 설계/4. 랭크 시스템.md "랭크 포인트 상한") 16자리가 넘는
+// 값은 브라우저 숫자로 바꾸면 끝자리를 잃는다. 입력칸의 글자를 그대로 보낸다(서버는 둘 다 정수로 읽는다).
 async function setRankPoints(rankPoints) {
   const username = targetUsername(el("rankAdjustUsernameInput"), setRankAdjustStatus);
   if (!username) return;
-  if (!Number.isFinite(rankPoints) || rankPoints < 0) {
-    setRankAdjustStatus("0 이상의 숫자를 입력해 주세요.", "error");
+  const ok = typeof rankPoints === "string" ? /^[0-9]+$/.test(rankPoints) : Number.isInteger(rankPoints) && rankPoints >= 0;
+  if (!ok) {
+    setRankAdjustStatus("0 이상의 정수를 입력해 주세요.", "error");
     return;
   }
   try {
@@ -665,7 +668,7 @@ function buildRankJumpButtons() {
 
 el("rankAdjustLookupButton").addEventListener("click", lookupRank);
 el("rankAdjustButton").addEventListener("click", () => {
-  setRankPoints(Number(el("rankAdjustInput").value));
+  setRankPoints(el("rankAdjustInput").value.trim());
 });
 
 buildRankJumpButtons();

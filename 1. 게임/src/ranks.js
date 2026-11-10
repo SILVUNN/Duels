@@ -1,4 +1,4 @@
-import { RANKED_RULES, MAX_RANK_POINTS } from "./config.js";
+import { RANKED_RULES, RANK_POINTS_MAX_DIGITS } from "./config.js";
 
 // 0. 설계/4. 랭크 시스템.md 표를 그대로 옮긴 값이다. 단계 폭은 전부 100점 균일이다
 // (사용자 확정 — "이제부터는 1티어당 동일하게 100점으로 맟춰줘"). 다만 랭크마다 단계
@@ -108,8 +108,9 @@ const BELOW_PRO_TIER = RANK_TIERS[PRO_TIER_INDEX - 1];
 // 점수를 3599로 깎지는 않는다 — 남이 나를 추월했다고 내 점수가 줄면 안 된다. 그래서
 // proCapped가 true일 때는 화면이 "다음 단계까지 몇 점"이 아니라 "상위 100위 안에 들어야
 // 한다"고 안내한다(ui.js).
-export function getDisplayRankInfo(rp, position) {
-  const info = getRankInfo(rp);
+export function getDisplayRankInfo(value, position) {
+  const info = getRankInfo(value);
+  const rp = info.rp;
   if (info.rank !== "프로" || position == null || position <= PRO_RANK_CUTOFF) {
     return { ...info, proCapped: false };
   }
@@ -131,7 +132,7 @@ export function getDisplayRankInfo(rp, position) {
 export function getDisplayRankProgress(rp, position) {
   const display = getDisplayRankInfo(rp, position);
   if (!display.proCapped) return { ...getRankProgress(rp), proCapped: false };
-  return { ...display, current: rp, needed: null, percent: 100 };
+  return { ...display, current: display.rp, needed: null, percent: 100 };
 }
 
 // 랭크마다 다른 보석/소재 느낌의 고유색(사용자 요청 — "각 랭크마다 구체적이고 더
@@ -153,18 +154,56 @@ export const RANK_COLORS = {
   프로: "#f2f4ff",
 };
 
-// 랭크 포인트를 0 ~ MAX_RANK_POINTS 정수로 맞춘다. 숫자가 아니면(NaN · 무한 · 빈 값) fallback — 이 값이 NaN이 되면 모든
-// 비교가 거짓이라 브론즈 1로 보이고, 저장할 때 JSON에서 null이 돼 서버가 저장을 통째로 거부했다(사용자 지적 — "지면 갑자기
-// 브론즈 1로 떨어지게 NAN으로 바뀌는 문제"). 문자열 숫자("3600")도 숫자로 바꾼다 — 그대로 두면 "3600" + 6 = "36006"처럼 글자가 이어
-// 붙는다.
+// ── 랭크 포인트라는 수 ─────────────────────────────────────────────────────
+// 랭크 포인트는 0 ~ 10^100 - 1(RANK_POINTS_MAX_DIGITS자리)이다(사용자 요청 — "e+ ~~ 로 바뀌지 않게 해줘", "9,007,199,254,740,991 왜
+// 이게 최대??" → "더", 0. 설계/4. 랭크 시스템.md "랭크 포인트 상한"). 브라우저의 보통 숫자는 9천조(2^53 - 1)를 넘으면 끝자리를 잃고
+// 10^21부터는 "3e+33"처럼 찍힌다. 그래서:
+//   - 9천조 이하는 **보통 숫자**(Number)로 든다 — 평소 범위의 계산 · 화면은 예전과 똑같다.
+//   - 그 위는 **BigInt**로 든다 — 끝자리까지 정확하고, 화면에도 자릿수 그대로 찍힌다(`${n}`, toLocaleString 모두 된다).
+// 둘을 섞어 크기 비교(<, >=)는 되지만 더하기 · 빼기는 안 되므로, 더하고 빼는 곳은 아래 addRankPoints · rankPointsGap을 쓴다.
+export const MAX_RANK_POINTS = 10n ** BigInt(RANK_POINTS_MAX_DIGITS) - 1n;
+const SAFE_RP = BigInt(Number.MAX_SAFE_INTEGER);
+const packRp = (big) => (big <= SAFE_RP ? Number(big) : big);
+function toRpBig(value) {
+  if (typeof value === "bigint") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? BigInt(Math.floor(value)) : null;
+  if (typeof value === "string") {
+    const v = value.trim();
+    if (/^[0-9]+$/.test(v)) return v.length > RANK_POINTS_MAX_DIGITS ? MAX_RANK_POINTS + 1n : BigInt(v);
+    // 옛 값이 "3e+33"처럼 지수로 남아 있을 수 있다 — 숫자로 읽어 정수로(끝자리는 이미 잃은 값이다).
+    const n = Number(v);
+    return v !== "" && Number.isFinite(n) ? BigInt(Math.floor(n)) : null;
+  }
+  return null;
+}
+
+// 랭크 포인트를 0 ~ 상한의 정수로 맞춘다(9천조 이하는 Number, 위는 BigInt). 숫자가 아니면(NaN · 무한 · 빈 값) fallback — 이 값이 NaN이
+// 되면 모든 비교가 거짓이라 브론즈 1로 보이고, 저장할 때 JSON에서 null이 돼 서버가 저장을 통째로 거부했다(사용자 지적 — "지면 갑자기
+// 브론즈 1로 떨어지게 NAN으로 바뀌는 문제"). 문자열 숫자("3600")도 숫자로 바꾼다 — 그대로 두면 "3600" + 6 = "36006"처럼 글자가 이어 붙는다.
 export function normalizeRankPoints(value, fallback = 0) {
-  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(0, Math.min(MAX_RANK_POINTS, Math.floor(n)));
+  const big = toRpBig(value);
+  if (big === null) return fallback;
+  return packRp(big < 0n ? 0n : big > MAX_RANK_POINTS ? MAX_RANK_POINTS : big);
+}
+// rp + delta(delta는 보통 숫자 — 한 판의 증감) — 0 ~ 상한으로 자른다.
+export function addRankPoints(rp, delta) {
+  return normalizeRankPoints((toRpBig(normalizeRankPoints(rp)) ?? 0n) + BigInt(Math.trunc(Number(delta) || 0)));
+}
+// a - b(보통 숫자로 — 증감 · 남은 점수처럼 작은 차이를 화면에 쓸 때). 차이가 9천조를 넘으면 BigInt 그대로다.
+export function rankPointsGap(a, b) {
+  return packRpSigned((toRpBig(normalizeRankPoints(a)) ?? 0n) - (toRpBig(normalizeRankPoints(b)) ?? 0n));
+}
+const packRpSigned = (big) => (big <= SAFE_RP && big >= -SAFE_RP ? Number(big) : big);
+// 둘 중 큰 쪽
+export function maxRankPoints(a, b) {
+  const x = normalizeRankPoints(a);
+  const y = normalizeRankPoints(b);
+  return x >= y ? x : y;
 }
 
 // rp가 속한 단계를 찾는다 — RANK_TIERS가 min 오름차순이라, min <= rp인 마지막 항목이 정답.
-export function getRankInfo(rp) {
+export function getRankInfo(value) {
+  const rp = normalizeRankPoints(value);
   let tierIndex = 0;
   for (let i = 0; i < RANK_TIERS.length; i++) {
     if (RANK_TIERS[i].min <= rp) tierIndex = i;
@@ -181,8 +220,10 @@ export function getRankInfo(rp) {
 // **표시만** 나눈다 — 위 RANK_TIERS의 프로는 여전히 한 칸(tierIndex 36)이라, 티어 차이로 매기는 승패 점수와 랭크
 // 보너스는 예전 그대로다(프로끼리는 단계가 달라도 같은 티어). 점수에 걸리는 건 프로 점수 레귤레이션(아래)이다.
 export const PRO_DIVISION_RP = 100;
+// 큰 점수(BigInt)면 단계도 BigInt로 센다(9천조 이하의 단계는 보통 숫자).
 export function proDivisionFor(rp) {
   const proMin = RANK_TIERS[RANK_TIERS.length - 1].min;
+  if (typeof rp === "bigint") return packRp((rp - BigInt(proMin)) / BigInt(PRO_DIVISION_RP) + 1n);
   return Math.max(1, Math.floor((rp - proMin) / PRO_DIVISION_RP) + 1);
 }
 
@@ -367,7 +408,10 @@ export function proMinWin(step) {
 // 그 점수의 레귤레이션 단계 — 프로 밑이면 0(레귤레이션 없음), 3600~3699가 1.
 export function proRegulationStep(rankPoints) {
   const r = PRO_REGULATION;
-  return rankPoints < r.startRp ? 0 : Math.floor((rankPoints - r.startRp) / r.stepRp) + 1;
+  const rp = normalizeRankPoints(rankPoints);
+  if (rp < r.startRp) return 0;
+  if (typeof rp === "bigint") return packRp((rp - BigInt(r.startRp)) / BigInt(r.stepRp) + 1n);
+  return Math.floor((rp - r.startRp) / r.stepRp) + 1;
 }
 
 // 최종 점수(computeRankDelta)에 레귤레이션을 건다 — 프로 밑이면 그대로 돌려준다.
@@ -375,6 +419,8 @@ export function applyProRegulation(delta, rankPoints, won) {
   const step = proRegulationStep(rankPoints);
   if (step === 0) return delta;
   const r = PRO_REGULATION;
+  // 단계가 아주 크면(BigInt일 수도 있다) 깎는 몫이 한 판의 점수를 늘 넘는다 — 이기면 최소 점수, 지면 최대 손실 그대로다.
+  if (step > 1_000_000) return won ? proMinWin(step) : -r.maxLoss;
   return won ? Math.max(proMinWin(step), delta - step * r.winPerStep) : Math.max(-r.maxLoss, delta - step * r.lossPerStep);
 }
 
@@ -454,15 +500,18 @@ export function rankStepRp(rp, rankStep) {
   return tiers[Math.min(tiers.length, Math.max(1, wanted)) - 1].min;
 }
 
-export function getRankProgress(rp) {
-  const info = getRankInfo(rp);
+export function getRankProgress(value) {
+  const info = getRankInfo(value);
+  const rp = info.rp;
   const tier = RANK_TIERS[info.tierIndex];
   const nextTier = RANK_TIERS[info.tierIndex + 1];
   // 프로는 다음 랭크가 없지만 100점마다 단계가 오른다(proDivisionFor) — 바는 지금 프로 단계 안에서 찬다.
+  // 큰 점수(BigInt)도 끝자리까지 맞게 BigInt로 센다.
   if (!nextTier && info.rank === "프로") {
-    const base = tier.min + (info.division - 1) * PRO_DIVISION_RP;
-    const percent = Math.max(0, Math.min(100, ((rp - base) / PRO_DIVISION_RP) * 100));
-    return { ...info, current: rp, needed: base + PRO_DIVISION_RP, percent };
+    const base = BigInt(tier.min) + (BigInt(info.division) - 1n) * BigInt(PRO_DIVISION_RP);
+    const within = Number(BigInt(rp) - base);
+    const percent = Math.max(0, Math.min(100, (within / PRO_DIVISION_RP) * 100));
+    return { ...info, current: rp, needed: normalizeRankPoints(base + BigInt(PRO_DIVISION_RP)), percent };
   }
   if (!nextTier) return { ...info, current: rp, needed: null, percent: 100 };
   const percent = Math.max(0, Math.min(100, ((rp - tier.min) / (nextTier.min - tier.min)) * 100));

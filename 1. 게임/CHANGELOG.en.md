@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.181.1] — 2026-11-10
+
+### Changed
+
+- **Rank point cap 9,007,199,254,740,991 → 100 digits (10^100 − 1)** — Like gems and coins, huge numbers are now counted exactly to
+  the last digit and shown in full (never as e+). Losses and wins still apply exactly at very high scores, and the admin page accepts
+  up to 100 digits.
+
 ## [0.181.0] — 2026-11-10
 
 ### Added

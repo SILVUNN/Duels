@@ -19,7 +19,7 @@ import { createGemPreview, renderGemThumbnails, renderCoinThumbnails, gemPileFor
 import { coinPileFor } from "./coinModel.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
-import { getRankInfo } from "./ranks.js";
+import { getRankInfo, maxRankPoints } from "./ranks.js";
 // 신뢰도 기준치까지 몇 점 남았는지 — 막는 조건과 안내 문구가 같은 곳에서 나오게 한다
 // (0. 설계/8. 신뢰도.md, src/trust.js).
 import { pointsToUnlockRanked, TRUST_RANKED_MIN } from "./trust.js";
@@ -3954,7 +3954,7 @@ function startBotRankedMatch() {
   // 봇 랭크전도 사람과 하는 랭크전과 같은 규칙이다(사용자 확정 — "총 밴픽할 수 있게, AI랑 해도", "티어대로 똑같이") —
   // 높은 쪽 랭크의 밴픽 · 3판2선을 따르고, 맵은 랭크 맵 다섯 중 무작위로 정해진다("랭크전은 매치 시작전에 랜덤으로 맵이
   // 정해져. 그 5개 중에"). 사람과 할 때는 서버가 같은 일을 한다(3. 서버/match.py).
-  matchRules = rankedRulesFor(Math.max(profile.rankPoints, botRankPoints));
+  matchRules = rankedRulesFor(maxRankPoints(profile.rankPoints, botRankPoints));
   series = matchRules.bestOf > 1 ? { game: 1, wins: { A: 0, B: 0 } } : null;
   bannedWeapons = new Set();
   const rankedMaps = MAP_CYCLE.filter((m) => !m.normalOnly);

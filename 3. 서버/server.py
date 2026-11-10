@@ -2199,13 +2199,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if not isinstance(target, str) or not target:
             self.send_json(400, {"error": "아이디를 입력해 주세요."})
             return
-        if not isinstance(rank_points, (int, float)) or isinstance(rank_points, bool) or rank_points < 0:
-            self.send_json(400, {"error": "0 이상의 숫자를 입력해 주세요."})
+        # 숫자 또는 숫자 문자열(관리자 페이지는 16자리가 넘으면 문자열로 보낸다 — 브라우저 숫자가 끝자리를 잃지 않게).
+        parsed = ranks.clamp_rank_points(rank_points)
+        if parsed is None or (isinstance(rank_points, (int, float)) and rank_points < 0):
+            self.send_json(400, {"error": "0 이상의 정수를 입력해 주세요."})
             return
-        if ranks.clamp_rank_points(rank_points) is None or rank_points > ranks.MAX_RANK_POINTS:
-            self.send_json(400, {"error": f"랭크 포인트는 {ranks.MAX_RANK_POINTS:,} 이하여야 합니다."})
+        raw_digits = rank_points.strip().lstrip("0") if isinstance(rank_points, str) else None
+        if (raw_digits is not None and len(raw_digits) > ranks.MAX_DIGITS) or (not isinstance(rank_points, str) and rank_points > ranks.MAX_RANK_POINTS):
+            self.send_json(400, {"error": f"랭크 포인트는 {ranks.MAX_DIGITS}자리(10^{ranks.MAX_DIGITS} - 1)까지입니다."})
             return
-        rank_points = int(rank_points)
+        rank_points = parsed
         conn = get_db()
         try:
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()

@@ -42,6 +42,7 @@ import time
 import uuid
 
 import anticheat
+import currency
 from urllib.parse import parse_qs, urlsplit
 
 import admin
@@ -433,7 +434,8 @@ class _Conn:
     def send(self, obj):
         try:
             with self._send_lock:
-                _write_frame(self.wfile, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+                # 큰 정수(9천조 넘는 랭크 포인트 등)는 문자열로 — 브라우저 숫자가 끝자리를 잃지 않게(currency.js_safe).
+                _write_frame(self.wfile, json.dumps(currency.js_safe(obj), ensure_ascii=False).encode("utf-8"))
         except OSError:
             pass  # 상대가 이미 끊었으면 조용히 무시 — 다음 read에서 정리된다
 

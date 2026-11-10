@@ -12,7 +12,7 @@ import {
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
-import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints, addRankPoints, rankPointsGap, maxRankPoints } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -192,7 +192,7 @@ export function createProfile(token, username, serverProfile) {
     // "최대 랭크"가 그 역대 최고점 기준으로 표시되는 이유다. 이 필드들이 없는 계정(이
     // 기능 이전 프로필)은 maxRankPoints만 지금 rankPoints로 시작하고(이미 쌓인 점수를
     // 0으로 깎지 않으려는 것) 나머지는 0으로 시작한다.
-    maxRankPoints: Math.max(normalizeRankPoints(serverProfile.maxRankPoints), normalizeRankPoints(serverProfile.rankPoints)),
+    maxRankPoints: maxRankPoints(serverProfile.maxRankPoints, serverProfile.rankPoints),
     totalKills: serverProfile.totalKills ?? 0,
     maxKillsInMatch: serverProfile.maxKillsInMatch ?? 0,
     deaths: serverProfile.deaths ?? 0,
@@ -370,7 +370,7 @@ export function createProfile(token, username, serverProfile) {
     state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
     state.dormancyPenaltyLost = normalizeDormancyCount(serverProfile.dormancyPenaltyLost);
     state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
-    state.maxRankPoints = Math.max(normalizeRankPoints(serverProfile.maxRankPoints), state.rankPoints);
+    state.maxRankPoints = maxRankPoints(serverProfile.maxRankPoints, state.rankPoints);
     state.totalKills = serverProfile.totalKills ?? 0;
     state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
     state.deaths = serverProfile.deaths ?? 0;
@@ -840,10 +840,11 @@ export function createProfile(token, username, serverProfile) {
     // applyProRegulation). 단계는 매치에 들어갈 때의 점수(before)로 잰다 — 랭크 보너스와 같은 기준이다.
     const rawDelta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance);
     const regulatedDelta = applyProRegulation(rawDelta, before, won);
-    state.rankPoints = normalizeRankPoints(Math.max(floor, before + regulatedDelta), before);
+    // 아주 큰 점수(BigInt)도 끝자리까지 맞게 더한다(ranks.js의 addRankPoints).
+    state.rankPoints = maxRankPoints(floor, addRankPoints(before, regulatedDelta));
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
-    const delta = state.rankPoints - before;
+    const delta = Number(rankPointsGap(state.rankPoints, before));
     state.rankMatchesPlayed += 1;
     // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 리셋 — 브론즈 1 — 으로
     // rankPoints가 내려가도 이 값은 그대로 남는다).

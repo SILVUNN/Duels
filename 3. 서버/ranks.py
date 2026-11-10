@@ -5,6 +5,8 @@
 같은 표를 들고 있다 — 문서가 바뀌면 두 파일을 함께 고친다.
 """
 
+import re
+
 # (rankIndex, division, min) — min 오름차순, division은 프로(마지막 줄)만 None이다.
 # 단계 폭은 전부 100점 균일이지만(사용자 확정), 랭크마다 단계 "개수"는 다르다(사용자
 # 확정 — "루비, 에메랄드, 다이아는 4티어가 있고, 신화, 마스터, 듀얼은 5티어까지 있어") —
@@ -24,20 +26,34 @@ _RANK_TIERS = [
 
 MAX_RANK_INDEX = 9
 
-# 랭크 포인트 상한(사용자 지적 — "랭크 숫자가 너무 높으면 감당하지 못하는 문제", "e+ ~~ 로 바뀌지 않게 해줘").
-# 관리자 페이지로 3×10^33 같은 값을 넣자 게임(브라우저 숫자)이 정확히 셀 수 없게 돼 "프로 3e+31"처럼 보이고 져도 깎이지
-# 않았다. 브라우저가 정확히 셀 수 있는 가장 큰 정수(2^53 - 1, 약 9천조)에서 자른다 — 처음엔 10억이었는데 "왜 프로 9999965가
-# 최대야? 바꿔줘"(사용자 지적). `1. 게임/src/config.js`의 MAX_RANK_POINTS와 같은 값이다(0. 설계/4. 랭크 시스템.md "랭크 포인트 상한").
-MAX_RANK_POINTS = 9_007_199_254_740_991
+# 랭크 포인트 상한(사용자 지적 — "랭크 숫자가 너무 높으면 감당하지 못하는 문제", "e+ ~~ 로 바뀌지 않게 해줘", "9,007,199,254,740,991
+# 왜 이게 최대??" → "더"). 0 ~ 10^100 - 1(100자리)이다. Python 정수는 자릿수 제한이 없고, 브라우저로 보낼 때는 9천조가 넘으면 숫자 문자열로
+# 보낸다(currency.js_safe — 게임은 BigInt로 받는다). `1. 게임/src/config.js`의 RANK_POINTS_MAX_DIGITS와 같은 값이다
+# (0. 설계/4. 랭크 시스템.md "랭크 포인트 상한").
+MAX_DIGITS = 100
+MAX_RANK_POINTS = 10 ** MAX_DIGITS - 1
+_DIGITS = re.compile(r"[0-9]+")
 
 
 def clamp_rank_points(value):
-    """랭크 포인트를 0 ~ MAX_RANK_POINTS 정수로 맞춘다. 숫자가 아니거나(None · 문자열 · NaN · 무한) 참/거짓이면 None."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    """랭크 포인트를 0 ~ MAX_RANK_POINTS 정수로 맞춘다. 정수 · 정수로 떨어지는 실수 · 숫자만 있는 문자열을 받는다.
+    숫자가 아니거나(None · NaN · 무한 · 다른 문자열) 참/거짓이면 None."""
+    if isinstance(value, bool):
         return None
-    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+    if isinstance(value, str):
+        v = value.strip()
+        if not _DIGITS.fullmatch(v):
+            return None
+        digits = v.lstrip("0") or "0"
+        # 너무 긴 문자열은 끝까지 정수로 바꾸지 않는다 — 어차피 상한이다.
+        return MAX_RANK_POINTS if len(digits) > MAX_DIGITS else int(digits)
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            return None
+        value = int(value)
+    if not isinstance(value, int):
         return None
-    return max(0, min(MAX_RANK_POINTS, int(value)))
+    return max(0, min(MAX_RANK_POINTS, value))
 
 # 랭크(rankIndex)별 단계 개수 — 랭크 표 순서를 셀 때 쓴다(예전엔 시즌 전환 2단계 강등이 division을
 # 눌러 담는 데도 썼는데, 이제 시즌 리셋은 전원 브론즈 1이다 — season.py). 프로는 단계가 없어 여기 없다.
