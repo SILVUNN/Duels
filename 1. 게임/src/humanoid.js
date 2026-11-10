@@ -38,6 +38,7 @@ import {
 import { whenHumanParts, humanPartsNow, eyeGeometry } from "./humanModel.js";
 import { gunModel, modelNameFor, rifleHold } from "./humanWeapons.js";
 import { humanMaterials } from "./humanMaterials.js";
+import { dressOutfit, tickOutfit, setOutfitArms, OUTFIT_TIME } from "./outfitLooks.js";
 
 // 평속(월드 단위/초) — 보폭·박자를 이 속도 기준으로 정규화한다.
 const WALK_SPEED = CHARACTER.moveSpeed * CHARACTER.moveSpeedScale;
@@ -239,6 +240,10 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
   // 옷은 뼈에 피부처럼 붙고(SkinnedMesh), 단단한 장비는 해당 뼈에 그냥 매단다. 모두 세 벌 LOD.
   // 바인드 행렬은 단위 행렬로 준다 — 뼈의 역바인드는 위에서 바인드 자세일 때 이미 계산했으므로,
   // 몸을 늦게 붙여도(그 사이 걷고 있어도) 어긋나지 않는다.
+  // 꾸미기(얼굴 · 위옷 · 바지, outfitLooks.js)가 갈아입힐 부품 — 몸이 붙은 뒤에 채워진다.
+  const lods = { shirt: null, pants: null, head: null, hair: null, vest: null, kneePads: [] };
+  const eyes = []; // 왼눈 · 오른눈 — 얼굴 꾸미기가 눈알 그림을 바꾼다
+  let partsReady = null;
   function populate(parts) {
     for (const key of ["shirt", "pants"]) {
       const ms = parts[key].map((geo) => {
@@ -248,7 +253,8 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
         m.bind(skeleton, BIND_IDENTITY);
         return m;
       });
-      rig.add(lod3(ms));
+      lods[key] = lod3(ms);
+      rig.add(lods[key]);
     }
     const attach = (boneObj, key, mat) => {
       const ms = parts[key].map((geo) => {
@@ -256,29 +262,47 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
         m.castShadow = true;
         return m;
       });
-      boneObj.add(lod3(ms));
+      const lod = lod3(ms);
+      boneObj.add(lod);
+      return lod;
     };
-    attach(bone.head, "head", mats.skin);
-    attach(bone.head, "hair", mats.hair);
-    attach(bone.chest, "vest", mats.vest);
+    lods.head = attach(bone.head, "head", mats.skin);
+    lods.hair = attach(bone.head, "hair", mats.hair);
+    lods.vest = attach(bone.chest, "vest", mats.vest);
     attach(bone.hips, "belt", mats.belt);
     attach(bone.handR, "handR", mats.glove);
     attach(bone.handL, "handL", mats.glove);
     for (const s of ["L", "R"]) {
       attach(bone[`foot${s}`], "bootFoot", mats.boot);
       attach(bone[`shin${s}`], "bootShaft", mats.boot);
-      attach(bone[`shin${s}`], "kneePad", mats.pad);
+      lods.kneePads.push(attach(bone[`shin${s}`], "kneePad", mats.pad));
     }
+    partsReady = parts;
+    applyOutfit();
+  }
+  // 꾸미기 — 몸이 아직 안 붙었으면 붙는 순간 입힌다.
+  setOutfitArms(arms);
+  let outfit = { face: null, top: null, pants: null };
+  let outfitAdded = [];
+  function applyOutfit() {
+    if (!partsReady) return;
+    outfitAdded = dressOutfit({ lods, eyes, parts: partsReady, bone, mats }, outfit, outfitAdded);
+  }
+  function setOutfit(next = {}) {
+    const o = { face: next.face ?? null, top: next.top ?? null, pants: next.pants ?? null };
+    if (o.face === outfit.face && o.top === outfit.top && o.pants === outfit.pants) return;
+    outfit = o;
+    applyOutfit();
   }
   const ready = humanPartsNow();
-  if (ready) populate(ready);
-  else whenHumanParts(arms).then(populate);
+  const whenReady = ready ? (populate(ready), Promise.resolve()) : whenHumanParts(arms).then(populate);
   // 눈알 — 눈꺼풀 틈 뒤에 앉힌다.
   for (const s of [-1, 1]) {
     const e = new THREE.Mesh(eyeGeometry(), mats.eye);
     const hp = BONE_POS.head;
     e.position.set(s * EYE_CENTER[0] - hp[0], EYE_CENTER[1] - hp[1], EYE_CENTER[2] - hp[2]);
     bone.head.add(e);
+    eyes.push(e);
   }
 
   // ── 총 ────────────────────────────────────────────────────────────────
@@ -412,6 +436,8 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
   function update(dt) {
     if (dt <= 0) return;
     dt = Math.min(dt, 0.1);
+    OUTFIT_TIME.value = performance.now() / 1000;
+    if (outfitAdded.length) tickOutfit(outfitAdded, OUTFIT_TIME.value);
 
     // ── 속도 재기(예전과 같다) ──
     // 바라보는 방향 기준으로 나눈다(앞 +, 오른쪽 +) — 뒤로·옆으로 걸을 때 발도 그쪽으로 디디게
@@ -610,5 +636,11 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     recoil = 1;
   }
 
-  return { group, bodyMesh, headMesh, update, setGunModel, muzzleWorldPosition, kick };
+  // 총 보이기 — 옷장 미리보기 · 꾸미기 그림이 몸을 가리지 않게 숨길 때 쓴다.
+  function setGunVisible(on) {
+    gunRoot.visible = on;
+    gunLRoot.visible = on && !!gun?.hold.dual;
+  }
+
+  return { group, bodyMesh, headMesh, update, setGunModel, muzzleWorldPosition, kick, setOutfit, setGunVisible, whenReady };
 }

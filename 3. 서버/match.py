@@ -320,10 +320,8 @@ def _lookup_profile(username):
 
 
 def _lookup_rank_points(username):
-    try:
-        return int(_lookup_profile(username).get("rankPoints", 0))
-    except (TypeError, ValueError):
-        return 0
+    # 상한(ranks.MAX_RANK_POINTS) 밖의 옛 값 · 숫자가 아닌 값도 여기서 바로잡는다 — 상대 화면에 "프로 3e+31"처럼 보이지 않게.
+    return ranks.clamp_rank_points(_lookup_profile(username).get("rankPoints", 0)) or 0
 
 
 def _account_age_days(username):

@@ -483,6 +483,44 @@ const DEFAULT_SKINS = [
   { id: "eclipseLauncher", weaponId: "rpg", name: "월식 런처", rarity: "legendary", drawOnly: true },
 ];
 
+// 꾸미기 — 얼굴 · 위옷 · 바지(사용자 요청 — "이제는 얼굴이랑, 위옷, 바지도 뽑기에서 뽑을수 있어 이것도 등급대로 10개, 7개, 5개,
+// 3개, 2개, 1개 만들어줘", 0. 설계/15. 꾸미기.md). 스킨 뽑기의 "꾸미기 뽑기" 구역에서만 나오고 옷장에서 입는다. 판정 · 스탯과는
+// 무관하다 — 히트박스는 그대로이고 상대 화면의 3인칭 몸 생김새만 바뀐다. 얼굴은 가면이 아니라 **다른 사람의 얼굴**로
+// 바꾼다(사용자 지적 — "얼굴 자체가 다른 인물 얼굴로 바뀐다고, 예쁜 얼굴, 남성 얼굴 등등") — 얼굴 모양 · 화장 · 머리 모양 · 눈동자가 바뀐다. 개수는 달빛 뽑기와 같은 꼴(희귀 10 · 초희귀 7 · 영웅 5 ·
+// 신성 3 · 레전드 2 · 얼티밋 1)을 세 부위에 나눴다(설계 결정). 생김새는 src/outfitLooks.js가 그린다.
+const DEFAULT_COSMETICS = [
+  { id: "cleanMan", slot: "face", name: "단정한 남성 얼굴", rarity: "rare" },
+  { id: "bobGirl", slot: "face", name: "단발머리 여성 얼굴", rarity: "rare" },
+  { id: "beardMan", slot: "face", name: "턱수염 남성 얼굴", rarity: "rare" },
+  { id: "breton", slot: "top", name: "마린 줄무늬 티", rarity: "rare" },
+  { id: "woodlandCamo", slot: "top", name: "숲 위장 셔츠", rarity: "rare" },
+  { id: "flannel", slot: "top", name: "체크 플란넬", rarity: "rare" },
+  { id: "desertDigital", slot: "top", name: "사막 디지털 위장", rarity: "rare" },
+  { id: "jeans", slot: "pants", name: "청바지", rarity: "rare" },
+  { id: "khakiCargo", slot: "pants", name: "카키 카고 바지", rarity: "rare" },
+  { id: "trackPants", slot: "pants", name: "트레이닝 바지", rarity: "rare" },
+  { id: "ponyGirl", slot: "face", name: "포니테일 여성 얼굴", rarity: "superRare" },
+  { id: "prettyBoy", slot: "face", name: "꽃미남 얼굴", rarity: "superRare" },
+  { id: "varsity", slot: "top", name: "대학 점퍼", rarity: "superRare" },
+  { id: "tigerStripe", slot: "top", name: "호랑이 줄무늬 셔츠", rarity: "superRare" },
+  { id: "snowCamo", slot: "top", name: "설원 위장 셔츠", rarity: "superRare" },
+  { id: "tartanPants", slot: "pants", name: "타탄 체크 바지", rarity: "superRare" },
+  { id: "urbanDigital", slot: "pants", name: "도심 디지털 위장 바지", rarity: "superRare" },
+  { id: "longHairBeauty", slot: "face", name: "긴 생머리 미녀 얼굴", rarity: "heroic" },
+  { id: "silverGentleman", slot: "face", name: "은발 신사 얼굴", rarity: "heroic" },
+  { id: "tuxedo", slot: "top", name: "턱시도", rarity: "heroic" },
+  { id: "neonJacket", slot: "top", name: "네온 회로 재킷", rarity: "heroic" },
+  { id: "neonPants", slot: "pants", name: "네온 회로 바지", rarity: "heroic" },
+  { id: "idolStar", slot: "face", name: "아이돌 스타 얼굴", rarity: "divine" },
+  { id: "galaxyShirt", slot: "top", name: "은하 셔츠", rarity: "divine" },
+  { id: "lavaPants", slot: "pants", name: "용암 바지", rarity: "divine" },
+  { id: "dragonArmor", slot: "top", name: "용비늘 갑옷", rarity: "legendary" },
+  { id: "dragonGreaves", slot: "pants", name: "용비늘 각반", rarity: "legendary" },
+  { id: "moonGoddess", slot: "face", name: "달의 여신 얼굴", rarity: "ultimate" },
+];
+// 부위 순서 — 옷장 탭과 뽑기 등급표가 이 순서로 보인다.
+const DEFAULT_COSMETIC_SLOTS = ["face", "top", "pants"];
+
 // 코인(사용자 요청으로 새로 만든 재화, 0. 설계/7. 경제 시스템.md "코인과 룰렛"). 일일
 // 퀘스트 3개를 하루 안에 전부 받으면(수령 완료 기준, 0/3 채우는 게 아니라 보상까지 받아야
 // 함) 코인 1개를 주고, 코인은 룰렛을 돌려 보석을 얻는 데만 쓴다 — 스킨은 여전히 보석으로
@@ -669,6 +707,16 @@ const DEFAULT_SKIN_DRAW = {
     { rarity: "heroic", weight: 15 },
     { rarity: "divine", weight: 7.5 },
     { rarity: "legendary", weight: 3 },
+  ],
+  // 꾸미기 뽑기 구역(얼굴 · 위옷 · 바지)의 확률(사용자 확정 — "확률은 희긔 45%, 초희긔 29%, 영웅 16%, 신성 6.9%, 레전드 3%,
+  // 얼티밋 0.1%"). 뽑기 · 조각은 다른 구역과 함께 쓴다.
+  outfitRarities: [
+    { rarity: "rare", weight: 45 },
+    { rarity: "superRare", weight: 29 },
+    { rarity: "heroic", weight: 16 },
+    { rarity: "divine", weight: 6.9 },
+    { rarity: "legendary", weight: 3 },
+    { rarity: "ultimate", weight: 0.1 },
   ],
   shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
   shardsPerDraw: 10,
@@ -1276,6 +1324,13 @@ export const CAMERA = mergeOverride(DEFAULT_CAMERA, overrides.CAMERA);
 export const CHARACTER = mergeOverride(DEFAULT_CHARACTER, overrides.CHARACTER);
 export const MATCH = mergeOverride(DEFAULT_MATCH, overrides.MATCH);
 
+// 랭크 포인트 상한(사용자 지적 — "랭크 숫자가 너무 높으면 감당하지 못하는 문제", "e+ ~~ 로 바뀌지 않게 해줘", 0. 설계/4. 랭크
+// 시스템.md "랭크 포인트 상한"). 관리자 페이지로 3×10^33 같은 값을 넣자 브라우저 숫자가 정확히 셀 수 있는 범위(약 9×10^15)를 넘어
+// "프로 3e+31"처럼 보이고 져도 깎이지 않았다. 처음엔 10억에서 잘랐는데 "왜 프로 9999965가 최대야? 바꿔줘"(사용자 지적) — 이제는
+// 브라우저가 정확히 셀 수 있는 가장 큰 정수(Number.MAX_SAFE_INTEGER, 약 9천조 — 프로 90,071,992,547,374)까지 쓴다. 그 위로는 숫자
+// 자체가 끝자리를 잃고 e+로 바뀐다. `3. 서버/ranks.py`의 MAX_RANK_POINTS와 같은 값이다.
+export const MAX_RANK_POINTS = Number.MAX_SAFE_INTEGER; // 9,007,199,254,740,991
+
 // 랭크 구역별 규칙(사용자 확정, 2026-11 — "이제부터는 브론즈, 실버, 골드, 루비, 에메랄드는 밴픽만, 다이아, 신화, 마스터,
 // 듀얼, 프로는 밴픽 + 3판 2선", 0. 설계/4. 랭크 시스템.md "구역별 규칙"). 줄은 rankIndex로 가른다 — 0~4 브론즈~에메랄드,
 // 5 다이아, 6~9 신화·마스터·듀얼·프로. matchZone은 같은 구역끼리만 만나는 매칭 구역이다(사용자 확정 — 규칙이 같은 둘:
@@ -1342,6 +1397,8 @@ export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
 // 스킨은 상점에서 팔지 않는다(사용자 요청) — 룰렛 · 패스 50레벨 · 스킨 뽑기로만 얻는다. 상점은 가진 스킨을 보고 장착하는 곳이다.
 export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
+export const COSMETICS = overrides.COSMETICS ?? DEFAULT_COSMETICS;
+export const COSMETIC_SLOTS = DEFAULT_COSMETIC_SLOTS;
 export const ROULETTE = overrides.ROULETTE ?? DEFAULT_ROULETTE;
 export const ROULETTE_SKIN_RARITIES = overrides.ROULETTE_SKIN_RARITIES ?? DEFAULT_ROULETTE_SKIN_RARITIES;
 export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);

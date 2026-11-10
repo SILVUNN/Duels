@@ -1,4 +1,4 @@
-import { RANKED_RULES } from "./config.js";
+import { RANKED_RULES, MAX_RANK_POINTS } from "./config.js";
 
 // 0. 설계/4. 랭크 시스템.md 표를 그대로 옮긴 값이다. 단계 폭은 전부 100점 균일이다
 // (사용자 확정 — "이제부터는 1티어당 동일하게 100점으로 맟춰줘"). 다만 랭크마다 단계
@@ -153,6 +153,16 @@ export const RANK_COLORS = {
   프로: "#f2f4ff",
 };
 
+// 랭크 포인트를 0 ~ MAX_RANK_POINTS 정수로 맞춘다. 숫자가 아니면(NaN · 무한 · 빈 값) fallback — 이 값이 NaN이 되면 모든
+// 비교가 거짓이라 브론즈 1로 보이고, 저장할 때 JSON에서 null이 돼 서버가 저장을 통째로 거부했다(사용자 지적 — "지면 갑자기
+// 브론즈 1로 떨어지게 NAN으로 바뀌는 문제"). 문자열 숫자("3600")도 숫자로 바꾼다 — 그대로 두면 "3600" + 6 = "36006"처럼 글자가 이어
+// 붙는다.
+export function normalizeRankPoints(value, fallback = 0) {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(MAX_RANK_POINTS, Math.floor(n)));
+}
+
 // rp가 속한 단계를 찾는다 — RANK_TIERS가 min 오름차순이라, min <= rp인 마지막 항목이 정답.
 export function getRankInfo(rp) {
   let tierIndex = 0;
@@ -271,13 +281,13 @@ const KD_RP_CAP = 4; // 처치/사망으로는 ±4까지만 — 킬만 쌓고 �
 // 라운드 스코어로 받는 점수. 3:0이면 +6, 3:1이면 +4, 3:2면 +2 — **이긴 쪽은 늘 양수**다
 // (적어도 1라운드는 더 땄으니까). 진 쪽은 같은 식이라 음수가 되어 더 깎인다.
 function scoreRp({ myScore = 0, oppScore = 0 }) {
-  return (myScore - oppScore) * SCORE_RP_PER_ROUND;
+  return ((Number(myScore) || 0) - (Number(oppScore) || 0)) * SCORE_RP_PER_ROUND;
 }
 
 // 처치/사망으로 받는 점수. 라운드와 달리 **승패와 무관하게 유리하게** 작용한다 — 잘
 // 싸웠으면 이기면 더 받고 **져도 덜 깎인다**. "개인이 얼마나 잘했나"라서 결과와 따로 본다.
 function kdRp({ kills = 0, deaths = 0 }) {
-  const raw = (kills - deaths) * KD_RP_PER_NET_KILL;
+  const raw = ((Number(kills) || 0) - (Number(deaths) || 0)) * KD_RP_PER_NET_KILL;
   return Math.max(-KD_RP_CAP, Math.min(KD_RP_CAP, raw));
 }
 

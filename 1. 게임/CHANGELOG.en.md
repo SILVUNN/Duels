@@ -10,6 +10,31 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.181.0] — 2026-11-10
+
+### Added
+
+- **Outfits — 28 faces, tops and pants** — They come from the new **Outfit Draw** zone of the draw screen (Rare 45% · Super Rare 29% ·
+  Heroic 16% · Divine 6.9% · Legendary 3% · Ultimate 0.1%; 10 · 7 · 5 · 3 · 2 · 1 items). They change how your body looks to opponents,
+  teammates and spectators; hitboxes and stats stay the same.
+  - **Faces turn you into a different person** — face shape, makeup, beard, hairstyle and eyes: Clean-Cut Man · Bob-Cut Woman ·
+    Bearded Man · Ponytail Woman · Pretty Boy · Long-Haired Beauty · Silver Gentleman · Idol Star · Moon Goddess (Ultimate — glowing
+    silver hair, a crescent halo and orbiting stars). Seven new hairstyles were sculpted (side part, slicked back, fringe, bob,
+    ponytail, long straight, long wavy).
+  - 11 tops (Breton Tee to Dragonscale Armor) and 8 pants (Jeans to Dragonscale Greaves) — some glow and move, like the neon circuits,
+    the galaxy and the lava. Wearing a top removes the plate vest; wearing pants removes the knee pads.
+- **Wardrobe** — Put outfits on and take them off from the start menu. Drag to rotate your character, and hover an item to try it on
+  even if you don't own it yet.
+- **Teammate marker** — In 2v2 and 3v3 a team-colored diamond floats above teammates (outfit tops hide the team-colored shirt).
+
+### Fixed
+
+- **Very large rank points showed as "Pro 3e+31" and losses didn't subtract** — Rank points now go up to the largest integer the
+  browser can count exactly (9,007,199,254,740,991). Larger old values are clamped automatically, and the admin page rejects them.
+- **Losing turned rank points into NaN and showed Bronze 1** — Rank points are now always computed as a proper integer even if a
+  non-number slips in, and the server keeps your previous rank points instead of rejecting the whole save (which used to stop all
+  later progress from being saved).
+
 ## [0.180.2] — 2026-11-10
 
 ### Balance

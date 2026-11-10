@@ -11,15 +11,16 @@
 // 맞혔을 때 이 클래스의 메서드를 부르는 대신 multiplayer.sendHit()으로 그 적에게만 알리기만 한다.
 
 import * as THREE from "three";
-import { CHARACTER, SKINS } from "./config.js";
+import { CHARACTER, SKINS, COSMETICS } from "./config.js";
 import { createHumanoidBody } from "./humanoid.js";
 
 const _eye = new THREE.Vector3();
 
 export class RemotePlayer {
   // 옷 색은 실제 팀 색이다 — main.js가 그 사람의 팀(파랑·빨강)에 맞춰 넘긴다(위쪽 점수판과 같은 색).
-  // 기본값은 색을 안 넘기는 호출을 위한 것이다.
-  constructor(scene, { bodyColor = 0xaa3355 } = {}) {
+  // 기본값은 색을 안 넘기는 호출을 위한 것이다. ally면 머리 위에 팀 색 표식을 띄운다 — 꾸미기 위옷을 입으면 옷이 팀 색이
+  // 아니게 되므로(0. 설계/15. 꾸미기.md "팀 구분"), 팀원은 이 표식으로 알아본다.
+  constructor(scene, { bodyColor = 0xaa3355, ally = false } = {}) {
     // bot.js와 같은 사람형 모델(humanoid.js)을 쓰되, 색만 달리해 봇과 구분한다.
     const humanoid = createHumanoidBody({ bodyColor });
     this._humanoid = humanoid;
@@ -27,6 +28,8 @@ export class RemotePlayer {
     this.bodyMesh = humanoid.bodyMesh;
     this.headMesh = humanoid.headMesh;
     this.group.visible = false; // spawnAt으로 첫 위치가 잡히기 전까진 숨긴다
+    if (ally) this.group.add(allyMarker(bodyColor));
+    this._outfitKey = "";
 
     scene.add(this.group);
 
@@ -66,11 +69,12 @@ export class RemotePlayer {
   }
 
   // 서버에서 릴레이된 상대의 자기보고(15Hz)를 보간 목표로 반영한다.
-  applyNetworkState({ pos, rotY, rotX, hp, alive, w, sk }) {
+  applyNetworkState({ pos, rotY, rotX, hp, alive, w, sk, cs }) {
     if (Array.isArray(pos)) this._targetPos.set(pos[0], pos[1], pos[2]);
     if (typeof rotY === "number") this._targetRotY = rotY;
     if (typeof rotX === "number") this._rotX = rotX;
     if (typeof w === "string") this._setWeapon(w, sk);
+    if (Array.isArray(cs)) this._setOutfit(cs);
     if (typeof hp === "number") this.hp = hp;
     if (typeof alive === "boolean" && alive !== this.alive) {
       this.alive = alive;
@@ -85,6 +89,16 @@ export class RemotePlayer {
     this.weaponId = weaponId;
     this.skinId = skin;
     this._humanoid.setGunModel(weaponId, skin);
+  }
+
+  // 꾸미기 [얼굴, 위옷, 바지] — 스킨처럼 믿지 않고, 그 부위의 진짜 아이템일 때만 입힌다. 바뀌었을 때만 갈아입힌다.
+  _setOutfit(cs) {
+    const pick = (id, slot) => (COSMETICS.some((c) => c.id === id && c.slot === slot) ? id : null);
+    const outfit = { face: pick(cs[0], "face"), top: pick(cs[1], "top"), pants: pick(cs[2], "pants") };
+    const key = `${outfit.face}|${outfit.top}|${outfit.pants}`;
+    if (key === this._outfitKey) return;
+    this._outfitKey = key;
+    this._humanoid.setOutfit(outfit);
   }
 
   // 위치 보고의 발사 번호로 "이번 보고까지 새로 쏜 횟수"를 센다. 라운드가 바뀌면 번호가 0으로 돌아간다.
@@ -125,4 +139,28 @@ export class RemotePlayer {
     this.group.position.lerp(this._targetPos, t);
     this.group.rotation.y += (this._targetRotY - this.group.rotation.y) * t;
   }
+}
+
+// 팀원 표식 — 머리 위의 작은 팀 색 마름모. 벽 너머에서도 보인다(팀원 위치는 숨길 이유가 없다).
+let _markerTex = null;
+function allyMarker(color) {
+  if (!_markerTex) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.translate(32, 32);
+    g.rotate(Math.PI / 4);
+    g.fillStyle = "#ffffff";
+    g.fillRect(-15, -15, 30, 30);
+    g.strokeStyle = "rgba(0,0,0,0.55)";
+    g.lineWidth = 4;
+    g.strokeRect(-15, -15, 30, 30);
+    _markerTex = new THREE.CanvasTexture(c);
+    _markerTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: _markerTex, color, depthTest: false, transparent: true, opacity: 0.9 }));
+  sprite.scale.set(0.55, 0.55, 1);
+  sprite.position.y = CHARACTER.eyeHeight + 1.5;
+  sprite.renderOrder = 10;
+  return sprite;
 }

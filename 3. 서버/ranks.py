@@ -24,6 +24,21 @@ _RANK_TIERS = [
 
 MAX_RANK_INDEX = 9
 
+# 랭크 포인트 상한(사용자 지적 — "랭크 숫자가 너무 높으면 감당하지 못하는 문제", "e+ ~~ 로 바뀌지 않게 해줘").
+# 관리자 페이지로 3×10^33 같은 값을 넣자 게임(브라우저 숫자)이 정확히 셀 수 없게 돼 "프로 3e+31"처럼 보이고 져도 깎이지
+# 않았다. 브라우저가 정확히 셀 수 있는 가장 큰 정수(2^53 - 1, 약 9천조)에서 자른다 — 처음엔 10억이었는데 "왜 프로 9999965가
+# 최대야? 바꿔줘"(사용자 지적). `1. 게임/src/config.js`의 MAX_RANK_POINTS와 같은 값이다(0. 설계/4. 랭크 시스템.md "랭크 포인트 상한").
+MAX_RANK_POINTS = 9_007_199_254_740_991
+
+
+def clamp_rank_points(value):
+    """랭크 포인트를 0 ~ MAX_RANK_POINTS 정수로 맞춘다. 숫자가 아니거나(None · 문자열 · NaN · 무한) 참/거짓이면 None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return None
+    return max(0, min(MAX_RANK_POINTS, int(value)))
+
 # 랭크(rankIndex)별 단계 개수 — 랭크 표 순서를 셀 때 쓴다(예전엔 시즌 전환 2단계 강등이 division을
 # 눌러 담는 데도 썼는데, 이제 시즌 리셋은 전원 브론즈 1이다 — season.py). 프로는 단계가 없어 여기 없다.
 DIVISIONS_PER_RANK = {0: 3, 1: 3, 2: 3, 3: 4, 4: 4, 5: 4, 6: 5, 7: 5, 8: 5}

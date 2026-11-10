@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -7,7 +7,7 @@ import { applySfxVolume } from "./audioBus.js";
 import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { playButtonClick } from "./uiSound.js";
-import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
+import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
@@ -5362,8 +5362,31 @@ const DRAW_RARITIES = SKIN_DRAW.rarities.map((r) => r.rarity);
 const DRAW_SOUND = { rare: "gem5", superRare: "gem10", heroic: "gem25", divine: "skin", legendary: "weapon", ultimate: "ultimate" };
 const fmtShards = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
 
+// 꾸미기 그림(얼굴 · 위옷 · 바지) — 사람 모델을 찍어야 해서 몸이 깎일 때까지 기다린다(main.js가 outfitPreview.js의
+// renderOutfitThumbnails를 넘겨준다). 찍기는 한 줄로 세워 겹치지 않게 하고, 한 번 찍은 것은 다시 찍지 않는다.
+const outfitThumbs = new Map();
+let outfitThumbRenderer = null;
+let outfitThumbQueue = Promise.resolve();
+export function attachOutfitThumbnailRenderer(fn) {
+  outfitThumbRenderer = fn;
+}
+function ensureOutfitThumbs(ids, onDone) {
+  if (!outfitThumbRenderer || ids.every((id) => outfitThumbs.has(id))) return;
+  outfitThumbQueue = outfitThumbQueue.then(async () => {
+    const missing = ids.filter((id) => !outfitThumbs.has(id));
+    if (missing.length === 0) return;
+    for (const [id, url] of await outfitThumbRenderer(missing)) outfitThumbs.set(id, url);
+    onDone?.();
+  }).catch(() => { /* 그림이 실패해도 이름으로 보인다 */ });
+}
+
 // 뽑기 스킨의 그림 — 패스 50레벨 스킨 그림(passSkinThumbs)과 같은 캐시를 쓴다. 창을 연 다음 틈에 지금 구역의 것만 찍는다.
+// 꾸미기 구역은 꾸미기 그림(outfitThumbs)을 쓴다.
 function ensureDrawThumbs(onDone, ids = DRAW_RARITIES.flatMap((r) => drawPoolFor(r, drawZone).map((s) => s.id))) {
+  if (drawZone === "outfit" || ids.some((id) => COSMETICS.some((c) => c.id === id))) {
+    ensureOutfitThumbs(ids.filter((id) => COSMETICS.some((c) => c.id === id)), onDone);
+    ids = ids.filter((id) => !COSMETICS.some((c) => c.id === id));
+  }
   const missing = ids.filter((id) => !passSkinThumbs.has(id));
   if (missing.length === 0 || !thumbnailRenderer) return;
   setTimeout(() => {
@@ -5376,21 +5399,24 @@ function ensureDrawThumbs(onDone, ids = DRAW_RARITIES.flatMap((r) => drawPoolFor
   }, 40);
 }
 function drawThumbStyle(skinId) {
-  const url = passSkinThumbs.get(skinId);
+  const url = passSkinThumbs.get(skinId) ?? outfitThumbs.get(skinId);
   return url ? ` style="--thumb: url('${url}')"` : "";
 }
 
 // 등급표 — 등급마다 확률 · 중복 조각 · 가진 수, 그 밑에 나오는 스킨을 그림 카드로(사용자 요청 — "단지 글씨만 나오는게 아니라
 // 그림도 같이"). 가진 카드는 등급 색 테두리에 ✓, 안 가진 카드는 그림이 흐리다.
 function renderDrawOdds(profile) {
+  // 꾸미기 구역은 무기 이름 자리에 부위(얼굴 · 위옷 · 바지)가 온다.
+  const outfit = drawZone === "outfit";
+  const owns = (id) => (outfit ? profile.isCosmeticOwned(id) : profile.isSkinOwned(id));
   drawOddsEl.innerHTML = drawRaritiesFor(drawZone).map(({ rarity, weight }) => {
     const pool = drawPoolFor(rarity, drawZone);
-    const owned = pool.filter((s) => profile.isSkinOwned(s.id)).length;
+    const owned = pool.filter((s) => owns(s.id)).length;
     const skins = pool.map((s) =>
-      `<span class="dwSkin${profile.isSkinOwned(s.id) ? " owned" : ""}">` +
+      `<span class="dwSkin${owns(s.id) ? " owned" : ""}${outfit ? " outfit" : ""}">` +
         `<i class="dwSkinThumb"${drawThumbStyle(s.id)}></i>` +
-        `<b class="dwSkinName">${escapeHtml(translateSkinName(s.id))}</b>` +
-        `<em class="dwSkinWeapon">${escapeHtml(translateWeaponName(s.weaponId))}</em></span>`,
+        `<b class="dwSkinName">${escapeHtml(outfit ? translateCosmeticName(s.id) : translateSkinName(s.id))}</b>` +
+        `<em class="dwSkinWeapon">${escapeHtml(outfit ? translateCosmeticSlot(s.slot) : translateWeaponName(s.weaponId))}</em></span>`,
     ).join("");
     return `<div class="dwRow" data-rarity="${rarity}">` +
       `<div class="dwRowHead"><b class="dwRarity">${escapeHtml(translateRarity(rarity))}</b>` +
@@ -5443,6 +5469,14 @@ for (const btn of drawZoneButtons) {
     ensureDrawThumbs(() => { if (lastDrawProfile) renderDrawOdds(lastDrawProfile); });
   });
 }
+// 구역을 바깥에서 고른다 — 옷장의 "꾸미기 뽑기 열기"가 쓴다.
+export function setDrawZone(zone) {
+  if (drawRevealing || !DRAW_ZONES.includes(zone) || zone === drawZone) return;
+  drawZone = zone;
+  try { localStorage.setItem(DRAW_ZONE_KEY, drawZone); } catch { /* 이번 접속에만 */ }
+  drawStageEl.querySelectorAll(".dwCard").forEach((c) => c.remove());
+  drawStageEl.dataset.state = "idle";
+}
 export function hideDrawScreen() {
   if (drawRevealing) return; // 카드가 뒤집히는 중에는 닫지 않는다 — 결과를 못 보고 지나치지 않게
   drawScreenEl.hidden = true;
@@ -5464,8 +5498,10 @@ export function playDrawReveal(results) {
   drawStageEl.querySelectorAll(".dwCard").forEach((c) => c.remove());
   drawStageEl.insertAdjacentHTML("beforeend", results.map((r) => {
     const skin = SKINS.find((s) => s.id === r.skinId);
-    const name = skin ? translateSkinName(skin.id) : translateRarity(r.rarity);
-    const sub = skin ? translateWeaponName(skin.weaponId) : "";
+    const cos = COSMETICS.find((c) => c.id === r.cosmeticId);
+    const item = skin ?? cos;
+    const name = skin ? translateSkinName(skin.id) : cos ? translateCosmeticName(cos.id) : translateRarity(r.rarity);
+    const sub = skin ? translateWeaponName(skin.weaponId) : cos ? translateCosmeticSlot(cos.slot) : "";
     const tag = r.duplicate
       ? `<span class="dwTag dup">${escapeHtml(t("drawDupTag", fmtShards(r.shards)))}</span>`
       : `<span class="dwTag new">NEW</span>`;
@@ -5473,18 +5509,19 @@ export function playDrawReveal(results) {
       `<div class="dwCardInner">` +
         `<div class="dwBack"><span class="dwMoon"></span></div>` +
         `<div class="dwFront"><span class="dwFrontRarity">${escapeHtml(translateRarity(r.rarity))}</span>` +
-          `<i class="dwFrontThumb"${skin ? drawThumbStyle(skin.id) : ""}></i>` +
+          `<i class="dwFrontThumb${cos ? " outfit" : ""}"${item ? drawThumbStyle(item.id) : ""}></i>` +
           `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
       `</div></div>`;
   }).join(""));
   // 아직 안 찍은 그림은 나온 스킨 것만 먼저 찍는다 — 구역 전체(기본 구역은 80개가 넘는다)를 찍느라 카드가 늦게 뒤집히지 않게.
+  const itemOf = (r) => r.skinId ?? r.cosmeticId;
   ensureDrawThumbs(() => {
     for (const [i, card] of [...drawStageEl.querySelectorAll(".dwCard")].entries()) {
-      const id = results[i].skinId;
-      const thumb = card.querySelector(".dwFrontThumb");
-      if (id && passSkinThumbs.has(id)) thumb.style.setProperty("--thumb", `url('${passSkinThumbs.get(id)}')`);
+      const id = itemOf(results[i]);
+      const url = id && (passSkinThumbs.get(id) ?? outfitThumbs.get(id));
+      if (url) card.querySelector(".dwFrontThumb").style.setProperty("--thumb", `url('${url}')`);
     }
-  }, [...new Set(results.map((r) => r.skinId).filter(Boolean))]);
+  }, [...new Set(results.map(itemOf).filter(Boolean))]);
   const cards = [...drawStageEl.querySelectorAll(".dwCard")];
   const step = single ? 0 : 260;
   const lead = single ? 650 : 420;
@@ -5531,6 +5568,141 @@ for (const [btn, act] of [
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!btn.disabled) act();
+  });
+}
+
+// ── 옷장(사용자 요청 — 얼굴 · 위옷 · 바지 꾸미기, 0. 설계/15. 꾸미기.md) ─────────────────────────────────────
+// 왼쪽은 받침대 위에서 도는 내 모습(outfitPreview.js — 매치에서 상대가 보는 바로 그 모델), 오른쪽은 부위 탭과 아이템 칸.
+// 칸에 커서를 올리면 안 가진 것도 미리 입어 볼 수 있고, 가진 것을 누르면 입는다(입은 것을 또 누르면 벗는다).
+const wardrobeButtonEl = el("wardrobeButton");
+const wardrobeScreenEl = el("wardrobeScreen");
+const wardrobeGridEl = el("wardrobeGrid");
+const wardrobeStatusEl = el("wardrobeStatus");
+const wardrobeWearingEl = el("wardrobeWearing");
+const wardrobeTabs = [...document.querySelectorAll(".wrTab")];
+let wardrobeSlot = COSMETIC_SLOTS[0];
+let wardrobePreview = null;
+let wardrobePreviewFactory = null;
+let wardrobeHandlers = null;
+let lastWardrobeProfile = null;
+const RARITY_ORDER = ["rare", "superRare", "heroic", "divine", "legendary", "ultimate"];
+
+// WebGL 미리보기는 옷장을 처음 열 때 만든다 — 열지 않는 사람에게 WebGL 문맥을 하나 더 쓰지 않게.
+export function attachWardrobePreview(factory) {
+  wardrobePreviewFactory = factory;
+}
+// { toggle(id), openDraw() }
+export function setWardrobeHandlers(handlers) {
+  wardrobeHandlers = handlers;
+}
+export function onWardrobeButtonClick(callback) { clickHandler(wardrobeButtonEl, callback); }
+
+export function showWardrobe(profile, gun) {
+  wardrobeScreenEl.hidden = false;
+  if (!wardrobePreview && wardrobePreviewFactory) {
+    try {
+      wardrobePreview = wardrobePreviewFactory(el("wardrobeCanvas"));
+    } catch {
+      wardrobePreview = null; // WebGL 문맥을 더 못 만들면 그림 없이 목록만
+    }
+  }
+  wardrobePreview?.setGun(gun?.weaponId, gun?.skinId);
+  wardrobePreview?.setFocus(null);
+  wardrobePreview?.start();
+  setWardrobeStatus("");
+  syncWardrobeUI(profile);
+  ensureOutfitThumbs(COSMETICS.map((c) => c.id), () => { if (lastWardrobeProfile) renderWardrobeGrid(lastWardrobeProfile); });
+}
+export function hideWardrobe() {
+  wardrobeScreenEl.hidden = true;
+  wardrobePreview?.stop();
+}
+export function isWardrobeOpen() {
+  return !wardrobeScreenEl.hidden;
+}
+export function setWardrobeStatus(text, tone = "") {
+  wardrobeStatusEl.textContent = text ?? "";
+  wardrobeStatusEl.dataset.tone = tone;
+}
+
+export function syncWardrobeUI(profile) {
+  if (!profile) return;
+  lastWardrobeProfile = profile;
+  for (const tab of wardrobeTabs) {
+    const slot = tab.dataset.slot;
+    const items = COSMETICS.filter((c) => c.slot === slot);
+    tab.classList.toggle("active", slot === wardrobeSlot);
+    tab.setAttribute("aria-selected", String(slot === wardrobeSlot));
+    tab.querySelector(".wrTabCount").textContent = `${items.filter((c) => profile.isCosmeticOwned(c.id)).length} / ${items.length}`;
+  }
+  const outfit = profile.outfit;
+  wardrobeWearingEl.innerHTML = COSMETIC_SLOTS.map((slot) => {
+    const id = outfit[slot];
+    const def = id && COSMETICS.find((c) => c.id === id);
+    return `<span class="wrWear"${def ? ` data-rarity="${def.rarity}"` : ""}><em>${escapeHtml(translateCosmeticSlot(slot))}</em>` +
+      `<b>${escapeHtml(def ? translateCosmeticName(def.id) : t("wardrobeNone"))}</b></span>`;
+  }).join("");
+  wardrobePreview?.setOutfit(outfit);
+  renderWardrobeGrid(profile);
+}
+
+function renderWardrobeGrid(profile) {
+  const outfit = profile.outfit;
+  const items = COSMETICS.filter((c) => c.slot === wardrobeSlot)
+    .sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity));
+  wardrobeGridEl.innerHTML = items.map((c) => {
+    const owned = profile.isCosmeticOwned(c.id);
+    const on = outfit[c.slot] === c.id;
+    const state = on ? t("wardrobeWearingNow") : owned ? t("wardrobeWear") : t("wardrobeLocked");
+    return `<button type="button" class="wrItem${owned ? " owned" : " locked"}${on ? " on" : ""}" data-id="${c.id}" data-rarity="${c.rarity}">` +
+      `<i class="wrThumb"${drawThumbStyle(c.id)}></i>` +
+      `<span class="wrRarity">${escapeHtml(translateRarity(c.rarity))}</span>` +
+      `<b class="wrName">${escapeHtml(translateCosmeticName(c.id))}</b>` +
+      `<span class="wrState">${escapeHtml(state)}</span></button>`;
+  }).join("");
+}
+
+for (const tab of wardrobeTabs) {
+  tab.addEventListener("click", (e) => {
+    e.stopPropagation();
+    wardrobeSlot = tab.dataset.slot;
+    wardrobePreview?.setFocus(wardrobeSlot);
+    if (lastWardrobeProfile) syncWardrobeUI(lastWardrobeProfile);
+  });
+}
+// 미리 입어 보기 — 커서를 올린 칸을 그 부위에 입혀 보고, 칸 밖으로 나가면 입고 있던 것으로 돌아간다.
+wardrobeGridEl.addEventListener("pointerover", (e) => {
+  const item = e.target.closest(".wrItem");
+  if (!item || !lastWardrobeProfile) return;
+  const def = COSMETICS.find((c) => c.id === item.dataset.id);
+  if (!def) return;
+  wardrobePreview?.setFocus(def.slot);
+  wardrobePreview?.setOutfit({ ...lastWardrobeProfile.outfit, [def.slot]: def.id });
+});
+wardrobeGridEl.addEventListener("pointerleave", () => {
+  if (lastWardrobeProfile) wardrobePreview?.setOutfit(lastWardrobeProfile.outfit);
+});
+wardrobeGridEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const item = e.target.closest(".wrItem");
+  if (!item) return;
+  if (item.classList.contains("locked")) {
+    setWardrobeStatus(t("wardrobeGetHint"), "");
+    return;
+  }
+  wardrobeHandlers?.toggle(item.dataset.id);
+});
+el("wardrobeDrawLink").addEventListener("click", (e) => {
+  e.stopPropagation();
+  wardrobeHandlers?.openDraw();
+});
+export function onWardrobeClose(callback) {
+  el("wardrobeCloseButton").addEventListener("click", (e) => { e.stopPropagation(); callback(); });
+  wardrobeScreenEl.addEventListener("click", (e) => {
+    if (e.target === wardrobeScreenEl) callback();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Escape" && !wardrobeScreenEl.hidden) callback();
   });
 }
 

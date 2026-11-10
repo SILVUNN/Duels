@@ -44,6 +44,7 @@ import party
 import payments
 import polls
 import presence
+import ranks
 import season
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -383,6 +384,9 @@ def default_profile():
         # 그대로 저장만 한다(다른 값들과 같은 신뢰 모델).
         "ownedSkins": [],
         "equippedSkins": {},
+        # 꾸미기(얼굴 · 위옷 · 바지, 0. 설계/15. 꾸미기.md) — 가진 아이템 id 목록과 부위 → 입은 아이템 id. 스킨과 같은 신뢰 모델.
+        "ownedCosmetics": [],
+        "equippedCosmetics": {},
         # 패스(0. 설계/13. 패스.md) — 토큰·레벨·보상 수령·일일 패스 퀘스트는 클라이언트가 계산하고
         # (battle_pass.normalize_pass가 모양만 본다), 로얄 소유(passRoyalMonth)만 서버가 쥔다 — 돈이나
         # 루비를 내고 사는 것이라 저장 때 클라이언트 값을 버린다(handle_save_profile).
@@ -463,7 +467,9 @@ def normalize_profile(data):
         coins = currency.parse_amount(data.get("coins", 0))
         if gems is None or coins is None:
             raise ValueError("gems/coins")
-        rank_points = int(data.get("rankPoints", 0))
+        # 랭크 포인트 — 숫자가 아니면(NaN이 JSON에서 null로 온다) 저장 전체를 거부하지 않고 None으로 두어, 저장하는 쪽
+        # (handle_save_profile)이 서버에 있던 값을 지킨다. 예전엔 int(None)에서 저장이 통째로 실패해 그 뒤의 진행이 모두 날아갔다.
+        rank_points = ranks.clamp_rank_points(data.get("rankPoints", 0))
         rank_matches_played = int(data.get("rankMatchesPlayed", 0))
         rank_season = max(0, int(data.get("rankSeason", 0) or 0))
         pvp_leave_count = int(data.get("pvpLeaveCount", 0))
@@ -481,7 +487,7 @@ def normalize_profile(data):
         dormancy_penalty_days = int(data.get("dormancyPenaltyDays", 0))
         dormancy_penalty_lost = int(data.get("dormancyPenaltyLost", 0))
         dormancy_recovery = int(data.get("dormancyRecoveryMatches", 0))
-        max_rank_points = int(data.get("maxRankPoints", 0))
+        max_rank_points = ranks.clamp_rank_points(data.get("maxRankPoints", 0)) or 0
         total_kills = int(data.get("totalKills", 0))
         max_kills_in_match = int(data.get("maxKillsInMatch", 0))
         deaths = int(data.get("deaths", 0))
@@ -537,6 +543,16 @@ def normalize_profile(data):
             isinstance(k, str) and (v is None or isinstance(v, str)) for k, v in equipped_skins.items()
         ):
             raise ValueError("equippedSkins")
+        # 꾸미기 — 스킨과 같이 모양만 본다. 부위는 셋뿐이라 다른 키는 버린다(프로필 저장 전체를 실패시키지는 않는다).
+        owned_cosmetics = data.get("ownedCosmetics", [])
+        if not isinstance(owned_cosmetics, list) or not all(isinstance(c, str) for c in owned_cosmetics):
+            raise ValueError("ownedCosmetics")
+        equipped_cosmetics = data.get("equippedCosmetics", {})
+        if not isinstance(equipped_cosmetics, dict):
+            raise ValueError("equippedCosmetics")
+        equipped_cosmetics = {
+            k: v for k, v in equipped_cosmetics.items() if k in ("face", "top", "pants") and isinstance(v, str)
+        }
         # 루비(패스 로얄을 사는 재화, 0. 설계/13. 패스.md) — 10보석 뽑기로만 생기고 개수가 작아
         # 보석·코인 같은 큰 수 처리(currency.py)는 쓰지 않는다. 음수는 0으로 끌어올린다.
         rubies = max(0, min(1_000_000, int(data.get("rubies", 0) or 0)))
@@ -553,7 +569,7 @@ def normalize_profile(data):
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
-        level < 1 or gems < 0 or coins < 0 or exp < 0 or rank_points < 0
+        level < 1 or gems < 0 or coins < 0 or exp < 0
         or rank_matches_played < 0 or pvp_leave_count < 0 or pvp_penalty_until < 0
         or max_rank_points < 0 or total_kills < 0 or max_kills_in_match < 0 or deaths < 0
         or trust_leave_count < 0 or trust_clean_streak < 0
@@ -594,6 +610,8 @@ def normalize_profile(data):
         },
         "ownedSkins": owned_skins,
         "equippedSkins": equipped_skins,
+        "ownedCosmetics": owned_cosmetics,
+        "equippedCosmetics": equipped_cosmetics,
         # 시즌 종료 강등 표식(season.py가 남기고, 모션을 띄운 클라이언트가 지운다).
         # 이 정규화는 화이트리스트라 여기 적지 않으면 다음 저장 때 조용히 사라진다.
         "pendingSeasonReset": pending_season_reset,
@@ -1542,6 +1560,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(400, {"error": error})
             return
         profile = apply_daily_reset(profile)
+        rank_points_invalid = profile["rankPoints"] is None
         try:
             prev_conn = get_db()
             try:
@@ -1553,6 +1572,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             prev = json.loads(prev_row["data"]) if prev_row else None
         except (sqlite3.Error, json.JSONDecodeError):
             prev = None  # 비교 실패가 저장을 막아서는 안 된다
+        # 랭크 포인트가 숫자가 아니었다(NaN 등) — 서버에 있던 값을 지킨다. 상한 밖의 옛 값(관리자가 넣은 큰 수)도 여기서 잘린다.
+        prev_rank_points = ranks.clamp_rank_points((prev or {}).get("rankPoints", 0)) or 0
+        if rank_points_invalid:
+            profile["rankPoints"] = prev_rank_points
         if prev:
             # 관리자가 신뢰도를 바꿨는데(handle_admin_set_trust) 이 클라이언트는 아직 모른다 — 클라이언트는
             # 프로필을 통째로 보내므로 그대로 두면 관리자 조정이 옛 값으로 덮인다. 신뢰도 묶음만 서버 값을
@@ -1589,7 +1612,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
             # 판단이 틀렸을 때 막으면 레벨·보석·무기가 사라진다.
             try:
-                anticheat.inspect_profile_change(username, prev, profile)
+                # 상한으로 잘린 옛 값과 비교한다 — 관리자가 넣은 큰 수가 잘리는 것을 "랭크 포인트가 비정상적으로 움직였다"로 세지 않게.
+                anticheat.inspect_profile_change(username, {**prev, "rankPoints": prev_rank_points}, profile)
             except Exception:
                 pass  # 검사 실패가 저장을 막아서는 안 된다
         # 저장 직전에 휴면 방지 경계를 따라잡는다(0. 설계/9. 휴면 방지.md). 로그인 때 한 번만
@@ -2088,7 +2112,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
             return
         profile = json.loads(row["data"])
-        self.send_json(200, {"username": target, "rankPoints": profile.get("rankPoints", 0)})
+        self.send_json(200, {"username": target, "rankPoints": ranks.clamp_rank_points(profile.get("rankPoints", 0)) or 0})
 
     # ── 신뢰도 조정(사용자 요청 — "관리자 페이지에서 신뢰도 조정할 수 있게") ──────────────
     # 0. 설계/8. 신뢰도.md "관리자 조정". 조회는 지금 값 셋(신뢰도·이탈 기록·연속 완주)을, 설정은
@@ -2177,6 +2201,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if not isinstance(rank_points, (int, float)) or isinstance(rank_points, bool) or rank_points < 0:
             self.send_json(400, {"error": "0 이상의 숫자를 입력해 주세요."})
+            return
+        if ranks.clamp_rank_points(rank_points) is None or rank_points > ranks.MAX_RANK_POINTS:
+            self.send_json(400, {"error": f"랭크 포인트는 {ranks.MAX_RANK_POINTS:,} 이하여야 합니다."})
             return
         rank_points = int(rank_points)
         conn = get_db()

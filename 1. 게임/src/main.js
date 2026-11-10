@@ -14,6 +14,7 @@ import { captureMapPreview } from "./mapPreview.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createRoulette3D } from "./roulette3d.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
+import { createOutfitPreview, renderOutfitThumbnails } from "./outfitPreview.js";
 import { createGemPreview, renderGemThumbnails, renderCoinThumbnails, gemPileFor } from "./gemPreview.js";
 import { coinPileFor } from "./coinModel.js";
 import { createProfile } from "./profile.js";
@@ -80,7 +81,9 @@ import {
   showAlreadyPlaying, hideAlreadyPlaying, onAlreadyPlayingSwitch, syncRankRules,
   onPassCardClick, onPassClose, showPass, hidePass, isPassOpen, syncPassUI, setPassStatus, onPassClaim,
   onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
-  onDrawButtonClick, onDrawClose, showDrawScreen, hideDrawScreen, syncDrawUI, setDrawStatus, setDrawHandlers, playDrawReveal,
+  onDrawButtonClick, onDrawClose, showDrawScreen, hideDrawScreen, syncDrawUI, setDrawStatus, setDrawHandlers, playDrawReveal, setDrawZone,
+  attachOutfitThumbnailRenderer, attachWardrobePreview, setWardrobeHandlers, onWardrobeButtonClick, onWardrobeClose, showWardrobe, hideWardrobe,
+  syncWardrobeUI, setWardrobeStatus,
   renderScoreboard, setScoreboardOpen, showRoundWin,
 } from "./ui.js";
 import {
@@ -100,7 +103,7 @@ import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { getPreference } from "./preferences.js";
 import { createMatchBoard } from "./matchBoard.js";
-import { t, getLanguage, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
+import { t, getLanguage, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName } from "./language.js";
 
 // WebGL 사용 가능 여부와 무관하게 항상 3초 뒤 걷힌다 — 아래 WebGL 체크가 실패해 스크립트가
 // 일찍 멈추더라도 오프닝 화면이 영원히 덮여 있지 않도록, 다른 초기화보다 먼저 시작해 둔다.
@@ -449,6 +452,11 @@ function startMatchBoard() {
 function equippedSkin(weaponId) {
   return profile?.equippedSkinFor(weaponId) ?? null;
 }
+// 입은 꾸미기(0. 설계/15. 꾸미기.md) — 위치 보고에 [얼굴, 위옷, 바지]로 싣는다. 안 입은 부위는 "".
+function outfitCode() {
+  const o = profile?.outfit;
+  return o ? [o.face ?? "", o.top ?? "", o.pants ?? ""] : ["", "", ""];
+}
 // 발사음 id — 소리가 따로 있는 스킨이면 그 스킨 id, 아니면 무기 id다.
 function fireSoundId(weaponId) {
   const skin = equippedSkin(weaponId);
@@ -653,6 +661,9 @@ const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
 attachWeaponPreview(createWeaponPreview(document.getElementById("shopPreviewCanvas")));
 // 상점 카드 썸네일 — 상점을 처음 열 때 한 번만 찍는다(src/weaponPreview.js).
 attachThumbnailRenderer(renderWeaponThumbnails);
+// 꾸미기(얼굴 · 위옷 · 바지) — 옷장의 도는 사람과 카드 그림. 옷장 미리보기는 처음 열 때 만든다(ui.js).
+attachOutfitThumbnailRenderer(renderOutfitThumbnails);
+attachWardrobePreview(createOutfitPreview);
 // 스킨 상점 미리보기도 같은 모듈을 한 번 더 만들어 쓴다(사용자 요청 — "스킨 상점도
 // 미리보기 나오고") — 스킨은 스킨 id로 모델이 등록돼 있어 넘기는 id만 다르다.
 attachSkinPreview(createWeaponPreview(document.getElementById("skinShopPreviewCanvas")));
@@ -1494,6 +1505,33 @@ onDrawButtonClick(() => {
   pollProfile(); // 막 결제했거나 관리자가 준 뽑기를 받아 둔다
 });
 onDrawClose(hideDrawScreen);
+
+// ── 옷장(0. 설계/15. 꾸미기.md) — 꾸미기 뽑기에서 얻은 얼굴 · 위옷 · 바지를 입는다. 입은 것은 프로필에 저장되고, 매치에서는
+// 위치 보고(outfitCode)로 상대 화면의 내 몸에 입혀진다.
+function wardrobeGun() {
+  const id = player.activeWeapon.def.id;
+  return { weaponId: id, skinId: equippedSkin(id) };
+}
+onWardrobeButtonClick(() => {
+  if (!profile) return;
+  showWardrobe(profile, wardrobeGun());
+});
+onWardrobeClose(hideWardrobe);
+setWardrobeHandlers({
+  toggle(id) {
+    if (!profile.toggleCosmetic(id)) return;
+    const on = Object.values(profile.outfit).includes(id);
+    setWardrobeStatus(t(on ? "wardrobeEquipped" : "wardrobeUnequipped", translateCosmeticName(id)), "good");
+    syncWardrobeUI(profile);
+  },
+  openDraw() {
+    hideWardrobe();
+    setDrawZone("outfit");
+    setDrawStatus("");
+    syncDrawUI(profile);
+    showDrawScreen();
+  },
+});
 
 let drawBusy = false;
 setDrawHandlers({
@@ -3724,7 +3762,7 @@ function preparePvpMatch(msg) {
     return remote;
   });
   teammates = msg.teammates.map((tm) => {
-    const remote = new RemotePlayer(scene, { bodyColor: SIDE_BODY_COLOR[mySide] });
+    const remote = new RemotePlayer(scene, { bodyColor: SIDE_BODY_COLOR[mySide], ally: true });
     remote.username = tm.username;
     return remote;
   });
@@ -5126,6 +5164,7 @@ function animate() {
           w: player.activeWeapon.def.id,
           f: shotSeq,
           sk: equippedSkin(player.activeWeapon.def.id) ?? undefined,
+          cs: outfitCode(), // 입은 꾸미기 [얼굴, 위옷, 바지] — 상대 화면의 내 몸(remotePlayer.js)
           rs: spawnSeq,
           bs: blastSeq,
         });

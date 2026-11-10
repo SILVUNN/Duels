@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -12,7 +12,7 @@ import {
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
-import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown } from "./ranks.js";
+import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -156,7 +156,7 @@ export function createProfile(token, username, serverProfile) {
     // 생기고, 룰렛을 돌려 보석으로 바꾸는 데만 쓴다(0. 설계/7. 경제 시스템.md "코인과
     // 룰렛"). 이 필드가 없는 계정(이 기능 이전 프로필)은 0으로 시작한다.
     coins: toCurrency(serverProfile.coins ?? 0),
-    rankPoints: serverProfile.rankPoints ?? 0, // 이 필드가 생기기 전 계정은 0으로 시작
+    rankPoints: normalizeRankPoints(serverProfile.rankPoints), // 이 필드가 생기기 전 계정은 0으로 시작. 상한 밖 · 숫자 아님도 여기서 바로잡는다
     // 이번 시즌 랭크전(1v1/2v2/3v3) 완료 횟수 — 서버(3. 서버/season.py)가 시즌 보상 지급 때 "1번
     // 이라도 참여했는지" 판단에 쓰고, 시즌이 바뀌면 0으로 되돌린다(0. 설계/4. 랭크 시스템.md "시즌 전환 시
     // 포인트 처리"). 이 필드가 생기기 전 계정은 0으로 시작한다.
@@ -192,7 +192,7 @@ export function createProfile(token, username, serverProfile) {
     // "최대 랭크"가 그 역대 최고점 기준으로 표시되는 이유다. 이 필드들이 없는 계정(이
     // 기능 이전 프로필)은 maxRankPoints만 지금 rankPoints로 시작하고(이미 쌓인 점수를
     // 0으로 깎지 않으려는 것) 나머지는 0으로 시작한다.
-    maxRankPoints: Math.max(serverProfile.maxRankPoints ?? 0, serverProfile.rankPoints ?? 0),
+    maxRankPoints: Math.max(normalizeRankPoints(serverProfile.maxRankPoints), normalizeRankPoints(serverProfile.rankPoints)),
     totalKills: serverProfile.totalKills ?? 0,
     maxKillsInMatch: serverProfile.maxKillsInMatch ?? 0,
     deaths: serverProfile.deaths ?? 0,
@@ -230,6 +230,10 @@ export function createProfile(token, username, serverProfile) {
     // equippedSkins는 무기 id → 그 무기에 지금 장착된 스킨 id(안 샀거나 해제했으면 없음).
     ownedSkins: [...(serverProfile.ownedSkins ?? [])],
     equippedSkins: { ...(serverProfile.equippedSkins ?? {}) },
+    // 꾸미기(얼굴 · 위옷 · 바지, 0. 설계/15. 꾸미기.md) — ownedCosmetics는 가진 아이템 id 목록, equippedCosmetics는 부위
+    // (face · top · pants) → 입은 아이템 id(안 입었으면 키가 없다). 스킨과 같은 신뢰 모델이다.
+    ownedCosmetics: [...(serverProfile.ownedCosmetics ?? [])],
+    equippedCosmetics: { ...(serverProfile.equippedCosmetics ?? {}) },
     // 패스(0. 설계/13. 패스.md) — 토큰·수령·일일 패스 퀘스트는 여기서 계산해 저장한다(다른 진행
     // 상황과 같은 신뢰 모델). passRoyalMonth(로얄을 산 달)만은 서버가 쥔다 — 저장할 때 서버가 이
     // 값을 버리고 자기 값을 지키며, 바뀌는 건 결제 승인·루비 결제 응답(adoptServerProfile)뿐이다.
@@ -352,7 +356,7 @@ export function createProfile(token, username, serverProfile) {
     state.exp = serverProfile.exp;
     state.gems = toCurrency(serverProfile.gems);
     state.coins = toCurrency(serverProfile.coins ?? 0);
-    state.rankPoints = serverProfile.rankPoints ?? 0;
+    state.rankPoints = normalizeRankPoints(serverProfile.rankPoints);
     state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
     state.rankSeason = normalizeCount(serverProfile.rankSeason);
     state.pvpLeaveCount = serverProfile.pvpLeaveCount ?? 0;
@@ -366,13 +370,15 @@ export function createProfile(token, username, serverProfile) {
     state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
     state.dormancyPenaltyLost = normalizeDormancyCount(serverProfile.dormancyPenaltyLost);
     state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
-    state.maxRankPoints = Math.max(serverProfile.maxRankPoints ?? 0, state.rankPoints);
+    state.maxRankPoints = Math.max(normalizeRankPoints(serverProfile.maxRankPoints), state.rankPoints);
     state.totalKills = serverProfile.totalKills ?? 0;
     state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
     state.deaths = serverProfile.deaths ?? 0;
     state.unlockedWeapons = [...serverProfile.unlockedWeapons];
     state.ownedSkins = [...(serverProfile.ownedSkins ?? [])];
     state.equippedSkins = { ...(serverProfile.equippedSkins ?? {}) };
+    state.ownedCosmetics = [...(serverProfile.ownedCosmetics ?? [])];
+    state.equippedCosmetics = { ...(serverProfile.equippedCosmetics ?? {}) };
     // 루비·로얄 소유 — 루비로 로얄을 사면 서버가 루비를 깎고 로얄을 켠 프로필을 돌려준다. 패스 진행
     // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
     state.rubies = normalizeCount(serverProfile.rubies);
@@ -403,7 +409,7 @@ export function createProfile(token, username, serverProfile) {
       state.dormancyRecoveryMatches = normalizeDormancyCount(serverProfile.dormancyRecoveryMatches);
       // 랭크 포인트는 이 경계 처리에서 깎였을 수 있다 — 서버 값이 더 낮을 때만 내린다.
       // (올리지는 않는다: 올라가는 쪽은 언제나 이 클라이언트가 계산해 올려 보낸 값이다.)
-      const serverRp = serverProfile.rankPoints ?? state.rankPoints;
+      const serverRp = normalizeRankPoints(serverProfile.rankPoints, state.rankPoints);
       if (serverRp < state.rankPoints) state.rankPoints = serverRp;
       changed = true;
     }
@@ -426,7 +432,7 @@ export function createProfile(token, username, serverProfile) {
     // 시즌 종료 표식 — 관리자 페이지 "시즌 종료(테스트)"처럼 시즌 번호와 함께 오지 않는 경우를 위해 남겨 둔다.
     if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
       state.pendingSeasonReset = serverProfile.pendingSeasonReset;
-      state.rankPoints = serverProfile.rankPoints ?? state.rankPoints;
+      state.rankPoints = normalizeRankPoints(serverProfile.rankPoints, state.rankPoints);
       changed = true;
     }
     return changed;
@@ -575,6 +581,32 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
+  // ── 꾸미기(얼굴 · 위옷 · 바지) ─────────────────────────────────────────────
+  function isCosmeticOwned(id) {
+    return state.ownedCosmetics.includes(id);
+  }
+
+  // 부위(face · top · pants)에 지금 입은 아이템 id — 없으면 null(기본 모습). 가진 것만 돌려준다.
+  function equippedCosmeticFor(slot) {
+    const id = state.equippedCosmetics[slot] ?? null;
+    return id && isCosmeticOwned(id) ? id : null;
+  }
+
+  // 지금 입은 세 부위 — 상대에게 위치 보고로 알리고(main.js), 옷장 미리보기가 입힌다.
+  function outfit() {
+    return { face: equippedCosmeticFor("face"), top: equippedCosmeticFor("top"), pants: equippedCosmeticFor("pants") };
+  }
+
+  // 입기/벗기 토글 — 그 부위에 입고 있던 다른 아이템은 벗겨진다. 안 가진 것이면 false. 벗을 때는 스킨처럼 키를 지운다.
+  function toggleCosmetic(id) {
+    const def = COSMETICS.find((c) => c.id === id);
+    if (!def || !isCosmeticOwned(id)) return false;
+    if (state.equippedCosmetics[def.slot] === id) delete state.equippedCosmetics[def.slot];
+    else state.equippedCosmetics[def.slot] = id;
+    save();
+    return true;
+  }
+
   function bumpQuestProgress(track, amount = 1) {
     ensureDailyReset();
     state.quests.progress[track] = (state.quests.progress[track] ?? 0) + amount;
@@ -692,7 +724,7 @@ export function createProfile(token, username, serverProfile) {
     const season = normalizeCount(serverProfile?.rankSeason);
     if (season <= state.rankSeason) return false;
     state.rankSeason = season;
-    state.rankPoints = serverProfile.rankPoints ?? 0;
+    state.rankPoints = normalizeRankPoints(serverProfile.rankPoints);
     state.rankMatchesPlayed = serverProfile.rankMatchesPlayed ?? 0;
     state.pendingSeasonReset = serverProfile.pendingSeasonReset ?? null;
     state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
@@ -780,10 +812,13 @@ export function createProfile(token, username, serverProfile) {
   // computeRankDelta가 셋 다 계산한다.
   // performance: { myScore, oppScore, kills, deaths } — 안 주면 성과 점수 0(예전 동작).
   function applyRankResult(won, opponentRankPointsList, { testMatch = false, performance = null } = {}) {
-    const myTierIndex = getRankInfo(state.rankPoints).tierIndex;
-    const list = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
+    // 들어온 값이 무엇이든 정상 범위의 정수로 맞춰 계산한다 — 숫자가 아닌 값이 하나라도 섞이면 결과가 NaN이 됐다.
+    const before = normalizeRankPoints(state.rankPoints);
+    const myTierIndex = getRankInfo(before).tierIndex;
+    const raw = Array.isArray(opponentRankPointsList) ? opponentRankPointsList : [opponentRankPointsList];
+    const list = raw.map((rp) => normalizeRankPoints(rp, before));
+    if (list.length === 0) list.push(before); // 상대 점수를 모르면 같은 티어로 본다
     const avgOpponentTierIndex = list.reduce((sum, rp) => sum + getRankInfo(rp).tierIndex, 0) / list.length;
-    const before = state.rankPoints;
 
     // 상대와의 티어 차이가 하는 일은 **점수를 더(덜) 주는 것 하나뿐**이다(사용자 확정 —
     // "점수만 더 주는 거지"). 센 상대를 이기면 더 받고 약한 상대에게 지면 더 깎이는 그
@@ -805,7 +840,7 @@ export function createProfile(token, username, serverProfile) {
     // applyProRegulation). 단계는 매치에 들어갈 때의 점수(before)로 잰다 — 랭크 보너스와 같은 기준이다.
     const rawDelta = computeRankDelta(myTierIndex, avgOpponentTierIndex, won, performance);
     const regulatedDelta = applyProRegulation(rawDelta, before, won);
-    state.rankPoints = Math.max(floor, before + regulatedDelta);
+    state.rankPoints = normalizeRankPoints(Math.max(floor, before + regulatedDelta), before);
     // 화면에 보여줄 증감은 실제로 바뀐 폭 그대로다 — 하한에 걸렸을 때 "+22"처럼 사실과
     // 다른 숫자가 뜨지 않는다.
     const delta = state.rankPoints - before;
@@ -1373,6 +1408,19 @@ export function createProfile(token, username, serverProfile) {
     const pool = drawPoolFor(rarity, zone);
     const skin = pool[Math.floor(Math.random() * pool.length)] ?? null;
     state.draws -= 1;
+    // 꾸미기 뽑기 — 처음 받은 아이템은 그 부위에 바로 입는다(스킨을 받자마자 장착하는 원칙과 같다).
+    if (zone === "outfit") {
+      if (!skin || isCosmeticOwned(skin.id)) {
+        const tenths = Math.round((SKIN_DRAW.shards[rarity] ?? 0) * 10);
+        state.skinShardTenths += tenths;
+        save();
+        return { rarity, cosmeticId: skin?.id ?? null, duplicate: true, shards: tenths / 10 };
+      }
+      state.ownedCosmetics.push(skin.id);
+      state.equippedCosmetics[skin.slot] = skin.id;
+      save();
+      return { rarity, cosmeticId: skin.id, duplicate: false, shards: 0 };
+    }
     if (!skin || isSkinOwned(skin.id)) {
       const tenths = Math.round((SKIN_DRAW.shards[rarity] ?? 0) * 10);
       state.skinShardTenths += tenths;
@@ -1473,6 +1521,10 @@ export function createProfile(token, username, serverProfile) {
     isSkinOwned,
     equippedSkinFor,
     toggleSkin,
+    isCosmeticOwned,
+    equippedCosmeticFor,
+    toggleCosmetic,
+    get outfit() { return outfit(); },
     addMatchResult,
     addForfeitResult,
     recordRankedMatchForDormancy,

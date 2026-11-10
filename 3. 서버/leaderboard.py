@@ -13,6 +13,7 @@ import json
 import sqlite3
 
 import admin
+import ranks
 
 LEVEL_LIMIT = 50
 # 랭크 리더보드는 레벨보다 넓게 보여준다(사용자 확정 — "리더보드에는 상위 500등까지
@@ -67,7 +68,7 @@ def get_leaderboard(username):
             "username": row["username"],
             "level": data.get("level", 1),
             "exp": data.get("exp", 0),
-            "rankPoints": data.get("rankPoints", 0),
+            "rankPoints": ranks.clamp_rank_points(data.get("rankPoints", 0)) or 0,  # 상한 밖의 옛 값도 잘라 보인다
         })
 
     # 레벨은 레벨 → 그 안의 경험치 순, 랭크는 포인트 순 — 동점이면 아이디로 묶어 순서가

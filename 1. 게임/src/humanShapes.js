@@ -22,7 +22,7 @@ import {
 } from "./sdfMesh.js";
 
 // 모양을 바꾸면 이 값을 올린다 — 브라우저에 저장해 둔 예전 메시(humanModel.js의 캐시)를 버리게 한다.
-export const SHAPE_VERSION = 9;
+export const SHAPE_VERSION = 10;
 
 // ── 뼈대 치수 (바인드 자세, 리그 좌표) ──────────────────────────────────────
 export const ANKLE_Y = 0.33;
@@ -514,6 +514,129 @@ function hairSDF() {
   }
 }
 
+// ── 꾸미기 얼굴의 머리 모양(0. 설계/15. 꾸미기.md) ─────────────────────────────────────────────
+// 얼굴 꾸미기는 "다른 사람의 얼굴"이라(사용자 지적 — "얼굴 자체가 다른 인물 얼굴로 바뀐다고, 예쁜 얼굴, 남성 얼굴 등등") 머리
+// 모양도 바뀐다. 기본 크루컷(hairSDF)과 같은 틀(실제 치수로 재고 HEAD_SCALE배)로 깎는다.
+//   sidePart 옆 가르마 · slick 올백 · fringe 앞머리를 내린 짧은 머리 · bob 단발 · pony 포니테일 · long 긴 생머리 · wavy 긴 웨이브
+export const HAIR_STYLES = ["sidePart", "slick", "fringe", "bob", "pony", "long", "wavy"];
+const CREW_KEYS = [
+  [0, 6.225], [0.5, 6.215], [0.9, 6.14], [1.15, 5.95], [1.3, 5.97], [1.48, 6.1], [1.75, 6.03], [2.1, 5.86], [Math.PI, 5.79],
+];
+function hairlineAt(theta, keys = CREW_KEYS) {
+  const t = Math.abs(theta);
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [a0, h0] = keys[i - 1];
+      const [a1, h1] = keys[i];
+      const u = (t - a0) / (a1 - a0);
+      return h0 + (h1 - h0) * (u * u * (3 - 2 * u));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+// 두 점을 잇는 둥근 원뿔까지 거리(그 자리에서 한 번 쓰는 용도 — roundCone을 매번 만들지 않게).
+function roundConeD(x, y, z, a, b, ra, rb) {
+  const ba = sub(b, a);
+  const pa = [x - a[0], y - a[1], z - a[2]];
+  const h = clamp01(dot(pa, ba) / dot(ba, ba));
+  return len(sub(pa, mul(ba, h))) - (ra + (rb - ra) * h);
+}
+function styledHairSDF(style) {
+  const skull = blend([
+    ellipsoid([0, 6.1, 0.06], [0.285, 0.345, 0.35]),
+    ellipsoid([0, 6.02, 0.17], [0.25, 0.27, 0.21]),
+    ellipsoid([0, 6.19, -0.12], [0.245, 0.19, 0.2]),
+  ], 0.12);
+  const pony = blend([
+    roundCone([0, 6.26, 0.34], [0, 6.16, 0.5], 0.06, 0.075),
+    roundCone([0, 6.16, 0.5], [0, 5.92, 0.56], 0.075, 0.06),
+    roundCone([0, 5.92, 0.56], [0, 5.66, 0.5], 0.06, 0.022),
+  ], 0.04);
+  const [px, py, pz] = HEAD_PIVOT;
+  const K = HEAD_SCALE;
+  return (wx, wy, wz) => {
+    const x = px + (wx - px) / K, y = py + (wy - py) / K, z = pz + (wz - pz) / K;
+    return hair(x, y, z) * K;
+  };
+  // 짧은 머리 — 크루컷처럼 머리선을 따라 자르되 두께 · 결 · 머리선이 다르다.
+  function short(x, y, z, o) {
+    const theta = Math.atan2(x, -(z - 0.03));
+    const top = smoothstep(6.12, 6.36, y);
+    const front = smoothstep(0.0, -0.26, z);
+    const thick = 0.006 + o.top * top + o.front * front * top + (o.fringe ? 0.024 * front : 0);
+    let hl = hairlineAt(theta) + o.raise * smoothstep(0.9, 0.0, Math.abs(theta)) + 0.012 * noise3(theta * 9, 0.5, 2.5);
+    if (o.fringe) hl = Math.min(hl, 6.09 + 0.012 * noise3(x * 30, 1.5, 3.5) + smoothstep(0.55, 0.95, Math.abs(theta)) * 0.2);
+    const edge = smoothstep(hl - 0.01, hl + 0.08, y);
+    let d = skull(x, y, z) - (0.004 + thick * edge);
+    d += o.grain(x, y, z, top) * edge;
+    return smax(d, hl - y, 0.012);
+  }
+  // 늘어지는 머리(단발 · 긴 머리) — 머리를 덮는 모자 + 옆 · 뒤로 떨어지는 커튼, 얼굴 앞은 창처럼 비운다.
+  function curtain(x, y, z, o) {
+    const top = smoothstep(6.12, 6.36, y);
+    let cap = skull(x, y, z) - (o.cap + 0.01 * top);
+    if (o.part) cap += 0.012 * Math.exp(-((x / 0.008) ** 2)) * top * smoothstep(0.15, -0.2, z);
+    const t = clamp01((5.98 - y) / (5.98 - o.bottom));
+    const rx = o.rx + o.flare * t;
+    const rz = 0.37 - o.thin * t;
+    const cz = 0.06 + o.back * t;
+    const theta = Math.atan2(x, z - cz);
+    let r = 0;
+    if (o.wave) r = o.wave * Math.sin(y * 38 + theta * 4) * smoothstep(6.0, 5.85, y);
+    const ell = (Math.hypot(x / (rx + r), (z - cz) / (rz + r)) - 1) * Math.min(rx, rz);
+    const bottom = o.bottom + (z - 0.06) * o.slant + 0.012 * noise3(x * 20, 0.3, z * 20);
+    const fall = Math.max(ell, bottom - y, y - 6.12);
+    let d = smin(cap, fall, 0.06);
+    // 얼굴 창 — 앞머리 끝(o.bangs)부터 아래로 얼굴 · 목 앞을 비운다.
+    const win = Math.max(Math.abs(x) - o.window, z + 0.02, y - o.bangs - 0.01 * noise3(x * 30, 2.5, 0.5));
+    d = smax(d, -win, 0.015);
+    // 아래쪽은 등 뒤로만 — 어깨 앞으로 넘어오지 않는다.
+    const cutZ = -0.3 + 0.52 * smoothstep(5.85, 5.5, y);
+    d = smax(d, cutZ - z, 0.02);
+    d += 0.005 * noise3(x * 50, y * 5, z * 50) * smoothstep(6.2, 5.95, y);
+    return d;
+  }
+  function hair(x, y, z) {
+    switch (style) {
+      case "sidePart":
+        return short(x, y, z, {
+          top: 0.034, front: 0.02, raise: -0.01, fringe: false,
+          grain: (x2, y2, z2, top) => (0.003 + 0.003 * top) * noise3(x2 * 10, y2 * 30, z2 * 30)
+            + 0.014 * Math.exp(-(((x2 + 0.1) / 0.009) ** 2)) * top * smoothstep(0.1, -0.2, z2),
+        });
+      case "slick":
+        return short(x, y, z, {
+          top: 0.04, front: 0.016, raise: 0.035, fringe: false,
+          grain: (x2, y2, z2, top) => 0.0028 * Math.sin(x2 * 150 + 2 * noise3(x2 * 6, y2 * 6, z2 * 6)) * top + 0.002 * noise3(x2 * 20, y2 * 20, z2 * 20),
+        });
+      case "fringe":
+        return short(x, y, z, {
+          top: 0.036, front: 0.012, raise: 0, fringe: true,
+          grain: (x2, y2, z2) => 0.006 * noise3(x2 * 45, y2 * 7, z2 * 45),
+        });
+      case "pony": {
+        const d = short(x, y, z, {
+          top: 0.016, front: 0.006, raise: 0.01, fringe: false,
+          grain: (x2, y2, z2) => 0.0025 * Math.sin(x2 * 160 + y2 * 20),
+        });
+        // 얼굴 옆으로 흘러내린 잔머리 두 가닥 — 앞에서 봐도 묶은 긴 머리로 읽히게.
+        const wisp = Math.min(
+          ...[-1, 1].map((sx) => roundConeD(x, y, z, [sx * 0.235, 6.14, -0.13], [sx * 0.25, 5.82, -0.16], 0.022, 0.008)),
+        ) + 0.003 * noise3(x * 60, y * 10, z * 60);
+        return smin(smin(d, pony(x, y, z) + 0.004 * noise3(x * 40, y * 12, z * 40), 0.03), wisp, 0.02);
+      }
+      case "bob":
+        return curtain(x, y, z, { cap: 0.036, part: false, bottom: 5.66, rx: 0.335, flare: 0.015, thin: 0.02, back: 0.0, slant: 0.18, wave: 0, window: 0.235, bangs: 6.095 });
+      case "long":
+        return curtain(x, y, z, { cap: 0.03, part: true, bottom: 5.1, rx: 0.33, flare: 0.03, thin: 0.24, back: 0.3, slant: 0, wave: 0, window: 0.235, bangs: 6.2 });
+      case "wavy":
+        return curtain(x, y, z, { cap: 0.04, part: false, bottom: 5.12, rx: 0.35, flare: 0.05, thin: 0.22, back: 0.3, slant: 0, wave: 0.016, window: 0.24, bangs: 6.17 });
+      default:
+        return 1;
+    }
+  }
+}
+
 // ── 장갑 (오른손 모델, 손잡이 좌표) ─────────────────────────────────────────
 // 손잡이는 +Y 방향으로 선 원기둥(반지름 0.085)이고 원점이 그 중심이다. 손등은 +X를 보고, 손목은 +Z(뒤),
 // 손가락은 손잡이 앞(−Z)을 감아 −X 쪽에서 끝난다. 엄지는 위로 넘어 −X로 감는다. 왼손은 거울상이다.
@@ -704,6 +827,7 @@ const BUDGET = {
   pants: [7000, 2400, 700],
   head: [9000, 2500, 700],
   hair: [3500, 1000, 300],
+  hairLong: [4800, 1400, 400],
   hand: [3000, 800, 220],
   bootFoot: [1800, 600, 180],
   bootShaft: [800, 300, 100],
@@ -738,6 +862,24 @@ export function buildHumanParts(arms, onPart) {
   const hr0 = scaleHead([-0.36, 5.72, -0.42]), hr1 = scaleHead([0.36, 6.5, 0.46]);
   out.hair = makePart(hairSDF(), [...hr0, ...hr1], 0.013 * HEAD_SCALE, BUDGET.hair, { offset: [-hp[0], -hp[1], -hp[2]] });
   done("hair");
+  // 꾸미기 얼굴의 머리 모양 — 짧은 머리는 크루컷과 같은 범위, 늘어지는 머리는 등 위까지.
+  const HAIR_BOUNDS = {
+    sidePart: [[-0.36, 5.72, -0.42], [0.36, 6.5, 0.46]],
+    slick: [[-0.36, 5.72, -0.42], [0.36, 6.52, 0.46]],
+    fringe: [[-0.37, 5.72, -0.44], [0.37, 6.52, 0.46]],
+    pony: [[-0.36, 5.6, -0.42], [0.36, 6.5, 0.68]],
+    bob: [[-0.42, 5.58, -0.42], [0.42, 6.52, 0.5]],
+    long: [[-0.42, 5.02, -0.42], [0.42, 6.52, 0.74]],
+    wavy: [[-0.46, 5.04, -0.44], [0.46, 6.54, 0.78]],
+  };
+  for (const style of HAIR_STYLES) {
+    const [b0, b1] = HAIR_BOUNDS[style].map(scaleHead);
+    const long = style === "long" || style === "wavy" || style === "bob";
+    out[`hair_${style}`] = makePart(styledHairSDF(style), [...b0, ...b1], (long ? 0.016 : 0.013) * HEAD_SCALE, long ? BUDGET.hairLong : BUDGET.hair, {
+      offset: [-hp[0], -hp[1], -hp[2]],
+    });
+    done(`hair_${style}`);
+  }
   // 손은 손뼈(손목) 기준으로 옮긴다. 왼손은 humanModel.js가 거울상으로 만든다.
   out.hand = makePart(handSDF(), [-0.2, -0.24, -0.22, 0.34, 0.27, 0.56], 0.0105, BUDGET.hand, {
     color: gloveColor, offset: [-HAND_WRIST[0], -HAND_WRIST[1], -HAND_WRIST[2]],

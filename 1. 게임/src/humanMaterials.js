@@ -199,6 +199,9 @@ function envMap() {
   return _env;
 }
 
+// 꾸미기(outfitLooks.js)가 같은 잡음 · 반사광을 쓴다 — 옷 무늬가 기본 옷과 같은 결로 보이게.
+export { NOISE as HUMAN_NOISE, envMap as humanEnvMap };
+
 const _sets = new Map();
 // 팀 색(bodyColor)·피부색·총 색·머리색마다 재질 한 벌. 천·장비 재질은 팀 색만 같으면 같은 셰이더라
 // 프로그램은 늘지 않는다.
