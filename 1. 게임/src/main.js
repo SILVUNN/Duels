@@ -3755,7 +3755,29 @@ function startPvpGame() {
   setHudMode("match");
   roundManager.resetMatch();
   const label = series ? t("seriesGameStart", series.game, series.wins[mySideLetter()], series.wins[enemySideLetter()]) : "";
-  promptClickToPlay(label);
+  relockAfterBan(label);
+}
+
+// 밴이 끝나면 클릭 없이 바로 조작된다(사용자 요청 — "랭크전도 누르면 시작 X, 바로 시작"). 예전엔 밴 화면이 커서를 쓰느라 포인터
+// 잠금을 풀어 둔 채로 판이 시작돼 "화면을 클릭하면 조작"을 한 번 더 눌러야 했다(일반 매치는 밴이 없어 바로 시작한다). 잠금을
+// 게임 스스로 풀었으니(exitPointerLock) 브라우저가 클릭 없이 다시 잠그는 것을 허락한다. Esc로 직접 풀었을 때처럼 막히면 예전처럼
+// 클릭 안내를 띄운다.
+function relockAfterBan(label = "") {
+  if (!player.controls.isLocked) {
+    try {
+      player.controls.domElement.requestPointerLock()?.catch?.(() => {});
+    } catch {
+      // 막혔다 — 아래에서 클릭 안내로 넘어간다
+    }
+  }
+  setTimeout(() => {
+    if (appState !== "match") return;
+    if (player.controls.isLocked) {
+      if (label) showBanner(label, 2200);
+    } else {
+      promptClickToPlay(label);
+    }
+  }, 250);
 }
 
 // 잠금이 풀린 채 판이 시작됐으면 "클릭하면 조작" 안내를 띄운다(위 document 클릭이 잠근다). 잠겨 있으면 앞말만 잠깐.
@@ -3940,7 +3962,7 @@ function startBotRankedGame() {
   setHudMode("match");
   setPracticeBotWeapon();
   roundManager.resetMatch();
-  promptClickToPlay(series ? t("seriesGameStart", series.game, series.wins.A, series.wins.B) : "");
+  relockAfterBan(series ? t("seriesGameStart", series.game, series.wins.A, series.wins.B) : "");
 }
 // 3판2선의 한 판이 끝났다 — 시리즈 점수를 매기고, 끝났으면 매치를 마무리하고 아니면 4초 쉬고 다음 판 밴을 한다(맵은 그대로).
 function botRankedSeriesGame(winner) {

@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.179.3] — 2026-11-10
+
+### Changed
+
+- **Ranked now starts right after the bans, without an extra click** — before, you had to click the screen once more to take
+  control when the game started. The next game in a best of 3 works the same way.
+
 ## [0.179.2] — 2026-11-10
 
 ### Balance
