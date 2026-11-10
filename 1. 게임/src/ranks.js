@@ -333,7 +333,7 @@ export function computeRankDelta(myTierIndex, opponentTierIndex, won, performanc
 // 최소 ±1 보장까지 실제 정산과 같은 규칙을 탄다. 돌려주는 쌍은 [작은 값, 큰 값]이다.
 // 프로 점수 레귤레이션(사용자 확정 — "랭크에서 오르고 떨어질 점수를 프로의 점수 레귤레이션이라고 정하자. 이거는
 // 100점 단위로 적용이 되며 프로 3600점에서 3700점이면은 이길때 기존 점수에 -1, 질때는 질때의 기존 점수에 -2점을
-// 깎고, 이길때 얻는 최소 점수를 2점, 질때 잃는 최대 점수는 100점", 0. 설계/4. 랭크 시스템.md "프로 점수
+// 깎고, 이길때 얻는 최소 점수를 2점, 질때 잃는 최대 점수는 100점" — 최소 · 최대는 2026-11에 바꿨다(아래), 0. 설계/4. 랭크 시스템.md "프로 점수
 // 레귤레이션"). 프로(3600점) 위로 100점마다 한 단계씩 — 3600~3699가 1단계, 3700~3799가 2단계 — 이기면 단계 수만큼
 // 덜 받고, 지면 단계 수의 두 배만큼 더 잃는다. 위로 갈수록 오르기는 어렵고 떨어지기는 쉬워진다.
 // 위의 범위 점수 + 랭크 보너스 + 성과 점수를 다 더한 **최종 점수**에 건다. 단계는 매치에 들어갈 때의 점수로 잰다.
@@ -342,9 +342,17 @@ export const PRO_REGULATION = {
   stepRp: 100, // 이 폭마다 한 단계
   winPerStep: 1, // 이기면 단계마다 이만큼 덜 받는다
   lossPerStep: 2, // 지면 단계마다 이만큼 더 잃는다
-  minWin: 2, // 이겨도 최소 이만큼은 받는다
-  maxLoss: 100, // 져도 최대 이만큼만 잃는다
+  // 이겨도 최소 이만큼은 받는다 — 프로 단계에 따라(사용자 확정, 2026-11 — "1번에 오를수 있는 최저 점수: 프로1부터: 5점, 프로 5부터:
+  // 3점, 프로 10부터: 2점, 프로 20부터: 1점"). [그 단계부터, 최소 점수] — 높은 단계부터 적는다. 예전엔 모두 2점이었다.
+  minWinFrom: [[20, 1], [10, 2], [5, 3], [1, 5]],
+  maxLoss: 200, // 져도 최대 이만큼만 잃는다(사용자 확정, 2026-11 — "프로 1번에 깍일수 있는 최대 점수: 100점 -> 200점")
 };
+
+// 그 단계에서 이기면 받는 최소 점수(위 minWinFrom).
+export function proMinWin(step) {
+  for (const [from, value] of PRO_REGULATION.minWinFrom) if (step >= from) return value;
+  return PRO_REGULATION.minWinFrom[PRO_REGULATION.minWinFrom.length - 1][1];
+}
 
 // 그 점수의 레귤레이션 단계 — 프로 밑이면 0(레귤레이션 없음), 3600~3699가 1.
 export function proRegulationStep(rankPoints) {
@@ -357,7 +365,7 @@ export function applyProRegulation(delta, rankPoints, won) {
   const step = proRegulationStep(rankPoints);
   if (step === 0) return delta;
   const r = PRO_REGULATION;
-  return won ? Math.max(r.minWin, delta - step * r.winPerStep) : Math.max(-r.maxLoss, delta - step * r.lossPerStep);
+  return won ? Math.max(proMinWin(step), delta - step * r.winPerStep) : Math.max(-r.maxLoss, delta - step * r.lossPerStep);
 }
 
 // 같은 상대 기준으로 이기면/지면 몇 점이 움직이는지(랭크전 창). myRankPoints를 주면 프로 레귤레이션까지 건다.

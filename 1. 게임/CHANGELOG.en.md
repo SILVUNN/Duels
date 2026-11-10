@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.180.2] — 2026-11-10
+
+### Balance
+
+- **Pro point regulation adjusted** — the most you can lose in one game rose from 100 to 200 points. The minimum gain for a win
+  now depends on your Pro step: 5 points at Pro 1–4, 3 at Pro 5–9, 2 at Pro 10–19 and 1 at Pro 20 and above (previously 2 for all).
+
 ## [0.180.1] — 2026-11-10
 
 ### Balance
