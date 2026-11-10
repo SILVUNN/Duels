@@ -53,6 +53,8 @@ export function createBanScreen({ onBan, createPreview = null, renderThumbnails 
   const resultEl = $("banResult");
   const oursEl = $("banResultOurs");
   const theirsEl = $("banResultTheirs");
+  const mapArtEl = $("banMapArt");
+  const mapArtNameEl = $("banMapArtName");
 
   // { me, team: [이름...], slotWeapons, teamBans, enemyBans, selected: {slot, weapon}|null, pending, deadline, seconds, revealed }
   let state = null;
@@ -268,12 +270,16 @@ export function createBanScreen({ onBan, createPreview = null, renderThumbnails 
 
   return {
     // game: 몇 번째 판, bestOf: 3이면 3판2선, team: 나를 포함한 우리 팀 이름들, mapName: 이번 매치의 맵(이미 정해져 있다)
-    open({ game, bestOf, seconds, slotWeapons, me, team, mapName = "" }) {
+    open({ game, bestOf, seconds, slotWeapons, me, team, mapName = "", mapImage = null }) {
       state = {
         me, team, slotWeapons, teamBans: {}, enemyBans: {}, selected: null, pending: false, revealed: false, seconds,
         deadline: performance.now() + seconds * 1000,
       };
       mapEl.textContent = mapName ? t("banMapLabel", mapName) : "";
+      // 머리에 깔리는 맵 미리보기(사용자 요청 — "잡혔을때 맵 미리보기가 뜨면서 볼수 있게") — 그림이 없으면 감춘다.
+      mapArtEl.style.setProperty("--map", mapImage ? `url('${mapImage}')` : "none");
+      mapArtEl.hidden = !mapImage;
+      mapArtNameEl.textContent = mapName;
       gameEl.textContent = bestOf > 1 ? t("banGameOf", game, bestOf) : "";
       hintEl.textContent = team.length === 1 ? t("banHintSolo") : team.length === 2 ? t("banHintDuo") : t("banHintTrio");
       timerBarEl.style.strokeDasharray = String(RING);

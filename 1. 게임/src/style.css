@@ -1791,6 +1791,82 @@ canvas { display: block; }
 }
 
 /* ── 밴 화면(src/banScreen.js) — 루비 이상 랭크전에서 판마다 시작 전에 뜬다. 결과창(30)보다 위, 점검 화면보다 아래. ── */
+/* "매치 성사" 카드(사용자 요청 — "잡혔을때 맵 미리보기가 뜨면서 볼수 있게. 그리고 더 세련되게") — 화면 위쪽에 맵을 하늘에서 찍은
+   그림이 깔린 넓은 카드가 내려와 3.6초 머물고 사라진다. 그림은 천천히 다가오고(켄 번스), 위에 맵 이름 · 모드 · 양 팀. */
+#matchIntro {
+  position: fixed;
+  top: 9vh;
+  left: 50%;
+  z-index: 30;
+  width: min(660px, 92vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+#matchIntro[hidden] { display: none; }
+.miCard {
+  position: relative;
+  height: 236px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  background: #0c0e14;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+#matchIntro.show .miCard { animation: miIn 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#matchIntro.leaving .miCard { animation: miOut 0.5s ease-in both; }
+.miArt {
+  position: absolute;
+  inset: 0;
+  background: var(--map, none) center 45% / cover no-repeat, linear-gradient(135deg, #1b2236, #0b0d14);
+}
+#matchIntro.show .miArt { animation: miPan 4.4s ease-out both; }
+.miShade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 6, 10, 0) 30%, rgba(5, 6, 10, 0.92) 100%),
+    linear-gradient(90deg, rgba(5, 6, 10, 0.55), transparent 55%);
+}
+.miBody {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.miEyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.34em; color: #ffd166; text-shadow: 0 0 12px rgba(255, 209, 102, 0.5); }
+.miMap { font-size: 38px; font-weight: 800; line-height: 1.05; color: #ffffff; text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6); }
+.miMode {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 3px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e8ecf6;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+}
+.miTeams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.miUs, .miThem { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.miUs { color: #8fd3ff; }
+.miThem { text-align: right; color: #ff8a96; }
+.miVs { font-size: 13px; font-style: normal; font-weight: 900; letter-spacing: 0.2em; color: rgba(255, 255, 255, 0.7); }
+@keyframes miIn { from { opacity: 0; transform: translateY(-22px) scale(0.96); filter: blur(6px); } }
+@keyframes miOut { to { opacity: 0; transform: translateY(-14px) scale(0.98); } }
+@keyframes miPan { from { transform: scale(1.12); } to { transform: scale(1); } }
+
 /* 랭크전 참가 조건 창(사용자 요청 — "조건 미달성시, 눌렀을때 조건이 뜨면서 못 들어감") — 밴 화면과 같은 어두운 유리 판에 붉은빛,
    조건마다 ✓(초록) / ✕(빨강) 한 줄. */
 #rankGateScreen {
@@ -1897,6 +1973,50 @@ canvas { display: block; }
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 #banScreen.entering #banPanel { animation: bwIn 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+/* 밴 화면 머리의 맵 미리보기 — 오른쪽 위에 그 맵을 하늘에서 찍은 그림이 깔리고 왼쪽 · 아래로 녹아든다(사용자 요청 — "잡혔을때 맵
+   미리보기가 뜨면서 볼수 있게"). 그림은 천천히 다가온다. */
+.bwMapArt {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64%;
+  height: 210px;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to left, #000 45%, transparent 100%), linear-gradient(to bottom, #000 45%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to left, #000 45%, transparent 100%), linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-composite: intersect;
+}
+.bwMapArt[hidden] { display: none; }
+.bwMapArt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--map, none) center 45% / cover no-repeat;
+  opacity: 0.78;
+}
+#banScreen.entering .bwMapArt::before { animation: miPan 6s ease-out both; }
+.bwMapArtLabel {
+  position: absolute;
+  right: 128px;
+  top: 34px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: rgba(255, 255, 255, 0.75);
+}
+#banMapArtName {
+  position: absolute;
+  right: 128px;
+  top: 52px;
+  font-size: 26px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.7);
+}
+#banTimer { border-radius: 50%; background: rgba(8, 9, 14, 0.55); backdrop-filter: blur(4px); }
+.bwHead, #banHint { position: relative; }
 .bwGlow {
   position: absolute;
   inset: -45% -10% auto;

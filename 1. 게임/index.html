@@ -2321,6 +2321,21 @@
     </div>
   </div>
 
+  <!-- "매치 성사" 카드(사용자 요청 — "잡혔을때 맵 미리보기가 뜨면서 볼수 있게. 그리고 더 세련되게") — 매치가 잡히면 화면 위쪽에
+       맵 미리보기 그림(src/mapPreview.js가 그 맵을 하늘에서 찍는다) · 맵 이름 · 모드 · 양 팀이 잠깐 떴다 사라진다. 클릭을 막지 않는다. -->
+  <div id="matchIntro" hidden aria-live="polite">
+    <div class="miCard">
+      <div id="matchIntroArt" class="miArt"></div>
+      <div class="miShade"></div>
+      <div class="miBody">
+        <span class="miEyebrow" data-i18n="matchIntroEyebrow">MATCH FOUND</span>
+        <b id="matchIntroMap" class="miMap"></b>
+        <span id="matchIntroMode" class="miMode"></span>
+        <div class="miTeams"><span id="matchIntroUs" class="miUs"></span><i class="miVs">VS</i><span id="matchIntroThem" class="miThem"></span></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 랭크전 참가 조건 창(사용자 요청 — "랭크전 만약 20레벨이 안 넘거나 조건 미달성시, 눌렀을때 조건이 뜨면서 못 들어감") — 랭크전을
        눌렀는데 조건을 못 채웠으면 조건 전체를 ✓/✕로 보여 주고 들어가지 않는다(src/main.js의 findMatch). 줄은 스크립트가 채운다. -->
   <div id="rankGateScreen" hidden>
@@ -2339,6 +2354,7 @@
        채운다), 오른쪽은 고른 무기가 3D로 도는 진열대 · 수치 · 밴 버튼, 공개 뒤에는 양 팀의 밴 정리. -->
   <div id="banScreen" hidden>
     <div id="banPanel">
+      <div id="banMapArt" class="bwMapArt" aria-hidden="true" hidden><span class="bwMapArtLabel" data-i18n="banMapPreview">맵 미리보기</span><b id="banMapArtName"></b></div>
       <div class="bwGlow" aria-hidden="true"></div>
       <header class="bwHead">
         <div class="bwTitleBox">

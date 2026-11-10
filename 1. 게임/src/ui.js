@@ -4016,6 +4016,32 @@ export function syncWeaponSelectPanel(loadoutIndex, access) {
 
 // 랭크전 창의 "이 구간 규칙" 칸(0. 설계/4. 랭크 시스템.md "구역별 규칙") — main.js가 계산해 넘긴다.
 // info: { zone, need: {1,2,3}|null, have: {1,2,3}, free: {1,2,3} }
+// "매치 성사" 카드(사용자 요청 — "잡혔을때 맵 미리보기가 뜨면서 볼수 있게. 그리고 더 세련되게") — 화면 위쪽에 맵 미리보기
+// 그림 · 맵 이름 · 모드 · 양 팀이 잠깐 떠올랐다 사라진다. 클릭을 막지 않는다(pointer-events: none) — 곧장 시작하는 매치를
+// 가로막지 않게.
+let matchIntroTimer = null;
+export function showMatchIntro({ mapName, image, mode, myTeam, enemyTeam }) {
+  const root = el("matchIntro");
+  el("matchIntroArt").style.setProperty("--map", image ? `url('${image}')` : "none");
+  el("matchIntroMap").textContent = mapName;
+  el("matchIntroMode").textContent = mode;
+  el("matchIntroUs").textContent = myTeam.join(" · ");
+  el("matchIntroThem").textContent = enemyTeam.join(" · ");
+  clearTimeout(matchIntroTimer);
+  root.hidden = false;
+  root.classList.remove("show", "leaving");
+  void root.offsetWidth;
+  root.classList.add("show");
+  matchIntroTimer = setTimeout(() => {
+    root.classList.add("leaving");
+    matchIntroTimer = setTimeout(() => { root.hidden = true; }, 500);
+  }, 3600);
+}
+export function hideMatchIntro() {
+  clearTimeout(matchIntroTimer);
+  el("matchIntro").hidden = true;
+}
+
 // 랭크전 참가 조건 창 — rows: [{ ok, label, detail }]. 하나라도 못 채웠을 때 main.js의 findMatch가 띄운다.
 export function showRankGate(rows, hint = "") {
   el("rankGateList").innerHTML = rows.map((row, i) =>

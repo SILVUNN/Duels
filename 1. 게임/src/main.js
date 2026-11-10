@@ -10,6 +10,7 @@ import { createMultiplayer } from "./multiplayer.js";
 import { createSpectator } from "./spectator.js";
 import { RoundManager } from "./round.js";
 import { createViewmodel, buildC4WorldMesh, thrownGrenadeLook } from "./viewmodel.js";
+import { captureMapPreview } from "./mapPreview.js";
 import { createRankBadge } from "./rankBadge.js";
 import { createRoulette3D } from "./roulette3d.js";
 import { createWeaponPreview, renderWeaponThumbnails } from "./weaponPreview.js";
@@ -40,7 +41,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, hideMatchmaking, hideBanner,
   syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, onTeamSizePick, showNormalPicker, onNormalPick, botRankPointsFor, playRankMotion, clearLadderPin,
-  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition, showRankGate,
+  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition, showRankGate, showMatchIntro, hideMatchIntro,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
@@ -3607,6 +3608,7 @@ window.addEventListener("keydown", (e) => {
 // 끊긴 소켓으로 이어서 재시작하지 않는다).
 function endPvpMatch() {
   pvpMode = false;
+  hideMatchIntro();
   matchRules = NO_RANKED_RULES;
   bannedWeapons = new Set();
   series = null;
@@ -3672,14 +3674,31 @@ function leavePvpWaitingRoom() {
 function beginPvpRound(msg) {
   preparePvpMatch(msg);
   roundManager.resetMatch();
-  // "찾았습니다" 화면 없이 곧장 시작하니 상대 이름은 배너로만 알려준다 — 2v2/3v3은 적
-  // 전원의 이름을 쉼표로 이어 보여준다.
-  showBanner(opponentBannerText(msg), 1800);
+  // "찾았습니다" 화면에서 기다리지 않고 곧장 시작한다. 대신 화면 위쪽에 "매치 성사" 카드가 잠깐 떠서 맵 미리보기 · 양 팀을
+  // 보여 주고 사라진다(사용자 요청 — "잡혔을때 맵 미리보기가 뜨면서 볼수 있게. 그리고 더 세련되게") — 클릭을 막지 않는다.
+  const size = msg.enemyTeam.length;
+  showMatchIntro({
+    mapName: currentMapName(),
+    image: currentMapPreview(),
+    mode: pvpMatchMode === "custom" ? t("matchIntroCustom") : pvpMatchMode === "ranked" ? t("matchIntroRanked") : t("matchIntroNormal", size),
+    myTeam: [currentUsername, ...msg.teammates.map((tm) => tm.username)],
+    enemyTeam: msg.enemyTeam.map((e) => e.username),
+  });
 }
 
-function opponentBannerText(msg) {
-  const mapId = onlineMapId(msg.map);
-  return `${t("opponentBanner", msg.enemyTeam.map((e) => e.username).join(", "))} · ${customMapData(mapId)?.name ?? t("mapLabels")[mapId]}`;
+// 지금 맵의 이름과 미리보기 그림(src/mapPreview.js) — 그림은 맵마다 한 번만 찍는다. 맵 메이커의 맵은 같은 id라도 고쳐질 수
+// 있어 다시 찍는다.
+const mapPreviewCache = new Map();
+function currentMapName() {
+  return currentMapId ? customMapData(currentMapId)?.name ?? t("mapLabels")[currentMapId] ?? "" : "";
+}
+function currentMapPreview() {
+  if (!currentMapId) return null;
+  const custom = currentMapId.startsWith("custom:");
+  if (!custom && mapPreviewCache.has(currentMapId)) return mapPreviewCache.get(currentMapId);
+  const url = captureMapPreview(renderer, scene, player.bounds, { restore: () => renderer.render(scene, camera) });
+  if (url && !custom) mapPreviewCache.set(currentMapId, url);
+  return url;
 }
 
 // 매치 자리를 차린다 — 맵·팀·상대를 맞추고 매치 상태로 들어가되, 라운드는 아직 시작하지 않는다(밴픽이 있으면
@@ -3743,8 +3762,10 @@ function startBanPhase({ game, seconds }) {
     slotWeapons: slotWeaponIds(),
     me: currentUsername,
     team: [currentUsername, ...teammates.map((tm) => tm.username)],
-    // 맵은 매치가 잡힐 때(봇 랭크전은 시작할 때) 랭크 맵 다섯 중 무작위로 이미 정해져 있다 — 밴하면서 미리 본다.
-    mapName: currentMapId ? customMapData(currentMapId)?.name ?? t("mapLabels")[currentMapId] : "",
+    // 맵은 매치가 잡힐 때(봇 랭크전은 시작할 때) 랭크 맵 다섯 중 무작위로 이미 정해져 있다 — 밴하면서 미리 본다(사용자 요청 —
+    // "잡혔을때 맵 미리보기가 뜨면서 볼수 있게"). 머리에 그 맵을 하늘에서 찍은 그림이 깔린다.
+    mapName: currentMapName(),
+    mapImage: currentMapPreview(),
   });
 }
 

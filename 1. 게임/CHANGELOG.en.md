@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.180.0] — 2026-11-10
+
+### Added
+
+- **A map preview appears when a match is found** — a "MATCH FOUND" card slides in at the top with an aerial view of the map, its
+  name, the mode and both teams (the match still starts right away). In Ranked, the same map view sits behind the ban screen's header.
+
 ## [0.179.3] — 2026-11-10
 
 ### Changed
