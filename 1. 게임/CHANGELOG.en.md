@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.180.1] — 2026-11-10
+
+### Balance
+
+- **Moonlight Draw odds adjusted** — Super Rare 29.5% → 29.7%, Ultimate (MOONLIGHT KNIFE) 0.3% → 0.1%. The Classic Skin Draw is unchanged.
+
 ## [0.180.0] — 2026-11-10
 
 ### Added

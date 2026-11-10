@@ -644,7 +644,8 @@ const DEFAULT_PASS_QUEST_RULES = {
 
 // 스킨 뽑기(사용자 요청 — 얼리액세스를 완전히 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md가 원본).
 // 이번 뽑기의 테마는 달빛이다(사용자 확정) — 뽑기에서만 나오는 달빛 스킨(SKINS의 drawOnly)이 등급마다 있고, 얼티밋은 달빛 칼이다.
-//   rarities: 등급 확률(%) — 사용자 확정 "희긔 45%, 초희긔 29.5%, 영웅 15%, 신성 7.2%, 레전드 3%, 얼티밋 0.3%". 합은 100.
+//   rarities: 등급 확률(%) — 사용자 확정 "희긔 45%, 초희긔 29.5%, 영웅 15%, 신성 7.2%, 레전드 3%, 얼티밋 0.3%"였다가
+//     "초희긔 확률: 29.5% -> 29.7%, 얼티밋 확률: 0.3% -> 0.1%"로 바꿨다(2026-11). 합은 100.
 //   shards: 이미 가진 스킨이 나오면(그 등급을 다 가졌을 때도 마찬가지) 대신 주는 조각 — 사용자 확정 "0.1, 0.5, 1, 2, 3, 5".
 //   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "뽑기권 1개로 바꾸는데 필요하던 조각: 1개 -> 10개"(원래 1개).
 //   priceWon: 뽑기 1개의 현금 가격 — 사용자 확정 5,000원. **실제 값은 서버**(3. 서버/payments.py의 DRAW_PRICE_KRW)다.
@@ -653,14 +654,15 @@ const DEFAULT_PASS_QUEST_RULES = {
 const DEFAULT_SKIN_DRAW = {
   rarities: [
     { rarity: "rare", weight: 45 },
-    { rarity: "superRare", weight: 29.5 },
+    { rarity: "superRare", weight: 29.7 },
     { rarity: "heroic", weight: 15 },
     { rarity: "divine", weight: 7.2 },
     { rarity: "legendary", weight: 3 },
-    { rarity: "ultimate", weight: 0.3 },
+    { rarity: "ultimate", weight: 0.1 },
   ],
   // 기본 스킨 뽑기 구역의 확률(사용자 요청 — "기본 스킨 뽑기에서 달빛 칼 없애주고, 대신에 신성을 7.2%에서 7.5%") —
-  // 얼티밋이 없고 그 0.3%가 신성으로 갔다. 달빛 뽑기는 위 rarities 그대로다.
+  // 얼티밋이 없고 그때의 0.3%가 신성으로 갔다. 달빛 뽑기는 위 rarities 그대로다(초희귀 29.7 · 얼티밋 0.1은 달빛 뽑기만 바뀌었다 —
+  // 기본 구역은 얼티밋이 없어 합이 100이 되려면 초희귀가 29.5 그대로다).
   classicRarities: [
     { rarity: "rare", weight: 45 },
     { rarity: "superRare", weight: 29.5 },
