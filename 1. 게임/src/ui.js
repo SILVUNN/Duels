@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -13,7 +13,8 @@ import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDispl
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
+import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
@@ -3810,6 +3811,7 @@ export function syncProfileUI(profile) {
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
   profileRubiesEl.innerHTML = rubyAmountHtml(profile.rubies);
   profileDrawsEl.innerHTML = `${symbolShapeHtml("drawSym", "currencyIcon drawIcon")}${profile.draws}`;
+  syncEarlyAccessBadge(profile); // 얼리액세스 버튼의 조각 칩
   drawButtonBadgeEl.textContent = String(profile.draws);
   // 패스 — 메뉴 카드(레벨·토큰·받을 보상 수)와, 열려 있으면 패스 창까지 같은 값으로 다시 그린다.
   syncPassUI(profile);
@@ -5569,6 +5571,269 @@ for (const [btn, act] of [
     e.stopPropagation();
     if (!btn.disabled) act();
   });
+}
+
+// ── 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로", 0. 설계/16. 얼리액세스.md) ─────────────────────────
+// 예전 얼리액세스 티켓 창을 그대로 살렸다 — 강화 슬롯 카드 · 보호권 · 단계표. 받는 것이 티켓이 아니라 스킨 뽑기 조각이라 티켓으로
+// 무기를 사는 목록은 없다. 값은 profile.forgeStatus() 한 덩어리에서 온다.
+const eaTicketButtonEl = el("eaTicketButton");
+const eaButtonBadgeEl = el("eaButtonBadge");
+const eaTicketScreenEl = el("eaTicketScreen");
+const eaCloseButtonEl = el("eaCloseButton");
+const eaTicketCountEl = el("eaTicketCount");
+const eaSlotsEl = el("eaSlots");
+const eaStatusEl = el("eaStatus");
+const eaProtectPipsEl = el("eaProtectPips");
+const eaProtectRuleEl = el("eaProtectRule");
+const eaProtectUseEl = el("eaProtectUse");
+const eaProtectBuyEl = el("eaProtectBuy");
+const eaProtectEl = el("eaProtect");
+const eaOddsTableEl = el("eaOddsTable");
+
+let eaLastStatus = null;
+let eaTimer = null;
+// 최종 결정 · 버리기는 되돌릴 수 없어 두 번 눌러야 한다 — 첫 번째 누름을 4초 동안 기억한다.
+let eaConfirm = null; // { act, index, until }
+const EA_CONFIRM_MS = 4000;
+let eaHandlers = {};
+// 조각은 0.1개 단위 — 소수점 한 자리까지(필요할 때만) 보인다.
+const fmtEaShards = (n) => (Math.round(n * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 });
+
+function eaGemCost(amount) {
+  return `<span class="eaCost">${symbolShapeHtml("gemIconSym", "eaCostIcon")}${amount}</span>`;
+}
+
+function eaConfirming(act, index) {
+  return Boolean(eaConfirm && eaConfirm.act === act && eaConfirm.index === index && eaConfirm.until > Date.now());
+}
+
+function renderEaSlot(slot) {
+  const { shards, count, days } = slot.payout;
+  const isMax = slot.stage >= EA_MAX_STAGE;
+  // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
+  const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
+  const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
+  const yieldText = slot.stage === 0 ? t("eaYieldNone") : t("eaYield", fmtEaShards(shards), days, fmtEaShards(shards * days));
+  let body;
+  if (!slot.finalized) {
+    const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
+    body =
+      `<div class="eaActions">` +
+        `<button type="button" class="eaUpgrade${armed ? " armed" : ""}" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
+          (armed ? `<span class="eaArmed" title="${escapeHtml(t("eaProtectArmed"))}">${shieldIcon(true)}</span>` : "") +
+          `<span class="eaBtnMain">${escapeHtml(isMax ? t("eaMaxStage") : t("eaUpgrade"))}</span>` +
+          (isMax ? "" : `<span class="eaBtnSub">${eaGemCost(EARLY_ACCESS.upgradeCostGems)}<em>${escapeHtml(t("eaUpgradeChance", slot.nextChance))}</em></span>`) +
+        `</button>` +
+        `<button type="button" class="eaFinalize${eaConfirming("finalize", slot.index) ? " confirm" : ""}" data-act="finalize" data-index="${slot.index}"${slot.stage < 1 ? " disabled" : ""}>${escapeHtml(finalizeLabel)}</button>` +
+      `</div>` +
+      `<p class="eaWarn${armed ? " safe" : ""}">${escapeHtml(armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
+  } else {
+    const segs = Array.from({ length: days }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
+    const discardConfirm = eaConfirming("discard", slot.index);
+    body =
+      `<div class="eaPayout">` +
+        `<div class="eaPayBar">${segs}</div>` +
+        `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(t("eaPaidCount", slot.paid, count))}</span></p>` +
+      `</div>` +
+      `<button type="button" class="eaDiscard${discardConfirm ? " confirm" : ""}" data-act="discard" data-index="${slot.index}">` +
+        `<span>${escapeHtml(discardConfirm ? t("eaConfirmDiscard") : t("eaDiscard"))}</span>${eaGemCost(EARLY_ACCESS.discardCostGems)}` +
+      `</button>`;
+  }
+  return (
+    `<div class="eaSlot s-${slot.stage}${slot.finalized ? " active" : ""}" data-index="${slot.index}">` +
+      `<div class="eaSlotTop"><span class="eaSlotName">${escapeHtml(t("eaSlotLabel", slot.index + 1))}</span>` +
+        `<span class="eaSlotState">${escapeHtml(slot.finalized ? t("eaStateActive") : t("eaStateUpgrading"))}</span></div>` +
+      `<div class="eaCore"><span class="eaRing" aria-hidden="true"></span>${symbolShapeHtml("eaShardSym", "eaCoreIcon")}<b class="eaStageNum">${slot.stage}</b></div>` +
+      `<div class="eaStageName">${escapeHtml(t("eaStage", slot.stage))}</div>` +
+      `<div class="eaPips" aria-hidden="true">${pips}</div>` +
+      `<p class="eaYield">${escapeHtml(yieldText)}</p>` +
+      body +
+    `</div>`
+  );
+}
+
+function renderEaOdds() {
+  const days = EARLY_ACCESS.payoutCount;
+  let streak = 1;
+  const rows = [];
+  for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
+    const chance = EARLY_ACCESS.successChance[stage - 1];
+    streak *= chance / 100;
+    const { shards } = eaPayout(stage);
+    const streakPct = streak * 100;
+    // 아주 작은 확률도 지수(4.7e-7)가 아니라 0.00000047%처럼 풀어 쓴다 — 유효숫자 두 자리까지.
+    const streakText = streakPct >= 1
+      ? `${+streakPct.toFixed(1)}%`
+      : `${streakPct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(streakPct))))}%`;
+    rows.push(
+      `<div class="eaOddsRow s-${stage}"><span class="eaOddsStage">${escapeHtml(t("eaStage", stage))}</span>` +
+      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${fmtEaShards(shards)}</span>` +
+      `<span class="eaOddsTotal">${fmtEaShards(shards * days)}</span><span class="eaOddsStreak">${streakText}</span></div>`,
+    );
+  }
+  eaOddsTableEl.innerHTML =
+    `<div class="eaOddsRow head"><span>${escapeHtml(t("eaOddsStage"))}</span><span>${escapeHtml(t("eaOddsChance"))}</span>` +
+    `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", days))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
+    rows.join("");
+}
+
+function tickEaTimers() {
+  const now = Date.now();
+  for (const node of eaSlotsEl.querySelectorAll(".eaCountdown")) {
+    node.textContent = formatReleaseCountdown(Number(node.dataset.at) - now);
+  }
+  // 두 번 누르기 대기가 끝났으면 버튼 글자를 되돌린다.
+  if (eaConfirm && eaConfirm.until <= now) {
+    eaConfirm = null;
+    if (eaLastStatus) renderEaSlots(eaLastStatus);
+  }
+  eaHandlers.tick?.();
+}
+
+function renderEaSlots(status) {
+  const cards = status.slots.map(renderEaSlot);
+  if (status.slotCount < status.maxSlots) {
+    cards.push(
+      `<button type="button" class="eaAddSlot" data-act="addSlot">` +
+        `<span class="eaPlus" aria-hidden="true">+</span><b>${escapeHtml(t("eaAddSlot"))}</b>${eaGemCost(EARLY_ACCESS.extraSlotCostGems)}` +
+        `<small>${status.slotCount} / ${status.maxSlots}</small>` +
+      `</button>`,
+    );
+  }
+  eaSlotsEl.innerHTML = cards.join("");
+  tickEaTimers();
+}
+
+// 보호권 — "강화에 사용" 스위치는 이 브라우저에 남긴다(기본 켜짐). 켜 두면 실패해서 실제로 깨질 때만 1장 쓴다(profile.js의 upgradeForge).
+const EA_PROTECT_USE_KEY = "duels.eaProtectUse";
+function storedProtectUse() {
+  try {
+    return localStorage.getItem(EA_PROTECT_USE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+let eaProtectOn = storedProtectUse();
+eaProtectUseEl.checked = eaProtectOn;
+export function isEaProtectOn() {
+  return eaProtectOn;
+}
+eaProtectUseEl.addEventListener("click", (e) => e.stopPropagation());
+eaProtectUseEl.addEventListener("change", () => {
+  eaProtectOn = eaProtectUseEl.checked;
+  try { localStorage.setItem(EA_PROTECT_USE_KEY, eaProtectOn ? "on" : "off"); } catch { /* 이번 접속에만 */ }
+  if (eaLastStatus) renderEaSlots(eaLastStatus);
+  renderEaProtectState();
+});
+eaProtectBuyEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (eaProtectBuyEl.disabled) return;
+  eaHandlers.buyProtect?.();
+});
+
+const shieldIcon = (on) => `<svg class="eaShieldPip${on ? " on" : ""}" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>`;
+
+function renderEaProtectState() {
+  const p = eaLastStatus?.protect;
+  eaProtectEl.classList.toggle("armed", Boolean(p && p.count > 0 && eaProtectOn));
+}
+
+function renderEaProtect(status) {
+  const p = status.protect;
+  eaProtectPipsEl.innerHTML = Array.from({ length: p.max }, (_, i) => shieldIcon(i < p.count)).join("") +
+    `<span class="eaProtectCount">${p.unlimited ? "∞" : `${p.count} / ${p.max}`}</span>`;
+  eaProtectRuleEl.textContent = t("eaProtectRule", p.price, p.buyLimit, p.max);
+  const full = p.count >= p.max;
+  const limit = p.buys >= p.buyLimit;
+  eaProtectBuyEl.disabled = !p.canBuy;
+  eaProtectBuyEl.innerHTML = full
+    ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectFull"))}</span>`
+    : limit
+      ? `<span class="eaBtnMain">${escapeHtml(t("eaProtectLimitBtn"))}</span>`
+      : `<span class="eaBtnMain">${escapeHtml(t("eaProtectBuy"))}</span><span class="eaBtnSub">${eaGemCost(p.price)}<em>${escapeHtml(t("eaProtectBuys", p.buys, p.buyLimit))}</em></span>`;
+  renderEaProtectState();
+}
+
+// 메뉴 버튼의 칩 — 가진 조각 수(창이 닫혀 있어도 지급이 들어오면 오른다).
+export function syncEarlyAccessBadge(profile) {
+  if (profile) eaButtonBadgeEl.textContent = fmtEaShards(profile.skinShards);
+}
+
+export function syncEarlyTicketUI(profile) {
+  if (!profile) return;
+  const status = profile.forgeStatus();
+  eaLastStatus = status;
+  eaTicketCountEl.textContent = fmtEaShards(status.shards);
+  eaButtonBadgeEl.textContent = fmtEaShards(status.shards);
+  renderEaProtect(status);
+  renderEaSlots(status);
+  renderEaOdds();
+}
+
+export function showEarlyTickets() {
+  eaTicketScreenEl.hidden = false;
+  clearInterval(eaTimer);
+  eaTimer = setInterval(tickEaTimers, 1000);
+}
+
+export function hideEarlyTickets() {
+  eaTicketScreenEl.hidden = true;
+  clearInterval(eaTimer);
+  eaTimer = null;
+  eaConfirm = null;
+}
+
+export function isEarlyTicketsOpen() {
+  return !eaTicketScreenEl.hidden;
+}
+
+export function setEarlyTicketStatus(text, tone = "") {
+  eaStatusEl.textContent = text ?? "";
+  eaStatusEl.dataset.tone = tone;
+}
+
+// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다. 소리는 단계마다
+// 다르고(uiSound.js의 playEaUpgrade), 깨짐은 높은 단계에서 깨질수록 크다(playEaBreak — from이 깨지기 전 단계).
+export function playEarlyTicketFx(index, outcome, stage = 0, from = 0) {
+  const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
+  if (!card) return;
+  card.classList.remove("fx-success", "fx-broken", "fx-final", "fx-protect");
+  void card.offsetWidth;
+  card.classList.add({ success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[outcome] ?? "fx-final");
+  if (outcome === "success") playEaUpgrade(stage);
+  else if (outcome === "broken") playEaBreak(from);
+  else if (outcome === "protected") playEaProtected(from);
+  else if (outcome === "final") playEaFinalize();
+}
+
+// 슬롯 카드의 버튼들 — 결정 · 버리기는 4초 안에 한 번 더 눌러야 실행된다.
+eaSlotsEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest("[data-act]");
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.act;
+  const index = Number(btn.dataset.index);
+  if (act === "finalize" || act === "discard") {
+    if (!eaConfirming(act, index)) {
+      eaConfirm = { act, index, until: Date.now() + EA_CONFIRM_MS };
+      if (eaLastStatus) renderEaSlots(eaLastStatus);
+      return;
+    }
+    eaConfirm = null;
+  }
+  eaHandlers[act]?.(index);
+});
+
+export function onEarlyTicketButtonClick(callback) { clickHandler(eaTicketButtonEl, callback); }
+export function onEarlyTicketClose(callback) {
+  clickHandler(eaCloseButtonEl, callback);
+  eaTicketScreenEl.addEventListener("click", (e) => {
+    if (e.target === eaTicketScreenEl) callback();
+  });
+}
+// { upgrade(index), finalize(index), discard(index), addSlot(), buyProtect(), tick() }
+export function setEarlyTicketHandlers(handlers) {
+  eaHandlers = handlers;
 }
 
 // ── 옷장(사용자 요청 — 얼굴 · 위옷 · 바지 꾸미기, 0. 설계/15. 꾸미기.md) ─────────────────────────────────────

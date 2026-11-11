@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.182.0] — 2026-11-11
+
+### Added
+
+- **Early Access is back in a new form** — Upgrading a slot (10 gems per try, same odds as before) now earns **skin draw shards**
+  instead of tickets. Once you lock it in, you receive that stage's shards every 24 hours and the slot breaks after **2 days
+  (2 payouts)**. Shards per day: stage 1 0.1 · 2 0.5 · 3 1 · 4 2 · 5 5 · 6 7.5 · 7 10 · 8 25 · 9 50 · 10 100. Protection,
+  extra slots and discarding work as before.
+
+### Balance
+
+- **Shards needed to trade for one draw: 10 → 20.**
+
 ## [0.181.2] — 2026-11-11
 
 ### Changed

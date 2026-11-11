@@ -4,12 +4,13 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
+import { EA_MAX_STAGE, eaPayout, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints, addRankPoints, rankPointsGap, maxRankPoints } from "./ranks.js";
@@ -234,6 +235,9 @@ export function createProfile(token, username, serverProfile) {
     // (face · top · pants) → 입은 아이템 id(안 입었으면 키가 없다). 스킨과 같은 신뢰 모델이다.
     ownedCosmetics: [...(serverProfile.ownedCosmetics ?? [])],
     equippedCosmetics: { ...(serverProfile.equippedCosmetics ?? {}) },
+    // 얼리액세스(0. 설계/16. 얼리액세스.md) — 강화 슬롯과 보호권. 받는 것은 스킨 뽑기 조각(skinShardTenths)이다.
+    eaForge: normalizeForge(serverProfile.eaForge),
+    eaProtect: normalizeProtect(serverProfile.eaProtect),
     // 패스(0. 설계/13. 패스.md) — 토큰·수령·일일 패스 퀘스트는 여기서 계산해 저장한다(다른 진행
     // 상황과 같은 신뢰 모델). passRoyalMonth(로얄을 산 달)만은 서버가 쥔다 — 저장할 때 서버가 이
     // 값을 버리고 자기 값을 지키며, 바뀌는 건 결제 승인·루비 결제 응답(adoptServerProfile)뿐이다.
@@ -379,6 +383,8 @@ export function createProfile(token, username, serverProfile) {
     state.equippedSkins = { ...(serverProfile.equippedSkins ?? {}) };
     state.ownedCosmetics = [...(serverProfile.ownedCosmetics ?? [])];
     state.equippedCosmetics = { ...(serverProfile.equippedCosmetics ?? {}) };
+    state.eaForge = normalizeForge(serverProfile.eaForge);
+    state.eaProtect = normalizeProtect(serverProfile.eaProtect);
     // 루비·로얄 소유 — 루비로 로얄을 사면 서버가 루비를 깎고 로얄을 켠 프로필을 돌려준다. 패스 진행
     // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
     state.rubies = normalizeCount(serverProfile.rubies);
@@ -452,6 +458,9 @@ export function createProfile(token, username, serverProfile) {
   ensurePassReset();
   ensurePassDaily();
   if (applyAdminGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰, 사거나 받은 스킨 뽑기
+  // 접속하지 않은 동안 지난 얼리액세스 조각 지급과 오늘의 무료 보호권 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
+  let initialForge = { ...settleForge(), protect: 0 };
+  initialForge.protect = ensureProtectDaily();
 
   function ensureDailyReset() {
     const today = todayKeyKST();
@@ -1391,6 +1400,175 @@ export function createProfile(token, username, serverProfile) {
     };
   }
 
+  // ── 얼리액세스(0. 설계/16. 얼리액세스.md) ────────────────────────────────────────────────
+  // 슬롯마다 0단계에서 강화한다(보석 10개, 실패하면 깨져 0단계로). "최종 결정"하면 그 시각부터 24시간마다 그 단계의
+  // 조각을 받고, 2번 받으면 깨진다(빈 0단계 슬롯으로). 결정한 슬롯은 보석 100개로 버릴 수 있다. 예전 얼리액세스 티켓의
+  // 규칙 그대로이고 받는 것만 스킨 뽑기 조각이다(사용자 요청).
+
+  // 접속하지 않은 동안 지난 지급 — 메뉴가 들어오자마자 한 번 알린다.
+  function takeInitialForge() {
+    const value = initialForge;
+    initialForge = { gained: 0, expired: 0, protect: 0 };
+    return value;
+  }
+
+  // 결정한 슬롯의 지급을 따라잡는다 — 지난 지급 시각만큼 한꺼번에 넣고, 2번을 다 받았으면 깨뜨린다.
+  // 넣은 조각(보이는 값)과 깨진 슬롯 수를 돌려준다.
+  function settleForge(now = Date.now()) {
+    let gainedTenths = 0;
+    let expired = 0;
+    state.eaForge.items.forEach((item, index) => {
+      if (!item.finalizedAt) return;
+      const payout = eaPayout(item.stage);
+      const due = Math.max(0, Math.min(payout.count, Math.floor((now - item.finalizedAt) / payout.intervalMs)));
+      if (due > item.paid) {
+        gainedTenths += (due - item.paid) * payout.tenths;
+        item.paid = due;
+      }
+      if (item.paid >= payout.count) {
+        state.eaForge.items[index] = eaEmptySlot();
+        expired += 1;
+      }
+    });
+    if (gainedTenths > 0) state.skinShardTenths += gainedTenths;
+    if (gainedTenths > 0 || expired > 0) save();
+    return { gained: gainedTenths / 10, expired };
+  }
+
+  function forgeItem(index) {
+    return Number.isInteger(index) ? state.eaForge.items[index] ?? null : null;
+  }
+
+  // 강화 한 번 — 결정하지 않은 슬롯만. 보석이 모자라면 { outcome: "noGems" }. 성공하면 단계가 하나 오르고, 실패하면 깨져
+  // 0단계로 돌아간다. protect가 켜져 있고 보호권이 있으면 실패해도 단계를 지킨다 — 보호권은 실패해서 실제로 막았을 때만
+  // 1장 쓴다. 0단계는 깨져도 잃을 게 없어 쓰지 않는다.
+  function upgradeForge(index, { protect = false } = {}) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || item.finalizedAt || item.stage >= EA_MAX_STAGE) return null;
+    if (!trySpendGems(EARLY_ACCESS.upgradeCostGems)) return { outcome: "noGems" };
+    const from = item.stage;
+    const success = Math.random() * 100 < eaSuccessChance(from);
+    if (success) {
+      item.stage = from + 1;
+    } else if (protect && from > 0 && (hasUnlimitedProtect() || state.eaProtect.count > 0)) {
+      if (!hasUnlimitedProtect()) state.eaProtect.count -= 1;
+      save();
+      return { outcome: "protected", from, stage: from, protectLeft: hasUnlimitedProtect() ? "∞" : state.eaProtect.count };
+    } else {
+      item.stage = 0;
+    }
+    save();
+    return { outcome: success ? "success" : "broken", from, stage: item.stage };
+  }
+
+  // 보호권 — 그날(KST) 처음 볼 때 무료 1장. 이미 3장이면 그날 몫은 없다. 넣은 장수를 돌려준다.
+  function ensureProtectDaily() {
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    if (p.freeDay === today) return 0;
+    p.freeDay = today;
+    const give = Math.max(0, Math.min(EA_PROTECT.freePerDay, EA_PROTECT.max - p.count));
+    p.count += give;
+    save();
+    return give;
+  }
+
+  // 보석 50개로 1장 — 하루 3번까지, 3장을 가지고 있으면 못 산다.
+  function buyProtect() {
+    ensureProtectDaily();
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    if (p.buyDay !== today) {
+      p.buyDay = today;
+      p.buys = 0;
+    }
+    if (p.count >= EA_PROTECT.max) return { ok: false, reason: "full" };
+    if (p.buys >= EA_PROTECT.buyPerDay) return { ok: false, reason: "limit" };
+    if (!trySpendGems(EA_PROTECT.priceGems)) return { ok: false, reason: "noGems" };
+    p.count += 1;
+    p.buys += 1;
+    save();
+    return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
+  }
+
+  // 관리자 계정은 보호권이 줄지 않는다(예전 사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권").
+  function hasUnlimitedProtect() {
+    return state.username === ADMIN_USERNAME;
+  }
+
+  function protectStatus() {
+    const today = todayKeyKST();
+    const p = state.eaProtect;
+    const buys = p.buyDay === today ? p.buys : 0;
+    if (hasUnlimitedProtect()) {
+      return {
+        count: EA_PROTECT.max, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
+        canBuy: false, freeToday: true, unlimited: true,
+      };
+    }
+    return {
+      count: p.count, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
+      canBuy: p.count < EA_PROTECT.max && buys < EA_PROTECT.buyPerDay, freeToday: p.freeDay === today,
+    };
+  }
+
+  // 최종 결정 — 1단계 이상에서만. 그 순간부터 24시간마다 지급이 시작되고 더는 강화할 수 없다.
+  function finalizeForge(index) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || item.finalizedAt || item.stage < 1) return false;
+    item.finalizedAt = Date.now();
+    item.paid = 0;
+    save();
+    return true;
+  }
+
+  // 결정한 슬롯을 2일이 다 가기 전에 버린다 — 보석 100개. 남은 지급은 사라지고 빈 슬롯이 된다.
+  function discardForge(index) {
+    settleForge();
+    const item = forgeItem(index);
+    if (!item || !item.finalizedAt) return null;
+    if (!trySpendGems(EARLY_ACCESS.discardCostGems)) return { ok: false, reason: "noGems" };
+    state.eaForge.items[index] = eaEmptySlot();
+    save();
+    return { ok: true };
+  }
+
+  // 슬롯 한 칸 추가 — 보석 500개, 5칸까지.
+  function addForgeSlot() {
+    if (state.eaForge.slots >= EARLY_ACCESS.maxSlots) return { ok: false, reason: "max" };
+    if (!trySpendGems(EARLY_ACCESS.extraSlotCostGems)) return { ok: false, reason: "noGems" };
+    state.eaForge.slots += 1;
+    state.eaForge.items.push(eaEmptySlot());
+    save();
+    return { ok: true, slots: state.eaForge.slots };
+  }
+
+  // 얼리액세스 화면이 그대로 그릴 수 있는 한 덩어리.
+  function forgeStatus() {
+    return {
+      shards: state.skinShardTenths / 10,
+      protect: protectStatus(),
+      slotCount: state.eaForge.slots,
+      maxSlots: EARLY_ACCESS.maxSlots,
+      slots: state.eaForge.items.map((item, index) => {
+        const finalized = Boolean(item.finalizedAt);
+        const payout = eaPayout(item.stage);
+        return {
+          index,
+          stage: item.stage,
+          finalized,
+          paid: item.paid,
+          payout,
+          nextChance: finalized ? null : eaSuccessChance(item.stage),
+          nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * payout.intervalMs : null,
+          endsAt: finalized ? item.finalizedAt + payout.count * payout.intervalMs : null,
+        };
+      }),
+    };
+  }
+
   function takePassCarryover() {
     const value = passCarryover;
     passCarryover = null;
@@ -1433,7 +1611,7 @@ export function createProfile(token, username, serverProfile) {
     return { rarity, skinId: skin.id, duplicate: false, shards: 0 };
   }
 
-  // 조각으로 뽑기 1개를 산다(사용자 확정 — 조각 10개로 뽑기 1개, 원래 1개였다. SKIN_DRAW.shardsPerDraw). 조각이 모자라면 false.
+  // 조각으로 뽑기 1개를 산다(사용자 확정 — 조각 20개로 뽑기 1개, 1개 → 10개 → 20개. SKIN_DRAW.shardsPerDraw). 조각이 모자라면 false.
   function exchangeShardsForDraw() {
     const cost = Math.round(SKIN_DRAW.shardsPerDraw * 10);
     if (state.skinShardTenths < cost) return false;
@@ -1541,6 +1719,15 @@ export function createProfile(token, username, serverProfile) {
     claimQuest,
     weaponQuestStatus,
     drawSkin,
+    settleForge,
+    takeInitialForge,
+    upgradeForge,
+    ensureProtectDaily,
+    buyProtect,
+    finalizeForge,
+    discardForge,
+    addForgeSlot,
+    forgeStatus,
     exchangeShardsForDraw,
     claimWeaponQuest,
     spinRoulette,

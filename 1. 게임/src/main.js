@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, PASS, SKIN_DRAW, RANKED_RULES } from "./config.js";
+import { CAMERA, CHARACTER, WEAPONS, SKINS, MAP, MATCH, PASS, SKIN_DRAW, RANKED_RULES, EARLY_ACCESS } from "./config.js";
 import { buildMap, getSpawnPoint } from "./map.js";
 import { registerCustomMap, customMapData } from "./customMap.js";
 import { createMapMaker } from "./mapMaker.js";
@@ -84,6 +84,8 @@ import {
   onDrawButtonClick, onDrawClose, showDrawScreen, hideDrawScreen, syncDrawUI, setDrawStatus, setDrawHandlers, playDrawReveal, setDrawZone,
   attachOutfitThumbnailRenderer, attachWardrobePreview, setWardrobeHandlers, onWardrobeButtonClick, onWardrobeClose, showWardrobe, hideWardrobe,
   syncWardrobeUI, setWardrobeStatus,
+  onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
+  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
   renderScoreboard, setScoreboardOpen, showRoundWin,
 } from "./ui.js";
 import {
@@ -935,6 +937,10 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   // 달이 바뀌어 지난달 패스의 받지 않은 보상을 자동으로 넣었으면(profile.js의 ensurePassReset) 한 번 알린다.
   const carryover = profile.takePassCarryover();
   if (carryover) showBanner(t("passCarryover", carryover.gems, carryover.coins, carryover.draws, carryover.skins), 3600);
+  // 접속하지 않은 동안 들어온 얼리액세스 조각 · 오늘의 무료 보호권도 한 번 알린다.
+  const forge = profile.takeInitialForge();
+  if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
+  else if (forge.protect > 0) showBanner(t("eaProtectFree"), 2800);
   // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 100위까지만 프로") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
@@ -1505,6 +1511,109 @@ onDrawButtonClick(() => {
   pollProfile(); // 막 결제했거나 관리자가 준 뽑기를 받아 둔다
 });
 onDrawClose(hideDrawScreen);
+
+// ── 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로", 0. 설계/16. 얼리액세스.md) ─────────────────────────
+// 강화 · 결정 · 버리기 · 슬롯 추가 · 보호권 모두 프로필(클라이언트) 계산이다 — 그 자리에서 다시 그린다. 받는 조각은 스킨 뽑기 조각이다.
+function refreshEarlyTickets() {
+  syncEarlyTicketUI(profile);
+  syncProfileUI(profile); // 보석 · 조각 칩
+  syncDrawUI(profile); // 뽑기 창의 조각 수
+}
+
+onEarlyTicketButtonClick(() => {
+  if (!profile) return;
+  profile.settleForge();
+  // 창을 연 채로 자정을 넘겼을 수도 있다 — 그날의 무료 보호권을 여기서도 챙긴다.
+  setEarlyTicketStatus(profile.ensureProtectDaily() > 0 ? t("eaProtectFree") : "", "good");
+  syncEarlyTicketUI(profile);
+  showEarlyTickets();
+});
+onEarlyTicketClose(hideEarlyTickets);
+
+setEarlyTicketHandlers({
+  upgrade(index) {
+    const result = profile.upgradeForge(index, { protect: isEaProtectOn() });
+    if (!result) return;
+    if (result.outcome === "noGems") {
+      setEarlyTicketStatus(t("eaNoGems", EARLY_ACCESS.upgradeCostGems), "error");
+      return;
+    }
+    refreshEarlyTickets();
+    playEarlyTicketFx(index, result.outcome, result.stage, result.from);
+    if (result.outcome === "protected") {
+      setEarlyTicketStatus(t("eaProtected", result.from, result.protectLeft), "good");
+      return;
+    }
+    setEarlyTicketStatus(
+      result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
+      result.outcome === "success" ? "good" : "bad",
+    );
+  },
+  // 보호권 사기 — 보석 50개, 하루 3번, 3장을 가지고 있으면 못 산다.
+  buyProtect() {
+    const result = profile.buyProtect();
+    if (!result.ok) {
+      const P = EARLY_ACCESS.protect;
+      setEarlyTicketStatus(
+        result.reason === "full" ? t("eaProtectFullMsg", P.max) : result.reason === "limit" ? t("eaProtectLimitMsg", P.buyPerDay) : t("eaNoGems", P.priceGems),
+        "error",
+      );
+      syncEarlyTicketUI(profile);
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaProtectBought", result.count, EARLY_ACCESS.protect.max), "good");
+  },
+  finalize(index) {
+    if (!profile.finalizeForge(index)) return;
+    refreshEarlyTickets();
+    playEarlyTicketFx(index, "final");
+    const slot = profile.forgeStatus().slots[index];
+    setEarlyTicketStatus(t("eaFinalized", slot.stage, slot.payout.shards, slot.payout.days), "good");
+  },
+  discard(index) {
+    const result = profile.discardForge(index);
+    if (!result) return;
+    if (!result.ok) {
+      setEarlyTicketStatus(t("eaNoGems", EARLY_ACCESS.discardCostGems), "error");
+      syncEarlyTicketUI(profile);
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaDiscarded"));
+  },
+  addSlot() {
+    const result = profile.addForgeSlot();
+    if (!result.ok) {
+      setEarlyTicketStatus(result.reason === "max" ? t("eaSlotsMax") : t("eaNoGems", EARLY_ACCESS.extraSlotCostGems), "error");
+      return;
+    }
+    refreshEarlyTickets();
+    setEarlyTicketStatus(t("eaSlotAdded", result.slots), "good");
+  },
+  // 창이 열려 있는 동안 1초마다 — 지급 시각이 지나면 그 자리에서 넣고 다시 그린다.
+  tick() {
+    if (profile?.ensureProtectDaily() > 0) {
+      syncEarlyTicketUI(profile);
+      setEarlyTicketStatus(t("eaProtectFree"), "good");
+    }
+    const result = profile?.settleForge();
+    if (!result || (result.gained === 0 && result.expired === 0)) return;
+    refreshEarlyTickets();
+    if (result.gained > 0) setEarlyTicketStatus(t("eaPayoutBanner", result.gained), "good");
+  },
+});
+
+// 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 조각 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다.
+setInterval(() => {
+  if (!profile || isEarlyTicketsOpen()) return;
+  if (profile.ensureProtectDaily() > 0 && appState !== "match") showBanner(t("eaProtectFree"), 2600);
+  const result = profile.settleForge();
+  if (result.gained === 0 && result.expired === 0) return;
+  syncProfileUI(profile);
+  syncDrawUI(profile);
+  if (result.gained > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.gained), 2600);
+}, 10000);
 
 // ── 옷장(0. 설계/15. 꾸미기.md) — 꾸미기 뽑기에서 얻은 얼굴 · 위옷 · 바지를 입는다. 입은 것은 프로필에 저장되고, 매치에서는
 // 위치 보고(outfitCode)로 상대 화면의 내 몸에 입혀진다.

@@ -685,7 +685,7 @@ const DEFAULT_PASS_QUEST_RULES = {
 //   rarities: 등급 확률(%) — 사용자 확정 "희긔 45%, 초희긔 29.5%, 영웅 15%, 신성 7.2%, 레전드 3%, 얼티밋 0.3%"였다가
 //     "초희긔 확률: 29.5% -> 29.7%, 얼티밋 확률: 0.3% -> 0.1%"로 바꿨다(2026-11). 합은 100.
 //   shards: 이미 가진 스킨이 나오면(그 등급을 다 가졌을 때도 마찬가지) 대신 주는 조각 — 사용자 확정 "0.1, 0.5, 1, 2, 3, 5".
-//   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "뽑기권 1개로 바꾸는데 필요하던 조각: 1개 -> 10개"(원래 1개).
+//   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "뽑기권 1개로 바꾸는데 필요하던 조각: 1개 -> 10개"(원래 1개), 그다음 "10개에서 20개".
 //   priceWon: 뽑기 1개의 현금 가격 — 사용자 확정 5,000원. **실제 값은 서버**(3. 서버/payments.py의 DRAW_PRICE_KRW)다.
 //   bulkPriceWon · bulkMin: 많이 살 때의 1개 값 — 사용자 요청 "많이 샀을때 가격 인하: 5개: 20000원, 10개: 40000원, 20개: 80000원"
 //     → 셋 다 1개 4,000원이라 "5개 이상이면 1개 4,000원". 실제 값은 서버(DRAW_BULK_PRICE_KRW · DRAW_BULK_MIN)다.
@@ -719,11 +719,31 @@ const DEFAULT_SKIN_DRAW = {
     { rarity: "ultimate", weight: 0.1 },
   ],
   shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
-  shardsPerDraw: 10,
+  shardsPerDraw: 20, // 사용자 확정 — 조각 20개로 뽑기 1개(1개 → 10개 → 20개, 얼리액세스가 조각을 주게 되며 올렸다)
   priceWon: 5000,
   bulkPriceWon: 4000,
   bulkMin: 5,
   maxBuy: 100, // 한 번에 살 수 있는 개수(서버의 create_draw_order와 같다)
+};
+
+// 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로, 확률은 똑같고, 한번당 10보석도 동일. 단 1단계는 0.1조각, …
+// 10단계는 100조각. 단 기존 3일이 아닌, 2일후에 깨진다", 0. 설계/16. 얼리액세스.md). 예전 얼리액세스 티켓의 강화 슬롯을 그대로 살리되
+// 받는 것이 **스킨 뽑기 조각**이다(티켓 · 티켓으로 무기 사기는 없다). 슬롯에서 0단계부터 강화하고(1번에 보석 10개, 실패하면 깨져
+// 0단계로), 원하는 단계에서 "최종 결정"하면 그때부터 24시간마다 그 단계의 조각을 2번 받고 깨진다.
+//   successChance[n]: n단계 → n+1단계 성공 확률(%) — 예전과 같다
+//   shardsPerDay[n]: n단계로 결정했을 때 하루 조각(0단계는 없음) — 조각은 0.1개 단위다(profile.js가 10배 정수로 쥔다)
+const DEFAULT_EARLY_ACCESS = {
+  upgradeCostGems: 10,
+  successChance: [90, 75, 50, 25, 15, 7.5, 3, 1, 0.5, 0.1],
+  shardsPerDay: [0, 0.1, 0.5, 1, 2, 5, 7.5, 10, 25, 50, 100],
+  payoutCount: 2, // "2일후에 깨진다" — 24 · 48시간에 한 번씩
+  payoutIntervalHours: 24,
+  discardCostGems: 100, // 결정한 슬롯 버리기(예전과 같다)
+  extraSlotCostGems: 500, // 슬롯 추가(예전과 같다)
+  startSlots: 1,
+  maxSlots: 5,
+  // 보호권(예전과 같다) — 하루 1장 무료, 보석 50개로 하루 3번, 최대 3장. 강화에 실패해도 깨지지 않고 그 단계를 지킨다.
+  protect: { freePerDay: 1, priceGems: 50, buyPerDay: 3, max: 3 },
 };
 
 // 보석·코인 보유 한도 — 각각 이 자릿수까지(10^30 - 1) 가진다(사용자 요청 — "최대 표시 가능한
@@ -1405,4 +1425,5 @@ export const PASS = mergeOverride(DEFAULT_PASS, overrides.PASS);
 export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
 export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);
 export const SKIN_DRAW = mergeOverride(DEFAULT_SKIN_DRAW, overrides.SKIN_DRAW);
+export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_ACCESS);
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);

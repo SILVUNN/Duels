@@ -217,6 +217,17 @@
         <stop offset="0%" stop-color="#ffffff"/>
         <stop offset="100%" stop-color="#cbd8ff"/>
       </linearGradient>
+      <!-- 스킨 뽑기 조각(얼리액세스가 주는 것, 0. 설계/16. 얼리액세스.md) — 하늘빛 결정 한 조각. -->
+      <linearGradient id="eaShardGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="45%" stop-color="#c9d4ff"/>
+        <stop offset="100%" stop-color="#6d7fe0"/>
+      </linearGradient>
+      <symbol id="eaShardSym" viewBox="0 0 16 16">
+        <path d="M8 1.2 13.6 5.6 11.4 14.8H4.6L2.4 5.6Z" fill="url(#eaShardGrad)" stroke="#2a3478" stroke-width="0.7" stroke-linejoin="round"/>
+        <path d="M8 1.2 8 14.8M2.4 5.6 8 7.4 13.6 5.6M4.6 14.8 8 7.4 11.4 14.8" fill="none" stroke="#2a3478" stroke-width="0.4" opacity="0.55"/>
+        <path d="M4.2 5.4 7.4 2.9" stroke="#ffffff" stroke-width="0.7" stroke-linecap="round" opacity="0.8"/>
+      </symbol>
       <symbol id="drawSym" viewBox="0 0 16 16">
         <rect x="3.1" y="1.4" width="9.8" height="13.2" rx="1.6" fill="url(#drawCardGrad)" stroke="#b9c8ff" stroke-width="0.7"/>
         <path d="M9.6 4.6a3.3 3.3 0 1 0 0.9 5.6 2.7 2.7 0 1 1-0.9-5.6z" fill="url(#drawMoonGrad)"/>
@@ -470,6 +481,9 @@
         <!-- 스킨 뽑기(사용자 요청 — 얼리액세스를 없애고 "그걸 대체할 건 뽑기야", 0. 설계/14. 스킨 뽑기.md) — 얼리액세스
              버튼 자리다. 신뢰도 버튼처럼 가진 뽑기 수가 칩으로 붙는다. -->
         <button type="button" id="drawButton" class="mNav drawNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.8" width="14" height="18.4" rx="2.4"/><path d="M14.2 7.6a4.6 4.6 0 1 0 1.3 7.8 3.8 3.8 0 1 1-1.3-7.8z"/></svg><span data-i18n="drawButton">뽑기</span><span id="drawButtonBadge" class="trustChip drawChip">0</span></button>
+        <!-- 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로", 0. 설계/16. 얼리액세스.md) — 슬롯을 강화해 스킨 뽑기 조각을 받는다.
+             칩은 가진 조각 수다. -->
+        <button type="button" id="eaTicketButton" class="mNav eaNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.2 8.4 16.4 20.6H7.6L4.8 8.4Z"/><path d="M12 2.8V20.6M4.8 8.4 12 11 19.2 8.4"/></svg><span data-i18n="eaButton">얼리액세스</span><span id="eaButtonBadge" class="trustChip eaChip">0</span></button>
         <!-- 옷장 — 꾸미기 뽑기에서 얻은 얼굴 · 위옷 · 바지를 입는 곳(0. 설계/15. 꾸미기.md). -->
         <button type="button" id="wardrobeButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.2a1.9 1.9 0 1 1 1.9-1.9"/><path d="M12 6.2v1.6L3.4 14.6a1.2 1.2 0 0 0 .8 2.1h15.6a1.2 1.2 0 0 0 .8-2.1L12 7.8"/></svg><span data-i18n="wardrobeButton">옷장</span></button>
         <button type="button" id="rouletteButton" class="mNav"><svg class="mIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3.4v6.2M12 14.4v6.2M3.4 12h6.2M14.4 12h6.2M5.9 5.9l4.4 4.4M13.7 13.7l4.4 4.4M18.1 5.9l-4.4 4.4M10.3 13.7l-4.4 4.4"/></svg><span data-i18n="rouletteButton">룰렛</span></button>
@@ -1799,7 +1813,7 @@
       <div class="dwActions">
         <button type="button" id="drawOne" class="dwBtn primary"><span data-i18n="drawOne">1회 뽑기</span></button>
         <button type="button" id="drawTen" class="dwBtn primary"><span data-i18n="drawTen">10회 뽑기</span></button>
-        <button type="button" id="drawExchange" class="dwBtn"><span>조각 10개 → 뽑기 1개</span></button>
+        <button type="button" id="drawExchange" class="dwBtn"><span>조각 20개 → 뽑기 1개</span></button>
         <button type="button" id="drawBuyOne" class="dwBtn cash"><span data-i18n="drawBuyOne">뽑기 1개</span><b></b></button>
         <button type="button" id="drawBuyTen" class="dwBtn cash"><span data-i18n="drawBuyTen">뽑기 10개</span><b></b></button>
       </div>
@@ -1807,6 +1821,58 @@
         <h3 data-i18n="drawOddsTitle">확률과 나오는 스킨</h3>
         <div id="drawOdds" class="dwOdds"></div>
       </section>
+    </div>
+  </div>
+
+  <!-- 얼리액세스(0. 설계/16. 얼리액세스.md) — 위: 가진 조각 · 규칙 세 줄 · 보호권. 가운데: 강화 슬롯 카드들(src/ui.js의
+       syncEarlyTicketUI가 그린다). 아래: 단계표. 예전 얼리액세스 티켓 창을 그대로 살렸고, 받는 것이 스킨 뽑기 조각이다. -->
+  <div id="eaTicketScreen" hidden>
+    <div id="eaPanel">
+      <div class="eaAura" aria-hidden="true"></div>
+      <header class="eaHead">
+        <div class="eaTitleBox">
+          <span class="eaEyebrow">EARLY ACCESS</span>
+          <h2 data-i18n="eaTitle">얼리액세스</h2>
+          <p class="eaSub" data-i18n="eaSub">슬롯을 강화해 스킨 뽑기 조각을 모으세요 · 조각 20개면 뽑기 1개</p>
+        </div>
+        <div class="eaWallet">
+          <svg class="eaWalletIcon" aria-hidden="true"><use href="#eaShardSym"/></svg>
+          <div><span data-i18n="eaShardsLabel">스킨 뽑기 조각</span><b id="eaTicketCount">0</b></div>
+        </div>
+        <button type="button" id="eaCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      </header>
+      <ul class="eaRules">
+        <li class="up" data-i18n="eaRule1">강화 1번에 보석 10개 · 실패하면 깨져서 0단계부터 다시</li>
+        <li class="pay" data-i18n="eaRule2">최종 결정하면 24시간마다 그 단계의 조각을 받고, 2번(2일) 받으면 깨집니다</li>
+        <li class="slot" data-i18n="eaRule3">결정한 슬롯은 보석 100개로 버릴 수 있습니다 · 슬롯 추가는 보석 500개</li>
+      </ul>
+      <section id="eaProtect" class="eaProtect">
+        <svg class="eaShieldBig" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>
+        <div class="eaProtectText">
+          <div class="eaProtectHead"><b data-i18n="eaProtectTitle">보호권</b><span id="eaProtectPips" class="eaProtectPips"></span></div>
+          <p class="eaProtectDesc" data-i18n="eaProtectDesc">강화에 실패해도 깨지지 않고 그 단계를 지킵니다 · 실패해서 막았을 때만 1장 씁니다</p>
+          <p id="eaProtectRule" class="eaProtectRule"></p>
+        </div>
+        <div class="eaProtectActions">
+          <label class="eaProtectUse"><input type="checkbox" id="eaProtectUse"><span class="eaSwitch" aria-hidden="true"></span><span data-i18n="eaProtectUse">강화에 사용</span></label>
+          <button type="button" id="eaProtectBuy" class="eaProtectBuy"></button>
+        </div>
+      </section>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="eaShieldSym" viewBox="0 0 48 56">
+          <path d="M24 2 L44 9 V27 C44 41 35 50 24 54 C13 50 4 41 4 27 V9 Z" fill="currentColor"/>
+          <path d="M24 7 L39 12.5 V27 C39 38 32 45.5 24 49 C16 45.5 9 38 9 27 V12.5 Z" fill="rgba(255,255,255,0.18)"/>
+          <path d="M16 28 L22 34 L33 21" fill="none" stroke="rgba(5,10,20,0.75)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+      </svg>
+      <div id="eaSlots" class="eaSlots"></div>
+      <p id="eaStatus" class="eaStatus" role="status"></p>
+      <div class="eaLower single">
+        <section class="eaOdds">
+          <h3 data-i18n="eaOddsTitle">단계표</h3>
+          <div id="eaOddsTable" class="eaOddsTable"></div>
+        </section>
+      </div>
     </div>
   </div>
 

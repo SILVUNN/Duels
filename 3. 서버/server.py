@@ -387,6 +387,10 @@ def default_profile():
         # 꾸미기(얼굴 · 위옷 · 바지, 0. 설계/15. 꾸미기.md) — 가진 아이템 id 목록과 부위 → 입은 아이템 id. 스킨과 같은 신뢰 모델.
         "ownedCosmetics": [],
         "equippedCosmetics": {},
+        # 얼리액세스(0. 설계/16. 얼리액세스.md) — 강화 슬롯과 보호권. 강화 · 지급(스킨 뽑기 조각)은 클라이언트(1. 게임/src/profile.js)가
+        # 계산하고 여기는 모양만 맞춘다(normalize_ea_forge · normalize_ea_protect).
+        "eaForge": {"slots": 1, "items": [{"stage": 0, "finalizedAt": 0, "paid": 0}]},
+        "eaProtect": {"count": 0, "freeDay": "", "buyDay": "", "buys": 0},
         # 패스(0. 설계/13. 패스.md) — 토큰·레벨·보상 수령·일일 패스 퀘스트는 클라이언트가 계산하고
         # (battle_pass.normalize_pass가 모양만 본다), 로얄 소유(passRoyalMonth)만 서버가 쥔다 — 돈이나
         # 루비를 내고 사는 것이라 저장 때 클라이언트 값을 버린다(handle_save_profile).
@@ -408,6 +412,54 @@ def default_profile():
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
         "draws": 0,
         "skinShardTenths": 0,
+    }
+
+
+# 얼리액세스 강화 슬롯의 모양을 맞춘다 — 클라이언트의 normalizeForge(1. 게임/src/earlyAccess.js)와 같은 규칙이다. 깨진 칸은 저장을
+# 거부하지 않고 빈 슬롯으로 되돌린다. 한도(슬롯 5칸 · 10단계 · 지급 2번)는 config.js의 EARLY_ACCESS와 같다.
+EA_MAX_SLOTS = 5
+EA_MAX_STAGE = 10
+EA_PAYOUT_COUNT = 2  # 사용자 요청 — "기존 3일이 아닌, 2일후에 깨진다"
+
+
+def normalize_ea_forge(value):
+    raw = value if isinstance(value, dict) else {}
+    slots = raw.get("slots")
+    slots = slots if isinstance(slots, int) and not isinstance(slots, bool) else 1
+    slots = max(1, min(EA_MAX_SLOTS, slots))
+    items_in = raw.get("items") if isinstance(raw.get("items"), list) else []
+    items = []
+    for i in range(slots):
+        it = items_in[i] if i < len(items_in) and isinstance(items_in[i], dict) else {}
+        stage = it.get("stage")
+        stage = max(0, min(EA_MAX_STAGE, stage)) if isinstance(stage, int) and not isinstance(stage, bool) else 0
+        fin = it.get("finalizedAt")
+        fin = fin if isinstance(fin, (int, float)) and not isinstance(fin, bool) and 0 < fin < 1e15 and stage > 0 else 0
+        paid = it.get("paid")
+        paid = max(0, min(EA_PAYOUT_COUNT, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
+        items.append({"stage": stage, "finalizedAt": fin, "paid": paid})
+    return {"slots": slots, "items": items}
+
+
+# 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
+EA_PROTECT_MAX = 3
+EA_PROTECT_BUY_PER_DAY = 3
+
+
+def normalize_ea_protect(value):
+    raw = value if isinstance(value, dict) else {}
+
+    def day(v):
+        return v if isinstance(v, str) and len(v) == 10 and v[4] == "-" and v[7] == "-" and v.replace("-", "").isdigit() else ""
+
+    def count(v, top):
+        return max(0, min(top, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
+
+    return {
+        "count": count(raw.get("count"), EA_PROTECT_MAX),
+        "freeDay": day(raw.get("freeDay")),
+        "buyDay": day(raw.get("buyDay")),
+        "buys": count(raw.get("buys"), EA_PROTECT_BUY_PER_DAY),
     }
 
 
@@ -612,6 +664,8 @@ def normalize_profile(data):
         "equippedSkins": equipped_skins,
         "ownedCosmetics": owned_cosmetics,
         "equippedCosmetics": equipped_cosmetics,
+        "eaForge": normalize_ea_forge(data.get("eaForge")),
+        "eaProtect": normalize_ea_protect(data.get("eaProtect")),
         # 시즌 종료 강등 표식(season.py가 남기고, 모션을 띄운 클라이언트가 지운다).
         # 이 정규화는 화이트리스트라 여기 적지 않으면 다음 저장 때 조용히 사라진다.
         "pendingSeasonReset": pending_season_reset,
