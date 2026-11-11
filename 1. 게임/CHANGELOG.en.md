@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.181.2] — 2026-11-11
+
+### Changed
+
+- **Face outfits are rounder** — The square jawline is now a round U shape, with fuller cheeks and a shorter lower face.
+- **Women's faces are prettier and cuter** — Bob-Cut Woman · Ponytail Woman · Long-Haired Beauty · Idol Star · Moon Goddess: bigger,
+  sparklier eyes, under-eye fullness, lower lashes, a smaller nose, glossy lips, rosier cheeks and smoother skin.
+
 ## [0.181.1] — 2026-11-10
 
 ### Changed

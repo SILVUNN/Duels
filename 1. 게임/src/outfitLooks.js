@@ -55,10 +55,30 @@ for (int i = 0; i < 4; i++) {
 const VERTEX_FACE = /* glsl */ `
 vec3 of_face(vec3 p) { vec3 P = p + vec3(0.0, 5.4, 0.05); return vec3(0.0, 5.58, -0.04) + (P - vec3(0.0, 5.58, -0.04)) / 1.26; }
 vec3 of_unface(vec3 o) { return vec3(0.0, 5.58, -0.04) + (o - vec3(0.0, 5.58, -0.04)) * 1.26 - vec3(0.0, 5.4, 0.05); }
-// 얼굴 모양 다듬기 — a = (턱 폭, 턱끝, 눈썹뼈, 코), b = (입술, 눈매, 광대, 얼굴 길이). 0이면 기본 얼굴 그대로.
-vec3 of_shape(vec3 o, vec4 a, vec4 b) {
+// 둥근 얼굴의 아래 얼굴 폭 — 기본 얼굴 대비 배율(5.56 ~ 5.92를 4cm마다). 기본 얼굴은 턱이 각지고 넓어(5.66 ~ 5.78에서 반폭
+// 0.22 ~ 0.26 — 실제로 깎은 모양을 재서 정했다) 이 배율을 곱하면 턱선이 U자로 둥글어지고 볼 쪽은 살짝 도톰해진다.
+const float OF_ROUND[10] = float[10](0.95, 0.93, 0.95, 0.93, 0.92, 0.95, 0.99, 1.03, 1.04, 1.0);
+float of_roundRatio(float y) {
+  float f = clamp((y - 5.56) / 0.04, 0.0, 9.0);
+  int i = min(int(floor(f)), 8);
+  return mix(OF_ROUND[i], OF_ROUND[i + 1], f - float(i));
+}
+// 얼굴 모양 다듬기 — a = (턱 폭, 턱끝, 눈썹뼈, 코), b = (입술, 눈매, 광대, 얼굴 길이), c = (둥근 얼굴, 애교살). 0이면 기본 얼굴 그대로.
+vec3 of_shape(vec3 o, vec4 a, vec4 b, vec4 c) {
   float front = smoothstep(0.12, -0.12, o.z);
   float sx = o.x >= 0.0 ? 1.0 : -1.0;
+  // 둥근 얼굴(사용자 요청 — "얼굴은 동글동글 하게") — 각진 아래턱을 U자로, 볼은 도톰하게, 아래 얼굴은 조금 짧게.
+  float fz = smoothstep(0.16, -0.04, o.z);
+  float band = smoothstep(5.5, 5.58, o.y) * smoothstep(5.96, 5.9, o.y);
+  o.x *= mix(1.0, of_roundRatio(o.y), c.x * fz * band);
+  float puff = exp(-pow((abs(o.x) - 0.15) / 0.07, 2.0) - pow((o.y - 5.85) / 0.06, 2.0)) * fz;
+  o.z -= c.x * puff * 0.03;
+  o.x += sx * c.x * puff * 0.012;
+  // 아래 얼굴을 눈 높이 쪽으로 당겨 짧게 — 입 · 턱끝이 올라가 얼굴이 동그래진다(목은 그대로).
+  o.y += c.x * smoothstep(5.42, 5.56, o.y) * smoothstep(6.0, 5.95, o.y) * front * (5.98 - o.y) * 0.2;
+  // 애교살 — 아래 눈꺼풀 밑이 도톰하다.
+  vec2 ag = vec2(abs(o.x) - 0.112, o.y - 5.966);
+  o.z -= c.y * exp(-pow(ag.x / 0.045, 2.0) - pow(ag.y / 0.011, 2.0)) * smoothstep(-0.2, -0.28, o.z) * 0.007;
   float low = smoothstep(5.88, 5.64, o.y) * smoothstep(5.47, 5.57, o.y) * front;
   float vline = smoothstep(5.74, 5.6, o.y) * smoothstep(5.47, 5.57, o.y) * front;
   o.x *= 1.0 + a.x * low + a.x * 0.5 * vline;
@@ -69,6 +89,7 @@ vec3 of_shape(vec3 o, vec4 a, vec4 b) {
   o.z -= a.z * brow * 0.022;
   float nose = exp(-pow(o.x / 0.05, 2.0) - pow((o.y - 5.9) / 0.06, 2.0)) * smoothstep(-0.3, -0.36, o.z);
   o.xz = mix(o.xz, vec2(0.0, -0.31) + (o.xz - vec2(0.0, -0.31)) * (1.0 + a.w), nose);
+  o.y = mix(o.y, 5.94 + (o.y - 5.94) * (1.0 + a.w * 0.6), nose); // 작은 코는 길이도 짧다
   float lip = exp(-pow(o.x / 0.06, 4.0) - pow((o.y - 5.77) / 0.03, 2.0)) * smoothstep(-0.28, -0.32, o.z);
   o.z -= b.x * lip * 0.012;
   o.y += b.x * lip * (o.y - 5.768) * 0.35;
@@ -127,11 +148,21 @@ vec3 of_face(vec3 p) { vec3 P = p + vec3(0.0, 5.4, 0.05); return vec3(0.0, 5.58,
 vec3 of_skinTone(vec3 p, vec3 base) { float m = hd_noise(p * 24.0) - 0.5; return base * vec3(1.0 + m * 0.05, 1.0 + m * 0.02, 1.0 - m * 0.01); }
 float of_skinBump(vec3 p) { return hd_noise(p * 420.0) * 0.6 + hd_noise(p * 90.0) * 0.4; }
 // ── 얼굴 그리기(사람마다 다른 얼굴, 좌표는 실제 치수 얼굴 좌표 o) — humanShapes.js의 skinColor와 같은 자리 ──
-float of_lips(vec3 o, float full) {
-  float m = exp(-(pow(o.x / 0.062, 4.0) + pow((o.y - 5.77) / (0.024 * full), 2.0)));
+float of_lips(vec3 o, float full, float width) {
+  float m = exp(-(pow(o.x / width, 4.0) + pow((o.y - 5.77) / (0.024 * full), 2.0)));
   return clamp(m * 1.4, 0.0, 1.0) * smoothstep(-0.29, -0.33, o.z);
 }
-float of_mouthLine(vec3 o) { return smoothstep(0.0035, 0.0, abs(o.y - 5.768)) * smoothstep(0.052, 0.04, abs(o.x)) * smoothstep(-0.3, -0.33, o.z); }
+float of_mouthLine(vec3 o, float width) { return smoothstep(0.0035, 0.0, abs(o.y - 5.768)) * smoothstep(width * 0.84, width * 0.65, abs(o.x)) * smoothstep(-0.3, -0.33, o.z); }
+// 애교살의 밝은 띠 — 아래 눈꺼풀 바로 밑
+float of_aegyo(vec3 o) { return exp(-pow((abs(o.x) - 0.112) / 0.042, 2.0) - pow((o.y - 5.967) / 0.008, 2.0)) * smoothstep(-0.24, -0.29, o.z); }
+// 아래 속눈썹 — 눈 틈의 아래쪽 호, 바깥쪽만 옅게
+float of_lowerLash(vec3 o, float thick) {
+  float s = o.x >= 0.0 ? 1.0 : -1.0;
+  float u = (o.x - s * 0.115) * s;
+  float v = o.y - 5.997 - u * 0.08;
+  float d = length(vec2(u, v - 0.0627)) - 0.0802;
+  return smoothstep(thick, thick * 0.3, abs(d)) * step(v, 0.002) * smoothstep(-0.01, 0.03, u) * smoothstep(0.056, 0.048, abs(u)) * smoothstep(-0.27, -0.31, o.z);
+}
 float of_brows(vec3 o, float thick, float arch, float lift) {
   float ax = abs(o.x);
   float u = clamp((ax - 0.045) / 0.135, 0.0, 1.0);
@@ -156,7 +187,7 @@ float of_blush(vec3 o) { return exp(-pow((abs(o.x) - 0.135) / 0.06, 2.0) - pow((
 float of_stubble(vec3 o) {
   float b = smoothstep(5.85, 5.78, o.y) * smoothstep(-0.05, -0.19, o.z) * smoothstep(5.5, 5.6, o.y) * smoothstep(0.24, 0.17, abs(o.x))
     + exp(-pow((o.y - 5.812) / 0.018, 2.0)) * smoothstep(0.07, 0.0, abs(o.x)) * smoothstep(-0.25, -0.31, o.z);
-  return clamp(b, 0.0, 1.0) * (1.0 - of_lips(o, 1.0));
+  return clamp(b, 0.0, 1.0) * (1.0 - of_lips(o, 1.0, 0.062));
 }
 float of_strand(vec3 o) { return hd_noise(vec3(o.x * 320.0, o.y * 70.0, o.z * 320.0)) * 0.7 + hd_noise(o * 40.0) * 0.3; }
 // 턱수염 — 구레나룻에서 턱까지, 콧수염 포함, 입술은 비운다.
@@ -173,7 +204,7 @@ float of_mustache(vec3 o) {
   float ax = abs(o.x);
   float yc = 5.8 - ax * ax * 3.0;
   float m = smoothstep(0.014, 0.008, abs(o.y - yc)) * smoothstep(0.085, 0.07, ax) * smoothstep(-0.27, -0.31, o.z);
-  return m * (1.0 - of_lips(o, 1.0));
+  return m * (1.0 - of_lips(o, 1.0, 0.062));
 }
 // 둘레 거리 기준 2D 무늬 좌표: 앞뒤 면은 (x, y), 옆면은 (z, y) — 세로가 늘 y라 무늬가 눕지 않는다.
 vec2 of_wrap(vec3 p, vec3 n) { return abs(n.z) >= abs(n.x) ? vec2(p.x, p.y) : vec2(p.z, p.y); }
@@ -663,9 +694,11 @@ float of_height(vec3 p, vec3 n) { return smoothstep(0.0, 0.16, ofScale.x) * (1.0
 // 좌표는 o = of_face(p)(키우기 전 실제 치수의 얼굴 좌표 — 눈 (±0.115, 6.0, −0.272), 입 y 5.77, 눈썹 y 6.06, 턱끝 y 5.63).
 const fl = (x) => Number(x).toFixed(4);
 // 얼굴 모양 — [턱 폭, 턱끝, 눈썹뼈, 코] · [입술, 눈매, 광대, 얼굴 길이]. 0이 기본 얼굴, 여성적인 얼굴은 대체로 음수 · 양수가 섞인다.
-// 여성 얼굴의 기본 모양 — 좁은 V자 턱, 작은 턱끝 · 코, 평평한 눈썹뼈, 도톰한 입술, 큰 눈매, 도톰한 광대, 짧은 아래 얼굴.
-const FEMININE = [[-0.2, -0.45, -0.8, -0.3], [0.4, 0.24, 0.4, -0.05]];
-const shapeVertex = (a, b) => `transformed = of_unface(of_shape(of_face(position), vec4(${a.map(fl).join(", ")}), vec4(${b.map(fl).join(", ")})));`;
+// 여성 얼굴의 기본 모양(사용자 요청 — "여자는 더 예쁘고 귀엽게") — 동글동글한 U자 턱선과 도톰한 볼, 작은 턱끝 · 단추 같은 작은 코,
+// 평평한 눈썹뼈, 작고 도톰한 입술, 큰 눈매와 애교살, 짧은 아래 얼굴. 세 번째 줄은 [둥근 얼굴, 애교살].
+const FEMININE = [[0, -0.2, -0.85, -0.42], [0.12, 0.34, 0.5, -0.02], [1, 1]];
+const shapeVertex = (a, b, c = [0, 0, 0, 0]) =>
+  `transformed = of_unface(of_shape(of_face(position), vec4(${a.map(fl).join(", ")}), vec4(${b.map(fl).join(", ")}), vec4(${[...c, 0, 0, 0, 0].slice(0, 4).map(fl).join(", ")})));`;
 
 function personSkin(o) {
   const glsl = `
@@ -677,20 +710,25 @@ vec3 of_albedo(vec3 p, vec3 n) {
   ${o.shadow ? `c = mix(c, ${v3(o.shadow.color)}, of_shadow(o) * ${fl(o.shadow.a)});` : ""}
   ${o.stubble ? `c = mix(c, c * ${v3(o.stubble.color ?? 0xb8b8c4)}, of_stubble(o) * ${fl(o.stubble.a)});` : ""}
   ${o.beard ? `float bd = ${o.beard.mustache ? "of_mustache(o)" : "of_beard(o)"}; ofMaskA = bd; c = mix(c, mix(${v3(o.beard.dark)}, ${v3(o.beard.light)}, of_strand(o)), bd * 0.92);` : ""}
-  float lip = of_lips(o, ${fl(o.lips.full ?? 1)});
+  float lip = of_lips(o, ${fl(o.lips.full ?? 1)}, ${fl(o.lips.width ?? 0.062)});
   ofMaskB = lip;
   c = mix(c, ${v3(o.lips.color)}, lip * ${fl(o.lips.a ?? 0.6)});
-  c = mix(c, c * 0.5, of_mouthLine(o));
+  ${o.lips.inner ? `c = mix(c, ${v3(o.lips.inner)}, of_lips(o, ${fl((o.lips.full ?? 1) * 0.55)}, ${fl((o.lips.width ?? 0.062) * 0.7)}) * 0.7);` : ""}
+  ${o.lips.shine ? `c = mix(c, vec3(1.0), exp(-pow(o.x / 0.014, 2.0) - pow((o.y - 5.757) / 0.004, 2.0)) * step(o.z, -0.3) * ${fl(o.lips.shine)});` : ""}
+  c = mix(c, c * 0.5, of_mouthLine(o, ${fl(o.lips.width ?? 0.062)}));
+  ${o.aegyo ? `c = mix(c, c * 1.1 + ${v3(0x101008)}, of_aegyo(o) * ${fl(o.aegyo)});` : ""}
   c = mix(c, ${v3(o.brows.color)}, of_brows(o, ${fl(o.brows.thick)}, ${fl(o.brows.arch)}, ${fl(o.brows.lift ?? 0)}) * 0.95);
   c = mix(c, ${v3(o.lash?.color ?? 0x120c0a)}, of_lash(o, ${fl(o.lash?.thick ?? 0.005)}, ${fl(o.lash?.wing ?? 0)}));
+  ${o.lash?.lower ? `c = mix(c, ${v3(o.lash?.color ?? 0x120c0a)}, of_lowerLash(o, ${fl(o.lash.lower)}) * 0.55);` : ""}
   ${o.extra ?? ""}
   return c;
 }
 float of_rough(vec3 p, vec3 n, float r) { return mix(${o.beard ? "mix(r, 0.85, ofMaskA)" : "r"}, ${fl(o.lips.gloss ?? 0.45)}, ofMaskB); }
 ${o.beard ? "float of_height(vec3 p, vec3 n) { vec3 o = of_face(p); return of_skinBump(p) * (1.0 - ofMaskA) + ofMaskA * of_strand(o) * 5.0; }" : ""}
+${o.smooth ? `float of_height(vec3 p, vec3 n) { return of_skinBump(p) * ${fl(1 - o.smooth)}; }` : ""}
 ${o.emit ?? ""}
 `;
-  return skinLook(glsl, { vertex: shapeVertex(o.shape[0], o.shape[1]), roughness: o.roughness, envI: o.envI, sheen: o.sheen, params: o.params });
+  return skinLook(glsl, { vertex: shapeVertex(o.shape[0], o.shape[1], o.shape[2]), roughness: o.roughness, envI: o.envI, sheen: o.sheen, params: o.params });
 }
 
 const skinLook = (glsl, o = {}) => ({
@@ -725,7 +763,7 @@ const FACE_LOOKS = {
   // 단정한 남성 — 옆 가르마, 각진 턱, 옅은 수염 자국.
   cleanMan: {
     skin: personSkin({
-      tone: 0xd6a07c, shape: [[0.05, 0.3, 0.3, 0], [0, 0, 0, 0.02]],
+      tone: 0xd6a07c, shape: [[0.02, 0.15, 0.3, -0.05], [0, 0.05, 0.1, -0.01], [0.6, 0]],
       stubble: { a: 0.32 }, brows: { color: 0x1e140e, thick: 0.017, arch: 0.012 }, lash: { thick: 0.004 },
       lips: { color: 0xb07468, a: 0.4 },
     }),
@@ -736,18 +774,18 @@ const FACE_LOOKS = {
   bobGirl: {
     skin: personSkin({
       tone: 0xf0c9ae, shape: FEMININE,
-      brows: { color: 0x3a2418, thick: 0.012, arch: 0.03, lift: 0.006 }, lash: { thick: 0.0065, wing: 0.006 },
-      blush: { color: 0xf09a9a, a: 0.26 }, shadow: { color: 0xb08070, a: 0.14 },
-      lips: { color: 0xd06a74, a: 0.75, full: 1.15, gloss: 0.3 },
+      brows: { color: 0x4a3020, thick: 0.013, arch: 0.014, lift: 0.004 }, lash: { thick: 0.0072, wing: 0.004, lower: 0.004 },
+      blush: { color: 0xff9aa8, a: 0.36 }, shadow: { color: 0xd89a8a, a: 0.2 }, aegyo: 0.6, smooth: 0.5,
+      lips: { color: 0xf07a84, inner: 0xd0485a, a: 0.85, full: 1.05, width: 0.058, gloss: 0.18, shine: 0.35 },
     }),
     hair: { style: "bob", look: hairLook(0x4a2c1a) },
-    eyes: { iris: ["#1c0e06", "#6a4022", "#33200f"] },
-    eyeScale: 1.1,
+    eyes: { iris: ["#1c0e06", "#7a4a26", "#3a2412"], big: true },
+    eyeScale: 1.15,
   },
   // 턱수염 남성 — 짧은 머리, 굵은 눈썹, 구레나룻부터 턱까지 덮는 수염.
   beardMan: {
     skin: personSkin({
-      tone: 0xc8946e, shape: [[0.08, 0.4, 0.5, 0.08], [0, -0.05, 0, 0.03]],
+      tone: 0xc8946e, shape: [[0.04, 0.25, 0.5, 0.0], [0, 0, 0.1, 0.0], [0.5, 0]],
       beard: { dark: 0x1e130c, light: 0x4a301c }, brows: { color: 0x1a110b, thick: 0.019, arch: 0.01 }, lash: { thick: 0.004 },
       lips: { color: 0xa06a5c, a: 0.4 },
     }),
@@ -758,41 +796,42 @@ const FACE_LOOKS = {
   ponyGirl: {
     skin: personSkin({
       tone: 0xf6d6c0, shape: FEMININE,
-      brows: { color: 0x8a6a40, thick: 0.012, arch: 0.03, lift: 0.006 }, lash: { color: 0x2a1a10, thick: 0.0065, wing: 0.004 },
-      blush: { color: 0xf5a0a0, a: 0.28 }, lips: { color: 0xe0848a, a: 0.75, full: 1.15, gloss: 0.25 },
+      brows: { color: 0x9a7448, thick: 0.013, arch: 0.016, lift: 0.004 }, lash: { color: 0x2a1a10, thick: 0.0072, wing: 0.003, lower: 0.004 },
+      blush: { color: 0xffa0a8, a: 0.38 }, aegyo: 0.6, smooth: 0.5,
+      lips: { color: 0xff8a90, inner: 0xe0566a, a: 0.85, full: 1.05, width: 0.058, gloss: 0.15, shine: 0.4 },
     }),
     hair: { style: "pony", look: hairLook(0xdcb86e, "", { roughness: 0.55 }) },
-    eyes: { iris: ["#0c2240", "#4a90d8", "#1f5aa0"] },
-    eyeScale: 1.1,
+    eyes: { iris: ["#0c2240", "#5aa0e8", "#1f5aa0"], big: true },
+    eyeScale: 1.15,
   },
   // 꽃미남 — 눈썹까지 내린 앞머리, 매끈한 피부, 옅은 아이라인.
   prettyBoy: {
     skin: personSkin({
-      tone: 0xf3d2bc, shape: [[-0.04, 0, -0.2, -0.08], [0.25, 0.08, 0.1, 0]],
+      tone: 0xf3d2bc, shape: [[-0.04, -0.1, -0.4, -0.2], [0.2, 0.18, 0.3, -0.03], [0.85, 0.5]], smooth: 0.4,
       brows: { color: 0x2a2220, thick: 0.013, arch: 0.008 }, lash: { thick: 0.0055, wing: 0.003 },
       blush: { a: 0.12 }, lips: { color: 0xd08880, a: 0.55, gloss: 0.35 },
     }),
     hair: { style: "fringe", look: hairLook(0x8a7a6e, "", { roughness: 0.6 }) },
-    eyes: { iris: ["#140e0a", "#5a4636", "#2a2018"] },
-    eyeScale: 1.03,
+    eyes: { iris: ["#140e0a", "#5a4636", "#2a2018"], big: true },
+    eyeScale: 1.08,
   },
   // ── 영웅 ──
   // 긴 생머리 미녀 — 등까지 오는 검은 생머리(가운데 가르마), 날개 아이라인, 붉은 입술.
   longHairBeauty: {
     skin: personSkin({
       tone: 0xf4d3bf, shape: FEMININE,
-      brows: { color: 0x1a1210, thick: 0.012, arch: 0.035, lift: 0.008 }, lash: { color: 0x0a0606, thick: 0.009, wing: 0.022 },
-      shadow: { color: 0x8a5a6a, a: 0.3 }, blush: { color: 0xf09a9a, a: 0.24 },
-      lips: { color: 0xb0142a, a: 0.9, full: 1.25, gloss: 0.18 },
+      brows: { color: 0x2a1c16, thick: 0.013, arch: 0.02, lift: 0.006 }, lash: { color: 0x0a0606, thick: 0.009, wing: 0.016, lower: 0.004 },
+      shadow: { color: 0xb07888, a: 0.3 }, blush: { color: 0xff98a6, a: 0.3 }, aegyo: 0.5, smooth: 0.5,
+      lips: { color: 0xd0203a, inner: 0x98101e, a: 0.9, full: 1.05, width: 0.0582, gloss: 0.12, shine: 0.4 },
     }),
     hair: { style: "long", look: hairLook(0x0e0b0a, "", { roughness: 0.45, envI: 0.45 }) },
-    eyes: { iris: ["#100804", "#4a2a14", "#1c1008"] },
-    eyeScale: 1.12,
+    eyes: { iris: ["#100804", "#5a3418", "#1c1008"], big: true },
+    eyeScale: 1.15,
   },
   // 은발 신사 — 넘겨 빗은 은발, 다듬은 콧수염, 깊은 눈매와 이마 주름.
   silverGentleman: {
     skin: personSkin({
-      tone: 0xd9a888, shape: [[0.07, 0.35, 0.45, 0.1], [-0.1, -0.05, 0.15, 0.04]],
+      tone: 0xd9a888, shape: [[0.04, 0.25, 0.45, 0.05], [-0.1, 0, 0.2, 0.02], [0.45, 0]],
       stubble: { color: 0xc8c8cc, a: 0.25 }, beard: { mustache: true, dark: 0x8a8884, light: 0xd8d8d4 },
       brows: { color: 0x9a9894, thick: 0.018, arch: 0.012 }, lash: { thick: 0.004 },
       lips: { color: 0xa87060, a: 0.35 },
@@ -808,10 +847,10 @@ const FACE_LOOKS = {
   // 아이돌 스타 — 파스텔 분홍 웨이브, 반짝이 눈두덩과 별 스티커, 촉촉한 분홍 입술, 반짝이는 눈.
   idolStar: {
     skin: personSkin({
-      tone: 0xf8dccb, shape: [[-0.22, -0.5, -0.85, -0.32], [0.45, 0.28, 0.45, -0.06]],
-      brows: { color: 0x6a4a50, thick: 0.009, arch: 0.03, lift: 0.006 }, lash: { color: 0x1a0c14, thick: 0.008, wing: 0.012 },
-      shadow: { color: 0xf0a0c0, a: 0.45 }, blush: { color: 0xff9ab0, a: 0.32 },
-      lips: { color: 0xff6a9a, a: 0.85, full: 1.2, gloss: 0.1 },
+      tone: 0xf8dccb, shape: [[0, -0.25, -0.9, -0.45], [0.14, 0.38, 0.55, -0.03], [1, 1]],
+      brows: { color: 0x7a5a60, thick: 0.012, arch: 0.016, lift: 0.004 }, lash: { color: 0x1a0c14, thick: 0.0085, wing: 0.008, lower: 0.0045 },
+      shadow: { color: 0xf0a0c0, a: 0.45 }, blush: { color: 0xff9ab0, a: 0.4 }, aegyo: 0.75, smooth: 0.6,
+      lips: { color: 0xff7aa6, inner: 0xe8407a, a: 0.9, full: 1.05, width: 0.058, gloss: 0.08, shine: 0.5 },
       extra: `
   vec3 gq = o * 260.0;
   float gh = hd_hash(floor(gq));
@@ -826,8 +865,8 @@ const FACE_LOOKS = {
       style: "wavy",
       look: hairLook(0xf4a6c8, `vec3 of_emit(vec3 p, vec3 n) { float v = hd_hash(floor(p * 220.0)); return ${v3(0xffe0f0)} * step(0.992, v) * (0.8 + 0.6 * sin(uOutfitT * 4.0 + v * 60.0)); }`, { roughness: 0.42, envI: 0.5 }),
     },
-    eyes: { iris: ["#2a1030", "#c070e0", "#6a2a9a"], glow: 0.35 },
-    eyeScale: 1.1,
+    eyes: { iris: ["#2a1030", "#c87ae8", "#6a2a9a"], glow: 0.35, big: true },
+    eyeScale: 1.18,
   },
   // ── 얼티밋 ──
   // 달의 여신 — 은은히 빛나는 진주빛 피부, 이마의 은빛 초승달과 볼의 별자리, 흐르듯 빛나는 은빛 긴 머리, 푸른 은빛 눈.
@@ -835,9 +874,9 @@ const FACE_LOOKS = {
   moonGoddess: {
     skin: personSkin({
       tone: 0xf3f0fb, shape: FEMININE,
-      brows: { color: 0xc8d0e8, thick: 0.0095, arch: 0.03, lift: 0.008 }, lash: { color: 0x7080b8, thick: 0.008, wing: 0.014 },
-      shadow: { color: 0x9fb0e8, a: 0.38 }, blush: { color: 0xe8c0e8, a: 0.2 },
-      lips: { color: 0xc8a0c8, a: 0.75, full: 1.15, gloss: 0.15 },
+      brows: { color: 0xc8d0e8, thick: 0.012, arch: 0.018, lift: 0.006 }, lash: { color: 0x7080b8, thick: 0.0085, wing: 0.01, lower: 0.004 },
+      shadow: { color: 0x9fb0e8, a: 0.38 }, blush: { color: 0xf0c0e0, a: 0.28 }, aegyo: 0.5, smooth: 0.6,
+      lips: { color: 0xe0a8d0, inner: 0xb878b0, a: 0.8, full: 1.05, width: 0.058, gloss: 0.1, shine: 0.45 },
       roughness: 0.34, envI: 0.5, sheen: 0xc8d4ff, params: { iridescence: 0.6, iridescenceIOR: 1.4, clearcoat: 0.4, clearcoatRoughness: 0.2 },
       extra: `
   vec2 m = vec2(o.x, o.y - 6.14);
@@ -858,8 +897,8 @@ const FACE_LOOKS = {
       style: "long",
       look: hairLook(0xe4eaff, `vec3 of_emit(vec3 p, vec3 n) { float v = hd_noise(vec3(p.x * 120.0, p.y * 30.0 - uOutfitT * 0.6, p.z * 120.0)); return ${v3(0x9fb8ff)} * smoothstep(0.55, 0.85, v) * 0.9; }`, { roughness: 0.38, envI: 0.6 }),
     },
-    eyes: { sclera: "#eef2ff", iris: ["#ffffff", "#9fc4ff", "#5a7ad8"], pupil: "#dfe9ff", glow: 1.6 },
-    eyeScale: 1.08,
+    eyes: { sclera: "#eef2ff", iris: ["#ffffff", "#9fc4ff", "#5a7ad8"], pupil: "#dfe9ff", glow: 1.6, big: true },
+    eyeScale: 1.14,
   },
 };
 
@@ -879,25 +918,33 @@ function eyeMaterial(spec) {
       ctx.fillRect(0, 0, 128, 128);
     }
     const [a, b, c] = spec.iris;
-    const grd = ctx.createRadialGradient(64, 64, 6, 64, 64, 29);
+    // big — 귀여운 얼굴의 큰 눈동자(홍채 반지름 29 → 34, 반짝임 둘).
+    const R = spec.big ? 34 : 29;
+    const grd = ctx.createRadialGradient(64, 64, 6, 64, 64, R);
     grd.addColorStop(0, a);
     grd.addColorStop(0.5, b);
     grd.addColorStop(0.88, c);
     grd.addColorStop(1, lit ? c : "#1a120b");
     ctx.fillStyle = grd;
     ctx.beginPath();
-    ctx.arc(64, 64, 29, 0, Math.PI * 2);
+    ctx.arc(64, 64, R, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = lit ? "#000" : spec.pupil ?? "#050403";
     ctx.beginPath();
     if (spec.slit) ctx.ellipse(64, 64, 4, 22, 0, 0, Math.PI * 2);
-    else ctx.arc(64, 64, 10, 0, Math.PI * 2);
+    else ctx.arc(64, 64, spec.big ? 11 : 10, 0, Math.PI * 2);
     ctx.fill();
     if (!lit) {
-      ctx.fillStyle = "rgba(255,255,255,0.85)"; // 눈의 반짝임
+      ctx.fillStyle = "rgba(255,255,255,0.9)"; // 눈의 반짝임
       ctx.beginPath();
-      ctx.arc(56, 56, 4, 0, Math.PI * 2);
+      ctx.arc(spec.big ? 54 : 56, spec.big ? 53 : 56, spec.big ? 6 : 4, 0, Math.PI * 2);
       ctx.fill();
+      if (spec.big) {
+        ctx.fillStyle = "rgba(255,255,255,0.7)";
+        ctx.beginPath();
+        ctx.arc(74, 75, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   };
   const map = canvasTexture(128, 128, (ctx) => paint(ctx, false));
