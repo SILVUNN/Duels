@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.183.1] — 2026-11-11
+
+### Changed
+
+- **Early Access upgrades always succeed on the admin account** — so the high stages can be tested right away.
+
 ## [0.183.0] — 2026-11-11
 
 ### Added

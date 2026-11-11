@@ -5626,7 +5626,7 @@ function renderEaSlot(slot) {
         `</button>` +
         `<button type="button" class="eaFinalize${eaConfirming("finalize", slot.index) ? " confirm" : ""}" data-act="finalize" data-index="${slot.index}"${slot.stage < 1 ? " disabled" : ""}>${escapeHtml(finalizeLabel)}</button>` +
       `</div>` +
-      `<p class="eaWarn${armed ? " safe" : ""}">${escapeHtml(armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
+      `<p class="eaWarn${armed || eaLastStatus?.alwaysSucceed ? " safe" : ""}">${escapeHtml(eaLastStatus?.alwaysSucceed ? t("eaAdminAlways") : armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
   } else {
     const segs = Array.from({ length: days }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
     const discardConfirm = eaConfirming("discard", slot.index);

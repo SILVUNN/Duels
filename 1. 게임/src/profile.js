@@ -1448,7 +1448,8 @@ export function createProfile(token, username, serverProfile) {
     if (!item || item.finalizedAt || item.stage >= EA_MAX_STAGE) return null;
     if (!trySpendGems(EARLY_ACCESS.upgradeCostGems)) return { outcome: "noGems" };
     const from = item.stage;
-    const success = Math.random() * 100 < eaSuccessChance(from);
+    // 관리자 계정은 누르면 무조건 성공한다(사용자 요청 — "관리자 계정은 누르면 무저껀 성공하게") — 높은 단계를 시험할 수 있게.
+    const success = hasUnlimitedProtect() || Math.random() * 100 < eaSuccessChance(from);
     if (success) {
       item.stage = from + 1;
     } else if (protect && from > 0 && (hasUnlimitedProtect() || state.eaProtect.count > 0)) {
@@ -1492,7 +1493,7 @@ export function createProfile(token, username, serverProfile) {
     return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
   }
 
-  // 관리자 계정은 보호권이 줄지 않는다(예전 사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권").
+  // 관리자 계정은 보호권이 줄지 않는다(예전 사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권"). 강화도 늘 성공한다(upgradeForge).
   function hasUnlimitedProtect() {
     return state.username === ADMIN_USERNAME;
   }
@@ -1550,6 +1551,7 @@ export function createProfile(token, username, serverProfile) {
     return {
       shards: state.skinShardTenths / 10,
       protect: protectStatus(),
+      alwaysSucceed: hasUnlimitedProtect(), // 관리자 계정 — 강화가 늘 성공한다
       slotCount: state.eaForge.slots,
       maxSlots: EARLY_ACCESS.maxSlots,
       slots: state.eaForge.items.map((item, index) => {
