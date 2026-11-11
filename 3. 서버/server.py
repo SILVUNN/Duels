@@ -416,9 +416,9 @@ def default_profile():
 
 
 # 얼리액세스 강화 슬롯의 모양을 맞춘다 — 클라이언트의 normalizeForge(1. 게임/src/earlyAccess.js)와 같은 규칙이다. 깨진 칸은 저장을
-# 거부하지 않고 빈 슬롯으로 되돌린다. 한도(슬롯 5칸 · 10단계 · 지급 2번)는 config.js의 EARLY_ACCESS와 같다.
+# 거부하지 않고 빈 슬롯으로 되돌린다. 한도(슬롯 5칸 · 13단계 · 지급 2번)는 config.js의 EARLY_ACCESS와 같다.
 EA_MAX_SLOTS = 5
-EA_MAX_STAGE = 10
+EA_MAX_STAGE = 13  # 사용자 확정 — 11 · 12 · 13단계 추가
 EA_PAYOUT_COUNT = 2  # 사용자 요청 — "기존 3일이 아닌, 2일후에 깨진다"
 
 

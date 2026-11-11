@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.183.0] — 2026-11-11
+
+### Added
+
+- **Early Access stages 11 · 12 · 13** — Upgrade odds 0.25% · 0.1% · 0.05%. They get new card finishes (11 emerald and gold,
+  12 amethyst galaxy, 13 solar crown) and an extra celestial layer on top of the upgrade fanfare.
+
+### Balance
+
+- **Higher Early Access upgrade odds** — Stage 7 3% → 5%, stage 8 1% → 2.5%, stage 9 0.5% → 1%, stage 10 0.1% → 0.5%.
+- **Early Access shards per day** — From stage 1: 0.1 · 0.2 · 0.5 · 1 · 2 · 5 · 7.5 · 10 · 20 · 30 · 50 · 75 · 100.
+
 ## [0.182.0] — 2026-11-11
 
 ### Added

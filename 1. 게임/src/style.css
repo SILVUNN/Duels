@@ -17290,3 +17290,119 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 /* 티켓으로 무기를 사는 목록이 없어져 아래 칸은 단계표 하나다. */
 .eaLower.single { grid-template-columns: minmax(0, 1fr); }
 .eaWalletIcon, .eaCoreIcon { filter: drop-shadow(0 0 10px rgba(185, 200, 255, 0.6)); }
+
+/* 얼리액세스 11 · 12 · 13단계(사용자 확정 — 13단계까지). 9 · 10단계처럼 금속 재질에 테두리가 돌고 빛이 지나가되 색으로 갈린다:
+   11 흑옥에 에메랄드와 금 세공, 12 자수정 은하(보랏빛 성운에 은빛 별), 13 태양의 왕관(흑금 바탕에 금 · 백열 · 홍염 테가 가장 빠르게
+   돌고, 카드가 숨 쉬듯 빛난다). 눈금은 13칸이 카드에 들어가게 칸 폭을 줄였다. */
+.s-11 { --s: #3fe0a8; }
+.s-12 { --s: #b18cff; }
+.s-13 { --s: #ffcf5a; }
+.eaPips { width: 100%; max-width: 196px; justify-content: center; }
+.eaPips i { flex: 1 1 0; min-width: 6px; max-width: 14px; }
+
+.eaSlot.s-11, .eaSlot.s-12, .eaSlot.s-13 {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  animation: eaPrism 6s linear infinite;
+}
+.eaSlot.s-11 {
+  background:
+    radial-gradient(90% 58% at 50% 16%, rgba(63, 224, 168, 0.18), transparent 72%) padding-box,
+    linear-gradient(170deg, #0b1a15, #050b09) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #f6e2a0, #1f8f68, #062a20, #3fe0a8, #fff4c8, #b8892e, #f6e2a0) border-box;
+  box-shadow: 0 0 0 1px rgba(214, 255, 236, 0.08) inset, 0 12px 40px rgba(40, 190, 140, 0.32);
+}
+.eaSlot.s-12 {
+  background:
+    radial-gradient(70% 45% at 30% 20%, rgba(177, 140, 255, 0.22), transparent 70%) padding-box,
+    radial-gradient(60% 40% at 75% 70%, rgba(255, 120, 210, 0.14), transparent 70%) padding-box,
+    radial-gradient(1px 1px at 22% 30%, #fff, transparent 60%) padding-box,
+    radial-gradient(1px 1px at 68% 18%, #fff, transparent 60%) padding-box,
+    radial-gradient(1.2px 1.2px at 80% 52%, #e9e2ff, transparent 60%) padding-box,
+    radial-gradient(1px 1px at 38% 78%, #fff, transparent 60%) padding-box,
+    linear-gradient(170deg, #150d28, #07040f) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #ffffff, #b18cff, #3a1f7a, #e0d4ff, #ff9ad8, #6c4ad8, #ffffff) border-box;
+  box-shadow: 0 0 0 1px rgba(233, 226, 255, 0.1) inset, 0 12px 46px rgba(150, 110, 255, 0.4);
+}
+.eaSlot.s-13 {
+  background:
+    radial-gradient(90% 60% at 50% 18%, rgba(255, 207, 90, 0.26), transparent 70%) padding-box,
+    radial-gradient(120% 80% at 50% 120%, rgba(255, 90, 40, 0.2), transparent 70%) padding-box,
+    linear-gradient(170deg, #1d1407, #080502) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #ffffff, #ffe08a, #ff9a3c, #c2321c, #ffcf5a, #fff6d8, #ff7a2a, #ffffff) border-box;
+  box-shadow: 0 0 0 1px rgba(255, 240, 200, 0.12) inset, 0 12px 52px rgba(255, 170, 60, 0.45);
+  animation: eaPrism 3.6s linear infinite, eaSunBreath 2.4s ease-in-out infinite;
+}
+.eaSlot.s-11::before, .eaSlot.s-12::before, .eaSlot.s-13::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, 0.16) 50%, transparent 58%) 220% 0 / 280% 100% no-repeat;
+  animation: eaLuxSheen 4.8s ease-in-out infinite;
+}
+.eaSlot.s-13::before {
+  background-image: linear-gradient(112deg, transparent 38%, rgba(255, 248, 220, 0.26) 48%, rgba(255, 190, 90, 0.14) 52%, transparent 62%);
+  animation-duration: 3.2s;
+}
+.eaSlot.s-11 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(5, 11, 9, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #fff4c8, #1f8f68, #3fe0a8, #0a3a2c, #f6e2a0, #b8892e, #fff4c8);
+  box-shadow: 0 0 22px rgba(63, 224, 168, 0.42);
+  animation-duration: 12s;
+}
+.eaSlot.s-12 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(7, 4, 15, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #ffffff, #b18cff, #ff9ad8, #3a1f7a, #e0d4ff, #6c4ad8, #ffffff);
+  box-shadow: 0 0 26px rgba(177, 140, 255, 0.55);
+  animation-duration: 10s;
+}
+.eaSlot.s-13 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(8, 5, 2, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #ffffff, #ffe08a, #ff9a3c, #c2321c, #ffcf5a, #fff6d8, #ffffff);
+  box-shadow: 0 0 30px rgba(255, 190, 80, 0.7), 0 0 60px rgba(255, 120, 40, 0.3);
+  animation-duration: 7s;
+}
+.eaSlot.s-11 .eaStageNum, .eaSlot.s-12 .eaStageNum, .eaSlot.s-13 .eaStageNum {
+  background-size: 200% 200%;
+  animation: eaPrismNum 4s ease-in-out infinite alternate;
+}
+.eaSlot.s-11 .eaStageNum {
+  color: #062a20;
+  background-image: linear-gradient(135deg, #fff4c8, #3fe0a8 40%, #1f8f68 64%, #f6e2a0);
+  box-shadow: 0 0 0 3px rgba(5, 11, 9, 0.95), 0 0 14px rgba(63, 224, 168, 0.6);
+}
+.eaSlot.s-12 .eaStageNum {
+  color: #1a0d36;
+  background-image: linear-gradient(135deg, #ffffff, #d6c4ff 36%, #9a74f0 58%, #ffc2ea 82%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(7, 4, 15, 0.95), 0 0 16px rgba(177, 140, 255, 0.7);
+}
+.eaSlot.s-13 .eaStageNum {
+  color: #3a1600;
+  background-image: linear-gradient(135deg, #ffffff, #ffe08a 34%, #ff9a3c 60%, #fff6d8 84%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(8, 5, 2, 0.95), 0 0 20px rgba(255, 190, 80, 0.85);
+}
+.eaSlot.s-11 .eaStageName, .eaSlot.s-12 .eaStageName, .eaSlot.s-13 .eaStageName {
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  letter-spacing: 0.02em;
+}
+.eaSlot.s-11 .eaStageName { background-image: linear-gradient(180deg, #fff4c8, #3fe0a8 60%, #1f8f68); }
+.eaSlot.s-12 .eaStageName { background-image: linear-gradient(180deg, #ffffff, #c8b0ff 55%, #ff9ad8); }
+.eaSlot.s-13 .eaStageName { background-image: linear-gradient(180deg, #ffffff, #ffe08a 50%, #ff8a3c); }
+.eaSlot.s-11.active .eaSlotState { color: #062a20; background: linear-gradient(180deg, #d6ffee, #3fe0a8); }
+.eaSlot.s-12.active .eaSlotState { color: #1a0d36; background: linear-gradient(180deg, #f3edff, #b18cff); }
+.eaSlot.s-13.active .eaSlotState { color: #3a1600; background: linear-gradient(180deg, #fff6d8, #ffb84a); }
+@keyframes eaSunBreath {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 240, 200, 0.12) inset, 0 12px 52px rgba(255, 170, 60, 0.4); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 240, 200, 0.2) inset, 0 12px 70px rgba(255, 190, 80, 0.65); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eaSlot.s-11, .eaSlot.s-12, .eaSlot.s-13, .eaSlot.s-11::before, .eaSlot.s-12::before, .eaSlot.s-13::before,
+  .eaSlot.s-11 .eaStageNum, .eaSlot.s-12 .eaStageNum, .eaSlot.s-13 .eaStageNum { animation: none; }
+}

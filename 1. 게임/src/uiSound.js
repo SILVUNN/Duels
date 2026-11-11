@@ -879,6 +879,30 @@ export function playEaUpgrade(stage) {
     playEaJackpot(ctx, t, root);
   } else {
     playEaUltimate(ctx, t, root);
+    // 11 · 12 · 13단계(사용자 확정 — 13단계까지) — 최고 단계 팡파르 위에 하늘이 열리는 층을 하나 더 얹는다. 오를수록 길고 높다.
+    if (stage >= 11) playEaCelestial(ctx, t, root, stage - 10);
+  }
+}
+
+// 하늘이 열리는 층 — 아주 높은 종이 위에서 쏟아지고, 넓은 화음이 한 옥타브 위에서 한 번 더 열리며, 별가루가 길게 흩날린다.
+// tier 1 · 2 · 3 = 11 · 12 · 13단계. 13단계는 낮은 울림과 두 번째 조 바꿈까지 더해 가장 길다(약 6초).
+function playEaCelestial(ctx, t, root, tier) {
+  const wet = createVoice(ctx, { send: 0.7 });
+  const dry = createVoice(ctx, { send: 0.25 });
+  wet.gain.value = 0.9 + tier * 0.1;
+  dry.gain.value = 0.8;
+  const hit = t + 2.2;
+  const top = (root / 4) * Math.pow(2, (2 + tier * 2) / 12); // 조를 한 단계씩 더 올린다
+  widePad(ctx, hit, [top * 4, top * 5.04, top * 6, top * 7.56, top * 8.98, top * 12], 2.2 + tier * 0.9, 0.024 + tier * 0.004, wet);
+  const fall = [36, 31, 28, 24, 19, 16, 12, 7, 4, 0];
+  fall.forEach((semi, i) => glassBell(ctx, hit + i * (0.07 - tier * 0.008), top * 4 * Math.pow(2, semi / 12), 0.026, panned(ctx, wet, Math.sin(i * 1.7) * 0.85), 1.6, 3.2));
+  sparkle(ctx, hit + 0.2, 40 + tier * 30, 2.4 + tier * 0.9, 0.03, wet);
+  if (tier >= 2) impactBoom(ctx, hit, 0.18 + tier * 0.04, dry);
+  if (tier >= 3) {
+    const up = top * Math.pow(2, 3 / 12);
+    tone(ctx, hit + 1.4, { type: "sine", from: up / 2, to: up / 2 * 0.95, duration: 2.4, peak: 0.22, dest: dry });
+    widePad(ctx, hit + 1.4, [up * 2, up * 2.52, up * 3, up * 4, up * 5.04, up * 6], 3.4, 0.03, wet);
+    [0, 7, 12, 19, 24, 31, 36].forEach((semi, i) => glassBell(ctx, hit + 1.45 + i * 0.06, up * 4 * Math.pow(2, semi / 12), 0.03, panned(ctx, wet, -0.9 + i * 0.3), 2.2, 4.1));
   }
 }
 
