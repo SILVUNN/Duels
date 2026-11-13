@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.183.2] — 2026-11-14
+
+### Fixed
+
+- **Early Access upgrade sounds were identical from stage 8 up** — Stages 9 to 13 now each have their own sound matching the card:
+  9 cathedral bells · 10 aurora · 11 royal fanfare · 12 cosmos · 13 solar crown. Breaking above stage 8 also shatters harder.
+
 ## [0.183.1] — 2026-11-11
 
 ### Changed

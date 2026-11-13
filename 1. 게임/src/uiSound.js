@@ -800,7 +800,9 @@ export function playRankMotionSound(kind, beats, { pips = 0, reached = 0 } = {})
 // 떨어지고 + 낮은 "쿵" + 단2도로 내려앉는 짧은 한숨. **높은 단계에서 깨질수록** 균열이 크고 파편이
 // 많고 길다 — 잃은 게 클수록 아프게 들린다.
 
-const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15, 17].map((semi) => HZ(semi)); // 단계별 으뜸음 — 단계마다 온음씩 오른다(8단계 = 높은 D)
+// 단계별 으뜸음 — 단계마다 오른다(8단계 = 높은 D … 13단계 = 높은 B). 8단계부터는 단계마다 조가 달라 같은 소리로 들리지 않는다.
+const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 22, 24, 26].map((semi) => HZ(semi));
+const EA_TOP = EA_ROOTS.length - 1;
 
 function eaGlassPing(ctx, when, freq, peak, dest, pan = 0) {
   glassBell(ctx, when, freq, peak, panned(ctx, dest, pan), 1.0, 3.5);
@@ -821,7 +823,7 @@ export function playEaUpgrade(stage) {
   const ctx = readyContext();
   if (!ctx) return;
   const t = ctx.currentTime + 0.01;
-  const root = EA_ROOTS[Math.max(1, Math.min(8, stage))];
+  const root = EA_ROOTS[Math.max(1, Math.min(EA_TOP, stage))];
   if (stage <= 1) {
     const d = createVoice(ctx, { send: 0.35 });
     d.gain.value = 1.4;
@@ -877,33 +879,232 @@ export function playEaUpgrade(stage) {
     sparkle(ctx, hit + 0.3, 22, 1.4, 0.034, wet);
   } else if (stage === 7) {
     playEaJackpot(ctx, t, root);
-  } else {
+  } else if (stage === 8) {
     playEaUltimate(ctx, t, root);
-    // 11 · 12 · 13단계(사용자 확정 — 13단계까지) — 최고 단계 팡파르 위에 하늘이 열리는 층을 하나 더 얹는다. 오를수록 길고 높다.
-    if (stage >= 11) playEaCelestial(ctx, t, root, stage - 10);
+  } else {
+    // 9 ~ 13단계 — 단계마다 카드 재질에 맞춘 **다른 소리**다(사용자 지적 — "소리가 같잖아 8단계부터").
+    ({ 9: playEaCathedral, 10: playEaAurora, 11: playEaRoyal, 12: playEaCosmos })[stage]?.(ctx, t, root) ?? playEaSolar(ctx, t, root);
   }
 }
 
-// 하늘이 열리는 층 — 아주 높은 종이 위에서 쏟아지고, 넓은 화음이 한 옥타브 위에서 한 번 더 열리며, 별가루가 길게 흩날린다.
-// tier 1 · 2 · 3 = 11 · 12 · 13단계. 13단계는 낮은 울림과 두 번째 조 바꿈까지 더해 가장 길다(약 6초).
-function playEaCelestial(ctx, t, root, tier) {
-  const wet = createVoice(ctx, { send: 0.7 });
-  const dry = createVoice(ctx, { send: 0.25 });
-  wet.gain.value = 0.9 + tier * 0.1;
-  dry.gain.value = 0.8;
-  const hit = t + 2.2;
-  const top = (root / 4) * Math.pow(2, (2 + tier * 2) / 12); // 조를 한 단계씩 더 올린다
-  widePad(ctx, hit, [top * 4, top * 5.04, top * 6, top * 7.56, top * 8.98, top * 12], 2.2 + tier * 0.9, 0.024 + tier * 0.004, wet);
-  const fall = [36, 31, 28, 24, 19, 16, 12, 7, 4, 0];
-  fall.forEach((semi, i) => glassBell(ctx, hit + i * (0.07 - tier * 0.008), top * 4 * Math.pow(2, semi / 12), 0.026, panned(ctx, wet, Math.sin(i * 1.7) * 0.85), 1.6, 3.2));
-  sparkle(ctx, hit + 0.2, 40 + tier * 30, 2.4 + tier * 0.9, 0.03, wet);
-  if (tier >= 2) impactBoom(ctx, hit, 0.18 + tier * 0.04, dry);
-  if (tier >= 3) {
-    const up = top * Math.pow(2, 3 / 12);
-    tone(ctx, hit + 1.4, { type: "sine", from: up / 2, to: up / 2 * 0.95, duration: 2.4, peak: 0.22, dest: dry });
-    widePad(ctx, hit + 1.4, [up * 2, up * 2.52, up * 3, up * 4, up * 5.04, up * 6], 3.4, 0.03, wet);
-    [0, 7, 12, 19, 24, 31, 36].forEach((semi, i) => glassBell(ctx, hit + 1.45 + i * 0.06, up * 4 * Math.pow(2, semi / 12), 0.03, panned(ctx, wet, -0.9 + i * 0.3), 2.2, 4.1));
+// ── 8단계 위의 소리 재료 ─────────────────────────────────────────────────────────────────────
+
+// 대성당 종 — 낮게 길게 운다. 종 특유의 어긋난 배음(아래 옥타브 웅 · 단3도 · 5도 · 옥타브 …)을 겹치고, 쇠망치 타격을 얹는다.
+function churchBell(ctx, when, freq, peak, dest, decay = 3) {
+  noiseClick(ctx, when, { duration: 0.04, filterType: "bandpass", freq: freq * 4, q: 1.5, peak: peak * 0.8, dest });
+  for (const [r, a, l] of [[0.5, 0.6, 1.25], [1, 1, 1], [1.19, 0.45, 0.8], [1.5, 0.35, 0.7], [2, 0.3, 0.6], [2.52, 0.18, 0.45], [3.01, 0.12, 0.35]]) {
+    tone(ctx, when, { type: "sine", from: freq * r, to: freq * r * 0.998, duration: decay * l, peak: peak * a, dest });
   }
+}
+
+// 성가대 — 톱니파 화음을 "아" 모음의 포먼트(약 750 · 1200 · 2600Hz)로 거르고 느리게 떨게 한다(비브라토).
+function choir(ctx, when, freqs, dur, peak, dest) {
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(0.0001, when);
+  out.gain.linearRampToValueAtTime(peak, when + Math.min(0.45, dur * 0.25));
+  out.gain.setValueAtTime(peak, when + dur * 0.6);
+  out.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  out.connect(dest);
+  const formants = [[750, 4, 1], [1200, 5, 0.7], [2600, 6, 0.35]].map(([f, q, a]) => {
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = a;
+    bp.connect(g).connect(out);
+    return bp;
+  });
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 5.2;
+  const vibDepth = ctx.createGain();
+  vibDepth.gain.value = 9; // 센트
+  vib.connect(vibDepth);
+  vib.start(when);
+  vib.stop(when + dur + 0.05);
+  freqs.forEach((f, i) => {
+    for (const det of [-8, 8]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = f;
+      osc.detune.value = det + (i % 2 ? 3 : -3);
+      vibDepth.connect(osc.detune);
+      for (const bp of formants) osc.connect(bp);
+      osc.start(when);
+      osc.stop(when + dur + 0.05);
+    }
+  });
+}
+
+// 스네어 롤 — 잡음 타격이 빠르게 구르며 커진다.
+function snareRoll(ctx, when, dur, peak, dest) {
+  const hits = Math.round(dur / 0.034);
+  for (let i = 0; i < hits; i++) {
+    const k = (i + 1) / hits;
+    const at = when + i * 0.034;
+    noiseClick(ctx, at, { duration: 0.06, filterType: "bandpass", freq: 2300, q: 0.8, peak: peak * (0.2 + 0.8 * k * k), dest });
+    tone(ctx, at, { type: "triangle", from: 200, to: 170, duration: 0.04, peak: peak * 0.25 * k, dest });
+  }
+}
+
+// 심벌 — 높은 잡음이 크게 터지고 길게 사라진다.
+function cymbalCrash(ctx, when, peak, dest) {
+  noiseClick(ctx, when, { duration: 2.4, filterType: "highpass", freq: 5200, q: 0.5, peak, dest });
+  noiseClick(ctx, when, { duration: 1.1, filterType: "bandpass", freq: 8800, q: 1.4, peak: peak * 0.55, dest });
+}
+
+// 바닥이 꺼지는 낮음 — 아주 낮은 사인파가 떨어진다.
+function subDrop(ctx, when, peak, dest, from = 110, to = 28, dur = 1.6) {
+  tone(ctx, when, { type: "sine", from, to, duration: dur, peak, dest });
+}
+
+// 메아리 종 — 같은 유리 종이 좌우를 오가며 점점 작게 되풀이된다.
+function echoBell(ctx, when, freq, peak, dest, repeats = 3, gap = 0.2, pan = 0.6) {
+  for (let i = 0; i < repeats; i++) {
+    glassBell(ctx, when + i * gap, freq, peak * Math.pow(0.5, i), panned(ctx, dest, i % 2 ? -pan : pan), 1.3, 3.5);
+  }
+}
+
+const semi = (f, n) => f * Math.pow(2, n / 12);
+
+// 9단계 — 흑요석과 로즈골드: 대성당. 어두운 단조 위로 낮은 종이 세 번 울리고, 숨을 들이켠 뒤 장조로 풀리며(피카르디) 금관 · 성가대가
+// 함께 열린다. 따뜻한 금속 종(비율 2.76)이 내려오고 금화가 쏟아진다(약 5초).
+function playEaCathedral(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.3 });
+  const wet = createVoice(ctx, { send: 0.65 });
+  dry.gain.value = 0.535; // 단계 사이 소리 크기를 맞췄다 — 8단계보다 조금 크고 넘치지(클리핑) 않게(재 보니 꼭짓점 0.78~0.85)
+  wet.gain.value = 0.63;
+  const C = root / 4;
+  widePad(ctx, t, [C / 2, semi(C / 2, 3), semi(C / 2, 7), C], 1.9, 0.026, wet);
+  churchBell(ctx, t, C / 2, 0.15, panned(ctx, wet, -0.35));
+  churchBell(ctx, t + 0.5, semi(C / 2, 3), 0.13, panned(ctx, wet, 0.35));
+  churchBell(ctx, t + 1.0, semi(C / 2, 7), 0.15, wet, 3.4);
+  suckIn(ctx, t + 1.05, 0.6, 0.1, wet, 200, 8000);
+  const hit = t + 1.65;
+  impactBoom(ctx, hit, 0.28, dry);
+  brassChord(ctx, hit, [C / 2, semi(C / 2, 7), C, semi(C, 4), semi(C, 7), C * 2], 2.6, 0.075, wet);
+  choir(ctx, hit + 0.05, [C, semi(C, 4), semi(C, 7), C * 2], 3.0, 0.05, wet);
+  churchBell(ctx, hit, C, 0.17, dry, 3.6);
+  tone(ctx, hit, { type: "sine", from: C / 4, to: C / 4 * 0.95, duration: 2.4, peak: 0.22, dest: dry });
+  [24, 19, 16, 12, 7, 4, 0].forEach((n, i) => glassBell(ctx, hit + 0.18 + i * 0.09, semi(C * 4, n), 0.032, panned(ctx, wet, -0.8 + i * 0.27), 1.9, 2.76));
+  coinShower(ctx, hit + 0.25, 55, 2.2, wet);
+  sparkle(ctx, hit + 0.3, 45, 3.0, 0.03, wet);
+}
+
+// 10단계 — 플래티넘과 진주빛 오로라: 금관도 충격도 없이 공기처럼 열린다. 긴 바람이 오르는 동안 진주 종이 좌우를 오가며 리디안으로
+// 오르고, 넓은 화음이 두 번 조를 바꾸며 오로라처럼 일렁인다(약 5초).
+function playEaAurora(ctx, t, root) {
+  const wet = createVoice(ctx, { send: 0.75 });
+  const dry = createVoice(ctx, { send: 0.3 });
+  wet.gain.value = 0.745;
+  dry.gain.value = 0.497; // 단계 사이 소리 크기를 맞췄다 — 8단계보다 조금 크고 넘치지(클리핑) 않게(재 보니 꼭짓점 0.78~0.85)
+  const C = root / 4;
+  whooshUp(ctx, t, 1.3, 0.08, wet);
+  widePad(ctx, t + 0.15, [C, semi(C, 7), C * 2, semi(C, 18)], 2.0, 0.024, wet);
+  [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19].forEach((n, i) => echoBell(ctx, t + 0.2 + i * 0.075, semi(C * 2, n), 0.026, wet, 2, 0.17, i % 2 ? 0.7 : -0.7));
+  const hit = t + 1.35;
+  tone(ctx, hit, { type: "sine", from: C / 4, to: C / 4, duration: 3.2, peak: 0.14, dest: dry });
+  const keys = [0, 2, 5];
+  keys.forEach((k, i) => {
+    const r = semi(C, k);
+    const at = hit + i * 0.95;
+    widePad(ctx, at, [r, semi(r, 4), semi(r, 7), semi(r, 11), semi(r, 14), semi(r, 18)], i === 2 ? 3.2 : 1.5, 0.036, wet);
+    [0, 7, 12, 16, 19, 24].forEach((n, j) => glassBell(ctx, at + j * 0.06, semi(r * 2, n), 0.028, panned(ctx, wet, -0.75 + j * 0.3), 2.2, 3.5));
+  });
+  sparkle(ctx, hit, 70, 3.8, 0.03, wet);
+}
+
+// 11단계 — 에메랄드와 금: 왕실 팡파르. 스네어가 구르며 차오르고 심벌이 터진 뒤, 트럼펫이 "따따따 따—" 하고 부른다. 팀파니가
+// 박을 짚고 마지막에 큰 장조 화음 위로 금빛 종과 금화가 쏟아진다(약 5초).
+function playEaRoyal(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.25 });
+  const wet = createVoice(ctx, { send: 0.55 });
+  dry.gain.value = 0.63; // 단계 사이 소리 크기를 맞췄다 — 8단계보다 조금 크고 넘치지(클리핑) 않게(재 보니 꼭짓점 0.78~0.85)
+  wet.gain.value = 0.7;
+  const C = root / 4;
+  snareRoll(ctx, t, 1.0, 0.2, dry);
+  timpaniRoll(ctx, t + 0.35, 0.65, C / 4, 0.17, dry);
+  const hit = t + 1.0;
+  cymbalCrash(ctx, hit, 0.12, wet);
+  impactBoom(ctx, hit, 0.24, dry);
+  const call = [[0, 7, 0.13], [0.16, 7, 0.13], [0.32, 7, 0.13], [0.48, 12, 0.8]];
+  for (const [d, n, len] of call) {
+    const f = semi(C, n);
+    brassChord(ctx, hit + d, [f, f * 2], len, 0.072, wet);
+    tone(ctx, hit + d, { type: "sine", from: C / 4, to: C / 4 * 0.97, duration: 0.25, peak: 0.12, dest: dry });
+  }
+  [12, 16, 19, 24].forEach((n, i) => brassChord(ctx, hit + 1.35 + i * 0.1, [semi(C, n), semi(C, n) * 2], 0.12, 0.06, wet));
+  const fin = hit + 1.8;
+  brassChord(ctx, fin, [C / 2, semi(C / 2, 7), C, semi(C, 4), semi(C, 7), C * 2, semi(C * 2, 4)], 2.6, 0.085, wet);
+  timpaniRoll(ctx, fin - 0.25, 0.25, C / 4, 0.16, dry);
+  tone(ctx, fin, { type: "sine", from: C / 4, to: C / 4 * 0.94, duration: 1.8, peak: 0.24, dest: dry });
+  cymbalCrash(ctx, fin, 0.09, wet);
+  [0, 4, 7, 12, 16, 19, 24, 28].forEach((n, i) => glassBell(ctx, fin + 0.1 + i * 0.06, semi(C * 2, n), 0.03, panned(ctx, wet, -0.85 + i * 0.24), 1.6, 2.76));
+  coinShower(ctx, fin + 0.15, 75, 2.4, wet);
+  sparkle(ctx, fin + 0.2, 50, 2.8, 0.032, wet);
+}
+
+// 12단계 — 자수정 은하: 우주. 바닥이 꺼지듯 낮음이 떨어지고 거꾸로 감기는 우주의 숨, 신비로운 리디안 성가대, 높이가 쭉 올라가는
+// 워프 뒤에 넓은 성가대 · 화음이 열리고, 별이 세 옥타브를 오르내리며 메아리친다(약 6초).
+function playEaCosmos(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.3 });
+  const wet = createVoice(ctx, { send: 0.8 });
+  dry.gain.value = 0.646; // 단계 사이 소리 크기를 맞췄다 — 8단계보다 조금 크고 넘치지(클리핑) 않게(재 보니 꼭짓점 0.78~0.85)
+  wet.gain.value = 0.76;
+  const C = root / 4;
+  subDrop(ctx, t, 0.3, dry, 120, 26, 2.0);
+  suckIn(ctx, t + 0.1, 1.3, 0.09, wet, 120, 9000);
+  choir(ctx, t + 0.25, [C / 2, semi(C / 2, 7), semi(C, 2), semi(C, 6)], 1.4, 0.032, wet);
+  tone(ctx, t + 0.6, { type: "sine", from: 200, to: 3400, duration: 0.8, peak: 0.04, dest: wet });
+  const hit = t + 1.4;
+  impactBoom(ctx, hit, 0.22, dry);
+  choir(ctx, hit, [C / 2, C, semi(C, 4), semi(C, 7), semi(C, 11), semi(C, 14)], 3.8, 0.055, wet);
+  widePad(ctx, hit, [C * 2, semi(C * 2, 4), semi(C * 2, 7), semi(C * 2, 11)], 3.6, 0.026, wet);
+  tone(ctx, hit, { type: "sine", from: C / 4, to: C / 4 * 0.97, duration: 3.0, peak: 0.18, dest: dry });
+  const run = [0, 4, 7, 11, 14, 18, 21, 24, 28, 31, 35, 36];
+  run.forEach((n, i) => echoBell(ctx, hit + 0.2 + i * 0.07, semi(C * 2, n), 0.028, wet, 3, 0.24, 0.8));
+  [...run].reverse().forEach((n, i) => glassBell(ctx, hit + 1.4 + i * 0.07, semi(C * 2, n), 0.022, panned(ctx, wet, 0.8 - i * 0.14), 1.6, 3.5));
+  sparkle(ctx, hit + 0.2, 90, 4.2, 0.03, wet);
+}
+
+// 13단계 — 태양의 왕관: 가장 크다. 낮은 웅웅이 차오르고 장전처럼 맞물리는 쇳소리 셋, 팀파니 · 스네어가 구르다가 천둥처럼 두 번
+// 터진다. 금관 · 성가대 · 대성당 종이 세 번 조를 올리며(I → II → IV) 열리고, 금빛 종이 사방에서 쏟아지며 태양의 낮은 울림이 길게
+// 남는다(약 7.5초).
+function playEaSolar(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.28 });
+  const wet = createVoice(ctx, { send: 0.68 });
+  dry.gain.value = 0.765; // 단계 사이 소리 크기를 맞췄다 — 8단계보다 조금 크고 넘치지(클리핑) 않게(재 보니 꼭짓점 0.78~0.85)
+  wet.gain.value = 0.892;
+  const C = root / 4;
+  chargeDrone(ctx, t, 1.6, 55, 220, 0.09, wet);
+  cockClack(ctx, t, dry, 1.0);
+  cockClack(ctx, t + 0.13, dry, 0.85);
+  cockClack(ctx, t + 0.26, dry, 1.15);
+  timpaniRoll(ctx, t + 0.6, 1.0, 65.4, 0.2, dry);
+  snareRoll(ctx, t + 0.8, 0.8, 0.16, dry);
+  suckIn(ctx, t + 0.9, 0.7, 0.12, wet, 150, 11000);
+  const hit = t + 1.6;
+  impactBoom(ctx, hit, 0.36, dry);
+  impactBoom(ctx, hit + 0.35, 0.26, dry);
+  subDrop(ctx, hit, 0.28, dry, 90, 24, 2.4);
+  cymbalCrash(ctx, hit, 0.14, wet);
+  [0, 2, 5].forEach((k, i) => {
+    const r = semi(C / 2, k);
+    const at = hit + i * 1.15;
+    const last = i === 2;
+    brassChord(ctx, at, [r / 2, semi(r / 2, 7), r, semi(r, 4), semi(r, 7), r * 2], last ? 3.4 : 1.15, 0.08 + i * 0.006, wet);
+    choir(ctx, at, [r, semi(r, 4), semi(r, 7), r * 2, semi(r * 2, 4)], last ? 3.8 : 1.25, 0.05, wet);
+    churchBell(ctx, at, r / 2, 0.14, dry, last ? 4 : 2.4);
+    tone(ctx, at, { type: "sine", from: r / 4, to: r / 4 * 0.96, duration: 0.5, peak: 0.16, dest: dry });
+    if (last) cymbalCrash(ctx, at, 0.1, wet);
+  });
+  const fin = hit + 2.3;
+  const up = semi(C, 5);
+  [0, 4, 7, 12, 16, 19, 24, 28, 31, 36].forEach((n, i) => glassBell(ctx, fin + i * 0.055, semi(up, n), 0.032, panned(ctx, wet, -0.9 + i * 0.2), 2.2, 2.76));
+  [36, 31, 28, 24, 19, 16, 12, 7].forEach((n, i) => glassBell(ctx, fin + 0.8 + i * 0.07, semi(up, n), 0.026, panned(ctx, wet, 0.9 - i * 0.25), 2.0, 3.5));
+  tone(ctx, fin, { type: "sine", from: C / 8, to: C / 8 * 0.97, duration: 3.6, peak: 0.24, dest: dry });
+  coinShower(ctx, fin, 95, 3.2, wet);
+  sparkle(ctx, fin, 120, 4.8, 0.034, wet);
 }
 
 // 7단계 — 3%의 순간. 길고 무겁다(약 3.5초).
@@ -981,7 +1182,7 @@ export function playEaProtected(fromStage = 1) {
   impactBoom(ctx, block, 0.16 + k * 0.06, d); // 방패가 받아 낸다
   glassBell(ctx, block, 520, 0.05, panned(ctx, d, -0.2), 0.9, 2.76); // 쇠 방패의 울림
   glassBell(ctx, block + 0.004, 1310, 0.03, panned(ctx, d, 0.2), 0.7, 3.1);
-  const root = EA_ROOTS[Math.max(1, Math.min(8, fromStage))];
+  const root = EA_ROOTS[Math.max(1, Math.min(EA_TOP, fromStage))];
   tone(ctx, block + 0.16, { type: "sine", from: root * 2, to: root * 2, duration: 0.18, peak: 0.07, dest: d });
   tone(ctx, block + 0.3, { type: "sine", from: root * 3, to: root * 3, duration: 0.42, peak: 0.08, dest: d });
   sparkle(ctx, block + 0.3, 8, 0.6, 0.025, d);
@@ -1013,6 +1214,13 @@ export function playEaBreak(fromStage = 0) {
   // 무게 — 낮은 "쿵". 높은 단계일수록 깊다.
   tone(ctx, t + 0.01, { type: "sine", from: 120 - k * 30, to: 48, duration: 0.35 + k * 0.4, peak: 0.16 + k * 0.12, dest: dry });
   if (k > 0.5) impactBoom(ctx, t + 0.01, 0.1 + k * 0.08, dry);
+  // 8단계 위에서 깨지면 — 잃은 게 클수록 무겁다: 깊은 충격 한 번 더, 파편이 더 많고 길게, 어둡게 가라앉는 낮은 불협화음.
+  if (fromStage >= 8) {
+    const x = (Math.min(13, fromStage) - 7) / 6; // 8단계 0.17 … 13단계 1
+    impactBoom(ctx, t + 0.02, 0.14 + x * 0.12, dry);
+    glassBurst(ctx, t + 0.03, Math.round(14 + x * 26), 0.6 + x * 0.6, 0.12 + x * 0.08, dry);
+    widePad(ctx, t + 0.15, [HZ(-26), HZ(-25), HZ(-21), HZ(-19)], 1.0 + x * 1.0, 0.03 + x * 0.02, createVoice(ctx, { send: 0.6 }));
+  }
   // 한숨 — 단2도로 내려앉는 두 음(E5 → D#5 → B4). 실패했다는 걸 음악적으로 짚는다.
   const sigh = createVoice(ctx, { send: 0.45 });
   sigh.gain.value = 0.9;
