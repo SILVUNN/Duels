@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.184.0] — 2026-11-14
+
+### Added
+
+- **New top rank "Zenith"** — above Pro. Players with **5000 RP or more who are also in the leaderboard top 100** become Zenith,
+  sharing Pro's number (5000 RP = Zenith 15). Its emblem has pearly aurora metal, a night-sky shield (nebulae and constellations),
+  an eight-pointed compass-star gem, two pairs of wings and a softly pulsing star atop the crown. It appears in the Rank window,
+  3D badge, rank ladder, main-menu card, results screen, leaderboard and profile, with the rank name and bar flowing in aurora
+  colors. Pro's "Next goals" now show the Zenith requirement.
+
+### Changed
+
+- **Pro's placement requirement widened from the top 100 to the top 500.** With 5000+ RP but outside the top 500 you show as
+  Duel 5; under 5000 RP you stay Pro even inside the top 100. The rank ladder now has 11 steps, with placement requirements
+  (TOP 500 · TOP 100) under the Pro and Zenith chips.
+
 ## [0.183.2] — 2026-11-14
 
 ### Fixed

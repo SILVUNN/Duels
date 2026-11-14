@@ -9,7 +9,7 @@ import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } fr
 import { playButtonClick } from "./uiSound.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
-import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF } from "./ranks.js";
+import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF, ZENITH } from "./ranks.js";
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
@@ -136,7 +136,7 @@ const bundleSectionEl = el("bundleSection");
 const bundleListEl = el("bundleList");
 const bundleStatusEl = el("bundleStatus");
 
-// 내 랭크 리더보드 등수 — "상위 100위까지만 프로"를 본인 화면에도 적용하려면(사용자 지적
+// 내 랭크 리더보드 등수 — "상위 500위까지만 프로 · 5000점 이상 상위 100위는 제니스"를 본인 화면에도 적용하려면(사용자 지적
 // "랭크전 눌렀을떄 랭크도 듀얼 5로 표시가 되야지") 점수만으로는 알 수 없어서 서버가 알려준
 // 등수가 필요하다. main.js가 로그인·랭크전 패널 열기·랭크전 종료 때 채워 준다.
 // null이면 "아직 모름" — 그때는 누르지 않고 점수 기준 그대로 보여준다.
@@ -2424,6 +2424,12 @@ function rankMiniEmblemHtml(rank, size) {
     `<use href="#rankMini${i}" width="100%" height="100%"/></svg>`;
 }
 
+// 역대 최고 랭크 — 점수로만 기록되므로(최고 점수의 등수는 남지 않는다) 제니스가 되지 못한다. 하지만 **지금** 제니스라면
+// 역대 최고도 최소 제니스다(최고 점수 ≥ 지금 점수 ≥ 5000) — 최고 점수가 프로 구간이면 같은 숫자의 제니스로 보여준다.
+function peakRankFor(peak, current) {
+  return current?.zenith && peak.rank === "프로" ? { ...peak, rank: ZENITH.rank, label: `${ZENITH.rank} ${peak.division}` } : peak;
+}
+
 function rankChipHtml(rank, label) {
   const color = RANK_COLORS[rank] ?? RANK_COLORS.브론즈;
   return `<span class="rankChip" style="--chip: ${color}">${rankMiniEmblemHtml(rank, 20)}${label}</span>`;
@@ -2433,8 +2439,10 @@ function rankChipHtml(rank, label) {
 // 짰다(사용자 요청 — "프로필도 세련되게 꾸며줘"). 랭크 값은 칩으로, 숫자는 큰 글자 카드로,
 // 레벨은 머리글자 원판 옆과 경험치 막대로 옮겼다.
 export function showProfileScreen(profile) {
-  const maxRankInfo = profile.maxRankInfo;
-  const current = profile.rankProgress;
+  // 제니스는 등수가 있어야 알 수 있다 — 지금 제니스면 현재 · 최대 랭크 칸도 제니스로 보여준다(랭크전 패널과 같게).
+  const display = getDisplayRankProgress(profile.rankPoints, myRankPosition);
+  const current = display.zenith ? display : profile.rankProgress;
+  const maxRankInfo = peakRankFor(profile.maxRankInfo, current);
 
   // 패널 톤(머리글자 원판 테·경험치 막대)을 지금 랭크 색으로 맞춘다 — 랭크전 패널과 같은 방식.
   const rankColor = RANK_COLORS[current.rank] ?? RANK_COLORS.브론즈;
@@ -3099,8 +3107,10 @@ rankMotionScreenEl.addEventListener("click", (e) => {
 // 랭크 목록과 랭크별 단계 수는 ranks.js의 RANK_TIERS 하나에서 센다(사용자 요청 — "랭크도
 // 좀 더 고퀄로 디자인") — 랭크가 늘거나 단계 수가 바뀌어도(브론즈/실버/골드 3단계,
 // 루비~다이아 4단계, 신화~듀얼 5단계, 프로 단계 없음) 화면이 그대로 따라온다.
-const RANK_ORDER = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
-const RANK_INDEX_OF = new Map(RANK_TIERS.map((tier) => [tier.rank, tier.rankIndex]));
+// 제니스(프로 위, ranks.js의 ZENITH)는 표에 칸이 없는 표시 랭크라 끝에 따로 붙인다 — 점수만으로는 될 수 없고
+// 5000점 이상 · 상위 100위여야 한다.
+const RANK_ORDER = [...new Set(RANK_TIERS.map((tier) => tier.rank)), ZENITH.rank];
+const RANK_INDEX_OF = new Map([...RANK_TIERS.map((tier) => [tier.rank, tier.rankIndex]), [ZENITH.rank, ZENITH.rankIndex]]);
 const DIVISIONS_OF = new Map(
   RANK_ORDER.map((rank) => [rank, RANK_TIERS.filter((tier) => tier.rank === rank && tier.division).length]),
 );
@@ -3130,7 +3140,9 @@ function renderRankDivisionPips(progress) {
 // 랭크전 허브(사용자 요청 — "랭크전을 훨씬 더 세련되게 해줘")부터는 칩 아래에 이름과 시작 점수를 적고,
 // 칩들을 한 줄의 길로 잇는다 — 길은 지금 점수만큼 랭크색으로 차 있다(--road-fill, 지금 랭크
 // 안에서 얼마나 왔는지까지 반영). "어디까지 왔고 어디가 남았는지"가 한 줄로 읽힌다.
-const RANK_START_RP = new Map(RANK_ORDER.map((rank) => [rank, RANK_TIERS.find((tier) => tier.rank === rank).min]));
+const RANK_START_RP = new Map(RANK_ORDER.map((rank) => [rank, RANK_TIERS.find((tier) => tier.rank === rank)?.min ?? ZENITH.minRp]));
+// 프로 · 제니스는 점수만으로 되지 않는다 — 칩 아래 시작 점수 옆에 등수 조건을 함께 적는다.
+const RANK_TOP_CUTOFF = { 프로: PRO_RANK_CUTOFF, [ZENITH.rank]: ZENITH.cutoff };
 
 function rankRoadFill(progress) {
   const last = RANK_ORDER.length - 1;
@@ -3154,19 +3166,24 @@ function renderRankLadder(progress) {
     const state = rankIndex === progress.rankIndex ? " current" : rankIndex > progress.rankIndex ? " locked" : "";
     const name = translateRankLabel(rank, null);
     const startRp = RANK_START_RP.get(rank);
-    const rpText = rankIndex === RANK_ORDER.length - 1 ? `${startRp}+` : String(startRp);
-    return `<button type="button" class="rankLadderItem${state}" style="--chip: ${RANK_COLORS[rank]}; --i: ${rankIndex}"` +
-      ` data-rank="${rank}" title="${name}" aria-label="${name}">` +
+    const top = RANK_TOP_CUTOFF[rank];
+    const rpText = top ? `${startRp}+` : String(startRp);
+    const tip = top ? `${name} — ${startRp} RP · TOP ${top}` : name;
+    return `<button type="button" class="rankLadderItem${state}${rank === ZENITH.rank ? " zenith" : ""}" style="--chip: ${RANK_COLORS[rank]}; --i: ${rankIndex}"` +
+      ` data-rank="${rank}" title="${tip}" aria-label="${tip}">` +
       `<span class="rlEmblem">${rankMiniEmblemHtml(rank, 40)}</span>` +
-      `<span class="rlName">${name}</span><span class="rlRp">${rpText}</span></button>`;
+      `<span class="rlName">${name}</span><span class="rlRp">${rpText}</span>` +
+      `${top ? `<span class="rlTop">TOP ${top}</span>` : ""}</button>`;
   }).join("");
   markPinnedLadder(); // innerHTML을 갈아끼웠으니 고정 표시를 다시 입힌다
 }
 
 // 매칭 범위 — 내 랭크 ±2랭크(src/ranks.js의 matchRankRange). 내 랭크 칩만 테를 두른다.
+// 제니스는 매칭에서는 프로다(matchRankRange가 프로로 다룬다) — 프로 칩에 테를 두른다.
 function renderRankRange(progress) {
+  const myMatchRank = progress.zenith ? "프로" : progress.rank;
   rankRangeChipsEl.innerHTML = matchRankRange(progress.rankIndex).map((rank) => {
-    const mine = rank === progress.rank ? " mine" : "";
+    const mine = rank === myMatchRank ? " mine" : "";
     return `<span class="rkRangeChip${mine}" style="--chip: ${RANK_COLORS[rank]}">` +
       `${rankMiniEmblemHtml(rank, 22)}${translateRankLabel(rank, null)}</span>`;
   }).join("");
@@ -3177,15 +3194,17 @@ function renderRankRange(progress) {
 // 큰 이름과 어긋나지 않는다.
 const RANK_LATIN = {
   브론즈: "BRONZE", 실버: "SILVER", 골드: "GOLD", 루비: "RUBY", 에메랄드: "EMERALD",
-  다이아: "DIAMOND", 신화: "MYTHIC", 마스터: "MASTER", 듀얼: "DUEL", 프로: "PRO",
+  다이아: "DIAMOND", 신화: "MYTHIC", 마스터: "MASTER", 듀얼: "DUEL", 프로: "PRO", 제니스: "ZENITH",
 };
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 
 function rankKickerText(progress) {
   const name = RANK_LATIN[progress.rank] ?? "";
-  // 프로 단계는 끝없이 오르므로 로마 숫자 대신 그냥 숫자다(프로 6부터 로마 숫자가 없다).
-  if (progress.rank === "프로" && progress.division) return `${name} · ${progress.division}`;
-  return progress.division ? `${name} · ${ROMAN[progress.division] ?? progress.division}` : `${name} · TOP ${PRO_RANK_CUTOFF}`;
+  // 프로 단계는 끝없이 오르므로 로마 숫자 대신 그냥 숫자다(프로 6부터 로마 숫자가 없다). 제니스는 프로와 숫자를
+  // 같이 쓴다.
+  const top = RANK_TOP_CUTOFF[progress.rank];
+  if (top && progress.division) return `${name} · ${progress.division}`;
+  return progress.division ? `${name} · ${ROMAN[progress.division] ?? progress.division}` : `${name} · TOP ${top ?? PRO_RANK_CUTOFF}`;
 }
 
 // 엠블럼 둘레에서 떠오르는 불티 — 자리·크기·속도를 한 번만 흩뿌려 둔다(색은 CSS가 랭크색으로 칠한다).
@@ -3207,13 +3226,21 @@ function renderRankGoals(progress, rp, winStake) {
   const next = RANK_TIERS[progress.tierIndex + 1] ?? { rank: progress.rank, division: addRankPoints(progress.division, 1), min: progress.needed };
   const nextRank = RANK_TIERS.find((tier) => tier.rankIndex > progress.rankIndex);
   const goals = nextRank && nextRank !== next ? [next, nextRank] : [next];
+  // 프로의 다음 목표에는 제니스(5000점 · 상위 100위)도 건다. 점수를 이미 넘겼으면 남은 건 등수뿐이라 RP 대신
+  // "상위 100위 안"을 적는다.
+  let zenithNote = "";
+  if (progress.rank === "프로") {
+    if (rankPointsGap(ZENITH.minRp, rp) > 0) goals.push({ rank: ZENITH.rank, division: null, min: ZENITH.minRp, top: ZENITH.cutoff });
+    else zenithNote = t("rankZenithCutoffHint", ZENITH.minRp, ZENITH.cutoff, myRankPosition ?? null);
+  }
   const perWin = Math.max(1, (winStake[0] + winStake[1]) / 2);
   rankGoalsEl.innerHTML = goals.map((tier) => {
     const left = Math.max(0, Number(rankPointsGap(tier.min, rp)));
     const label = translateRankLabel(tier.rank, tier.division);
-    return `<div class="rkGoal" style="--chip: ${RANK_COLORS[tier.rank]}">${rankMiniEmblemHtml(tier.rank, 30)}` +
-      `<b>${label}</b><span>${t("rankGoalLeft", left, Math.ceil(left / perWin))}</span></div>`;
-  }).join("");
+    const extra = tier.top ? ` · ${escapeHtml(t("rankZenithGoal", tier.top))}` : "";
+    return `<div class="rkGoal${tier.rank === ZENITH.rank ? " zenith" : ""}" style="--chip: ${RANK_COLORS[tier.rank]}">${rankMiniEmblemHtml(tier.rank, 30)}` +
+      `<b>${label}</b><span>${t("rankGoalLeft", left, Math.ceil(left / perWin))}${extra}</span></div>`;
+  }).join("") + (zenithNote ? `<p class="rkGoalNote zenith">${escapeHtml(zenithNote)}</p>` : "");
 }
 
 // 한 판에 걸린 점수 — 같은 단계 상대 기준(src/ranks.js의 rankStakes). 양 끝이 같으면 숫자 하나만.
@@ -3522,13 +3549,14 @@ for (const tabBtn of leaderboardTabEls) {
 // 시상대 메달 색(1·2·3위) — 금·은·동.
 const LEADERBOARD_MEDALS = ["#ffd166", "#cfd8e3", "#d08a4a"];
 
-// 리더보드 랭크 탭의 한 행에 보여줄 등급 — PRO_RANK_CUTOFF(100) 밖인데 RP만 3600
-// 이상이면(사용자 확정 — "상위 100위까지만 프로") 프로 대신 그 바로 아래 단계인 "듀얼
+// 리더보드 랭크 탭의 한 행에 보여줄 등급 — PRO_RANK_CUTOFF(지금 500) 밖인데 RP만 3600
+// 이상이면(사용자 확정 — 처음 "상위 100위까지만 프로", 지금 "프로는 상위 500위까지") 프로 대신 그 바로 아래 단계인 "듀얼
 // 5"(듀얼의 마지막 단계, 사용자 확정 — "신화, 마스터, 듀얼은 5티어까지 있어")로 눌러
 // 보여준다. 본인 뱃지(getRankInfo 그대로 쓰는 랭크전 패널)는 이 캡을 타지 않는다 —
 // 리더보드/시즌 최종 결과에만 적용하기로 확정했다(ranks.js의 PRO_RANK_CUTOFF 주석 참고).
 // 라벨과 함께 등급 이름도 돌려주는 이유는, 칩 색(RANK_COLORS)이 눌러 보여주는 등급과
-// 어긋나면 안 되기 때문이다 — "듀얼 5"로 눌렸으면 색도 듀얼 색이어야 한다.
+// 어긋나면 안 되기 때문이다 — "듀얼 5"로 눌렸으면 색도 듀얼 색이어야 한다. 5000점 이상 · 상위 100위는 제니스로
+// 올려 보여준다(같은 getDisplayRankInfo).
 function leaderboardRankDisplay(rankPoints, position) {
   // 판단은 ranks.js의 getDisplayRankInfo 한 곳에 모아 둔다 — 예전엔 이 함수가 "프로인데
   // 100위 밖이면 듀얼 5" 규칙을 따로 들고 있어서, 랭크전 패널에 같은 규칙을 넣을 때
@@ -3817,7 +3845,7 @@ export function syncProfileUI(profile) {
   syncPassUI(profile);
 
   // 점수만 보는 profile.rankProgress 대신 **등수까지 반영한** 진행도를 쓴다 — RP가 3600
-  // 이상이어도 상위 100위 밖이면 듀얼 5로 보여야 한다(사용자 지적).
+  // 이상이어도 상위 500위 밖이면 듀얼 5로, 5000점 이상 · 상위 100위면 제니스로 보여야 한다(사용자 지적 · 요청).
   const rankProgress = getDisplayRankProgress(profile.rankPoints, myRankPosition);
   // rankProgress.label은 ranks.js가 한글로 합성해 둔 canonical 값이라(서버·설계 문서와
   // 맞추려고) 화면엔 그대로 안 쓰고 translateRankLabel로 이름만 바꿔서 보여준다.
@@ -3831,6 +3859,9 @@ export function syncProfileUI(profile) {
   // 더 세련되게") — 3D 배지(rankBadge.js)와 같은 RANK_COLORS를 쓰므로 둘이 항상 같은
   // 색으로 보인다. CSS 변수로 넘기고 실제 칠은 style.css가 한다.
   const rankColor = RANK_COLORS[rankProgress.rank] ?? RANK_COLORS.브론즈;
+  // 제니스는 색 하나가 아니라 진주빛 오로라로 흐른다 — 라벨 · 점수 바 · 카드 테를 CSS가 따로 칠한다(style.css "제니스").
+  rankPanelEl.classList.toggle("zenith", !!rankProgress.zenith);
+  menuRankCardEl.classList.toggle("zenith", !!rankProgress.zenith);
   rankPanelEl.style.setProperty("--rank-color", rankColor);
   rankPanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
   // 시작 메뉴의 "내 랭크" 카드 — 엠블럼 + 등급 + 점수 바(누르면 랭크전 패널).
@@ -3848,7 +3879,7 @@ export function syncProfileUI(profile) {
   // 랭크전 패널의 나머지(단계 점·사다리·다음 단계까지 남은 점수·역대 최고 랭크).
   currentRankProgress = rankProgress;
   // 등수에 눌려 듀얼 5로 보이는 경우에는 "다음 단계까지 몇 점"이 거짓말이 된다 — 점수를
-  // 더 벌어도 상위 100위에 못 들면 프로가 아니기 때문이다. 그래서 무엇이 막고 있는지를
+  // 더 벌어도 상위 500위에 못 들면 프로가 아니기 때문이다. 그래서 무엇이 막고 있는지를
   // 그대로 적는다.
   rankProgressNextEl.textContent = rankProgress.proCapped
     ? t("rankProCutoffHint", PRO_RANK_CUTOFF, myRankPosition)
@@ -3863,7 +3894,7 @@ export function syncProfileUI(profile) {
     rankWatermarkEl.dataset.key = emblemKey;
     rankWatermarkEl.innerHTML = rankEmblemSvg(rankProgress.rank, rankProgress.division, { size: 560, id: "rankWm" });
   }
-  const peak = profile.maxRankInfo;
+  const peak = peakRankFor(profile.maxRankInfo, rankProgress);
   rankPeakEl.textContent = translateRankLabel(peak.rank, peak.division);
   rankPeakEl.style.setProperty("--chip", RANK_COLORS[peak.rank] ?? RANK_COLORS.브론즈);
   rankStatMatchesEl.textContent = String(profile.rankMatchesPlayed ?? 0);

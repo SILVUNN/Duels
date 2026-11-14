@@ -42,9 +42,13 @@ SEASON_LENGTH_MONTHS = 2  # 사용자 확정 — "랭크는 2달마다 리셋되
 # 리더보드에 올라가는 최대 순위(사용자 확정 — "리더보드에는 상위 500등까지 들어갈수
 # 있어") — leaderboard.py의 RANK_LIMIT과 같은 값으로 유지한다.
 LEADERBOARD_RANK_LIMIT = 500
-# 상위 100위까지만 "프로" 등급으로 인정한다(설계 문서 "프로: 3600 + 상위 100위", 사용자
-# 확정 — "그중에서 상위 100위까지만 프로 잊지 말고"). 1. 게임/src/ranks.js의 PRO_RANK_CUTOFF와 같다.
-PRO_RANK_CUTOFF = 100
+# 상위 N위까지만 "프로" 등급으로 인정한다(처음엔 100위 — 사용자 확정 "그중에서 상위 100위까지만 프로 잊지 말고".
+# 2026-11 프로 위에 "제니스"가 생기며 500위로 넓어졌다 — 사용자 확정 "프로는 상위 500위까지").
+# 제니스는 5000점 이상 · 상위 100위다(사용자 요청). 1. 게임/src/ranks.js의 PRO_RANK_CUTOFF · ZENITH와 같은 값이다
+# — 표시 등급은 클라이언트가 등수로 정하고(getDisplayRankInfo), 서버는 이 값을 판정에 쓰지 않는다(기록용).
+PRO_RANK_CUTOFF = 500
+ZENITH_RANK_CUTOFF = 100
+ZENITH_MIN_RANK_POINTS = 5000
 
 # 1번이라도 랭크전을 뛰었다면(순위표 500위 밖이라도) 최소 보상으로 보석만 준다.
 PARTICIPATION_REWARD = (5, 0)

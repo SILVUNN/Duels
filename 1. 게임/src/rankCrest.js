@@ -34,6 +34,9 @@ export const CRESTS = {
   twin: [[0, 1.00], [0.38, 1.00], [0.70, 0.88], [0.86, 0.68], [0.86, 0.26], [0.78, -0.12], [0.58, -0.56], [0.32, -0.90], [0, -1.12]],
   // 왕관을 얹을 평평한 턱 + 가장 큰 폭.
   regal: [[0, 1.06], [0.42, 1.05], [0.56, 0.95], [0.80, 0.90], [0.88, 0.70], [0.88, 0.26], [0.80, -0.14], [0.60, -0.58], [0.34, -0.92], [0, -1.16]],
+  // 제니스 — 어깨 끝이 뿔처럼 솟고(견갑) 그 아래 허리가 한 번 들어갔다 나온다. 윗변은 가운데가 살짝 솟은
+  // 턱이라 왕관 가운데의 "천정의 별"이 가장 높다. 아래 꼭지는 프로와 같은 깊이(사다리 칩 박스에 맞춘 한계).
+  zenith: [[0, 1.02], [0.34, 1.0], [0.5, 0.93], [0.78, 0.9], [0.96, 0.77], [0.86, 0.53], [0.9, 0.22], [0.8, -0.14], [0.6, -0.56], [0.33, -0.9], [0, -1.16]],
 };
 
 // ── 랭크별 사양 ────────────────────────────────────────────────────────────
@@ -52,7 +55,21 @@ export const RANK_SPEC = {
   마스터: { crest: "broad", gem: "pear", wings: 5, crown: 5, rays: 12, laurel: false, blades: false, orbit: 2, sparkle: true },
   듀얼: { crest: "twin", gem: "trillion", wings: 5, crown: 5, rays: 0, laurel: false, blades: true, orbit: 2, sparkle: true },
   프로: { crest: "regal", gem: "halo", wings: 6, crown: 7, rays: 18, laurel: true, blades: true, orbit: 3, sparkle: true },
+  // 제니스(프로 위, ranks.js의 ZENITH) — "하늘 꼭대기"라 하늘의 것들로 꾸민다. 표의 규칙(아래로 갈수록 붙기만
+  // 한다)의 **유일한 예외**다: 월계수 · 검 자리를 **아래 날개**(lowerWings — 위아래 두 쌍, 세라핌)가 대신한다 —
+  // 셋이 한 자리에 겹치면 지저분해서다. 그 대신 새것이 여럿 붙는다:
+  //   prism   — 금속 · 깃 · 고리가 한 색이 아니라 진주빛 오로라(분홍 → 라일락 → 하늘 → 샴페인)로 흐른다
+  //   sky     — 방패 안이 법랑이 아니라 밤하늘(성운 + 별자리)
+  //   star    — 보석이 여덟 갈래 나침반 별(gem: "star") + 별을 두른 고리
+  //   zenithStar — 왕관 가운데 가시 끝에 구슬 대신 빛나는 네 갈래 별(천정의 별)
+  제니스: {
+    crest: "zenith", gem: "star", wings: 7, lowerWings: 4, crown: 7, rays: 24, laurel: false, blades: false, orbit: 3, sparkle: true,
+    prism: true, sky: true, zenithStar: true,
+  },
 };
+
+// 진주빛 오로라(제니스의 prism) — 2D 그라디언트와 3D 정점색이 같은 네 색을 돌려 쓴다.
+export const PRISM_HUES = ["#ff8fe0", "#b49cff", "#8fe9ff", "#ffe7a3"];
 
 // 윤곽의 "윗변"이 가장 넓어지는 x — 위에서 내려오며 폭이 줄기 시작하는(어깨를 지난)
 // 지점이 그 끝이다. 왕관 가시를 얹을 수 있는 폭을 여기서 얻는다.
@@ -186,10 +203,40 @@ export function gemOutline(kind) {
     case "trillion":
       // 위아래로 맞세운 삼각 컷 둘을 함께 감싸는 마름모.
       return [[0, 0.47], [-0.31, 0], [0, -0.47], [0.31, 0]];
+    case "star": return starGemOutline();
     case "halo":
     default:
       return ellipsePts(0.52, 0.52, 40);
   }
+}
+
+// 제니스의 나침반 별 — 위 · 아래 · 좌 · 우 큰 갈래 넷과 그 사이 짧은 갈래 넷. 위에서 시작해 반시계 방향으로
+// 갈래 끝 → 골(안쪽 점)을 번갈아 적는다(16점). 2D는 갈래마다 능선을 두고 양쪽 면을 다르게 칠하고, 3D는 같은 점으로
+// 가운데가 솟은 별을 깎는다.
+export const STAR_GEM = { long: 0.5, short: 0.33, valley: 0.15 };
+export function starGemOutline() {
+  const out = [];
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI / 2 + (i / 16) * Math.PI * 2;
+    const r = i % 2 === 1 ? STAR_GEM.valley : (i % 4 === 0 ? STAR_GEM.long : STAR_GEM.short);
+    out.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return out;
+}
+
+// 네 갈래 별(천정의 별 · 반짝임) — 가운데 (0,0), 갈래 길이 s, 옆선이 안으로 휜다(k가 작을수록 가늘다).
+export function fourStarOutline(s, k = 0.16, steps = 5) {
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const a0 = Math.PI / 2 + (i / 4) * Math.PI * 2;
+    const a1 = a0 + Math.PI / 2;
+    const tip0 = [Math.cos(a0) * s, Math.sin(a0) * s];
+    const tip1 = [Math.cos(a1) * s, Math.sin(a1) * s];
+    const mid = (a0 + a1) / 2;
+    const c = [Math.cos(mid) * s * k, Math.sin(mid) * s * k];
+    out.push(...quadPts(tip0, c, tip1, steps).slice(0, -1));
+  }
+  return out;
 }
 
 // ── 장식 배치 ──────────────────────────────────────────────────────────────
@@ -224,6 +271,21 @@ export function wingFeathers(count) {
     out.push({ layer: 1, i, x: 0.56, y: 0.6 - t * 0.5, angle: top - t * spread - 0.05, len: reach * 0.66 * (1 - t * 0.25), w: 0.25 - t * 0.04 });
   }
   return out;
+}
+
+// 아래 날개(제니스의 lowerWings) — 위 날개를 위아래로 뒤집은 거울상이다(세라핌의 두 쌍). 깃은 모두 아래로
+// 비스듬히 향하고, 뿌리는 방패 아래 옆구리에 묻는다. flip: 그리는 쪽이 조각을 제 축에 대해 위아래로 뒤집어
+// 앉혀야 한다는 표시(앞깃이 아래를 본다). angle은 실제 방향(+x에서 잰 각, 음수 = 아래)이다.
+export function lowerWingFeathers(count) {
+  return wingFeathers(count).map((f) => ({
+    ...f,
+    x: f.x - 0.06,
+    y: -f.y - 0.05,
+    angle: -f.angle - 0.25,
+    len: f.len * 0.78,
+    w: f.w * 0.9,
+    flip: true,
+  }));
 }
 
 // 잎 한 장 — 뿌리(0,0)에서 +x로 뻗는 볼록렌즈.

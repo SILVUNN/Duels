@@ -6865,7 +6865,7 @@ select:focus-visible {
   --road-fill: 0%;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(11, minmax(0, 1fr)); /* 열 랭크 + 제니스 */
   margin: 0 0 6px;
 }
 
@@ -6873,8 +6873,8 @@ select:focus-visible {
 #rankLadder::after {
   content: "";
   position: absolute;
-  left: 5%;
-  right: 5%;
+  left: calc(50% / 11); /* 첫 칸 · 마지막 칸의 가운데 — 칸이 11개 */
+  right: calc(50% / 11);
   top: 21px;
   height: 4px;
   border-radius: 2px;
@@ -6947,6 +6947,16 @@ select:focus-visible {
   font-size: 10px;
   font-weight: 600;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 프로 · 제니스는 점수만으로 되지 않는다 — 시작 점수 아래에 등수 조건(TOP 500 · TOP 100)을 작게 적는다. */
+.rlTop {
+  margin-top: -3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--chip, #888) 55%, var(--text-muted));
   font-variant-numeric: tabular-nums;
 }
 
@@ -7687,8 +7697,92 @@ select:focus-visible {
   50% { opacity: 1; transform: scale(1.1) rotate(45deg); }
 }
 
+/* ── 제니스(프로 위 — 5000점 이상 · 상위 100위) ───────────────────────────────────────────────
+   랭크색이 한 색이 아니라 진주빛 오로라(분홍 → 라일락 → 하늘 → 샴페인)다. 엠블럼(rankEmblem.js · rankBadge.js)과
+   같은 네 색(rankCrest.js의 PRISM_HUES)으로 랭크 이름 · 점수 바 · 시작 메뉴 카드 · 사다리 칩 · 다음 목표가 천천히
+   흐른다. ui.js가 #rankPanel · #rankButton에 .zenith를 붙인다. */
+#rankPanel.zenith #rankLabel,
+#rankButton.zenith #menuRankLabel,
+.rankLadderItem.zenith .rlName,
+.rkGoal.zenith b {
+  background: linear-gradient(100deg, #ffffff 0%, #ffc4f0 18%, #b49cff 38%, #8fe9ff 58%, #ffe7a3 78%, #ffffff 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: zenithFlow 7s linear infinite;
+}
+
+#rankPanel.zenith #rankLabel {
+  filter: drop-shadow(0 2px 14px rgba(255, 143, 224, 0.45)) drop-shadow(0 0 22px rgba(143, 233, 255, 0.25));
+}
+
+#rankPanel.zenith .rkKicker {
+  color: #f3e6ff;
+  text-shadow: 0 0 10px rgba(255, 143, 224, 0.55);
+}
+
+#rankPanel.zenith .rankBarFill,
+#rankButton.zenith .mRankBar i {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 55%),
+    linear-gradient(90deg, #ff8fe0, #b49cff, #8fe9ff, #ffe7a3, #ff8fe0);
+  background-size: 100% 100%, 240% 100%;
+  box-shadow: 0 0 16px rgba(255, 143, 224, 0.5), 0 0 26px rgba(143, 233, 255, 0.25);
+  animation: zenithBar 6s linear infinite;
+}
+
+/* 패널이 처음 열릴 때 — 등장 애니메이션(rkRise · rkBarFill)과 오로라 흐름을 함께 건다(한쪽만 걸면 다른 쪽이 지워진다). */
+#rankPanel.zenith.intro .rankBarFill { animation: rkBarFill 0.9s cubic-bezier(0.3, 0.8, 0.3, 1) 0.35s both, zenithBar 6s linear infinite; }
+#rankPanel.zenith.intro #rankLabel { animation: rkRise 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) 0.2s both, zenithFlow 7s linear infinite; }
+
+/* 시작 메뉴 카드 — 바탕이 분홍에서 하늘빛으로 옅게 물들고, 테 둘레에 오로라 빛이 번진다. */
+#rankButton.zenith {
+  border-color: rgba(255, 196, 240, 0.55);
+  background: linear-gradient(100deg, rgba(255, 143, 224, 0.17), rgba(180, 156, 255, 0.08) 45%, rgba(143, 233, 255, 0.07) 75%, rgba(255, 255, 255, 0.02));
+  box-shadow: 0 0 18px rgba(255, 143, 224, 0.22), inset 0 0 18px rgba(143, 233, 255, 0.08);
+}
+
+.rkGoalNote.zenith {
+  margin-top: 4px;
+  color: #e9dcff;
+}
+
+@keyframes zenithFlow {
+  from { background-position: 0% 50%; }
+  to { background-position: 240% 50%; }
+}
+
+@keyframes zenithBar {
+  from { background-position: 0 0, 0% 50%; }
+  to { background-position: 0 0, 240% 50%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rankEmblem .reTwinkle { animation: none; }
+  #rankPanel.zenith #rankLabel,
+  #rankButton.zenith #menuRankLabel,
+  .rankLadderItem.zenith .rlName,
+  .rkGoal.zenith b,
+  #rankPanel.zenith .rankBarFill,
+  #rankButton.zenith .mRankBar i { animation: none; }
+}
+
+/* 제니스 — 왕관 꼭대기의 천정의 별이 천천히 숨 쉰다(커졌다 작아지며 빛이 짙어진다). 그룹이 별 기준으로 위아래 ·
+   좌우 대칭이라 fill-box의 가운데가 곧 별의 가운데다. */
+.rankEmblem .reZenithStar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reZenithStar 3.6s ease-in-out infinite;
+}
+
+@keyframes reZenithStar {
+  0%, 100% { opacity: 0.86; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rankEmblem .reTwinkle,
+  .rankEmblem .reZenithStar { animation: none; }
 }
 
 /* 옛 랭크는 물러난다 — 작아지고 흐려진다. */
