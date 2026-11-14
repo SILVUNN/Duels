@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.184.1] — 2026-11-14
+
+### Changed
+
+- **Leaderboard redesigned as a "Hall of Fame"** — now a wide two-column window. On the left, the top 3 stand on podiums of
+  different heights under spotlights (a laurel wreath, crown and spinning gold ring for 1st; large rank emblems on the Ranked
+  tab, hexagonal level medals on the Level tab), with your own card below showing your position, top percent, the gap to the
+  player ahead and a **Jump to me** button. On the right, each row of the standings has a tier-colored stripe and a bar toward
+  the next tier, and the Ranked tab draws the Zenith line under 100th place. The header shows the player count and the time
+  left in the season.
+- **Early Access window redesigned** — each slot now has a 13-segment ring gauge with a **crystal that grows with every stage**
+  (one → three → five → seven with sparkles). Cards show the shards the next stage gives and day cells (Day 1 · Day 2) for
+  locked slots, and the stage table became a **stage roadmap** with all 13 stages in one line (chance to reach, shards per day,
+  where your slots are); the detailed table is folded away. A bar next to your shards shows progress to the next draw, and the
+  window glows in the color of your highest slot. Odds and shard amounts are unchanged.
+
 ## [0.184.0] — 2026-11-14
 
 ### Added

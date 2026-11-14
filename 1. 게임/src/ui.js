@@ -259,6 +259,12 @@ const leaderboardListWrapEl = el("leaderboardListWrap");
 const leaderboardListEl = el("leaderboardList");
 const leaderboardMyRankEl = el("leaderboardMyRank");
 const leaderboardCloseButtonEl = el("leaderboardCloseButton");
+const leaderboardPanelEl = el("leaderboardPanel");
+const leaderboardTotalEl = el("leaderboardTotal");
+const leaderboardSeasonLabelEl = el("leaderboardSeasonLabel");
+const leaderboardSeasonTimeEl = el("leaderboardSeasonTime");
+const leaderboardColTierEl = el("leaderboardColTier");
+const leaderboardColValueEl = el("leaderboardColValue");
 const profileLevelEl = el("profileLevel");
 const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
@@ -3522,6 +3528,10 @@ export function onLeaderboardClose(callback) {
     e.stopPropagation();
     callback();
   });
+  // 패널 밖 어두운 곳을 눌러도 닫힌다(다른 창들과 같다).
+  leaderboardScreenEl.addEventListener("click", (e) => {
+    if (e.target === leaderboardScreenEl) callback();
+  });
 }
 
 export function showLeaderboard() {
@@ -3565,19 +3575,35 @@ function leaderboardRankDisplay(rankPoints, position) {
   return { rank: info.rank, label: translateRankLabel(info.rank, info.division) };
 }
 
-// 한 사람의 "값" 칸 — 레벨 탭은 레벨 칩 + 다음 레벨까지의 경험치 막대, 랭크 탭은 랭크색
-// 다이아몬드가 붙은 등급 칩 + RP. 시상대와 목록이 같은 함수를 쓴다.
-function leaderboardValueHtml(row) {
+// 점수를 읽기 좋게 — 숫자는 천 단위 쉼표, 아주 큰 랭크 포인트(문자열 · BigInt)는 그대로.
+const fmtScore = (v) => (typeof v === "number" ? v.toLocaleString() : String(v));
+
+// 한 사람의 "값" 두 칸(등급 칸 · 점수 칸) — 순위표 한 줄, 내 순위 카드가 같은 함수를 쓴다.
+//   랭크 탭: 랭크 엠블럼 칩 / RP + 다음 단계까지의 가는 진행 막대(칩 색)
+//   레벨 탭: 레벨 칩 / 경험치 "지금 / 필요" + 다음 레벨까지의 막대
+// 막대를 "1위 대비"가 아니라 "다음 단계까지"로 그리는 이유: 1위의 점수가 터무니없이 크면(관리자 계정) 나머지가 전부
+// 빈 막대가 된다.
+function leaderboardCells(row) {
   if (leaderboardTab === "level") {
     const need = expToNext(row.level);
     const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
-    return `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>` +
-      `<span class="lbExpTrack" title="${row.exp} / ${need}">` +
-      `<span class="lbExpFill" style="width: ${pct.toFixed(1)}%"></span></span>`;
+    return {
+      chip: "var(--accent)",
+      tier: `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>`,
+      score: `<span class="lbScoreNum"><b class="lbRp">${fmtScore(row.exp)}</b><small>/ ${fmtScore(need)}</small></span>` +
+        `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+    };
   }
   const display = leaderboardRankDisplay(row.rankPoints, row.rank);
-  return rankChipHtml(display.rank, display.label) +
-    `<span class="lbRp">${row.rankPoints} RP</span>`;
+  const progress = getDisplayRankProgress(row.rankPoints, row.rank);
+  const pct = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+  return {
+    chip: RANK_COLORS[display.rank] ?? RANK_COLORS.브론즈,
+    zenith: display.rank === ZENITH.rank,
+    tier: rankChipHtml(display.rank, display.label),
+    score: `<span class="lbScoreNum"><b class="lbRp">${fmtScore(row.rankPoints)}</b><small>RP</small></span>` +
+      `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+  };
 }
 
 const meChipHtml = () => `<span class="lbMeChip">${t("leaderboardMe")}</span>`;
@@ -3603,20 +3629,52 @@ const LB_CROWN_SVG = `<svg class="lbCrown" viewBox="0 0 40 24" aria-hidden="true
   <circle cx="20" cy="2.6" r="2.2" fill="#ff5f7a"/><circle cx="5" cy="6" r="1.8" fill="#7dd3fc"/><circle cx="35" cy="6" r="1.8" fill="#7dd3fc"/>
 </svg>`;
 
-// 시상대 카드 한 장(1~3위). 랭크 탭에서는 메달 옆에 **랭크 엠블럼**(프로필과 같은 그림)을
-// 크게 세운다 — 글자 칩만으로는 "누가 어느 랭크인지"가 한눈에 안 들어왔다.
+// 1위 아바타를 두르는 월계관 — 원(반지름 46) 둘레에 잎을 아래에서 위로 일곱 장씩, 좌우 거울상으로.
+const LB_LAUREL_SVG = (() => {
+  const leaves = [];
+  for (let i = 0; i < 7; i++) {
+    const a = ((238 - i * 19) * Math.PI) / 180; // 왼쪽 아래(238°)에서 왼쪽 위(124°)로 — 수학 각(y가 위)
+    const x = 60 + Math.cos(a) * 46, y = 60 - Math.sin(a) * 46;
+    // 위로 올라가는 진행 방향의 화면 각(SVG는 y가 아래, 시계 방향이 +). 바깥 잎은 거기서 바깥으로, 안쪽 잎은 안으로 기운다.
+    const tangent = (Math.atan2(Math.cos(a), Math.sin(a)) * 180) / Math.PI;
+    const size = 1 - i * 0.07;
+    const leaf = (tilt, k) => `<ellipse cx="0" cy="0" rx="${(11 * size * k).toFixed(1)}" ry="${(4.4 * size * k).toFixed(1)}" ` +
+      `transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(tangent + tilt).toFixed(1)}) translate(${(9 * size * k).toFixed(1)} 0)"/>`;
+    leaves.push(leaf(-32, 1), leaf(30, 0.72));
+  }
+  const branch = `<path d="M35.6 99 A46 46 0 0 1 34.3 21.9" fill="none" stroke="url(#lbLaurelGrad)" stroke-width="2" stroke-linecap="round"/>${leaves.join("")}`;
+  return `<svg class="lbLaurel" viewBox="0 0 120 120" aria-hidden="true">` +
+    `<defs><linearGradient id="lbLaurelGrad" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="#fff3c4"/><stop offset="55%" stop-color="#ffd166"/><stop offset="100%" stop-color="#a8752a"/></linearGradient></defs>` +
+    `<g fill="url(#lbLaurelGrad)">${branch}<g transform="translate(120 0) scale(-1 1)">${branch}</g></g></svg>`;
+})();
+
+// 시상대 한 자리(1 ~ 3위) — 위에 사람(아바타 · 이름 · 엠블럼/레벨 · 점수), 아래에 등수가 새겨진 단상. 단상 높이는
+// 등수마다 다르다(style.css의 --ph). 랭크 탭에서는 **랭크 엠블럼**(프로필과 같은 그림)을 크게 세운다.
 function leaderboardPodiumHtml(row, place, mine) {
-  let emblem = "";
+  let badge;
+  let score;
   if (leaderboardTab === "rank") {
     const info = getDisplayRankInfo(row.rankPoints, row.rank);
-    emblem = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 54 : 44, id: `lbp${place}` })}</span>`;
+    badge = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 96 : 72, id: `lbp${place}` })}</span>` +
+      `<span class="lbPodiumTier" style="--chip: ${RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈}">${escapeHtml(translateRankLabel(info.rank, info.division))}</span>`;
+    score = `<b class="lbRp">${fmtScore(row.rankPoints)}</b><small>RP</small>`;
+  } else {
+    const need = expToNext(row.level);
+    const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
+    badge = `<span class="lbPodiumLevel"><small>LV</small><b>${row.level}</b></span>` +
+      `<span class="lbExpTrack" title="${row.exp} / ${need}"><span class="lbExpFill" style="width: ${pct.toFixed(1)}%"></span></span>`;
+    score = `<b class="lbRp">${fmtScore(row.exp)}</b><small>/ ${fmtScore(need)} EXP</small>`;
   }
   return `
     <div class="lbPodium place${place}${mine ? " mine" : ""}" data-user="${escapeHtml(row.username)}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
-      ${place === 1 ? LB_CROWN_SVG : ""}
-      <span class="lbPodiumTop">${avatarHtml(row.username, "big")}<span class="lbMedal">${place}</span>${emblem}</span>
-      <span class="lbPodiumName">${escapeHtml(row.username)}${mine ? meChipHtml() : ""}</span>
-      <span class="lbPodiumValue">${leaderboardValueHtml(row)}</span>
+      <div class="lbPodiumWho">
+        <span class="lbPodiumAvatar">${place === 1 ? LB_LAUREL_SVG + LB_CROWN_SVG : ""}${avatarHtml(row.username, "big")}</span>
+        <span class="lbPodiumName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
+        ${badge}
+        <span class="lbPodiumScore">${score}</span>
+      </div>
+      <div class="lbPillar" aria-hidden="true"><b>${place}</b></div>
     </div>`;
 }
 
@@ -3631,11 +3689,16 @@ export function renderLeaderboard(data, myUsername) {
 function renderLeaderboardTab() {
   if (!leaderboardData) return;
   const { byLevel, myLevelRank, byRank, myRankRank, totalPlayers, myUsername } = leaderboardData;
-  const rows = leaderboardTab === "level" ? byLevel : byRank;
-  const myRank = leaderboardTab === "level" ? myLevelRank : myRankRank;
+  const isRank = leaderboardTab === "rank";
+  const rows = isRank ? byRank : byLevel;
+  const myRank = isRank ? myRankRank : myLevelRank;
 
-  // 상위 3명은 시상대로 따로, 4위 이하는 목록으로(사용자 요청 — "훨씬 고퀄하게").
-  // 3명이 안 되면 있는 사람만 시상대에 세우고 목록은 빈다.
+  leaderboardPanelEl.dataset.tab = leaderboardTab; // 탭마다 표 머리 · 시즌 칸이 달라진다(style.css)
+  leaderboardTotalEl.textContent = fmtScore(totalPlayers ?? 0);
+  leaderboardColTierEl.textContent = t(isRank ? "leaderboardColTier" : "leaderboardColLevel");
+  leaderboardColValueEl.textContent = t(isRank ? "leaderboardColPoints" : "leaderboardColExp");
+
+  // 상위 3명은 시상대 무대에, 4위 이하는 순위표에(사용자 요청 — "훨씬 고퀄하게"). 3명이 안 되면 있는 사람만 세운다.
   leaderboardPodiumEl.innerHTML = rows.slice(0, 3)
     .map((row, i) => leaderboardPodiumHtml(row, i + 1, row.username === myUsername))
     .join("");
@@ -3643,31 +3706,62 @@ function renderLeaderboardTab() {
   if (rows.length === 0) {
     leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t("leaderboardEmpty")}</p>`;
   } else {
+    let zenithLine = false;
     leaderboardListEl.innerHTML = rows.slice(3).map((row, i) => {
       const mine = row.username === myUsername;
-      // --i는 줄이 차례로 나타나는 지연용 — 500등까지 있는 랭크 탭에서 끝까지 기다리지
-      // 않도록 상한을 둔다.
-      return `
-        <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}" data-user="${escapeHtml(row.username)}" style="--i: ${Math.min(i, 14)}">
-          <span class="leaderboardRank">${row.rank}</span>
-          ${avatarHtml(row.username)}
-          <span class="leaderboardName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
-          <span class="leaderboardValue">${leaderboardValueHtml(row)}</span>
+      const cells = leaderboardCells(row);
+      // 랭크 탭 — 100위와 101위 사이에 제니스 기준선을 한 번 긋는다(0. 설계/4. 랭크 시스템.md "제니스").
+      let divider = "";
+      if (isRank && !zenithLine && row.rank > ZENITH.cutoff) {
+        zenithLine = true;
+        divider = `<div class="lbDivider"><span>${escapeHtml(t("leaderboardZenithLine", ZENITH.cutoff))}</span></div>`;
+      }
+      // --i는 줄이 차례로 나타나는 지연용 — 500등까지 있는 랭크 탭에서 끝까지 기다리지 않도록 상한을 둔다.
+      return `${divider}
+        <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}${cells.zenith ? " zenith" : ""}" data-user="${escapeHtml(row.username)}" style="--i: ${Math.min(i, 14)}; --chip: ${cells.chip}">
+          <span class="leaderboardRank"><b>${row.rank}</b></span>
+          <span class="leaderboardName">${avatarHtml(row.username)}<span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
+          <span class="lbTier">${cells.tier}</span>
+          <span class="lbScore">${cells.score}</span>
         </div>`;
     }).join("");
   }
   leaderboardListWrapEl.scrollTop = 0; // 탭을 바꿨으면 맨 위에서 다시 본다
 
-  // 내 순위 — 글자 한 줄이던 걸 **내 카드**로(세련되게). 순위·상위 몇 %·내 값을 한 줄에
-  // 모은다. 내가 목록 안에 있으면 그 값을 쓰고, 없으면(순위 밖) 순위 문구만 둔다.
+  // 내 순위 카드 — 큰 등수 · 상위 몇 % · 내 등급과 점수 · 바로 앞 사람과의 차이. 내가 목록 안에 없으면(순위 밖)
+  // 순위 문구만 둔다.
   const myRow = rows.find((r) => r.username === myUsername);
   if (myRank && myRow) {
     const top = Math.max(1, Math.ceil((myRank / Math.max(1, totalPlayers)) * 100));
+    const cells = leaderboardCells(myRow);
+    // 바로 앞 사람(1위면 바로 뒤 사람)과의 차이 — 얼마나 더 벌면 한 칸 오르는지가 보인다.
+    const rival = rows.find((r) => r.rank === (myRank === 1 ? 2 : myRank - 1));
+    let gap = "";
+    if (rival) {
+      const [hi, lo] = myRank === 1 ? [myRow, rival] : [rival, myRow];
+      if (isRank) {
+        gap = t("leaderboardGapRp", rival.rank, fmtScore(rankPointsGap(hi.rankPoints, lo.rankPoints)));
+      } else if (hi.level !== lo.level) {
+        gap = t("leaderboardGapLevel", rival.rank, hi.level - lo.level);
+      } else {
+        gap = t("leaderboardGapExp", rival.rank, fmtScore(Math.max(0, hi.exp - lo.exp)));
+      }
+    }
     leaderboardMyRankEl.innerHTML =
-      `<span class="lbMyLabel">${escapeHtml(t("leaderboardMyRank", myRank, totalPlayers))}</span>` +
-      `<span class="lbMyTop">${escapeHtml(t("leaderboardTopPercent", top))}</span>` +
-      avatarHtml(myRow.username) +
-      `<span class="leaderboardValue">${leaderboardValueHtml(myRow)}</span>`;
+      `<div class="lbMyPos"><small>${escapeHtml(t("leaderboardMyPos"))}</small>` +
+        `<span><b>#${myRank}</b><i>/ ${fmtScore(totalPlayers)}</i></span></div>` +
+      `<div class="lbMyInfo" style="--chip: ${cells.chip}">` +
+        `<div class="lbMyLine">${avatarHtml(myRow.username)}<span class="lbMyName">${escapeHtml(myRow.username)}</span>` +
+          `<span class="lbMyTop">${escapeHtml(t("leaderboardTopPercent", top))}</span></div>` +
+        `<div class="lbMyLine">${cells.tier}<span class="lbScore">${cells.score}</span></div>` +
+        // 아랫줄 — 앞 사람과의 차이 + "내 위치로"(내 줄이 순위표, 곧 4위 아래에 있을 때만).
+        `<div class="lbMyFoot">` +
+          (gap ? `<p class="lbMyGap${myRank === 1 ? " lead" : ""}">${escapeHtml(gap)}</p>` : "<span></span>") +
+          (myRank > 3 ? `<button type="button" class="lbJump">` +
+            `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M4 7.5l4 4 4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+            `<span>${escapeHtml(t("leaderboardJump"))}</span></button>` : "") +
+        `</div>` +
+      `</div>`;
     leaderboardMyRankEl.classList.add("hasCard");
   } else {
     leaderboardMyRankEl.textContent = myRank
@@ -3676,6 +3770,20 @@ function renderLeaderboardTab() {
     leaderboardMyRankEl.classList.remove("hasCard");
   }
 }
+
+// "내 위치로" — 순위표를 내 줄이 가운데 오도록 굴리고 그 줄을 한 번 번쩍인다. 카드는 그릴 때마다 통째로 바뀌므로
+// 버튼이 아니라 카드에 한 번만 건다.
+leaderboardMyRankEl.addEventListener("click", (e) => {
+  if (!e.target.closest?.(".lbJump")) return;
+  e.stopPropagation();
+  const row = leaderboardListEl.querySelector(".leaderboardRow.mine");
+  if (!row) return;
+  const top = row.offsetTop - leaderboardListWrapEl.clientHeight / 2 + row.offsetHeight / 2;
+  leaderboardListWrapEl.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  row.classList.remove("ping");
+  void row.offsetWidth;
+  row.classList.add("ping");
+});
 
 // **굵게**와 `코드` 정도만 지원한다 — CHANGELOG.md가 실제로 쓰는 마크다운 문법이 이 둘뿐이다.
 function inlineMarkdown(text) {
@@ -4017,6 +4125,9 @@ export function startSeasonCountdownTimer() {
     const upcoming = now < season.startAt;
     seasonLabelTextEl.textContent = t(upcoming ? "seasonUpcomingLabel" : "seasonEndingLabel", season.number);
     seasonCountdownTimerEl.textContent = formatReleaseCountdown(upcoming ? season.startAt - now : season.endAt - now);
+    // 리더보드 머리의 시즌 칸(랭크전 탭에서만 보인다)도 같은 값을 쓴다.
+    leaderboardSeasonLabelEl.textContent = seasonLabelTextEl.textContent;
+    leaderboardSeasonTimeEl.textContent = seasonCountdownTimerEl.textContent;
     // 랭크전 허브의 시즌 줄 아래 가는 선 — 이번 시즌이 얼마나 지났는지.
     const passed = upcoming ? 0 : (now - season.startAt) / (season.endAt - season.startAt);
     seasonProgressFillEl.style.width = `${(Math.max(0, Math.min(1, passed)) * 100).toFixed(2)}%`;
@@ -5620,6 +5731,10 @@ const eaProtectUseEl = el("eaProtectUse");
 const eaProtectBuyEl = el("eaProtectBuy");
 const eaProtectEl = el("eaProtect");
 const eaOddsTableEl = el("eaOddsTable");
+const eaRoadTrackEl = el("eaRoadTrack");
+const eaPanelEl = el("eaPanel");
+const eaDrawTextEl = el("eaDrawText");
+const eaDrawFillEl = el("eaDrawFill");
 
 let eaLastStatus = null;
 let eaTimer = null;
@@ -5638,17 +5753,79 @@ function eaConfirming(act, index) {
   return Boolean(eaConfirm && eaConfirm.act === act && eaConfirm.index === index && eaConfirm.until > Date.now());
 }
 
+// 단계 색(style.css의 .s-0 ~ .s-13과 같은 값) — 창의 빛(가장 높은 슬롯의 색)을 물들일 때 쓴다.
+const EA_STAGE_COLORS = ["#6b7280", "#7ee0a1", "#5eead4", "#38bdf8", "#a78bfa", "#ffa94d", "#ff5c7a", "#ffd166",
+  "#ff8ef0", "#e8b4a0", "#dfe8fb", "#3fe0a8", "#b18cff", "#ffcf5a"];
+
+// 13칸 원형 게이지 — 12시에서 시계 방향으로 한 칸이 한 단계. 칸마다 그 단계의 색(.s-N의 --s)으로 켜져서, 오른 길이
+// 초록 → 파랑 → 보라 → 금 → 무지개로 이어져 보인다. 경로는 한 번만 만들어 둔다.
+const EA_GAUGE_SEGS = Array.from({ length: EA_MAX_STAGE }, (_, i) => {
+  const step = (Math.PI * 2) / EA_MAX_STAGE, pad = 0.075;
+  const a0 = -Math.PI / 2 + i * step + pad, a1 = -Math.PI / 2 + (i + 1) * step - pad;
+  const at = (a) => `${(60 + 54 * Math.cos(a)).toFixed(2)} ${(60 + 54 * Math.sin(a)).toFixed(2)}`;
+  return `M${at(a0)}A54 54 0 0 1 ${at(a1)}`;
+});
+
+function eaGaugeSvg(stage) {
+  const segs = EA_GAUGE_SEGS.map((d, i) =>
+    `<path class="s-${i + 1}${i < stage ? " on" : ""}${i + 1 === stage ? " now" : ""}" d="${d}"/>`).join("");
+  return `<svg class="eaGauge" viewBox="0 0 120 120" aria-hidden="true">${segs}</svg>`;
+}
+
+// 조각 수정 — 단계가 오를수록 **자란다**: 0 흐린 돌 하나 → 1 ~ 3 수정 하나 → 4 ~ 7 양옆에 작은 수정 둘 →
+// 8 ~ 10 뒤에 둘 더 + 반짝임 → 11 ~ 13 바닥에 둘 더 + 떠다니는 조각. 수정 한 개는 가운데 능선을 사이에 두고 여섯 면
+// (위 두 면 · 몸통 두 면 · 아래 두 면)이고, 면의 밝기는 CSS가 단계 색 하나에서 뽑는다(.f1 가장 밝음 ~ .f6 가장 어두움).
+function eaCrystalSvg(stage) {
+  const tier = stage >= 11 ? 4 : stage >= 8 ? 3 : stage >= 4 ? 2 : stage >= 1 ? 1 : 0;
+  const P = (...pts) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  // 바닥 가운데 (cx, base) · 폭 w · 높이 h · 기울기 rot(도).
+  const crystal = (cx, base, w, h, rot = 0, cls = "") => {
+    const top = [cx, base - h], ul = [cx - w / 2, base - h * 0.7], ur = [cx + w / 2, base - h * 0.7];
+    const ll = [cx - w * 0.4, base - h * 0.13], lr = [cx + w * 0.4, base - h * 0.13], bot = [cx, base];
+    const mt = [cx - w * 0.06, base - h * 0.62], mb = [cx - w * 0.04, base - h * 0.2];
+    return `<g class="eaCr${cls ? ` ${cls}` : ""}"${rot ? ` transform="rotate(${rot} ${cx} ${base})"` : ""}>` +
+      `<polygon class="f1" points="${P(top, ul, mt)}"/><polygon class="f2" points="${P(top, mt, ur)}"/>` +
+      `<polygon class="f3" points="${P(ul, ll, mb, mt)}"/><polygon class="f4" points="${P(ur, mt, mb, lr)}"/>` +
+      `<polygon class="f5" points="${P(ll, bot, mb)}"/><polygon class="f6" points="${P(lr, mb, bot)}"/>` +
+      `<polygon class="edge" points="${P(top, ul, ll, bot, lr, ur)}"/>` +
+      `<line class="glint" x1="${(cx - w * 0.3).toFixed(1)}" y1="${(base - h * 0.62).toFixed(1)}" x2="${(cx - w * 0.26).toFixed(1)}" y2="${(base - h * 0.3).toFixed(1)}"/></g>`;
+  };
+  const star = (x, y, r, delay) => {
+    const k = r * 0.2;
+    return `<path class="eaTw" style="animation-delay:${delay}s" d="M${x},${y - r}Q${x + k},${y - k} ${x + r},${y}Q${x + k},${y + k} ${x},${y + r}` +
+      `Q${x - k},${y + k} ${x - r},${y}Q${x - k},${y - k} ${x},${y - r}Z"/>`;
+  };
+  const parts = [];
+  if (tier >= 4) parts.push(crystal(17, 90, 12, 26, -40, "back"), crystal(83, 90, 12, 26, 40, "back"));
+  if (tier >= 3) parts.push(crystal(37, 88, 15, 58, -11, "back"), crystal(63, 88, 15, 58, 11, "back"));
+  if (tier >= 2) parts.push(crystal(28, 91, 17, 40, -24, "side"), crystal(72, 91, 17, 40, 24, "side"));
+  const main = [[26, 56], [30, 66], [32, 72], [33, 76], [34, 80]][tier];
+  parts.push(crystal(50, 93, main[0], main[1], 0, "main"));
+  if (tier >= 3) parts.push(star(74, 22, 7, 0), star(22, 34, 5, -1.1), star(86, 56, 4, -2));
+  if (tier >= 4) {
+    parts.push(star(50, 6, 5, -0.6), star(12, 62, 4, -1.7));
+    parts.push(`<polygon class="eaMote" points="24,10 27,15 24,20 21,15"/><polygon class="eaMote m2" points="80,36 82.5,40 80,44 77.5,40"/>`);
+  }
+  return `<svg class="eaCrystal t-${tier}" viewBox="0 0 100 100" aria-hidden="true">${parts.join("")}</svg>`;
+}
+
+const eaShardIcon = (cls = "eaMiniShard") => symbolShapeHtml("eaShardSym", cls);
+
 function renderEaSlot(slot) {
   const { shards, count, days } = slot.payout;
   const isMax = slot.stage >= EA_MAX_STAGE;
   // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
   const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
-  const pips = Array.from({ length: EA_MAX_STAGE }, (_, i) => `<i class="${i < slot.stage ? "on" : ""}"></i>`).join("");
   const yieldText = slot.stage === 0 ? t("eaYieldNone") : t("eaYield", fmtEaShards(shards), days, fmtEaShards(shards * days));
   let body;
   if (!slot.finalized) {
     const finalizeLabel = eaConfirming("finalize", slot.index) ? t("eaConfirmFinalize") : t("eaFinalize");
+    // 다음 단계에서 받는 것 — 지금 눌러서 무엇을 노리는지가 보인다.
+    const next = isMax ? "" :
+      `<p class="eaNext s-${slot.stage + 1}"><span>${escapeHtml(t("eaNextStage", slot.stage + 1))}</span>` +
+      `<b>${eaShardIcon()}${fmtEaShards(eaPayout(slot.stage + 1).shards)}<small>${escapeHtml(t("eaPerDay"))}</small></b></p>`;
     body =
+      next +
       `<div class="eaActions">` +
         `<button type="button" class="eaUpgrade${armed ? " armed" : ""}" data-act="upgrade" data-index="${slot.index}"${isMax ? " disabled" : ""}>` +
           (armed ? `<span class="eaArmed" title="${escapeHtml(t("eaProtectArmed"))}">${shieldIcon(true)}</span>` : "") +
@@ -5659,11 +5836,14 @@ function renderEaSlot(slot) {
       `</div>` +
       `<p class="eaWarn${armed || eaLastStatus?.alwaysSucceed ? " safe" : ""}">${escapeHtml(eaLastStatus?.alwaysSucceed ? t("eaAdminAlways") : armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
   } else {
-    const segs = Array.from({ length: days }, (_, i) => `<i class="${i < slot.paid ? "on" : ""}"></i>`).join("");
+    // 지급 칸 — 하루에 한 칸. 받은 날은 켜지고 받은 조각이 적힌다.
+    const dayCells = Array.from({ length: days }, (_, i) =>
+      `<span class="eaDay${i < slot.paid ? " on" : i === slot.paid ? " next" : ""}"><small>${escapeHtml(t("eaDayN", i + 1))}</small>` +
+      `<b>${eaShardIcon()}+${fmtEaShards(shards)}</b></span>`).join("");
     const discardConfirm = eaConfirming("discard", slot.index);
     body =
       `<div class="eaPayout">` +
-        `<div class="eaPayBar">${segs}</div>` +
+        `<div class="eaDays">${dayCells}</div>` +
         `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(t("eaPaidCount", slot.paid, count))}</span></p>` +
       `</div>` +
       `<button type="button" class="eaDiscard${discardConfirm ? " confirm" : ""}" data-act="discard" data-index="${slot.index}">` +
@@ -5674,19 +5854,25 @@ function renderEaSlot(slot) {
     `<div class="eaSlot s-${slot.stage}${slot.finalized ? " active" : ""}" data-index="${slot.index}">` +
       `<div class="eaSlotTop"><span class="eaSlotName">${escapeHtml(t("eaSlotLabel", slot.index + 1))}</span>` +
         `<span class="eaSlotState">${escapeHtml(slot.finalized ? t("eaStateActive") : t("eaStateUpgrading"))}</span></div>` +
-      `<div class="eaCore"><span class="eaRing" aria-hidden="true"></span>${symbolShapeHtml("eaShardSym", "eaCoreIcon")}<b class="eaStageNum">${slot.stage}</b></div>` +
+      `<div class="eaCore">${eaGaugeSvg(slot.stage)}<span class="eaRing" aria-hidden="true"></span><span class="eaHalo" aria-hidden="true"></span>` +
+        `${eaCrystalSvg(slot.stage)}<b class="eaStageNum">${slot.stage}</b></div>` +
       `<div class="eaStageName">${escapeHtml(t("eaStage", slot.stage))}</div>` +
-      `<div class="eaPips" aria-hidden="true">${pips}</div>` +
-      `<p class="eaYield">${escapeHtml(yieldText)}</p>` +
+      `<p class="eaYield">${slot.stage > 0 ? eaShardIcon() : ""}${escapeHtml(yieldText)}</p>` +
       body +
     `</div>`
   );
 }
 
-function renderEaOdds() {
+// 단계 로드맵 — 13단계를 한 줄로 잇는다. 마디 위에는 그 단계로 오를 확률, 아래에는 하루 조각, 내 슬롯이 있는 단계에는
+// 슬롯 번호 표가 달린다. 내 가장 높은 단계까지는 길이 밝게 차 있다. 자세한 수(2일 합계 · 0단계부터 연속 성공)는 아래
+// 접어 둔 단계표에 그대로 있다.
+function renderEaOdds(status) {
   const days = EARLY_ACCESS.payoutCount;
+  const slots = status?.slots ?? [];
+  const top = slots.reduce((m, sl) => Math.max(m, sl.stage), 0);
   let streak = 1;
   const rows = [];
+  const nodes = [];
   for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
     const chance = EARLY_ACCESS.successChance[stage - 1];
     streak *= chance / 100;
@@ -5701,7 +5887,18 @@ function renderEaOdds() {
       `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${fmtEaShards(shards)}</span>` +
       `<span class="eaOddsTotal">${fmtEaShards(shards * days)}</span><span class="eaOddsStreak">${streakText}</span></div>`,
     );
+    const mine = slots.filter((sl) => sl.stage === stage);
+    nodes.push(
+      `<div class="eaNode s-${stage}${stage <= top ? " reached" : ""}${mine.length ? " mine" : ""}" title="${escapeHtml(`${t("eaStage", stage)} · ${t("eaOddsStreak")} ${streakText}`)}">` +
+        `<span class="eaNodeChance">${chance}%</span>` +
+        `<span class="eaNodeGem"><b>${stage}</b></span>` +
+        `<span class="eaNodeDay">${eaShardIcon()}${fmtEaShards(shards)}</span>` +
+        `<span class="eaNodeMine">${mine.map((sl) => `<i class="${sl.finalized ? "final" : ""}">${sl.index + 1}</i>`).join("")}</span>` +
+      `</div>`,
+    );
   }
+  eaRoadTrackEl.style.setProperty("--road", `${(Math.max(0, top - 1) / (EA_MAX_STAGE - 1) * 100).toFixed(2)}%`);
+  eaRoadTrackEl.innerHTML = nodes.join("");
   eaOddsTableEl.innerHTML =
     `<div class="eaOddsRow head"><span>${escapeHtml(t("eaOddsStage"))}</span><span>${escapeHtml(t("eaOddsChance"))}</span>` +
     `<span>${escapeHtml(t("eaOddsPerDay"))}</span><span>${escapeHtml(t("eaOddsTotal", days))}</span><span>${escapeHtml(t("eaOddsStreak"))}</span></div>` +
@@ -5796,9 +5993,19 @@ export function syncEarlyTicketUI(profile) {
   eaLastStatus = status;
   eaTicketCountEl.textContent = fmtEaShards(status.shards);
   eaButtonBadgeEl.textContent = fmtEaShards(status.shards);
+  // 다음 뽑기까지 — 조각 20개(SKIN_DRAW.shardsPerDraw)가 뽑기 1개다. 이미 바꿀 수 있는 만큼 모였으면 그 개수를 알린다.
+  const per = SKIN_DRAW.shardsPerDraw;
+  const ready = Math.floor(status.shards / per);
+  const into = status.shards - ready * per;
+  eaDrawTextEl.textContent = ready > 0 ? t("eaDrawReady", ready) : t("eaDrawLeft", fmtEaShards(per - into));
+  eaDrawTextEl.classList.toggle("ready", ready > 0);
+  eaDrawFillEl.style.width = `${ready > 0 ? 100 : Math.max(0, Math.min(100, (into / per) * 100)).toFixed(1)}%`;
+  // 창의 빛은 내 가장 높은 슬롯의 색으로 물든다.
+  const topStage = status.slots.reduce((m, sl) => Math.max(m, sl.stage), 0);
+  eaPanelEl.style.setProperty("--ea-top", topStage > 0 ? EA_STAGE_COLORS[topStage] : "#3fd8f2");
   renderEaProtect(status);
   renderEaSlots(status);
-  renderEaOdds();
+  renderEaOdds(status);
 }
 
 export function showEarlyTickets() {

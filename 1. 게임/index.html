@@ -1826,9 +1826,13 @@
 
   <!-- 얼리액세스(0. 설계/16. 얼리액세스.md) — 위: 가진 조각 · 규칙 세 줄 · 보호권. 가운데: 강화 슬롯 카드들(src/ui.js의
        syncEarlyTicketUI가 그린다). 아래: 단계표. 예전 얼리액세스 티켓 창을 그대로 살렸고, 받는 것이 스킨 뽑기 조각이다. -->
+  <!-- 얼리액세스(0. 설계/16. 얼리액세스.md) — 다시 디자인했다(사용자 요청 — "얼리엑세스 더 고퀄하게 훨씬"):
+       머리(가진 조각 + 다음 뽑기까지의 막대) / 보호권 + 규칙 / 슬롯 카드(13칸 원형 게이지 안에서 단계마다 자라는 수정) /
+       단계 로드맵(13단계가 한 줄로 이어진다) + 접어 둔 단계표. 내용은 src/ui.js가 채운다. -->
   <div id="eaTicketScreen" hidden>
     <div id="eaPanel">
       <div class="eaAura" aria-hidden="true"></div>
+      <div class="eaGrid" aria-hidden="true"></div>
       <header class="eaHead">
         <div class="eaTitleBox">
           <span class="eaEyebrow">EARLY ACCESS</span>
@@ -1837,27 +1841,42 @@
         </div>
         <div class="eaWallet">
           <svg class="eaWalletIcon" aria-hidden="true"><use href="#eaShardSym"/></svg>
-          <div><span data-i18n="eaShardsLabel">스킨 뽑기 조각</span><b id="eaTicketCount">0</b></div>
+          <div class="eaWalletMain"><span data-i18n="eaShardsLabel">스킨 뽑기 조각</span><b id="eaTicketCount">0</b></div>
+          <div class="eaWalletDraw">
+            <span id="eaDrawText"></span>
+            <div class="eaDrawBar"><i id="eaDrawFill"></i></div>
+          </div>
         </div>
         <button type="button" id="eaCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
       </header>
-      <ul class="eaRules">
-        <li class="up" data-i18n="eaRule1">강화 1번에 보석 10개 · 실패하면 깨져서 0단계부터 다시</li>
-        <li class="pay" data-i18n="eaRule2">최종 결정하면 24시간마다 그 단계의 조각을 받고, 2번(2일) 받으면 깨집니다</li>
-        <li class="slot" data-i18n="eaRule3">결정한 슬롯은 보석 100개로 버릴 수 있습니다 · 슬롯 추가는 보석 500개</li>
-      </ul>
-      <section id="eaProtect" class="eaProtect">
-        <svg class="eaShieldBig" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>
-        <div class="eaProtectText">
-          <div class="eaProtectHead"><b data-i18n="eaProtectTitle">보호권</b><span id="eaProtectPips" class="eaProtectPips"></span></div>
-          <p class="eaProtectDesc" data-i18n="eaProtectDesc">강화에 실패해도 깨지지 않고 그 단계를 지킵니다 · 실패해서 막았을 때만 1장 씁니다</p>
-          <p id="eaProtectRule" class="eaProtectRule"></p>
-        </div>
-        <div class="eaProtectActions">
-          <label class="eaProtectUse"><input type="checkbox" id="eaProtectUse"><span class="eaSwitch" aria-hidden="true"></span><span data-i18n="eaProtectUse">강화에 사용</span></label>
-          <button type="button" id="eaProtectBuy" class="eaProtectBuy"></button>
-        </div>
-      </section>
+      <div class="eaInfoRow">
+        <section id="eaProtect" class="eaProtect">
+          <svg class="eaShieldBig" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>
+          <div class="eaProtectText">
+            <div class="eaProtectHead"><b data-i18n="eaProtectTitle">보호권</b><span id="eaProtectPips" class="eaProtectPips"></span></div>
+            <p class="eaProtectDesc" data-i18n="eaProtectDesc">강화에 실패해도 깨지지 않고 그 단계를 지킵니다 · 실패해서 막았을 때만 1장 씁니다</p>
+            <p id="eaProtectRule" class="eaProtectRule"></p>
+          </div>
+          <div class="eaProtectActions">
+            <label class="eaProtectUse"><input type="checkbox" id="eaProtectUse"><span class="eaSwitch" aria-hidden="true"></span><span data-i18n="eaProtectUse">강화에 사용</span></label>
+            <button type="button" id="eaProtectBuy" class="eaProtectBuy"></button>
+          </div>
+        </section>
+        <ul class="eaRules">
+          <li class="up">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l5 5.5h-3.2v5h-3.6v-5H5z" fill="currentColor"/><path d="M5 16.5h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span data-i18n="eaRule1">강화 1번에 보석 10개 · 실패하면 깨져서 0단계부터 다시</span>
+          </li>
+          <li class="pay">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 5.8v4.5l3 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="eaRule2">최종 결정하면 24시간마다 그 단계의 조각을 받고, 2번(2일) 받으면 깨집니다</span>
+          </li>
+          <li class="slot">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="2.8" width="6" height="6" rx="1.4" fill="currentColor"/><rect x="11.2" y="2.8" width="6" height="6" rx="1.4" fill="currentColor" opacity="0.55"/><rect x="2.8" y="11.2" width="6" height="6" rx="1.4" fill="currentColor" opacity="0.55"/><path d="M14.2 11.6v5.2M11.6 14.2h5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span data-i18n="eaRule3">결정한 슬롯은 보석 100개로 버릴 수 있습니다 · 슬롯 추가는 보석 500개</span>
+          </li>
+        </ul>
+      </div>
       <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <symbol id="eaShieldSym" viewBox="0 0 48 56">
           <path d="M24 2 L44 9 V27 C44 41 35 50 24 54 C13 50 4 41 4 27 V9 Z" fill="currentColor"/>
@@ -1867,12 +1886,17 @@
       </svg>
       <div id="eaSlots" class="eaSlots"></div>
       <p id="eaStatus" class="eaStatus" role="status"></p>
-      <div class="eaLower single">
-        <section class="eaOdds">
-          <h3 data-i18n="eaOddsTitle">단계표</h3>
+      <section class="eaRoad">
+        <div class="eaRoadHead">
+          <h3 data-i18n="eaRoadTitle">단계 로드맵</h3>
+          <span class="eaRoadHint" data-i18n="eaRoadHint">위: 그 단계로 오를 확률 · 아래: 하루 조각</span>
+        </div>
+        <div id="eaRoadTrack" class="eaRoadTrack"></div>
+        <details class="eaOddsMore">
+          <summary><span data-i18n="eaOddsMore">단계표로 자세히 보기</span></summary>
           <div id="eaOddsTable" class="eaOddsTable"></div>
-        </section>
-      </div>
+        </details>
+      </section>
     </div>
   </div>
 
@@ -2224,20 +2248,55 @@
        줄은 제자리에 고정되고 목록(#leaderboardListWrap)만 안에서 스크롤된다 — 500등까지
        들어가는 랭크 탭에서 패널 전체가 흐르면 탭과 내 순위가 화면 밖으로 나가 버린다.
        시상대·목록 내용은 src/ui.js의 renderLeaderboard()가 탭 전환·갱신마다 다시 그린다. -->
+  <!-- 리더보드(사용자 요청 — "리더보드 더 고퀄하게 훨씬") — 왼쪽은 시상대 무대(1 ~ 3위가 높이가 다른 단상에 선다) + 내 순위 카드,
+       오른쪽은 순위표(4위부터). 내용은 src/ui.js의 renderLeaderboardTab이 채운다. -->
   <div id="leaderboardScreen" hidden>
-    <div id="leaderboardPanel">
-      <h2 data-i18n="leaderboardTitle">리더보드</h2>
-      <div class="leaderboardTabs">
-        <button type="button" class="leaderboardTab active" data-tab="level" data-i18n="leaderboardTabLevel">레벨</button>
-        <button type="button" class="leaderboardTab" data-tab="rank" data-i18n="leaderboardTabRank">랭크전</button>
+    <div id="leaderboardPanel" data-tab="level">
+      <div class="lbAura" aria-hidden="true"></div>
+      <header class="lbHead">
+        <div class="lbTitleBox">
+          <span class="lbEyebrow">HALL OF FAME</span>
+          <h2 data-i18n="leaderboardTitle">리더보드</h2>
+        </div>
+        <div class="leaderboardTabs">
+          <button type="button" class="leaderboardTab active" data-tab="level">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.7L10 14.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" fill="currentColor"/></svg>
+            <span data-i18n="leaderboardTabLevel">레벨</span>
+          </button>
+          <button type="button" class="leaderboardTab" data-tab="rank">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5l7 2.6v5.2c0 4.3-2.9 7.6-7 9.2-4.1-1.6-7-4.9-7-9.2V4.1z" fill="currentColor"/><path d="M6.6 9.9l2.4 2.4 4.4-4.7" fill="none" stroke="#10141a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-i18n="leaderboardTabRank">랭크전</span>
+          </button>
+        </div>
+        <div class="lbHeadStats">
+          <div class="lbStat"><span data-i18n="leaderboardPlayers">참가자</span><b id="leaderboardTotal">-</b></div>
+          <div class="lbStat season" id="leaderboardSeasonStat"><span id="leaderboardSeasonLabel"></span><b id="leaderboardSeasonTime">--:--:--</b></div>
+        </div>
+        <button type="button" id="leaderboardCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      </header>
+      <p id="leaderboardStatus" role="status"></p>
+      <div class="lbBody">
+        <section class="lbStage">
+          <div class="lbScene">
+            <div class="lbBeams" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="lbDust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div id="leaderboardPodium"></div>
+            <div class="lbFloor" aria-hidden="true"></div>
+          </div>
+          <div id="leaderboardMyRank"></div>
+        </section>
+        <section class="lbTable">
+          <div class="lbTableHead">
+            <span data-i18n="leaderboardColRank">순위</span>
+            <span data-i18n="leaderboardColPlayer">플레이어</span>
+            <span id="leaderboardColTier"></span>
+            <span id="leaderboardColValue"></span>
+          </div>
+          <div id="leaderboardListWrap">
+            <div id="leaderboardList"></div>
+          </div>
+        </section>
       </div>
-      <p id="leaderboardStatus"></p>
-      <div id="leaderboardPodium"></div>
-      <div id="leaderboardListWrap">
-        <div id="leaderboardList"></div>
-      </div>
-      <p id="leaderboardMyRank"></p>
-      <button type="button" id="leaderboardCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>
   </div>
 

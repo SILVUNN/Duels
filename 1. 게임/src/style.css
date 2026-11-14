@@ -8366,7 +8366,13 @@ select:focus-visible {
   background: rgba(226, 128, 128, 0.16);
 }
 
-/* 레벨/랭크전 리더보드(사용자 확정) — 상점·투표와 같은 톤의 모달 화면. */
+/* ── 리더보드 (사용자 요청 — "리더보드 더 고퀄하게 훨씬") ─────────────────────────────────────────────
+   "명예의 전당". 760px 한 줄짜리 창을 2단으로 다시 짰다:
+     왼쪽  시상대 무대 — 위에서 빛줄기가 내려오고, 1 ~ 3위가 높이가 다른 단상에 선다(1위는 월계관 · 왕관 · 도는 금테).
+           그 아래 내 순위 카드(큰 등수 · 상위 몇 % · 등급 · 점수 · 바로 앞 사람과의 차이).
+     오른쪽 순위표(4위부터) — 표 머리 + 줄마다 등수 · 아바타/이름 · 등급 칩 · 점수와 "다음 단계까지" 가는 막대.
+           줄 왼쪽에 그 사람 등급 색 띠가 서서 표 전체가 등급 사다리처럼 읽힌다. 100위 아래로 제니스 기준선.
+   머리에는 탭(아이콘) · 참가자 수 · 시즌 남은 시간(랭크전 탭) · 닫기. 색은 금빛(리더보드 버튼과 같다). */
 #leaderboardScreen {
   position: fixed;
   inset: 0;
@@ -8374,54 +8380,98 @@ select:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 5, 8, 0.85);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: radial-gradient(ellipse at 50% 24%, rgba(70, 52, 14, 0.5), rgba(3, 4, 8, 0.93) 70%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: npFade 0.22s ease;
 }
 
-/* 패널을 크게 키웠다(사용자 요청 — "리더보드도 크기도 키우고 훨씬 고퀄하게") — 440px →
-   760px. 세로는 flex 칼럼으로 짜서, 머리글·탭·내 순위·닫기는 제자리에 있고 목록만 안에서
-   스크롤된다(예전엔 패널 전체가 흘러서 500등까지 있는 랭크 탭에서 탭과 내 순위가 화면
-   밖으로 밀려났다). */
 #leaderboardPanel {
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-  width: 760px;
-  max-width: 94vw;
-  max-height: 90vh;
-  padding: 36px 40px 32px;
-  border: 1px solid var(--border);
+  --lb: #ffd166;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(1180px, 96vw);
+  height: min(800px, 93vh);
+  padding: 22px 26px 24px;
+  overflow: hidden;
+  word-break: keep-all;
+  border: 1px solid rgba(255, 209, 102, 0.24);
   border-radius: var(--radius-lg);
-  background: var(--panel-strong);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  box-shadow: var(--shadow-panel), 0 0 80px rgba(255, 209, 102, 0.1);
+  background:
+    radial-gradient(70% 42% at 28% 0%, rgba(255, 209, 102, 0.13), transparent 70%),
+    radial-gradient(50% 36% at 100% 0%, rgba(120, 150, 255, 0.07), transparent 70%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 90px rgba(255, 209, 102, 0.1);
+  animation: psRise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
-#leaderboardPanel h2 {
-  flex-shrink: 0;
+/* 윗변의 금빛 실선 — 가운데가 가장 밝다. */
+#leaderboardPanel::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 233, 170, 0.9), transparent);
+  pointer-events: none;
 }
 
-/* 탭 — 두 버튼이 하나의 칩 안에 들어 있는 세그먼트 컨트롤 모양. */
+.lbAura {
+  position: absolute;
+  z-index: -1;
+  left: 6%;
+  top: -210px;
+  width: 620px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 209, 102, 0.2), transparent);
+  filter: blur(12px);
+  pointer-events: none;
+  animation: tGlowBreath 6s ease-in-out infinite;
+}
+
+.lbHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 22px;
+}
+
+.lbEyebrow {
+  font-family: var(--font-logo);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.46em;
+  color: #ffdf8e;
+}
+
+.lbHead h2 { margin: 2px 0 0; font-size: 28px; letter-spacing: 0.02em; text-align: left; }
+
+/* 탭 — 두 버튼이 한 칩 안에 든 세그먼트 컨트롤. 버튼마다 작은 아이콘. */
 .leaderboardTabs {
-  flex-shrink: 0;
+  justify-self: start;
   display: flex;
   gap: 4px;
-  width: 300px;
-  margin: 0 auto 14px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.4);
   border: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
 }
 
 .leaderboardTab {
-  flex: 1;
-  padding: 9px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 118px;
+  padding: 9px 18px;
   font: inherit;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--text-dim);
   background: none;
   border: 0;
@@ -8430,114 +8480,236 @@ select:focus-visible {
   transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
+.leaderboardTab svg { width: 16px; height: 16px; opacity: 0.8; }
+
 .leaderboardTab:hover { color: var(--accent); }
 
 .leaderboardTab.active {
   color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
-  box-shadow: 0 2px 10px rgba(255, 209, 102, 0.35);
+  background: linear-gradient(180deg, #fff0c2, var(--accent) 60%, #e0a93a);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 4px 14px rgba(255, 209, 102, 0.35);
 }
 
+.leaderboardTab.active svg { opacity: 1; }
+
+/* 머리 오른쪽의 작은 수치 칸 — 참가자 수 · 시즌 남은 시간(랭크전 탭에서만). */
+.lbHeadStats { display: flex; gap: 10px; }
+
+.lbStat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 92px;
+  padding: 7px 14px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+}
+
+.lbStat span { font-size: 11px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+
+.lbStat b { font-size: 17px; line-height: 1.15; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.lbStat.season { border-color: rgba(255, 209, 102, 0.28); }
+
+.lbStat.season b { color: #ffe6a8; }
+
+#leaderboardPanel[data-tab="level"] .lbStat.season { display: none; }
+
 #leaderboardStatus {
-  flex-shrink: 0;
-  min-height: 1.4em;
-  margin: 0 0 10px;
-  font-size: 14px;
+  min-height: 1.2em;
+  margin: 6px 0 8px;
+  font-size: 13px;
+  text-align: center;
   color: var(--accent);
 }
 
-/* ── 시상대(상위 3명) ──────────────────────────────────────────────────
-   1위를 가운데에 가장 크게, 2위 왼쪽·3위 오른쪽. DOM에는 1·2·3 순서로 들어오고
-   order로 자리만 바꾼다 — 스크린리더·키보드 순서는 등수 그대로 유지된다. */
-#leaderboardPodium {
-  flex-shrink: 0;
+.lbBody {
+  display: grid;
+  grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+}
+
+/* ── 왼쪽: 시상대 무대 + 내 순위 ─────────────────────────────────────────── */
+.lbStage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lbScene {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 12px;
-  margin: 14px 0 26px; /* 위: 1위 왕관 자리, 아래: 단상 바닥 자리 */
+  padding: 26px 16px 0;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 209, 102, 0.18);
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(255, 214, 120, 0.2), transparent 62%),
+    radial-gradient(120% 40% at 50% 100%, rgba(255, 190, 80, 0.12), transparent 70%),
+    linear-gradient(180deg, #171a22, #090b10);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* 위에서 내려오는 빛줄기 셋 — 가운데(1위)가 가장 밝고, 천천히 좌우로 흔들린다. */
+.lbBeams i {
+  position: absolute;
+  top: -8%;
+  width: 46%;
+  height: 112%;
+  background: linear-gradient(180deg, rgba(255, 236, 180, 0.34), rgba(255, 220, 140, 0.08) 55%, transparent 82%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  filter: blur(7px);
+  mix-blend-mode: screen;
+  transform-origin: 50% 0;
+  animation: lbBeamSway 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.lbBeams i:nth-child(1) { left: -6%; opacity: 0.5; animation-delay: -2.2s; }
+.lbBeams i:nth-child(2) { left: 27%; opacity: 1; }
+.lbBeams i:nth-child(3) { left: 60%; opacity: 0.42; animation-delay: -4.1s; }
+
+@keyframes lbBeamSway {
+  0%, 100% { transform: rotate(-2.2deg); }
+  50% { transform: rotate(2.2deg); }
+}
+
+/* 떠오르는 금가루. */
+.lbDust i {
+  position: absolute;
+  bottom: -6px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffe9ad;
+  box-shadow: 0 0 6px rgba(255, 220, 140, 0.9);
+  opacity: 0;
+  animation: lbDustRise 6.5s linear infinite;
+  pointer-events: none;
+}
+
+.lbDust i:nth-child(1) { left: 9%; animation-delay: -0.4s; }
+.lbDust i:nth-child(2) { left: 22%; animation-delay: -3.1s; animation-duration: 8s; }
+.lbDust i:nth-child(3) { left: 36%; animation-delay: -5.2s; width: 2px; height: 2px; }
+.lbDust i:nth-child(4) { left: 49%; animation-delay: -1.7s; animation-duration: 7.4s; }
+.lbDust i:nth-child(5) { left: 61%; animation-delay: -4.4s; width: 2px; height: 2px; }
+.lbDust i:nth-child(6) { left: 73%; animation-delay: -2.6s; animation-duration: 9s; }
+.lbDust i:nth-child(7) { left: 86%; animation-delay: -6s; }
+.lbDust i:nth-child(8) { left: 94%; animation-delay: -3.8s; width: 2px; height: 2px; animation-duration: 7.8s; }
+
+@keyframes lbDustRise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  12% { opacity: 0.9; }
+  80% { opacity: 0.5; }
+  100% { transform: translate(14px, -420px); opacity: 0; }
+}
+
+/* 무대 바닥 — 단상이 선 자리의 반사광. */
+.lbFloor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  background: linear-gradient(180deg, rgba(255, 220, 140, 0.16), transparent);
+  border-top: 1px solid rgba(255, 226, 160, 0.3);
+  pointer-events: none;
+}
+
+/* DOM에는 1 · 2 · 3 순서로 들어오고 order로 자리만 바꾼다(2 · 1 · 3) — 스크린리더 · 키보드 순서는 등수 그대로다. */
+#leaderboardPodium {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1.14fr 1fr;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
 }
 
 #leaderboardPodium:empty { display: none; }
 
 .lbPodium {
-  flex: 1 1 0;
-  min-width: 0;
+  --ph: 74px;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px 12px 14px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--border);
-  border-top: 2px solid var(--medal, var(--border-hover));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  min-width: 0;
+  animation: lbPodiumRise 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards;
 }
 
-/* 단상 높이 — 1위가 가장 높고 3위가 가장 낮다(세련되게 — 진짜 시상대처럼). 카드 아래에
-   단상 바닥(::after)을 깔아 "올라서 있는" 느낌을 준다. */
-.lbPodium { position: relative; justify-content: flex-start; }
-.lbPodium.place1 { order: 2; padding-top: 26px; padding-bottom: 16px; min-height: 178px; }
-.lbPodium.place2 { order: 1; min-height: 158px; }
-.lbPodium.place3 { order: 3; min-height: 146px; }
-.lbPodium::after {
+.lbPodium.place1 { --ph: 150px; order: 2; animation-delay: 0.22s; }
+.lbPodium.place2 { --ph: 104px; order: 1; animation-delay: 0.1s; }
+.lbPodium.place3 { --ph: 72px; order: 3; }
+
+@keyframes lbPodiumRise {
+  from { opacity: 0; transform: translateY(46px); }
+  to { opacity: 1; transform: none; }
+}
+
+.lbPodiumWho {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 0 2px 12px;
+  transition: transform 0.18s ease;
+}
+
+.lbPodium:hover .lbPodiumWho { transform: translateY(-4px); }
+
+/* 아바타 — 메달 색 테. 1위는 월계관이 둘러싸고, 왕관이 위에 앉고, 금테가 천천히 돈다. */
+.lbPodiumAvatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  margin-bottom: 2px;
+}
+
+.lbPodium.place1 .lbPodiumAvatar { width: 122px; height: 122px; margin-top: 18px; }
+
+.lbPodiumAvatar::before {
   content: "";
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: -9px;
-  height: 9px;
-  border-radius: 0 0 10px 10px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--medal) 45%, #1a1d22), #0d0f13);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  inset: 3px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--medal), #ffffff 18%, var(--medal) 36%, color-mix(in srgb, var(--medal) 45%, #000) 62%, var(--medal) 82%, #ffffff 92%, var(--medal));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--medal) 55%, transparent);
+  animation: eaSpin 9s linear infinite;
 }
 
-/* 1위 왕관 — 카드 윗변에 걸쳐 앉는다. */
-.lbCrown {
+.lbPodium.place1 .lbPodiumAvatar::before { inset: 20px; box-shadow: 0 0 26px rgba(255, 209, 102, 0.7); }
+
+.lbLaurel {
   position: absolute;
-  top: -15px;
-  left: 50%;
-  width: 40px;
-  height: 24px;
-  transform: translateX(-50%) rotate(-4deg);
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 10px rgba(255, 209, 102, 0.55));
-  animation: lbCrownFloat 3.2s ease-in-out infinite;
-}
-@keyframes lbCrownFloat {
-  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); }
-  50% { transform: translateX(-50%) translateY(-3px) rotate(3deg); }
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
 
-/* 아바타 + 메달(+ 랭크 탭에서는 엠블럼)이 한 줄로 선다. 메달은 아바타 오른쪽 아래에 겹친다. */
-.lbPodiumTop {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.lbPodiumTop .lbMedal {
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  margin-left: 8px;
-  width: 26px;
-  height: 26px;
-  font-size: 13px;
-  border-width: 1.5px;
-}
-.lbPodium.place1 .lbPodiumTop .lbMedal { width: 30px; height: 30px; font-size: 15px; }
-.lbPodiumEmblem { display: flex; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5)); }
-
-/* 아바타 — 이름 첫 글자 + 이름에서 뽑은 색(--hue). */
+/* 아바타 — 이름 첫 글자 + 이름에서 뽑은 색(--hue). 순위표 · 내 카드 · 전적도 쓴다. */
 .lbAvatar {
   flex-shrink: 0;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   font-size: 13px;
   font-weight: 800;
@@ -8546,77 +8718,289 @@ select:focus-visible {
   background: radial-gradient(circle at 32% 28%, hsl(var(--hue) 70% 68%), hsl(var(--hue) 55% 38%));
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
+
 .lbAvatar.big {
+  width: 66px;
+  height: 66px;
+  font-size: 26px;
+  box-shadow: 0 0 0 2px #10131a, 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.lbPodium.place1 .lbAvatar.big { width: 76px; height: 76px; font-size: 31px; }
+
+/* 1위 왕관 — 아바타 위에 걸쳐 앉아 천천히 떠 있다. */
+.lbCrown {
+  position: absolute;
+  z-index: 2;
+  top: -11px;
+  left: 50%;
   width: 54px;
-  height: 54px;
-  font-size: 22px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--medal, #fff) 70%, transparent), 0 6px 14px rgba(0, 0, 0, 0.45);
-}
-.lbPodium.place1 .lbAvatar.big { width: 64px; height: 64px; font-size: 26px; }
-
-.lbPodium.place1 {
-  background:
-    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--medal) 28%, transparent), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 28px color-mix(in srgb, var(--medal) 30%, transparent);
+  height: 33px;
+  transform: translateX(-50%) rotate(-4deg);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 12px rgba(255, 209, 102, 0.65));
+  animation: lbCrownFloat 3.2s ease-in-out infinite;
 }
 
-.lbPodium.mine {
-  border-color: var(--accent);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent), 0 0 22px rgba(255, 209, 102, 0.3);
-}
-
-/* 메달 — 등수 숫자가 박힌 원판. 금·은·동 색은 ui.js가 --medal로 넣는다. */
-.lbMedal {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  font-size: 18px;
-  font-weight: 800;
-  color: rgba(16, 20, 26, 0.85);
-  background: radial-gradient(circle at 34% 28%, #fff, color-mix(in srgb, var(--medal) 85%, white) 38%, var(--medal));
-  border: 2px solid color-mix(in srgb, var(--medal) 70%, black);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 16px color-mix(in srgb, var(--medal) 45%, transparent);
-}
-
-.lbPodium.place1 .lbMedal {
-  width: 56px;
-  height: 56px;
-  font-size: 23px;
+@keyframes lbCrownFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); }
+  50% { transform: translateX(-50%) translateY(-3px) rotate(3deg); }
 }
 
 .lbPodiumName {
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.lbPodium.place1 .lbPodiumName { font-size: 17px; }
-
-.lbPodiumValue {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lbPodiumName > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lbPodium.place1 .lbPodiumName { font-size: 17px; }
+
+.lbPodiumEmblem { display: flex; margin: -2px 0 -6px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
+
+.lbPodiumTier {
+  max-width: 100%;
+  padding: 1px 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--chip, #888) 55%, #ffffff);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--chip, #888) 45%, transparent);
+  background: color-mix(in srgb, var(--chip, #888) 16%, rgba(8, 10, 14, 0.7));
+}
+
+/* 레벨 탭의 시상대 — 육각 메달 안에 레벨 숫자. */
+.lbPodiumLevel {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 62px;
+  height: 70px;
+  color: #3a2600;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, #fff6d8, var(--medal) 48%, color-mix(in srgb, var(--medal) 60%, #5a3a00));
+}
+
+.lbPodium.place1 .lbPodiumLevel { width: 80px; height: 90px; }
+
+.lbPodiumLevel small { font-size: 9px; font-weight: 800; letter-spacing: 0.14em; line-height: 1; opacity: 0.75; }
+
+.lbPodiumLevel b { font-family: var(--font-logo); font-size: 26px; line-height: 1; }
+
+.lbPodium.place1 .lbPodiumLevel b { font-size: 34px; }
+
+.lbPodiumScore {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 3px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.lbPodiumScore b { font-size: 15px; font-weight: 800; color: color-mix(in srgb, var(--medal) 45%, #ffffff); }
+
+.lbPodium.place1 .lbPodiumScore b { font-size: 19px; text-shadow: 0 0 14px rgba(255, 209, 102, 0.5); }
+
+.lbPodiumScore small { font-size: 10.5px; font-weight: 700; color: var(--text-muted); }
+
+/* 단상 — 메달 색이 위에서 아래로 가라앉는 기둥. 윗면(::before)이 밝게 빛나고 등수 숫자가 새겨져 있다. */
+.lbPillar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--ph);
+  border-radius: 6px 6px 0 0;
+  border: 1px solid color-mix(in srgb, var(--medal) 42%, transparent);
+  border-bottom: 0;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.09), transparent 22%, transparent 78%, rgba(0, 0, 0, 0.3)),
+    linear-gradient(180deg, color-mix(in srgb, var(--medal) 40%, #1b1f28), color-mix(in srgb, var(--medal) 12%, #12151c) 46%, #0b0d12);
+  box-shadow: 0 -8px 26px color-mix(in srgb, var(--medal) 20%, transparent);
+}
+
+.lbPillar::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: -8px;
+  height: 11px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--medal) 85%, #ffffff) 30%, color-mix(in srgb, var(--medal) 55%, #1b1f28));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 16px color-mix(in srgb, var(--medal) 45%, transparent);
+}
+
+.lbPillar b {
+  font-family: var(--font-logo);
+  font-size: 40px;
+  line-height: 1;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff, var(--medal) 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.45));
+}
+
+.lbPodium.place1 .lbPillar b { font-size: 58px; }
+.lbPodium.place3 .lbPillar b { font-size: 32px; }
+
+.lbPodium.mine .lbPodiumName > span:first-child { color: var(--accent); }
+
+/* 내 줄임을 글자로도 알려주는 작은 칩 — 색만으로는 색각 이상이 있는 경우 구분이 어렵다. */
+.lbMeChip {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+/* 내 순위 카드 — 왼쪽에 큰 등수, 오른쪽에 내 등급 · 점수 · 앞 사람과의 차이. */
+#leaderboardMyRank {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
   font-size: 13px;
+  font-weight: 700;
+  text-align: center;
   color: var(--text-dim);
 }
 
-/* ── 목록(4위 이하) ───────────────────────────────────────────────────── */
+#leaderboardMyRank.hasCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  color: var(--text);
+  border-color: rgba(255, 209, 102, 0.45);
+  background:
+    radial-gradient(90% 140% at 0% 50%, rgba(255, 209, 102, 0.2), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  box-shadow: 0 0 26px rgba(255, 209, 102, 0.12), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.lbMyPos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 16px;
+  border-right: 1px solid rgba(255, 209, 102, 0.22);
+}
+
+.lbMyPos small { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: var(--text-muted); }
+
+.lbMyPos span { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+
+.lbMyPos b {
+  font-family: var(--font-logo);
+  font-size: 34px;
+  line-height: 1;
+  color: transparent;
+  background: linear-gradient(180deg, #fff6d8, var(--accent) 60%, #e0a93a);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.lbMyPos i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.lbMyInfo { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+
+.lbMyLine { display: flex; align-items: center; gap: 9px; min-width: 0; }
+
+.lbMyName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 800; }
+
+.lbMyTop {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+}
+
+.lbMyLine .lbScore { margin-left: auto; }
+
+.lbMyFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 209, 102, 0.22);
+}
+
+.lbMyGap {
+  margin: 0;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffdf8e;
+}
+
+.lbMyGap::before { content: "▲ "; font-size: 10px; }
+
+.lbMyGap.lead { color: #9be7b4; }
+
+.lbMyGap.lead::before { content: "★ "; }
+
+/* ── 오른쪽: 순위표 ──────────────────────────────────────────────────────── */
+.lbTable {
+  --lb-cols: 58px minmax(0, 1fr) 150px 132px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+.lbTableHead {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: var(--lb-cols);
+  align-items: center;
+  gap: 10px;
+  padding: 11px 26px 11px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.lbTableHead span:first-child { text-align: center; }
+.lbTableHead span:last-child { text-align: right; }
+
 #leaderboardListWrap {
   flex: 1 1 auto;
   min-height: 0; /* flex 자식이 내용만큼 늘어나 스크롤이 안 생기는 걸 막는다 */
   overflow-y: auto;
-  margin: 0 -6px 14px;
-  padding: 0 6px;
+  padding: 8px 8px 10px;
   scrollbar-width: thin;
   scrollbar-color: var(--border-hover) transparent;
 }
@@ -8631,6 +9015,7 @@ select:focus-visible {
 }
 
 #leaderboardList {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -8641,22 +9026,38 @@ select:focus-visible {
   color: var(--text-faint);
   font-size: 14px;
   text-align: center;
-  padding: 24px 0;
+  padding: 40px 0;
 }
 
-/* 한 줄 — 등수 / 이름 / 값. 그릴 때 위에서 아래로 차례로 나타난다(--i로 지연을 준다).
-   줄 수가 많아도(랭크 탭 500등) 지연에 상한을 둬서 끝까지 기다리지 않는다. */
+/* 한 줄 — 등수 / 아바타 · 이름 / 등급 / 점수. 왼쪽 띠(::before)는 그 사람의 등급 색이다. 그릴 때 위에서 아래로 차례로
+   나타나고(--i), 줄 수가 많아도(랭크 탭 500등) 지연에 상한을 둬서 끝까지 기다리지 않는다. */
 .leaderboardRow {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--lb-cols);
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
+  gap: 10px;
+  padding: 8px 10px 8px 6px;
+  border-radius: 12px;
   border: 1px solid transparent;
   font-size: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chip, #888) 9%, transparent), rgba(255, 255, 255, 0.022) 34%);
   animation: lbRowIn 0.3s ease-out backwards;
   animation-delay: calc(var(--i, 0) * 22ms);
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.leaderboardRow::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--chip, #888);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--chip, #888) 70%, transparent);
+  opacity: 0.85;
 }
 
 @keyframes lbRowIn {
@@ -8664,79 +9065,148 @@ select:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
-.leaderboardRow:nth-child(odd) { background: rgba(255, 255, 255, 0.035); }
-
 .leaderboardRow:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: var(--border-hover);
-  transform: translateX(2px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chip, #888) 18%, transparent), rgba(255, 255, 255, 0.06) 40%);
+  border-color: color-mix(in srgb, var(--chip, #888) 40%, transparent);
+  transform: translateX(3px);
 }
 
-/* 내 줄 — 왼쪽에 금색 띠를 세우고 배경을 깔아 눈에 바로 걸리게 한다. */
+/* 내 줄 — 금빛 바탕과 테. "내 위치로"를 누르면 한 번 번쩍인다(.ping). */
 .leaderboardRow.mine {
-  background: linear-gradient(90deg, rgba(255, 209, 102, 0.2), rgba(255, 209, 102, 0.07));
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.24), rgba(255, 209, 102, 0.07));
   border-color: var(--accent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.16);
 }
 
-.leaderboardRank {
-  flex-shrink: 0;
-  width: 38px;
-  color: var(--text-faint);
-  font-weight: 800;
-  font-size: 15px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.leaderboardRow.mine::before { background: var(--accent); }
+
+.leaderboardRow.ping { animation: lbPing 1.1s ease-out; }
+
+@keyframes lbPing {
+  0% { box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.8); }
+  100% { box-shadow: 0 0 0 16px rgba(255, 209, 102, 0); }
 }
-/* 상위 10위 안은 등수를 금빛으로 — 목록 안에서도 "윗자리"가 읽힌다. */
-.leaderboardRow.top10 .leaderboardRank { color: var(--accent); text-shadow: 0 0 10px rgba(255, 209, 102, 0.35); }
+
+/* 제니스 줄 — 이름이 진주빛 오로라로 흐른다(랭크전 창의 제니스와 같은 색). */
+.leaderboardRow.zenith .leaderboardName > span:not(.lbAvatar):not(.lbMeChip) {
+  background: linear-gradient(100deg, #ffffff 0%, #ffc4f0 22%, #b49cff 44%, #8fe9ff 66%, #ffe7a3 84%, #ffffff 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: zenithFlow 7s linear infinite;
+}
+
+.leaderboardRank { display: grid; place-items: center; }
+
+.leaderboardRank b {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+}
+
+/* 상위 10위 안은 등수를 금빛 판에 — 목록 안에서도 "윗자리"가 읽힌다. */
+.leaderboardRow.top10 .leaderboardRank b {
+  color: #3a2600;
+  background: linear-gradient(180deg, #fff0c2, var(--accent) 60%, #dba23a);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 3px 10px rgba(255, 209, 102, 0.28);
+}
 
 .leaderboardName {
-  flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.leaderboardName > span:first-child {
+.leaderboardName > span:not(.lbAvatar):not(.lbMeChip) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 내 줄임을 글자로도 알려주는 작은 칩 — 색만으로는 색각 이상이 있는 경우 구분이 어렵다. */
-.lbMeChip {
-  flex-shrink: 0;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--accent-ink);
-  background: var(--accent);
+.lbTier { display: flex; min-width: 0; }
+
+.lbTier .rankChip { max-width: 100%; white-space: nowrap; overflow: hidden; }
+
+/* 점수 칸 — 숫자 + 그 아래 "다음 단계(레벨)까지" 가는 막대. 막대 색은 등급 색이다. */
+.lbScore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
 }
 
-.leaderboardValue {
-  flex-shrink: 0;
+.lbScoreNum { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; max-width: 100%; }
+
+.lbScoreNum small { flex-shrink: 0; font-size: 10.5px; font-weight: 700; color: var(--text-muted); }
+
+.lbRp {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lbScoreBar {
+  width: 100%;
+  max-width: 112px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.lbScoreBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--chip, #ffd166) 60%, #ffffff), var(--chip, #ffd166));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--chip, #ffd166) 70%, transparent);
+}
+
+/* 제니스 기준선 — 100위와 101위 사이. */
+.lbDivider {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--text-dim);
-  font-size: 13px;
+  gap: 12px;
+  margin: 7px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffc4f0;
 }
 
-/* 레벨 칩 + 다음 레벨까지의 경험치 막대(레벨 탭) — 리더보드 응답에 exp가 함께 오므로
-   "같은 레벨 안에서 누가 더 앞서 있는지"까지 보여줄 수 있다(정렬 기준도 레벨 → 경험치다). */
+.lbDivider::before,
+.lbDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 143, 224, 0.7), rgba(143, 233, 255, 0.5), transparent);
+}
+
+/* 레벨 칩 + 다음 레벨까지의 경험치 막대 — 리더보드 응답에 exp가 함께 오므로 "같은 레벨 안에서 누가 더 앞서 있는지"까지
+   보여줄 수 있다(정렬 기준도 레벨 → 경험치다). */
 .lbLevelChip {
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-weight: 800;
   font-size: 12px;
   color: var(--accent);
   background: rgba(255, 209, 102, 0.14);
   border: 1px solid rgba(255, 209, 102, 0.35);
+  font-variant-numeric: tabular-nums;
 }
 
 .lbExpTrack {
@@ -8754,9 +9224,8 @@ select:focus-visible {
   background: linear-gradient(90deg, var(--accent-soft), var(--accent));
 }
 
-/* 랭크 칩 — 랭크 색 다이아몬드 + 등급 이름. 리더보드의 랭크전 탭과 프로필 화면이 함께
-   쓴다(src/ui.js의 rankChipHtml). 색은 3D 배지·랭크전 패널과 같은 RANK_COLORS를 ui.js가
-   --chip으로 넣어 준다. */
+/* 랭크 칩 — 랭크 엠블럼 + 등급 이름. 리더보드의 랭크전 탭과 프로필 화면이 함께 쓴다(src/ui.js의 rankChipHtml).
+   색은 3D 배지 · 랭크전 패널과 같은 RANK_COLORS를 ui.js가 --chip으로 넣어 준다. */
 .rankChip {
   display: inline-flex;
   align-items: center;
@@ -8770,8 +9239,7 @@ select:focus-visible {
   border: 1px solid color-mix(in srgb, var(--chip, #888) 45%, transparent);
 }
 
-/* 칩 앞의 작은 엠블럼(mini 판) — 예전엔 랭크색 마름모 하나였다. 칩 높이를 키우지 않게
-   위아래로 조금 삐져나오게 둔다. */
+/* 칩 앞의 작은 엠블럼(mini 판). 칩 높이를 키우지 않게 위아래로 조금 삐져나오게 둔다. */
 .rankChip .rankEmblem {
   display: block;
   flex-shrink: 0;
@@ -8780,56 +9248,47 @@ select:focus-visible {
   margin: -4px -2px -4px -4px;
 }
 
-.lbRp {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-faint);
-  font-size: 12px;
-}
-
-/* 내 순위 — 목록 아래에 고정으로 남는 띠. */
-#leaderboardMyRank {
+/* "내 위치로" — 내 순위 카드 아랫줄의 알약 버튼(내 줄이 4위 아래에 있을 때만). */
+.lbJump {
   flex-shrink: 0;
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-dim);
-}
-
-/* 내 카드(세련되게) — 순위 문구 · 상위 몇 % · 아바타 · 내 값. 금빛 테두리로 목록과 구분한다. */
-#leaderboardMyRank.hasCard {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  text-align: left;
-  color: var(--text);
-  border-color: rgba(255, 209, 102, 0.45);
-  background: linear-gradient(90deg, rgba(255, 209, 102, 0.14), rgba(255, 209, 102, 0.03));
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.lbMyLabel { font-size: 14px; font-weight: 800; }
-.lbMyTop {
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11px;
+  gap: 6px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
   font-weight: 800;
   color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff0c2, var(--accent) 60%, #dba23a);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
-#leaderboardMyRank.hasCard .lbAvatar { margin-left: auto; }
 
-#leaderboardPanel > .matchmakingBtn {
-  flex-shrink: 0;
+.lbJump svg { width: 14px; height: 14px; }
+
+.lbJump:hover { transform: translateY(-2px); filter: brightness(1.06); }
+
+.lbJump:active { transform: translateY(1px) scale(0.98); }
+
+/* 좁은 화면 — 무대를 위에, 순위표를 아래에 쌓고 창 전체가 흐른다. */
+@media (max-width: 980px) {
+  #leaderboardPanel { height: auto; max-height: 94vh; overflow-y: auto; }
+  .lbHead { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; }
+  .lbHead .leaderboardTabs { grid-column: 1 / -1; grid-row: 2; }
+  .lbHeadStats { grid-column: 1 / -1; grid-row: 3; }
+  .lbBody { grid-template-columns: minmax(0, 1fr); }
+  .lbScene { min-height: 330px; }
+  #leaderboardListWrap { max-height: 56vh; }
+  .lbTable { --lb-cols: 44px minmax(0, 1fr) 118px 96px; }
 }
 
-/* 좁은 화면 — 시상대를 한 줄에 셋 다 넣기 어려우면 위아래로 쌓는다. */
-@media (max-width: 720px) {
-  #leaderboardPodium { flex-direction: column; align-items: stretch; }
-  .lbPodium.place1, .lbPodium.place2, .lbPodium.place3 { order: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .lbBeams i, .lbDust i, .lbPodiumAvatar::before, .lbCrown, .lbPodium, .leaderboardRow,
+  .leaderboardRow.zenith .leaderboardName > span { animation: none; }
+  .lbDust { display: none; }
 }
 
 /* ── 결과창 — 이겼을 때·졌을 때(사용자 요청 — "이길때 나오는 화면이랑 질때 나오는 화면도 훨씬
@@ -17499,4 +17958,575 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   .eaSlot.s-11, .eaSlot.s-12, .eaSlot.s-13, .eaSlot.s-11::before, .eaSlot.s-12::before, .eaSlot.s-13::before,
   .eaSlot.s-11 .eaStageNum, .eaSlot.s-12 .eaStageNum, .eaSlot.s-13 .eaStageNum { animation: none; }
+}
+
+/* ── 얼리액세스 다시 디자인 (사용자 요청 — "얼리엑세스 더 고퀄하게 훨씬") ─────────────────────────────────────
+   위의 단계별 색 · 카드 재질(.s-0 ~ .s-13, 8단계부터의 금속 테)은 그대로 두고 구조를 새로 짰다:
+     머리    가진 조각 옆에 "다음 뽑기까지" 막대(조각 20개 = 뽑기 1개)
+     안내    보호권 카드 + 아이콘이 붙은 규칙 세 줄을 한 줄에 나란히
+     슬롯    13칸 원형 게이지(칸마다 그 단계의 색) 안에서 **수정이 단계마다 자란다**(하나 → 셋 → 다섯 → 일곱 + 반짝임 ·
+             떠다니는 조각). 아래에 다음 단계에서 받는 조각, 결정한 슬롯은 날짜 칸 두 개.
+     로드맵  13단계가 한 줄로 이어진다 — 마디 위는 오를 확률, 아래는 하루 조각, 내 슬롯이 있는 단계엔 번호 표.
+             표는 접어 두었다(자세한 수는 그대로).
+   창의 빛(--ea-top)은 내 가장 높은 슬롯의 색으로 물든다(ui.js의 syncEarlyTicketUI). */
+#eaPanel {
+  --ea-top: #3fd8f2;
+  width: min(1240px, 96vw);
+  padding: 22px 26px 22px;
+  border-color: color-mix(in srgb, var(--ea-top) 30%, transparent);
+  background:
+    radial-gradient(80% 46% at 50% 0%, color-mix(in srgb, var(--ea-top) 14%, transparent), transparent 70%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 90px color-mix(in srgb, var(--ea-top) 12%, transparent);
+  transition: border-color 0.6s ease, box-shadow 0.6s ease;
+}
+
+#eaPanel::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ea-top) 70%, #ffffff), transparent);
+  pointer-events: none;
+}
+
+.eaAura { background: radial-gradient(closest-side, color-mix(in srgb, var(--ea-top) 24%, transparent), transparent); }
+
+/* 얕은 격자 — 위쪽 가운데에서만 보이고 가장자리로 사라진다. */
+.eaGrid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 26%, #000, transparent 76%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 26%, #000, transparent 76%);
+}
+
+.eaEyebrow { color: color-mix(in srgb, var(--ea-top) 70%, #ffffff); }
+
+/* 지갑 — 가진 조각 + 다음 뽑기까지의 막대. */
+.eaWallet {
+  display: grid;
+  grid-template-columns: auto auto minmax(150px, 200px);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px 10px 12px;
+}
+
+.eaWalletDraw {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-left: 16px;
+  border-left: 1px solid rgba(63, 216, 242, 0.22);
+}
+
+.eaWalletDraw span { font-weight: 700; white-space: nowrap; }
+
+.eaWalletDraw span.ready { color: #ffe08a; }
+
+.eaDrawBar {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.eaDrawBar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6d7fe0, #c9d4ff 70%, #ffffff);
+  box-shadow: 0 0 10px rgba(185, 200, 255, 0.7);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* 보호권 + 규칙 — 한 줄에 나란히. */
+.eaInfoRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.eaInfoRow .eaProtect { margin-top: 0; }
+
+.eaInfoRow .eaRules {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+}
+
+.eaInfoRow .eaRules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.eaRules li svg {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 8px;
+}
+
+.eaRules li.up svg { color: #ff9aac; background: rgba(255, 92, 122, 0.13); }
+.eaRules li.pay svg { color: #8fe9ff; background: rgba(63, 216, 242, 0.13); }
+.eaRules li.slot svg { color: #ffd98a; background: rgba(255, 209, 102, 0.13); }
+
+/* 슬롯 카드. */
+.eaSlots { grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); }
+
+.eaSlot {
+  gap: 7px;
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.eaCore {
+  width: 150px;
+  height: 150px;
+  margin-top: 0;
+}
+
+/* 13칸 원형 게이지 — 칸마다 .s-N이 붙어 그 단계의 색(--s)으로 켜진다. 지금 단계의 칸은 숨 쉬듯 굵어진다. */
+.eaGauge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.eaGauge path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.085);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.eaGauge path.on {
+  stroke: var(--s);
+  filter: drop-shadow(0 0 3px var(--s));
+}
+
+.eaGauge path.now { animation: eaSegPulse 1.6s ease-in-out infinite; }
+
+@keyframes eaSegPulse {
+  0%, 100% { stroke-width: 5; }
+  50% { stroke-width: 7.5; }
+}
+
+/* 도는 고리는 게이지 안쪽의 가는 테로 — 단계별 색(위의 .eaSlot.s-N .eaRing)은 그대로 쓰고 가운데만 도려낸다. */
+.eaRing {
+  inset: 16px;
+  -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 89.5%);
+  mask: radial-gradient(closest-side, transparent 88%, #000 89.5%);
+}
+
+.eaSlot.s-0 .eaRing { opacity: 0.35; }
+
+/* 수정 뒤의 어두운 원판 — 아래에서 단계 색이 은은히 올라온다. */
+.eaHalo {
+  position: absolute;
+  inset: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 72%, color-mix(in srgb, var(--s) 36%, transparent), rgba(5, 8, 14, 0.92) 70%);
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* 수정 — 면 밝기를 단계 색 하나에서 뽑는다(f1 가장 밝은 위 왼쪽 면 … f6 가장 어두운 아래 오른쪽 면). */
+.eaCrystal {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  overflow: visible;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--s) 65%, transparent));
+  animation: eaFloat 4.2s ease-in-out infinite;
+}
+
+.eaCrystal .f1 { fill: color-mix(in srgb, var(--s) 20%, #ffffff); }
+.eaCrystal .f2 { fill: color-mix(in srgb, var(--s) 52%, #ffffff); }
+.eaCrystal .f3 { fill: color-mix(in srgb, var(--s) 84%, #ffffff); }
+.eaCrystal .f4 { fill: color-mix(in srgb, var(--s) 76%, #0a0d14); }
+.eaCrystal .f5 { fill: color-mix(in srgb, var(--s) 60%, #0a0d14); }
+.eaCrystal .f6 { fill: color-mix(in srgb, var(--s) 40%, #0a0d14); }
+
+.eaCrystal .edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--s) 35%, #ffffff);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.eaCrystal .glint { stroke: #ffffff; stroke-width: 1.5; stroke-linecap: round; opacity: 0.85; }
+
+.eaCr.back { filter: brightness(0.68); }
+.eaCr.side { filter: brightness(0.86); }
+.eaCr.back .glint, .eaCr.side .glint { opacity: 0.45; }
+
+.eaTw {
+  fill: #ffffff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reTwinkle 2.6s ease-in-out infinite;
+}
+
+.eaMote {
+  fill: color-mix(in srgb, var(--s) 40%, #ffffff);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eaMote 3.4s ease-in-out infinite;
+}
+
+.eaMote.m2 { animation-delay: -1.5s; }
+
+@keyframes eaFloat {
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes eaMote {
+  0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
+  50% { transform: translateY(-5px) rotate(40deg); opacity: 1; }
+}
+
+/* 0단계 — 아직 빛나지 않는 돌. */
+.eaSlot.s-0 .eaCrystal { filter: grayscale(1) brightness(0.55); animation: none; }
+
+/* 8단계 — 무지갯빛: 수정의 색이 천천히 한 바퀴 돈다. */
+.eaSlot.s-8 .eaCrystal { animation: eaFloat 4.2s ease-in-out infinite, eaHue 6s linear infinite; }
+
+@keyframes eaHue {
+  from { filter: drop-shadow(0 0 9px rgba(255, 142, 240, 0.7)) hue-rotate(0deg); }
+  to { filter: drop-shadow(0 0 9px rgba(255, 142, 240, 0.7)) hue-rotate(360deg); }
+}
+
+/* 13단계 — 태양의 왕관: 수정의 빛이 숨 쉰다. */
+.eaSlot.s-13 .eaCrystal { animation: eaFloat 4.2s ease-in-out infinite, eaSunGlow 2.4s ease-in-out infinite; }
+
+@keyframes eaSunGlow {
+  0%, 100% { filter: drop-shadow(0 0 9px rgba(255, 200, 90, 0.75)); }
+  50% { filter: drop-shadow(0 0 18px rgba(255, 220, 130, 1)) brightness(1.12); }
+}
+
+.eaStageNum { right: 12px; bottom: 8px; }
+
+.eaStageName { font-size: 17px; letter-spacing: 0.01em; }
+
+.eaYield {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.eaMiniShard { flex-shrink: 0; width: 14px; height: 14px; }
+
+/* 다음 단계에서 받는 것 — 테는 다음 단계의 색이다(.eaNext.s-N). */
+.eaNext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--s) 26%, transparent);
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.eaNext span { font-weight: 700; color: color-mix(in srgb, var(--s) 70%, #ffffff); }
+
+.eaNext b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #dfe6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.eaNext small { font-weight: 600; color: var(--text-muted); }
+
+.eaActions { margin-top: 0; }
+
+/* 결정한 슬롯의 지급 칸 — 하루에 한 칸. 받은 날은 단계 색으로 켜지고, 다음에 받을 칸은 테가 숨 쉰다. */
+.eaDays {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+
+.eaDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 4px;
+  color: var(--text-muted);
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.eaDay small { font-size: 10.5px; font-weight: 700; }
+
+.eaDay b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eaDay.on {
+  color: #ffffff;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--s) 55%, transparent);
+  background: color-mix(in srgb, var(--s) 18%, rgba(0, 0, 0, 0.2));
+}
+
+.eaDay.on small::after { content: " ✓"; }
+
+.eaDay.next { border-color: rgba(63, 216, 242, 0.55); animation: eaDayPulse 1.8s ease-in-out infinite; }
+
+@keyframes eaDayPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(63, 216, 242, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(63, 216, 242, 0); }
+}
+
+.eaAddSlot { min-height: 100%; border-radius: 18px; }
+
+/* 강화 성공 — 수정이 튀어 오르고 게이지 둘레로 충격파 고리가 퍼진다. */
+.eaSlot.fx-success .eaCrystal { animation: eaNumPop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.6), eaFloat 4.2s ease-in-out 0.6s infinite; }
+
+.eaSlot.fx-success .eaCore::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--s);
+  pointer-events: none;
+  animation: eaShock 0.75s ease-out forwards;
+}
+
+@keyframes eaShock {
+  from { transform: scale(0.6); opacity: 0.95; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+/* 깨짐 — 수정이 잿빛으로 가라앉았다 돌아온다. */
+.eaSlot.fx-broken .eaCrystal { animation: eaCrack 0.9s ease-out; }
+
+@keyframes eaCrack {
+  0% { transform: scale(1.15) rotate(-6deg); filter: brightness(2) saturate(0); }
+  100% { transform: none; }
+}
+
+/* ── 단계 로드맵 ── */
+.eaRoad {
+  margin-top: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+}
+
+.eaRoadHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.eaRoadHead h3 { margin: 0; font-size: 15px; }
+
+.eaRoadHint { font-size: 11.5px; color: var(--text-muted); text-align: right; }
+
+.eaRoadTrack {
+  --road: 0%;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+}
+
+/* 길 — 첫 마디 가운데에서 마지막 마디 가운데까지. 내 가장 높은 단계까지(--road) 단계 색으로 차 있다. */
+.eaRoadTrack::before,
+.eaRoadTrack::after {
+  content: "";
+  position: absolute;
+  left: calc(50% / 13);
+  right: calc(50% / 13);
+  top: 41px;
+  height: 3px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.eaRoadTrack::before { background: rgba(255, 255, 255, 0.08); }
+
+.eaRoadTrack::after {
+  background: linear-gradient(90deg, #7ee0a1, #5eead4, #38bdf8, #a78bfa, #ffa94d, #ff5c7a, #ffd166, #ff8ef0, #e8b4a0, #dfe8fb, #3fe0a8, #b18cff, #ffcf5a);
+  clip-path: inset(0 calc(100% - var(--road)) 0 0 round 2px);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+
+.eaNode {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.eaNodeChance {
+  height: 16px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 16px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 마디 — 45° 돌린 보석. 아직 못 간 단계는 어두운 판에 단계 색 테만, 지나온 단계는 단계 색으로 찬다. */
+.eaNodeGem {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 8px 0;
+  transform: rotate(45deg);
+  border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--s) 45%, #2a2f3a);
+  background: #141822;
+  box-shadow: 0 0 0 3px #10141b;
+  transition: transform 0.18s ease;
+}
+
+.eaNodeGem b {
+  transform: rotate(-45deg);
+  font-family: var(--font-logo);
+  font-size: 13px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--s) 62%, #8a93a3);
+}
+
+.eaNode:hover .eaNodeGem { transform: rotate(45deg) scale(1.14); }
+
+.eaNode.reached .eaNodeGem {
+  border-color: color-mix(in srgb, var(--s) 50%, #ffffff);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--s) 40%, #ffffff), var(--s) 55%, color-mix(in srgb, var(--s) 62%, #000000));
+  box-shadow: 0 0 0 3px #10141b, 0 0 14px color-mix(in srgb, var(--s) 60%, transparent);
+}
+
+.eaNode.reached .eaNodeGem b { color: #10131a; }
+
+.eaNode.reached .eaNodeChance { color: color-mix(in srgb, var(--s) 60%, #ffffff); }
+
+.eaNode.mine .eaNodeGem { animation: eaNodePulse 1.9s ease-in-out infinite; }
+
+@keyframes eaNodePulse {
+  0%, 100% { box-shadow: 0 0 0 3px #10141b, 0 0 12px color-mix(in srgb, var(--s) 55%, transparent); }
+  50% { box-shadow: 0 0 0 3px #10141b, 0 0 24px color-mix(in srgb, var(--s) 95%, transparent); }
+}
+
+.eaNodeDay {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #cfd8ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.eaNodeMine { display: flex; gap: 3px; min-height: 16px; }
+
+.eaNodeMine i {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  color: #10131a;
+  border-radius: 999px;
+  background: var(--s);
+}
+
+.eaNodeMine i.final { background: #c8f7ff; box-shadow: 0 0 8px rgba(63, 216, 242, 0.7); }
+
+/* 접어 둔 단계표. */
+.eaOddsMore {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.eaOddsMore summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.eaOddsMore summary::-webkit-details-marker { display: none; }
+
+.eaOddsMore summary::before { content: "▸"; transition: transform 0.2s ease; }
+
+.eaOddsMore[open] summary::before { transform: rotate(90deg); }
+
+.eaOddsMore summary:hover { color: var(--text); }
+
+.eaOddsMore .eaOddsTable { margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .eaWallet { grid-template-columns: auto minmax(0, 1fr); }
+  .eaWalletDraw { grid-column: 1 / -1; padding: 10px 0 0; border-left: 0; border-top: 1px solid rgba(63, 216, 242, 0.22); }
+  .eaInfoRow { grid-template-columns: minmax(0, 1fr); }
+  .eaRoad { overflow-x: auto; }
+  .eaRoadTrack { min-width: 720px; }
+  .eaRoadHead { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .eaRoadHint { text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eaCrystal, .eaSlot.s-8 .eaCrystal, .eaSlot.s-13 .eaCrystal, .eaTw, .eaMote,
+  .eaGauge path.now, .eaDay.next, .eaNode.mine .eaNodeGem { animation: none; }
 }
