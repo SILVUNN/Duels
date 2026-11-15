@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.187.1] — 2026-11-15
+
+### Changed
+
+- **The "Zenith" rank is now called "Elite".** Its requirements (5000+ RP and the top 100), numbering and emblem are unchanged.
+- **Elite now shows in clubs** — ranks in the club member list, join requests and match history screens use the same rules as
+  the Rank window (leaderboard placement included), so Elite and placement-based Pro / Duel 5 appear correctly. Elite rank tags
+  flow in aurora colors.
+
 ## [0.187.0] — 2026-11-15
 
 ### Added

@@ -94,17 +94,18 @@ export function seasonAt(now = Date.now()) {
 // 듀얼 5로 표시가 되야지" — 로 **랭크전 패널(본인 등급)까지** 넓혔다. 아래
 // getDisplayRankInfo가 그 판단을 한 곳에 모은다.
 //
-// 2026-11 — 프로 위에 **제니스**가 생기며(아래 ZENITH) 프로의 등수 기준이 **상위 500위**로 넓어졌다(사용자 확정 — "점수는
+// 2026-11 — 프로 위에 **엘리트**가 생기며(아래 ELITE) 프로의 등수 기준이 **상위 500위**로 넓어졌다(사용자 확정 — "점수는
 // 5000점 이상이여도 500등 미만이라면 프로도 아닌 듀얼 5", 질문에 "프로는 상위 500위까지"로 답했다).
 export const PRO_RANK_CUTOFF = 500;
 
-// 제니스 — 프로 위의 최상위 랭크(사용자 요청 — "프로위에 랭크를 1개 더 추가해주고, 이름과 만드는건 너가, 단, 매우매우 고퀄하게",
-// 0. 설계/4. 랭크 시스템.md "제니스"). 이름은 "하늘의 가장 높은 점(천정)". **5000점 이상이면서 상위 100위**만 제니스다:
+// 엘리트 — 프로 위의 최상위 랭크(사용자 요청 — "프로위에 랭크를 1개 더 추가해주고, 이름과 만드는건 너가, 단, 매우매우 고퀄하게",
+// 0. 설계/4. 랭크 시스템.md "엘리트"). 처음 이름은 "제니스(천정 — 하늘의 가장 높은 점)"였는데 사용자 요청으로 **엘리트**가
+// 됐다("제니스는 이름을 엘리트로 바꿔주고"). 규칙 · 엠블럼은 그대로다. **5000점 이상이면서 상위 100위**만 엘리트다:
 //   - 5000점 미만이면 100위 안이어도 프로(3600점 이상 · 500위 안일 때)
 //   - 5000점 이상이어도 101 ~ 500위면 프로, 500위 밖이면 듀얼 5
-// 뒤의 숫자는 프로와 같다(사용자 확정 — "프로랑 숫자는 공유한다") — 5000점이면 프로 15 = 제니스 15. 프로처럼 **표에 칸이 따로 없는
+// 뒤의 숫자는 프로와 같다(사용자 확정 — "프로랑 숫자는 공유한다") — 5000점이면 프로 15 = 엘리트 15. 프로처럼 **표에 칸이 따로 없는
 // 표시 랭크**라 승패 점수 · 레귤레이션 · 매칭 구역은 프로 그대로다. rankIndex 10은 화면(사다리 · 칩)에서만 쓴다.
-export const ZENITH = { rank: "제니스", minRp: 5000, cutoff: 100, rankIndex: 10 };
+export const ELITE = { rank: "엘리트", minRp: 5000, cutoff: 100, rankIndex: 10 };
 
 // 프로 바로 아래 단계(듀얼 5) — 상위 PRO_RANK_CUTOFF위 밖인 프로를 눌러 보여줄 대상이다. 티어 표에서
 // 찾아 두므로, 나중에 프로 아래에 랭크가 끼어도 여기를 고칠 필요가 없다.
@@ -122,12 +123,12 @@ const BELOW_PRO_TIER = RANK_TIERS[PRO_TIER_INDEX - 1];
 export function getDisplayRankInfo(value, position) {
   const info = getRankInfo(value);
   const rp = info.rp;
-  if (info.rank !== "프로" || position == null) return { ...info, proCapped: false, zenith: false };
-  // 제니스 — 5000점 이상 · 상위 100위. 숫자(division)는 프로와 같다.
-  if (position <= ZENITH.cutoff && rp >= ZENITH.minRp) {
-    return { ...info, rank: ZENITH.rank, rankIndex: ZENITH.rankIndex, label: `${ZENITH.rank} ${info.division}`, proCapped: false, zenith: true };
+  if (info.rank !== "프로" || position == null) return { ...info, proCapped: false, elite: false };
+  // 엘리트 — 5000점 이상 · 상위 100위. 숫자(division)는 프로와 같다.
+  if (position <= ELITE.cutoff && rp >= ELITE.minRp) {
+    return { ...info, rank: ELITE.rank, rankIndex: ELITE.rankIndex, label: `${ELITE.rank} ${info.division}`, proCapped: false, elite: true };
   }
-  if (position <= PRO_RANK_CUTOFF) return { ...info, proCapped: false, zenith: false };
+  if (position <= PRO_RANK_CUTOFF) return { ...info, proCapped: false, elite: false };
   const label = `${BELOW_PRO_TIER.rank} ${BELOW_PRO_TIER.division}`;
   return {
     rp,
@@ -137,7 +138,7 @@ export function getDisplayRankInfo(value, position) {
     division: BELOW_PRO_TIER.division,
     label,
     proCapped: true,
-    zenith: false,
+    elite: false,
   };
 }
 
@@ -146,11 +147,11 @@ export function getDisplayRankInfo(value, position) {
 // 점수를 더 벌어도 프로가 되지 않는 상태라, 남은 점수를 보여주면 거짓말이 된다.
 export function getDisplayRankProgress(rp, position) {
   const display = getDisplayRankInfo(rp, position);
-  // 제니스 — 진행 바 · 다음 목표는 프로 단계 그대로(숫자를 공유한다), 이름 · 엠블럼만 제니스다.
-  if (display.zenith) {
-    return { ...getRankProgress(rp), rank: display.rank, rankIndex: display.rankIndex, label: display.label, proCapped: false, zenith: true };
+  // 엘리트 — 진행 바 · 다음 목표는 프로 단계 그대로(숫자를 공유한다), 이름 · 엠블럼만 엘리트다.
+  if (display.elite) {
+    return { ...getRankProgress(rp), rank: display.rank, rankIndex: display.rankIndex, label: display.label, proCapped: false, elite: true };
   }
-  if (!display.proCapped) return { ...getRankProgress(rp), proCapped: false, zenith: false };
+  if (!display.proCapped) return { ...getRankProgress(rp), proCapped: false, elite: false };
   return { ...display, current: display.rp, needed: null, percent: 100 };
 }
 
@@ -171,9 +172,9 @@ export const RANK_COLORS = {
   // 안 겹치는 짙은 로열 블루로 바꿨다.
   듀얼: "#4d6bff",
   프로: "#f2f4ff",
-  // 제니스 — 열 랭크 어디에도 없는 난초빛(분홍 · 보라 사이). 엠블럼은 이 색 위에 진주빛 오로라(무지개 금속)를 입힌다(rankEmblem.js ·
+  // 엘리트 — 열 랭크 어디에도 없는 난초빛(분홍 · 보라 사이). 엠블럼은 이 색 위에 진주빛 오로라(무지개 금속)를 입힌다(rankEmblem.js ·
   // rankBadge.js의 prism).
-  제니스: "#ff74e0",
+  엘리트: "#ff74e0",
 };
 
 // ── 랭크 포인트라는 수 ─────────────────────────────────────────────────────
@@ -463,7 +464,7 @@ export function rankStakes(myTierIndex, opponentTierIndex, myRankPoints = null) 
 const MATCH_RANK_SPAN = 2;
 export function matchRankRange(rankIndexIn) {
   const names = [...new Set(RANK_TIERS.map((tier) => tier.rank))];
-  // 제니스(표시 랭크, rankIndex 10)는 매칭에서는 프로다.
+  // 엘리트(표시 랭크, rankIndex 10)는 매칭에서는 프로다.
   const rankIndex = Math.min(rankIndexIn, names.length - 1);
   // 매칭 구역(matchZone)이 같은 줄들이 차지하는 rankIndex 범위 — 지금은 0~4(브론즈~에메랄드) / 5~9(다이아 이상).
   const zones = RANKED_RULES.zones;

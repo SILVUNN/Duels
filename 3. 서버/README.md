@@ -88,14 +88,14 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/party/accept` · `decline` | 토큰 | `{from}` — 받은 초대 수락(그 방으로 옮긴다) / 거절 |
 | POST | `/api/party/leave` | 토큰 | 방에서 나간다 — 방장이 나가면 다음 사람이 방장이 된다 |
 | POST | `/api/party/search` · `search-cancel` | 토큰 | `{teamSize, mode}` 방장이 같은 팀으로 찾기 시작(`mode`: `ranked` 랭크전 · `normal` 일반 매치 — 랭크전은 팀원 전원이 `rankedReady`여야 한다) / 팀원이 거절해 취소 |
-| GET | `/api/club` | 토큰 | 내 클럽(구성원 · 클럽장이면 받은 가입 신청) 또는 보낸 가입 신청 + `config`(개설 비용 50 · 정원 50) (`clubs.py`, `0. 설계/17. 클럽.md`) |
+| GET | `/api/club` | 토큰 | 내 클럽(구성원 — 랭크 포인트 · 리더보드 등수 `rankPosition` 포함 · 운영진 이상이면 받은 가입 신청) 또는 보낸 가입 신청 + `config`(개설 비용 50 · 정원 50) (`clubs.py`, `0. 설계/17. 클럽.md`) |
 | POST | `/api/club/list` | 토큰 | `{query}` → 클럽 목록(사람 많은 순, 검색어가 있으면 이름 검색) |
 | POST | `/api/club/create` | 토큰 | `{name, description, badge, color, joinMode}` — **서버가 보석 50개를 깎고** 클럽을 만든다. 깎은 프로필(`profile`)과 `overview` 반환 |
 | POST | `/api/club/join` · `cancel` · `leave` | 토큰 | `{clubId}` 가입(승인제면 신청) / 신청 취소 / 탈퇴(클럽장이 나가면 가장 먼저 들어온 사람이 승계, 마지막 한 사람이 나가면 클럽 삭제) |
 | POST | `/api/club/accept` · `decline` | 토큰(운영진 이상) | `{username}` 가입 신청 수락 / 거절 |
 | POST | `/api/club/role` · `kick` | 토큰(부클럽장 이상) | `{username, role}` 등급 바꾸기(`vice`·`officer`·`member`) / `{username}` 내보내기 — 둘 다 자기보다 낮은 등급에게만 |
 | POST | `/api/club/transfer` · `settings` | 토큰(클럽장) | `{username}` 클럽장 넘기기(넘긴 사람은 부클럽장) / `{description, joinMode, badge, color}` 설정 |
-| GET | `/api/matches?username=&kind=` | 토큰 | 그 사람의 전적(끝난 매치 30판·요약)과 지금 대전 중이면 관전 정보 (`matches.py`, `0. 설계/12. 전적과 관전.md`), 그 사람의 클럽 · 등급(`club`) |
+| GET | `/api/matches?username=&kind=` | 토큰 | 그 사람의 전적(끝난 매치 30판·요약)과 지금 대전 중이면 관전 정보 (`matches.py`, `0. 설계/12. 전적과 관전.md`), 그 사람의 클럽 · 등급(`club`) · 리더보드 등수(`rankPosition` — 엘리트 · 프로 판정용) |
 | POST | `/api/matches/ai` | 토큰 | `{result}` AI 일반 매치·봇 랭크 매치 결과 한 줄 |
 | GET | `/ws?token=<토큰>&spectate=<이름>` | 토큰(쿼리) | 웹소켓 — 그 사람의 매치를 **5초 늦게** 관전 |
 

@@ -61,7 +61,7 @@ const DIVISIONS = RANK_TIERS.reduce((acc, tier) => {
 }, {});
 
 // 랭크가 오를수록 뒤에 번지는 빛(오라)이 세진다 — 브론즈·실버는 없다.
-const AURA = { 브론즈: 0, 실버: 0, 골드: 0.18, 루비: 0.22, 에메랄드: 0.28, 다이아: 0.34, 신화: 0.42, 마스터: 0.46, 듀얼: 0.48, 프로: 0.56, 제니스: 0.56 };
+const AURA = { 브론즈: 0, 실버: 0, 골드: 0.18, 루비: 0.22, 에메랄드: 0.28, 다이아: 0.34, 신화: 0.42, 마스터: 0.46, 듀얼: 0.48, 프로: 0.56, 엘리트: 0.56 };
 
 // 좌표를 소수 셋째 자리까지만 쓴다 — SVG 문자열이 짧아지고 렌더 결과 차이는 없다.
 const n = (v) => (Math.round(v * 1000) / 1000).toString();
@@ -77,7 +77,7 @@ function poly(pts) {
 // 날개·잎은 회전이 아니라 거울상이어야 앞깃이 계속 위를 본다. 점을 미리 돌려 두지 않고
 // transform으로 앉히는 이유: 조각의 그라디언트(objectBoundingBox)가 조각을 따라 같이 돌아서,
 // 깃털마다 "뿌리 어둡게 → 촉 밝게"가 방향과 상관없이 유지된다.
-// flip이면 조각을 제 축에 대해 위아래로 한 번 더 뒤집는다 — 제니스의 아래 날개(앞깃이 아래를 본다).
+// flip이면 조각을 제 축에 대해 위아래로 한 번 더 뒤집는다 — 엘리트의 아래 날개(앞깃이 아래를 본다).
 function placeAttr(bx, by, angle, mirror = false, flip = false) {
   const deg = n(-angle * 180 / Math.PI);
   return ` transform="translate(${n(mirror ? -bx : bx)},${n(sy(by))})${mirror ? " scale(-1,1)" : ""} rotate(${deg})${flip ? " scale(1,-1)" : ""}"`;
@@ -220,7 +220,7 @@ function crystalFacets(outline, cx, cy, p) {
   return out;
 }
 
-// 나침반 별(제니스) — 갈래마다 가운데에서 끝까지 능선이 서고, 능선 양쪽 면을 다르게 칠한다(빛을 받는 쪽 / 그늘).
+// 나침반 별(엘리트) — 갈래마다 가운데에서 끝까지 능선이 서고, 능선 양쪽 면을 다르게 칠한다(빛을 받는 쪽 / 그늘).
 // 면마다 진주빛 오로라 네 색(PRISM_HUES)을 돌려 섞어, 돌리면 색이 바뀌는 오팔처럼 보이게 한다. 가운데엔 작은 팔각
 // 테이블. outline은 starGemOutline(갈래 끝 · 골이 번갈아, 위에서 반시계)을 (cx, cy)로 옮긴 것이다.
 function starFacets(outline, cx, cy, p) {
@@ -279,7 +279,7 @@ function buildEmblem(rank, division, id, mini) {
   const url = (name) => `url(#${uid}-${name})`;
   const view = mini ? MINI_VIEW : VIEW;
 
-  // 제니스의 밤하늘 — 방패 바탕(clip) 안에 그린다. 성운 둘 + 흩뿌린 별(큰 크기에서만) + 아래쪽 별자리.
+  // 엘리트의 밤하늘 — 방패 바탕(clip) 안에 그린다. 성운 둘 + 흩뿌린 별(큰 크기에서만) + 아래쪽 별자리.
   const skyField = (small) => {
     const out = [];
     out.push(`<ellipse cx="-0.3" cy="${n(sy(-0.46))}" rx="0.62" ry="0.24" transform="rotate(22 -0.3 ${n(sy(-0.46))})" fill="${url("nebulaPink")}"/>`);
@@ -313,16 +313,16 @@ function buildEmblem(rank, division, id, mini) {
     return out;
   };
 
-  // 천정의 별 — 왕관 가운데 가시 끝. 번지는 빛 + 가로 · 세로로 그은 빛줄기(렌즈 플레어) + 45° 돌린 작은 별 +
-  // 네 갈래 큰 별. 움직임은 style.css의 .reZenithStar(천천히 숨 쉰다, 움직임 줄이기면 멈춘다).
-  const zenithStarSvg = (x, y, small) => {
+  // 왕관의 별 — 왕관 가운데 가시 끝. 번지는 빛 + 가로 · 세로로 그은 빛줄기(렌즈 플레어) + 45° 돌린 작은 별 +
+  // 네 갈래 큰 별. 움직임은 style.css의 .reEliteStar(천천히 숨 쉰다, 움직임 줄이기면 멈춘다).
+  const eliteStarSvg = (x, y, small) => {
     const cx = n(x), cy = n(sy(y));
     const big = shiftPts(fourStarOutline(small ? 0.15 : 0.13, 0.14), x, y);
     const diag = fourStarOutline(small ? 0.085 : 0.075, 0.2).map(([px, py]) => {
       const c = Math.SQRT1_2;
       return [x + (px - py) * c, y + (px + py) * c];
     });
-    return `<g class="reZenithStar">` +
+    return `<g class="reEliteStar">` +
       `<circle cx="${cx}" cy="${cy}" r="${small ? 0.2 : 0.22}" fill="${url("starGlow")}"/>` +
       (small ? "" : `<ellipse cx="${cx}" cy="${cy}" rx="0.46" ry="0.014" fill="${url("flare")}"/>` +
         `<ellipse cx="${cx}" cy="${cy}" rx="0.012" ry="0.17" fill="${url("flareV")}"/>`) +
@@ -336,7 +336,7 @@ function buildEmblem(rank, division, id, mini) {
   // 0) 오라 — 뒤에서 번지는 랭크색 빛.
   const aura = mini ? 0 : AURA[rank] ?? 0;
   if (aura) back.push(`<circle cx="0" cy="${n(sy(0.05))}" r="1.55" fill="${url("aura")}" opacity="${n(Math.min(1, aura / 0.56))}"/>`);
-  const prism = Boolean(spec.prism); // 제니스 — 진주빛 오로라(아래 그라디언트들이 무지개 금속으로 바뀐다)
+  const prism = Boolean(spec.prism); // 엘리트 — 진주빛 오로라(아래 그라디언트들이 무지개 금속으로 바뀐다)
   const inkLine = prism ? "#1a1030" : p.ink;
 
   // 1) 광선 — 방패 뒤에서 사방으로. 긴 것·짧은 것을 번갈아 두고, 끝으로 갈수록 사라진다.
@@ -370,7 +370,7 @@ function buildEmblem(rank, division, id, mini) {
   });
 
   // 3) 날개 — 큰 깃(뒷줄, 어둡게) 위에 덮깃(앞줄, 밝게). 아래 깃부터 그려 위 깃이 덮는다.
-  //    제니스는 아래 날개(lowerWings)가 한 쌍 더 있다 — 위 날개보다 먼저(뒤에) 그린다.
+  //    엘리트는 아래 날개(lowerWings)가 한 쌍 더 있다 — 위 날개보다 먼저(뒤에) 그린다.
   if (spec.wings && !mini) {
     const sets = [];
     if (spec.lowerWings) sets.push(lowerWingFeathers(spec.lowerWings));
@@ -441,7 +441,7 @@ function buildEmblem(rank, division, id, mini) {
   shield.push(`<path d="${crest(0.85)}" fill="${inkLine}"/>`);
   shield.push(`<path d="${fieldPath}" fill="${url(spec.sky ? "sky" : "field")}"/>`);
   // 바탕 안쪽 장식 — 햇살 무늬(기요셰)와 안쪽 테두리 선. 큰 크기에서만 보이는 얕은 결이다.
-  // 제니스는 법랑 대신 **밤하늘**이다 — 성운 둘, 흩뿌린 별, 아래쪽의 작은 별자리(선으로 이은 별 다섯).
+  // 엘리트는 법랑 대신 **밤하늘**이다 — 성운 둘, 흩뿌린 별, 아래쪽의 작은 별자리(선으로 이은 별 다섯).
   const inside = [];
   if (spec.sky) inside.push(...skyField(mini));
   else if (!mini) {
@@ -478,14 +478,14 @@ function buildEmblem(rank, division, id, mini) {
     front.push(`<path d="${bandD}" fill="none" stroke="${p.ink}" stroke-width="0.11" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<path d="${bandD}" fill="none" stroke="${url("metal")}" stroke-width="0.075" stroke-linecap="round" stroke-linejoin="round"/>`);
     for (const s of spikes) {
-      // 제니스 — 가운데 가시는 조금 낮추고 끝에 구슬 대신 천정의 별을 단다(별까지 박스 안에 들어오게).
-      const star = spec.zenithStar && s.center;
+      // 엘리트 — 가운데 가시는 조금 낮추고 끝에 구슬 대신 왕관의 별을 단다(별까지 박스 안에 들어오게).
+      const star = spec.eliteStar && s.center;
       const h = star ? s.h * 0.86 : s.h;
       const shape = shiftPts(spikeOutline(s.halfW, h), s.x, s.y);
       front.push(`<path d="${poly(shape)}" fill="${url("metal")}" stroke="${inkLine}" stroke-width="0.016" stroke-linejoin="round"/>`);
       const orb = s.y + h + 0.035;
       if (star) {
-        front.push(zenithStarSvg(s.x, s.y + h + 0.03, mini));
+        front.push(eliteStarSvg(s.x, s.y + h + 0.03, mini));
         continue;
       }
       front.push(`<circle cx="${n(s.x)}" cy="${n(sy(orb))}" r="${s.center ? 0.062 : 0.045}" fill="${s.center ? url("gemBall") : url("metal")}" stroke="${inkLine}" stroke-width="0.012"/>`);
@@ -588,7 +588,7 @@ function buildEmblem(rank, division, id, mini) {
   // 10) 반짝임 — 엠블럼 둘레의 별(마스터 이상). 하나씩 다른 박자로 깜빡인다.
   if (spec.sparkle && !mini) {
     const spots = [[-1.26, 1.0, 0.13], [1.24, 1.22, 0.1], [1.44, -0.24, 0.11], [-1.4, -0.46, 0.085], [0.66, 1.5, 0.07], [-0.62, -1.42, 0.075]];
-    // 제니스 — 별이 둘 더, 색도 흰색 · 분홍 · 하늘을 번갈아(오로라).
+    // 엘리트 — 별이 둘 더, 색도 흰색 · 분홍 · 하늘을 번갈아(오로라).
     if (prism) spots.push([-0.98, 1.44, 0.06], [1.5, 0.56, 0.075], [0.98, -1.36, 0.065]);
     const sparkleFill = (i) => (prism ? ["#ffffff", "#ffc4f0", "#c9f4ff"][i % 3] : p.hi);
     spots.forEach(([x, y, s], i) => {
@@ -638,7 +638,7 @@ function buildEmblem(rank, division, id, mini) {
     `<radialGradient id="${uid}-${name}" cx="${cx}" cy="${cy}" r="${r}"${extra}>` +
     stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}"${a < 1 ? ` stop-opacity="${a}"` : ""}/>`).join("") +
     `</radialGradient>`;
-  // 제니스(prism) — 금속이 진주빛 오로라로 흐른다: 흰 하이라이트 → 분홍 → 라일락 → 깊은 보라 그늘 → 하늘빛 반사 띠
+  // 엘리트(prism) — 금속이 진주빛 오로라로 흐른다: 흰 하이라이트 → 분홍 → 라일락 → 깊은 보라 그늘 → 하늘빛 반사 띠
   // → 샴페인 → 분홍 → 보라. 밝음/어둠의 띠 순서는 다른 랭크의 금속과 같아서 여전히 "금속"으로 읽힌다.
   const metalStops = prism
     ? [[0, "#ffffff"], [0.12, "#ffe2f7"], [0.28, "#f0a8ff"], [0.42, "#6b47c9"], [0.52, "#2b1a5c"], [0.62, "#9eeeff"], [0.76, "#fff0c8"], [0.88, "#ff9be6"], [1, "#4b2a8a"]]
@@ -675,7 +675,7 @@ function buildEmblem(rank, division, id, mini) {
     lin("ring", [0, 0, 1, 0], prism
       ? [[0, "#ffc4f0", 0.95], [0.38, "#b49cff", 0.3], [0.62, "#8fe9ff", 0.3], [1, "#ffe7a3", 0.95]]
       : [[0, p.hi, 0.95], [0.38, p.light, 0.3], [0.62, p.light, 0.3], [1, p.hi, 0.95]]),
-    // 제니스 — 밤하늘 바탕(보석 뒤의 분홍 · 보라 빛이 깊은 남색으로 가라앉는다)과 성운 · 천정의 별.
+    // 엘리트 — 밤하늘 바탕(보석 뒤의 분홍 · 보라 빛이 깊은 남색으로 가라앉는다)과 성운 · 왕관의 별.
     rad("sky", [0, n(sy(GEM_Y)), 1.12], [[0, "#8a3aa0"], [0.28, "#3a1a6e"], [0.62, "#170f3c"], [1, "#06071a"]], user),
     rad("nebulaPink", ["0.5", "0.5", "0.5"], [[0, "#ff8fe0", 0.42], [1, "#ff8fe0", 0]]),
     rad("nebulaCyan", ["0.5", "0.5", "0.5"], [[0, "#8fe9ff", 0.32], [1, "#8fe9ff", 0]]),

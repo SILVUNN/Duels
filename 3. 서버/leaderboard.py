@@ -43,6 +43,37 @@ def _pack(sorted_entries, username, extra_fields, limit):
     return top, my_rank
 
 
+def _rank_entries():
+    """랭크 순서로 줄 세운 (아이디, 랭크 포인트) 목록 — 리더보드와 똑같은 기준(차단 계정 제외 · 포인트 내림차순 · 같으면
+    아이디순)이다. 등수만 따로 필요한 곳(rank_positions)이 리더보드와 다른 등수를 내지 않게 한 곳에서 센다."""
+    conn = _get_db()
+    try:
+        rows = conn.execute("SELECT username, data FROM profiles").fetchall()
+    finally:
+        conn.close()
+    banned = admin.banned_usernames()
+    entries = []
+    for row in rows:
+        if row["username"] in banned:
+            continue
+        try:
+            data = json.loads(row["data"])
+        except json.JSONDecodeError:
+            continue
+        entries.append((row["username"], ranks.clamp_rank_points(data.get("rankPoints", 0)) or 0))
+    entries.sort(key=lambda e: (-e[1], e[0]))
+    return entries
+
+
+def rank_positions(usernames):
+    """아이디 목록 → {아이디: 랭크 리더보드 등수(1부터)}. 클럽 구성원 · 전적처럼 남의 표시 랭크(프로 · 엘리트 · 듀얼 5 —
+    등수로 정해진다, 1. 게임/src/ranks.js의 getDisplayRankInfo)를 그려야 하는 곳이 쓴다. 500위 밖도 실제 등수를 준다."""
+    wanted = {u for u in usernames if isinstance(u, str)}
+    if not wanted:
+        return {}
+    return {name: i + 1 for i, (name, _) in enumerate(_rank_entries()) if name in wanted}
+
+
 def get_leaderboard(username):
     conn = _get_db()
     try:

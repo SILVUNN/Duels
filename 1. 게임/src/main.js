@@ -945,7 +945,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   const forge = profile.takeInitialForge();
   if (forge.gained > 0) showBanner(t("eaPayoutBanner", forge.gained), 3200);
   else if (forge.protect > 0) showBanner(t("eaProtectFree"), 2800);
-  // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 500위까지만 프로 · 상위 100위는 제니스") — 기다리지
+  // 내 리더보드 등수를 받아 랭크 표시에 반영한다("상위 500위까지만 프로 · 상위 100위는 엘리트") — 기다리지
   // 않는다, 받으면 그때 다시 그린다.
   refreshMyRankPosition().then(() => {
     if (profile) syncProfileUI(profile);
@@ -1320,7 +1320,7 @@ onSettingsButtonClick(showSettings);
 onSettingsClose(hideSettings);
 
 // ── 랭크전 (점수 바 + 티어 모델) ──────────────────────────────────────
-// "상위 500위까지만 프로 · 5000점 이상 상위 100위는 제니스"를 본인 화면에도 적용하려면(사용자 지적 — "랭크전 눌렀을떄 랭크도
+// "상위 500위까지만 프로 · 5000점 이상 상위 100위는 엘리트"를 본인 화면에도 적용하려면(사용자 지적 — "랭크전 눌렀을떄 랭크도
 // 듀얼 5로 표시가 되야지") 내 **리더보드 등수**가 필요하다 — 점수만으로는 알 수 없다.
 // 서버가 리더보드 응답에 실어 주는 myRankRank를 받아 ui.js에 넘긴다.
 //

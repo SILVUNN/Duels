@@ -461,9 +461,9 @@ const T = {
     rankTopTierHint: "최고 랭크에 도달했습니다",
     rankProCutoffHint: (cutoff, position) =>
       `프로는 상위 ${cutoff}위까지입니다 — 현재 ${position}위`,
-    rankZenithCutoffHint: (minRp, cutoff, position) =>
-      position == null ? `${minRp} RP 이상 · 상위 ${cutoff}위 안에 들면 제니스가 됩니다` : `${minRp} RP 이상 · 상위 ${cutoff}위 안에 들면 제니스가 됩니다 — 현재 ${position}위`,
-    rankZenithGoal: (cutoff) => `${cutoff}위 안`,
+    rankEliteCutoffHint: (minRp, cutoff, position) =>
+      position == null ? `${minRp} RP 이상 · 상위 ${cutoff}위 안에 들면 엘리트가 됩니다` : `${minRp} RP 이상 · 상위 ${cutoff}위 안에 들면 엘리트가 됩니다 — 현재 ${position}위`,
+    rankEliteGoal: (cutoff) => `${cutoff}위 안`,
     rankLadderHint: "커서를 올리면 그 랭크를 미리 봅니다 · 내 랭크를 누르면 고정됩니다",
     rankStatMatches: "이번 시즌 랭크전",
     rankStatPosition: "리더보드 순위",
@@ -492,7 +492,7 @@ const T = {
     matchCancelledBeforeStart: "상대가 입장 전에 나가 매치가 취소됐습니다",
     rankNames: {
       브론즈: "브론즈", 실버: "실버", 골드: "골드", 루비: "루비", 에메랄드: "에메랄드",
-      다이아: "다이아", 신화: "신화", 마스터: "마스터", 듀얼: "듀얼", 프로: "프로", 제니스: "제니스",
+      다이아: "다이아", 신화: "신화", 마스터: "마스터", 듀얼: "듀얼", 프로: "프로", 엘리트: "엘리트",
     },
     seasonUpcomingLabel: (n) => `시즌 ${n} 시작까지`,
     seasonEndingLabel: (n) => `시즌 ${n} 종료까지`,
@@ -1076,7 +1076,7 @@ const T = {
     leaderboardGapLevel: (rank, n) => `${rank}위와 ${n}레벨 차이`,
     leaderboardGapExp: (rank, n) => `${rank}위와 경험치 ${n} 차이`,
     leaderboardJump: "내 위치로",
-    leaderboardZenithLine: (cutoff) => `TOP ${cutoff} · 제니스 기준선`,
+    leaderboardEliteLine: (cutoff) => `TOP ${cutoff} · 엘리트 기준선`,
 
     // 클럽(0. 설계/17. 클럽.md)
     clubButton: "클럽",
@@ -1604,9 +1604,9 @@ const T = {
     rankTopTierHint: "You have reached the highest rank",
     rankProCutoffHint: (cutoff, position) =>
       `Pro is the top ${cutoff} only — you are ${position}th`,
-    rankZenithCutoffHint: (minRp, cutoff, position) =>
-      position == null ? `Reach ${minRp} RP and the top ${cutoff} to become Zenith` : `Reach ${minRp} RP and the top ${cutoff} to become Zenith — you are #${position}`,
-    rankZenithGoal: (cutoff) => `top ${cutoff}`,
+    rankEliteCutoffHint: (minRp, cutoff, position) =>
+      position == null ? `Reach ${minRp} RP and the top ${cutoff} to become Elite` : `Reach ${minRp} RP and the top ${cutoff} to become Elite — you are #${position}`,
+    rankEliteGoal: (cutoff) => `top ${cutoff}`,
     rankLadderHint: "Hover a rank to preview it · click your own rank to keep it on screen",
     rankStatMatches: "Ranked this season",
     rankStatPosition: "Leaderboard",
@@ -1633,7 +1633,7 @@ const T = {
     matchCancelledBeforeStart: "The other player left before the match began — match cancelled",
     rankNames: {
       브론즈: "Bronze", 실버: "Silver", 골드: "Gold", 루비: "Ruby", 에메랄드: "Emerald",
-      다이아: "Diamond", 신화: "Mythic", 마스터: "Master", 듀얼: "Duel", 프로: "Pro", 제니스: "Zenith",
+      다이아: "Diamond", 신화: "Mythic", 마스터: "Master", 듀얼: "Duel", 프로: "Pro", 엘리트: "Elite",
     },
     seasonUpcomingLabel: (n) => `Season ${n} starts in`,
     seasonEndingLabel: (n) => `Season ${n} ends in`,
@@ -2186,7 +2186,7 @@ const T = {
     leaderboardGapLevel: (rank, n) => `${n} ${n === 1 ? "level" : "levels"} from #${rank}`,
     leaderboardGapExp: (rank, n) => `${n} EXP from #${rank}`,
     leaderboardJump: "Jump to me",
-    leaderboardZenithLine: (cutoff) => `TOP ${cutoff} · Zenith line`,
+    leaderboardEliteLine: (cutoff) => `TOP ${cutoff} · Elite line`,
 
     clubButton: "Club",
     clubTitle: "Club",
@@ -2710,9 +2710,9 @@ const T = {
     rankTopTierHint: "Вы достигли высшего ранга",
     rankProCutoffHint: (cutoff, position) =>
       `Про — только топ-${cutoff}; вы на ${position} месте`,
-    rankZenithCutoffHint: (minRp, cutoff, position) =>
-      position == null ? `${minRp} RP и место в топ-${cutoff} — и вы Зенит` : `${minRp} RP и место в топ-${cutoff} — и вы Зенит · сейчас ${position}-е место`,
-    rankZenithGoal: (cutoff) => `топ-${cutoff}`,
+    rankEliteCutoffHint: (minRp, cutoff, position) =>
+      position == null ? `${minRp} RP и место в топ-${cutoff} — и вы в Элите` : `${minRp} RP и место в топ-${cutoff} — и вы в Элите · сейчас ${position}-е место`,
+    rankEliteGoal: (cutoff) => `топ-${cutoff}`,
     rankLadderHint: "Наведите на ранг для предпросмотра · нажмите свой ранг, чтобы закрепить",
     rankStatMatches: "Рейтинговых в сезоне",
     rankStatPosition: "Место в таблице",
@@ -2739,7 +2739,7 @@ const T = {
     matchCancelledBeforeStart: "Соперник вышел до начала — матч отменён",
     rankNames: {
       브론즈: "Бронза", 실버: "Серебро", 골드: "Золото", 루비: "Рубин", 에메랄드: "Изумруд",
-      다이아: "Алмаз", 신화: "Миф", 마스터: "Мастер", 듀얼: "Дуэль", 프로: "Про", 제니스: "Зенит",
+      다이아: "Алмаз", 신화: "Миф", 마스터: "Мастер", 듀얼: "Дуэль", 프로: "Про", 엘리트: "Элита",
     },
     seasonUpcomingLabel: (n) => `Сезон ${n} начнётся через`,
     seasonEndingLabel: (n) => `Сезон ${n} закончится через`,
@@ -3292,7 +3292,7 @@ const T = {
     leaderboardGapLevel: (rank, n) => `Уровней до ${rank}-го места: ${n}`,
     leaderboardGapExp: (rank, n) => `${n} опыта до ${rank}-го места`,
     leaderboardJump: "К моему месту",
-    leaderboardZenithLine: (cutoff) => `ТОП-${cutoff} · порог Зенита`,
+    leaderboardEliteLine: (cutoff) => `ТОП-${cutoff} · порог Элиты`,
 
     clubButton: "Клуб",
     clubTitle: "Клуб",
@@ -3816,9 +3816,9 @@ const T = {
     rankTopTierHint: "最高ランクに到達しました",
     rankProCutoffHint: (cutoff, position) =>
       `プロは上位${cutoff}位までです — 現在${position}位`,
-    rankZenithCutoffHint: (minRp, cutoff, position) =>
-      position == null ? `${minRp} RP 以上で上位${cutoff}位に入るとゼニスになります` : `${minRp} RP 以上で上位${cutoff}位に入るとゼニスになります — 現在${position}位`,
-    rankZenithGoal: (cutoff) => `上位${cutoff}位`,
+    rankEliteCutoffHint: (minRp, cutoff, position) =>
+      position == null ? `${minRp} RP 以上で上位${cutoff}位に入るとエリートになります` : `${minRp} RP 以上で上位${cutoff}位に入るとエリートになります — 現在${position}位`,
+    rankEliteGoal: (cutoff) => `上位${cutoff}位`,
     rankLadderHint: "カーソルを合わせるとプレビュー · 自分のランクを押すと固定されます",
     rankStatMatches: "今シーズンのランク戦",
     rankStatPosition: "リーダーボード順位",
@@ -3845,7 +3845,7 @@ const T = {
     matchCancelledBeforeStart: "相手が入場前に退出したため、マッチはキャンセルされました",
     rankNames: {
       브론즈: "ブロンズ", 실버: "シルバー", 골드: "ゴールド", 루비: "ルビー", 에메랄드: "エメラルド",
-      다이아: "ダイヤ", 신화: "ミシカル", 마스터: "マスター", 듀얼: "デュエル", 프로: "プロ", 제니스: "ゼニス",
+      다이아: "ダイヤ", 신화: "ミシカル", 마스터: "マスター", 듀얼: "デュエル", 프로: "プロ", 엘리트: "エリート",
     },
     seasonUpcomingLabel: (n) => `シーズン${n} 開始まで`,
     seasonEndingLabel: (n) => `シーズン${n} 終了まで`,
@@ -4398,7 +4398,7 @@ const T = {
     leaderboardGapLevel: (rank, n) => `${rank}位と ${n} レベル差`,
     leaderboardGapExp: (rank, n) => `${rank}位と経験値 ${n} 差`,
     leaderboardJump: "自分の位置へ",
-    leaderboardZenithLine: (cutoff) => `TOP ${cutoff} · ゼニスライン`,
+    leaderboardEliteLine: (cutoff) => `TOP ${cutoff} · エリートライン`,
 
     clubButton: "クラブ",
     clubTitle: "クラブ",
@@ -4923,9 +4923,9 @@ const T = {
     rankTopTierHint: "आप सर्वोच्च रैंक पर पहुँच गए हैं",
     rankProCutoffHint: (cutoff, position) =>
       `प्रो केवल शीर्ष ${cutoff} तक — आप ${position}वें स्थान पर हैं`,
-    rankZenithCutoffHint: (minRp, cutoff, position) =>
-      position == null ? `${minRp} RP और शीर्ष ${cutoff} में पहुँचकर ज़ेनिथ बनें` : `${minRp} RP और शीर्ष ${cutoff} में पहुँचकर ज़ेनिथ बनें — अभी ${position}वाँ स्थान`,
-    rankZenithGoal: (cutoff) => `शीर्ष ${cutoff}`,
+    rankEliteCutoffHint: (minRp, cutoff, position) =>
+      position == null ? `${minRp} RP और शीर्ष ${cutoff} में पहुँचकर एलीट बनें` : `${minRp} RP और शीर्ष ${cutoff} में पहुँचकर एलीट बनें — अभी ${position}वाँ स्थान`,
+    rankEliteGoal: (cutoff) => `शीर्ष ${cutoff}`,
     rankLadderHint: "किसी रैंक पर होवर करके झलक देखें · अपनी रैंक पर क्लिक करके उसे टिकाए रखें",
     rankStatMatches: "इस सीज़न के रैंक्ड",
     rankStatPosition: "लीडरबोर्ड स्थान",
@@ -4952,7 +4952,7 @@ const T = {
     matchCancelledBeforeStart: "दूसरा खिलाड़ी शुरुआत से पहले चला गया — मैच रद्द",
     rankNames: {
       브론즈: "ब्रॉन्ज़", 실버: "सिल्वर", 골드: "गोल्ड", 루비: "रूबी", 에메랄드: "एमराल्ड",
-      다이아: "डायमंड", 신화: "मिथिकल", 마스터: "मास्टर", 듀얼: "ड्यूल", 프로: "प्रो", 제니스: "ज़ेनिथ",
+      다이아: "डायमंड", 신화: "मिथिकल", 마스터: "मास्टर", 듀얼: "ड्यूल", 프로: "प्रो", 엘리트: "एलीट",
     },
     seasonUpcomingLabel: (n) => `सीज़न ${n} शुरू होने में`,
     seasonEndingLabel: (n) => `सीज़न ${n} समाप्त होने में`,
@@ -5505,7 +5505,7 @@ const T = {
     leaderboardGapLevel: (rank, n) => `#${rank} से ${n} स्तर का अंतर`,
     leaderboardGapExp: (rank, n) => `#${rank} से ${n} EXP का अंतर`,
     leaderboardJump: "मेरे स्थान पर",
-    leaderboardZenithLine: (cutoff) => `TOP ${cutoff} · ज़ेनिथ रेखा`,
+    leaderboardEliteLine: (cutoff) => `TOP ${cutoff} · एलीट रेखा`,
 
     clubButton: "क्लब",
     clubTitle: "क्लब",

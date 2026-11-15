@@ -206,10 +206,11 @@ def config():
     }
 
 
-def overview(me, online_usernames=(), rank_lookup=None):
+def overview(me, online_usernames=(), rank_lookup=None, position_lookup=None):
     """클럽 화면이 필요한 것을 한 번에 — 내 클럽(구성원 · 클럽장이면 받은 가입 신청) 또는 내가 넣어 둔 신청.
 
     online_usernames: 지금 접속 중인 아이디 집합. rank_lookup: 아이디 목록 → {아이디: 랭크 포인트}.
+    position_lookup: 아이디 목록 → {아이디: 랭크 리더보드 등수} — 엘리트 · 프로처럼 등수로 정해지는 랭크를 화면이 그리게 한다.
     """
     conn = _connect()
     try:
@@ -242,6 +243,7 @@ def overview(me, online_usernames=(), rank_lookup=None):
 
     names = [m["username"] for m in members] + [r["username"] for r in requests]
     ranks = rank_lookup(names) if rank_lookup else {}
+    positions = position_lookup(names) if position_lookup else {}
     online = set(online_usernames)
     member_list = [
         {
@@ -250,6 +252,7 @@ def overview(me, online_usernames=(), rank_lookup=None):
             "joinedAt": m["joined_at"],
             "online": m["username"] in online,
             "rankPoints": ranks.get(m["username"], 0),
+            "rankPosition": positions.get(m["username"]),
         }
         for m in members
     ]
@@ -273,7 +276,7 @@ def overview(me, online_usernames=(), rank_lookup=None):
         "members": member_list,
         "requests": [
             {"username": r["username"], "createdAt": r["created_at"], "online": r["username"] in online,
-             "rankPoints": ranks.get(r["username"], 0)}
+             "rankPoints": ranks.get(r["username"], 0), "rankPosition": positions.get(r["username"])}
             for r in requests
         ],
     }

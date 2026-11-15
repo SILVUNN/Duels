@@ -71,8 +71,8 @@ const RANK_FINISH = {
   마스터: { metalness: 0.90, roughness: 0.22, gemRoughness: 0.05, glow: 0.56, trimMix: 0.46 },
   듀얼: { metalness: 0.94, roughness: 0.18, gemRoughness: 0.05, glow: 0.52, trimMix: 0.46 },
   프로: { metalness: 0.96, roughness: 0.14, gemRoughness: 0.03, glow: 0.62, trimMix: 0.55 },
-  // 제니스 — 금속 · 깃 · 고리가 박막 간섭(iridescence)으로 보는 각도마다 분홍 → 보라 → 하늘로 흐른다(makeMaterials의 prism).
-  제니스: { metalness: 0.9, roughness: 0.14, gemRoughness: 0.02, glow: 0.8, trimMix: 0.62 },
+  // 엘리트 — 금속 · 깃 · 고리가 박막 간섭(iridescence)으로 보는 각도마다 분홍 → 보라 → 하늘로 흐른다(makeMaterials의 prism).
+  엘리트: { metalness: 0.9, roughness: 0.14, gemRoughness: 0.02, glow: 0.8, trimMix: 0.62 },
 };
 
 const WHITE = new THREE.Color(0xffffff);
@@ -153,7 +153,7 @@ function makeFieldTexture(hex, outline, sky = false) {
   return tex;
 }
 
-// 제니스의 밤하늘(2D의 skyField와 같은 그림) — 보석 뒤의 분홍 · 보라 빛이 깊은 남색으로 가라앉고, 성운 셋 ·
+// 엘리트의 밤하늘(2D의 skyField와 같은 그림) — 보석 뒤의 분홍 · 보라 빛이 깊은 남색으로 가라앉고, 성운 셋 ·
 // 흩뿌린 별 · 보석 아래 별자리(선으로 이은 별 다섯)와 위 두 귀의 짧은 별자리를 얹는다.
 function drawSky(g, size, toPx, cx, cy) {
   const unit = size / (FIELD_UV * 2);
@@ -223,7 +223,7 @@ function drawSky(g, size, toPx, cx, cy) {
 }
 
 // 부드럽게 번지는 빛 한 장(가산 혼합 판에 입힌다) — 가운데에서 바깥으로 stops 색이 옅어진다. streak이면 가로 · 세로로
-// 가는 빛줄기(렌즈 플레어)를 함께 긋는다(천정의 별).
+// 가는 빛줄기(렌즈 플레어)를 함께 긋는다(왕관의 별).
 function makeGlowTexture(stops, streak = false) {
   if (typeof document === "undefined") return null;
   const size = 256;
@@ -260,7 +260,7 @@ function glowPlane(tex, w, h = w, opacity = 1) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 }
 
-// 나침반 별(제니스의 보석) — 가운데가 솟은 여덟 갈래 별을 면마다 따로 깎는다(flatShading). 둘레 점은 갈래 끝 ·
+// 나침반 별(엘리트의 보석) — 가운데가 솟은 여덟 갈래 별을 면마다 따로 깎는다(flatShading). 둘레 점은 갈래 끝 ·
 // 골이 번갈아 나오므로, 앞 꼭짓점과 이웃한 둘레 점 둘로 만든 삼각형이 곧 능선 한쪽 면이다. 얇은 거들 띠와 낮은
 // 뒷면까지 닫는다. 면마다 진주빛 오로라 네 색을 정점색으로 칠한다(2D의 starFacets와 같은 차례).
 function starGemGeometry(outline, apex = 0.17, girdle = 0.025, back = 0.09) {
@@ -413,7 +413,7 @@ export function createRankBadge(canvas) {
   const envMap = makeEnvironment(renderer);
   if (envMap) scene.environment = envMap;
   const hasEnv = Boolean(envMap);
-  let prismEnvMap; // 제니스용 환경맵 — 처음 제니스를 그릴 때 한 번 굽는다(undefined = 아직, null = 실패)
+  let prismEnvMap; // 엘리트용 환경맵 — 처음 엘리트를 그릴 때 한 번 굽는다(undefined = 아직, null = 실패)
 
   // 환경맵이 간접광을 거의 다 맡으므로 주변광은 낮게 — 높으면 면 대비가 사라져 납작해진다.
   scene.add(new THREE.AmbientLight(0xffffff, hasEnv ? 0.32 : 0.62));
@@ -442,7 +442,7 @@ export function createRankBadge(canvas) {
   scene.add(orbit);
 
   let sparkles = [];
-  let animated = []; // 매 프레임 userData.tick(t)을 부를 부품(제니스의 천정의 별 · 오로라 빛)
+  let animated = []; // 매 프레임 userData.tick(t)을 부를 부품(엘리트의 왕관의 별 · 오로라 빛)
   let rafId = null;
   let shownKey = null; // 같은 티어를 다시 요청하면 다시 만들지 않는다(사다리 호버 대비)
 
@@ -450,7 +450,7 @@ export function createRankBadge(canvas) {
   // 어두운 방 + 소프트박스 세 개. 위는 흰 큰 광원(테두리에 흐르는 하이라이트), 좌우는
   // 차갑고 따뜻한 작은 광원 — 금속 반사에 두 색이 섞여야 단색 덩어리로 안 보인다.
   // MeshBasicMaterial의 색은 1을 넘겨도 되고(HDR), PMREM이 그 밝기를 그대로 굽는다.
-  // prism이면 제니스용 — 같은 방에 소프트박스 색만 오로라(왼쪽 하늘빛 · 오른쪽 분홍 · 바닥 보라 · 뒤 샴페인)로 바꾼다.
+  // prism이면 엘리트용 — 같은 방에 소프트박스 색만 오로라(왼쪽 하늘빛 · 오른쪽 분홍 · 바닥 보라 · 뒤 샴페인)로 바꾼다.
   // 진주색 금속이 이 색들을 비춰, 배지가 흔들릴 때마다 테를 따라 분홍 → 보라 → 하늘이 흐른다.
   function makeEnvironment(r, prism = false) {
     let pmrem = null;
@@ -571,7 +571,7 @@ export function createRankBadge(canvas) {
     return { frame, body, trim, gem, enamel };
   }
 
-  // 제니스 — 진주빛 오로라. 금속은 진주색 바탕에 박막 간섭(iridescence)을 걸어, 테를 따라 흐르는 하이라이트가 보는
+  // 엘리트 — 진주빛 오로라. 금속은 진주색 바탕에 박막 간섭(iridescence)을 걸어, 테를 따라 흐르는 하이라이트가 보는
   // 각도마다 분홍 · 보라 · 하늘로 바뀐다(배지가 좌우로 흔들리므로 색이 계속 흐른다). 방패 안은 법랑 대신 밤하늘
   // 그림(drawSky)이고, 보석은 면마다 정점색으로 오로라 네 색을 칠한다(starGemGeometry).
   function makePrismMaterials(finish, metalness, baseColor, spec) {
@@ -610,7 +610,7 @@ export function createRankBadge(canvas) {
       clearcoat: 0.6, clearcoatRoughness: 0.06,
       envMapIntensity: 0.1,
     });
-    // 천정의 별 — 스스로 빛나는 흰 별(조명과 상관없이 늘 밝다).
+    // 왕관의 별 — 스스로 빛나는 흰 별(조명과 상관없이 늘 밝다).
     const starLight = new THREE.MeshStandardMaterial({
       color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffe6fa), emissiveIntensity: 1.4,
       roughness: 0.3, metalness: 0,
@@ -647,7 +647,7 @@ export function createRankBadge(canvas) {
   // 날개 — 큰 깃(뒷줄) 위에 덮깃(앞줄). 자리는 rankCrest.js의 wingFeathers가 정한다(2D와 같다).
   // 왼쪽은 회전이 아니라 거울상이어야 앞깃이 위를 본다 — 그룹을 x로 -1 배 뒤집는다(three.js가
   // 뒤집힌 변환의 면 방향을 알아서 맞춘다).
-  // 제니스는 아래 날개(lowerCount)가 한 쌍 더 있다 — 깃을 제 축에 대해 위아래로 뒤집어(scale.y = -1) 앉힌다.
+  // 엘리트는 아래 날개(lowerCount)가 한 쌍 더 있다 — 깃을 제 축에 대해 위아래로 뒤집어(scale.y = -1) 앉힌다.
   // Object3D는 크기 → 회전 → 이동 순서로 적용하므로, 뒤집힌 깃이 실제 각(아래쪽)으로 돌아간다(2D의 flip과 같다).
   function addWings(count, m, lowerCount = 0) {
     const feathers = [...(lowerCount ? lowerWingFeathers(lowerCount) : []), ...wingFeathers(count)];
@@ -669,16 +669,16 @@ export function createRankBadge(canvas) {
 
   // 왕관 — 방패 윗변을 따라 가시를 얹고, 바깥 가시 밑동끼리를 받침 띠로 잇는다. 가시 끝엔
   // 금속 구슬, 가운데 가시 끝엔 보석 구슬.
-  function addCrown(count, m, outline, zenithStar = false) {
+  function addCrown(count, m, outline, eliteStar = false) {
     for (const spike of crownSpikes(outline, count)) {
-      // 제니스 — 가운데 가시는 조금 낮추고 구슬 대신 천정의 별을 단다(2D와 같다).
-      const star = zenithStar && spike.center;
+      // 엘리트 — 가운데 가시는 조금 낮추고 구슬 대신 왕관의 별을 단다(2D와 같다).
+      const star = eliteStar && spike.center;
       const h = star ? spike.h * 0.86 : spike.h;
       const mesh = plate(polyShape(spikeOutline(spike.halfW, h)), m.trim, { depth: 0.07, bevel: 0.02 });
       mesh.position.set(spike.x, spike.y, 0.02);
       core.add(mesh);
       if (star) {
-        addZenithStar(spike.x, spike.y + h + 0.03, m);
+        addEliteStar(spike.x, spike.y + h + 0.03, m);
         continue;
       }
       const orb = new THREE.Mesh(new THREE.SphereGeometry(spike.center ? 0.062 : 0.045, 16, 12), spike.center ? m.gem : m.trim);
@@ -694,9 +694,9 @@ export function createRankBadge(canvas) {
     core.add(band);
   }
 
-  // 천정의 별 — 네 갈래 흰 별(스스로 빛난다) + 45° 돌린 작은 하늘빛 별 + 가로 · 세로 빛줄기가 든 번지는 빛 판.
+  // 왕관의 별 — 네 갈래 흰 별(스스로 빛난다) + 45° 돌린 작은 하늘빛 별 + 가로 · 세로 빛줄기가 든 번지는 빛 판.
   // 숨 쉬듯 커졌다 작아지고(animated의 tick), 빛 판은 그보다 조금 늦게 밝아졌다 어두워진다.
-  function addZenithStar(x, y, m) {
+  function addEliteStar(x, y, m) {
     const star = new THREE.Group();
     star.position.set(x, y, 0.08);
     const big = plate(polyShape(fourStarOutline(0.13, 0.14)), m.starLight, { depth: 0.03, bevel: 0.012 });
@@ -716,7 +716,7 @@ export function createRankBadge(canvas) {
     core.add(star);
   }
 
-  // 제니스 — 엠블럼 뒤에 번지는 오로라 빛(분홍 → 보라 → 하늘). 방패가 가리지 않는 가장자리에서만 보인다.
+  // 엘리트 — 엠블럼 뒤에 번지는 오로라 빛(분홍 → 보라 → 하늘). 방패가 가리지 않는 가장자리에서만 보인다.
   function addAuroraGlow() {
     const aura = glowPlane(makeGlowTexture([[0, "rgba(255,143,224,0.55)"], [0.35, "rgba(180,156,255,0.3)"], [0.62, "rgba(143,233,255,0.1)"], [1, "rgba(143,233,255,0)"]]), 3.7);
     aura.position.set(0, 0.05, -0.5);
@@ -846,7 +846,7 @@ export function createRankBadge(canvas) {
         break;
       }
       case "star": {
-        // 나침반 별(제니스) — 가운데가 솟은 여덟 갈래 별 + 꼭대기에 작은 브릴리언트.
+        // 나침반 별(엘리트) — 가운데가 솟은 여덟 갈래 별 + 꼭대기에 작은 브릴리언트.
         g.add(new THREE.Mesh(starGemGeometry(gemOutline("star")), m.starGem ?? m.gem));
         const crown = lathed(brilliantProfile(0.07), 8, m);
         crown.position.z = 0.16;
@@ -1010,7 +1010,7 @@ export function createRankBadge(canvas) {
     if (spec.blades) addBlades(m);
     if (spec.laurel) addLaurel(m);
     addCrest(spec, m);
-    if (spec.crown) addCrown(spec.crown, m, CRESTS[spec.crest], Boolean(spec.zenithStar));
+    if (spec.crown) addCrown(spec.crown, m, CRESTS[spec.crest], Boolean(spec.eliteStar));
     addGem(spec, m);
     if (division) addRibbon(rank, division, m);
     if (spec.orbit) addOrbit(spec.orbit, m);

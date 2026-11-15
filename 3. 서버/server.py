@@ -1839,6 +1839,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             "rankPoints": rank_points,
             # 그 사람의 클럽(이름 · 엠블럼 · 등급) — 전적 머리에 띄운다(0. 설계/17. 클럽.md "프로필과 전적"). 없으면 None.
             "club": clubs.club_of(row["username"]),
+            # 리더보드 등수 — 전적 머리의 랭크를 랭크전 창과 같은 기준(엘리트 · 프로 · 듀얼 5)으로 그리게 한다.
+            "rankPosition": leaderboard.rank_positions([row["username"]]).get(row["username"]),
             "online": target in self._online_usernames(),
             "live": live,
             "canSpectate": bool(live and live["spectatable"] and target != me
@@ -1953,7 +1955,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 바꾸는 요청은 전부 바뀐 뒤의 overview를 함께 돌려준다(친구와 같다 — 새로고침 없이 반영). create는 보석을 깎은
     # 프로필(profile)도 함께 준다 — 클라이언트가 adoptServerProfile로 받아들인다(보석 상품 구매와 같은 길).
     def _club_overview(self, username):
-        return clubs.overview(username, self._online_usernames(), self._rank_points_for)
+        return clubs.overview(username, self._online_usernames(), self._rank_points_for, leaderboard.rank_positions)
 
     def handle_club_overview(self):
         username = self.require_auth()
