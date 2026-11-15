@@ -1,0 +1,514 @@
+"""클럽 — 0. 설계/17. 클럽.md.
+
+사용자 요청: "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음. (이 문제는 클럽 개설에도 보석을
+써야 되게 만들 것이다.) 클럽을 개설하는 데 필요한 보석의 수: 50개 / 최대 인원수: 50명".
+
+**왜 서버가 판정하나**: 친구(friends.py)와 같은 이유다 — 클럽은 여러 계정에 걸친 값이라, 클라이언트가
+"나는 이 클럽 소속이다"라고 주장하게 두면 남의 클럽에 자기를 끼워 넣을 수 있다. 개설 비용(보석 50개)도
+여기서 깎는다 — 클라이언트가 깎고 따로 알리면, 깎지 않고 만들기만 하는 길이 생긴다. 깎는 것과 만드는 것은
+**한 트랜잭션**이고, 갱신된 프로필 전체를 돌려준다(보석 상품 구매와 같은 길 — bundles.buy_with_gems,
+클라이언트는 src/profile.js의 adoptServerProfile로 받아들인다).
+
+**한 사람은 한 클럽**: club_members의 기본키가 username이라 두 클럽에 동시에 들어가는 일을 표가 원천적으로
+막는다. 클럽장은 clubs.leader 한 칸이 기억한다(역할 칸을 줄마다 두면 클럽장이 둘이 되는 순간이 생길 수 있다).
+
+**정원**: 가입·수락은 전부 BEGIN IMMEDIATE 안에서 인원을 세고 넣는다 — 마지막 한 자리에 두 사람이 동시에
+들어와 51명이 되는 일이 없다.
+"""
+
+import json
+import re
+import sqlite3
+import time
+
+import currency
+
+# 사용자 확정 — "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명".
+# 1. 게임/src/config.js의 CLUB과 같은 값으로 유지한다(화면에 적히는 값이다 — 판정은 여기가 한다).
+CREATE_COST_GEMS = 50
+MAX_MEMBERS = 50
+
+# 아래는 설계 결정(0. 설계/17. 클럽.md) — 사용자가 정한 건 개설 비용과 정원 둘뿐이다.
+NAME_MIN = 2
+NAME_MAX = 12
+DESCRIPTION_MAX = 60
+BADGE_ICONS = 8      # 엠블럼 그림 수(src/ui.js의 CLUB_ICONS와 같다)
+BADGE_COLORS = 8     # 엠블럼 색 수(src/ui.js의 CLUB_COLORS와 같다)
+JOIN_MODES = ("open", "approval")  # 바로 가입 / 클럽장이 수락해야 가입
+MAX_REQUESTS_PER_USER = 5   # 한 사람이 동시에 넣어 둘 수 있는 가입 신청
+MAX_REQUESTS_PER_CLUB = 50  # 한 클럽에 쌓일 수 있는 가입 신청
+LIST_LIMIT = 40             # 목록·검색 한 번에 돌려주는 클럽 수
+
+# 이름에 쓸 수 있는 글자 — 한글 · 영문 · 숫자 · 밑줄 · 가운데 공백.
+_NAME_RE = re.compile(r"^[0-9A-Za-z가-힣_ ]+$")
+
+_db_path = None
+
+
+def init(db_path):
+    """server.py가 시작할 때 한 번 부른다 — 표를 만들고 DB 경로를 기억한다."""
+    global _db_path
+    _db_path = db_path
+    conn = _connect()
+    try:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS clubs (
+                 club_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 name TEXT NOT NULL,
+                 name_key TEXT NOT NULL UNIQUE,
+                 description TEXT NOT NULL DEFAULT '',
+                 badge INTEGER NOT NULL DEFAULT 0,
+                 color INTEGER NOT NULL DEFAULT 0,
+                 join_mode TEXT NOT NULL DEFAULT 'open',
+                 leader TEXT NOT NULL,
+                 created_at REAL NOT NULL
+               )"""
+        )
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS club_members (
+                 username TEXT PRIMARY KEY,
+                 club_id INTEGER NOT NULL,
+                 joined_at REAL NOT NULL
+               )"""
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS club_members_club ON club_members (club_id)")
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS club_requests (
+                 club_id INTEGER NOT NULL,
+                 username TEXT NOT NULL,
+                 created_at REAL NOT NULL,
+                 PRIMARY KEY (club_id, username)
+               )"""
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _connect():
+    conn = sqlite3.connect(_db_path)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+# ── 입력 다듬기 ──────────────────────────────────────────────────────────────
+
+def _clean_name(value):
+    """클럽 이름을 다듬어 (이름, 오류)로 돌려준다 — 앞뒤 공백을 떼고 가운데 공백은 하나로 줄인다."""
+    if not isinstance(value, str):
+        return None, "클럽 이름을 입력해 주세요."
+    name = " ".join(value.split())
+    if not NAME_MIN <= len(name) <= NAME_MAX:
+        return None, f"클럽 이름은 {NAME_MIN}~{NAME_MAX}자로 지어 주세요."
+    if not _NAME_RE.match(name):
+        return None, "클럽 이름에는 한글 · 영문 · 숫자 · 밑줄 · 공백만 쓸 수 있습니다."
+    return name, None
+
+
+# 같은 이름인지 견줄 때 쓰는 열쇠 — 대소문자와 공백을 무시한다("Night Owls" = "nightowls").
+def _name_key(name):
+    return "".join(name.split()).casefold()
+
+
+def _clean_description(value):
+    if not isinstance(value, str):
+        return ""
+    return " ".join(value.split())[:DESCRIPTION_MAX]
+
+
+def _clean_index(value, count):
+    return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < count else 0
+
+
+def _clean_join_mode(value):
+    return value if value in JOIN_MODES else "open"
+
+
+# ── 조회 도우미 ──────────────────────────────────────────────────────────────
+
+def _membership(conn, username):
+    return conn.execute("SELECT * FROM club_members WHERE username = ?", (username,)).fetchone()
+
+
+def _club(conn, club_id):
+    return conn.execute("SELECT * FROM clubs WHERE club_id = ?", (club_id,)).fetchone()
+
+
+def _member_count(conn, club_id):
+    return conn.execute("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ?", (club_id,)).fetchone()["n"]
+
+
+def _club_card(conn, row):
+    """목록 · 신청 줄에 쓰는 클럽 한 장(구성원 목록 없이)."""
+    return {
+        "id": row["club_id"],
+        "name": row["name"],
+        "description": row["description"],
+        "badge": row["badge"],
+        "color": row["color"],
+        "joinMode": row["join_mode"],
+        "leader": row["leader"],
+        "memberCount": _member_count(conn, row["club_id"]),
+        "maxMembers": MAX_MEMBERS,
+    }
+
+
+def config():
+    """화면이 적어야 하는 수(개설 비용 · 정원 · 글자 수) — 값의 원본은 이 파일이다."""
+    return {
+        "createCost": CREATE_COST_GEMS,
+        "maxMembers": MAX_MEMBERS,
+        "nameMin": NAME_MIN,
+        "nameMax": NAME_MAX,
+        "descriptionMax": DESCRIPTION_MAX,
+        "maxRequests": MAX_REQUESTS_PER_USER,
+    }
+
+
+def overview(me, online_usernames=(), rank_lookup=None):
+    """클럽 화면이 필요한 것을 한 번에 — 내 클럽(구성원 · 클럽장이면 받은 가입 신청) 또는 내가 넣어 둔 신청.
+
+    online_usernames: 지금 접속 중인 아이디 집합. rank_lookup: 아이디 목록 → {아이디: 랭크 포인트}.
+    """
+    conn = _connect()
+    try:
+        result = {"config": config(), "club": None, "requests": [], "pending": 0}
+        mine = _membership(conn, me)
+        if not mine:
+            rows = conn.execute(
+                "SELECT c.*, r.created_at AS requested_at FROM club_requests r JOIN clubs c ON c.club_id = r.club_id"
+                " WHERE r.username = ? ORDER BY r.created_at DESC",
+                (me,),
+            ).fetchall()
+            result["requests"] = [{**_club_card(conn, row), "requestedAt": row["requested_at"]} for row in rows]
+            return result
+
+        club = _club(conn, mine["club_id"])
+        members = conn.execute(
+            "SELECT username, joined_at FROM club_members WHERE club_id = ? ORDER BY joined_at, username",
+            (club["club_id"],),
+        ).fetchall()
+        is_leader = club["leader"] == me
+        requests = []
+        if is_leader:
+            requests = conn.execute(
+                "SELECT username, created_at FROM club_requests WHERE club_id = ? ORDER BY created_at",
+                (club["club_id"],),
+            ).fetchall()
+    finally:
+        conn.close()
+
+    names = [m["username"] for m in members] + [r["username"] for r in requests]
+    ranks = rank_lookup(names) if rank_lookup else {}
+    online = set(online_usernames)
+    member_list = [
+        {
+            "username": m["username"],
+            "role": "leader" if m["username"] == club["leader"] else "member",
+            "joinedAt": m["joined_at"],
+            "online": m["username"] in online,
+            "rankPoints": ranks.get(m["username"], 0),
+        }
+        for m in members
+    ]
+    # 클럽장이 맨 위, 그다음 접속 중인 사람, 그다음 먼저 들어온 순서.
+    member_list.sort(key=lambda m: (m["role"] != "leader", not m["online"], m["joinedAt"], m["username"]))
+    result["club"] = {
+        "id": club["club_id"],
+        "name": club["name"],
+        "description": club["description"],
+        "badge": club["badge"],
+        "color": club["color"],
+        "joinMode": club["join_mode"],
+        "leader": club["leader"],
+        "createdAt": club["created_at"],
+        "memberCount": len(member_list),
+        "maxMembers": MAX_MEMBERS,
+        "isLeader": is_leader,
+        "members": member_list,
+        "requests": [
+            {"username": r["username"], "createdAt": r["created_at"], "online": r["username"] in online,
+             "rankPoints": ranks.get(r["username"], 0)}
+            for r in requests
+        ],
+    }
+    result["pending"] = len(requests)
+    return result
+
+
+def list_clubs(me, query=""):
+    """클럽 목록 — 사람 많은 순(같으면 먼저 생긴 순). query가 있으면 이름에 그 글자가 든 클럽만."""
+    key = _name_key(query) if isinstance(query, str) else ""
+    conn = _connect()
+    try:
+        sql = (
+            "SELECT c.*, (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.club_id) AS members"
+            " FROM clubs c"
+        )
+        params = []
+        if key:
+            escaped = key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            sql += " WHERE c.name_key LIKE ? ESCAPE '\\'"
+            params.append(f"%{escaped}%")
+        sql += " ORDER BY members DESC, c.created_at LIMIT ?"
+        params.append(LIST_LIMIT)
+        rows = conn.execute(sql, params).fetchall()
+        requested = {
+            r["club_id"] for r in conn.execute("SELECT club_id FROM club_requests WHERE username = ?", (me,))
+        }
+        clubs = []
+        for row in rows:
+            card = _club_card(conn, row)
+            card["requested"] = row["club_id"] in requested
+            clubs.append(card)
+        return {"clubs": clubs}
+    finally:
+        conn.close()
+
+
+# ── 바꾸기 ───────────────────────────────────────────────────────────────────
+# 전부 (결과, 오류)가 아니라 **dict 하나**를 돌려준다 — 실패면 {"error": 문구}. server.py가 "error"가 있으면
+# 400으로 보낸다(friends.py · party.py와 같은 약속).
+
+def _write(action):
+    """BEGIN IMMEDIATE 안에서 action(conn)을 돌리고 커밋한다. action이 {"error"}를 돌려주면 되돌린다."""
+    conn = _connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        result = action(conn)
+        if "error" in result:
+            conn.rollback()
+        else:
+            conn.commit()
+        return result
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def create(me, name, description="", badge=0, color=0, join_mode="open", now=None):
+    """클럽을 만든다 — 보석 50개를 깎고, 만든 사람이 클럽장이 된다. 갱신된 프로필을 함께 돌려준다."""
+    now = time.time() if now is None else now
+    clean, error = _clean_name(name)
+    if error:
+        return {"error": error}
+
+    def action(conn):
+        if _membership(conn, me):
+            return {"error": "이미 클럽에 가입해 있습니다. 먼저 탈퇴해 주세요."}
+        if conn.execute("SELECT 1 FROM clubs WHERE name_key = ?", (_name_key(clean),)).fetchone():
+            return {"error": "이미 있는 클럽 이름입니다."}
+        row = conn.execute("SELECT data FROM profiles WHERE username = ?", (me,)).fetchone()
+        if row is None:
+            return {"error": "계정을 찾을 수 없습니다."}
+        profile = json.loads(row["data"])
+        gems = currency.parse_amount(profile.get("gems", 0)) or 0
+        if gems < CREATE_COST_GEMS:
+            return {"error": f"보석이 부족합니다. 클럽을 만들려면 보석 {CREATE_COST_GEMS}개가 필요합니다."}
+        profile["gems"] = gems - CREATE_COST_GEMS
+        conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), me))
+        cur = conn.execute(
+            "INSERT INTO clubs (name, name_key, description, badge, color, join_mode, leader, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (clean, _name_key(clean), _clean_description(description), _clean_index(badge, BADGE_ICONS),
+             _clean_index(color, BADGE_COLORS), _clean_join_mode(join_mode), me, now),
+        )
+        conn.execute(
+            "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)", (me, cur.lastrowid, now)
+        )
+        conn.execute("DELETE FROM club_requests WHERE username = ?", (me,))
+        return {"ok": True, "clubId": cur.lastrowid, "profile": profile}
+
+    return _write(action)
+
+
+def join(me, club_id, now=None):
+    """가입 — 열린 클럽은 바로 들어가고(state "joined"), 승인제 클럽은 신청을 넣는다(state "requested")."""
+    now = time.time() if now is None else now
+
+    def action(conn):
+        if _membership(conn, me):
+            return {"error": "이미 클럽에 가입해 있습니다."}
+        club = _club(conn, club_id) if isinstance(club_id, int) else None
+        if not club:
+            return {"error": "그런 클럽이 없습니다."}
+        if _member_count(conn, club["club_id"]) >= MAX_MEMBERS:
+            return {"error": f"클럽이 가득 찼습니다. (최대 {MAX_MEMBERS}명)"}
+        if club["join_mode"] == "open":
+            conn.execute(
+                "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)",
+                (me, club["club_id"], now),
+            )
+            conn.execute("DELETE FROM club_requests WHERE username = ?", (me,))
+            return {"ok": True, "state": "joined", "name": club["name"]}
+        if conn.execute(
+            "SELECT 1 FROM club_requests WHERE club_id = ? AND username = ?", (club["club_id"], me)
+        ).fetchone():
+            return {"ok": True, "state": "requested", "name": club["name"]}
+        mine = conn.execute("SELECT COUNT(*) AS n FROM club_requests WHERE username = ?", (me,)).fetchone()["n"]
+        if mine >= MAX_REQUESTS_PER_USER:
+            return {"error": f"가입 신청은 한 번에 {MAX_REQUESTS_PER_USER}곳까지 넣을 수 있습니다."}
+        theirs = conn.execute(
+            "SELECT COUNT(*) AS n FROM club_requests WHERE club_id = ?", (club["club_id"],)
+        ).fetchone()["n"]
+        if theirs >= MAX_REQUESTS_PER_CLUB:
+            return {"error": "이 클럽은 받은 신청이 너무 많습니다. 나중에 다시 신청해 주세요."}
+        conn.execute(
+            "INSERT INTO club_requests (club_id, username, created_at) VALUES (?, ?, ?)",
+            (club["club_id"], me, now),
+        )
+        return {"ok": True, "state": "requested", "name": club["name"]}
+
+    return _write(action)
+
+
+def cancel_request(me, club_id):
+    def action(conn):
+        conn.execute("DELETE FROM club_requests WHERE club_id = ? AND username = ?", (club_id, me))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def leave(me):
+    """탈퇴 — 클럽장이 나가면 가장 먼저 들어온 사람이 클럽장이 되고, 마지막 한 사람이 나가면 클럽이 사라진다."""
+    def action(conn):
+        mine = _membership(conn, me)
+        if not mine:
+            return {"error": "가입한 클럽이 없습니다."}
+        club = _club(conn, mine["club_id"])
+        conn.execute("DELETE FROM club_members WHERE username = ?", (me,))
+        heir = conn.execute(
+            "SELECT username FROM club_members WHERE club_id = ? ORDER BY joined_at, username LIMIT 1",
+            (club["club_id"],),
+        ).fetchone()
+        if heir is None:
+            conn.execute("DELETE FROM club_requests WHERE club_id = ?", (club["club_id"],))
+            conn.execute("DELETE FROM clubs WHERE club_id = ?", (club["club_id"],))
+            return {"ok": True, "name": club["name"], "disbanded": True}
+        if club["leader"] == me:
+            conn.execute("UPDATE clubs SET leader = ? WHERE club_id = ?", (heir["username"], club["club_id"]))
+            return {"ok": True, "name": club["name"], "newLeader": heir["username"]}
+        return {"ok": True, "name": club["name"]}
+
+    return _write(action)
+
+
+def _leader_club(conn, me):
+    """내가 클럽장인 클럽 한 줄, 아니면 None."""
+    mine = _membership(conn, me)
+    club = _club(conn, mine["club_id"]) if mine else None
+    return club if club and club["leader"] == me else None
+
+
+def kick(me, target):
+    def action(conn):
+        club = _leader_club(conn, me)
+        if not club:
+            return {"error": "클럽장만 할 수 있습니다."}
+        if target == me:
+            return {"error": "자신은 내보낼 수 없습니다. 탈퇴를 눌러 주세요."}
+        theirs = _membership(conn, target)
+        if not theirs or theirs["club_id"] != club["club_id"]:
+            return {"error": "우리 클럽 구성원이 아닙니다."}
+        conn.execute("DELETE FROM club_members WHERE username = ?", (target,))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def transfer(me, target):
+    def action(conn):
+        club = _leader_club(conn, me)
+        if not club:
+            return {"error": "클럽장만 할 수 있습니다."}
+        theirs = _membership(conn, target)
+        if target == me or not theirs or theirs["club_id"] != club["club_id"]:
+            return {"error": "우리 클럽의 다른 구성원에게만 넘길 수 있습니다."}
+        conn.execute("UPDATE clubs SET leader = ? WHERE club_id = ?", (target, club["club_id"]))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def accept(me, target, now=None):
+    now = time.time() if now is None else now
+
+    def action(conn):
+        club = _leader_club(conn, me)
+        if not club:
+            return {"error": "클럽장만 할 수 있습니다."}
+        request = conn.execute(
+            "SELECT 1 FROM club_requests WHERE club_id = ? AND username = ?", (club["club_id"], target)
+        ).fetchone()
+        if not request:
+            return {"error": "그 사람의 가입 신청이 없습니다."}
+        if _membership(conn, target):
+            # 그 사이 다른 클럽에 들어갔다 — 신청만 지운다(되돌리지 않게 오류가 아니라 정상 응답으로).
+            conn.execute("DELETE FROM club_requests WHERE username = ?", (target,))
+            return {"ok": True, "gone": True}
+        if _member_count(conn, club["club_id"]) >= MAX_MEMBERS:
+            return {"error": f"클럽이 가득 찼습니다. (최대 {MAX_MEMBERS}명)"}
+        conn.execute(
+            "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)",
+            (target, club["club_id"], now),
+        )
+        conn.execute("DELETE FROM club_requests WHERE username = ?", (target,))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def decline(me, target):
+    def action(conn):
+        club = _leader_club(conn, me)
+        if not club:
+            return {"error": "클럽장만 할 수 있습니다."}
+        conn.execute("DELETE FROM club_requests WHERE club_id = ? AND username = ?", (club["club_id"], target))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def update_settings(me, description=None, join_mode=None, badge=None, color=None):
+    """클럽장이 소개 · 가입 방식 · 엠블럼을 바꾼다. 이름은 못 바꾼다(설계 결정)."""
+    def action(conn):
+        club = _leader_club(conn, me)
+        if not club:
+            return {"error": "클럽장만 할 수 있습니다."}
+        conn.execute(
+            "UPDATE clubs SET description = ?, join_mode = ?, badge = ?, color = ? WHERE club_id = ?",
+            (
+                club["description"] if description is None else _clean_description(description),
+                club["join_mode"] if join_mode is None else _clean_join_mode(join_mode),
+                club["badge"] if badge is None else _clean_index(badge, BADGE_ICONS),
+                club["color"] if color is None else _clean_index(color, BADGE_COLORS),
+                club["club_id"],
+            ),
+        )
+        # 열린 클럽으로 바꾸면 쌓여 있던 신청은 뜻이 없다 — 지운다(신청자가 다시 눌러 바로 들어온다).
+        if join_mode == "open":
+            conn.execute("DELETE FROM club_requests WHERE club_id = ?", (club["club_id"],))
+        return {"ok": True}
+
+    return _write(action)
+
+
+def club_names(usernames):
+    """아이디 목록 → {아이디: 클럽 이름}. 클럽이 없는 사람은 빠진다."""
+    names = [n for n in usernames if isinstance(n, str)]
+    if not names:
+        return {}
+    conn = _connect()
+    try:
+        marks = ",".join("?" * len(names))
+        rows = conn.execute(
+            f"SELECT m.username, c.name FROM club_members m JOIN clubs c ON c.club_id = m.club_id"
+            f" WHERE m.username IN ({marks})",
+            tuple(names),
+        ).fetchall()
+        return {row["username"]: row["name"] for row in rows}
+    finally:
+        conn.close()

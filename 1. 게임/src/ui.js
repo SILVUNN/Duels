@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -6072,6 +6072,472 @@ export function onEarlyTicketClose(callback) {
 // { upgrade(index), finalize(index), discard(index), addSlot(), buyProtect(), tick() }
 export function setEarlyTicketHandlers(handlers) {
   eaHandlers = handlers;
+}
+
+// ── 클럽 (사용자 요청 — "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명", 0. 설계/17. 클럽.md) ──────────
+// 판정은 전부 서버(3. 서버/clubs.py)가 한다 — 여기는 서버가 돌려준 overview(내 클럽 또는 보낸 신청)와 클럽 목록을 그리기만
+// 하고, 버튼을 누르면 main.js가 넘긴 처리 함수(clubHandlers)를 부른다. 바뀐 뒤의 overview가 오면 다시 그린다.
+// 화면은 둘 중 하나다: 클럽이 없으면 "만들기 + 찾아보기"(clubLobby), 있으면 "내 클럽"(clubHome).
+const clubButtonEl = el("clubButton");
+const clubBadgeEl = el("clubBadge");
+const clubScreenEl = el("clubScreen");
+const clubCloseButtonEl = el("clubCloseButton");
+const clubSubEl = el("clubSub");
+const clubGemsEl = el("clubGems");
+const clubMessageEl = el("clubMessage");
+const clubLobbyEl = el("clubLobby");
+const clubHomeEl = el("clubHome");
+const clubNameInputEl = el("clubNameInput");
+const clubDescInputEl = el("clubDescInput");
+const clubCreateButtonEl = el("clubCreateButton");
+const clubCreateCostEl = el("clubCreateCost");
+const clubCreateNoteEl = el("clubCreateNote");
+const clubSearchFormEl = el("clubSearchForm");
+const clubSearchInputEl = el("clubSearchInput");
+const clubMyRequestsEl = el("clubMyRequests");
+const clubMyRequestsListEl = el("clubMyRequestsList");
+const clubListTitleEl = el("clubListTitle");
+const clubListCountEl = el("clubListCount");
+const clubListEl = el("clubList");
+const clubHeroBadgeEl = el("clubHeroBadge");
+const clubHeroNameEl = el("clubHeroName");
+const clubHeroDescEl = el("clubHeroDesc");
+const clubHeroLeaderEl = el("clubHeroLeader");
+const clubHeroModeEl = el("clubHeroMode");
+const clubHeroCountEl = el("clubHeroCount");
+const clubHeroMaxEl = el("clubHeroMax");
+const clubHeroFillEl = el("clubHeroFill");
+const clubHeroOnlineEl = el("clubHeroOnline");
+const clubEditButtonEl = el("clubEditButton");
+const clubLeaveButtonEl = el("clubLeaveButton");
+const clubSettingsEl = el("clubSettings");
+const clubEditDescInputEl = el("clubEditDescInput");
+const clubEditCancelEl = el("clubEditCancel");
+const clubEditSaveEl = el("clubEditSave");
+const clubRequestsSectionEl = el("clubRequestsSection");
+const clubRequestsCountEl = el("clubRequestsCount");
+const clubRequestsListEl = el("clubRequestsList");
+const clubMembersCountEl = el("clubMembersCount");
+const clubMembersListEl = el("clubMembersList");
+
+// 엠블럼 — 방패 바탕(색 여덟) 위의 흰 그림(여덟). 개수는 서버(3. 서버/clubs.py의 BADGE_COLORS · BADGE_ICONS)와 맞춘다 —
+// 서버는 범위를 벗어난 번호를 0으로 되돌린다. 그림은 24×24 칸에 그린 한 줄짜리 path다(evenodd로 속을 판다).
+const CLUB_COLORS = ["#f0466a", "#f58a2e", "#e0a92e", "#2fb673", "#18b4d6", "#4a7bf0", "#9a6bf0", "#8b98ad"];
+const CLUB_ICONS = [
+  // 별
+  "M12 2.8l2.7 5.7 6.2.8-4.6 4.3 1.2 6.1L12 16.8 6.5 19.7l1.2-6.1L3.1 9.3l6.2-.8z",
+  // 검
+  "M17.5 3H21v3.5l-9.6 9.6 1.6 1.6-1.4 1.4-2-2-2.9 2.9-1.7-1.7 2.9-2.9-2-2 1.4-1.4 1.6 1.6z",
+  // 왕관
+  "M4 17.5l-1-9.5 5 4 4-7 4 7 5-4-1 9.5zM4.5 19h15v2h-15z",
+  // 불꽃
+  "M12 2.5c1 3.2 4.8 5 4.8 9.7a4.8 4.8 0 0 1-9.6 0c0-1.8.8-3.1 1.8-4.2.2 1.7 1 2.6 1.9 2.6 1-2.3-.1-5 1.1-8.1z",
+  // 번개
+  "M13.5 2.5L5 13.5h5.5L9.5 21.5 19 10h-5.8z",
+  // 과녁
+  "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3.2a5.8 5.8 0 1 1 0 11.6 5.8 5.8 0 0 1 0-11.6zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z",
+  // 초승달
+  "M15.5 3.2a9 9 0 1 0 5.3 12.3 7.2 7.2 0 0 1-5.3-12.3z",
+  // 보석
+  "M7 4h10l4 5.5-9 11.5-9-11.5zM8.2 6L6 9h12l-2.2-3z",
+];
+
+function clubBadgeSvg(badge, color, size = 44) {
+  const c = CLUB_COLORS[color] ?? CLUB_COLORS[0];
+  const icon = CLUB_ICONS[badge] ?? CLUB_ICONS[0];
+  return `<svg class="clBadge" width="${size}" height="${size}" viewBox="0 0 48 52" aria-hidden="true" focusable="false" style="--c: ${c}">` +
+    `<path class="clBadgeBack" d="M24 1.5 44.5 8.2V26c0 12-8.3 20.3-20.5 24.8C11.8 46.3 3.5 38 3.5 26V8.2z"/>` +
+    `<path class="clBadgeFace" d="M24 5 41 10.6V26c0 10-6.9 17.2-17 21.1C13.9 43.2 7 36 7 26V10.6z"/>` +
+    `<path class="clBadgeShine" d="M24 5 41 10.6V19C30 17.5 18 20.5 7 27V10.6z"/>` +
+    `<path class="clBadgeIcon" fill-rule="evenodd" transform="translate(12 13)" d="${icon}"/></svg>`;
+}
+
+let clubData = null;      // 마지막 overview
+let clubListData = null;  // 마지막 목록 { clubs, query }
+let clubHandlers = {};
+let clubCanAfford = true; // 가진 보석으로 개설할 수 있나(syncClubGems)
+let clubGemsShort = 0;    // 모자란 보석 수
+let clubBusy = false;
+// 탈퇴 · 내보내기 · 넘기기는 되돌릴 수 없어 두 번 눌러야 한다 — 첫 번째 누름을 4초 동안 기억한다(얼리액세스와 같다).
+let clubConfirm = null;   // { act, user, until }
+let clubConfirmTimer = null;
+const CLUB_CONFIRM_MS = 4000;
+
+const clubConfig = () => ({
+  createCost: clubData?.config?.createCost ?? CLUB.createCostGems,
+  maxMembers: clubData?.config?.maxMembers ?? CLUB.maxMembers,
+  nameMin: clubData?.config?.nameMin ?? CLUB.nameMin,
+});
+
+function clubConfirming(act, user = "") {
+  return Boolean(clubConfirm && clubConfirm.act === act && clubConfirm.user === user && clubConfirm.until > Date.now());
+}
+
+// 첫 번째 누름이면 기억만 하고 false, 4초 안의 두 번째 누름이면 true.
+function clubArm(act, user = "") {
+  if (clubConfirming(act, user)) {
+    clubConfirm = null;
+    clearTimeout(clubConfirmTimer);
+    return true;
+  }
+  clubConfirm = { act, user, until: Date.now() + CLUB_CONFIRM_MS };
+  clearTimeout(clubConfirmTimer);
+  clubConfirmTimer = setTimeout(() => {
+    clubConfirm = null;
+    if (clubData) renderClub(clubData);
+  }, CLUB_CONFIRM_MS + 50);
+  if (clubData) renderClub(clubData);
+  return false;
+}
+
+// 엠블럼 · 색 · 가입 방식 고르기 — 만들기 칸과 설정 칸이 같은 함수를 쓴다. state를 직접 바꾸고 다시 그린다.
+function buildClubPickers({ iconEl, colorEl, joinEl, previewEl }, state) {
+  const draw = () => {
+    iconEl.innerHTML = CLUB_ICONS.map((_, i) =>
+      `<button type="button" class="clIconOpt${i === state.badge ? " on" : ""}" data-badge="${i}" aria-pressed="${i === state.badge}">${clubBadgeSvg(i, state.color, 34)}</button>`).join("");
+    colorEl.innerHTML = CLUB_COLORS.map((c, i) =>
+      `<button type="button" class="clColorOpt${i === state.color ? " on" : ""}" data-color="${i}" style="--c: ${c}" aria-pressed="${i === state.color}"></button>`).join("");
+    joinEl.innerHTML = ["open", "approval"].map((mode) =>
+      `<button type="button" class="${mode === state.joinMode ? "on" : ""}" data-mode="${mode}">${escapeHtml(t(mode === "open" ? "clubJoinOpen" : "clubJoinApproval"))}</button>`).join("");
+    previewEl.innerHTML = clubBadgeSvg(state.badge, state.color, 88);
+  };
+  for (const box of [iconEl, colorEl, joinEl]) {
+    box.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.dataset.badge != null) state.badge = Number(btn.dataset.badge);
+      if (btn.dataset.color != null) state.color = Number(btn.dataset.color);
+      if (btn.dataset.mode) state.joinMode = btn.dataset.mode;
+      draw();
+    });
+  }
+  draw();
+  return draw;
+}
+
+const clubDraft = { badge: 0, color: 4, joinMode: "open" };
+const clubEdit = { badge: 0, color: 0, joinMode: "open" };
+const drawClubDraft = buildClubPickers(
+  { iconEl: el("clubIconPicker"), colorEl: el("clubColorPicker"), joinEl: el("clubJoinPicker"), previewEl: el("clubCreatePreview") },
+  clubDraft,
+);
+const drawClubEdit = buildClubPickers(
+  { iconEl: el("clubEditIconPicker"), colorEl: el("clubEditColorPicker"), joinEl: el("clubEditJoinPicker"), previewEl: el("clubEditPreview") },
+  clubEdit,
+);
+
+// 입력창에서 누른 키가 게임 조작(WASD 등)으로 새지 않게 한다.
+for (const input of [clubNameInputEl, clubDescInputEl, clubSearchInputEl, clubEditDescInputEl]) {
+  input.addEventListener("keydown", (e) => e.stopPropagation());
+}
+clubNameInputEl.addEventListener("input", () => syncClubCreateButton());
+
+function syncClubCreateButton() {
+  const cfg = clubConfig();
+  const nameOk = clubNameInputEl.value.trim().length >= cfg.nameMin;
+  clubCreateCostEl.innerHTML = gemPriceHtml(cfg.createCost);
+  clubCreateButtonEl.disabled = clubBusy || !clubCanAfford || !nameOk;
+  clubCreateButtonEl.classList.toggle("poor", !clubCanAfford);
+  clubCreateNoteEl.textContent = !clubCanAfford
+    ? t("clubNeedGems", clubGemsShort)
+    : t("clubCreateNote", cfg.maxMembers);
+  clubCreateNoteEl.classList.toggle("bad", !clubCanAfford);
+}
+
+// 가진 보석 — 머리의 지갑과 "만들기" 버튼(모자라면 잠기고 몇 개 모자란지 적는다). 보석은 아주 클 수 있어(BigInt) 뺄셈을
+// BigInt로 한다.
+export function syncClubGems(profile) {
+  if (!profile) return;
+  clubGemsEl.textContent = String(profile.gems);
+  const have = BigInt(profile.gems);
+  const need = BigInt(clubConfig().createCost);
+  clubCanAfford = have >= need;
+  clubGemsShort = clubCanAfford ? 0 : Number(need - have);
+  syncClubCreateButton();
+}
+
+export function setClubBadge(count) {
+  clubBadgeEl.hidden = !(count > 0);
+  clubBadgeEl.textContent = count > 9 ? "9+" : String(count);
+}
+
+export function setClubMessage(text, tone = "") {
+  clubMessageEl.textContent = text ?? "";
+  clubMessageEl.hidden = !text;
+  clubMessageEl.dataset.tone = tone;
+}
+
+export function setClubBusy(busy) {
+  clubBusy = busy;
+  syncClubCreateButton();
+}
+
+const clubModeText = (mode) => t(mode === "open" ? "clubJoinOpen" : "clubJoinApproval");
+
+function clubCountBar(count, max) {
+  return `<span class="clCountBar"><i style="width: ${Math.min(100, (count / Math.max(1, max)) * 100).toFixed(1)}%"></i></span>`;
+}
+
+// 클럽 목록의 한 장 — 엠블럼 · 이름 · 소개 · 클럽장 · 가입 방식 · 인원 · 가입 버튼.
+function clubCardHtml(club) {
+  const full = club.memberCount >= club.maxMembers;
+  let btn;
+  if (club.requested) {
+    btn = `<button type="button" class="clJoinBtn requested" data-act="cancel" data-id="${club.id}">${escapeHtml(t("clubCancelBtn"))}</button>`;
+  } else if (full) {
+    btn = `<button type="button" class="clJoinBtn" disabled>${escapeHtml(t("clubFullBtn"))}</button>`;
+  } else {
+    btn = `<button type="button" class="clJoinBtn" data-act="join" data-id="${club.id}">${escapeHtml(t(club.joinMode === "open" ? "clubJoinBtn" : "clubRequestBtn"))}</button>`;
+  }
+  return `<div class="clCard${full ? " full" : ""}" style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">` +
+    `<span class="clBadgeBox">${clubBadgeSvg(club.badge, club.color, 50)}</span>` +
+    `<div class="clCardMain"><b>${escapeHtml(club.name)}</b>` +
+      `<p>${escapeHtml(club.description || t("clubNoDesc"))}</p>` +
+      `<span class="clCardMeta"><span>${escapeHtml(t("clubLeaderIs", club.leader))}</span><i class="clMode ${club.joinMode}">${escapeHtml(clubModeText(club.joinMode))}</i></span></div>` +
+    `<div class="clCardSide"><span class="clCardCount"><b>${club.memberCount}</b> / ${club.maxMembers}</span>` +
+      `${clubCountBar(club.memberCount, club.maxMembers)}${btn}</div>` +
+  `</div>`;
+}
+
+// 클럽 목록(또는 검색 결과). data: { clubs, query }.
+export function renderClubList(data) {
+  clubListData = data;
+  const clubs = data?.clubs ?? [];
+  const searching = Boolean(data?.query);
+  clubListTitleEl.textContent = t(searching ? "clubSearchTitle" : "clubListTitle");
+  clubListCountEl.textContent = clubs.length ? t("clubCount", clubs.length) : "";
+  clubListEl.innerHTML = clubs.length
+    ? clubs.map(clubCardHtml).join("")
+    : `<p class="clEmpty">${escapeHtml(t(searching ? "clubSearchEmpty" : "clubListEmpty"))}</p>`;
+}
+
+function clubDate(seconds) {
+  const d = new Date(seconds * 1000);
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function clubRankChip(rankPoints) {
+  const info = getRankInfo(rankPoints);
+  return rankChipHtml(info.rank, translateRankLabel(info.rank, info.division));
+}
+
+const CLUB_CROWN_SVG = `<svg class="clCrown" viewBox="0 0 24 24" aria-hidden="true"><path d="${CLUB_ICONS[2]}"/></svg>`;
+
+// 구성원 한 줄 — 아바타 · 이름(클럽장은 왕관) · 접속 여부와 가입일 · 랭크. 클럽장에게는 다른 구성원 줄에 넘기기 · 내보내기.
+function clubMemberHtml(member, club) {
+  const mine = member.username === authUsername;
+  const leader = member.role === "leader";
+  let acts = "";
+  if (club.isLeader && !mine) {
+    const transferring = clubConfirming("transfer", member.username);
+    const kicking = clubConfirming("kick", member.username);
+    acts = `<div class="clMemberActs">` +
+      `<button type="button" class="clRowBtn${transferring ? " confirm" : ""}" data-act="transfer" data-user="${escapeHtml(member.username)}">${escapeHtml(t(transferring ? "clubTransferConfirm" : "clubTransfer"))}</button>` +
+      `<button type="button" class="clRowBtn danger${kicking ? " confirm" : ""}" data-act="kick" data-user="${escapeHtml(member.username)}">${escapeHtml(t(kicking ? "clubKickConfirm" : "clubKick"))}</button>` +
+    `</div>`;
+  }
+  return `<li class="clMember${mine ? " mine" : ""}${leader ? " leader" : ""}${member.online ? " online" : ""}">` +
+    `<button type="button" class="clMemberWho" data-act="history" data-user="${escapeHtml(member.username)}">${avatarHtml(member.username)}` +
+      `<span class="clMemberMain"><span class="clMemberName"><span>${escapeHtml(member.username)}</span>${leader ? CLUB_CROWN_SVG : ""}${mine ? meChipHtml() : ""}</span>` +
+      `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(member.online ? "clubOnline" : "clubOffline"))} · ${escapeHtml(leader ? t("clubRoleLeader") : t("clubJoinedOn", clubDate(member.joinedAt)))}</span></span></button>` +
+    `${clubRankChip(member.rankPoints)}${acts}</li>`;
+}
+
+function clubRequestHtml(request) {
+  return `<li class="clMember request${request.online ? " online" : ""}">` +
+    `<button type="button" class="clMemberWho" data-act="history" data-user="${escapeHtml(request.username)}">${avatarHtml(request.username)}` +
+      `<span class="clMemberMain"><span class="clMemberName"><span>${escapeHtml(request.username)}</span></span>` +
+      `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(request.online ? "clubOnline" : "clubOffline"))}</span></span></button>` +
+    `${clubRankChip(request.rankPoints)}` +
+    `<div class="clMemberActs"><button type="button" class="clRowBtn good" data-act="accept" data-user="${escapeHtml(request.username)}">${escapeHtml(t("clubAccept"))}</button>` +
+    `<button type="button" class="clRowBtn danger" data-act="decline" data-user="${escapeHtml(request.username)}">${escapeHtml(t("clubDecline"))}</button></div></li>`;
+}
+
+function renderClubHome(club) {
+  clubHomeEl.style.setProperty("--c", CLUB_COLORS[club.color] ?? CLUB_COLORS[0]);
+  clubHeroBadgeEl.innerHTML = clubBadgeSvg(club.badge, club.color, 104);
+  clubHeroNameEl.textContent = club.name;
+  clubHeroDescEl.textContent = club.description || t("clubNoDesc");
+  clubHeroDescEl.classList.toggle("empty", !club.description);
+  clubHeroLeaderEl.innerHTML = `${CLUB_CROWN_SVG}${escapeHtml(club.leader)}`;
+  clubHeroModeEl.textContent = clubModeText(club.joinMode);
+  clubHeroModeEl.className = `clChip clMode ${club.joinMode}`;
+  clubHeroCountEl.textContent = String(club.memberCount);
+  clubHeroMaxEl.textContent = `/ ${club.maxMembers}`;
+  clubHeroFillEl.style.width = `${Math.min(100, (club.memberCount / Math.max(1, club.maxMembers)) * 100).toFixed(1)}%`;
+  clubHeroOnlineEl.textContent = t("clubOnlineCount", club.members.filter((m) => m.online).length);
+  clubEditButtonEl.hidden = !club.isLeader;
+  const leaving = clubConfirming("leave");
+  clubLeaveButtonEl.textContent = t(leaving ? "clubLeaveConfirm" : "clubLeaveButton");
+  clubLeaveButtonEl.classList.toggle("confirm", leaving);
+  // 클럽장이 나가면 어떻게 되는지 — 버튼에 커서를 올리면 보인다.
+  clubLeaveButtonEl.title = club.isLeader ? t(club.memberCount > 1 ? "clubLeaveHintLeader" : "clubLeaveHintLast") : "";
+  if (!club.isLeader) clubSettingsEl.hidden = true;
+
+  const requests = club.isLeader ? club.requests : [];
+  clubRequestsSectionEl.hidden = requests.length === 0;
+  clubRequestsCountEl.textContent = String(requests.length);
+  clubRequestsListEl.innerHTML = requests.map(clubRequestHtml).join("");
+
+  clubMembersCountEl.textContent = t("clubMembersCount", club.memberCount, club.maxMembers);
+  clubMembersListEl.innerHTML = club.members.map((m) => clubMemberHtml(m, club)).join("");
+}
+
+function renderClubLobby(overview) {
+  const requests = overview?.requests ?? [];
+  clubMyRequestsEl.hidden = requests.length === 0;
+  clubMyRequestsListEl.innerHTML = requests.map((club) =>
+    `<li style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">${clubBadgeSvg(club.badge, club.color, 26)}<b>${escapeHtml(club.name)}</b>` +
+    `<span>${club.memberCount} / ${club.maxMembers}</span>` +
+    `<button type="button" data-act="cancel" data-id="${club.id}" title="${escapeHtml(t("clubCancelBtn"))}" aria-label="${escapeHtml(t("clubCancelBtn"))}">✕</button></li>`).join("");
+  syncClubCreateButton();
+}
+
+// overview: 서버 GET /api/club 응답({ config, club, requests, pending }).
+export function renderClub(overview) {
+  clubData = overview;
+  const club = overview?.club ?? null;
+  const cfg = clubConfig();
+  setClubBadge(overview?.pending ?? 0);
+  clubLobbyEl.hidden = Boolean(club);
+  clubHomeEl.hidden = !club;
+  clubSubEl.textContent = club ? t("clubSubMember") : t("clubSubNone", cfg.createCost, cfg.maxMembers);
+  if (club) renderClubHome(club);
+  else renderClubLobby(overview);
+}
+
+// 만들기 칸을 처음 상태로(만든 뒤 · 로그아웃 때).
+export function resetClubForm() {
+  clubNameInputEl.value = "";
+  clubDescInputEl.value = "";
+  clubSearchInputEl.value = "";
+  clubSettingsEl.hidden = true;
+  syncClubCreateButton();
+}
+
+clubCreateButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (clubCreateButtonEl.disabled) return;
+  clubHandlers.create?.({
+    name: clubNameInputEl.value.trim(),
+    description: clubDescInputEl.value.trim(),
+    badge: clubDraft.badge,
+    color: clubDraft.color,
+    joinMode: clubDraft.joinMode,
+  });
+});
+
+// 목록 · 보낸 신청의 버튼(가입 · 신청 · 신청 취소).
+for (const box of [clubListEl, clubMyRequestsListEl]) {
+  box.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const btn = e.target.closest("[data-act]");
+    if (!btn || btn.disabled) return;
+    clubHandlers[btn.dataset.act]?.(Number(btn.dataset.id));
+  });
+}
+
+// 구성원 · 가입 신청 줄의 버튼 — 넘기기 · 내보내기는 두 번 눌러야 실행된다. 이름을 누르면 그 사람의 전적.
+for (const box of [clubMembersListEl, clubRequestsListEl]) {
+  box.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const btn = e.target.closest("[data-act]");
+    if (!btn || btn.disabled) return;
+    const { act, user } = btn.dataset;
+    if ((act === "kick" || act === "transfer") && !clubArm(act, user)) return;
+    clubHandlers[act]?.(user);
+  });
+}
+
+clubLeaveButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!clubArm("leave")) return;
+  clubHandlers.leave?.();
+});
+
+// 클럽 설정(클럽장) — 열 때 지금 값을 채운다.
+clubEditButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const club = clubData?.club;
+  if (!club) return;
+  if (!clubSettingsEl.hidden) {
+    clubSettingsEl.hidden = true;
+    return;
+  }
+  clubEdit.badge = club.badge;
+  clubEdit.color = club.color;
+  clubEdit.joinMode = club.joinMode;
+  clubEditDescInputEl.value = club.description;
+  drawClubEdit();
+  clubSettingsEl.hidden = false;
+});
+clubEditCancelEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  clubSettingsEl.hidden = true;
+});
+clubEditSaveEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  clubHandlers.saveSettings?.({
+    description: clubEditDescInputEl.value.trim(),
+    badge: clubEdit.badge,
+    color: clubEdit.color,
+    joinMode: clubEdit.joinMode,
+  });
+});
+
+export function closeClubSettings() {
+  clubSettingsEl.hidden = true;
+}
+
+export function onClubButtonClick(callback) {
+  clubButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+}
+
+export function onClubClose(callback) {
+  clubCloseButtonEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    callback();
+  });
+  // 창 바깥(어두운 배경)을 눌러도 닫힌다.
+  clubScreenEl.addEventListener("click", (e) => {
+    if (e.target === clubScreenEl) callback();
+  });
+}
+
+// 검색 — 버튼을 누르거나 Enter. 빈 칸으로 검색하면 전체 목록으로 돌아간다.
+export function onClubSearch(callback) {
+  clubSearchFormEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    callback(clubSearchInputEl.value.trim());
+  });
+}
+
+// { create(form), join(id), cancel(id), leave(), kick(user), transfer(user), accept(user), decline(user),
+//   saveSettings(form), history(user) }
+export function setClubHandlers(handlers) {
+  clubHandlers = handlers;
+}
+
+export function showClub() {
+  clubScreenEl.hidden = false;
+  // 언어를 바꾼 뒤 처음 열면 고르기 칸의 글자("누구나 가입" 등)가 옛 언어로 남아 있다 — 열 때 다시 그린다.
+  drawClubDraft();
+}
+
+export function hideClub() {
+  clubScreenEl.hidden = true;
+  clubConfirm = null;
+  clearTimeout(clubConfirmTimer);
+  setClubMessage("");
+}
+
+export function isClubOpen() {
+  return !clubScreenEl.hidden;
 }
 
 // ── 옷장(사용자 요청 — 얼굴 · 위옷 · 바지 꾸미기, 0. 설계/15. 꾸미기.md) ─────────────────────────────────────

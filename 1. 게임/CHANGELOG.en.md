@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.185.0] — 2026-11-15
+
+### Added
+
+- **Clubs** — use the new **Club** button next to your nickname to create or join a club. **Creating one costs 50 gems**, a club
+  holds **up to 50 members**, and you can only be in one club. When creating you pick a name (2–12 characters), a description,
+  an emblem (8 icons × 8 colors) and how people join (open to all / by approval). Find clubs in the list or by name search to
+  join or send a request; inside your club you can see who is online, each member's rank, and open their match history by
+  clicking their name. The leader can accept or decline requests, remove members, hand over leadership and change the
+  settings; if the leader leaves, the longest-standing member takes over (when the last member leaves, the club is gone).
+
 ## [0.184.1] — 2026-11-14
 
 ### Changed

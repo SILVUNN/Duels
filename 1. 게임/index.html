@@ -345,6 +345,11 @@
           <button type="button" id="friendsButton" class="profileInlineBtn friendsInlineBtn">
             <span data-i18n="friendsButton">친구</span><span id="friendsBadge" class="friendsBadge" hidden>0</span>
           </button>
+          <!-- 클럽(사용자 요청 — 개설에 보석 50개 · 최대 50명, 0. 설계/17. 클럽.md). 내가 클럽장이고 받은 가입 신청이
+               있으면 숫자 배지가 붙는다. -->
+          <button type="button" id="clubButton" class="profileInlineBtn friendsInlineBtn">
+            <span data-i18n="clubButton">클럽</span><span id="clubBadge" class="friendsBadge" hidden>0</span>
+          </button>
           <!-- 전적(사용자 요청 — "전적이라는걸 만들어서 누구랑 몇대몇으로 이기거나 졌는지 볼 수
                있고"). 설계는 0. 설계/12. 전적과 관전.md. -->
           <button type="button" id="historyButton" class="profileInlineBtn" data-i18n="historyButton">전적</button>
@@ -1897,6 +1902,113 @@
           <div id="eaOddsTable" class="eaOddsTable"></div>
         </details>
       </section>
+    </div>
+  </div>
+
+  <!-- 클럽(0. 설계/17. 클럽.md) — 클럽이 없으면 왼쪽에 "클럽 만들기"(엠블럼 · 이름 · 소개 · 가입 방식, 보석 50개),
+       오른쪽에 검색과 클럽 목록. 클럽이 있으면 클럽 머리(엠블럼 · 이름 · 인원 n/50)와 구성원 목록, 클럽장에게는
+       가입 신청 · 설정이 더 보인다. 내용은 src/ui.js의 renderClub이 채운다. -->
+  <div id="clubScreen" hidden>
+    <div id="clubPanel">
+      <div class="clAura" aria-hidden="true"></div>
+      <header class="clHead">
+        <div class="clTitleBox">
+          <span class="clEyebrow">CLUB</span>
+          <h2 data-i18n="clubTitle">클럽</h2>
+          <p id="clubSub" class="clSub"></p>
+        </div>
+        <div class="clWallet" data-i18n-title="clubGemsTitle" title="가진 보석">
+          <svg class="clWalletIcon" aria-hidden="true"><use href="#gemIconSym"/></svg><b id="clubGems">0</b>
+        </div>
+        <button type="button" id="clubCloseButton" class="psClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      </header>
+      <p id="clubMessage" class="clMessage" role="status" hidden></p>
+
+      <!-- 클럽이 없을 때 — 만들기 + 찾아보기 -->
+      <div id="clubLobby" class="clLobby">
+        <section class="clCreate">
+          <h3 data-i18n="clubCreateTitle">클럽 만들기</h3>
+          <div class="clCreateTop">
+            <div id="clubCreatePreview" class="clBadgeBox big"></div>
+            <div class="clFields">
+              <label class="clField"><span data-i18n="clubNameLabel">이름</span>
+                <input id="clubNameInput" type="text" maxlength="12" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="clubNamePlaceholder" placeholder="2~12자"></label>
+              <label class="clField"><span data-i18n="clubDescLabel">소개</span>
+                <input id="clubDescInput" type="text" maxlength="60" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="clubDescPlaceholder" placeholder="어떤 클럽인지 한 줄로 (선택)"></label>
+            </div>
+          </div>
+          <div class="clPickRow"><span data-i18n="clubIconLabel">엠블럼</span><div id="clubIconPicker" class="clIconPicker"></div></div>
+          <div class="clPickRow"><span data-i18n="clubColorLabel">색</span><div id="clubColorPicker" class="clColorPicker"></div></div>
+          <div class="clPickRow"><span data-i18n="clubJoinLabel">가입 방식</span><div id="clubJoinPicker" class="clSeg"></div></div>
+          <button type="button" id="clubCreateButton" class="clCreateBtn">
+            <span class="clBtnMain" data-i18n="clubCreateButton">클럽 만들기</span>
+            <span id="clubCreateCost" class="clBtnCost"></span>
+          </button>
+          <p id="clubCreateNote" class="clNote"></p>
+        </section>
+        <section class="clBrowse">
+          <form id="clubSearchForm" class="clSearchRow" autocomplete="off">
+            <svg class="fpSearchIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="clubSearchInput" type="text" maxlength="24" spellcheck="false"
+                   data-i18n-placeholder="clubSearchPlaceholder" placeholder="클럽 이름 검색">
+            <button type="submit" class="matchmakingBtn" data-i18n="clubSearchButton">검색</button>
+          </form>
+          <div id="clubMyRequests" class="clMyRequests" hidden>
+            <h3 data-i18n="clubMyRequestsTitle">보낸 가입 신청</h3>
+            <ul id="clubMyRequestsList" class="clReqChips"></ul>
+          </div>
+          <div class="clListHead"><h3 id="clubListTitle" data-i18n="clubListTitle">클럽 목록</h3><span id="clubListCount" class="clCount"></span></div>
+          <div id="clubList" class="clList"></div>
+        </section>
+      </div>
+
+      <!-- 내 클럽 -->
+      <div id="clubHome" class="clHome" hidden>
+        <section class="clHero">
+          <div id="clubHeroBadge" class="clBadgeBox hero"></div>
+          <div class="clHeroText">
+            <h3 id="clubHeroName"></h3>
+            <p id="clubHeroDesc" class="clHeroDesc"></p>
+            <div class="clHeroMeta"><span id="clubHeroLeader" class="clChip leader"></span><span id="clubHeroMode" class="clChip"></span></div>
+          </div>
+          <div class="clHeroCount">
+            <div class="clCountNum"><b id="clubHeroCount">0</b><span id="clubHeroMax">/ 50</span></div>
+            <div class="clCountBar"><i id="clubHeroFill"></i></div>
+            <small id="clubHeroOnline"></small>
+          </div>
+          <div class="clHeroActions">
+            <button type="button" id="clubEditButton" class="clGhostBtn" data-i18n="clubEditButton" hidden>클럽 설정</button>
+            <button type="button" id="clubLeaveButton" class="clGhostBtn danger" data-i18n="clubLeaveButton">탈퇴</button>
+          </div>
+        </section>
+        <section id="clubSettings" class="clSettings" hidden>
+          <h3 data-i18n="clubSettingsTitle">클럽 설정</h3>
+          <div class="clCreateTop">
+            <div id="clubEditPreview" class="clBadgeBox big"></div>
+            <div class="clFields">
+              <label class="clField"><span data-i18n="clubDescLabel">소개</span>
+                <input id="clubEditDescInput" type="text" maxlength="60" spellcheck="false" autocomplete="off"></label>
+              <div class="clPickRow"><span data-i18n="clubJoinLabel">가입 방식</span><div id="clubEditJoinPicker" class="clSeg"></div></div>
+            </div>
+          </div>
+          <div class="clPickRow"><span data-i18n="clubIconLabel">엠블럼</span><div id="clubEditIconPicker" class="clIconPicker"></div></div>
+          <div class="clPickRow"><span data-i18n="clubColorLabel">색</span><div id="clubEditColorPicker" class="clColorPicker"></div></div>
+          <div class="clSettingsFoot">
+            <button type="button" id="clubEditCancel" class="clGhostBtn" data-i18n="clubCancel">취소</button>
+            <button type="button" id="clubEditSave" class="clSaveBtn" data-i18n="clubEditSave">저장</button>
+          </div>
+        </section>
+        <section id="clubRequestsSection" class="clRequests" hidden>
+          <div class="clListHead"><h3 data-i18n="clubRequestsTitle">가입 신청</h3><span id="clubRequestsCount" class="clCount"></span></div>
+          <ul id="clubRequestsList" class="clMemberList"></ul>
+        </section>
+        <section class="clMembers">
+          <div class="clListHead"><h3 data-i18n="clubMembersTitle">구성원</h3><span id="clubMembersCount" class="clCount"></span></div>
+          <ul id="clubMembersList" class="clMemberList"></ul>
+        </section>
+      </div>
     </div>
   </div>
 

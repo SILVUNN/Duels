@@ -30,6 +30,7 @@ import { createBanScreen } from "./banScreen.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
+  fetchClub, clubRequest,
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
@@ -64,6 +65,8 @@ import {
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
   setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
+  onClubButtonClick, onClubClose, onClubSearch, showClub, hideClub, isClubOpen, setClubMessage, setClubBadge, setClubBusy,
+  renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
@@ -908,6 +911,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   storeToken(token);
   sendHeartbeatIfLoggedIn(); // 관리자 현황판에 바로 반영되도록 다음 20초를 기다리지 않고 한 번 더 보낸다
   refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
+  refreshClub(); // 클럽 버튼의 가입 신청 배지(내가 클럽장일 때)
   profile = createProfile(token, username, serverProfile);
   // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
   profile.onServerTrustChange = () => {
@@ -1049,7 +1053,10 @@ onLogoutClick(async () => {
   profile = null;
   setAuthUser(null);
   setFriendsBadge(0);
+  setClubBadge(0);
+  resetClubForm();
   hideFriends();
+  hideClub();
   hideMenu();
   showAuthGate();
 });
@@ -1742,6 +1749,7 @@ const friendActions = {
   spectate: (u) => startSpectating(u),
   history: (u) => {
     hideFriends();
+    hideClub();
     openHistory(u);
   },
 };
@@ -1780,10 +1788,113 @@ onFriendsClose(hideFriends);
 onFriendsSearch((query) => runFriendSearch(query));
 
 // 친구 버튼의 받은 신청 배지 — 메뉴에 있는 동안 30초마다 확인한다(누가 신청했는지 눌러 보지
-// 않아도 알게). 매치 중에는 화면에 메뉴가 없으니 건너뛴다.
+// 않아도 알게). 매치 중에는 화면에 메뉴가 없으니 건너뛴다. 클럽(가입 신청 배지 · 열려 있는 클럽 화면)도 같이 본다.
 setInterval(() => {
-  if (sessionToken && appState !== "match") refreshFriends();
+  if (sessionToken && appState !== "match") {
+    refreshFriends();
+    refreshClub();
+  }
 }, 30000);
+
+// ── 클럽(사용자 요청 — "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명", 0. 설계/17. 클럽.md) ──────────
+// 판정은 서버(3. 서버/clubs.py)가 한다. 바꾸는 요청은 전부 바뀐 뒤의 overview를 돌려주므로 그걸로 바로 다시 그린다.
+// 개설만 보석이 든다 — 서버가 50개를 깎은 프로필을 돌려주고 그걸 받아들인다(보석 상품 구매와 같은 길).
+let lastClubQuery = "";
+let clubBusy = false;
+
+function applyClubOverview(overview) {
+  renderClub(overview);
+  if (profile) syncClubGems(profile);
+}
+
+async function refreshClub() {
+  if (!sessionToken) return;
+  try {
+    applyClubOverview(await fetchClub(sessionToken));
+  } catch {
+    if (isClubOpen()) setClubMessage(t("clubLoadFailed"), "error");
+  }
+}
+
+// 클럽 목록(query가 있으면 검색 결과). 클럽이 없는 사람의 화면에만 쓰인다.
+async function loadClubList(query = lastClubQuery) {
+  if (!sessionToken) return;
+  lastClubQuery = query;
+  try {
+    const res = await clubRequest(sessionToken, "list", { query });
+    renderClubList({ clubs: res.clubs ?? [], query });
+  } catch (err) {
+    if (isClubOpen()) setClubMessage(err.message, "error");
+  }
+}
+
+async function clubAction(action, body, okMessage) {
+  if (!sessionToken || clubBusy) return null;
+  clubBusy = true;
+  try {
+    const res = await clubRequest(sessionToken, action, body);
+    if (res.overview) applyClubOverview(res.overview);
+    setClubMessage(okMessage ? okMessage(res) : "", "ok");
+    // 클럽이 없는 화면이면 목록의 인원 · 버튼(가입 신청 ↔ 신청 취소)도 바뀌었을 수 있다.
+    if (!res.overview?.club) loadClubList();
+    return res;
+  } catch (err) {
+    setClubMessage(err.message, "error"); // "클럽이 가득 찼습니다" 등 서버 문구
+    refreshClub(); // 화면이 실제 상태와 어긋나 있지 않게 다시 받는다
+    return null;
+  } finally {
+    clubBusy = false;
+  }
+}
+
+setClubHandlers({
+  create: async (form) => {
+    if (!sessionToken || clubBusy) return;
+    clubBusy = true;
+    setClubBusy(true);
+    setClubMessage(t("clubCreating"));
+    try {
+      // 서버는 저장된 보석으로 판단하고, 깎은 프로필을 돌려준다 — 아직 안 올라간 로컬 변화가 있으면 그걸 받아들이는
+      // 순간 사라지므로 먼저 다 저장한다(보석 상품 구매와 같다).
+      await profile.flushSave();
+      const res = await clubRequest(sessionToken, "create", form);
+      profile.adoptServerProfile(res.profile);
+      syncProfileUI(profile);
+      resetClubForm();
+      applyClubOverview(res.overview);
+      setClubMessage(t("clubCreated", res.overview?.club?.name ?? form.name), "ok");
+    } catch (err) {
+      setClubMessage(err.message, "error"); // "보석이 부족합니다" · "이미 있는 클럽 이름입니다" 등
+    } finally {
+      clubBusy = false;
+      setClubBusy(false);
+    }
+  },
+  join: (id) => clubAction("join", { clubId: id }, (res) => t(res.state === "joined" ? "clubJoined" : "clubRequested", res.name)),
+  cancel: (id) => clubAction("cancel", { clubId: id }, () => t("clubRequestCanceled")),
+  leave: () => clubAction("leave", {}, (res) => t(res.disbanded ? "clubDisbanded" : "clubLeft", res.name)),
+  kick: (u) => clubAction("kick", { username: u }, () => t("clubKicked", u)),
+  transfer: (u) => clubAction("transfer", { username: u }, () => t("clubTransferred", u)),
+  accept: (u) => clubAction("accept", { username: u }, (res) => t(res.gone ? "clubAcceptGone" : "clubAccepted", u)),
+  decline: (u) => clubAction("decline", { username: u }, null),
+  saveSettings: async (form) => {
+    if (await clubAction("settings", form, () => t("clubSaved"))) closeClubSettings();
+  },
+  // 구성원 이름을 누르면 그 사람의 전적(0. 설계/12. 전적과 관전.md).
+  history: (u) => {
+    hideClub();
+    openHistory(u);
+  },
+});
+
+onClubButtonClick(() => {
+  showClub();
+  if (profile) syncClubGems(profile);
+  refreshClub();
+  loadClubList("");
+});
+onClubClose(hideClub);
+onClubSearch((query) => loadClubList(query));
 
 // 전판에 같은 팀이던 사람을 추천 친구로 올린다(0. 설계/11. 친구.md "추천 친구"). 매치가
 // 끝나는 모든 길(끝까지 한 판·도중 이탈·상대 퇴장)이 endPvpMatch를 지나므로 거기서 부른다.
@@ -1941,6 +2052,7 @@ function followPartySearch(party) {
   partySearch = { partyId: party.id, searchId: party.searchId, teamSize: party.teamSize, mode };
   pvpMatchMode = mode;
   hideFriends();
+  hideClub();
   enterPvpWaitingRoom();
   showBanner(t("partyFollowing", party.host), 1800);
   connectAndQueue(party.teamSize, partySearch, mode);
@@ -1973,6 +2085,7 @@ function startPartyMatchmaking(party, mode = "ranked") {
     refreshCycleLabels();
   }
   hideFriends();
+  hideClub();
   pvpMatchMode = mode;
   enterPvpWaitingRoom(); // 클릭(사용자 제스처) 안에서 — 서버 응답을 기다리면 포인터 잠금이 거부된다
   startPartySearch(sessionToken, teamSize, mode)
@@ -3708,6 +3821,7 @@ let spectateReturn = null; // 관전 전 카메라 자리·연습 봇이 보였�
 async function startSpectating(username) {
   if (!sessionToken || appState !== "lobby" || spectator.active || player.controls.isLocked) return;
   hideFriends();
+  hideClub();
   hideHistory();
   hideMenu();
   spectateReturn = { pos: camera.position.clone(), quat: camera.quaternion.clone(), botVisible: practiceBot.group.visible };

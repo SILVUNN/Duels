@@ -179,6 +179,15 @@ export const fetchLeaderboard = (token) => request("/api/leaderboard", { method:
 export const reportWeaponStats = (token, weapons) =>
   request("/api/weapon-stats", { method: "POST", token, body: { weapons } });
 
+// ── 클럽 (0. 설계/17. 클럽.md, 서버는 3. 서버/clubs.py) ────────────────────────────
+// 판정은 전부 서버가 한다(친구와 같다 — 여러 계정에 걸친 값이다). 바꾸는 요청은 바뀐 뒤의 overview를 함께 돌려주고,
+// create는 보석 50개를 깎은 프로필(profile)도 준다 — 부르는 쪽은 먼저 저장을 끝까지 보내고(flushSave) 받은 프로필을
+// profile.adoptServerProfile()로 반영해야 한다(보석 상품 구매와 같다).
+export const fetchClub = (token) => request("/api/club", { method: "GET", token });
+// action: list · create · join · cancel · leave · kick · transfer · accept · decline · settings
+export const clubRequest = (token, action, body = {}) =>
+  request(`/api/club/${action}`, { method: "POST", token, body });
+
 // ── 친구 (0. 설계/11. 친구.md, 서버는 3. 서버/friends.py) ──────────────────────────
 // 관계를 바꾸는 요청은 전부 **바뀐 뒤의 목록(overview)**을 함께 돌려준다 — 화면이 곧바로
 // 다시 조회하지 않아도 된다.

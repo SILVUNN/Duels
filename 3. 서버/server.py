@@ -33,6 +33,7 @@ import anticheat
 import battle_pass
 import bots
 import bundles
+import clubs
 import currency
 import dormancy
 import friends
@@ -1173,6 +1174,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_friends_hide_suggestion()
         elif self.path.startswith("/api/party/"):
             self.handle_party(self.path[len("/api/party/"):])
+        elif self.path.startswith("/api/club/"):
+            self.handle_club(self.path[len("/api/club/"):])
         elif self.path.startswith("/api/maps/"):
             self.handle_maps_post(self.path[len("/api/maps/"):])
         elif self.path == "/api/polls":
@@ -1267,6 +1270,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path == "/api/friends":
             self.handle_friends_overview()
+            return
+        if self.path == "/api/club":
+            self.handle_club_overview()
             return
         if self.path.startswith("/api/matches"):
             self.handle_matches_history()
@@ -1937,6 +1943,69 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 username, self._online_usernames(), self._rank_points_for
             ),
         })
+
+    # ── 클럽 (0. 설계/17. 클럽.md, 3. 서버/clubs.py) ────────────────────────────────
+    # GET /api/club — 내 클럽(구성원 · 클럽장이면 받은 가입 신청) 또는 내가 넣어 둔 신청.
+    # POST /api/club/<동작> — list · create · join · cancel · leave · kick · transfer · accept · decline · settings.
+    # 바꾸는 요청은 전부 바뀐 뒤의 overview를 함께 돌려준다(친구와 같다 — 새로고침 없이 반영). create는 보석을 깎은
+    # 프로필(profile)도 함께 준다 — 클라이언트가 adoptServerProfile로 받아들인다(보석 상품 구매와 같은 길).
+    def _club_overview(self, username):
+        return clubs.overview(username, self._online_usernames(), self._rank_points_for)
+
+    def handle_club_overview(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        self.send_json(200, self._club_overview(username))
+
+    def handle_club(self, action):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            data = {}
+
+        def text(key):
+            value = data.get(key)
+            return value.strip() if isinstance(value, str) else ""
+
+        club_id = data.get("clubId")
+        if isinstance(club_id, bool) or not isinstance(club_id, int):
+            club_id = None
+        if action == "list":
+            self.send_json(200, clubs.list_clubs(username, text("query")[:40]))
+            return
+        if action == "create":
+            result = clubs.create(username, data.get("name"), data.get("description"),
+                                  data.get("badge"), data.get("color"), data.get("joinMode"))
+        elif action == "join":
+            result = clubs.join(username, club_id)
+        elif action == "cancel":
+            result = clubs.cancel_request(username, club_id)
+        elif action == "leave":
+            result = clubs.leave(username)
+        elif action == "kick":
+            result = clubs.kick(username, text("username"))
+        elif action == "transfer":
+            result = clubs.transfer(username, text("username"))
+        elif action == "accept":
+            result = clubs.accept(username, text("username"))
+        elif action == "decline":
+            result = clubs.decline(username, text("username"))
+        elif action == "settings":
+            result = clubs.update_settings(username, data.get("description"), data.get("joinMode"),
+                                           data.get("badge"), data.get("color"))
+        else:
+            self.send_json(404, {"error": "없는 요청입니다."})
+            return
+        if "error" in result:
+            self.send_json(400, result)
+            return
+        result["overview"] = self._club_overview(username)
+        self.send_json(200, result)
 
     # ── 방(파티)과 초대 (0. 설계/11. 친구.md "초대와 방", 3. 서버/party.py) ──────────
     # 경로 하나에 동작 이름만 바뀌는 POST 묶음이다. 본문은 {"username"}·{"from"}·{"teamSize"}·
@@ -2875,6 +2944,7 @@ def main():
     dormancy.init(DB_PATH)
     anticheat.init(DB_PATH)
     friends.init(DB_PATH)
+    clubs.init(DB_PATH)
     matches.init(DB_PATH)
     # 지난번 실행에서 끝나지 못한(서버가 꺼질 때 진행 중이던) 매치를 "중단됨"으로 닫는다.
     stale = matches.close_stale()
