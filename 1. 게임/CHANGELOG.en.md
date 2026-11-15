@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.189.1] — 2026-11-15
+
+### Changed
+
+- **STOPPER range** — the lasso now reaches up to **15** (was 8), and anyone it catches within **12** is tied up on the spot.
+
+### Fixed
+
+- In the shop preview, STOPPER was hidden behind a huge cylinder — the rope coil and loop now show properly.
+
 ## [0.189.0] — 2026-11-15
 
 ### Added

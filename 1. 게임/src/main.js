@@ -2832,8 +2832,9 @@ function explodeGrenade(position, style = null, remote = false) {
 }
 
 // 스토퍼(올가미 밧줄, config.js의 stopper) — 한쪽 끝을 손에 쥔 채 올가미를 던진다(사용자 확정 — "밧줄을 잡아서 던지는 거야",
-// "범위는 한 8"). 올가미는 조준 방향으로 ropeSpeed로 뻗어 나가 눈에서 range만큼까지 닿는다. 그 사이에 상대 몸에 걸리면(ropeHits) 그
-// 상대의 다리를 감고(damageOpponent의 root — 피해 0) 밧줄이 잠깐 팽팽히 당겨졌다가 거둬들여진다. 끝까지 뻗었거나 벽 · 바닥에 걸리면
+// "묶이는 범위를 12, 던져지는 최대 범위는 15. (중간에 걸리면 거기서 즉시 묶인다)"). 올가미는 조준 방향으로 ropeSpeed로 뻗어 나가 눈에서
+// range(15)까지 닿는다. 그중 bindRange(12) 안에서 상대 몸에 걸리면(ropeHits) 그 자리에서 즉시 그 상대의 다리를 감고(damageOpponent의
+// root — 피해 0) 밧줄이 잠깐 팽팽히 당겨졌다가 거둬들여진다. 끝까지 뻗었거나 벽 · 바닥에 걸리면
 // 빈 올가미를 손으로 거둬들인다. 다른 사람 화면에는 수류탄 중계(skin "stopper" · pos = 쥔 손 · vel = 방향 × 길이)를 타고 같은 올가미가
 // 뻗는다 — 판정은 던진 쪽 화면만 하고, 남의 화면에서는 보여 주기만 한다(날 맞혔으면 묶이는 건 던진 쪽이 보낸 hit로).
 const LASSO_LOOP = 0.6; // 올가미 고리 반지름(보이는 것)
@@ -2894,8 +2895,11 @@ function updateLassos(dt) {
     if (l.phase === "out") {
       l.dist = Math.min(l.range, l.dist + def.ropeSpeed * dt);
       const tip = _lassoTip.copy(l.origin).addScaledVector(l.dir, l.dist);
+      const canBind = l.dist <= def.bindRange; // 묶이는 범위(12) 너머 끝자락은 뻗어 보이기만 한다
       if (tip.y <= 0.15 || colliders.some((box) => box.containsPoint(tip))) {
         lassoRetract(l, tip); // 바닥 · 벽에 걸렸다 — 빈 올가미를 거둬들인다
+      } else if (!canBind) {
+        // 걸리지 않는 구간 — 그대로 뻗는다
       } else if (!l.remote) {
         const enemy = opponents.find((e) => e.alive && ropeHits(tip, e.group.position));
         if (enemy) {

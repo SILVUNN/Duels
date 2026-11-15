@@ -12027,7 +12027,9 @@ function makeLasso() {
   }
 
   g.add(arm);
-  pose();
+  // 만들자마자 평소 자세(손 옆에 늘어진 올가미 + 손에서 이어진 밧줄)로 한 번 놓는다 — 상점 미리보기 · 카드 그림은 animate를 부르지
+  // 않아서, 안 놓으면 밧줄 토막이 크기 1짜리 원기둥 그대로 남아 모델 전체를 덮는다.
+  animate(0);
   return { group: g, muzzleZ: null, setChargeAmount, onRelease, animate, reset };
 }
 
