@@ -1318,6 +1318,10 @@
         </div>
       </div>
 
+      <!-- 내 클럽과 등급(사용자 요청 — "프로필에서 무슨 클럽 안에 있는지 볼 수 있고, 등급은 어케되?", 0. 설계/17. 클럽.md).
+           누르면 클럽 창이 열린다(클럽이 없으면 "클럽 찾기"). 내용은 src/ui.js의 renderProfileClub이 채운다. -->
+      <button type="button" id="profileClub" class="profileClub"></button>
+
       <div id="profileExpBlock">
         <div class="profileExpTrack"><div id="profileStatExpFill"></div></div>
         <p id="profileStatExpText"></p>
@@ -1971,7 +1975,8 @@
           <div class="clHeroText">
             <h3 id="clubHeroName"></h3>
             <p id="clubHeroDesc" class="clHeroDesc"></p>
-            <div class="clHeroMeta"><span id="clubHeroLeader" class="clChip leader"></span><span id="clubHeroMode" class="clChip"></span></div>
+            <div class="clHeroMeta"><span id="clubHeroLeader" class="clChip leader"></span><span id="clubHeroMode" class="clChip"></span><span id="clubHeroRole" class="clChip mine"></span></div>
+            <div id="clubHeroRoles" class="clRoleCounts"></div>
           </div>
           <div class="clHeroCount">
             <div class="clCountNum"><b id="clubHeroCount">0</b><span id="clubHeroMax">/ 50</span></div>

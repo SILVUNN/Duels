@@ -2490,6 +2490,7 @@ export function showProfileScreen(profile) {
   profileStatTotalKillsValueEl.textContent = profile.totalKills;
   profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
   profileStatDeathsValueEl.textContent = profile.deaths;
+  renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
   profileScreenEl.hidden = false;
 }
 
@@ -6108,6 +6109,8 @@ const clubHeroCountEl = el("clubHeroCount");
 const clubHeroMaxEl = el("clubHeroMax");
 const clubHeroFillEl = el("clubHeroFill");
 const clubHeroOnlineEl = el("clubHeroOnline");
+const clubHeroRoleEl = el("clubHeroRole");
+const clubHeroRolesEl = el("clubHeroRoles");
 const clubEditButtonEl = el("clubEditButton");
 const clubLeaveButtonEl = el("clubLeaveButton");
 const clubSettingsEl = el("clubSettings");
@@ -6119,6 +6122,7 @@ const clubRequestsCountEl = el("clubRequestsCount");
 const clubRequestsListEl = el("clubRequestsList");
 const clubMembersCountEl = el("clubMembersCount");
 const clubMembersListEl = el("clubMembersList");
+const profileClubEl = el("profileClub");
 
 // 엠블럼 — 방패 바탕(색 여덟) 위의 흰 그림(여덟). 개수는 서버(3. 서버/clubs.py의 BADGE_COLORS · BADGE_ICONS)와 맞춘다 —
 // 서버는 범위를 벗어난 번호를 0으로 되돌린다. 그림은 24×24 칸에 그린 한 줄짜리 path다(evenodd로 속을 판다).
@@ -6325,23 +6329,52 @@ function clubRankChip(rankPoints) {
 const CLUB_CROWN_SVG = `<svg class="clCrown" viewBox="0 0 24 24" aria-hidden="true"><path d="${CLUB_ICONS[2]}"/></svg>`;
 
 // 구성원 한 줄 — 아바타 · 이름(클럽장은 왕관) · 접속 여부와 가입일 · 랭크. 클럽장에게는 다른 구성원 줄에 넘기기 · 내보내기.
+// 클럽 등급 4단계(사용자 확정 — 클럽장 · 부클럽장 · 운영진 · 멤버, 판정은 3. 서버/clubs.py의 ROLE_RANK). 숫자가 클수록 윗등급.
+// 권한은 "윗등급이 아랫등급을" 하나다 — 화면도 같은 표로 어떤 버튼을 보일지 정한다(서버가 다시 판정한다).
+const CLUB_ROLE_RANK = { member: 0, officer: 1, vice: 2, leader: 3 };
+const CLUB_ROLES_DOWN = ["vice", "officer", "member"]; // 등급 바꾸기로 줄 수 있는 등급(위 → 아래)
+const clubRoleRank = (role) => CLUB_ROLE_RANK[role] ?? 0;
+const clubRoleChip = (role) =>
+  `<span class="clRole ${role}">${role === "leader" ? CLUB_CROWN_SVG : ""}${escapeHtml(t(`clubRole_${role}`))}</span>`;
+let clubManageOpen = null; // "관리"를 펼친 구성원 — 한 번에 한 줄만
+
+// 내가 이 구성원을 관리할 수 있나 — 부클럽장 이상이고, 상대가 나보다 아랫등급일 때.
+function clubCanManage(myRole, theirRole) {
+  return clubRoleRank(myRole) >= CLUB_ROLE_RANK.vice && clubRoleRank(theirRole) < clubRoleRank(myRole);
+}
+
+// 구성원 한 줄 — 아바타 · 이름 · 등급 칩 · 접속 여부와 가입일 · 랭크. 내가 관리할 수 있는 사람이면 "관리"를 눌러 아래로 펼친다:
+// 등급(내 등급보다 낮은 것만) · 클럽장 넘기기(클럽장만) · 내보내기. 넘기기 · 내보내기는 두 번 눌러야 실행된다.
 function clubMemberHtml(member, club) {
   const mine = member.username === authUsername;
-  const leader = member.role === "leader";
+  const user = escapeHtml(member.username);
+  const manageable = !mine && clubCanManage(club.myRole, member.role);
+  const open = manageable && clubManageOpen === member.username;
   let acts = "";
-  if (club.isLeader && !mine) {
+  if (manageable) {
+    acts = `<div class="clMemberActs"><button type="button" class="clRowBtn manage${open ? " on" : ""}" data-act="manage" data-user="${user}" aria-expanded="${open}">` +
+      `${escapeHtml(t("clubManage"))}<i aria-hidden="true">▾</i></button></div>`;
+  }
+  let panel = "";
+  if (open) {
+    const roles = CLUB_ROLES_DOWN.filter((role) => clubRoleRank(role) < clubRoleRank(club.myRole));
     const transferring = clubConfirming("transfer", member.username);
     const kicking = clubConfirming("kick", member.username);
-    acts = `<div class="clMemberActs">` +
-      `<button type="button" class="clRowBtn${transferring ? " confirm" : ""}" data-act="transfer" data-user="${escapeHtml(member.username)}">${escapeHtml(t(transferring ? "clubTransferConfirm" : "clubTransfer"))}</button>` +
-      `<button type="button" class="clRowBtn danger${kicking ? " confirm" : ""}" data-act="kick" data-user="${escapeHtml(member.username)}">${escapeHtml(t(kicking ? "clubKickConfirm" : "clubKick"))}</button>` +
+    panel = `<div class="clManage">` +
+      `<span class="clManageLabel">${escapeHtml(t("clubRoleLabel"))}</span>` +
+      `<div class="clSeg roles">${roles.map((role) =>
+        `<button type="button" class="${role}${role === member.role ? " on" : ""}" data-act="role" data-role="${role}" data-user="${user}"${role === member.role ? " disabled" : ""}>${escapeHtml(t(`clubRole_${role}`))}</button>`).join("")}</div>` +
+      `<span class="clManageGap"></span>` +
+      (club.myRole === "leader"
+        ? `<button type="button" class="clRowBtn${transferring ? " confirm" : ""}" data-act="transfer" data-user="${user}" title="${escapeHtml(t("clubTransferHint"))}">${escapeHtml(t(transferring ? "clubTransferConfirm" : "clubTransfer"))}</button>` : "") +
+      `<button type="button" class="clRowBtn danger${kicking ? " confirm" : ""}" data-act="kick" data-user="${user}">${escapeHtml(t(kicking ? "clubKickConfirm" : "clubKick"))}</button>` +
     `</div>`;
   }
-  return `<li class="clMember${mine ? " mine" : ""}${leader ? " leader" : ""}${member.online ? " online" : ""}">` +
-    `<button type="button" class="clMemberWho" data-act="history" data-user="${escapeHtml(member.username)}">${avatarHtml(member.username)}` +
-      `<span class="clMemberMain"><span class="clMemberName"><span>${escapeHtml(member.username)}</span>${leader ? CLUB_CROWN_SVG : ""}${mine ? meChipHtml() : ""}</span>` +
-      `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(member.online ? "clubOnline" : "clubOffline"))} · ${escapeHtml(leader ? t("clubRoleLeader") : t("clubJoinedOn", clubDate(member.joinedAt)))}</span></span></button>` +
-    `${clubRankChip(member.rankPoints)}${acts}</li>`;
+  return `<li class="clMember${mine ? " mine" : ""} r-${member.role}${member.online ? " online" : ""}${open ? " open" : ""}">` +
+    `<button type="button" class="clMemberWho" data-act="history" data-user="${user}">${avatarHtml(member.username)}` +
+      `<span class="clMemberMain"><span class="clMemberName"><span>${user}</span>${clubRoleChip(member.role)}${mine ? meChipHtml() : ""}</span>` +
+      `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(member.online ? "clubOnline" : "clubOffline"))} · ${escapeHtml(t("clubJoinedOn", clubDate(member.joinedAt)))}</span></span></button>` +
+    `${clubRankChip(member.rankPoints)}${acts}${panel}</li>`;
 }
 
 function clubRequestHtml(request) {
@@ -6368,6 +6401,9 @@ function renderClubHome(club) {
   clubHeroFillEl.style.width = `${Math.min(100, (club.memberCount / Math.max(1, club.maxMembers)) * 100).toFixed(1)}%`;
   clubHeroOnlineEl.textContent = t("clubOnlineCount", club.members.filter((m) => m.online).length);
   clubEditButtonEl.hidden = !club.isLeader;
+  clubHeroRoleEl.innerHTML = `${escapeHtml(t("clubMyRole"))} ${clubRoleChip(club.myRole ?? "member")}`;
+  clubHeroRolesEl.innerHTML = ["leader", "vice", "officer", "member"]
+    .map((role) => `<span class="clRoleCount ${role}"><i></i>${escapeHtml(t(`clubRole_${role}`))} <b>${club.roleCounts?.[role] ?? 0}</b></span>`).join("");
   const leaving = clubConfirming("leave");
   clubLeaveButtonEl.textContent = t(leaving ? "clubLeaveConfirm" : "clubLeaveButton");
   clubLeaveButtonEl.classList.toggle("confirm", leaving);
@@ -6375,7 +6411,11 @@ function renderClubHome(club) {
   clubLeaveButtonEl.title = club.isLeader ? t(club.memberCount > 1 ? "clubLeaveHintLeader" : "clubLeaveHintLast") : "";
   if (!club.isLeader) clubSettingsEl.hidden = true;
 
-  const requests = club.isLeader ? club.requests : [];
+  // 가입 신청은 운영진 이상에게만 온다(서버가 그 사람들에게만 싣는다).
+  const requests = club.requests ?? [];
+  // 펼쳐 둔 "관리"의 사람이 그 사이 나갔거나 관리할 수 없게 됐으면 접는다.
+  const target = club.members.find((m) => m.username === clubManageOpen);
+  if (!target || !clubCanManage(club.myRole, target.role)) clubManageOpen = null;
   clubRequestsSectionEl.hidden = requests.length === 0;
   clubRequestsCountEl.textContent = String(requests.length);
   clubRequestsListEl.innerHTML = requests.map(clubRequestHtml).join("");
@@ -6397,6 +6437,7 @@ function renderClubLobby(overview) {
 // overview: 서버 GET /api/club 응답({ config, club, requests, pending }).
 export function renderClub(overview) {
   clubData = overview;
+  if (!profileScreenEl.hidden) renderProfileClub();
   const club = overview?.club ?? null;
   const cfg = clubConfig();
   setClubBadge(overview?.pending ?? 0);
@@ -6445,6 +6486,15 @@ for (const box of [clubMembersListEl, clubRequestsListEl]) {
     const btn = e.target.closest("[data-act]");
     if (!btn || btn.disabled) return;
     const { act, user } = btn.dataset;
+    if (act === "manage") {
+      clubManageOpen = clubManageOpen === user ? null : user;
+      if (clubData) renderClub(clubData);
+      return;
+    }
+    if (act === "role") {
+      clubHandlers.role?.(user, btn.dataset.role);
+      return;
+    }
     if ((act === "kick" || act === "transfer") && !clubArm(act, user)) return;
     clubHandlers[act]?.(user);
   });
@@ -6486,6 +6536,41 @@ clubEditSaveEl.addEventListener("click", (e) => {
   });
 });
 
+// 프로필 · 전적에 띄우는 클럽 한 줄(사용자 요청 — "프로필에서 무슨 클럽 안에 있는지 볼 수 있고") — 엠블럼 · 클럽 이름 · 그 사람의
+// 등급 · 인원. club: 서버의 clubs.club_of 모양({name, badge, color, role, memberCount, maxMembers}) 또는 null.
+export function clubSummaryHtml(club, { size = 40, empty = "" } = {}) {
+  if (!club) return empty;
+  return `<span class="clSummary" style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">` +
+    `<span class="clBadgeBox">${clubBadgeSvg(club.badge, club.color, size)}</span>` +
+    `<span class="clSummaryText"><b>${escapeHtml(club.name)}</b>` +
+    `<span class="clSummaryMeta">${clubRoleChip(club.role)}<i>${club.memberCount} / ${club.maxMembers}</i></span></span></span>`;
+}
+
+// 프로필 화면의 클럽 칸 — 마지막으로 받은 내 클럽(clubData)으로 그린다. 클럽이 없으면 "클럽 찾기"로 클럽 창을 연다.
+let profileClubHandler = null;
+export function onProfileClubClick(callback) {
+  profileClubHandler = callback;
+}
+function renderProfileClub() {
+  const club = clubData?.club;
+  const summary = club ? {
+    name: club.name, badge: club.badge, color: club.color, role: club.myRole ?? "member",
+    memberCount: club.memberCount, maxMembers: club.maxMembers,
+  } : null;
+  profileClubEl.innerHTML =
+    `<span class="profileStatLabel">${escapeHtml(t("profileClubLabel"))}</span>` +
+    (summary
+      ? clubSummaryHtml(summary, { size: 46 })
+      : `<span class="clSummaryNone">${escapeHtml(t("profileClubNone"))}</span>`) +
+    `<span class="profileClubGo">${escapeHtml(t(summary ? "profileClubOpen" : "profileClubFind"))} ›</span>`;
+  profileClubEl.classList.toggle("none", !summary);
+  profileClubEl.style.setProperty("--c", summary ? CLUB_COLORS[summary.color] ?? CLUB_COLORS[0] : "#8c9bff");
+}
+profileClubEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  profileClubHandler?.();
+});
+
 export function closeClubSettings() {
   clubSettingsEl.hidden = true;
 }
@@ -6517,7 +6602,7 @@ export function onClubSearch(callback) {
   });
 }
 
-// { create(form), join(id), cancel(id), leave(), kick(user), transfer(user), accept(user), decline(user),
+// { create(form), join(id), cancel(id), leave(), kick(user), role(user, role), transfer(user), accept(user), decline(user),
 //   saveSettings(form), history(user) }
 export function setClubHandlers(handlers) {
   clubHandlers = handlers;
@@ -6532,6 +6617,7 @@ export function showClub() {
 export function hideClub() {
   clubScreenEl.hidden = true;
   clubConfirm = null;
+  clubManageOpen = null;
   clearTimeout(clubConfirmTimer);
   setClubMessage("");
 }
@@ -7865,6 +7951,7 @@ export function renderHistory(data, me, kind = "all") {
         <p class="hKicker">${escapeHtml(isMe ? t("historyMine") : t("historyTitle"))}</p>
         <h2 class="hName">${escapeHtml(data.username)}${data.live ? '<span class="hNameLive">LIVE</span>' : data.online ? '<span class="hNameOnline" aria-hidden="true"></span>' : ""}</h2>
         <p class="hRank">${escapeHtml(translateRankLabel(info.rank, info.division))} · ${data.rankPoints ?? 0} RP</p>
+        ${data.club ? `<div class="hClub">${clubSummaryHtml(data.club, { size: 30 })}</div>` : ""}
       </div>
       <div class="hRing${rate == null ? " empty" : ""}" style="--p: ${rate ?? 0}">
         <span class="hRingValue">${rate == null ? "–" : `${rate}%`}</span>

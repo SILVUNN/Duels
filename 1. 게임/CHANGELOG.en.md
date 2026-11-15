@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.186.0] — 2026-11-15
+
+### Added
+
+- **Four club ranks** — Leader, Vice Leader, Officer and Member. Vice Leaders can change the rank of and remove Officers and
+  Members, and Officers can accept or decline join requests. The member list is sorted by rank with a rank tag next to each
+  name, and the **Manage** button on members you outrank lets you change their rank, hand over leadership or remove them. A
+  leader who hands over becomes Vice Leader, and if the leader leaves, the highest-ranked member takes over.
+- **Your club on your profile** — the profile screen shows your club's name, emblem and your rank, and clicking it opens the
+  club window. Other players' match history screens also show their club and rank.
+
 ## [0.185.0] — 2026-11-15
 
 ### Added

@@ -1837,6 +1837,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.send_json(200, {
             "username": target,
             "rankPoints": rank_points,
+            # 그 사람의 클럽(이름 · 엠블럼 · 등급) — 전적 머리에 띄운다(0. 설계/17. 클럽.md "프로필과 전적"). 없으면 None.
+            "club": clubs.club_of(row["username"]),
             "online": target in self._online_usernames(),
             "live": live,
             "canSpectate": bool(live and live["spectatable"] and target != me
@@ -1946,7 +1948,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     # ── 클럽 (0. 설계/17. 클럽.md, 3. 서버/clubs.py) ────────────────────────────────
     # GET /api/club — 내 클럽(구성원 · 클럽장이면 받은 가입 신청) 또는 내가 넣어 둔 신청.
-    # POST /api/club/<동작> — list · create · join · cancel · leave · kick · transfer · accept · decline · settings.
+    # POST /api/club/<동작> — list · create · join · cancel · leave · kick · role · transfer · accept · decline · settings.
+    # 등급(클럽장 · 부클럽장 · 운영진 · 멤버)과 권한 판정은 clubs.py가 한다.
     # 바꾸는 요청은 전부 바뀐 뒤의 overview를 함께 돌려준다(친구와 같다 — 새로고침 없이 반영). create는 보석을 깎은
     # 프로필(profile)도 함께 준다 — 클라이언트가 adoptServerProfile로 받아들인다(보석 상품 구매와 같은 길).
     def _club_overview(self, username):
@@ -1989,6 +1992,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             result = clubs.leave(username)
         elif action == "kick":
             result = clubs.kick(username, text("username"))
+        elif action == "role":
+            result = clubs.set_role(username, text("username"), text("role"))
         elif action == "transfer":
             result = clubs.transfer(username, text("username"))
         elif action == "accept":

@@ -12,6 +12,14 @@
 **한 사람은 한 클럽**: club_members의 기본키가 username이라 두 클럽에 동시에 들어가는 일을 표가 원천적으로
 막는다. 클럽장은 clubs.leader 한 칸이 기억한다(역할 칸을 줄마다 두면 클럽장이 둘이 되는 순간이 생길 수 있다).
 
+**등급 4단계**(사용자 확정 — 4단계 안을 골랐다): 클럽장 · 부클럽장 · 운영진 · 멤버. 클럽장은 위의 clubs.leader가, 나머지
+셋은 club_members.role("vice" · "officer" · "member")이 기억한다 — 클럽장 줄의 role 칸은 쓰지 않는다(_role_of). 권한은
+"윗등급이 아랫등급을" 원칙 하나로 판정한다(ROLE_RANK):
+  - 클럽장   모든 권한 — 클럽장 넘기기 · 설정 · 누구든 올리기/내리기 · 내보내기
+  - 부클럽장 운영진 · 멤버를 올리기/내리기(운영진까지) · 내보내기, 가입 신청 처리
+  - 운영진   가입 신청 수락 · 거절
+  - 멤버     권한 없음
+
 **정원**: 가입·수락은 전부 BEGIN IMMEDIATE 안에서 인원을 세고 넣는다 — 마지막 한 자리에 두 사람이 동시에
 들어와 51명이 되는 일이 없다.
 """
@@ -34,7 +42,13 @@ NAME_MAX = 12
 DESCRIPTION_MAX = 60
 BADGE_ICONS = 8      # 엠블럼 그림 수(src/ui.js의 CLUB_ICONS와 같다)
 BADGE_COLORS = 8     # 엠블럼 색 수(src/ui.js의 CLUB_COLORS와 같다)
-JOIN_MODES = ("open", "approval")  # 바로 가입 / 클럽장이 수락해야 가입
+JOIN_MODES = ("open", "approval")  # 바로 가입 / 운영진 이상이 수락해야 가입
+
+# 등급 — 숫자가 클수록 윗등급. "leader"는 저장하지 않고 clubs.leader에서 나온다.
+ROLE_RANK = {"member": 0, "officer": 1, "vice": 2, "leader": 3}
+ASSIGNABLE_ROLES = ("vice", "officer", "member")  # 올리기/내리기로 줄 수 있는 등급(클럽장은 "넘기기"로만)
+REVIEW_RANK = ROLE_RANK["officer"]  # 가입 신청을 처리할 수 있는 가장 낮은 등급
+MANAGE_RANK = ROLE_RANK["vice"]     # 등급 바꾸기 · 내보내기를 할 수 있는 가장 낮은 등급
 MAX_REQUESTS_PER_USER = 5   # 한 사람이 동시에 넣어 둘 수 있는 가입 신청
 MAX_REQUESTS_PER_CLUB = 50  # 한 클럽에 쌓일 수 있는 가입 신청
 LIST_LIMIT = 40             # 목록·검색 한 번에 돌려주는 클럽 수
@@ -71,6 +85,10 @@ def init(db_path):
                  joined_at REAL NOT NULL
                )"""
         )
+        # 등급 칸 — 4단계 등급이 생기기 전(v0.185.0)에 만든 표에는 없어서 나중에 붙인다. 그때 있던 사람은 전부 멤버다.
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(club_members)")}
+        if "role" not in cols:
+            conn.execute("ALTER TABLE club_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
         conn.execute("CREATE INDEX IF NOT EXISTS club_members_club ON club_members (club_id)")
         conn.execute(
             """CREATE TABLE IF NOT EXISTS club_requests (
@@ -134,6 +152,14 @@ def _club(conn, club_id):
     return conn.execute("SELECT * FROM clubs WHERE club_id = ?", (club_id,)).fetchone()
 
 
+def _role_of(club, member_row):
+    """한 사람의 실제 등급 — 클럽장은 clubs.leader가 정하고, 나머지는 줄의 role 칸이다."""
+    if member_row["username"] == club["leader"]:
+        return "leader"
+    role = member_row["role"] if "role" in member_row.keys() else "member"
+    return role if role in ASSIGNABLE_ROLES else "member"
+
+
 def _member_count(conn, club_id):
     return conn.execute("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ?", (club_id,)).fetchone()["n"]
 
@@ -185,12 +211,13 @@ def overview(me, online_usernames=(), rank_lookup=None):
 
         club = _club(conn, mine["club_id"])
         members = conn.execute(
-            "SELECT username, joined_at FROM club_members WHERE club_id = ? ORDER BY joined_at, username",
+            "SELECT username, joined_at, role FROM club_members WHERE club_id = ? ORDER BY joined_at, username",
             (club["club_id"],),
         ).fetchall()
         is_leader = club["leader"] == me
+        my_role = _role_of(club, mine)
         requests = []
-        if is_leader:
+        if ROLE_RANK[my_role] >= REVIEW_RANK:
             requests = conn.execute(
                 "SELECT username, created_at FROM club_requests WHERE club_id = ? ORDER BY created_at",
                 (club["club_id"],),
@@ -204,15 +231,15 @@ def overview(me, online_usernames=(), rank_lookup=None):
     member_list = [
         {
             "username": m["username"],
-            "role": "leader" if m["username"] == club["leader"] else "member",
+            "role": _role_of(club, m),
             "joinedAt": m["joined_at"],
             "online": m["username"] in online,
             "rankPoints": ranks.get(m["username"], 0),
         }
         for m in members
     ]
-    # 클럽장이 맨 위, 그다음 접속 중인 사람, 그다음 먼저 들어온 순서.
-    member_list.sort(key=lambda m: (m["role"] != "leader", not m["online"], m["joinedAt"], m["username"]))
+    # 윗등급부터(클럽장 → 부클럽장 → 운영진 → 멤버), 같은 등급 안에서는 접속 중인 사람, 그다음 먼저 들어온 순서.
+    member_list.sort(key=lambda m: (-ROLE_RANK[m["role"]], not m["online"], m["joinedAt"], m["username"]))
     result["club"] = {
         "id": club["club_id"],
         "name": club["name"],
@@ -225,6 +252,8 @@ def overview(me, online_usernames=(), rank_lookup=None):
         "memberCount": len(member_list),
         "maxMembers": MAX_MEMBERS,
         "isLeader": is_leader,
+        "myRole": my_role,
+        "roleCounts": {role: sum(1 for m in member_list if m["role"] == role) for role in ROLE_RANK},
         "members": member_list,
         "requests": [
             {"username": r["username"], "createdAt": r["created_at"], "online": r["username"] in online,
@@ -316,7 +345,8 @@ def create(me, name, description="", badge=0, color=0, join_mode="open", now=Non
              _clean_index(color, BADGE_COLORS), _clean_join_mode(join_mode), me, now),
         )
         conn.execute(
-            "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)", (me, cur.lastrowid, now)
+            "INSERT INTO club_members (username, club_id, joined_at, role) VALUES (?, ?, ?, 'member')",
+            (me, cur.lastrowid, now),
         )
         conn.execute("DELETE FROM club_requests WHERE username = ?", (me,))
         return {"ok": True, "clubId": cur.lastrowid, "profile": profile}
@@ -338,7 +368,7 @@ def join(me, club_id, now=None):
             return {"error": f"클럽이 가득 찼습니다. (최대 {MAX_MEMBERS}명)"}
         if club["join_mode"] == "open":
             conn.execute(
-                "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)",
+                "INSERT INTO club_members (username, club_id, joined_at, role) VALUES (?, ?, ?, 'member')",
                 (me, club["club_id"], now),
             )
             conn.execute("DELETE FROM club_requests WHERE username = ?", (me,))
@@ -380,8 +410,10 @@ def leave(me):
             return {"error": "가입한 클럽이 없습니다."}
         club = _club(conn, mine["club_id"])
         conn.execute("DELETE FROM club_members WHERE username = ?", (me,))
+        # 승계 — 가장 높은 등급(부클럽장 → 운영진 → 멤버), 같은 등급이면 가장 먼저 들어온 사람.
         heir = conn.execute(
-            "SELECT username FROM club_members WHERE club_id = ? ORDER BY joined_at, username LIMIT 1",
+            "SELECT username FROM club_members WHERE club_id = ?"
+            " ORDER BY CASE role WHEN 'vice' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, joined_at, username LIMIT 1",
             (club["club_id"],),
         ).fetchone()
         if heir is None:
@@ -396,50 +428,101 @@ def leave(me):
     return _write(action)
 
 
-def _leader_club(conn, me):
-    """내가 클럽장인 클럽 한 줄, 아니면 None."""
+def _my_club(conn, me):
+    """(클럽 줄, 내 구성원 줄, 내 등급) — 클럽이 없으면 (None, None, None)."""
     mine = _membership(conn, me)
     club = _club(conn, mine["club_id"]) if mine else None
-    return club if club and club["leader"] == me else None
+    if not club:
+        return None, None, None
+    return club, mine, _role_of(club, mine)
+
+
+def _leader_club(conn, me):
+    """내가 클럽장인 클럽 한 줄, 아니면 None."""
+    club, _, role = _my_club(conn, me)
+    return club if role == "leader" else None
+
+
+def _target_in(conn, club, target):
+    """같은 클럽의 구성원이면 (그 줄, 등급), 아니면 (None, None)."""
+    theirs = _membership(conn, target) if isinstance(target, str) else None
+    if not theirs or theirs["club_id"] != club["club_id"]:
+        return None, None
+    return theirs, _role_of(club, theirs)
 
 
 def kick(me, target):
+    """내보내기 — 부클럽장 이상이, 자기보다 낮은 등급만."""
     def action(conn):
-        club = _leader_club(conn, me)
-        if not club:
-            return {"error": "클럽장만 할 수 있습니다."}
+        club, _, my_role = _my_club(conn, me)
+        if not club or ROLE_RANK[my_role] < MANAGE_RANK:
+            return {"error": "부클럽장 이상만 할 수 있습니다."}
         if target == me:
             return {"error": "자신은 내보낼 수 없습니다. 탈퇴를 눌러 주세요."}
-        theirs = _membership(conn, target)
-        if not theirs or theirs["club_id"] != club["club_id"]:
+        theirs, their_role = _target_in(conn, club, target)
+        if not theirs:
             return {"error": "우리 클럽 구성원이 아닙니다."}
+        if ROLE_RANK[their_role] >= ROLE_RANK[my_role]:
+            return {"error": "자신보다 낮은 등급만 내보낼 수 있습니다."}
         conn.execute("DELETE FROM club_members WHERE username = ?", (target,))
         return {"ok": True}
 
     return _write(action)
 
 
+def set_role(me, target, role):
+    """등급 바꾸기(올리기 · 내리기) — 부클럽장 이상이, 자기보다 낮은 사람을 자기보다 낮은 등급으로만.
+    클럽장은 누구든 부클럽장 · 운영진 · 멤버로, 부클럽장은 운영진 · 멤버를 운영진 · 멤버로 바꾼다."""
+    if role not in ASSIGNABLE_ROLES:
+        return {"error": "바꿀 수 없는 등급입니다."}
+
+    def action(conn):
+        club, _, my_role = _my_club(conn, me)
+        if not club or ROLE_RANK[my_role] < MANAGE_RANK:
+            return {"error": "부클럽장 이상만 할 수 있습니다."}
+        theirs, their_role = _target_in(conn, club, target)
+        if not theirs or target == me:
+            return {"error": "우리 클럽의 다른 구성원에게만 할 수 있습니다."}
+        if ROLE_RANK[their_role] >= ROLE_RANK[my_role] or ROLE_RANK[role] >= ROLE_RANK[my_role]:
+            return {"error": "자신보다 낮은 등급만 바꿀 수 있습니다."}
+        if their_role == role:
+            return {"ok": True, "role": role, "from": their_role}
+        conn.execute("UPDATE club_members SET role = ? WHERE username = ?", (role, target))
+        return {"ok": True, "role": role, "from": their_role}
+
+    return _write(action)
+
+
 def transfer(me, target):
+    """클럽장 넘기기 — 넘긴 사람은 부클럽장이 된다(설계 결정 — 멤버로 떨어뜨리면 넘기기를 망설이게 된다)."""
     def action(conn):
         club = _leader_club(conn, me)
         if not club:
             return {"error": "클럽장만 할 수 있습니다."}
-        theirs = _membership(conn, target)
-        if target == me or not theirs or theirs["club_id"] != club["club_id"]:
+        theirs, _ = _target_in(conn, club, target)
+        if target == me or not theirs:
             return {"error": "우리 클럽의 다른 구성원에게만 넘길 수 있습니다."}
         conn.execute("UPDATE clubs SET leader = ? WHERE club_id = ?", (target, club["club_id"]))
+        conn.execute("UPDATE club_members SET role = 'vice' WHERE username = ?", (me,))
+        conn.execute("UPDATE club_members SET role = 'member' WHERE username = ?", (target,))
         return {"ok": True}
 
     return _write(action)
+
+
+def _reviewer_club(conn, me):
+    """가입 신청을 처리할 수 있는(운영진 이상) 내 클럽, 아니면 None."""
+    club, _, role = _my_club(conn, me)
+    return club if club and ROLE_RANK[role] >= REVIEW_RANK else None
 
 
 def accept(me, target, now=None):
     now = time.time() if now is None else now
 
     def action(conn):
-        club = _leader_club(conn, me)
+        club = _reviewer_club(conn, me)
         if not club:
-            return {"error": "클럽장만 할 수 있습니다."}
+            return {"error": "운영진 이상만 할 수 있습니다."}
         request = conn.execute(
             "SELECT 1 FROM club_requests WHERE club_id = ? AND username = ?", (club["club_id"], target)
         ).fetchone()
@@ -452,7 +535,7 @@ def accept(me, target, now=None):
         if _member_count(conn, club["club_id"]) >= MAX_MEMBERS:
             return {"error": f"클럽이 가득 찼습니다. (최대 {MAX_MEMBERS}명)"}
         conn.execute(
-            "INSERT INTO club_members (username, club_id, joined_at) VALUES (?, ?, ?)",
+            "INSERT INTO club_members (username, club_id, joined_at, role) VALUES (?, ?, ?, 'member')",
             (target, club["club_id"], now),
         )
         conn.execute("DELETE FROM club_requests WHERE username = ?", (target,))
@@ -463,9 +546,9 @@ def accept(me, target, now=None):
 
 def decline(me, target):
     def action(conn):
-        club = _leader_club(conn, me)
+        club = _reviewer_club(conn, me)
         if not club:
-            return {"error": "클럽장만 할 수 있습니다."}
+            return {"error": "운영진 이상만 할 수 있습니다."}
         conn.execute("DELETE FROM club_requests WHERE club_id = ? AND username = ?", (club["club_id"], target))
         return {"ok": True}
 
@@ -496,19 +579,24 @@ def update_settings(me, description=None, join_mode=None, badge=None, color=None
     return _write(action)
 
 
-def club_names(usernames):
-    """아이디 목록 → {아이디: 클럽 이름}. 클럽이 없는 사람은 빠진다."""
-    names = [n for n in usernames if isinstance(n, str)]
-    if not names:
-        return {}
+def club_of(username):
+    """한 사람의 클럽 요약(프로필 · 전적에 띄운다) — {id, name, badge, color, role, memberCount, maxMembers}. 없으면 None."""
+    if not isinstance(username, str):
+        return None
     conn = _connect()
     try:
-        marks = ",".join("?" * len(names))
-        rows = conn.execute(
-            f"SELECT m.username, c.name FROM club_members m JOIN clubs c ON c.club_id = m.club_id"
-            f" WHERE m.username IN ({marks})",
-            tuple(names),
-        ).fetchall()
-        return {row["username"]: row["name"] for row in rows}
+        mine = _membership(conn, username)
+        club = _club(conn, mine["club_id"]) if mine else None
+        if not club:
+            return None
+        return {
+            "id": club["club_id"],
+            "name": club["name"],
+            "badge": club["badge"],
+            "color": club["color"],
+            "role": _role_of(club, mine),
+            "memberCount": _member_count(conn, club["club_id"]),
+            "maxMembers": MAX_MEMBERS,
+        }
     finally:
         conn.close()

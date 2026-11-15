@@ -66,7 +66,7 @@ import {
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
   setFriendsMessage, setFriendsBadge, renderFriends, renderFriendSearch,
   onClubButtonClick, onClubClose, onClubSearch, showClub, hideClub, isClubOpen, setClubMessage, setClubBadge, setClubBusy,
-  renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings,
+  renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
@@ -1308,7 +1308,10 @@ onPatchNotesButtonClick(showPatchNotes);
 onPatchNotesClose(hidePatchNotes);
 onRulesButtonClick(showRules);
 onRulesClose(hideRules);
-onProfileButtonClick(() => showProfileScreen(profile));
+onProfileButtonClick(() => {
+  showProfileScreen(profile);
+  refreshClub(); // 프로필의 클럽 칸(내 클럽 · 등급)을 최신으로 — 받으면 열려 있는 프로필을 다시 그린다
+});
 onProfileClose(hideProfileScreen);
 
 // ── 설정 (조작 키 변경) ──────────────────────────────────────────────
@@ -1874,6 +1877,9 @@ setClubHandlers({
   cancel: (id) => clubAction("cancel", { clubId: id }, () => t("clubRequestCanceled")),
   leave: () => clubAction("leave", {}, (res) => t(res.disbanded ? "clubDisbanded" : "clubLeft", res.name)),
   kick: (u) => clubAction("kick", { username: u }, () => t("clubKicked", u)),
+  // 등급 바꾸기(부클럽장 이상) — 올렸는지 내렸는지에 따라 문구가 다르다.
+  role: (u, role) => clubAction("role", { username: u, role }, (res) =>
+    t(clubRoleUp(res.from, res.role) ? "clubPromoted" : "clubDemoted", u, t(`clubRole_${res.role}`))),
   transfer: (u) => clubAction("transfer", { username: u }, () => t("clubTransferred", u)),
   accept: (u) => clubAction("accept", { username: u }, (res) => t(res.gone ? "clubAcceptGone" : "clubAccepted", u)),
   decline: (u) => clubAction("decline", { username: u }, null),
@@ -1887,11 +1893,20 @@ setClubHandlers({
   },
 });
 
-onClubButtonClick(() => {
+const CLUB_ROLE_ORDER = ["member", "officer", "vice", "leader"];
+const clubRoleUp = (from, to) => CLUB_ROLE_ORDER.indexOf(to) > CLUB_ROLE_ORDER.indexOf(from);
+
+function openClubScreen() {
   showClub();
   if (profile) syncClubGems(profile);
   refreshClub();
   loadClubList("");
+}
+onClubButtonClick(openClubScreen);
+// 프로필의 클럽 칸을 누르면 클럽 창으로(클럽이 없으면 찾기 · 만들기 화면).
+onProfileClubClick(() => {
+  hideProfileScreen();
+  openClubScreen();
 });
 onClubClose(hideClub);
 onClubSearch((query) => loadClubList(query));
