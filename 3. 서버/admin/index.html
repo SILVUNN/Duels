@@ -457,6 +457,23 @@
         </div>
         <p id="giveDrawsStatus" class="status"></p>
       </section>
+
+      <!-- 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게", 0. 설계/3. 레벨 시스템.md "연승") -->
+      <section data-tone="green" class="card adminOnly" id="giveWinStreakCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-trophy"/></svg></span>
+          <div>
+            <h2>연승 지급</h2>
+            <p class="cardSub">지금 연승에 더합니다(최고 연승도 함께 오름) · 접속 중이면 몇 초 안에, 아니면 다음 접속 때</p>
+          </div>
+        </div>
+        <div class="buttonRow">
+          <input type="text" id="giveWinStreakUsernameInput" placeholder="아이디">
+          <input type="number" id="giveWinStreakAmountInput" min="1" max="10000" step="1" placeholder="연승 수 (최대 10000)">
+          <button type="button" id="giveWinStreakButton">지급</button>
+        </div>
+        <p id="giveWinStreakStatus" class="status"></p>
+      </section>
       </div>
 
       <div class="view" data-view="shop" hidden>

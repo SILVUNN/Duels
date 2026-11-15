@@ -8515,7 +8515,8 @@ select:focus-visible {
 
 .lbStat.season b { color: #ffe6a8; }
 
-#leaderboardPanel[data-tab="level"] .lbStat.season { display: none; }
+#leaderboardPanel[data-tab="level"] .lbStat.season,
+#leaderboardPanel[data-tab="streak"] .lbStat.season { display: none; }
 
 #leaderboardStatus {
   min-height: 1.2em;
@@ -9277,7 +9278,7 @@ select:focus-visible {
 @media (max-width: 980px) {
   #leaderboardPanel { height: auto; max-height: 94vh; overflow-y: auto; }
   .lbHead { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; }
-  .lbHead .leaderboardTabs { grid-column: 1 / -1; grid-row: 2; }
+  .lbHead .lbTabsRow { grid-column: 1 / -1; grid-row: 2; }
   .lbHeadStats { grid-column: 1 / -1; grid-row: 3; }
   .lbBody { grid-template-columns: minmax(0, 1fr); }
   .lbScene { min-height: 330px; }
@@ -19474,4 +19475,119 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 @media (prefers-reduced-motion: reduce) {
   .rankChip.elite .rankChipName { animation: none; }
+}
+
+/* ── 연승(사용자 요청 — "프로필에 표시되고, 2연승부터 표시되고", 0. 설계/3. 레벨 시스템.md "연승") ──────────────────────────
+   불꽃 + "N연승" 주황 칩. 5연승부터(.hot) 불꽃이 더 밝게 일렁인다. 결과창의 "N연승 보너스" 줄도 같은 주황이다. */
+.streakFlame { flex-shrink: 0; width: 15px; height: 15px; overflow: visible; }
+
+.streakFlame .outer { fill: #ff7a2a; }
+
+.streakFlame .inner { fill: #ffd166; }
+
+.profileStreak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffb27a;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 122, 42, 0.45);
+  background: linear-gradient(180deg, rgba(255, 122, 42, 0.2), rgba(255, 122, 42, 0.08));
+  box-shadow: 0 0 10px rgba(255, 122, 42, 0.2);
+}
+
+.profileStreak.hot { color: #ffe0b8; border-color: rgba(255, 160, 80, 0.75); box-shadow: 0 0 14px rgba(255, 140, 50, 0.45); }
+
+.profileStreak.hot .streakFlame { animation: streakFlicker 1.1s ease-in-out infinite; transform-origin: 50% 90%; }
+
+@keyframes streakFlicker {
+  0%, 100% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.14) rotate(3deg); }
+}
+
+.profileStreakBest { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
+
+.endExpRow.streak .endExpRowLabel { color: #ffb27a; }
+
+.endExpRow.plus.streak .endExpRowValue { color: #ffb27a; text-shadow: 0 0 10px rgba(255, 122, 42, 0.45); }
+
+@media (prefers-reduced-motion: reduce) {
+  .profileStreak.hot .streakFlame { animation: none; }
+}
+
+/* ── 리더보드: 연승 탭 · 현재/최대 (사용자 요청 — "연승 랭킹, 현재 최대. 랭크전도 현재 최대") ─────────────────────────────
+   탭 줄 옆에 작은 "현재 | 최대" 전환(랭크전 · 연승 탭에서만). 연승 탭은 엠블럼 자리에 큰 불꽃과 연승 수, 순위표 점수 칸은
+   불꽃 + "N연승", 줄 띠와 막대는 주황이다. */
+.lbTabsRow { justify-self: start; display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.lbHead .leaderboardTabs { justify-self: auto; }
+
+.leaderboardTab { min-width: 104px; }
+
+.lbSub {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.lbSub button {
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-dim);
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.lbSub button:hover { color: #ffffff; }
+
+.lbSub button.active { color: #10131a; background: linear-gradient(180deg, #ffffff, #cfd6e2); }
+
+#leaderboardPanel[data-tab="level"] .lbSub { display: none; }
+
+#leaderboardPanel[data-tab="streak"] .lbSub button.active { background: linear-gradient(180deg, #ffd9b8, #ff9a50); }
+
+.lbStreakNum { align-items: center; }
+
+.lbStreakNum .streakFlame { width: 14px; height: 14px; align-self: center; }
+
+.lbPodiumStreak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 122, 42, 0.5);
+  background: linear-gradient(180deg, rgba(255, 122, 42, 0.24), rgba(255, 122, 42, 0.08));
+  box-shadow: 0 0 16px rgba(255, 122, 42, 0.25);
+}
+
+.lbPodiumStreak .streakFlame { width: 24px; height: 24px; }
+
+.lbPodiumStreak b { font-family: var(--font-logo); font-size: 26px; line-height: 1; color: #ffe0b8; }
+
+.lbPodium.place1 .lbPodiumStreak b { font-size: 34px; }
+
+.lbPodium.place1 .lbPodiumStreak .streakFlame { width: 30px; height: 30px; }
+
+.lbPodiumStreak small { font-size: 12px; font-weight: 800; color: #ffb27a; }
+
+.lbPodiumStreak.hot .streakFlame { animation: streakFlicker 1.1s ease-in-out infinite; transform-origin: 50% 90%; }
+
+@media (max-width: 980px) {
+  .lbTabsRow { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lbPodiumStreak.hot .streakFlame { animation: none; }
 }

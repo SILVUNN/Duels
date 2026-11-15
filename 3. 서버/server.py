@@ -69,6 +69,8 @@ PASS_TOKEN_GRANT_MAX = 1000
 PASS_TOKEN_GRANT_LIMIT = 10 ** 15
 # 스킨 뽑기 지급(관리자) — 한 번에 이만큼까지. 누계의 상한은 패스 토큰과 같다.
 DRAW_GRANT_MAX = 10_000
+# 관리자 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 한 번에 줄 수 있는 최대 연승.
+WIN_STREAK_GRANT_MAX = 10_000
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
 ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary", "ultimate")
@@ -371,6 +373,10 @@ def default_profile():
         "totalKills": 0,
         "maxKillsInMatch": 0,
         "deaths": 0,
+        # 연승(0. 설계/3. 레벨 시스템.md "연승") — 지금 이어 가는 연승과 역대 최고 연승. 랭크전 · 일반 매치 승리로 오르고
+        # 패배 · 무승부 · 이탈로 0이 된다. 계산은 클라이언트(profile.js의 addMatchResult)가 하고 서버는 저장만 한다.
+        "winStreak": 0,
+        "bestWinStreak": 0,
         "unlockedWeapons": [],
         # coinClaimed — 오늘치 "일일 퀘스트 올클리어 코인"을 이미 줬는지(profile.js의
         # claimQuest가 판단·지급하고, 여기는 그 값을 그대로 저장만 한다).
@@ -408,6 +414,10 @@ def default_profile():
         # 서버가 draws를 직접 올리면 열려 있던 다른 창의 저장에 지워진다.
         "drawGrants": 0,
         "drawGrantsApplied": 0,
+        # 관리자가 준 연승(0. 설계/3. 레벨 시스템.md "연승") — 같은 지급 누계 방식이다. 클라이언트가 그 차이만큼 지금 연승에 더한다
+        # (winStreak는 클라이언트가 저장마다 덮어쓰므로 서버가 직접 올리면 접속 중인 사람의 다음 저장에 지워진다).
+        "winStreakGrants": 0,
+        "winStreakGrantsApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
@@ -509,6 +519,10 @@ def normalize_roulette_filter(value):
     }
 
 
+# 연승 상한 — 화면이 깨지지 않을 만큼만(현실적으로 닿지 않는 값). 넘으면 이 값으로 끌어당긴다.
+WIN_STREAK_MAX = 1_000_000
+
+
 def normalize_profile(data):
     if not isinstance(data, dict):
         return None, "잘못된 프로필 형식입니다."
@@ -544,6 +558,9 @@ def normalize_profile(data):
         total_kills = int(data.get("totalKills", 0))
         max_kills_in_match = int(data.get("maxKillsInMatch", 0))
         deaths = int(data.get("deaths", 0))
+        # 연승 — 음수는 0으로, 최고 연승은 지금 연승보다 작을 수 없다(위 trust처럼 저장 전체를 거부하지 않고 끌어당긴다).
+        win_streak = max(0, min(WIN_STREAK_MAX, int(data.get("winStreak", 0) or 0)))
+        best_win_streak = max(win_streak, min(WIN_STREAK_MAX, int(data.get("bestWinStreak", 0) or 0)))
         unlocked = data.get("unlockedWeapons", [])
         if not isinstance(unlocked, list) or not all(isinstance(w, str) for w in unlocked):
             raise ValueError("unlockedWeapons")
@@ -619,6 +636,8 @@ def normalize_profile(data):
         pass_token_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrantsApplied", 0) or 0)))
         draw_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrants", 0) or 0)))
         draw_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrantsApplied", 0) or 0)))
+        win_streak_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrants", 0) or 0)))
+        win_streak_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrantsApplied", 0) or 0)))
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -653,6 +672,8 @@ def normalize_profile(data):
         "totalKills": total_kills,
         "maxKillsInMatch": max_kills_in_match,
         "deaths": deaths,
+        "winStreak": win_streak,
+        "bestWinStreak": best_win_streak,
         "unlockedWeapons": unlocked,
         "quests": {"date": date, "progress": progress, "claimed": claimed, "coinClaimed": coin_claimed},
         "weaponQuests": {
@@ -678,6 +699,8 @@ def normalize_profile(data):
         "passTokenGrantsApplied": pass_token_grants_applied,
         "drawGrants": draw_grants,
         "drawGrantsApplied": draw_grants_applied,
+        "winStreakGrants": win_streak_grants,
+        "winStreakGrantsApplied": win_streak_grants_applied,
         "draws": draws,
         "skinShardTenths": skin_shard_tenths,
     }, None
@@ -1216,6 +1239,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_pass_tokens()
         elif self.path == "/api/admin/give-draws":
             self.handle_admin_give_draws()
+        elif self.path == "/api/admin/give-win-streak":
+            self.handle_admin_give_win_streak()
         elif self.path == "/api/admin/roulette-filter":
             self.handle_admin_set_roulette_filter()
         elif self.path == "/api/admin/end-season-test":
@@ -1666,6 +1691,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["passUltimateMonth"] = server_ultimate_month
         profile["passTokenGrants"] = int((prev or {}).get("passTokenGrants", 0) or 0)
         profile["drawGrants"] = int((prev or {}).get("drawGrants", 0) or 0) # 현금 · 관리자 지급 누계는 서버 값
+        profile["winStreakGrants"] = int((prev or {}).get("winStreakGrants", 0) or 0)  # 관리자 연승 지급 누계도 서버 값
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
@@ -2419,6 +2445,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 같은 지급 누계 방식이다.
     def handle_admin_give_draws(self):
         self._handle_admin_adjust("drawGrants", 1, DRAW_GRANT_MAX)
+
+    # 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 지금 연승에 더할 수를 지급 누계에 쌓는다. 클라이언트가
+    # 받아 넣으며 최고 연승도 함께 갱신한다(src/profile.js의 applyAdminGrants). 패스 토큰 · 뽑기와 같은 방식이다.
+    def handle_admin_give_win_streak(self):
+        self._handle_admin_adjust("winStreakGrants", 1, WIN_STREAK_GRANT_MAX)
 
     # 룰렛 결과 고르기(사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수 있어") — 추첨은
     # 클라이언트가 하므로 관리자 자기 프로필에 고른 칸을 적어 두고, 게임이 프로필을 조회할 때 받아 간다.

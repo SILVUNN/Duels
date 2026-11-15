@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.188.0] — 2026-11-15
+
+### Added
+
+- **Win streaks** — every Ranked or normal match win extends your streak; a loss, draw or leaving ends it. **From a 2-win
+  streak you earn (streak − 1) × 5 bonus EXP per match** (2 wins +5, 3 wins +10 …; the bonus comes from normal matches only).
+  Your profile shows 🔥 your current streak next to your level along with your best, and the results screen lists the streak
+  bonus.
+- **Streak ranking and Current / Best on the leaderboard** — a new **Streak** tab, plus a **Current / Best** switch on the
+  Ranked and Streak tabs (Ranked best = highest points ever, Streak best = longest streak ever).
+- **Win streak grants on the admin page** — the admin can add to an account's win streak (applies within seconds if online).
+
 ## [0.187.1] — 2026-11-15
 
 ### Changed

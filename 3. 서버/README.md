@@ -67,6 +67,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET/POST | `/api/admin/menu-track` | 토큰(관리자) | GET은 지금 고른 메뉴 배경음악, POST `{track}`은 변경 |
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
+| POST | `/api/admin/give-win-streak` | 토큰(관리자) | `{username, amount}` — 지금 연승에 더한다(10000 이하, 최고 연승도 따라 오름). 같은 지급 누계 방식(`winStreakGrants`) |
 | POST | `/api/admin/roulette-filter` | 토큰(관리자) | `{slots, rarities}` — 관리자 계정의 룰렛에서 나올 칸과 스킨 등급. 둘 다 비우면 원래 확률 |
 | GET | `/api/bundles` | 토큰 | 지금 판매 중인 상품 목록 + 내 남은 구매 횟수 (`bundles.py`) |
 | POST | `/api/bundles/buy` | 토큰 | `{bundleId}` → **보석** 상품을 그 자리에서 구매·지급, 갱신된 프로필 반환 |
@@ -88,6 +89,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/party/accept` · `decline` | 토큰 | `{from}` — 받은 초대 수락(그 방으로 옮긴다) / 거절 |
 | POST | `/api/party/leave` | 토큰 | 방에서 나간다 — 방장이 나가면 다음 사람이 방장이 된다 |
 | POST | `/api/party/search` · `search-cancel` | 토큰 | `{teamSize, mode}` 방장이 같은 팀으로 찾기 시작(`mode`: `ranked` 랭크전 · `normal` 일반 매치 — 랭크전은 팀원 전원이 `rankedReady`여야 한다) / 팀원이 거절해 취소 |
+| GET | `/api/leaderboard` (추가 칸) | 토큰 | 레벨 · 랭크(`byLevel` · `byRank`)에 더해 `byRankMax`(역대 최고 점수 순) · `byStreak`(지금 연승 순) · `byStreakBest`(역대 최고 연승 순, 둘 다 2연승 이상만)와 각각의 내 순위(`myRankMaxRank` · `myStreakRank` · `myStreakBestRank`) |
 | GET | `/api/club` | 토큰 | 내 클럽(구성원 — 랭크 포인트 · 리더보드 등수 `rankPosition` 포함 · 운영진 이상이면 받은 가입 신청) 또는 보낸 가입 신청 + `config`(개설 비용 50 · 정원 50) (`clubs.py`, `0. 설계/17. 클럽.md`) |
 | POST | `/api/club/list` | 토큰 | `{query}` → 클럽 목록(사람 많은 순, 검색어가 있으면 이름 검색) |
 | POST | `/api/club/create` | 토큰 | `{name, description, badge, color, joinMode}` — **서버가 보석 50개를 깎고** 클럽을 만든다. 깎은 프로필(`profile`)과 `overview` 반환 |

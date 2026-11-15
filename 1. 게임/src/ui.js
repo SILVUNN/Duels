@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -161,6 +161,12 @@ const rulesBodyEl = el("rulesBody");
 const rulesCloseButtonEl = el("rulesCloseButton");
 const profileButtonEl = el("profileButton");
 const profileScreenEl = el("profileScreen");
+const profileStreakEl = el("profileStreak");
+const profileStreakBestEl = el("profileStreakBest");
+// 연승 불꽃 — 프로필 연승 칩과 결과창의 연승 줄이 같은 그림을 쓴다.
+const STREAK_FLAME_SVG = `<svg class="streakFlame" viewBox="0 0 24 24" aria-hidden="true">` +
+  `<path class="outer" d="M12 2.5c1.1 3.4 5.3 5.4 5.3 10.6a5.3 5.3 0 0 1-10.6 0c0-2 .9-3.4 2-4.6.2 1.9 1.1 2.9 2.1 2.9 1.1-2.5-.1-5.5 1.2-8.9z"/>` +
+  `<path class="inner" d="M12 11.2c.6 1.8 2.7 2.7 2.7 5.1a2.7 2.7 0 0 1-5.400 0c0-1.100.5-1.800 1-2.400.1.900.6 1.400 1.100 1.400.5-1.300 0-2.500.6-4.100z"/></svg>`;
 const profilePanelEl = el("profilePanel");
 const profileAvatarEl = el("profileAvatar");
 const profileIdentityNameEl = el("profileIdentityName");
@@ -2491,6 +2497,15 @@ export function showProfileScreen(profile) {
   profileStatTotalKillsValueEl.textContent = profile.totalKills;
   profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
   profileStatDeathsValueEl.textContent = profile.deaths;
+  // 연승 — 지금 연승이 2 이상일 때만(사용자 요청 — "2연승부터 표시"). 역대 최고가 지금보다 크면 옆에 작게 적는다.
+  const streak = profile.winStreak ?? 0;
+  const best = profile.bestWinStreak ?? 0;
+  const showFrom = LEVEL.winStreakShowFrom;
+  profileStreakEl.hidden = streak < showFrom;
+  profileStreakEl.innerHTML = streak >= showFrom ? `${STREAK_FLAME_SVG}<span>${escapeHtml(t("profileStreak", streak))}</span>` : "";
+  profileStreakEl.classList.toggle("hot", streak >= 5);
+  profileStreakBestEl.hidden = !(best >= showFrom && best > streak);
+  profileStreakBestEl.textContent = best >= showFrom ? t("profileStreakBest", best) : "";
   renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
   profileScreenEl.hidden = false;
 }
@@ -3558,6 +3573,33 @@ for (const tabBtn of leaderboardTabEls) {
   });
 }
 
+// 현재 / 최대(사용자 요청 — "연승 랭킹, 현재 최대. 랭크전도 현재 최대") — 랭크전 · 연승 탭의 두 번째 줄. 탭을 바꿔도 고른 쪽이
+// 남는다(랭크전에서 "최대"를 보다가 연승으로 가면 연승도 "최대"다).
+let leaderboardSub = "current";
+const leaderboardSubEl = el("leaderboardSub");
+leaderboardSubEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest("[data-sub]");
+  if (!btn) return;
+  leaderboardSub = btn.dataset.sub;
+  for (const b of leaderboardSubEl.children) b.classList.toggle("active", b === btn);
+  renderLeaderboardTab();
+});
+
+// 지금 보는 목록 — 탭 × 현재/최대. rows · my는 서버 응답(leaderboard.py의 get_leaderboard)의 칸 이름이다.
+const LB_VIEWS = {
+  level: { rows: "byLevel", my: "myLevelRank", tier: "leaderboardColLevel", value: "leaderboardColExp" },
+  rank: { rows: "byRank", my: "myRankRank", tier: "leaderboardColTier", value: "leaderboardColPoints" },
+  rankBest: { rows: "byRankMax", my: "myRankMaxRank", tier: "leaderboardColBestTier", value: "leaderboardColBestPoints" },
+  streak: { rows: "byStreak", my: "myStreakRank", tier: "leaderboardColLevel", value: "leaderboardColStreak" },
+  streakBest: { rows: "byStreakBest", my: "myStreakBestRank", tier: "leaderboardColLevel", value: "leaderboardColBestStreak" },
+};
+function leaderboardView() {
+  if (leaderboardTab === "level") return "level";
+  return leaderboardSub === "best" ? `${leaderboardTab}Best` : leaderboardTab;
+}
+const STREAK_COLOR = "#ff7a2a";
+
 // 시상대 메달 색(1·2·3위) — 금·은·동.
 const LEADERBOARD_MEDALS = ["#ffd166", "#cfd8e3", "#d08a4a"];
 
@@ -3586,6 +3628,32 @@ const fmtScore = (v) => (typeof v === "number" ? v.toLocaleString() : String(v))
 // 막대를 "1위 대비"가 아니라 "다음 단계까지"로 그리는 이유: 1위의 점수가 터무니없이 크면(관리자 계정) 나머지가 전부
 // 빈 막대가 된다.
 function leaderboardCells(row) {
+  const view = leaderboardView();
+  // 연승 — 등급 칸은 레벨, 점수 칸은 불꽃 + 연승 수. 아래 막대는 "지금 연승이 그 사람의 최고 기록에 얼마나 다가갔나"다.
+  if (view === "streak" || view === "streakBest") {
+    const best = view === "streakBest";
+    const value = best ? row.bestWinStreak : row.winStreak;
+    const sub = best ? t("leaderboardStreakNowSub", row.winStreak) : t("leaderboardStreakBestSub", row.bestWinStreak);
+    const pct = row.bestWinStreak > 0 ? Math.min(100, (row.winStreak / row.bestWinStreak) * 100) : 0;
+    return {
+      chip: STREAK_COLOR,
+      tier: `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>`,
+      score: `<span class="lbScoreNum lbStreakNum">${STREAK_FLAME_SVG}<b class="lbRp">${escapeHtml(t("leaderboardStreakCount", value))}</b><small>${escapeHtml(sub)}</small></span>` +
+        `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+    };
+  }
+  // 랭크전 "최대" — 역대 최고 점수와 그 점수의 등급. 그때의 등수는 남지 않아 점수만으로 정한다(엘리트 · 등수 눌림 없음).
+  if (view === "rankBest") {
+    const info = getRankInfo(row.maxRankPoints);
+    const progress = getRankProgress(row.maxRankPoints);
+    const pct = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+    return {
+      chip: RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈,
+      tier: rankChipHtml(info.rank, translateRankLabel(info.rank, info.division)),
+      score: `<span class="lbScoreNum"><b class="lbRp">${fmtScore(row.maxRankPoints)}</b><small>RP</small></span>` +
+        `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+    };
+  }
   if (leaderboardTab === "level") {
     const need = expToNext(row.level);
     const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
@@ -3656,7 +3724,19 @@ const LB_LAUREL_SVG = (() => {
 function leaderboardPodiumHtml(row, place, mine) {
   let badge;
   let score;
-  if (leaderboardTab === "rank") {
+  const view = leaderboardView();
+  if (view === "streak" || view === "streakBest") {
+    // 연승 — 엠블럼 자리에 큰 불꽃과 연승 수.
+    const best = view === "streakBest";
+    const value = best ? row.bestWinStreak : row.winStreak;
+    badge = `<span class="lbPodiumStreak${value >= 5 ? " hot" : ""}">${STREAK_FLAME_SVG}<b>${value}</b><small>${escapeHtml(t("leaderboardStreakUnit"))}</small></span>`;
+    score = `<small>${escapeHtml(best ? t("leaderboardStreakNowSub", row.winStreak) : t("leaderboardStreakBestSub", row.bestWinStreak))}</small>`;
+  } else if (view === "rankBest") {
+    const info = getRankInfo(row.maxRankPoints);
+    badge = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 96 : 72, id: `lbp${place}` })}</span>` +
+      `<span class="lbPodiumTier" style="--chip: ${RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈}">${escapeHtml(translateRankLabel(info.rank, info.division))}</span>`;
+    score = `<b class="lbRp">${fmtScore(row.maxRankPoints)}</b><small>RP</small>`;
+  } else if (leaderboardTab === "rank") {
     const info = getDisplayRankInfo(row.rankPoints, row.rank);
     badge = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 96 : 72, id: `lbp${place}` })}</span>` +
       `<span class="lbPodiumTier" style="--chip: ${RANK_COLORS[info.rank] ?? RANK_COLORS.브론즈}">${escapeHtml(translateRankLabel(info.rank, info.division))}</span>`;
@@ -3690,15 +3770,19 @@ export function renderLeaderboard(data, myUsername) {
 
 function renderLeaderboardTab() {
   if (!leaderboardData) return;
-  const { byLevel, myLevelRank, byRank, myRankRank, totalPlayers, myUsername } = leaderboardData;
-  const isRank = leaderboardTab === "rank";
-  const rows = isRank ? byRank : byLevel;
-  const myRank = isRank ? myRankRank : myLevelRank;
+  const { totalPlayers, myUsername } = leaderboardData;
+  const view = leaderboardView();
+  const spec = LB_VIEWS[view];
+  const isRank = view === "rank"; // 엘리트 기준선 · 등수로 정하는 등급은 "현재 랭크"에만 있다
+  const isStreak = view === "streak" || view === "streakBest";
+  const rows = leaderboardData[spec.rows] ?? []; // 옛 서버 응답엔 새 목록이 없다 — 빈 목록으로
+  const myRank = leaderboardData[spec.my] ?? null;
 
-  leaderboardPanelEl.dataset.tab = leaderboardTab; // 탭마다 표 머리 · 시즌 칸이 달라진다(style.css)
+  leaderboardPanelEl.dataset.tab = leaderboardTab; // 탭마다 표 머리 · 시즌 칸 · 현재/최대 줄이 달라진다(style.css)
+  leaderboardPanelEl.dataset.view = view;
   leaderboardTotalEl.textContent = fmtScore(totalPlayers ?? 0);
-  leaderboardColTierEl.textContent = t(isRank ? "leaderboardColTier" : "leaderboardColLevel");
-  leaderboardColValueEl.textContent = t(isRank ? "leaderboardColPoints" : "leaderboardColExp");
+  leaderboardColTierEl.textContent = t(spec.tier);
+  leaderboardColValueEl.textContent = t(spec.value);
 
   // 상위 3명은 시상대 무대에, 4위 이하는 순위표에(사용자 요청 — "훨씬 고퀄하게"). 3명이 안 되면 있는 사람만 세운다.
   leaderboardPodiumEl.innerHTML = rows.slice(0, 3)
@@ -3706,7 +3790,9 @@ function renderLeaderboardTab() {
     .join("");
 
   if (rows.length === 0) {
-    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t("leaderboardEmpty")}</p>`;
+    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t(isStreak ? "leaderboardStreakEmpty" : "leaderboardEmpty")}</p>`;
+  } else if (rows.length <= 3) {
+    leaderboardListEl.innerHTML = ""; // 셋 이하면 전부 시상대에 섰다
   } else {
     let eliteLine = false;
     leaderboardListEl.innerHTML = rows.slice(3).map((row, i) => {
@@ -3743,6 +3829,11 @@ function renderLeaderboardTab() {
       const [hi, lo] = myRank === 1 ? [myRow, rival] : [rival, myRow];
       if (isRank) {
         gap = t("leaderboardGapRp", rival.rank, fmtScore(rankPointsGap(hi.rankPoints, lo.rankPoints)));
+      } else if (view === "rankBest") {
+        gap = t("leaderboardGapRp", rival.rank, fmtScore(rankPointsGap(hi.maxRankPoints, lo.maxRankPoints)));
+      } else if (isStreak) {
+        const key = view === "streakBest" ? "bestWinStreak" : "winStreak";
+        gap = t("leaderboardGapStreak", rival.rank, Math.max(0, hi[key] - lo[key]));
       } else if (hi.level !== lo.level) {
         gap = t("leaderboardGapLevel", rival.rank, hi.level - lo.level);
       } else {
@@ -3768,7 +3859,7 @@ function renderLeaderboardTab() {
   } else {
     leaderboardMyRankEl.textContent = myRank
       ? t("leaderboardMyRank", myRank, totalPlayers)
-      : t("leaderboardMyRankUnranked");
+      : t(isStreak ? "leaderboardStreakUnranked" : "leaderboardMyRankUnranked");
     leaderboardMyRankEl.classList.remove("hasCard");
   }
 }
@@ -4407,9 +4498,18 @@ function renderEndExpRows(myScore, oppScore, breakdown) {
       rows.push({ label: t("endExpDeaths", breakdown.deaths), value: -breakdown.deathPenalty, tone: "minus" });
     }
     // 깎임이 하한에 걸려 다 반영되지 않았으면 그 이유를 밝힌다 — 안 적으면 내역의 합과
-    // 큰 숫자가 달라 보여서 버그처럼 읽힌다.
-    if (breakdown.floored) rows.push({ label: t("endExpFloored", breakdown.total), value: null, tone: "muted" });
+    // 큰 숫자가 달라 보여서 버그처럼 읽힌다. 하한은 연승 보너스를 더하기 **전** 경기 몫에 걸린다.
+    if (breakdown.floored) rows.push({ label: t("endExpFloored", breakdown.matchTotal ?? breakdown.total), value: null, tone: "muted" });
+    // 연승 보너스(사용자 요청 — "+1연승당 +5 경험치") — 2연승부터 (N - 1) × 5.
+    if (breakdown.streakBonus > 0) {
+      rows.push({ label: t("endExpStreak", breakdown.streak.count), value: breakdown.streakBonus, tone: "plus streak" });
+    }
   }
+  // 랭크전 승리는 연승만 잇는다 — 보너스 경험치는 일반 매치에서 받는다는 걸 알려 준다(사용자 확정).
+  if (breakdown?.ranked && breakdown.streak?.count >= LEVEL.winStreakShowFrom) {
+    rows.push({ label: t("endExpStreakRanked", breakdown.streak.count), value: null, tone: "muted streak" });
+  }
+  if (breakdown?.streak?.broken) rows.push({ label: t("endStreakBroken", breakdown.streak.broken), value: null, tone: "muted" });
 
   endExpRowsEl.innerHTML = rows.map((row) => {
     const value = row.value === null ? "" :

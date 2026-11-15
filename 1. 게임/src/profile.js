@@ -197,6 +197,9 @@ export function createProfile(token, username, serverProfile) {
     totalKills: serverProfile.totalKills ?? 0,
     maxKillsInMatch: serverProfile.maxKillsInMatch ?? 0,
     deaths: serverProfile.deaths ?? 0,
+    // 연승(0. 설계/3. 레벨 시스템.md "연승") — 지금 이어 가는 연승 · 역대 최고. addMatchResult가 바꾼다.
+    winStreak: normalizeCount(serverProfile.winStreak),
+    bestWinStreak: Math.max(normalizeCount(serverProfile.bestWinStreak), normalizeCount(serverProfile.winStreak)),
     // 이번 매치에서 지금까지 쌓은 킬 수 — 매치가 끝날 때(recordMatchKillCount) maxKillsInMatch와
     // 비교되고 0으로 리셋된다. 서버에 저장하지 않는 세션 전용 값이라 serverProfile에서
     // 읽어오지 않는다(새로고침하면 진행 중이던 매치 자체가 끊기므로 0으로 시작해도 된다).
@@ -247,6 +250,7 @@ export function createProfile(token, username, serverProfile) {
     // 관리자가 준 패스 토큰 중 이 계정이 이미 받아 넣은 누계 — 아래 applyPassTokenGrants 참고.
     passTokenGrantsApplied: normalizeCount(serverProfile.passTokenGrantsApplied),
     drawGrantsApplied: normalizeCount(serverProfile.drawGrantsApplied), // 스킨 뽑기(현금 · 관리자 지급) — 같은 방식이다
+    winStreakGrantsApplied: normalizeCount(serverProfile.winStreakGrantsApplied), // 관리자가 준 연승 — 같은 방식이다
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) — 가진 뽑기 수와 모은 조각. 조각은 0.1개 단위라 10배한 정수로 쥔다
     // (0.1을 소수로 계속 더하면 오차가 쌓인다). 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
@@ -377,6 +381,8 @@ export function createProfile(token, username, serverProfile) {
     state.maxRankPoints = maxRankPoints(serverProfile.maxRankPoints, state.rankPoints);
     state.totalKills = serverProfile.totalKills ?? 0;
     state.maxKillsInMatch = serverProfile.maxKillsInMatch ?? 0;
+    state.winStreak = normalizeCount(serverProfile.winStreak);
+    state.bestWinStreak = Math.max(normalizeCount(serverProfile.bestWinStreak), state.winStreak);
     state.deaths = serverProfile.deaths ?? 0;
     state.unlockedWeapons = [...serverProfile.unlockedWeapons];
     state.ownedSkins = [...(serverProfile.ownedSkins ?? [])];
@@ -665,9 +671,17 @@ export function createProfile(token, username, serverProfile) {
   // 랭크전도 똑같이 받는다.
   // opponentLeft: 누가 나가서 끝난 판(main.js의 onOpponentLeft) — 패스 퀘스트 "한 판 동안 한 번도 안
   // 죽기"는 끝까지 간 판만 센다(상대가 일찍 나가 준 판으로 깨면 의미가 없다).
-  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false, ranked = false, opponentLeft = false }) {
+  //
+  // 연승(사용자 요청, 0. 설계/3. 레벨 시스템.md "연승") — streak가 참인 판(사람과 하는 랭크전 · 일반 매치)만 센다. 이기면 1 오르고,
+  // 지거나 비기면 0이 된다. 2연승부터 (N - 1) × 5 경험치를 더 주는데, **일반 매치에서만** 준다(랭크전 승리는 연승 숫자만
+  // 올린다 — 사용자 확정). 관리자의 봇 · 연습 매치는 streak가 거짓이라 연승을 잇지도 끊지도 않는다.
+  function addMatchResult({ won, myScore, oppScore, timedOut = false, teamMode = false, ranked = false, opponentLeft = false, streak = false }) {
     const computed = matchExpBreakdown({ myScore, oppScore, timedOut, teamMode });
-    const breakdown = ranked ? { ...computed, total: 0, ranked: true } : computed;
+    const streakInfo = streak ? advanceWinStreak(won) : null;
+    const streakBonus = streakInfo && !ranked ? streakInfo.bonus : 0;
+    const breakdown = ranked
+      ? { ...computed, total: 0, ranked: true, streak: streakInfo, streakBonus: 0 }
+      : { ...computed, matchTotal: computed.total, total: computed.total + streakBonus, streak: streakInfo, streakBonus };
     const { leveledUp, gemsGained } = ranked ? { leveledUp: false, gemsGained: 0 } : addExp(breakdown.total);
     bumpQuestProgress("matches");
     if (won) bumpQuestProgress("wins");
@@ -682,6 +696,25 @@ export function createProfile(token, username, serverProfile) {
       leveledUp, level: state.level, expGained: breakdown.total, gemsGained,
       exp: state.exp, expToNext: expToNext(state.level), breakdown,
       trust: state.trust, trustGained, pass,
+    };
+  }
+
+  // 연승을 한 판만큼 진행한다 — 이기면 +1(최고 기록도 갱신), 아니면 0. 돌려주는 값: { count: 이번 판 뒤의 연승,
+  // bonus: 이번 판의 연승 보너스 경험치(2연승부터 (N - 1) × 5), broken: 이번 판에 끊긴 연승(2연승 이상이었을 때만, 아니면 0) }.
+  function advanceWinStreak(won) {
+    const before = state.winStreak;
+    if (won) {
+      state.winStreak = before + 1;
+      state.bestWinStreak = Math.max(state.bestWinStreak, state.winStreak);
+    } else {
+      state.winStreak = 0;
+    }
+    const count = state.winStreak;
+    return {
+      count,
+      best: state.bestWinStreak,
+      bonus: count >= LEVEL.winStreakShowFrom ? (count - 1) * LEVEL.winStreakExp : 0,
+      broken: !won && before >= LEVEL.winStreakShowFrom ? before : 0,
     };
   }
 
@@ -763,8 +796,10 @@ export function createProfile(token, username, serverProfile) {
   // 0. 설계/8. 신뢰도.md "깎이는 규칙"). 예전엔 랭크전 이탈만 깎았다.
   // queuePenalty(랭크전 이탈)면 추가로 다음 **랭크전** 큐 참가를 일정 시간 막는다 — 시간이
   // 지나면 풀리는 단기 제재라 일반 매치는 막지 않는다. 그 동안 일반 매치로 신뢰도를 되돌린다.
-  function addForfeitResult({ queuePenalty = false } = {}) {
+  // streak(사람과 하는 판)이면 이탈은 패배라 연승도 끊긴다.
+  function addForfeitResult({ queuePenalty = false, streak = false } = {}) {
     bumpQuestProgress("matches");
+    const streakInfo = streak ? advanceWinStreak(false) : null;
     if (queuePenalty) {
       state.pvpLeaveCount += 1;
       state.pvpPenaltyUntil = Date.now() + leavePenaltyDuration(state.pvpLeaveCount);
@@ -789,7 +824,7 @@ export function createProfile(token, username, serverProfile) {
     return {
       leveledUp: false, level: state.level, expGained: 0, gemsGained: 0,
       exp: state.exp, expToNext: expToNext(state.level), breakdown: null,
-      trust: state.trust, trustLost, trustExempt, pass,
+      trust: state.trust, trustLost, trustExempt, pass, streak: streakInfo,
     };
   }
 
@@ -1082,6 +1117,14 @@ export function createProfile(token, username, serverProfile) {
     if (draws > state.drawGrantsApplied) {
       state.draws += draws - state.drawGrantsApplied;
       state.drawGrantsApplied = draws;
+      changed = true;
+    }
+    // 관리자가 준 연승(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 지금 연승에 더하고 최고 연승도 맞춘다.
+    const streak = normalizeCount(serverProfile?.winStreakGrants);
+    if (streak > state.winStreakGrantsApplied) {
+      state.winStreak += streak - state.winStreakGrantsApplied;
+      state.bestWinStreak = Math.max(state.bestWinStreak, state.winStreak);
+      state.winStreakGrantsApplied = streak;
       changed = true;
     }
     return changed;
@@ -1644,6 +1687,9 @@ export function createProfile(token, username, serverProfile) {
     get maxRankInfo() { return getRankInfo(state.maxRankPoints); },
     get totalKills() { return state.totalKills; },
     get maxKillsInMatch() { return state.maxKillsInMatch; },
+    // 연승 — 프로필 화면(2연승부터 보인다)과 결과창이 읽는다.
+    get winStreak() { return state.winStreak; },
+    get bestWinStreak() { return state.bestWinStreak; },
     // 이번 매치의 처치·사망 — RP 성과 보정에 쓴다(사용자 확정). recordMatchKillCount()가
     // 매치 끝에 0으로 되돌리므로, 그보다 **먼저** 읽어야 한다(main.js의 onMatchEnd).
     get killsThisMatch() { return state.killsThisMatch; },

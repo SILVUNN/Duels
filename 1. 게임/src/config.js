@@ -312,6 +312,12 @@ const DEFAULT_LEVEL = {
   killExp: 5,
   deathExp: 5,
   minMatchExp: 10,
+  // 연승(사용자 요청 — "2연승부터 표시되고, 추가로 +1연승당 +5 경험치를 줘. 그니까 2연승: +5 경험치, 3연승: +10 경험치 ...",
+  // 0. 설계/3. 레벨 시스템.md "연승") — N연승을 한 판의 보너스는 (N - 1) × winStreakExp. 랭크전 · 일반 매치 승리가 모두
+  // 연승을 잇지만, 보너스 경험치는 일반 매치에서만 준다(사용자 확정 — 랭크전은 경험치가 없다는 규칙을 지킨다).
+  // winStreakShowFrom: 프로필 · 결과창에 연승을 보이기 시작하는 수.
+  winStreakExp: 5,
+  winStreakShowFrom: 2,
   gemsPerLevelUp: 1,
 };
 

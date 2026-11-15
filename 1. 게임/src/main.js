@@ -406,6 +406,12 @@ function currentMatchKind() {
   return botRankedMatch ? "botRanked" : "practice";
 }
 
+// 연승을 세는 판인가 — 사람과 하는 랭크전 · 일반 매치만(사용자 확정, 0. 설계/3. 레벨 시스템.md "연승"). 관리자의 봇 · 연습
+// 매치와 맵 메이커 대전은 연승을 잇지도 끊지도 않는다.
+function countsForWinStreak(kind = currentMatchKind()) {
+  return kind === "ranked" || kind === "normal";
+}
+
 // 맵 메이커로 만든 맵의 대전 — 연습이라 경험치·보석·랭크·퀘스트·신뢰도·전적·통계가 움직이지 않는다
 // (0. 설계/6. 맵/6. 맵 메이커.md). 친구끼리 처치를 주고받는 보상 악용을 막는다.
 function isCustomMatch() {
@@ -3517,6 +3523,7 @@ function finishMatch(winner, playerScore, botScore, info = {}) {
     timedOut: Boolean(info.timedOut),
     teamMode: isTeamMatch(),
     ranked: isRankedMatch(),
+    streak: countsForWinStreak(matchKind),
   });
   // 봇 연습 매치는 랭크 대상이 아니다 — 1v1/2v2/3v3 대전(pvpMode)일 때만 랭크 포인트를
   // 매긴다. currentEnemyRankPoints는 적 팀 전원의 랭크 포인트 배열이다(개인 티어 vs
@@ -3729,7 +3736,7 @@ function forfeitMatch() {
   // 사용자 확정 — "나가면 신뢰도가 깍이게 (봇 매치도)", "연습 모드도 깎음"). 시간이 지나면
   // 풀리는 큐 페널티는 예전처럼 랭크전 이탈에만 건다 — 그 동안에도 일반 매치로 신뢰도를
   // 되돌릴 수 있어야 한다(0. 설계/8. 신뢰도.md).
-  const progress = profile.addForfeitResult({ queuePenalty: matchKind === "ranked" });
+  const progress = profile.addForfeitResult({ queuePenalty: matchKind === "ranked", streak: countsForWinStreak(matchKind) });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   roundManager.forceMatchEnd();
   if (pvpMode) endPvpMatch();
@@ -4458,6 +4465,7 @@ multiplayer.onOpponentLeft((msg) => {
     teamMode: isTeamMatch(),
     ranked: isRankedMatch(),
     opponentLeft: true,
+    streak: countsForWinStreak(),
   });
   profile.recordMatchKillCount(); // 프로필 화면의 "1판 최대 킬 수"(사용자 요청) 갱신
   const matchKind = currentMatchKind();

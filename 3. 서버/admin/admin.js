@@ -935,6 +935,31 @@ el("giveDrawsButton").addEventListener("click", async () => {
   }
 });
 
+// ── 연승 지급(관리자 전용, 사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 지금 연승에 더한다. 스킨 뽑기와 같은
+// 지급 누계 방식이라 접속 중인 게임이 몇 초 안에 받아 넣는다(최고 연승도 함께 오른다).
+function setGiveWinStreakStatus(text, kind) {
+  const p = el("giveWinStreakStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("giveWinStreakButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveWinStreakUsernameInput"), setGiveWinStreakStatus);
+  if (!username) return;
+  const amount = Number(el("giveWinStreakAmountInput").value);
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setGiveWinStreakStatus("1 이상의 정수를 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    await request("/api/admin/give-win-streak", { method: "POST", body: { username, amount } });
+    setGiveWinStreakStatus(`${username} 계정에 ${amount}연승을 더했습니다.`, "ok");
+    el("giveWinStreakAmountInput").value = "";
+  } catch (err) {
+    setGiveWinStreakStatus(err.message, "error");
+  }
+});
+
 // ── 룰렛 결과 고르기(관리자 전용, 사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수
 // 있어") — 추첨은 게임 클라이언트가 하므로 고른 칸을 관리자 프로필에 저장해 둔다(서버의
 // handle_admin_set_roulette_filter). 체크 중인 칸을 지우지 않게 폴링하지 않고 들어올 때 한 번만 읽는다.
