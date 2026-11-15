@@ -6156,6 +6156,35 @@ function clubBadgeSvg(badge, color, size = 44) {
     `<path class="clBadgeIcon" fill-rule="evenodd" transform="translate(12 13)" d="${icon}"/></svg>`;
 }
 
+// 공식 클럽의 파란 체크(사용자 요청 — "관리자 계정인 wkjwjn 계정 클럽에는 파란 체크 표시가 있게"). 판정은 서버가 한다
+// (3. 서버/clubs.py의 _verified — 관리자 계정이 구성원으로 들어 있는 클럽). 물결 테두리 원(인증 배지) 안에 흰 체크.
+const CLUB_VERIFIED_PATH = (() => {
+  const bumps = 10, out = 11.2, inn = 9.6, pts = [];
+  for (let i = 0; i < bumps * 2; i++) {
+    const a = (i / (bumps * 2)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 === 0 ? out : inn;
+    pts.push([12 + Math.cos(a) * r, 12 + Math.sin(a) * r]);
+  }
+  // 바깥 점은 둥근 혹, 안쪽 점은 골 — 바깥 점을 제어점으로 삼아 골과 골을 2차 곡선으로 잇는다.
+  let d = "";
+  for (let i = 1; i < pts.length; i += 2) {
+    const [cx, cy] = pts[i - 1];
+    const [x, y] = pts[i];
+    const [px, py] = pts[(i - 2 + pts.length) % pts.length];
+    if (i === 1) d += `M${px.toFixed(2)} ${py.toFixed(2)}`;
+    d += `Q${cx.toFixed(2)} ${cy.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+  return `${d}Z`;
+})();
+
+function clubVerifiedHtml(club, size = "") {
+  if (!club?.verified) return "";
+  const label = escapeHtml(t("clubVerified"));
+  return `<svg class="clVerified${size ? ` ${size}` : ""}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title>` +
+    `<path class="clVerifiedBg" d="${CLUB_VERIFIED_PATH}"/>` +
+    `<path class="clVerifiedTick" d="M7.4 12.3l3 3 6.2-6.6"/></svg>`;
+}
+
 let clubData = null;      // 마지막 overview
 let clubListData = null;  // 마지막 목록 { clubs, query }
 let clubHandlers = {};
@@ -6296,7 +6325,7 @@ function clubCardHtml(club) {
   }
   return `<div class="clCard${full ? " full" : ""}" style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">` +
     `<span class="clBadgeBox">${clubBadgeSvg(club.badge, club.color, 50)}</span>` +
-    `<div class="clCardMain"><b>${escapeHtml(club.name)}</b>` +
+    `<div class="clCardMain"><b><span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club)}</b>` +
       `<p>${escapeHtml(club.description || t("clubNoDesc"))}</p>` +
       `<span class="clCardMeta"><span>${escapeHtml(t("clubLeaderIs", club.leader))}</span><i class="clMode ${club.joinMode}">${escapeHtml(clubModeText(club.joinMode))}</i></span></div>` +
     `<div class="clCardSide"><span class="clCardCount"><b>${club.memberCount}</b> / ${club.maxMembers}</span>` +
@@ -6390,7 +6419,7 @@ function clubRequestHtml(request) {
 function renderClubHome(club) {
   clubHomeEl.style.setProperty("--c", CLUB_COLORS[club.color] ?? CLUB_COLORS[0]);
   clubHeroBadgeEl.innerHTML = clubBadgeSvg(club.badge, club.color, 104);
-  clubHeroNameEl.textContent = club.name;
+  clubHeroNameEl.innerHTML = `<span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club, "big")}`;
   clubHeroDescEl.textContent = club.description || t("clubNoDesc");
   clubHeroDescEl.classList.toggle("empty", !club.description);
   clubHeroLeaderEl.innerHTML = `${CLUB_CROWN_SVG}${escapeHtml(club.leader)}`;
@@ -6428,7 +6457,7 @@ function renderClubLobby(overview) {
   const requests = overview?.requests ?? [];
   clubMyRequestsEl.hidden = requests.length === 0;
   clubMyRequestsListEl.innerHTML = requests.map((club) =>
-    `<li style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">${clubBadgeSvg(club.badge, club.color, 26)}<b>${escapeHtml(club.name)}</b>` +
+    `<li style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">${clubBadgeSvg(club.badge, club.color, 26)}<b><span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club)}</b>` +
     `<span>${club.memberCount} / ${club.maxMembers}</span>` +
     `<button type="button" data-act="cancel" data-id="${club.id}" title="${escapeHtml(t("clubCancelBtn"))}" aria-label="${escapeHtml(t("clubCancelBtn"))}">✕</button></li>`).join("");
   syncClubCreateButton();
@@ -6542,7 +6571,7 @@ export function clubSummaryHtml(club, { size = 40, empty = "" } = {}) {
   if (!club) return empty;
   return `<span class="clSummary" style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">` +
     `<span class="clBadgeBox">${clubBadgeSvg(club.badge, club.color, size)}</span>` +
-    `<span class="clSummaryText"><b>${escapeHtml(club.name)}</b>` +
+    `<span class="clSummaryText"><b><span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club)}</b>` +
     `<span class="clSummaryMeta">${clubRoleChip(club.role)}<i>${club.memberCount} / ${club.maxMembers}</i></span></span></span>`;
 }
 
@@ -6554,7 +6583,7 @@ export function onProfileClubClick(callback) {
 function renderProfileClub() {
   const club = clubData?.club;
   const summary = club ? {
-    name: club.name, badge: club.badge, color: club.color, role: club.myRole ?? "member",
+    name: club.name, badge: club.badge, color: club.color, role: club.myRole ?? "member", verified: club.verified,
     memberCount: club.memberCount, maxMembers: club.maxMembers,
   } : null;
   profileClubEl.innerHTML =

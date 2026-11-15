@@ -58,11 +58,16 @@ _NAME_RE = re.compile(r"^[0-9A-Za-z가-힣_ ]+$")
 
 _db_path = None
 
+# 공식 클럽(파란 체크) — 관리자 계정이 들어 있는 클럽(사용자 요청 — "관리자 계정인 wkjwjn 계정 클럽에는 파란 체크 표시가 있게").
+# 관리자 아이디는 server.py의 ADMIN_USERNAME이 원본이라 init으로 받는다(여기 또 적으면 한쪽만 바뀐다).
+_admin_username = None
 
-def init(db_path):
-    """server.py가 시작할 때 한 번 부른다 — 표를 만들고 DB 경로를 기억한다."""
-    global _db_path
+
+def init(db_path, admin_username=None):
+    """server.py가 시작할 때 한 번 부른다 — 표를 만들고 DB 경로 · 관리자 아이디를 기억한다."""
+    global _db_path, _admin_username
     _db_path = db_path
+    _admin_username = admin_username
     conn = _connect()
     try:
         conn.execute(
@@ -164,9 +169,19 @@ def _member_count(conn, club_id):
     return conn.execute("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ?", (club_id,)).fetchone()["n"]
 
 
+def _verified(conn, club_id):
+    """공식 클럽인가 — 관리자 계정이 구성원(등급 무관)으로 들어 있으면 그렇다. 관리자가 나가면 표시도 사라진다."""
+    if not _admin_username:
+        return False
+    return conn.execute(
+        "SELECT 1 FROM club_members WHERE club_id = ? AND username = ?", (club_id, _admin_username)
+    ).fetchone() is not None
+
+
 def _club_card(conn, row):
     """목록 · 신청 줄에 쓰는 클럽 한 장(구성원 목록 없이)."""
     return {
+        "verified": _verified(conn, row["club_id"]),
         "id": row["club_id"],
         "name": row["name"],
         "description": row["description"],
@@ -241,6 +256,7 @@ def overview(me, online_usernames=(), rank_lookup=None):
     # 윗등급부터(클럽장 → 부클럽장 → 운영진 → 멤버), 같은 등급 안에서는 접속 중인 사람, 그다음 먼저 들어온 순서.
     member_list.sort(key=lambda m: (-ROLE_RANK[m["role"]], not m["online"], m["joinedAt"], m["username"]))
     result["club"] = {
+        "verified": any(m["username"] == _admin_username for m in member_list) if _admin_username else False,
         "id": club["club_id"],
         "name": club["name"],
         "description": club["description"],
@@ -580,7 +596,7 @@ def update_settings(me, description=None, join_mode=None, badge=None, color=None
 
 
 def club_of(username):
-    """한 사람의 클럽 요약(프로필 · 전적에 띄운다) — {id, name, badge, color, role, memberCount, maxMembers}. 없으면 None."""
+    """한 사람의 클럽 요약(프로필 · 전적에 띄운다) — {id, name, badge, color, role, memberCount, maxMembers, verified}. 없으면 None."""
     if not isinstance(username, str):
         return None
     conn = _connect()
@@ -597,6 +613,7 @@ def club_of(username):
             "role": _role_of(club, mine),
             "memberCount": _member_count(conn, club["club_id"]),
             "maxMembers": MAX_MEMBERS,
+            "verified": _verified(conn, club["club_id"]),
         }
     finally:
         conn.close()

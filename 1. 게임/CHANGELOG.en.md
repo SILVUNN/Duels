@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.187.0] — 2026-11-15
+
+### Added
+
+- **Blue check for the official club** — the club the admin account belongs to shows a blue check next to its name (club list,
+  your club, profile and match history).
+
 ## [0.186.0] — 2026-11-15
 
 ### Added

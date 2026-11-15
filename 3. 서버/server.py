@@ -2949,7 +2949,7 @@ def main():
     dormancy.init(DB_PATH)
     anticheat.init(DB_PATH)
     friends.init(DB_PATH)
-    clubs.init(DB_PATH)
+    clubs.init(DB_PATH, ADMIN_USERNAME)  # 관리자가 든 클럽에 파란 체크(공식 클럽)
     matches.init(DB_PATH)
     # 지난번 실행에서 끝나지 못한(서버가 꺼질 때 진행 중이던) 매치를 "중단됨"으로 닫는다.
     stale = matches.close_stale()

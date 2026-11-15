@@ -19409,3 +19409,49 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .hClub { margin-top: 8px; }
 
 .hClub .clSummaryText b { font-size: 13.5px; }
+
+/* ── 공식 클럽의 파란 체크(사용자 요청 — "관리자 계정인 wkjwjn 계정 클럽에는 파란 체크 표시가 있게") ─────────────────
+   물결 테두리 파란 원 + 흰 체크. 클럽 이름이 나오는 모든 곳(목록 · 보낸 신청 · 내 클럽 머리 · 프로필 · 전적)에서 이름 바로 뒤에
+   붙는다. 이름이 길면 이름만 말줄임되고 체크는 남는다(이름을 <span>으로 감싸 그 칸만 줄인다). */
+.clVerified {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  vertical-align: -2px;
+  overflow: visible;
+  filter: drop-shadow(0 0 4px rgba(47, 140, 255, 0.55));
+}
+
+.clVerified.big { width: 26px; height: 26px; margin-left: 8px; vertical-align: -3px; }
+
+.clVerifiedBg { fill: #2f8cff; stroke: #8cc4ff; stroke-width: 0.6; }
+
+.clVerifiedTick {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 이름 + 체크를 한 줄로 — 이름 칸만 줄어든다. */
+.clCardMain b,
+.clSummaryText b,
+.clReqChips li b,
+#clubHeroName {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.clCardMain b > span,
+.clSummaryText b > span,
+.clReqChips li b > span,
+#clubHeroName > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
