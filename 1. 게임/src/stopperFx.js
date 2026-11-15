@@ -154,7 +154,7 @@ export function createStopperFx(scene) {
     _down.crossVectors(_side, dir).normalize(); // dir에 수직인 "아래" 쪽(대략)
     if (_down.y > 0) _down.negate();
     _end.copy(to).addScaledVector(_down, loop);
-    const n = Math.max(6, Math.min(20, Math.round(len / 0.5)));
+    const n = Math.max(6, Math.min(30, Math.round(len / 0.6))); // 30까지 뻗어도 꺾임이 도드라지지 않게
     let prevX = from.x, prevY = from.y, prevZ = from.z;
     const now = performance.now() / 1000;
     for (let i = 1; i <= n; i++) {

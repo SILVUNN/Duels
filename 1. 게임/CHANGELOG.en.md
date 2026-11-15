@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.189.2] — 2026-11-15
+
+### Changed
+
+- **STOPPER range** — the lasso now reaches up to **30** (was 15), and anyone it catches within **20** is tied up on the
+  spot (was 12). It also flies out faster to cover the longer reach.
+
 ## [0.189.1] — 2026-11-15
 
 ### Changed
