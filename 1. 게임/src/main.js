@@ -2837,7 +2837,7 @@ function explodeGrenade(position, style = null, remote = false) {
 // root — 피해 0) 밧줄이 잠깐 팽팽히 당겨졌다가 거둬들여진다. 끝까지 뻗었거나 벽 · 바닥에 걸리면
 // 빈 올가미를 손으로 거둬들인다. 다른 사람 화면에는 수류탄 중계(skin "stopper" · pos = 쥔 손 · vel = 방향 × 길이)를 타고 같은 올가미가
 // 뻗는다 — 판정은 던진 쪽 화면만 하고, 남의 화면에서는 보여 주기만 한다(날 맞혔으면 묶이는 건 던진 쪽이 보낸 hit로).
-const LASSO_LOOP = 0.6; // 올가미 고리 반지름(보이는 것)
+const LASSO_LOOP = 1.0; // 올가미 고리 반지름(보이는 것) — 걸리는 넓이(config.js의 loopReach)와 맞춘다
 const LASSO_HOLD = 0.3; // 걸린 뒤 밧줄이 팽팽히 당겨져 있는 시간
 const LASSO_BACK = 0.22; // 거둬들이는 시간
 const _lassoHand = new THREE.Vector3();
@@ -2856,11 +2856,30 @@ function ropeHits(at, feet) {
   const dy = at.y < feet.y ? feet.y - at.y : at.y > top ? at.y - top : 0;
   return Math.hypot(at.x - feet.x, at.z - feet.z, dy) <= CHARACTER.radius * 0.6 + WEAPONS.stopper.loopReach;
 }
+// 내가 던진 올가미는 **던지는 순간 총처럼 판정한다**("너무 안 묶이는데" — 사용자 지적): 날아가는 동안 판정하면 0.2초 사이에 상대가
+// 옆으로 5 넘게 움직여(이동 속도 28) 거의 안 걸렸다. 조준선을 따라 막히는 곳 · 걸리는 사람을 미리 찾아 두고(lassoTrace), 밧줄은 그
+// 자리까지 뻗어 가 닿는 순간 묶는다(updateLassos). 보이는 것만 날아간다.
+function lassoTrace(origin, dir) {
+  const def = WEAPONS.stopper;
+  const tip = new THREE.Vector3();
+  for (let d = 1.2 + LASSO_STEP; d < def.range + LASSO_STEP; d += LASSO_STEP) {
+    const at = Math.min(d, def.range);
+    tip.copy(origin).addScaledVector(dir, at);
+    if (tip.y <= 0.15 || colliders.some((box) => box.containsPoint(tip))) return { stopAt: at, target: null };
+    if (at <= def.bindRange) {
+      const enemy = opponents.find((e) => e.alive && ropeHits(tip, e.group.position));
+      if (enemy) return { stopAt: at, target: enemy, offset: tip.clone().sub(enemy.group.position) };
+    }
+  }
+  return { stopAt: def.range, target: null };
+}
 function throwStopper() {
   const def = WEAPONS.stopper;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
-  activeLassos.push({ origin: camera.position.clone(), dir, dist: 1.2, range: def.range, phase: "out", t: 0, remote: false });
+  const origin = camera.position.clone();
+  const { stopAt, target, offset } = lassoTrace(origin, dir);
+  activeLassos.push({ origin, dir, dist: 1.2, range: def.range, stopAt, catchTarget: target, catchOffset: offset, phase: "out", t: 0, remote: false });
   if (pvpMode) {
     multiplayer.sendGrenade({ pos: lassoHandWorld(new THREE.Vector3()).toArray(), vel: dir.clone().multiplyScalar(def.range).toArray(), skin: "stopper" });
   }
@@ -2885,6 +2904,28 @@ function lassoRetract(l, from) {
   l.t = 0;
   l.backFrom = from.clone();
 }
+// 남이 던진 올가미 끝이 tip에 왔다 — 바닥 · 벽에 막혔거나 누가 걸렸으면 그에 맞게 넘기고 true. canBind가 아니면(묶이는 범위 너머)
+// 막힘만 본다. 내 올가미는 던질 때 lassoTrace로 미리 정한다.
+const LASSO_STEP = 0.5;
+function lassoStep(l, tip, canBind) {
+  const def = WEAPONS.stopper;
+  if (tip.y <= 0.15 || colliders.some((box) => box.containsPoint(tip))) {
+    lassoRetract(l, tip); // 바닥 · 벽에 걸렸다 — 빈 올가미를 거둬들인다
+    return true;
+  }
+  if (!canBind) return false; // 묶이는 범위(20) 너머 끝자락은 뻗어 보이기만 한다
+  if (player.alive && ropeHits(tip, _lassoFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight))) {
+    lassoCatch(l, null, _lassoFeet.clone().setY(_lassoFeet.y + 1.2)); // 내가 걸렸다 — 묶이는 건 던진 쪽이 보낸 hit로
+    return true;
+  }
+  const thrower = findRemoteByUsername(l.from);
+  const other = [...opponents, ...teammates].find((o) => o !== thrower && o.alive && o.group && ropeHits(tip, o.group.position));
+  if (!other) return false;
+  stopperFx.bind(other, def.rootSeconds);
+  playStopperBind(false, spatialFor(other.group.position));
+  lassoCatch(l, other, null);
+  return true;
+}
 function updateLassos(dt) {
   const def = WEAPONS.stopper;
   stopperFx.beginRopes();
@@ -2892,33 +2933,37 @@ function updateLassos(dt) {
     const l = activeLassos[i];
     l.t += dt;
     const hand = l.remote ? l.hand : lassoHandWorld(_lassoHand);
-    if (l.phase === "out") {
-      l.dist = Math.min(l.range, l.dist + def.ropeSpeed * dt);
+    if (l.phase === "out" && !l.remote) {
+      // 내 올가미 — 던질 때 정해 둔 자리(stopAt)까지 뻗고, 닿는 순간 걸린 사람을 묶는다(없으면 거둬들인다).
+      l.dist = Math.min(l.stopAt, l.dist + def.ropeSpeed * dt);
       const tip = _lassoTip.copy(l.origin).addScaledVector(l.dir, l.dist);
-      const canBind = l.dist <= def.bindRange; // 묶이는 범위(20) 너머 끝자락은 뻗어 보이기만 한다
-      if (tip.y <= 0.15 || colliders.some((box) => box.containsPoint(tip))) {
-        lassoRetract(l, tip); // 바닥 · 벽에 걸렸다 — 빈 올가미를 거둬들인다
-      } else if (!canBind) {
-        // 걸리지 않는 구간 — 그대로 뻗는다
-      } else if (!l.remote) {
-        const enemy = opponents.find((e) => e.alive && ropeHits(tip, e.group.position));
-        if (enemy) {
-          damageOpponent(enemy, "stopper", 0, false, def.rootSeconds); // 피해 없이 묶기만 — 감기는 모습 · 소리도 거기서
-          lassoCatch(l, enemy, null);
+      // 걸릴 사람이 정해졌으면 그 사람이 지금 있는 자리로 향한다 — 날아가는 0.1초 남짓 사이에 움직여도 밧줄이 허공에 닿지 않게.
+      if (l.catchTarget) tip.copy(l.catchTarget.group.position).add(l.catchOffset).sub(l.origin).multiplyScalar(l.dist / l.stopAt).add(l.origin);
+      if (l.dist >= l.stopAt) {
+        if (l.catchTarget?.alive) {
+          damageOpponent(l.catchTarget, "stopper", 0, false, def.rootSeconds); // 피해 없이 묶기만 — 감기는 모습 · 소리도 거기서
+          lassoCatch(l, l.catchTarget, null);
+        } else {
+          lassoRetract(l, tip); // 끝까지 뻗었거나 벽 · 바닥에 막혔다 — 빈 올가미를 거둬들인다
         }
-      } else if (player.alive && ropeHits(tip, _lassoFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight))) {
-        lassoCatch(l, null, _lassoFeet.clone().setY(_lassoFeet.y + 1.2)); // 내가 걸렸다 — 묶이는 건 던진 쪽이 보낸 hit로
       } else {
-        const thrower = findRemoteByUsername(l.from);
-        const other = [...opponents, ...teammates].find((o) => o !== thrower && o.alive && o.group && ropeHits(tip, o.group.position));
-        if (other) {
-          stopperFx.bind(other, def.rootSeconds);
-          playStopperBind(false, spatialFor(other.group.position));
-          lassoCatch(l, other, null);
-        }
+        stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, taper: true });
+      }
+    }
+    if (l.phase === "out" && l.remote) {
+      // 남의 올가미(보여 주기만) — 이번 프레임에 지나온 구간 전체를 LASSO_STEP 간격으로 훑는다. 끝점만 보면 프레임이 떨어졌을 때
+      // 올가미가 몸을 건너뛴다. 처음 막히거나 걸린 자리에서 멈춘다.
+      const from = l.dist;
+      const to = Math.min(l.range, l.dist + def.ropeSpeed * dt);
+      const tip = _lassoTip;
+      for (let d = Math.min(to, from + LASSO_STEP); ; d = Math.min(to, d + LASSO_STEP)) {
+        l.dist = d;
+        tip.copy(l.origin).addScaledVector(l.dir, d);
+        if (lassoStep(l, tip, d <= def.bindRange)) break; // 막혔거나 걸렸다
+        if (d >= to) break;
       }
       if (l.phase === "out" && l.dist >= l.range) lassoRetract(l, tip); // 밧줄 길이 끝 — 빈 올가미를 거둬들인다
-      if (l.phase === "out") stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, taper: !l.remote });
+      if (l.phase === "out") stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10 });
     }
     if (l.phase === "hold") {
       // 팽팽히 당긴다 — 손에서 상대 다리(정강이 높이)까지 곧게, 살짝 떨린다.

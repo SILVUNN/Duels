@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.189.3] — 2026-11-15
+
+### Fixed
+
+- **STOPPER rarely catching anyone** — whether it catches is now decided **the instant you throw, like a gunshot** (before,
+  opponents could simply sidestep while it was in the air), and the catch area is much wider (the loop looks bigger to
+  match). The rope flies straight to whoever it caught.
+
 ## [0.189.2] — 2026-11-15
 
 ### Changed
