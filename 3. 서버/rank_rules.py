@@ -30,7 +30,8 @@ MIN_ACCOUNT_DAYS = 3  # 계정을 만든 지 이만큼 지나야 한다(사용�
 NO_RULES = {"zone": 0, "row": 0, "bans": False, "bestOf": 1, "minWeapons": None}
 
 # 슬롯별 무기 — `1. 게임/src/player.js`의 loadout 배열과 같은 목록·같은 순서다(2. 개발/scripts/check-loadout.mjs가
-# 어긋나지 않았는지 검사한다).
+# 어긋나지 않았는지 검사한다). 단, 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)는 넣지 않는다 — 넣으면 시즌 무료 무기를
+# 고르는 목록 길이가 달라져 시즌 중간에 무료 무기가 바뀌고, 밴픽에도 보인다(src/main.js의 slotWeaponIds도 같은 이유로 뺀다).
 SLOT_WEAPONS = {
     1: ("assaultRifle", "burstRifle", "sniper", "rpg", "paintballGun", "flamethrower", "minigun", "shotgun", "bow", "bombLauncher"),
     2: ("handgun", "spray", "strongGun", "doubleHandgun", "warhorn"),

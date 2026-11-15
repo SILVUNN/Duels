@@ -108,6 +108,7 @@ export class Bot {
     this.fireTimer = 0;
     this.knockback = new THREE.Vector3(); // RPG 피격 시 밀려나는 수평 속도 — update(dt)에서 감쇠
     this.velocityY = 0; // RPG 폭발로 공중에 뜰 때 쓰는 수직 속도 — 중력으로 감쇠, 원래 바닥은 y=0
+    this.rootTimer = 0; // 스토퍼(밧줄)에 다리가 묶인 남은 시간(applyRoot)
 
     // ── AI 상태(0. 설계/2. 게임 시스템.md "봇 AI") ──────────────────────────────
     this.visibleFor = 0; // 상대가 계속 보인 시간 — 반응 시간과 조준 정착에 쓴다
@@ -164,8 +165,20 @@ export class Bot {
 
   // RPG가 근처에서 터지면 공중으로 띄워졌다가 중력으로 다시 떨어진다(설계 결정, 문서 미기재).
   applyLaunch(strength) {
+    if (this.rootTimer > 0) return; // 스토퍼(밧줄)에 묶여 있다
     this.velocityY = Math.max(this.velocityY, strength);
   }
+
+  // 스토퍼(던지는 밧줄)에 맞아 다리가 묶였다(config.js의 stopper — 관리자 연습 매치에서 시험할 수 있게 봇도 묶인다). 그동안 걷지도 밀려나지도
+  // 않는다(_step · 넉백이 멈춘다). 조준 · 사격은 사람처럼 그대로 한다.
+  applyRoot(seconds) {
+    if (!this.alive || !(seconds > 0)) return;
+    this.rootTimer = Math.max(this.rootTimer, seconds);
+    this.knockback.set(0, 0, 0);
+    if (this.velocityY > 0) this.velocityY = 0;
+  }
+
+  get rooted() { return this.rootTimer > 0; }
 
   setDifficulty(key) {
     this.difficulty = BOT_DIFFICULTY[key] ? key : "normal";
@@ -214,6 +227,7 @@ export class Bot {
     this.reloadTimer = 0;
     this.coverTimer = 0;
     this._hasPrevTarget = false;
+    this.rootTimer = 0;
   }
 
   takeDamage(amount) {
@@ -398,6 +412,7 @@ export class Bot {
   // 끼었다고 보고 _stuckFor를 쌓는다(update가 이 값을 보고 탈출 행동을 한다).
   // 돌아온 값은 "실제로 움직였나"다.
   _step(dirX, dirZ, speed, dt) {
+    if (this.rootTimer > 0) return false; // 스토퍼(밧줄)에 묶여 한 발짝도 못 간다
     const len = Math.hypot(dirX, dirZ);
     if (len < 0.0001) return false;
     const move = speed * dt;
@@ -447,6 +462,7 @@ export class Bot {
   // onShootPlayer(damage): 명중했을 때만. onFire(distance): 맞든 빗나가든 방아쇠를 당길
   // 때마다 — 총소리를 내는 쪽(main.js)이 거리로 음량을 정한다.
   update(dt, playerHeadPosition, onShootPlayer, onFire) {
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
     if (!this.alive) return;
     this._humanoid.update(dt);
 

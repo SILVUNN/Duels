@@ -20,6 +20,7 @@ import { WEAPONS } from "./config.js";
 import { studioEnv } from "./studioEnv.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { crystalMaterial, crystalPrism, crystalKnifeShards } from "./crystalFx.js";
+import { ropeMaterial } from "./stopperFx.js";
 import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
@@ -11794,8 +11795,11 @@ function makeVoidGrenade() {
   };
 }
 
-function makeFist() {
-  const g = new THREE.Group();
+// 주먹 — **두 손**(사용자 요청 — "주먹은 1개말고 2개. 휘두르는것 까지"). 오른손은 늘 있던 자리, 왼손은 화면 왼쪽에 거울상으로
+// 선다(scale.x = -1 — 엄지가 안쪽을 본다). 쏠(휘두를) 때마다 오른손 · 왼손이 번갈아 앞으로 내지른다: 살짝 끌어당겼다가(준비)
+// 가운데를 향해 비틀며 뻗고(코르크 스크루 — 주먹이 안쪽으로 돈다) 천천히 돌아온다. 가만히 있을 때는 두 주먹이 숨 쉬듯
+// 엇갈려 까딱인다(가드 자세). 공통 반동(recoilKick)은 작게 둬서 무기 전체가 뒤로 튀는 대신 주먹 자체가 나가는 게 보이게 한다.
+function makeFistMesh() {
   const fist = new THREE.Group();
 
   fist.add(roundedBox(0.16, 0.145, 0.15, 0.045, SKIN, 0, 0, -0.06)); // 주먹 덩어리
@@ -11819,9 +11823,212 @@ function makeFist() {
   fist.add(ring(0.066, 0.011, CASE_WHITE, { z: 0.085, seg: 20 }));
   fist.add(roundedBox(0.15, 0.135, 0.24, 0.05, SLEEVE, 0, -0.01, 0.2)); // 팔뚝(소매)
   fist.add(ring(0.08, 0.013, SLEEVE_DARK, { z: 0.1, seg: 20 }));
+  return fist;
+}
 
-  g.add(fist);
-  return { group: g, muzzleZ: null };
+function makeFist() {
+  const g = new THREE.Group();
+  // 두 손의 쉬는 자리 · 기울기. 왼손은 오른손(무기 자리)에서 화면 왼쪽으로 0.5 떨어져 거울상으로 선다. 둘 다 가운데를 조금 본다.
+  const hands = [
+    { side: 1, rest: new THREE.Vector3(0.0, 0, 0), restRot: new THREE.Euler(0.04, 0.1, 0) },
+    { side: -1, rest: new THREE.Vector3(-0.5, -0.01, 0.02), restRot: new THREE.Euler(0.04, -0.1, 0) },
+  ];
+  for (const h of hands) {
+    h.group = makeFistMesh();
+    if (h.side < 0) h.group.scale.x = -1;
+    h.group.position.copy(h.rest);
+    h.group.rotation.copy(h.restRot);
+    h.punch = -1; // 내지르는 중이면 0→1 진행, 아니면 -1
+    g.add(h.group);
+  }
+
+  const PUNCH_TIME = 0.3; // 한 번 내지르고 돌아오기까지(주먹의 fireDelay 0.5초보다 짧다 — 다음 주먹 전에 돌아와 있다)
+  let next = 0; // 다음에 나갈 손(0 오른손 · 1 왼손)
+  let t = 0;
+
+  const easeOut = (x) => 1 - (1 - x) * (1 - x);
+  const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+  // 진행 p(0~1) → 내지른 정도(-0.12 끌어당김 … 1 끝까지 뻗음 … 0 제자리).
+  function reach(p) {
+    if (p < 0.18) return -0.12 * easeOut(p / 0.18);
+    if (p < 0.42) return -0.12 + 1.12 * easeOut((p - 0.18) / 0.24);
+    return 1 - easeInOut((p - 0.42) / 0.58);
+  }
+
+  function onRelease() {
+    const h = hands[next];
+    h.punch = 0;
+    next = 1 - next;
+  }
+
+  function animate(dt) {
+    t += dt;
+    hands.forEach((h, i) => {
+      // 가드 자세 — 두 주먹이 엇갈려 아주 조금 오르내린다.
+      const sway = Math.sin(t * 2.2 + i * Math.PI) * 0.006;
+      let k = 0;
+      if (h.punch >= 0) {
+        h.punch += dt / PUNCH_TIME;
+        if (h.punch >= 1) h.punch = -1;
+        else k = reach(h.punch);
+      }
+      // 앞(-z)으로 0.3 뻗고, 가운데로 0.11 모이고, 조금 올라간다. 주먹은 안쪽으로 비틀린다.
+      h.group.position.set(
+        h.rest.x - h.side * 0.11 * Math.max(0, k),
+        h.rest.y + 0.035 * k + sway,
+        h.rest.z - 0.3 * k,
+      );
+      h.group.rotation.set(
+        h.restRot.x - 0.12 * k,
+        h.restRot.y + h.side * 0.18 * Math.max(0, k),
+        h.restRot.z - h.side * 0.55 * Math.max(0, k),
+      );
+    });
+  }
+
+  function reset() {
+    for (const h of hands) {
+      h.punch = -1;
+      h.group.position.copy(h.rest);
+      h.group.rotation.copy(h.restRot);
+    }
+    next = 0;
+  }
+
+  return { group: g, muzzleZ: null, recoilKick: 0.15, onRelease, animate, reset };
+}
+
+// 스토퍼(사용자 요청 — "맞추면 상대를 1.75초 동안 제자리에 묶어놓을 수 있는 무기" → "던지는거야" → "이름을 '스토퍼'로" → "밧줄 던지는
+// 건데?" · "밧줄이 보여야지" → "아니 밧줄을 잡아서 던지는 거야", 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스토퍼") — 올가미
+// 밧줄. 손에는 삼베 밧줄을 감아 쥔 뭉치가 있고, 거기서 이어진 올가미 고리가 손 옆에 늘어져 흔들린다. 누르는 동안(겨누기) 팔을 들어
+// **머리 위에서 올가미를 빙빙 돌리고**, 떼면 팔을 앞으로 휘두르며 올가미를 내던진다 — 손의 올가미는 사라지고(세상 쪽에서 main.js의
+// updateLassos가 쥔 손부터 뻗어 나가는 밧줄을 그린다) 밧줄을 거둬들이는 시간(LASSO_BACK_SHOW)이 지나면 다시 손 옆에 늘어진다.
+// 밧줄 결 무늬는 stopperFx.js의 ropeMaterial을 같이 쓴다.
+function makeLasso() {
+  const g = new THREE.Group();
+  const arm = new THREE.Group(); // 팔 전체 — 겨누기 · 던지기 때 함께 움직인다
+  const mat = ropeMaterial(14);
+  const knotMat = ropeMaterial(2.5);
+
+  // 감아 쥔 밧줄 뭉치 — 고리 다섯이 조금씩 어긋나게 겹쳐 있다. 면이 거의 카메라를 보게 둔다(옆으로 세우면 선 하나로만 보인다).
+  const coil = new THREE.Group();
+  coil.position.set(0.0, 0.085, -0.13);
+  coil.rotation.set(0.32, -0.45, 0.08);
+  for (let i = 0; i < 5; i++) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.078 - i * 0.003, 0.0105, 8, 32), mat);
+    loop.position.set((i - 2) * 0.004, (i - 2) * 0.003, (i - 2) * 0.006);
+    loop.rotation.set((i - 2) * 0.06, (i - 2) * 0.1, (i - 2) * 0.05);
+    coil.add(loop);
+  }
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.009, 6, 14), mat); // 고리를 한데 묶은 매듭 — 손이 쥔 자리
+  tie.position.set(0, -0.074, 0);
+  tie.rotation.y = Math.PI / 2;
+  coil.add(tie);
+  arm.add(coil);
+
+  // 손 — 수류탄과 같은 느슨한 주먹.
+  const hand = new THREE.Group();
+  hand.userData.isHand = true; // 상점 미리보기는 손을 떼고 밧줄만 보여 준다
+  hand.add(roundedBox(0.14, 0.12, 0.13, 0.04, SKIN, 0, -0.03, -0.06));
+  for (let i = 0; i < 4; i++) hand.add(roundedBox(0.03, 0.038, 0.075, 0.014, SKIN, -0.05 + i * 0.034, 0.01, -0.12));
+  hand.add(roundedBox(0.036, 0.036, 0.07, 0.014, SKIN, -0.062, -0.02, -0.1));
+  hand.add(cyl(0.062, 0.07, 0.16, SLEEVE, { y: -0.05, z: 0.08, seg: 14 }));
+  arm.add(hand);
+
+  // 올가미 — 고리 + 매듭(혼다). 손에서 고리까지는 한 줄(lead)이 매 프레임 두 점 사이에 놓인다.
+  const noose = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0095, 8, 32), mat);
+  noose.add(ring);
+  const honda = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), knotMat);
+  honda.position.set(0, -0.07, 0);
+  noose.add(honda);
+  arm.add(noose);
+  const lead = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), mat);
+  arm.add(lead);
+  const GRIP = new THREE.Vector3(-0.03, 0.03, -0.14); // 밧줄이 손에서 나오는 자리
+  const UP = new THREE.Vector3(0, 1, 0);
+  const _a = new THREE.Vector3();
+  const _d = new THREE.Vector3();
+  function placeLead(from, to) {
+    _d.subVectors(to, from);
+    const len = _d.length();
+    lead.position.copy(from).addScaledVector(_d, 0.5);
+    lead.quaternion.setFromUnitVectors(UP, _d.multiplyScalar(1 / Math.max(1e-5, len)));
+    lead.scale.set(0.009, len, 0.009);
+  }
+
+  const LASSO_BACK_SHOW = 0.55; // 던진 뒤 올가미가 다시 손에 보일 때까지(세상 쪽 밧줄이 뻗었다 돌아오는 시간쯤)
+  let windup = 0; // 0=평소, 1=팔을 다 든 채 돌리는 중
+  let throwT = -1; // 0 이상이면 던지는 중(진행도)
+  let hidden = 0; // 남은 숨김 시간
+  let time = 0;
+  let spin = 0;
+
+  function setChargeAmount(ratio) {
+    if (throwT >= 0) return;
+    windup = Math.max(0, Math.min(1, ratio));
+  }
+  function onRelease() {
+    throwT = 0;
+    hidden = LASSO_BACK_SHOW;
+  }
+
+  function pose() {
+    if (throwT >= 0) {
+      // 들어 올린 자리에서 앞으로 쭉 뻗었다가(0~0.45) 천천히 돌아온다(0.45~1) — 수류탄 던지기와 같은 궤적.
+      const p = throwT;
+      const swing = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+      arm.position.set(-0.04 + swing * 0.04, 0.1 - swing * 0.26, 0.18 - swing * 0.5);
+      arm.rotation.set(-0.9 + swing * 1.7, 0.25 - swing * 0.25, 0);
+      return;
+    }
+    // 겨누기 — 팔을 들어 올린다(올가미를 머리 위로).
+    arm.position.set(-windup * 0.02, windup * 0.13, windup * 0.06);
+    arm.rotation.set(-windup * 0.35, windup * 0.15, 0);
+  }
+
+  function animate(dt) {
+    time += dt;
+    hidden = Math.max(0, hidden - dt);
+    if (throwT >= 0) {
+      throwT += dt / 0.36;
+      if (throwT >= 1) {
+        throwT = -1;
+        windup = 0;
+      }
+    }
+    pose();
+    const show = hidden <= 0;
+    noose.visible = show;
+    lead.visible = show;
+    if (!show) return;
+    if (windup > 0.05) {
+      // 머리 위에서 빙빙 — 고리를 눕혀 손 위에서 원을 그리며 돈다. 밧줄은 손에서 고리 가장자리(매듭)로 이어진다.
+      spin += dt * (8 + windup * 10);
+      const r = 0.05 + windup * 0.06;
+      noose.position.set(GRIP.x + Math.cos(spin) * r, GRIP.y + 0.1 + windup * 0.08, GRIP.z + Math.sin(spin) * r * 0.6);
+      noose.rotation.set(Math.PI / 2 - 0.25, 0, spin);
+      noose.scale.setScalar(1 + windup * 0.35);
+    } else {
+      // 손 옆에 늘어져 흔들린다.
+      noose.position.set(-0.1 + Math.sin(time * 2.1) * 0.006, -0.06, -0.13 + Math.cos(time * 1.7) * 0.006);
+      noose.rotation.set(0.25 + Math.sin(time * 2.1) * 0.08, 0.5, Math.sin(time * 1.6) * 0.12);
+      noose.scale.setScalar(1);
+    }
+    noose.updateMatrix();
+    placeLead(GRIP, _a.copy(honda.position).applyMatrix4(noose.matrix));
+  }
+
+  function reset() {
+    throwT = -1;
+    windup = 0;
+    hidden = 0;
+    pose();
+  }
+
+  g.add(arm);
+  pose();
+  return { group: g, muzzleZ: null, setChargeAmount, onRelease, animate, reset };
 }
 
 // "이동속도가 빨라지는" 근접 무기(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md) —
@@ -20086,6 +20293,7 @@ export const WEAPON_MODEL_BUILDERS = {
   strongGun: makeStrongGun,
   doubleHandgun: makeDoubleHandgun,
   fist: makeFist,
+  stopper: makeLasso, // 스토퍼(올가미 밧줄) — 정식 출시 전, 관리자만
   knife: makeKnife,
   scythe: makeScythe,
   medkit: makeMedkit,

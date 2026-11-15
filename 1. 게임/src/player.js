@@ -22,6 +22,7 @@ export class Player {
     // 낫 특수공격("쳐다보는 방향으로 대쉬") — 이 값이 0보다 큰 동안 입력을 무시하고
     // dashDir(수평, x/z)로 강제 이동한다. 수직 성분은 velocityY로 바로 들어간다.
     this.dashTimer = 0;
+    this.rootTimer = 0; // 스토퍼(밧줄)에 다리가 묶인 남은 시간(applyRoot)
     this.dashDir = new THREE.Vector2();
     this.dashStrength = 0;
     // 로켓 점프의 수평 속도(x, y = 월드 x, z) — 걷기 입력에 더해진다. 공중에선 서서히, 착지하면
@@ -66,6 +67,7 @@ export class Player {
         createWeapon(WEAPONS.fist), createWeapon(WEAPONS.medkit), createWeapon(WEAPONS.grenade),
         createWeapon(WEAPONS.knife), createWeapon(WEAPONS.scythe),
         createWeapon(WEAPONS.spring), createWeapon(WEAPONS.c4),
+        createWeapon(WEAPONS.stopper), // 스토퍼 — 정식 출시 전이라 관리자만 고를 수 있다(config.js의 adminOnly). 끝에 붙여 다른 칸 번호를 지킨다
       ],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };
@@ -121,7 +123,27 @@ export class Player {
     if (slot === this.activeSlot) this.onSlotChange?.(this.activeWeapon);
   }
 
+  // 스토퍼(던지는 밧줄)에 맞아 다리가 묶였다(사용자 요청 — "맞추면 상대를 1.75초 동안 제자리에 묶어놓을", config.js의 stopper). 그동안 걷기 · 점프 ·
+  // 슬라이딩 · 대쉬 · 로켓 점프 · 스프링이 막히고, 하던 슬라이딩 · 대쉬 · 밀려나던 속도도 멈춘다. 위로 뜨던 중이면 바로 떨어지기
+  // 시작한다(공중에 떠 있는 채 묶이지 않게). 시점 돌리기 · 사격 · 무기 바꾸기는 된다(설계 결정). 겹쳐 맞으면 더 긴 쪽이 남는다.
+  applyRoot(seconds) {
+    if (!this.alive || !(seconds > 0)) return;
+    this.rootTimer = Math.max(this.rootTimer ?? 0, seconds);
+    this.sliding = false;
+    this.slideTimer = 0;
+    this.dashTimer = 0;
+    this.blastVel.set(0, 0);
+    this.hoverPending = false;
+    this.hoverTimer = 0;
+    if (this.velocityY > 0) this.velocityY = 0;
+  }
+
+  // 묶여 있나 / 얼마나 남았나 — 화면(main.js)이 묶임 표시와 남은 시간을 그린다.
+  get rooted() { return (this.rootTimer ?? 0) > 0; }
+  get rootLeft() { return Math.max(0, this.rootTimer ?? 0); }
+
   _tryJump() {
+    if (this.rooted) return; // 스토퍼(밧줄)에 묶여 있다
     // "점프를 누르면 슬라이딩이 풀린다"(사용자 확정) — 슬라이딩 중이어도 onGround는
     // 계속 true라 아래 점프 자체는 평소처럼 나간다.
     if (this.sliding) {
@@ -155,7 +177,7 @@ export class Player {
   // 고정된 채 일정 시간(CHARACTER.slideDuration) 미끄러진다(문서 미기재, 사용자 확정 —
   // "적당한 속도에 적당한 길이"). 시작할 때 다시 슬라이딩을 누르거나 멈춰 있으면 무시한다.
   _trySlide() {
-    if (!this.alive || !this.onGround || this.sliding) return;
+    if (!this.alive || !this.onGround || this.sliding || this.rooted) return;
     const dir = this._computeInputDir();
     if (dir.lengthSq() === 0) return;
     this.sliding = true;
@@ -169,7 +191,7 @@ export class Player {
   // hoverDuration(스프링 전용, 사용자 확정)을 주면 정점에서 바로 떨어지는 대신 그 시간만큼
   // 허버링한다 — RPG는 이 인자를 안 넘기므로(기본값 0) 평소처럼 그대로 떨어진다.
   applyLaunch(strength, hoverDuration = 0) {
-    if (!this.alive) return;
+    if (!this.alive || this.rooted) return;
     this.velocityY = Math.max(this.velocityY, strength);
     this.onGround = false;
     if (hoverDuration > 0) {
@@ -196,6 +218,7 @@ export class Player {
     this.deathAt = null;
     this.speedBoostTimer = 0;
     this.dashTimer = 0;
+    this.rootTimer = 0;
     this.blastVel.set(0, 0);
     this.velocityY = 0;
     this.onGround = true;
@@ -238,7 +261,7 @@ export class Player {
   // 입력을 무시하고 강제로 그 방향으로 미끄러진다" 패턴을 재사용한다(update()의 dashTimer
   // 분기) — 슬라이딩과 달리 공중에서도 발동하고, 진행 중이던 슬라이딩은 취소한다.
   applyDash(strength, direction) {
-    if (!this.alive) return;
+    if (!this.alive || this.rooted) return;
     this.velocityY = Math.max(this.velocityY, direction.y * strength);
     this.onGround = false;
     const horizLen = Math.hypot(direction.x, direction.z);
@@ -270,6 +293,7 @@ export class Player {
       for (const w of list) if (w !== active) w.tickCooldown(dt);
     }
     if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
+    if (this.rootTimer > 0) this.rootTimer = Math.max(0, this.rootTimer - dt);
     if (!this.alive) return;
 
     // 칼처럼 들고 있는 동안 이동속도를 올려주는 무기가 있다(def.moveSpeedBonus, 0. 설계/
@@ -280,7 +304,10 @@ export class Player {
     const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt;
     let dir;
 
-    if (this.dashTimer > 0) {
+    if (this.rooted) {
+      // 스토퍼(밧줄)에 묶였다 — 수평으로는 한 발짝도 못 움직인다(중력은 그대로라 떠 있었으면 내려온다).
+      dir = new THREE.Vector3();
+    } else if (this.dashTimer > 0) {
       // 낫 특수공격 — 입력을 무시하고 dashDir(조준 방향의 수평 성분)로만 강제 이동한다.
       // 슬라이딩과 달리 공중에서도 계속되고(onGround 검사 없음), 세기가 0으로
       // 선형으로 잦아든다(슬라이딩처럼 평속으로 수렴하는 게 아니라 완전히 끝난다).

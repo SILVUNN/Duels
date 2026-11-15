@@ -143,7 +143,8 @@ export function createMultiplayer() {
   // target은 이 데미지를 받아야 할 상대의 username이다 — 2v2/3v3부터는 적이 한 명이 아니라
   // 서버가 "누구한테 보낼지" 알아야 한다(1v1도 같은 모양으로 보내지만 서버는 그 한 명에게
   // 그대로 전달한다).
-  function sendHit({ amount, isHead, target }) { send({ type: "hit", amount, isHead, target }); }
+  // root — 스토퍼(밧줄)처럼 맞은 사람을 묶는 무기면 묶는 시간(초). 서버가 무기 표의 값(1.75초)보다 길게는 넘기지 않는다.
+  function sendHit({ amount, isHead, target, root }) { send({ type: "hit", amount, isHead, target, ...(root > 0 ? { root } : {}) }); }
   // 매치가 끝날 때 보내는 안티치트 통계(0. 설계/10. 안티치트.md) — 서버가 "사람이 낼 수
   // 없는 숫자"를 찾는 데만 쓰고 상대에게 중계하지 않는다.
   function sendMatchStats(stats) { send({ type: "match_stats", stats }); }

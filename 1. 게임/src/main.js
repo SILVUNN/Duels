@@ -94,8 +94,9 @@ import {
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
   SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEclipseBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
-  primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw,
+  primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw, playStopperBind,
 } from "./weaponSound.js";
+import { createStopperFx } from "./stopperFx.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { createKillFx } from "./killFx.js";
@@ -2460,6 +2461,7 @@ onCashPayClick(async () => {
 
 const activeC4 = [];
 const activeGrenades = [];
+const activeLassos = []; // 스토퍼 올가미(아래 updateLassos)
 const activeRockets = [];
 
 // 지뢰(예전 C4)를 발 밑에 놓는다(사용자 확정 — "C4는 지뢰로 개편 ... 설치하면 상대가 밟으면 터져. 제한시간은 없어. 단,
@@ -2502,6 +2504,7 @@ function clearThrowables() {
 
   for (const g of activeGrenades) scene.remove(g.mesh);
   activeGrenades.length = 0;
+  activeLassos.length = 0; // 뻗어 있던 올가미도(밧줄 토막은 아래 stopperFx.clear가 숨긴다)
 
   for (const r of activeRockets) {
     scene.remove(r.mesh);
@@ -2514,6 +2517,7 @@ function clearThrowables() {
   flameFx.clear(); // Esc 이탈 등으로 갑자기 멈춰도 불꽃이 안 남게 한다
   cancelBandage();
   paintFx.clear(); // 라운드가 바뀌면 페인트 자국도 지운다
+  stopperFx.clear(); // 뻗어 있던 밧줄 · 다리에 감긴 밧줄도
   streakFx.clear();
   bubbleFx.clear();
   cannonballFx.clear();
@@ -2825,6 +2829,110 @@ function explodeGrenade(position, style = null, remote = false) {
     hitAny = true;
   }
   if (hitAny) showHitMarker(def.damage, "body");
+}
+
+// 스토퍼(올가미 밧줄, config.js의 stopper) — 한쪽 끝을 손에 쥔 채 올가미를 던진다(사용자 확정 — "밧줄을 잡아서 던지는 거야",
+// "범위는 한 8"). 올가미는 조준 방향으로 ropeSpeed로 뻗어 나가 눈에서 range만큼까지 닿는다. 그 사이에 상대 몸에 걸리면(ropeHits) 그
+// 상대의 다리를 감고(damageOpponent의 root — 피해 0) 밧줄이 잠깐 팽팽히 당겨졌다가 거둬들여진다. 끝까지 뻗었거나 벽 · 바닥에 걸리면
+// 빈 올가미를 손으로 거둬들인다. 다른 사람 화면에는 수류탄 중계(skin "stopper" · pos = 쥔 손 · vel = 방향 × 길이)를 타고 같은 올가미가
+// 뻗는다 — 판정은 던진 쪽 화면만 하고, 남의 화면에서는 보여 주기만 한다(날 맞혔으면 묶이는 건 던진 쪽이 보낸 hit로).
+const LASSO_LOOP = 0.6; // 올가미 고리 반지름(보이는 것)
+const LASSO_HOLD = 0.3; // 걸린 뒤 밧줄이 팽팽히 당겨져 있는 시간
+const LASSO_BACK = 0.22; // 거둬들이는 시간
+const _lassoHand = new THREE.Vector3();
+const _lassoTip = new THREE.Vector3();
+const _lassoFeet = new THREE.Vector3();
+
+// 밧줄을 쥔 내 손 — 1인칭 손 모델(viewmodel.js의 makeLasso)은 따로 그려지므로, 세상 쪽 밧줄은 **화면에서 그 손이 보이는 자리**
+// (던지며 앞으로 뻗은 손 — 화면 오른쪽 아래, 정규화 좌표 0.32 · -0.42)를 지나는 시선 위, 눈에서 1.6 앞에서 시작한다.
+function lassoHandWorld(out) {
+  out.set(0.32, -0.42, 1).unproject(camera).sub(camera.position).normalize();
+  return out.multiplyScalar(1.6).add(camera.position);
+}
+// 올가미 끝이 그 사람 몸(발끝 ~ 머리 높이의 세로 막대)에서 몸통 굵기(CHARACTER.radius의 0.6 — 실제 히트박스) + loopReach 안인가.
+function ropeHits(at, feet) {
+  const top = feet.y + CHARACTER.eyeHeight + 0.6;
+  const dy = at.y < feet.y ? feet.y - at.y : at.y > top ? at.y - top : 0;
+  return Math.hypot(at.x - feet.x, at.z - feet.z, dy) <= CHARACTER.radius * 0.6 + WEAPONS.stopper.loopReach;
+}
+function throwStopper() {
+  const def = WEAPONS.stopper;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  activeLassos.push({ origin: camera.position.clone(), dir, dist: 1.2, range: def.range, phase: "out", t: 0, remote: false });
+  if (pvpMode) {
+    multiplayer.sendGrenade({ pos: lassoHandWorld(new THREE.Vector3()).toArray(), vel: dir.clone().multiplyScalar(def.range).toArray(), skin: "stopper" });
+  }
+}
+// 남이 던진 올가미 — pos(그 사람 손)에서 vel 방향으로 |vel|(최대 range)만큼.
+function startRemoteLasso(msg) {
+  const hand = new THREE.Vector3(...msg.pos);
+  const dir = new THREE.Vector3(...msg.vel);
+  const range = Math.min(dir.length(), WEAPONS.stopper.range);
+  if (!(range > 0.5)) return;
+  dir.normalize();
+  activeLassos.push({ origin: hand, hand, dir, dist: 0, range, phase: "out", t: 0, remote: true, from: msg.from });
+}
+function lassoCatch(l, target, legs) {
+  l.phase = "hold";
+  l.t = 0;
+  l.target = target;
+  l.legs = legs;
+}
+function lassoRetract(l, from) {
+  l.phase = "back";
+  l.t = 0;
+  l.backFrom = from.clone();
+}
+function updateLassos(dt) {
+  const def = WEAPONS.stopper;
+  stopperFx.beginRopes();
+  for (let i = activeLassos.length - 1; i >= 0; i--) {
+    const l = activeLassos[i];
+    l.t += dt;
+    const hand = l.remote ? l.hand : lassoHandWorld(_lassoHand);
+    if (l.phase === "out") {
+      l.dist = Math.min(l.range, l.dist + def.ropeSpeed * dt);
+      const tip = _lassoTip.copy(l.origin).addScaledVector(l.dir, l.dist);
+      if (tip.y <= 0.15 || colliders.some((box) => box.containsPoint(tip))) {
+        lassoRetract(l, tip); // 바닥 · 벽에 걸렸다 — 빈 올가미를 거둬들인다
+      } else if (!l.remote) {
+        const enemy = opponents.find((e) => e.alive && ropeHits(tip, e.group.position));
+        if (enemy) {
+          damageOpponent(enemy, "stopper", 0, false, def.rootSeconds); // 피해 없이 묶기만 — 감기는 모습 · 소리도 거기서
+          lassoCatch(l, enemy, null);
+        }
+      } else if (player.alive && ropeHits(tip, _lassoFeet.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight))) {
+        lassoCatch(l, null, _lassoFeet.clone().setY(_lassoFeet.y + 1.2)); // 내가 걸렸다 — 묶이는 건 던진 쪽이 보낸 hit로
+      } else {
+        const thrower = findRemoteByUsername(l.from);
+        const other = [...opponents, ...teammates].find((o) => o !== thrower && o.alive && o.group && ropeHits(tip, o.group.position));
+        if (other) {
+          stopperFx.bind(other, def.rootSeconds);
+          playStopperBind(false, spatialFor(other.group.position));
+          lassoCatch(l, other, null);
+        }
+      }
+      if (l.phase === "out" && l.dist >= l.range) lassoRetract(l, tip); // 밧줄 길이 끝 — 빈 올가미를 거둬들인다
+      if (l.phase === "out") stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, taper: !l.remote });
+    }
+    if (l.phase === "hold") {
+      // 팽팽히 당긴다 — 손에서 상대 다리(정강이 높이)까지 곧게, 살짝 떨린다.
+      const legs = l.target ? _lassoTip.copy(l.target.group.position).setY(l.target.group.position.y + 1.2) : _lassoTip.copy(l.legs);
+      if (l.t >= LASSO_HOLD || (l.target && !l.target.alive)) lassoRetract(l, legs);
+      else stopperFx.line(hand, legs, { sag: 0.02, wave: 0.04 * (1 - l.t / LASSO_HOLD), taper: !l.remote });
+    }
+    if (l.phase === "back") {
+      const k = Math.min(1, l.t / LASSO_BACK);
+      const tip = _lassoTip.copy(l.backFrom).lerp(hand, k * k);
+      if (k >= 1) {
+        activeLassos.splice(i, 1);
+        continue;
+      }
+      stopperFx.line(hand, tip, { sag: 0.5 * (1 - k) + 0.05, loop: l.target || l.legs ? 0 : LASSO_LOOP * (1 - k * 0.5), spin: l.t * 6, taper: !l.remote });
+    }
+  }
+  stopperFx.endRopes();
 }
 
 function updateGrenades(dt) {
@@ -3286,6 +3394,19 @@ const _remoteMuzzle = new THREE.Vector3();
 const _remoteDir = new THREE.Vector3();
 // 페인트볼 건의 페인트 알·자국·방울(사용자 요청 — "말 그대로 페인트를 발사해서").
 const paintFx = createPaintFx(scene);
+// 스토퍼(올가미 밧줄) — 쥔 손에서 뻗는 밧줄 · 걸린 상대 다리에 감긴 밧줄(src/stopperFx.js).
+const stopperFx = createStopperFx(scene);
+let rootTotal = 0; // 내가 지금 묶인 시간 전체(화면의 묶임 막대 비율)
+
+// 스토퍼(밧줄)에 맞아 내 다리가 묶였다(사용자 요청 — "맞추면 상대를 1.75초 동안 제자리에 묶어놓을"). 상대가 보낸 시간은 무기 표의 값을
+// 넘지 못하게 한 번 더 자른다(서버도 자른다 — 3. 서버/match.py).
+function rootLocalPlayer(seconds) {
+  const sec = Math.min(Number(seconds) || 0, WEAPONS.stopper.rootSeconds);
+  if (!(sec > 0) || !player.alive) return;
+  player.applyRoot(sec);
+  rootTotal = Math.max(player.rootLeft, sec);
+  playStopperBind(true);
+}
 const _flameOrigin = new THREE.Vector3();
 const _flameDir = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
@@ -3368,8 +3489,11 @@ function paintPalette(skin) {
 let lastDigitSlot = null;
 
 // 슬롯별 무기 id — player.js의 loadout 순서 그대로(랭크 구역 규칙·밴 화면이 쓴다).
+// 랭크전 규칙(밴픽 · 시즌 무료 무기 · 무기 수 조건)이 보는 슬롯별 무기 — 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)는
+// 뺀다. 넣으면 서버 목록(3. 서버/rank_rules.py)과 길이가 달라져 시즌 무료 무기가 시즌 중간에 바뀌고, 밴픽 화면에도 보인다.
 function slotWeaponIds() {
-  return { 1: player.loadout[1].map((w) => w.def.id), 2: player.loadout[2].map((w) => w.def.id), 3: player.loadout[3].map((w) => w.def.id) };
+  const ids = (slot) => player.loadout[slot].map((w) => w.def.id).filter((id) => !WEAPONS[id]?.adminOnly);
+  return { 1: ids(1), 2: ids(2), 3: ids(3) };
 }
 
 // 이번 판에 이 무기를 들 수 있나 — 밴된 무기는 누구도 못 들고, 랭크전에서는 이번 시즌 무료 무기도 든다
@@ -4338,6 +4462,10 @@ multiplayer.onOpponentState((msg) => {
   if (shots > 0) onRemoteShots(remote, shots);
 });
 multiplayer.onOpponentGrenade((msg) => {
+  if (msg.skin === "stopper") { // 스토퍼 올가미 — 수류탄 중계를 같이 쓴다(pos = 던진 사람 손, vel = 방향 × 밧줄 길이)
+    startRemoteLasso(msg);
+    return;
+  }
   launchGrenade(
     new THREE.Vector3(...msg.pos), new THREE.Vector3(...msg.vel), grenadeStyle(msg.skin), true,
   );
@@ -4369,7 +4497,10 @@ multiplayer.onOpponentRocket((msg) => {
 
 // 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
-multiplayer.onOpponentHit((msg) => damageLocalPlayer(msg.amount, msg.from, msg.st));
+multiplayer.onOpponentHit((msg) => {
+  damageLocalPlayer(msg.amount, msg.from, msg.st);
+  if (msg.root) rootLocalPlayer(msg.root); // 스토퍼(밧줄)에 맞았다 — 그 자리에 묶인다
+});
 // 서버가 정한 내 사망 시각 — 다른 사람들도 같은 값을 받는다. 그 사이 되살아났으면(다음 라운드) 지난 판 소식이다.
 multiplayer.onDeathAt((msg) => {
   if (!player.alive && typeof msg.at === "number") player.deathAt = msg.at;
@@ -4868,7 +4999,9 @@ function spatialFor(position) {
   return { distance, pan: THREE.MathUtils.clamp(_panRight.dot(_panTo), -1, 1) };
 }
 
-function damageOpponent(enemy, weaponId, amount, isHead) {
+// root — 스토퍼(밧줄)처럼 맞힌 상대를 그 자리에 묶는 무기면 묶는 시간(초). 사람 상대는 피격 통보에 실어 보내고(그쪽 게임이
+// 자기를 묶는다), 봇은 여기서 바로 묶는다. 어느 쪽이든 내 화면에는 그 사람 다리에 밧줄이 감긴다(stopperFx.bind).
+function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
   lastHitWeaponId = weaponId;
   lastHitWasHead = isHead;
   // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
@@ -4877,9 +5010,14 @@ function damageOpponent(enemy, weaponId, amount, isHead) {
   profile.passOnDamage(amount, weaponId, isHead);
   // 상세 정보의 "입힌 데미지"는 실제로 깎은 만큼만 — 체력 30 남은 상대에게 150짜리를 맞혀도 30이다.
   board.addMine("damage", Math.max(0, Math.min(amount, enemy.hp)));
+  if (root > 0 && enemy.alive !== false) {
+    stopperFx.bind(enemy, root);
+    playStopperBind(false, spatialFor(enemy.group.position));
+  }
   if (pvpMode) {
-    multiplayer.sendHit({ amount, isHead, target: enemy.username });
+    multiplayer.sendHit({ amount, isHead, target: enemy.username, ...(root > 0 ? { root } : {}) });
   } else {
+    if (root > 0) enemy.applyRoot?.(root);
     // wasAlive로 "방금 죽인 순간"만 잡는다 — 이미 죽은 봇을 또 맞혀도 profile.addKill이
     // 중복으로 불리지 않게 한다(damageLocalPlayer의 wasAlive와 같은 이유).
     const wasAlive = enemy.alive;
@@ -4970,7 +5108,7 @@ function applyDamage(weapon, hit, dmg, knockDir) {
   if (weapon.def.damageFalloff && distance != null && !isBackstabHit) {
     amount = falloffDamage(weapon.def.damageFalloff, distance, isHead);
   }
-  damageOpponent(enemy, weapon.def.id, amount, isHead);
+  damageOpponent(enemy, weapon.def.id, amount, isHead, dmg.root ?? 0);
   if (weapon.def.melee) {
     // 휘두르는 소리와 따로, 맞았을 때만. 달빛 칼은 앞 찌르기·뒤 찌르기의 소리와 빛이 다르다(사용자 요청).
     playMeleeImpact(weapon.def.id, { skin: equippedSkin(weapon.def.id), backstab: isBackstabHit });
@@ -5037,6 +5175,10 @@ function resolveAction(weapon, result) {
       viewmodel.onFire(); // 손의 던지는 동작을 시작한다
       playWeaponFire(fireSoundId("grenade"));
       throwGrenade();
+    } else if (weapon.def.id === "stopper") {
+      viewmodel.onFire(); // 머리 위에서 돌리던 올가미를 앞으로 내던지는 동작
+      playWeaponFire(fireSoundId("stopper"));
+      throwStopper();
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
       shotSeq++;
@@ -5108,10 +5250,10 @@ function handleFirePressed() {
   if (!canPlayerAct()) return;
   const weapon = player.activeWeapon;
   if (holdToRelease(weapon.def)) {
-    // 당기기 시작한 순간의 소리 — 활은 시위가 휘는 끼익, 수류탄은 안전핀 빠지는 팅.
+    // 당기기 시작한 순간의 소리 — 활은 시위가 휘는 끼익, 수류탄은 안전핀 빠지는 팅(스토퍼 밧줄은 던질 때 휘익 소리만 난다).
     if (weapon.startCharge()) {
       if (weapon.def.chargeStages) playBowDraw(equippedSkin("bow"));
-      else if (weapon.def.windup) playGrenadePin(equippedSkin("grenade"));
+      else if (weapon.def.id === "grenade") playGrenadePin(equippedSkin("grenade"));
     }
     return;
   }
@@ -5417,6 +5559,7 @@ function animate() {
       }
       updateC4(dt);
       updateGrenades(dt);
+      updateLassos(dt);
       updateRockets(dt);
       updateFlameStream(dt);
       updateBandage(dt);
@@ -5428,6 +5571,7 @@ function animate() {
       flameFx.update(dt, false, null, _flameDir, WEAPONS.flamethrower.range);
     }
     paintFx.update(dt);
+    stopperFx.update(dt);
     streakFx.update(dt);
     bubbleFx.update(dt);
     cannonballFx.update(dt);
@@ -5502,6 +5646,8 @@ function animate() {
     countdownLeft: roundManager.countdownLeft,
     // 붕대 감기 진행(없으면 null)과, 지금 장착한 세 무기 — 재사용 대기 시간 표시에 쓴다.
     channel: bandage ? { t: bandage.t, seconds: bandage.seconds, pet: equippedSkin("medkit") === "meowMedkit" } : null,
+    // 스토퍼(밧줄)에 묶였으면 남은 시간(화면 가장자리 밧줄빛 테두리 + 가운데 아래 "묶임" 막대).
+    rooted: player.alive && player.rooted ? { left: player.rootLeft, total: rootTotal || player.rootLeft } : null,
     equipped: [1, 2, 3].map((slot) => player.loadout[slot][player.loadoutIndex[slot]]).filter(Boolean),
   });
 

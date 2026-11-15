@@ -535,6 +535,8 @@ export function createProfile(token, username, serverProfile) {
     // price 없이 cashPriceWon만 있는 "현금 전용 무기"(사용자 확정 — "보석으로 못 삼")를
     // 여기서 공짜로 취급하면 안 된다.
     if (!def?.price && !def?.cashPriceWon) return true;
+    // 정식 출시 전 무기(adminOnly — 스토퍼)는 관리자가 아니면 가지고 있어도(판매 상품 등으로 받았어도) 못 쓴다(사용자 확정).
+    if (def.adminOnly && state.username !== ADMIN_USERNAME) return false;
     return state.unlockedWeapons.includes(weaponId);
   }
 
@@ -544,6 +546,8 @@ export function createProfile(token, username, serverProfile) {
   // 항상 구매할 수 있다(사용자 확정).
   function isReleased(weaponId) {
     if (state.username === ADMIN_USERNAME) return true;
+    // 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)는 관리자만 — 출시 시각이 따로 없다(사용자 확정, "정식 출시 하고 나서").
+    if (WEAPONS[weaponId]?.adminOnly) return false;
     const releaseAt = WEAPONS[weaponId]?.releaseAt;
     if (!releaseAt) return true;
     return Date.now() >= new Date(releaseAt).getTime();

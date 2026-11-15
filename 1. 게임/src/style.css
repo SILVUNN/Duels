@@ -19591,3 +19591,85 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   .lbPodiumStreak.hot .streakFlame { animation: none; }
 }
+
+/* ── 스토퍼(밧줄)에 다리가 묶였을 때(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스토퍼") ──────────────────────────
+   화면 가장자리가 삼베 밧줄빛으로 조여 들었다 풀렸다 하고(안쪽 그림자), 조준점 아래에 밧줄 고리 아이콘 · "묶임 N초" · 줄어드는 막대.
+   기절이 아니라 다리만 묶인 것이라 화면을 가리거나 흔들지는 않는다. */
+#rootedVignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px 22px rgba(196, 146, 74, 0.42), inset 0 0 26px 4px rgba(255, 226, 168, 0.35);
+  animation: rootedSqueeze 0.9s ease-in-out infinite;
+}
+
+@keyframes rootedSqueeze {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
+#rootedHud {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 112px); /* 붕대 막대(+56px) 아래 — 둘이 함께 떠도 겹치지 않게 */
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 16px 9px;
+  border-radius: 12px;
+  background: rgba(30, 20, 8, 0.72);
+  border: 1px solid rgba(232, 184, 110, 0.6);
+  box-shadow: 0 0 18px rgba(214, 160, 80, 0.38);
+  pointer-events: none;
+}
+
+.rootedIcon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #f3d29a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgba(214, 160, 80, 0.85));
+  animation: rootedTug 0.5s ease-in-out infinite alternate;
+}
+
+.rootedIcon .knot {
+  fill: #f3d29a;
+  stroke: none;
+}
+
+@keyframes rootedTug {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+
+#rootedLabel {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff1d6;
+  text-shadow: 0 0 8px rgba(214, 160, 80, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+
+.rootedTrack {
+  width: 150px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#rootedFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c8924a, #ffe2a8);
+  box-shadow: 0 0 8px rgba(214, 160, 80, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rootedVignette, .rootedIcon { animation: none; }
+}

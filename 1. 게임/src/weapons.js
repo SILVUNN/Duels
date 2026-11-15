@@ -61,8 +61,8 @@ export function createWeapon(def) {
 
   function canFire() {
     if (state.fireTimer > 0) return false;
-    // 워혼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
-    if (def.melee || def.speedBoost) return true;
+    // 워혼 · 스토퍼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
+    if (def.melee || def.speedBoost || def.rootSeconds) return true;
     // 지뢰는 라운드당 개수(maxAmmo)만큼만 깐다 — 재장전은 없다.
     if (def.placeable) return state.ammo > 0;
     return !state.reloading && state.ammo > 0;
@@ -105,8 +105,9 @@ export function createWeapon(def) {
 
     // 수류탄(def.windup) — 세기가 변하지 않으므로 단계 계산 없이 그냥 던진다. 반환
     // 모양은 기존 투척물과 같은 { throw: true }라, main.js의 처리 경로를 그대로 탄다.
+    // 스토퍼(def.rootSeconds)는 탄약 없이 대기 시간만으로 다시 던지므로 개수를 깎지 않는다.
     if (def.windup) {
-      state.ammo--;
+      if (!def.rootSeconds) state.ammo--;
       state.fireTimer = def.fireDelay;
       return { throw: true };
     }

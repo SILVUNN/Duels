@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.189.0] — 2026-11-15
+
+### Added
+
+- **STOPPER (slot 3, 150 gems)** — a lasso. Hold to swing the loop over your head, release to throw it while you keep hold
+  of the other end (the rope reaches 8). **An opponent it catches gets their legs tied up and can't move for 1.75 seconds**
+  (they can still look around and shoot; no damage). On a miss you just pull the rope back in. 8 seconds before you can throw
+  again. **It isn't officially released yet, so only the admin account can use it for now.**
+
+### Changed
+
+- **Two FISTs** — both your right and left fists are on screen now, and they take turns punching.
+
 ## [0.188.0] — 2026-11-15
 
 ### Added

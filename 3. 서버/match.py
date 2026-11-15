@@ -55,6 +55,10 @@ import season
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+# 스토퍼(1. 게임/src/config.js의 stopper.rootSeconds — 사용자 확정 "1.75초 동안 제자리에 묶어놓을")가 피격 통보로 실어
+# 보내는 묶는 시간의 상한. 같은 값으로 유지한다.
+STOPPER_ROOT_MAX = 1.75
+
 # polls.py와 같은 이유로 server.py에서 가져오지 않고 여기 따로 둔다(순환 참조 방지) —
 # 서버 일시정지 중에도 관리자 본인의 매치메이킹은 막지 않는다(사용자 요청 — "관리자
 # 계정인 wkjwjn만 서버 일시정지를 해도 할수 있게").
@@ -1373,6 +1377,12 @@ def handle(handler):
                 target_conn = _member_conn(username, target) if isinstance(target, str) else None
                 if target_conn:
                     out = dict(msg)
+                    # 스토퍼(1. 게임/src/config.js의 stopper — 펼쳐진 자리 근처의 상대가 그 자리에서 못 움직인다)의 묶는 시간 —
+                    # 숫자가 아니면 빼고, 무기 표의 값(STOPPER_ROOT_MAX)보다 길게는 넘기지 않는다. 클라이언트가 멋대로 긴 묶기를
+                    # 보내도 1.75초가 끝이다.
+                    root = out.pop("root", None)
+                    if isinstance(root, (int, float)) and not isinstance(root, bool) and root > 0:
+                        out["root"] = min(float(root), STOPPER_ROOT_MAX)
                     out["type"] = "opponent_hit"
                     out["from"] = username
                     out["st"] = _server_ms()  # 이 피격으로 죽으면 그 사람의 사망 시각이 된다(위 _death_time)

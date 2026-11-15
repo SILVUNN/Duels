@@ -83,6 +83,10 @@ const weaponNameEl = el("weaponName");
 const ammoTextEl = el("ammoText");
 const cooldownTrayEl = el("cooldownTray");
 const channelBarEl = el("channelBar");
+const rootedHudEl = el("rootedHud");
+const rootedVignetteEl = el("rootedVignette");
+const rootedLabelEl = el("rootedLabel");
+const rootedFillEl = el("rootedFill");
 const channelLabelEl = el("channelLabel");
 const channelFillEl = el("channelFill");
 const reloadIndicatorEl = el("reloadIndicator");
@@ -640,7 +644,14 @@ export function showRoundWin({ side, blue, red }) {
 
 let lastTrayKey = "";
 let lastHpShown = -1;
-export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = "red", weapon, state, countdownLeft, channel = null, equipped = [] }) {
+export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = "red", weapon, state, countdownLeft, channel = null, equipped = [], rooted = null }) {
+  // 스토퍼(밧줄)에 다리가 묶였다 — 남은 시간과 막대. 풀리면 숨는다.
+  rootedHudEl.hidden = !rooted;
+  rootedVignetteEl.hidden = !rooted;
+  if (rooted) {
+    rootedLabelEl.textContent = t("rootedLabel", rooted.left.toFixed(1));
+    rootedFillEl.style.width = `${Math.max(0, Math.min(100, (rooted.left / Math.max(0.01, rooted.total)) * 100)).toFixed(1)}%`;
+  }
   const playerPct = Math.max(0, (playerHP / CHARACTER.maxHP) * 100);
   hpPlayerEl.style.width = `${playerPct}%`;
   // 살아 있는데 0으로 보이지 않게 올림한다. 매 프레임 불리므로 값이 바뀔 때만 건드린다.
@@ -930,11 +941,18 @@ export function setShopStatus(text) {
 // 총 — 3일 뒤 출시, 사용자 확정)는 남은 시간을 보여주되 버튼은 그대로 눌러지게 둔다 —
 // 눌렀을 때 출시일을 기다리지 않고 돈을 내는 "얼리액세스" 결제 창으로 가기 때문이다
 // (사용자 확정, main.js의 onShopBuyClick 참고).
+// 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)를 보여 줄 사람인가 — 관리자 계정만. 상점과 라운드 전 무기 선택 칸이 함께 쓴다.
+let viewerIsAdmin = false;
+
 export function syncShopUI(profile) {
   renderStoreBalance(profile);
+  viewerIsAdmin = Boolean(profile?.isAdmin);
   for (const btn of shopBuyButtons) {
     const weaponId = btn.dataset.weapon;
     const def = WEAPONS[weaponId];
+    // 정식 출시 전 무기는 관리자가 아니면 상점에서 아예 안 보인다(사용자 확정 — "아직은 관리자 계정인 wkjwjn 계정에서만").
+    btn.hidden = Boolean(def.adminOnly) && !viewerIsAdmin;
+    if (btn.hidden) continue;
     const owned = profile.isUnlocked(weaponId);
     const released = profile.isReleased(weaponId);
     btn.classList.toggle("owned", owned);
@@ -946,7 +964,7 @@ export function syncShopUI(profile) {
     if (owned) {
       priceEl.textContent = t("shopOwned");
     } else if (!released) {
-      priceEl.textContent = formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now());
+      priceEl.textContent = def.releaseAt ? formatReleaseCountdown(new Date(def.releaseAt).getTime() - Date.now()) : t("shopNotReleased");
     } else if (def.cashPriceWon) {
       // 산탄총처럼 보석 가격이 전혀 없고 정액 현금으로만 사는 "현질 전용 무기"(사용자
       // 확정 — "보석으로 못 삼").
@@ -976,6 +994,7 @@ function tickShopCountdowns() {
   for (const btn of shopBuyButtons) {
     if (!btn.classList.contains("comingSoon")) continue;
     const def = WEAPONS[btn.dataset.weapon];
+    if (!def.releaseAt) continue; // 출시 시각이 정해지지 않은 무기(adminOnly)는 셀 시간이 없다
     const remaining = new Date(def.releaseAt).getTime() - Date.now();
     const priceEl = btn.querySelector(".price");
     if (remaining <= 0) {
@@ -4248,6 +4267,8 @@ export function syncWeaponSelectPanel(loadoutIndex, access) {
     opt.classList.toggle("locked", !banned && !access.isUnlocked(weaponId));
     opt.classList.toggle("banned", banned);
     opt.classList.toggle("seasonFree", Boolean(access.free?.includes(weaponId)));
+    // 정식 출시 전 무기(스토퍼)는 관리자가 아니면 칸 자체가 안 보인다.
+    opt.hidden = Boolean(WEAPONS[weaponId]?.adminOnly) && !viewerIsAdmin;
   }
 }
 

@@ -641,6 +641,15 @@
       <div class="channelTrack"><div id="channelFill"></div></div>
     </div>
 
+    <!-- 스토퍼(밧줄)에 다리가 묶였을 때(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스토퍼") — 화면 가장자리가 밧줄빛으로
+         조여 들고, 가운데 아래에 밧줄 고리 아이콘 · "묶임 1.2초" · 줄어드는 막대가 뜬다. src/ui.js의 updateHUD가 그린다. -->
+    <div id="rootedVignette" aria-hidden="true" hidden></div>
+    <div id="rootedHud" hidden>
+      <svg class="rootedIcon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="10" cy="9" rx="7" ry="5.2"/><path d="M14.5 13c1.2 2 1 4.2 3.2 5.6M16 12.4c1.8 1.4 3.4 2.2 5 2.1"/><circle cx="14.6" cy="12.8" r="1.6" class="knot"/></svg>
+      <span id="rootedLabel"></span>
+      <div class="rootedTrack"><div id="rootedFill"></div></div>
+    </div>
+
     <div id="banner"></div>
 
     <!-- 라운드 승리 연출(사용자 요청 — "라운드를 이기면 더 화려하게 이겼다고 뜨게"). 빛살·불꽃은 ui.js의 showRoundWin이
@@ -714,6 +723,8 @@
         <span class="weaponSelectOption" data-slot="3" data-index="4" data-weapon="scythe">낫</span>
         <span class="weaponSelectOption" data-slot="3" data-index="5" data-weapon="spring">스프링</span>
         <span class="weaponSelectOption" data-slot="3" data-index="6" data-weapon="c4">지뢰</span>
+        <!-- 스토퍼(던지는 밧줄) — 정식 출시 전이라 관리자 계정에만 보인다(src/ui.js의 syncWeaponSelectPanel, config.js의 adminOnly). -->
+        <span class="weaponSelectOption" data-slot="3" data-index="7" data-weapon="stopper">스토퍼</span>
       </div>
     </div>
     <div id="lobbyHint" hidden>Enter를 눌러 매치 시작</div>
@@ -793,6 +804,8 @@
             <button type="button" class="shopBuyBtn" data-weapon="scythe"><span data-i18n-weapon="scythe">낫</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>40</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="spring"><span data-i18n-weapon="spring">스프링</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>100</span></button>
             <button type="button" class="shopBuyBtn" data-weapon="c4"><span data-i18n-weapon="c4">지뢰</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>55</span></button>
+            <!-- 스토퍼(사용자 요청 — 3번 슬롯 · 150보석 · 정식 출시 전까지 관리자만) — 관리자가 아니면 숨는다(src/ui.js의 syncShopUI). -->
+            <button type="button" class="shopBuyBtn" data-weapon="stopper"><span data-i18n-weapon="stopper">스토퍼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>150</span></button>
           </div>
         </div>
 

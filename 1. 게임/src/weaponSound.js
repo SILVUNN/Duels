@@ -446,6 +446,16 @@ function fist(ctx, d, t) {
   swing(ctx, d, t, { freq: 500, to: 1100, dur: 0.14, peak: 0.24 });
 }
 
+// 스토퍼(올가미 밧줄) — 머리 위에서 돌리던 올가미를 내던지는 "휙휙휙"(돌 때마다 조금씩 낮아지며 멀어진다) + 손에서 밧줄이 풀려 나가는
+// "스르륵". 총소리처럼 크지 않다.
+function stopper(ctx, d, t) {
+  const j = jitter(0.04);
+  for (let i = 0; i < 3; i++) {
+    swing(ctx, d, t + i * 0.08, { freq: (760 - i * 130) * j, to: (1600 - i * 260) * j, dur: 0.1, peak: 0.27 - i * 0.06 });
+  }
+  noiseHit(ctx, d, t + 0.02, { dur: 0.24, kind: "pink", type: "bandpass", freq: 2800, sweepTo: 1300, q: 3, peak: 0.07, attack: 0.03 });
+}
+
 function knife(ctx, d, t) {
   swing(ctx, d, t, { freq: 2200, to: 5200, dur: 0.11, peak: 0.22 });
   tone(ctx, d, t + 0.02, { type: "sine", f0: 5200, dur: 0.05, peak: 0.03 }); // 칼날의 쉿
@@ -587,7 +597,7 @@ function c4Place(ctx, d, t) {
 
 const FIRE_RECIPES = {
   assaultRifle, burstRifle, sniper, shotgun, minigun, paintballGun, handgun, doubleHandgun,
-  strongGun, spray, rpg, bombLauncher, bow, fist, knife, scythe, spring, medkit, warhorn,
+  strongGun, spray, rpg, bombLauncher, bow, fist, knife, scythe, spring, medkit, warhorn, stopper,
   grenade: throwSwing, c4: c4Place,
 };
 
@@ -2892,6 +2902,25 @@ export function playGrenadeBounce(impactSpeed = 10, style = null) {
   noiseHit(ctx, d, t, { dur: 0.03, type: "bandpass", freq: 1400, q: 2, peak: 0.25 * k });
   tone(ctx, d, t, { type: "sine", f0: 1650 * jitter(0.1), dur: 0.12, peak: 0.06 * k, attack: 0.001 });
   tone(ctx, d, t, { type: "sine", f0: 2900 * jitter(0.1), dur: 0.08, peak: 0.03 * k, attack: 0.001 });
+}
+
+// 스토퍼(올가미)가 다리에 감겼다 — 밧줄이 "착" 휘감기는 짧은 바람 세 번 + 매듭이 조여 드는 "끼익". self(내 다리가 묶였다)면
+// 귀 바로 옆이라 크고, 조인 밧줄이 한 번 더 버티며 삐걱댄다. 아니면(내가 상대를 묶었다) 그 자리(distance · pan)에서 들린다.
+export function playStopperBind(self = false, { distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.1, volume: self ? 1 : 0.75 });
+  const t = ctx.currentTime;
+  transient(ctx, d, t, 0.28, 3800); // 밧줄이 몸에 처음 닿는 "착"
+  for (let i = 0; i < 3; i++) {
+    swing(ctx, d, t + 0.01 + i * 0.045, { freq: 900 + i * 220, to: 2200 + i * 300, dur: 0.06, peak: 0.22 });
+  }
+  // 조여 드는 삼베 — 좁은 대역 잡음이 아래로 끌리며 삐걱인다.
+  noiseHit(ctx, d, t + 0.15, { dur: 0.2, type: "bandpass", freq: 1100, sweepTo: 700, q: 7, peak: 0.16, attack: 0.01 });
+  tone(ctx, d, t + 0.15, { type: "triangle", f0: 210, f1: 160, dur: 0.18, peak: 0.06, attack: 0.01 });
+  if (!self) return;
+  noiseHit(ctx, d, t + 0.55, { dur: 0.24, type: "bandpass", freq: 850, sweepTo: 1000, q: 8, peak: 0.1, attack: 0.03 });
+  tone(ctx, d, t + 0.55, { type: "triangle", f0: 170, f1: 190, dur: 0.22, peak: 0.04, attack: 0.03 });
 }
 
 // C4 경고음 — 깜빡일 때마다. urgency(0~1)가 클수록 높아진다(터지기 직전엔 날카롭다).
