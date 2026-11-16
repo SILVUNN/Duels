@@ -3363,13 +3363,16 @@ function renderRankLadder(progress) {
 }
 
 // 매칭 범위 — 내 랭크 ±2랭크(src/ranks.js의 matchRankRange). 내 랭크 칩만 테를 두른다.
-// 엘리트는 매칭에서는 프로다(matchRankRange가 프로로 다룬다) — 프로 칩에 테를 두른다.
+// 엘리트는 매칭에서는 프로다(matchRankRange가 프로로 다룬다) — 그래서 프로가 범위에 들면 엘리트도 만날 수 있다. 프로 바로 뒤에
+// 엘리트 칩을 붙인다(사용자 요청 — "매칭 범위 나와있는거 엘리트도 추가좀"). 내가 엘리트면 엘리트 칩에 테를 두른다.
 function renderRankRange(progress) {
-  const myMatchRank = progress.elite ? "프로" : progress.rank;
-  rankRangeChipsEl.innerHTML = matchRankRange(progress.rankIndex).map((rank) => {
-    const mine = rank === myMatchRank ? " mine" : "";
-    return `<span class="rkRangeChip${mine}" style="--chip: ${RANK_COLORS[rank]}">` +
-      `${rankMiniEmblemHtml(rank, 22)}${translateRankLabel(rank, null)}</span>`;
+  const myMatchRank = progress.elite ? ELITE.rank : progress.rank;
+  const ranks = matchRankRange(progress.rankIndex);
+  if (ranks.includes("프로")) ranks.push(ELITE.rank);
+  rankRangeChipsEl.innerHTML = ranks.map((rank) => {
+    const cls = `${rank === myMatchRank ? " mine" : ""}${rank === ELITE.rank ? " elite" : ""}`;
+    return `<span class="rkRangeChip${cls}" style="--chip: ${RANK_COLORS[rank]}">` +
+      `${rankMiniEmblemHtml(rank, 22)}<span class="rkRangeName">${translateRankLabel(rank, null)}</span></span>`;
   }).join("");
 }
 

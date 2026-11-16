@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.190.2] — 2026-11-16
+
+### Changed
+
+- **Elite in the Ranked matching range** — when Pro is in your matching range, Elite is listed too (Elite counts as Pro in
+  matchmaking).
+
 ## [0.190.1] — 2026-11-16
 
 ### Changed

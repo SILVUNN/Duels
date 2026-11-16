@@ -6853,6 +6853,24 @@ select:focus-visible {
   color: #fff;
 }
 
+/* 엘리트 칩 — 리더보드 · 클럽의 엘리트 칩처럼 이름이 진주빛 오로라로 흐른다(아래 "엘리트" 절의 eliteFlow). */
+.rkRangeChip.elite {
+  border-color: rgba(255, 196, 240, 0.55);
+  background: linear-gradient(100deg, rgba(255, 143, 224, 0.18), rgba(180, 156, 255, 0.12) 50%, rgba(143, 233, 255, 0.12));
+}
+.rkRangeChip.elite.mine { box-shadow: 0 0 12px rgba(255, 143, 224, 0.4); border-color: #ffc4f0; }
+.rkRangeChip.elite .rkRangeName {
+  background: linear-gradient(100deg, #ffffff 0%, #ffc4f0 22%, #b49cff 44%, #8fe9ff 66%, #ffe7a3 84%, #ffffff 100%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: eliteFlow 7s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rkRangeChip.elite .rkRangeName { animation: none; }
+}
+
 /* 아래 길 — 랭크 10개를 한 줄로 잇는다. 선은 첫 칸 가운데(5%)부터 마지막 칸 가운데(95%)까지이고,
    지금 점수만큼(--road-fill, ui.js) 랭크색이 차 있다. 채움은 10개 랭크색을 차례로 이은
    그라디언트(--road-gradient, ui.js가 RANK_COLORS로 만든다)를 clip-path로 잘라 낸다 — 지나온
