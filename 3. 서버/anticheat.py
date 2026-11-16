@@ -21,6 +21,8 @@ import json
 import sqlite3
 import time
 
+import balance
+
 # ── 값 상한 (0. 설계/10. 안티치트.md "값 검증") ──────────────────────────────
 # 1. 게임/src/config.js의 CHARACTER.moveSpeed(100) × moveSpeedScale(0.28) = 28 units/sec가 평소 속도다.
 # 정상 최고 속도는 칼(+15)을 들고 워혼(+55) 효과 중에 슬라이딩(1.8배)할 때의 85.68다 — 상한은 그 위로 잡는다.
@@ -287,16 +289,18 @@ def check_hit(username, amount, now_ms=None):
         return "피해량이 숫자가 아님"
     if amount < 0:
         return "피해량이 음수"
-    if amount > MAX_SINGLE_DAMAGE:
+    # 관리자 밸런스 패치로 피해를 올리거나 딜레이를 줄였으면 한도도 그만큼 넓어진다(balance.py의 damage_caps).
+    max_single, max_per_second, max_hits = balance.damage_caps(MAX_SINGLE_DAMAGE, MAX_DAMAGE_PER_SECOND, MAX_HITS_PER_SECOND)
+    if amount > max_single:
         return f"한 방 피해 과다({amount:.0f})"
 
     window = _recent_hits.setdefault(username, [])
     cutoff = now_ms - 1000
     window[:] = [(t, d) for (t, d) in window if t >= cutoff]
-    if len(window) >= MAX_HITS_PER_SECOND:
+    if len(window) >= max_hits:
         return f"초당 피격 과다({len(window) + 1}회)"
     total = sum(d for (_t, d) in window) + amount
-    if total > MAX_DAMAGE_PER_SECOND:
+    if total > max_per_second:
         return f"초당 피해 과다({total:.0f})"
     window.append((now_ms, amount))
     return None

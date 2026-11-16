@@ -812,6 +812,9 @@
         <div id="shopPreview" class="shopPreviewCol">
           <div id="shopPreviewStage" class="shopPreviewStage">
             <canvas id="shopPreviewCanvas"></canvas>
+            <!-- 최근 밸런스 패치(사용자 요청 — "버프면 총 미리보기에 초록색 위 화살표, 너프면 빨간색 아래 화살표, 둘다 받았다면 조정이라고
+                 회색에 - 사인") — src/ui.js의 syncBalanceMarks가 채운다. -->
+            <span id="shopPreviewBalance" class="balChip" hidden></span>
             <div id="shopUnlockBurst" hidden>
               <span class="shopUnlockRays"></span>
               <span class="shopUnlockRing"></span>
@@ -1194,11 +1197,18 @@
            본문은 src/ui.js의 renderChangelog가 CHANGELOG에서 함께 만든다. -->
       <div id="patchNotesLayout">
         <aside id="patchNotesNav">
+          <!-- 패치 노트 / 밸런스(사용자 요청 — "총 밸런스 패치내용은 패치노트 탭에서 밸런스라고 따로") — 밸런스는 관리자 페이지에서
+               적용한 무기 값 변경(전 → 후)을 서버(/api/balance)에서 받아 보여 준다. src/ui.js의 renderBalancePatches. -->
+          <div id="patchNotesTabs" role="tablist">
+            <button type="button" class="patchTab active" data-tab="notes" role="tab" data-i18n="patchTabNotes">패치 노트</button>
+            <button type="button" class="patchTab" data-tab="balance" role="tab" data-i18n="patchTabBalance">밸런스</button>
+          </div>
           <input id="patchNotesSearch" type="search" spellcheck="false" autocomplete="off"
                  data-i18n-placeholder="patchNotesSearchPlaceholder" placeholder="내용 검색">
           <div id="patchNotesNavList"></div>
         </aside>
         <div id="patchNotesBody"></div>
+        <div id="patchBalanceBody" hidden></div>
       </div>
       <button type="button" id="patchNotesCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
     </div>

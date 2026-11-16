@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 import admin
 import anticheat
+import balance
 import battle_pass
 import bots
 import bundles
@@ -103,7 +104,8 @@ DEVICE_COOKIE = "duels_device"
 # 서버 일시정지 중에도 반드시 열려 있어야 하는 API(관리자 페이지 자체 로그인이 막히면
 # 아무도 못 풀 수 있다 — "자물쇠 안에 열쇠" 문제를 피한다). /api/admin/*는 require_admin()이
 # 따로 권한을 검사하므로 pause 여부와 무관하게 항상 통과시켜도 안전하다.
-PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave"}
+# /api/balance — 게임이 켜질 때 무기 값을 받는다(src/config.js). 점검 중에도 관리자는 게임을 쓰므로 막지 않는다.
+PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave", "/api/balance"}
 
 # 한 계정 한 곳 접속(presence.py) — 다른 기기·브라우저에서 이미 플레이 중일 때 보내는 오류 코드. 화면 문구는
 # 클라이언트가 언어에 맞춰 띄운다(SERVER_PAUSED와 같은 방식).
@@ -1253,6 +1255,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_report_weapon_stats()
         elif self.path == "/api/admin/time-travel":
             self.handle_admin_time_travel()
+        elif self.path == "/api/admin/balance":
+            self.handle_admin_balance_patch()
         else:
             self.send_json(404, {"error": "찾을 수 없는 API입니다."})
 
@@ -1284,6 +1288,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 # 관리자가 고른 메뉴 배경음악 — 이 응답을 이미 30초마다 폴링하므로
                 # 여기 실어 보내면 곡 선택을 위한 요청이 따로 들지 않는다.
                 "menuTrack": read_menu_track(),
+                # 밸런스 패치 번호 — 바뀌면 게임이 /api/balance에서 새 무기 값을 받아 간다(src/balance.js).
+                "balanceRev": balance.rev(),
             })
             return
         if self.path == "/api/announcement":
@@ -1457,6 +1463,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "passRoyalPriceKrw": battle_pass.ROYAL_PRICE_KRW,
                 "passUltimatePriceKrw": battle_pass.ULTIMATE_PRICE_KRW,
             })
+            return
+        if self.path == "/api/balance":
+            # 무기 밸런스(0. 설계/5. 아이템/총기류/0. 무기 개요.md "관리자 밸런스 패치") — 로그인 전에도 받는다. 게임이 켜질 때
+            # 이 값을 기본값 위에 덮어쓰고(src/config.js), 패치 노트의 "밸런스" 탭이 기록을 보여 준다.
+            self.send_json(200, balance.state())
             return
         if self.path == "/api/release-state":
             # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
@@ -2448,6 +2459,22 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     # 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 지금 연승에 더할 수를 지급 누계에 쌓는다. 클라이언트가
     # 받아 넣으며 최고 연승도 함께 갱신한다(src/profile.js의 applyAdminGrants). 패스 토큰 · 뽑기와 같은 방식이다.
+    # 무기 밸런스 패치(사용자 요청 — "관리자 페이지에서 wkjwjn 계정이 밸런스 패치 할수 있게") — 관리자 페이지가 "정말로
+    # 바꾸시겠습니까?" · "확실합니까?" 두 번을 확인받은 뒤에만 보낸다. 기록되는 순간 모든 게임이 다음 상태 조회에서 새 값을
+    # 받아 간다(balanceRev). 검사 · 기록은 balance.py가 한다.
+    def handle_admin_balance_patch(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        result, error = balance.apply_patch(data.get("changes"), data.get("note"), username, data.get("limits"))
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, result)
+
     def handle_admin_give_win_streak(self):
         self._handle_admin_adjust("winStreakGrants", 1, WIN_STREAK_GRANT_MAX)
 
@@ -2981,6 +3008,7 @@ def main():
     season.init(DB_PATH, SEASON_STATE_PATH)
     dormancy.init(DB_PATH)
     anticheat.init(DB_PATH)
+    balance.init(DB_PATH)  # 관리자 밸런스 패치(무기 값) — 안티치트 한도도 여기서 넓힌다
     friends.init(DB_PATH)
     clubs.init(DB_PATH, ADMIN_USERNAME)  # 관리자가 든 클럽에 파란 체크(공식 클럽)
     matches.init(DB_PATH)

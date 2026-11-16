@@ -80,6 +80,8 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET/POST | `/api/admin/bots` | 토큰(관리자) | GET은 봇 계정 수, POST `{count, rankPoints}`는 시험용 봇 계정 일괄 생성 (`bots.py`) |
 | GET | `/api/admin/anticheat` | 토큰(관리자) | 의심 점수가 쌓인 계정 목록과 왜 걸렸는지 (`anticheat.py`) |
 | POST | `/api/admin/anticheat/reset` | 토큰(관리자) | `{username}` 계정의 의심 기록 초기화 |
+| GET | `/api/balance` | 없음 | 무기 밸런스 패치 — 지금 덮어쓸 값(`overrides`)과 패치 기록(최신이 앞, 전 → 후). 게임이 켜질 때 받고(`src/config.js`), 상태 조회의 `balanceRev`가 바뀌면 다시 받는다 (`balance.py`) |
+| POST | `/api/admin/balance` | 토큰(관리자) | `{changes: [{weapon, path, before, after}], note, limits}` — 관리자 페이지가 두 번 확인받은 뒤 보낸다. 무기 · 칸 · 숫자를 검사해 기록하고, `limits`로 안티치트 한도를 넓힌다 (`balance.py`) |
 | POST | `/api/admin/bots/delete-all` | 토큰(관리자) | `is_bot` 표식이 붙은 계정 전부와 그 흔적을 지운다 |
 | GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고 |
 | POST | `/api/admin/trust-lookup` | 토큰(관리자) | `{username}` → 그 계정의 신뢰도·이탈 기록·연속 완주 |

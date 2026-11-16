@@ -11,6 +11,8 @@
 // 초당 28 units ≈ 8m/s 정도라 FPS 이동속도로 자연스럽습니다.
 // (프로토타입 초기에는 100을 그대로 units/sec로 써서 체감상 너무 빨랐습니다.)
 
+import { applyOverrides, setBalanceState } from "./balance.js";
+
 // 문서 미기재 — 조준(스코프) 확정: 0. 설계/5. 아이템/총기류/0. 무기 개요.md 참고.
 const DEFAULT_CAMERA = {
   fov: 75, // 조준하지 않을 때 기본 시야각
@@ -1376,6 +1378,12 @@ function mergeOverride(base, override) {
   return result;
 }
 
+// 관리자 밸런스 패치(0. 설계/5. 아이템/총기류/0. 무기 개요.md "관리자 밸런스 패치") — config.json과 **함께** 받기 시작해 기다리는
+// 시간을 늘리지 않는다. 서버 없이 정적 파일로만 띄웠으면 실패하고 기본값 그대로다. 실제로 덮어쓰는 건 아래 WEAPONS 자리.
+const balancePromise = fetch(new URL("/api/balance", import.meta.url), { cache: "no-store" })
+  .then((res) => (res.ok ? res.json() : null))
+  .catch(() => null);
+
 let overrides = {};
 try {
   const res = await fetch(new URL("./config.json", import.meta.url));
@@ -1476,3 +1484,14 @@ export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_
 // 서버가 내려준 config(GET /api/club)를 받으면 그쪽을 쓴다. 이름 · 소개 글자 수는 설계 결정.
 export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60 };
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);
+// 밸런스 패치 전의 값(설계 문서 · 이 파일의 기본값) — 관리자 페이지가 "기본값" 칸에 보여 준다. 패치를 덮기 **전에** 떠 둔다.
+export const BASE_WEAPONS = JSON.parse(JSON.stringify(WEAPONS));
+// 서버에 쌓인 밸런스 패치를 덮어쓴다(src/balance.js의 applyOverrides). 켜진 뒤에 새 패치가 나오면 main.js가 받아 같은 자리에 다시
+// 덮는다(로비에 있을 때만 — 매치 도중에 값이 바뀌지 않게).
+{
+  const balance = await balancePromise;
+  if (balance) {
+    applyOverrides(WEAPONS, balance.overrides);
+    setBalanceState(balance);
+  }
+}

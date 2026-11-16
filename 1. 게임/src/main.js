@@ -58,7 +58,7 @@ import {
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
-  onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes,
+  onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
   onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
   onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick, attachRoulette3D,
@@ -97,6 +97,7 @@ import {
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw, playStopperBind,
 } from "./weaponSound.js";
 import { createStopperFx } from "./stopperFx.js";
+import { applyOverrides, setBalanceState, fetchBalance, balanceState } from "./balance.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
 import { createKillFx } from "./killFx.js";
@@ -738,7 +739,9 @@ setInterval(pollOnlineCount, 5000);
 let wasServerPaused = false;
 async function pollServerStatus() {
   try {
-    const { paused, message, exempt, menuTrack } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack, balanceRev } = await fetchServerStatus(sessionToken);
+    // 관리자 밸런스 패치 — 번호가 바뀌었으면 새 무기 값을 받아 온다(로비에 있을 때만, 아래 refreshBalance).
+    if (typeof balanceRev === "number" && balanceRev !== balanceState.rev) refreshBalance();
     // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려
     // 오므로 요청이 따로 들지 않는다. 메뉴에 머문 채 바뀌면 그 자리에서 곡이 교체된다
     // (src/menuSound.js의 setMenuTrack).
@@ -763,6 +766,25 @@ async function pollServerStatus() {
 }
 pollServerStatus();
 setInterval(pollServerStatus, 5000);
+
+// 관리자 밸런스 패치(0. 설계/5. 아이템/총기류/0. 무기 개요.md "관리자 밸런스 패치") — 게임을 켠 채로 있어도 새 값이 들어오게 한다.
+// **로비에 있을 때만** 덮어쓴다: 매치 도중에 값이 바뀌면 나와 상대가 서로 다른 값으로 싸우게 된다(피해는 쏘는 쪽이 계산한다).
+// 매치 중이면 그냥 두고, 로비로 돌아온 뒤의 다음 상태 조회(5초마다)가 다시 부른다. 무기 정의를 그 자리에서 고치므로(applyOverrides)
+// 손에 든 무기도 다음 사격부터 새 값을 쓴다.
+let balanceRefreshing = false;
+async function refreshBalance() {
+  if (balanceRefreshing || appState !== "lobby") return;
+  balanceRefreshing = true;
+  try {
+    const state = await fetchBalance();
+    if (!state || appState !== "lobby") return;
+    applyOverrides(WEAPONS, state.overrides);
+    setBalanceState(state);
+    onBalanceUpdated();
+  } finally {
+    balanceRefreshing = false;
+  }
+}
 
 // 서버가 혼자 바꾸는 값(휴면 방지 차감 — 0. 설계/9. 휴면 방지.md, 시즌 종료 강등)을
 // **새로고침 없이** 화면에 반영한다(사용자 요청 — "새로고침 안해도 바로 반영되게").

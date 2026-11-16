@@ -14,7 +14,12 @@ import { RANK_TIERS, RANK_COLORS, getRankInfo } from "/src/ranks.js";
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, trustLockLevel } from "/src/trust.js";
 // 무기 이름도 게임 쪽 정의를 그대로 가져다 쓴다 — 여기 또 적어 두면 무기가 늘거나
 // 이름이 바뀔 때 관리자 페이지만 옛 이름으로 남는다.
-import { WEAPONS } from "/src/config.js";
+import { WEAPONS, BASE_WEAPONS } from "/src/config.js";
+// 밸런스 패치 — 칸 이름 · 좋아지는 방향 · 덮어쓰기 규칙을 게임과 같은 파일에서 가져온다(패치 노트와 판정이 어긋나지 않게).
+import {
+  balanceState, setBalanceState, applyOverrides, statInfo, statOrder, numericPaths, getPath, formatStatValue,
+  changeDirection, verdictOf,
+} from "/src/balance.js";
 // 메뉴 배경음악 목록도 게임 쪽 정의를 그대로 가져다 쓴다 — 곡 이름을 여기 또 적어
 // 두면 곡을 바꿀 때 관리자 페이지만 옛 이름으로 남는다.
 import { MENU_TRACKS } from "/src/menuSound.js";
@@ -78,6 +83,7 @@ function showDashboard(username, admin) {
   el("headerBrandTag").hidden = !admin;
   document.querySelectorAll(".adminOnly").forEach((card) => { card.hidden = !admin; });
   if (admin) loadRouletteFilter();
+  renderBalanceView();
   startPolling();
 }
 
@@ -1727,6 +1733,343 @@ function stopPolling() {
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ── 밸런스(사용자 요청 — "관리자 페이지에서 wkjwjn 계정이 밸런스 패치 할수 있게. 각 총별로 재장전 대기 시간, 발의 수, 범위,
+// 데미지(얼굴 및 몸통), 1발당의 딜레이 등등. 또한 관리자 페이지에서 총 정보 다 알수 있게 ... 바꾸려면 정말로 바꾸시겠습니까? 가
+// 뜨고, 실수 방지를 위해 확실합니까? 가 뜨면서 2차로 해야 인게임에 실제로 적용됨") ─────────────────────────────────────────────
+//
+// WEAPONS는 지금 값(기본값 + 지금까지의 패치), BASE_WEAPONS는 패치 전 기본값이다(둘 다 /src/config.js). 고친 값은 적용하기 전까지
+// balPending에만 있다 — 여러 무기를 한 번에 고쳐 패치 하나로 보낼 수 있다. 적용은 3. 서버/balance.py가 검사 · 기록하고, 돌려준
+// 상태로 이 페이지의 WEAPONS도 같은 자리에서 고친다(게임과 같은 applyOverrides).
+const SLOT_NAMES = { 1: "1번 슬롯", 2: "2번 슬롯", 3: "3번 슬롯" };
+const BAL_VERDICT = { buff: { cls: "vBuff", label: "버프", mark: "▲" }, nerf: { cls: "vNerf", label: "너프", mark: "▼" }, adjust: { cls: "vAdjust", label: "조정", mark: "−" } };
+const balPending = new Map(); // "무기|칸" → { weapon, path, before, after }
+let balSelected = null;
+
+// 이 사람에게 보여 줄 무기 — 정식 출시 전 무기(adminOnly)는 관리자만.
+function visibleWeaponIds() {
+  return Object.keys(WEAPONS).filter((id) => isAdmin || !WEAPONS[id].adminOnly);
+}
+
+// 판정 없이 쏘면 바로 맞는 총(사거리 칸이 없으면 끝없이 닿는다) — 이런 총에는 "범위" 칸을 새로 넣을 수 있게 보여 준다.
+function isHitscanGun(def) {
+  return !def.melee && !def.throwable && !def.placeable && !def.projectile && !def.flameRadius &&
+    (def.bodyDamage !== undefined || def.damageFalloff !== undefined);
+}
+
+// 무기 하나에서 바꿀 수 있는 칸 — 기본값 · 지금 값에 있는 숫자 칸 전부, 범위가 없는 총이면 "범위"를 하나 더.
+function balanceFields(id) {
+  const paths = new Set([...numericPaths(BASE_WEAPONS[id]), ...numericPaths(WEAPONS[id])]);
+  if (isHitscanGun(WEAPONS[id])) paths.add("range");
+  return [...paths].sort((a, b) => statOrder(a) - statOrder(b));
+}
+
+function balKey(weapon, path) { return `${weapon}|${path}`; }
+function pendingValue(weapon, path) { return balPending.get(balKey(weapon, path))?.after; }
+
+// 값 하나를 표에 쓸 글자로. 범위가 없는 총은 "무제한".
+function balText(id, path, value) {
+  if (value === undefined || value === null) return path === "range" && isHitscanGun(WEAPONS[id]) ? "무제한" : "—";
+  return formatStatValue(value, statInfo(path).unit);
+}
+
+function arrowHtml(dir) {
+  const kind = dir > 0 ? "buff" : dir < 0 ? "nerf" : "adjust";
+  return `<span class="vMark ${BAL_VERDICT[kind].cls}">${BAL_VERDICT[kind].mark}</span>`;
+}
+
+// ── 총 정보 표 ──
+// 칸 하나 — 지금 값(고치는 중이면 새 값). 기본값과 다르면 점, 고치는 중이면 노란 칸.
+function infoCell(id, path, valueOf = (def) => getPath(def, path)) {
+  const current = valueOf(WEAPONS[id]);
+  const base = valueOf(BASE_WEAPONS[id]);
+  const pending = pendingValue(id, path);
+  const shown = pending ?? current;
+  const cls = ["num", pending !== undefined ? "pendingCell" : "", current !== base ? "patchedCell" : ""].filter(Boolean).join(" ");
+  const title = current !== base ? ` title="기본값 ${escapeHtml(balText(id, path, base))}"` : "";
+  return `<td class="${cls}"${title}>${escapeHtml(balText(id, path, shown))}</td>`;
+}
+
+function renderWeaponInfo() {
+  const body = el("weaponInfoBody");
+  if (!body) return;
+  const ids = visibleWeaponIds().sort((a, b) => (WEAPONS[a].slot ?? 9) - (WEAPONS[b].slot ?? 9));
+  body.innerHTML = ids.map((id) => {
+    const def = WEAPONS[id];
+    // 몸통 · 얼굴 칸 — 산탄총처럼 거리에 따라 줄면 가까울 때 값, 수류탄 · 지뢰처럼 한 가지 피해뿐이면 그 값.
+    const bodyPath = def.bodyDamage !== undefined ? "bodyDamage" : def.damageFalloff ? "damageFalloff.bodyNear" : def.damage !== undefined ? "damage" : def.explosionDamage !== undefined ? "explosionDamage" : "bodyDamage";
+    const headPath = def.headDamage !== undefined ? "headDamage" : def.damageFalloff ? "damageFalloff.headNear" : "headDamage";
+    const dps = maxDpsOf(applyPendingTo(id));
+    return `<tr data-weapon="${escapeHtml(id)}" class="${balSelected === id ? "selected" : ""}${isAdmin ? " pickable" : ""}">` +
+      `<td><b>${escapeHtml(def.name ?? id)}</b>${def.adminOnly ? ' <span class="tagSmall">출시 전</span>' : ""}</td>` +
+      `<td>${escapeHtml(SLOT_NAMES[def.slot] ?? "-")}</td>` +
+      infoCell(id, bodyPath) + infoCell(id, headPath) +
+      infoCell(id, "fireDelay") + infoCell(id, "reloadTime") + infoCell(id, "reloadChunk") + infoCell(id, "maxAmmo") + infoCell(id, "range") +
+      `<td class="num">${dps === null ? "—" : dps.toFixed(1)}</td></tr>`;
+  }).join("");
+}
+
+el("weaponInfoBody")?.addEventListener("click", (e) => {
+  const row = e.target.closest("tr[data-weapon]");
+  if (!row || !isAdmin) return;
+  selectBalanceWeapon(row.dataset.weapon);
+  el("balanceEditCard").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+// 고치는 중인 값을 얹은 무기 정의(복사본) — 1초당 최대 피해 · 안티치트 한도 계산용.
+function applyPendingTo(id) {
+  const fields = {};
+  for (const c of balPending.values()) if (c.weapon === id) fields[c.path] = c.after;
+  if (!Object.keys(fields).length) return WEAPONS[id];
+  const copy = JSON.parse(JSON.stringify(WEAPONS[id]));
+  applyOverrides({ [id]: copy }, { [id]: fields });
+  return copy;
+}
+
+// ── 고치기 ──
+function renderBalancePicker() {
+  const picker = el("balWeaponPicker");
+  if (!picker) return;
+  const ids = visibleWeaponIds();
+  picker.innerHTML = [1, 2, 3].map((slot) => {
+    const chips = ids.filter((id) => WEAPONS[id].slot === slot).map((id) => {
+      const count = [...balPending.values()].filter((c) => c.weapon === id).length;
+      return `<button type="button" class="balChipBtn${balSelected === id ? " on" : ""}" data-weapon="${escapeHtml(id)}">` +
+        `${escapeHtml(WEAPONS[id].name ?? id)}${count ? `<span class="balChipCount">${count}</span>` : ""}</button>`;
+    }).join("");
+    return chips ? `<div class="balSlot"><span class="balSlotLabel">${SLOT_NAMES[slot]}</span>${chips}</div>` : "";
+  }).join("");
+}
+
+el("balWeaponPicker")?.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-weapon]");
+  if (chip) selectBalanceWeapon(chip.dataset.weapon);
+});
+
+function selectBalanceWeapon(id) {
+  balSelected = id;
+  renderBalancePicker();
+  renderBalanceFields();
+  renderWeaponInfo();
+}
+
+function renderBalanceFields() {
+  const body = el("balFieldsBody");
+  const title = el("balFieldsTitle");
+  if (!body) return;
+  if (!balSelected) {
+    title.textContent = "위에서 무기를 고르세요";
+    body.innerHTML = "";
+    return;
+  }
+  const id = balSelected;
+  title.textContent = `${WEAPONS[id].name ?? id} — 칸 ${balanceFields(id).length}개`;
+  body.innerHTML = balanceFields(id).map((path) => {
+    const info = statInfo(path);
+    const base = getPath(BASE_WEAPONS[id], path);
+    const current = getPath(WEAPONS[id], path);
+    const pending = pendingValue(id, path);
+    return `<tr data-path="${escapeHtml(path)}"${pending !== undefined ? ' class="pendingRow"' : ""}>` +
+      `<td>${escapeHtml(info.name)}${info.dir === 0 ? ' <span class="tagSmall">방향 없음</span>' : ""}<span class="meta">${escapeHtml(path)}</span></td>` +
+      `<td class="num">${escapeHtml(balText(id, path, base))}</td>` +
+      `<td class="num${current !== base ? " patchedCell" : ""}">${escapeHtml(balText(id, path, current))}</td>` +
+      `<td class="num"><input type="number" class="balInput" min="0" step="any" value="${pending ?? ""}" placeholder="${escapeHtml(balText(id, path, current))}"></td>` +
+      `<td class="balDelta">${pending !== undefined ? deltaHtml({ path, before: current ?? null, after: pending }) : ""}</td></tr>`;
+  }).join("");
+}
+
+// 바뀌는 정도 — "▲ +2" 같은 꼴. 방향이 있으면 초록/빨강, 없으면 회색.
+function deltaHtml(change) {
+  const dir = changeDirection(change);
+  if (change.before === null || change.before === undefined) return `${arrowHtml(0)}<span class="vNew">새로 넣음</span>`;
+  const diff = Math.round((change.after - change.before) * 10000) / 10000;
+  return `${arrowHtml(dir)}<span class="${BAL_VERDICT[dir > 0 ? "buff" : dir < 0 ? "nerf" : "adjust"].cls}">${diff > 0 ? "+" : ""}${diff}</span>`;
+}
+
+el("balFieldsBody")?.addEventListener("input", (e) => {
+  const input = e.target.closest(".balInput");
+  if (!input || !balSelected) return;
+  const path = input.closest("tr").dataset.path;
+  const key = balKey(balSelected, path);
+  const current = getPath(WEAPONS[balSelected], path);
+  const value = input.value.trim() === "" ? NaN : Number(input.value);
+  if (!Number.isFinite(value) || value < 0 || value === current) balPending.delete(key);
+  else balPending.set(key, { weapon: balSelected, path, before: current ?? null, after: value });
+  // 그 줄만 다시 그린다 — 표 전체를 다시 그리면 입력 중인 칸의 커서가 날아간다.
+  const row = input.closest("tr");
+  const change = balPending.get(key);
+  row.classList.toggle("pendingRow", Boolean(change));
+  row.querySelector(".balDelta").innerHTML = change ? deltaHtml(change) : "";
+  renderBalancePicker();
+  renderBalancePending();
+  renderWeaponInfo();
+});
+
+// 적용하기 전에 모아 둔 변경 — 무기별로 묶어 판정(버프/너프/조정)과 함께.
+function pendingByWeapon() {
+  const byWeapon = new Map();
+  for (const c of balPending.values()) {
+    if (!byWeapon.has(c.weapon)) byWeapon.set(c.weapon, []);
+    byWeapon.get(c.weapon).push(c);
+  }
+  return byWeapon;
+}
+
+function changeListHtml(byWeapon, { compact = false } = {}) {
+  return [...byWeapon].map(([id, changes]) => {
+    const v = BAL_VERDICT[verdictOf(changes)];
+    const head = `<div class="balListHead"><b>${escapeHtml(WEAPONS[id]?.name ?? id)}</b><span class="vPill ${v.cls}">${v.mark} ${v.label}</span>${compact ? `<span class="meta">${changes.length}칸</span>` : ""}</div>`;
+    if (compact) return `<div class="balListWeapon">${head}</div>`;
+    const rows = changes.map((c) => {
+      const info = statInfo(c.path);
+      return `<li>${arrowHtml(changeDirection(c))}<span class="balListStat">${escapeHtml(info.name)}</span>` +
+        `<span class="balListFrom">${escapeHtml(balText(c.weapon, c.path, c.before))}</span> → <b>${escapeHtml(balText(c.weapon, c.path, c.after))}</b></li>`;
+    }).join("");
+    return `<div class="balListWeapon">${head}<ul>${rows}</ul></div>`;
+  }).join("");
+}
+
+function renderBalancePending() {
+  const box = el("balPending");
+  if (!box) return;
+  const byWeapon = pendingByWeapon();
+  el("balApplyButton").disabled = balPending.size === 0;
+  el("balApplyButton").textContent = balPending.size ? `적용하기 (${byWeapon.size}개 무기 · ${balPending.size}칸)` : "적용하기";
+  box.innerHTML = balPending.size
+    ? `<p class="balPendingTitle">이번 패치에 들어갈 변경</p>${changeListHtml(byWeapon)}`
+    : "";
+}
+
+el("balResetButton")?.addEventListener("click", () => {
+  balPending.clear();
+  setStatusText("balStatus", "");
+  renderBalanceView();
+});
+
+function setStatusText(id, text, kind = "") {
+  const node = el(id);
+  node.textContent = text;
+  node.className = `status${kind ? ` ${kind}` : ""}`;
+}
+
+// ── 두 번 확인 ──
+// 1단계 "정말로 바꾸시겠습니까?" — 바뀌는 칸을 전부 보여 준다. 2단계 "확실합니까?" — 실수 방지로 한 번 더, 무기별 판정만.
+// 두 번째에서 확인을 눌러야만 서버로 보낸다.
+let balConfirmStep = 0;
+function openBalanceConfirm(step) {
+  balConfirmStep = step;
+  const byWeapon = pendingByWeapon();
+  el("balConfirmStep").textContent = `${step} / 2단계 확인`;
+  if (step === 1) {
+    el("balConfirmTitle").textContent = "정말로 바꾸시겠습니까?";
+    el("balConfirmText").textContent = `무기 ${byWeapon.size}개의 ${balPending.size}칸을 아래처럼 바꿉니다.`;
+    el("balConfirmList").innerHTML = changeListHtml(byWeapon);
+    el("balConfirmOk").textContent = "바꾸기";
+    el("balConfirmOk").className = "";
+  } else {
+    el("balConfirmTitle").textContent = "확실합니까?";
+    el("balConfirmText").textContent = "실수 방지를 위해 한 번 더 확인합니다 — 누르는 즉시 인게임에 적용됩니다(매치 중인 사람은 로비로 돌아온 뒤).";
+    el("balConfirmList").innerHTML = changeListHtml(byWeapon, { compact: true });
+    el("balConfirmOk").textContent = "네, 인게임에 적용합니다";
+    el("balConfirmOk").className = "danger";
+  }
+  el("balConfirm").hidden = false;
+  el("balConfirmOk").focus();
+}
+function closeBalanceConfirm() {
+  balConfirmStep = 0;
+  el("balConfirm").hidden = true;
+}
+
+el("balApplyButton")?.addEventListener("click", () => {
+  if (!isAdmin || balPending.size === 0) return;
+  setStatusText("balStatus", "");
+  openBalanceConfirm(1);
+});
+el("balConfirmCancel")?.addEventListener("click", closeBalanceConfirm);
+el("balConfirm")?.addEventListener("click", (e) => { if (e.target === el("balConfirm")) closeBalanceConfirm(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && balConfirmStep) closeBalanceConfirm(); });
+el("balConfirmOk")?.addEventListener("click", async () => {
+  if (balConfirmStep === 1) {
+    openBalanceConfirm(2);
+    return;
+  }
+  if (balConfirmStep !== 2) return;
+  const button = el("balConfirmOk");
+  button.disabled = true;
+  try {
+    const state = await request("/api/admin/balance", {
+      method: "POST",
+      body: { changes: [...balPending.values()], note: el("balNoteInput").value, limits: balanceLimits() },
+    });
+    applyOverrides(WEAPONS, state.overrides);
+    setBalanceState(state);
+    balPending.clear();
+    el("balNoteInput").value = "";
+    closeBalanceConfirm();
+    setStatusText("balStatus", `적용했습니다 — 밸런스 패치 #${state.rev}. 게임은 몇 초 안에(매치 중이면 로비로 돌아온 뒤) 새 값을 씁니다.`, "ok");
+    renderBalanceView();
+  } catch (err) {
+    closeBalanceConfirm();
+    setStatusText("balStatus", err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// 안티치트 한도 — 이번 패치를 얹은 무기 표 전체에서 한 방 최대 피해 · 1초당 최대 피해 · 1초당 최대 피격 수를 계산해 함께
+// 보낸다. 서버(balance.py의 damage_caps)가 여유를 두고 한도를 그만큼 넓힌다 — 피해를 올렸는데 정상 공격이 치트로 막히지 않게.
+const DAMAGE_FIELD_NAMES = new Set(["bodyDamage", "headDamage", "damage", "explosionDamage", "backstabDamage", "body", "head", "bodyNear", "bodyFar", "headNear", "headFar"]);
+function balanceLimits() {
+  let single = 0;
+  let perSecond = 0;
+  let hitsPerSecond = 0;
+  for (const id of Object.keys(WEAPONS)) {
+    const def = applyPendingTo(id);
+    for (const path of numericPaths(def)) {
+      if (DAMAGE_FIELD_NAMES.has(path.split(".").pop())) single = Math.max(single, getPath(def, path));
+    }
+    perSecond = Math.max(perSecond, maxDpsOf(def) ?? 0);
+    const burst = def.burstCount ?? 1;
+    const period = def.cooldown ?? (burst > 1 ? (burst - 1) * (def.burstFireDelay ?? def.fireDelay) + def.fireDelay : def.fireDelay);
+    if (period > 0) hitsPerSecond = Math.max(hitsPerSecond, (burst * (def.pelletsPerShot ?? 1)) / period);
+  }
+  return { single, perSecond, hitsPerSecond };
+}
+
+// ── 기록 ──
+function renderBalanceHistory() {
+  const box = el("balHistory");
+  if (!box) return;
+  const patches = balanceState.patches
+    .map((p) => ({ ...p, changes: p.changes.filter((c) => isAdmin || !WEAPONS[c.weapon]?.adminOnly) }))
+    .filter((p) => p.changes.length);
+  if (!patches.length) {
+    box.innerHTML = '<p class="empty">아직 밸런스 패치가 없습니다.</p>';
+    return;
+  }
+  box.innerHTML = patches.map((p) => {
+    const byWeapon = new Map();
+    for (const c of p.changes) {
+      if (!byWeapon.has(c.weapon)) byWeapon.set(c.weapon, []);
+      byWeapon.get(c.weapon).push(c);
+    }
+    return `<div class="balHistoryItem"><div class="balHistoryHead"><b>밸런스 패치 #${p.id}</b>` +
+      `<span class="meta">${escapeHtml(new Date(p.at).toLocaleString("ko-KR"))}</span></div>` +
+      (p.note ? `<p class="balHistoryNote">${escapeHtml(p.note)}</p>` : "") +
+      `<div class="balHistoryList">${changeListHtml(byWeapon)}</div></div>`;
+  }).join("");
+}
+
+function renderBalanceView() {
+  if (balSelected && !visibleWeaponIds().includes(balSelected)) balSelected = null;
+  if (!balSelected && isAdmin) balSelected = visibleWeaponIds()[0] ?? null;
+  renderWeaponInfo();
+  renderBalancePicker();
+  renderBalanceFields();
+  renderBalancePending();
+  renderBalanceHistory();
 }
 
 // 무기 칩 목록은 한 번만 그린다 — WEAPONS는 고정이라 폴링으로 다시 그릴 이유가 없고,

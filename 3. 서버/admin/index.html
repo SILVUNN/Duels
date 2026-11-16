@@ -19,6 +19,7 @@
     <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.900 6.5 5.5"/><path d="M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.800c2 .7 3.200 2.500 3.500 5.200"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="m8 15 3.500-4 3 2.500L20 7"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
     <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.300 7a8 8 0 1 0 11.400 0"/></symbol>
     <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4 10v4l3 .5L18 19V5L7 9.500 4 10Z"/><path d="M7.500 14.500 9 20h3l-1.500-4.500"/><path d="M21 10v4"/></symbol>
@@ -80,6 +81,7 @@
         <button type="button" class="navItem adminOnly" data-view="ops" data-sub="모든 플레이어에게 바로 영향을 주는 조작"><svg class="ico"><use href="#i-power"/></svg><span class="navLabel">운영</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="accounts" data-sub="특정 계정에 대한 조치와 부정행위 판단"><svg class="ico"><use href="#i-users"/></svg><span class="navLabel">계정</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="grants" data-sub="계정에 재화·레벨을 더해 줍니다"><svg class="ico"><use href="#i-gem"/></svg><span class="navLabel">지급</span><span class="navBadge" hidden></span></button>
+        <button type="button" class="navItem" data-view="balance" data-sub="모든 총의 값을 보고, 관리자는 밸런스 패치를 합니다"><svg class="ico"><use href="#i-sliders"/></svg><span class="navLabel">밸런스</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="shop" data-sub="플레이어에게 팔 상품을 만들고 내립니다"><svg class="ico"><use href="#i-bag"/></svg><span class="navLabel">상점</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="tools" data-sub="관리자 계정으로 확인할 때 쓰는 기능입니다"><svg class="ico"><use href="#i-tool"/></svg><span class="navLabel">시험 도구</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="release" data-sub="새 버전을 언제 어떻게 보여줄지"><svg class="ico"><use href="#i-rocket"/></svg><span class="navLabel">배포</span><span class="navBadge" hidden></span></button>
@@ -476,6 +478,73 @@
       </section>
       </div>
 
+      <div class="view" data-view="balance" hidden>
+      <!-- 무기 밸런스(사용자 요청 — "관리자 페이지에서 wkjwjn 계정이 밸런스 패치 할수 있게. 각 총별로 재장전 대기 시간, 발의 수, 범위,
+           데미지(얼굴 및 몸통), 1발당의 딜레이 등등. 또한 관리자 페이지에서 총 정보 다 알수 있게 ... 바꾸려면 정말로 바꾸시겠습니까? 가
+           뜨고, 실수 방지를 위해 확실합니까? 가 뜨면서 2차로 해야 인게임에 실제로 적용됨").
+
+           값은 게임의 /src/config.js(설계 문서의 기본값 + 지금까지의 밸런스 패치)를 그대로 읽는다. 적용은 3. 서버/balance.py가
+           기록하고, 게임은 다음 상태 조회(5초)에서 받아 로비에 있을 때 덮어쓴다(src/main.js의 refreshBalance). 그리는 쪽은 admin.js의
+           "밸런스" 절. 총 정보 · 패치 기록은 일반 계정도 보고, 바꾸는 카드만 관리자에게 보인다. -->
+      <section data-tone="amber" class="card cardWide" id="weaponInfoCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-crosshair"/></svg></span>
+          <div>
+            <h2>총 정보</h2>
+            <p class="cardSub">모든 무기의 지금 값 · 기본값과 다른 칸에는 점이 붙습니다(마우스를 올리면 기본값) · 관리자는 줄을 누르면 아래에서 바꿀 수 있습니다</p>
+          </div>
+        </div>
+        <div class="tableScroll">
+          <table id="weaponInfoTable">
+            <thead>
+              <tr><th>무기</th><th>슬롯</th><th class="num">몸통 데미지</th><th class="num">얼굴 데미지</th><th class="num">1발당 딜레이</th><th class="num">재장전</th><th class="num">탄창</th><th class="num">총 탄약</th><th class="num">범위</th><th class="num">1초당 최대 피해</th></tr>
+            </thead>
+            <tbody id="weaponInfoBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section data-tone="red" class="card cardWide adminOnly" id="balanceEditCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-sliders"/></svg></span>
+          <div>
+            <h2>밸런스 패치</h2>
+            <p class="cardSub">무기를 골라 새 값을 넣고(여러 무기를 한 번에 고쳐도 됩니다) [적용하기] — "정말로 바꾸시겠습니까?" · "확실합니까?" 두 번 확인한 뒤에 모든 게임에 들어갑니다. 매치 중인 사람은 로비로 돌아온 뒤 바뀝니다.</p>
+          </div>
+        </div>
+        <div class="balEditor">
+          <div id="balWeaponPicker" class="balWeaponPicker"></div>
+          <div class="balFieldsWrap">
+            <h3 id="balFieldsTitle" class="balFieldsTitle"></h3>
+            <table id="balFieldsTable">
+              <thead>
+                <tr><th>항목</th><th class="num">기본값</th><th class="num">지금</th><th class="num">새 값</th><th class="balDeltaHead">변화</th></tr>
+              </thead>
+              <tbody id="balFieldsBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="balPending" class="balPending"></div>
+        <div class="buttonRow balActions">
+          <input type="text" id="balNoteInput" maxlength="200" placeholder="패치 메모 (선택 · 게임 패치 노트에 함께 보입니다)">
+          <button type="button" class="ghost" id="balResetButton">고친 값 모두 취소</button>
+          <button type="button" id="balApplyButton" disabled>적용하기</button>
+        </div>
+        <p id="balStatus" class="status"></p>
+      </section>
+
+      <section data-tone="cyan" class="card cardWide" id="balanceHistoryCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-history"/></svg></span>
+          <div>
+            <h2>밸런스 패치 기록</h2>
+            <p class="cardSub">최신이 위 · 게임 패치 노트의 "밸런스" 탭에도 같은 내용이 보입니다 · 초록 ▲ 버프 · 빨강 ▼ 너프 · 회색 − 조정</p>
+          </div>
+        </div>
+        <div id="balHistory"></div>
+      </section>
+      </div>
+
       <div class="view" data-view="shop" hidden>
       <!-- 판매 상품(사용자 요청 — "돈으로 살수 있는 상품 (여기엔 아무 무기 또는 보석 및
            코인을 묶어서 판매할수 있다) 돈 말고도 보석으로 살 수 있게도 만들 수 있음 돈
@@ -682,6 +751,21 @@
       </section>
       </div>
       </main>
+    </div>
+  </div>
+
+  <!-- 밸런스 패치 확인 — 두 번(사용자 확정 — "정말로 바꾸시겠습니까? 가 뜨고, 실수 방지를 위해 확실합니까? 가 뜨면서 2차로 해야
+       인게임에 실제로 적용됨"). 1단계는 바뀌는 칸 전부를, 2단계는 무기별 버프/너프/조정만 보여 준다. admin.js의 openBalanceConfirm. -->
+  <div id="balConfirm" hidden>
+    <div class="balConfirmBox" role="dialog" aria-modal="true" aria-labelledby="balConfirmTitle">
+      <p id="balConfirmStep" class="balConfirmStep"></p>
+      <h3 id="balConfirmTitle"></h3>
+      <p id="balConfirmText" class="cardSub"></p>
+      <div id="balConfirmList" class="balConfirmList"></div>
+      <div class="buttonRow balConfirmButtons">
+        <button type="button" class="ghost" id="balConfirmCancel">취소</button>
+        <button type="button" id="balConfirmOk"></button>
+      </div>
     </div>
   </div>
 

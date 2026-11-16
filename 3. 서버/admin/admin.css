@@ -796,3 +796,158 @@ main { padding: 24px 30px 56px; }
   .card { padding: 16px; }
   #weaponStatsCard { overflow-x: auto; }
 }
+
+/* ── 밸런스(admin.js의 "밸런스" 절) — 초록 ▲ 버프 · 빨강 ▼ 너프 · 회색 − 조정 ───────────────────────────────────────────── */
+.vBuff { --v: #5fe08f; color: var(--v); }
+.vNerf { --v: #ff7b7b; color: var(--v); }
+.vAdjust { --v: #b6bcc6; color: var(--v); }
+.vMark { display: inline-block; width: 1.1em; font-weight: 900; text-align: center; }
+.vPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--v) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--v) 12%, transparent);
+}
+.vNew { color: var(--cyan); font-size: 12px; }
+.tagSmall {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-faint);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.tableScroll { overflow-x: auto; }
+#weaponInfoTable, #balFieldsTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+#weaponInfoTable th, #weaponInfoTable td, #balFieldsTable th, #balFieldsTable td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+#weaponInfoTable th, #balFieldsTable th { font-size: 11.5px; font-weight: 700; color: var(--text-faint); }
+#weaponInfoTable .num, #balFieldsTable .num { text-align: right; font-variant-numeric: tabular-nums; }
+#weaponInfoTable tr.pickable { cursor: pointer; }
+#weaponInfoTable tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+#weaponInfoTable tr.selected { background: rgba(244, 201, 93, 0.07); }
+.patchedCell { position: relative; color: var(--accent); }
+.patchedCell::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pendingCell { background: rgba(244, 201, 93, 0.12); color: var(--accent-soft); font-weight: 700; }
+
+.balEditor { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.balWeaponPicker { display: flex; flex-direction: column; gap: 12px; }
+.balSlot { display: flex; flex-wrap: wrap; gap: 6px; }
+.balSlotLabel { flex-basis: 100%; font-size: 11.5px; font-weight: 700; color: var(--text-faint); }
+button.balChipBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: var(--well);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+button.balChipBtn:hover { background: #1b1f27; color: var(--text); }
+button.balChipBtn.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.balChipCount {
+  min-width: 17px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  line-height: 17px;
+  text-align: center;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+button.balChipBtn.on .balChipCount { background: var(--accent-ink); color: var(--accent); }
+.balFieldsWrap { min-width: 0; overflow-x: auto; }
+.balFieldsTitle { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--text); }
+#balFieldsTable td .meta { display: block; font-family: ui-monospace, monospace; font-size: 10.5px; }
+#balFieldsTable tr.pendingRow { background: rgba(244, 201, 93, 0.06); }
+.balInput { width: 110px; padding: 6px 8px; text-align: right; }
+.balDelta { min-width: 90px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.balPending:not(:empty) {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px dashed rgba(244, 201, 93, 0.4);
+  border-radius: var(--radius-md);
+  background: rgba(244, 201, 93, 0.04);
+}
+.balPendingTitle { margin: 0 0 8px; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.balActions { margin-top: 14px; }
+.balListWeapon { margin: 0 0 10px; }
+.balListWeapon:last-child { margin-bottom: 0; }
+.balListHead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+.balListWeapon ul { margin: 0; padding: 0 0 0 4px; list-style: none; }
+.balListWeapon li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.balListStat { min-width: 150px; }
+.balListFrom { color: var(--text-faint); text-decoration: line-through; }
+
+.balHistoryItem { padding: 12px 0; border-top: 1px solid var(--line); }
+.balHistoryItem:first-child { border-top: 0; padding-top: 0; }
+.balHistoryHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 13.5px; }
+.balHistoryHead .meta { margin: 0; }
+.balHistoryNote { margin: 0 0 8px; font-size: 12.5px; color: var(--text-dim); }
+
+#balConfirm {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 5, 8, 0.7);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+#balConfirm[hidden] { display: none; }
+.balConfirmBox {
+  width: min(100%, 560px);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2, var(--surface));
+  box-shadow: var(--shadow-pop);
+  animation: viewIn 0.14s ease;
+}
+.balConfirmStep { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
+.balConfirmBox h3 { margin: 0 0 6px; font-size: 19px; font-weight: 800; color: var(--text); }
+.balConfirmList {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 14px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--well);
+}
+.balConfirmButtons { justify-content: flex-end; }
+
+@media (max-width: 860px) {
+  .balEditor { grid-template-columns: minmax(0, 1fr); }
+}

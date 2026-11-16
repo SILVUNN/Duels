@@ -10,6 +10,18 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.190.0] — 2026-11-16
+
+### Added
+
+- **Admin balance patches** — the admin page's **Balance** screen shows every weapon's stats (damage, delay per shot, reload,
+  magazine, range and more), and the admin can change them and apply them to the game right away after confirming twice
+  ("Are you sure you want to change this?" and "Are you certain?").
+- **Balance entries in the patch notes** — balance patches now appear in the patch notes list by date (before → after for each
+  weapon), plus a tab that shows only balance changes.
+- **Buff / nerf marks in the shop** — weapons changed in the last 7 days show a green ▲ buff, red ▼ nerf or grey − adjusted mark
+  on their shop card and preview.
+
 ## [0.189.3] — 2026-11-15
 
 ### Fixed
