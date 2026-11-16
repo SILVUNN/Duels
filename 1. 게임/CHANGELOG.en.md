@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.190.1] — 2026-11-16
+
+### Changed
+
+- **Balance patches only under the Balance tab** — they no longer appear in the version list, and the Balance tab and its patch
+  cards are now purple.
+
 ## [0.190.0] — 2026-11-16
 
 ### Added

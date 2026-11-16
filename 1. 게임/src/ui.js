@@ -1026,7 +1026,6 @@ export function onBalanceUpdated() {
   syncBalanceMarks();
   if (!shopScreenEl.hidden) renderShopPreviewLabels();
   renderBalancePatches();
-  mergeBalanceIntoNotes();
 }
 
 // "N일 HH:MM:SS" 형태로 남은 시간을 보여준다 — 일일 퀘스트 타이머(하루 이내)와 달리
@@ -2409,7 +2408,8 @@ export function showPatchNotes() {
   renderBalancePatches();
 }
 
-// 패치 노트 / 밸런스 탭(사용자 요청 — "총 밸런스 패치내용은 패치노트 탭에서 밸런스라고 따로 안에 있음"). 밸런스는 CHANGELOG가 아니라
+// 패치 노트 / 밸런스 탭(사용자 요청 — "총 밸런스 패치내용은 패치노트 탭에서 밸런스라고 따로 안에 있음", 사용자 확정 — "밸런스 패치는
+// 패치노트의 밸런스 항목에서만 볼 수 있게. 그리고 보라색으로"). 버전 목록에는 섞지 않는다. 밸런스는 CHANGELOG가 아니라
 // 관리자 페이지에서 적용한 무기 값 변경(전 → 후)이다 — 서버에서 받아 둔 기록(src/balance.js의 balanceState)을 그린다.
 const patchNotesNavEl = el("patchNotesNav");
 const patchBalanceBodyEl = el("patchBalanceBody");
@@ -2442,10 +2442,20 @@ function renderBalancePatches() {
     return;
   }
   patchBalanceBodyEl.innerHTML = patches.map((patch) => {
+    // 머리 — 보라 꼬리표(밸런스 패치 #N) · 날짜 · 무기 수를 버프/너프/조정별로.
+    const counts = { buff: 0, nerf: 0, adjust: 0 };
+    const byWeapon = new Map();
+    for (const c of patch.changes) {
+      if (!byWeapon.has(c.weapon)) byWeapon.set(c.weapon, []);
+      byWeapon.get(c.weapon).push(c);
+    }
+    for (const changes of byWeapon.values()) counts[verdictOf(changes)]++;
+    const countHtml = ["buff", "nerf", "adjust"].filter((k) => counts[k]).map((k) =>
+      `<span class="balCount ${VERDICT_CLASS[k]}">${escapeHtml(t(VERDICT_LABEL[k]))} ${counts[k]}</span>`).join("");
     return `<section class="balPatch"><div class="balPatchHead">` +
       `<span class="balPatchTitle">${escapeHtml(t("balancePatchLabel", patch.id))}</span><span class="balPatchDate">${balanceWhen(patch.at)}</span>` +
-      (patch.note ? `<p class="balPatchNote">${escapeHtml(patch.note)}</p>` : "") +
-      `</div>${balanceWeaponsHtml(patch, lang)}</section>`;
+      `<span class="balCounts">${countHtml}</span></div>` +
+      `<div class="balPatchBody">${patch.note ? `<p class="balPatchNote">${escapeHtml(patch.note)}</p>` : ""}${balanceWeaponsHtml(patch, lang)}</div></section>`;
   }).join("");
 }
 
@@ -2485,51 +2495,6 @@ function balanceWeaponsHtml(patch, lang) {
   }).join("");
 }
 
-// 패치 노트 본문 목록에도 밸런스 패치를 끼워 넣는다(사용자 지적 — "게임 패치 노트에 밸런스 항목을 넣으라는 거였는데"). 버전 목록과
-// 같은 모양의 접는 칸에 보라색 "밸런스" 꼬리표를 달고, 날짜 차례로 버전들 사이에 놓는다(같은 날이면 버전보다 위 — 관리자 패치는
-// 보통 그 날 배포 뒤에 한다). 왼쪽 목록에도 보라 점으로 들어가고, 검색도 같이 걸린다. 밸런스만 모아 보려면 위의 "밸런스" 탭.
-function mergeBalanceIntoNotes() {
-  for (const node of patchNotesBodyEl.querySelectorAll(".balanceEntry")) node.remove();
-  for (const node of patchNotesNavListEl.querySelectorAll(".balanceNav")) node.remove();
-  if (!patchNotesLoadedLang) return; // 본문을 아직 못 그렸다(불러오는 중 · 실패)
-  const lang = getLanguage();
-  const recent = Date.now() - VERDICT_DAYS * 24 * 60 * 60 * 1000;
-  for (const patch of visibleBalancePatches()) { // 최신부터 — 같은 버전 앞에 차례로 끼우면 최신이 위, 오래된 것이 아래에 온다
-    const day = balanceWhen(patch.at).slice(0, 10);
-    const counts = { buff: 0, nerf: 0, adjust: 0 };
-    const byWeapon = new Map();
-    for (const c of patch.changes) {
-      if (!byWeapon.has(c.weapon)) byWeapon.set(c.weapon, []);
-      byWeapon.get(c.weapon).push(c);
-    }
-    for (const changes of byWeapon.values()) counts[verdictOf(changes)]++;
-    const countHtml = ["buff", "nerf", "adjust"].filter((k) => counts[k]).map((k) =>
-      `<span class="patchCount ${VERDICT_CLASS[k]}">${escapeHtml(t(VERDICT_LABEL[k]))} ${counts[k]}</span>`).join("");
-    const key = `balance-${patch.id}`;
-    const entry = document.createElement("details");
-    entry.className = "patchEntry balanceEntry";
-    entry.dataset.v = key;
-    entry.open = patch.at >= recent;
-    entry.innerHTML = `<summary class="patchVersion"><span class="patchVersionChip balanceChip">${escapeHtml(t("balancePatchLabel", patch.id))}</span>` +
-      `<span class="patchDate">${balanceWhen(patch.at)}</span><span class="patchCounts">${countHtml}</span>` +
-      `<span class="patchChevron" aria-hidden="true"></span></summary>` +
-      `<div class="patchEntryBody"><h4 class="patchCategory balance">${escapeHtml(t("patchTabBalance"))}</h4>` +
-      (patch.note ? `<p class="balPatchNote">${escapeHtml(patch.note)}</p>` : "") +
-      `${balanceWeaponsHtml(patch, lang)}</div>`;
-    // 같은 날 이전(같은 날 포함)의 첫 버전 앞에 — 없으면 맨 끝(검색 결과 없음 문구 앞).
-    const before = [...patchNotesBodyEl.querySelectorAll(".patchEntry:not(.balanceEntry)")]
-      .find((v) => (v.querySelector(".patchDate")?.textContent ?? "") <= day) ?? patchNotesBodyEl.querySelector(".patchNoMatch");
-    patchNotesBodyEl.insertBefore(entry, before);
-    const nav = document.createElement("button");
-    nav.type = "button";
-    nav.className = "patchNavItem balanceNav";
-    nav.dataset.v = key;
-    nav.innerHTML = `<span class="patchNavDot balance"></span><span class="patchNavVer">${escapeHtml(t("patchTabBalance"))} #${patch.id}</span>` +
-      `<span class="patchNavDate">${day.slice(5)}</span>`;
-    const navBefore = before?.dataset?.v ? patchNotesNavListEl.querySelector(`.patchNavItem[data-v="${CSS.escape(before.dataset.v)}"]`) : null;
-    patchNotesNavListEl.insertBefore(nav, navBefore);
-  }
-}
 
 async function loadPatchNotes() {
   const lang = getLanguage();
@@ -2547,7 +2512,6 @@ async function loadPatchNotes() {
     patchNotesSearchEl.value = "";
     patchNotesBodyEl.scrollTop = 0;
     patchNotesLoadedLang = lang;
-    mergeBalanceIntoNotes();
   } catch {
     patchNotesBodyEl.textContent = t("patchNotesLoadFailed");
   }

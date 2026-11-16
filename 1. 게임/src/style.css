@@ -19751,6 +19751,9 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 .patchTab:hover { color: var(--text); }
 .patchTab.active { color: #10131a; background: var(--accent); }
+/* 밸런스는 보라색(사용자 확정 — "보라색으로") — 패치 노트의 "밸런스" 분류 색(--purple)과 같다. */
+.patchTab[data-tab="balance"]:hover { color: #d4c0ff; }
+.patchTab[data-tab="balance"].active { color: #160d2a; background: linear-gradient(180deg, #d4c0ff, var(--purple)); }
 #patchNotesNav.balanceMode #patchNotesSearch,
 #patchNotesNav.balanceMode #patchNotesNavList { display: none; }
 
@@ -19769,15 +19772,41 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .balEmpty { margin: 40px 0; text-align: center; color: var(--text-muted); }
 .balPatch {
   margin: 0 0 12px;
-  padding: 14px 16px 6px;
-  border: 1px solid var(--border);
+  overflow: clip;
+  border: 1px solid rgba(184, 146, 255, 0.38);
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+  background: linear-gradient(180deg, rgba(184, 146, 255, 0.07), rgba(184, 146, 255, 0.015));
 }
-.balPatchHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 10px; }
-.balPatchTitle { font-size: 15px; font-weight: 800; color: var(--text); }
-.balPatchDate { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.balPatchNote { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--text-dim); }
+.balPatchHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 11px 14px;
+  background: rgba(184, 146, 255, 0.08);
+  border-bottom: 1px solid rgba(184, 146, 255, 0.24);
+}
+.balPatchTitle {
+  padding: 3px 11px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #160d2a;
+  background: linear-gradient(180deg, #d4c0ff, var(--purple));
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(184, 146, 255, 0.32);
+}
+.balPatchDate { font-size: 12px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.balCounts { display: flex; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.balCount {
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bal);
+  background: color-mix(in srgb, var(--bal) 12%, transparent);
+  border-radius: 999px;
+}
+.balPatchBody { padding: 12px 16px 6px; }
+.balPatchNote { margin: 0 0 10px; font-size: 13px; color: #d4c0ff; }
 .balWeapon { margin: 0 0 10px; }
 .balWeaponHead { display: flex; align-items: center; gap: 8px; margin: 0 0 5px; }
 .balWeaponName { font-size: 14px; font-weight: 800; color: var(--text); }
@@ -19812,20 +19841,3 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .balArrowTo { color: var(--text-muted); }
 .balRow .balIcon { color: var(--bal); width: 14px; height: 14px; }
 
-/* 패치 노트 본문 목록 안의 밸런스 패치(src/ui.js의 mergeBalanceIntoNotes) — 버전 칸과 같은 모양에 보라색 꼬리표. */
-.patchEntry.balanceEntry { border-color: rgba(184, 146, 255, 0.32); }
-.patchEntry.balanceEntry[open] { border-color: rgba(184, 146, 255, 0.5); }
-.patchVersionChip.balanceChip {
-  color: #160d2a;
-  background: linear-gradient(180deg, #d4c0ff, var(--purple));
-  box-shadow: 0 2px 8px rgba(184, 146, 255, 0.32);
-}
-.patchCount.balBuff, .patchCount.balNerf, .patchCount.balAdjust {
-  color: var(--bal);
-  background: color-mix(in srgb, var(--bal) 12%, transparent);
-}
-.balanceEntry .patchEntryBody .balPatchNote { margin: 0 0 10px; }
-.balanceEntry .balWeapon:last-child { margin-bottom: 0; }
-/* 패치 노트 목록의 ◆ 글머리는 밸런스 줄에는 붙이지 않는다 — 줄 끝의 화살표가 그 역할을 한다. */
-#patchNotesBody .balRows .balRow::before { content: none; display: none; }
-#patchNotesBody .balRows .balRow { padding: 5px 10px; margin: 0; }
