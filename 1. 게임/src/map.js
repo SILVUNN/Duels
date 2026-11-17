@@ -1379,15 +1379,30 @@ export function buildBoundaryWalls(group, mat, halfWidth, halfLength, uvScale = 
 
 // 스프링(허버링 포함)처럼 강하게 솟구치는 이동기가 담(wallHeight) 위 트인 하늘로 빠져나가지
 // 못하게 까는 투명 천장(사용자 확정 — "스프링으로 맵 탈출 못하게 위에 투명 벽 설치").
-// 담과 같은 높이(MAP.wallHeight)에 둬서 담·천장 사이에 빈틈이 없게 한다 — 렌더링할 필요가
-// 없는 순수 물리 경계라 메시 없이 Box3만 만든다(collision.js의 ceilingHeightAt이 본다).
+// 천장은 MAP.ceilingHeight(40)에 둔다(사용자 요청 — "천장을 좀만 더 높게", 예전엔 담과 같은 30). 담 꼭대기와 천장 사이가 비면
+// 그 틈으로 빠져나가므로, 담 자리(경계 ±halfWidth · ±halfLength, 두께 2 — buildBoundaryWalls와 같다)에 담 높이부터 천장 위까지
+// 보이지 않는 벽 넷을 세운다. 렌더링할 필요가 없는 순수 물리 경계라 메시 없이 Box3만 만든다(collision.js의 ceilingHeightAt ·
+// 수평 충돌이 본다). 로켓은 담 높이 위의 상자를 무시한다(main.js의 rocketBlockers) — 하늘로 쏜 로켓이 허공에서 터지지 않는다.
 export function buildCeiling(halfWidth, halfLength) {
-  const h = MAP.wallHeight;
-  const box = new THREE.Box3(
-    new THREE.Vector3(-halfWidth, h, -halfLength),
-    new THREE.Vector3(halfWidth, h + 4, halfLength),
-  );
-  return { colliders: [box] };
+  const wall = MAP.wallHeight;
+  const h = Math.max(wall, MAP.ceilingHeight ?? wall);
+  const top = h + 4;
+  const t = 1; // buildBoundaryWalls의 두께 2의 절반 — 담 한가운데를 기준으로 양쪽
+  const colliders = [
+    new THREE.Box3(new THREE.Vector3(-halfWidth, h, -halfLength), new THREE.Vector3(halfWidth, top, halfLength)),
+  ];
+  // 안쪽 면을 담 면보다 0.05 바깥에 둔다 — 담에 바짝 붙은 사람의 머리 위 판정(ceilingHeightAt은 경계에 닿기만 해도 겹친다고 본다)에
+  // 이 벽의 밑면(담 높이 30)이 천장으로 잡히지 않게.
+  const e = 0.05;
+  if (h > wall) {
+    colliders.push(
+      new THREE.Box3(new THREE.Vector3(-halfWidth - t, wall, -halfLength - t), new THREE.Vector3(halfWidth + t, top, -halfLength + t - e)),
+      new THREE.Box3(new THREE.Vector3(-halfWidth - t, wall, halfLength - t + e), new THREE.Vector3(halfWidth + t, top, halfLength + t)),
+      new THREE.Box3(new THREE.Vector3(-halfWidth - t, wall, -halfLength - t), new THREE.Vector3(-halfWidth + t - e, top, halfLength + t)),
+      new THREE.Box3(new THREE.Vector3(halfWidth - t + e, wall, -halfLength - t), new THREE.Vector3(halfWidth + t, top, halfLength + t)),
+    );
+  }
+  return { colliders };
 }
 
 // index는 팀 안에서 몇 번째 자리인지(사용자 요청 — "2대2 및 3대3도 추가해줘") — 1v1/연습

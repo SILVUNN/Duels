@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.4] — 2026-11-17
+
+### Changed
+
+- **Higher ceiling** — the invisible ceiling on every map went from 30 to 40, so rocket jumps hit it less. The walls stay the same
+  height, and invisible walls above them still keep you inside the map.
+
 ## [0.191.3] — 2026-11-17
 
 ### Fixed
