@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.1] — 2026-11-17
+
+### Balance
+
+- **Pro minimum points per win** — 15 from Pro 1, 10 from Pro 25, 5 from Pro 50 and 3 from Pro 100 up (was 5 · 3 · 2 · 1).
+- **Pro max loss** — when the cap is hit you now lose between 990 and 1000 points instead of exactly 1000.
+
 ## [0.191.0] — 2026-11-17
 
 ### Added

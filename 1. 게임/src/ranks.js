@@ -416,10 +416,12 @@ export const PRO_REGULATION = {
   stepRp: 100, // 이 폭마다 한 단계
   winPerStep: 1, // 이기면 단계마다 이만큼 덜 받는다
   lossPerStep: 2, // 지면 단계마다 이만큼 더 잃는다
-  // 이겨도 최소 이만큼은 받는다 — 프로 단계에 따라(사용자 확정, 2026-11 — "1번에 오를수 있는 최저 점수: 프로1부터: 5점, 프로 5부터:
-  // 3점, 프로 10부터: 2점, 프로 20부터: 1점"). [그 단계부터, 최소 점수] — 높은 단계부터 적는다. 예전엔 모두 2점이었다.
-  minWinFrom: [[20, 1], [10, 2], [5, 3], [1, 5]],
+  // 이겨도 최소 이만큼은 받는다 — 프로 단계에 따라(사용자 확정, 2026-11 — "이길때 주는 최소점수: 프로 1부터: 15점, 프로 25부터: 10점,
+  // 프로 50부터: 5점 프로 100이상: 3점"). [그 단계부터, 최소 점수] — 높은 단계부터 적는다. 예전엔 모두 2점 → 5 · 3 · 2 · 1점이었다.
+  minWinFrom: [[100, 3], [50, 5], [25, 10], [1, 15]],
   maxLoss: 1000, // 져도 최대 이만큼만 잃는다(사용자 확정, 2026-11 — "프로 1번에 깍일수 있는 최대 점수: 100점 -> 200점" → "한번에 떨어질수 있는 최대 점수: 1000점")
+  // 최대 손실에 걸리면 딱 그 값이 아니라 이 범위에서 무작위로 잃는다(사용자 확정 — "최대 달성하면 질때 -990 ~ -1000점").
+  maxLossMin: 990,
 };
 
 // 그 단계에서 이기면 받는 최소 점수(위 minWinFrom).
@@ -438,21 +440,26 @@ export function proRegulationStep(rankPoints) {
 }
 
 // 최종 점수(computeRankDelta)에 레귤레이션을 건다 — 프로 밑이면 그대로 돌려준다.
-export function applyProRegulation(delta, rankPoints, won) {
+// rand — 최대 손실에 걸렸을 때 -990 ~ -1000 중 어디인지 고르는 무작위 값(0 이상 1 미만). 랭크전 창의 "한 판에 걸린 점수"는
+// 양 끝(0 · 0.999999)을 넣어 범위를 보여 준다(rankStakes).
+export function applyProRegulation(delta, rankPoints, won, rand = Math.random) {
   const step = proRegulationStep(rankPoints);
   if (step === 0) return delta;
   const r = PRO_REGULATION;
-  // 단계가 아주 크면(BigInt일 수도 있다) 깎는 몫이 한 판의 점수를 늘 넘는다 — 이기면 최소 점수, 지면 최대 손실 그대로다.
-  if (step > 1_000_000) return won ? proMinWin(step) : -r.maxLoss;
-  return won ? Math.max(proMinWin(step), delta - step * r.winPerStep) : Math.max(-r.maxLoss, delta - step * r.lossPerStep);
+  const cappedLoss = () => -(r.maxLossMin + Math.floor(rand() * (r.maxLoss - r.maxLossMin + 1)));
+  // 단계가 아주 크면(BigInt일 수도 있다) 깎는 몫이 한 판의 점수를 늘 넘는다 — 이기면 최소 점수, 지면 최대 손실(-990 ~ -1000)이다.
+  if (step > 1_000_000) return won ? proMinWin(step) : cappedLoss();
+  if (won) return Math.max(proMinWin(step), delta - step * r.winPerStep);
+  const loss = delta - step * r.lossPerStep;
+  return loss < -r.maxLoss ? cappedLoss() : loss;
 }
 
 // 같은 상대 기준으로 이기면/지면 몇 점이 움직이는지(랭크전 창). myRankPoints를 주면 프로 레귤레이션까지 건다.
 export function rankStakes(myTierIndex, opponentTierIndex, myRankPoints = null) {
   const ends = (won) => {
-    const regulate = (d) => (myRankPoints == null ? d : applyProRegulation(d, myRankPoints, won));
-    const a = regulate(computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0));
-    const b = regulate(computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0.999999));
+    const regulate = (d, rand) => (myRankPoints == null ? d : applyProRegulation(d, myRankPoints, won, rand));
+    const a = regulate(computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0), () => 0);
+    const b = regulate(computeRankDelta(myTierIndex, opponentTierIndex, won, null, () => 0.999999), () => 0.999999);
     return [Math.min(a, b), Math.max(a, b)];
   };
   return { win: ends(true), loss: ends(false) };
