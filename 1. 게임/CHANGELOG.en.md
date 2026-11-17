@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.3] — 2026-11-17
+
+### Fixed
+
+- **RPG rocket jumps not launching you** — after the blast radius was made smaller, shooting your own feet stopped launching you.
+  The distance is now measured to the closest part of your body (feet to head) instead of its middle, so a blast at your feet
+  launches you even with a small radius.
+
 ## [0.191.2] — 2026-11-17
 
 ### Changed
