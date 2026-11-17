@@ -2477,14 +2477,21 @@ function balanceWhen(at) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// 패치 하나의 본문 — 무기별로 묶어 무기 이름 옆에 버프/너프/조정, 그 아래 "칸 이름 · 전 → 후 · 화살표".
+// 패치 하나의 본문 — 무기별로 묶어 무기 이름 옆에 버프/너프/조정, 그 아래 "칸 이름 · 전 → 후 · 화살표". 차례는 **버프 → 너프 →
+// 조정**이다(사용자 확정 — "이제부터 패치노트 밸런스는 버프, 너프, 조정 순서대로 배열되게") — 무기도, 한 무기 안의 칸(▲ → ▼ → −)도.
+// 같은 판정끼리는 바뀐 차례 그대로다.
+const VERDICT_RANK = { buff: 0, nerf: 1, adjust: 2 };
+const dirRank = (c) => { const d = changeDirection(c); return d > 0 ? 0 : d < 0 ? 1 : 2; };
 function balanceWeaponsHtml(patch, lang) {
   const byWeapon = new Map();
   for (const c of patch.changes) {
     if (!byWeapon.has(c.weapon)) byWeapon.set(c.weapon, []);
     byWeapon.get(c.weapon).push(c);
   }
-  return [...byWeapon].map(([weaponId, changes]) => {
+  const groups = [...byWeapon]
+    .map(([weaponId, changes]) => [weaponId, [...changes].sort((a, b) => dirRank(a) - dirRank(b))])
+    .sort((a, b) => VERDICT_RANK[verdictOf(a[1])] - VERDICT_RANK[verdictOf(b[1])]);
+  return groups.map(([weaponId, changes]) => {
       const verdict = verdictOf(changes);
       const rows = changes.map((c) => {
         const info = statInfo(c.path, lang);

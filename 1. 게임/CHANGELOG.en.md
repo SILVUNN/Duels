@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.2] — 2026-11-17
+
+### Changed
+
+- **Balance order in the patch notes** — the Balance tab now lists weapons as buffs, then nerfs, then adjustments, and each
+  weapon's stats in ▲ → ▼ → − order.
+
 ## [0.191.1] — 2026-11-17
 
 ### Balance

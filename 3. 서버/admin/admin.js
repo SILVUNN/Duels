@@ -1916,8 +1916,14 @@ function pendingByWeapon() {
   return byWeapon;
 }
 
+// 차례는 게임 패치 노트의 "밸런스" 탭과 같다 — 버프 → 너프 → 조정(사용자 확정), 한 무기 안의 칸도 ▲ → ▼ → −.
+const VERDICT_RANK = { buff: 0, nerf: 1, adjust: 2 };
+const dirRank = (c) => { const d = changeDirection(c); return d > 0 ? 0 : d < 0 ? 1 : 2; };
 function changeListHtml(byWeapon, { compact = false } = {}) {
-  return [...byWeapon].map(([id, changes]) => {
+  const groups = [...byWeapon]
+    .map(([id, changes]) => [id, [...changes].sort((a, b) => dirRank(a) - dirRank(b))])
+    .sort((a, b) => VERDICT_RANK[verdictOf(a[1])] - VERDICT_RANK[verdictOf(b[1])]);
+  return groups.map(([id, changes]) => {
     const v = BAL_VERDICT[verdictOf(changes)];
     const head = `<div class="balListHead"><b>${escapeHtml(WEAPONS[id]?.name ?? id)}</b><span class="vPill ${v.cls}">${v.mark} ${v.label}</span>${compact ? `<span class="meta">${changes.length}칸</span>` : ""}</div>`;
     if (compact) return `<div class="balListWeapon">${head}</div>`;
