@@ -10,6 +10,24 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.0] — 2026-11-17
+
+### Added
+
+- **Elite promotion and demotion motions** — becoming Elite from Pro (or Duel) now plays the promotion motion, and dropping from
+  Elite to Pro or Duel plays the demotion motion (Elite is decided by leaderboard position, so it had no motion before).
+
+### Balance
+
+- **Pro max loss per match 200 → 1000 RP** — the most you can lose at once under the Pro score regulation is now 1000 points.
+
+### Changed
+
+- **Promotion motion — transformation** — when you rank up, your old emblem spins faster and faster, then bursts and becomes the
+  new emblem in the same spin before slowly settling.
+- **Demotion motion — the fall** — on a demotion (tier drop, rank drop or season reset) your old emblem wobbles and falls off the
+  bottom of the screen, then the new emblem drops in from above and lands with a thud (dust, screen shake and a falling sound).
+
 ## [0.190.2] — 2026-11-16
 
 ### Changed

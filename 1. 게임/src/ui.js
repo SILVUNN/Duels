@@ -13,7 +13,7 @@ import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDispl
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
+import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRankFallSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
 import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -146,6 +146,11 @@ const bundleStatusEl = el("bundleStatus");
 // 등수가 필요하다. main.js가 로그인·랭크전 패널 열기·랭크전 종료 때 채워 준다.
 // null이면 "아직 모름" — 그때는 누르지 않고 점수 기준 그대로 보여준다.
 let myRankPosition = null;
+
+// 지금 알고 있는 내 리더보드 등수 — main.js가 매치 전후로 엘리트였는지 견줄 때 읽는다(엘리트 승급 · 강등 모션).
+export function getMyRankPosition() {
+  return myRankPosition;
+}
 
 export function setMyRankPosition(position) {
   myRankPosition = typeof position === "number" ? position : null;
@@ -2956,24 +2961,27 @@ renderSlotLabels();
 //
 // 종류마다 길이를 다르게 둔다 — 랭크업/강등처럼 드문 일일수록 길게 남는다. 승급 둘은 막이 늘어나
 // 길어졌다(사용자 요청 — "승급 모션을 더 디테일하게").
+// 내려가는 셋은 옛 엠블럼이 떨어지고 새 엠블럼이 떨어져 박히는 막이 붙어 길어졌다(사용자 요청 — "강등도 떨어지는 모션").
 const RANK_MOTION_MS = {
   tierUp: 5000,
   rankUp: 7400,
-  tierDown: 3200,
-  rankDown: 4800,
-  seasonReset: 5200,
+  tierDown: 4400,
+  rankDown: 5800,
+  seasonReset: 6000,
 };
 
 // 막의 박자(초) — 언제 깨지고(break) · 제목(title) · 새 랭크 이름(label) · 경로·단계 눈금·점수 바(info)가
 // 들어오는지. CSS가 같은 값을 --rm-break / --rm-title / --rm-label / --rm-info로 받아 animation-delay에
 // 쓰고, 소리(uiSound.js의 playRankMotionSound)도 같은 박자에 맞춘다 — 한 군데서 바꾸면 셋이 같이 움직인다.
+// 내려가는 셋의 drop은 옛 엠블럼이 손을 놓고 떨어지기 시작하는 때, land는 새 엠블럼이 바닥에 박히는 때다(--rm-drop · --rm-land).
 const RANK_MOTION_BEATS = {
   rankUp: { break: 1.55, title: 2.15, label: 2.6, info: 3.1 },
   tierUp: { break: 0.95, title: 1.15, label: 1.45, info: 1.85 },
-  tierDown: { break: 0.5, title: 0, label: 0.8, info: 1.25 },
-  rankDown: { break: 0.5, title: 0, label: 0.8, info: 1.35 },
-  seasonReset: { break: 0.5, title: 0, label: 0.8, info: 1.45 },
+  tierDown: { break: 0.5, drop: 0.55, land: 1.35, title: 0, label: 1.55, info: 1.95 },
+  rankDown: { break: 0.5, drop: 0.75, land: 1.75, title: 0, label: 1.95, info: 2.4 },
+  seasonReset: { break: 0.5, drop: 0.75, land: 1.75, title: 0, label: 1.95, info: 2.5 },
 };
+
 
 const isRankUpKind = (kind) => kind === "tierUp" || kind === "rankUp";
 let rankMotionStopSound = null;
@@ -3102,6 +3110,9 @@ export function playRankMotion(kind, from, to) {
       rankMotionCracksEl.innerHTML = "";
       rankMotionFragmentsEl.innerHTML = "";
     }, (beats.break + 1.4) * 1000);
+  } else {
+    // 강등 — 떨어지는 바람 소리와 바닥에 박히는 "쿵"(uiSound.js의 playRankFallSound).
+    rankMotionStopSound = playRankFallSound(kind, beats);
   }
   rankMotionScreenEl.hidden = false;
 

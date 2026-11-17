@@ -708,6 +708,49 @@ function glassBurst(ctx, when, count, span, peak, dest) {
   }
 }
 
+// 강등 · 시즌 종료의 "떨어지는" 소리(사용자 요청 — "강등도 떨어지는 모션") — 손을 놓는 순간(beats.drop) 바람이 아래로 쓸려
+// 내려가며 커지고, 새 엠블럼이 박히는 순간(beats.land) 낮은 "쿵"과 흙먼지 같은 잡음, 뒤이어 짧게 한 번 더 튄다. 랭크 강등 ·
+// 시즌 종료는 티어 강등보다 무겁다. 돌려주는 함수를 부르면 0.2초에 걸쳐 사그라진다(닫기 버튼).
+export function playRankFallSound(kind, beats) {
+  const ctx = readyContext();
+  if (!ctx) return null;
+  const t0 = ctx.currentTime + 0.02;
+  const heavy = kind !== "tierDown";
+  const bus = motionBus(ctx);
+  const dry = bus.make(0.15, heavy ? 1 : 0.8);
+  const wet = bus.make(0.45, heavy ? 0.9 : 0.7);
+  const drop = t0 + (beats.drop ?? 0.6);
+  const land = t0 + (beats.land ?? 1.5);
+  // 떨어지는 바람 — 잡음을 저역 통과로 걸러 높은 데서 낮은 데로 쓸어내린다.
+  const len = Math.max(0.1, land - drop);
+  const n = Math.ceil(ctx.sampleRate * (len + 0.1));
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "bandpass";
+  lp.Q.value = 1.4;
+  lp.frequency.setValueAtTime(2400, drop);
+  lp.frequency.exponentialRampToValueAtTime(260, land);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, drop);
+  g.gain.exponentialRampToValueAtTime(heavy ? 0.16 : 0.1, land - 0.04);
+  g.gain.linearRampToValueAtTime(0, land + 0.02);
+  src.connect(lp).connect(g).connect(wet);
+  src.start(drop);
+  src.stop(land + 0.1);
+  // 아래로 미끄러지는 음 — "추락"이 들리게.
+  tone(ctx, drop, { type: "triangle", from: heavy ? 520 : 660, to: heavy ? 110 : 180, duration: len, peak: 0.05, dest: wet });
+  // 박히는 "쿵" — 낮은 사인이 아래로 꺼지고, 흙먼지 잡음이 뒤따른다. 한 번 더 작게 튄다.
+  tone(ctx, land, { type: "sine", from: heavy ? 95 : 120, to: 38, duration: heavy ? 0.55 : 0.4, peak: heavy ? 0.42 : 0.3, dest: dry });
+  noiseClick(ctx, land, { duration: heavy ? 0.4 : 0.28, filterType: "lowpass", freq: 900, q: 0.7, peak: heavy ? 0.3 : 0.2, dest: dry });
+  noiseClick(ctx, land + 0.003, { duration: 0.06, filterType: "bandpass", freq: 2200, q: 1.2, peak: 0.12, dest: wet });
+  tone(ctx, land + 0.2, { type: "sine", from: 80, to: 50, duration: 0.18, peak: heavy ? 0.12 : 0.08, dest: dry });
+  return bus.stop;
+}
+
 // kind: "tierUp" | "rankUp", beats: { break, title, label, info }(초), pips: 단계 칸 수, reached: 닿은 단계.
 export function playRankMotionSound(kind, beats, { pips = 0, reached = 0 } = {}) {
   const ctx = readyContext();

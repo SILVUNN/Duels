@@ -19859,3 +19859,337 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .balArrowTo { color: var(--text-muted); }
 .balRow .balIcon { color: var(--bal); width: 14px; height: 14px; }
 
+
+/* ── 승급 "변신"(사용자 요청 — "승급할때는 전 랭크에서 뭔가 바뀌는 그런 애니메이션 넣어줘") ───────────────────────────────
+   옛 엠블럼이 기를 모으는 동안(rmCharge — 밝아지고 떨린다) 제자리에서 **점점 빨리 돈다**. 옆모습(90도)이 되는 순간
+   섬광 · 파편 속에서 터지고, 새 엠블럼이
+   **그 회전을 이어받아** 점점 느려지며 앞을 보고 멈춘다 — 동전을 뒤집듯 "옛 것이 새 것으로 바뀌었다"가 한 자리에서 보인다.
+   도는 모양은 안쪽 SVG에만 걸어 바깥 상자의 기 모으기 · 솟아오르기 움직임과 겹친다. 균열(rmCracks)은 도는 엠블럼에 붙지 않는
+   정지 그림이라 랭크 업에서도 뺀다. */
+#rankMotionScreen[data-kind="rankUp"] .rmFrom > svg { animation: rmMorphSpinOut var(--rm-break) linear both; }
+#rankMotionScreen[data-kind="tierUp"] .rmFrom > svg { animation: rmMorphSpinOutLight var(--rm-break) linear both; }
+#rankMotionScreen[data-kind="rankUp"] .rmTo > svg { animation: rmMorphSpinIn 1.3s var(--rm-break) linear both; }
+#rankMotionScreen[data-kind="tierUp"] .rmTo > svg { animation: rmMorphSpinInLight 0.95s var(--rm-break) linear both; }
+#rankMotionScreen[data-kind="rankUp"] .rmCracks { display: none; }
+
+/* 끝 각도가 90도의 홀수 배(옆모습)라야 깨지는 순간 엠블럼이 얇은 선이 되고, 새 엠블럼도 옆모습에서 시작해 이어진다. */
+/* 도는 모양은 진짜 3D 회전(rotateY)이 아니라 **가로 폭을 코사인으로 줄였다 늘였다(scaleX)** 해서 낸다 — 프로 · 엘리트처럼 SVG 안에
+   빛 필터가 든 엠블럼을 3D로 돌리면 소프트웨어 그리기에서 흐린 덩어리로 뭉개졌다(헤드리스 검사). 2D 변형은 그대로 또렷하다.
+   키프레임은 각도를 촘촘히(48칸) 나눠 cos 값을 적어 둔 것이다 — 나감은 점점 빨라지고(990도 = 옆모습에서 끝), 들어옴은 옆모습
+   (-810도)에서 점점 느려지며 0도로 멈춘다. 가벼운 쪽(티어 업)은 450도. 0이 되면 아예 안 보여 옆모습은 얇은 선(0.03)으로 남긴다. */
+@keyframes rmMorphSpinOut {
+  0.00% { transform: scaleX(1.000); }
+  2.08% { transform: scaleX(1.000); }
+  4.17% { transform: scaleX(1.000); }
+  6.25% { transform: scaleX(1.000); }
+  8.33% { transform: scaleX(1.000); }
+  10.42% { transform: scaleX(1.000); }
+  12.50% { transform: scaleX(1.000); }
+  14.58% { transform: scaleX(1.000); }
+  16.67% { transform: scaleX(1.000); }
+  18.75% { transform: scaleX(1.000); }
+  20.83% { transform: scaleX(1.000); }
+  22.92% { transform: scaleX(1.000); }
+  25.00% { transform: scaleX(1.000); }
+  27.08% { transform: scaleX(1.000); }
+  29.17% { transform: scaleX(1.000); }
+  31.25% { transform: scaleX(1.000); }
+  33.33% { transform: scaleX(0.998); }
+  35.42% { transform: scaleX(0.993); }
+  37.50% { transform: scaleX(0.980); }
+  39.58% { transform: scaleX(0.952); }
+  41.67% { transform: scaleX(0.902); }
+  43.75% { transform: scaleX(0.820); }
+  45.83% { transform: scaleX(0.695); }
+  47.92% { transform: scaleX(0.521); }
+  50.00% { transform: scaleX(0.294); }
+  52.08% { transform: scaleX(0.030); }
+  54.17% { transform: scaleX(-0.289); }
+  56.25% { transform: scaleX(-0.593); }
+  58.33% { transform: scaleX(-0.846); }
+  60.42% { transform: scaleX(-0.988); }
+  62.50% { transform: scaleX(-0.960); }
+  64.58% { transform: scaleX(-0.729); }
+  66.67% { transform: scaleX(-0.307); }
+  68.75% { transform: scaleX(0.225); }
+  70.83% { transform: scaleX(0.717); }
+  72.92% { transform: scaleX(0.987); }
+  75.00% { transform: scaleX(0.888); }
+  77.08% { transform: scaleX(0.404); }
+  79.17% { transform: scaleX(-0.292); }
+  81.25% { transform: scaleX(-0.864); }
+  83.33% { transform: scaleX(-0.967); }
+  85.42% { transform: scaleX(-0.474); }
+  87.50% { transform: scaleX(0.355); }
+  89.58% { transform: scaleX(0.951); }
+  91.67% { transform: scaleX(0.816); }
+  93.75% { transform: scaleX(-0.030); }
+  95.83% { transform: scaleX(-0.851); }
+  97.92% { transform: scaleX(-0.882); }
+  100.00% { transform: scaleX(0.030); }
+}
+@keyframes rmMorphSpinOutLight {
+  0.00% { transform: scaleX(1.000); }
+  2.08% { transform: scaleX(1.000); }
+  4.17% { transform: scaleX(1.000); }
+  6.25% { transform: scaleX(1.000); }
+  8.33% { transform: scaleX(1.000); }
+  10.42% { transform: scaleX(1.000); }
+  12.50% { transform: scaleX(1.000); }
+  14.58% { transform: scaleX(1.000); }
+  16.67% { transform: scaleX(1.000); }
+  18.75% { transform: scaleX(1.000); }
+  20.83% { transform: scaleX(1.000); }
+  22.92% { transform: scaleX(1.000); }
+  25.00% { transform: scaleX(1.000); }
+  27.08% { transform: scaleX(1.000); }
+  29.17% { transform: scaleX(1.000); }
+  31.25% { transform: scaleX(0.999); }
+  33.33% { transform: scaleX(0.998); }
+  35.42% { transform: scaleX(0.995); }
+  37.50% { transform: scaleX(0.988); }
+  39.58% { transform: scaleX(0.977); }
+  41.67% { transform: scaleX(0.959); }
+  43.75% { transform: scaleX(0.932); }
+  45.83% { transform: scaleX(0.892); }
+  47.92% { transform: scaleX(0.837); }
+  50.00% { transform: scaleX(0.765); }
+  52.08% { transform: scaleX(0.671); }
+  54.17% { transform: scaleX(0.554); }
+  56.25% { transform: scaleX(0.413); }
+  58.33% { transform: scaleX(0.249); }
+  60.42% { transform: scaleX(0.063); }
+  62.50% { transform: scaleX(-0.138); }
+  64.58% { transform: scaleX(-0.347); }
+  66.67% { transform: scaleX(-0.552); }
+  68.75% { transform: scaleX(-0.737); }
+  70.83% { transform: scaleX(-0.885); }
+  72.92% { transform: scaleX(-0.978); }
+  75.00% { transform: scaleX(-0.997); }
+  77.08% { transform: scaleX(-0.929); }
+  79.17% { transform: scaleX(-0.767); }
+  81.25% { transform: scaleX(-0.515); }
+  83.33% { transform: scaleX(-0.193); }
+  85.42% { transform: scaleX(0.168); }
+  87.50% { transform: scaleX(0.520); }
+  89.58% { transform: scaleX(0.807); }
+  91.67% { transform: scaleX(0.975); }
+  93.75% { transform: scaleX(0.980); }
+  95.83% { transform: scaleX(0.800); }
+  97.92% { transform: scaleX(0.455); }
+  100.00% { transform: scaleX(0.030); }
+}
+@keyframes rmMorphSpinIn {
+  0.00% { transform: scaleX(0.030); }
+  2.08% { transform: scaleX(0.684); }
+  4.17% { transform: scaleX(0.996); }
+  6.25% { transform: scaleX(0.818); }
+  8.33% { transform: scaleX(0.276); }
+  10.42% { transform: scaleX(-0.366); }
+  12.50% { transform: scaleX(-0.844); }
+  14.58% { transform: scaleX(-0.999); }
+  16.67% { transform: scaleX(-0.811); }
+  18.75% { transform: scaleX(-0.376); }
+  20.83% { transform: scaleX(0.152); }
+  22.92% { transform: scaleX(0.620); }
+  25.00% { transform: scaleX(0.918); }
+  27.08% { transform: scaleX(0.998); }
+  29.17% { transform: scaleX(0.870); }
+  31.25% { transform: scaleX(0.585); }
+  33.33% { transform: scaleX(0.212); }
+  35.42% { transform: scaleX(-0.175); }
+  37.50% { transform: scaleX(-0.520); }
+  39.58% { transform: scaleX(-0.782); }
+  41.67% { transform: scaleX(-0.943); }
+  43.75% { transform: scaleX(-1.000); }
+  45.83% { transform: scaleX(-0.964); }
+  47.92% { transform: scaleX(-0.853); }
+  50.00% { transform: scaleX(-0.690); }
+  52.08% { transform: scaleX(-0.494); }
+  54.17% { transform: scaleX(-0.285); }
+  56.25% { transform: scaleX(-0.077); }
+  58.33% { transform: scaleX(0.119); }
+  60.42% { transform: scaleX(0.296); }
+  62.50% { transform: scaleX(0.450); }
+  64.58% { transform: scaleX(0.581); }
+  66.67% { transform: scaleX(0.688); }
+  68.75% { transform: scaleX(0.773); }
+  70.83% { transform: scaleX(0.840); }
+  72.92% { transform: scaleX(0.890); }
+  75.00% { transform: scaleX(0.927); }
+  77.08% { transform: scaleX(0.953); }
+  79.17% { transform: scaleX(0.971); }
+  81.25% { transform: scaleX(0.983); }
+  83.33% { transform: scaleX(0.991); }
+  85.42% { transform: scaleX(0.996); }
+  87.50% { transform: scaleX(0.998); }
+  89.58% { transform: scaleX(0.999); }
+  91.67% { transform: scaleX(1.000); }
+  93.75% { transform: scaleX(1.000); }
+  95.83% { transform: scaleX(1.000); }
+  97.92% { transform: scaleX(1.000); }
+  100.00% { transform: scaleX(1.000); }
+}
+@keyframes rmMorphSpinInLight {
+  0.00% { transform: scaleX(0.030); }
+  2.08% { transform: scaleX(0.406); }
+  4.17% { transform: scaleX(0.733); }
+  6.25% { transform: scaleX(0.937); }
+  8.33% { transform: scaleX(1.000); }
+  10.42% { transform: scaleX(0.928); }
+  12.50% { transform: scaleX(0.743); }
+  14.58% { transform: scaleX(0.480); }
+  16.67% { transform: scaleX(0.176); }
+  18.75% { transform: scaleX(-0.134); }
+  20.83% { transform: scaleX(-0.420); }
+  22.92% { transform: scaleX(-0.660); }
+  25.00% { transform: scaleX(-0.839); }
+  27.08% { transform: scaleX(-0.951); }
+  29.17% { transform: scaleX(-0.998); }
+  31.25% { transform: scaleX(-0.984); }
+  33.33% { transform: scaleX(-0.919); }
+  35.42% { transform: scaleX(-0.813); }
+  37.50% { transform: scaleX(-0.677); }
+  39.58% { transform: scaleX(-0.521); }
+  41.67% { transform: scaleX(-0.355); }
+  43.75% { transform: scaleX(-0.188); }
+  45.83% { transform: scaleX(-0.030); }
+  47.92% { transform: scaleX(0.130); }
+  50.00% { transform: scaleX(0.272); }
+  52.08% { transform: scaleX(0.400); }
+  54.17% { transform: scaleX(0.512); }
+  56.25% { transform: scaleX(0.609); }
+  58.33% { transform: scaleX(0.692); }
+  60.42% { transform: scaleX(0.761); }
+  62.50% { transform: scaleX(0.818); }
+  64.58% { transform: scaleX(0.864); }
+  66.67% { transform: scaleX(0.900); }
+  68.75% { transform: scaleX(0.928); }
+  70.83% { transform: scaleX(0.950); }
+  72.92% { transform: scaleX(0.966); }
+  75.00% { transform: scaleX(0.977); }
+  77.08% { transform: scaleX(0.986); }
+  79.17% { transform: scaleX(0.991); }
+  81.25% { transform: scaleX(0.995); }
+  83.33% { transform: scaleX(0.997); }
+  85.42% { transform: scaleX(0.999); }
+  87.50% { transform: scaleX(0.999); }
+  89.58% { transform: scaleX(1.000); }
+  91.67% { transform: scaleX(1.000); }
+  93.75% { transform: scaleX(1.000); }
+  95.83% { transform: scaleX(1.000); }
+  97.92% { transform: scaleX(1.000); }
+  100.00% { transform: scaleX(1.000); }
+}
+
+/* ── 강등 "추락"(사용자 요청 — "강등도 떨어지는 모션") — 티어 강등 · 랭크 강등 · 시즌 종료 ───────────────────────────────────
+   옛 엠블럼이 손에서 미끄러지듯 흔들리다가(--rm-drop까지) 기울며 **화면 아래로 떨어져** 사라지고, 새(낮은) 엠블럼이 위에서
+   빠르게 떨어져 **쿵 박힌다**(--rm-land — 납작해졌다 튀어 오르고, 바닥에 먼지가 퍼지고, 화면이 아래로 한 번 흔들린다).
+   같은 자리에서 바뀌도록 셋 다 겹쳐 놓고 화살표 · 섬광은 뺀다. 박자는 ui.js의 RANK_MOTION_BEATS, 소리는 uiSound.js의
+   playRankFallSound가 같은 값을 쓴다. */
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmEmblems {
+  display: grid;
+  place-items: center;
+  gap: 0;
+}
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) :is(.rmFrom, .rmTo) { grid-area: 1 / 1; }
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmArrow { display: none; }
+
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmFrom {
+  z-index: 2;
+  animation:
+    rmLoseGrip var(--rm-drop) ease-in-out both,
+    rmFallAway 0.85s var(--rm-drop) cubic-bezier(0.5, 0, 0.95, 0.4) forwards;
+}
+#rankMotionScreen[data-kind="tierDown"] .rmFrom {
+  animation:
+    rmLoseGrip var(--rm-drop) ease-in-out both,
+    rmFallAway 0.7s var(--rm-drop) cubic-bezier(0.5, 0, 0.95, 0.4) forwards;
+}
+
+@keyframes rmLoseGrip {
+  0% { opacity: 0; transform: scale(0.94); }
+  22% { opacity: 1; transform: scale(1); filter: none; }
+  42% { transform: rotate(-3deg) translateY(0.3vmin); }
+  60% { transform: rotate(4deg) translateY(0.7vmin); }
+  80% { transform: rotate(-5deg) translateY(1.2vmin); filter: saturate(0.7) brightness(0.9); }
+  100% { opacity: 1; transform: rotate(6deg) translateY(1.8vmin); filter: saturate(0.6) brightness(0.85); }
+}
+
+@keyframes rmFallAway {
+  0% { opacity: 1; transform: rotate(6deg) translateY(1.8vmin); filter: saturate(0.6) brightness(0.85); }
+  100% { opacity: 0.15; transform: rotate(40deg) translateY(85vh) scale(0.9); filter: grayscale(1) brightness(0.55); }
+}
+
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmTo {
+  z-index: 1;
+  animation:
+    rmDropIn 0.5s calc(var(--rm-land) - 0.5s) cubic-bezier(0.38, 0, 0.82, 0.5) both,
+    rmLandSquash 0.65s var(--rm-land) ease-out forwards;
+}
+
+@keyframes rmDropIn {
+  0% { opacity: 0; transform: translateY(-46vh) scale(1.08); filter: brightness(1.5); }
+  12% { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: none; }
+}
+
+@keyframes rmLandSquash {
+  0% { transform: translateY(0) scale(1.14, 0.82); }
+  28% { transform: translateY(-1.8vmin) scale(0.95, 1.07); }
+  52% { transform: translateY(0) scale(1.04, 0.96); }
+  74% { transform: translateY(-0.4vmin) scale(1); }
+  100% { transform: none; }
+}
+
+/* 박히는 순간 무대가 아래로 한 번 꺼졌다 튄다(예전 좌우 흔들림 rmShake 대신). */
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) #rankMotionStage {
+  animation: rmImpact 0.55s var(--rm-land) ease-out both;
+}
+#rankMotionScreen[data-kind="tierDown"] #rankMotionStage { animation-name: rmImpactSoft; }
+
+@keyframes rmImpact {
+  0%, 100% { transform: none; }
+  12% { transform: translateY(1.6vmin); }
+  30% { transform: translateY(-0.9vmin); }
+  50% { transform: translateY(0.5vmin) translateX(-0.3vmin); }
+  70% { transform: translateY(-0.2vmin) translateX(0.2vmin); }
+}
+@keyframes rmImpactSoft {
+  0%, 100% { transform: none; }
+  15% { transform: translateY(0.9vmin); }
+  40% { transform: translateY(-0.4vmin); }
+}
+
+/* 바닥 먼지 — 새 엠블럼 발밑에서 납작한 타원이 퍼진다(섬광 자리를 쓴다). */
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmEmblems::after {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + clamp(56px, 9vmin, 128px));
+  z-index: 0;
+  width: clamp(200px, 32vmin, 460px);
+  height: clamp(36px, 5.5vmin, 80px);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse, rgba(255, 255, 255, 0.3), color-mix(in srgb, var(--red) 22%, transparent) 45%, transparent 70%);
+  animation: rmDust 0.95s var(--rm-land) ease-out both;
+}
+
+@keyframes rmDust {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2, 0.4); }
+  14% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5, 1.15); }
+}
+
+/* 새 랭크 이름 · 안내는 박힌 뒤에 들어온다. */
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) #rankMotionLabel { animation-delay: var(--rm-label); }
+#rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) #rankMotionHint { animation-delay: calc(var(--rm-info) + 0.7s); }
+
+@media (prefers-reduced-motion: reduce) {
+  #rankMotionScreen :is(.rmFrom, .rmTo) > svg { animation: none !important; }
+  #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmFrom { opacity: 0 !important; }
+  #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmTo { opacity: 1 !important; transform: none !important; }
+  #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmEmblems::after { display: none; }
+}

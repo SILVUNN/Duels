@@ -19,7 +19,7 @@ import { createGemPreview, renderGemThumbnails, renderCoinThumbnails, gemPileFor
 import { coinPileFor } from "./coinModel.js";
 import { createProfile } from "./profile.js";
 // 시즌 종료 강등 모션에서 "강등 전/후가 어느 티어였는지"를 가리는 데 쓴다.
-import { getRankInfo, maxRankPoints } from "./ranks.js";
+import { getRankInfo, getDisplayRankInfo, maxRankPoints, ELITE } from "./ranks.js";
 // 신뢰도 기준치까지 몇 점 남았는지 — 막는 조건과 안내 문구가 같은 곳에서 나오게 한다
 // (0. 설계/8. 신뢰도.md, src/trust.js).
 import { pointsToUnlockRanked, TRUST_RANKED_MIN } from "./trust.js";
@@ -43,7 +43,7 @@ import {
   showAuthGate, hideAuthGate, setAuthError, setAuthBusy, onAuthSubmit, setAuthUser, onLogoutClick,
   onPvpFindClick, showMatchmakingWaiting, hideMatchmaking, hideBanner,
   syncMatchmakingAdmin, onBotRankedClick, onNormalFindClick, syncPlayModes, onTeamSizePick, showNormalPicker, onNormalPick, botRankPointsFor, playRankMotion, clearLadderPin,
-  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition, showRankGate, showMatchIntro, hideMatchIntro,
+  syncPvpPenaltyUI, setEndSaveWarning, setMyRankPosition, getMyRankPosition, showRankGate, showMatchIntro, hideMatchIntro,
   startMatchWaitTimer, stopMatchWaitTimer, updateMatchWaitTimer,
   startQuestResetTimer, startWeaponQuestResetTimer, startSeasonCountdownTimer, setOnlineCount,
   onChargeButtonClick, onChargeCloseClick, onChargePackageSelect, onChargePayClick,
@@ -4364,19 +4364,42 @@ function commitMatchResult() {
   // 랭크 포인트가 바뀌었으면 등수도 바뀐다 — 저장이 끝난 뒤에 받아야 서버가 새 점수로
   // 정렬한 등수를 준다. 기다리지 않고, 받으면 그때 다시 그린다.
   const saved = profile.flushSave();
-  saved.then(() => refreshMyRankPosition()).then(() => {
+  latestPositionRefresh = saved.then(() => refreshMyRankPosition());
+  latestPositionRefresh.then(() => {
     if (profile) syncProfileUI(profile);
   });
   return saved;
 }
+// 매치 뒤 새 등수를 받는 중인 Promise — 엘리트 승급 · 강등 모션이 새 등수를 기다릴 때 쓴다(아래 eliteAwareTransition).
+let latestPositionRefresh = Promise.resolve();
+
+// 엘리트 ↔ 프로 · 듀얼 전환 모션(사용자 요청 — "엘리트에서 프로 또는 듀얼로 떨어질때 강등 모션, 프로에서 엘리트로 오르는 승급
+// 모션, 듀얼에서 엘리트로 오르는 승급 모션도 추가 좀"). 엘리트는 점수만이 아니라 **리더보드 등수**(5000점 이상 · 상위 100위)로
+// 정해져서, 점수만 보는 rankTransition(ranks.js)으로는 잡히지 않았다. 매치 전 등수로 본 표시 랭크와, 저장이 끝난 뒤 서버가 다시
+// 정렬한 새 등수로 본 표시 랭크를 견줘 엘리트가 되었거나 잃었으면 그 모션을 띄운다(프로 1위 밖으로 밀려 보이던 듀얼 5에서 바로
+// 엘리트가 되는 것도 같다). 매치 전후 둘 다 5000점 아래면 엘리트와 상관없으니 기다리지 않고 점수 판정 그대로 간다. 새 등수는
+// 2.5초까지만 기다린다 — 그 안에 못 받으면 점수 판정으로 넘어간다.
+async function eliteAwareTransition(rankResult) {
+  const tr = rankResult?.transition ?? null;
+  const after = Number(rankResult?.rankPoints);
+  const before = after - Number(rankResult?.delta ?? 0);
+  if (!rankResult || !Number.isFinite(after) || !Number.isFinite(before)) return tr;
+  if (Math.max(before, after) < ELITE.minRp) return tr;
+  const fromDisplay = getDisplayRankInfo(before, getMyRankPosition());
+  await Promise.race([latestPositionRefresh, new Promise((resolve) => setTimeout(resolve, 2500))]);
+  const toDisplay = getDisplayRankInfo(after, getMyRankPosition());
+  if (fromDisplay.elite === toDisplay.elite) return tr;
+  return { kind: toDisplay.elite ? "rankUp" : "rankDown", from: fromDisplay, to: toDisplay };
+}
 
 function showAfterRankMotion(rankResult, show) {
-  const tr = rankResult?.transition;
-  if (!tr) {
-    show();
-    return;
-  }
-  playRankMotion(tr.kind, tr.from, tr.to).then(show);
+  eliteAwareTransition(rankResult).then((tr) => {
+    if (!tr) {
+      show();
+      return;
+    }
+    playRankMotion(tr.kind, tr.from, tr.to).then(show);
+  });
 }
 
 // 관리자가 대기 화면에서 "봇과 랭크 매치"를 누르면 — 대기열에서 빠지고(진짜 상대가
