@@ -875,7 +875,9 @@ function setGiveLevelsStatus(text, kind) {
   p.className = `status ${kind ?? ""}`;
 }
 
-el("giveLevelsButton").addEventListener("click", async () => {
+// 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게") — 서버는 지급 · 차감 누계만 올리고, 대상의 게임이 그 차이만큼
+// 레벨을 고친다(연승 지급과 같은 방식 — 레벨은 게임이 저장마다 덮어쓰는 값이라 서버가 직접 바꾸면 접속 중인 사람에게 지워진다).
+async function adjustLevels(take) {
   const username = targetUsername(el("giveLevelsUsernameInput"), setGiveLevelsStatus);
   if (!username) return;
   const amount = Number(el("giveLevelsAmountInput").value);
@@ -883,14 +885,20 @@ el("giveLevelsButton").addEventListener("click", async () => {
     setGiveLevelsStatus("1 이상의 정수를 입력해 주세요.", "error");
     return;
   }
+  if (take && !window.confirm(`${username} 계정의 레벨을 ${amount.toLocaleString()}만큼 깎습니다. 계속할까요?`)) return;
   try {
-    const result = await request("/api/admin/give-levels", { method: "POST", body: { username, amount } });
-    setGiveLevelsStatus(`${username} 계정의 레벨을 ${amount}만큼 올렸습니다 (현재 Lv.${result.level}).`, "ok");
+    await request(take ? "/api/admin/take-levels" : "/api/admin/give-levels", { method: "POST", body: { username, amount } });
+    setGiveLevelsStatus(
+      `${username} 계정의 레벨을 ${amount.toLocaleString()}만큼 ${take ? "깎았습니다(1 아래로는 안 내려감)" : "올렸습니다"} — 접속 중이면 몇 초 안에, 아니면 다음 접속 때 들어갑니다.`,
+      "ok",
+    );
     el("giveLevelsAmountInput").value = "";
   } catch (err) {
     setGiveLevelsStatus(err.message, "error");
   }
-});
+}
+el("giveLevelsButton").addEventListener("click", () => adjustLevels(false));
+el("takeLevelsButton").addEventListener("click", () => adjustLevels(true));
 
 // ── 패스 토큰 지급(관리자 전용, 사용자 요청 — "관리자 페이지에서 토큰 줄수 있음") — 서버는 지급 누계만
 // 올리고, 대상의 게임 클라이언트가 그 차이만큼 패스에 더한다(서버의 handle_admin_give_pass_tokens 참고).

@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.0] — 2026-11-19
+
+### Added
+
+- **Level details window** — click the level box in the start menu (Details) to see a big emblem, how far you are from the next
+  level and the next tier, all sixteen level tiers, and how to earn EXP (EXP per match score, win streak bonus and more).
+- **Take levels away on the admin page** — the level grant card now has a "Take" button (never below level 1). Both grants and
+  deductions reach online accounts within a few seconds.
+
+### Changed
+
+- **New level design** — levels now show as a hexagonal emblem. Each of the sixteen tiers, from Stone, Copper, Silver and Gold up
+  to Prism, Nebula, Celestial, Eternal and Infinity, has its own colors and ornaments (rivets, gem, ribbon, star, wings, horns, sun
+  rays, ice shards, crown, orbit ring, halo, ∞). Level displays and EXP bars in the start menu, profile, results screen and
+  leaderboard all use the tier color, and a new emblem pops in when you level up on the results screen.
+
 ## [0.192.2] — 2026-11-18
 
 ### Changed

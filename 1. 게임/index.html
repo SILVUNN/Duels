@@ -359,9 +359,22 @@
       </header>
 
       <div id="profileBar">
-        <span id="profileLevel">Lv.1</span>
-        <div class="expBar"><div id="profileExpFill" class="expBarFill"></div></div>
-        <span id="profileExpText">0 / 10</span>
+        <!-- 레벨 상자(사용자 요청 — "레벨 디자인 바꿔줘. 훨씬 고퀄하게", 0. 설계/3. 레벨 시스템.md "레벨 표시").
+             왼쪽 육각 엠블럼(src/levelBadge.js) + LEVEL 숫자 + 경험치, 아래 단계 색 막대. data-lv가 단계 색을 정한다.
+             채우는 쪽은 src/ui.js의 syncProfileUI. 상자 전체가 버튼이다 — 누르면 레벨 상세 창(#levelDetailScreen)이 뜬다
+             (사용자 요청 — "상세보기 누르면 자세히 볼 수 있게"). -->
+        <button type="button" id="profileLevelBox" class="lvBox" data-lv="stone">
+          <span id="profileLevelBadge" class="lvBadgeSlot"></span>
+          <div class="lvBody">
+            <div class="lvHead">
+              <span class="lvKicker">LEVEL</span>
+              <b id="profileLevel" class="lvNum">1</b>
+              <span id="profileExpText" class="lvExpText">0 / 10</span>
+            </div>
+            <div class="lvBar"><div id="profileExpFill" class="lvFill"></div></div>
+          </div>
+          <span class="lvMore"><span data-i18n="levelDetailButton">상세보기</span><i aria-hidden="true">›</i></span>
+        </button>
         <span id="profileGems"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg> 0</span>
         <span id="profileCoins"><svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true"><use href="#coinIconSym"/></svg> 0</span>
         <span id="profileRubies"><svg class="currencyIcon rubyIcon" width="14" height="14" aria-hidden="true"><use href="#rubyIconSym"/></svg> 0</span>
@@ -1317,6 +1330,37 @@
     </div>
   </div>
 
+  <!-- 레벨 상세(사용자 요청 — "상세보기 누르면 자세히 볼 수 있게", 0. 설계/3. 레벨 시스템.md "레벨 상세").
+       시작 메뉴의 레벨 상자를 누르면 뜬다 — 큰 엠블럼 · 지금 단계, 다음 레벨까지, 다음 단계까지, 열여섯 단계 전부, 경험치 얻는 법.
+       내용은 src/ui.js의 showLevelDetail이 열 때마다 다시 그린다. 바깥(어두운 곳)을 눌러도 닫힌다. -->
+  <div id="levelDetailScreen" hidden>
+    <div id="levelDetailPanel" data-lv="stone">
+      <h2 data-i18n="levelDetailTitle">레벨 상세</h2>
+      <div id="levelDetailHero">
+        <span id="levelDetailBadge"></span>
+        <div class="ldHeroText">
+          <span class="lvKicker">LEVEL</span>
+          <b id="levelDetailLevel">1</b>
+          <span id="levelDetailTier" class="lvPill"></span>
+        </div>
+      </div>
+      <div id="levelDetailProgress">
+        <div class="lvBar"><div id="levelDetailFill" class="lvFill"></div></div>
+        <div class="ldProgressText"><span id="levelDetailExp"></span><span id="levelDetailToNext"></span></div>
+      </div>
+      <div class="ldInfoRow">
+        <p id="levelDetailNextTier"></p>
+        <p id="levelDetailGem"></p>
+      </div>
+      <h3 data-i18n="levelDetailTiersTitle">레벨 단계</h3>
+      <ol id="levelDetailTiers"></ol>
+      <h3 data-i18n="levelDetailExpTitle">경험치 얻는 법</h3>
+      <div id="levelDetailExpRules"></div>
+      <p id="levelDetailExpMin"></p>
+      <button type="button" id="levelDetailCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+    </div>
+  </div>
+
   <!-- 프로필(사용자 요청 — "프로필이라는 걸 만들어서 거기에는 최대랭크 및 현재 랭크,
        레벨, 총 킬 수, 1판에 최대 킬수, 죽은 횟수가 뜨게") — 열 때마다 main.js가
        syncProfileScreenUI로 각 값을 다시 그린다(정적 문구가 아니라 매번 최신 프로필
@@ -1336,7 +1380,7 @@
           <p id="profileIdentityName"></p>
           <p id="profileIdentityMeta">
             <span data-i18n="profileStatLevel">레벨</span>
-            <b id="profileStatLevelValue">Lv.1</b>
+            <span id="profileStatLevelValue" class="lvPill" data-lv="stone">Lv.1</span>
             <!-- 연승(사용자 요청 — "프로필에 표시되고, 2연승부터 표시되고", 0. 설계/3. 레벨 시스템.md "연승").
                  src/ui.js의 showProfileScreen이 채운다. 지금 연승이 2 미만이면 숨는다. -->
             <span id="profileStreak" class="profileStreak" hidden></span>
@@ -1349,9 +1393,14 @@
            누르면 클럽 창이 열린다(클럽이 없으면 "클럽 찾기"). 내용은 src/ui.js의 renderProfileClub이 채운다. -->
       <button type="button" id="profileClub" class="profileClub"></button>
 
-      <div id="profileExpBlock">
-        <div class="profileExpTrack"><div id="profileStatExpFill"></div></div>
-        <p id="profileStatExpText"></p>
+      <!-- 다음 레벨까지 — 양 끝에 지금 레벨과 다음 레벨, 가운데 단계 색 막대(0. 설계/3. 레벨 시스템.md "레벨 표시"). -->
+      <div id="profileExpBlock" data-lv="stone">
+        <span id="profileExpFrom" class="lvEnd"></span>
+        <div class="profileExpMain">
+          <div class="profileExpTrack lvBar"><div id="profileStatExpFill" class="lvFill"></div></div>
+          <p id="profileStatExpText"></p>
+        </div>
+        <span id="profileExpTo" class="lvEnd next"></span>
       </div>
 
       <ul id="profileStatsList">
@@ -2589,9 +2638,10 @@
         <p id="endExpTotal">+0 EXP</p>
         <!-- 경험치 내역 — ui.js가 그린다(기준 / 처치 / 사망 / 하한 안내). -->
         <div id="endExpRows"></div>
-        <div class="endExpBar">
+        <div class="endExpBar" data-lv="stone">
+          <span id="endExpBadge" class="lvBadgeSlot"></span>
           <span id="endExpLevel">Lv.1</span>
-          <div class="expBar"><div id="endExpFill" class="expBarFill"></div></div>
+          <div class="lvBar"><div id="endExpFill" class="lvFill"></div></div>
           <span id="endExpText">0 / 10</span>
         </div>
         <p id="endLevelUpNote" hidden></p>

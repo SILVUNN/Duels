@@ -60,7 +60,7 @@ import {
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
-  onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen,
+  onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen, onLevelDetailOpen, showLevelDetail,
   onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick, attachRoulette3D,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
@@ -1344,6 +1344,8 @@ onProfileButtonClick(() => {
   refreshClub(); // 프로필의 클럽 칸(내 클럽 · 등급)을 최신으로 — 받으면 열려 있는 프로필을 다시 그린다
 });
 onProfileClose(hideProfileScreen);
+// 레벨 상세 — 시작 메뉴의 레벨 상자를 누르면 뜬다(0. 설계/3. 레벨 시스템.md "레벨 상세").
+onLevelDetailOpen(() => showLevelDetail(profile));
 
 // ── 설정 (조작 키 변경) ──────────────────────────────────────────────
 // 실제 키 읽기/쓰기/저장은 keybinds.js가 다 하고, 여기서는 화면을 여닫기만 한다.

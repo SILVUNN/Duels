@@ -810,10 +810,253 @@ canvas { display: block; }
   color: var(--text-dim);
 }
 
-#profileLevel {
-  font-weight: 800;
-  color: var(--accent);
+/* ── 레벨 엠블럼 ──────────────────────────────────────────────────────────────
+   사용자 요청 — "레벨 디자인 바꿔줘. 훨씬 고퀄하게"(0. 설계/3. 레벨 시스템.md "레벨 표시").
+   배지 모양은 src/levelBadge.js가 그리고, 색은 여기서 data-lv(단계)마다 세 가지로 준다:
+   --lv-a 밝은 쪽(하이라이트) · --lv-b 바탕 · --lv-c 어두운 쪽(그림자). 배지 · 막대 · 칩이 모두 이 세 색을 쓴다. */
+/* 열여섯 단계(src/levelBadge.js의 TIERS). --lv-i1/--lv-i2는 배지 안쪽 면 — 안 주면 짙은 남회색이다. */
+[data-lv="stone"]     { --lv-a: #ece7de; --lv-b: #9c9488; --lv-c: #4a443c; }
+[data-lv="copper"]    { --lv-a: #ffd6b0; --lv-b: #d48a52; --lv-c: #6e3a18; }
+[data-lv="silver"]    { --lv-a: #ffffff; --lv-b: #c3cedb; --lv-c: #56627a; }
+[data-lv="gold"]      { --lv-a: #fff3b8; --lv-b: #ffc83a; --lv-c: #94650a; }
+[data-lv="emerald"]   { --lv-a: #ccffe6; --lv-b: #3ad38c; --lv-c: #0d6a40; }
+[data-lv="sapphire"]  { --lv-a: #d6edff; --lv-b: #4fa0ff; --lv-c: #1a43a6; }
+[data-lv="amethyst"]  { --lv-a: #f1dfff; --lv-b: #b07aff; --lv-c: #5226a6; }
+[data-lv="ruby"]      { --lv-a: #ffd3da; --lv-b: #ff5270; --lv-c: #8a142e; }
+[data-lv="obsidian"]  { --lv-a: #d9c7ff; --lv-b: #5b3f8f; --lv-c: #0d0915; --lv-i1: #140f1f; --lv-i2: #050308; }
+[data-lv="solar"]     { --lv-a: #fff4c2; --lv-b: #ff9a1f; --lv-c: #a83300; --lv-i1: #2c1a10; --lv-i2: #120905; }
+[data-lv="frost"]     { --lv-a: #ffffff; --lv-b: #8fe3ff; --lv-c: #2a78b5; --lv-i1: #16283a; --lv-i2: #08121c; }
+[data-lv="prism"]     { --lv-a: #fff4c8; --lv-b: #c8a6ff; --lv-c: #2f78cc; }
+[data-lv="nebula"]    { --lv-a: #ffc9f5; --lv-b: #7b5cff; --lv-c: #1d1a6b; --lv-i1: #1e1648; --lv-i2: #07061a; }
+[data-lv="celestial"] { --lv-a: #ffffff; --lv-b: #ffe6a0; --lv-c: #b98a2c; --lv-i1: #2a2a3a; --lv-i2: #10101a; }
+[data-lv="eternal"]   { --lv-a: #ffe9a8; --lv-b: #d4a12a; --lv-c: #2a1d05; --lv-i1: #0d0b08; --lv-i2: #000000; }
+[data-lv="infinity"]  { --lv-a: #ffffff; --lv-b: #b48cff; --lv-c: #2563c9; --lv-i1: #1a1440; --lv-i2: #04030f; }
+
+.lvBadgeSlot { display: inline-flex; flex-shrink: 0; }
+.lvBadgeSlot:empty { display: none; }
+
+.lvBadge {
+  position: relative;
+  display: inline-block;
   flex-shrink: 0;
+  width: calc(var(--s) * 92 / 86); /* SVG viewBox(92 × 86) 비율 그대로 */
+  height: var(--s);
+  line-height: 1;
+}
+
+.lvBadge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter:
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 7px color-mix(in srgb, var(--lv-b) 38%, transparent));
+}
+
+/* 숫자는 안쪽 육각의 가운데(viewBox 기준 57% 높이)에 얹는다 — 위는 흰색, 아래로 단계의 밝은 색. */
+.lvBadgeNum {
+  position: absolute;
+  left: 50%;
+  top: 57%;
+  transform: translate(-50%, -50%);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 30%, var(--lv-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.75)) drop-shadow(0 0 4px color-mix(in srgb, var(--lv-b) 60%, transparent));
+}
+
+/* 프리즘(500) 위 단계 — 배지 둘레로 단계 색 빛이 천천히 숨 쉰다. 프리즘 · 무한의 무지갯빛 틀은 src/levelBadge.js가 빙글 돌린다. */
+.lvBadge:is([data-lv="prism"], [data-lv="nebula"], [data-lv="celestial"], [data-lv="eternal"], [data-lv="infinity"]) svg {
+  animation: lvTierGlow 3.2s ease-in-out infinite alternate;
+}
+@keyframes lvTierGlow {
+  from { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 4px color-mix(in srgb, var(--lv-b) 45%, transparent)); }
+  to { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 13px color-mix(in srgb, var(--lv-a) 85%, transparent)); }
+}
+
+/* 단계 색 막대 — 홈이 파인 트랙 + 10칸 눈금 + 단계 색 채움 + 위를 지나가는 광택. 메뉴 · 프로필 · 결과창이 같이 쓴다. */
+.lvBar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.05)),
+    rgba(255, 255, 255, 0.07);
+  border: 1px solid color-mix(in srgb, var(--lv-b) 30%, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55) inset;
+}
+
+.lvBar::after { /* 눈금 — 채움 위에도 얹혀 10칸으로 나뉘어 보인다 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.32) calc(10% - 1px) 10%);
+}
+
+.lvFill {
+  position: relative;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, var(--lv-c), var(--lv-b) 55%, var(--lv-a));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--lv-b) 60%, transparent);
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.lvFill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%);
+  animation: rankBarShine 2.6s linear infinite;
+}
+
+:is([data-lv="prism"], [data-lv="infinity"]) .lvFill {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(90deg, #ffc4f0, #b49cff, #8fe9ff, #ffe7a3, #ffc4f0);
+  background-size: 100% 100%, 200% 100%;
+  animation: lvPrismFlow 4s linear infinite;
+}
+@keyframes lvPrismFlow {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 0, 200% 0; }
+}
+
+/* 시작 메뉴의 레벨 상자 — 배지 + LEVEL 숫자 + 경험치 + 막대 + "상세보기 ›". 상자 전체가 버튼이라 누르면 레벨 상세 창이 뜬다.
+   예전 레벨 바처럼 너무 길어지지 않게 상한을 둔다. */
+.lvBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 290px;
+  min-width: 250px;
+  max-width: 410px;
+  margin: 0;
+  padding: 4px 10px 5px 6px;
+  border-radius: 12px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--lv-b) 18%, transparent), transparent 80%),
+    rgba(0, 0, 0, 0.18);
+  border: 1px solid color-mix(in srgb, var(--lv-b) 30%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.lvBox:hover {
+  border-color: color-mix(in srgb, var(--lv-b) 65%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 16px color-mix(in srgb, var(--lv-b) 28%, transparent);
+}
+
+.lvBox:active { transform: translateY(1px); }
+.lvBox:focus-visible { outline: 2px solid color-mix(in srgb, var(--lv-a) 80%, transparent); outline-offset: 2px; }
+
+.lvMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  align-self: stretch;
+  padding: 0 0 0 10px;
+  border-left: 1px solid color-mix(in srgb, var(--lv-b) 22%, rgba(255, 255, 255, 0.06));
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--lv-a) 70%, var(--text-faint));
+  transition: color 0.15s ease;
+}
+
+.lvMore i { font-style: normal; font-size: 15px; line-height: 1; transition: transform 0.15s ease; }
+.lvBox:hover .lvMore { color: var(--text); }
+.lvBox:hover .lvMore i { transform: translateX(2px); }
+
+.lvBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lvHead {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lvKicker {
+  flex-shrink: 0;
+  font-family: var(--font-logo);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  color: color-mix(in srgb, var(--lv-a) 75%, var(--text-faint));
+}
+
+.lvNum {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 25%, var(--lv-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lvExpText {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lvExpText b { color: var(--text); font-weight: 700; }
+.lvExpText small { margin-left: 3px; font-size: 10px; letter-spacing: 0.08em; color: var(--text-muted); }
+
+/* 프로필 · 리더보드의 레벨 칩 — 작은 배지 + "Lv.숫자", 단계 색 테두리. */
+.lvPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px 2px 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--lv-a) 85%, #ffffff);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lv-b) 26%, transparent), color-mix(in srgb, var(--lv-b) 10%, transparent));
+  border: 1px solid color-mix(in srgb, var(--lv-b) 48%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lvFill::after,
+  :is([data-lv="prism"], [data-lv="infinity"]) .lvFill,
+  .lvBadge[data-lv] svg { animation: none; }
 }
 
 #rankBar {
@@ -886,30 +1129,6 @@ canvas { display: block; }
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.expBar {
-  flex: 1;
-  min-width: 80px; /* 이보다 좁아지기 전에 줄을 바꾼다(위 #profileBar의 flex-wrap) */
-  max-width: 240px; /* 사용자 요청 — 랭크 바와 달리 레벨 바만 짧게 줄인다(140px가 너무 과해 되돌림) */
-  height: 15px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.expBarFill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #57c583, var(--green));
-  transition: width 0.2s ease-out;
-}
-
-#profileExpText {
-  flex-shrink: 0;
-  color: var(--text-faint);
-  font-size: 13px;
 }
 
 /* 보석·코인 아이콘(src/currencyIcons.js, index.html 상단 <svg><defs> 스프라이트) — 글자
@@ -5452,47 +5671,295 @@ select:focus-visible {
   color: var(--text-faint);
 }
 
-#profileIdentityMeta b {
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--accent);
-  background: rgba(255, 209, 102, 0.14);
-  border: 1px solid rgba(255, 209, 102, 0.35);
+
+/* ── 레벨 상세 창(#levelDetailScreen) ──────────────────────────────────────────
+   사용자 요청 — "상세보기 누르면 자세히 볼 수 있게"(0. 설계/3. 레벨 시스템.md "레벨 상세"). 프로필 창 위에 뜰 수 있게 한 칸 위다.
+   단계 색은 패널의 data-lv가 정한다(위 "레벨 엠블럼"). */
+#levelDetailScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-/* 다음 레벨까지의 경험치 — 시작 메뉴의 #profileBar와 같은 정보지만, 프로필 화면에서는
-   랭크색을 띠는 더 얇은 막대로 둔다. */
+#levelDetailScreen[hidden] { display: none; }
+
+#levelDetailPanel {
+  position: relative;
+  width: 640px;
+  max-width: 94vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 26px 30px 24px;
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--lv-b);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--lv-b) 22%, transparent), transparent 70%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 60px color-mix(in srgb, var(--lv-b) 14%, transparent);
+  animation: ldIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes ldIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+#levelDetailPanel h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+#levelDetailPanel h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+#levelDetailPanel h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lv-b) 40%, transparent), transparent);
+}
+
+/* 머리 — 큰 엠블럼 + LEVEL 숫자 + 단계 칩 */
+#levelDetailHero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 18px 0 6px;
+}
+
+#levelDetailBadge { display: inline-flex; flex-shrink: 0; }
+
+.ldHeroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ldHeroText .lvKicker { font-size: 11px; }
+
+#levelDetailLevel {
+  max-width: 340px;
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: linear-gradient(180deg, #ffffff 30%, var(--lv-a));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--lv-b) 45%, transparent));
+}
+
+#levelDetailTier { font-size: 12px; }
+
+/* 다음 레벨까지 */
+#levelDetailProgress { margin: 14px 0 0; }
+#levelDetailProgress .lvBar { height: 14px; }
+
+.ldProgressText {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 7px 0 0;
+  font-size: 12px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.ldProgressText b { color: var(--text); font-weight: 800; }
+.ldProgressText small { margin-left: 3px; font-size: 10px; letter-spacing: 0.08em; }
+#levelDetailToNext { color: color-mix(in srgb, var(--lv-a) 70%, var(--text-faint)); font-weight: 700; }
+
+/* 다음 단계 · 레벨업 보석 — 두 칸 */
+.ldInfoRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.ldInfoRow p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+#levelDetailGem { justify-content: center; color: #9fe3ff; font-weight: 700; }
+
+/* 여덟 단계 — 4칸 × 2줄 */
+#levelDetailTiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ldTier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 6px 10px;
+  border-radius: 12px;
+  text-align: center;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--lv-b) 14%, transparent), transparent 75%),
+    rgba(255, 255, 255, 0.025);
+  border: 1px solid color-mix(in srgb, var(--lv-b) 22%, rgba(255, 255, 255, 0.05));
+}
+
+.ldTier b { font-size: 13px; font-weight: 800; color: color-mix(in srgb, var(--lv-a) 75%, #ffffff); }
+.ldTier small { font-size: 10.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.ldTier.now {
+  border-color: color-mix(in srgb, var(--lv-b) 80%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lv-b) 45%, transparent) inset, 0 0 18px color-mix(in srgb, var(--lv-b) 30%, transparent);
+}
+
+.ldTier.locked { opacity: 0.6; filter: saturate(0.5); }
+
+.ldNowTag {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #10131a;
+  background: linear-gradient(180deg, var(--lv-a), var(--lv-b));
+}
+
+/* 경험치 얻는 법 */
+.ldScores {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+
+.ldScoresLabel { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--text-dim); }
+
+.ldScoreGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ldScore {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ldScore small { font-size: 10px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.ldScore b { font-size: 14px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.ldScore.win { background: rgba(80, 200, 130, 0.08); border-color: rgba(80, 200, 130, 0.25); }
+.ldScore.win b { color: var(--green); }
+
+.ldRule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 2px;
+  font-size: 12px;
+  color: var(--text-dim);
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.1);
+}
+
+.ldRule b { flex-shrink: 0; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+.ldRule.muted b { color: var(--text-faint); font-weight: 600; }
+
+#levelDetailExpMin {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+#levelDetailCloseButton { display: block; margin: 18px auto 0; }
+
+@media (max-width: 560px) {
+  #levelDetailTiers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ldInfoRow { grid-template-columns: 1fr; }
+  .ldScores { flex-direction: column; align-items: stretch; }
+  .ldScoreGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #levelDetailPanel { animation: none; }
+}
+
+/* 다음 레벨까지의 경험치 — 양 끝에 지금 레벨 · 다음 레벨 배지, 가운데 단계 색 막대(.lvBar/.lvFill)와 경험치 숫자.
+   0. 설계/3. 레벨 시스템.md "레벨 표시". */
 #profileExpBlock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 18px;
 }
 
-.profileExpTrack {
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) inset;
-}
+#profileExpBlock .lvEnd { display: inline-flex; flex-shrink: 0; }
+#profileExpBlock .lvEnd.next { opacity: 0.55; filter: saturate(0.6); }
 
-#profileStatExpFill {
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--rank-color-light, #c6b0ff), var(--rank-color, var(--purple)));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--rank-color, var(--purple)) 50%, transparent);
-  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+.profileExpMain {
+  flex: 1;
+  min-width: 0;
+  padding-top: 15px; /* 아래 숫자 줄만큼 위를 띄워 막대가 배지 가운데 높이에 온다 */
 }
 
 #profileStatExpText {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: center;
 }
+
+#profileStatExpText b { color: var(--text); font-weight: 700; }
+#profileStatExpText small { margin-left: 3px; font-size: 9px; letter-spacing: 0.08em; }
 
 /* 통계 카드 격자 — 라벨은 위에 작게, 값은 아래 크게. 6열 격자에 랭크 카드가 3칸씩,
    전투 카드가 2칸씩 들어가 두 줄이 된다. 예전엔 "왼쪽 라벨·오른쪽 값" 줄 여섯 개였다. */
@@ -9217,15 +9684,9 @@ select:focus-visible {
 
 /* 레벨 칩 + 다음 레벨까지의 경험치 막대 — 리더보드 응답에 exp가 함께 오므로 "같은 레벨 안에서 누가 더 앞서 있는지"까지
    보여줄 수 있다(정렬 기준도 레벨 → 경험치다). */
+/* 리더보드 레벨 칩 — 모양 · 색은 공용 .lvPill(작은 레벨 배지 + 단계 색, "레벨 엠블럼" 참고)이 맡는다. */
 .lbLevelChip {
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-weight: 800;
-  font-size: 12px;
-  color: var(--accent);
-  background: rgba(255, 209, 102, 0.14);
-  border: 1px solid rgba(255, 209, 102, 0.35);
-  font-variant-numeric: tabular-nums;
+  padding: 3px 10px 3px 5px;
 }
 
 .lbExpTrack {
@@ -9722,12 +10183,10 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
-/* 공용 .expBar는 레벨 바용으로 240px 상한이 걸려 있다(위 .expBar 참고) — 커진 결과창
-   카드에서는 그 상한 때문에 막대만 짧아 보여서 여기서만 푼다. */
-#endExpCard .expBar {
-  max-width: none;
-  height: 18px;
-  border-radius: 10px;
+/* 결과창의 경험치 막대 — 메뉴와 같은 단계 색 막대(.lvBar)를 굵게 쓴다. */
+.endExpBar .lvBar {
+  flex: 1;
+  height: 16px;
 }
 
 #endExpLevel {
@@ -9737,7 +10196,8 @@ select:focus-visible {
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.01em;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--lv-a) 80%, #ffffff);
+  font-variant-numeric: tabular-nums;
   transition: color 0.2s ease;
 }
 
@@ -9746,6 +10206,14 @@ select:focus-visible {
 }
 
 #endExpFill { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* 레벨업 순간 배지가 새 레벨로 바뀌며 튀어 오른다(src/ui.js animateEndExpBar). */
+#endExpBadge.lvPop .lvBadge { animation: lvBadgePop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes lvBadgePop {
+  0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); }
+}
 
 #endExpText {
   flex-shrink: 0;

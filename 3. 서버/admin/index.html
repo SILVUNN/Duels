@@ -416,14 +416,15 @@
         <div class="cardHead">
           <span class="cardIcon"><svg class="ico"><use href="#i-star"/></svg></span>
           <div>
-            <h2>레벨 지급</h2>
-            <p class="cardSub">지정한 계정의 레벨을 올려 줍니다</p>
+            <h2>레벨 지급 · 차감</h2>
+            <p class="cardSub">지정한 계정의 레벨을 올리거나 깎습니다(1 아래로는 안 내려감) · 접속 중이면 몇 초 안에, 아니면 다음 접속 때</p>
           </div>
         </div>
         <div class="buttonRow">
           <input type="text" id="giveLevelsUsernameInput" placeholder="아이디">
-          <input type="number" id="giveLevelsAmountInput" min="1" step="1" placeholder="올릴 레벨 수">
+          <input type="number" id="giveLevelsAmountInput" min="1" step="1" placeholder="레벨 수">
           <button type="button" id="giveLevelsButton">지급</button>
+          <button type="button" id="takeLevelsButton" class="secondary">차감</button>
         </div>
         <p id="giveLevelsStatus" class="status"></p>
       </section>

@@ -251,6 +251,8 @@ export function createProfile(token, username, serverProfile) {
     passTokenGrantsApplied: normalizeCount(serverProfile.passTokenGrantsApplied),
     drawGrantsApplied: normalizeCount(serverProfile.drawGrantsApplied), // 스킨 뽑기(현금 · 관리자 지급) — 같은 방식이다
     winStreakGrantsApplied: normalizeCount(serverProfile.winStreakGrantsApplied), // 관리자가 준 연승 — 같은 방식이다
+    levelGrantsApplied: normalizeCount(serverProfile.levelGrantsApplied), // 관리자 레벨 지급 · 차감 — 같은 방식이다
+    levelTakesApplied: normalizeCount(serverProfile.levelTakesApplied),
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) — 가진 뽑기 수와 모은 조각. 조각은 0.1개 단위라 10배한 정수로 쥔다
     // (0.1을 소수로 계속 더하면 오차가 쌓인다). 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
@@ -1129,6 +1131,21 @@ export function createProfile(token, username, serverProfile) {
       state.winStreak += streak - state.winStreakGrantsApplied;
       state.bestWinStreak = Math.max(state.bestWinStreak, state.winStreak);
       state.winStreakGrantsApplied = streak;
+      changed = true;
+    }
+    // 관리자 레벨 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게"). 올릴 때는 레벨만 올리고(경험치 그대로), 내릴 때는
+    // 1 아래로 안 내려가고 경험치를 새 레벨의 필요 경험치 안으로 줄인다 — 안 그러면 다음 경험치에서 한꺼번에 도로 올라간다.
+    const levelUp = normalizeCount(serverProfile?.levelGrants);
+    if (levelUp > state.levelGrantsApplied) {
+      state.level += levelUp - state.levelGrantsApplied;
+      state.levelGrantsApplied = levelUp;
+      changed = true;
+    }
+    const levelDown = normalizeCount(serverProfile?.levelTakes);
+    if (levelDown > state.levelTakesApplied) {
+      state.level = Math.max(1, state.level - (levelDown - state.levelTakesApplied));
+      state.exp = Math.min(state.exp, Math.max(0, expToNext(state.level) - 1));
+      state.levelTakesApplied = levelDown;
       changed = true;
     }
     return changed;

@@ -20,6 +20,7 @@ import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
+import { levelBadgeHtml, setLevelTier, formatLevelFull, formatLevelCompact, levelTier as levelTierOf, LEVEL_TIERS, nextLevelTier } from "./levelBadge.js";
 import { balanceState, recentVerdicts, verdictOf, changeDirection, statInfo, formatStatValue, VERDICT_DAYS } from "./balance.js";
 
 const el = (id) => document.getElementById(id);
@@ -113,6 +114,7 @@ const endScoreTheirsEl = el("endScoreTheirs");
 const endExpTotalEl = el("endExpTotal");
 const endExpRowsEl = el("endExpRows");
 const endExpLevelEl = el("endExpLevel");
+const endExpBadgeEl = el("endExpBadge");
 const endExpFillEl = el("endExpFill");
 const endExpTextEl = el("endExpText");
 const endLevelUpNoteEl = el("endLevelUpNote");
@@ -213,6 +215,9 @@ const rankMotionRpFillEl = el("rankMotionRpFill");
 const rankMotionRpTextEl = el("rankMotionRpText");
 const profileCurrentRankEmblemEl = el("profileCurrentRankEmblem");
 const profileStatLevelValueEl = el("profileStatLevelValue");
+const profileExpBlockEl = el("profileExpBlock");
+const profileExpFromEl = el("profileExpFrom");
+const profileExpToEl = el("profileExpTo");
 const profileStatTotalKillsValueEl = el("profileStatTotalKillsValue");
 const profileStatMaxKillsValueEl = el("profileStatMaxKillsValue");
 const profileStatDeathsValueEl = el("profileStatDeathsValue");
@@ -284,6 +289,8 @@ const leaderboardColValueEl = el("leaderboardColValue");
 const profileLevelEl = el("profileLevel");
 const profileExpFillEl = el("profileExpFill");
 const profileExpTextEl = el("profileExpText");
+const profileLevelBoxEl = el("profileLevelBox");
+const profileLevelBadgeEl = el("profileLevelBadge");
 const profileGemsEl = el("profileGems");
 const profileCoinsEl = el("profileCoins");
 const profileRubiesEl = el("profileRubies");
@@ -2661,11 +2668,16 @@ export function showProfileScreen(profile) {
   profileStatCurrentRankNextEl.textContent = current.needed == null
     ? t("profileRankMaxTier")
     : t("profileRankToNext", (current.needed - current.current).toLocaleString());
-  profileStatLevelValueEl.textContent = `Lv.${profile.level}`;
+  // 레벨 칩 + 다음 레벨까지(0. 설계/3. 레벨 시스템.md "레벨 표시") — 칩은 작은 배지 + "Lv.숫자", 막대 양 끝은 지금 · 다음 레벨 배지.
+  setLevelTier(profileStatLevelValueEl, profile.level);
+  profileStatLevelValueEl.innerHTML = `${levelBadgeHtml(profile.level, 20)}Lv.${formatLevelFull(profile.level)}`;
+  setLevelTier(profileExpBlockEl, profile.level);
+  profileExpFromEl.innerHTML = levelBadgeHtml(profile.level, 40);
+  profileExpToEl.innerHTML = levelBadgeHtml(profile.level + 1, 32);
 
   const need = profile.expToNext;
-  profileStatExpFillEl.style.width = `${need > 0 ? Math.min(100, (profile.exp / need) * 100) : 0}%`;
-  profileStatExpTextEl.textContent = `${profile.exp} / ${need}`;
+  profileStatExpFillEl.style.width = `${expPercent(profile.exp, need)}%`;
+  profileStatExpTextEl.innerHTML = expTextHtml(profile.exp, need);
 
   profileStatTotalKillsValueEl.textContent = profile.totalKills;
   profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
@@ -2688,6 +2700,88 @@ export function showProfileScreen(profile) {
 
 export function hideProfileScreen() {
   profileScreenEl.hidden = true;
+}
+
+// ── 레벨 상세(사용자 요청 — "상세보기 누르면 자세히 볼 수 있게", 0. 설계/3. 레벨 시스템.md "레벨 상세") ──────────
+// 시작 메뉴의 레벨 상자(#profileLevelBox)를 누르면 뜬다. 열 때마다 지금 프로필로 다시 그린다.
+// 경험치 표의 숫자는 config.js의 LEVEL에서 바로 읽는다 — 값이 바뀌면 이 창도 같이 바뀐다.
+const levelDetailScreenEl = el("levelDetailScreen");
+const levelDetailPanelEl = el("levelDetailPanel");
+
+export function onLevelDetailOpen(callback) {
+  profileLevelBoxEl.addEventListener("click", (e) => {
+    e.stopPropagation(); // 메뉴 클릭(로비 입장 · 포인터 락)으로 번지지 않게
+    callback();
+  });
+}
+
+export function hideLevelDetail() {
+  levelDetailScreenEl.hidden = true;
+}
+
+el("levelDetailCloseButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideLevelDetail();
+});
+levelDetailScreenEl.addEventListener("click", (e) => {
+  if (e.target === levelDetailScreenEl) hideLevelDetail(); // 바깥 어두운 곳을 누르면 닫힌다
+});
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && !levelDetailScreenEl.hidden) hideLevelDetail();
+});
+
+export function showLevelDetail(profile) {
+  const level = profile.level;
+  const need = profile.expToNext;
+  const tierName = (id) => t("levelTierName", id);
+  const tier = levelTierOf(level);
+
+  setLevelTier(levelDetailPanelEl, level);
+  el("levelDetailBadge").innerHTML = levelBadgeHtml(level, 116);
+  const full = formatLevelFull(level);
+  const levelEl = el("levelDetailLevel");
+  levelEl.textContent = full;
+  // 숫자가 길면(관리자 계정의 천조 단위 등) 글자를 줄여 한 줄에 둔다.
+  levelEl.style.fontSize = full.length > 15 ? "24px" : full.length > 9 ? "32px" : "";
+  el("levelDetailTier").innerHTML = `${levelBadgeHtml(level, 18)}${escapeHtml(t("levelTierLabel", tierName(tier)))}`;
+  setLevelTier(el("levelDetailTier"), level);
+
+  el("levelDetailFill").style.width = `${expPercent(profile.exp, need)}%`;
+  el("levelDetailExp").innerHTML = expTextHtml(profile.exp, need);
+  el("levelDetailToNext").textContent = t("levelDetailToNext", fmtExp(Math.max(0, need - profile.exp)));
+  el("levelDetailGem").textContent = t("levelDetailGemReward", LEVEL.gemsPerLevelUp);
+
+  const next = nextLevelTier(level);
+  el("levelDetailNextTier").innerHTML = next
+    ? `${levelBadgeHtml(next.from, 20)}<span>${escapeHtml(t("levelDetailNextTier", tierName(next.id), formatLevelFull(next.from), formatLevelFull(next.from - level)))}</span>`
+    : `${levelBadgeHtml(level, 20)}<span>${escapeHtml(t("levelDetailMaxTier"))}</span>`;
+
+  // 열여섯 단계 — 지나온 단계는 그대로, 지금 단계는 테두리 + "지금", 아직 못 간 단계는 흐리게.
+  const nowIndex = LEVEL_TIERS.findIndex((x) => x.id === tier);
+  el("levelDetailTiers").innerHTML = LEVEL_TIERS.map((x, i) => {
+    const state = i < nowIndex ? "done" : i === nowIndex ? "now" : "locked";
+    const range = x.to == null ? `Lv.${formatLevelFull(x.from)} ~` : `Lv.${formatLevelFull(x.from)} ~ ${formatLevelFull(x.to)}`;
+    return `<li class="ldTier ${state}" data-lv="${x.id}">` +
+      (state === "now" ? `<span class="ldNowTag">${escapeHtml(t("levelDetailTierNow"))}</span>` : "") +
+      `${levelBadgeHtml(x.from, 46)}<b>${escapeHtml(tierName(x.id))}</b><small>${range}</small></li>`;
+  }).join("");
+
+  // 경험치 얻는 법 — 일반 매치 점수별 경험치 칩 여섯 개 + 나머지 규칙 줄.
+  const scoreChips = Object.entries(LEVEL.matchExp).map(([score, exp]) => {
+    const [a, b] = score.split(":").map(Number);
+    return `<span class="ldScore ${a > b ? "win" : "lose"}"><small>${a} : ${b}</small><b>+${exp}</b></span>`;
+  }).join("");
+  const rule = (label, value, cls = "") => `<div class="ldRule ${cls}"><span>${escapeHtml(label)}</span><b>${value}</b></div>`;
+  const s = LEVEL.winStreakExp;
+  el("levelDetailExpRules").innerHTML =
+    `<div class="ldScores"><span class="ldScoresLabel">${escapeHtml(t("normalFindButton"))}</span><div class="ldScoreGrid">${scoreChips}</div></div>` +
+    rule(t("levelDetailExpDraw"), `+${LEVEL.drawAheadExp} / +${LEVEL.drawBehindExp}`) +
+    rule(t("levelDetailExpTeam"), `+${LEVEL.killExp} / −${LEVEL.deathExp}`) +
+    rule(t("levelDetailExpStreak", LEVEL.winStreakShowFrom), `+${s} · +${s * 2} · +${s * 3} …`) +
+    rule(t("modeRanked"), escapeHtml(t("levelDetailExpRanked")), "muted");
+  el("levelDetailExpMin").textContent = t("levelDetailExpMin", LEVEL.minMatchExp);
+
+  levelDetailScreenEl.hidden = false;
 }
 
 // ── 설정 (조작 키 변경) ──────────────────────────────────────────────
@@ -3807,6 +3901,12 @@ function leaderboardRankDisplay(rankPoints, position) {
 // 점수를 읽기 좋게 — 숫자는 천 단위 쉼표, 아주 큰 랭크 포인트(문자열 · BigInt)는 그대로.
 const fmtScore = (v) => (typeof v === "number" ? v.toLocaleString() : String(v));
 
+// 리더보드의 레벨 칩 — 작은 레벨 배지 + "Lv.숫자"(0. 설계/3. 레벨 시스템.md "레벨 표시").
+function levelChipHtml(level) {
+  const n = Number(level) || 1;
+  return `<span class="lbLevelChip lvPill" data-lv="${levelTierOf(n)}">${levelBadgeHtml(n, 18)}${escapeHtml(t("leaderboardLevelCol", formatLevelFull(n)))}</span>`;
+}
+
 // 한 사람의 "값" 두 칸(등급 칸 · 점수 칸) — 순위표 한 줄, 내 순위 카드가 같은 함수를 쓴다.
 //   랭크 탭: 랭크 엠블럼 칩 / RP + 다음 단계까지의 가는 진행 막대(칩 색)
 //   레벨 탭: 레벨 칩 / 경험치 "지금 / 필요" + 다음 레벨까지의 막대
@@ -3822,7 +3922,7 @@ function leaderboardCells(row) {
     const pct = row.bestWinStreak > 0 ? Math.min(100, (row.winStreak / row.bestWinStreak) * 100) : 0;
     return {
       chip: STREAK_COLOR,
-      tier: `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>`,
+      tier: levelChipHtml(row.level),
       score: `<span class="lbScoreNum lbStreakNum">${STREAK_FLAME_SVG}<b class="lbRp">${escapeHtml(t("leaderboardStreakCount", value))}</b><small>${escapeHtml(sub)}</small></span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
@@ -3844,7 +3944,7 @@ function leaderboardCells(row) {
     const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
     return {
       chip: "var(--accent)",
-      tier: `<span class="lbLevelChip">${t("leaderboardLevelCol", row.level)}</span>`,
+      tier: levelChipHtml(row.level),
       score: `<span class="lbScoreNum"><b class="lbRp">${fmtScore(row.exp)}</b><small>/ ${fmtScore(need)}</small></span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
@@ -4206,6 +4306,18 @@ function renderChangelog(markdown) {
   return { body, nav };
 }
 
+// 레벨 막대 채움 비율(0~100)과 "지금 / 필요 EXP" 글자 — 메뉴 레벨 상자 · 프로필 화면이 같이 쓴다.
+// 천만이 넘는 경험치는 글자가 막대를 밀어내지 않게 1.2M처럼 줄인다.
+function expPercent(exp, need) {
+  return need > 0 ? Math.max(0, Math.min(100, (exp / need) * 100)) : 0;
+}
+function fmtExp(n) {
+  return n >= 1e7 ? formatLevelCompact(n) : Number(n).toLocaleString();
+}
+function expTextHtml(exp, need) {
+  return `<b>${fmtExp(exp)}</b> / ${fmtExp(need)}<small>EXP</small>`;
+}
+
 // RANK_COLORS의 "#rrggbb" 하나로 점수 바 그라디언트의 밝은 쪽 끝을 만든다 — 흰색 쪽으로
 // amount(0~1)만큼 섞는다. three.js 없이 순수 계산이라 ui.js에 THREE를 끌어올 필요가 없다.
 function lightenHex(hex, amount) {
@@ -4218,9 +4330,18 @@ function lightenHex(hex, amount) {
 // 레벨/경험치 바/보석과, 잠긴 무기 버튼의 자물쇠·가격 표시를 profile 상태에 맞춰 갱신한다.
 // 구매 직후·퀘스트 수령 직후·메뉴가 다시 뜰 때마다 부른다.
 export function syncProfileUI(profile) {
-  profileLevelEl.textContent = `Lv.${profile.level}`;
-  profileExpFillEl.style.width = `${(profile.exp / profile.expToNext) * 100}%`;
-  profileExpTextEl.textContent = `${profile.exp} / ${profile.expToNext}`;
+  // 레벨 상자(0. 설계/3. 레벨 시스템.md "레벨 표시") — 배지는 레벨이 바뀔 때만 다시 그린다(이 함수는 자주 불리고,
+  // 다시 그리면 프리즘 배지의 흐르는 빛이 처음으로 튄다).
+  if (profileLevelBadgeEl.dataset.level !== String(profile.level)) {
+    profileLevelBadgeEl.dataset.level = String(profile.level);
+    profileLevelBadgeEl.innerHTML = levelBadgeHtml(profile.level, 44);
+    setLevelTier(profileLevelBoxEl, profile.level);
+  }
+  // 10억 이상은 상자에 다 안 들어가 1.2B처럼 줄이고, 전체 숫자는 마우스를 올리면 뜬다.
+  profileLevelEl.textContent = profile.level >= 1e9 ? formatLevelCompact(profile.level) : formatLevelFull(profile.level);
+  profileLevelBoxEl.title = `Lv.${formatLevelFull(profile.level)}`;
+  profileExpFillEl.style.width = `${expPercent(profile.exp, profile.expToNext)}%`;
+  profileExpTextEl.innerHTML = expTextHtml(profile.exp, profile.expToNext);
   profileGemsEl.innerHTML = gemPriceHtml(profile.gems);
   profileCoinsEl.innerHTML = coinAmountHtml(profile.coins);
   profileRubiesEl.innerHTML = rubyAmountHtml(profile.rubies);
@@ -4819,9 +4940,21 @@ function animateEndRankBar(rankResult) {
   }, END_INTRO_MS + 700)); // 경험치 내역이 들어오는 동안 기다린다(경험치 바와 같은 호흡)
 }
 
+// 결과창 레벨 배지 + 막대 색을 레벨에 맞춘다. pop이면 새 레벨 배지가 튀어 오른다(레벨업 순간).
+function setEndExpLevel(level, pop) {
+  setLevelTier(endExpBadgeEl.parentElement, level);
+  endExpBadgeEl.innerHTML = levelBadgeHtml(level, 40);
+  endExpBadgeEl.classList.remove("lvPop");
+  if (pop) {
+    void endExpBadgeEl.offsetWidth; // 같은 클래스를 다시 붙여도 애니메이션이 처음부터 돌게
+    endExpBadgeEl.classList.add("lvPop");
+  }
+}
+
 function animateEndExpBar(before, progress) {
   endExpLevelEl.classList.remove("levelUp");
-  endExpLevelEl.textContent = `Lv.${before.level}`;
+  endExpLevelEl.textContent = `Lv.${formatLevelFull(before.level)}`;
+  setEndExpLevel(before.level, false);
   setExpFillInstant(Math.min(100, (before.exp / before.expToNext) * 100), before.exp, before.expToNext);
 
   const FILL_MS = 950;
@@ -4835,11 +4968,12 @@ function animateEndExpBar(before, progress) {
     endExpAnimTimer = setTimeout(() => {
       endExpLevelEl.textContent = "LEVEL UP!";
       endExpLevelEl.classList.add("levelUp");
+      setEndExpLevel(progress.level, true);
       setExpFillInstant(0, 0, progress.expToNext);
       requestAnimationFrame(() => {
         setExpFillAnimated(Math.min(100, (progress.exp / progress.expToNext) * 100), progress.exp, progress.expToNext);
         endExpAnimTimer = setTimeout(() => {
-          endExpLevelEl.textContent = `Lv.${progress.level}`;
+          endExpLevelEl.textContent = `Lv.${formatLevelFull(progress.level)}`;
           endExpLevelEl.classList.remove("levelUp");
         }, FILL_MS);
       });
@@ -4852,14 +4986,14 @@ function animateEndExpBar(before, progress) {
 function setExpFillInstant(percent, expText, expToNextText) {
   endExpFillEl.style.transition = "none";
   endExpFillEl.style.width = `${percent}%`;
-  endExpTextEl.textContent = `${expText} / ${expToNextText}`;
+  endExpTextEl.textContent = `${fmtExp(expText)} / ${fmtExp(expToNextText)}`;
   void endExpFillEl.offsetWidth; // 강제 리플로우 — 위 스타일을 즉시 반영시킨다
   endExpFillEl.style.transition = "";
 }
 
 function setExpFillAnimated(percent, expText, expToNextText) {
   endExpFillEl.style.width = `${percent}%`;
-  endExpTextEl.textContent = `${expText} / ${expToNextText}`;
+  endExpTextEl.textContent = `${fmtExp(expText)} / ${fmtExp(expToNextText)}`;
 }
 
 export function hideEndScreen() {

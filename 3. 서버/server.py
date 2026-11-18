@@ -72,6 +72,10 @@ PASS_TOKEN_GRANT_LIMIT = 10 ** 15
 DRAW_GRANT_MAX = 10_000
 # 관리자 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 한 번에 줄 수 있는 최대 연승.
 WIN_STREAK_GRANT_MAX = 10_000
+# 관리자 레벨 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게") — 한 번에 이만큼까지. 누계는 브라우저 숫자가 정확히 세는
+# 범위(약 9천조) 안에 둔다(LEVEL_GRANT_LIMIT) — 게임의 레벨은 보통 숫자다.
+LEVEL_GRANT_MAX = 10 ** 15
+LEVEL_GRANT_LIMIT = 9 * 10 ** 15
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
 ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary", "ultimate")
@@ -420,6 +424,12 @@ def default_profile():
         # (winStreak는 클라이언트가 저장마다 덮어쓰므로 서버가 직접 올리면 접속 중인 사람의 다음 저장에 지워진다).
         "winStreakGrants": 0,
         "winStreakGrantsApplied": 0,
+        # 관리자 레벨 지급 · 차감 — 같은 지급 누계 방식이다(레벨도 클라이언트가 저장마다 덮어쓴다). 클라이언트가 지급 차이만큼 올리고,
+        # 차감 차이만큼 내린다(1 아래로는 안 내려간다 — src/profile.js의 applyAdminGrants).
+        "levelGrants": 0,
+        "levelGrantsApplied": 0,
+        "levelTakes": 0,
+        "levelTakesApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
@@ -640,6 +650,10 @@ def normalize_profile(data):
         draw_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrantsApplied", 0) or 0)))
         win_streak_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrants", 0) or 0)))
         win_streak_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrantsApplied", 0) or 0)))
+        level_grants = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelGrants", 0) or 0)))
+        level_grants_applied = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelGrantsApplied", 0) or 0)))
+        level_takes = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelTakes", 0) or 0)))
+        level_takes_applied = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelTakesApplied", 0) or 0)))
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -703,6 +717,10 @@ def normalize_profile(data):
         "drawGrantsApplied": draw_grants_applied,
         "winStreakGrants": win_streak_grants,
         "winStreakGrantsApplied": win_streak_grants_applied,
+        "levelGrants": level_grants,
+        "levelGrantsApplied": level_grants_applied,
+        "levelTakes": level_takes,
+        "levelTakesApplied": level_takes_applied,
         "draws": draws,
         "skinShardTenths": skin_shard_tenths,
     }, None
@@ -1237,6 +1255,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_coins()
         elif self.path == "/api/admin/give-levels":
             self.handle_admin_give_levels()
+        elif self.path == "/api/admin/take-levels":
+            self.handle_admin_take_levels()
         elif self.path == "/api/admin/give-pass-tokens":
             self.handle_admin_give_pass_tokens()
         elif self.path == "/api/admin/give-draws":
@@ -1703,6 +1723,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["passTokenGrants"] = int((prev or {}).get("passTokenGrants", 0) or 0)
         profile["drawGrants"] = int((prev or {}).get("drawGrants", 0) or 0) # 현금 · 관리자 지급 누계는 서버 값
         profile["winStreakGrants"] = int((prev or {}).get("winStreakGrants", 0) or 0)  # 관리자 연승 지급 누계도 서버 값
+        profile["levelGrants"] = int((prev or {}).get("levelGrants", 0) or 0)  # 관리자 레벨 지급 · 차감 누계도 서버 값
+        profile["levelTakes"] = int((prev or {}).get("levelTakes", 0) or 0)
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
@@ -2444,8 +2466,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def handle_admin_give_coins(self):
         self._handle_admin_adjust("coins", 1)
 
+    # 레벨 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게") — 예전엔 레벨 칸을 직접 올렸는데, 레벨은 게임이 저장마다
+    # 덮어쓰는 값이라 접속 중인 사람에게는 다음 저장에 지워졌다. 이제 연승 지급처럼 지급 · 차감 누계만 올리고, 게임이 그 차이만큼
+    # 레벨을 고친다(접속 중이면 몇 초 안에, 아니면 다음 접속 때 — src/profile.js의 applyAdminGrants).
     def handle_admin_give_levels(self):
-        self._handle_admin_adjust("level", 1)
+        self._handle_admin_adjust("levelGrants", 1, LEVEL_GRANT_MAX)
+
+    def handle_admin_take_levels(self):
+        self._handle_admin_adjust("levelTakes", 1, LEVEL_GRANT_MAX)
 
     # 패스 토큰 지급(사용자 요청 — "관리자 페이지에서 토큰 줄수 있음") — 지급 누계만 올린다. 실제로 토큰을
     # 더하는 건 클라이언트다(src/profile.js의 applyPassTokenGrants, default_profile의 설명 참고).
