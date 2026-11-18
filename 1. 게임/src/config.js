@@ -962,6 +962,10 @@ const DEFAULT_WEAPONS = {
     selfPush: 75,
     selfPushMax: 95,
     selfFullRadius: 5,
+    // 로켓 점프가 닿는 거리(설계 결정, 사용자 지적 — "2번째로 쏘는 발이 자기쪽으로 땅으로 쏴도 씹히는 문제"). 예전엔 폭발 반경
+    // (explosionRadius)을 그대로 썼는데, 관리자 밸런스 패치로 폭발 반경을 2로 줄이자 공중에서 발밑 바닥에 쏘는 두 번째 로켓 점프가
+    // 늘 닿지 않았다 — 피해 반경과 떼어 예전 폭발 반경(11)을 기본으로 둔다. 관리자 페이지에서 따로 바꿀 수 있다.
+    selfBlastRadius: 11,
     selfAirDrag: 0.8,
     selfGroundFriction: 9,
     zoomFov: 58, // 문서 미기재 — 조준 확정값. 정밀 조준용 무기가 아니라 약하게만 좁힌다

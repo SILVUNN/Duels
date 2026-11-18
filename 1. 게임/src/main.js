@@ -3372,7 +3372,10 @@ function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.
   for (const enemy of opponents) {
     if (!enemy.alive) continue;
     const center = enemyBodyCenter(enemy);
-    const d = position.distanceTo(center);
+    // 거리는 상대 몸(발끝 ~ 머리)에서 가장 가까운 곳까지 — 예전엔 몸 가운데(발에서 3 위)까지 재서, 관리자 밸런스 패치로 폭발 반경을
+    // 3보다 작게(2) 줄이자 발밑 · 바로 옆 바닥에 맞혀도 피해가 하나도 안 들어갔다(사용자 지적 — "RPG로 적을 맞춰도 데미지가 안
+    // 들어가는 문제"). 가림 검사는 그대로 몸 가운데로 본다.
+    const d = blastDistanceToBody(position, enemy.group.position);
     if (d >= def.explosionRadius || blastBlocked(position, center)) continue;
     const power = blastFalloff(def, d);
     if (!alreadyDamagedEnemies.has(enemy)) {
@@ -3387,8 +3390,10 @@ function explodeRocket(position, def, alreadyDamagedEnemies, normal = new THREE.
   // 자기 자신은 데미지 없이 날아가기만 한다(로켓 점프). 거리는 **내 몸(발끝 ~ 머리)에서 가장 가까운 곳**까지 잰다 — 예전엔 몸
   // 가운데(발에서 3)까지 재서, 관리자 밸런스 패치로 폭발 반경을 3보다 작게(2) 줄이자 발밑에 쏴도 늘 반경 밖이라 아예 안 날아갔다
   // (사용자 지적 — "RPG 자기한테 쏴도 안 날라가").
+  // 로켓 점프가 닿는 거리는 피해 반경과 따로 잰다(selfBlastRadius, 기본 11 — 예전 폭발 반경) — 피해 반경을 줄여도 공중에서 발밑
+  // 바닥에 한 발 더 쏘는 로켓 점프가 씹히지 않게(사용자 지적 — "2번째로 쏘는 발이 자기쪽으로 땅으로 쏴도 씹히는 문제").
   const myD = blastDistanceToMe(position);
-  if (def.selfLaunchStrength && player.alive && myD < def.explosionRadius && !blastBlocked(position, camera.position)) {
+  if (def.selfLaunchStrength && player.alive && myD < selfBlastRadius(def) && !blastBlocked(position, camera.position)) {
     launchFromBlast(def, position, myD);
   }
 }
@@ -3424,18 +3429,26 @@ function rocketBlast(position, def, normal, scorch, style) {
 // 띄우기(launchStrength)보다 약해지지는 않는다. 서버가 빠른 비행을 과속으로 잡지 않도록 번호를
 // 올려 알린다(blastSeq, 3. 서버/anticheat.py).
 const _blastLook = new THREE.Euler();
-// 폭발점에서 내 몸(발끝 ~ 머리 위 0.6)의 세로 막대까지 가장 가까운 거리 — 발밑에서 터지면 0에 가깝다.
+// 폭발점에서 몸(발끝 ~ 머리 꼭대기)의 세로 막대까지 가장 가까운 거리 — 발밑에서 터지면 0에 가깝다. 나 · 상대 모두 같은 식이다.
+function blastDistanceToBody(position, feet) {
+  const y = THREE.MathUtils.clamp(position.y, feet.y, feet.y + CHARACTER.height);
+  return Math.hypot(position.x - feet.x, position.y - y, position.z - feet.z);
+}
+const _myFeetForBlast = new THREE.Vector3();
 function blastDistanceToMe(position) {
-  const feetY = camera.position.y - CHARACTER.eyeHeight;
-  const y = THREE.MathUtils.clamp(position.y, feetY, camera.position.y + 0.6);
-  return Math.hypot(position.x - camera.position.x, position.y - y, position.z - camera.position.z);
+  return blastDistanceToBody(position, _myFeetForBlast.copy(camera.position).setY(camera.position.y - CHARACTER.eyeHeight));
+}
+// 로켓 점프가 닿는 거리 — 따로 정하지 않았으면 폭발 반경과 같다.
+function selfBlastRadius(def) {
+  return def.selfBlastRadius ?? def.explosionRadius;
 }
 function launchFromBlast(def, position, distance) {
   // 다 받는 반경(selfFullRadius)이 폭발 반경보다 크면(밸런스 패치로 반경만 줄인 경우) 반경 안은 전부 다 받는다 — 예전 식은
   // 분모가 음수가 되어 오히려 가장 약하게(0.2) 띄웠다.
-  const full = Math.min(def.selfFullRadius ?? def.explosionRadius, def.explosionRadius);
+  const reach = selfBlastRadius(def);
+  const full = Math.min(def.selfFullRadius ?? reach, reach);
   const close = distance <= full ? 1
-    : THREE.MathUtils.clamp(1 - (distance - full) / Math.max(0.001, def.explosionRadius - full), 0.2, 1);
+    : THREE.MathUtils.clamp(1 - (distance - full) / Math.max(0.001, reach - full), 0.2, 1);
   const input = player.inputHeading();
   const yaw = _blastLook.setFromQuaternion(camera.quaternion, "YXZ").y;
   const [x, z] = blastPushDir(

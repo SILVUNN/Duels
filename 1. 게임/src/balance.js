@@ -84,6 +84,7 @@ export const STAT_FIELDS = {
   rocketBoostTime: { dir: 0, unit: "s", names: ["로켓 가속 시간", "Rocket boost time", "Время разгона ракеты", "ロケット加速時間", "रॉकेट बूस्ट समय"] },
   rocketLife: { dir: 1, unit: "s", names: ["로켓 비행 시간", "Rocket flight time", "Время полёта ракеты", "ロケット飛行時間", "रॉकेट उड़ान समय"] },
   selfLaunchStrength: { dir: 1, names: ["로켓 점프 세기", "Rocket jump strength", "Сила ракетного прыжка", "ロケットジャンプの強さ", "रॉकेट जंप शक्ति"] },
+  selfBlastRadius: { dir: 1, names: ["로켓 점프 반경", "Rocket jump radius", "Радиус ракетного прыжка", "ロケットジャンプの半径", "रॉकेट जंप त्रिज्या"] },
   selfPush: { dir: 0, names: ["자기 밀어내기", "Self push", "Самоотталкивание", "自分への押し出し", "स्वयं धक्का"] },
   selfPushMax: { dir: 0, names: ["자기 밀어내기 최대", "Self push max", "Макс. самоотталкивание", "自分への押し出し最大", "अधिकतम स्वयं धक्का"] },
   selfFullRadius: { dir: 0, names: ["자기 밀어내기 반경", "Self push radius", "Радиус самоотталкивания", "自分への押し出し半径", "स्वयं धक्का त्रिज्या"] },

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.191.5] — 2026-11-18
+
+### Fixed
+
+- **RPG hits doing no damage** — with a small blast radius, hitting the ground at an opponent's feet did zero damage. The distance
+  is now measured to the closest part of their body instead of its middle (the bomb launcher works the same way).
+- **RPG second rocket jump not launching you** — how far a rocket jump reaches is now separate from the blast damage radius (11 by
+  default), so shooting the ground below you in mid-air launches you again even with a smaller damage radius. The admin page can
+  set the "Rocket jump radius" on its own.
+
 ## [0.191.4] — 2026-11-17
 
 ### Changed
