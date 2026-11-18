@@ -1391,6 +1391,13 @@
           <span class="profileStatLabel" data-i18n="profileStatDeaths">사망 횟수</span>
           <span class="profileStatValue num" id="profileStatDeathsValue"></span>
         </li>
+        <!-- 최고 연승(사용자 요청 — "최대 연승도 표시되고, 현재 연승이 이름 옆에 지금처럼") — 한 줄을 다 쓰는 카드. 지금 연승은 이름 아래
+             칩(#profileStreak) 그대로이고, 여기엔 최고 기록과 작게 지금 연승. src/ui.js의 showProfileScreen이 채운다. -->
+        <li class="profileStatCard full streakCard">
+          <span class="profileStatLabel" data-i18n="profileStatBestStreak">최고 연승</span>
+          <span class="streakCardValue" id="profileStatBestStreakValue"></span>
+          <span class="streakCardNow" id="profileStatStreakNow"></span>
+        </li>
       </ul>
 
       <button type="button" id="profileCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>

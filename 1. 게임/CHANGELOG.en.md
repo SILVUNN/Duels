@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.192.2] — 2026-11-18
+
+### Changed
+
+- **Best win streak card on the profile** — your best-ever win streak is now always shown under the stat cards (your current
+  streak stays in the chip under your name).
+
 ## [0.192.1] — 2026-11-18
 
 ### Changed

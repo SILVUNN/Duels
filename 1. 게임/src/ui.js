@@ -2677,8 +2677,11 @@ export function showProfileScreen(profile) {
   profileStreakEl.hidden = streak < showFrom;
   profileStreakEl.innerHTML = streak >= showFrom ? `${STREAK_FLAME_SVG}<span>${escapeHtml(t("profileStreak", streak))}</span>` : "";
   profileStreakEl.classList.toggle("hot", streak >= 5);
-  profileStreakBestEl.hidden = !(best >= showFrom && best > streak);
-  profileStreakBestEl.textContent = best >= showFrom ? t("profileStreakBest", best) : "";
+  // 최고 연승은 아래 카드가 늘 보여 준다(사용자 요청 — "최대 연승도 표시되고") — 이름 아래 작은 글자는 겹치므로 숨긴다.
+  profileStreakBestEl.hidden = true;
+  el("profileStatBestStreakValue").innerHTML = `${STREAK_FLAME_SVG}<b>${escapeHtml(t("profileStreak", best))}</b>`;
+  el("profileStatBestStreakValue").classList.toggle("hot", best >= 5);
+  el("profileStatStreakNow").textContent = t("profileStreakNow", streak);
   renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
   profileScreenEl.hidden = false;
 }

@@ -19528,6 +19528,25 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .profileStreakBest { font-size: 11.5px; font-weight: 700; color: var(--text-muted); }
 
+/* 최고 연승 카드(사용자 요청 — "최대 연승도 표시되고") — 숫자 카드 아래 한 줄을 다 쓴다. 이름 아래 칩과 같은 불꽃 주황. */
+.profileStatCard.full { grid-column: 1 / -1; }
+.profileStatCard.streakCard {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  border-color: rgba(255, 122, 42, 0.32);
+  background: linear-gradient(90deg, rgba(255, 122, 42, 0.14), rgba(255, 122, 42, 0.03) 70%);
+}
+.profileStatCard.streakCard:hover { border-color: rgba(255, 122, 42, 0.55); }
+.streakCardValue { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 800; color: #ffb27a; font-variant-numeric: tabular-nums; }
+.streakCardValue .streakFlame { width: 22px; height: 22px; }
+.streakCardValue.hot { color: #ffe0b8; text-shadow: 0 0 12px rgba(255, 140, 50, 0.5); }
+.streakCardValue.hot .streakFlame { animation: streakFlicker 1.1s ease-in-out infinite; transform-origin: 50% 90%; }
+.streakCardNow { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .streakCardValue.hot .streakFlame { animation: none; }
+}
+
 .endExpRow.streak .endExpRowLabel { color: #ffb27a; }
 
 .endExpRow.plus.streak .endExpRowValue { color: #ffb27a; text-shadow: 0 0 10px rgba(255, 122, 42, 0.45); }
