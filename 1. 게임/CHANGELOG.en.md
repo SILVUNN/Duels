@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.192.1] — 2026-11-18
+
+### Changed
+
+- **Bot matches count toward win streaks** — winning a bot practice match extends your streak and pays the streak bonus EXP. Bot
+  ranked matches raise the streak count with no EXP, like ranked (bot matches are admin-only).
+
 ## [0.192.0] — 2026-11-18
 
 ### Changed

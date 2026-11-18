@@ -408,10 +408,12 @@ function currentMatchKind() {
   return botRankedMatch ? "botRanked" : "practice";
 }
 
-// 연승을 세는 판인가 — 사람과 하는 랭크전 · 일반 매치만(사용자 확정, 0. 설계/3. 레벨 시스템.md "연승"). 관리자의 봇 · 연습
-// 매치와 맵 메이커 대전은 연승을 잇지도 끊지도 않는다.
+// 연승을 세는 판인가 — 사람과 하는 랭크전 · 일반 매치, 그리고 **봇 매치**(봇 연습 · 봇 랭크 매치 — 관리자만 할 수 있다).
+// 처음엔 봇 매치를 빼 두었는데 "봇 매치 이겼는데 보너스 안줌"(사용자 지적) — 봇 매치는 관리자만 하므로 연승을 부풀릴 걱정이 없어
+// 넣었다. 보너스 경험치는 경험치를 주는 판(일반 매치 · 봇 연습)에서만 나가고, 랭크전 · 봇 랭크 매치는 연승 숫자만 올린다
+// (랭크전은 경험치가 없다 — profile.js의 addMatchResult). 맵 메이커 대전("custom")은 연습이라 잇지도 끊지도 않는다.
 function countsForWinStreak(kind = currentMatchKind()) {
-  return kind === "ranked" || kind === "normal";
+  return kind === "ranked" || kind === "normal" || kind === "practice" || kind === "botRanked";
 }
 
 // 맵 메이커로 만든 맵의 대전 — 연습이라 경험치·보석·랭크·퀘스트·신뢰도·전적·통계가 움직이지 않는다
