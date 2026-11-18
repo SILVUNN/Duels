@@ -23,6 +23,7 @@ import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 import { buildSakuraMap } from "./mapSakura.js";
 import { buildFrostMap } from "./mapFrost.js";
 import { buildHarborMap } from "./mapHarbor.js";
+import { buildPlainsMap } from "./mapPlains.js";
 // 저격 맵(해 질 녘 사막 요새, 사용자 요청 — "맵을 훨씬 더 고퀄하게")은 따로 떼어 냈다 — 0. 설계/6. 맵/1. 저격 맵.md.
 import { buildSniperMap } from "./mapDesert.js";
 // 기본 · 네온 · 유니버스 맵 다듬기(사용자 요청 — "다른 맵(기본·네온·유니버스 등)의 고퀄화") — 판정 위에 보이는 것만 얹는다.
@@ -38,6 +39,7 @@ export function buildMap(group, mapId = "basic") {
   if (mapId === "sakura") return buildSakuraMap(group);
   if (mapId === "frost") return buildFrostMap(group);
   if (mapId === "harbor") return buildHarborMap(group);
+  if (mapId === "plains") return buildPlainsMap(group);
   if (mapId === "lobby") return buildLobby(group);
   return buildBasicMap(group);
 }

@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.192.0] — 2026-11-18
+
+### Changed
+
+- **Scythe swing** — the scythe (skins included) now sweeps across the screen with every hit, alternating right-to-left and
+  left-to-right.
+
+### Added
+
+- **New map "Windswept Plains"** — the biggest map yet (340 × 480, about twice the Harbor Yard). A highland meadow at sunset with
+  a standing-stone circle, a ruined stone aqueduct (walk under its arches or stand on top), windmills, watchtowers, hay bales,
+  carts, boulders and oaks, with hills and mountain ranges stretching out past the walls. The grass sways in the wind and the
+  windmills turn. It appears in normal matches.
+
 ## [0.191.5] — 2026-11-18
 
 ### Fixed

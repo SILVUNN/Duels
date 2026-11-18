@@ -233,6 +233,60 @@ const DEFAULT_HARBOR_MAP = {
   ],
 };
 
+// 바람의 평원(사용자 요청 — "엄청 넓은 맵도 만들어줘", 0. 설계/6. 맵/8. 바람의 평원 맵.md) — 일반 매치 전용 맵이다.
+// 해 질 녘 고원 초원. 가장 넓은 맵이다 — 340 × 480(항구 야적장 200 × 400의 2배 넓이). 넓게 트인 들판이라 멀리서 서로 보이는 만큼
+// 엄폐를 고르게 흩뿌렸다: 한가운데 선돌 원(헨지) · 양쪽을 가로지르는 무너진 돌 수로(아래 아치로 지나가고, 위에 올라설 수 있다) ·
+// 풍차 · 무너진 망루 · 허물어진 담 · 낮은 돌담 · 나무 울타리 · 건초 · 수레 · 바위 · 참나무. 사분면 하나만 적고 네 방향으로
+// 뒤집는다(quad), axis는 z축 위(x = 0)에서 앞뒤로만, center는 한가운데 하나. y가 있으면 그 높이부터 쌓는다(수로 윗길).
+const DEFAULT_PLAINS_MAP = {
+  halfWidth: 170,
+  halfLength: 240,
+  spawnZoneDepth: 24,
+  center: [
+    { kind: "altar", w: 7, h: 1.8, d: 4.4 }, // 선돌 원 한가운데 제단(낮다 — 뛰어넘는다)
+  ],
+  axis: [
+    { kind: "rubble", z: 96, w: 16, h: 7, d: 7 }, // 수로가 무너진 자리 — 가운데 길의 양 끝 스폰이 서로 곧게 보이지 않게 막는다
+    { kind: "hayStack", z: 146, w: 8, h: 4.6, d: 4 },
+    { kind: "wall", z: 56, w: 16, h: 2.6, d: 1.6 },
+  ],
+  quad: [
+    { kind: "ruinWall", x: 18, z: 188, w: 14, h: 8, d: 2.2 }, // 스폰 앞 허물어진 담
+    { kind: "hayStack", x: 50, z: 204, w: 8, h: 4.6, d: 4 },
+    { kind: "tower", x: 100, z: 198, w: 12, h: 16, d: 12 }, // 무너진 망루
+    { kind: "boulder", x: 146, z: 212, w: 8, h: 5, d: 7 },
+    { kind: "fence", x: 132, z: 176, w: 20, h: 2.2, d: 0.6 },
+    { kind: "cart", x: 34, z: 168, w: 4, h: 3.4, d: 7 },
+    { kind: "windmill", x: 66, z: 160, w: 8, h: 22, d: 8 },
+    { kind: "hay", x: 88, z: 172, w: 4.6, h: 3.4, d: 3.4 },
+    { kind: "wall", x: 112, z: 150, w: 1.6, h: 2.6, d: 24 },
+    { kind: "boulder", x: 154, z: 140, w: 9, h: 6, d: 8 },
+    { kind: "tree", x: 88, z: 128, w: 2.4, h: 14, d: 2.4 },
+    { kind: "tree", x: 26, z: 128, w: 2.4, h: 14, d: 2.4 },
+    { kind: "hay", x: 46, z: 136, w: 4.6, h: 3.4, d: 3.4 },
+    { kind: "menhir", x: 130, z: 118, w: 3.2, h: 10, d: 2.6 }, // 들판에 홀로 선 선돌
+    // 돌 수로 — 기둥 다섯 위에 윗길(16 ~ 19). 기둥 사이 아치 밑으로 지나가고, 로켓 점프 · 스프링으로 윗길에 올라선다.
+    { kind: "aqPier", x: 36, z: 92, w: 5, h: 16, d: 5 },
+    { kind: "aqPier", x: 66, z: 92, w: 5, h: 16, d: 5 },
+    { kind: "aqPier", x: 96, z: 92, w: 5, h: 16, d: 5 },
+    { kind: "aqPier", x: 126, z: 92, w: 5, h: 16, d: 5 },
+    { kind: "aqPier", x: 156, z: 92, w: 5, h: 16, d: 5 },
+    { kind: "aqDeck", x: 96, y: 16, z: 92, w: 128, h: 3, d: 6 },
+    { kind: "rubble", x: 20, z: 98, w: 8, h: 3.2, d: 6 }, // 무너져 떨어진 수로 조각
+    { kind: "hayStack", x: 58, z: 66, w: 8, h: 4.6, d: 4 },
+    { kind: "boulder", x: 104, z: 60, w: 8, h: 5, d: 7 },
+    { kind: "fence", x: 146, z: 70, w: 0.6, h: 2.2, d: 20 },
+    { kind: "cart", x: 40, z: 56, w: 4, h: 3.4, d: 7 },
+    { kind: "wall", x: 64, z: 38, w: 20, h: 2.6, d: 1.6 },
+    { kind: "tower", x: 124, z: 28, w: 12, h: 16, d: 12 },
+    { kind: "windmill", x: 158, z: 24, w: 8, h: 22, d: 8 },
+    { kind: "hay", x: 92, z: 14, w: 4.6, h: 3.4, d: 3.4 },
+    // 한가운데 선돌 원(반지름 22, 여덟 개) — 사분면마다 둘(22.5° · 67.5°)씩.
+    { kind: "menhir", x: 20.3, z: 8.4, w: 3.2, h: 10, d: 2.6 },
+    { kind: "menhir", x: 8.4, z: 20.3, w: 2.6, h: 10, d: 3.2 },
+  ],
+};
+
 const DEFAULT_SAKURA_MAP = {
   halfWidth: 62,
   halfLength: 150,
@@ -1468,6 +1522,7 @@ export const UNIVERSE_MAP = mergeOverride(DEFAULT_UNIVERSE_MAP, overrides.UNIVER
 export const SAKURA_MAP = mergeOverride(DEFAULT_SAKURA_MAP, overrides.SAKURA_MAP);
 export const FROST_MAP = mergeOverride(DEFAULT_FROST_MAP, overrides.FROST_MAP);
 export const HARBOR_MAP = mergeOverride(DEFAULT_HARBOR_MAP, overrides.HARBOR_MAP);
+export const PLAINS_MAP = mergeOverride(DEFAULT_PLAINS_MAP, overrides.PLAINS_MAP);
 export { HARBOR_CONTAINER };
 export const BOT_DIFFICULTY = mergeOverride(DEFAULT_BOT_DIFFICULTY, overrides.BOT_DIFFICULTY);
 export const LEVEL = mergeOverride(DEFAULT_LEVEL, overrides.LEVEL);

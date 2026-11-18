@@ -20445,6 +20445,15 @@ export function createViewmodel(aspect) {
   let nextBarrel = 0;
   let barrelKick = [];
 
+  // 낫 휘두르기(사용자 요청 — "낫은 좌우로 휘두르는 모션 넣어줘 (스킨들도)") — 휘두를 때마다 **번갈아** 오른쪽 → 왼쪽, 왼쪽 →
+  // 오른쪽으로 화면을 가로질러 크게 벤다. 한쪽으로 젖혀 들었다가(0 ~ 0.2) 반대쪽으로 빠르게 베고(0.2 ~ 0.55) 제자리로
+  // 돌아온다(0.55 ~ 1). 손 전체(holder)를 움직이므로 낫 스킨 다섯도 모델을 고치지 않고 같은 모션을 탄다. 길이 0.42초 —
+  // 낫의 공격 간격(0.5초 안팎)보다 짧아 다음 휘두르기와 겹치지 않는다.
+  const SWEEP_TIME = 0.42;
+  let sweepWeapon = false;
+  let swingT = -1;
+  let swingDir = -1;
+
   // skinId가 있고(장착된 스킨) 그 스킨의 모델이 있으면 무기 기본 모델 대신 그걸 쓴다
   // (0. 설계/7. 경제 시스템.md "스킨" — src/profile.js의 equippedSkinFor가 넘겨준다).
   function setWeapon(def, skinId) {
@@ -20456,6 +20465,8 @@ export function createViewmodel(aspect) {
     current.group.visible = true;
     current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
     current.onDraw?.(); // 레전드 스킨의 꺼내는 연출
+    sweepWeapon = def.id === "scythe"; // 낫 · 낫 스킨 모두
+    swingT = -1;
     flash.material.color.set(current.flashColor ?? 0xffcc55); // 물총·에너지 스킨은 불꽃 색이 다르다
     recoil = 1; // 무기를 바꾸면 한 번 들어올리는 느낌
     nextBarrel = 0;
@@ -20465,6 +20476,11 @@ export function createViewmodel(aspect) {
   function onFire() {
     recoil = current?.recoilKick ?? 1; // 대포처럼 무거운 스킨은 더 크게 튄다
     if (!current) return;
+    if (sweepWeapon) {
+      swingT = 0;
+      swingDir = -swingDir; // 번갈아
+      recoil = 0.2; // 뒤로 튀는 반동은 거의 없앤다 — 옆으로 베는 모션이 주인공이다
+    }
     // 활 — 총구 화염 대신 "화살이 날아가는" 모션을 시작한다(사용자 요청).
     current.onRelease?.();
     if (current.barrels) {
@@ -20533,15 +20549,52 @@ export function createViewmodel(aspect) {
     const adsY = sight ? -sight.y : 0;
     const adsZ = sight ? -sight.z - 0.1 : BASE.z;
 
+    // 낫 휘두르기 — k는 -1(젖혀 든 쪽 끝) → +1(벤 쪽 끝), amp는 들어가고 빠지는 정도.
+    let swX = 0, swY = 0, swZ = 0, swYaw = 0, swRoll = 0, swPitch = 0;
+    if (swingT >= 0) {
+      swingT += dt / SWEEP_TIME;
+      if (swingT >= 1) {
+        swingT = -1;
+      } else {
+        const t = swingT;
+        let k;
+        let amp;
+        if (t < 0.2) {
+          const u = t / 0.2;
+          k = -(1 - (1 - u) ** 2);
+          amp = u;
+        } else if (t < 0.55) {
+          const u = (t - 0.2) / 0.35;
+          k = -1 + 2 * (1 - (1 - u) ** 3);
+          amp = 1;
+        } else {
+          const u = (t - 0.55) / 0.45;
+          k = 1;
+          amp = 1 - u * u * (3 - 2 * u);
+        }
+        const d = swingDir;
+        const mid = 1 - k * k; // 벨 때(가운데)가 가장 크다
+        // 손은 화면 오른쪽에 있어서 오른쪽으로 크게 돌리면 날이 화면 밖으로 나간다 — 휘두르는 동안 손을 조금 왼쪽(가운데)으로
+        // 끌어오고, 오른쪽으로 도는 폭은 왼쪽보다 작게 둔다. 그래야 어느 방향으로 베든 날이 화면 안에서 지나간다.
+        const turn = d * k; // + 왼쪽을 본다, - 오른쪽을 본다
+        swX = (-d * k * 0.15 - 0.11) * amp;
+        swY = 0.05 * Math.max(0, -k) * amp - 0.03 * mid * amp;
+        swZ = -0.07 * mid * amp;
+        swYaw = turn * (turn >= 0 ? 0.85 : 0.45) * amp;
+        swRoll = -d * k * 0.38 * amp;
+        swPitch = -0.16 * mid * amp;
+      }
+    }
+
     holder.position.set(
-      lerp(BASE.x, adsX, ads) + bobX * bobScale + (rigPos ? rigPos[0] : 0),
-      lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08 + (rigPos ? rigPos[1] : 0),
-      lerp(BASE.z, adsZ, ads) + recoil * 0.05 + (rigPos ? rigPos[2] : 0),
+      lerp(BASE.x, adsX, ads) + bobX * bobScale + (rigPos ? rigPos[0] : 0) + swX,
+      lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08 + (rigPos ? rigPos[1] : 0) + swY,
+      lerp(BASE.z, adsZ, ads) + recoil * 0.05 + (rigPos ? rigPos[2] : 0) + swZ,
     );
     holder.rotation.set(
-      -recoil * 0.18 * (1 - ads * 0.5) + lowered * 0.7 + reloadDip * 0.18 + (rigRot ? rigRot[0] : 0),
-      lowered * 0.3 + (rigRot ? rigRot[1] : 0),
-      reloadDip * 0.1 + (rigRot ? rigRot[2] : 0),
+      -recoil * 0.18 * (1 - ads * 0.5) + lowered * 0.7 + reloadDip * 0.18 + (rigRot ? rigRot[0] : 0) + swPitch,
+      lowered * 0.3 + (rigRot ? rigRot[1] : 0) + swYaw,
+      reloadDip * 0.1 + (rigRot ? rigRot[2] : 0) + swRoll,
     );
 
     if (flashTimer > 0) {
