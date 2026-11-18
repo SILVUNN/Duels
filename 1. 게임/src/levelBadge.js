@@ -17,9 +17,10 @@
 //   frost      300 ~ 499             서리(얼음빛)          모서리 얼음 결정 + 별 + 날개
 //   prism      500 ~ 999             무지갯빛(빙글 돈다)    날개 + 왕관
 //   nebula     1,000 ~ 9,999         성운(보라 · 남색)      별 박힌 안쪽 + 궤도 고리 + 날개 + 왕관
-//   celestial  10,000 ~ 99,999       천상(흰빛 · 금)        머리 위 후광 + 큰 날개 + 별
-//   eternal    100,000 ~ 999,999     영원(검정 · 금)        겹 틀 + 햇살 + 큰 날개 + 왕관
-//   infinity   1,000,000 ~           무한(무지갯빛)          겹 틀 + 햇살 + 큰 날개 + 왕관 + 별 박힌 안쪽 + 아래 ∞
+//   celestial  10,000 ~ 39,999       천상(흰빛 · 금)        머리 위 후광 + 큰 날개 + 별
+//   eternal    40,000 ~ 99,999       영원(검정 · 금)        겹 틀 + 햇살 + 큰 날개 + 왕관
+//   infinity   100,000 ~             무한(무지갯빛)          겹 틀 + 햇살 + 큰 날개 + 왕관 + 별 박힌 안쪽 + 아래 ∞
+//   (천상 · 영원 · 무한의 경계는 사용자 확정 — "천상: Lv 10000 ~ 39999, 영원: 40000 ~ 99999, 무한: 100000 ~")
 //
 // 단계 경계는 실제로 오를 수 있는 곳에 촘촘하다: 레벨 N까지 모으는 경험치는 약 5 × N²이라(src/profile.js의 expToNext) 레벨 100은
 // 일반 매치 약 1000판, 300은 그 9배다. 1000 위 단계는 관리자 지급 같은 특별한 경우의 몫이다(설계 결정).
@@ -45,8 +46,8 @@ const TIERS = [
   { id: "prism", from: 500, deco: ["wings", "crown"], rainbow: "prism" },
   { id: "nebula", from: 1000, deco: ["starfield", "orbit", "wings", "crown"] },
   { id: "celestial", from: 10000, deco: ["halo", "wingsBig", "star"] },
-  { id: "eternal", from: 100000, deco: ["doubleFrame", "rays", "wingsBig", "crown"] },
-  { id: "infinity", from: 1000000, deco: ["doubleFrame", "rays", "wingsBig", "crown", "starfield", "infinity"], rainbow: "infinity" },
+  { id: "eternal", from: 40000, deco: ["doubleFrame", "rays", "wingsBig", "crown"] },
+  { id: "infinity", from: 100000, deco: ["doubleFrame", "rays", "wingsBig", "crown", "starfield", "infinity"], rainbow: "infinity" },
 ];
 
 export function levelTier(level) {

@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.1] — 2026-11-19
+
+### Changed
+
+- **Level tier ranges** — Celestial is now Lv.10,000 – 39,999, Eternal 40,000 – 99,999, and Infinity starts at 100,000.
+
 ## [0.193.0] — 2026-11-19
 
 ### Added
