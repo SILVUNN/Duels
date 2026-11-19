@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.3] — 2026-11-20
+
+### Changed
+
+- **Trust screen design** — rebuilt as a gauge on the left and a status board on the right. The gauge now has zone bands
+  (0–50 red, 50–70 amber, 70–100 green), a tick every 5, a knob that rises to your current value and a shield behind the number;
+  locked match types show a bar for how close they are to unlocking. The rules are laid out as a 2 × 2 grid.
+
 ## [0.193.2] — 2026-11-19
 
 ### Changed

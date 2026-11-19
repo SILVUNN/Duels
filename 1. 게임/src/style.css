@@ -11076,6 +11076,232 @@ select:focus-visible {
   .tArc, .tArcGlow { transition: none; }
 }
 
+/* ── 신뢰도 고퀄 (사용자 요청 — "신뢰도 훨씬 고퀄하게", 0. 설계/8. 신뢰도.md "화면") ─────────────────────────────
+   세로로 긴 한 줄 대신 왼쪽 계기판 · 오른쪽 상황판으로 나눈다. 계기판은 금속 테 + 구간 띠 + 5마다 눈금 + 손잡이,
+   가운데 방패 위에 숫자. 상태 색(--t-c · --t-c2)은 위 규칙 그대로 — 완벽 초록 · 양호 청록 · 랭크전 잠김 주황 · 단체전 잠김 빨강.
+   위 규칙을 덮어쓰므로 #trustPanel을 앞에 붙였다. */
+#trustPanel {
+  width: 820px;
+  padding: 24px 30px 20px;
+  background:
+    radial-gradient(70% 55% at 26% 30%, color-mix(in srgb, var(--t-c) 13%, transparent), transparent 70%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #141820, #0d1015);
+  border-top: 2px solid color-mix(in srgb, var(--t-c) 70%, transparent);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.75), 0 0 80px color-mix(in srgb, var(--t-c) 10%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#trustPanel .tHead { text-align: center; }
+#trustPanel .tHead h2 {
+  background: linear-gradient(180deg, #ffffff 35%, color-mix(in srgb, var(--t-c) 60%, #ffffff));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+#trustPanel .tGlow { left: 26%; top: 110px; width: 360px; height: 360px; margin-left: -180px; }
+
+#trustPanel .tMain {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin: 14px 0 16px;
+}
+#trustPanel .tLeft { display: flex; flex-direction: column; align-items: center; }
+#trustPanel .tRight { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* 계기판 */
+#trustPanel .tHero { width: 272px; height: 272px; margin: 0; }
+#trustPanel .tBezel { fill: rgba(0, 0, 0, 0.25); stroke: url(#tBezelGrad); stroke-width: 1.5; }
+#trustPanel .tZone {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: butt;
+  transform: rotate(135deg);
+  transform-origin: 120px 120px;
+  opacity: 0.38;
+}
+#trustPanel .tZone.team { stroke: #ff7a7a; }
+#trustPanel .tZone.ranked { stroke: #ffd166; }
+#trustPanel .tZone.open { stroke: #7ee0a1; }
+#trustPanel[data-lock="team"] .tZone.team,
+#trustPanel[data-lock="ranked"] .tZone.ranked,
+#trustPanel[data-lock="none"] .tZone.open { opacity: 1; filter: drop-shadow(0 0 4px currentColor); }
+#trustPanel .tTrack { stroke: rgba(0, 0, 0, 0.5); stroke-width: 13; }
+#trustPanel .tArc { stroke-width: 13; }
+#trustPanel .tArcGlow { stroke-width: 22; opacity: 0.25; }
+#trustPanel .tTick { stroke: rgba(255, 255, 255, 0.16); stroke-width: 1.2; }
+#trustPanel .tTick.major { stroke: rgba(255, 255, 255, 0.45); stroke-width: 2.2; }
+#trustPanel[data-lock="none"] .tTick.major.team,
+#trustPanel[data-lock="none"] .tTick.major.ranked,
+#trustPanel[data-lock="ranked"] .tTick.major.team { stroke: var(--t-c); }
+#trustPanel .tTickLabel { font-size: 11px; fill: var(--text-muted); }
+#trustPanel .tTickLabel.team,
+#trustPanel .tTickLabel.ranked { font-size: 12.5px; fill: var(--text-dim); }
+#trustPanel[data-lock="none"] .tTickLabel.team,
+#trustPanel[data-lock="none"] .tTickLabel.ranked,
+#trustPanel[data-lock="ranked"] .tTickLabel.team { fill: var(--t-c); }
+
+/* 방패 — 숫자 뒤에 은은하게. 위쪽 광택 한 장. */
+.tShieldStopA { stop-color: color-mix(in srgb, var(--t-c) 30%, transparent); }
+.tShieldStopB { stop-color: color-mix(in srgb, var(--t-c) 4%, transparent); }
+#trustPanel .tShield { fill: url(#tShieldGrad); stroke: color-mix(in srgb, var(--t-c) 45%, transparent); stroke-width: 1.4; }
+#trustPanel .tShieldShine { fill: #ffffff; opacity: 0.05; }
+
+/* 손잡이 — 고리 끝에서 상태 색으로 빛난다 */
+#trustPanel .tKnobHalo { fill: var(--t-c); opacity: 0.28; filter: blur(2px); }
+#trustPanel .tKnobDot { fill: #ffffff; stroke: var(--t-c); stroke-width: 3; }
+
+#trustPanel .tCore { padding-top: 4px; }
+#trustPanel .tValue {
+  font-size: 72px;
+  background: linear-gradient(180deg, #ffffff 40%, color-mix(in srgb, var(--t-c) 70%, #ffffff));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 4px 14px color-mix(in srgb, var(--t-c) 45%, transparent));
+}
+#trustPanel .tMax { margin-top: 0; }
+#trustPanel .tState {
+  margin-top: -6px;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  color: #0d1015;
+  border: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t-c) 55%, #ffffff), var(--t-c));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 16px -6px color-mix(in srgb, var(--t-c) 70%, transparent);
+}
+#trustPanel .tStatus { max-width: 290px; margin: 12px 0 0; font-size: 12.5px; text-align: center; }
+
+/* 할 수 있는 매치 — 세로 세 줄. 잠긴 줄은 상태 색이 배고, 아래 막대가 열리기까지 얼마나 왔는지 보여 준다. */
+#trustPanel .tSection { margin: 0; }
+#trustPanel .tSectionTitle { margin: 0 0 7px; font-size: 10.5px; letter-spacing: 0.18em; }
+#trustPanel .tGates { grid-template-columns: 1fr; gap: 6px; }
+#trustPanel .tGate {
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 11px;
+  padding: 9px 14px 11px 10px;
+  border-color: rgba(255, 255, 255, 0.07);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #181c25, #12151c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#trustPanel .tGateIcon { grid-row: 1 / span 2; width: 32px; height: 32px; }
+#trustPanel .tGateName { grid-column: 2; grid-row: 1; font-size: 13.5px; }
+#trustPanel .tGateReq { grid-column: 2; grid-row: 2; font-size: 11px; }
+#trustPanel .tGateState { grid-column: 3; grid-row: 1 / span 2; align-self: center; font-size: 12px; text-align: right; }
+#trustPanel .tGate.open .tGateState { color: #7ee0a1; }
+#trustPanel .tGate.locked {
+  border-color: color-mix(in srgb, var(--t-c) 40%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--t-c) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, #1a1d26, #12151c);
+}
+#trustPanel .tGateBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.05);
+}
+#trustPanel .tGateBar i {
+  display: block;
+  width: var(--p, 100%);
+  height: 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, #7ee0a1 50%, transparent), #7ee0a1);
+}
+#trustPanel .tGate.locked .tGateBar i {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t-c) 50%, transparent), var(--t-c));
+  box-shadow: 0 0 8px var(--t-c);
+}
+
+/* 다음 이탈 · 다음 완주 */
+#trustPanel .tForecast { margin: 0; gap: 8px; }
+#trustPanel .tCast {
+  padding: 11px 14px 10px 16px;
+  border-color: rgba(255, 255, 255, 0.07);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--cast-c) 16%, transparent), transparent 65%),
+    linear-gradient(180deg, #181c25, #12151c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#trustPanel .tCastValue { font-size: 36px; filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--cast-c) 45%, transparent)); }
+#trustPanel .tStreak { gap: 5px; margin: 6px 0 4px; }
+#trustPanel .tStreak i {
+  position: relative;
+  width: 30px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+#trustPanel .tStreak i.on { background: linear-gradient(180deg, #b8f5cf, #4fd08a); box-shadow: 0 0 8px rgba(126, 224, 161, 0.55); }
+#trustPanel .tStreak i::after { /* 칸 아래 +1 · +2 · +3 */
+  position: absolute;
+  top: 9px;
+  left: 0;
+  right: 0;
+  font-family: "Rajdhani", "Pretendard", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-style: normal;
+  text-align: center;
+  color: var(--text-muted);
+}
+#trustPanel .tStreak i:nth-child(1)::after { content: "+1"; }
+#trustPanel .tStreak i:nth-child(2)::after { content: "+2"; }
+#trustPanel .tStreak i:nth-child(3)::after { content: "+3"; }
+#trustPanel .tStreak i.on::after { color: #7ee0a1; }
+#trustPanel .tCast.good .tStreak + .tCastNote { margin-top: 10px; }
+
+#trustPanel .tRecord {
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* 규칙 네 줄 — 2 × 2 작은 판 */
+#trustPanel #trustRules {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+}
+#trustPanel #trustRules li {
+  padding: 10px 12px 10px 40px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  border: 1px solid color-mix(in srgb, var(--rule-c) 18%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rule-c) 9%, transparent), rgba(255, 255, 255, 0.015) 70%);
+}
+#trustPanel #trustRules li::before {
+  left: 11px;
+  top: 10px;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  color: #0d1015;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rule-c) 55%, #ffffff), var(--rule-c));
+}
+
+@media (max-width: 860px) {
+  #trustPanel .tMain { grid-template-columns: 1fr; justify-items: center; }
+  #trustPanel .tRight { width: 100%; }
+  #trustPanel #trustRules { grid-template-columns: 1fr; }
+}
+@media (max-height: 760px) {
+  #trustPanel { padding: 16px 26px 14px; }
+  #trustPanel .tHero { width: 236px; height: 236px; }
+  #trustPanel .tValue { font-size: 62px; }
+  #trustPanel .tMain { margin: 8px 0 10px; }
+  #trustPanel #trustRules { margin-bottom: 10px; }
+}
+
 /* 메뉴의 신뢰도 버튼 — 지금 값을 작은 칩으로 붙인다. 잠겼으면 색이 바뀐다. */
 .trustChip {
   padding: 1px 7px;

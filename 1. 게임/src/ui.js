@@ -242,6 +242,8 @@ const trustStateEl = el("trustState");
 const trustArcEl = el("trustArc");
 const trustArcGlowEl = el("trustArcGlow");
 const trustTicksEl = el("trustTicks");
+const trustZonesEl = el("trustZones");
+const trustKnobEl = el("trustKnob");
 const trustStatusEl = el("trustStatus");
 const trustGateEls = {
   normal: el("trustGateNormal"),
@@ -5266,28 +5268,51 @@ function trustArcPoint(fraction, radius) {
   return [120 + radius * Math.cos(angle), 120 + radius * Math.sin(angle)];
 }
 
-// 기준치 눈금 — 고리를 가로지르는 짧은 선과 바깥쪽 숫자. 값이 안 바뀌므로 한 번만 그린다.
-(function drawTrustTicks() {
-  const marks = [
-    { value: TRUST_TEAM_MIN, cls: "team" },
-    { value: TRUST_RANKED_MIN, cls: "ranked" },
+// 계기판 둘레 — 값이 안 바뀌므로 한 번만 그린다(사용자 요청 — "신뢰도 훨씬 고퀄하게").
+//   - 구간 띠: 고리 바깥의 가는 띠가 0~50(단체전까지 잠김) 빨강 · 50~70(랭크전 잠김) 주황 · 70~100(모두 열림) 초록.
+//   - 눈금: 5마다 짧은 눈금, 0 · 50 · 70 · 100은 긴 눈금과 숫자. 기준치(50 · 70) 눈금은 넘어서면 밝아진다(style.css).
+(function drawTrustDial() {
+  const zones = [
+    { from: 0, to: TRUST_TEAM_MIN, cls: "team" },
+    { from: TRUST_TEAM_MIN, to: TRUST_RANKED_MIN, cls: "ranked" },
+    { from: TRUST_RANKED_MIN, to: TRUST_MAX, cls: "open" },
   ];
-  trustTicksEl.innerHTML = marks.map(({ value, cls }) => {
-    const f = value / TRUST_MAX;
-    const [x1, y1] = trustArcPoint(f, 84);
-    const [x2, y2] = trustArcPoint(f, 108);
-    const [tx, ty] = trustArcPoint(f, 118);
-    return `<line class="tTick ${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`
-      + `<text class="tTickLabel ${cls}" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${value}</text>`;
+  trustZonesEl.innerHTML = zones.map(({ from, to, cls }) => {
+    const len = (TRUST_ARC * (to - from)) / TRUST_MAX;
+    const offset = -(TRUST_ARC * from) / TRUST_MAX;
+    // 구간 사이에 틈을 조금 둔다(0.6) — 띠가 이어진 한 줄이 아니라 세 조각으로 읽히게.
+    return `<circle class="tZone ${cls}" cx="120" cy="120" r="106" pathLength="100" style="stroke-dasharray:${Math.max(0, len - 0.6).toFixed(2)} 100;stroke-dashoffset:${(offset - 0.3).toFixed(2)}"/>`;
   }).join("");
+  const major = new Map([[0, ""], [TRUST_TEAM_MIN, "team"], [TRUST_RANKED_MIN, "ranked"], [TRUST_MAX, ""]]);
+  let out = "";
+  for (let v = 0; v <= TRUST_MAX; v += 5) {
+    const f = v / TRUST_MAX;
+    const big = major.has(v);
+    const [x1, y1] = trustArcPoint(f, big ? 98.5 : 100);
+    const [x2, y2] = trustArcPoint(f, big ? 112 : 103.5);
+    out += `<line class="tTick${big ? ` major ${major.get(v)}` : ""}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    if (big) {
+      const [tx, ty] = trustArcPoint(f, 124);
+      out += `<text class="tTickLabel ${major.get(v)}" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${v}</text>`;
+    }
+  }
+  trustTicksEl.innerHTML = out;
 })();
+
+// 고리 끝의 손잡이 — 지금 값(0~100)의 자리에 둔다. 열 때 고리가 차오르는 동안 같이 따라간다(showTrust).
+function placeTrustKnob(value) {
+  const [x, y] = trustArcPoint(Math.max(0, Math.min(TRUST_MAX, value)) / TRUST_MAX, 92);
+  trustKnobEl.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+}
 
 const GATE_ICON_OPEN = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
 const GATE_ICON_LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 
-function setTrustGate(gateEl, { open, req, need }) {
+function setTrustGate(gateEl, { open, req, need, progress = 100 }) {
   gateEl.classList.toggle("open", open);
   gateEl.classList.toggle("locked", !open);
+  // 잠긴 칸 아래의 가는 막대 — 열리기까지 얼마나 왔나(지금 값 ÷ 열리는 값). 열린 칸은 꽉 찬다.
+  gateEl.style.setProperty("--p", `${open ? 100 : Math.max(0, Math.min(100, progress)).toFixed(1)}%`);
   gateEl.querySelector(".tGateIcon").innerHTML = open ? GATE_ICON_OPEN : GATE_ICON_LOCK;
   if (req != null) gateEl.querySelector(".tGateReq").textContent = req;
   gateEl.querySelector(".tGateState").textContent = open ? t("trustGateOpen") : need;
@@ -5306,6 +5331,7 @@ export function syncTrustUI(profile) {
 
   const fill = (TRUST_ARC * trust) / TRUST_MAX;
   for (const arc of [trustArcEl, trustArcGlowEl]) arc.style.strokeDasharray = `${fill} 100`;
+  placeTrustKnob(trust);
   trustStateEl.textContent = lock === "team" ? t("trustStateTeam")
     : lock === "ranked" ? t("trustStateRanked")
     : trust >= TRUST_MAX ? t("trustStatePerfect") : t("trustStateGood");
@@ -5324,11 +5350,13 @@ export function syncTrustUI(profile) {
     open: lock !== "team",
     req: `2v2·3v3 · ${t("trustGateReq", TRUST_TEAM_MIN)}`,
     need: t("trustGateNeed", pointsToUnlockTeam(trust), matchesToExceed(trust, streak, TRUST_TEAM_MIN)),
+    progress: (trust / (trust + pointsToUnlockTeam(trust))) * 100,
   });
   setTrustGate(trustGateEls.ranked, {
     open: lock === "none",
     req: t("trustGateReq", TRUST_RANKED_MIN),
     need: t("trustGateNeed", pointsToUnlockRanked(trust), matchesToExceed(trust, streak, TRUST_RANKED_MIN)),
+    progress: (trust / (trust + pointsToUnlockRanked(trust))) * 100,
   });
 
   trustNextPenaltyEl.textContent = `-${profile.nextTrustPenalty}`;
@@ -5382,10 +5410,12 @@ export function showTrust() {
   });
   cancelAnimationFrame(trustCountRaf);
   const startedAt = performance.now();
+  placeTrustKnob(0);
   const step = (now) => {
     const k = Math.min(1, (now - startedAt) / 1000);
     const eased = 1 - (1 - k) ** 3;
     trustValueEl.textContent = String(Math.round(target * eased));
+    placeTrustKnob(target * eased); // 손잡이가 고리 끝을 따라 올라간다
     if (k < 1) trustCountRaf = requestAnimationFrame(step);
   };
   trustCountRaf = requestAnimationFrame(step);
