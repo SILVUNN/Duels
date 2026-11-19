@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.2] — 2026-11-19
+
+### Changed
+
+- **Pass window design** — restyled with a season banner (this month's number shown large), reward cells tinted in their track
+  color (sheen, shadow and a spotlight behind the reward; light rays on every 10th level, a double frame on level 100), gem-shaped
+  level nodes, metal track labels, quests with grade-colored stripes, and pass boxes with crown medals. Claimable cells now stand
+  out more clearly.
+
 ## [0.193.1] — 2026-11-19
 
 ### Changed

@@ -5445,6 +5445,7 @@ const passRubyDrawButtonEl = el("passRubyDrawButton");
 const passRubyResultEl = el("passRubyResult");
 const passRingEl = el("passRing");
 const passHeroChipsEl = el("passHeroChips");
+const passTitleBoxEl = passHeroChipsEl.closest(".psTitleBox");
 const passNextLevelLabelEl = el("passNextLevelLabel");
 const passNextRowsEl = el("passNextRows");
 const endPassEl = el("endPass");
@@ -5647,6 +5648,8 @@ export function syncPassUI(profile) {
   passRingEl.style.strokeDashoffset = String(100 - (status.maxed ? 100 : (status.intoLevel / status.tokensPerLevel) * 100));
   // 머리말 뒤에 크게 깔리는 이번 달 숫자(style.css의 #passPanel::after).
   passPanelEl.dataset.monthNum = String(Number(status.month.split("-")[1]) || "");
+  // 제목 상자 오른쪽에 크게 비치는 이번 달 숫자(style.css "패스 고퀄 3차"의 .psTitleBox::after).
+  passTitleBoxEl.dataset.month = String(Number(status.month.split("-")[1]) || "").padStart(2, "0");
   renderPassHeroChips(status);
   renderPassNext(status);
   passRoyalRailEl.textContent = status.royal ? t("passRoyalActive") : t("passRoyalLocked");
