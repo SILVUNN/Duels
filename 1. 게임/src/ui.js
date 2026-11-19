@@ -2689,13 +2689,14 @@ export function showProfileScreen(profile) {
   const best = profile.bestWinStreak ?? 0;
   const showFrom = LEVEL.winStreakShowFrom;
   profileStreakEl.hidden = streak < showFrom;
-  profileStreakEl.innerHTML = streak >= showFrom ? `${STREAK_FLAME_SVG}<span>${escapeHtml(t("profileStreak", streak))}</span>` : "";
+  profileStreakEl.innerHTML = streak >= showFrom ? `${STREAK_FLAME_SVG}<span>${escapeHtml(t("profileStreak", bigNum(streak, 1e5)))}</span>` : "";
+  profileStreakEl.title = streak >= showFrom ? t("profileStreak", streak.toLocaleString()) : "";
   profileStreakEl.classList.toggle("hot", streak >= 5);
   // 최고 연승은 아래 카드가 늘 보여 준다(사용자 요청 — "최대 연승도 표시되고") — 이름 아래 작은 글자는 겹치므로 숨긴다.
   profileStreakBestEl.hidden = true;
-  el("profileStatBestStreakValue").innerHTML = `${STREAK_FLAME_SVG}<b>${escapeHtml(t("profileStreak", best))}</b>`;
+  el("profileStatBestStreakValue").innerHTML = `${STREAK_FLAME_SVG}<b title="${escapeHtml(best.toLocaleString())}">${escapeHtml(t("profileStreak", bigNum(best, 1e6)))}</b>`;
   el("profileStatBestStreakValue").classList.toggle("hot", best >= 5);
-  el("profileStatStreakNow").textContent = t("profileStreakNow", streak);
+  el("profileStatStreakNow").textContent = t("profileStreakNow", bigNum(streak, 1e6));
   renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
   profileScreenEl.hidden = false;
 }
@@ -3904,10 +3905,23 @@ function leaderboardRankDisplay(rankPoints, position) {
 const fmtScore = (v) => (typeof v === "number" ? v.toLocaleString() : String(v));
 
 // 리더보드의 레벨 칩 — 작은 레벨 배지 + "Lv.숫자"(0. 설계/3. 레벨 시스템.md "레벨 표시").
+// 천만이 넘는 레벨은 칸에 다 안 들어가 1.2B · 1Q처럼 줄이고(사용자 지적 — "레벨이 너무 높으면 잘리는 문제"), 전체 숫자는
+// 마우스를 올리면 뜬다.
 function levelChipHtml(level) {
   const n = Number(level) || 1;
-  return `<span class="lbLevelChip lvPill" data-lv="${levelTierOf(n)}">${levelBadgeHtml(n, 18)}${escapeHtml(t("leaderboardLevelCol", formatLevelFull(n)))}</span>`;
+  const full = formatLevelFull(n);
+  return `<span class="lbLevelChip lvPill" data-lv="${levelTierOf(n)}" title="Lv.${full}">${levelBadgeHtml(n, 18)}${escapeHtml(t("leaderboardLevelCol", lbNum(n)))}</span>`;
 }
+
+// 큰 숫자(레벨 · 경험치 · 연승 · 차이) — from부터 1.2M · 3.4B · 1Q처럼 줄인다(그 아래는 쉼표). 관리자 계정처럼 천조 단위가
+// 되면 끊을 데 없는 긴 숫자가 칸을 밀어내 리더보드 시상대 윗부분이 잘리고, "내 순위" 카드 · 프로필의 숫자가 칸 밖으로
+// 나가거나 한 글자씩 세로로 쌓였다(사용자 지적 — "레벨이 너무 높으면 잘리는 문제", "연승도 마찬가지로"). 좁은 자리일수록
+// from을 낮춘다. 전체 숫자는 그 자리의 title(마우스를 올리면 뜬다)에 둔다.
+function bigNum(n, from = 1e7) {
+  const v = Math.max(0, Number(n) || 0);
+  return v >= from ? formatLevelCompact(v) : Math.floor(v).toLocaleString();
+}
+const lbNum = bigNum;
 
 // 한 사람의 "값" 두 칸(등급 칸 · 점수 칸) — 순위표 한 줄, 내 순위 카드가 같은 함수를 쓴다.
 //   랭크 탭: 랭크 엠블럼 칩 / RP + 다음 단계까지의 가는 진행 막대(칩 색)
@@ -3920,12 +3934,12 @@ function leaderboardCells(row) {
   if (view === "streak" || view === "streakBest") {
     const best = view === "streakBest";
     const value = best ? row.bestWinStreak : row.winStreak;
-    const sub = best ? t("leaderboardStreakNowSub", row.winStreak) : t("leaderboardStreakBestSub", row.bestWinStreak);
+    const sub = best ? t("leaderboardStreakNowSub", lbNum(row.winStreak, 1e6)) : t("leaderboardStreakBestSub", lbNum(row.bestWinStreak, 1e6));
     const pct = row.bestWinStreak > 0 ? Math.min(100, (row.winStreak / row.bestWinStreak) * 100) : 0;
     return {
       chip: STREAK_COLOR,
       tier: levelChipHtml(row.level),
-      score: `<span class="lbScoreNum lbStreakNum">${STREAK_FLAME_SVG}<b class="lbRp">${escapeHtml(t("leaderboardStreakCount", value))}</b><small>${escapeHtml(sub)}</small></span>` +
+      score: `<span class="lbScoreNum lbStreakNum">${STREAK_FLAME_SVG}<b class="lbRp" title="${escapeHtml(Number(value).toLocaleString())}">${escapeHtml(t("leaderboardStreakCount", lbNum(value, 1e6)))}</b><small>${escapeHtml(sub)}</small></span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
   }
@@ -3947,7 +3961,7 @@ function leaderboardCells(row) {
     return {
       chip: "var(--accent)",
       tier: levelChipHtml(row.level),
-      score: `<span class="lbScoreNum"><b class="lbRp">${fmtScore(row.exp)}</b><small>/ ${fmtScore(need)}</small></span>` +
+      score: `<span class="lbScoreNum"><b class="lbRp">${lbNum(row.exp)}</b><small>/ ${lbNum(need)}</small></span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
   }
@@ -4016,8 +4030,8 @@ function leaderboardPodiumHtml(row, place, mine) {
     // 연승 — 엠블럼 자리에 큰 불꽃과 연승 수.
     const best = view === "streakBest";
     const value = best ? row.bestWinStreak : row.winStreak;
-    badge = `<span class="lbPodiumStreak${value >= 5 ? " hot" : ""}">${STREAK_FLAME_SVG}<b>${value}</b><small>${escapeHtml(t("leaderboardStreakUnit"))}</small></span>`;
-    score = `<small>${escapeHtml(best ? t("leaderboardStreakNowSub", row.winStreak) : t("leaderboardStreakBestSub", row.bestWinStreak))}</small>`;
+    badge = `<span class="lbPodiumStreak${value >= 5 ? " hot" : ""}" title="${escapeHtml(Number(value).toLocaleString())}">${STREAK_FLAME_SVG}<b>${lbNum(value, 1e5)}</b><small>${escapeHtml(t("leaderboardStreakUnit"))}</small></span>`;
+    score = `<small>${escapeHtml(best ? t("leaderboardStreakNowSub", lbNum(row.winStreak, 1e6)) : t("leaderboardStreakBestSub", lbNum(row.bestWinStreak, 1e6)))}</small>`;
   } else if (view === "rankBest") {
     const info = getRankInfo(row.maxRankPoints);
     badge = `<span class="lbPodiumEmblem">${rankEmblemSvg(info.rank, info.division, { size: place === 1 ? 96 : 72, id: `lbp${place}` })}</span>` +
@@ -4031,9 +4045,13 @@ function leaderboardPodiumHtml(row, place, mine) {
   } else {
     const need = expToNext(row.level);
     const pct = need > 0 ? Math.max(0, Math.min(100, (row.exp / need) * 100)) : 0;
-    badge = `<span class="lbPodiumLevel"><small>LV</small><b>${row.level}</b></span>` +
+    // 레벨 엠블럼(src/levelBadge.js) — 엠블럼 안 숫자는 짧게(1Q), 아래 줄에 전체 숫자를 쉼표마다 끊을 수 있게 적는다.
+    // 예전 육각 메달은 칸 크기가 정해져 있어 긴 레벨이 잘렸다(사용자 지적).
+    const full = formatLevelFull(row.level);
+    badge = `<span class="lbPodiumLevelBadge">${levelBadgeHtml(row.level, place === 1 ? 92 : 72)}</span>` +
+      (row.level >= 10000 ? `<span class="lbPodiumLevelFull" data-lv="${levelTierOf(row.level)}">Lv.${full.replace(/,/g, ",<wbr>")}</span>` : "") +
       `<span class="lbExpTrack" title="${row.exp} / ${need}"><span class="lbExpFill" style="width: ${pct.toFixed(1)}%"></span></span>`;
-    score = `<b class="lbRp">${fmtScore(row.exp)}</b><small>/ ${fmtScore(need)} EXP</small>`;
+    score = `<b class="lbRp">${lbNum(row.exp)}</b><small>/ ${lbNum(need)} EXP</small>`;
   }
   return `
     <div class="lbPodium place${place}${mine ? " mine" : ""}" data-user="${escapeHtml(row.username)}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
@@ -4120,11 +4138,11 @@ function renderLeaderboardTab() {
         gap = t("leaderboardGapRp", rival.rank, fmtScore(rankPointsGap(hi.maxRankPoints, lo.maxRankPoints)));
       } else if (isStreak) {
         const key = view === "streakBest" ? "bestWinStreak" : "winStreak";
-        gap = t("leaderboardGapStreak", rival.rank, Math.max(0, hi[key] - lo[key]));
+        gap = t("leaderboardGapStreak", rival.rank, lbNum(hi[key] - lo[key]));
       } else if (hi.level !== lo.level) {
-        gap = t("leaderboardGapLevel", rival.rank, hi.level - lo.level);
+        gap = t("leaderboardGapLevel", rival.rank, lbNum(hi.level - lo.level));
       } else {
-        gap = t("leaderboardGapExp", rival.rank, fmtScore(Math.max(0, hi.exp - lo.exp)));
+        gap = t("leaderboardGapExp", rival.rank, lbNum(hi.exp - lo.exp));
       }
     }
     leaderboardMyRankEl.innerHTML =
@@ -4812,18 +4830,18 @@ function renderEndExpRows(myScore, oppScore, breakdown) {
     if (breakdown.floored) rows.push({ label: t("endExpFloored", breakdown.matchTotal ?? breakdown.total), value: null, tone: "muted" });
     // 연승 보너스(사용자 요청 — "+1연승당 +5 경험치") — 2연승부터 (N - 1) × 5.
     if (breakdown.streakBonus > 0) {
-      rows.push({ label: t("endExpStreak", breakdown.streak.count), value: breakdown.streakBonus, tone: "plus streak" });
+      rows.push({ label: t("endExpStreak", bigNum(breakdown.streak.count, 1e6)), value: breakdown.streakBonus, tone: "plus streak" });
     }
   }
   // 랭크전 승리는 연승만 잇는다 — 보너스 경험치는 일반 매치에서 받는다는 걸 알려 준다(사용자 확정).
   if (breakdown?.ranked && breakdown.streak?.count >= LEVEL.winStreakShowFrom) {
-    rows.push({ label: t("endExpStreakRanked", breakdown.streak.count), value: null, tone: "muted streak" });
+    rows.push({ label: t("endExpStreakRanked", bigNum(breakdown.streak.count, 1e6)), value: null, tone: "muted streak" });
   }
-  if (breakdown?.streak?.broken) rows.push({ label: t("endStreakBroken", breakdown.streak.broken), value: null, tone: "muted" });
+  if (breakdown?.streak?.broken) rows.push({ label: t("endStreakBroken", bigNum(breakdown.streak.broken, 1e6)), value: null, tone: "muted" });
 
   endExpRowsEl.innerHTML = rows.map((row) => {
     const value = row.value === null ? "" :
-      `<span class="endExpRowValue">${row.value > 0 ? "+" : ""}${row.value}</span>`;
+      `<span class="endExpRowValue">${row.value > 0 ? "+" : row.value < 0 ? "-" : ""}${bigNum(Math.abs(row.value))}</span>`;
     return `<div class="endExpRow ${row.tone}"><span class="endExpRowLabel">${escapeHtml(row.label)}</span>${value}</div>`;
   }).join("");
 
@@ -4859,7 +4877,7 @@ function clearEndAnimations() {
 // 난다. 0 EXP(도중 이탈)면 올릴 게 없으니 바로 찍는다.
 function countUpExp(target) {
   if (target <= 0) {
-    endExpTotalEl.textContent = t("endExpTotal", target);
+    endExpTotalEl.textContent = t("endExpTotal", bigNum(target));
     return;
   }
   const DURATION = 700;
@@ -4867,7 +4885,7 @@ function countUpExp(target) {
   const step = (now) => {
     const p = Math.min(1, (now - start) / DURATION);
     const eased = 1 - (1 - p) * (1 - p) * (1 - p);
-    endExpTotalEl.textContent = t("endExpTotal", Math.round(target * eased));
+    endExpTotalEl.textContent = t("endExpTotal", bigNum(Math.round(target * eased)));
     if (p < 1) endCountRaf = requestAnimationFrame(step);
     else endCountRaf = null;
   };

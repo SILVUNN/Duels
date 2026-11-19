@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.5] — 2026-11-20
+
+### Fixed
+
+- **Very large levels and win streaks getting cut off** — on the leaderboard's top-3 podium, very high levels overflowed the medal
+  and broke the podium and the "My rank" card. Podium levels now use the level emblem (with the full number below past 10,000),
+  and huge levels, EXP and win streaks are shortened like 12.3M or 1Q on the leaderboard, profile and results screen (hover for
+  the full number).
+
 ## [0.193.4] — 2026-11-20
 
 ### Changed
