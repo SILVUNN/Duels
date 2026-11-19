@@ -967,7 +967,7 @@ el("giveWinStreakButton").addEventListener("click", async () => {
   }
   try {
     await request("/api/admin/give-win-streak", { method: "POST", body: { username, amount } });
-    setGiveWinStreakStatus(`${username} 계정에 ${amount}연승을 더했습니다.`, "ok");
+    setGiveWinStreakStatus(`${username} 계정에 ${amount.toLocaleString()}연승을 더했습니다.`, "ok");
     el("giveWinStreakAmountInput").value = "";
   } catch (err) {
     setGiveWinStreakStatus(err.message, "error");

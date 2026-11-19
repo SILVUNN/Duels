@@ -68,7 +68,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
 | POST | `/api/admin/give-levels` · `/api/admin/take-levels` | 토큰(관리자) | `{username, amount}` — 레벨 지급 · 차감(1000조 이하, 1 아래로는 안 내려감). 같은 지급 누계 방식(`levelGrants` · `levelTakes`) |
-| POST | `/api/admin/give-win-streak` | 토큰(관리자) | `{username, amount}` — 지금 연승에 더한다(10000 이하, 최고 연승도 따라 오름). 같은 지급 누계 방식(`winStreakGrants`) |
+| POST | `/api/admin/give-win-streak` | 토큰(관리자) | `{username, amount}` — 지금 연승에 더한다(1000조 이하, 최고 연승도 따라 오름 · 연승은 9000조까지 저장). 같은 지급 누계 방식(`winStreakGrants`) |
 | POST | `/api/admin/roulette-filter` | 토큰(관리자) | `{slots, rarities}` — 관리자 계정의 룰렛에서 나올 칸과 스킨 등급. 둘 다 비우면 원래 확률 |
 | GET | `/api/bundles` | 토큰 | 지금 판매 중인 상품 목록 + 내 남은 구매 횟수 (`bundles.py`) |
 | POST | `/api/bundles/buy` | 토큰 | `{bundleId}` → **보석** 상품을 그 자리에서 구매·지급, 갱신된 프로필 반환 |

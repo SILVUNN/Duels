@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.4] — 2026-11-20
+
+### Changed
+
+- **Admin win streak grant limit** — a single grant can now give up to 10^15 wins in a row (was 10,000), and win streaks are saved
+  up to 9 × 10^15 (they used to be cut at 1,000,000). A huge streak bonus that raises many levels at once is now calculated instantly.
+
 ## [0.193.3] — 2026-11-20
 
 ### Changed

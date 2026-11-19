@@ -497,6 +497,19 @@ export function createProfile(token, username, serverProfile) {
   function addExp(amount) {
     state.exp += amount;
     let levelsGained = 0;
+    // 경험치가 아주 많이 들어오면(관리자가 준 큰 연승의 보너스 등) 한 레벨씩 세는 아래 줄이 수천만 번 돈다. 필요 경험치가
+    // 레벨 × 단계라 레벨 L부터 k레벨을 올리는 데 드는 양은 단계 × (kL + k(k − 1) / 2)이다 — 그 식으로 한 번에 건너뛰고(안전하게
+    // 한 레벨 덜), 남은 몇 레벨만 아래 줄이 센다. 결과는 한 레벨씩 센 것과 같다.
+    if (state.exp > expToNext(state.level) * 64) {
+      const step = LEVEL.expPerLevelStep;
+      const b = 2 * state.level - 1;
+      const k = Math.floor((-b + Math.sqrt(b * b + (8 * state.exp) / step)) / 2) - 1;
+      if (k > 0) {
+        state.exp -= step * (k * state.level + (k * (k - 1)) / 2);
+        state.level += k;
+        levelsGained += k;
+      }
+    }
     while (state.exp >= expToNext(state.level)) {
       state.exp -= expToNext(state.level);
       state.level++;

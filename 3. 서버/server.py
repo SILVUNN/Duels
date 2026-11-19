@@ -71,7 +71,8 @@ PASS_TOKEN_GRANT_LIMIT = 10 ** 15
 # 스킨 뽑기 지급(관리자) — 한 번에 이만큼까지. 누계의 상한은 패스 토큰과 같다.
 DRAW_GRANT_MAX = 10_000
 # 관리자 연승 지급(사용자 요청 — "연승은 관리자 페이지에서도 줄 수 있게") — 한 번에 줄 수 있는 최대 연승.
-WIN_STREAK_GRANT_MAX = 10_000
+# 1만이던 것을 1000조로 키웠다(사용자 요청 — "한번에 줄수 있는 연승 수 더 크게", 레벨 지급과 같은 한도).
+WIN_STREAK_GRANT_MAX = 10 ** 15
 # 관리자 레벨 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게") — 한 번에 이만큼까지. 누계는 브라우저 숫자가 정확히 세는
 # 범위(약 9천조) 안에 둔다(LEVEL_GRANT_LIMIT) — 게임의 레벨은 보통 숫자다.
 LEVEL_GRANT_MAX = 10 ** 15
@@ -531,8 +532,9 @@ def normalize_roulette_filter(value):
     }
 
 
-# 연승 상한 — 화면이 깨지지 않을 만큼만(현실적으로 닿지 않는 값). 넘으면 이 값으로 끌어당긴다.
-WIN_STREAK_MAX = 1_000_000
+# 연승 상한 — 넘으면 이 값으로 끌어당긴다. 관리자 지급이 1000조까지 되므로(WIN_STREAK_GRANT_MAX) 브라우저 숫자가 정확히 세는
+# 범위(약 9천조) 끝에 둔다 — 예전엔 100만이라 그 위로 준 연승은 저장 때 잘렸다. 지급 누계(winStreakGrants)도 같은 상한이다.
+WIN_STREAK_MAX = 9 * 10 ** 15
 
 
 def normalize_profile(data):
@@ -648,8 +650,8 @@ def normalize_profile(data):
         pass_token_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("passTokenGrantsApplied", 0) or 0)))
         draw_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrants", 0) or 0)))
         draw_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("drawGrantsApplied", 0) or 0)))
-        win_streak_grants = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrants", 0) or 0)))
-        win_streak_grants_applied = max(0, min(PASS_TOKEN_GRANT_LIMIT, int(data.get("winStreakGrantsApplied", 0) or 0)))
+        win_streak_grants = max(0, min(WIN_STREAK_MAX, int(data.get("winStreakGrants", 0) or 0)))
+        win_streak_grants_applied = max(0, min(WIN_STREAK_MAX, int(data.get("winStreakGrantsApplied", 0) or 0)))
         level_grants = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelGrants", 0) or 0)))
         level_grants_applied = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelGrantsApplied", 0) or 0)))
         level_takes = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelTakes", 0) or 0)))
