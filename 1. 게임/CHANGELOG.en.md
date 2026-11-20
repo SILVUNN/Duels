@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.6] — 2026-11-20
+
+### Changed
+
+- **Better-looking faces** — the default face has been reshaped: cheekbones are now the widest point with a slimmer jaw, a small
+  rounded chin, a cleaner profile, slightly larger and clearer eyes and well-defined lips. Lips, eyebrows and lash lines are drawn
+  crisply, and hair now has strand clumps and a soft shine. All nine cosmetic faces benefit too.
+- **Clothes that look worn** — tops and pants (cosmetics included) now have seams, stitching and a cotton-like sheen, and tops are a
+  little looser with natural folds at the waist and sleeves.
+
 ## [0.193.5] — 2026-11-20
 
 ### Fixed

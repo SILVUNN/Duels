@@ -14,7 +14,7 @@
 // of_face()로 **키우기 전 실제 치수의 얼굴 좌표**(humanShapes.js의 headSDF와 같은 틀 — 눈 (±0.115, 6.0, −0.272))로 되돌려 그린다.
 
 import * as THREE from "three";
-import { HUMAN_NOISE, humanEnvMap } from "./humanMaterials.js";
+import { HUMAN_NOISE, HUMAN_FACE_PAINT, HUMAN_HAIR_SHADE, HUMAN_CLOTH_SEAMS, humanEnvMap } from "./humanMaterials.js";
 import { COSMETICS } from "./config.js";
 
 export const OUTFIT_TIME = { value: 0 };
@@ -55,9 +55,11 @@ for (int i = 0; i < 4; i++) {
 const VERTEX_FACE = /* glsl */ `
 vec3 of_face(vec3 p) { vec3 P = p + vec3(0.0, 5.4, 0.05); return vec3(0.0, 5.58, -0.04) + (P - vec3(0.0, 5.58, -0.04)) / 1.26; }
 vec3 of_unface(vec3 o) { return vec3(0.0, 5.58, -0.04) + (o - vec3(0.0, 5.58, -0.04)) * 1.26 - vec3(0.0, 5.4, 0.05); }
-// 둥근 얼굴의 아래 얼굴 폭 — 기본 얼굴 대비 배율(5.56 ~ 5.92를 4cm마다). 기본 얼굴은 턱이 각지고 넓어(5.66 ~ 5.78에서 반폭
-// 0.22 ~ 0.26 — 실제로 깎은 모양을 재서 정했다) 이 배율을 곱하면 턱선이 U자로 둥글어지고 볼 쪽은 살짝 도톰해진다.
-const float OF_ROUND[10] = float[10](0.95, 0.93, 0.95, 0.93, 0.92, 0.95, 0.99, 1.03, 1.04, 1.0);
+// 둥근 얼굴의 아래 얼굴 폭 — 기본 얼굴 대비 배율(5.56 ~ 5.92를 4cm마다). 기본 얼굴(갸름한 V자 턱 — 높이별 앞쪽 반폭
+// 0.146 · 0.151 · 0.160 · 0.182 · 0.209 · 0.237 · 0.223 · 0.237 · 0.244 · 0.268, 실제로 깎은 모양을 재서 정했다)에 이 배율을 곱하면
+// 반폭이 0.14 · 0.15 · 0.17 · 0.195 · 0.215 · 0.23 · 0.238 · 0.245 · 0.25 · 0.262로 위에서 아래로 매끈하게 좁아지는 둥근 달걀형이 된다.
+// 맨 아래 두 칸은 목 앞이라 거의 그대로 둔다. (기본 얼굴을 다시 깎으면 — 사용자 요청 "얼굴을 훨씬 예쁘고, 잘생기게" — 이 값도 다시 잰다.)
+const float OF_ROUND[10] = float[10](0.97, 0.98, 1.05, 1.07, 1.03, 0.98, 1.05, 1.01, 1.02, 0.98);
 float of_roundRatio(float y) {
   float f = clamp((y - 5.56) / 0.04, 0.0, 9.0);
   int i = min(int(floor(f)), 8);
@@ -137,58 +139,16 @@ float of_fill(float d) { float w = max(fwidth(d), 1e-5) * 0.75; return 1.0 - smo
 // 줄무늬 — 한 주기 가운데 duty만큼이 1
 float of_band(float x, float duty) { return of_fill(abs(fract(x) - 0.5) - duty * 0.5); }
 vec3 of_tri3(vec3 n) { vec3 w = pow(abs(n), vec3(3.0)); return w / (w.x + w.y + w.z + 1e-5); }
-float of_seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 // 소매 끝 고무단 — 손목에서 r 안쪽의 소매
 float of_cuff(vec3 p, float r) { return of_fill(min(distance(p, uWristL), distance(p, uWristR)) - r) * step(0.5, vHdArm); }
 // 다리 둘레 각 — 다리 가운데(x = ±0.34)를 축으로 바깥 0, 앞 −π/2, 뒤 +π/2
 float of_legAngle(vec3 p) { float s = p.x >= 0.0 ? 1.0 : -1.0; return atan(p.z, (p.x - s * 0.34) * s); }
-// 머리뼈 좌표 → 키우기 전 실제 치수의 얼굴 좌표(humanShapes.js의 HEAD_PIVOT · HEAD_SCALE)
-vec3 of_face(vec3 p) { vec3 P = p + vec3(0.0, 5.4, 0.05); return vec3(0.0, 5.58, -0.04) + (P - vec3(0.0, 5.58, -0.04)) / 1.26; }
+// 머리뼈 좌표 → 실제 치수 얼굴 좌표(of_face)와 입술 · 눈썹 · 속눈썹 · 볼 · 수염 자국 그리기는 humanMaterials.js의
+// HUMAN_FACE_PAINT에 있다 — 기본 얼굴도 같은 것으로 그린다.
+${HUMAN_FACE_PAINT}
 // 피부 — humanMaterials.js의 skin 결과 같은 색 얼룩 · 모공
 vec3 of_skinTone(vec3 p, vec3 base) { float m = hd_noise(p * 24.0) - 0.5; return base * vec3(1.0 + m * 0.05, 1.0 + m * 0.02, 1.0 - m * 0.01); }
 float of_skinBump(vec3 p) { return hd_noise(p * 420.0) * 0.6 + hd_noise(p * 90.0) * 0.4; }
-// ── 얼굴 그리기(사람마다 다른 얼굴, 좌표는 실제 치수 얼굴 좌표 o) — humanShapes.js의 skinColor와 같은 자리 ──
-float of_lips(vec3 o, float full, float width) {
-  float m = exp(-(pow(o.x / width, 4.0) + pow((o.y - 5.77) / (0.024 * full), 2.0)));
-  return clamp(m * 1.4, 0.0, 1.0) * smoothstep(-0.29, -0.33, o.z);
-}
-float of_mouthLine(vec3 o, float width) { return smoothstep(0.0035, 0.0, abs(o.y - 5.768)) * smoothstep(width * 0.84, width * 0.65, abs(o.x)) * smoothstep(-0.3, -0.33, o.z); }
-// 애교살의 밝은 띠 — 아래 눈꺼풀 바로 밑
-float of_aegyo(vec3 o) { return exp(-pow((abs(o.x) - 0.112) / 0.042, 2.0) - pow((o.y - 5.967) / 0.008, 2.0)) * smoothstep(-0.24, -0.29, o.z); }
-// 아래 속눈썹 — 눈 틈의 아래쪽 호, 바깥쪽만 옅게
-float of_lowerLash(vec3 o, float thick) {
-  float s = o.x >= 0.0 ? 1.0 : -1.0;
-  float u = (o.x - s * 0.115) * s;
-  float v = o.y - 5.997 - u * 0.08;
-  float d = length(vec2(u, v - 0.0627)) - 0.0802;
-  return smoothstep(thick, thick * 0.3, abs(d)) * step(v, 0.002) * smoothstep(-0.01, 0.03, u) * smoothstep(0.056, 0.048, abs(u)) * smoothstep(-0.27, -0.31, o.z);
-}
-float of_brows(vec3 o, float thick, float arch, float lift) {
-  float ax = abs(o.x);
-  float u = clamp((ax - 0.045) / 0.135, 0.0, 1.0);
-  float by = 6.062 + lift + arch * u - (arch + 0.004) * u * u;
-  float bw = thick * (1.0 - 0.45 * u);
-  float m = smoothstep(bw, bw * 0.4, abs(o.y - by)) * smoothstep(0.035, 0.05, ax) * smoothstep(0.19, 0.17, ax);
-  return clamp(m * 1.3, 0.0, 1.0) * smoothstep(-0.27, -0.3, o.z);
-}
-// 아이라인 — 윗눈꺼풀 가장자리(눈 틈의 위쪽 호)와 바깥 눈꼬리의 날개(wing)
-float of_lash(vec3 o, float thick, float wing) {
-  float s = o.x >= 0.0 ? 1.0 : -1.0;
-  float u = (o.x - s * 0.115) * s;
-  float v = o.y - 5.997 - u * 0.08;
-  float d = length(vec2(u, v + 0.0627)) - 0.0802;
-  float line = smoothstep(thick, thick * 0.3, abs(d)) * step(-0.002, v) * smoothstep(0.056, 0.048, abs(u));
-  if (wing > 0.0) line = max(line, smoothstep(thick * 0.8, thick * 0.2, of_seg(vec2(u, v), vec2(0.044, 0.004), vec2(0.044 + wing, 0.004 + wing * 0.55))));
-  return line * smoothstep(-0.27, -0.31, o.z);
-}
-float of_shadow(vec3 o) { return exp(-pow((abs(o.x) - 0.115) / 0.06, 2.0) - pow((o.y - 6.025) / 0.024, 2.0)) * smoothstep(-0.25, -0.3, o.z); }
-float of_blush(vec3 o) { return exp(-pow((abs(o.x) - 0.135) / 0.06, 2.0) - pow((o.y - 5.895) / 0.05, 2.0)) * smoothstep(-0.1, -0.25, o.z); }
-// 수염 자국(면도한 턱의 푸르스름한 그늘)
-float of_stubble(vec3 o) {
-  float b = smoothstep(5.85, 5.78, o.y) * smoothstep(-0.05, -0.19, o.z) * smoothstep(5.5, 5.6, o.y) * smoothstep(0.24, 0.17, abs(o.x))
-    + exp(-pow((o.y - 5.812) / 0.018, 2.0)) * smoothstep(0.07, 0.0, abs(o.x)) * smoothstep(-0.25, -0.31, o.z);
-  return clamp(b, 0.0, 1.0) * (1.0 - of_lips(o, 1.0, 0.062));
-}
 float of_strand(vec3 o) { return hd_noise(vec3(o.x * 320.0, o.y * 70.0, o.z * 320.0)) * 0.7 + hd_noise(o * 40.0) * 0.3; }
 // 턱수염 — 구레나룻에서 턱까지, 콧수염 포함, 입술은 비운다.
 float of_beard(vec3 o) {
@@ -593,6 +553,7 @@ vec3 of_emit(vec3 p, vec3 n) {
 float of_height(vec3 p, vec3 n) { return of_cloth(p, n) * 0.4; }`,
   },
   lavaPants: {
+    noSeams: true,
     roughness: 0.9,
     strength: 1.4,
     glsl: `
@@ -617,6 +578,7 @@ float of_height(vec3 p, vec3 n) { return ofMaskC * 2.4 + hd_noise(p * 30.0) * 0.
   },
   // ── 레전드 — 용비늘 한 벌 ──
   dragonArmor: {
+    noSeams: true,
     roughness: 0.34,
     metalness: 0.55,
     envI: 0.9,
@@ -651,6 +613,7 @@ float of_rough(vec3 p, vec3 n, float r) { return mix(r, 0.22, ofMaskA); }
 float of_height(vec3 p, vec3 n) { return smoothstep(0.0, 0.16, ofScale.x) * (1.0 - ofMaskB) + ofMaskB * 0.5; }`,
   },
   dragonGreaves: {
+    noSeams: true,
     roughness: 0.34,
     metalness: 0.55,
     envI: 0.9,
@@ -741,20 +704,18 @@ const skinLook = (glsl, o = {}) => ({
   params: { sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(o.sheen ?? 0xffb8a0), ...(o.params ?? {}) },
   glsl: `${glsl}\n${glsl.includes("of_height(vec3 p, vec3 n") ? "" : "float of_height(vec3 p, vec3 n) { return of_skinBump(p); }"}`,
 });
+// 머리카락 — 기본 머리와 같은 결(humanMaterials.js의 HAIR_SHADE: 가는 올 + 굵은 다발 + 위쪽 빛띠)과 가장자리 윤기(sheen).
 const hairLook = (hex, extra = "", o = {}) => ({
-  roughness: o.roughness ?? 0.66,
+  physical: true,
+  roughness: o.roughness ?? 0.6,
   envI: o.envI ?? 0.3,
-  strength: 2.2,
+  strength: 2.4,
   freq: 120,
+  params: { sheen: 0.6, sheenRoughness: 0.4, sheenColor: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.45) },
   glsl: `
-vec3 of_albedo(vec3 p, vec3 n) {
-  float v = hd_noise(vec3(p.x * 200.0, p.y * 50.0, p.z * 200.0));
-  return ${v3(hex)} * (0.75 + v * 0.5);
-}
-float of_height(vec3 p, vec3 n) {
-  vec3 q = vec3(p.x * 240.0, p.y * 60.0 + p.z * 40.0, p.z * 240.0);
-  return hd_noise(q) + hd_noise(q * 2.3) * 0.5;
-}
+${HUMAN_HAIR_SHADE}
+vec3 of_albedo(vec3 p, vec3 n) { return ${v3(hex)} * hd_hairTint(p, n); }
+float of_height(vec3 p, vec3 n) { return hd_hairHeight(p); }
 ${extra}`,
 });
 
@@ -776,7 +737,7 @@ const FACE_LOOKS = {
       tone: 0xf0c9ae, shape: FEMININE,
       brows: { color: 0x4a3020, thick: 0.013, arch: 0.014, lift: 0.004 }, lash: { thick: 0.0072, wing: 0.004, lower: 0.004 },
       blush: { color: 0xff9aa8, a: 0.36 }, shadow: { color: 0xd89a8a, a: 0.2 }, aegyo: 0.6, smooth: 0.5,
-      lips: { color: 0xf07a84, inner: 0xd0485a, a: 0.85, full: 1.05, width: 0.058, gloss: 0.18, shine: 0.35 },
+      lips: { color: 0xf07a84, inner: 0xd0485a, a: 0.85, full: 1.2, width: 0.061, gloss: 0.18, shine: 0.35 },
     }),
     hair: { style: "bob", look: hairLook(0x4a2c1a) },
     eyes: { iris: ["#1c0e06", "#7a4a26", "#3a2412"], big: true },
@@ -798,7 +759,7 @@ const FACE_LOOKS = {
       tone: 0xf6d6c0, shape: FEMININE,
       brows: { color: 0x9a7448, thick: 0.013, arch: 0.016, lift: 0.004 }, lash: { color: 0x2a1a10, thick: 0.0072, wing: 0.003, lower: 0.004 },
       blush: { color: 0xffa0a8, a: 0.38 }, aegyo: 0.6, smooth: 0.5,
-      lips: { color: 0xff8a90, inner: 0xe0566a, a: 0.85, full: 1.05, width: 0.058, gloss: 0.15, shine: 0.4 },
+      lips: { color: 0xff8a90, inner: 0xe0566a, a: 0.85, full: 1.2, width: 0.061, gloss: 0.15, shine: 0.4 },
     }),
     hair: { style: "pony", look: hairLook(0xdcb86e, "", { roughness: 0.55 }) },
     eyes: { iris: ["#0c2240", "#5aa0e8", "#1f5aa0"], big: true },
@@ -822,7 +783,7 @@ const FACE_LOOKS = {
       tone: 0xf4d3bf, shape: FEMININE,
       brows: { color: 0x2a1c16, thick: 0.013, arch: 0.02, lift: 0.006 }, lash: { color: 0x0a0606, thick: 0.009, wing: 0.016, lower: 0.004 },
       shadow: { color: 0xb07888, a: 0.3 }, blush: { color: 0xff98a6, a: 0.3 }, aegyo: 0.5, smooth: 0.5,
-      lips: { color: 0xd0203a, inner: 0x98101e, a: 0.9, full: 1.05, width: 0.0582, gloss: 0.12, shine: 0.4 },
+      lips: { color: 0xd0203a, inner: 0x98101e, a: 0.9, full: 1.2, width: 0.0612, gloss: 0.12, shine: 0.4 },
     }),
     hair: { style: "long", look: hairLook(0x0e0b0a, "", { roughness: 0.45, envI: 0.45 }) },
     eyes: { iris: ["#100804", "#5a3418", "#1c1008"], big: true },
@@ -850,7 +811,7 @@ const FACE_LOOKS = {
       tone: 0xf8dccb, shape: [[0, -0.25, -0.9, -0.45], [0.14, 0.38, 0.55, -0.03], [1, 1]],
       brows: { color: 0x7a5a60, thick: 0.012, arch: 0.016, lift: 0.004 }, lash: { color: 0x1a0c14, thick: 0.0085, wing: 0.008, lower: 0.0045 },
       shadow: { color: 0xf0a0c0, a: 0.45 }, blush: { color: 0xff9ab0, a: 0.4 }, aegyo: 0.75, smooth: 0.6,
-      lips: { color: 0xff7aa6, inner: 0xe8407a, a: 0.9, full: 1.05, width: 0.058, gloss: 0.08, shine: 0.5 },
+      lips: { color: 0xff7aa6, inner: 0xe8407a, a: 0.9, full: 1.2, width: 0.061, gloss: 0.08, shine: 0.5 },
       extra: `
   vec3 gq = o * 260.0;
   float gh = hd_hash(floor(gq));
@@ -876,7 +837,7 @@ const FACE_LOOKS = {
       tone: 0xf3f0fb, shape: FEMININE,
       brows: { color: 0xc8d0e8, thick: 0.012, arch: 0.018, lift: 0.006 }, lash: { color: 0x7080b8, thick: 0.0085, wing: 0.01, lower: 0.004 },
       shadow: { color: 0x9fb0e8, a: 0.38 }, blush: { color: 0xf0c0e0, a: 0.28 }, aegyo: 0.5, smooth: 0.6,
-      lips: { color: 0xe0a8d0, inner: 0xb878b0, a: 0.8, full: 1.05, width: 0.058, gloss: 0.1, shine: 0.45 },
+      lips: { color: 0xe0a8d0, inner: 0xb878b0, a: 0.8, full: 1.2, width: 0.061, gloss: 0.1, shine: 0.45 },
       roughness: 0.34, envI: 0.5, sheen: 0xc8d4ff, params: { iridescence: 0.6, iridescenceIOR: 1.4, clearcoat: 0.4, clearcoatRoughness: 0.2 },
       extra: `
   vec2 m = vec2(o.x, o.y - 6.14);
@@ -963,9 +924,12 @@ function eyeMaterial(spec) {
 // ── 재질 만들기 ────────────────────────────────────────────────────────────────
 const _materials = new Map();
 
-function outfitMaterial(id, look) {
+// slot이 "top" · "pants"면 천이다 — 기본 옷처럼 솔기 · 박음질(humanMaterials.js의 CLOTH_SEAMS)과 면 같은 윤기(sheen)를 더한다
+// (사용자 요청 — "옷도 마찬가지로" 예쁘게). 비늘 갑옷 · 용암처럼 천이 아닌 것은 look.noSeams로 뺀다.
+function outfitMaterial(id, look, slot = null) {
   if (_materials.has(id)) return _materials.get(id);
-  const physical = !!look.physical;
+  const seams = (slot === "top" || slot === "pants") && !look.noSeams ? slot : null;
+  const physical = !!look.physical || !!seams;
   const Mat = physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const m = new Mat({
     color: 0xffffff,
@@ -973,8 +937,10 @@ function outfitMaterial(id, look) {
     metalness: look.metalness ?? 0,
     envMap: humanEnvMap(),
     envMapIntensity: look.envI ?? 0.14,
+    ...(seams ? { sheen: 0.5, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x5a5a5a) } : {}),
     ...(look.params ?? {}),
   });
+  const seamCall = seams === "top" ? "hd_shirtSeams(vHdPos, normalize(vHdNrm), vHdArm)" : "hd_pantsSeams(vHdPos, normalize(vHdNrm))";
   const transparent = !!look.transparent;
   if (transparent) Object.assign(m, { transparent: true, depthWrite: false });
   const g = look.glsl;
@@ -991,16 +957,16 @@ function outfitMaterial(id, look) {
       .replace("#include <common>", `#include <common>\n${VARYINGS}\n${VERTEX_FACE}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${ARM_WEIGHTS}\n${look.vertex ?? ""}`);
     let fs = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${VARYINGS}\n${COMMON}\n${g}\n${defaults}`)
+      .replace("#include <common>", `#include <common>\n${VARYINGS}\n${COMMON}\n${seams ? `${HUMAN_CLOTH_SEAMS}\nvec2 ofSeam = vec2(0.0);` : ""}\n${g}\n${defaults}`)
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>\n#ifdef USE_COLOR\nofVCol = vColor.rgb;\n#endif\ndiffuseColor.rgb = of_albedo(vHdPos, normalize(vHdNrm));${transparent ? "\ndiffuseColor.a *= ofAlpha;\nif (diffuseColor.a < 0.01) discard;" : ""}`,
+        `#include <color_fragment>\n#ifdef USE_COLOR\nofVCol = vColor.rgb;\n#endif\ndiffuseColor.rgb = of_albedo(vHdPos, normalize(vHdNrm));${seams ? `\nofSeam = ${seamCall};\ndiffuseColor.rgb = diffuseColor.rgb * (1.0 - ofSeam.x * 0.3) + ofSeam.y * 0.06;` : ""}${transparent ? "\ndiffuseColor.a *= ofAlpha;\nif (diffuseColor.a < 0.01) discard;" : ""}`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
 {
-  float ofH = of_height(vHdPos, normalize(vHdNrm));
+  float ofH = of_height(vHdPos, normalize(vHdNrm))${seams ? " - ofSeam.x * 3.0" : ""};
   float ofFade = 1.0 - smoothstep(0.35, 1.0, length(fwidth(vHdPos)) * ${freq.toFixed(1)});
   vec2 ofD = vec2(dFdx(ofH), dFdy(ofH)) * ${strength.toFixed(5)} * ofFade;
   normal = hd_perturb(-vViewPosition, normal, ofD, faceDirection);
@@ -1227,8 +1193,8 @@ export function dressOutfit(ctx, outfit, prev = []) {
   const pants = valid(outfit.pants, "pants");
   const face = valid(outfit.face, "face");
 
-  setLodMaterial(lods.shirt, top ? outfitMaterial(top, CLOTH_LOOKS[top]) : mats.shirt);
-  setLodMaterial(lods.pants, pants ? outfitMaterial(pants, CLOTH_LOOKS[pants]) : mats.pants);
+  setLodMaterial(lods.shirt, top ? outfitMaterial(top, CLOTH_LOOKS[top], "top") : mats.shirt);
+  setLodMaterial(lods.pants, pants ? outfitMaterial(pants, CLOTH_LOOKS[pants], "pants") : mats.pants);
   if (lods.vest) lods.vest.visible = !top;
   for (const k of lods.kneePads ?? []) k.visible = !pants;
 

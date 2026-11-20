@@ -22,7 +22,7 @@ import {
 } from "./sdfMesh.js";
 
 // 모양을 바꾸면 이 값을 올린다 — 브라우저에 저장해 둔 예전 메시(humanModel.js의 캐시)를 버리게 한다.
-export const SHAPE_VERSION = 10;
+export const SHAPE_VERSION = 11;
 
 // ── 뼈대 치수 (바인드 자세, 리그 좌표) ──────────────────────────────────────
 export const ANKLE_Y = 0.33;
@@ -88,7 +88,6 @@ function lin(hex) {
   };
   return [f((hex >> 16) & 255), f((hex >> 8) & 255), f(hex & 255)];
 }
-const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const WHITE = [1, 1, 1];
 
 // ── 몸 해부 ────────────────────────────────────────────────────────────────
@@ -262,10 +261,14 @@ function shirtSDF(anat) {
   const sleeve = (a) => {
     const cuff = sub(a.W, mul(a.dF, 0.1));
     return (x, y, z) => {
-      let d = a(x, y, z) - 0.05;
+      // 소매는 팔보다 조금 넉넉하게(0.06) — 몸에 딱 붙은 쫄쫄이가 아니라 입은 옷으로 보이게(사용자 요청 — "옷도 마찬가지로").
+      let d = a(x, y, z) - 0.06;
       // 팔꿈치 안쪽 주름 — 굽힌 팔에 입은 옷이라 접히는 쪽에 결이 잡힌다.
       const t = (x - a.E[0]) * a.elbowN[0] + (y - a.E[1]) * a.elbowN[1] + (z - a.E[2]) * a.elbowN[2];
-      if (Math.abs(t) < 0.3) d += 0.009 * Math.sin(t * 36) * (1 - Math.abs(t) / 0.3);
+      if (Math.abs(t) < 0.3) d += 0.011 * Math.sin(t * 36) * (1 - Math.abs(t) / 0.3);
+      // 아래팔에 몰린 소매 주름 — 소매 끝 쪽으로 천이 쌓여 물결진다.
+      const f = (x - a.W[0]) * a.dF[0] + (y - a.W[1]) * a.dF[1] + (z - a.W[2]) * a.dF[2]; // 손목에서 팔꿈치 쪽으로 음수
+      if (f > -0.55 && f < 0) d += 0.007 * Math.sin(f * 48 + x * 6) * smoothstep(-0.55, -0.3, f);
       // 소매 끝 — 아래팔 방향에 수직인 면으로 자른다.
       return smax(d, (x - cuff[0]) * a.dF[0] + (y - cuff[1]) * a.dF[1] + (z - cuff[2]) * a.dF[2], 0.02);
     };
@@ -274,7 +277,12 @@ function shirtSDF(anat) {
   const sR = sleeve(armR);
   const SL = armL.S, SR = armR.S;
   return (x, y, z) => {
-    let body = trunk(x, y, z) - 0.035;
+    let body = trunk(x, y, z) - 0.045;
+    // 바지 속으로 넣어 입은 허리 — 허리띠 위에서 천이 살짝 부풀어 가로 주름이 잡힌다. 허리띠(바지 허리 y 3.96) 아래로는 다시
+    // 얇아져야 밑단이 바지 속에 숨는다(바지 허리가 0.055만큼 넉넉하다 — pantsSDF).
+    const blouse = smoothstep(4.32, 4.12, y) * smoothstep(3.98, 4.08, y);
+    body -= 0.014 * blouse;
+    body += 0.006 * blouse * Math.sin(y * 52 + Math.atan2(x, z) * 3);
     body = smax(body, HEM_Y - y, 0.03); // 밑단
     body = smax(body, y - 5.47, 0.03); // 목깃 위
     if (y > 5.2) body -= 0.012 * smoothstep(5.25, 5.42, y); // 목깃 — 목둘레에서 살짝 도톰하게
@@ -336,25 +344,30 @@ function headSDF() {
     ellipsoid([0, 6.02, 0.17], [0.25, 0.27, 0.21]), // 뒤통수
     ellipsoid([0, 6.19, -0.12], [0.245, 0.19, 0.2]), // 이마
   ], 0.12);
+  // 잘생긴 얼굴(사용자 요청 — "얼굴을 훨씬 예쁘고, 잘생기게"): 광대가 가장 넓고 턱 모서리는 그보다 좁게(V자에 가까운 갸름한
+  // 턱선), 턱끝은 작고 둥글게, 입 둘레는 앞으로 덜 나오게. 예전엔 턱 모서리(반폭 0.26)가 광대 쪽(0.245)보다 넓어 아래 얼굴이
+  // 네모나게 부어 보였고, 입 둘레가 주둥이처럼 튀어나왔고, 턱끝이 길고 각졌다. 눈 · 입 · 코끝 · 눈썹의 자리(꾸미기 얼굴의
+  // 화장 · 수염이 이 자리에 그려진다)는 그대로 두고 덩어리만 다시 잡았다.
   const mid = blend([
-    ellipsoid([0, 5.9, -0.16], [0.205, 0.2, 0.175]), // 얼굴 가운데(위턱)
-    ellipsoid([0, 5.735, -0.13], [0.16, 0.115, 0.155]), // 아래 얼굴
-    ellipsoid([0, 5.78, -0.242], [0.08, 0.055, 0.064]), // 입 둘레
-    roundBox([0, 5.625, -0.23], [0.074, 0.048, 0.05], 0.04), // 턱끝 — 둥근 알 대신 각진 턱
-  ], 0.09);
+    ellipsoid([0, 5.915, -0.155], [0.212, 0.19, 0.168]), // 얼굴 가운데(위턱)
+    ellipsoid([0, 5.765, -0.13], [0.152, 0.095, 0.15]), // 아래 얼굴 — 짧게(눈썹~코 · 코~턱끝이 비슷하게)
+    ellipsoid([0, 5.785, -0.236], [0.06, 0.042, 0.054]), // 입 둘레 — 작고 덜 튀어나오게
+    ellipsoid([0, 5.664, -0.25], [0.056, 0.044, 0.062]), // 턱끝 — 작고 둥글게, 입보다 앞으로 나와 옆얼굴이 반듯하다
+  ], 0.085);
   const sides = [];
   for (const s of [-1, 1]) {
     sides.push(
-      ellipsoid([s * 0.165, 5.95, -0.205], [0.068, 0.046, 0.066]), // 광대뼈 — 조금 높고 또렷하게
-      capsule([s * 0.17, 5.955, -0.19], [s * 0.25, 5.97, -0.03], 0.03), // 광대활
-      capsule([s * 0.198, 5.74, -0.02], [s * 0.066, 5.605, -0.222], 0.041), // 아래턱뼈 — 넓고 각지게
-      ellipsoid([s * 0.197, 5.775, 0.0], [0.055, 0.1, 0.08]), // 턱 모서리 ~ 귀 밑
+      ellipsoid([s * 0.168, 5.955, -0.2], [0.064, 0.043, 0.062]), // 광대뼈 — 높고 또렷하게
+      capsule([s * 0.17, 5.955, -0.19], [s * 0.25, 5.97, -0.03], 0.028), // 광대활
+      capsule([s * 0.194, 5.78, -0.02], [s * 0.05, 5.64, -0.226], 0.033), // 아래턱뼈 — 턱끝으로 갈수록 갸름하게
+      ellipsoid([s * 0.14, 5.82, -0.19], [0.062, 0.068, 0.066]), // 볼살 — 광대와 턱 사이가 움푹 꺼져 보이지 않게
+      ellipsoid([s * 0.178, 5.805, 0.0], [0.042, 0.085, 0.068]), // 턱 모서리 ~ 귀 밑 — 광대보다 좁게
     );
   }
-  const side = blend(sides, 0.09);
+  const side = blend(sides, 0.085);
   const brow = blend([
-    capsule([-0.155, 6.072, -0.292], [0.155, 6.072, -0.292], 0.038),
-    ellipsoid([0, 6.06, -0.31], [0.05, 0.04, 0.035]), // 미간
+    capsule([-0.15, 6.074, -0.293], [0.15, 6.074, -0.293], 0.03), // 눈썹뼈 — 가볍게(무거우면 눈이 꺼져 찡그린 듯 보였다)
+    ellipsoid([0, 6.06, -0.308], [0.045, 0.036, 0.032]), // 미간
   ], 0.05);
   const browHair = [-1, 1].map((s) =>
     blend([
@@ -363,19 +376,23 @@ function headSDF() {
     ], 0.01),
   );
   const nose = blend([
-    roundCone([0, 6.045, -0.321], [0, 5.9, -0.389], 0.019, 0.026), // 콧등 — 곧고 높게
-    sphere([0, 5.877, -0.382], 0.031), // 코끝
-    sphere([-0.028, 5.862, -0.358], 0.02), // 콧방울
-    sphere([0.028, 5.862, -0.358], 0.02),
+    roundCone([0, 6.04, -0.318], [0, 5.902, -0.386], 0.016, 0.021), // 콧등 — 곧고 가늘게
+    sphere([0, 5.889, -0.378], 0.025), // 코끝 — 작고 살짝 들린
+    sphere([-0.025, 5.864, -0.357], 0.018), // 콧방울
+    sphere([0.025, 5.864, -0.357], 0.018),
   ], 0.02);
+  // 입술 — 윗입술은 가운데가 살짝 패인 활 모양(큐피드의 활), 아랫입술은 조금 도톰하게.
   const lips = blend([
-    ellipsoid([0, 5.786, -0.305], [0.058, 0.015, 0.023]),
-    ellipsoid([0, 5.751, -0.303], [0.052, 0.019, 0.025]),
-  ], 0.012);
+    ellipsoid([-0.019, 5.788, -0.3], [0.04, 0.0135, 0.021]),
+    ellipsoid([0.019, 5.788, -0.3], [0.04, 0.0135, 0.021]),
+    ellipsoid([0, 5.782, -0.303], [0.016, 0.01, 0.02]), // 윗입술 가운데 구슬
+    ellipsoid([0, 5.75, -0.299], [0.047, 0.0185, 0.024]),
+  ], 0.01);
+  const philtrum = capsule([0, 5.842, -0.345], [0, 5.804, -0.332], 0.0055); // 인중 홈
   const ears = [-1, 1].map((s) => ellipsoid([s * 0.28, 5.97, 0.04], [0.036, 0.11, 0.066], [0, s * 0.3, 0]));
   const conchas = [-1, 1].map((s) => ellipsoid([s * 0.305, 5.96, 0.03], [0.02, 0.05, 0.035], [0, s * 0.3, 0]));
   const neck = blend([
-    roundCone([0, 5.25, 0.06], [0, 5.82, 0.04], 0.205, 0.19),
+    roundCone([0, 5.25, 0.06], [0, 5.82, 0.04], 0.215, 0.2),
     ellipsoid([0, 5.53, -0.14], [0.034, 0.048, 0.03]), // 울대
     capsule([-0.17, 5.86, 0.04], [-0.05, 5.33, -0.125], 0.052), // 목빗근
     capsule([0.17, 5.86, 0.04], [0.05, 5.33, -0.125], 0.052),
@@ -385,7 +402,7 @@ function headSDF() {
   const eyeFill = [-1, 1].map((s) => ellipsoid([s * EYE_X, EYE_Y + 0.001, EYE_Z], [EYE_R + 0.009, EYE_R + 0.005, EYE_R + 0.006]));
   const crease = [-1, 1].map((s) => ellipsoid([s * EYE_X, EYE_Y + 0.041, -0.325], [0.044, 0.009, 0.014]));
   const nostrils = [-1, 1].map((s) => ellipsoid([s * 0.016, 5.851, -0.37], [0.01, 0.007, 0.013]));
-  const mouth = capsule([-0.05, 5.768, -0.329], [0.05, 5.768, -0.329], 0.004);
+  const mouth = capsule([-0.05, 5.768, -0.323], [0.05, 5.768, -0.323], 0.004);
 
   const [px, py, pz] = HEAD_PIVOT;
   const K = HEAD_SCALE;
@@ -405,7 +422,8 @@ function headSDF() {
     d = smax(d, -Math.min(eyeSlit(x, y, z, -1), eyeSlit(x, y, z, 1)), 0.004);
     d = smin(d, nose(x, y, z), 0.028);
     d = smax(d, -Math.min(nostrils[0](x, y, z), nostrils[1](x, y, z)), 0.008);
-    d = smin(d, lips(x, y, z), 0.026);
+    d = smax(d, -philtrum(x, y, z), 0.008);
+    d = smin(d, lips(x, y, z), 0.016);
     d = smax(d, -mouth(x, y, z), 0.005);
     return smin(d, Math.min(browHair[0](x, y, z), browHair[1](x, y, z)), 0.008);
   }
@@ -413,7 +431,7 @@ function headSDF() {
 
 // 눈 틈 — 두 원의 겹친 부분(아몬드). 반폭 0.05(눈 너비 2.7cm), 반높이 0.0165(눈 틈 9mm), 바깥 눈꼬리가
 // 살짝 올라간다. 눈알 가운데 깊이까지만 뚫는다.
-const SLIT_W = 0.05, SLIT_H = 0.0175;
+const SLIT_W = 0.053, SLIT_H = 0.02; // 조금 더 크고 맑은 눈(예전 0.05 · 0.0175 — 졸린 듯 보였다)
 const SLIT_R = (SLIT_W * SLIT_W + SLIT_H * SLIT_H) / (2 * SLIT_H);
 const SLIT_C = SLIT_R - SLIT_H;
 function eyeSlit(x, y, z, s) {
@@ -423,49 +441,6 @@ function eyeSlit(x, y, z, s) {
   const d2 = Math.hypot(u, v + SLIT_C) - SLIT_R;
   const dz = Math.max(z - EYE_Z, -0.42 - z);
   return Math.max(d1, d2, dz);
-}
-
-// 피부색(흰색 기준 배율 — 재질의 피부색에 곱해진다). 입술은 붉게, 볼·코끝은 살짝 발그레하게,
-// 턱·인중은 면도 자국(푸르스름한 회색)으로, 눈두덩은 살짝 그늘지게, 눈썹은 짙은 갈색으로.
-function skinColor() {
-  const lip = mixc(WHITE, lin(0xa8534a), 0.5);
-  const blush = mixc(WHITE, lin(0xe08a78), 0.28);
-  const stubble = [0.7, 0.7, 0.75];
-  const shade = [0.8, 0.72, 0.7];
-  const brow = [0.09, 0.07, 0.06];
-  const [px, py, pz] = HEAD_PIVOT;
-  const K = HEAD_SCALE;
-  return (wx, wy, wz) => {
-    const x = px + (wx - px) / K, y = py + (wy - py) / K, z = pz + (wz - pz) / K;
-    let c = WHITE;
-    const beard =
-      smoothstep(5.85, 5.78, y) * smoothstep(-0.05, -0.19, z) * smoothstep(5.5, 5.6, y) * smoothstep(0.24, 0.17, Math.abs(x)) +
-      Math.exp(-(((y - 5.812) / 0.018) ** 2)) * smoothstep(0.07, 0.0, Math.abs(x)) * smoothstep(-0.25, -0.31, z);
-    c = mixc(c, stubble, clamp01(beard) * 0.45);
-    for (const s of [-1, 1]) {
-      const r2 = ((x - s * 0.135) / 0.06) ** 2 + ((y - 5.895) / 0.05) ** 2;
-      c = mixc(c, blush, Math.exp(-r2) * 0.55 * smoothstep(-0.1, -0.25, z));
-    }
-    c = mixc(c, blush, Math.exp(-(((x / 0.035) ** 2) + ((y - 5.878) / 0.035) ** 2)) * smoothstep(-0.36, -0.41, z) * 0.7);
-    const lipM = Math.exp(-(((x / 0.054) ** 4) + ((y - 5.77) / 0.028) ** 2)) * smoothstep(-0.29, -0.33, z);
-    c = mixc(c, lip, clamp01(lipM * 1.3));
-    for (const s of [-1, 1]) {
-      const ex = s * EYE_X;
-      const r2 = ((x - ex) / 0.06) ** 2 + ((y - EYE_Y - 0.02) / 0.03) ** 2;
-      c = mixc(c, shade, Math.exp(-r2) * 0.5 * smoothstep(-0.25, -0.3, z));
-      // 속눈썹 선 — 눈 틈 위쪽 가장자리.
-      const sl = eyeSlit(x, y, z - 0.03, s);
-      const upper = y > EYE_Y - 0.003 + (x - ex) * s * 0.08;
-      if (upper) c = mixc(c, [0.12, 0.09, 0.08], clamp01(1 - Math.abs(sl) / 0.006) * 0.85 * smoothstep(-0.3, -0.325, z));
-      // 눈썹 — 눈썹 도드라짐과 같은 자리.
-      const u = clamp01((s * x - 0.045) / 0.135);
-      const by = 6.062 + 0.018 * u - 0.022 * u * u; // 일자에 가까운 눈썹
-      const bw = 0.015 * (1 - 0.4 * u);
-      const inBrow = smoothstep(bw, bw * 0.4, Math.abs(y - by)) * smoothstep(0.035, 0.05, s * x) * smoothstep(0.19, 0.17, s * x);
-      c = mixc(c, brow, clamp01(inBrow * 1.3 * smoothstep(-0.27, -0.3, z)) * 0.95);
-    }
-    return c;
-  };
 }
 
 // 머리카락 — 짧게 친 크루컷. 정수리는 도톰하게(0.042), 옆·뒤는 짧게(0.014) 쳐 올렸다. 이마·관자놀이·
@@ -628,9 +603,9 @@ function styledHairSDF(style) {
       case "bob":
         return curtain(x, y, z, { cap: 0.036, part: false, bottom: 5.66, rx: 0.335, flare: 0.015, thin: 0.02, back: 0.0, slant: 0.18, wave: 0, window: 0.235, bangs: 6.095 });
       case "long":
-        return curtain(x, y, z, { cap: 0.03, part: true, bottom: 5.1, rx: 0.33, flare: 0.03, thin: 0.24, back: 0.3, slant: 0, wave: 0, window: 0.235, bangs: 6.2 });
+        return curtain(x, y, z, { cap: 0.03, part: true, bottom: 5.1, rx: 0.33, flare: 0.03, thin: 0.24, back: 0.3, slant: 0, wave: 0, window: 0.235, bangs: 6.17 });
       case "wavy":
-        return curtain(x, y, z, { cap: 0.04, part: false, bottom: 5.12, rx: 0.35, flare: 0.05, thin: 0.22, back: 0.3, slant: 0, wave: 0.016, window: 0.24, bangs: 6.17 });
+        return curtain(x, y, z, { cap: 0.04, part: false, bottom: 5.12, rx: 0.35, flare: 0.05, thin: 0.22, back: 0.3, slant: 0, wave: 0.016, window: 0.24, bangs: 6.14 });
       default:
         return 1;
     }
@@ -855,8 +830,10 @@ export function buildHumanParts(arms, onPart) {
   out.pants = makePart(pantsSDF(anat), [-0.95, PANTS_BOTTOM_Y - 0.08, -0.62, 0.95, WAIST_Y + 0.08, 0.62], 0.036, BUDGET.pants, { anat });
   done("pants");
   const hb0 = scaleHead([-0.36, 5.2, -0.48]), hb1 = scaleHead([0.36, 6.5, 0.45]);
+  // 얼굴의 입술 · 눈썹 · 속눈썹은 꼭짓점 색이 아니라 재질 셰이더가 그린다(humanMaterials.js의 FACE_PAINT) — 꼭짓점 색은
+  // 삼각형 크기만큼 뭉개져 입술 · 눈썹이 흐릿했다.
   out.head = makePart(headSDF(), [hb0[0], 5.2, hb0[2], hb1[0], hb1[1], hb1[2]], 0.0125 * HEAD_SCALE, BUDGET.head, {
-    color: skinColor(), offset: [-hp[0], -hp[1], -hp[2]],
+    offset: [-hp[0], -hp[1], -hp[2]],
   });
   done("head");
   const hr0 = scaleHead([-0.36, 5.72, -0.42]), hr1 = scaleHead([0.36, 6.5, 0.46]);
