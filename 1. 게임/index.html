@@ -285,33 +285,76 @@
     <button type="button" id="openingSoundButton" data-i18n="openingSoundButton" hidden>🔊 소리 켜기</button>
   </div>
 
+  <!-- 로그인 화면(사용자 요청 — "로그인 창은 이제 더 세련되고, 고퀄하게"). 뒤에 천천히 흐르는 오로라 빛과 옅은 격자, 큰 DUELS
+       윤곽 글자가 깔리고, 창은 두 칸이다 — 왼쪽 브랜드(로고 · 한 줄 소개 · 돌아가는 조준경 엠블럼 · 모드 칩), 오른쪽 폼(아이콘이
+       붙은 입력 칸 · 비밀번호 보기 · 로그인 / 계정 만들기). 좁은 화면에서는 위아래로 쌓인다. 폼 동작은 src/ui.js의 onAuthSubmit. -->
   <div id="authGate">
+    <div class="agBg" aria-hidden="true">
+      <i class="agAurora a1"></i><i class="agAurora a2"></i><i class="agAurora a3"></i>
+      <i class="agGrid"></i>
+      <span class="agWatermark">DUELS</span>
+    </div>
     <div id="authPanel">
-      <h1>DUELS</h1>
-      <p class="sub" data-i18n="authIntro">로그인해야 플레이할 수 있습니다. 처음이라면 아이디/비밀번호를 정하고
-        "계정 만들기"를 눌러 주세요 — 진행 상황이 이 계정에 저장됩니다.</p>
-      <form id="authForm">
-        <label class="authField">
-          <span data-i18n="authUsernameLabel">아이디</span>
-          <input id="authUsername" type="text" autocomplete="username" maxlength="20" required>
-        </label>
-        <label class="authField">
-          <span data-i18n="authPasswordLabel">비밀번호</span>
-          <input id="authPassword" type="password" autocomplete="current-password" minlength="6" maxlength="100" required>
-        </label>
-        <p id="authError" class="authError" hidden></p>
-        <div class="authButtons">
-          <button type="submit" id="authLoginBtn" data-i18n="authLoginBtn">로그인</button>
-          <button type="button" id="authSignupBtn" data-i18n="authSignupBtn">계정 만들기</button>
+      <section class="agHero">
+        <span class="agEyebrow">FIRST-PERSON ARENA</span>
+        <h1>DUELS</h1>
+        <p class="agTag" data-i18n="menuSub">랭크전 · 일반 매치 — 1v1 · 2v2 · 3v3</p>
+        <svg class="agEmblem" viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="agEmblemGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#7ee0ff"/><stop offset="0.55" stop-color="#b892ff"/><stop offset="1" stop-color="#ffd166"/>
+            </linearGradient>
+            <radialGradient id="agEmblemGlow" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stop-color="#7ee0ff" stop-opacity="0.35"/><stop offset="1" stop-color="#7ee0ff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="100" cy="100" r="96" fill="url(#agEmblemGlow)"/>
+          <g class="agSpin"><circle cx="100" cy="100" r="86" fill="none" stroke="url(#agEmblemGrad)" stroke-width="1.5" stroke-dasharray="6 10" opacity="0.7"/></g>
+          <g class="agSpinRev"><circle cx="100" cy="100" r="70" fill="none" stroke="url(#agEmblemGrad)" stroke-width="3" stroke-dasharray="70 40" stroke-linecap="round"/></g>
+          <circle cx="100" cy="100" r="46" fill="none" stroke="url(#agEmblemGrad)" stroke-width="2" opacity="0.85"/>
+          <path d="M100 30 V62 M100 138 V170 M30 100 H62 M138 100 H170" stroke="url(#agEmblemGrad)" stroke-width="3" stroke-linecap="round"/>
+          <circle class="agPulse" cx="100" cy="100" r="6" fill="#ffd166"/>
+        </svg>
+        <div class="agChips" aria-hidden="true"><span>1v1</span><span>2v2</span><span>3v3</span><span class="gold">RANKED</span></div>
+      </section>
+
+      <section class="agFormSide">
+        <h2 data-i18n="authLoginBtn">로그인</h2>
+        <p class="sub" data-i18n="authIntro">로그인해야 플레이할 수 있습니다. 처음이라면 아이디/비밀번호를 정하고
+          "계정 만들기"를 눌러 주세요 — 진행 상황이 이 계정에 저장됩니다.</p>
+        <!-- name · autocomplete — 브라우저에 저장한 비밀번호가 아이디 칸을 누르면 바로 뜨게(사용자 지적 — "저장한거 왜 비번 안 나옴?").
+             저장한 주소(localhost · 127.0.0.1 · 랜 IP)가 지금 주소와 다르면 브라우저가 다른 사이트로 여겨 뜨지 않는다. -->
+        <form id="authForm" method="post" action="#">
+          <label class="authField">
+            <span data-i18n="authUsernameLabel">아이디</span>
+            <span class="agInput">
+              <svg class="agIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg>
+              <input id="authUsername" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+            </span>
+          </label>
+          <label class="authField">
+            <span data-i18n="authPasswordLabel">비밀번호</span>
+            <span class="agInput">
+              <svg class="agIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+              <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="6" maxlength="100" required>
+              <button type="button" id="authPeekBtn" class="agPeek" data-i18n-title="authShowPassword" title="비밀번호 보기" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </span>
+          </label>
+          <p id="authError" class="authError" hidden></p>
+          <div class="authButtons">
+            <button type="submit" id="authLoginBtn" data-i18n="authLoginBtn">로그인</button>
+            <button type="button" id="authSignupBtn" data-i18n="authSignupBtn">계정 만들기</button>
+          </div>
+        </form>
+        <div class="agFoot">
+          <p class="hint" data-i18n="authHint">아이디는 영문/숫자/밑줄 3~20자, 비밀번호는 6자 이상입니다.</p>
+          <!-- 규칙(사용자 확정 — "로그인/시작 화면에서부터 볼 수 있게", "게임 내에서") — 시작 메뉴의 #rulesButton과 똑같이
+               ui.js의 showRules()를 부른다(규칙 내용은 로그인과 무관한 정적 번역 문자열). -->
+          <a href="#" id="authRulesLink" class="authRulesLink" data-i18n="rulesButton">규칙</a>
         </div>
-      </form>
-      <p class="hint" data-i18n="authHint">아이디는 영문/숫자/밑줄 3~20자, 비밀번호는 6자 이상입니다.</p>
-      <!-- 규칙(사용자 확정 — "로그인/시작 화면에서부터 볼 수 있게", "게임 내에서") —
-           로그인 전에도 바로 볼 수 있도록 로그인 화면에도 같은 규칙 화면으로 가는 링크를
-           둔다. 시작 메뉴의 #rulesButton과 똑같이 ui.js의 showRules()를 그대로 부른다 —
-           규칙 내용은 프로필/로그인과 무관한 정적 번역 문자열이라 로그인 전에도 문제없이
-           보여줄 수 있다. -->
-      <a href="#" id="authRulesLink" class="authRulesLink" data-i18n="rulesButton">규칙</a>
+      </section>
     </div>
   </div>
 

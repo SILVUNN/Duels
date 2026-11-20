@@ -5189,6 +5189,15 @@ export function setAuthBusy(busy) {
   authPasswordEl.disabled = busy;
 }
 
+// 비밀번호 보기 — 누를 때마다 글자를 보였다 감춘다(로그인 화면 다시 꾸밈 때 더함).
+el("authPeekBtn").addEventListener("click", (e) => {
+  e.preventDefault();
+  const show = authPasswordEl.type === "password";
+  authPasswordEl.type = show ? "text" : "password";
+  e.currentTarget.setAttribute("aria-pressed", String(show));
+  authPasswordEl.focus();
+});
+
 // 폼 제출(Enter 포함)은 로그인으로, "계정 만들기" 버튼 클릭은 회원가입으로 구분해 받는다.
 export function onAuthSubmit({ onLogin, onSignup }) {
   authFormEl.addEventListener("submit", (e) => {

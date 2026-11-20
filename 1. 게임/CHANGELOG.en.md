@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.7] — 2026-11-20
+
+### Changed
+
+- **Login screen design** — rebuilt as a two-column window (DUELS logo, crosshair emblem and mode chips on the left, the form on
+  the right) over a drifting aurora and grid background. Inputs now have icons and a focus glow, there is a **Show password** button,
+  and the fields are tuned so browser-saved passwords fill in more reliably.
+
 ## [0.193.6] — 2026-11-20
 
 ### Changed
