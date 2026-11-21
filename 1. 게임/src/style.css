@@ -20672,6 +20672,28 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .clRole .clCrown { width: 12px; height: 12px; }
 
+/* 개발자(관리자 계정만 — 클럽장보다 한 단계 위) — 청록에서 분홍으로 흐르는 칩과 코드 괄호 아이콘. */
+.clRole.developer {
+  --rc: #7ee0ff;
+  color: #06131a;
+  border-color: transparent;
+  background: linear-gradient(90deg, #7ee0ff, #b892ff 55%, #ff8fd0);
+  box-shadow: 0 0 10px rgba(184, 146, 255, 0.45);
+}
+.clRoleCount.developer { --rc: #b892ff; }
+.clDevIcon { flex-shrink: 0; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.clMember.r-developer { --rc: #b892ff; }
+.clMember.r-developer:not(.mine) { border-color: rgba(184, 146, 255, 0.3); }
+.clMember.r-developer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7ee0ff, #ff8fd0);
+}
 .clRole.leader, .clRoleCount.leader, .clSeg.roles button.leader { --rc: #ffd166; }
 .clRole.vice, .clRoleCount.vice, .clSeg.roles button.vice { --rc: #b18cff; }
 .clRole.officer, .clRoleCount.officer, .clSeg.roles button.officer { --rc: #5ec8f2; }

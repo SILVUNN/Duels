@@ -6844,11 +6844,13 @@ const CLUB_CROWN_SVG = `<svg class="clCrown" viewBox="0 0 24 24" aria-hidden="tr
 // 구성원 한 줄 — 아바타 · 이름(클럽장은 왕관) · 접속 여부와 가입일 · 랭크. 클럽장에게는 다른 구성원 줄에 넘기기 · 내보내기.
 // 클럽 등급 4단계(사용자 확정 — 클럽장 · 부클럽장 · 운영진 · 멤버, 판정은 3. 서버/clubs.py의 ROLE_RANK). 숫자가 클수록 윗등급.
 // 권한은 "윗등급이 아랫등급을" 하나다 — 화면도 같은 표로 어떤 버튼을 보일지 정한다(서버가 다시 판정한다).
-const CLUB_ROLE_RANK = { member: 0, officer: 1, vice: 2, leader: 3 };
+// 개발자(관리자 계정만, 사용자 요청 — "클럽장의 한단계 위인 등급인 개발자")는 클럽장보다 위라 클럽장까지 내보낸다.
+const CLUB_ROLE_RANK = { member: 0, officer: 1, vice: 2, leader: 3, developer: 4 };
+const CLUB_DEV_SVG = `<svg class="clDevIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></svg>`;
 const CLUB_ROLES_DOWN = ["vice", "officer", "member"]; // 등급 바꾸기로 줄 수 있는 등급(위 → 아래)
 const clubRoleRank = (role) => CLUB_ROLE_RANK[role] ?? 0;
 const clubRoleChip = (role) =>
-  `<span class="clRole ${role}">${role === "leader" ? CLUB_CROWN_SVG : ""}${escapeHtml(t(`clubRole_${role}`))}</span>`;
+  `<span class="clRole ${role}">${role === "leader" ? CLUB_CROWN_SVG : role === "developer" ? CLUB_DEV_SVG : ""}${escapeHtml(t(`clubRole_${role}`))}</span>`;
 let clubManageOpen = null; // "관리"를 펼친 구성원 — 한 번에 한 줄만
 
 // 내가 이 구성원을 관리할 수 있나 — 부클럽장 이상이고, 상대가 나보다 아랫등급일 때.
@@ -6870,15 +6872,16 @@ function clubMemberHtml(member, club) {
   }
   let panel = "";
   if (open) {
-    const roles = CLUB_ROLES_DOWN.filter((role) => clubRoleRank(role) < clubRoleRank(club.myRole));
+    // 클럽장 자리는 넘기기로만 옮긴다 — 개발자가 클럽장을 관리할 때는 내보내기만 보인다.
+    const roles = member.role === "leader" ? [] : CLUB_ROLES_DOWN.filter((role) => clubRoleRank(role) < clubRoleRank(club.myRole));
     const transferring = clubConfirming("transfer", member.username);
     const kicking = clubConfirming("kick", member.username);
     panel = `<div class="clManage">` +
-      `<span class="clManageLabel">${escapeHtml(t("clubRoleLabel"))}</span>` +
+      (roles.length ? `<span class="clManageLabel">${escapeHtml(t("clubRoleLabel"))}</span>` +
       `<div class="clSeg roles">${roles.map((role) =>
-        `<button type="button" class="${role}${role === member.role ? " on" : ""}" data-act="role" data-role="${role}" data-user="${user}"${role === member.role ? " disabled" : ""}>${escapeHtml(t(`clubRole_${role}`))}</button>`).join("")}</div>` +
+        `<button type="button" class="${role}${role === member.role ? " on" : ""}" data-act="role" data-role="${role}" data-user="${user}"${role === member.role ? " disabled" : ""}>${escapeHtml(t(`clubRole_${role}`))}</button>`).join("")}</div>` : "") +
       `<span class="clManageGap"></span>` +
-      (club.myRole === "leader"
+      (club.isLeader
         ? `<button type="button" class="clRowBtn${transferring ? " confirm" : ""}" data-act="transfer" data-user="${user}" title="${escapeHtml(t("clubTransferHint"))}">${escapeHtml(t(transferring ? "clubTransferConfirm" : "clubTransfer"))}</button>` : "") +
       `<button type="button" class="clRowBtn danger${kicking ? " confirm" : ""}" data-act="kick" data-user="${user}">${escapeHtml(t(kicking ? "clubKickConfirm" : "clubKick"))}</button>` +
     `</div>`;
@@ -6913,16 +6916,17 @@ function renderClubHome(club) {
   clubHeroMaxEl.textContent = `/ ${club.maxMembers}`;
   clubHeroFillEl.style.width = `${Math.min(100, (club.memberCount / Math.max(1, club.maxMembers)) * 100).toFixed(1)}%`;
   clubHeroOnlineEl.textContent = t("clubOnlineCount", club.members.filter((m) => m.online).length);
-  clubEditButtonEl.hidden = !club.isLeader;
+  clubEditButtonEl.hidden = !(club.canEdit ?? club.isLeader);
   clubHeroRoleEl.innerHTML = `${escapeHtml(t("clubMyRole"))} ${clubRoleChip(club.myRole ?? "member")}`;
-  clubHeroRolesEl.innerHTML = ["leader", "vice", "officer", "member"]
+  // 개발자는 그 클럽에 있을 때만 센다(관리자 계정 하나뿐이라 없으면 칸을 비운다).
+  clubHeroRolesEl.innerHTML = [...((club.roleCounts?.developer ?? 0) > 0 ? ["developer"] : []), "leader", "vice", "officer", "member"]
     .map((role) => `<span class="clRoleCount ${role}"><i></i>${escapeHtml(t(`clubRole_${role}`))} <b>${club.roleCounts?.[role] ?? 0}</b></span>`).join("");
   const leaving = clubConfirming("leave");
   clubLeaveButtonEl.textContent = t(leaving ? "clubLeaveConfirm" : "clubLeaveButton");
   clubLeaveButtonEl.classList.toggle("confirm", leaving);
   // 클럽장이 나가면 어떻게 되는지 — 버튼에 커서를 올리면 보인다.
   clubLeaveButtonEl.title = club.isLeader ? t(club.memberCount > 1 ? "clubLeaveHintLeader" : "clubLeaveHintLast") : "";
-  if (!club.isLeader) clubSettingsEl.hidden = true;
+  if (!(club.canEdit ?? club.isLeader)) clubSettingsEl.hidden = true;
 
   // 가입 신청은 운영진 이상에게만 온다(서버가 그 사람들에게만 싣는다).
   const requests = club.requests ?? [];

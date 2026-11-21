@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.194.0] — 2026-11-21
+
+### Added
+
+- **"Developer" club rank** — the admin account now holds the **Developer** club rank, one step above Leader. It can remove anyone,
+  including the Leader; when the Leader is removed, the next Leader is chosen the same way as when a Leader leaves.
+
 ## [0.193.8] — 2026-11-21
 
 ### Fixed

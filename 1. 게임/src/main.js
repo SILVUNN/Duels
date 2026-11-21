@@ -1909,7 +1909,8 @@ setClubHandlers({
   join: (id) => clubAction("join", { clubId: id }, (res) => t(res.state === "joined" ? "clubJoined" : "clubRequested", res.name)),
   cancel: (id) => clubAction("cancel", { clubId: id }, () => t("clubRequestCanceled")),
   leave: () => clubAction("leave", {}, (res) => t(res.disbanded ? "clubDisbanded" : "clubLeft", res.name)),
-  kick: (u) => clubAction("kick", { username: u }, () => t("clubKicked", u)),
+  // 개발자가 클럽장을 내보냈으면 서버가 정한 새 클럽장을 함께 알린다.
+  kick: (u) => clubAction("kick", { username: u }, (res) => (res?.newLeader ? t("clubKickedLeader", u, res.newLeader) : t("clubKicked", u))),
   // 등급 바꾸기(부클럽장 이상) — 올렸는지 내렸는지에 따라 문구가 다르다.
   role: (u, role) => clubAction("role", { username: u, role }, (res) =>
     t(clubRoleUp(res.from, res.role) ? "clubPromoted" : "clubDemoted", u, t(`clubRole_${res.role}`))),

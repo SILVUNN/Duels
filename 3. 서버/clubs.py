@@ -15,6 +15,9 @@
 **등급 4단계**(사용자 확정 — 4단계 안을 골랐다): 클럽장 · 부클럽장 · 운영진 · 멤버. 클럽장은 위의 clubs.leader가, 나머지
 셋은 club_members.role("vice" · "officer" · "member")이 기억한다 — 클럽장 줄의 role 칸은 쓰지 않는다(_role_of). 권한은
 "윗등급이 아랫등급을" 원칙 하나로 판정한다(ROLE_RANK):
+  - 개발자   (관리자 계정만 — 사용자 요청 "wkjwjn 계정은 클럽에 있는 누구든지 추방 가능. (클럽장의 한단계 위인 등급인 개발자)")
+             클럽장보다 한 단계 위. 클럽장까지 누구든 내보내고, 클럽장이 아닌 사람의 등급을 바꾸고, 클럽 설정을 바꾼다.
+             클럽장 자리는 여전히 "넘기기"로만 옮긴다 — 개발자가 클럽장을 내보내면 탈퇴 때와 같은 차례로 다음 클럽장이 선다.
   - 클럽장   모든 권한 — 클럽장 넘기기 · 설정 · 누구든 올리기/내리기 · 내보내기
   - 부클럽장 운영진 · 멤버를 올리기/내리기(운영진까지) · 내보내기, 가입 신청 처리
   - 운영진   가입 신청 수락 · 거절
@@ -44,8 +47,8 @@ BADGE_ICONS = 8      # 엠블럼 그림 수(src/ui.js의 CLUB_ICONS와 같다)
 BADGE_COLORS = 8     # 엠블럼 색 수(src/ui.js의 CLUB_COLORS와 같다)
 JOIN_MODES = ("open", "approval")  # 바로 가입 / 운영진 이상이 수락해야 가입
 
-# 등급 — 숫자가 클수록 윗등급. "leader"는 저장하지 않고 clubs.leader에서 나온다.
-ROLE_RANK = {"member": 0, "officer": 1, "vice": 2, "leader": 3}
+# 등급 — 숫자가 클수록 윗등급. "leader"는 저장하지 않고 clubs.leader에서, "developer"는 관리자 아이디에서 나온다(_role_of).
+ROLE_RANK = {"member": 0, "officer": 1, "vice": 2, "leader": 3, "developer": 4}
 ASSIGNABLE_ROLES = ("vice", "officer", "member")  # 올리기/내리기로 줄 수 있는 등급(클럽장은 "넘기기"로만)
 REVIEW_RANK = ROLE_RANK["officer"]  # 가입 신청을 처리할 수 있는 가장 낮은 등급
 MANAGE_RANK = ROLE_RANK["vice"]     # 등급 바꾸기 · 내보내기를 할 수 있는 가장 낮은 등급
@@ -158,7 +161,9 @@ def _club(conn, club_id):
 
 
 def _role_of(club, member_row):
-    """한 사람의 실제 등급 — 클럽장은 clubs.leader가 정하고, 나머지는 줄의 role 칸이다."""
+    """한 사람의 실제 등급 — 관리자 계정은 어디서든 개발자, 클럽장은 clubs.leader가 정하고, 나머지는 줄의 role 칸이다."""
+    if _admin_username and member_row["username"] == _admin_username:
+        return "developer"
     if member_row["username"] == club["leader"]:
         return "leader"
     role = member_row["role"] if "role" in member_row.keys() else "member"
@@ -271,6 +276,7 @@ def overview(me, online_usernames=(), rank_lookup=None, position_lookup=None):
         "memberCount": len(member_list),
         "maxMembers": MAX_MEMBERS,
         "isLeader": is_leader,
+        "canEdit": is_leader or my_role == "developer",  # 클럽 설정을 바꿀 수 있나(클럽장 · 개발자)
         "myRole": my_role,
         "roleCounts": {role: sum(1 for m in member_list if m["role"] == role) for role in ROLE_RANK},
         "members": member_list,
@@ -429,12 +435,7 @@ def leave(me):
             return {"error": "가입한 클럽이 없습니다."}
         club = _club(conn, mine["club_id"])
         conn.execute("DELETE FROM club_members WHERE username = ?", (me,))
-        # 승계 — 가장 높은 등급(부클럽장 → 운영진 → 멤버), 같은 등급이면 가장 먼저 들어온 사람.
-        heir = conn.execute(
-            "SELECT username FROM club_members WHERE club_id = ?"
-            " ORDER BY CASE role WHEN 'vice' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, joined_at, username LIMIT 1",
-            (club["club_id"],),
-        ).fetchone()
+        heir = _heir(conn, club)
         if heir is None:
             conn.execute("DELETE FROM club_requests WHERE club_id = ?", (club["club_id"],))
             conn.execute("DELETE FROM clubs WHERE club_id = ?", (club["club_id"],))
@@ -447,6 +448,16 @@ def leave(me):
     return _write(action)
 
 
+def _heir(conn, club):
+    """클럽장이 빠질 때 다음 클럽장 — 가장 높은 등급(부클럽장 → 운영진 → 멤버), 같은 등급이면 가장 먼저 들어온 사람.
+    개발자(관리자 계정)는 맨 마지막 차례다 — 다른 사람이 아무도 없을 때만 클럽장 자리를 맡는다."""
+    return conn.execute(
+        "SELECT username FROM club_members WHERE club_id = ?"
+        " ORDER BY username = ?, CASE role WHEN 'vice' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, joined_at, username LIMIT 1",
+        (club["club_id"], _admin_username or ""),
+    ).fetchone()
+
+
 def _my_club(conn, me):
     """(클럽 줄, 내 구성원 줄, 내 등급) — 클럽이 없으면 (None, None, None)."""
     mine = _membership(conn, me)
@@ -457,9 +468,15 @@ def _my_club(conn, me):
 
 
 def _leader_club(conn, me):
-    """내가 클럽장인 클럽 한 줄, 아니면 None."""
+    """내가 클럽장인 클럽 한 줄, 아니면 None(클럽장 자리를 기준으로 본다 — 관리자 계정이 클럽장이어도 등급은 개발자다)."""
+    club, _, _ = _my_club(conn, me)
+    return club if club and club["leader"] == me else None
+
+
+def _settings_club(conn, me):
+    """클럽 설정을 바꿀 수 있는(클럽장 또는 개발자) 내 클럽, 아니면 None."""
     club, _, role = _my_club(conn, me)
-    return club if role == "leader" else None
+    return club if club and (club["leader"] == me or role == "developer") else None
 
 
 def _target_in(conn, club, target):
@@ -471,7 +488,7 @@ def _target_in(conn, club, target):
 
 
 def kick(me, target):
-    """내보내기 — 부클럽장 이상이, 자기보다 낮은 등급만."""
+    """내보내기 — 부클럽장 이상이, 자기보다 낮은 등급만. 개발자는 클럽장까지 내보낸다 — 그러면 다음 클럽장이 선다(_heir)."""
     def action(conn):
         club, _, my_role = _my_club(conn, me)
         if not club or ROLE_RANK[my_role] < MANAGE_RANK:
@@ -484,6 +501,10 @@ def kick(me, target):
         if ROLE_RANK[their_role] >= ROLE_RANK[my_role]:
             return {"error": "자신보다 낮은 등급만 내보낼 수 있습니다."}
         conn.execute("DELETE FROM club_members WHERE username = ?", (target,))
+        if their_role == "leader":
+            heir = _heir(conn, club)  # 내보낸 사람이 클럽장이었다 — 나 말고도 누군가 남아 있다(나는 개발자)
+            conn.execute("UPDATE clubs SET leader = ? WHERE club_id = ?", (heir["username"], club["club_id"]))
+            return {"ok": True, "newLeader": heir["username"]}
         return {"ok": True}
 
     return _write(action)
@@ -504,6 +525,8 @@ def set_role(me, target, role):
             return {"error": "우리 클럽의 다른 구성원에게만 할 수 있습니다."}
         if ROLE_RANK[their_role] >= ROLE_RANK[my_role] or ROLE_RANK[role] >= ROLE_RANK[my_role]:
             return {"error": "자신보다 낮은 등급만 바꿀 수 있습니다."}
+        if their_role == "leader":  # 개발자라도 클럽장 자리는 등급 바꾸기로 못 옮긴다 — 넘기기로만
+            return {"error": "클럽장은 넘기기로만 바뀝니다."}
         if their_role == role:
             return {"ok": True, "role": role, "from": their_role}
         conn.execute("UPDATE club_members SET role = ? WHERE username = ?", (role, target))
@@ -575,9 +598,9 @@ def decline(me, target):
 
 
 def update_settings(me, description=None, join_mode=None, badge=None, color=None):
-    """클럽장이 소개 · 가입 방식 · 엠블럼을 바꾼다. 이름은 못 바꾼다(설계 결정)."""
+    """클럽장(또는 개발자)이 소개 · 가입 방식 · 엠블럼을 바꾼다. 이름은 못 바꾼다(설계 결정)."""
     def action(conn):
-        club = _leader_club(conn, me)
+        club = _settings_club(conn, me)
         if not club:
             return {"error": "클럽장만 할 수 있습니다."}
         conn.execute(
