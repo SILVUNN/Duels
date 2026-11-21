@@ -814,7 +814,7 @@ el("giveGemsButton").addEventListener("click", async () => {
   }
   try {
     const result = await request("/api/admin/give-gems", { method: "POST", body: { username, amount } });
-    setGiveGemsStatus(`${username} 계정에 보석 ${amount}개를 지급했습니다 (현재 ${result.gems}개).`, "ok");
+    setGiveGemsStatus(`${username} 계정에 보석 ${amount}개를 지급했습니다 — 접속 중이면 몇 초 안에, 아니면 다음 접속 때 들어갑니다.`, "ok");
     el("giveGemsAmountInput").value = "";
   } catch (err) {
     setGiveGemsStatus(err.message, "error");
@@ -833,7 +833,7 @@ el("takeGemsButton").addEventListener("click", async () => {
   }
   try {
     const result = await request("/api/admin/take-gems", { method: "POST", body: { username, amount } });
-    setGiveGemsStatus(`${username} 계정에서 보석 ${amount}개를 제거했습니다 (현재 ${result.gems}개).`, "ok");
+    setGiveGemsStatus(`${username} 계정에서 보석 ${amount}개를 제거했습니다(0 아래로는 안 내려감) — 접속 중이면 몇 초 안에, 아니면 다음 접속 때 빠집니다.`, "ok");
     el("giveGemsAmountInput").value = "";
   } catch (err) {
     setGiveGemsStatus(err.message, "error");
@@ -859,7 +859,7 @@ el("giveCoinsButton").addEventListener("click", async () => {
   }
   try {
     const result = await request("/api/admin/give-coins", { method: "POST", body: { username, amount } });
-    setGiveCoinsStatus(`${username} 계정에 코인 ${amount}개를 지급했습니다 (현재 ${result.coins}개).`, "ok");
+    setGiveCoinsStatus(`${username} 계정에 코인 ${amount}개를 지급했습니다 — 접속 중이면 몇 초 안에, 아니면 다음 접속 때 들어갑니다.`, "ok");
     el("giveCoinsAmountInput").value = "";
   } catch (err) {
     setGiveCoinsStatus(err.message, "error");

@@ -189,8 +189,10 @@ def _distribute_rewards():
             reward = _reward_for_rank(rank)
             gems, coins = reward if reward else PARTICIPATION_REWARD
             data = parsed[entry["username"]]
-            data["gems"] = currency.clamp(int(data.get("gems", 0)) + gems)
-            data["coins"] = currency.clamp(int(data.get("coins", 0)) + coins)
+            # 지갑이 아니라 지급 누계에 더한다 — 시즌이 끝나는 순간 접속 중이던 사람은 게임이 옛 지갑으로 다음 저장에
+            # 덮어써 보상이 사라졌다. 게임이 누계의 차이만큼 지갑에 넣는다(server.py default_profile의 gemGrants 설명).
+            data["gemGrants"] = currency.clamp(int(currency.parse_amount(data.get("gemGrants", 0) or 0) or 0) + gems)
+            data["coinGrants"] = currency.clamp(int(currency.parse_amount(data.get("coinGrants", 0) or 0) or 0) + coins)
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(data), entry["username"]),

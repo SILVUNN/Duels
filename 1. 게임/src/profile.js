@@ -178,6 +178,8 @@ export function createProfile(token, username, serverProfile) {
     // 관리자가 신뢰도를 바꾼 횟수 — 서버가 이보다 큰 번호를 들고 있으면 저장 때 서버 쪽 신뢰도를
     // 지키고 돌려준다(applyServerTrust, 3. 서버/server.py의 handle_admin_set_trust).
     trustRev: normalizeCount(serverProfile.trustRev),
+    // 관리자가 랭크 포인트를 바꾼 횟수 — 신뢰도의 trustRev와 같은 방식(applyServerRank, 3. 서버/server.py의 handle_admin_rank_set).
+    rankRev: normalizeCount(serverProfile.rankRev),
     // 휴면 방지 랭크 매치(사용자 요청, 0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당
     // 요구 판수를 못 채우면 월요일 09:00 KST부터 매일 30점씩 깎인다. **판수를 세는 것만**
     // 여기서 하고, 경계 판정과 차감은 서버(3. 서버/dormancy.py)가 한다 — 접속하지 않는
@@ -253,6 +255,10 @@ export function createProfile(token, username, serverProfile) {
     winStreakGrantsApplied: normalizeCount(serverProfile.winStreakGrantsApplied), // 관리자가 준 연승 — 같은 방식이다
     levelGrantsApplied: normalizeCount(serverProfile.levelGrantsApplied), // 관리자 레벨 지급 · 차감 — 같은 방식이다
     levelTakesApplied: normalizeCount(serverProfile.levelTakesApplied),
+    // 관리자 보석 · 코인 지급 · 차감과 시즌 보상 — 같은 방식이다(서버 default_profile의 gemGrants 설명). 지갑처럼 BigInt.
+    gemGrantsApplied: toCurrency(serverProfile.gemGrantsApplied),
+    gemTakesApplied: toCurrency(serverProfile.gemTakesApplied),
+    coinGrantsApplied: toCurrency(serverProfile.coinGrantsApplied),
     passUltimateMonth: typeof serverProfile.passUltimateMonth === "string" ? serverProfile.passUltimateMonth : "", // 얼티밋도 서버가 쥔다
     // 스킨 뽑기(0. 설계/14. 스킨 뽑기.md) — 가진 뽑기 수와 모은 조각. 조각은 0.1개 단위라 10배한 정수로 쥔다
     // (0.1을 소수로 계속 더하면 오차가 쌓인다). 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
@@ -311,6 +317,8 @@ export function createProfile(token, username, serverProfile) {
             const res = await saveProfile(token, state);
             // 관리자가 그 사이 신뢰도를 바꿨으면 서버가 그 값을 지켜 응답에 돌려준다 — 받아들인다.
             if (res?.profile) applyServerTrust(res.profile);
+            // 관리자가 그 사이 랭크 포인트를 바꿨어도 같다.
+            if (res?.profile) applyServerRank(res.profile);
             // 시즌이 바뀌어 서버가 브론즈 1로 되돌렸으면 그 값을 받는다(서버도 옛 포인트 덮어쓰기를 막는다).
             if (res?.profile) applyServerSeason(res.profile);
             // 로얄 패스 소유도 서버 값이 정답이다(다른 탭에서 결제했을 수 있다) — 서버는 이 값이 다른
@@ -375,6 +383,7 @@ export function createProfile(token, username, serverProfile) {
     state.trustLeaveCount = normalizeCount(serverProfile.trustLeaveCount);
     state.trustCleanStreak = normalizeCount(serverProfile.trustCleanStreak);
     state.trustRev = normalizeCount(serverProfile.trustRev);
+    state.rankRev = normalizeCount(serverProfile.rankRev);
     state.dormancyMatches = normalizeDormancyCount(serverProfile.dormancyMatches);
     state.dormancyBoundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
     state.dormancyPenaltyDays = normalizeDormancyCount(serverProfile.dormancyPenaltyDays);
@@ -396,6 +405,10 @@ export function createProfile(token, username, serverProfile) {
     // 루비·로얄 소유 — 루비로 로얄을 사면 서버가 루비를 깎고 로얄을 켠 프로필을 돌려준다. 패스 진행
     // 상황(토큰·수령)은 클라이언트가 쥐는 값이라 건드리지 않는다(quests와 같은 이유).
     state.rubies = normalizeCount(serverProfile.rubies);
+    // 지갑을 서버 값으로 받았으니 "이미 받은 지급 누계"도 서버 값으로 맞춘다 — 서버 지갑에 들어 있는 지급까지만 받은 것이다.
+    state.gemGrantsApplied = toCurrency(serverProfile.gemGrantsApplied);
+    state.gemTakesApplied = toCurrency(serverProfile.gemTakesApplied);
+    state.coinGrantsApplied = toCurrency(serverProfile.coinGrantsApplied);
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
     if (typeof serverProfile.passUltimateMonth === "string") state.passUltimateMonth = serverProfile.passUltimateMonth;
   }
@@ -443,6 +456,8 @@ export function createProfile(token, username, serverProfile) {
     }
     // 시즌이 바뀌었다 — 서버가 전원을 브론즈 1로 되돌렸다. 시즌 번호로 가린다(applyServerSeason).
     if (applyServerSeason(serverProfile)) changed = true;
+    // 관리자가 랭크 포인트를 바꿨다(applyServerRank).
+    if (applyServerRank(serverProfile)) changed = true;
     // 시즌 종료 표식 — 관리자 페이지 "시즌 종료(테스트)"처럼 시즌 번호와 함께 오지 않는 경우를 위해 남겨 둔다.
     if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
       state.pendingSeasonReset = serverProfile.pendingSeasonReset;
@@ -764,6 +779,16 @@ export function createProfile(token, username, serverProfile) {
   // 옛 값으로 덮는다(서버도 막지만, 화면이 바뀐 값을 보여줘야 한다). 바뀌었으면 true —
   // main.js가 신뢰도 화면·랭크전 버튼을 다시 그린다(onServerTrustChange).
   let onServerTrustChange = null;
+
+  // 관리자가 랭크 포인트를 바꿨다 — 서버의 번호(rankRev)가 내 것보다 클 때만 그 점수를 받는다. 바뀌었으면 true.
+  function applyServerRank(serverProfile) {
+    const rev = normalizeCount(serverProfile?.rankRev);
+    if (rev <= state.rankRev) return false;
+    state.rankPoints = normalizeRankPoints(serverProfile.rankPoints, state.rankPoints);
+    state.maxRankPoints = maxRankPoints(state.maxRankPoints, state.rankPoints);
+    state.rankRev = rev;
+    return true;
+  }
 
   function applyServerTrust(serverProfile) {
     const rev = normalizeCount(serverProfile?.trustRev);
@@ -1159,6 +1184,26 @@ export function createProfile(token, username, serverProfile) {
       state.level = Math.max(1, state.level - (levelDown - state.levelTakesApplied));
       state.exp = Math.min(state.exp, Math.max(0, expToNext(state.level) - 1));
       state.levelTakesApplied = levelDown;
+      changed = true;
+    }
+    // 보석 · 코인 — 지급 누계의 차이만큼 더하고, 차감 누계의 차이만큼 뺀다(0 아래로는 안 내려간다).
+    const gemUp = toCurrency(serverProfile?.gemGrants);
+    if (gemUp > state.gemGrantsApplied) {
+      state.gems = toCurrency(state.gems + (gemUp - state.gemGrantsApplied));
+      state.gemGrantsApplied = gemUp;
+      changed = true;
+    }
+    const gemDown = toCurrency(serverProfile?.gemTakes);
+    if (gemDown > state.gemTakesApplied) {
+      const d = gemDown - state.gemTakesApplied;
+      state.gems = state.gems > d ? state.gems - d : 0n;
+      state.gemTakesApplied = gemDown;
+      changed = true;
+    }
+    const coinUp = toCurrency(serverProfile?.coinGrants);
+    if (coinUp > state.coinGrantsApplied) {
+      state.coins = toCurrency(state.coins + (coinUp - state.coinGrantsApplied));
+      state.coinGrantsApplied = coinUp;
       changed = true;
     }
     return changed;

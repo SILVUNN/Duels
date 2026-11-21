@@ -365,6 +365,9 @@ def default_profile():
         # 관리자가 신뢰도를 바꾼 횟수(handle_admin_set_trust) — 접속 중인 클라이언트가 아직 모르는
         # 조정을 옛 값으로 덮어쓰지 못하게 저장 때 비교한다(handle_save_profile).
         "trustRev": 0,
+        # 관리자가 랭크 포인트를 바꾼 횟수 — trustRev와 같은 방식이다. 이 번호가 저장보다 크면 서버가 랭크 포인트를 지킨다
+        # (handle_save_profile). 예전엔 접속 중인 사람의 랭크 조정이 다음 저장에 옛 점수로 덮여 사라졌다.
+        "rankRev": 0,
         # 휴면 방지 랭크 매치(0. 설계/9. 휴면 방지.md) — 다이아 이상은 주당 요구 판수를
         # 못 채우면 매주 월요일 09:00 KST부터 매일 30점씩 깎인다. 판수는 클라이언트가
         # 세고, 경계 판정·차감은 dormancy.py가 한다(접속하지 않는 계정에도 적용돼야 한다).
@@ -431,6 +434,16 @@ def default_profile():
         "levelGrantsApplied": 0,
         "levelTakes": 0,
         "levelTakesApplied": 0,
+        # 관리자 보석 · 코인 지급 · 차감과 시즌 보상 — 같은 지급 누계 방식이다. 예전엔 서버가 gems · coins를 직접 바꿨는데,
+        # 접속 중인 사람은 게임이 들고 있던 옛 지갑으로 다음 저장에 덮어써 **받은 보석 · 코인이 사라졌다**. 이제 서버는 누계만
+        # 올리고, 게임이 이미 받은 만큼(…Applied)과의 차이를 지갑에 더하고 뺀다(src/profile.js의 applyAdminGrants). 지갑과 같은
+        # 30자리 한도(currency.MAX)로 자른다 — 게임도 같은 한도로 읽어 두 쪽 누계가 늘 맞는다.
+        "gemGrants": 0,
+        "gemGrantsApplied": 0,
+        "gemTakes": 0,
+        "gemTakesApplied": 0,
+        "coinGrants": 0,
+        "coinGrantsApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
@@ -562,6 +575,7 @@ def normalize_profile(data):
         trust_leave_count = int(data.get("trustLeaveCount", 0))
         trust_clean_streak = int(data.get("trustCleanStreak", 0))
         trust_rev = max(0, int(data.get("trustRev", 0)))
+        rank_rev = max(0, int(data.get("rankRev", 0) or 0))
         # 휴면 방지(0. 설계/9. 휴면 방지.md) — 판수·경계는 음수가 될 수 없다.
         dormancy_matches = int(data.get("dormancyMatches", 0))
         dormancy_boundary = int(data.get("dormancyBoundary", 0))
@@ -656,6 +670,12 @@ def normalize_profile(data):
         level_grants_applied = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelGrantsApplied", 0) or 0)))
         level_takes = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelTakes", 0) or 0)))
         level_takes_applied = max(0, min(LEVEL_GRANT_LIMIT, int(data.get("levelTakesApplied", 0) or 0)))
+        wallet_grants = {}
+        for key in ("gemGrants", "gemGrantsApplied", "gemTakes", "gemTakesApplied", "coinGrants", "coinGrantsApplied"):
+            amount = currency.parse_amount(data.get(key, 0) or 0)
+            if amount is None:
+                raise ValueError(key)
+            wallet_grants[key] = currency.clamp(amount)
     except (TypeError, ValueError, AttributeError):
         return None, "잘못된 프로필 형식입니다."
     if (
@@ -681,6 +701,7 @@ def normalize_profile(data):
         "trustLeaveCount": trust_leave_count,
         "trustCleanStreak": trust_clean_streak,
         "trustRev": trust_rev,
+        "rankRev": rank_rev,
         "dormancyMatches": dormancy_matches,
         "dormancyBoundary": dormancy_boundary,
         "dormancyPenaltyDays": dormancy_penalty_days,
@@ -723,6 +744,7 @@ def normalize_profile(data):
         "levelGrantsApplied": level_grants_applied,
         "levelTakes": level_takes,
         "levelTakesApplied": level_takes_applied,
+        **wallet_grants,
         "draws": draws,
         "skinShardTenths": skin_shard_tenths,
     }, None
@@ -1022,10 +1044,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return None
         raw = self.rfile.read(length)
         try:
-            return json.loads(raw.decode("utf-8"))
+            data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             self.send_json(400, {"error": "JSON 형식이 아닙니다."})
             return None
+        # 모든 API의 본문은 JSON 객체다 — 배열 · 문자열 · 숫자가 오면 처리기가 data.get(...)에서 죽어 응답 없이 연결이 끊겼다
+        # (밸런스 패치 · 안티치트 초기화에서 실제로 겪었다). 여기서 한 번에 거른다.
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "JSON 객체가 아닙니다."})
+            return None
+        return data
 
     def bearer_token(self):
         auth = self.headers.get("Authorization", "")
@@ -1702,6 +1730,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 for key in ("trust", "trustLeaveCount", "trustCleanStreak", "trustRev"):
                     if key in prev:
                         profile[key] = prev[key]
+            # 관리자가 랭크 포인트를 바꿨는데(handle_admin_rank_set) 이 클라이언트는 아직 모른다 — 같은 방식으로 서버 값을 지키고,
+            # 응답의 profile로 클라이언트가 받아 간다(src/profile.js의 applyServerRank).
+            if int(prev.get("rankRev", 0) or 0) > profile["rankRev"]:
+                profile["rankPoints"] = prev_rank_points
+                profile["rankRev"] = int(prev.get("rankRev", 0) or 0)
         # 로얄 패스 소유는 서버만 바꾼다(결제 승인·루비 결제, battle_pass.py) — 클라이언트가 보낸 값은
         # 언제나 버리고 DB 값을 지킨다. 안 그러면 프로필을 고쳐 보내는 것만으로 로얄이 켜진다.
         # 시즌이 바뀌어 서버가 전원을 브론즈 1로 되돌렸는데(season.py) 이 클라이언트는 아직 모른다 — 옛 시즌
@@ -1727,6 +1760,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["winStreakGrants"] = int((prev or {}).get("winStreakGrants", 0) or 0)  # 관리자 연승 지급 누계도 서버 값
         profile["levelGrants"] = int((prev or {}).get("levelGrants", 0) or 0)  # 관리자 레벨 지급 · 차감 누계도 서버 값
         profile["levelTakes"] = int((prev or {}).get("levelTakes", 0) or 0)
+        for key in ("gemGrants", "gemTakes", "coinGrants"):  # 관리자 보석 · 코인과 시즌 보상 누계도 서버 값
+            profile[key] = currency.clamp(currency.parse_amount((prev or {}).get(key, 0) or 0) or 0)
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
@@ -2408,6 +2443,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 return
             profile = json.loads(row["data"])
             profile["rankPoints"] = rank_points
+            profile["rankRev"] = int(profile.get("rankRev", 0) or 0) + 1  # 떠 있는 게임이 옛 점수로 덮지 못하게(handle_save_profile)
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), target),
@@ -2459,14 +2495,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
         self.send_json(200, {"username": target, field: profile[field]})
 
+    # 보석 · 코인 지급 · 차감 — 지갑을 직접 바꾸지 않고 누계만 올린다(default_profile의 gemGrants 설명). 접속 중이면 몇 초 안에,
+    # 아니면 다음 접속 때 게임이 지갑에 넣는다.
     def handle_admin_give_gems(self):
-        self._handle_admin_adjust("gems", 1)
+        self._handle_admin_adjust("gemGrants", 1)
 
     def handle_admin_take_gems(self):
-        self._handle_admin_adjust("gems", -1)
+        self._handle_admin_adjust("gemTakes", 1)
 
     def handle_admin_give_coins(self):
-        self._handle_admin_adjust("coins", 1)
+        self._handle_admin_adjust("coinGrants", 1)
 
     # 레벨 지급 · 차감(사용자 요청 — "레벨 관리자 페이지에서 깍을수도 있게") — 예전엔 레벨 칸을 직접 올렸는데, 레벨은 게임이 저장마다
     # 덮어쓰는 값이라 접속 중인 사람에게는 다음 저장에 지워졌다. 이제 연승 지급처럼 지급 · 차감 누계만 올리고, 게임이 그 차이만큼

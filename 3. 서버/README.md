@@ -84,7 +84,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/balance` | 없음 | 무기 밸런스 패치 — 지금 덮어쓸 값(`overrides`)과 패치 기록(최신이 앞, 전 → 후). 게임이 켜질 때 받고(`src/config.js`), 상태 조회의 `balanceRev`가 바뀌면 다시 받는다 (`balance.py`) |
 | POST | `/api/admin/balance` | 토큰(관리자) | `{changes: [{weapon, path, before, after}], note, limits}` — 관리자 페이지가 두 번 확인받은 뒤 보낸다. 무기 · 칸 · 숫자를 검사해 기록하고, `limits`로 안티치트 한도를 넓힌다 (`balance.py`) |
 | POST | `/api/admin/bots/delete-all` | 토큰(관리자) | `is_bot` 표식이 붙은 계정 전부와 그 흔적을 지운다 |
-| GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고 |
+| GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고. 보석 지급 · 제거(`give-gems` · `take-gems`)와 코인 지급(`give-coins`)은 지갑이 아니라 지급 누계(`gemGrants` · `gemTakes` · `coinGrants`)를 올리고 게임이 그 차이를 지갑에 넣는다. 랭크 조정(`rank-adjust`)은 `rankRev`를 올려 접속 중인 게임이 옛 점수로 덮지 못하게 한다 |
 | POST | `/api/admin/trust-lookup` | 토큰(관리자) | `{username}` → 그 계정의 신뢰도·이탈 기록·연속 완주 |
 | POST | `/api/admin/set-trust` | 토큰(관리자) | `{username, trust}` 신뢰도를 0~100 값으로 바꾼다 · `{username, reset: true}` 100/0/0으로 초기화. 접속 중인 클라이언트가 덮지 못하게 `trustRev`를 올린다(`0. 설계/8. 신뢰도.md` "관리자 조정") |
 | POST | `/api/party/poll` | 토큰 | `{ready, rankedReady}` → 내 방·받은 초대 (`party.py`, 메뉴에 있는 동안 3초마다 — 하트비트를 겸한다) |

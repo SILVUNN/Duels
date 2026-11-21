@@ -91,7 +91,10 @@ else if (slotBlock && loadoutBlock) {
 }
 
 // ── 3·4. 상점 가격 ↔ config ────────────────────────────────────────────────
-const weaponBlock = configSrc.slice(configSrc.indexOf("const DEFAULT_WEAPONS"));
+// 무기 표만 잘라 낸다 — 표 끝(맨 앞의 "};")까지. 예전엔 파일 끝까지 잘라 그 뒤의 맵 메이커 설정(sizes · blocks)까지 무기로
+// 읽어 "서버 가격표에 없다"는 거짓 경보가 늘 떴다.
+const weaponStart = configSrc.indexOf("const DEFAULT_WEAPONS");
+const weaponBlock = configSrc.slice(weaponStart, configSrc.indexOf("\n};", weaponStart) + 3);
 function weaponField(id, field) {
   const body = new RegExp(`\\n  ${id}: \\{([\\s\\S]*?)\\n  \\},`).exec(weaponBlock)?.[1];
   if (!body) return null;
@@ -148,13 +151,13 @@ try {
 }
 
 // ── 봇이 참조하는 무기 id가 실제로 있는지 ──────────────────────────────────
-// humanoid.js의 GUN_BUILDERS(봇이 든 총 모습)와 main.js의 BOT_WEAPON_POOL(봇이 고르는
+// humanWeapons.js의 WEAPON_MODEL(봇이 든 총 모습 — 예전 humanoid.js의 GUN_BUILDERS)과 main.js의 BOT_WEAPON_POOL(봇이 고르는
 // 무기), weaponSound.js의 PRESET_BY_WEAPON(발사음)은 전부 config.js의 무기 id를 키로
 // 쓴다. 오타가 나면 **조용히 기본값으로 떨어져** 아무 오류 없이 엉뚱한 모습·소리가 난다
 // (실제로 pistol/paintball로 잘못 적어 두 무기가 소총 모습이 됐다).
 const weaponIds = new Set([...configSrc.matchAll(/^    id: "(\w+)",/gm)].map((m) => m[1]));
 const idTables = [
-  ["1. 게임/src/humanoid.js", "GUN_BUILDERS", "봇이 든 총 모습"],
+  ["1. 게임/src/humanWeapons.js", "WEAPON_MODEL", "봇이 든 총 모습"],
   ["1. 게임/src/weaponSound.js", "FIRE_RECIPES", "무기 소리"],
 ];
 for (const [file, tableName, label] of idTables) {
@@ -166,7 +169,7 @@ for (const [file, tableName, label] of idTables) {
   }
   // 표의 끝은 **그 표의 들여쓰기와 같은 깊이의 };** 다. 깊이를 안 맞추면 표 밖의 객체까지
   // 삼켜서 엉뚱한 키(crackPeak 등)를 무기 id로 착각한다(실제로 겪었다). 표가 함수 안에
-  // 있으면(humanoid.js의 GUN_BUILDERS) 들여쓰기가 두 칸이므로 그 깊이를 먼저 읽는다.
+  // 있으면 들여쓰기가 두 칸이므로 그 깊이를 먼저 읽는다.
   const declare = new RegExp(`^([ ]*)(?:const |let )?${tableName} = \\{$`, "m").exec(src);
   if (!declare) {
     note(`${file}에서 ${tableName} 표를 찾을 수 없다 — 이름이 바뀌었으면 이 검사도 함께 고쳐라`);

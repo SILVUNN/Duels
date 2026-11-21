@@ -333,7 +333,10 @@ def inspect_profile_change(username, old, new):
         except (TypeError, ValueError):
             return 0.0
 
-    gain = (num(new, "gems") - num(old, "gems")) + (num(new, "coins") - num(old, "coins"))
+    # 관리자 지급 · 시즌 보상을 받아 넣은 만큼(지급 누계 …Applied가 늘어난 만큼)은 정상 증가라 뺀다.
+    granted = (num(new, "gemGrantsApplied") - num(old, "gemGrantsApplied")) - (num(new, "gemTakesApplied") - num(old, "gemTakesApplied")) \
+        + (num(new, "coinGrantsApplied") - num(old, "coinGrantsApplied"))
+    gain = (num(new, "gems") - num(old, "gems")) + (num(new, "coins") - num(old, "coins")) - granted
     if gain >= MAX_CURRENCY_GAIN_PER_SAVE:
         record_signal(username, "currency")
         found.append("currency")

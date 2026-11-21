@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.193.8] — 2026-11-21
+
+### Fixed
+
+- **Season rewards could vanish** — if you were online when a season ended, the gem and coin rewards were overwritten by your next
+  save. They now arrive within a few seconds while online, or on your next login.
+- **Admin gem/coin grants and rank point changes could vanish** — changes made to an online account were overwritten by the game's
+  next save. They now stick.
+- **The server dropped some malformed requests without replying** — request bodies that aren't JSON objects are now rejected with an
+  error message.
+
 ## [0.193.7] — 2026-11-20
 
 ### Changed
