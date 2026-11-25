@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.195.0] — 2026-11-25
+
+### Added
+
+- **New menu track "DUELS (ECLIPSE)"** — A dark, epic 124 BPM melodic techno track, like a solar eclipse.
+  - A rumble under the kick, a bassline that rolls between the kicks, and a hypnotic arpeggio circling a single note drive the groove.
+  - One main theme travels from a distant piano in the intro to a low lead, then to piano and choir in the breakdown, before bursting out high in the final drop.
+  - In the build the snare speeds up, the music drops out for half a beat, and the drop hits; the ending flows straight into the start so it loops seamlessly.
+
 ## [0.194.0] — 2026-11-21
 
 ### Added

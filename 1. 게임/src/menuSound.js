@@ -49,6 +49,7 @@ import { HORIZON_TRACK } from "./musicHorizon.js";
 import { OVERDRIVE_TRACK } from "./musicOverdrive.js";
 import { PIXEL_RUSH_TRACK } from "./musicPixelRush.js";
 import { MIRRORBALL_TRACK } from "./musicMirrorball.js";
+import { ECLIPSE_TRACK } from "./musicEclipse.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -489,6 +490,8 @@ export const MENU_TRACKS = [
   PIXEL_RUSH_TRACK,
   // 7번 — 118 BPM 누디스코(필터 하우스)(사용자 요청 — "노래 1개 새로 만들어줘"). src/musicMirrorball.js 참고.
   MIRRORBALL_TRACK,
+  // 8번 — 124 BPM 멜로딕 테크노(사용자 요청 — "노래 엄청 고퀄하게 1개 만들어줘"). src/musicEclipse.js 참고.
+  ECLIPSE_TRACK,
 ];
 
 export const DEFAULT_MENU_TRACK = "doom";
