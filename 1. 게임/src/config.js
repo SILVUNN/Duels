@@ -876,7 +876,9 @@ export const PREFERENCES = {
 // 전투 버프가 아니라 이동 수단이라 이번 제거 대상이 아니다(사용자 확정).
 //
 // pelletsPerShot: 특수공격이 아니라 기본 사격 자체가 트리거 한 번(fireDelay 한 번)에
-// 탄약을 그만큼씩 소모하며 여러 발을 동시에 쏜다 (스프레이 4발).
+// 탄약을 그만큼씩 소모하며 여러 발을 동시에 쏜다. 지금은 쓰는 무기가 없다 — 스프레이가 쓰다가
+// v0.195.1에서 점사(burstCount)로 바뀌었다(아래 spray). 코드는 그대로 둔다(관리자 밸런스 패치 칸).
+// burstCount: 트리거 한 번에 그만큼을 burstFireDelay 간격으로 한 발씩 이어 쏜다(점사소총 · 스프레이).
 const DEFAULT_WEAPONS = {
   assaultRifle: {
     id: "assaultRifle",
@@ -1184,8 +1186,13 @@ const DEFAULT_WEAPONS = {
     maxAmmo: 60,
     reloadChunk: 20,
     reloadTime: 0.7,
-    fireDelay: 0.85,
-    pelletsPerShot: 4,
+    // 사용자 요청(v0.195.1) — "스프레이도 4발 동시 X, 따다다닥". 예전엔 pelletsPerShot: 4로 트리거 한 번에 4발이 한꺼번에
+    // 나갔다. 이제 점사소총처럼 한 발씩 0.065초 간격으로 이어 나간다. fireDelay는 마지막 발 뒤 다음 점사까지의 대기라,
+    // 한 번 쏘는 주기(3 × 0.065 + 0.655 = 0.85초)와 4발 총 피해는 예전과 같다. 대기 시간은 프레임 단위로 올림되므로
+    // (60fps에서 0.07초는 5프레임 = 0.083초) 간격을 4프레임(0.067초) 안에 들게 잡았다 — 60fps 실제 주기 약 0.87초.
+    burstCount: 4,
+    burstFireDelay: 0.065,
+    fireDelay: 0.655,
     bodyDamage: 8,
     headDamage: 16,
     price: 5, // 0. 무기 개요.md — 보석 5개

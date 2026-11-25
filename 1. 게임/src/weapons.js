@@ -179,8 +179,8 @@ export function createWeapon(def) {
     }
 
     state.fireTimer = def.fireDelay;
-    // pelletsPerShot이 있으면(스프레이) 트리거 한 번에 여러 발이 한꺼번에 나간다 —
-    // 없는 일반 무기는 1발씩 나간다.
+    // pelletsPerShot이 있으면 트리거 한 번에 여러 발이 한꺼번에 나간다 — 없는 일반 무기는 1발씩
+    // 나간다. 스프레이가 쓰다가 위의 점사(따다다닥)로 바뀌어 지금은 쓰는 무기가 없다.
     let pellets = def.pelletsPerShot ?? 1;
     pellets = Math.min(pellets, state.ammo);
     state.ammo -= pellets;

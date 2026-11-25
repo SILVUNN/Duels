@@ -384,16 +384,14 @@ function strongGun(ctx, d, t) {
   clack(ctx, d, t + 0.36, { freq: 2600, peak: 0.1, dur: 0.014 }); // 공이치기
 }
 
-// 스프레이 — 짧은 산탄 한 묶음. 산탄총보다 가볍고 빠른 "파삭".
+// 스프레이 — 4발 점사의 한 발. 0.065초 간격으로 네 번 이어 나서 "따다다닥"이 된다 — 그래서 한 발은 다음 발이 오기
+// 전에 끝나는 짧고 마른 "딱"이다(예전 한꺼번에 4발일 때는 크랙 셋을 어긋나게 겹쳐 알갱이가 흩어지는 "파삭"이었다).
 function spray(ctx, d, t) {
-  const j = jitter(0.05);
-  transient(ctx, d, t, 0.55, 6500);
-  noiseHit(ctx, d, t, { dur: 0.08, type: "lowpass", freq: 5200 * j, sweepTo: 1400, q: 0.6, peak: 0.5 });
-  // 알갱이가 흩어지는 느낌 — 아주 짧은 크랙 세 개를 몇 ms씩 어긋나게.
-  for (let i = 0; i < 3; i++) {
-    noiseHit(ctx, d, t + i * 0.006, { dur: 0.02, type: "bandpass", freq: 2600 + i * 900, q: 1.6, peak: 0.2 });
-  }
-  tone(ctx, d, t, { type: "triangle", f0: 170 * j, f1: 60, dur: 0.07, peak: 0.3 });
+  const j = jitter(0.06); // 네 발이 똑같이 들리지 않게 발마다 높이를 조금씩 흔든다
+  transient(ctx, d, t, 0.5, 6500);
+  noiseHit(ctx, d, t, { dur: 0.05, type: "lowpass", freq: 5200 * j, sweepTo: 1600, q: 0.6, peak: 0.46 });
+  noiseHit(ctx, d, t, { dur: 0.018, type: "bandpass", freq: 3200 * j, q: 1.4, peak: 0.22 });
+  tone(ctx, d, t, { type: "triangle", f0: 180 * j, f1: 70, dur: 0.05, peak: 0.28 });
 }
 
 // RPG — 총성이 아니라 **발사관에서 로켓이 튀어 나가는** 소리. 날카로운 크랙을 일부러 빼고

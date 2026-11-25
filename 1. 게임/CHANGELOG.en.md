@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.195.1] — 2026-11-25
+
+### Changed
+
+- **The SPRAY now fires its 4 shots one after another in a quick "rat-a-tat" burst instead of all at once** — 4 shots 0.065s apart. The time per burst (0.85s) and the total damage of the 4 shots are unchanged, and each shot hits wherever you are aiming at that moment.
+  - Each shot now has its own short crack, so you hear all four.
+  - The shop's damage stat now shows the per-shot damage (8), like the BURST RIFLE.
+
 ## [0.195.0] — 2026-11-25
 
 ### Added
