@@ -24,22 +24,35 @@
 //     음이 미끄러지고(포르타멘토), 긴 음에는 늦게 떨림이 든다. 좌우에 9ms · 15ms 늦춘 소리를 섞어 넓게 편다.
 //   - 공간: 2.8초 홀 잔향과 점8분음표 핑퐁 딜레이. 킥마다 패드 · 아르페지오 · 스탭이 출렁인다(사이드체인).
 //
-// ── 화성(G단조) ─────────────────────────────────────────────────────────────
-//   그루브:   Gm9 │ Gm9 │ E♭maj9 │ E♭maj9            — i → VI를 오가는 어두운 고리
+// ── 화성(G단조 → 클라이맥스에서 A단조) ────────────────────────────────────────
 //   드롭:     Gm9 │ Gm9 │ E♭maj9 │ E♭maj9 │ Cm9 │ Cm9 │ D7(♭9) │ D7(♭9)
 //     i–VI–iv–V. 마지막 D7(♭9)은 화성단음계의 딸림화음이라 F#(이끔음)이 다음 Gm으로 강하게 끌어당긴다. 패드는
 //     근음을 빼고(베이스가 친다) 네 목소리가 거의 반음 · 온음씩만 움직인다 — Cm9 → D7(♭9)에서 B♭→A, D→C, G→F#.
+//   인트로도 이 진행을 먹먹하게 깔고 피아노가 주제를 처음부터 끝까지 흘린다(곡을 틀자마자 선율이 들린다).
+//   그루브:   Gm9 │ Gm9/F │ E♭maj9 │ E♭maj9 │ Cm9 │ B♭(add9) │ E♭maj9 │ D7(♭9)   — 한 마디마다, 베이스가 G–F–E♭–C–B♭로 걸어
+//     내려가 D로 선다(드롭과 다른 걸음이라 같은 고리를 두 번 듣는 느낌이 없다).
+//   드롭 A 뒤쪽: … │ A♭maj9 │ A♭maj9 │ D7(♭9) │ D7(♭9)   — iv 자리를 ♭II(나폴리)로 바꿔 한 번 어둡게 꺾는다. 아르페지오의
+//     페달도 D에서 E♭로 옮겨 앉는다.
 //   브레이크다운: Cm9 │ Cm9 │ E♭maj9 │ E♭maj9 │ B♭(add9) │ B♭(add9) │ F(add9) │ F(add9)   — iv–VI–III–VII, 밝게 트인다
 //   빌드:     E♭maj9 │ F(add9) │ Dsus4 │ D7(♭9)       — 한 마디씩 올라가 딸림화음에 매달렸다가 드롭의 Gm으로 떨어진다
+//   클라이맥스(한 음 위로): Am9 │ Am9 │ Fmaj9 │ Fmaj9 │ Dm9 │ Dm9 │ E7(♭9) │ D7(♭9)   — 드롭 B가 끝나자마자 온음 위 A단조로
+//     올라가 같은 주제를 한 번 더 크게 부르고, 마지막 마디에서 E7이 온음 아래 D7로 미끄러져 G단조(아웃트로)로 돌아온다.
 //
-// ── 곡 구성(64마디, 124 BPM, 약 124초) ─────────────────────────────────────
-//   인트로 8 │ 그루브 8 │ 드롭 A 16      │ 브레이크다운 8 │ 빌드 4    │ 드롭 B 12          │ 아웃트로 8
-//   킥 · 럼블 │ 구르는   │ 스탭 → 한 옥타브 │ 킥이 빠지고    │ 스네어 롤  │ 높은 리드 + 낮은 겹침 │ 하나씩 빠져
-//   · 먹먹한  │ 베이스 · │ 아래 리드가     │ 피아노 · 합창이 │ · 라이저   │ · 합창 · 넓은 패드    │ 인트로 첫머리와
-//   아르페지오 │ 손뼉    │ 주제를 미리 부름 │ 주제를 부른다   │ → 드롭 갭  │                    │ 같은 차림으로
-//   · 먼 피아노│         │                │               │           │                    │
-// 주제(G–F–D…)는 인트로에서 먼 피아노로 머리만 비치고, 드롭 A 뒤쪽에서 한 옥타브 아래 리드로 나오고, 브레이크다운에서
-// 피아노가 다른 화음 위에 부르고, 드롭 B에서 높이 터진다 — 같은 선율이 여러 옷을 갈아입는다.
+// ── 곡 구성(72마디, 124 BPM, 약 139초) — 4마디마다 무언가 바뀐다(사용자 지적 — "너무 반복적이야") ─────────
+//   인트로 8 │ 그루브 8 │ 드롭 A1 8   │ 드롭 A2 8      │ 브레이크다운 8 │ 빌드 4    │ 드롭 B 8     │ 클라이맥스 8   │ 아웃트로 12
+//   킥 · 럼블 │ 걷는     │ 스탭 3-3-2  │ 낮은 리드가     │ 킥이 빠지고    │ 올라가는   │ 높은 리드 +  │ A단조로 올라   │ 주제 꼬리 →
+//   · 먹먹한  │ 베이스 · │ → 플럭이    │ 주제 · ♭II로   │ 피아노 분산화음 │ 리드 · 스네│ 낮은 겹침 ·  │ 주제를 크게 ·  │ 그루브 → 인트로
+//   아르페지오 │ 손뼉 ·   │ 대답        │ 꺾는 진행      │ · 주제 · 합창  │ 어 롤 · 갭 │ 합창         │ 슈퍼소 · 플럭  │ 첫머리와 같은 차림
+//   · 피아노 주제│ 퍼커션   │            │               │               │           │             │               │
+// 주제(G–F–D…)는 인트로의 피아노 → 드롭 A2의 낮은 리드 → 브레이크다운의 피아노(다른 화음 위) → 드롭 B의 높은 리드 →
+// 클라이맥스의 한 음 위로, 같은 선율이 옷과 높이를 갈아입는다.
+//
+// ── 반복을 깨는 장치 ──────────────────────────────────────────────────────────
+//   - 아르페지오 무늬 다섯(듬성한 8분 · 페달 · 옥타브 도약 · 내려 쏟아지기 · 오르내리기)을 구간과 4마디마다 바꾸고(ARP_PLAN),
+//     필터는 큰 흐름(ARP_CUT) 위에 4마디 주기로 숨 쉬듯 열렸다 닫힌다.
+//   - 8마디 끝마다 필인 — 탐 돌리기 · 하이햇 32분 롤 · 스네어 몰아치기 · 베이스 달음질(근음 → 단3도 → 4도 → 5도) — 과 다음
+//     첫 박의 크래시. 퍼커션 · 라이드 무늬도 구간마다 다르다.
+//   - 베이스도 드롭 B · 클라이맥스에서는 한 박 끝을 옥타브로 튕긴다(ROLL_DRIVE).
 //
 // 잡음은 시드 고정 난수다 — 몇 번 구워도 샘플 하나까지 같아 menuSound.js가 앞부분과 전체를 이음매 없이 잇는다.
 
@@ -49,12 +62,13 @@ import {
 } from "./musicAfterglow.js";
 
 const BPM = 124;
-const BARS = 64;
+const BARS = 72;
 const TAIL_SECONDS = 4;
 // RMS(150Hz 위)를 앞의 곡들과 맞춘 값 — 구워서 잰다. 마음대로 올리면 곡을 바꿀 때 음량이 튄다.
-const MASTER_GAIN = 0.53;
+const MASTER_GAIN = 0.51;
 
-// 화음 — root는 베이스 근음, pad는 패드(근음 뺀 네 목소리), arp는 아르페지오가 짚는 다섯 음(아래 → 위).
+// 화음 — root는 베이스 근음, pad는 패드(근음 뺀 네 목소리), arp는 아르페지오가 짚는 다섯 음(아래 → 위), pedal은 아르페지오가
+// 사이사이 되돌아오는 음(없으면 D4).
 const CHORDS = {
   Gm9: { root: "G1", pad: ["Bb3", "D4", "F4", "A4"], arp: ["G3", "Bb3", "F4", "A4", "Bb4"] },
   Ebmaj9: { root: "Eb2", pad: ["Bb3", "D4", "F4", "G4"], arp: ["G3", "Bb3", "Eb4", "F4", "G4"] },
@@ -63,45 +77,64 @@ const CHORDS = {
   Bbadd9: { root: "Bb1", pad: ["Bb3", "C4", "D4", "F4"], arp: ["F3", "Bb3", "C4", "F4", "Bb4"] },
   Fadd9: { root: "F2", pad: ["A3", "C4", "F4", "G4"], arp: ["F3", "A3", "C4", "F4", "G4"] },
   Dsus4: { root: "D2", pad: ["A3", "D4", "G4", "A4"], arp: ["G3", "A3", "G4", "A4", "D5"] },
+  // ♭II(나폴리) — 드롭 A2에서 한 번 어둡게 꺾는다. 페달은 E♭.
+  Abmaj9: { root: "Ab1", pad: ["C4", "Eb4", "G4", "Bb4"], arp: ["Ab3", "C4", "Eb4", "G4", "Bb4"], pedal: "Eb4" },
+  // 클라이맥스 — 온음 위 A단조. 페달은 E.
+  Am9: { root: "A1", pad: ["C4", "E4", "G4", "B4"], arp: ["A3", "C4", "G4", "B4", "C5"], pedal: "E4" },
+  Fmaj9: { root: "F2", pad: ["C4", "E4", "G4", "A4"], arp: ["A3", "C4", "F4", "G4", "A4"], pedal: "E4" },
+  Dm9: { root: "D2", pad: ["C4", "E4", "F4", "A4"], arp: ["A3", "D4", "F4", "A4", "C5"], pedal: "E4" },
+  E7b9: { root: "E2", pad: ["B3", "D4", "F4", "G#4"], arp: ["G#3", "B3", "D4", "F4", "G#4"], pedal: "E4" },
 };
-const VAMP = ["Gm9", "Gm9", "Ebmaj9", "Ebmaj9"];
 const DROP = ["Gm9", "Gm9", "Ebmaj9", "Ebmaj9", "Cm9", "Cm9", "D7b9", "D7b9"];
+const GROOVE = ["Gm9", "Gm9", "Ebmaj9", "Ebmaj9", "Cm9", "Bbadd9", "Ebmaj9", "D7b9"];
+const NEAPOLITAN = ["Gm9", "Gm9", "Ebmaj9", "Ebmaj9", "Abmaj9", "Abmaj9", "D7b9", "D7b9"];
 const BREAK = ["Cm9", "Cm9", "Ebmaj9", "Ebmaj9", "Bbadd9", "Bbadd9", "Fadd9", "Fadd9"];
 const BUILD = ["Ebmaj9", "Fadd9", "Dsus4", "D7b9"];
+const LIFT = ["Am9", "Am9", "Fmaj9", "Fmaj9", "Dm9", "Dm9", "E7b9", "D7b9"];
+const OUTRO = ["Gm9", "Gm9", "Ebmaj9", "Ebmaj9", "Gm9", "Gm9", "Ebmaj9", "Ebmaj9", "Cm9", "Cm9", "D7b9", "D7b9"];
 // 마디마다의 화음 — 위 구성표를 그대로 이어 붙인다.
-const SONG = [
-  ...VAMP, ...VAMP, // 인트로
-  ...VAMP, ...VAMP, // 그루브
-  ...DROP, ...DROP, // 드롭 A
-  ...BREAK, // 브레이크다운
-  ...BUILD, // 빌드
-  ...DROP, ...VAMP, // 드롭 B
-  ...VAMP, ...VAMP, // 아웃트로
-];
+const SONG = [...DROP, ...GROOVE, ...DROP, ...NEAPOLITAN, ...BREAK, ...BUILD, ...DROP, ...LIFT, ...OUTRO];
+const SECTION = { intro: 0, groove: 8, dropA1: 16, dropA2: 24, breakdown: 32, build: 40, dropB: 44, lift: 52, outro: 60 };
+// 그루브의 걷는 베이스 — 한 마디마다 G–F–E♭–E♭–C–B♭–E♭–D(한 옥타브 위에서 노래하듯).
+const GROOVE_BASS = ["G2", "F2", "Eb2", "Eb2", "C2", "Bb1", "Eb2", "D2"];
 
-// 페달 아르페지오(한 마디 16칸) — 숫자는 화음 arp[]의 자리, -1은 페달 D4. 짝수 칸이 화음 음, 홀수 칸이 페달이다.
-const ARP_PATTERN = [0, -1, 2, -1, 1, -1, 3, -1, 0, -1, 2, -1, 1, -1, 4, -1];
+// 아르페지오 무늬(한 마디 16칸) — 숫자는 화음 arp[]의 자리(10을 더하면 한 옥타브 위), -1은 페달, null은 쉼.
+const ARP = {
+  sparse: [0, null, -1, null, 2, null, -1, null, 1, null, -1, null, 3, null, -1, null], // 듬성한 8분 — 인트로 · 아웃트로 끝
+  pedal: [0, -1, 2, -1, 1, -1, 3, -1, 0, -1, 2, -1, 1, -1, 4, -1], // 페달을 오가며 맴돈다
+  leap: [0, 14, -1, 12, 0, 14, -1, 13, 0, 14, -1, 12, 1, 14, -1, 13], // 바닥음 → 한 옥타브 위로 도약
+  cascade: [14, 13, 12, -1, 4, 3, 2, -1, 14, 12, 4, -1, 3, 2, 1, -1], // 위에서 아래로 쏟아진다
+  wave: [0, 1, 2, 3, 4, 12, 13, 14, 13, 12, 4, 3, 2, 1, 0, -1], // 두 옥타브를 오르내린다
+};
+// 어느 마디부터 어느 무늬 — 4마디마다 바뀌어 같은 무늬가 오래 머물지 않는다. 브레이크다운 앞 네 마디는 쉰다.
+const ARP_PLAN = [
+  [0, "sparse"], [8, "pedal"], [16, "leap"], [20, "pedal"], [24, "cascade"], [28, "leap"], [32, null], [36, "sparse"],
+  [40, "wave"], [44, "leap"], [48, "cascade"], [52, "wave"], [56, "cascade"], [60, "pedal"], [64, "pedal"], [68, "sparse"],
+];
 const PEDAL = "D4";
 // 세 칸마다 도는 세기 — 16칸 마디 위에서 3박자 무늬가 엇갈려 흐른다(3마디마다 제자리로 돌아온다).
 const ARP_ACCENT = [1, 0.58, 0.76];
-// 아르페지오 필터(기준 차단 주파수, Hz)와 음량 — [마디, 값]. 곡 끝이 처음과 같은 값이라 되감겨도 티가 없다.
+// 아르페지오 필터(기준 차단 주파수, Hz)와 음량 — [마디, 값]. 곡 끝이 처음과 같은 값이라 되감겨도 티가 없다. 그 위에 4마디 주기로
+// ±22% 숨 쉰다(곡 처음 · 끝에서 0이라 이음매가 맞는다).
 const ARP_CUT = [
-  [0, 480], [8, 700], [15, 1500], [16, 2100], [31, 3300], [32, 900], [40, 700], [43.9, 4600], [44, 3600],
-  [55, 4200], [56, 3000], [60, 900], [64, 480],
+  [0, 480], [8, 700], [15, 1500], [16, 2100], [31, 3300], [32, 900], [40, 700], [43.9, 4600], [44, 3600], [51.9, 4300],
+  [52, 4000], [59.9, 4800], [60, 3200], [64, 2400], [68, 900], [72, 480],
 ];
 const ARP_LEVEL = [
-  [0, 0.66], [8, 0.7], [16, 0.82], [31.9, 0.82], [32, 0], [36, 0], [40, 0.45], [43.9, 0.85], [44, 0.8],
-  [56, 0.78], [60, 0.66], [64, 0.66],
+  [0, 0.66], [8, 0.7], [16, 0.82], [31.9, 0.82], [32, 0], [36, 0], [40, 0.45], [43.9, 0.85], [44, 0.8], [60, 0.8],
+  [68, 0.68], [72, 0.66],
 ];
 // 구르는 베이스의 기준 차단 주파수 — 그루브에서 천천히 열린다.
-const BASS_CUT = [[8, 150], [16, 300], [31, 360], [44, 330], [56, 320], [60, 150]];
+const BASS_CUT = [[8, 150], [16, 300], [31, 360], [44, 330], [52, 390], [60, 320], [64, 260], [68, 150]];
 
-// 구르는 베이스(한 박) — [칸, 세기, 반음]. 킥이 치는 0번 칸을 비운다. 화음의 둘째 마디 마지막 박은 근음 · 옥타브 ·
-// 5도로 튀어 다음 화음을 부른다.
+// 구르는 베이스(한 박) — [칸, 세기, 반음]. 킥이 치는 0번 칸을 비운다. 화음이 바뀌기 직전 마디의 마지막 박은 근음 · 옥타브 ·
+// 5도로 튀어 다음 화음을 부르고(ROLL_TURN), 드롭 B · 클라이맥스는 박 끝을 옥타브로 튕긴다(ROLL_DRIVE). 8마디 끝은 달음질(FILL).
 const ROLL = [[1, 0.62, 0], [2, 1, 0], [3, 0.8, 0]];
 const ROLL_TURN = [[1, 0.7, 0], [2, 0.95, 12], [3, 0.85, 7]];
+const ROLL_DRIVE = [[1, 0.6, 0], [2, 1, 0], [3, 0.85, 12]];
+const BASS_FILL = [[0, 0.9, 0], [1, 0.8, 3], [2, 0.85, 5], [3, 0.95, 7]];
 
-// 주제(드롭 B, 8마디) — [16분음표 칸, 길이(칸), 음]. 세 화음이 같은 머리(6칸 · 2칸 · 8칸)로 시작해 귀에 박히고,
+// 주제(8마디) — [16분음표 칸, 길이(칸), 음]. 세 화음이 같은 머리(6칸 · 2칸 · 8칸)로 시작해 귀에 박히고,
 // D7(♭9) 위에서 A–G–F#–E♭–D로 화성단음계의 증2도(E♭–F#)를 지나 F#(이끔음)으로 Gm을 부른다.
 const THEME = [
   [0, 6, "G5"], [6, 2, "F5"], [8, 8, "D5"], [16, 4, "Bb4"], [20, 4, "C5"], [24, 8, "D5"], // Gm9
@@ -109,7 +142,12 @@ const THEME = [
   [64, 6, "G5"], [70, 2, "F5"], [72, 6, "Eb5"], [78, 2, "D5"], [80, 8, "C5"], [88, 4, "Eb5"], [92, 4, "F5"], // Cm9
   [96, 6, "A5"], [102, 2, "G5"], [104, 8, "F#5"], [112, 4, "Eb5"], [116, 4, "D5"], [120, 8, "F#5"], // D7(♭9)
 ];
-// 드롭 B 끝 네 마디 — 주제 머리를 한 번 더 부르고 D(5음)에 길게 내려앉아 아웃트로로 넘긴다.
+// 클라이맥스의 주제 — 온음 위(A단조)로 옮기고, 마지막 마디(D7(♭9)으로 미끄러진 자리)는 F#–A–F#으로 G단조를 부른다.
+const THEME_LIFT = [
+  ...THEME.filter(([step]) => step < 112).map(([st, len, n]) => [st, len, n, 2]),
+  [112, 4, "F#5"], [116, 4, "A5"], [120, 8, "F#5"],
+];
+// 아웃트로 첫 네 마디 — 주제 머리를 한 번 더 부르고 D(5음)에 길게 내려앉는다.
 const THEME_TAG = [
   [0, 6, "G5"], [6, 2, "F5"], [8, 8, "D5"], [16, 4, "Bb4"], [20, 4, "C5"], [24, 8, "D5"],
   [32, 6, "G5"], [38, 2, "F5"], [40, 8, "Eb5"], [48, 16, "D5"],
@@ -121,13 +159,16 @@ const BREAK_THEME = [
   [64, 6, "F5"], [70, 2, "Eb5"], [72, 8, "D5"], [80, 4, "C5"], [84, 4, "D5"], [88, 8, "F5"], // B♭(add9)
   [96, 6, "A5"], [102, 2, "G5"], [104, 8, "F5"], [112, 8, "G5"], [120, 8, "A5"], // F(add9)
 ];
-// 빌드 선율 — 마디마다 한 음을 길게 끌어 올라가다 드롭 갭(마지막 반 박) 앞에서 끊는다.
-const BUILD_THEME = [[0, 16, "G5"], [16, 16, "A5"], [32, 8, "G5"], [40, 8, "A5"], [48, 14, "F#5"]];
+// 빌드 선율 — 반 마디마다 화음 음을 밟고 올라가(G → B♭ → A → C → D) 드롭 갭(마지막 반 박) 앞에서 D6에 매달린다.
+const BUILD_RISE = [[0, 8, "G5"], [8, 8, "Bb5"], [16, 8, "A5"], [24, 8, "C6"], [32, 8, "D6"], [40, 8, "C6"], [48, 14, "D6"]];
 
 // 스탭(한 마디) — [칸, 세기]. 3-3-2 묶음을 두 번 — "따..따..따.따..따..".
 const STABS = [[0, 1], [3, 0.72], [6, 0.86], [8, 0.62], [11, 0.8], [14, 0.7]];
-// 퍼커션 — [칸, 세기, 높은 북인가, 좌우]. 킥 사이를 좌우로 메운다.
+// 플럭 대답(한 마디) — [칸, 화음 arp[]의 자리, 세기]. 스탭의 3-3-2 사이를 엇박으로 받는다. 한 옥타브 위에서.
+const PLUCK = [[2, 4, 0.9], [5, 3, 0.7], [7, 2, 0.8], [10, 3, 0.75], [12, 4, 0.65], [13, 2, 0.6], [15, 1, 0.7]];
+// 퍼커션 — [칸, 세기, 높은 북인가, 좌우]. 킥 사이를 좌우로 메운다. B는 드롭 A2 · 클라이맥스의 더 잘게 쪼갠 무늬.
 const PERC = [[3, 0.55, true, -0.45], [6, 0.4, false, 0.4], [11, 0.5, true, -0.45], [14, 0.45, false, 0.4]];
+const PERC_B = [[2, 0.45, false, 0.4], [5, 0.5, true, -0.45], [7, 0.35, true, -0.3], [10, 0.45, false, 0.4], [13, 0.5, true, -0.45], [15, 0.4, false, 0.35]];
 const CLOSED_HAT = [0.34, 0.2, 0, 0.27]; // 한 박 네 칸 — 셋째 칸(뒷박)은 열린 하이햇 자리
 const SHAKER = [0.3, 0.14, 0.42, 0.2];
 const RIDE_TONES = [2963, 3721, 4532, 5011, 6297, 7543]; // 배음 관계가 아닌 사각파 여섯 — 금속판 소리
@@ -135,6 +176,8 @@ const RIDE_TONES = [2963, 3721, 4532, 5011, 6297, 7543]; // 배음 관계가 아
 // 합창 모음 "아" — 첫째 · 둘째 · 셋째 공명(Hz).
 const CHOIR_FORMANTS = [[720, 5, 1], [1180, 8, 0.55], [2550, 11, 0.28]];
 const PIANO_PARTIALS = [[1, 1, 1.8], [2, 0.38, 1], [3.01, 0.15, 0.55], [4.19, 0.06, 0.32]]; // [배수, 세기, 감쇠]
+const SUPERSAW = [[-20, -0.9], [-9, -0.45], [0, 0], [9, 0.45], [20, 0.9]]; // 클라이맥스 패드 — 톱니 다섯을 넓게
+const PAD_VOICES = [[-12, -0.75], [0, 0], [12, 0.75]];
 
 const semis = (freq, n) => freq * Math.pow(2, n / 12);
 
@@ -503,7 +546,7 @@ function createRide(ctx, kit, from, to) {
 // ── 한 번씩 만드는 악기 ─────────────────────────────────────────────────────
 
 // 패드 — 한 음에 살짝 어긋난 톱니 셋(왼 · 가운데 · 오른). 천천히 부풀며 필터가 조금씩 열린다.
-function pad(ctx, kit, when, dur, notes, level, { cutoff = 1500, attack = 0.7, release = 1.1, sends = 0.32 } = {}) {
+function pad(ctx, kit, when, dur, notes, level, { cutoff = 1500, attack = 0.7, release = 1.1, sends = 0.32, voices = PAD_VOICES } = {}) {
   later(ctx, when, () => {
     const sum = ctx.createGain();
     const filter = ctx.createBiquadFilter();
@@ -522,7 +565,7 @@ function pad(ctx, kit, when, dur, notes, level, { cutoff = 1500, attack = 0.7, r
     route(amp, kit.mix.music, [[kit.mix.rev, sends]]);
     const end = hold + release + 0.05;
     for (const freq of notes) {
-      [[-12, -0.75], [0, 0], [12, 0.75]].forEach(([cents, pan]) => {
+      voices.forEach(([cents, pan]) => {
         const osc = ctx.createOscillator();
         osc.type = "sawtooth";
         osc.frequency.value = freq;
@@ -531,6 +574,38 @@ function pad(ctx, kit, when, dur, notes, level, { cutoff = 1500, attack = 0.7, r
         osc.start(when);
         osc.stop(end);
       });
+    }
+  });
+}
+
+// 플럭 — 톱니 + 한 옥타브 위 사각이 필터가 순식간에 닫히며 "톡". 점8분 핑퐁 딜레이로 좌우에 메아리친다(스탭의 대답).
+function pluck(ctx, kit, when, freq, vel, pan) {
+  later(ctx, when, () => {
+    const saw = ctx.createOscillator();
+    saw.type = "sawtooth";
+    saw.frequency.value = freq;
+    const sq = ctx.createOscillator();
+    sq.type = "square";
+    sq.frequency.value = freq * 2;
+    const sqGain = ctx.createGain();
+    sqGain.gain.value = 0.25;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 3;
+    filter.frequency.automationRate = "k-rate";
+    filter.frequency.setValueAtTime(5200, when);
+    filter.frequency.setTargetAtTime(600, when + 0.003, 0.07);
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, when);
+    amp.gain.linearRampToValueAtTime(0.085 * vel, when + 0.003);
+    amp.gain.setTargetAtTime(0, when + 0.003, 0.11);
+    saw.connect(filter);
+    sq.connect(sqGain).connect(filter);
+    filter.connect(amp);
+    route(amp, sharedPanner(kit.mix.music, pan), [[kit.mix.del, 0.38], [kit.mix.rev, 0.26]]);
+    for (const osc of [saw, sq]) {
+      osc.start(when);
+      osc.stop(when + 0.6);
     }
   });
 }
@@ -658,11 +733,11 @@ function shaker(ctx, kit, when, vel) {
   noiseHit(ctx, kit, when, 0.06, [["bandpass", 9500, 1.3], ["highpass", 6000]], 0.3 * vel, 0.016, kit.mix.drums, -0.35);
 }
 // 퍼커션 — 사인 북이 짧게 떨어진다. 높은 북은 왼쪽, 낮은 북은 오른쪽.
-function perc(ctx, kit, when, vel, high, pan) {
+function perc(ctx, kit, when, vel, high, pan, pitch = 1) {
   later(ctx, when, () => {
     const osc = ctx.createOscillator();
-    osc.frequency.setValueAtTime(high ? 290 : 200, when);
-    osc.frequency.exponentialRampToValueAtTime(high ? 215 : 150, when + 0.07);
+    osc.frequency.setValueAtTime((high ? 290 : 200) * pitch, when);
+    osc.frequency.exponentialRampToValueAtTime((high ? 215 : 150) * pitch, when + 0.07);
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.32 * vel, when);
     amp.gain.setTargetAtTime(0, when + 0.004, 0.05);
@@ -779,55 +854,89 @@ function composeEclipse(ctx, g) {
   const T = (bar) => bar * g.bar;
   const s16 = g.sixteenth;
   const at = (bar, step) => T(bar) + step * s16;
+  const S = SECTION;
   const chordName = (bar) => SONG[((bar % BARS) + BARS) % BARS];
   const chordAt = (bar) => CHORDS[chordName(bar)];
-  const bass = createBass(ctx, mix, T(8) - 0.05, T(60) + 0.5);
+  const bass = createBass(ctx, mix, T(S.groove) - 0.05, T(S.outro + 8) + 0.5);
   const arp = createArp(ctx, mix);
-  const lead = createLead(ctx, mix, T(36) - 0.05, T(56) + 1, { level: 1.15 });
-  // 한 옥타브 아래 리드 — 드롭 A 뒤쪽과 드롭 B에 따로 하나씩(사이 구간엔 꺼 둔다).
-  const lowA = createLead(ctx, mix, T(24) - 0.05, T(32) + 1, { level: 1, sub: false, sends: [0.32, 0.16] });
-  const lowB = createLead(ctx, mix, T(44) - 0.05, T(56) + 1, { level: 0.72, sub: false, sends: [0.3, 0.14] });
+  const lead = createLead(ctx, mix, T(36) - 0.05, T(S.outro + 4) + 1, { level: 1.15 });
+  // 한 옥타브 아래 리드 — 드롭 A2와 드롭 B · 클라이맥스에 따로 하나씩(사이 구간엔 꺼 둔다).
+  const lowA = createLead(ctx, mix, T(S.dropA2) - 0.05, T(S.breakdown) + 1, { level: 1, sub: false, sends: [0.32, 0.16] });
+  const lowB = createLead(ctx, mix, T(S.dropB) - 0.05, T(S.outro) + 1, { level: 0.72, sub: false, sends: [0.3, 0.14] });
   const hats = createHats(ctx, kit);
-  const ride = createRide(ctx, kit, T(12) - 0.05, T(58) + 1);
+  const ride = createRide(ctx, kit, T(12) - 0.05, T(64) + 1);
 
   // 럼블 — 베이스가 없는 인트로 · 빌드 · 아웃트로 끝 네 마디에서만 킥이 땅을 울린다.
-  const rumbleAt = (bar) => (bar < 8 || bar >= 60 ? 1 : bar >= 40 && bar < 44 ? 0.75 : 0);
+  const rumbleAt = (bar) => (bar < S.groove || bar >= 68 ? 1 : bar >= S.build && bar < S.dropB ? 0.75 : 0);
 
-  // ── 마디 단위 도우미 ──
-  // 아르페지오는 곡 내내 16분음표로 돈다 — 음량 · 필터는 ARP_LEVEL · ARP_CUT 꺾은선을 따른다. 빌드 끝 반 박(드롭 갭)은 비운다.
+  // ── 아르페지오 — 마디마다 ARP_PLAN의 무늬로 16분음표를 돈다. 음량 · 필터는 꺾은선 + 4마디 숨. 빌드 끝 반 박(드롭 갭)은 비운다.
+  const planAt = (bar) => {
+    let name = null;
+    for (const [from, n] of ARP_PLAN) if (bar >= from) name = n;
+    return name && ARP[name];
+  };
   for (let bar = 0; bar < BARS; bar++) {
+    const pattern = planAt(bar);
+    if (!pattern) continue;
+    const ch = chordAt(bar);
     for (let step = 0; step < 16; step++) {
-      if (bar === 43 && step >= 14) continue;
+      const v = pattern[step];
+      if (v == null || (bar === S.dropB - 1 && step >= 14)) continue;
       const x = bar + step / 16;
       const level = curve(ARP_LEVEL, x);
       if (level < 0.01) continue;
-      const i = ARP_PATTERN[step];
-      const note = i < 0 ? PEDAL : chordAt(bar).arp[i];
+      const freq = v < 0 ? hz(ch.pedal ?? PEDAL) : hz(ch.arp[v % 10]) * (v >= 10 ? 2 : 1);
       const accent = ARP_ACCENT[(bar * 16 + step) % 3];
-      arp(at(bar, step), hz(note), level * (0.55 + 0.45 * accent), accent, curve(ARP_CUT, x, true));
+      const breath = 1 + 0.22 * Math.sin((x / 4) * Math.PI * 2); // 4마디 주기로 필터가 숨 쉰다
+      arp(at(bar, step), freq, level * (0.55 + 0.45 * accent), accent, curve(ARP_CUT, x, true) * breath);
     }
   }
-  const drumBar = (bar, { claps = true, closed = true, open = true, rideOn = false, percOn = false, shake = false, kickVel = 1, hatVel = 1 } = {}) => {
-    for (let b = 0; b < 4; b++) kick(ctx, kit, at(bar, b * 4), kickVel, rumbleAt(bar));
+
+  // ── 북 ──
+  // ride: "quarter"(박마다) · "eighths"(8분, 뒷박이 밝다). perc: PERC · PERC_B. kickSteps를 주면 그 칸에만 킥.
+  const drumBar = (bar, { claps = true, closed = true, open = true, ride: rideMode = null, perc: percPattern = null, shake = false, kickVel = 1, hatVel = 1, kickSteps = [0, 4, 8, 12] } = {}) => {
+    for (const st of kickSteps) kick(ctx, kit, at(bar, st), kickVel, rumbleAt(bar));
     if (claps) for (const step of [4, 12]) clap(ctx, kit, at(bar, step));
     for (let step = 0; step < 16; step++) {
       if (step % 4 === 2) {
         if (open) hats.open(at(bar, step), 0.5 * hatVel);
       } else if (closed) hats.closed(at(bar, step), CLOSED_HAT[step % 4] * hatVel * (0.88 + 0.24 * kit.random())); // 손으로 친 듯 세기가 조금씩 다르다
       if (shake) shaker(ctx, kit, at(bar, step), SHAKER[step % 4]);
-      if (rideOn && step % 4 === 0) ride(at(bar, step), step === 0 ? 0.5 : 0.38);
+      if (rideMode === "quarter" && step % 4 === 0) ride(at(bar, step), step === 0 ? 0.5 : 0.38);
+      if (rideMode === "eighths" && step % 2 === 0) ride(at(bar, step), step % 4 === 2 ? 0.46 : 0.3);
     }
-    if (percOn) for (const [step, v, high, pan] of PERC) perc(ctx, kit, at(bar, step), v, high, pan);
+    if (percPattern) for (const [step, v, high, pan] of percPattern) perc(ctx, kit, at(bar, step), v, high, pan);
   };
-  const rollBass = (from, to, vel = 1) => {
+  // 필인 — 마디 마지막 박(12 ~ 15칸)을 채운다.
+  const tomFill = (bar, vel = 1) => {
+    [[12, 1.45, -0.5], [13, 1.25, -0.2], [14, 1.05, 0.2], [15, 0.85, 0.5]].forEach(([st, pitch, pan], i) => {
+      perc(ctx, kit, at(bar, st), (0.7 + i * 0.08) * vel, i < 2, pan, pitch);
+    });
+  };
+  const hatRoll = (bar, vel = 1) => {
+    for (let k = 0; k < 8; k++) hats.closed(at(bar, 12 + k * 0.5), (0.16 + k * 0.04) * vel);
+  };
+  const snareFill = (bar, from = 8) => {
+    for (let st = from; st < 16; st++) {
+      const k = (st - from) / (16 - from);
+      snare(ctx, kit, at(bar, st), 0.25 + 0.5 * k, k);
+    }
+  };
+
+  // ── 베이스 ──
+  const rollBass = (from, to, { vel = 1, drive = false, roots = null, fillEvery = 8 } = {}) => {
     for (let bar = from; bar < to; bar++) {
-      const root = hz(chordAt(bar).root);
+      const root = hz(roots ? roots[bar - from] : chordAt(bar).root);
       const turn = chordName(bar + 1) !== chordName(bar); // 화음이 바뀌기 직전 마디
+      const fill = fillEvery && (bar + 1) % fillEvery === 0;
       for (let beat = 0; beat < 4; beat++) {
-        const pattern = turn && beat === 3 ? ROLL_TURN : ROLL;
+        let pattern = drive && bar % 2 ? ROLL_DRIVE : ROLL;
+        if (beat === 3 && fill) pattern = BASS_FILL; // 8마디 끝 — 킥 자리부터 네 칸을 달린다
+        else if (beat === 3 && turn) pattern = ROLL_TURN;
         for (const [step, v, shift] of pattern) {
-          const x = bar + (beat * 4 + step) / 16;
-          bass(at(bar, beat * 4 + step), s16, semis(root, shift), v * vel, curve(BASS_CUT, x, true));
+          const st = beat * 4 + step;
+          const x = bar + st / 16;
+          bass(at(bar, st), s16, semis(root, shift), v * vel, curve(BASS_CUT, x, true));
         }
       }
     }
@@ -848,16 +957,23 @@ function composeEclipse(ctx, g) {
       for (const [step, v] of STABS) stab(ctx, kit, at(bar, step), notes, v * vel * (second ? 0.85 : 1), cutoff);
     }
   };
+  const pluckBars = (from, to, vel, octave = 2) => {
+    for (let bar = from; bar < to; bar++) {
+      const ch = chordAt(bar);
+      PLUCK.forEach(([step, idx, v], i) => pluck(ctx, kit, at(bar, step), hz(ch.arp[idx]) * octave, v * vel, i % 2 ? 0.45 : -0.45));
+    }
+  };
   // 선율 — 2칸 이하의 짧은 음에서 바로 이어지는 음은 미끄러진다(포르타멘토). 그 앞 음은 소리를 내리지 않고 넘긴다.
+  // 음 목록의 넷째 칸은 반음 옮김(클라이맥스의 온음 위).
   const sing = (bar, notes, voice, { vel = 1, octave = 0, cut = 3200 } = {}) => {
-    notes.forEach(([step, len, note], i) => {
+    notes.forEach(([step, len, note, shift = 0], i) => {
       const prev = notes[i - 1];
       const next = notes[i + 1];
       const glide = !!prev && prev[1] <= 2 && prev[0] + prev[1] === step;
       const hold = !!next && len <= 2 && step + len === next[0];
       const when = at(bar, step);
       const dur = at(bar, step + len) - when;
-      voice(when, dur, semis(hz(note), octave * 12), vel, { glide, hold, cut: typeof cut === "function" ? cut(bar + step / 16) : cut });
+      voice(when, dur, semis(hz(note), octave * 12 + shift), vel, { glide, hold, cut: typeof cut === "function" ? cut(bar + step / 16) : cut });
     });
   };
   const piano = (bar, notes, vel, octave = 0) => {
@@ -867,91 +983,134 @@ function composeEclipse(ctx, g) {
     }
   };
 
-  // ── 인트로 8 — 킥과 럼블 위로 먹먹한 아르페지오와 어두운 패드. 뒤 네 마디에 닫힌 하이햇이 붙고, 멀리서 피아노가
-  //    주제 머리를 미리 흘린다(곡을 틀자마자 들리는 15초라 선율 하나는 있어야 한다).
+  // ── 인트로 8 — 킥과 럼블 위로 먹먹한 듬성 아르페지오와 어두운 패드, 그 위로 피아노가 주제를 처음부터 끝까지 흘린다(곡을 틀자마자
+  //    들리는 15초라 선율이 있어야 한다). 뒤 네 마디에 닫힌 하이햇, 끝 두 마디에 퍼커션.
   for (let bar = 0; bar < 8; bar++) drumBar(bar, { claps: false, open: false, closed: bar >= 4, hatVel: 0.7 });
   padBars(0, 8, 0.026, { cutoff: 800, attack: 1.4 });
-  piano(4, THEME.filter(([step]) => step < 64), 0.6);
+  piano(0, THEME, 0.5);
   for (const step of [3, 11]) perc(ctx, kit, at(6, step), 0.35, true, -0.45);
   for (const [step, v, high, pan] of PERC) perc(ctx, kit, at(7, step), v * 0.7, high, pan);
   riser(ctx, kit, T(6), T(8) - 0.02, 0.03);
 
-  // ── 그루브 8 — 구르는 베이스 · 손뼉 · 열린 하이햇. 뒤 네 마디에 라이드 · 퍼커션.
+  // ── 그루브 8 — 베이스가 한 마디마다 걸어 내려가고, 손뼉 · 열린 하이햇. 뒤 네 마디에 라이드 · 퍼커션 · 여린 스탭.
   crash(ctx, kit, T(8), 0.45);
-  for (let bar = 8; bar < 16; bar++) drumBar(bar, { rideOn: bar >= 12, percOn: bar >= 12 });
-  rollBass(8, 16, 0.9);
+  for (let bar = 8; bar < 16; bar++) drumBar(bar, { ride: bar >= 12 ? "quarter" : null, perc: bar >= 12 ? PERC : null });
+  rollBass(8, 16, { vel: 0.9, roots: GROOVE_BASS });
   padBars(8, 16, 0.022, { cutoff: 950 });
+  stabBars(12, 16, 0.45, 2600);
+  hatRoll(11, 0.8);
   for (let step = 12; step < 16; step++) clap(ctx, kit, at(15, step), 0.35 + 0.1 * (step - 12));
   reverseCymbal(ctx, kit, T(16), g.bar, 0.12);
 
-  // ── 드롭 A 16 — 스탭이 3-3-2로 찌르고, 뒤 여덟 마디에 한 옥타브 아래 리드가 주제를 먼저 부른다.
-  crash(ctx, kit, T(16), 0.9);
-  crash(ctx, kit, T(24), 0.6);
-  for (let bar = 16; bar < 32; bar++) drumBar(bar, { rideOn: true, percOn: true, shake: bar >= 24 });
-  rollBass(16, 32);
-  padBars(16, 32, 0.024, { cutoff: 1500 });
-  stabBars(16, 24, 1, 4200);
+  // ── 드롭 A1 8 — 스탭이 3-3-2로 찌르고(옥타브 도약 아르페지오), 뒤 네 마디는 플럭이 엇박으로 대답한다.
+  impact(ctx, kit, T(16));
+  for (let bar = 16; bar < 24; bar++) drumBar(bar, { ride: "quarter", perc: PERC });
+  rollBass(16, 24);
+  padBars(16, 24, 0.024, { cutoff: 1500 });
+  stabBars(16, 20, 1, 4200);
+  stabBars(20, 24, 0.7, 3400);
+  pluckBars(20, 24, 0.85);
+  hatRoll(19);
+  tomFill(23);
+
+  // ── 드롭 A2 8 — 한 옥타브 아래 리드가 주제를 먼저 부르고, 다섯째 마디에서 ♭II(A♭)로 한 번 어둡게 꺾는다. 셰이커 · 잘게 쪼갠 퍼커션 ·
+  //    8분 라이드로 북이 한 단 촘촘해진다. 마지막 마디는 스네어가 몰아치고 마지막 킥을 비워 브레이크다운으로 떨어진다.
+  crash(ctx, kit, T(24), 0.7);
+  for (let bar = 24; bar < 32; bar++) {
+    drumBar(bar, { ride: "eighths", perc: PERC_B, shake: true, kickSteps: bar === 31 ? [0, 4, 8] : [0, 4, 8, 12] });
+  }
+  rollBass(24, 32);
+  padBars(24, 32, 0.024, { cutoff: 1700 });
   stabBars(24, 32, 0.55, 2600);
   sing(24, THEME, lowA, { octave: -1, vel: 0.9, cut: (x) => curve([[24, 1300], [32, 2300]], x, true) });
-  for (let step = 8; step < 16; step++) snare(ctx, kit, at(31, step), 0.25 + 0.06 * (step - 8), (step - 8) / 8);
+  hatRoll(27);
+  snareFill(31);
 
-  // ── 브레이크다운 8 — 킥이 빠진다. 패드 · 합창 위로 피아노가 주제를 부르고, 뒤 네 마디에 리드가 여리게 겹친다.
+  // ── 브레이크다운 8 — 킥이 빠진다. 패드 · 합창 위로 피아노가 8분음표로 화음을 풀어 굴리고(분산화음) 오른손이 주제를 부른다. 뒤 네
+  //    마디에 리드가 여리게 겹치고 아르페지오가 멀리서 돌아온다.
   crash(ctx, kit, T(32), 0.5);
   downlifter(ctx, kit, T(32), g.bar * 2, 0.05);
   padBars(32, 40, 0.017, { cutoff: 2200, attack: 1 });
   for (let bar = 32; bar < 40; bar += 2) {
     const ch = chordAt(bar);
     choir(ctx, kit, T(bar), g.bar * 2, ch.pad.slice(1).map(hz), 0.17);
-    ch.pad.forEach((n, i) => pianoNote(ctx, kit, T(bar) + i * 0.02, hz(n), g.bar * 2 - 0.1, 0.55, (i - 1.5) * 0.2));
     pianoNote(ctx, kit, T(bar), hz(ch.root) * 2, g.bar * 2 - 0.1, 0.5);
     bass(T(bar), g.bar * 2, hz(ch.root), 0.24, 110, 0.96);
+    // 분산화음 — 근음(한 옥타브 위) → 화음 네 음 → 되짚어 내려온다. 두 마디 16개 8분음표.
+    const roll = [hz(ch.root) * 4, ...ch.pad.map(hz), ...ch.pad.slice(1, 3).reverse().map(hz)];
+    for (let k = 0; k < 16; k++) {
+      pianoNote(ctx, kit, T(bar) + k * g.eighth, roll[k % roll.length], g.eighth * 1.6, 0.3 + (k % 4 === 0 ? 0.08 : 0), (k % 2 ? 0.25 : -0.25));
+    }
   }
   piano(32, BREAK_THEME, 0.75);
   sing(36, BREAK_THEME.filter(([step]) => step >= 64).map(([s, l, n]) => [s - 64, l, n]), lead, { vel: 0.5, cut: 1500 });
   for (let bar = 38; bar < 40; bar++) {
     for (let step = 0; step < 16; step++) if (step % 4 !== 2) hats.closed(at(bar, step), CLOSED_HAT[step % 4] * (0.4 + 0.3 * (bar - 38)));
   }
-  riser(ctx, kit, T(38), T(44) - g.beat / 2, 0.1);
+  riser(ctx, kit, T(38), T(S.dropB) - g.beat / 2, 0.1);
 
-  // ── 빌드 4 — 한 마디씩 올라가는 화음 위로 스네어가 4분 → 8분 → 16분 → 32분으로 몰아치고, 마지막 반 박을 비운다.
+  // ── 빌드 4 — 한 마디씩 올라가는 화음 위로 리드가 화음 음을 밟고 D6까지 올라가고, 스네어가 4분 → 8분 → 16분 → 32분으로 몰아치며,
+  //    마지막 반 박을 비운다.
   padBars(40, 44, 0.03, (bar) => ({ cutoff: 1400 + 1100 * (bar - 40), attack: 0.3, release: 0.4 }));
-  sing(40, BUILD_THEME, lead, { vel: 1, cut: (x) => curve([[40, 900], [44, 4200]], x, true) });
+  sing(40, BUILD_RISE, lead, { vel: 1, cut: (x) => curve([[40, 900], [44, 4400]], x, true) });
   for (let bar = 40; bar < 44; bar++) {
     const kicks = bar < 43 ? [0, 4, 8, 12] : [0, 2, 4, 6, 8, 10, 12];
     for (const step of kicks) kick(ctx, kit, at(bar, step), 0.7 + 0.08 * (bar - 40), rumbleAt(bar));
     if (bar < 42) for (const step of [4, 12]) clap(ctx, kit, at(bar, step), 0.8);
     for (let step = 0; step < 16; step++) if (step % 4 !== 2 && !(bar === 43 && step >= 14)) hats.closed(at(bar, step), CLOSED_HAT[step % 4] * (0.6 + 0.15 * (bar - 40)));
     const every = [4, 2, 1, 0.5][bar - 40];
-    for (let s = 0; s < 16; s += every) {
-      if (bar === 43 && s >= 14) break;
-      const k = (bar - 40 + s / 16) / 4;
-      snare(ctx, kit, at(bar, s), 0.35 + 0.75 * k, k);
+    for (let st = 0; st < 16; st += every) {
+      if (bar === 43 && st >= 14) break;
+      const k = (bar - 40 + st / 16) / 4;
+      snare(ctx, kit, at(bar, st), 0.35 + 0.75 * k, k);
     }
   }
-  reverseCymbal(ctx, kit, T(44) - g.beat / 2, g.bar, 0.16);
+  reverseCymbal(ctx, kit, T(S.dropB) - g.beat / 2, g.bar, 0.16);
 
-  // ── 드롭 B 12 — 주제가 높이 터지고 한 옥타브 아래가 받친다. 넓은 패드와 합창이 뒤를 채운다.
+  // ── 드롭 B 8 — 주제가 높이 터지고 한 옥타브 아래가 받친다. 넓은 패드와 합창, 박 끝을 옥타브로 튕기는 베이스.
   impact(ctx, kit, T(44));
-  crash(ctx, kit, T(52), 0.6);
-  for (let bar = 44; bar < 56; bar++) drumBar(bar, { rideOn: true, percOn: true, shake: true });
-  rollBass(44, 56);
-  padBars(44, 56, 0.03, { cutoff: 2600, attack: 0.25 });
-  for (let bar = 44; bar < 56; bar += 2) choir(ctx, kit, T(bar), g.bar * 2, chordAt(bar).pad.slice(1).map(hz), 0.2);
+  for (let bar = 44; bar < 52; bar++) drumBar(bar, { ride: "quarter", perc: PERC, shake: true });
+  rollBass(44, 52, { drive: true });
+  padBars(44, 52, 0.03, { cutoff: 2600, attack: 0.25 });
+  for (let bar = 44; bar < 52; bar += 2) choir(ctx, kit, T(bar), g.bar * 2, chordAt(bar).pad.slice(1).map(hz), 0.2);
   sing(44, THEME, lead, { cut: 3600 });
-  sing(52, THEME_TAG, lead, { cut: 3600 });
   sing(44, THEME, lowB, { octave: -1, vel: 0.85, cut: 2000 });
-  sing(52, THEME_TAG, lowB, { octave: -1, vel: 0.85, cut: 2000 });
+  hatRoll(47);
+  snareFill(51);
+  riser(ctx, kit, T(50), T(52) - 0.02, 0.07);
+  reverseCymbal(ctx, kit, T(52), g.bar, 0.14);
 
-  // ── 아웃트로 8 — 하나씩 빠져, 뒤 네 마디는 인트로 첫머리와 같은 차림(킥 · 럼블 · 먹먹한 아르페지오 · 패드)이 된다.
-  crash(ctx, kit, T(56), 0.45);
-  for (let bar = 56; bar < 64; bar++) {
-    if (bar < 60) drumBar(bar, { rideOn: bar < 58, percOn: bar < 58, hatVel: 1 - 0.12 * (bar - 56) });
+  // ── 클라이맥스 8 — 온음 위 A단조로 올라가 같은 주제를 한 번 더 크게 부른다. 슈퍼소 패드(톱니 다섯) · 합창 · 플럭이 한 옥타브 위에서
+  //    반짝이고, 8분 라이드 · 잘게 쪼갠 퍼커션. 마지막 마디는 D7(♭9)으로 미끄러져 G단조(아웃트로)를 부른다.
+  impact(ctx, kit, T(52));
+  crash(ctx, kit, T(56), 0.75);
+  for (let bar = 52; bar < 60; bar++) drumBar(bar, { ride: "eighths", perc: PERC_B, shake: true });
+  rollBass(52, 60, { drive: true });
+  padBars(52, 60, 0.026, { cutoff: 3200, attack: 0.2, voices: SUPERSAW });
+  for (let bar = 52; bar < 60; bar += 2) choir(ctx, kit, T(bar), g.bar * 2, chordAt(bar).pad.slice(1).map(hz), 0.24);
+  sing(52, THEME_LIFT, lead, { cut: 4200 });
+  sing(52, THEME_LIFT, lowB, { octave: -1, vel: 0.85, cut: 2200 });
+  pluckBars(56, 60, 0.7, 4);
+  tomFill(55);
+  tomFill(59, 1.1);
+  snareFill(59, 12);
+
+  // ── 아웃트로 12 — G단조로 돌아와 주제 꼬리를 부르고(4), 그루브만 남았다가(4), 인트로 첫머리와 같은 차림(킥 · 럼블 · 먹먹한
+  //    아르페지오 · 패드)이 되어 D7(♭9) → Gm9로 처음에 이어진다(4).
+  crash(ctx, kit, T(60), 0.8);
+  downlifter(ctx, kit, T(60), g.bar * 2, 0.04);
+  for (let bar = 60; bar < 72; bar++) {
+    if (bar < 64) drumBar(bar, { ride: "quarter", perc: PERC });
+    else if (bar < 68) drumBar(bar, { perc: bar < 66 ? PERC : null, hatVel: 1 - 0.12 * (bar - 64) });
     else drumBar(bar, { claps: false, open: false, closed: false });
   }
-  rollBass(56, 60, 0.85);
-  piano(56, THEME.filter(([step]) => step < 64), 0.5); // 인트로에서 미리 흘린 주제를 다시 멀리서
-  padBars(56, 64, 0.026, (bar) => ({ cutoff: bar < 60 ? 1100 : 800, attack: 1.2 }));
-  downlifter(ctx, kit, T(60), g.bar * 2, 0.03);
+  hatRoll(63, 0.8);
+  tomFill(67, 0.6);
+  rollBass(60, 68, { vel: 0.85 });
+  sing(60, THEME_TAG, lead, { vel: 0.8, cut: 2800 });
+  piano(64, THEME.filter(([step]) => step < 64), 0.42); // 인트로의 주제를 다시 멀리서
+  padBars(60, 72, 0.026, (bar) => ({ cutoff: bar < 64 ? 1800 : bar < 68 ? 1100 : 800, attack: 1.2 }));
+  downlifter(ctx, kit, T(68), g.bar * 2, 0.03);
 
   // 사이드체인 — 킥마다 화성 · 베이스 · 리드 · 럼블이 눌렸다 풀린다. 킥이 없는 브레이크다운은 그대로다.
   kit.kicks.sort((x, y) => x - y);

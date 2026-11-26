@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.196.1] — 2026-11-27
+
+### Changed
+
+- **The "DUELS (ECLIPSE)" menu track has been reworked to be far less repetitive and much richer** — it now runs about 2 minutes 20 seconds.
+  - After the last drop, a new climax lifts the key up a step and sings the theme even bigger.
+  - The groove now has a bassline that walks down bar by bar, the later drop takes a darker chord turn, and a piano plays the theme from the very start.
+  - The arpeggio switches between five patterns every 4 bars, with tom, hi-hat and snare fills every 8 bars. A plucked answer melody, rolling piano chords and a rising build melody were added too.
+
 ## [0.196.0] — 2026-11-27
 
 ### Added
