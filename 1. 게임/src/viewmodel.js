@@ -20,7 +20,8 @@ import { WEAPONS } from "./config.js";
 import { studioEnv } from "./studioEnv.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { crystalMaterial, crystalPrism, crystalKnifeShards } from "./crystalFx.js";
-import { ropeMaterial } from "./stopperFx.js";
+import { ropeMaterial, dragonRopeMaterial } from "./stopperFx.js";
+import { chainLinkGeometry, chainMaterial, strandMaterial, layChain, circlePoints, voidCore, voidSigil, obsidianClawGeometry, glowSprite, dragonBody, dragonHead } from "./stopperSkins.js";
 import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { createReloadAnimator } from "./reloadAnim.js";
@@ -11904,27 +11905,24 @@ function makeFist() {
 // **머리 위에서 올가미를 빙빙 돌리고**, 떼면 팔을 앞으로 휘두르며 올가미를 내던진다 — 손의 올가미는 사라지고(세상 쪽에서 main.js의
 // updateLassos가 쥔 손부터 뻗어 나가는 밧줄을 그린다) 밧줄을 거둬들이는 시간(LASSO_BACK_SHOW)이 지나면 다시 손 옆에 늘어진다.
 // 밧줄 결 무늬는 stopperFx.js의 ropeMaterial을 같이 쓴다.
-function makeLasso() {
+// 올가미 틀 — 손 · 감아 쥔 뭉치 · 올가미 · 손에서 올가미로 이어진 밧줄과, 돌리기 · 던지기 · 거둬들이기 동작. 스토퍼와 스킨들이 같이
+// 쓰고 겉모습만 넘긴다:
+//   coil(group)      감아 쥔 뭉치를 채운다(손이 쥔 자리에 놓인다).
+//   noose(group)     올가미를 채우고, 밧줄이 이어지는 자리(매듭)를 돌려준다.
+//   leadMat · leadR  손에서 매듭까지 이어진 밧줄 한 토막의 재질 · 굵기.
+//   lead(arm)        그 토막을 원기둥 대신 직접 놓는다 — { place(from, to), setVisible(on) }(공허 사슬은 고리를 엮는다).
+//   extra(parts)     스킨의 움직임 — { tick(dt, state), onRelease(), onDraw(), reset() }. tick은 올가미를 놓은 뒤 · 밧줄을 잇기 전에
+//                    불려서 올가미 크기 · 자세를 더 바꿀 수 있다.
+function lassoRig({ coil, noose: buildNoose, leadMat, leadR = 0.009, lead: customLead = null, extra = null }) {
   const g = new THREE.Group();
   const arm = new THREE.Group(); // 팔 전체 — 겨누기 · 던지기 때 함께 움직인다
-  const mat = ropeMaterial(14);
-  const knotMat = ropeMaterial(2.5);
 
-  // 감아 쥔 밧줄 뭉치 — 고리 다섯이 조금씩 어긋나게 겹쳐 있다. 면이 거의 카메라를 보게 둔다(옆으로 세우면 선 하나로만 보인다).
-  const coil = new THREE.Group();
-  coil.position.set(0.0, 0.085, -0.13);
-  coil.rotation.set(0.32, -0.45, 0.08);
-  for (let i = 0; i < 5; i++) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(0.078 - i * 0.003, 0.0105, 8, 32), mat);
-    loop.position.set((i - 2) * 0.004, (i - 2) * 0.003, (i - 2) * 0.006);
-    loop.rotation.set((i - 2) * 0.06, (i - 2) * 0.1, (i - 2) * 0.05);
-    coil.add(loop);
-  }
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.009, 6, 14), mat); // 고리를 한데 묶은 매듭 — 손이 쥔 자리
-  tie.position.set(0, -0.074, 0);
-  tie.rotation.y = Math.PI / 2;
-  coil.add(tie);
-  arm.add(coil);
+  // 감아 쥔 뭉치 — 면이 거의 카메라를 보게 둔다(옆으로 세우면 선 하나로만 보인다).
+  const coilGroup = new THREE.Group();
+  coilGroup.position.set(0.0, 0.085, -0.13);
+  coilGroup.rotation.set(0.32, -0.45, 0.08);
+  coil(coilGroup);
+  arm.add(coilGroup);
 
   // 손 — 수류탄과 같은 느슨한 주먹.
   const hand = new THREE.Group();
@@ -11935,26 +11933,27 @@ function makeLasso() {
   hand.add(cyl(0.062, 0.07, 0.16, SLEEVE, { y: -0.05, z: 0.08, seg: 14 }));
   arm.add(hand);
 
-  // 올가미 — 고리 + 매듭(혼다). 손에서 고리까지는 한 줄(lead)이 매 프레임 두 점 사이에 놓인다.
+  // 올가미 — 손에서 매듭까지는 한 줄(lead)이 매 프레임 두 점 사이에 놓인다.
   const noose = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0095, 8, 32), mat);
-  noose.add(ring);
-  const honda = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), knotMat);
-  honda.position.set(0, -0.07, 0);
-  noose.add(honda);
+  const knotAt = buildNoose(noose);
   arm.add(noose);
-  const lead = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), mat);
+  const lead = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 7, 1, true), leadMat);
   arm.add(lead);
+  const own = customLead?.(arm);
   const GRIP = new THREE.Vector3(-0.03, 0.03, -0.14); // 밧줄이 손에서 나오는 자리
   const UP = new THREE.Vector3(0, 1, 0);
   const _a = new THREE.Vector3();
   const _d = new THREE.Vector3();
   function placeLead(from, to) {
+    if (own) {
+      own.place(from, to);
+      return;
+    }
     _d.subVectors(to, from);
     const len = _d.length();
     lead.position.copy(from).addScaledVector(_d, 0.5);
     lead.quaternion.setFromUnitVectors(UP, _d.multiplyScalar(1 / Math.max(1e-5, len)));
-    lead.scale.set(0.009, len, 0.009);
+    lead.scale.set(leadR, len, leadR);
   }
 
   const LASSO_BACK_SHOW = 0.55; // 던진 뒤 올가미가 다시 손에 보일 때까지(세상 쪽 밧줄이 뻗었다 돌아오는 시간쯤)
@@ -11963,6 +11962,7 @@ function makeLasso() {
   let hidden = 0; // 남은 숨김 시간
   let time = 0;
   let spin = 0;
+  const fx = extra?.({ g, arm, coil: coilGroup, noose }) ?? {};
 
   function setChargeAmount(ratio) {
     if (throwT >= 0) return;
@@ -11971,6 +11971,7 @@ function makeLasso() {
   function onRelease() {
     throwT = 0;
     hidden = LASSO_BACK_SHOW;
+    fx.onRelease?.();
   }
 
   function pose() {
@@ -12000,29 +12001,34 @@ function makeLasso() {
     pose();
     const show = hidden <= 0;
     noose.visible = show;
-    lead.visible = show;
-    if (!show) return;
-    if (windup > 0.05) {
-      // 머리 위에서 빙빙 — 고리를 눕혀 손 위에서 원을 그리며 돈다. 밧줄은 손에서 고리 가장자리(매듭)로 이어진다.
-      spin += dt * (8 + windup * 10);
-      const r = 0.05 + windup * 0.06;
-      noose.position.set(GRIP.x + Math.cos(spin) * r, GRIP.y + 0.1 + windup * 0.08, GRIP.z + Math.sin(spin) * r * 0.6);
-      noose.rotation.set(Math.PI / 2 - 0.25, 0, spin);
-      noose.scale.setScalar(1 + windup * 0.35);
-    } else {
-      // 손 옆에 늘어져 흔들린다.
-      noose.position.set(-0.1 + Math.sin(time * 2.1) * 0.006, -0.06, -0.13 + Math.cos(time * 1.7) * 0.006);
-      noose.rotation.set(0.25 + Math.sin(time * 2.1) * 0.08, 0.5, Math.sin(time * 1.6) * 0.12);
-      noose.scale.setScalar(1);
+    lead.visible = show && !own;
+    own?.setVisible(show);
+    if (show) {
+      if (windup > 0.05) {
+        // 머리 위에서 빙빙 — 고리를 눕혀 손 위에서 원을 그리며 돈다. 밧줄은 손에서 고리 가장자리(매듭)로 이어진다.
+        spin += dt * (8 + windup * 10);
+        const r = 0.05 + windup * 0.06;
+        noose.position.set(GRIP.x + Math.cos(spin) * r, GRIP.y + 0.1 + windup * 0.08, GRIP.z + Math.sin(spin) * r * 0.6);
+        noose.rotation.set(Math.PI / 2 - 0.25, 0, spin);
+        noose.scale.setScalar(1 + windup * 0.35);
+      } else {
+        // 손 옆에 늘어져 흔들린다.
+        noose.position.set(-0.1 + Math.sin(time * 2.1) * 0.006, -0.06, -0.13 + Math.cos(time * 1.7) * 0.006);
+        noose.rotation.set(0.25 + Math.sin(time * 2.1) * 0.08, 0.5, Math.sin(time * 1.6) * 0.12);
+        noose.scale.setScalar(1);
+      }
     }
+    fx.tick?.(dt, { time, windup, throwT, show, spin });
+    if (!show) return;
     noose.updateMatrix();
-    placeLead(GRIP, _a.copy(honda.position).applyMatrix4(noose.matrix));
+    placeLead(GRIP, _a.copy(knotAt).applyMatrix4(noose.matrix));
   }
 
   function reset() {
     throwT = -1;
     windup = 0;
     hidden = 0;
+    fx.reset?.();
     pose();
   }
 
@@ -12030,7 +12036,308 @@ function makeLasso() {
   // 만들자마자 평소 자세(손 옆에 늘어진 올가미 + 손에서 이어진 밧줄)로 한 번 놓는다 — 상점 미리보기 · 카드 그림은 animate를 부르지
   // 않아서, 안 놓으면 밧줄 토막이 크기 1짜리 원기둥 그대로 남아 모델 전체를 덮는다.
   animate(0);
-  return { group: g, muzzleZ: null, setChargeAmount, onRelease, animate, reset };
+  return { group: g, muzzleZ: null, setChargeAmount, onRelease, animate, reset, onDraw: fx.onDraw };
+}
+
+function makeLasso() {
+  const mat = ropeMaterial(14);
+  const knotMat = ropeMaterial(2.5);
+  return lassoRig({
+    leadMat: mat,
+    // 고리 다섯이 조금씩 어긋나게 겹쳐 있고, 한데 묶은 매듭을 손이 쥔다.
+    coil(coil) {
+      for (let i = 0; i < 5; i++) {
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.078 - i * 0.003, 0.0105, 8, 32), mat);
+        loop.position.set((i - 2) * 0.004, (i - 2) * 0.003, (i - 2) * 0.006);
+        loop.rotation.set((i - 2) * 0.06, (i - 2) * 0.1, (i - 2) * 0.05);
+        coil.add(loop);
+      }
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.009, 6, 14), mat);
+      tie.position.set(0, -0.074, 0);
+      tie.rotation.y = Math.PI / 2;
+      coil.add(tie);
+    },
+    // 고리 + 매듭(혼다).
+    noose(noose) {
+      noose.add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0095, 8, 32), mat));
+      const honda = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), knotMat);
+      honda.position.set(0, -0.07, 0);
+      noose.add(honda);
+      return honda.position;
+    },
+  });
+}
+
+// 스토퍼의 "공허 스토퍼" 스킨(영웅, 사용자 요청 — "공허 스토퍼랑 (영웅) 레전드 스토퍼 스킨 만들어줘", 뒤에 "너무 대충 만들었는데" — 처음엔
+// 결 무늬를 입힌 고리였다) — 밧줄 대신 흑요석 고리를 하나하나 맞물려 엮은 사슬이다(src/stopperSkins.js). 손에는 사슬이 세 바퀴 똬리를
+// 틀고 그 속으로 보랏빛 공허 줄기가 지나며, 손이 쥔 자리는 흑요석 발톱 셋이 문 검은 핵(강착원반이 돈다)과 흑요석 고리로 여미어져
+// 있다. 올가미도 사슬 고리이고 안쪽에서 공허 문양이 거꾸로 돌며, 매듭 자리에 발톱이 문 핵, 그 둘레를 흑요석 조각 셋과 빛 둘이 돈다.
+// 보라 티끌이 새어 나온다. 돌리면 문양이 빨라지고 밝게 달아오르며, 던지면 손에서 보랏빛 고리가 번진다.
+const VOID_LASSO_LINK = 0.024; // 손에 든 사슬 고리 하나의 길이
+function voidClasp(parent, coreR, clawS) {
+  const core = voidCore(coreR);
+  parent.add(core);
+  for (let i = 0; i < 3; i++) {
+    const claw = new THREE.Mesh(obsidianClawGeometry(), chainMaterial());
+    const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
+    claw.position.set(Math.cos(a) * coreR, Math.sin(a) * coreR, 0);
+    claw.rotation.z = a + Math.PI / 2;
+    claw.scale.setScalar(clawS);
+    parent.add(claw);
+  }
+  return core;
+}
+function makeVoidLasso() {
+  return lassoRig({
+    leadMat: strandMaterial(),
+    // 손에서 매듭까지도 사슬 — 고리를 그때그때 엮는다(빛 줄기는 원기둥 하나).
+    lead(arm) {
+      const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 40);
+      links.count = 0;
+      links.frustumCulled = false;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), strandMaterial());
+      arm.add(links, strand);
+      const UP = new THREE.Vector3(0, 1, 0);
+      const d = new THREE.Vector3();
+      return {
+        place(from, to) {
+          links.count = layChain(links, 0, [from, to], VOID_LASSO_LINK * 0.9);
+          links.instanceMatrix.needsUpdate = true;
+          d.subVectors(to, from);
+          const len = d.length();
+          strand.position.copy(from).addScaledVector(d, 0.5);
+          strand.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / Math.max(1e-5, len)));
+          strand.scale.set(0.0024, len, 0.0024);
+        },
+        setVisible(on) { links.visible = strand.visible = on; },
+      };
+    },
+    coil(coil) {
+      // 세 바퀴 똬리 — 바퀴마다 조금씩 작아지며 앞으로 쌓인다. 고리를 엮고 그 속으로 빛 줄기를 지나게 한다.
+      const pts = Array.from({ length: 151 }, (_, i) => {
+        const t = i / 150;
+        const a = -Math.PI / 2 + t * Math.PI * 2 * 3;
+        const r = 0.078 - t * 0.008;
+        return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, (t - 0.5) * 0.024);
+      });
+      const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 160);
+      links.count = layChain(links, 0, pts, VOID_LASSO_LINK);
+      coil.add(links);
+      coil.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.0022, 5), strandMaterial()));
+      // 손이 쥔 자리 — 흑요석 고리가 사슬을 여미고, 발톱 셋이 문 검은 핵이 그 앞에 박혀 있다.
+      const clasp = new THREE.Group();
+      clasp.position.set(0, -0.08, 0.016);
+      clasp.add(new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.0042, 8, 24), VOID_SHELL));
+      coil.userData.core = voidClasp(clasp, 0.0085, 0.017);
+      coil.add(clasp);
+    },
+    noose(noose) {
+      const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 64);
+      links.count = layChain(links, 0, circlePoints(0.07, 96), VOID_LASSO_LINK);
+      noose.add(links);
+      noose.add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0021, 5, 48), strandMaterial()));
+      const sigil = voidSigil(0.06);
+      noose.add(sigil);
+      noose.userData.sigil = sigil;
+      const knot = new THREE.Group();
+      knot.position.set(0, -0.07, 0);
+      noose.userData.core = voidClasp(knot, 0.011, 0.02);
+      noose.add(knot);
+      return knot.position;
+    },
+    extra({ g, arm, coil, noose }) {
+      const sigil = noose.userData.sigil;
+      const cores = [noose.userData.core, coil.userData.core];
+      // 핵 둘레를 도는 흑요석 조각 셋 · 빛 둘.
+      const shards = [0, 1, 2].map(() => {
+        const sh = new THREE.Mesh(new THREE.OctahedronGeometry(0.0055, 0), chainMaterial());
+        sh.scale.set(0.7, 1.5, 0.7);
+        noose.add(sh);
+        return sh;
+      });
+      const motes = [0, 1].map(() => {
+        const m = glowSprite(0xe6ccff, 0.9);
+        m.scale.setScalar(0.011);
+        noose.add(m);
+        return m;
+      });
+      // 보라 티끌 — 올가미에서 새어 나와 맴돌다 사라진다(상점 그림에서는 뗀다).
+      const wisps = voidWisps(arm, 7, (pos, t, seed) => {
+        noose.updateMatrix();
+        pos.set(Math.cos(seed + t * 4) * 0.08, -0.07 + t * 0.1, Math.sin(seed + t * 4) * 0.03).applyMatrix4(noose.matrix);
+      });
+      // 던질 때 손에서 번지는 보랏빛 고리.
+      const burst = fxRing(arm, 0xc98bff, 0.8);
+      burst.position.set(-0.03, 0.06, -0.2);
+      let burstT = -1;
+      let t = 0;
+      return {
+        tick(dt, { windup }) {
+          t += dt;
+          sigil.rotation.z -= dt * (1.2 + windup * 6);
+          sigil.material.opacity = Math.min(0.95, 0.4 + windup * 0.5 + Math.sin(t * 4) * 0.12);
+          for (const c of cores) c.userData.animate(dt, t);
+          shards.forEach((sh, i) => {
+            const a = t * (2.2 + windup * 5) + (i / 3) * Math.PI * 2;
+            sh.position.set(Math.cos(a) * 0.026, -0.07 + Math.sin(a) * 0.026, Math.sin(a * 1.3) * 0.006);
+            sh.rotation.set(t * 3 + i, t * 2, 0);
+          });
+          motes.forEach((m, i) => {
+            const a = -t * (3 + windup * 6) + i * Math.PI;
+            m.position.set(Math.cos(a) * 0.017, -0.07 + Math.sin(a) * 0.017, 0.004);
+          });
+          wisps(dt);
+          if (burstT >= 0) {
+            burstT += dt / 0.32;
+            burst.visible = burstT < 1;
+            burst.scale.setScalar(0.02 + burstT * 0.12);
+            burst.material.opacity = (1 - burstT) * 0.9;
+            if (burstT >= 1) burstT = -1;
+          }
+        },
+        onRelease() { burstT = 0; },
+        reset() { burstT = -1; burst.visible = false; },
+      };
+    },
+  });
+}
+
+// 스토퍼의 "드래곤 스토퍼" 스킨(레전드, 사용자 요청 — "공허 스토퍼랑 (영웅) 레전드 스토퍼 스킨 만들어줘", 이름은 설계 결정. 뒤에 "너무
+// 대충 만들었는데" — 처음엔 비늘 무늬를 입힌 고리였다) — 밧줄이 살아 있는 용이다(src/stopperSkins.js). 손에는 용의 몸통이 두 바퀴 반
+// 똬리를 틀고 꼬리 끝으로 갈수록 가늘어진다 — 등에는 겹친 비늘 판과 금 등가시, 배에는 금빛 배판, 옆구리를 따라 용암빛 핏줄이 흐른다.
+// 쥔 자리는 금 띠 둘이 여민다. 올가미는 그 몸통을 용 머리가 물어 만든 고리(우로보로스) — 굽은 금 뿔 · 수염 · 볏 · 이빨 줄 · 세로
+// 동공의 눈을 갖춘 머리이고, 고리 둘레로 불꽃이 일렁이며 벌린 입에서 불빛이 새고 불티가 피어오른다. 돌리면 불꽃이 커지고 턱이
+// 벌어지며, 던지면 손에서 불길이 확 번진다. 꺼내면 용이 고개를 쳐들어 불을 뿜고 턱을 다문다(0.7초). 드래곤 스나이퍼와 같은 흑적
+// 비늘 · 용암빛 · 금 뿔이다.
+const DRAGON_LASSO_DRAW = 0.7;
+let dragonLassoCoil = null;
+let dragonLassoRing = null;
+function makeDragonLasso() {
+  return lassoRig({
+    leadMat: dragonRopeMaterial(1.4),
+    leadR: 0.0125,
+    coil(coil) {
+      dragonLassoCoil ??= (() => {
+        const turns = 2.5;
+        const pts = Array.from({ length: 121 }, (_, i) => {
+          const t = i / 120;
+          const a = -Math.PI / 2 + t * Math.PI * 2 * turns;
+          const r = 0.079 - t * 0.014;
+          return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, (t - 0.5) * 0.03);
+        });
+        return dragonBody(pts, (t) => 0.0155 * (1 - t) ** 0.8 + 0.0022, {
+          segments: 220, radial: 10, plates: 0.95,
+          bellyAt: (t, out) => { // 배는 똬리 안쪽(축)을 본다
+            const a = -Math.PI / 2 + t * Math.PI * 2 * turns;
+            return out.set(-Math.cos(a), -Math.sin(a), 0);
+          },
+        });
+      })();
+      coil.add(dragonLassoCoil.clone());
+      for (const x of [-0.012, 0.012]) { // 쥔 자리를 여민 금 띠
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0042, 8, 22), GOLD);
+        band.position.set(x, -0.079, -0.015);
+        band.rotation.y = Math.PI / 2;
+        coil.add(band);
+      }
+    },
+    noose(noose) {
+      dragonLassoRing ??= dragonBody(circlePoints(0.07, 48).slice(0, 48), () => 0.0125, { segments: 96, radial: 10, closed: true, plates: 1.05 });
+      const body = dragonLassoRing.clone();
+      noose.add(body);
+      const head = dragonHead();
+      head.rotation.set(0, Math.PI / 2, Math.PI); // 주둥이는 고리를 따라, 정수리는 고리 바깥으로
+      head.position.set(0.025, -0.07, 0); // 몸통이 위아래 턱 사이로 지나간다
+      head.scale.setScalar(0.068);
+      noose.add(head);
+      noose.userData.head = head;
+      noose.userData.body = body;
+      return new THREE.Vector3(0, -0.07, 0);
+    },
+    extra({ arm, noose }) {
+      const head = noose.userData.head;
+      const { jaw, eyes } = head.userData;
+      // 고리 둘레의 불꽃 — 몸통과 함께 흔들린다.
+      const flames = Array.from({ length: 6 }, (_, i) => {
+        const f = glowSprite(i % 2 ? 0xff8a24 : 0xffc24a, 0.7);
+        const a = (i / 6) * Math.PI * 2;
+        f.position.set(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0);
+        noose.userData.body.add(f);
+        return f;
+      });
+      // 벌린 입의 불빛 · 내뿜는 불길(꺼낼 때 · 돌릴 때 크게).
+      const mouth = glowSprite(0xff7a1a, 0.8);
+      mouth.position.set(0, -0.1, -0.5);
+      mouth.scale.setScalar(0.45);
+      head.add(mouth);
+      const breath = fxSprite(head, 0xffa64a);
+      breath.position.set(0, -0.1, -1.4);
+      const eyeGlow = eyes.map((eye) => {
+        const s = glowSprite(0xffb347, 0.7);
+        s.scale.setScalar(0.32);
+        eye.add(s);
+        return s;
+      });
+      // 피어오르는 불티 — 올가미에서 위로(상점 그림에서는 뗀다).
+      const embers = Array.from({ length: 9 }, (_, i) => {
+        const e = fxSprite(arm, i % 3 ? 0xff8a24 : 0xffd27a);
+        e.userData.t = i / 9;
+        return e;
+      });
+      // 던질 때 손에서 번지는 불길.
+      const blast = fxSprite(arm, 0xff8a24);
+      blast.position.set(-0.03, 0.06, -0.22);
+      let blastT = -1;
+      let drawT = 1;
+      let t = 0;
+      const _p = new THREE.Vector3();
+      return {
+        tick(dt, { windup, show }) {
+          t += dt;
+          if (drawT < 1) drawT = Math.min(1, drawT + dt / DRAGON_LASSO_DRAW);
+          // 꺼내기 — 고리가 웅크렸다 펴지고(0~0.35), 고개를 쳐들어 불을 뿜고(0.3~0.8), 턱을 다문다.
+          const rise = smoothRamp(drawT, 0, 0.35);
+          const roar = drawT < 1 ? smoothRamp(drawT, 0.3, 0.45) * (1 - smoothRamp(drawT, 0.75, 1)) : 0;
+          if (show && drawT < 1) noose.scale.multiplyScalar(0.55 + 0.45 * fxBack(rise));
+          head.rotation.x = -roar * 0.5;
+          jaw.rotation.x = 0.25 + windup * 0.25 + roar * 0.5 + Math.max(0, Math.sin(t * 2.3)) * 0.06;
+          breath.visible = roar > 0.02 || windup > 0.6;
+          breath.scale.setScalar(0.6 + Math.max(roar * 1.8, (windup - 0.6) * 1.5));
+          breath.material.opacity = Math.max(roar * 0.95, (windup - 0.6) * 1.6 * (0.7 + 0.3 * Math.sin(t * 31)));
+          const heat = Math.max(windup, roar);
+          mouth.material.opacity = 0.5 + heat * 0.45 + Math.sin(t * 11) * 0.1;
+          for (const s of eyeGlow) s.material.opacity = 0.45 + heat * 0.5 + Math.sin(t * 3) * 0.1;
+          flames.forEach((f, i) => {
+            const k = Math.abs(Math.sin(t * 19 + i * 1.9) * Math.sin(t * 6.7 + i));
+            f.material.opacity = (0.3 + 0.5 * k) * (0.6 + heat * 0.6);
+            f.scale.setScalar((0.012 + 0.014 * k) * (1 + heat * 0.8));
+          });
+          // 불티는 올가미가 보일 때만 — 손에서 사라졌다가(던진 뒤) 다시 보이면 이어서 오른다.
+          noose.updateMatrix();
+          embers.forEach((e, i) => {
+            e.userData.t = (e.userData.t + dt * (0.9 + heat)) % 1;
+            const k = e.userData.t;
+            const a = k * 9 + i * 2.2;
+            _p.set(Math.cos(a) * 0.06, -0.06 + Math.sin(a) * 0.05, 0).applyMatrix4(noose.matrix);
+            e.position.set(_p.x, _p.y + k * 0.09, _p.z);
+            e.visible = show;
+            e.scale.setScalar(0.012 * (1 - k) + 0.004);
+            e.material.opacity = Math.sin(k * Math.PI) * 0.9;
+          });
+          if (blastT >= 0) {
+            blastT += dt / 0.3;
+            blast.visible = blastT < 1;
+            blast.scale.setScalar(0.04 + blastT * 0.16);
+            blast.material.opacity = (1 - blastT) * 0.9;
+            if (blastT >= 1) blastT = -1;
+          }
+        },
+        onRelease() { blastT = 0; },
+        onDraw() { drawT = 0; },
+        reset() { blastT = -1; blast.visible = false; },
+      };
+    },
+  });
 }
 
 // "이동속도가 빨라지는" 근접 무기(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md) —
@@ -20296,6 +20603,8 @@ export const WEAPON_MODEL_BUILDERS = {
   doubleHandgun: makeDoubleHandgun,
   fist: makeFist,
   stopper: makeLasso, // 스토퍼(올가미 밧줄) — 정식 출시 전, 관리자만
+  voidStopper: makeVoidLasso, // 스토퍼 스킨 — 공허 사슬(영웅)
+  dragonStopper: makeDragonLasso, // 스토퍼 스킨 — 우로보로스 용(레전드)
   knife: makeKnife,
   scythe: makeScythe,
   medkit: makeMedkit,

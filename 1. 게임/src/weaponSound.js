@@ -602,6 +602,28 @@ const FIRE_RECIPES = {
 // 스킨의 발사음 — 스탯과 무관한 겉모습이라 FIRE_RECIPES(무기 표, 검사 스크립트가 config.js와 대조한다)와
 // 나눠 둔다. 상대에게도 같은 소리로 들린다(위치 보고의 스킨 id로 playEnemyShot이 고른다).
 const SKIN_FIRE_RECIPES = {
+  // 공허 스토퍼 — 올가미를 내던지는 "휙휙휙"이 한 톤 낮고, 사슬이 손에서 풀려 나가는 "촤르륵" 쇳소리, 공허가 빨려 나가는 낮은 맥놀이.
+  voidStopper(ctx, d, t) {
+    const j = jitter(0.04);
+    for (let i = 0; i < 3; i++) {
+      swing(ctx, d, t + i * 0.08, { freq: (540 - i * 90) * j, to: (1200 - i * 190) * j, dur: 0.11, peak: 0.24 - i * 0.05 });
+    }
+    for (let i = 0; i < 7; i++) clack(ctx, d, t + 0.03 + i * 0.028, { freq: 2300 + (i % 3) * 520, peak: 0.05 - i * 0.004, dur: 0.01 });
+    tone(ctx, d, t, { type: "sine", f0: 96 * j, f1: 60, dur: 0.45, peak: 0.15, attack: 0.02 });
+    tone(ctx, d, t, { type: "sine", f0: 99.5 * j, f1: 62, dur: 0.45, peak: 0.15, attack: 0.02 });
+    noiseHit(ctx, d, t + 0.02, { dur: 0.35, kind: "pink", type: "bandpass", freq: 600, sweepTo: 2600, q: 2, peak: 0.06, attack: 0.05 });
+  },
+  // 드래곤 스토퍼 — "휙휙휙" 뒤로 불길이 확 번지는 "화르륵"과 타닥거림, 어긋난 두 톱니의 낮은 으르렁.
+  dragonStopper(ctx, d, t) {
+    const j = jitter(0.04);
+    for (let i = 0; i < 3; i++) {
+      swing(ctx, d, t + i * 0.08, { freq: (660 - i * 110) * j, to: (1450 - i * 240) * j, dur: 0.1, peak: 0.25 - i * 0.06 });
+    }
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "brown", type: "lowpass", freq: 1300, sweepTo: 380, q: 0.7, peak: 0.28, attack: 0.02 });
+    noiseHit(ctx, d, t + 0.02, { dur: 0.45, kind: "crackle", type: "bandpass", freq: 2000, q: 0.8, peak: 0.15, attack: 0.03 });
+    tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 92 * j, f1: 70, dur: 0.38, peak: 0.09, attack: 0.04 });
+    tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 97 * j, f1: 66, dur: 0.38, peak: 0.09, attack: 0.04 });
+  },
   // 레트로 강력총 — 흑색화약의 둥글고 큰 "탕" 뒤로 탄이 튕겨 나가는 서부극의 "피유웅", 공이치기를 젖히는 소리.
   retroStrongGun(ctx, d, t) {
     const j = jitter(0.03);
@@ -1622,6 +1644,16 @@ export function playSkinDraw(skin) {
     tone(ctx, d, done, { type: "square", f0: 1046.5, dur: 0.07, peak: 0.09, attack: 0.001 });
     tone(ctx, d, done + 0.075, { type: "square", f0: 1567.98, dur: 0.16, peak: 0.09, attack: 0.001 });
     clack(ctx, d, done, { freq: 1600, peak: 0.1, dur: 0.012 });
+  } else if (skin === "dragonStopper") {
+    // 똬리 튼 용이 고개를 쳐들며 으르렁대고, 불을 한 번 내뿜은 뒤 턱을 "탁" 다문다(0.7초).
+    noiseHit(ctx, d, t, { dur: 0.25, kind: "pink", type: "bandpass", freq: 380, sweepTo: 1400, q: 1, peak: 0.12, attack: 0.04 }); // 비늘이 스친다
+    tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 58, f1: 120, dur: 0.32, peak: 0.12, attack: 0.05 });
+    tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 62, f1: 112, dur: 0.32, peak: 0.12, attack: 0.05 });
+    const breath = t + 0.24;
+    noiseHit(ctx, d, breath, { dur: 0.36, kind: "brown", type: "lowpass", freq: 1500, sweepTo: 400, q: 0.7, peak: 0.3, attack: 0.012 });
+    noiseHit(ctx, d, breath, { dur: 0.36, kind: "crackle", type: "bandpass", freq: 2100, q: 0.8, peak: 0.17, attack: 0.02 });
+    clack(ctx, d, t + 0.62, { freq: 1200, peak: 0.2, dur: 0.025 });
+    tone(ctx, d, t + 0.62, { type: "sine", f0: 140, f1: 50, dur: 0.2, peak: 0.24 });
   } else if (skin === "dragonSniper") {
     // 날개가 펴지는 바람 소리에 으르렁거림이 올라오고, 불을 내뿜은 뒤 턱이 "탁" 닫힌다(0.65초).
     noiseHit(ctx, d, t, { dur: 0.32, kind: "pink", type: "bandpass", freq: 420, sweepTo: 1800, q: 0.9, peak: 0.2, attack: 0.05 });
@@ -1795,7 +1827,7 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["moonPalaceBow", "eclipseLauncher", "ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["dragonStopper", "moonPalaceBow", "eclipseLauncher", "ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
 const LEGEND_RELOAD = new Set(["eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
@@ -2904,11 +2936,32 @@ export function playGrenadeBounce(impactSpeed = 10, style = null) {
 
 // 스토퍼(올가미)가 다리에 감겼다 — 밧줄이 "착" 휘감기는 짧은 바람 세 번 + 매듭이 조여 드는 "끼익". self(내 다리가 묶였다)면
 // 귀 바로 옆이라 크고, 조인 밧줄이 한 번 더 버티며 삐걱댄다. 아니면(내가 상대를 묶었다) 그 자리(distance · pan)에서 들린다.
-export function playStopperBind(self = false, { distance = 0, pan = 0 } = {}) {
+// look — 던진 사람의 스토퍼 스킨(공허 · 드래곤은 감기는 소리가 다르다). 내가 묶일 때(self)는 누가 던졌는지 몰라 기본 소리다.
+export function playStopperBind(self = false, { distance = 0, pan = 0 } = {}, look = null) {
   const ctx = readyContext();
   if (!ctx) return;
-  const d = output(ctx, { distance, pan, send: 0.1, volume: self ? 1 : 0.75 });
+  const d = output(ctx, { distance, pan, send: look === "voidStopper" ? 0.35 : 0.1, volume: self ? 1 : 0.75 });
   const t = ctx.currentTime;
+  if (look === "voidStopper") {
+    // 공허 족쇄 — 사슬이 휘감기는 "차라락" 끝에 족쇄가 잠기는 맑은 "칭", 아래로 공허의 낮은 맥놀이가 깔린다.
+    transient(ctx, d, t, 0.26, 4200);
+    for (let i = 0; i < 5; i++) clack(ctx, d, t + 0.01 + i * 0.032, { freq: 2500 + i * 260, peak: 0.085, dur: 0.012 });
+    tone(ctx, d, t + 0.17, { type: "sine", f0: 1318.5, dur: 0.55, peak: 0.05, attack: 0.003 });
+    tone(ctx, d, t + 0.17, { type: "sine", f0: 1975.5, dur: 0.42, peak: 0.03, attack: 0.003 });
+    tone(ctx, d, t + 0.1, { type: "sine", f0: 82, f1: 70, dur: 0.6, peak: 0.15, attack: 0.03 });
+    tone(ctx, d, t + 0.1, { type: "sine", f0: 85, f1: 72, dur: 0.6, peak: 0.15, attack: 0.03 });
+    return;
+  }
+  if (look === "dragonStopper") {
+    // 용 몸통 — 불길이 "화르륵" 휘감기며 비늘이 맞부딪치고, 낮게 으르렁댄다.
+    transient(ctx, d, t, 0.3, 3000);
+    noiseHit(ctx, d, t, { dur: 0.5, kind: "brown", type: "lowpass", freq: 1600, sweepTo: 300, q: 0.7, peak: 0.32, attack: 0.01 });
+    noiseHit(ctx, d, t + 0.05, { dur: 0.6, kind: "crackle", type: "bandpass", freq: 2200, q: 0.8, peak: 0.17, attack: 0.03 });
+    for (let i = 0; i < 3; i++) clack(ctx, d, t + 0.02 + i * 0.05, { freq: 1500 + i * 220, peak: 0.08, dur: 0.02 });
+    tone(ctx, d, t + 0.12, { type: "sawtooth", f0: 70, f1: 110, dur: 0.35, peak: 0.1, attack: 0.05 });
+    tone(ctx, d, t + 0.12, { type: "sawtooth", f0: 74, f1: 104, dur: 0.35, peak: 0.1, attack: 0.05 });
+    return;
+  }
   transient(ctx, d, t, 0.28, 3800); // 밧줄이 몸에 처음 닿는 "착"
   for (let i = 0; i < 3; i++) {
     swing(ctx, d, t + 0.01 + i * 0.045, { freq: 900 + i * 220, to: 2200 + i * 300, dur: 0.06, peak: 0.22 });

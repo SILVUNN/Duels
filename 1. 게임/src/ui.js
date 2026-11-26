@@ -1379,6 +1379,8 @@ export function syncSkinShopUI(profile) {
   for (const btn of skinBuyButtons) {
     const skinId = btn.dataset.skin;
     const def = SKINS.find((s) => s.id === skinId);
+    // 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)의 스킨은 관리자 · 뽑기로 가진 사람에게만 보인다.
+    btn.hidden = Boolean(WEAPONS[def.weaponId]?.adminOnly) && !profile?.isAdmin && !profile.isSkinOwned(skinId);
     const owned = profile.isSkinOwned(skinId);
     const equipped = owned && profile.equippedSkinFor(def.weaponId) === skinId;
     btn.classList.toggle("owned", owned && !equipped);
@@ -1389,6 +1391,8 @@ export function syncSkinShopUI(profile) {
     // 미리보기만 되고 "미보유"로 흐리게 보인다.
     priceEl.textContent = !owned ? t("skinNotOwned") : equipped ? t("skinEquipped") : t("skinEquip");
   }
+  // 카드가 다 숨은 무기 묶음(스토퍼 스킨을 하나도 안 가진 사람)은 이름표까지 숨긴다.
+  for (const { box, buttons } of skinWeaponGroups) box.hidden = buttons.every((b) => b.hidden);
   renderSkinPreviewLabels();
 }
 

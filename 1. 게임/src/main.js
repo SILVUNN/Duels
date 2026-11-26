@@ -2900,15 +2900,26 @@ function lassoTrace(origin, dir) {
   }
   return { stopAt: def.range, target: null };
 }
+// 스토퍼 스킨(공허 · 드래곤)은 밧줄 · 올가미 · 감기는 모습이 다르다(src/stopperFx.js의 look). 다른 화면에는 수류탄 중계의 skin 칸에
+// "stopper:스킨 id"로 실어 보낸다(서버는 skin을 32자까지 그대로 넘긴다). 받는 쪽은 스토퍼 스킨 id가 아니면 무시한다.
+const STOPPER_LOOKS = new Set(SKINS.filter((s) => s.weaponId === "stopper").map((s) => s.id));
+function stopperLookOf(relaySkin) {
+  const look = typeof relaySkin === "string" && relaySkin.startsWith("stopper:") ? relaySkin.slice(8) : null;
+  return STOPPER_LOOKS.has(look) ? look : null;
+}
 function throwStopper() {
   const def = WEAPONS.stopper;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   const origin = camera.position.clone();
   const { stopAt, target, offset } = lassoTrace(origin, dir);
-  activeLassos.push({ origin, dir, dist: 1.2, range: def.range, stopAt, catchTarget: target, catchOffset: offset, phase: "out", t: 0, remote: false });
+  const look = equippedSkin("stopper");
+  activeLassos.push({ origin, dir, dist: 1.2, range: def.range, stopAt, catchTarget: target, catchOffset: offset, phase: "out", t: 0, remote: false, look });
   if (pvpMode) {
-    multiplayer.sendGrenade({ pos: lassoHandWorld(new THREE.Vector3()).toArray(), vel: dir.clone().multiplyScalar(def.range).toArray(), skin: "stopper" });
+    multiplayer.sendGrenade({
+      pos: lassoHandWorld(new THREE.Vector3()).toArray(), vel: dir.clone().multiplyScalar(def.range).toArray(),
+      skin: look ? `stopper:${look}` : "stopper",
+    });
   }
 }
 // 남이 던진 올가미 — pos(그 사람 손)에서 vel 방향으로 |vel|(최대 range)만큼.
@@ -2918,7 +2929,7 @@ function startRemoteLasso(msg) {
   const range = Math.min(dir.length(), WEAPONS.stopper.range);
   if (!(range > 0.5)) return;
   dir.normalize();
-  activeLassos.push({ origin: hand, hand, dir, dist: 0, range, phase: "out", t: 0, remote: true, from: msg.from });
+  activeLassos.push({ origin: hand, hand, dir, dist: 0, range, phase: "out", t: 0, remote: true, from: msg.from, look: stopperLookOf(msg.skin) });
 }
 function lassoCatch(l, target, legs) {
   l.phase = "hold";
@@ -2948,8 +2959,8 @@ function lassoStep(l, tip, canBind) {
   const thrower = findRemoteByUsername(l.from);
   const other = [...opponents, ...teammates].find((o) => o !== thrower && o.alive && o.group && ropeHits(tip, o.group.position));
   if (!other) return false;
-  stopperFx.bind(other, def.rootSeconds);
-  playStopperBind(false, spatialFor(other.group.position));
+  stopperFx.bind(other, def.rootSeconds, l.look);
+  playStopperBind(false, spatialFor(other.group.position), l.look);
   lassoCatch(l, other, null);
   return true;
 }
@@ -2974,7 +2985,7 @@ function updateLassos(dt) {
           lassoRetract(l, tip); // 끝까지 뻗었거나 벽 · 바닥에 막혔다 — 빈 올가미를 거둬들인다
         }
       } else {
-        stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, taper: true });
+        stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, taper: true, look: l.look });
       }
     }
     if (l.phase === "out" && l.remote) {
@@ -2990,13 +3001,13 @@ function updateLassos(dt) {
         if (d >= to) break;
       }
       if (l.phase === "out" && l.dist >= l.range) lassoRetract(l, tip); // 밧줄 길이 끝 — 빈 올가미를 거둬들인다
-      if (l.phase === "out") stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10 });
+      if (l.phase === "out") stopperFx.line(hand, tip, { sag: 0.12, wave: 0.1, loop: LASSO_LOOP, spin: l.t * 10, look: l.look });
     }
     if (l.phase === "hold") {
       // 팽팽히 당긴다 — 손에서 상대 다리(정강이 높이)까지 곧게, 살짝 떨린다.
       const legs = l.target ? _lassoTip.copy(l.target.group.position).setY(l.target.group.position.y + 1.2) : _lassoTip.copy(l.legs);
       if (l.t >= LASSO_HOLD || (l.target && !l.target.alive)) lassoRetract(l, legs);
-      else stopperFx.line(hand, legs, { sag: 0.02, wave: 0.04 * (1 - l.t / LASSO_HOLD), taper: !l.remote });
+      else stopperFx.line(hand, legs, { sag: 0.02, wave: 0.04 * (1 - l.t / LASSO_HOLD), taper: !l.remote, look: l.look });
     }
     if (l.phase === "back") {
       const k = Math.min(1, l.t / LASSO_BACK);
@@ -3005,7 +3016,7 @@ function updateLassos(dt) {
         activeLassos.splice(i, 1);
         continue;
       }
-      stopperFx.line(hand, tip, { sag: 0.5 * (1 - k) + 0.05, loop: l.target || l.legs ? 0 : LASSO_LOOP * (1 - k * 0.5), spin: l.t * 6, taper: !l.remote });
+      stopperFx.line(hand, tip, { sag: 0.5 * (1 - k) + 0.05, loop: l.target || l.legs ? 0 : LASSO_LOOP * (1 - k * 0.5), spin: l.t * 6, taper: !l.remote, look: l.look });
     }
   }
   stopperFx.endRopes();
@@ -4582,7 +4593,7 @@ multiplayer.onOpponentState((msg) => {
   if (shots > 0) onRemoteShots(remote, shots);
 });
 multiplayer.onOpponentGrenade((msg) => {
-  if (msg.skin === "stopper") { // 스토퍼 올가미 — 수류탄 중계를 같이 쓴다(pos = 던진 사람 손, vel = 방향 × 밧줄 길이)
+  if (msg.skin === "stopper" || msg.skin?.startsWith?.("stopper:")) { // 스토퍼 올가미 — 수류탄 중계를 같이 쓴다(pos = 던진 사람 손, vel = 방향 × 밧줄 길이, skin = "stopper:스킨")
     startRemoteLasso(msg);
     return;
   }
@@ -5132,8 +5143,9 @@ function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
   // 상세 정보의 "입힌 데미지"는 실제로 깎은 만큼만 — 체력 30 남은 상대에게 150짜리를 맞혀도 30이다.
   board.addMine("damage", Math.max(0, Math.min(amount, enemy.hp)));
   if (root > 0 && enemy.alive !== false) {
-    stopperFx.bind(enemy, root);
-    playStopperBind(false, spatialFor(enemy.group.position));
+    const look = weaponId === "stopper" ? equippedSkin("stopper") : null; // 내 스토퍼 스킨의 밧줄로 감긴다
+    stopperFx.bind(enemy, root, look);
+    playStopperBind(false, spatialFor(enemy.group.position), look);
   }
   if (pvpMode) {
     multiplayer.sendHit({ amount, isHead, target: enemy.username, ...(root > 0 ? { root } : {}) });

@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -596,7 +596,12 @@ export function createProfile(token, username, serverProfile) {
   }
 
   function isSkinOwned(skinId) {
-    return state.ownedSkins.includes(skinId);
+    if (state.ownedSkins.includes(skinId)) return true;
+    // 정식 출시 전 무기(adminOnly — 스토퍼)의 스킨은 관리자가 가진 것으로 친다 — 뽑기로 뽑지 않아도 장착해 보고 고칠 수 있어야
+    // 한다. 저장에는 남기지 않는다.
+    if (state.username !== ADMIN_USERNAME) return false;
+    const skin = SKINS.find((s) => s.id === skinId);
+    return Boolean(skin && WEAPONS[skin.weaponId]?.adminOnly);
   }
 
   // 무기 id를 주면 지금 그 무기에 장착된 스킨 id를 돌려준다 — 없으면(안 샀거나 해제) null,
@@ -1025,7 +1030,7 @@ export function createProfile(token, username, serverProfile) {
       const { rarity } = ROULETTE_SKIN_RARITIES[
         pickWeightedIndex(ROULETTE_SKIN_RARITIES, (e) => rouletteFilter.rarities.includes(e.rarity))
       ];
-      const unowned = SKINS.filter((s) => s.rarity === rarity && !s.drawOnly && !isSkinOwned(s.id)); // 뽑기 전용 스킨은 뽑기에서만
+      const unowned = SKINS.filter((s) => s.rarity === rarity && !s.drawOnly && skinObtainable(s) && !isSkinOwned(s.id)); // 뽑기 전용 스킨은 뽑기에서만
       if (unowned.length === 0) {
         // 그 등급을 전부 가진 계정은 그 등급의 스킨 값만큼 보석을 받는다(사용자 확정 — "룰렛에서 그 등급에
         // 맞는 스킨을 전부 보유할시, 그 등급의 보석 많큼을 얻고"). 다른 등급으로 다시 뽑지 않는다 — 그러면

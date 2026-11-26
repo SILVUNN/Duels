@@ -514,6 +514,11 @@ const DEFAULT_SKINS = [
   { id: "cyberStrongGun", weaponId: "strongGun", name: "사이버 강력총", rarity: "heroic" },
   { id: "retroMinigun", weaponId: "minigun", name: "레트로 미니건", rarity: "rare" },
   { id: "pixelDoubleHandgun", weaponId: "doubleHandgun", name: "픽셀 더블 핸드건", rarity: "heroic" },
+  // 스토퍼 스킨(사용자 요청 — "공허 스토퍼랑 (영웅) 레전드 스토퍼 스킨 만들어줘"). 레전드는 이름을 정해 주지 않아 "드래곤 스토퍼"로
+  // 지었다(설계 결정 — 올가미 고리가 제 꼬리를 문 용). 스킨 뽑기(기본 스킨 구역)에서 나온다(사용자 요청 — "뽑기에 추가하고"). 스토퍼가
+  // 정식 출시 전(adminOnly)인 동안 룰렛 · 패스에서는 나오지 않고(skinObtainable), 관리자는 뽑지 않아도 장착해 볼 수 있다.
+  { id: "voidStopper", weaponId: "stopper", name: "공허 스토퍼", rarity: "heroic" },
+  { id: "dragonStopper", weaponId: "stopper", name: "드래곤 스토퍼", rarity: "legendary" },
   // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게". 뒤에 "이름을 달빛 칼로 바꿔줘" —
   // id는 이미 받은 사람의 저장 때문에 처음 이름(ultimateKnife) 그대로다.
   { id: "ultimateKnife", weaponId: "knife", name: "달빛 칼", rarity: "ultimate" },
@@ -1554,6 +1559,10 @@ export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_
 // 서버가 내려준 config(GET /api/club)를 받으면 그쪽을 쓴다. 이름 · 소개 글자 수는 설계 결정.
 export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60 };
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);
+// 이 스킨이 룰렛 · 패스에서 나올 수 있나 — 정식 출시 전 무기(adminOnly — 스토퍼)의 스킨은 아니다(받아도 그 무기를 아직 못 쓴다).
+// 무기가 출시되어 adminOnly가 빠지면 저절로 들어간다. 스킨 뽑기는 예외로 넣는다(사용자 요청 — "뽑기에 추가하고", src/skinDraw.js).
+// 관리자는 따로 장착해 볼 수 있다(profile.js의 isSkinOwned).
+export const skinObtainable = (skin) => !WEAPONS[skin.weaponId]?.adminOnly;
 // 밸런스 패치 전의 값(설계 문서 · 이 파일의 기본값) — 관리자 페이지가 "기본값" 칸에 보여 준다. 패치를 덮기 **전에** 떠 둔다.
 export const BASE_WEAPONS = JSON.parse(JSON.stringify(WEAPONS));
 // 서버에 쌓인 밸런스 패치를 덮어쓴다(src/balance.js의 applyOverrides). 켜진 뒤에 새 패치가 나오면 main.js가 받아 같은 자리에 다시

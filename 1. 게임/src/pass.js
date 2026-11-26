@@ -1,7 +1,7 @@
 // 패스(0. 설계/13. 패스.md) — 상태 없는 계산만 모은다: 보상표, 토큰 → 레벨, 이번 달·오늘 열쇠,
 // 일일 패스 퀘스트 뽑기. 진행 상황(토큰·수령·퀘스트 진행도)은 profile.js가 쥐고 저장한다.
 
-import { PASS, PASS_QUESTS, SKINS, SKIN_RARITIES } from "./config.js";
+import { PASS, PASS_QUESTS, SKINS, SKIN_RARITIES, skinObtainable } from "./config.js";
 
 // 화면에 늘어놓는 순서도 이 순서다 — 쉬운 것부터.
 export const PASS_GRADES = ["easy", "normal", "hard", "extreme", "impossible"];
@@ -93,7 +93,7 @@ export function passSkinChoices(username, month, track, isOwned) {
   const rarity = PASS.skinReward.rarities[track];
   const rank = new Map(SKINS.map((skin) => [skin.id, hashString(`${skin.id}:${username}:${month}:${track}`)]));
   return SKINS
-    .filter((skin) => skin.rarity === rarity && !skin.drawOnly) // 뽑기 전용 스킨은 뽑기에서만 나온다
+    .filter((skin) => skin.rarity === rarity && !skin.drawOnly && skinObtainable(skin)) // 뽑기 전용 · 출시 전 무기 스킨은 빠진다
     .sort((a, b) => rank.get(a.id) - rank.get(b.id))
     .filter((skin) => !isOwned(skin.id))
     .slice(0, PASS.skinReward.choices);

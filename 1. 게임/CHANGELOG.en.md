@@ -10,6 +10,15 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.195.2] — 2026-11-26
+
+### Added
+
+- **Two STOPPER skins — VOID STOPPER (Heroic) and DRAGON STOPPER (Legendary)** — available from the skin draw (classic skins). The STOPPER isn't officially released yet, so a skin you draw shows up in your shop and is ready to use as soon as the STOPPER launches.
+  - VOID STOPPER: instead of rope, a chain of interlocking obsidian links with violet void energy flowing through it. A void sigil spins inside the noose, and the knot is a black core held in obsidian claws. A caught enemy's legs are wrapped in chain with pulsing violet shackles.
+  - DRAGON STOPPER: the rope is a dragon's body with scales, golden dorsal spikes and lava veins, and the noose is a loop of that body held in the dragon's own jaws. It flies trailing flames and embers, and a caught enemy is coiled in a burning dragon. When you draw it, the dragon raises its head and breathes fire.
+  - Each skin has its own throw and catch sounds, and other players see the same look.
+
 ## [0.195.1] — 2026-11-25
 
 ### Changed

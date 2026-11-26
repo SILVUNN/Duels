@@ -21,6 +21,7 @@ export function drawRaritiesFor(zone = "moon") {
 export function drawPoolFor(rarity, zone = "moon") {
   if (zone === "outfit") return COSMETICS.filter((c) => c.rarity === rarity);
   if (rarity === "ultimate") return zone === "classic" ? [] : SKINS.filter((s) => s.rarity === rarity);
+  // 스토퍼 스킨은 스토퍼가 정식 출시 전(관리자 전용)이어도 기본 스킨 구역에서 나온다(사용자 요청 — "뽑기에 추가하고").
   if (zone === "classic") return SKINS.filter((s) => s.rarity === rarity && !s.drawOnly);
   const pool = SKINS.filter((s) => s.rarity === rarity && s.drawOnly);
   return pool.length ? pool : SKINS.filter((s) => s.rarity === rarity);
