@@ -3872,8 +3872,26 @@ leaderboardSubEl.addEventListener("click", (e) => {
   renderLeaderboardTab();
 });
 
-// 지금 보는 목록 — 탭 × 현재/최대. rows · my는 서버 응답(leaderboard.py의 get_leaderboard)의 칸 이름이다.
+// 킬 탭의 기간(사용자 요청 — "킬수 리더보드도 만들어줘: 24시간, 3일, 7일, 1달, 1년, 전체"). 탭을 바꿨다 돌아와도 고른 기간이 남는다.
+let leaderboardPeriod = "24h";
+const leaderboardPeriodEl = el("leaderboardPeriod");
+leaderboardPeriodEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest("[data-period]");
+  if (!btn) return;
+  leaderboardPeriod = btn.dataset.period;
+  for (const b of leaderboardPeriodEl.children) b.classList.toggle("active", b === btn);
+  renderLeaderboardTab();
+});
+const LB_PERIOD_LABEL = { "24h": "leaderboardPeriod24h", "3d": "leaderboardPeriod3d", "7d": "leaderboardPeriod7d", "30d": "leaderboardPeriod30d", "365d": "leaderboardPeriod365d", all: "leaderboardPeriodAll" };
+
+// 지금 보는 목록 — 탭 × 현재/최대(킬은 × 기간). rows · my는 서버 응답(leaderboard.py의 get_leaderboard)의 칸 이름이거나, 응답에서
+// 꺼내는 함수다.
 const LB_VIEWS = {
+  kills: {
+    rows: (d) => d.byKills?.[leaderboardPeriod], my: (d) => d.myKillsRank?.[leaderboardPeriod],
+    tier: "leaderboardColLevel", value: "leaderboardColKills",
+  },
   level: { rows: "byLevel", my: "myLevelRank", tier: "leaderboardColLevel", value: "leaderboardColExp" },
   rank: { rows: "byRank", my: "myRankRank", tier: "leaderboardColTier", value: "leaderboardColPoints" },
   rankBest: { rows: "byRankMax", my: "myRankMaxRank", tier: "leaderboardColBestTier", value: "leaderboardColBestPoints" },
@@ -3881,10 +3899,12 @@ const LB_VIEWS = {
   streakBest: { rows: "byStreakBest", my: "myStreakBestRank", tier: "leaderboardColLevel", value: "leaderboardColBestStreak" },
 };
 function leaderboardView() {
-  if (leaderboardTab === "level") return "level";
+  if (leaderboardTab === "level" || leaderboardTab === "kills") return leaderboardTab;
   return leaderboardSub === "best" ? `${leaderboardTab}Best` : leaderboardTab;
 }
 const STREAK_COLOR = "#ff7a2a";
+const KILL_COLOR = "#ff5f6d";
+const KILL_ICON_SVG = `<svg class="lbKillIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`;
 
 // 시상대 메달 색(1·2·3위) — 금·은·동.
 const LEADERBOARD_MEDALS = ["#ffd166", "#cfd8e3", "#d08a4a"];
@@ -3934,6 +3954,18 @@ const lbNum = bigNum;
 // 빈 막대가 된다.
 function leaderboardCells(row) {
   const view = leaderboardView();
+  // 킬 — 등급 칸은 레벨, 점수 칸은 조준선 + 처치 수(아래에 기간). 막대는 1위 대비를 로그로 — 1위가 터무니없이 많아도 다른
+  // 사람 막대가 다 비지 않는다.
+  if (view === "kills") {
+    const top = Math.max(1, (LB_VIEWS.kills.rows(leaderboardData) ?? [])[0]?.kills ?? 1);
+    const pct = Math.min(100, (Math.log1p(row.kills) / Math.log1p(top)) * 100);
+    return {
+      chip: KILL_COLOR,
+      tier: levelChipHtml(row.level),
+      score: `<span class="lbScoreNum lbKillNum">${KILL_ICON_SVG}<b class="lbRp" title="${escapeHtml(Number(row.kills).toLocaleString())}">${escapeHtml(t("leaderboardKillsCount", lbNum(row.kills, 1e6)))}</b><small>${escapeHtml(t(LB_PERIOD_LABEL[leaderboardPeriod]))}</small></span>` +
+        `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+    };
+  }
   // 연승 — 등급 칸은 레벨, 점수 칸은 불꽃 + 연승 수. 아래 막대는 "지금 연승이 그 사람의 최고 기록에 얼마나 다가갔나"다.
   if (view === "streak" || view === "streakBest") {
     const best = view === "streakBest";
@@ -4030,7 +4062,11 @@ function leaderboardPodiumHtml(row, place, mine) {
   let badge;
   let score;
   const view = leaderboardView();
-  if (view === "streak" || view === "streakBest") {
+  if (view === "kills") {
+    // 킬 — 엠블럼 자리에 큰 조준선과 처치 수, 아래 줄은 레벨 · 기간.
+    badge = `<span class="lbPodiumKills" title="${escapeHtml(Number(row.kills).toLocaleString())}">${KILL_ICON_SVG}<b>${lbNum(row.kills, 1e5)}</b><small>${escapeHtml(t("leaderboardKillsUnit"))}</small></span>`;
+    score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(t(LB_PERIOD_LABEL[leaderboardPeriod]))}</small>`;
+  } else if (view === "streak" || view === "streakBest") {
     // 연승 — 엠블럼 자리에 큰 불꽃과 연승 수.
     const best = view === "streakBest";
     const value = best ? row.bestWinStreak : row.winStreak;
@@ -4084,8 +4120,10 @@ function renderLeaderboardTab() {
   const spec = LB_VIEWS[view];
   const isRank = view === "rank"; // 엘리트 기준선 · 등수로 정하는 등급은 "현재 랭크"에만 있다
   const isStreak = view === "streak" || view === "streakBest";
-  const rows = leaderboardData[spec.rows] ?? []; // 옛 서버 응답엔 새 목록이 없다 — 빈 목록으로
-  const myRank = leaderboardData[spec.my] ?? null;
+  const isKills = view === "kills";
+  const pick = (key) => (typeof key === "function" ? key(leaderboardData) : leaderboardData[key]);
+  const rows = pick(spec.rows) ?? []; // 옛 서버 응답엔 새 목록이 없다 — 빈 목록으로
+  const myRank = pick(spec.my) ?? null;
 
   leaderboardPanelEl.dataset.tab = leaderboardTab; // 탭마다 표 머리 · 시즌 칸 · 현재/최대 줄이 달라진다(style.css)
   leaderboardPanelEl.dataset.view = view;
@@ -4099,7 +4137,7 @@ function renderLeaderboardTab() {
     .join("");
 
   if (rows.length === 0) {
-    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t(isStreak ? "leaderboardStreakEmpty" : "leaderboardEmpty")}</p>`;
+    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t(isKills ? "leaderboardKillsEmpty" : isStreak ? "leaderboardStreakEmpty" : "leaderboardEmpty")}</p>`;
   } else if (rows.length <= 3) {
     leaderboardListEl.innerHTML = ""; // 셋 이하면 전부 시상대에 섰다
   } else {
@@ -4143,6 +4181,8 @@ function renderLeaderboardTab() {
       } else if (isStreak) {
         const key = view === "streakBest" ? "bestWinStreak" : "winStreak";
         gap = t("leaderboardGapStreak", rival.rank, lbNum(hi[key] - lo[key]));
+      } else if (isKills) {
+        gap = t("leaderboardGapKills", rival.rank, lbNum(hi.kills - lo.kills));
       } else if (hi.level !== lo.level) {
         gap = t("leaderboardGapLevel", rival.rank, lbNum(hi.level - lo.level));
       } else {
@@ -4168,7 +4208,7 @@ function renderLeaderboardTab() {
   } else {
     leaderboardMyRankEl.textContent = myRank
       ? t("leaderboardMyRank", myRank, totalPlayers)
-      : t(isStreak ? "leaderboardStreakUnranked" : "leaderboardMyRankUnranked");
+      : t(isKills ? "leaderboardKillsUnranked" : isStreak ? "leaderboardStreakUnranked" : "leaderboardMyRankUnranked");
     leaderboardMyRankEl.classList.remove("hasCard");
   }
 }

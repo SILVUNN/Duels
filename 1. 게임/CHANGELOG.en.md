@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.196.0] — 2026-11-27
+
+### Added
+
+- **Kills tab on the leaderboard** — See kill rankings for the last 24 hours, 3 days, 7 days, 1 month, 1 year, or all time. The period rankings only count kills in matches against people (Ranked and Normal matches), and All time uses each profile's total kills.
+
 ## [0.195.2] — 2026-11-26
 
 ### Added

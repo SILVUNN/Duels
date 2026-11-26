@@ -1,4 +1,4 @@
-"""레벨/랭크전 리더보드 — server.py가 /api/leaderboard 요청을 여기로 위임한다(사용자 확정).
+"""레벨/랭크전/연승/킬 리더보드 — server.py가 /api/leaderboard 요청을 여기로 위임한다(사용자 확정).
 
 profiles 테이블 전체를 훑어 레벨/랭크 포인트로 정렬한다. 이 프로젝트 규모(소규모 하비
 프로젝트)에서는 사용자 수가 많지 않아 인덱스나 캐시 없이 요청마다 다시 계산해도 충분하다
@@ -11,6 +11,7 @@ profiles 테이블 전체를 훑어 레벨/랭크 포인트로 정렬한다. 이
 
 import json
 import sqlite3
+import time
 
 import admin
 import ranks
@@ -23,6 +24,16 @@ RANK_LIMIT = 500
 # "연승"). 길이는 랭크 리더보드와 같다.
 STREAK_LIMIT = 500
 STREAK_MIN = 2
+# 킬 랭킹(사용자 요청 — "킬수 리더보드도 만들어줘: 24시간, 3일, 7일, 1달, 1년, 전체"). 기간 집계는 전적(matches.py)의 판마다 남은
+# "그 사람의 처치 수"를 **그 판이 끝난 시각**으로 묶어 더한다 — 사람과 한 매치(랭크전 · 일반 매치)만 센다. AI · 봇 매치는 관리자만
+# 할 수 있고 쉬운 처치라 빼고, 혼자 하는 연습은 전적에 남지도 않는다. "전체"는 프로필의 총 킬 수(프로필 화면의 "총 킬 수"와
+# 같은 값 — 전적이 생기기 전의 처치도 들어 있다)로 센다. 1킬 이상인 사람만 올린다. 길이는 랭크 리더보드와 같다.
+KILL_LIMIT = 500
+KILL_PERIODS = (("24h", 86400), ("3d", 3 * 86400), ("7d", 7 * 86400), ("30d", 30 * 86400), ("365d", 365 * 86400))
+KILL_KINDS = ("pvp", "normal")
+# 기간 집계는 1년치 전적을 훑으므로 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
+KILL_CACHE_SEC = 20
+_kill_cache = {"at": 0.0, "totals": None}
 
 _db_path = None
 
@@ -77,6 +88,41 @@ def _rank_entries():
     return entries
 
 
+def _period_kills(now=None):
+    """기간마다 {아이디: 처치 수} — 끝난 시각이 그 기간 안인 랭크전 · 일반 매치의 처치를 더한다(20초 동안 담아 둔다)."""
+    now = time.time() if now is None else now
+    if _kill_cache["totals"] is not None and now - _kill_cache["at"] < KILL_CACHE_SEC:
+        return _kill_cache["totals"]
+    longest = max(secs for _, secs in KILL_PERIODS)
+    conn = _get_db()
+    try:
+        rows = conn.execute(
+            "SELECT started_at, ended_at, data FROM matches"
+            " WHERE status != 'live' AND kind IN (%s) AND COALESCE(ended_at, started_at) >= ?" % ",".join("?" * len(KILL_KINDS)),
+            (*KILL_KINDS, now - longest),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        rows = []  # 전적 테이블이 아직 없다(처음 켠 서버) — 기간 킬은 모두 0
+    finally:
+        conn.close()
+    totals = {key: {} for key, _ in KILL_PERIODS}
+    for row in rows:
+        age = now - (row["ended_at"] or row["started_at"])
+        try:
+            stats = json.loads(row["data"]).get("stats") or {}
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        for name, st in stats.items():
+            kills = _count(st.get("kills")) if isinstance(st, dict) else 0
+            if not kills:
+                continue
+            for key, secs in KILL_PERIODS:
+                if age <= secs:
+                    totals[key][name] = totals[key].get(name, 0) + kills
+    _kill_cache.update(at=now, totals=totals)
+    return totals
+
+
 def rank_positions(usernames):
     """아이디 목록 → {아이디: 랭크 리더보드 등수(1부터)}. 클럽 구성원 · 전적처럼 남의 표시 랭크(프로 · 엘리트 · 듀얼 5 —
     등수로 정해진다, 1. 게임/src/ranks.js의 getDisplayRankInfo)를 그려야 하는 곳이 쓴다. 500위 밖도 실제 등수를 준다."""
@@ -118,6 +164,7 @@ def get_leaderboard(username):
             "maxRankPoints": max(rank_points, ranks.clamp_rank_points(data.get("maxRankPoints", 0)) or 0),
             "winStreak": win_streak,
             "bestWinStreak": max(win_streak, _count(data.get("bestWinStreak"))),
+            "totalKills": _count(data.get("totalKills")),
         })
 
     # 레벨은 레벨 → 그 안의 경험치 순, 랭크는 포인트 순 — 동점이면 아이디로 묶어 순서가
@@ -140,7 +187,24 @@ def get_leaderboard(username):
     streak_top, my_streak_rank = _pack(by_streak, username, streak_fields, STREAK_LIMIT)
     streak_best_top, my_streak_best_rank = _pack(by_streak_best, username, streak_fields, STREAK_LIMIT)
 
+    # 킬 — 기간마다 처치 수 순, 같으면 레벨 · 경험치가 높은 사람이 위, 그다음 아이디. 차단 · 지운 계정은 위 entries에 없어 빠진다.
+    by_name = {e["username"]: e for e in entries}
+    period_kills = _period_kills()
+    kill_tables = {key: period_kills[key] for key, _ in KILL_PERIODS}
+    # 전체 — 프로필의 총 킬 수. 다만 1년치 합보다 작게 보이지 않게 큰 쪽을 쓴다(프로필 저장이 늦거나 예전 값이 남은 경우).
+    year = period_kills[KILL_PERIODS[-1][0]]
+    kill_tables["all"] = {e["username"]: max(e["totalKills"], year.get(e["username"], 0)) for e in entries}
+    by_kills = {}
+    my_kills_rank = {}
+    for key, table in kill_tables.items():
+        rows = [{"username": name, "kills": kills, "level": by_name[name]["level"], "exp": by_name[name]["exp"]}
+                for name, kills in table.items() if kills >= 1 and name in by_name]
+        rows.sort(key=lambda e: (-e["kills"], -e["level"], -e["exp"], e["username"]))
+        by_kills[key], my_kills_rank[key] = _pack(rows, username, ["kills", "level", "exp"], KILL_LIMIT)
+
     return {
+        "byKills": by_kills,
+        "myKillsRank": my_kills_rank,
         "byLevel": level_top,
         "myLevelRank": my_level_rank,
         "byRank": rank_top,

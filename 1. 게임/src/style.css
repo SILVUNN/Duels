@@ -9224,7 +9224,8 @@ select:focus-visible {
 .lbStat.season b { color: #ffe6a8; }
 
 #leaderboardPanel[data-tab="level"] .lbStat.season,
-#leaderboardPanel[data-tab="streak"] .lbStat.season { display: none; }
+#leaderboardPanel[data-tab="streak"] .lbStat.season,
+#leaderboardPanel[data-tab="kills"] .lbStat.season { display: none; }
 
 #leaderboardStatus {
   min-height: 1.2em;
@@ -20965,7 +20966,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .lbHead .leaderboardTabs { justify-self: auto; }
 
-.leaderboardTab { min-width: 104px; }
+.leaderboardTab { min-width: 92px; } /* 탭 넷 + 킬 탭의 기간 여섯이 한 줄에 들어가게 */
 
 .lbSub {
   display: inline-flex;
@@ -20993,7 +20994,31 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 
 .lbSub button.active { color: #10131a; background: linear-gradient(180deg, #ffffff, #cfd6e2); }
 
-#leaderboardPanel[data-tab="level"] .lbSub { display: none; }
+#leaderboardPanel[data-tab="level"] .lbSub,
+#leaderboardPanel[data-tab="kills"] #leaderboardSub { display: none; }
+
+/* ── 킬 탭(사용자 요청 — "킬수 리더보드도 만들어줘: 24시간, 3일, 7일, 1달, 1년, 전체") ─────────────────────────────────────
+   "현재 | 최대" 자리에 기간 여섯이 들어서고, 점수 칸 · 시상대는 조준선 + 처치 수, 줄 띠 · 막대 · 고른 기간은 붉다. */
+#leaderboardPeriod { display: none; }
+#leaderboardPanel[data-tab="kills"] #leaderboardPeriod { display: inline-flex; }
+.lbPeriod button { padding: 6px 10px; }
+#leaderboardPanel[data-tab="kills"] .lbPeriod button.active { background: linear-gradient(180deg, #ffc2c8, #ff5f6d); }
+
+.lbKillNum { align-items: center; }
+.lbKillNum .lbKillIcon { width: 14px; height: 14px; align-self: center; color: #ff5f6d; }
+
+.lbPodiumKills {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 4px 0 2px;
+  color: #ffd9dc;
+}
+.lbPodiumKills .lbKillIcon { width: 24px; height: 24px; align-self: center; color: #ff5f6d; filter: drop-shadow(0 0 10px rgba(255, 95, 109, 0.55)); }
+.lbPodiumKills b { font-size: 25px; font-weight: 900; color: #ffffff; text-shadow: 0 0 14px rgba(255, 95, 109, 0.6); }
+.lbPodium.place1 .lbPodiumKills .lbKillIcon { width: 28px; height: 28px; }
+.lbPodium.place1 .lbPodiumKills b { font-size: 31px; }
+.lbPodiumKills small { font-size: 12px; font-weight: 800; color: #ffb3ba; }
 
 #leaderboardPanel[data-tab="streak"] .lbSub button.active { background: linear-gradient(180deg, #ffd9b8, #ff9a50); }
 
