@@ -3037,15 +3037,65 @@ function updateLassos(dt) {
   stopperFx.endRopes();
 }
 
+// 이번 프레임에 지나온 구간(from → 지금 자리)이 벽 · 엄폐물에 걸렸나 — 걸렸으면 처음 닿은 면 바로 앞에 세우고 그 축의 속도를
+// 뒤집는다(튕김). 폭탄 런처의 탄은 초속 100이라 한 프레임에 1.7유닛 넘게 움직여서, 움직인 뒤의 점만 보면 얇은 벽을 건너뛰거나
+// 벽 깊숙이 박힌 채 반대쪽으로 밀려 나갔다(사용자 지적 — "폭탄 런처를 벽쪽에다 쐈을때 들어가는 버그"). 상자를 탄 반지름만큼
+// 키워 두고 구간을 광선으로 쏴 보는 것이라, 탄이 벽에 닿는 순간을 놓치지 않는다. 윗면에 닿았으면 "top"을 돌려준다.
+const _sweepRay = new THREE.Ray();
+const _sweepDir = new THREE.Vector3();
+const _sweepHit = new THREE.Vector3();
+const _sweepBest = new THREE.Vector3();
+const _sweepBox = new THREE.Box3();
+function sweepGrenade(g, from, bounce) {
+  const to = g.mesh.position;
+  _sweepDir.subVectors(to, from);
+  const dist = _sweepDir.length();
+  if (dist < 1e-6) return null;
+  _sweepDir.divideScalar(dist);
+  _sweepRay.set(from, _sweepDir);
+  let best = Infinity;
+  let bestBox = null;
+  for (const box of colliders) {
+    _sweepBox.copy(box).expandByScalar(GRENADE_RADIUS);
+    if (_sweepBox.containsPoint(from)) continue; // 이미 안에서 출발했다 — 아래 밀어내기가 맡는다
+    if (!_sweepRay.intersectBox(_sweepBox, _sweepHit)) continue;
+    const d = _sweepHit.distanceTo(from);
+    if (d <= dist && d < best) {
+      best = d;
+      bestBox = box;
+      _sweepBest.copy(_sweepHit);
+    }
+  }
+  if (!bestBox) return null;
+  // 닿은 면 — 키운 상자의 여섯 면 가운데 닿은 점에서 가장 가까운 면.
+  _sweepBox.copy(bestBox).expandByScalar(GRENADE_RADIUS);
+  let axis = "x";
+  let sign = -1;
+  let gap = Infinity;
+  for (const a of ["x", "y", "z"]) {
+    const dMin = Math.abs(_sweepBest[a] - _sweepBox.min[a]);
+    const dMax = Math.abs(_sweepBest[a] - _sweepBox.max[a]);
+    if (dMin < gap) { gap = dMin; axis = a; sign = -1; }
+    if (dMax < gap) { gap = dMax; axis = a; sign = 1; }
+  }
+  to.copy(_sweepBest);
+  to[axis] += sign * 0.01; // 면에서 살짝 떼어 둔다 — 다음 프레임에 "안에서 출발"로 잡히지 않게
+  g.velocity[axis] = -g.velocity[axis] * bounce;
+  return axis === "y" && sign > 0 ? "top" : "side";
+}
+
 function updateGrenades(dt) {
   const def = WEAPONS.grenade;
   const bounce = def.bounce ?? 0.45;
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
     g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
-    if (g.bomb) _segA.copy(g.mesh.position);
+    _segA.copy(g.mesh.position);
     g.mesh.position.addScaledVector(g.velocity, dt);
     g.fuse -= dt;
+    // 벽을 먼저 본다 — 벽 너머의 사람을 직격하거나 벽을 뚫고 지나가지 않게.
+    const wall = sweepGrenade(g, _segA, bounce);
+    if (g.bomb && wall === "top") g.fuse = 0; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
     if (g.bomb && g.fuse > 0) {
       _segB.copy(g.mesh.position);
       checkBombContact(g);

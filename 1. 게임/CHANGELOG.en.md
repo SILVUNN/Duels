@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.199.2] — 2026-11-27
+
+### Fixed
+
+- Fixed BOMB LAUNCHER shots going into or straight through walls — they now bounce off the moment they touch a wall and explode when they land on top of cover, and they no longer score direct hits on players behind a wall. Grenades use the same check.
+
 ## [0.199.1] — 2026-11-27
 
 ### Changed
