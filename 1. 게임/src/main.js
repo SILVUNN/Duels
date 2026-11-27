@@ -88,7 +88,7 @@ import {
   attachOutfitThumbnailRenderer, attachWardrobePreview, setWardrobeHandlers, onWardrobeButtonClick, onWardrobeClose, showWardrobe, hideWardrobe,
   syncWardrobeUI, setWardrobeStatus,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
-  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, isEaProtectOn,
+  syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, playEarlyTicketUpgrade, isEaProtectOn,
   renderScoreboard, setScoreboardOpen, showRoundWin,
 } from "./ui.js";
 import {
@@ -1574,6 +1574,7 @@ onEarlyTicketButtonClick(() => {
 onEarlyTicketClose(hideEarlyTickets);
 
 setEarlyTicketHandlers({
+  // 결과는 여기서 바로 정해져 저장되고, 화면은 강화 연출(ui.js의 playEarlyTicketUpgrade — 기 모으기 → 터짐)이 결과를 보일 때 바뀐다.
   upgrade(index) {
     const result = profile.upgradeForge(index, { protect: isEaProtectOn() });
     if (!result) return;
@@ -1581,16 +1582,18 @@ setEarlyTicketHandlers({
       setEarlyTicketStatus(t("eaNoGems", EARLY_ACCESS.upgradeCostGems), "error");
       return;
     }
-    refreshEarlyTickets();
-    playEarlyTicketFx(index, result.outcome, result.stage, result.from);
-    if (result.outcome === "protected") {
-      setEarlyTicketStatus(t("eaProtected", result.from, result.protectLeft), "good");
-      return;
-    }
-    setEarlyTicketStatus(
-      result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
-      result.outcome === "success" ? "good" : "bad",
-    );
+    setEarlyTicketStatus("");
+    playEarlyTicketUpgrade(index, result, () => {
+      refreshEarlyTickets();
+      if (result.outcome === "protected") {
+        setEarlyTicketStatus(t("eaProtected", result.from, result.protectLeft), "good");
+        return;
+      }
+      setEarlyTicketStatus(
+        result.outcome === "success" ? t("eaUpgradeSuccess", result.stage) : t("eaUpgradeBroken", result.from),
+        result.outcome === "success" ? "good" : "bad",
+      );
+    });
   },
   // 보호권 사기 — 보석 50개, 하루 3번, 3장을 가지고 있으면 못 산다.
   buyProtect() {

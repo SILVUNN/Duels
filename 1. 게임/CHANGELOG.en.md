@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.197.1] — 2026-11-27
+
+### Changed
+
+- **Early access upgrades now have a far more spectacular presentation at every stage** — the higher the stage you aim for, the longer the build-up, and the higher you climb, the bigger the burst.
+  - When you upgrade, the crystal trembles and draws in light before the result appears. From stage 6 the surroundings darken, from stage 8 lightning strikes the crystal, and from stage 11 the edges of the screen boil with light.
+  - On success, the crystal glows in the new stage's color in time with the success sound, then bursts. From stage 8 each stage has its own theme — rainbow prism, rose gold, pearl aurora, emerald and gold, amethyst galaxy and solar crown — followed by a showcase with a large crystal in the middle of the screen.
+  - When a slot breaks, it cracks and crystal shards pour out, bigger the higher the stage. When a protection ticket saves it, a blue shield pops up.
+  - Click again during the presentation to skip it.
+- **The early access stage 9–13 success sounds have been rebuilt from completely different instruments** — stage 9 pipe organ, stage 10 music box and wind chimes, stage 11 trumpet fanfare and marching drums, stage 12 synthesizer, stage 13 gong, taiko drums and choir.
+
+### Fixed
+
+- Fixed the stage 13 sound always playing on top of the stage 9–12 success sounds in early access (the reason those five stages sounded alike).
+- Fixed some sound effects (early access, roulette, rank and more) making a tiny click as they started.
+
 ## [0.197.0] — 2026-11-27
 
 ### Added

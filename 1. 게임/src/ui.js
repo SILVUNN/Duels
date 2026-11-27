@@ -14,7 +14,7 @@ import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeH
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
 import { createDrawFx } from "./drawFx.js";
-import { playDrawCharge, playDrawSuspense, playDrawFlick, playDrawJackpot, playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRankFallSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
+import { playDrawCharge, playDrawSuspense, playDrawFlick, playDrawJackpot, playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRankFallSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize, playEaCharge, eaBoltTimes } from "./uiSound.js";
 import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -6216,6 +6216,9 @@ function drawFlash(color, strength = 1) {
   drawFlashEl.style.setProperty("--fa", String(strength));
   restartClass(drawFlashEl, "on");
 }
+drawPanelEl.addEventListener("animationend", (e) => {
+  if (e.target === drawPanelEl) drawPanelEl.classList.remove("dwShake", "dwShakeBig");
+});
 function drawShake(big = false) {
   if (drawReduced()) return;
   drawPanelEl.classList.remove("dwShake", "dwShakeBig");
@@ -6497,7 +6500,7 @@ const EA_GAUGE_SEGS = Array.from({ length: EA_MAX_STAGE }, (_, i) => {
 
 function eaGaugeSvg(stage) {
   const segs = EA_GAUGE_SEGS.map((d, i) =>
-    `<path class="s-${i + 1}${i < stage ? " on" : ""}${i + 1 === stage ? " now" : ""}" d="${d}"/>`).join("");
+    `<path class="s-${i + 1}${i < stage ? " on" : ""}${i + 1 === stage ? " now" : ""}${i === stage ? " next" : ""}" d="${d}"/>`).join("");
   return `<svg class="eaGauge" viewBox="0 0 120 120" aria-hidden="true">${segs}</svg>`;
 }
 
@@ -6640,7 +6643,7 @@ function tickEaTimers() {
     node.textContent = formatReleaseCountdown(Number(node.dataset.at) - now);
   }
   // 두 번 누르기 대기가 끝났으면 버튼 글자를 되돌린다.
-  if (eaConfirm && eaConfirm.until <= now) {
+  if (eaConfirm && eaConfirm.until <= now && !eaHold) {
     eaConfirm = null;
     if (eaLastStatus) renderEaSlots(eaLastStatus);
   }
@@ -6717,7 +6720,8 @@ export function syncEarlyAccessBadge(profile) {
 }
 
 export function syncEarlyTicketUI(profile) {
-  if (!profile) return;
+  if (!profile || eaHold) return; // 강화 연출 중에는 결과를 보일 때(playEarlyTicketUpgrade의 reveal) 한 번에 다시 그린다
+
   const status = profile.forgeStatus();
   eaLastStatus = status;
   eaTicketCountEl.textContent = fmtEaShards(status.shards);
@@ -6744,6 +6748,7 @@ export function showEarlyTickets() {
 }
 
 export function hideEarlyTickets() {
+  eaStopFx();
   eaTicketScreenEl.hidden = true;
   clearInterval(eaTimer);
   eaTimer = null;
@@ -6759,23 +6764,375 @@ export function setEarlyTicketStatus(text, tone = "") {
   eaStatusEl.dataset.tone = tone;
 }
 
-// 강화 결과 연출 — 성공은 단계 숫자가 튀어 오르며 빛나고, 깨짐은 카드가 흔들리며 붉게 갈라진다. 소리는 단계마다
-// 다르고(uiSound.js의 playEaUpgrade), 깨짐은 높은 단계에서 깨질수록 크다(playEaBreak — from이 깨지기 전 단계).
+// ── 강화 연출(사용자 요청 — "얼리엑세스도 단계마다 더 연출 최대한 화려하게", 0. 설계/16. 얼리액세스.md "강화 연출") ──────────
+//   1. 기 모으기 — 강화를 누르면 결과를 바로 보이지 않고, 수정이 떨리며 노리는 단계의 색으로 빛을 빨아들인다. 노리는 단계가
+//      높을수록 오래(1단계 0.28초 ~ 13단계 1.4초) · 크게 모은다: 6단계부터 나머지가 어두워지고, 8단계부터 번개가 수정을 때리고,
+//      11단계부터 화면 가장자리가 그 색으로 끓는다. **성공 · 실패와 상관없이 똑같이** 모은다(미리 들키지 않게).
+//   2. 성공 — 그 단계의 성공음이 울리고, 성공음이 쌓아 올리는 동안(9단계 오르간 페달 세 번, 13단계 큰북 — 단계마다 다르다)
+//      수정이 새 단계의 색으로 달아오르며 소리의 박자에 맞춰 빛이 고동친다. 소리가 터지는 순간 카드가 새 단계로 바뀌며 터진다.
+//      터짐은 단계마다 다르고 오를수록 크다. 8단계부터는 단계마다 테마가 있다(8 무지개 · 9 흑요석과 로즈골드 · 10 진주 오로라 ·
+//      11 에메랄드와 금 · 12 자수정 은하 · 13 태양의 왕관 — 카드 재질 · 소리와 같다).
+//   3. 깨짐 — 금이 가며 그 단계 색의 수정 파편과 잿빛 가루가 쏟아진다. 높은 단계에서 깨질수록 크다(6단계부터 흔들림, 8단계부터
+//      화면이 잠깐 잿빛). 보호권은 금이 가다 파란 방패가 튀어나와 막는다.
+//   4. 쇼케이스 — 8단계 이상에 오르면 화면 가운데에 그 단계의 큰 수정이 나와 잠시 머문다.
+// 연출 중에 다시 누르면(강화 버튼이든 화면이든) 기 모으기 · 쇼케이스를 건너뛴다.
+const EA_CHARGE_SEC = [0, 0.28, 0.32, 0.38, 0.45, 0.52, 0.62, 0.72, 0.85, 0.95, 1.05, 1.15, 1.25, 1.4];
+// 성공음이 터지는 시각(초) — uiSound.js의 playEaUpgrade가 단계마다 이만큼 쌓아 올린 뒤 터진다. 카드는 이때 바뀐다.
+const EA_HIT_SEC = [0, 0, 0, 0.18, 0.38, 0.06, 0.42, 0.67, 0.97, 1.65, 1.35, 1.0, 1.4, 1.6];
+// 성공음이 쌓아 올리는 동안의 박자(초) — 장전 소리 · 오르간 페달 · 풍경 · 행진 북 · 레이저 · 큰북에 맞춰 빛이 고동친다(uiSound.js).
+const EA_CUE_SEC = {
+  7: [0, 0.12], 8: [0, 0.11, 0.22], 9: [0, 0.5, 1.0], 10: [0.2, 0.5, 0.8, 1.1],
+  11: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], 12: [0, 0.6, 1.0], 13: [0, 0.13, 0.26, 0.8, 1.2],
+};
+const EA_SHOW_SUB = { 8: "PRISM", 9: "OBSIDIAN · ROSE GOLD", 10: "PLATINUM · PEARL", 11: "EMERALD · GOLD", 12: "AMETHYST GALAXY", 13: "SOLAR CROWN" };
+const EA_SHOW_MS = { 8: 1700, 9: 1900, 10: 2000, 11: 2200, 12: 2300, 13: 3000 };
+const EA_RAINBOW = ["#7af0ff", "#b79bff", "#ff8fd1", "#ffe59a", "#8affc8", "#ffffff"];
+
+// 연출 장치 — 창(화면 전체) 위에 깐다. 빛 캔버스 · 섬광은 누름을 그대로 아래로 흘리고, 쇼케이스만 누름을 받는다(건너뛰기).
+const eaFxCanvas = document.createElement("canvas");
+eaFxCanvas.className = "eaFxCanvas";
+const eaFlashEl = document.createElement("div");
+eaFlashEl.className = "eaFxFlash";
+const eaAuroraEl = document.createElement("div");
+eaAuroraEl.className = "eaFxAurora";
+const eaShowEl = document.createElement("div");
+eaShowEl.className = "eaShow";
+eaShowEl.hidden = true;
+eaTicketScreenEl.append(eaAuroraEl, eaShowEl, eaFxCanvas, eaFlashEl);
+const eaFx = createDrawFx(eaFxCanvas);
+let eaBusy = false; // 강화 연출이 도는 중 — 그동안 카드 버튼은 "건너뛰기"로만 먹는다
+let eaHold = false; // 결과를 보이기 전 — 그동안은 카드를 다시 그리지 않는다
+let eaFxSkip = false;
+eaShowEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  eaFxSkip = true;
+});
+// 흔들림 · 잿빛은 끝나면 뗀다 — 남아 있으면 창을 다시 열 때 떠오르는 애니메이션 대신 흔들림이 다시 돈다.
+eaPanelEl.addEventListener("animationend", (e) => {
+  if (e.target === eaPanelEl) eaPanelEl.classList.remove("eaShake", "eaShakeBig", "eaGrief");
+});
+
+const eaReduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// 기다리기 — 건너뛰면(skippable) 바로 끝난다.
+const eaWait = (ms, skippable = true) => new Promise((resolve) => {
+  const until = performance.now() + ms;
+  const tick = () => ((skippable && eaFxSkip) || performance.now() >= until ? resolve() : setTimeout(tick, 25));
+  tick();
+});
+const eaCardAt = (index) => eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
+// 캔버스 위의 자리 — 그 카드의 수정 가운데.
+function eaPoint(node) {
+  const c = eaFxCanvas.getBoundingClientRect();
+  const r = (node.querySelector(".eaCore") ?? node).getBoundingClientRect();
+  return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
+}
+function eaFlash(color, strength = 1) {
+  eaFlashEl.style.setProperty("--fl", color);
+  eaFlashEl.style.setProperty("--fa", String(strength));
+  restartClass(eaFlashEl, "on");
+}
+function eaShake(big = false) {
+  if (eaReduced()) return;
+  eaPanelEl.classList.remove("eaShake", "eaShakeBig");
+  void eaPanelEl.offsetWidth;
+  eaPanelEl.classList.add(big ? "eaShakeBig" : "eaShake");
+}
+// 수정 위로 떠오르는 글씨("5단계").
+function eaPopText({ x, y }, text, color, big) {
+  const node = document.createElement("b");
+  node.className = `eaPopText${big ? " big" : ""}`;
+  node.textContent = text;
+  node.style.cssText = `left:${x}px;top:${y - 64}px;--c:${color}`;
+  node.addEventListener("animationend", () => node.remove());
+  eaTicketScreenEl.append(node);
+}
+function eaStopFx() {
+  eaFxSkip = true;
+  eaFx.clear();
+  eaShowEl.hidden = true;
+  eaShowEl.classList.remove("on", "off");
+  eaPanelEl.classList.remove("eaFocus", "eaShake", "eaShakeBig", "eaGrief");
+  eaTicketScreenEl.classList.remove("eaEdge");
+  eaTicketScreenEl.querySelectorAll(".eaPopText").forEach((n) => n.remove());
+}
+
+// 1. 기 모으기 — 결과와 상관없이 target(노리는 단계)만 보고 모은다.
+async function eaCharge(card, target) {
+  const sec = EA_CHARGE_SEC[Math.max(1, Math.min(EA_MAX_STAGE, target))];
+  const c = EA_STAGE_COLORS[target] ?? "#ffffff";
+  const { x, y } = eaPoint(card);
+  card.style.setProperty("--charge", `${sec}s`);
+  card.style.setProperty("--nc", c);
+  card.style.setProperty("--amp", String(0.6 + target * 0.22));
+  card.classList.add("forging");
+  if (target >= 6) eaPanelEl.classList.add("eaFocus");
+  if (target >= 11) {
+    eaTicketScreenEl.style.setProperty("--edge", c);
+    eaTicketScreenEl.classList.add("eaEdge");
+  }
+  const stopSound = playEaCharge(target, sec);
+  eaFx.converge(x, y, c, sec, 70 + target * 10);
+  const timers = eaBoltTimes(target).map((k) => setTimeout(() => {
+    eaFx.bolts(x, y, "#ffffff", { count: target >= 11 ? 3 : 2, length: 150 + target * 9, inward: true, seconds: 0.3 });
+    eaFx.bolts(x, y, c, { count: 1, length: 120 + target * 8, inward: true, seconds: 0.3, width: 3 });
+    eaFx.ring(x, y, c, 70, 0.35, 3);
+    eaFlash(c, 0.16);
+    if (k > 0.6) eaShake(false);
+  }, sec * 1000 * k));
+  await eaWait(sec * 1000);
+  timers.forEach(clearTimeout);
+  if (eaFxSkip) stopSound();
+  card.classList.remove("forging");
+}
+
+// 2. 성공음이 쌓아 올리는 동안 — 수정이 새 단계의 색으로 달아오르고 소리의 박자에 맞춰 빛이 고동친다. 건너뛸 수 없다(소리와 어긋난다).
+async function eaAscend(card, S) {
+  const lead = EA_HIT_SEC[S];
+  if (lead < 0.1) return;
+  const c = EA_STAGE_COLORS[S];
+  const { x, y } = eaPoint(card);
+  card.style.setProperty("--nc", c);
+  card.style.setProperty("--lead", `${lead}s`);
+  card.classList.add("ascend");
+  if (S >= 8) eaPanelEl.classList.add("eaFocus");
+  if (S === 10) restartClass(eaAuroraEl, "on");
+  eaFx.converge(x, y, S === 13 ? "#fff3c4" : c, lead, 90 + S * 8);
+  const cues = (EA_CUE_SEC[S] ?? []).map((at, i) => setTimeout(() => {
+    eaFx.ring(x, y, i % 2 && S === 11 ? "#ffcf5a" : c, 60 + S * 5 + i * 6, 0.45, S === 9 ? 6 : 3);
+    if (S === 9) { eaFlash("#e8b4a0", 0.22); eaFx.sparks(x, y, "#ffd9a0", 14, 160); }
+    else if (S === 10) eaFx.stars(x, y, i % 2 ? "#ffd6f5" : "#ffffff", 5, 90);
+    else if (S === 12) eaFx.swirl(x, y, ["#b18cff", "#e0d0ff"], 24, 70 + i * 30, 0.9);
+    else if (S === 13 && at >= 0.8) { eaShake(false); eaFlash("#ffcf5a", 0.2); }
+    else eaFx.sparks(x, y, c, 10, 150);
+  }, at * 1000));
+  await eaWait(lead * 1000, false);
+  cues.forEach(clearTimeout);
+}
+
+// 3. 성공 터짐 — 단계마다 다르고 오를수록 크다.
+function eaSuccessBurst({ x, y }, S) {
+  const c = EA_STAGE_COLORS[S];
+  const k = eaReduced() ? 0.4 : 1;
+  const n = (v) => Math.round(v * k);
+  const later = (ms, fn) => setTimeout(fn, ms);
+  if (S <= 3) {
+    eaFx.sparks(x, y, c, n(14 + S * 6), 150 + S * 30);
+    eaFx.ring(x, y, c, 60 + S * 15, 0.5, 2 + S);
+    if (S >= 2) eaFx.stars(x, y, c, n(S * 3), 55 + S * 10);
+    if (S === 3) later(90, () => eaFx.ring(x, y, "#ffffff", 120, 0.7, 2));
+    return;
+  }
+  if (S <= 5) {
+    eaFlash(c, 0.18 + (S - 4) * 0.07);
+    eaFx.ring(x, y, c, 130, 0.6, 6);
+    later(110, () => eaFx.ring(x, y, "#ffffff", 170, 0.8, 3));
+    eaFx.sparks(x, y, c, n(40 + (S - 4) * 12), 270);
+    eaFx.stars(x, y, c, n(10 + (S - 4) * 4), 110);
+    if (S === 5) eaFx.embers(x, y, c, n(36));
+    return;
+  }
+  if (S <= 7) {
+    eaFlash(c, 0.35 + (S - 6) * 0.1);
+    eaShake(false);
+    eaFx.rays(x, y, c, { count: 8 + (S - 6) * 2, length: 260 + (S - 6) * 70, seconds: 1.6 + (S - 6) * 0.3, spin: 0.45 });
+    eaFx.ring(x, y, c, 170, 0.7, 7);
+    later(120, () => eaFx.ring(x, y, "#ffffff", 230, 0.9, 3));
+    eaFx.sparks(x, y, c, n(60), 320);
+    eaFx.stars(x, y, c, n(16), 150);
+    if (S === 6) eaFx.embers(x, y, c, n(60));
+    else {
+      eaFx.confetti(x, y, ["#ffd166", "#fff3c4", "#ffffff", "#e8b04a"], n(70));
+      later(260, () => eaFx.ring(x, y, "#ffd166", 290, 1.1, 3));
+    }
+    return;
+  }
+  eaShake(S !== 10);
+  if (S === 8) { // 무지갯빛
+    eaFlash("#ffffff", 0.75);
+    eaFx.rays(x, y, "#ffffff", { count: 16, length: 460, seconds: 2.4, spin: 0.6, rainbow: true });
+    eaFx.rays(x, y, "#ffffff", { count: 8, length: 320, seconds: 2.1, spin: -0.45, rainbow: true, width: 0.09 });
+    ["#7af0ff", "#ff8ef0", "#ffe59a"].forEach((col, i) => later(i * 130, () => eaFx.ring(x, y, col, 200 + i * 80, 0.9 + i * 0.2, 7 - i * 2)));
+    eaFx.shards(x, y, n(60));
+    eaFx.confetti(x, y, EA_RAINBOW, n(100));
+    eaFx.stars(x, y, "#ffffff", n(20), 200);
+  } else if (S === 9) { // 흑요석과 로즈골드 — 대성당
+    eaFlash("#e8b4a0", 0.65);
+    eaFx.rays(x, y, "#e8b4a0", { count: 12, length: 500, seconds: 2.8, spin: 0.25, width: 0.22 });
+    eaFx.rays(x, y, "#ffd9a0", { count: 12, length: 360, seconds: 2.4, spin: -0.3, width: 0.06 });
+    [0, 260, 520].forEach((ms, i) => later(ms, () => eaFx.ring(x, y, i === 2 ? "#ffd9a0" : "#e8b4a0", 190 + i * 70, 1.1, 7 - i)));
+    eaFx.embers(x, y, "#f2c3a8", n(100));
+    eaFx.confetti(x, y, ["#e8b4a0", "#ffd9a0", "#b76e79", "#fff1e0"], n(90));
+    eaFx.sparks(x, y, "#ffd9a0", n(50), 340);
+  } else if (S === 10) { // 플래티넘과 진주 — 오로라(충격 없이 공기처럼)
+    eaFlash("#eef3ff", 0.5);
+    eaFx.rays(x, y, "#ffffff", { count: 12, length: 540, seconds: 3.0, spin: 0.15, rainbow: true, width: 0.2, light: 86 });
+    eaFx.stars(x, y, "#ffffff", n(30), 260);
+    eaFx.stars(x, y, "#ffd6f5", n(14), 220);
+    eaFx.embers(x, y, "#eef3ff", n(90));
+    eaFx.ring(x, y, "#dfe8fb", 240, 1.4, 3);
+    later(200, () => eaFx.ring(x, y, "#c8f5ff", 320, 1.6, 2));
+  } else if (S === 11) { // 에메랄드와 금 — 왕실 팡파르
+    eaFlash("#ffe08a", 0.8);
+    eaFx.rays(x, y, "#ffcf5a", { count: 14, length: 520, seconds: 2.8, spin: 0.5 });
+    eaFx.rays(x, y, "#3fe0a8", { count: 7, length: 400, seconds: 2.4, spin: -0.4, width: 0.11 });
+    [0, 140, 280, 420].forEach((ms, i) => later(ms, () => eaFx.ring(x, y, i % 2 ? "#3fe0a8" : "#ffcf5a", 170 + i * 60, 0.9, 7 - i)));
+    eaFx.confetti(x, y, ["#ffcf5a", "#3fe0a8", "#fff3c4", "#1fa67a", "#ffffff"], n(150));
+    eaFx.sparks(x, y, "#ffe08a", n(80), 420);
+    eaFx.stars(x, y, "#fff3c4", n(22), 220);
+  } else if (S === 12) { // 자수정 은하
+    eaFlash("#b18cff", 0.7);
+    eaFx.swirl(x, y, ["#b18cff", "#e0d0ff", "#7aa8ff", "#ff9ef0", "#ffffff"], n(150), 320, 2.6);
+    eaFx.sparks(x, y, "#e0d0ff", n(70), 1100);
+    eaFx.rays(x, y, "#b18cff", { count: 16, length: 500, seconds: 2.6, spin: 1.1, width: 0.1 });
+    eaFx.stars(x, y, "#ffffff", n(40), 300);
+    ["#b18cff", "#ffffff", "#7aa8ff"].forEach((col, i) => later(i * 160, () => eaFx.ring(x, y, col, 220 + i * 80, 1 + i * 0.2, 6 - i)));
+  } else { // 13 태양의 왕관 — 가장 크다
+    eaFlash("#fff3c4", 1.15);
+    later(450, () => eaShake(true));
+    eaFx.rays(x, y, "#ffcf5a", { count: 24, length: 760, seconds: 3.6, spin: 0.35 });
+    eaFx.rays(x, y, "#ffffff", { count: 12, length: 520, seconds: 3.2, spin: -0.3, width: 0.07 });
+    ["#ffcf5a", "#ffffff", "#ff9a3d", "#ffe59a"].forEach((col, i) => later(i * 150, () => eaFx.ring(x, y, col, 240 + i * 90, 1 + i * 0.2, 10 - i * 2)));
+    eaFx.embers(x, y, "#ffb347", n(130));
+    eaFx.confetti(x, y, ["#ffcf5a", "#fff3c4", "#ffffff", "#ff9a3d"], n(160));
+    eaFx.shards(x, y, n(50));
+    eaFx.sparks(x, y, "#fff0c0", n(100), 520);
+    eaFx.stars(x, y, "#ffffff", n(34), 300);
+  }
+}
+
+// 깨짐 — 금이 가고 그 단계 색의 파편 · 잿빛 가루가 쏟아진다. F는 깨지기 전 단계.
+function eaBreakBurst({ x, y }, F) {
+  const c = EA_STAGE_COLORS[Math.max(1, F)];
+  const k = eaReduced() ? 0.4 : 1;
+  const n = (v) => Math.round(v * k);
+  eaFx.bolts(x, y, "#ff5c7a", { count: 3 + Math.ceil(F / 2), length: 45 + F * 7, seconds: 0.55, width: 2 });
+  eaFx.bolts(x, y, "#ffffff", { count: 2, length: 35 + F * 5, seconds: 0.4, width: 1.2 });
+  if (F > 0) eaFx.shards(x, y, n(8 + F * 5), { color: c, speed: 160 + F * 22, gravity: 700 });
+  eaFx.shards(x, y, n(5 + F * 2), { color: "#9aa3b2", speed: 120 + F * 15, gravity: 700 });
+  eaFx.sparks(x, y, "#ff8a9a", n(10 + F * 3), 180);
+  if (F >= 4) eaFlash("#ff3b5c", 0.15 + Math.min(F, 13) * 0.035);
+  if (F >= 6) eaShake(F >= 8);
+  if (F >= 8) {
+    eaFx.ring(x, y, "#ff3b5c", 220, 0.8, 6);
+    if (!eaReduced()) eaPanelEl.classList.add("eaGrief");
+  }
+}
+
+// 보호권 — 금이 가다 파란 방패가 튀어나와 막는다.
+function eaProtectBurst(card, { x, y }) {
+  eaFx.bolts(x, y, "#ff5c7a", { count: 3, length: 60, seconds: 0.35 });
+  eaFx.ring(x, y, "#6ec8ff", 110, 0.6, 7);
+  setTimeout(() => eaFx.ring(x, y, "#bfe8ff", 160, 0.8, 3), 120);
+  eaFx.sparks(x, y, "#8fd4ff", eaReduced() ? 16 : 40, 300);
+  eaFlash("#6ec8ff", 0.25);
+  card.querySelector(".eaCore")?.insertAdjacentHTML("beforeend", '<svg class="eaShieldPop" viewBox="0 0 48 56" aria-hidden="true"><use href="#eaShieldSym"/></svg>');
+}
+
+// 최종 결정 — 빛이 수정으로 모였다가 고리로 잠긴다. 높은 단계일수록 크다.
+function eaFinalBurst({ x, y }, S) {
+  const c = EA_STAGE_COLORS[S] ?? "#3fd8f2";
+  eaFx.converge(x, y, "#9ff0ff", 0.32, 110);
+  setTimeout(() => {
+    eaFx.ring(x, y, "#3fd8f2", 140, 0.7, 6);
+    eaFx.ring(x, y, c, 190, 0.9, 3);
+    eaFx.stars(x, y, "#c8f7ff", 10 + S, 120);
+    eaFx.sparks(x, y, c, 24 + S * 3, 240);
+    if (S >= 8) eaFx.rays(x, y, c, { count: 10, length: 300, seconds: 1.6, spin: 0.4, rainbow: S === 8 || S === 10 });
+    eaFlash("#3fd8f2", 0.2);
+  }, 320);
+}
+
+// 4. 쇼케이스 — 8단계 이상. 화면 가운데에 그 단계의 큰 수정 · 단계 이름 · 하루 조각이 나와 머문다.
+async function eaShowcase(S) {
+  await eaWait(420, false);
+  if (!isEarlyTicketsOpen()) return;
+  const { shards } = eaPayout(S);
+  const days = EARLY_ACCESS.payoutCount;
+  eaShowEl.className = `eaShow s-${S}`;
+  eaShowEl.innerHTML =
+    `<div class="eaShowCore"><i class="eaShowRays"></i><i class="eaShowGlow"></i>${eaCrystalSvg(S)}</div>` +
+    `<b class="eaShowTitle">${escapeHtml(t("eaStage", S))}!</b><span class="eaShowSub">${EA_SHOW_SUB[S] ?? ""}</span>` +
+    `<p class="eaShowYield">${eaShardIcon()}${escapeHtml(t("eaYield", fmtEaShards(shards), days, fmtEaShards(shards * days)))}</p>` +
+    `<span class="eaShowSkip">${escapeHtml(t("drawSkipHint"))}</span>`;
+  eaShowEl.hidden = false;
+  restartClass(eaShowEl, "on");
+  const c = EA_STAGE_COLORS[S];
+  const { x, y } = eaPoint(eaShowEl.querySelector(".eaShowCore"));
+  eaFx.rays(x, y, c, { count: S >= 13 ? 20 : 14, length: 620, seconds: EA_SHOW_MS[S] / 1000 + 0.5, spin: 0.25, rainbow: S === 8 || S === 10, light: S === 10 ? 86 : 72 });
+  eaFx.stars(x, y, S === 8 || S === 10 || S === 13 ? "#ffffff" : c, 24, 240);
+  eaFx.ring(x, y, c, 280, 1, 5);
+  eaFxSkip = false;
+  await eaWait(EA_SHOW_MS[S]);
+  eaShowEl.classList.remove("on");
+  eaShowEl.classList.add("off");
+  await eaWait(280, false);
+  eaShowEl.hidden = true;
+  eaShowEl.classList.remove("off");
+}
+
+// 강화 한 번의 연출 전체. result는 profile.upgradeForge의 결과(이미 정해져 저장됐다), reveal은 카드를 새 상태로 다시 그리는 함수 —
+// 결과를 보일 순간에 한 번 부른다. 창이 닫혀 있으면 소리 · 빛 없이 바로 보인다.
+export async function playEarlyTicketUpgrade(index, result, reveal) {
+  const card = eaCardAt(index);
+  if (!card || !isEarlyTicketsOpen()) {
+    reveal();
+    return;
+  }
+  eaBusy = true;
+  eaHold = true;
+  eaFxSkip = false;
+  try {
+    const success = result.outcome === "success";
+    await eaCharge(card, result.from + 1);
+    eaFxSkip = false;
+    if (success) {
+      playEaUpgrade(result.stage);
+      await eaAscend(card, result.stage);
+    } else if (result.outcome === "broken") playEaBreak(result.from);
+    else playEaProtected(result.from);
+    eaPanelEl.classList.remove("eaFocus");
+    eaTicketScreenEl.classList.remove("eaEdge");
+    eaHold = false;
+    reveal();
+    const fresh = eaCardAt(index);
+    if (!fresh || !isEarlyTicketsOpen()) return;
+    const at = eaPoint(fresh);
+    restartClass(fresh, { success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[result.outcome] ?? "fx-final");
+    if (success) {
+      eaSuccessBurst(at, result.stage);
+      if (result.stage < 8) eaPopText(at, t("eaStage", result.stage), EA_STAGE_COLORS[result.stage], result.stage >= 4);
+      else await eaShowcase(result.stage);
+    } else if (result.outcome === "broken") eaBreakBurst(at, result.from);
+    else eaProtectBurst(fresh, at);
+  } finally {
+    eaBusy = false;
+    eaHold = false;
+    eaFxSkip = false;
+  }
+}
+
+// 최종 결정 같은 한 번짜리 결과 연출 — 카드가 빛나고 소리가 난다(강화는 위 playEarlyTicketUpgrade가 한다).
 export function playEarlyTicketFx(index, outcome, stage = 0, from = 0) {
-  const card = eaSlotsEl.querySelector(`.eaSlot[data-index="${index}"]`);
+  const card = eaCardAt(index);
   if (!card) return;
-  card.classList.remove("fx-success", "fx-broken", "fx-final", "fx-protect");
-  void card.offsetWidth;
-  card.classList.add({ success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[outcome] ?? "fx-final");
+  restartClass(card, { success: "fx-success", broken: "fx-broken", protected: "fx-protect" }[outcome] ?? "fx-final");
   if (outcome === "success") playEaUpgrade(stage);
   else if (outcome === "broken") playEaBreak(from);
   else if (outcome === "protected") playEaProtected(from);
   else if (outcome === "final") playEaFinalize();
+  if (outcome === "final" && isEarlyTicketsOpen()) {
+    const slotStage = eaLastStatus?.slots?.find((sl) => sl.index === index)?.stage ?? 1;
+    eaFinalBurst(eaPoint(card), slotStage);
+  }
 }
 
 // 슬롯 카드의 버튼들 — 결정 · 버리기는 4초 안에 한 번 더 눌러야 실행된다.
 eaSlotsEl.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (eaBusy) {
+    eaFxSkip = true;
+    return;
+  }
   const btn = e.target.closest("[data-act]");
   if (!btn || btn.disabled) return;
   const act = btn.dataset.act;

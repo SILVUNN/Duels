@@ -19941,6 +19941,253 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   100% { transform: none; }
 }
 
+/* ── 강화 연출(사용자 요청 — "얼리엑세스도 단계마다 더 연출 최대한 화려하게", src/ui.js의 playEarlyTicketUpgrade) ──
+   빛 캔버스 · 섬광 · 오로라 · 쇼케이스는 창(화면 전체) 위에 깔린다. 쇼케이스만 누름을 받는다(건너뛰기). */
+.eaFxCanvas { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; pointer-events: none; }
+.eaFxFlash {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--fl, #fff) 55%, #ffffff) 0, var(--fl, #fff) 30%, transparent 80%);
+}
+.eaFxFlash.on { animation: dwFlash 0.75s ease-out both; }
+
+/* 10단계 — 진주 오로라: 초록 · 청록 · 보라 · 분홍 띠가 화면 위쪽을 흘러간다. */
+.eaFxAurora {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(60% 22% at 30% 18%, rgba(120, 255, 200, 0.55), transparent 70%),
+    radial-gradient(55% 20% at 62% 24%, rgba(140, 200, 255, 0.5), transparent 70%),
+    radial-gradient(50% 18% at 78% 14%, rgba(200, 150, 255, 0.45), transparent 70%),
+    radial-gradient(45% 16% at 46% 30%, rgba(255, 170, 230, 0.4), transparent 70%);
+  background-size: 140% 100%;
+}
+.eaFxAurora.on { animation: eaAurora 3.6s ease-in-out both; }
+@keyframes eaAurora {
+  0% { opacity: 0; background-position: 0% 0; transform: translateY(-4%); }
+  30% { opacity: 1; }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; background-position: 100% 0; transform: translateY(3%); }
+}
+
+/* 11단계부터 기 모으기 — 화면 가장자리가 노리는 단계의 색으로 끓는다. */
+#eaTicketScreen.eaEdge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 140px 24px color-mix(in srgb, var(--edge, #fff) 50%, transparent);
+  animation: eaEdgeBoil 0.22s ease-in-out infinite alternate;
+}
+@keyframes eaEdgeBoil { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* 6단계부터 — 기를 모으는 카드만 남기고 나머지가 어두워진다. */
+#eaPanel.eaFocus > :not(#eaSlots),
+#eaPanel.eaFocus .eaSlot:not(.forging):not(.ascend),
+#eaPanel.eaFocus .eaAddSlot { filter: brightness(0.38) saturate(0.6); animation: eaDimIn 0.3s ease both; }
+@keyframes eaDimIn { from { filter: none; } }
+
+/* 기 모으기 — 수정이 떨리고(노리는 단계가 높을수록 세게, --amp) 다음 단계 칸이 깜빡이며 원판이 그 색으로 달아오른다. */
+.eaSlot.forging .eaCrystal {
+  animation: eaTremble 0.08s linear infinite;
+  filter: drop-shadow(0 0 14px var(--nc)) brightness(1.15);
+}
+@keyframes eaTremble {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(calc(var(--amp, 1) * -1px), calc(var(--amp, 1) * 0.5px)); }
+  75% { transform: translate(calc(var(--amp, 1) * 1px), calc(var(--amp, 1) * -0.5px)); }
+}
+.eaSlot.forging .eaHalo,
+.eaSlot.ascend .eaHalo { animation: eaChargeGlow var(--charge, 0.5s) ease-in both; }
+.eaSlot.ascend .eaHalo { animation-duration: var(--lead, 1s); }
+@keyframes eaChargeGlow {
+  to {
+    background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--nc) 75%, transparent), rgba(5, 8, 14, 0.8) 74%);
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.6), 0 0 34px 8px color-mix(in srgb, var(--nc) 65%, transparent);
+  }
+}
+.eaSlot.forging .eaGauge path.next { stroke: var(--s); animation: eaNextFlick 0.14s steps(2, jump-none) infinite; }
+@keyframes eaNextFlick { from { opacity: 0.25; } to { opacity: 1; filter: drop-shadow(0 0 6px var(--s)); } }
+.eaSlot.forging .eaRing,
+.eaSlot.ascend .eaRing { animation-duration: 0.7s; }
+
+/* 성공음이 쌓아 올리는 동안 — 수정이 새 단계의 색으로 떠오르며 달아오른다. */
+.eaSlot.ascend .eaCrystal { animation: eaAscend var(--lead, 1s) ease-in both; }
+@keyframes eaAscend {
+  from { transform: none; filter: drop-shadow(0 0 10px var(--nc)); }
+  to { transform: translateY(-7px) scale(1.14); filter: drop-shadow(0 0 28px var(--nc)) brightness(1.7) saturate(1.2); }
+}
+
+/* 흔들림 · 잿빛(8단계 위에서 깨짐) — 뽑기 창과 같은 흔들림이다. */
+#eaPanel.eaShake { animation: dwShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+#eaPanel.eaShakeBig { animation: dwShakeBig 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+#eaPanel.eaGrief { animation: eaGrief 1.1s ease-out both; }
+#eaPanel.eaShakeBig.eaGrief { animation: dwShakeBig 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both, eaGrief 1.1s ease-out both; }
+@keyframes eaGrief {
+  0% { filter: grayscale(0.9) brightness(0.65); }
+  100% { filter: none; }
+}
+
+/* 수정 위로 떠오르는 "N단계". */
+.eaPopText {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  font-size: 20px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: #ffffff;
+  text-shadow: 0 0 10px var(--c), 0 0 22px var(--c), 0 2px 0 rgba(0, 0, 0, 0.6);
+  transform: translate(-50%, -50%);
+  animation: eaPopUp 1.15s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.eaPopText.big { font-size: 28px; }
+@keyframes eaPopUp {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.5); }
+  18% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  30% { transform: translate(-50%, -62%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -140%) scale(1); }
+}
+
+/* 보호권이 막을 때 튀어나오는 방패. */
+.eaShieldPop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 66px;
+  height: 77px;
+  color: #6ec8ff;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(110, 200, 255, 0.9));
+  animation: eaShieldPop 1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes eaShieldPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+  40% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -62%) scale(1.05); }
+}
+
+/* 쇼케이스 — 8단계 이상. 화면 가운데에 그 단계의 큰 수정이 뒤로 도는 빛을 지고 떠오른다. 색은 .s-N의 --s. */
+.eaShow {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--s) 24%, rgba(3, 4, 8, 0.6)), rgba(3, 4, 8, 0.86) 62%);
+}
+.eaShow[hidden] { display: none; }
+.eaShow.on { animation: eaShowIn 0.45s ease-out both; }
+.eaShow.off { animation: eaShowOut 0.28s ease-in both; }
+@keyframes eaShowIn { from { opacity: 0; } }
+@keyframes eaShowOut { to { opacity: 0; } }
+.eaShowCore { position: relative; display: grid; place-items: center; width: 280px; height: 280px; }
+.eaShowRays {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--s) 55%, transparent) 0deg 7deg, transparent 7deg 22.5deg);
+  -webkit-mask: radial-gradient(closest-side, #000 18%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 18%, transparent 100%);
+  animation: eaSpin 10s linear infinite;
+}
+.eaShow.s-8 .eaShowRays,
+.eaShow.s-10 .eaShowRays {
+  background: repeating-conic-gradient(from 0deg, rgba(122, 240, 255, 0.5) 0deg 6deg, transparent 6deg 15deg,
+    rgba(255, 143, 209, 0.5) 15deg 21deg, transparent 21deg 30deg, rgba(255, 229, 154, 0.5) 30deg 36deg, transparent 36deg 45deg);
+}
+.eaShow.s-10 .eaShowRays { opacity: 0.6; }
+.eaShow.s-13 .eaShowRays { animation-duration: 6s; background: repeating-conic-gradient(from 0deg, rgba(255, 207, 90, 0.7) 0deg 5deg, transparent 5deg 15deg); }
+.eaShowGlow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s) 70%, #ffffff) 0, color-mix(in srgb, var(--s) 40%, transparent) 34%, transparent 70%);
+  animation: eaShowPulse 1.6s ease-in-out infinite;
+}
+@keyframes eaShowPulse { 50% { transform: scale(1.08); opacity: 0.8; } }
+.eaShow .eaCrystal {
+  width: 210px;
+  height: 210px;
+  filter: drop-shadow(0 0 22px var(--s));
+  animation: eaShowCrystal 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, eaFloat 4.2s ease-in-out 0.75s infinite;
+}
+.eaShow.s-8 .eaCrystal { animation: eaShowCrystal 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, eaFloat 4.2s ease-in-out 0.75s infinite, eaHue 3s linear infinite; }
+.eaShow.s-13 .eaCrystal { animation: eaShowCrystal 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, eaFloat 4.2s ease-in-out 0.75s infinite, eaSunGlow 1.6s ease-in-out infinite; }
+@keyframes eaShowCrystal {
+  0% { transform: translateY(40px) scale(0.3) rotate(-20deg); opacity: 0; }
+  60% { transform: translateY(-6px) scale(1.12) rotate(4deg); opacity: 1; }
+  100% { transform: none; }
+}
+.eaShowTitle {
+  margin-top: 6px;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 12%, var(--s) 64%, color-mix(in srgb, var(--s) 55%, #000));
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 18px var(--s)) drop-shadow(0 4px 0 rgba(0, 0, 0, 0.55));
+  animation: eaShowTitle 0.7s cubic-bezier(0.2, 1, 0.3, 1) 0.15s both;
+}
+.eaShow.s-8 .eaShowTitle {
+  background: linear-gradient(90deg, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #7af0ff) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: eaShowTitle 0.7s cubic-bezier(0.2, 1, 0.3, 1) 0.15s both, dwRainbow 1.4s linear infinite;
+}
+.eaShow.s-13 .eaShowTitle { font-size: 78px; }
+@keyframes eaShowTitle {
+  0% { opacity: 0; transform: scale(2.4); filter: blur(10px); }
+  60% { opacity: 1; transform: scale(0.95); filter: blur(0) drop-shadow(0 0 18px var(--s)); }
+  100% { transform: scale(1); }
+}
+.eaShowSub {
+  font-family: var(--font-logo);
+  font-size: 14px;
+  letter-spacing: 0.55em;
+  color: #ffffff;
+  text-shadow: 0 0 12px var(--s), 0 0 24px var(--s);
+  animation: eaShowIn 0.6s ease 0.35s both;
+}
+.eaShowYield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--s) 18%, rgba(0, 0, 0, 0.45));
+  border: 1px solid color-mix(in srgb, var(--s) 45%, transparent);
+  animation: eaShowIn 0.6s ease 0.5s both;
+}
+.eaShowSkip { margin-top: 6px; font-size: 12px; color: rgba(255, 255, 255, 0.5); animation: eaShowIn 0.6s ease 0.9s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .eaSlot.forging .eaCrystal, .eaSlot.ascend .eaCrystal, .eaShow .eaCrystal, .eaShowRays, .eaShowGlow,
+  .eaShowTitle, #eaTicketScreen.eaEdge::after, .eaFxAurora.on { animation: none !important; }
+}
+
 /* ── 단계 로드맵 ── */
 .eaRoad {
   margin-top: 12px;
