@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.200.1] — 2026-11-28
+
+### Changed
+
+- The developer cheat fly mode now rises and descends with the ↑ and ↓ arrow keys — the jump and slide keys work as usual while flying.
+
 ## [0.200.0] — 2026-11-27
 
 ### Added

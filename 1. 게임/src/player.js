@@ -45,11 +45,12 @@ export class Player {
     this.moving = false; // 무기 흔들림(bob) 계산에 쓴다
 
     this.moveState = { forward: false, back: false, left: false, right: false };
-    // 개발자 치트(관리자 계정만 — main.js가 프로필의 adminCheats를 매 프레임 넣어 준다). 플라이는 점프 키로 오르고 슬라이딩 키로
-    // 내려가며, 벽뚫은 벽 · 엄폐물을 그냥 지나간다. 에임은 main.js가 맡는다.
+    // 개발자 치트(관리자 계정만 — main.js가 프로필의 adminCheats를 매 프레임 넣어 준다). 플라이는 ↑ 화살표로 오르고 ↓ 화살표로
+    // 내려가며(사용자 요청 — "플라이 화살표 방향키로 위아래. wasd 이동키는 원래대로"), 벽뚫은 벽 · 엄폐물을 그냥 지나간다. 에임은
+    // main.js가 맡는다.
     this.cheats = { fly: false, aim: false, noclip: false };
-    this.jumpHeld = false;
-    this.descendHeld = false;
+    this.flyUpHeld = false;
+    this.flyDownHeld = false;
     this.sliding = false;
     this.slideTimer = 0; // 0이 되거나 점프하면 풀린다
     this.slideDir = new THREE.Vector3(); // 슬라이딩 시작 순간의 방향으로 고정된다
@@ -101,6 +102,13 @@ export class Player {
   // 무기 선택 UI 표시와 얽혀 있어 이번 설정 범위 밖의 고정 키로 남겨 둔다.
   _onKey(e, isDown) {
     if (!this.controls.isLocked) return;
+    // 플라이(개발자 치트)의 오르내리기 — ↑ · ↓ 화살표. 플라이 중에는 화살표가 오르내리기만 하고(설정에서 화살표를 다른 기능에
+    // 묶어 뒀어도 그 기능은 플라이를 끈 동안만 된다), 이동 · 점프 · 슬라이딩 키는 원래대로다.
+    if (e.code === "ArrowUp" || e.code === "ArrowDown") {
+      if (e.code === "ArrowUp") this.flyUpHeld = isDown;
+      else this.flyDownHeld = isDown;
+      if (this.cheats.fly) return;
+    }
     switch (e.code) {
       case "Digit1": if (isDown) this._selectSlot(1); return;
       case "Digit2": if (isDown) this._selectSlot(2); return;
@@ -111,14 +119,8 @@ export class Player {
       case "moveBack": this.moveState.back = isDown; break;
       case "moveLeft": this.moveState.left = isDown; break;
       case "moveRight": this.moveState.right = isDown; break;
-      case "jump":
-        this.jumpHeld = isDown;
-        if (isDown && !this.cheats.fly) this._tryJump();
-        break;
-      case "slide":
-        this.descendHeld = isDown;
-        if (isDown && !this.cheats.fly) this._trySlide();
-        break;
+      case "jump": if (isDown) this._tryJump(); break;
+      case "slide": if (isDown) this._trySlide(); break;
       case "reload": if (isDown) this.activeWeapon.startReload(); break;
     }
   }
@@ -225,8 +227,8 @@ export class Player {
     this.moving = false;
     this.sliding = false;
     this.slideTimer = 0;
-    this.jumpHeld = false; // 플라이(개발자 치트) 중 창을 벗어나도 계속 오르내리지 않게
-    this.descendHeld = false;
+    this.flyUpHeld = false; // 플라이(개발자 치트) 중 창을 벗어나도 계속 오르내리지 않게
+    this.flyDownHeld = false;
   }
 
   spawnAt(position) {
@@ -402,9 +404,9 @@ export class Player {
     const feet = this.feetY;
 
     if (this.cheats.fly) {
-      // 플라이 — 중력 없이 떠 있고, 점프 키를 누르는 동안 오르고 슬라이딩 키를 누르는 동안 내려간다. 벽뚫이 꺼져 있으면 바닥 ·
+      // 플라이 — 중력 없이 떠 있고, ↑ 화살표를 누르는 동안 오르고 ↓ 화살표를 누르는 동안 내려간다. 벽뚫이 꺼져 있으면 바닥 ·
       // 엄폐물 윗면 · 천장에 막히고, 켜져 있으면 땅(0)과 높이 상한 사이를 자유롭게 다닌다.
-      const climb = (this.jumpHeld ? 1 : 0) - (this.descendHeld ? 1 : 0);
+      const climb = (this.flyUpHeld ? 1 : 0) - (this.flyDownHeld ? 1 : 0);
       this.velocityY = 0;
       this.hoverPending = false;
       this.hoverTimer = 0;
