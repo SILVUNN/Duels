@@ -13,7 +13,8 @@ import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDispl
 import { gemPriceHtml, coinAmountHtml, gemShapeHtml, giftShapeHtml, weaponShapeHtml, rubyAmountHtml, symbolShapeHtml } from "./currencyIcons.js";
 import { passRewardFor, passBonusDraws, passTrackTotals, PASS_SKIN_GEMS } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor, drawShardsFor, drawPriceWon, DRAW_ZONES } from "./skinDraw.js";
-import { playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRankFallSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
+import { createDrawFx } from "./drawFx.js";
+import { playDrawCharge, playDrawSuspense, playDrawFlick, playDrawJackpot, playRouletteSpin, playRouletteWin, rouletteTickTimes, playRankMotionSound, playRankFallSound, playRoundWinFanfare, playEaUpgrade, playEaBreak, playEaProtected, playEaFinalize } from "./uiSound.js";
 import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 // 신뢰도 기준치·안내 문구는 전부 src/trust.js 하나에서 읽는다 — 버튼을 막는 조건과
 // 화면 문구가 어긋나지 않게(0. 설계/8. 신뢰도.md).
@@ -6157,33 +6158,182 @@ export function setDrawStatus(text, tone = "") {
   drawStatusEl.dataset.tone = tone;
 }
 
-// 결과 카드를 한 장씩 뒤집는다 — 한 번 뽑기는 천천히 크게, 열 번은 빠르게 줄지어. 가장 드문 등급이 나온 카드가 가장
-// 크게 빛난다. 다 뒤집으면 resolve.
-export function playDrawReveal(results) {
+// ── 뽑기 연출(사용자 요청 — "스킨 뽑기 연출 최대한 화려하게, 특히 좋은 스킨 등급 떴을때", 0. 설계/14. 스킨 뽑기.md "연출") ─────────
+//   1. 소환 — 무대가 어두워지고 빛 알갱이가 가운데 마법진으로 빨려 든다. 좋은 등급이 숨어 있으면 도중에 그 등급 색으로 바뀌고
+//      (영웅 보라 · 신성 금 · 레전드 빨강 · 얼티밋 무지개), 레전드부터는 화면이 흔들리며 번개가 친다. 좋을수록 오래 모은다.
+//   2. 카드 — 마법진이 터지며 카드가 깔리고 한 장씩 뒤집힌다. 열 번 뽑기는 흔한 카드는 빠르게 넘기다가, 영웅 이상 카드 앞에서
+//      멈춰 그 카드가 떨리며 빛을 모은 뒤(멈춤 북소리) 한 바퀴 반 돌며 뒤집힌다.
+//   3. 터짐 — 등급마다 다르다: 희귀 · 초희귀는 반짝임, 영웅은 충격파 둘, 신성은 화면 섬광 · 금빛 빛줄기 · 색종이, 레전드는 화면
+//      흔들림 · 붉은 빛줄기 · 불티 · 이중 충격파, 얼티밋은 화면이 하얗게 날아가며 무지개 빛줄기 · 프리즘 조각. 영웅부터 큰 글씨.
+//   4. 쇼케이스 — 신성 이상이 나오면 그 카드가 무대 한가운데로 크게 나와 빛줄기를 등지고 잠시 머문다.
+// 무대를 누르면 남은 연출을 건너뛴다(결과는 그대로 다 보인다).
+const DRAW_FX_COLORS = {
+  rare: "#63d98b", superRare: "#5aa9ff", heroic: "#b583ff", divine: "#ffd166", legendary: "#ff5f57", ultimate: "#eadcff",
+};
+const DRAW_BANNER_SUB = { heroic: "HEROIC", divine: "DIVINE", legendary: "LEGENDARY", ultimate: "ULTIMATE" };
+// 무대 장치 — 처음 한 번 붙인다. 마법진 · 큰 글씨는 무대에, 빛(캔버스) · 섬광은 패널 전체에 깔아 무대 밖까지 번진다.
+const drawPortalEl = document.createElement("div");
+drawPortalEl.className = "dwPortal";
+drawPortalEl.innerHTML = '<i class="dwPortalGlow"></i><i class="dwPortalRing"></i><i class="dwPortalRing two"></i><i class="dwPortalCore"></i>';
+const drawFxCanvas = document.createElement("canvas");
+drawFxCanvas.className = "dwFxCanvas";
+const drawBannerEl = document.createElement("div");
+drawBannerEl.className = "dwBanner";
+drawBannerEl.innerHTML = '<b class="dwBannerMain"></b><span class="dwBannerSub"></span>';
+const drawFlashEl = document.createElement("div");
+drawFlashEl.className = "dwFlash";
+const drawSkipEl = document.createElement("p");
+drawSkipEl.className = "dwSkipHint";
+drawStageEl.append(drawPortalEl, drawBannerEl, drawSkipEl);
+drawPanelEl.append(drawFxCanvas, drawFlashEl);
+const drawFx = createDrawFx(drawFxCanvas);
+const drawReduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+let drawSkip = false;
+drawStageEl.addEventListener("click", (e) => {
+  if (!drawRevealing) return;
+  e.stopPropagation();
+  drawSkip = true;
+});
+// 기다리기 — 건너뛰면 바로 끝난다.
+const drawWait = (ms) => new Promise((resolve) => {
+  const until = performance.now() + ms;
+  const tick = () => (drawSkip || performance.now() >= until ? resolve() : setTimeout(tick, 25));
+  tick();
+});
+const restartClass = (node, cls) => {
+  node.classList.remove(cls);
+  void node.offsetWidth;
+  node.classList.add(cls);
+};
+// 캔버스 위의 자리 — 그 요소의 가운데.
+function drawFxPoint(node) {
+  const c = drawFxCanvas.getBoundingClientRect();
+  const r = node.getBoundingClientRect();
+  return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
+}
+function drawFlash(color, strength = 1) {
+  drawFlashEl.style.setProperty("--fl", color);
+  drawFlashEl.style.setProperty("--fa", String(strength));
+  restartClass(drawFlashEl, "on");
+}
+function drawShake(big = false) {
+  if (drawReduced()) return;
+  drawPanelEl.classList.remove("dwShake", "dwShakeBig");
+  void drawPanelEl.offsetWidth;
+  drawPanelEl.classList.add(big ? "dwShakeBig" : "dwShake");
+}
+function drawBanner(rarity) {
+  const rank = DRAW_RARITIES.indexOf(rarity);
+  drawBannerEl.dataset.rarity = rarity;
+  drawBannerEl.querySelector(".dwBannerMain").textContent = translateRarity(rarity) + (rank >= 4 ? "!!" : "!");
+  drawBannerEl.querySelector(".dwBannerSub").textContent = DRAW_BANNER_SUB[rarity] ?? "";
+  restartClass(drawBannerEl, "show");
+}
+// 카드 하나가 뒤집힐 때의 터짐 — main이면(한 번 뽑기 · 열 번 중 가장 좋은 카드) 크게.
+function drawBurst(card, rarity, main) {
+  const rank = DRAW_RARITIES.indexOf(rarity);
+  const c = DRAW_FX_COLORS[rarity] ?? "#c9d4ff";
+  const { x, y } = drawFxPoint(card);
+  const k = (main ? 1 : 0.6) * (drawReduced() ? 0.4 : 1);
+  const n = (count) => Math.round(count * k);
+  if (rank <= 1) {
+    drawFx.sparks(x, y, c, n(rank ? 26 : 14), rank ? 220 : 160);
+    if (rank) drawFx.ring(x, y, c, 120, 0.6, 4);
+    return;
+  }
+  if (rank === 2) { // 영웅
+    drawFx.ring(x, y, c, 190, 0.7, 7);
+    setTimeout(() => drawFx.ring(x, y, "#eadcff", 260, 0.9, 4), 120);
+    drawFx.sparks(x, y, c, n(46), 300);
+    drawFx.stars(x, y, "#f1e6ff", n(12), 140);
+    drawFlash(c, 0.35);
+    return;
+  }
+  if (rank === 3) { // 신성
+    drawFlash("#fff3c4", 0.75);
+    drawFx.rays(x, y, "#ffd166", { count: 10, length: 480, seconds: 2.4, spin: 0.4 });
+    drawFx.ring(x, y, "#ffd166", 230, 0.8, 8);
+    setTimeout(() => drawFx.ring(x, y, "#fff3c4", 320, 1, 4), 140);
+    drawFx.confetti(x, y, ["#ffd166", "#fff3c4", "#ffffff", "#e8b04a"], n(110));
+    drawFx.sparks(x, y, "#ffe9a8", n(60), 360);
+    drawFx.stars(x, y, "#fff6d8", n(18), 200);
+    drawShake(false);
+    return;
+  }
+  if (rank === 4) { // 레전드
+    drawFlash("#ffb08a", 0.95);
+    drawShake(true);
+    drawFx.rays(x, y, "#ff6a3d", { count: 14, length: 580, seconds: 2.8, spin: 0.6 });
+    drawFx.rays(x, y, "#ffd166", { count: 7, length: 420, seconds: 2.4, spin: -0.35, width: 0.1 });
+    drawFx.ring(x, y, "#ff5f57", 260, 0.85, 10);
+    setTimeout(() => drawFx.ring(x, y, "#ffd166", 360, 1.1, 5), 150);
+    setTimeout(() => drawFx.ring(x, y, "#ff8a5a", 440, 1.3, 3), 320);
+    drawFx.embers(x, y, "#ff8a3d", n(110));
+    drawFx.confetti(x, y, ["#ff5f57", "#ffd166", "#ff9a5a", "#ffffff"], n(120));
+    drawFx.sparks(x, y, "#ffc08a", n(80), 420);
+    return;
+  }
+  // 얼티밋
+  drawFlash("#ffffff", 1.2);
+  drawShake(true);
+  drawFx.rays(x, y, "#ffffff", { count: 18, length: 700, seconds: 3.6, spin: 0.5, rainbow: true });
+  drawFx.rays(x, y, "#ffffff", { count: 9, length: 480, seconds: 3.2, spin: -0.4, rainbow: true, width: 0.09 });
+  for (const [i, col] of ["#7af0ff", "#ff8fd1", "#ffe59a"].entries()) setTimeout(() => drawFx.ring(x, y, col, 260 + i * 110, 1 + i * 0.25, 9 - i * 2), i * 160);
+  drawFx.shards(x, y, n(90));
+  drawFx.confetti(x, y, ["#7af0ff", "#b79bff", "#ff8fd1", "#ffe59a", "#8affc8", "#ffffff"], n(170));
+  drawFx.stars(x, y, "#ffffff", n(34), 280);
+  drawFx.sparks(x, y, "#ffffff", n(90), 460);
+}
+
+// 1. 소환 — 좋은 등급이 숨어 있을수록 오래 모으고, 도중에 그 색으로 바뀐다.
+async function drawSummon(bestRarity, single) {
+  const rank = DRAW_RARITIES.indexOf(bestRarity);
+  const ms = (single ? 1000 : 800) + [0, 0, 300, 650, 1000, 1500][rank];
+  const { x, y } = drawFxPoint(drawStageEl);
+  drawPortalEl.style.setProperty("--pc", "#c9d4ff");
+  drawPortalEl.dataset.rarity = "";
+  restartClass(drawPortalEl, "on");
+  drawStageEl.classList.add("summoning");
+  playDrawCharge(rank, ms / 1000);
+  drawFx.converge(x, y, "#c9d4ff", ms / 1000 - 0.15, 300);
+  const timers = [];
+  if (rank >= 2) {
+    timers.push(setTimeout(() => {
+      const c = DRAW_FX_COLORS[bestRarity];
+      drawPortalEl.style.setProperty("--pc", c);
+      drawPortalEl.dataset.rarity = bestRarity;
+      drawFx.setConvergeColor(c);
+      drawFlash(c, 0.3);
+      drawFx.ring(x, y, c, 150, 0.6, 5);
+    }, ms * 0.55));
+  }
+  if (rank >= 4) {
+    for (const k of [0.68, 0.84]) timers.push(setTimeout(() => { drawFlash("#ffffff", 0.45); drawShake(false); }, ms * k));
+  }
+  await drawWait(ms);
+  for (const id of timers) clearTimeout(id);
+  drawPortalEl.classList.add("burst");
+  drawStageEl.classList.remove("summoning");
+  drawFx.ring(x, y, rank >= 2 ? DRAW_FX_COLORS[bestRarity] : "#c9d4ff", 220, 0.6, 6);
+  setTimeout(() => drawPortalEl.classList.remove("on", "burst"), 450);
+}
+
+// 결과 카드를 깔고 한 장씩 뒤집는다(위 연출). 다 끝나면 resolve.
+export async function playDrawReveal(results) {
   drawRevealing = true;
+  drawSkip = false;
   drawOneEl.disabled = drawTenEl.disabled = drawExchangeEl.disabled = true;
   const single = results.length === 1;
-  const best = Math.max(...results.map((r) => DRAW_RARITIES.indexOf(r.rarity)));
+  const ranks = results.map((r) => DRAW_RARITIES.indexOf(r.rarity));
+  const bestRank = Math.max(...ranks);
+  const bestIdx = ranks.indexOf(bestRank);
+  const bestRarity = results[bestIdx].rarity;
+  drawSkipEl.textContent = t("drawSkipHint");
   drawStageEl.dataset.state = single ? "single" : "multi";
-  // 기다릴 때의 초승달(.dwIdle)은 남겨 둔다 — 구역을 바꾸면 다시 보여야 한다. 지난 카드만 걷고 새 카드를 단다.
+  drawStageEl.classList.add("revealing");
+  // 기다릴 때의 초승달(.dwIdle)은 남겨 둔다 — 구역을 바꾸면 다시 보여야 한다. 지난 카드만 걷는다.
   drawStageEl.querySelectorAll(".dwCard").forEach((c) => c.remove());
-  drawStageEl.insertAdjacentHTML("beforeend", results.map((r) => {
-    const skin = SKINS.find((s) => s.id === r.skinId);
-    const cos = COSMETICS.find((c) => c.id === r.cosmeticId);
-    const item = skin ?? cos;
-    const name = skin ? translateSkinName(skin.id) : cos ? translateCosmeticName(cos.id) : translateRarity(r.rarity);
-    const sub = skin ? translateWeaponName(skin.weaponId) : cos ? translateCosmeticSlot(cos.slot) : "";
-    const tag = r.duplicate
-      ? `<span class="dwTag dup">${escapeHtml(t("drawDupTag", fmtShards(r.shards)))}</span>`
-      : `<span class="dwTag new">NEW</span>`;
-    return `<div class="dwCard" data-rarity="${r.rarity}"${DRAW_RARITIES.indexOf(r.rarity) === best ? ' data-best=""' : ""}>` +
-      `<div class="dwCardInner">` +
-        `<div class="dwBack"><span class="dwMoon"></span></div>` +
-        `<div class="dwFront"><span class="dwFrontRarity">${escapeHtml(translateRarity(r.rarity))}</span>` +
-          `<i class="dwFrontThumb${cos ? " outfit" : ""}"${item ? drawThumbStyle(item.id) : ""}></i>` +
-          `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
-      `</div></div>`;
-  }).join(""));
+  drawFx.clear();
   // 아직 안 찍은 그림은 나온 스킨 것만 먼저 찍는다 — 구역 전체(기본 구역은 80개가 넘는다)를 찍느라 카드가 늦게 뒤집히지 않게.
   const itemOf = (r) => r.skinId ?? r.cosmeticId;
   ensureDrawThumbs(() => {
@@ -6193,29 +6343,81 @@ export function playDrawReveal(results) {
       if (url) card.querySelector(".dwFrontThumb").style.setProperty("--thumb", `url('${url}')`);
     }
   }, [...new Set(results.map(itemOf).filter(Boolean))]);
+
+  await drawSummon(bestRarity, single);
+
+  drawStageEl.insertAdjacentHTML("beforeend", results.map((r, i) => {
+    const skin = SKINS.find((s) => s.id === r.skinId);
+    const cos = COSMETICS.find((c) => c.id === r.cosmeticId);
+    const item = skin ?? cos;
+    const name = skin ? translateSkinName(skin.id) : cos ? translateCosmeticName(cos.id) : translateRarity(r.rarity);
+    const sub = skin ? translateWeaponName(skin.weaponId) : cos ? translateCosmeticSlot(cos.slot) : "";
+    const tag = r.duplicate
+      ? `<span class="dwTag dup">${escapeHtml(t("drawDupTag", fmtShards(r.shards)))}</span>`
+      : `<span class="dwTag new">NEW</span>`;
+    return `<div class="dwCard" data-rarity="${r.rarity}"${i === bestIdx ? ' data-best=""' : ""} style="--deal: ${i * 45}ms">` +
+      `<div class="dwCardInner">` +
+        `<div class="dwBack"><span class="dwMoon"></span></div>` +
+        `<div class="dwFront"><span class="dwFrontRarity">${escapeHtml(translateRarity(r.rarity))}</span>` +
+          `<i class="dwFrontThumb${cos ? " outfit" : ""}"${item ? drawThumbStyle(item.id) : ""}></i>` +
+          `<b class="dwFrontName">${escapeHtml(name)}</b><span class="dwFrontWeapon">${escapeHtml(sub)}</span>${tag}</div>` +
+      `</div></div>`;
+  }).join(""));
   const cards = [...drawStageEl.querySelectorAll(".dwCard")];
-  const step = single ? 0 : 260;
-  const lead = single ? 650 : 420;
-  return new Promise((resolve) => {
-    cards.forEach((card, i) => {
-      setTimeout(() => {
-        card.classList.add("flipped");
-        const rarity = results[i].rarity;
-        const big = DRAW_RARITIES.indexOf(rarity) >= DRAW_RARITIES.indexOf("heroic");
-        if (single || big || i === cards.length - 1) playRouletteWin(DRAW_SOUND[rarity] ?? "gem5");
-        if (big) {
-          drawStageEl.classList.remove("burst");
-          void drawStageEl.offsetWidth;
-          drawStageEl.dataset.burst = rarity;
-          drawStageEl.classList.add("burst");
-        }
-      }, lead + i * step);
-    });
+  await drawWait(single ? 380 : 420 + cards.length * 45);
+
+  for (const [i, card] of cards.entries()) {
+    const rarity = results[i].rarity;
+    const rank = ranks[i];
+    const good = rank >= 2;
+    const main = single || i === bestIdx;
+    // 영웅 이상 — 뒤집기 전에 멈춰 그 카드가 떨리며 빛을 모은다(열 번 뽑기에서도, 한 번 뽑기에서도).
+    if (good && !drawSkip) {
+      const ms = 520 + (rank - 2) * 220;
+      card.classList.add("tense");
+      playDrawSuspense(rank, ms / 1000);
+      const { x, y } = drawFxPoint(card);
+      drawFx.converge(x, y, DRAW_FX_COLORS[rarity], ms / 1000, 120);
+      await drawWait(ms);
+      card.classList.remove("tense");
+    }
+    card.classList.add("flipped");
+    if (good) card.classList.add("big");
+    // 건너뛰면 남은 카드가 한꺼번에 뒤집힌다 — 소리 · 터짐은 가장 좋은 카드 하나만(열 개가 동시에 울리지 않게).
+    if (drawSkip && !main) continue;
+    if (good) {
+      playRouletteWin(DRAW_SOUND[rarity] ?? "gem5");
+      if (rank >= 3) playDrawJackpot(rank);
+    } else if (single) playRouletteWin(DRAW_SOUND[rarity] ?? "gem5");
+    else playDrawFlick();
+    // 뒤집히는 회전이 반쯤 지났을 때 터진다(앞면이 보이기 시작하는 순간).
     setTimeout(() => {
-      drawRevealing = false;
-      resolve();
-    }, lead + (cards.length - 1) * step + (single ? 900 : 600));
-  });
+      drawBurst(card, rarity, main);
+      if (good && main) drawBanner(rarity);
+    }, good ? 360 : 180);
+    await drawWait(single ? 200 : good ? 700 + rank * 140 : 150);
+  }
+
+  // 4. 쇼케이스 — 신성 이상이 나오면 그 카드를 무대 한가운데로 크게 데려와 빛줄기를 등지고 잠시 머문다.
+  if (bestRank >= 3 && !drawSkip) {
+    const card = cards[bestIdx];
+    await drawWait(single ? 500 : 350);
+    const s = drawFxPoint(drawStageEl);
+    const c = drawFxPoint(card);
+    card.style.setProperty("--dx", `${s.x - c.x}px`);
+    card.style.setProperty("--dy", `${s.y - c.y}px`);
+    drawStageEl.classList.add("showcasing");
+    card.classList.add("showcase");
+    drawFx.rays(s.x, s.y, DRAW_FX_COLORS[bestRarity], { count: bestRank >= 5 ? 16 : 12, length: 560, seconds: 2.6, spin: 0.3, rainbow: bestRank >= 5 });
+    drawFx.stars(s.x, s.y, bestRank >= 5 ? "#ffffff" : DRAW_FX_COLORS[bestRarity], 22, 230);
+    await drawWait(single ? 1900 : 2300);
+    card.classList.remove("showcase");
+    drawStageEl.classList.remove("showcasing");
+  }
+  await drawWait(single ? 500 : 400);
+  drawStageEl.classList.remove("revealing");
+  drawRevealing = false;
+  drawSkip = false;
 }
 
 export function onDrawButtonClick(callback) { clickHandler(drawButtonEl, callback); }

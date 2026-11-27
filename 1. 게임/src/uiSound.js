@@ -1283,3 +1283,59 @@ export function playEaFinalize() {
   glassBell(ctx, t + 0.2, HZ(14), 0.05, panned(ctx, d, 0.2), 1.6); // B5
   sparkle(ctx, t + 0.25, 8, 0.6, 0.026, d);
 }
+
+// ── 스킨 뽑기 연출(사용자 요청 — "스킨 뽑기 연출 최대한 화려하게, 특히 좋은 스킨 등급 떴을때") ────────────────────────────
+// rank는 등급 순서(0 희귀 · 1 초희귀 · 2 영웅 · 3 신성 · 4 레전드 · 5 얼티밋). 좋은 등급이 숨어 있을수록 기를 오래 · 크게 모은다.
+
+// 소환 — 가운데 마법진으로 빛이 빨려 드는 동안. 바람이 빨려 들고 낮은 웅웅거림이 끌어올려지며, 영웅부터는 팀파니가 구르고,
+// 신성부터는 넓은 화음이 부풀고, 레전드부터는 번개가 두 번 친다. dur은 초 — 그 끝에 카드가 나온다.
+export function playDrawCharge(rank, dur) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.45 });
+  suckIn(ctx, t, dur, 0.05 + rank * 0.012, d, 300, 6000 + rank * 700);
+  chargeDrone(ctx, t, dur, 70, 140 + rank * 45, 0.035 + rank * 0.01, d);
+  if (rank >= 2) timpaniRoll(ctx, t + dur * 0.45, dur * 0.55, 65.4, 0.1 + rank * 0.03, d);
+  if (rank >= 3) widePad(ctx, t + dur * 0.3, [HZ(-9), HZ(-5), HZ(-2), HZ(3)], dur * 0.75 + 0.3, 0.018 + (rank - 3) * 0.008, d);
+  if (rank >= 4) {
+    for (const k of [0.68, 0.84]) {
+      noiseClick(ctx, t + dur * k, { duration: 0.18, filterType: "highpass", freq: 1800, q: 0.7, peak: 0.12, dest: d });
+      tone(ctx, t + dur * k, { type: "sawtooth", from: 2400, to: 300, duration: 0.16, peak: 0.03, dest: d });
+    }
+  }
+}
+
+// 영웅 이상 카드가 뒤집히기 직전의 멈춤 — 심장이 두 번 뛰고 북이 구르며 높은 유리 떨림이 올라간다.
+export function playDrawSuspense(rank, dur) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.35 });
+  for (const k of [0, 0.26]) tone(ctx, t + k, { type: "sine", from: 70, to: 42, duration: 0.2, peak: 0.22, dest: d });
+  timpaniRoll(ctx, t + 0.1, Math.max(0.2, dur - 0.1), 73.4, 0.1 + rank * 0.03, d);
+  const n = Math.round(dur / 0.06);
+  for (let i = 0; i < n; i++) tone(ctx, t + i * 0.06, { type: "sine", from: 1400 + i * (60 + rank * 25), duration: 0.05, peak: 0.012 + i * 0.002, dest: d });
+}
+
+// 흔한 카드 한 장이 넘어가는 소리 — 종이를 튕기는 짧은 "탁"과 작은 종(10회 뽑기에서 소리가 뭉개지지 않게 짧게).
+export function playDrawFlick() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.005;
+  const d = createVoice(ctx, { send: 0.2 });
+  noiseClick(ctx, t, { duration: 0.025, filterType: "bandpass", freq: 3200, q: 1.2, peak: 0.07, dest: d });
+  tone(ctx, t + 0.01, { type: "sine", from: 1760, duration: 0.18, peak: 0.02, dest: d });
+}
+
+// 좋은 등급의 당첨음 — 룰렛의 당첨음(영웅 보석 폭포 · 신성 베일 · 레전드 팡파르 · 얼티밋 별)에, 신성부터는 바닥을 울리는 충격과
+// 합창처럼 넓은 화음을 한 겹 더 얹는다.
+export function playDrawJackpot(rank) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.5 });
+  impactBoom(ctx, t, 0.16 + (rank - 3) * 0.06, d);
+  widePad(ctx, t + 0.05, rank >= 5 ? [HZ(-17), HZ(-10), HZ(-5), HZ(2), HZ(7)] : rank >= 4 ? [HZ(-21), HZ(-14), HZ(-9), HZ(-5), HZ(0)] : [HZ(-7), HZ(-3), HZ(0), HZ(4)], 2.6, 0.03, d);
+  sparkle(ctx, t + 0.2, 20 + rank * 6, 1.8, 0.03, d);
+}

@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.196.2] — 2026-11-27
+
+### Changed
+
+- **The skin draw presentation is now far more spectacular** — the better the rarity, the longer the build-up and the bigger the burst.
+  - When you draw, the stage darkens and light is pulled into a magic circle in the middle. If a Heroic or better is hiding inside, it shifts to that rarity's color partway through, and from Legendary up lightning strikes and the screen shakes.
+  - Heroic-or-better cards pause before flipping, trembling as they gather light, then spin one and a half turns after a drumroll.
+  - Each rarity bursts differently: Divine with golden light rays and confetti, Legendary with red light rays, embers and screen shake, Ultimate with a white flash, rainbow rays and prism shards. Big titles like "LEGENDARY!!" pop up too.
+  - When a Divine or better appears, that card comes forward to the center of the stage at the end and lingers for a moment.
+  - Click the stage during the presentation to skip it.
+
 ## [0.196.1] — 2026-11-27
 
 ### Changed
