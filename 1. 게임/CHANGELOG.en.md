@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.200.2] — 2026-11-28
+
+### Changed
+
+- The developer cheat aim now hits the nearest enemy no matter where you shoot from or which way you face — through walls and beyond range, guns land headshots, and RPG and BOMB LAUNCHER shots home in on the enemy.
+
 ## [0.200.1] — 2026-11-28
 
 ### Changed

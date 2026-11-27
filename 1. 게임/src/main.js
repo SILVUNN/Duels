@@ -2770,6 +2770,7 @@ function fireBomb() {
   const velocity = look.clone().multiplyScalar(def.launchSpeed);
   velocity.y += def.launchLift;
   launchBomb(start, velocity, bombStyle(skin));
+  if (player.cheats.aim) activeGrenades[activeGrenades.length - 1].cheat = true; // 개발자 치트 에임 — 적을 따라가고 벽을 지난다
   powderShot(skin, def);
   if (pvpMode) multiplayer.sendBomb({ pos: start.toArray(), vel: velocity.toArray(), skin });
 }
@@ -3116,6 +3117,43 @@ function syncCheats() {
     cheatBadgeEl.hidden = on.length === 0;
   }
 }
+// 에임의 "아무 데서 쏴도 맞게"(사용자 요청 — "에임핵은 아무데서 쏴도 맞게") — 어느 쪽을 보든, 벽 너머든, 사거리 밖이든
+// 쏘는 순간 **가장 가까운 살아 있는 적**에게 맞는다. 총 · 활 · 스프레이는 머리, 근접 무기는 몸통(칼은 뒤치기), 화염방사기는
+// 몸통이다. 로켓 · 폭탄은 그 적을 따라 날아가며 벽 · 바닥에 막히지 않는다(steerToCheatTarget). 수류탄 · 올가미는 그대로다.
+const _cheatSteer = new THREE.Vector3();
+const _rocketForward = new THREE.Vector3(0, 0, -1);
+const _cheatTo = new THREE.Vector3();
+function cheatTarget(from) {
+  let best = null;
+  let bestD = Infinity;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    const d = enemy.group.position.distanceToSquared(from);
+    if (d < bestD) {
+      bestD = d;
+      best = enemy;
+    }
+  }
+  return best;
+}
+function cheatHit(def) {
+  const enemy = cheatTarget(camera.position);
+  if (!enemy) return null;
+  const hitType = def.melee ? (def.backstabDamage ? "backstab" : "body") : def.flameRadius ? "body" : "head";
+  return { hitType, enemy, distance: enemy.group.position.distanceTo(camera.position) };
+}
+// 날아가는 탄의 방향(dir, 단위 벡터)을 가장 가까운 적의 몸 가운데 쪽으로 바로 돌린다. mesh가 있으면 앞(-Z)을 그쪽으로 세운다.
+function steerToCheatTarget(pos, dir, mesh) {
+  const enemy = cheatTarget(pos);
+  if (!enemy) return;
+  _cheatTo.copy(enemy.group.position);
+  _cheatTo.y += CHARACTER.height * 0.6;
+  _cheatTo.sub(pos);
+  if (_cheatTo.lengthSq() < 1e-6) return;
+  dir.copy(_cheatTo.normalize());
+  if (mesh) mesh.quaternion.setFromUnitVectors(_rocketForward, dir);
+}
+
 // 에임 — 앞쪽 70° 안에서 벽에 가리지 않은 적 가운데 지금 보는 쪽과 가장 가까운 적의 머리로 조준을 바로 붙인다.
 function cheatAim() {
   camera.getWorldDirection(_aimLook);
@@ -3156,12 +3194,20 @@ function updateGrenades(dt) {
   const bounce = def.bounce ?? 0.45;
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
-    g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
+    if (g.cheat) {
+      // 개발자 치트 에임으로 쏜 폭탄 — 중력 없이 가장 가까운 적의 몸 가운데로 곧장 날아가고 벽에 막히지 않는다.
+      const speed = Math.max(40, g.velocity.length());
+      _cheatSteer.copy(g.velocity).normalize();
+      steerToCheatTarget(g.mesh.position, _cheatSteer, null);
+      g.velocity.copy(_cheatSteer).multiplyScalar(speed);
+    } else {
+      g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
+    }
     _segA.copy(g.mesh.position);
     g.mesh.position.addScaledVector(g.velocity, dt);
     g.fuse -= dt;
     // 벽을 먼저 본다 — 벽 너머의 사람을 직격하거나 벽을 뚫고 지나가지 않게.
-    const wall = sweepGrenade(g, _segA, bounce);
+    const wall = g.cheat ? null : sweepGrenade(g, _segA, bounce);
     if (g.bomb && wall === "top") g.fuse = 0; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
     if (g.bomb && g.fuse > 0) {
       _segB.copy(g.mesh.position);
@@ -3215,7 +3261,7 @@ function updateGrenades(dt) {
     }
 
     // ── 벽·엄폐물 — 닿으면 튕겨 나온다 ──
-    for (const box of colliders) {
+    for (const box of g.cheat ? [] : colliders) {
       if (!box.containsPoint(g.mesh.position)) continue;
       // 가장 얕게 빠져나갈 수 있는 축으로 밀어내고, 그 축의 속도만 뒤집는다.
       const toMin = g.mesh.position.clone().sub(box.min);
@@ -3368,6 +3414,7 @@ function fireRocket() {
   dir.normalize();
 
   launchRocket(start, dir, style);
+  if (player.cheats.aim) activeRockets[activeRockets.length - 1].cheat = true; // 개발자 치트 에임 — 적을 따라가고 벽을 지난다
   powderShot(skin, def); // 레트로 RPG의 흰 화약 연기
   if (pvpMode) multiplayer.sendRocket({ pos: start.toArray(), dir: dir.toArray(), skin });
 }
@@ -3422,13 +3469,15 @@ function updateRockets(dt) {
     const boost = Math.min(1, r.age / (def.rocketBoostTime ?? 0.35));
     const speed = (def.rocketLaunchSpeed ?? def.rocketSpeed) + (def.rocketSpeed - (def.rocketLaunchSpeed ?? def.rocketSpeed)) * boost * boost;
     const step = speed * dt;
+    // 개발자 치트 에임으로 쏜 로켓 — 매 프레임 가장 가까운 적의 몸 가운데로 방향을 튼다(아래에서 벽 · 바닥에도 막히지 않는다).
+    if (r.cheat) steerToCheatTarget(r.mesh.position, r.direction, r.mesh);
     _segA.copy(r.mesh.position);
     _segB.copy(_segA).addScaledVector(r.direction, step);
 
     // 이번 구간에서 가장 먼저 닿는 것 — 벽·엄폐물 / 바닥 / 사람. along은 구간 안의 비율(0~1).
     let hit = null;
     _rocketRay.set(_segA, r.direction);
-    for (const box of blockers) {
+    for (const box of r.cheat ? [] : blockers) {
       if (box.containsPoint(_segA)) continue; // 상자 안에서 출발(맵 가장자리에 붙어 쏜 경우) — 안 막는다
       if (_rocketRay.intersectBox(box, _rocketHit)) {
         const d = _rocketHit.distanceTo(_segA);
@@ -3437,7 +3486,7 @@ function updateRockets(dt) {
         }
       }
     }
-    if (_segB.y <= 0.15 && _segA.y > 0.15) {
+    if (!r.cheat && _segB.y <= 0.15 && _segA.y > 0.15) {
       const along = (_segA.y - 0.15) / (_segA.y - _segB.y);
       if (!hit || along < hit.along) hit = { along, kind: "ground", normal: new THREE.Vector3(0, 1, 0) };
     }
@@ -5500,7 +5549,9 @@ function resolveAction(weapon, result) {
   // 확정, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스프링" 참고).
   if (weapon.def.launchSelf) player.applyLaunch(weapon.def.launchSelf, weapon.def.hoverDuration ?? 0);
   for (const dmg of result) {
-    const hit = weapon.def.melee ? meleeScan(weapon.def) : weapon.def.flameRadius ? flameScan(weapon.def) : hitscan(weapon.def.range);
+    // 개발자 치트 에임 — 어디를 보고 쏘든(벽 너머 · 사거리 밖이어도) 가장 가까운 적에게 맞는다(cheatHit).
+    const hit = player.cheats.aim ? cheatHit(weapon.def)
+      : weapon.def.melee ? meleeScan(weapon.def) : weapon.def.flameRadius ? flameScan(weapon.def) : hitscan(weapon.def.range);
     applyDamage(weapon, hit, dmg);
   }
 }
