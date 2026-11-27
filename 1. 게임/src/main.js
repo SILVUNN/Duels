@@ -3084,6 +3084,73 @@ function sweepGrenade(g, from, bounce) {
   return axis === "y" && sign > 0 ? "top" : "side";
 }
 
+// ── 개발자 치트(사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단, 안티치트에는
+// 안걸림)") ────────────────────────────────────────────────────────────────────────
+// 켜고 끄는 곳은 관리자 페이지("시험 도구" → 개발자 치트)이고, 값은 관리자 프로필의 adminCheats다(관리자 계정이 아니면 늘 꺼짐).
+// 플라이 · 벽뚫은 player.js가, 에임은 아래 cheatAim이 맡는다. 서버의 안티치트는 치트를 켠 동안 이 계정을 검사하지 않는다
+// (3. 서버/anticheat.py의 set_cheat_exempt).
+const NO_CHEATS = Object.freeze({ fly: false, aim: false, noclip: false });
+const CHEAT_AIM_CONE = Math.cos((70 * Math.PI) / 180); // 지금 보는 쪽에서 70° 안의 적만 노린다(뒤돌아 휙 돌지 않게)
+const _aimHead = new THREE.Vector3();
+const _aimBest = new THREE.Vector3();
+const _aimDir = new THREE.Vector3();
+const _aimLook = new THREE.Vector3();
+const _aimRay = new THREE.Ray();
+const _aimHit = new THREE.Vector3();
+const _aimMatrix = new THREE.Matrix4();
+const _aimQuat = new THREE.Quaternion();
+let cheatBadgeEl = null;
+function syncCheats() {
+  const cheats = profile?.isAdmin ? profile.adminCheats : NO_CHEATS;
+  player.cheats = cheats;
+  // 켜져 있는 동안 화면 왼쪽 위에 작게 표시한다 — 켜 둔 걸 잊고 정상 플레이로 착각하지 않게.
+  const on = [cheats.fly && "FLY", cheats.aim && "AIM", cheats.noclip && "NOCLIP"].filter(Boolean);
+  if (!cheatBadgeEl && on.length) {
+    cheatBadgeEl = document.createElement("div");
+    cheatBadgeEl.style.cssText = "position:fixed;left:12px;top:12px;z-index:60;padding:3px 9px;border-radius:6px;font:800 11px/1.4 sans-serif;" +
+      "letter-spacing:.08em;color:#9fe3ff;background:rgba(10,30,50,.72);border:1px solid rgba(90,190,255,.55);pointer-events:none";
+    document.body.append(cheatBadgeEl);
+  }
+  if (cheatBadgeEl) {
+    cheatBadgeEl.textContent = `DEV CHEATS · ${on.join(" · ")}`;
+    cheatBadgeEl.hidden = on.length === 0;
+  }
+}
+// 에임 — 앞쪽 70° 안에서 벽에 가리지 않은 적 가운데 지금 보는 쪽과 가장 가까운 적의 머리로 조준을 바로 붙인다.
+function cheatAim() {
+  camera.getWorldDirection(_aimLook);
+  let bestDot = CHEAT_AIM_CONE;
+  let found = false;
+  for (const enemy of opponents) {
+    if (!enemy.alive) continue;
+    _aimHead.copy(enemy.group.position);
+    _aimHead.y += CHARACTER.eyeHeight - 0.15;
+    _aimDir.subVectors(_aimHead, camera.position);
+    const dist = _aimDir.length();
+    if (dist < 0.5) continue;
+    _aimDir.divideScalar(dist);
+    const d = _aimDir.dot(_aimLook);
+    if (d < bestDot) continue;
+    _aimRay.set(camera.position, _aimDir);
+    let blocked = false;
+    for (const box of colliders) {
+      if (box.containsPoint(camera.position)) continue; // 벽뚫로 벽 안에 들어가 있을 때 — 그 벽은 보지 않는다
+      if (_aimRay.intersectBox(box, _aimHit) && _aimHit.distanceTo(camera.position) < dist - 0.3) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+    bestDot = d;
+    found = true;
+    _aimBest.copy(_aimHead);
+  }
+  if (!found) return;
+  _aimMatrix.lookAt(camera.position, _aimBest, camera.up);
+  _aimQuat.setFromRotationMatrix(_aimMatrix);
+  camera.quaternion.copy(_aimQuat); // 바로 붙인다 — 이번 프레임에 나가는 발이 머리로 간다
+}
+
 function updateGrenades(dt) {
   const def = WEAPONS.grenade;
   const bounce = def.bounce ?? 0.45;
@@ -5703,6 +5770,7 @@ function animate() {
   // 사람과 하는 매치는 포인터가 풀려 있어도 돌린다 — 잡히는 순간 클릭 없이 시작하거나(대기 중 Esc를 눌러 둔 채
   // 잡혔을 때) 밴을 마치고 판을 시작하면, 클릭할 때까지 잠금이 없다. 예전엔 그동안 이 화면만 라운드 시계가 멈춰
   // 상대보다 늦게 시작했다(검수 체크리스트 02). 사격은 canPlayerAct()가 잠금을 보므로 여전히 막힌다.
+  syncCheats(); // 개발자 치트(관리자 계정만) — 프로필 값을 플레이어에 넣고 켜져 있으면 왼쪽 위에 표시한다
   if (player.controls.isLocked || (pvpMode && appState === "match")) {
     if (appState === "lobby" || appState === "pvpWaiting" || appState === "mapTest") {
       // 로비, 그리고 1v1 상대를 기다리는 동안(대전 맵에 순간이동한 채로 대기 —
@@ -5715,6 +5783,8 @@ function animate() {
       // "따따딱" 나머지 발이 자동으로 마저 나가야 한다 — midBurst가 그동안 계속 참이라
       // firing이 꺼져도 이 프레임 루프가 이어서 fire()를 불러 준다.
       // 활·수류탄은 누르고 있는 동안 "겨누는" 중이라 연사하지 않는다 — 뗄 때 한 번 나간다.
+      // 개발자 치트 — 에임: 쏘거나 조준하는 동안 앞쪽의 보이는 적 머리에 조준을 붙인다(쏘기 전에 돌려야 이번 발이 머리로 간다).
+      if (player.cheats.aim && (firing || aiming)) cheatAim();
       if (!holdToRelease(player.activeWeapon.def) && (firing || player.activeWeapon.midBurst)) {
         handlePrimaryFire();
       }

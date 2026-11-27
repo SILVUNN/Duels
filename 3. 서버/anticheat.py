@@ -88,6 +88,21 @@ _last_state = {}    # username -> (timestamp, x, y, z)
 _last_respawn = {}  # username -> 마지막으로 리스폰을 받아 준 시각(ms)
 _last_blast = {}    # username -> 마지막으로 로켓 점프를 받아 준 시각(ms)
 _last_rpg = {}      # username -> 마지막으로 RPG를 들고 있던 시각(ms)
+# 개발자 치트를 켠 계정(사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단, 안티치트에는
+# 안걸림)") — 관리자 계정만 들어오고(server.py의 handle_admin_set_cheats · 켤 때 프로필에서 다시 읽는다), 들어 있는 동안은 어떤 검사도
+# 하지 않는다: 위치 · 피격은 그대로 중계하고, 신호 · 통계 · 프로필 변화도 기록하지 않는다.
+_cheat_exempt = set()
+
+
+def set_cheat_exempt(username, on):
+    if on:
+        _cheat_exempt.add(username)
+    else:
+        _cheat_exempt.discard(username)
+
+
+def is_cheat_exempt(username):
+    return username in _cheat_exempt
 
 # 리스폰(라운드 시작 때 스폰 자리로 돌아감)은 수십 미터 순간이동이라 그대로 두면 매 라운드
 # "순간이동"으로 잡힌다. 클라이언트가 리스폰 번호를 바꿔 보내면 다음 보고 한 번은 거리 검사를
@@ -164,7 +179,7 @@ def record_signal(username, kind, count=1):
     다르게 봐야 하지만, 한 번에 다 더하면 과하다. 그래서 **제곱근**으로 눌러 담는다:
     10번이 1번의 10배가 아니라 약 3배가 된다.
     """
-    if _db_path is None or not username:
+    if _db_path is None or not username or username in _cheat_exempt:
         return 0.0
     weight = SIGNAL_WEIGHTS.get(kind)
     if weight is None:
@@ -258,7 +273,7 @@ def check_state(username, x, y, z, now_ms=None):
 
     prev = _last_state.get(username)
     _last_state[username] = (now_ms, x, y, z)
-    if prev is None:
+    if prev is None or username in _cheat_exempt:
         return None
     pt, px, py, pz = prev
     dt = (now_ms - pt) / 1000.0
@@ -282,6 +297,8 @@ def check_state(username, x, y, z, now_ms=None):
 
 def check_hit(username, amount, now_ms=None):
     """피격 보고 하나를 검사한다. 받아들일 만하면 None, 아니면 거부 이유 문자열."""
+    if username in _cheat_exempt:
+        return None
     if now_ms is None:
         now_ms = _now_ms()
     try:
@@ -323,6 +340,8 @@ def inspect_profile_change(username, old, new):
     절대 거부하지 않는다 — 저장을 막으면 판단이 틀렸을 때 그 사람의 진행 상황이 사라진다
     (파일 머리말의 원칙 2). 기록된 신호 종류 목록을 돌려준다.
     """
+    if username in _cheat_exempt:
+        return []
     if not isinstance(old, dict) or not isinstance(new, dict):
         return []
     found = []
@@ -355,6 +374,8 @@ def inspect_match_stats(username, stats):
     위조하는 것**은 한 단계 더 나아간 일이고, 조작한 통계가 "사람 같은" 값이면 그건 이미
     핵의 이득을 스스로 지운 셈이다. 공짜로 잡히는 것부터 잡는다.
     """
+    if username in _cheat_exempt:
+        return []
     if not isinstance(stats, dict):
         return []
     found = []

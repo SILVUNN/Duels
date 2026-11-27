@@ -996,6 +996,7 @@ async function loadRouletteFilter() {
     const { profile } = await request("/api/profile");
     showRouletteFilter(profile.adminRouletteFilter ?? { slots: [], rarities: [] });
     showDrawFilter(profile.adminDrawFilter ?? { rarities: [] });
+    showCheats(profile.adminCheats ?? {});
   } catch (err) {
     setRouletteFilterStatus(err.message, "error");
   }
@@ -1058,6 +1059,39 @@ el("drawFilterSaveButton").addEventListener("click", () => {
 
 el("drawFilterClearButton").addEventListener("click", () => {
   saveDrawFilter([], "원래 확률로 뽑습니다.");
+});
+
+// ── 개발자 치트(관리자 전용, 사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단,
+// 안티치트에는 안걸림)") — 켠 치트를 관리자 프로필에 저장한다(서버의 handle_admin_set_cheats가 안티치트 예외도 함께 건다).
+const cheatBoxes = [...document.querySelectorAll("[data-cheat]")];
+
+function setCheatStatus(text, kind) {
+  const p = el("cheatStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function showCheats(cheats) {
+  for (const box of cheatBoxes) box.checked = cheats[box.dataset.cheat] === true;
+}
+
+async function saveCheats(body) {
+  try {
+    const saved = await request("/api/admin/cheats", { method: "POST", body });
+    showCheats(saved);
+    const on = cheatBoxes.filter((b) => saved[b.dataset.cheat]).map((b) => b.parentElement.textContent.split(" — ")[0]);
+    setCheatStatus(on.length ? `켰습니다: ${on.join(" · ")} — 켜 둔 동안 안티치트에 걸리지 않습니다.` : "모두 껐습니다.", "ok");
+  } catch (err) {
+    setCheatStatus(err.message, "error");
+  }
+}
+
+el("cheatSaveButton").addEventListener("click", () => {
+  saveCheats(Object.fromEntries(cheatBoxes.map((b) => [b.dataset.cheat, b.checked])));
+});
+
+el("cheatClearButton").addEventListener("click", () => {
+  saveCheats(Object.fromEntries(cheatBoxes.map((b) => [b.dataset.cheat, false])));
 });
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에

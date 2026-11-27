@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.200.0] — 2026-11-27
+
+### Added
+
+- **The admin page now has "Developer cheats"** — only the admin account can turn on fly (jump key to rise, slide key to descend), aim (auto-aims at the head of the enemy in front) and noclip (walk through walls), and the anticheat ignores the account while they are on.
+
 ## [0.199.3] — 2026-11-27
 
 ### Fixed

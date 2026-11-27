@@ -662,6 +662,29 @@
         <p id="rouletteFilterStatus" class="status"></p>
       </section>
 
+      <!-- 개발자 치트(사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단, 안티치트에는
+           안걸림)") — 관리자 계정에서만 켜지고, 켜 둔 동안 안티치트가 이 계정을 검사하지 않는다(3. 서버/anticheat.py). -->
+      <section data-tone="amber" class="card adminOnly" id="cheatCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-crosshair"/></svg></span>
+          <div>
+            <h2>개발자 치트</h2>
+            <p class="cardSub">관리자 계정에서만 켜집니다. 켜 둔 동안은 안티치트에 걸리지 않습니다. 게임에는 로비에 있을 때 몇 초 안에 적용됩니다</p>
+          </div>
+        </div>
+        <div class="checkGroup">
+          <span class="checkGroupTitle">치트</span>
+          <label><input type="checkbox" data-cheat="fly">플라이 — 점프 키로 오르고 슬라이딩 키로 내려감</label>
+          <label><input type="checkbox" data-cheat="aim">에임 — 쏘거나 조준하는 동안 앞쪽 적 머리에 자동 조준</label>
+          <label><input type="checkbox" data-cheat="noclip">벽뚫 — 벽 · 엄폐물 통과</label>
+        </div>
+        <div class="buttonRow">
+          <button type="button" id="cheatSaveButton">저장</button>
+          <button type="button" id="cheatClearButton" class="secondary">모두 끄기</button>
+        </div>
+        <p id="cheatStatus" class="status"></p>
+      </section>
+
       <!-- 스킨 뽑기 결과 고르기(사용자 요청 — "룰렛 처럼 개발자 계정인 wkjwjn 에만 확률 그거") — 위 룰렛 카드와 같은 방식. -->
       <section data-tone="amber" class="card adminOnly" id="drawFilterCard">
         <div class="cardHead">

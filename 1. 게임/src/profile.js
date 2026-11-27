@@ -147,6 +147,13 @@ function readDrawFilter(serverProfile, username) {
   return { rarities: filter?.rarities ?? [] };
 }
 
+// 관리자 페이지 "개발자 치트"(사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단,
+// 안티치트에는 안걸림)") — 플라이 · 에임 · 벽뚫. 관리자 계정이 아니면 언제나 모두 꺼져 있다(다른 계정은 서버가 값을 버린다).
+function readAdminCheats(serverProfile, username) {
+  const c = username === ADMIN_USERNAME ? serverProfile?.adminCheats : null;
+  return { fly: c?.fly === true, aim: c?.aim === true, noclip: c?.noclip === true };
+}
+
 function leavePenaltyDuration(leaveCount) {
   return LEAVE_PENALTY_MS[leaveCount - 1] ?? LEAVE_PENALTY_MAX_MS;
 }
@@ -284,6 +291,8 @@ export function createProfile(token, username, serverProfile) {
   let rouletteFilter = readRouletteFilter(serverProfile, username);
   // 관리자가 고른 스킨 뽑기 등급 — 위와 같다.
   let drawFilter = readDrawFilter(serverProfile, username);
+  // 개발자 치트 — 위와 같다.
+  let adminCheats = readAdminCheats(serverProfile, username);
 
   // ── 서버 저장 ────────────────────────────────────────────────────────
   // 저장은 **한 번에 하나씩, 항상 최신 상태로** 보낸다. 예전엔 save()가 부를 때마다
@@ -437,6 +446,7 @@ export function createProfile(token, username, serverProfile) {
     let changed = false;
     rouletteFilter = readRouletteFilter(serverProfile, state.username);
     drawFilter = readDrawFilter(serverProfile, state.username);
+    adminCheats = readAdminCheats(serverProfile, state.username);
     const boundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
     if (boundary > state.dormancyBoundary) {
       state.dormancyBoundary = boundary;
@@ -1832,6 +1842,7 @@ export function createProfile(token, username, serverProfile) {
     // 아직 보여주지 않은 시즌 종료 강등이 있으면 {from, to}, 없으면 null.
     get pendingSeasonReset() { return state.pendingSeasonReset; },
     get isAdmin() { return state.username === ADMIN_USERNAME; },
+    get adminCheats() { return adminCheats; }, // 개발자 치트(플라이 · 에임 · 벽뚫) — 관리자 계정만 켜질 수 있다
     get trustRev() { return state.trustRev; },
     applyServerTrust,
     // 관리자 조정으로 신뢰도가 바뀌었을 때 부를 함수 — main.js가 화면을 다시 그리는 데 쓴다.

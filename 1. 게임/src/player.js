@@ -8,6 +8,11 @@ import { createWeapon } from "./weapons.js";
 import { slideMove, groundHeightAt, ceilingHeightAt } from "./collision.js";
 import { getActionForCode } from "./keybinds.js";
 
+// 개발자 치트 — 플라이의 수평 배속 · 오르내리는 속도(units/s) · 발 높이 상한.
+const CHEAT_FLY_SPEED_MULT = 1.8;
+const CHEAT_FLY_VERTICAL = 24;
+const CHEAT_FLY_MAX_FEET = 80;
+
 export class Player {
   constructor(camera, domElement, colliders) {
     this.camera = camera;
@@ -40,6 +45,11 @@ export class Player {
     this.moving = false; // 무기 흔들림(bob) 계산에 쓴다
 
     this.moveState = { forward: false, back: false, left: false, right: false };
+    // 개발자 치트(관리자 계정만 — main.js가 프로필의 adminCheats를 매 프레임 넣어 준다). 플라이는 점프 키로 오르고 슬라이딩 키로
+    // 내려가며, 벽뚫은 벽 · 엄폐물을 그냥 지나간다. 에임은 main.js가 맡는다.
+    this.cheats = { fly: false, aim: false, noclip: false };
+    this.jumpHeld = false;
+    this.descendHeld = false;
     this.sliding = false;
     this.slideTimer = 0; // 0이 되거나 점프하면 풀린다
     this.slideDir = new THREE.Vector3(); // 슬라이딩 시작 순간의 방향으로 고정된다
@@ -101,8 +111,14 @@ export class Player {
       case "moveBack": this.moveState.back = isDown; break;
       case "moveLeft": this.moveState.left = isDown; break;
       case "moveRight": this.moveState.right = isDown; break;
-      case "jump": if (isDown) this._tryJump(); break;
-      case "slide": if (isDown) this._trySlide(); break;
+      case "jump":
+        this.jumpHeld = isDown;
+        if (isDown && !this.cheats.fly) this._tryJump();
+        break;
+      case "slide":
+        this.descendHeld = isDown;
+        if (isDown && !this.cheats.fly) this._trySlide();
+        break;
       case "reload": if (isDown) this.activeWeapon.startReload(); break;
     }
   }
@@ -209,6 +225,8 @@ export class Player {
     this.moving = false;
     this.sliding = false;
     this.slideTimer = 0;
+    this.jumpHeld = false; // 플라이(개발자 치트) 중 창을 벗어나도 계속 오르내리지 않게
+    this.descendHeld = false;
   }
 
   spawnAt(position) {
@@ -301,7 +319,7 @@ export class Player {
     // 버프(speedBoostTimer)는 그와 별개로 무기 종류와 무관하게 더해진다.
     const moveSpeed = CHARACTER.moveSpeed + (this.activeWeapon.def.moveSpeedBonus ?? 0)
       + (this.speedBoostTimer > 0 ? this.speedBoostAmount : 0);
-    const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt;
+    const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt * (this.cheats.fly ? CHEAT_FLY_SPEED_MULT : 1);
     let dir;
 
     if (this.rooted) {
@@ -332,7 +350,13 @@ export class Player {
 
     this.moving = dir.lengthSq() > 0 && this.onGround;
 
-    slideMove(this.colliders, this.camera.position, this.feetY, dir.x, dir.z, CHARACTER);
+    if (this.cheats.noclip) {
+      // 벽뚫 — 벽 · 엄폐물에 막히지 않고 그대로 지나간다(맵 바깥 담은 _keepInsideMap이 그대로 지킨다).
+      this.camera.position.x += dir.x;
+      this.camera.position.z += dir.z;
+    } else {
+      slideMove(this.colliders, this.camera.position, this.feetY, dir.x, dir.z, CHARACTER);
+    }
     this._moveBlast(dt);
     this._keepInsideMap();
 
@@ -376,6 +400,25 @@ export class Player {
   _updateVertical(dt) {
     const pos = this.camera.position;
     const feet = this.feetY;
+
+    if (this.cheats.fly) {
+      // 플라이 — 중력 없이 떠 있고, 점프 키를 누르는 동안 오르고 슬라이딩 키를 누르는 동안 내려간다. 벽뚫이 꺼져 있으면 바닥 ·
+      // 엄폐물 윗면 · 천장에 막히고, 켜져 있으면 땅(0)과 높이 상한 사이를 자유롭게 다닌다.
+      const climb = (this.jumpHeld ? 1 : 0) - (this.descendHeld ? 1 : 0);
+      this.velocityY = 0;
+      this.hoverPending = false;
+      this.hoverTimer = 0;
+      let newFeet = feet + climb * CHEAT_FLY_VERTICAL * dt;
+      if (!this.cheats.noclip && climb > 0) {
+        const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, feet + CHARACTER.height - 0.01, CHARACTER);
+        newFeet = Math.min(newFeet, ceiling - CHARACTER.height);
+      }
+      const floor = this.cheats.noclip ? 0 : groundHeightAt(this.colliders, pos.x, pos.z, feet, CHARACTER);
+      newFeet = Math.max(floor, Math.min(CHEAT_FLY_MAX_FEET, newFeet));
+      this.onGround = newFeet <= floor + 1e-4;
+      pos.y = newFeet + CHARACTER.eyeHeight;
+      return;
+    }
 
     if (this.hoverTimer > 0) {
       // 스프링 허버링(사용자 확정) 진행 중 — 중력을 아예 안 먹여 제자리에 떠 있는다.
