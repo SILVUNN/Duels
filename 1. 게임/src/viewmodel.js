@@ -24,6 +24,7 @@ import { ropeMaterial, dragonRopeMaterial } from "./stopperFx.js";
 import { chainLinkGeometry, chainMaterial, strandMaterial, layChain, circlePoints, voidCore, voidSigil, obsidianClawGeometry, glowSprite, dragonBody, dragonHead } from "./stopperSkins.js";
 import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
+import { HAND_POSES, handGeometry, handPalmGeometry, buildFingers, setFingerCurl, skinMaterial, sleeveGroup } from "./hands.js";
 import { createReloadAnimator } from "./reloadAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
@@ -817,30 +818,41 @@ function reloadProp(obj) {
   return obj;
 }
 
-function makeHand(x, y, z, rotX = 0) {
-  const hand = new THREE.Group();
-  hand.userData.isHand = true;
-
-  hand.add(roundedBox(0.082, 0.092, 0.1, 0.026, SKIN, 0, 0, 0)); // 손등·손바닥
-
-  // 손가락 네 개 — 길이를 조금씩 달리해 뭉툭한 블록이 아니라 손으로 읽히게 한다.
-  const fingerLen = [0.056, 0.062, 0.058, 0.048];
-  for (let i = 0; i < 4; i++) {
-    const len = fingerLen[i];
-    const f = roundedBox(0.018, 0.02, len, 0.008, SKIN, -0.027 + i * 0.018, 0.04, -0.012 - len / 2);
-    f.rotation.x = -0.28;
-    hand.add(f);
-    hand.add(box(0.012, 0.004, 0.012, NAIL, -0.027 + i * 0.018, 0.049, -0.012 - len)); // 손톱
+// ── 1인칭 손(사용자 요청 — "손은 진짜 사람 손 처럼 재디자인", 0. 설계/2. 게임 시스템.md "1인칭 손") ─────────────────────────
+// 손은 SDF로 깎아 구운 한 장의 피부다(hands.js · handShapes.js) — 세 마디 손가락 · 손톱 · 주먹 관절 · 손등 힘줄 · 엄지두덩 ·
+// 손목뼈까지 있다. 여기서는 그 손("기본 좌표" — 손바닥이 아래, 손가락 -Z, 엄지 -X, 손목 +Z)을 무기마다 쥐는 자리로 돌려 놓는다.
+// 손은 자세마다 한 번만 꾸리고(handTemplate) 쓰는 곳마다 복제한다 — 지오메트리 · 재질은 모두 같은 것을 나눠 쓴다.
+const HAND_SKIN = skinMaterial();
+const handTemplates = new Map();
+function handTemplate(key, build) {
+  if (!handTemplates.has(key)) handTemplates.set(key, build());
+  return handTemplates.get(key).clone();
+}
+// 기본 좌표의 손 + 소매. 소매는 손목이 꺾인 쪽(자세의 wrist)을 따라간다.
+function sculptedArm(pose, { sleeveFrom = 0.082, sleeveTo = 0.24, sleeveR = 0.044, sleeveRy = 0.86 } = {}) {
+  const canon = new THREE.Group();
+  canon.add(new THREE.Mesh(handGeometry(pose), HAND_SKIN));
+  if (sleeveTo > sleeveFrom) {
+    canon.add(sleeveGroup({ z0: sleeveFrom, z1: sleeveTo, radius: sleeveR, ry: sleeveRy, material: SLEEVE, cuffMaterial: SLEEVE_DARK, bend: HAND_POSES[pose].wrist }));
   }
+  return canon;
+}
 
-  const thumb = roundedBox(0.023, 0.025, 0.05, 0.01, SKIN, -0.042, 0.002, -0.014);
-  thumb.rotation.set(-0.18, 0, 0.55);
-  hand.add(thumb);
-
-  hand.add(cyl(0.034, 0.038, 0.045, SKIN, { y: -0.012, z: 0.062, seg: 16 })); // 손목
-  hand.add(roundedBox(0.098, 0.105, 0.14, 0.032, SLEEVE, 0, -0.05, 0.12)); // 소매
-  hand.add(ring(0.052, 0.01, SLEEVE_DARK, { y: -0.05, z: 0.058, seg: 18 })); // 소매 끝단
-
+// 무기 손잡이를 쥔 손. 원점은 손잡이 가운데이고, 손잡이는 +Y로 선 막대다(권총 손잡이 · 앞손잡이). 오른손이 손등을 +X로 두고
+// 감아쥔다 — 검지가 위, 새끼가 아래, 엄지는 위에서 왼쪽(-X)으로 넘어가고, 손목은 새끼 쪽으로 조금 꺾여 뒤(+Z) 아래로 빠진다.
+// 기본 좌표의 손이 손바닥 아래 (y -0.036, z -0.036)에 쥔 막대를 이 원점에 오게 손을 굴리고(손등 +Y → +X) 옮긴다.
+// 뒤쪽(z > 0) 손은 방아쇠 손이라 검지가 덜 굽고, 앞쪽 손은 다 감아쥔다. 놓는 자리 · 기울기(x, y, z, rotX)는 예전 그대로다.
+function makeHand(x, y, z, rotX = 0) {
+  const pose = z > 0 ? "trigger" : "grip";
+  const hand = handTemplate(`grip:${pose}`, () => {
+    const g = new THREE.Group();
+    const canon = sculptedArm(pose);
+    canon.rotation.z = -Math.PI / 2;
+    canon.position.set(0.036, 0, 0.036);
+    g.add(canon);
+    return g;
+  });
+  hand.userData.isHand = true;
   hand.position.set(x, y, z);
   hand.rotation.x = rotX;
   return hand;
@@ -11307,6 +11319,22 @@ function waterBalloonBomb() {
   return bomb;
 }
 
+// 공을 감싸 든 손(수류탄 · 올가미 뭉치) — 깎은 손을 손바닥이 위로 오게 뒤집고 손가락이 앞 위를 보게 세운다. 손이 감싸는
+// 공(기본 좌표의 손바닥 아래 (0, -0.036, -0.03))이 폭탄 자리 (0, 0.02, -0.12)에 오게 옮긴다. 화면 가까이 있어 실제 손의 1.65배.
+function cupHand() {
+  return handTemplate("cup", () => {
+    const g = new THREE.Group();
+    const canon = sculptedArm("cup", { sleeveFrom: 0.07, sleeveTo: 0.2, sleeveR: 0.042, sleeveRy: 0.86 });
+    canon.rotation.set(0.4, 0, Math.PI);
+    canon.scale.setScalar(1.65);
+    canon.updateMatrix();
+    const ball = new THREE.Vector3(0, -0.036, -0.03).applyMatrix4(canon.matrix);
+    canon.position.set(0, 0.02, -0.12).sub(ball);
+    g.add(canon);
+    return g;
+  });
+}
+
 function makeGrenade(buildBomb = fragBomb) {
   const g = new THREE.Group();
 
@@ -11319,15 +11347,8 @@ function makeGrenade(buildBomb = fragBomb) {
   arm.add(bomb);
 
   // 수류탄을 감싼 손 — 주먹보다 느슨하게 쥔 모양.
-  const hand = new THREE.Group();
+  const hand = cupHand();
   hand.userData.isHand = true; // 상점 미리보기는 손을 떼고 폭탄만 보여 준다
-  hand.add(roundedBox(0.14, 0.12, 0.13, 0.04, SKIN, 0, -0.03, -0.06));
-  for (let i = 0; i < 4; i++) {
-    const x = -0.05 + i * 0.034;
-    hand.add(roundedBox(0.03, 0.038, 0.075, 0.014, SKIN, x, 0.01, -0.12)); // 감싼 손가락
-  }
-  hand.add(roundedBox(0.036, 0.036, 0.07, 0.014, SKIN, -0.062, -0.02, -0.1)); // 엄지
-  hand.add(cyl(0.062, 0.07, 0.16, SLEEVE, { y: -0.05, z: 0.08, seg: 14 })); // 소매
   arm.add(hand);
   g.add(arm);
 
@@ -11526,20 +11547,18 @@ function makeVoidGrenade() {
   const arm = new THREE.Group();
   g.add(arm);
 
-  const hand = new THREE.Group();
+  // 위를 향한 손바닥 — 깎은 손(받쳐 든 자세)을 뒤집어 손가락이 구슬을 받치듯 살짝 올라오게 둔다. 손바닥 가운데가 예전 자리
+  // (0, -0.07, -0.06)에 온다. 화면 가까이 있어 실제 손의 1.55배.
+  const hand = handTemplate("offer", () => {
+    const g = new THREE.Group();
+    const canon = sculptedArm("offer", { sleeveFrom: 0.07, sleeveTo: 0.2, sleeveR: 0.042, sleeveRy: 0.86 });
+    canon.rotation.set(0.18, 0, Math.PI);
+    canon.scale.setScalar(1.55);
+    canon.position.set(0, -0.07, -0.06);
+    g.add(canon);
+    return g;
+  });
   hand.userData.isHand = true;
-  hand.add(roundedBox(0.13, 0.04, 0.125, 0.018, SKIN, 0, -0.07, -0.06)); // 위를 향한 손바닥
-  for (let i = 0; i < 4; i++) {
-    const finger = roundedBox(0.026, 0.024, 0.075 - Math.abs(i - 1.3) * 0.006, 0.01, SKIN, -0.048 + i * 0.032, -0.056, -0.15);
-    finger.rotation.x = 0.42; // 구슬을 받치듯 끝이 살짝 올라온다
-    hand.add(finger);
-  }
-  const thumb = roundedBox(0.03, 0.026, 0.065, 0.011, SKIN, -0.083, -0.06, -0.075);
-  thumb.rotation.set(0.2, 0.6, 0);
-  hand.add(thumb);
-  hand.add(cyl(0.042, 0.05, 0.05, SKIN, { y: -0.075, z: 0.02, seg: 14 })); // 손목
-  hand.add(cyl(0.06, 0.07, 0.17, SLEEVE, { y: -0.08, z: 0.12, seg: 14 })); // 소매
-  hand.add(ring(0.058, 0.009, SLEEVE_DARK, { y: -0.078, z: 0.04, seg: 18 }));
   arm.add(hand);
 
   // 손바닥 위의 룬진 — 손과 함께 움직이고, 끌어당기면 빨리 돈다.
@@ -11801,30 +11820,22 @@ function makeVoidGrenade() {
 // 가운데를 향해 비틀며 뻗고(코르크 스크루 — 주먹이 안쪽으로 돈다) 천천히 돌아온다. 가만히 있을 때는 두 주먹이 숨 쉬듯
 // 엇갈려 까딱인다(가드 자세). 공통 반동(recoilKick)은 작게 둬서 무기 전체가 뒤로 튀는 대신 주먹 자체가 나가는 게 보이게 한다.
 function makeFistMesh() {
-  const fist = new THREE.Group();
-
-  fist.add(roundedBox(0.16, 0.145, 0.15, 0.045, SKIN, 0, 0, -0.06)); // 주먹 덩어리
-
-  // 접힌 손가락 네 개 — 앞쪽에 둥근 관절이 나란히 솟는다.
-  for (let i = 0; i < 4; i++) {
-    const x = -0.057 + i * 0.038;
-    fist.add(roundedBox(0.034, 0.046, 0.06, 0.016, SKIN, x, 0.04, -0.15));
-    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.019, 14, 12), SKIN);
-    knuckle.position.set(x, 0.056, -0.165);
-    fist.add(knuckle);
-    fist.add(box(0.026, 0.008, 0.06, SKIN, x, 0.07, -0.08)); // 손등 힘줄
-  }
-
-  const thumb = roundedBox(0.046, 0.05, 0.08, 0.02, SKIN, 0.082, -0.012, -0.06);
-  thumb.rotation.z = 0.25;
-  fist.add(thumb);
-
-  fist.add(cyl(0.062, 0.066, 0.06, SKIN, { z: 0.06, seg: 18 })); // 손목
-  fist.add(ring(0.066, 0.011, CASE_WHITE, { z: 0.055, seg: 20 })); // 손목에 감은 붕대
-  fist.add(ring(0.066, 0.011, CASE_WHITE, { z: 0.085, seg: 20 }));
-  fist.add(roundedBox(0.15, 0.135, 0.24, 0.05, SLEEVE, 0, -0.01, 0.2)); // 팔뚝(소매)
-  fist.add(ring(0.08, 0.013, SLEEVE_DARK, { z: 0.1, seg: 20 }));
-  return fist;
+  // 꽉 쥔 주먹(깎은 손, 오른손 — 엄지가 안쪽 -X를 본다). 화면 가까이 있어 실제 손의 1.8배로 둔다. 앞으로 나온 주먹 관절 면이
+  // 예전 자리(z -0.17 언저리)에 오게 옮긴다. 손목에는 붕대 두 줄을 감는다.
+  return handTemplate("fist", () => {
+    const fist = new THREE.Group();
+    const canon = sculptedArm("fist", { sleeveFrom: 0.104, sleeveTo: 0.27, sleeveR: 0.04, sleeveRy: 0.9 });
+    for (const bz of [0.074, 0.091]) {
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.0275, 0.0038, 8, 28), CASE_WHITE);
+      wrap.scale.set(1, 0.74, 1);
+      wrap.position.set(0, -0.0015, bz);
+      canon.add(wrap);
+    }
+    canon.scale.setScalar(1.8);
+    canon.position.z = -0.085;
+    fist.add(canon);
+    return fist;
+  });
 }
 
 function makeFist() {
@@ -11925,12 +11936,8 @@ function lassoRig({ coil, noose: buildNoose, leadMat, leadR = 0.009, lead: custo
   arm.add(coilGroup);
 
   // 손 — 수류탄과 같은 느슨한 주먹.
-  const hand = new THREE.Group();
+  const hand = cupHand();
   hand.userData.isHand = true; // 상점 미리보기는 손을 떼고 밧줄만 보여 준다
-  hand.add(roundedBox(0.14, 0.12, 0.13, 0.04, SKIN, 0, -0.03, -0.06));
-  for (let i = 0; i < 4; i++) hand.add(roundedBox(0.03, 0.038, 0.075, 0.014, SKIN, -0.05 + i * 0.034, 0.01, -0.12));
-  hand.add(roundedBox(0.036, 0.036, 0.07, 0.014, SKIN, -0.062, -0.02, -0.1));
-  hand.add(cyl(0.062, 0.07, 0.16, SLEEVE, { y: -0.05, z: 0.08, seg: 14 }));
   arm.add(hand);
 
   // 올가미 — 손에서 매듭까지는 한 줄(lead)이 매 프레임 두 점 사이에 놓인다.
@@ -12712,27 +12719,24 @@ function balisongLook() {
 function balisongHand(x, y, z, rotX) {
   const hand = new THREE.Group();
   hand.userData.isHand = true;
-  hand.add(roundedBox(0.082, 0.092, 0.1, 0.026, SKIN, 0, 0, 0));
-  const fingers = [0.056, 0.062, 0.058, 0.048].map((len, i) => {
-    const finger = new THREE.Group();
-    finger.position.set(-0.027 + i * 0.018, 0.04, -0.012);
-    finger.add(roundedBox(0.018, 0.02, len, 0.008, SKIN, 0, 0, -len / 2));
-    finger.add(box(0.012, 0.004, 0.012, NAIL, 0, 0.009, -len));
-    hand.add(finger);
-    return finger;
-  });
-  const thumb = roundedBox(0.023, 0.025, 0.05, 0.01, SKIN, -0.042, 0.002, -0.014);
-  thumb.rotation.set(-0.18, 0, 0.55);
-  hand.add(thumb);
-  hand.add(cyl(0.034, 0.038, 0.045, SKIN, { y: -0.012, z: 0.062, seg: 16 }));
-  hand.add(roundedBox(0.098, 0.105, 0.14, 0.032, SLEEVE, 0, -0.05, 0.12));
-  hand.add(ring(0.052, 0.01, SLEEVE_DARK, { y: -0.05, z: 0.058, seg: 18 }));
+  // makeHand와 같은 자리의 손 — 손바닥(엄지 포함)은 깎은 한 덩어리, 네 손가락은 마디마다 따로 붙어 굽었다 펴진다.
+  const canon = new THREE.Group();
+  canon.add(new THREE.Mesh(handPalmGeometry("trigger"), HAND_SKIN));
+  const fingers = buildFingers(HAND_SKIN, "grip");
+  for (const f of fingers) canon.add(f.root);
+  canon.add(sleeveGroup({ z0: 0.082, z1: 0.24, radius: 0.044, ry: 0.86, material: SLEEVE, cuffMaterial: SLEEVE_DARK, bend: HAND_POSES.trigger.wrist }));
+  canon.rotation.z = -Math.PI / 2;
+  canon.position.set(0.036, 0, 0.036);
+  hand.add(canon);
   hand.position.set(x, y, z);
   hand.rotation.x = rotX;
   // curl 1이면 쥐고 0이면 펴진다. 새끼손가락부터 차례로 움직여 파도처럼 쥔다.
+  const OPEN = HAND_POSES.open.fingers;
+  const GRIP = HAND_POSES.grip.fingers;
   const setCurl = (curl) => {
     fingers.forEach((finger, i) => {
-      finger.rotation.x = -0.28 + (1 - Math.min(1, curl * (1.3 - (3 - i) * 0.1))) * 0.95;
+      const k = Math.max(0, Math.min(1, curl * (1.3 - (3 - i) * 0.1)));
+      setFingerCurl(finger, [0, 1, 2].map((j) => OPEN[i][j] + (GRIP[i][j] - OPEN[i][j]) * k));
     });
   };
   setCurl(1);
@@ -15618,8 +15622,18 @@ function healingArm() {
   arm.add(cyl(0.036, 0.04, 0.16, SLEEVE, { x: -0.15, axis: "x", seg: 16 })); // 소매
   arm.add(cyl(0.038, 0.038, 0.02, SLEEVE_DARK, { x: -0.07, axis: "x", seg: 16 })); // 소맷부리
   arm.add(cyl(0.026, 0.03, 0.16, SKIN, { x: 0.02, axis: "x", seg: 16 })); // 맨살 아래팔
-  arm.add(roundedBox(0.07, 0.034, 0.07, 0.014, SKIN, 0.13, 0, 0)); // 손등
-  for (let i = 0; i < 4; i++) arm.add(roundedBox(0.05, 0.016, 0.014, 0.006, SKIN, 0.18, -0.004, -0.024 + i * 0.016)); // 손가락
+  // 편 왼손(깎은 손을 거울로 뒤집어 손가락이 +X를 보게 돌린다) — 손바닥 가운데가 예전 손등 자리(0.13, 0, 0)에 온다.
+  const hand = handTemplate("open:left:x", () => {
+    const g = new THREE.Group();
+    const canon = new THREE.Group();
+    canon.add(new THREE.Mesh(handGeometry("open"), HAND_SKIN));
+    canon.scale.set(-0.85, 0.85, 0.85);
+    canon.rotation.y = -Math.PI / 2;
+    g.add(canon);
+    return g;
+  });
+  hand.position.set(0.13, 0, 0);
+  arm.add(hand);
   arm.rotation.set(0.15, 0.42, 0.28);
   arm.visible = false;
   return arm;
@@ -16549,29 +16563,16 @@ function catLine(points, radius, mat) {
 }
 // 편 손 — 손바닥이 아래를 본다. 원점이 손바닥 가운데이고 손가락은 -z다. side는 -1이 왼손, 1이 오른손이다(엄지가 안쪽으로 온다).
 function openHand(side) {
+  // 깎은 손바닥(엄지 포함) + 마디마다 따로 붙은 네 손가락. 왼손(side -1)은 거울로 뒤집는다 — 엄지가 늘 안쪽을 본다.
+  // 손가락 그룹의 rotation.x를 음수로 돌리면 손바닥 쪽으로 굽는다(키보드를 누를 때).
   const hand = new THREE.Group();
-  hand.add(roundedBox(0.084, 0.03, 0.092, 0.013, SKIN, 0, 0, 0));
-  const fingers = [];
-  for (let i = 0; i < 4; i++) {
-    const x = -side * (0.03 - i * 0.02);
-    const len = [0.05, 0.062, 0.066, 0.058][i];
-    const finger = new THREE.Group();
-    finger.position.set(x, -0.003, -0.046);
-    finger.rotation.x = -0.08;
-    finger.add(roundedBox(0.0172, 0.016, len, 0.007, SKIN, 0, 0, -len / 2));
-    const tip = new THREE.Group();
-    tip.position.set(0, 0, -len + 0.004);
-    tip.rotation.x = 0.28;
-    tip.add(roundedBox(0.0158, 0.0145, 0.032, 0.0065, SKIN, 0, 0, -0.014));
-    tip.add(box(0.0108, 0.003, 0.012, NAIL, 0, 0.0072, -0.023));
-    finger.add(tip);
-    hand.add(finger);
-    fingers.push(finger);
-  }
-  const thumb = roundedBox(0.02, 0.018, 0.06, 0.008, SKIN, -side * 0.052, -0.002, -0.012);
-  thumb.rotation.y = side * 0.55;
-  hand.add(thumb);
-  return { hand, fingers };
+  const canon = new THREE.Group();
+  canon.add(new THREE.Mesh(handPalmGeometry("open"), HAND_SKIN));
+  const built = buildFingers(HAND_SKIN, "open");
+  for (const f of built) canon.add(f.root);
+  if (side < 0) canon.scale.x = -1;
+  hand.add(canon);
+  return { hand, fingers: built.map((f) => f.root) };
 }
 // 쓰다듬는 왼팔 — 손가락은 -z, 팔꿈치는 +z다.
 function pettingArm() {

@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.199.1] — 2026-11-27
+
+### Changed
+
+- **First-person hands have been rebuilt as real human hands** — a single smooth skin with three-jointed fingers, fingernails, knuckles, back-of-hand tendons, the thumb muscle and the wrist bone.
+  - Guns are gripped like a real hand wraps a grip (the trigger hand's index finger is less curled), fists are real fists, and grenades are held wrapped in the fingers.
+  - Sleeves now have folds and a turned-back cuff.
+
 ## [0.199.0] — 2026-11-27
 
 ### Added
