@@ -24,14 +24,19 @@ RANK_LIMIT = 500
 # "연승"). 길이는 랭크 리더보드와 같다.
 STREAK_LIMIT = 500
 STREAK_MIN = 2
-# 킬 랭킹(사용자 요청 — "킬수 리더보드도 만들어줘: 24시간, 3일, 7일, 1달, 1년, 전체"). 기간 집계는 전적(matches.py)의 판마다 남은
-# "그 사람의 처치 수"를 **그 판이 끝난 시각**으로 묶어 더한다 — 사람과 한 매치(랭크전 · 일반 매치)만 센다. AI · 봇 매치는 관리자만
-# 할 수 있고 쉬운 처치라 빼고, 혼자 하는 연습은 전적에 남지도 않는다. "전체"는 프로필의 총 킬 수(프로필 화면의 "총 킬 수"와
-# 같은 값 — 전적이 생기기 전의 처치도 들어 있다)로 센다. 1킬 이상인 사람만 올린다. 길이는 랭크 리더보드와 같다.
+# 킬 랭킹(사용자 요청 — "킬수 리더보드도 만들어줘: 24시간, 3일, 7일, 1달, 1년, 전체"). "전체"는 프로필의 총 킬 수(프로필 화면의
+# "총 킬 수"와 같은 값)이고, 기간(24시간 ~ 1년)은 **그 총 킬 수가 늘어난 기록**(kill_log)을 기간마다 더한다 — 프로필을 저장할 때마다
+# 늘어난 만큼(server.py의 handle_save_profile → record_kills)을 그 시각과 함께 남긴다. 그래서 기간도 전체와 같은 처치(연습 · 봇 ·
+# 사람과 한 매치 모두)를 센다.
+#   예전에는 기간만 전적(matches.py)의 "사람과 한 매치(랭크전 · 일반 매치)" 처치를 셌다(AI · 봇 매치는 뺐다). 그런데 봇 매치만 한
+# 계정은 기간이 모두 비고 전체만 차서, 전체만 되고 나머지는 안 되는 것처럼 보였다(사용자 지적 — "킬 왜 전체만 되고, 나머지는 왜
+# 안되?"). 전적에는 처치가 안 적힌 판도 많았다. kill_log를 처음 만들 때는 그때까지 전적에 남은 처치(모든 종류)를 끝난 시각으로
+# 한 번 옮겨 담는다(_backfill_kill_log). 1킬 이상인 사람만 올린다. 길이는 랭크 리더보드와 같다.
 KILL_LIMIT = 500
 KILL_PERIODS = (("24h", 86400), ("3d", 3 * 86400), ("7d", 7 * 86400), ("30d", 30 * 86400), ("365d", 365 * 86400))
-KILL_KINDS = ("pvp", "normal")
-# 기간 집계는 1년치 전적을 훑으므로 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
+# 저장 한 번에 늘어날 수 있는 처치의 상한 — 이상한 값(클라이언트 신뢰 모델)이 기간 표를 망치지 않게.
+KILL_DELTA_MAX = 1000
+# 기간 집계는 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
 KILL_CACHE_SEC = 20
 _kill_cache = {"at": 0.0, "totals": None}
 
@@ -41,6 +46,57 @@ _db_path = None
 def init(db_path):
     global _db_path
     _db_path = db_path
+    conn = _get_db()
+    try:
+        created = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'kill_log'").fetchone() is None
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS kill_log (
+              username TEXT NOT NULL,
+              at       REAL NOT NULL,
+              kills    INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_kill_log_at ON kill_log(at);
+            """
+        )
+        if created:
+            _backfill_kill_log(conn)
+        # 1년이 넘은 기록은 어떤 기간에도 들지 않는다 — 켤 때마다 지운다.
+        conn.execute("DELETE FROM kill_log WHERE at < ?", (time.time() - KILL_PERIODS[-1][1] - 86400,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _backfill_kill_log(conn):
+    """kill_log를 처음 만들 때 한 번 — 그때까지 전적에 남은 처치(랭크전 · 일반 · AI · 봇 매치 모두)를 그 판이 끝난 시각으로 옮긴다."""
+    try:
+        rows = conn.execute("SELECT started_at, ended_at, data FROM matches WHERE status != 'live'").fetchall()
+    except sqlite3.OperationalError:
+        return  # 전적 테이블이 아직 없다(처음 켠 서버)
+    batch = []
+    for row in rows:
+        try:
+            stats = json.loads(row["data"]).get("stats") or {}
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        for name, st in stats.items():
+            kills = _count(st.get("kills")) if isinstance(st, dict) else 0
+            if kills:
+                batch.append((name, row["ended_at"] or row["started_at"], min(kills, KILL_DELTA_MAX)))
+    conn.executemany("INSERT INTO kill_log (username, at, kills) VALUES (?, ?, ?)", batch)
+
+
+def record_kills(conn, username, before, after, now=None):
+    """프로필 저장 때 총 킬 수가 늘었으면 늘어난 만큼을 남긴다(같은 연결 · 같은 트랜잭션 — 저장과 함께 커밋된다)."""
+    delta = _count(after) - _count(before)
+    if delta <= 0:
+        return
+    conn.execute(
+        "INSERT INTO kill_log (username, at, kills) VALUES (?, ?, ?)",
+        (username, time.time() if now is None else now, min(delta, KILL_DELTA_MAX)),
+    )
+    _kill_cache["totals"] = None  # 방금 늘어난 처치가 바로 보이게
 
 
 def _get_db():
@@ -89,36 +145,20 @@ def _rank_entries():
 
 
 def _period_kills(now=None):
-    """기간마다 {아이디: 처치 수} — 끝난 시각이 그 기간 안인 랭크전 · 일반 매치의 처치를 더한다(20초 동안 담아 둔다)."""
+    """기간마다 {아이디: 처치 수} — kill_log에서 그 기간 안에 늘어난 처치를 더한다(20초 동안 담아 둔다)."""
     now = time.time() if now is None else now
     if _kill_cache["totals"] is not None and now - _kill_cache["at"] < KILL_CACHE_SEC:
         return _kill_cache["totals"]
-    longest = max(secs for _, secs in KILL_PERIODS)
+    totals = {key: {} for key, _ in KILL_PERIODS}
     conn = _get_db()
     try:
-        rows = conn.execute(
-            "SELECT started_at, ended_at, data FROM matches"
-            " WHERE status != 'live' AND kind IN (%s) AND COALESCE(ended_at, started_at) >= ?" % ",".join("?" * len(KILL_KINDS)),
-            (*KILL_KINDS, now - longest),
-        ).fetchall()
+        for key, secs in KILL_PERIODS:
+            for row in conn.execute("SELECT username, SUM(kills) AS k FROM kill_log WHERE at >= ? GROUP BY username", (now - secs,)):
+                totals[key][row["username"]] = int(row["k"] or 0)
     except sqlite3.OperationalError:
-        rows = []  # 전적 테이블이 아직 없다(처음 켠 서버) — 기간 킬은 모두 0
+        pass  # kill_log가 아직 없다 — 기간 킬은 모두 0
     finally:
         conn.close()
-    totals = {key: {} for key, _ in KILL_PERIODS}
-    for row in rows:
-        age = now - (row["ended_at"] or row["started_at"])
-        try:
-            stats = json.loads(row["data"]).get("stats") or {}
-        except (json.JSONDecodeError, AttributeError):
-            continue
-        for name, st in stats.items():
-            kills = _count(st.get("kills")) if isinstance(st, dict) else 0
-            if not kills:
-                continue
-            for key, secs in KILL_PERIODS:
-                if age <= secs:
-                    totals[key][name] = totals[key].get(name, 0) + kills
     _kill_cache.update(at=now, totals=totals)
     return totals
 

@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.199.3] — 2026-11-27
+
+### Fixed
+
+- Fixed the kill leaderboard filling only "All" while 24 hours, 3 days, 7 days, 1 month and 1 year stayed empty — the periods now count the same kills as "All" (practice and bot matches included). Kills from earlier match records were carried over too.
+
 ## [0.199.2] — 2026-11-27
 
 ### Fixed

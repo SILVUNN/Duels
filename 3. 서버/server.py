@@ -1804,6 +1804,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), username),
             )
+            # 킬 리더보드의 기간(24시간 ~ 1년) — 총 킬 수가 늘어난 만큼을 이 시각으로 남긴다(leaderboard.py의 kill_log).
+            if prev:
+                leaderboard.record_kills(conn, username, prev.get("totalKills", 0), profile.get("totalKills", 0))
             conn.commit()
         finally:
             conn.close()
