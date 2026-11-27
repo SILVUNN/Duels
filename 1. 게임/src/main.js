@@ -60,7 +60,7 @@ import {
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
-  onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen, onLevelDetailOpen, showLevelDetail,
+  onProfileButtonClick, onProfileClose, showProfileScreen, hideProfileScreen, setProfileExtras, onLevelDetailOpen, showLevelDetail,
   onRankButtonClick, onRankClose, onRankPlay, showRank, hideRank, onEndLobbyClick, attachRoulette3D,
   onTrustButtonClick, onTrustClose, showTrust, hideTrust, syncTrustUI,
   onFriendsButtonClick, onFriendsClose, onFriendsSearch, showFriends, hideFriends, isFriendsOpen,
@@ -1342,6 +1342,18 @@ onRulesClose(hideRules);
 onProfileButtonClick(() => {
   showProfileScreen(profile);
   refreshClub(); // 프로필의 클럽 칸(내 클럽 · 등급)을 최신으로 — 받으면 열려 있는 프로필을 다시 그린다
+  // 프로필 v2(사용자 요청 — "프로필에 훨씬 더 정보가 더 많고") — 전적 요약(승률 · 최근 10판)과 리더보드 등수를 받아 채운다.
+  // 못 받으면 false — 그 칸은 "—"로 남는다.
+  if (!sessionToken || !currentUsername) return;
+  fetchMatchHistory(sessionToken, currentUsername, "all")
+    .then((data) => setProfileExtras({ history: data }))
+    .catch(() => setProfileExtras({ history: false }));
+  fetchLeaderboard(sessionToken)
+    .then((data) => {
+      setMyRankPosition(data.myRankRank);
+      setProfileExtras({ leaderboard: data });
+    })
+    .catch(() => setProfileExtras({ leaderboard: false }));
 });
 onProfileClose(hideProfileScreen);
 // 레벨 상세 — 시작 메뉴의 레벨 상자를 누르면 뜬다(0. 설계/3. 레벨 시스템.md "레벨 상세").

@@ -2686,9 +2686,11 @@ export function showProfileScreen(profile) {
   profileStatExpFillEl.style.width = `${expPercent(profile.exp, need)}%`;
   profileStatExpTextEl.innerHTML = expTextHtml(profile.exp, need);
 
-  profileStatTotalKillsValueEl.textContent = profile.totalKills;
-  profileStatMaxKillsValueEl.textContent = profile.maxKillsInMatch;
-  profileStatDeathsValueEl.textContent = profile.deaths;
+  profileStatTotalKillsValueEl.dataset.count = profile.totalKills;
+  profileStatMaxKillsValueEl.dataset.count = profile.maxKillsInMatch;
+  profileStatDeathsValueEl.dataset.count = profile.deaths;
+  el("profileStatKdValue").dataset.count = profileKd(profile);
+  el("profileStatKdValue").dataset.dec = "2";
   // 연승 — 지금 연승이 2 이상일 때만(사용자 요청 — "2연승부터 표시"). 역대 최고가 지금보다 크면 옆에 작게 적는다.
   const streak = profile.winStreak ?? 0;
   const best = profile.bestWinStreak ?? 0;
@@ -2703,12 +2705,257 @@ export function showProfileScreen(profile) {
   el("profileStatBestStreakValue").classList.toggle("hot", best >= 5);
   el("profileStatStreakNow").textContent = t("profileStreakNow", bigNum(streak, 1e6));
   renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
+
+  // ── 프로필 v2(사용자 요청 — "프로필에 훨씬 더 정보가 더 많고, 더 키워주고, 더 화려하게") ──
+  // 히어로의 큰 현재 랭크 엠블럼 · 아바타의 레벨 배지 · 하이라이트 · 컬렉션 · 계정. 전적과 순위는 서버에서 받아(main.js) 따로 채운다.
+  profileLast = profile;
+  profileExtras = { history: null, leaderboard: null }; // null = 받는 중
+  el("profileHeroRankEmblem").innerHTML = rankEmblemSvg(current.rank, current.division, { size: 168, id: "phero" });
+  el("profileHeroRankName").textContent = translateRankLabel(current.rank, current.division);
+  el("profileHeroRankRp").textContent = `${current.current.toLocaleString()} RP`;
+  el("profileHeroLevelBadge").innerHTML = levelBadgeHtml(profile.level, 44);
+  setLevelTier(profilePanelEl, profile.level);
+  el("profileSeasonRanked").textContent = t("profileSeasonRanked", (profile.rankMatchesPlayed ?? 0).toLocaleString());
+  renderProfileHighlights(profile);
+  renderProfileCollection(profile);
+  renderProfileAccount(profile);
+  renderProfileExtras(profile);
   profileScreenEl.hidden = false;
+  profilePanelEl.scrollTop = 0;
+  restartClass(profilePanelEl, "pfIn");
+  profileCountUp(profilePanelEl);
+}
+
+// ── 프로필 v2 — 전적 · 순위(서버) · 하이라이트 · 컬렉션 · 계정 ─────────────────────────────────────────────
+// 전적은 GET /api/matches의 요약(3. 서버/matches.py의 _summary), 순위는 GET /api/leaderboard의 내 등수다. 프로필을 열 때 main.js가
+// 받아 setProfileExtras로 넘기고, 받기 전에는 "불러오는 중", 못 받으면 "—"로 둔다(false).
+let profileLast = null;
+let profileExtras = { history: null, leaderboard: null };
+
+export function setProfileExtras(extras) {
+  profileExtras = { ...profileExtras, ...extras };
+  if (profileScreenEl.hidden || !profileLast) return;
+  // 받은 쪽만 다시 그린다 — 전적이 먼저 와서 세고 있는 숫자가 순위가 올 때 처음부터 다시 세지 않게.
+  renderProfileExtras(profileLast, "history" in extras, "leaderboard" in extras);
+  profileCountUp(profilePanelEl, true);
+}
+
+const PF_RARITIES = ["rare", "superRare", "heroic", "divine", "legendary", "ultimate"];
+const PF_RARITY_COLORS = { rare: "#63d98b", superRare: "#5aa9ff", heroic: "#b583ff", divine: "#ffd166", legendary: "#ff5f57", ultimate: "#eadcff" };
+// 하이라이트 · 순위 칸의 작은 그림(24칸 한 줄 path).
+const PF_ICONS = {
+  kills: "M12 2v4M12 18v4M2 12h4M18 12h4M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
+  kd: "M4 20L20 4M6 4h4v4H6zM14 16h4v4h-4z",
+  win: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8",
+  matches: "M5 3l7 7M19 3l-7 7M3 19l6-6M21 19l-6-6M9 13l-3 3M15 13l3 3",
+  best: "M12 2l2.6 6.4L21 9l-5 4.5L17.5 21L12 17.3L6.5 21L8 13.5L3 9l6.4-.6z",
+  level: "M12 3l8 5v8l-8 5l-8-5V8z",
+  rank: "M12 2l8 4v6c0 5-3.5 8.5-8 10c-4.5-1.5-8-5-8-10V6z",
+  streak: "M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5c0 2 1 3 2 3c0-3-1-5 1-8.5z",
+};
+const pfIcon = (name) => `<svg class="pfIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="${PF_ICONS[name]}"/></svg>`;
+const profileKd = (profile) => Math.round((profile.totalKills / Math.max(1, profile.deaths)) * 100) / 100;
+const pfSummary = () => (profileExtras.history ? profileExtras.history.summary : null);
+
+// 숫자가 0에서 올라가며 센다(data-count · data-dec · data-suffix). onlyNew면 아직 안 센 칸만.
+function profileCountUp(root, onlyNew = false) {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  for (const node of root.querySelectorAll("[data-count]")) {
+    if (onlyNew && node.dataset.counted) continue;
+    node.dataset.counted = "1";
+    const to = Number(node.dataset.count);
+    const dec = Number(node.dataset.dec || 0);
+    const suffix = node.dataset.suffix || "";
+    const fmt = (v) => (dec ? v.toFixed(dec) : Math.round(v).toLocaleString()) + suffix;
+    if (reduced || !Number.isFinite(to) || to === 0) {
+      node.textContent = fmt(Number.isFinite(to) ? to : 0);
+      continue;
+    }
+    const t0 = performance.now();
+    const dur = 900 + Math.min(700, Math.log10(Math.abs(to) + 1) * 160);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      node.textContent = fmt(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1 && node.isConnected) requestAnimationFrame(step);
+    };
+    node.textContent = fmt(0);
+    requestAnimationFrame(step);
+  }
+}
+
+// 숫자 칸 하나 — 받는 중이면 "…", 못 받았으면 "—".
+function pfNum(value, { dec = 0, suffix = "" } = {}) {
+  if (value === null) return `<span class="pfWait">…</span>`;
+  if (value === false || value === undefined || !Number.isFinite(value)) return "—";
+  return `<span data-count="${value}" data-dec="${dec}" data-suffix="${escapeHtml(suffix)}">0</span>`;
+}
+
+// 하이라이트 — 큰 숫자 여섯. 승률 · 매치 칸은 전적이 오면 그 칸만 채운다(이미 세고 있는 다른 칸이 처음부터 다시 세지 않게).
+function renderProfileHighlights(profile) {
+  const tiles = [
+    ["kills", t("profileStatTotalKills"), pfNum(profile.totalKills), ""],
+    ["kd", "K/D", pfNum(profileKd(profile), { dec: 2 }), ""],
+    ["win", t("profileWinRate"), pfNum(null), "pfHiWin"],
+    ["matches", t("profileMatchesLabel"), pfNum(null), "pfHiMatches"],
+    ["streak", t("profileStatBestStreak"), pfNum(profile.bestWinStreak ?? 0), ""],
+    ["best", t("profileStatMaxKills"), pfNum(profile.maxKillsInMatch), ""],
+  ];
+  el("profileHighlights").innerHTML = tiles.map(([icon, label, value, id], i) =>
+    `<div class="pfHi i-${icon}" style="--d:${i * 70}ms">${pfIcon(icon)}<b class="pfHiValue"${id ? ` id="${id}"` : ""}>${value}</b><span class="pfHiLabel">${escapeHtml(label)}</span></div>`).join("");
+}
+
+function renderProfileExtras(profile, history = true, leaderboard = true) {
+  if (leaderboard) renderProfileStanding(profileExtras.leaderboard);
+  if (!history) return;
+  const sum = pfSummary();
+  const loading = profileExtras.history === null;
+  const failed = profileExtras.history === false;
+  const want = (v) => (loading ? null : failed || !sum ? false : v);
+  el("pfHiWin").innerHTML = pfNum(want(sum?.winRate ?? false), { suffix: "%" });
+  el("pfHiMatches").innerHTML = pfNum(want(sum?.total));
+  // 판당 평균 킬 — 전적에 남은 판의 처치 합 ÷ 판 수.
+  const avg = el("profileStatAvgKillsValue");
+  const avgVal = want(sum && sum.total ? Math.round((sum.kills / sum.total) * 10) / 10 : false);
+  avg.innerHTML = pfNum(avgVal, { dec: 1 });
+  renderProfileRecord(sum, loading, failed);
+  renderProfileBadges(profile, sum);
+}
+
+// 전적 — 승률 도넛(승 초록 · 패 빨강 · 무 회색) + 승 · 패 · 무 + 랭크전 승패 + 최근 10판 + 지금 연승/연패.
+function renderProfileRecord(sum, loading, failed) {
+  const box = el("profileRecord");
+  if (loading) {
+    box.innerHTML = `<p class="pfEmpty">${escapeHtml(t("profileLoading"))}</p>`;
+    return;
+  }
+  if (failed || !sum || !sum.total) {
+    box.innerHTML = `<p class="pfEmpty">${escapeHtml(t("profileNoMatches"))}</p>`;
+    return;
+  }
+  const { wins, losses, draws, total } = sum;
+  const R = 54;
+  const C = 2 * Math.PI * R;
+  let off = 0;
+  const arc = (n, cls) => {
+    if (!n) return "";
+    const len = (n / total) * C;
+    const html = `<circle class="pfArc ${cls}" cx="64" cy="64" r="${R}" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    off += len;
+    return html;
+  };
+  const donut =
+    `<svg class="pfDonut" viewBox="0 0 128 128" aria-hidden="true"><circle class="pfArcBg" cx="64" cy="64" r="${R}"/>` +
+    arc(wins, "w") + arc(losses, "l") + arc(draws, "d") + `</svg>`;
+  const rate = sum.winRate ?? 0;
+  const mark = { win: t("profileFormW"), loss: t("profileFormL"), draw: t("profileFormD") };
+  const form = [...(sum.form ?? [])].reverse(); // 왼쪽이 오래된 판, 오른쪽 끝이 가장 최근
+  const formHtml = form.map((o, i) =>
+    `<i class="pfForm ${o}${i === form.length - 1 ? " last" : ""}" style="--d:${i * 50}ms">${escapeHtml(mark[o] ?? "?")}</i>`).join("");
+  const streak = sum.streak;
+  const streakHtml = streak && streak.count >= 2
+    ? `<span class="pfRecStreak ${streak.kind}">${escapeHtml(t(streak.kind === "win" ? "profileRecWinStreak" : "profileRecLossStreak", streak.count))}</span>`
+    : "";
+  box.innerHTML =
+    `<div class="pfDonutWrap">${donut}<div class="pfDonutCenter"><b>${pfNum(rate, { suffix: "%" })}</b><span>${escapeHtml(t("profileWinRate"))}</span></div></div>` +
+    `<div class="pfRecText">` +
+      `<p class="pfWld"><b class="w">${pfNum(wins)}</b><small>${escapeHtml(t("profileFormW"))}</small> <b class="l">${pfNum(losses)}</b><small>${escapeHtml(t("profileFormL"))}</small> <b class="d">${pfNum(draws)}</b><small>${escapeHtml(t("profileFormD"))}</small></p>` +
+      `<p class="pfRecLine">${escapeHtml(t("profileMatchesCount", total.toLocaleString()))} · ${escapeHtml(t("profileRankedWL", sum.pvp?.wins ?? 0, sum.pvp?.losses ?? 0))}</p>` +
+      `${streakHtml}` +
+      `<span class="pfRecLabel">${escapeHtml(t("profileRecentForm"))}</span>` +
+      `<div class="pfFormRow">${formHtml}</div>` +
+    `</div>`;
+}
+
+// 리더보드 순위 — 레벨 · 랭크 · 킬(전체) · 최고 연승. 1 ~ 3위는 금 · 은 · 동으로 빛난다.
+function renderProfileStanding(lb) {
+  const box = el("profileStanding");
+  if (lb === null) {
+    box.innerHTML = `<p class="pfEmpty">${escapeHtml(t("profileLoading"))}</p>`;
+    return;
+  }
+  const rows = [
+    ["level", t("profileLbLevel"), lb ? lb.myLevelRank : null],
+    ["rank", t("profileLbRank"), lb ? lb.myRankRank : null],
+    ["kills", t("profileLbKills"), lb ? lb.myKillsRank?.all : null],
+    ["streak", t("profileLbStreak"), lb ? lb.myStreakBestRank : null],
+  ];
+  const total = lb?.totalPlayers ?? 0;
+  box.innerHTML = rows.map(([icon, label, pos], i) => {
+    const has = typeof pos === "number" && pos > 0;
+    const medal = has && pos <= 3 ? ` m${pos}` : "";
+    return `<div class="pfLb${medal}" style="--d:${i * 70}ms">${pfIcon(icon)}<span class="pfLbLabel">${escapeHtml(label)}</span>` +
+      (has
+        ? `<b class="pfLbPos">#${pfNum(pos)}</b><span class="pfLbOf">${escapeHtml(t("profileLbOf", total.toLocaleString()))}</span>`
+        : `<b class="pfLbPos none">${escapeHtml(lb === false ? "—" : t("profileLbOut"))}</b>`) +
+      `</div>`;
+  }).join("");
+}
+
+// 칭호 배지 — 개발자 · 패스 · 이번 시즌 랭크전 · 전적의 지금 연승.
+function renderProfileBadges(profile, sum) {
+  const badges = [];
+  if (profile.isAdmin) badges.push(`<span class="pfBadge dev">${escapeHtml(t("profileBadgeDev"))}</span>`);
+  if (profile.passUltimate) badges.push(`<span class="pfBadge ultimate">ULTIMATE PASS</span>`);
+  else if (profile.passRoyal) badges.push(`<span class="pfBadge royal">ROYAL PASS</span>`);
+  if ((profile.rankMatchesPlayed ?? 0) > 0) badges.push(`<span class="pfBadge season">${escapeHtml(t("profileSeasonRanked", profile.rankMatchesPlayed.toLocaleString()))}</span>`);
+  if ((profile.level ?? 0) >= 100) badges.push(`<span class="pfBadge veteran">${escapeHtml(t("profileBadgeVeteran"))}</span>`);
+  if (sum?.winRate != null && sum.total >= 10 && sum.winRate >= 60) badges.push(`<span class="pfBadge ace">${escapeHtml(t("profileBadgeAce"))}</span>`);
+  el("profileBadges").innerHTML = badges.join("");
+}
+
+// 컬렉션 — 무기 · 스킨(등급마다 색 칸) · 꾸미기. 스킨 막대는 등급마다 전체 수만큼 칸을 나누고, 칸 안을 가진 만큼 채운다.
+function renderProfileCollection(profile) {
+  const weaponIds = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].adminOnly || profile.isAdmin);
+  const ownedWeapons = weaponIds.filter((id) => profile.isUnlocked(id)).length;
+  const byRarity = PF_RARITIES.map((r) => {
+    const list = SKINS.filter((sk) => sk.rarity === r);
+    return { r, total: list.length, owned: list.filter((sk) => profile.isSkinOwned(sk.id)).length };
+  }).filter((x) => x.total > 0);
+  const skinTotal = byRarity.reduce((a, x) => a + x.total, 0);
+  const skinOwned = byRarity.reduce((a, x) => a + x.owned, 0);
+  const cosOwned = COSMETICS.filter((c) => profile.isCosmeticOwned(c.id)).length;
+  const bar = (owned, total, color) =>
+    `<span class="pfBar"><i style="width:${total ? ((owned / total) * 100).toFixed(1) : 0}%;--c:${color}"></i></span>`;
+  const row = (label, owned, total, color, extra = "") =>
+    `<div class="pfCol"><div class="pfColHead"><span>${escapeHtml(label)}</span><b>${pfNum(owned)}<small> / ${total.toLocaleString()}</small></b></div>${extra || bar(owned, total, color)}</div>`;
+  const skinBar = `<span class="pfSkinBar">${byRarity.map((x) =>
+    `<span class="pfSkinSeg" style="flex:${x.total};--c:${PF_RARITY_COLORS[x.r]}"><i style="width:${((x.owned / x.total) * 100).toFixed(1)}%"></i></span>`).join("")}</span>` +
+    `<div class="pfRarityRow">${byRarity.map((x) =>
+      `<span class="pfRarity" style="--c:${PF_RARITY_COLORS[x.r]}"><i></i>${escapeHtml(translateRarity(x.r))} <b>${x.owned}/${x.total}</b></span>`).join("")}</div>`;
+  el("profileCollection").innerHTML =
+    row(t("profileWeapons"), ownedWeapons, weaponIds.length, "#7cc8ff") +
+    row(t("profileSkins"), skinOwned, skinTotal, "#ffd166", skinBar) +
+    row(t("profileCosmetics"), cosOwned, COSMETICS.length, "#ff8fd1");
+}
+
+// 계정 — 신뢰도 막대 · 패스 레벨 · 재화.
+function renderProfileAccount(profile) {
+  const trust = Math.max(0, profile.trust ?? 0);
+  const max = profile.trustMax ?? 100;
+  const tone = trust >= 80 ? "good" : trust > 50 ? "mid" : "bad";
+  const passTag = profile.passUltimate ? `<em class="ultimate">ULTIMATE</em>` : profile.passRoyal ? `<em class="royal">ROYAL</em>` : "";
+  el("profileAccount").innerHTML =
+    `<div class="pfAcc"><span>${escapeHtml(t("profileTrust"))}</span><b class="${tone}">${pfNum(trust)}<small> / ${max}</small></b>` +
+      `<span class="pfBar"><i class="${tone}" style="width:${Math.min(100, (trust / max) * 100).toFixed(1)}%"></i></span></div>` +
+    `<div class="pfAcc"><span>${escapeHtml(t("profilePass"))}</span><b>Lv.${pfNum(profile.passLevel ?? 0)} ${passTag}</b></div>` +
+    `<div class="pfWallet">` +
+      `<span title="${escapeHtml(t("profileWalletGems"))}">${gemPriceHtml(profile.gems)}</span>` +
+      `<span title="${escapeHtml(t("profileWalletCoins"))}">${coinAmountHtml(profile.coins)}</span>` +
+      `<span title="${escapeHtml(t("profileWalletRubies"))}">${rubyAmountHtml(profile.rubies)}</span>` +
+      `<span title="${escapeHtml(t("profileWalletDraws"))}">${symbolShapeHtml("drawSym", "currencyIcon drawIcon")}${profile.draws}</span>` +
+      `<span title="${escapeHtml(t("profileWalletShards"))}">${symbolShapeHtml("eaShardSym", "currencyIcon pfShardIcon")}${fmtEaShards(profile.skinShards)}</span>` +
+    `</div>`;
 }
 
 export function hideProfileScreen() {
   profileScreenEl.hidden = true;
+  profileLast = null;
 }
+
+// 바깥(어두운 바탕)을 눌러도 닫힌다.
+profileScreenEl.addEventListener("click", (e) => {
+  if (e.target === profileScreenEl) profileCloseButtonEl.click();
+});
 
 // ── 레벨 상세(사용자 요청 — "상세보기 누르면 자세히 볼 수 있게", 0. 설계/3. 레벨 시스템.md "레벨 상세") ──────────
 // 시작 메뉴의 레벨 상자(#profileLevelBox)를 누르면 뜬다. 열 때마다 지금 프로필로 다시 그린다.

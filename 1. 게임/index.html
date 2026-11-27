@@ -1414,33 +1414,41 @@
        레벨, 총 킬 수, 1판에 최대 킬수, 죽은 횟수가 뜨게") — 열 때마다 main.js가
        syncProfileScreenUI로 각 값을 다시 그린다(정적 문구가 아니라 매번 최신 프로필
        값을 반영해야 해서 규칙 화면과 달리 캐시하지 않는다). -->
-  <!-- 프로필 — 보여주는 값은 그대로(최대/현재 랭크·레벨·총 킬·1판 최대 킬·사망)지만 배치를
-       다시 짰다(사용자 요청 — "프로필도 세련되게 꾸며줘 (디자인을)"): 위에 닉네임 머리글자
-       원판 + 닉네임 + 레벨, 그 아래 다음 레벨까지의 경험치 막대, 그 아래 통계 카드 격자.
-       랭크 값은 리더보드와 같은 "랭크 색 다이아몬드 + 등급 이름" 칩(.rankChip)으로 뜬다.
-       채우는 쪽은 src/ui.js의 showProfileScreen이다. -->
+  <!-- 프로필 v2(사용자 요청 — "프로필에 훨씬 더 정보가 더 많고, 더 키워주고, 더 화려하게", 0. 설계/2. 게임 시스템.md "프로필 화면").
+       위에서부터: 히어로(빛나는 아바타 고리 · 이름 · 레벨 · 칭호 배지 · 큰 현재 랭크 엠블럼) → 경험치 막대 → 하이라이트 숫자(올라가며
+       센다) → 랭크 두 장 · 전적(승률 도넛 · 최근 10판) → 전투 기록 → 컬렉션(무기 · 스킨 등급별 · 꾸미기) → 리더보드 순위 · 계정(신뢰도 ·
+       패스 · 재화 · 클럽). 전적 · 순위는 열 때 서버에서 받아 채운다(src/ui.js의 showProfileScreen · setProfileExtras). -->
   <div id="profileScreen" hidden>
     <div id="profilePanel">
-      <h2 data-i18n="profileTitle">프로필</h2>
+      <div class="pfBackdrop" aria-hidden="true"><i class="pfBlob a"></i><i class="pfBlob b"></i><i class="pfGrid"></i></div>
+      <button type="button" id="profileCloseButton" class="psClose pfClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
 
-      <div id="profileIdentity">
-        <span id="profileAvatar" aria-hidden="true"></span>
-        <div id="profileIdentityText">
+      <header class="pfHero">
+        <i class="pfHeroRays" aria-hidden="true"></i>
+        <i class="pfHeroSparks" aria-hidden="true"></i>
+        <div class="pfAvatarWrap">
+          <span class="pfAvatarRing" aria-hidden="true"></span>
+          <span id="profileAvatar" aria-hidden="true"></span>
+          <span id="profileHeroLevelBadge" class="pfAvatarBadge" aria-hidden="true"></span>
+        </div>
+        <div class="pfHeroText">
+          <span class="pfEyebrow">PLAYER PROFILE</span>
           <p id="profileIdentityName"></p>
           <p id="profileIdentityMeta">
-            <span data-i18n="profileStatLevel">레벨</span>
             <span id="profileStatLevelValue" class="lvPill" data-lv="stone">Lv.1</span>
-            <!-- 연승(사용자 요청 — "프로필에 표시되고, 2연승부터 표시되고", 0. 설계/3. 레벨 시스템.md "연승").
-                 src/ui.js의 showProfileScreen이 채운다. 지금 연승이 2 미만이면 숨는다. -->
+            <!-- 연승(사용자 요청 — "프로필에 표시되고, 2연승부터 표시되고", 0. 설계/3. 레벨 시스템.md "연승"). 2 미만이면 숨는다. -->
             <span id="profileStreak" class="profileStreak" hidden></span>
             <span id="profileStreakBest" class="profileStreakBest" hidden></span>
           </p>
+          <!-- 칭호 배지 — 개발자 · 로열/얼티밋 패스 · 이번 시즌 랭크전 · 전적 연승/연패(src/ui.js의 renderProfileBadges) -->
+          <div id="profileBadges" class="pfBadges"></div>
         </div>
-      </div>
-
-      <!-- 내 클럽과 등급(사용자 요청 — "프로필에서 무슨 클럽 안에 있는지 볼 수 있고, 등급은 어케되?", 0. 설계/17. 클럽.md).
-           누르면 클럽 창이 열린다(클럽이 없으면 "클럽 찾기"). 내용은 src/ui.js의 renderProfileClub이 채운다. -->
-      <button type="button" id="profileClub" class="profileClub"></button>
+        <div class="pfHeroRank">
+          <span id="profileHeroRankEmblem" class="pfHeroEmblem" aria-hidden="true"></span>
+          <b id="profileHeroRankName" class="pfHeroRankName"></b>
+          <span id="profileHeroRankRp" class="pfHeroRankRp"></span>
+        </div>
+      </header>
 
       <!-- 다음 레벨까지 — 양 끝에 지금 레벨과 다음 레벨, 가운데 단계 색 막대(0. 설계/3. 레벨 시스템.md "레벨 표시"). -->
       <div id="profileExpBlock" data-lv="stone">
@@ -1452,53 +1460,80 @@
         <span id="profileExpTo" class="lvEnd next"></span>
       </div>
 
-      <ul id="profileStatsList">
-        <!-- 랭크 두 칸은 등급을 글자가 아니라 **그림(엠블럼)**으로 보여준다(사용자 요청 —
-             "프로필에도 그 랭크전 누를때 나오는 랭크 있지? 그 랭크가 그림으로 표시되게").
-             엠블럼은 src/rankEmblem.js가 그리는 SVG로, 랭크전 패널의 3D 배지와 같은 방패
-             윤곽(src/rankCrest.js)을 쓰므로 둘이 같은 엠블럼으로 보인다. -->
-        <li class="profileStatCard wide rank">
-          <span class="profileRankEmblem" id="profileMaxRankEmblem" aria-hidden="true"></span>
-          <span class="profileRankText">
-            <span class="profileStatLabel" data-i18n="profileStatMaxRank">최대 랭크</span>
-            <span class="profileStatValue rankName" id="profileStatMaxRankValue"></span>
-            <!-- 그 랭크에 올랐을 때의 최고 점수(사용자 요청 — "최대 랭크에 최대 점수까지") -->
-            <span class="profileRankRp" id="profileStatMaxRankRp"></span>
-          </span>
-        </li>
-        <li class="profileStatCard wide rank">
-          <span class="profileRankEmblem" id="profileCurrentRankEmblem" aria-hidden="true"></span>
-          <span class="profileRankText">
-            <span class="profileStatLabel" data-i18n="profileStatCurrentRank">현재 랭크</span>
-            <span class="profileStatValue rankName" id="profileStatCurrentRankValue"></span>
-            <!-- 현재 점수 + 다음 단계까지(사용자 요청 — "현재 점수까지") -->
-            <span class="profileRankRp" id="profileStatCurrentRankRp"></span>
-            <span class="profileRankBar" aria-hidden="true"><span id="profileStatCurrentRankFill"></span></span>
-            <span class="profileRankNext" id="profileStatCurrentRankNext"></span>
-          </span>
-        </li>
-        <li class="profileStatCard">
-          <span class="profileStatLabel" data-i18n="profileStatTotalKills">총 킬 수</span>
-          <span class="profileStatValue num" id="profileStatTotalKillsValue"></span>
-        </li>
-        <li class="profileStatCard">
-          <span class="profileStatLabel" data-i18n="profileStatMaxKills">1판 최대 킬 수</span>
-          <span class="profileStatValue num" id="profileStatMaxKillsValue"></span>
-        </li>
-        <li class="profileStatCard">
-          <span class="profileStatLabel" data-i18n="profileStatDeaths">사망 횟수</span>
-          <span class="profileStatValue num" id="profileStatDeathsValue"></span>
-        </li>
-        <!-- 최고 연승(사용자 요청 — "최대 연승도 표시되고, 현재 연승이 이름 옆에 지금처럼") — 한 줄을 다 쓰는 카드. 지금 연승은 이름 아래
-             칩(#profileStreak) 그대로이고, 여기엔 최고 기록과 작게 지금 연승. src/ui.js의 showProfileScreen이 채운다. -->
-        <li class="profileStatCard full streakCard">
-          <span class="profileStatLabel" data-i18n="profileStatBestStreak">최고 연승</span>
-          <span class="streakCardValue" id="profileStatBestStreakValue"></span>
-          <span class="streakCardNow" id="profileStatStreakNow"></span>
-        </li>
-      </ul>
+      <!-- 하이라이트 — 큰 숫자 여섯. 열 때 0에서 올라가며 센다. -->
+      <div id="profileHighlights" class="pfHighlights"></div>
 
-      <button type="button" id="profileCloseButton" class="matchmakingBtn secondary" data-i18n="close">닫기</button>
+      <div class="pfColumns">
+        <!-- 랭크 두 장 — 등급은 그림(엠블럼)으로(사용자 요청 — "그 랭크가 그림으로 표시되게"). 엠블럼은 src/rankEmblem.js. -->
+        <section class="pfSection pfRankSection">
+          <h3 class="pfSecTitle" data-i18n="profileSecRank">랭크</h3>
+          <div class="pfRankCard">
+            <span class="profileRankEmblem" id="profileMaxRankEmblem" aria-hidden="true"></span>
+            <span class="profileRankText">
+              <span class="profileStatLabel" data-i18n="profileStatMaxRank">최대 랭크</span>
+              <span class="profileStatValue rankName" id="profileStatMaxRankValue"></span>
+              <!-- 그 랭크에 올랐을 때의 최고 점수(사용자 요청 — "최대 랭크에 최대 점수까지") -->
+              <span class="profileRankRp" id="profileStatMaxRankRp"></span>
+            </span>
+          </div>
+          <div class="pfRankCard">
+            <span class="profileRankEmblem" id="profileCurrentRankEmblem" aria-hidden="true"></span>
+            <span class="profileRankText">
+              <span class="profileStatLabel" data-i18n="profileStatCurrentRank">현재 랭크</span>
+              <span class="profileStatValue rankName" id="profileStatCurrentRankValue"></span>
+              <!-- 현재 점수 + 다음 단계까지(사용자 요청 — "현재 점수까지") -->
+              <span class="profileRankRp" id="profileStatCurrentRankRp"></span>
+              <span class="profileRankBar" aria-hidden="true"><span id="profileStatCurrentRankFill"></span></span>
+              <span class="profileRankNext" id="profileStatCurrentRankNext"></span>
+            </span>
+          </div>
+          <p id="profileSeasonRanked" class="pfSeasonLine"></p>
+        </section>
+
+        <!-- 전적 — 서버의 GET /api/matches 요약(3. 서버/matches.py의 _summary): 승 · 패 · 무, 승률, 랭크전 승패, 최근 10판, 지금 연승/연패. -->
+        <section class="pfSection pfRecordSection">
+          <h3 class="pfSecTitle" data-i18n="profileSecRecord">전적</h3>
+          <div id="profileRecord" class="pfRecord"></div>
+        </section>
+      </div>
+
+      <!-- 전투 기록 — 총 킬 · 1판 최대 킬 · 사망 · K/D · 판당 평균 킬 · 최고 연승. -->
+      <section class="pfSection">
+        <h3 class="pfSecTitle" data-i18n="profileSecCombat">전투 기록</h3>
+        <div class="pfStatGrid">
+          <div class="pfStat"><span class="profileStatLabel" data-i18n="profileStatTotalKills">총 킬 수</span><span class="pfStatValue" id="profileStatTotalKillsValue"></span></div>
+          <div class="pfStat"><span class="profileStatLabel" data-i18n="profileStatMaxKills">1판 최대 킬 수</span><span class="pfStatValue" id="profileStatMaxKillsValue"></span></div>
+          <div class="pfStat"><span class="profileStatLabel" data-i18n="profileStatDeaths">사망 횟수</span><span class="pfStatValue" id="profileStatDeathsValue"></span></div>
+          <div class="pfStat"><span class="profileStatLabel">K/D</span><span class="pfStatValue" id="profileStatKdValue"></span></div>
+          <div class="pfStat"><span class="profileStatLabel" data-i18n="profileAvgKills">판당 평균 킬</span><span class="pfStatValue" id="profileStatAvgKillsValue"></span></div>
+          <!-- 최고 연승(사용자 요청 — "최대 연승도 표시되고") — 지금 연승은 이름 아래 칩(#profileStreak), 여기엔 최고 기록과 작게 지금 연승. -->
+          <div class="pfStat streakCard">
+            <span class="profileStatLabel" data-i18n="profileStatBestStreak">최고 연승</span>
+            <span class="streakCardValue" id="profileStatBestStreakValue"></span>
+            <span class="streakCardNow" id="profileStatStreakNow"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 컬렉션 — 가진 무기 · 스킨(등급별 색 막대) · 꾸미기. -->
+      <section class="pfSection">
+        <h3 class="pfSecTitle" data-i18n="profileSecCollection">컬렉션</h3>
+        <div id="profileCollection" class="pfCollection"></div>
+      </section>
+
+      <div class="pfColumns">
+        <!-- 리더보드 순위 — 서버의 GET /api/leaderboard가 실어 주는 내 등수(레벨 · 랭크 · 킬 전체 · 최고 연승). -->
+        <section class="pfSection">
+          <h3 class="pfSecTitle" data-i18n="profileSecStanding">리더보드 순위</h3>
+          <div id="profileStanding" class="pfStanding"></div>
+        </section>
+        <!-- 계정 — 내 클럽과 등급(사용자 요청 — "프로필에서 무슨 클럽 안에 있는지 볼 수 있고", 0. 설계/17. 클럽.md) · 신뢰도 · 패스 · 재화. -->
+        <section class="pfSection">
+          <h3 class="pfSecTitle" data-i18n="profileSecAccount">계정</h3>
+          <button type="button" id="profileClub" class="profileClub"></button>
+          <div id="profileAccount" class="pfAccount"></div>
+        </section>
+      </div>
     </div>
   </div>
 

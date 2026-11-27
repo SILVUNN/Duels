@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.198.0] — 2026-11-27
+
+### Added
+
+- **The profile is now much bigger and flashier, with far more information.**
+  - A large banner with turning light rays sits on top — a big avatar inside a spinning ring, a big name, title badges (Developer · pass · ranked this season · Veteran · Ace) and a large floating rank emblem.
+  - Six big numbers (total kills, K/D, win rate, matches, best streak, most kills in a match) count up when you open it.
+  - A match record section: a win-rate donut, wins/losses/draws, ranked record, last 10 matches and current streak.
+  - Also added: K/D and average kills per match, a collection section (weapons, skins by rarity, cosmetics), leaderboard standings (level, rank, kills, best streak), trust, pass and wallet.
+
 ## [0.197.1] — 2026-11-27
 
 ### Changed

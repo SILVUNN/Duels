@@ -6316,6 +6316,400 @@ select:focus-visible {
   .profileStatCard, .profileStatCard.wide { grid-column: span 2; }
 }
 
+/* ── 프로필 v2(사용자 요청 — "프로필에 훨씬 더 정보가 더 많고, 더 키워주고, 더 화려하게") ──────────────────────────────
+   창을 크게 키우고(최대 1180px) 맨 위에 히어로 띠를 둔다: 천천히 도는 빛줄기와 반짝임 위에 도는 무지갯빛 고리를 두른 아바타 ·
+   큰 이름 · 칭호 배지 · 둥실 떠 있는 큰 현재 랭크 엠블럼. 그 아래 하이라이트 숫자(올라가며 센다), 랭크 · 전적(승률 도넛 · 최근
+   10판), 전투 기록, 컬렉션, 리더보드 순위 · 계정. 색은 지금 랭크 색(--rank-color)과 레벨 단계 색(--lv-*)에서 나온다. */
+#profilePanel {
+  width: min(1180px, 95vw);
+  max-width: none;
+  max-height: 94vh;
+  overflow: hidden auto;
+  padding: 0 0 26px;
+  text-align: left;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--rank-color, var(--purple)) 38%, transparent);
+  background:
+    radial-gradient(120% 55% at 50% -8%, color-mix(in srgb, var(--rank-color, var(--purple)) 22%, transparent), transparent 62%),
+    var(--panel-strong);
+  box-shadow: var(--shadow-panel), 0 0 120px color-mix(in srgb, var(--rank-color, var(--purple)) 18%, transparent);
+}
+#profilePanel::before { display: none; }
+#profilePanel > .pfBackdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.pfBlob {
+  position: absolute;
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0.3;
+  filter: blur(70px);
+  background: radial-gradient(circle, var(--rank-color, #8c9bff), transparent 70%);
+  animation: pfBlob 14s ease-in-out infinite alternate;
+}
+.pfBlob.a { left: -16%; top: -26%; }
+.pfBlob.b { right: -22%; top: 18%; background: radial-gradient(circle, var(--lv-b, #8c9bff), transparent 70%); animation-duration: 19s; animation-direction: alternate-reverse; }
+@keyframes pfBlob { to { transform: translate(14%, 16%) scale(1.18); } }
+.pfGrid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 45%);
+  mask-image: linear-gradient(180deg, #000, transparent 45%);
+}
+#profilePanel > .pfClose { position: absolute; top: 18px; right: 18px; z-index: 6; }
+#profilePanel > :not(.pfBackdrop):not(.pfClose):not(.pfHero) { margin-left: 30px; margin-right: 30px; }
+
+/* 히어로 */
+.pfHero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 30px;
+  padding: 44px 46px 32px;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rank-color, var(--purple)) 18%, transparent), transparent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  animation: pfHeroIn 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes pfHeroIn { from { opacity: 0; transform: translateY(-14px); } }
+.pfHeroRays {
+  position: absolute;
+  left: calc(100% - 150px);
+  top: 50%;
+  z-index: -1;
+  width: 1500px;
+  height: 1500px;
+  margin: -750px 0 0 -750px;
+  border-radius: 50%;
+  opacity: 0.8;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rank-color, #8c9bff) 16%, transparent) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  animation: eaSpin 70s linear infinite;
+}
+.pfHeroSparks {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 28% 78%, #fff, transparent),
+    radial-gradient(2px 2px at 46% 16%, #fff, transparent), radial-gradient(1.5px 1.5px at 58% 64%, #fff, transparent),
+    radial-gradient(2px 2px at 71% 28%, #fff, transparent), radial-gradient(1.5px 1.5px at 84% 82%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 92% 14%, #fff, transparent), radial-gradient(2px 2px at 36% 44%, #fff, transparent);
+  animation: pfTwinkle 3.2s ease-in-out infinite alternate;
+}
+@keyframes pfTwinkle { from { opacity: 0.25; } to { opacity: 0.9; } }
+
+.pfAvatarWrap { position: relative; width: 138px; height: 138px; flex-shrink: 0; }
+.pfAvatarRing {
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--rank-color, #8c9bff), var(--lv-a, #fff), var(--rank-color-light, #fff), var(--lv-b, #8c9bff), var(--rank-color, #8c9bff));
+  -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 88%);
+  mask: radial-gradient(closest-side, transparent 86%, #000 88%);
+  filter: drop-shadow(0 0 14px var(--rank-color, #8c9bff));
+  animation: eaSpin 6s linear infinite;
+}
+#profilePanel #profileAvatar {
+  position: absolute;
+  inset: 4px;
+  width: auto;
+  height: auto;
+  font-size: 62px;
+  font-weight: 900;
+  color: #ffffff;
+  border: none;
+  text-shadow: 0 0 22px var(--rank-color, #8c9bff), 0 4px 0 rgba(0, 0, 0, 0.4);
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--rank-color, var(--purple)) 60%, #1b1e2c), #0b0d15 76%);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.65), 0 0 46px color-mix(in srgb, var(--rank-color, var(--purple)) 42%, transparent);
+}
+.pfAvatarBadge { position: absolute; right: -8px; bottom: -6px; line-height: 0; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7)); }
+
+.pfHeroText { min-width: 0; }
+.pfEyebrow { font-family: var(--font-logo); font-size: 12px; letter-spacing: 0.5em; color: color-mix(in srgb, var(--rank-color-light, #fff) 70%, white); opacity: 0.85; }
+#profilePanel #profileIdentityName {
+  margin: 6px 0 10px;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 30%, var(--rank-color-light, #cfd6ff));
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 14px color-mix(in srgb, var(--rank-color, var(--purple)) 40%, transparent));
+}
+#profilePanel #profileIdentityMeta { flex-wrap: wrap; gap: 10px; margin: 0; font-size: 14px; }
+#profilePanel #profileIdentityMeta .lvPill { font-size: 15px; }
+.pfBadges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pfBadge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  color: #dfe4ff;
+  border: 1px solid rgba(200, 210, 255, 0.35);
+  background: rgba(200, 210, 255, 0.08);
+  animation: pfPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) 0.35s both;
+}
+.pfBadge.dev { color: #a8e6ff; border-color: rgba(80, 190, 255, 0.65); background: linear-gradient(90deg, rgba(40, 140, 255, 0.32), rgba(40, 140, 255, 0.08)); box-shadow: 0 0 16px rgba(60, 170, 255, 0.4); }
+.pfBadge.royal { color: #ffe6a0; border-color: rgba(255, 200, 80, 0.65); background: linear-gradient(90deg, rgba(255, 190, 60, 0.3), rgba(255, 190, 60, 0.06)); box-shadow: 0 0 16px rgba(255, 190, 60, 0.35); }
+.pfBadge.ultimate {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(90deg, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #7af0ff) 0 0 / 200% 100%;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 18px rgba(200, 160, 255, 0.5);
+  animation: pfPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) 0.35s both, dwRainbow 2.4s linear infinite;
+}
+.pfBadge.season { color: color-mix(in srgb, var(--rank-color, #8c9bff) 45%, white); border-color: color-mix(in srgb, var(--rank-color, #8c9bff) 55%, transparent); background: color-mix(in srgb, var(--rank-color, #8c9bff) 16%, transparent); }
+.pfBadge.veteran { color: #e5d0ff; border-color: rgba(180, 130, 255, 0.6); background: rgba(150, 100, 255, 0.18); }
+.pfBadge.ace { color: #ffd0c0; border-color: rgba(255, 110, 80, 0.6); background: rgba(255, 90, 60, 0.18); box-shadow: 0 0 14px rgba(255, 90, 60, 0.3); }
+
+.pfHeroRank { display: grid; justify-items: center; gap: 2px; min-width: 210px; padding-right: 26px; }
+.pfHeroEmblem {
+  width: 168px;
+  height: 168px;
+  line-height: 0;
+  filter: drop-shadow(0 0 28px color-mix(in srgb, var(--rank-color, #8c9bff) 65%, transparent));
+  animation: pfFloat 5s ease-in-out infinite;
+}
+.pfHeroEmblem .rankEmblem { display: block; width: 100%; height: 100%; }
+@keyframes pfFloat { 50% { transform: translateY(-8px); } }
+.pfHeroRankName { font-size: 22px; font-weight: 900; color: color-mix(in srgb, var(--rank-color, #8c9bff) 45%, white); text-shadow: 0 0 16px color-mix(in srgb, var(--rank-color, #8c9bff) 55%, transparent); }
+.pfHeroRankRp { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+/* 경험치 막대 — 크게. */
+#profilePanel #profileExpBlock { gap: 16px; margin-top: 22px; margin-bottom: 20px; padding: 14px 22px; border-radius: 18px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.07); }
+#profilePanel .profileExpTrack { height: 14px; }
+#profilePanel #profileStatExpText { font-size: 13px; }
+
+/* 하이라이트 — 큰 숫자 여섯. 칸마다 색이 다르고 빛이 한 번씩 훑고 지나간다. */
+.pfHighlights { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 18px; }
+.pfHi {
+  --hc: #9fb0ff;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 18px 10px 16px;
+  overflow: hidden;
+  text-align: center;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--hc) 38%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 17%, rgba(255, 255, 255, 0.03)), rgba(255, 255, 255, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 30px -20px var(--hc);
+  animation: pfRise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--d, 0ms) both;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.pfHi:hover { transform: translateY(-3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 34px -16px var(--hc); }
+.pfHi::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.14) 50%, transparent 65%) -150% 0 / 250% 100% no-repeat;
+  animation: pfSheen 5s ease-in-out calc(1s + var(--d, 0ms)) infinite;
+}
+@keyframes pfSheen { 0%, 60% { background-position: -150% 0; } 100% { background-position: 250% 0; } }
+@keyframes pfRise { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+@keyframes pfPop { from { opacity: 0; transform: scale(0.4); } }
+.pfHi.i-kills { --hc: #ff6b6b; }
+.pfHi.i-kd { --hc: #ffd166; }
+.pfHi.i-win { --hc: #4ade80; }
+.pfHi.i-matches { --hc: #7cc8ff; }
+.pfHi.i-streak { --hc: #ff8a3d; }
+.pfHi.i-best { --hc: #c58bff; }
+.pfIcon { width: 26px; height: 26px; fill: none; stroke: var(--hc, currentColor); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px var(--hc, transparent)); }
+.pfHiValue { font-size: 34px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 18px color-mix(in srgb, var(--hc) 60%, transparent); }
+.pfHiLabel { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.pfWait { opacity: 0.5; animation: pfTwinkle 0.8s ease-in-out infinite alternate; }
+
+/* 덩어리(섹션) */
+.pfColumns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.pfSection {
+  padding: 18px 20px 20px;
+  margin-bottom: 16px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: pfRise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) 0.25s both;
+}
+.pfColumns > .pfSection { margin-bottom: 0; }
+.pfColumns > .pfSection + .pfSection { animation-delay: 0.32s; }
+.pfSecTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--rank-color-light, #cfd6ff) 60%, white);
+}
+.pfSecTitle::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--rank-color, #8c9bff) 55%, transparent), transparent); }
+.pfEmpty { margin: auto; padding: 30px 0; text-align: center; font-size: 14px; color: var(--text-muted); }
+
+/* 랭크 두 장 — 엠블럼을 크게. */
+.pfRankCard { display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); }
+.pfRankCard + .pfRankCard { margin-top: 10px; }
+.pfRankCard .profileRankEmblem { width: 96px; height: 96px; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--rank-color, #8c9bff) 35%, transparent)); }
+.pfRankCard .profileStatValue.rankName { font-size: 22px; }
+.pfRankCard .profileRankRp { font-size: 15px; }
+.pfRankCard .profileRankBar { height: 8px; }
+.pfRankCard .profileStatLabel { font-size: 12px; }
+.pfSeasonLine { margin: 12px 2px 0; font-size: 13px; color: var(--text-muted); }
+
+/* 전적 — 승률 도넛이 그려지며 열리고, 최근 10판 칸이 하나씩 튀어나온다. */
+.pfRecord { display: flex; align-items: center; gap: 24px; min-height: 236px; }
+.pfDonutWrap { position: relative; flex-shrink: 0; width: 176px; height: 176px; }
+.pfDonut { width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.pfArcBg { fill: none; stroke: rgba(255, 255, 255, 0.07); stroke-width: 14; }
+.pfArc { fill: none; stroke-width: 14; animation: pfArcIn 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both; }
+.pfArc.w { stroke: #4ade80; filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.65)); }
+.pfArc.l { stroke: #ff5f6d; filter: drop-shadow(0 0 6px rgba(255, 95, 109, 0.55)); }
+.pfArc.d { stroke: #8b93a7; }
+@keyframes pfArcIn { from { stroke-dasharray: 0 400; } }
+.pfDonutCenter { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.pfDonutCenter b { font-size: 36px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 18px rgba(74, 222, 128, 0.45); }
+.pfDonutCenter > span { margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.pfRecText { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.pfWld { margin: 0; font-size: 14px; }
+.pfWld b { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pfWld b.w { color: #4ade80; }
+.pfWld b.l { color: #ff5f6d; }
+.pfWld b.d { color: #a3aab9; }
+.pfWld small { margin: 0 12px 0 3px; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+.pfRecLine { margin: 0; font-size: 13px; color: var(--text-muted); }
+.pfRecStreak { justify-self: start; padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 900; animation: pfPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) 0.6s both; }
+.pfRecStreak.win { color: #b8ffd2; border: 1px solid rgba(74, 222, 128, 0.6); background: rgba(74, 222, 128, 0.16); box-shadow: 0 0 14px rgba(74, 222, 128, 0.35); }
+.pfRecStreak.loss { color: #ffc4ca; border: 1px solid rgba(255, 95, 109, 0.55); background: rgba(255, 95, 109, 0.14); }
+.pfRecLabel { margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: var(--text-faint); }
+.pfFormRow { display: grid; grid-template-columns: repeat(10, minmax(0, 30px)); gap: 5px; }
+.pfForm {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 900;
+  animation: pfPop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) calc(450ms + var(--d, 0ms)) both;
+}
+.pfForm.win { color: #4ade80; background: rgba(74, 222, 128, 0.16); border: 1px solid rgba(74, 222, 128, 0.5); }
+.pfForm.loss { color: #ff7b86; background: rgba(255, 95, 109, 0.14); border: 1px solid rgba(255, 95, 109, 0.45); }
+.pfForm.draw { color: #b6bccb; background: rgba(160, 168, 185, 0.12); border: 1px solid rgba(160, 168, 185, 0.35); }
+.pfForm.last { outline: 2px solid rgba(255, 255, 255, 0.45); outline-offset: 2px; }
+
+/* 전투 기록 */
+.pfStatGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.pfStat { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); }
+.pfStatValue { font-size: 26px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; color: #fff; }
+.pfStat.streakCard { border-color: rgba(255, 122, 42, 0.35); background: linear-gradient(160deg, rgba(255, 122, 42, 0.16), rgba(255, 122, 42, 0.03) 75%); }
+.pfStat .streakCardValue { font-size: 24px; }
+.pfStat .streakCardNow { margin-left: 0; font-size: 12px; }
+
+/* 컬렉션 — 막대가 차오르고 빛이 흐른다. 스킨 막대는 등급마다 칸을 나눈다. */
+.pfCollection { display: grid; grid-template-columns: 1fr 1.7fr 1fr; gap: 22px; }
+.pfCol { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.pfColHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 800; color: var(--text-muted); }
+.pfColHead b { font-size: 24px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.pfColHead small { font-size: 13px; color: var(--text-muted); }
+.pfBar { display: block; height: 10px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.07); }
+.pfBar i {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c, #8c9bff), color-mix(in srgb, var(--c, #8c9bff) 45%, white));
+  box-shadow: 0 0 10px var(--c, #8c9bff);
+  animation: pfGrow 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+}
+.pfBar i::after, .pfSkinSeg i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent) -100% 0 / 50% 100% no-repeat;
+  animation: pfShimmer 2.6s ease-in-out 1.4s infinite;
+}
+@keyframes pfGrow { from { width: 0; } }
+@keyframes pfShimmer { to { background-position: 200% 0; } }
+.pfSkinBar { display: flex; gap: 3px; height: 12px; }
+.pfSkinSeg { position: relative; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--c) 15%, rgba(255, 255, 255, 0.04)); }
+.pfSkinSeg i { position: relative; display: block; height: 100%; overflow: hidden; background: var(--c); box-shadow: 0 0 8px var(--c); animation: pfGrow 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s both; }
+.pfRarityRow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-muted); }
+.pfRarity { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pfRarity i { width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 6px var(--c); }
+.pfRarity b { color: #fff; font-variant-numeric: tabular-nums; }
+
+/* 리더보드 순위 — 1 ~ 3위는 금 · 은 · 동으로 빛난다. */
+.pfStanding { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pfLb {
+  --hc: #9fb0ff;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  animation: pfRise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(0.4s + var(--d, 0ms)) both;
+}
+.pfLb .pfIcon { grid-row: span 3; width: 30px; height: 30px; }
+.pfLbLabel { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.pfLbPos { font-size: 26px; font-weight: 900; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.pfLbPos.none { font-size: 15px; color: var(--text-muted); }
+.pfLbOf { font-size: 11px; color: var(--text-faint); }
+.pfLb.m1 { --hc: #ffd166; border-color: rgba(255, 209, 102, 0.6); background: linear-gradient(135deg, rgba(255, 209, 102, 0.2), rgba(255, 255, 255, 0.02)); box-shadow: 0 0 24px rgba(255, 209, 102, 0.25); }
+.pfLb.m2 { --hc: #e4ebf5; border-color: rgba(228, 235, 245, 0.5); background: linear-gradient(135deg, rgba(228, 235, 245, 0.16), rgba(255, 255, 255, 0.02)); }
+.pfLb.m3 { --hc: #e7a46a; border-color: rgba(231, 164, 106, 0.5); background: linear-gradient(135deg, rgba(231, 164, 106, 0.16), rgba(255, 255, 255, 0.02)); }
+.pfLb.m1 .pfLbPos { color: #ffe08a; text-shadow: 0 0 16px rgba(255, 209, 102, 0.6); }
+
+/* 계정 — 클럽 · 신뢰도 · 패스 · 재화 */
+#profilePanel .profileClub { margin: 0 0 12px; }
+.pfAccount { display: grid; gap: 12px; }
+.pfAcc { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.pfAcc b { font-size: 18px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.pfAcc b small { font-size: 12px; color: var(--text-muted); }
+.pfAcc .pfBar { grid-column: 1 / -1; height: 8px; }
+.pfAcc b.good { color: #4ade80; }
+.pfAcc b.mid { color: #ffd166; }
+.pfAcc b.bad { color: #ff5f6d; }
+.pfBar i.good { --c: #4ade80; }
+.pfBar i.mid { --c: #ffd166; }
+.pfBar i.bad { --c: #ff5f6d; }
+.pfAcc em { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-style: normal; font-weight: 900; vertical-align: middle; }
+.pfAcc em.royal { color: #3a2600; background: linear-gradient(90deg, #ffe08a, #ffb84a); }
+.pfAcc em.ultimate { color: #1a1030; background: linear-gradient(90deg, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #7af0ff) 0 0 / 200% 100%; animation: dwRainbow 2.4s linear infinite; }
+.pfWallet { display: flex; flex-wrap: wrap; gap: 8px; }
+.pfWallet > span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 12px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07); }
+.pfShardIcon { width: 16px; height: 16px; color: #c8b8ff; }
+
+@media (max-width: 980px) {
+  .pfHero { grid-template-columns: auto minmax(0, 1fr); padding: 36px 30px 26px; }
+  .pfHeroRank { grid-column: 1 / -1; padding-right: 0; }
+  .pfHighlights { grid-template-columns: repeat(3, 1fr); }
+  .pfColumns, .pfCollection { grid-template-columns: 1fr; }
+  .pfStatGrid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 560px) {
+  .pfHero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  #profilePanel #profileIdentityName { font-size: 34px; }
+  .pfHighlights, .pfStatGrid { grid-template-columns: repeat(2, 1fr); }
+  .pfRecord { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pfBlob, .pfHeroRays, .pfHeroSparks, .pfAvatarRing, .pfHeroEmblem, .pfHi::after, .pfBar i::after, .pfSkinSeg i::after,
+  .pfBadge.ultimate, .pfAcc em.ultimate, .pfWait { animation: none; }
+}
+
 /* 설정(조작 키) 화면 — 다른 상점/패치노트 화면과 같은 오버레이 톤을 쓴다. */
 /* 설정(사용자 요청 — "설정도 훨씬 고퀄하게") — 왼쪽 분류 탭, 오른쪽 카드. 메뉴와 같은 어두운 판에 금색을 한 곳만 켜고,
    영문 소제목(PLAY·QUESTS처럼)을 달아 시작 메뉴와 한 벌로 보이게 한다. */
