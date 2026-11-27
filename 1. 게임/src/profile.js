@@ -140,6 +140,13 @@ function readRouletteFilter(serverProfile, username) {
   return { slots: filter?.slots ?? [], rarities: filter?.rarities ?? [] };
 }
 
+// 관리자 페이지 "스킨 뽑기 결과 고르기"(사용자 요청 — "룰렛 처럼 개발자 계정인 wkjwjn 에만 확률 그거") — 룰렛과 같다.
+// 관리자 계정이 아니면 언제나 빈 값이다 — 원래 확률표 그대로 뽑는다.
+function readDrawFilter(serverProfile, username) {
+  const filter = username === ADMIN_USERNAME ? serverProfile?.adminDrawFilter : null;
+  return { rarities: filter?.rarities ?? [] };
+}
+
 function leavePenaltyDuration(leaveCount) {
   return LEAVE_PENALTY_MS[leaveCount - 1] ?? LEAVE_PENALTY_MAX_MS;
 }
@@ -275,6 +282,8 @@ export function createProfile(token, username, serverProfile) {
   let passCarryover = null;
   // 관리자가 고른 룰렛 결과 — 서버만 바꾸는 값이라 state에 넣지 않고 조회할 때마다 받아 둔다.
   let rouletteFilter = readRouletteFilter(serverProfile, username);
+  // 관리자가 고른 스킨 뽑기 등급 — 위와 같다.
+  let drawFilter = readDrawFilter(serverProfile, username);
 
   // ── 서버 저장 ────────────────────────────────────────────────────────
   // 저장은 **한 번에 하나씩, 항상 최신 상태로** 보낸다. 예전엔 save()가 부를 때마다
@@ -427,6 +436,7 @@ export function createProfile(token, username, serverProfile) {
   function syncServerOwnedState(serverProfile) {
     let changed = false;
     rouletteFilter = readRouletteFilter(serverProfile, state.username);
+    drawFilter = readDrawFilter(serverProfile, state.username);
     const boundary = normalizeDormancyCount(serverProfile.dormancyBoundary);
     if (boundary > state.dormancyBoundary) {
       state.dormancyBoundary = boundary;
@@ -1709,10 +1719,12 @@ export function createProfile(token, username, serverProfile) {
   // 스킨이 나오면 그 등급의 조각을 준다(사용자 확정 — "다 있다면 조각, 다 없는데 중복이면 조각"). 룰렛과 달리 안 가진
   // 것만 골라 주지 않는다 — 중복이 조각이 되는 게 이 뽑기의 규칙이다. 룰렛과 같은 신뢰 모델로 여기서 굴린다.
   // zone — 뽑기 창의 구역("moon" 달빛 뽑기 · "classic" 기본 스킨 뽑기, skinDraw.js의 DRAW_ZONES). 나오는 스킨과 확률이 다르다.
+  // 관리자 계정은 관리자 페이지에서 고른 등급 안에서만 나온다(drawFilter — 고른 것끼리의 비율은 원래 확률표, 그 구역에 고른 등급이
+  // 하나도 없으면 원래 확률표 그대로).
   function drawSkin(zone = "moon") {
     if (state.draws <= 0) return null;
     const rarities = drawRaritiesFor(zone);
-    const { rarity } = rarities[pickWeightedIndex(rarities, () => true)];
+    const { rarity } = rarities[pickWeightedIndex(rarities, (e) => drawFilter.rarities.includes(e.rarity))];
     const pool = drawPoolFor(rarity, zone);
     const skin = pool[Math.floor(Math.random() * pool.length)] ?? null;
     state.draws -= 1;

@@ -80,6 +80,8 @@ LEVEL_GRANT_LIMIT = 9 * 10 ** 15
 # 관리자 페이지 "룰렛 결과 고르기"가 가리킬 수 있는 칸과 스킨 등급(src/profile.js의 rouletteSlotKey와 같은 이름).
 ROULETTE_FILTER_SLOTS = ("gems3", "gems5", "gems10", "gems25", "skin", "weapon")
 ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary", "ultimate")
+# 관리자 페이지 "스킨 뽑기 결과 고르기"가 가리킬 수 있는 등급 — 룰렛 스킨 등급과 같은 이름이다(src/config.js의 SKIN_DRAW).
+DRAW_FILTER_RARITIES = ROULETTE_FILTER_RARITIES
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 # /api/polls/<id>/vote, /api/polls/<id>/close처럼 id가 경로 중간에 오는 요청을 매치한다 —
 # 나머지 라우팅은 전부 고정 문자열 비교라 이 두 개만 예외적으로 정규식을 쓴다.
@@ -446,6 +448,8 @@ def default_profile():
         "coinGrantsApplied": 0,
         # 관리자 페이지 "룰렛 결과 고르기" — 관리자 계정에만 값이 생기고, 서버만 바꾼다.
         "adminRouletteFilter": normalize_roulette_filter(None),
+        # 관리자 페이지 "스킨 뽑기 결과 고르기" — 위와 같다.
+        "adminDrawFilter": normalize_draw_filter(None),
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
         "draws": 0,
         "skinShardTenths": 0,
@@ -543,6 +547,13 @@ def normalize_roulette_filter(value):
         "slots": chosen("slots", ROULETTE_FILTER_SLOTS),
         "rarities": chosen("rarities", ROULETTE_FILTER_RARITIES),
     }
+
+
+def normalize_draw_filter(value):
+    """스킨 뽑기 결과 고르기 — 아는 등급만 남긴다. 비면 원래 확률표 그대로 뽑는다."""
+    value = value if isinstance(value, dict) else {}
+    rarities = value.get("rarities")
+    return {"rarities": [k for k in DRAW_FILTER_RARITIES if isinstance(rarities, list) and k in rarities]}
 
 
 # 연승 상한 — 넘으면 이 값으로 끌어당긴다. 관리자 지급이 1000조까지 되므로(WIN_STREAK_GRANT_MAX) 브라우저 숫자가 정확히 세는
@@ -1295,6 +1306,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_give_win_streak()
         elif self.path == "/api/admin/roulette-filter":
             self.handle_admin_set_roulette_filter()
+        elif self.path == "/api/admin/draw-filter":
+            self.handle_admin_set_draw_filter()
         elif self.path == "/api/admin/end-season-test":
             self.handle_admin_end_season_test()
         elif self.path == "/api/admin/schedule-release":
@@ -1763,6 +1776,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         for key in ("gemGrants", "gemTakes", "coinGrants"):  # 관리자 보석 · 코인과 시즌 보상 누계도 서버 값
             profile[key] = currency.clamp(currency.parse_amount((prev or {}).get(key, 0) or 0) or 0)
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
+        profile["adminDrawFilter"] = normalize_draw_filter((prev or {}).get("adminDrawFilter"))
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
@@ -2549,18 +2563,27 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     # 룰렛 결과 고르기(사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수 있어") — 추첨은
     # 클라이언트가 하므로 관리자 자기 프로필에 고른 칸을 적어 두고, 게임이 프로필을 조회할 때 받아 간다.
     def handle_admin_set_roulette_filter(self):
+        self._handle_admin_set_filter("adminRouletteFilter", normalize_roulette_filter)
+
+    # 스킨 뽑기 결과 고르기(사용자 요청 — "룰렛 처럼 개발자 계정인 wkjwjn 에만 확률 그거") — 룰렛과 같은 방식이다. 뽑기도
+    # 클라이언트(src/profile.js의 drawSkin)가 굴리므로 관리자 자기 프로필에 고른 등급을 적어 둔다.
+    def handle_admin_set_draw_filter(self):
+        self._handle_admin_set_filter("adminDrawFilter", normalize_draw_filter)
+
+    # 관리자 자기 프로필의 key에 고른 값을 적는다 — require_admin()이 돌려주는 이름은 정의상 관리자 계정이라 다른 계정에는 닿지 않는다.
+    def _handle_admin_set_filter(self, key, normalize):
         username = self.require_admin()
         if username is None:
             return
         data = self.read_json_body()
         if data is None:
             return
-        chosen = normalize_roulette_filter(data)
+        chosen = normalize(data)
         conn = get_db()
         try:
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = json.loads(row["data"])
-            profile["adminRouletteFilter"] = chosen
+            profile[key] = chosen
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), username),

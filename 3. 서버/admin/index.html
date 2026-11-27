@@ -662,6 +662,32 @@
         <p id="rouletteFilterStatus" class="status"></p>
       </section>
 
+      <!-- 스킨 뽑기 결과 고르기(사용자 요청 — "룰렛 처럼 개발자 계정인 wkjwjn 에만 확률 그거") — 위 룰렛 카드와 같은 방식. -->
+      <section data-tone="amber" class="card adminOnly" id="drawFilterCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-ticket"/></svg></span>
+          <div>
+            <h2>스킨 뽑기 결과 고르기</h2>
+            <p class="cardSub">관리자 계정의 스킨 뽑기(달빛 · 기본 스킨 · 꾸미기)에서 체크한 등급만 나옵니다. 아무것도 체크하지 않으면 원래 확률로 뽑습니다. 게임에는 몇 초 안에 적용됩니다</p>
+          </div>
+        </div>
+        <div class="checkGroup">
+          <span class="checkGroupTitle">스킨 등급</span>
+          <label><input type="checkbox" data-draw-rarity="rare">희귀</label>
+          <label><input type="checkbox" data-draw-rarity="superRare">초희귀</label>
+          <label><input type="checkbox" data-draw-rarity="heroic">영웅</label>
+          <label><input type="checkbox" data-draw-rarity="divine">신성</label>
+          <label><input type="checkbox" data-draw-rarity="legendary">레전드</label>
+          <label><input type="checkbox" data-draw-rarity="ultimate">얼티밋</label>
+        </div>
+        <p class="cardSub">기본 스킨 뽑기에는 얼티밋이 없어서, 얼티밋만 체크하면 그 구역은 원래 확률로 뽑습니다.</p>
+        <div class="buttonRow">
+          <button type="button" id="drawFilterSaveButton">저장</button>
+          <button type="button" id="drawFilterClearButton" class="secondary">원래 확률로</button>
+        </div>
+        <p id="drawFilterStatus" class="status"></p>
+      </section>
+
       <!-- 시험용 봇 계정(사용자 요청 — "봇 계정 73개를 더 만들어주고 ... 관리자 페이지에
            봇 모두 제거를 넣어서 한꺼번에 다 제거할수 있게"). 리더보드·랭크 경계처럼
            사람이 많아야 확인되는 것을 시험하는 데 쓴다. 봇 판별은 아이디 패턴이 아니라

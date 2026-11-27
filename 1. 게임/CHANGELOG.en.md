@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.197.0] — 2026-11-27
+
+### Added
+
+- **The admin page now has "Pick skin draw results"** — like the roulette, only the checked rarities (RARE to ULTIMATE) will come out. It applies only to the admin account's draws; everyone else's odds are unchanged.
+
 ## [0.196.2] — 2026-11-27
 
 ### Changed

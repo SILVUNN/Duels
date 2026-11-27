@@ -995,6 +995,7 @@ async function loadRouletteFilter() {
   try {
     const { profile } = await request("/api/profile");
     showRouletteFilter(profile.adminRouletteFilter ?? { slots: [], rarities: [] });
+    showDrawFilter(profile.adminDrawFilter ?? { rarities: [] });
   } catch (err) {
     setRouletteFilterStatus(err.message, "error");
   }
@@ -1025,6 +1026,38 @@ el("rouletteFilterSaveButton").addEventListener("click", () => {
 
 el("rouletteFilterClearButton").addEventListener("click", () => {
   saveRouletteFilter({ slots: [], rarities: [] }, "원래 확률로 돌립니다.");
+});
+
+// ── 스킨 뽑기 결과 고르기(관리자 전용, 사용자 요청 — "룰렛 처럼 개발자 계정인 wkjwjn 에만 확률 그거") — 위 룰렛과 같은
+// 방식이다. 뽑기도 게임 클라이언트가 굴리므로 고른 등급을 관리자 프로필에 저장해 둔다(서버의 handle_admin_set_draw_filter).
+const drawRarityBoxes = [...document.querySelectorAll("[data-draw-rarity]")];
+
+function setDrawFilterStatus(text, kind) {
+  const p = el("drawFilterStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function showDrawFilter({ rarities }) {
+  for (const box of drawRarityBoxes) box.checked = rarities.includes(box.dataset.drawRarity);
+}
+
+async function saveDrawFilter(rarities, doneText) {
+  try {
+    showDrawFilter(await request("/api/admin/draw-filter", { method: "POST", body: { rarities } }));
+    setDrawFilterStatus(doneText, "ok");
+  } catch (err) {
+    setDrawFilterStatus(err.message, "error");
+  }
+}
+
+el("drawFilterSaveButton").addEventListener("click", () => {
+  const rarities = drawRarityBoxes.filter((b) => b.checked).map((b) => b.dataset.drawRarity);
+  saveDrawFilter(rarities, rarities.length === 0 ? "원래 확률로 뽑습니다." : "저장했습니다. 체크한 등급만 나옵니다.");
+});
+
+el("drawFilterClearButton").addEventListener("click", () => {
+  saveDrawFilter([], "원래 확률로 뽑습니다.");
 });
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에
