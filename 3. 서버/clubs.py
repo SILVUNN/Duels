@@ -33,6 +33,7 @@ import sqlite3
 import time
 
 import currency
+import profanity
 
 # 사용자 확정 — "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명".
 # 1. 게임/src/config.js의 CLUB과 같은 값으로 유지한다(화면에 적히는 값이다 — 판정은 여기가 한다).
@@ -128,6 +129,9 @@ def _clean_name(value):
         return None, f"클럽 이름은 {NAME_MIN}~{NAME_MAX}자로 지어 주세요."
     if not _NAME_RE.match(name):
         return None, "클럽 이름에는 한글 · 영문 · 숫자 · 밑줄 · 공백만 쓸 수 있습니다."
+    # 비속어 · 욕설 — 띄어 쓰거나 숫자를 끼워 피해 가는 것까지 본다(profanity.py).
+    if not profanity.is_clean(name):
+        return None, "클럽 이름에 쓸 수 없는 말이 들어 있습니다. 다른 이름을 골라 주세요."
     return name, None
 
 

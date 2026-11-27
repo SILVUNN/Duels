@@ -45,6 +45,7 @@ import matches
 import party
 import payments
 import polls
+import profanity
 import presence
 import ranks
 import season
@@ -1599,6 +1600,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         username, password, error = validate_credentials(data)
         if error:
             self.send_json(400, {"error": error})
+            return
+        # 비속어 · 욕설이 든 아이디는 못 만든다(사용자 요청 — "이름 정할떄 비속어나 욕설이 들어가거나 … 안되게", profanity.py).
+        # 로그인(validate_credentials를 같이 쓴다)에는 걸지 않는다 — 예전에 만든 계정이 갑자기 못 들어오면 안 된다.
+        if not profanity.is_clean(username):
+            self.send_json(400, {"error": "아이디에 쓸 수 없는 말이 들어 있습니다. 다른 아이디를 골라 주세요."})
             return
         conn = get_db()
         try:

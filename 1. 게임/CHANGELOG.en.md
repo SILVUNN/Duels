@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.199.0] — 2026-11-27
+
+### Added
+
+- **Usernames and club names can no longer contain profanity or slurs** — spacing letters out ("f u c k"), inserting or swapping in digits and symbols ("fu2ck", "bi9th", "sh1t") or stretching letters ("fuuuck") is caught too, as is Korean profanity. Existing accounts can still log in as before.
+
 ## [0.198.0] — 2026-11-27
 
 ### Added

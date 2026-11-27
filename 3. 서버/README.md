@@ -52,7 +52,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/maps/delete` | 필요 | `{code}` 지우기 (관리자는 남의 맵도 지운다) |
 | POST | `/api/maps/publish` | 필요 | `{code, on}` 공개·비공개 |
 | POST | `/api/maps/like` | 필요 | `{code, on}` 좋아요 |
-| POST | `/api/signup` | — | `{username, password, pid?}` → 계정 생성, 토큰·프로필 반환 |
+| POST | `/api/signup` | — | `{username, password, pid?}` → 계정 생성, 토큰·프로필 반환. 비속어 · 욕설이 든 아이디는 400(`profanity.py`) |
 | POST | `/api/login` | — | `{username, password, pid?}` → 토큰·프로필 반환. 게임은 `pid`를 보내고, 다른 기기·브라우저가 이 계정으로 플레이 중이면 409 `ALREADY_PLAYING`(관리자 페이지는 `pid`를 안 보내 제한받지 않는다, `presence.py`) |
 | POST | `/api/logout` | 토큰 | 현재 세션 토큰 무효화 · 플레이 자리도 푼다 |
 | POST | `/api/presence/claim` | 토큰 | `{pid}` — 저장된 세션으로 게임에 다시 들어올 때 자리를 잡는다. 다른 곳이 플레이 중이면 409 `ALREADY_PLAYING` |
