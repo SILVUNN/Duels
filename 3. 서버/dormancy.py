@@ -144,14 +144,25 @@ def advance_profile(data, now_ms):
     return True
 
 
-def maybe_apply_all(now_ms=None):
+# 모든 프로필을 훑는 일이라 1분에 한 번만 한다(사용자 요청 — "리더보드 더 짧게 걸리게"). 예전엔 로그인 · 리더보드 요청마다
+# 모든 프로필을 파싱해 리더보드만큼 오래 걸렸다. 경계(월요일 09:00 · 매일 차감)는 하루 단위라 1분 늦어도 결과가 같고, 저장되는
+# 프로필은 저장할 때(server.py의 advance_profile) 따로 따라잡는다.
+APPLY_ALL_MIN_GAP_MS = 60_000
+_last_apply_all_ms = 0.0
+
+
+def maybe_apply_all(now_ms=None, force=False):
     """모든 프로필의 휴면 상태를 지금까지 따라잡는다 — server.py가 로그인·리더보드
-    조회 때 부른다(season.maybe_* 와 같은 자리). 바뀐 계정 수를 돌려준다.
+    조회 때 부른다(season.maybe_* 와 같은 자리). 바뀐 계정 수를 돌려준다. 1분 안에 다시 부르면 건너뛴다.
     """
+    global _last_apply_all_ms
     if _db_path is None:
         return 0
     if now_ms is None:
         now_ms = time.time() * 1000
+    if not force and now_ms - _last_apply_all_ms < APPLY_ALL_MIN_GAP_MS:
+        return 0
+    _last_apply_all_ms = now_ms
     conn = _get_db()
     try:
         rows = conn.execute("SELECT username, data FROM profiles").fetchall()

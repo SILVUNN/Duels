@@ -11,9 +11,11 @@ profiles 테이블 전체를 훑어 레벨/랭크 포인트로 정렬한다. 이
 
 import json
 import sqlite3
+import threading
 import time
 
 import admin
+import currency
 import ranks
 
 LEVEL_LIMIT = 50
@@ -40,7 +42,24 @@ KILL_DELTA_MAX = 1000
 KILL_CACHE_SEC = 20
 _kill_cache = {"at": 0.0, "totals": None}
 
+# 리더보드 표 자체를 잠깐 담아 둔다(사용자 요청 — "리더보드 더 짧게 걸리게"). 예전엔 요청마다 모든 프로필을 읽어 파싱하고
+# 여러 번 정렬했다 — 계정 1만 개면 한 번에 0.17초, 그동안 서버의 다른 일(실시간 대전 중계)이 멈췄다. 표는 누구에게나 같으므로
+# 한 번 만든 것(_board)을 나눠 쓰고, 요청마다 다른 건 "내 등수"뿐이라 미리 만들어 둔 {아이디: 등수} 표에서 바로 찾는다.
+#   - 프로필이 저장되면 "낡음" 표시만 하고(mark_dirty), 다음 요청 때 BOARD_MIN_AGE초가 지났으면 새로 만든다 — 판이 끝나고
+#     리더보드를 열면 내 새 점수가 바로 보이고, 저장이 몰려도 새로 만드는 건 BOARD_MIN_AGE초에 한 번뿐이다.
+#   - 저장이 없어도 BOARD_MAX_AGE초마다 새로 만든다(관리자 조정 · 차단처럼 프로필 저장을 거치지 않는 변화).
+#   - 응답 JSON도 공통 부분은 한 번만 만들어 둔다(leaderboard_body) — 표가 수천 줄이라 매번 만드는 것도 일이다.
+BOARD_MIN_AGE = 5.0
+BOARD_MAX_AGE = 30.0
+_board = {"at": 0.0, "dirty": True, "data": None}
+_board_lock = threading.Lock()
+
 _db_path = None
+
+
+def mark_dirty():
+    """프로필이 바뀌었다 — 다음 요청 때(BOARD_MIN_AGE초가 지났으면) 표를 새로 만든다."""
+    _board["dirty"] = True
 
 
 def init(db_path):
@@ -97,6 +116,7 @@ def record_kills(conn, username, before, after, now=None):
         (username, time.time() if now is None else now, min(delta, KILL_DELTA_MAX)),
     )
     _kill_cache["totals"] = None  # 방금 늘어난 처치가 바로 보이게
+    mark_dirty()
 
 
 def _get_db():
@@ -122,28 +142,6 @@ def _count(value):
         return 0
 
 
-def _rank_entries():
-    """랭크 순서로 줄 세운 (아이디, 랭크 포인트) 목록 — 리더보드와 똑같은 기준(차단 계정 제외 · 포인트 내림차순 · 같으면
-    아이디순)이다. 등수만 따로 필요한 곳(rank_positions)이 리더보드와 다른 등수를 내지 않게 한 곳에서 센다."""
-    conn = _get_db()
-    try:
-        rows = conn.execute("SELECT username, data FROM profiles").fetchall()
-    finally:
-        conn.close()
-    banned = admin.banned_usernames()
-    entries = []
-    for row in rows:
-        if row["username"] in banned:
-            continue
-        try:
-            data = json.loads(row["data"])
-        except json.JSONDecodeError:
-            continue
-        entries.append((row["username"], ranks.clamp_rank_points(data.get("rankPoints", 0)) or 0))
-    entries.sort(key=lambda e: (-e[1], e[0]))
-    return entries
-
-
 def _period_kills(now=None):
     """기간마다 {아이디: 처치 수} — kill_log에서 그 기간 안에 늘어난 처치를 더한다(20초 동안 담아 둔다)."""
     now = time.time() if now is None else now
@@ -163,55 +161,64 @@ def _period_kills(now=None):
     return totals
 
 
-def rank_positions(usernames):
-    """아이디 목록 → {아이디: 랭크 리더보드 등수(1부터)}. 클럽 구성원 · 전적처럼 남의 표시 랭크(프로 · 엘리트 · 듀얼 5 —
-    등수로 정해진다, 1. 게임/src/ranks.js의 getDisplayRankInfo)를 그려야 하는 곳이 쓴다. 500위 밖도 실제 등수를 준다."""
-    wanted = {u for u in usernames if isinstance(u, str)}
-    if not wanted:
-        return {}
-    return {name: i + 1 for i, (name, _) in enumerate(_rank_entries()) if name in wanted}
+_FIELDS = ("level", "exp", "rankPoints", "maxRankPoints", "winStreak", "bestWinStreak", "totalKills")
 
 
-def get_leaderboard(username):
+def _read_entries():
+    """차단 계정을 뺀 모든 사람의 리더보드 값. SQLite가 프로필 JSON에서 필요한 값만 바로 뽑는다(json_extract — 파이썬에서 프로필을
+    통째로 파싱하는 것보다 훨씬 빠르다). 깨진 JSON이 하나라도 있으면 그 질의가 실패하므로 예전 방식(하나씩 파싱)으로 돌아간다."""
+    banned = admin.banned_usernames()
     conn = _get_db()
     try:
-        rows = conn.execute("SELECT username, data FROM profiles").fetchall()
+        try:
+            cols = ", ".join(f"json_extract(data, '$.{f}')" for f in _FIELDS)
+            rows = [(r[0], dict(zip(_FIELDS, r[1:]))) for r in conn.execute(f"SELECT username, {cols} FROM profiles")]
+        except sqlite3.OperationalError:
+            rows = []
+            for r in conn.execute("SELECT username, data FROM profiles"):
+                try:
+                    rows.append((r["username"], json.loads(r["data"])))
+                except (json.JSONDecodeError, TypeError):
+                    continue
     finally:
         conn.close()
-
-    # 차단된 계정은 풀릴 때까지 리더보드에서 완전히 뺀다(사용자 요청 — "차단된 계정은
-    # 리더보드에 풀릴때가지 안뜨게"). 차단 중엔 로그인도 막혀 있어(server.py의
-    # require_auth) username 인자가 차단된 계정 자신일 일은 없다 — 남들 눈에만 안 보이면
-    # 된다.
-    banned = admin.banned_usernames()
-
     entries = []
-    for row in rows:
-        if row["username"] in banned:
+    for name, data in rows:
+        if name in banned:
             continue
-        try:
-            data = json.loads(row["data"])
-        except json.JSONDecodeError:
-            continue
-        rank_points = ranks.clamp_rank_points(data.get("rankPoints", 0)) or 0  # 상한 밖의 옛 값도 잘라 보인다
+        rank_points = ranks.clamp_rank_points(data.get("rankPoints") or 0) or 0  # 상한 밖의 옛 값도 잘라 보인다
         win_streak = _count(data.get("winStreak"))
+        level = data.get("level")
+        exp = data.get("exp")
         entries.append({
-            "username": row["username"],
-            "level": data.get("level", 1),
-            "exp": data.get("exp", 0),
+            "username": name,
+            "level": level if level is not None else 1,
+            "exp": exp if exp is not None else 0,
             "rankPoints": rank_points,
             # 역대 최고 점수 — 시즌이 바뀌어 지금 점수가 내려가도 남는다(프로필의 "최대 랭크"와 같은 값).
-            "maxRankPoints": max(rank_points, ranks.clamp_rank_points(data.get("maxRankPoints", 0)) or 0),
+            "maxRankPoints": max(rank_points, ranks.clamp_rank_points(data.get("maxRankPoints") or 0) or 0),
             "winStreak": win_streak,
             "bestWinStreak": max(win_streak, _count(data.get("bestWinStreak"))),
             "totalKills": _count(data.get("totalKills")),
         })
+    return entries
 
-    # 레벨은 레벨 → 그 안의 경험치 순, 랭크는 포인트 순 — 동점이면 아이디로 묶어 순서가
-    # 매 요청마다 흔들리지 않게 한다.
+
+def _top_and_index(sorted_entries, extra_fields, limit):
+    """정렬된 목록 → (위에서 limit줄, {아이디: 등수} — 500위 밖도 실제 등수)."""
+    top = [
+        {"rank": i + 1, "username": e["username"], **{k: e[k] for k in extra_fields}}
+        for i, e in enumerate(sorted_entries[:limit])
+    ]
+    return top, {e["username"]: i + 1 for i, e in enumerate(sorted_entries)}
+
+
+def _build_board():
+    """리더보드 표 전체 — 탭마다 위 몇 줄과 등수 표, 그리고 그 공통 부분의 JSON."""
+    entries = _read_entries()
+    # 레벨은 레벨 → 그 안의 경험치 순, 랭크는 포인트 순 — 동점이면 아이디로 묶어 순서가 매 요청마다 흔들리지 않게 한다.
     by_level = sorted(entries, key=lambda e: (-e["level"], -e["exp"], e["username"]))
     by_rank = sorted(entries, key=lambda e: (-e["rankPoints"], e["username"]))
-
     # 랭크전 "최대"(사용자 요청 — "랭크전도 현재 최대") — 역대 최고 점수 순.
     by_rank_max = sorted(entries, key=lambda e: (-e["maxRankPoints"], e["username"]))
     # 연승 — "현재"는 지금 이어 가는 연승, "최대"는 역대 최고 연승. 같으면 다른 쪽(최고/현재)이 큰 사람이 위, 그다음 아이디.
@@ -219,13 +226,14 @@ def get_leaderboard(username):
                        key=lambda e: (-e["winStreak"], -e["bestWinStreak"], e["username"]))
     by_streak_best = sorted((e for e in entries if e["bestWinStreak"] >= STREAK_MIN),
                             key=lambda e: (-e["bestWinStreak"], -e["winStreak"], e["username"]))
-
-    level_top, my_level_rank = _pack(by_level, username, ["level", "exp"], LEVEL_LIMIT)
-    rank_top, my_rank_rank = _pack(by_rank, username, ["rankPoints"], RANK_LIMIT)
-    rank_max_top, my_rank_max_rank = _pack(by_rank_max, username, ["rankPoints", "maxRankPoints"], RANK_LIMIT)
+    shared = {}
+    index = {}
+    shared["byLevel"], index["level"] = _top_and_index(by_level, ["level", "exp"], LEVEL_LIMIT)
+    shared["byRank"], index["rank"] = _top_and_index(by_rank, ["rankPoints"], RANK_LIMIT)
+    shared["byRankMax"], index["rankMax"] = _top_and_index(by_rank_max, ["rankPoints", "maxRankPoints"], RANK_LIMIT)
     streak_fields = ["winStreak", "bestWinStreak", "level", "exp"]
-    streak_top, my_streak_rank = _pack(by_streak, username, streak_fields, STREAK_LIMIT)
-    streak_best_top, my_streak_best_rank = _pack(by_streak_best, username, streak_fields, STREAK_LIMIT)
+    shared["byStreak"], index["streak"] = _top_and_index(by_streak, streak_fields, STREAK_LIMIT)
+    shared["byStreakBest"], index["streakBest"] = _top_and_index(by_streak_best, streak_fields, STREAK_LIMIT)
 
     # 킬 — 기간마다 처치 수 순, 같으면 레벨 · 경험치가 높은 사람이 위, 그다음 아이디. 차단 · 지운 계정은 위 entries에 없어 빠진다.
     by_name = {e["username"]: e for e in entries}
@@ -234,26 +242,69 @@ def get_leaderboard(username):
     # 전체 — 프로필의 총 킬 수. 다만 1년치 합보다 작게 보이지 않게 큰 쪽을 쓴다(프로필 저장이 늦거나 예전 값이 남은 경우).
     year = period_kills[KILL_PERIODS[-1][0]]
     kill_tables["all"] = {e["username"]: max(e["totalKills"], year.get(e["username"], 0)) for e in entries}
-    by_kills = {}
-    my_kills_rank = {}
+    shared["byKills"] = {}
+    index["kills"] = {}
     for key, table in kill_tables.items():
         rows = [{"username": name, "kills": kills, "level": by_name[name]["level"], "exp": by_name[name]["exp"]}
                 for name, kills in table.items() if kills >= 1 and name in by_name]
         rows.sort(key=lambda e: (-e["kills"], -e["level"], -e["exp"], e["username"]))
-        by_kills[key], my_kills_rank[key] = _pack(rows, username, ["kills", "level", "exp"], KILL_LIMIT)
+        shared["byKills"][key], index["kills"][key] = _top_and_index(rows, ["kills", "level", "exp"], KILL_LIMIT)
+    shared["totalPlayers"] = len(entries)
+    shared_json = json.dumps(currency.js_safe(shared), ensure_ascii=False)
+    return {"shared": shared, "index": index, "json": shared_json}
 
+
+def _snapshot():
+    """지금 쓸 리더보드 표 — 너무 오래됐거나(낡음 표시 뒤 BOARD_MIN_AGE초, 아니면 BOARD_MAX_AGE초) 없으면 새로 만든다."""
+    def fresh():
+        data = _board["data"]
+        if data is None:
+            return None
+        age = time.time() - _board["at"]
+        return data if age < BOARD_MIN_AGE or (not _board["dirty"] and age < BOARD_MAX_AGE) else None
+    data = fresh()
+    if data is not None:
+        return data
+    with _board_lock:  # 여러 요청이 한꺼번에 와도 새로 만드는 건 한 번이다
+        data = fresh()
+        if data is not None:
+            return data
+        _board["dirty"] = False  # 만드는 동안 들어온 저장은 다시 낡음 표시를 남긴다
+        data = _build_board()
+        _board.update(at=time.time(), data=data)
+        return data
+
+
+def _my_ranks(index, username):
     return {
-        "byKills": by_kills,
-        "myKillsRank": my_kills_rank,
-        "byLevel": level_top,
-        "myLevelRank": my_level_rank,
-        "byRank": rank_top,
-        "myRankRank": my_rank_rank,
-        "byRankMax": rank_max_top,
-        "myRankMaxRank": my_rank_max_rank,
-        "byStreak": streak_top,
-        "myStreakRank": my_streak_rank,
-        "byStreakBest": streak_best_top,
-        "myStreakBestRank": my_streak_best_rank,
-        "totalPlayers": len(entries),
+        "myKillsRank": {key: table.get(username) for key, table in index["kills"].items()},
+        "myLevelRank": index["level"].get(username),
+        "myRankRank": index["rank"].get(username),
+        "myRankMaxRank": index["rankMax"].get(username),
+        "myStreakRank": index["streak"].get(username),
+        "myStreakBestRank": index["streakBest"].get(username),
     }
+
+
+def rank_positions(usernames):
+    """아이디 목록 → {아이디: 랭크 리더보드 등수(1부터)}. 클럽 구성원 · 전적처럼 남의 표시 랭크(프로 · 엘리트 · 듀얼 5 —
+    등수로 정해진다, 1. 게임/src/ranks.js의 getDisplayRankInfo)를 그려야 하는 곳이 쓴다. 500위 밖도 실제 등수를 준다.
+    리더보드와 같은 표(_snapshot)를 쓴다 — 리더보드와 다른 등수를 내지 않게."""
+    wanted = {u for u in usernames if isinstance(u, str)}
+    if not wanted:
+        return {}
+    index = _snapshot()["index"]["rank"]
+    return {name: index[name] for name in wanted if name in index}
+
+
+def get_leaderboard(username):
+    """리더보드 응답(dict) — 공통 표 + 내 등수."""
+    board = _snapshot()
+    return {**board["shared"], **_my_ranks(board["index"], username)}
+
+
+def leaderboard_body(username):
+    """리더보드 응답을 바로 보낼 JSON 바이트로 — 공통 부분은 만들어 둔 글을 그대로 쓰고 내 등수만 붙인다."""
+    board = _snapshot()
+    mine = json.dumps(_my_ranks(board["index"], username), ensure_ascii=False)
+    return (board["json"][:-1] + "," + mine[1:]).encode("utf-8")

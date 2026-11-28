@@ -1540,7 +1540,13 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             season.maybe_distribute_rewards()
             season.maybe_apply_season_transition()
             dormancy.maybe_apply_all() # 휴면 방지 차감 따라잡기(0. 설계/9. 휴면 방지.md)
-            self.send_json(200, leaderboard.get_leaderboard(username))
+            # 공통 표는 leaderboard.py가 만들어 둔 JSON을 그대로 보낸다(요청마다 수천 줄을 다시 만들지 않게).
+            body = leaderboard.leaderboard_body(username)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
         if self.path == "/api/charge/config":
             # 클라이언트 키만 돌려준다 — 시크릿 키는 여기서도 절대 노출하지 않는다.
@@ -1837,6 +1843,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if prev:
                 leaderboard.record_kills(conn, username, prev.get("totalKills", 0), profile.get("totalKills", 0))
             conn.commit()
+            leaderboard.mark_dirty()  # 레벨 · 랭크 · 연승이 바뀌었을 수 있다 — 다음 리더보드 요청 때 새로 만든다
         finally:
             conn.close()
         self.send_json(200, {"profile": profile})

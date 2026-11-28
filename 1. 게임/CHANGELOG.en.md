@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.201.1] — 2026-11-28
+
+### Changed
+
+- The leaderboard now loads much faster — the server builds the rankings once, shares them and only looks up your own rank (the more accounts, the bigger the difference). Opening the leaderboard no longer slows the server down for everyone else as the player count grows.
+
 ## [0.201.0] — 2026-11-28
 
 ### Added
