@@ -151,7 +151,11 @@ function readDrawFilter(serverProfile, username) {
 // 안티치트에는 안걸림)") — 플라이 · 에임 · 벽뚫. 관리자 계정이 아니면 언제나 모두 꺼져 있다(다른 계정은 서버가 값을 버린다).
 function readAdminCheats(serverProfile, username) {
   const c = username === ADMIN_USERNAME ? serverProfile?.adminCheats : null;
-  return { fly: c?.fly === true, aim: c?.aim === true, noclip: c?.noclip === true };
+  const mult = Number(c?.speedMult);
+  return {
+    fly: c?.fly === true, aim: c?.aim === true, noclip: c?.noclip === true, speed: c?.speed === true,
+    speedMult: Number.isFinite(mult) ? Math.max(1, Math.min(20, mult)) : 2, // 스피드 배수 — 관리자 페이지에서 정한다(1 ~ 20)
+  };
 }
 
 function leavePenaltyDuration(leaveCount) {

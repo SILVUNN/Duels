@@ -84,8 +84,10 @@ ROULETTE_FILTER_RARITIES = ("rare", "superRare", "heroic", "divine", "legendary"
 # 관리자 페이지 "스킨 뽑기 결과 고르기"가 가리킬 수 있는 등급 — 룰렛 스킨 등급과 같은 이름이다(src/config.js의 SKIN_DRAW).
 DRAW_FILTER_RARITIES = ROULETTE_FILTER_RARITIES
 # 관리자 페이지 "개발자 치트"(사용자 요청 — "개발자 계정은 관리자 페이지에서 치트 활성화하면, 플라이, 에임, 벽뚫 쓸수 있게. (단,
-# 안티치트에는 안걸림)") — 플라이 · 에임(자동 조준) · 벽뚫(벽 통과). 게임(src/player.js · main.js)이 관리자 계정일 때만 읽는다.
-ADMIN_CHEATS = ("fly", "aim", "noclip")
+# 안티치트에는 안걸림)") — 플라이 · 에임(자동 조준) · 벽뚫(벽 통과) · 스피드(사용자 요청 — "스피드 핵도 추가해줘, 속도 정할수
+# 있게", 배수 speedMult 1 ~ 20). 게임(src/player.js · main.js)이 관리자 계정일 때만 읽는다.
+ADMIN_CHEATS = ("fly", "aim", "noclip", "speed")
+CHEAT_SPEED_MIN, CHEAT_SPEED_MAX, CHEAT_SPEED_DEFAULT = 1.0, 20.0, 2.0
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 # /api/polls/<id>/vote, /api/polls/<id>/close처럼 id가 경로 중간에 오는 요청을 매치한다 —
 # 나머지 라우팅은 전부 고정 문자열 비교라 이 두 개만 예외적으로 정규식을 쓴다.
@@ -556,9 +558,22 @@ def normalize_roulette_filter(value):
 
 
 def normalize_admin_cheats(value):
-    """개발자 치트 — 아는 이름만 참/거짓으로 남긴다."""
+    """개발자 치트 — 아는 이름만 참/거짓으로 남기고, 스피드 배수는 1 ~ 20으로 자른다."""
     value = value if isinstance(value, dict) else {}
-    return {key: value.get(key) is True for key in ADMIN_CHEATS}
+    out = {key: value.get(key) is True for key in ADMIN_CHEATS}
+    try:
+        mult = float(value.get("speedMult", CHEAT_SPEED_DEFAULT))
+    except (TypeError, ValueError):
+        mult = CHEAT_SPEED_DEFAULT
+    if mult != mult:  # NaN
+        mult = CHEAT_SPEED_DEFAULT
+    out["speedMult"] = round(max(CHEAT_SPEED_MIN, min(CHEAT_SPEED_MAX, mult)), 2)
+    return out
+
+
+def cheats_active(cheats):
+    """켜진 치트가 하나라도 있나 — 안티치트 예외를 걸지 정한다(배수 숫자는 세지 않는다)."""
+    return any(cheats.get(key) is True for key in ADMIN_CHEATS)
 
 
 def normalize_draw_filter(value):
@@ -2604,7 +2619,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             finally:
                 conn.close()
             cheats = normalize_admin_cheats(json.loads(row["data"]).get("adminCheats")) if row else {}
-            anticheat.set_cheat_exempt(username, any(cheats.values()))
+            anticheat.set_cheat_exempt(username, cheats_active(cheats))
 
     # 관리자 자기 프로필의 key에 고른 값을 적는다 — require_admin()이 돌려주는 이름은 정의상 관리자 계정이라 다른 계정에는 닿지 않는다.
     def _handle_admin_set_filter(self, key, normalize):
@@ -3142,7 +3157,7 @@ def main():
         row = conn.execute("SELECT data FROM profiles WHERE username = ?", (ADMIN_USERNAME,)).fetchone()
         conn.close()
         if row:
-            anticheat.set_cheat_exempt(ADMIN_USERNAME, any(normalize_admin_cheats(json.loads(row["data"]).get("adminCheats")).values()))
+            anticheat.set_cheat_exempt(ADMIN_USERNAME, cheats_active(normalize_admin_cheats(json.loads(row["data"]).get("adminCheats"))))
     except (sqlite3.Error, json.JSONDecodeError):
         pass
     balance.init(DB_PATH)  # 관리자 밸런스 패치(무기 값) — 안티치트 한도도 여기서 넓힌다

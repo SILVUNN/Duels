@@ -8,10 +8,11 @@ import { createWeapon } from "./weapons.js";
 import { slideMove, groundHeightAt, ceilingHeightAt } from "./collision.js";
 import { getActionForCode } from "./keybinds.js";
 
-// 개발자 치트 — 플라이의 수평 배속 · 오르내리는 속도(units/s) · 발 높이 상한.
+// 개발자 치트 — 플라이의 수평 배속 · 오르내리는 속도(units/s) · 발 높이 상한(벽뚫과 함께면 사실상 없다).
 const CHEAT_FLY_SPEED_MULT = 1.8;
 const CHEAT_FLY_VERTICAL = 24;
 const CHEAT_FLY_MAX_FEET = 80;
+const CHEAT_NOCLIP_MAX_FEET = 2000;
 
 export class Player {
   constructor(camera, domElement, colliders) {
@@ -48,7 +49,7 @@ export class Player {
     // 개발자 치트(관리자 계정만 — main.js가 프로필의 adminCheats를 매 프레임 넣어 준다). 플라이는 ↑ 화살표로 오르고 ↓ 화살표로
     // 내려가며(사용자 요청 — "플라이 화살표 방향키로 위아래. wasd 이동키는 원래대로"), 벽뚫은 벽 · 엄폐물을 그냥 지나간다. 에임은
     // main.js가 맡는다.
-    this.cheats = { fly: false, aim: false, noclip: false };
+    this.cheats = { fly: false, aim: false, noclip: false, speed: false, speedMult: 1 };
     this.flyUpHeld = false;
     this.flyDownHeld = false;
     this.sliding = false;
@@ -321,7 +322,9 @@ export class Player {
     // 버프(speedBoostTimer)는 그와 별개로 무기 종류와 무관하게 더해진다.
     const moveSpeed = CHARACTER.moveSpeed + (this.activeWeapon.def.moveSpeedBonus ?? 0)
       + (this.speedBoostTimer > 0 ? this.speedBoostAmount : 0);
-    const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt * (this.cheats.fly ? CHEAT_FLY_SPEED_MULT : 1);
+    // 개발자 치트 — 스피드는 관리자가 정한 배수(speedMult)만큼, 플라이는 그 위에 1.8배 더 빠르다.
+    const cheatMult = (this.cheats.speed ? this.cheats.speedMult : 1) * (this.cheats.fly ? CHEAT_FLY_SPEED_MULT : 1);
+    const baseSpeed = moveSpeed * CHARACTER.moveSpeedScale * dt * cheatMult;
     let dir;
 
     if (this.rooted) {
@@ -353,14 +356,14 @@ export class Player {
     this.moving = dir.lengthSq() > 0 && this.onGround;
 
     if (this.cheats.noclip) {
-      // 벽뚫 — 벽 · 엄폐물에 막히지 않고 그대로 지나간다(맵 바깥 담은 _keepInsideMap이 그대로 지킨다).
+      // 벽뚫 — 모든 벽을 지나간다: 벽 · 엄폐물 · 맵 바깥 담 · 투명 벽까지(사용자 요청 — "벽뚫 핵은 투명 벽, 모든 벽을 다 뚫고").
       this.camera.position.x += dir.x;
       this.camera.position.z += dir.z;
     } else {
       slideMove(this.colliders, this.camera.position, this.feetY, dir.x, dir.z, CHARACTER);
     }
     this._moveBlast(dt);
-    this._keepInsideMap();
+    if (!this.cheats.noclip) this._keepInsideMap(); // 벽뚫이면 맵 밖으로도 나간다
 
     this._updateVertical(dt);
   }
@@ -389,6 +392,12 @@ export class Player {
       return;
     }
     const pos = this.camera.position;
+    if (this.cheats.noclip) {
+      // 벽뚫 — 로켓 점프로 밀려날 때도 벽에 막히지 않는다.
+      pos.x += vel.x * dt;
+      pos.z += vel.y * dt;
+      return;
+    }
     const steps = Math.ceil((vel.length() * dt) / CHARACTER.radius);
     for (let i = 0; i < steps; i++) {
       const fromX = pos.x;
@@ -410,13 +419,13 @@ export class Player {
       this.velocityY = 0;
       this.hoverPending = false;
       this.hoverTimer = 0;
-      let newFeet = feet + climb * CHEAT_FLY_VERTICAL * dt;
+      let newFeet = feet + climb * CHEAT_FLY_VERTICAL * (this.cheats.speed ? this.cheats.speedMult : 1) * dt;
       if (!this.cheats.noclip && climb > 0) {
         const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, feet + CHARACTER.height - 0.01, CHARACTER);
         newFeet = Math.min(newFeet, ceiling - CHARACTER.height);
       }
       const floor = this.cheats.noclip ? 0 : groundHeightAt(this.colliders, pos.x, pos.z, feet, CHARACTER);
-      newFeet = Math.max(floor, Math.min(CHEAT_FLY_MAX_FEET, newFeet));
+      newFeet = Math.max(floor, Math.min(this.cheats.noclip ? CHEAT_NOCLIP_MAX_FEET : CHEAT_FLY_MAX_FEET, newFeet));
       this.onGround = newFeet <= floor + 1e-4;
       pos.y = newFeet + CHARACTER.eyeHeight;
       return;
@@ -445,7 +454,7 @@ export class Player {
     // 찾을 때는 움직이기 **전** 머리 높이를 쓴다 — 움직인 뒤 높이로 찾으면 한 프레임에 천장 밑면을 지나친 순간
     // 천장이 "머리 아래"로 빠져 그대로 뚫고 나간다. 로켓 점프를 공중에서 잇거나 프레임이 떨어지면 실제로
     // 일어났다(사용자 지적 — "RPg를 벽쪽에다 쏘면 맵을 탈출"). 0.01은 천장에 닿아 멈춘 자리의 부동소수 오차 몫이다.
-    if (this.velocityY > 0) {
+    if (this.velocityY > 0 && !this.cheats.noclip) { // 벽뚫이면 맵 위의 투명 천장도 지나간다
       const ceiling = ceilingHeightAt(this.colliders, pos.x, pos.z, feet + CHARACTER.height - 0.01, CHARACTER);
       if (newFeet + CHARACTER.height >= ceiling) {
         newFeet = ceiling - CHARACTER.height;

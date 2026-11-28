@@ -3090,7 +3090,7 @@ function sweepGrenade(g, from, bounce) {
 // 켜고 끄는 곳은 관리자 페이지("시험 도구" → 개발자 치트)이고, 값은 관리자 프로필의 adminCheats다(관리자 계정이 아니면 늘 꺼짐).
 // 플라이 · 벽뚫은 player.js가, 에임은 아래 cheatAim이 맡는다. 서버의 안티치트는 치트를 켠 동안 이 계정을 검사하지 않는다
 // (3. 서버/anticheat.py의 set_cheat_exempt).
-const NO_CHEATS = Object.freeze({ fly: false, aim: false, noclip: false });
+const NO_CHEATS = Object.freeze({ fly: false, aim: false, noclip: false, speed: false, speedMult: 1 });
 const CHEAT_AIM_CONE = Math.cos((70 * Math.PI) / 180); // 지금 보는 쪽에서 70° 안의 적만 노린다(뒤돌아 휙 돌지 않게)
 const _aimHead = new THREE.Vector3();
 const _aimBest = new THREE.Vector3();
@@ -3105,7 +3105,7 @@ function syncCheats() {
   const cheats = profile?.isAdmin ? profile.adminCheats : NO_CHEATS;
   player.cheats = cheats;
   // 켜져 있는 동안 화면 왼쪽 위에 작게 표시한다 — 켜 둔 걸 잊고 정상 플레이로 착각하지 않게.
-  const on = [cheats.fly && "FLY", cheats.aim && "AIM", cheats.noclip && "NOCLIP"].filter(Boolean);
+  const on = [cheats.fly && "FLY", cheats.aim && "AIM", cheats.noclip && "NOCLIP", cheats.speed && `SPEED ×${cheats.speedMult}`].filter(Boolean);
   if (!cheatBadgeEl && on.length) {
     cheatBadgeEl = document.createElement("div");
     cheatBadgeEl.style.cssText = "position:fixed;left:12px;top:12px;z-index:60;padding:3px 9px;border-radius:6px;font:800 11px/1.4 sans-serif;" +

@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.201.0] — 2026-11-28
+
+### Added
+
+- The developer cheats now include **speed** — set anywhere from 1x to 20x on the admin page.
+
+### Changed
+
+- The developer cheat noclip now passes through every wall — the map's outer walls, invisible walls and the invisible ceiling too, so you can leave the map.
+
 ## [0.200.2] — 2026-11-28
 
 ### Changed

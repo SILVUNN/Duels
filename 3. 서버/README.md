@@ -71,7 +71,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/give-win-streak` | 토큰(관리자) | `{username, amount}` — 지금 연승에 더한다(1000조 이하, 최고 연승도 따라 오름 · 연승은 9000조까지 저장). 같은 지급 누계 방식(`winStreakGrants`) |
 | POST | `/api/admin/roulette-filter` | 토큰(관리자) | `{slots, rarities}` — 관리자 계정의 룰렛에서 나올 칸과 스킨 등급. 둘 다 비우면 원래 확률 |
 | POST | `/api/admin/draw-filter` | 토큰(관리자) | `{rarities}` — 관리자 계정의 스킨 뽑기에서 나올 등급. 비우면 원래 확률 |
-| POST | `/api/admin/cheats` | 토큰(관리자) | `{fly, aim, noclip}` — 관리자 계정의 개발자 치트. 하나라도 켜면 안티치트 예외(`anticheat.set_cheat_exempt`) |
+| POST | `/api/admin/cheats` | 토큰(관리자) | `{fly, aim, noclip, speed, speedMult}` — 관리자 계정의 개발자 치트(스피드 배수 1 ~ 20). 하나라도 켜면 안티치트 예외(`anticheat.set_cheat_exempt`) |
 | GET | `/api/bundles` | 토큰 | 지금 판매 중인 상품 목록 + 내 남은 구매 횟수 (`bundles.py`) |
 | POST | `/api/bundles/buy` | 토큰 | `{bundleId}` → **보석** 상품을 그 자리에서 구매·지급, 갱신된 프로필 반환 |
 | POST | `/api/charge/weapon/create-order` | 토큰 | `{weaponId}` → 현금 전용 무기(산탄총)의 결제 주문 생성 (금액은 서버가 `weapon_prices.WEAPON_CASH_PRICES_WON`에서 읽는다) |

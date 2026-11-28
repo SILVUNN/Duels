@@ -1073,13 +1073,24 @@ function setCheatStatus(text, kind) {
 
 function showCheats(cheats) {
   for (const box of cheatBoxes) box.checked = cheats[box.dataset.cheat] === true;
+  if (cheats.speedMult != null) el("cheatSpeedInput").value = cheats.speedMult;
+}
+
+// 지금 고른 치트 + 스피드 배수(1 ~ 20, 서버가 한 번 더 자른다).
+function chosenCheats(allOff = false) {
+  const body = Object.fromEntries(cheatBoxes.map((b) => [b.dataset.cheat, allOff ? false : b.checked]));
+  body.speedMult = Number(el("cheatSpeedInput").value) || 2;
+  return body;
 }
 
 async function saveCheats(body) {
   try {
     const saved = await request("/api/admin/cheats", { method: "POST", body });
     showCheats(saved);
-    const on = cheatBoxes.filter((b) => saved[b.dataset.cheat]).map((b) => b.parentElement.textContent.split(" — ")[0]);
+    const on = cheatBoxes.filter((b) => saved[b.dataset.cheat]).map((b) => {
+      const name = b.parentElement.textContent.split(" — ")[0];
+      return b.dataset.cheat === "speed" ? `${name} ×${saved.speedMult}` : name;
+    });
     setCheatStatus(on.length ? `켰습니다: ${on.join(" · ")} — 켜 둔 동안 안티치트에 걸리지 않습니다.` : "모두 껐습니다.", "ok");
   } catch (err) {
     setCheatStatus(err.message, "error");
@@ -1087,11 +1098,11 @@ async function saveCheats(body) {
 }
 
 el("cheatSaveButton").addEventListener("click", () => {
-  saveCheats(Object.fromEntries(cheatBoxes.map((b) => [b.dataset.cheat, b.checked])));
+  saveCheats(chosenCheats());
 });
 
 el("cheatClearButton").addEventListener("click", () => {
-  saveCheats(Object.fromEntries(cheatBoxes.map((b) => [b.dataset.cheat, false])));
+  saveCheats(chosenCheats(true));
 });
 
 // ── 버전 공개 예약(관리자 전용, 사용자 요청 — "관리자 페이지에서 원하는 시간대에
