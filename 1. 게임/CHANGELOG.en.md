@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.203.0] — 2026-11-28
+
+### Added
+
+- You can now see how many of each ultimate item (MOONLIGHT KNIFE, Moon Goddess) exist — "N in existence" appears on the skin shop card and preview, in the wardrobe and in the ultimate row of the skin draw odds. It is the number of accounts that own the item right now, and each account counts once (duplicates don't count).
+
 ## [0.202.1] — 2026-11-28
 
 ### Changed

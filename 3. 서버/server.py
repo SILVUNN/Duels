@@ -49,6 +49,7 @@ import profanity
 import presence
 import ranks
 import season
+import skin_owners
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -1533,6 +1534,13 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # 서버에서 다시 하므로 여기서 굳이 또 내려줄 필요는 없다.
             self.send_json(200, {"polls": polls.list_polls(username)})
             return
+        if urlsplit(self.path).path == "/api/skins/owners":
+            # GET /api/skins/owners?ids=a,b — 스킨 · 꾸미기 아이템마다 그것을 가진 계정 수(얼티밋이 세상에 몇 개 있는지, skin_owners.py).
+            if self.require_auth() is None:
+                return
+            ids = skin_owners.clean_ids((parse_qs(urlsplit(self.path).query).get("ids") or [""])[0])
+            self.send_json(200, {"owners": skin_owners.counts(ids)})
+            return
         if self.path == "/api/leaderboard":
             username = self.require_auth()
             if username is None:
@@ -1844,6 +1852,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 leaderboard.record_kills(conn, username, prev.get("totalKills", 0), profile.get("totalKills", 0))
             conn.commit()
             leaderboard.mark_dirty()  # 레벨 · 랭크 · 연승이 바뀌었을 수 있다 — 다음 리더보드 요청 때 새로 만든다
+            skin_owners.mark_dirty()  # 가진 스킨이 바뀌었을 수 있다 — 얼티밋이 몇 개 있는지 다시 센다
         finally:
             conn.close()
         self.send_json(200, {"profile": profile})
@@ -3151,6 +3160,7 @@ def main():
     polls.init(DB_PATH)
     maps.init(DB_PATH)
     leaderboard.init(DB_PATH)
+    skin_owners.init(DB_PATH)
     admin.init(DB_PATH, PAUSE_STATE_PATH)
     bundles.init(DB_PATH)
     battle_pass.init(DB_PATH)

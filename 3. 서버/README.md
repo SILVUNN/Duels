@@ -95,6 +95,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/party/leave` | 토큰 | 방에서 나간다 — 방장이 나가면 다음 사람이 방장이 된다 |
 | POST | `/api/party/search` · `search-cancel` | 토큰 | `{teamSize, mode}` 방장이 같은 팀으로 찾기 시작(`mode`: `ranked` 랭크전 · `normal` 일반 매치 — 랭크전은 팀원 전원이 `rankedReady`여야 한다) / 팀원이 거절해 취소 |
 | GET | `/api/leaderboard` (추가 칸) | 토큰 | 레벨 · 랭크(`byLevel` · `byRank`)에 더해 `byRankMax`(역대 최고 점수 순) · `byStreak`(지금 연승 순) · `byStreakBest`(역대 최고 연승 순, 둘 다 2연승 이상만)와 각각의 내 순위(`myRankMaxRank` · `myStreakRank` · `myStreakBestRank`) |
+| GET | `/api/skins/owners?ids=a,b` | 토큰 | 아이템(무기 스킨 · 꾸미기) id마다 그것을 **지금 가진 계정 수** — `{ owners: { id: 수 } }`. 한 계정은 1개로 세고(가진 목록에 같은 id가 두 번 있어도), 봇 계정은 빼고, 장착만 된 것은 세지 않는다. 얼티밋이 세상에 몇 개 있는지 보여 주는 데 쓴다(`skin_owners.py`, 프로필 저장 뒤 5초 · 그 밖엔 60초마다 다시 센다). id는 영문 · 숫자, 한 번에 20개까지 |
 | GET | `/api/club` | 토큰 | 내 클럽(구성원 — 랭크 포인트 · 리더보드 등수 `rankPosition` 포함 · 운영진 이상이면 받은 가입 신청) 또는 보낸 가입 신청 + `config`(개설 비용 50 · 정원 50) (`clubs.py`, `0. 설계/17. 클럽.md`) |
 | POST | `/api/club/list` | 토큰 | `{query}` → 클럽 목록(사람 많은 순, 검색어가 있으면 이름 검색) |
 | POST | `/api/club/create` | 토큰 | `{name, description, badge, color, joinMode}` — **서버가 보석 50개를 깎고** 클럽을 만든다. 깎은 프로필(`profile`)과 `overview` 반환 |

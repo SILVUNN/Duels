@@ -162,6 +162,7 @@ const skinBuyButtons = [...document.querySelectorAll(".skinBuyBtn")];
 const skinShopCloseButtonEl = el("skinShopCloseButton");
 const skinShopPreviewNameEl = el("skinShopPreviewName");
 const skinShopPreviewRarityEl = el("skinShopPreviewRarity");
+const skinShopPreviewExistEl = el("skinShopPreviewExist"); // 얼티밋만 — 세상에 몇 개 있는지
 const skinShopPreviewStateEl = el("skinShopPreviewState");
 const patchNotesButtonEl = el("patchNotesButton");
 const patchNotesScreenEl = el("patchNotesScreen");
@@ -1307,6 +1308,45 @@ for (const btn of skinBuyButtons) {
   const weaponTag = document.createElement("span"); // 희귀도별로 볼 때만 보인다 — 어느 무기의 스킨인지 묶음이 말해 주지 않는다
   weaponTag.className = "skinWeaponTag";
   btn.prepend(chip, weaponTag);
+  if (btn.dataset.rarity === "ultimate") { // 얼티밋은 세상에 몇 개 있는지(받기 전에는 숨긴다)
+    const exist = document.createElement("span");
+    exist.className = "skinExist";
+    exist.hidden = true;
+    btn.prepend(exist);
+  }
+}
+
+// ── 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다. (단, 중복은 카운트되지 않는다). 한
+// 계정당 보유중인 1개만 인정된다") ── 서버(3. 서버/skin_owners.py)가 아이템마다 그것을 지금 가진 계정 수를 센다 — 한 계정은 1개.
+// 스킨 상점 카드 · 미리보기, 옷장 칸, 뽑기 등급표의 얼티밋 칸에 "N개 존재"로 보인다. 받기 전(또는 못 받으면)에는 띄우지 않는다.
+const ULTIMATE_ITEM_IDS = [...SKINS, ...COSMETICS].filter((s) => s.rarity === "ultimate").map((s) => s.id);
+let itemOwnerCounts = {};
+export function ultimateItemIds() {
+  return ULTIMATE_ITEM_IDS;
+}
+export function setItemOwnerCounts(owners) {
+  if (!owners || typeof owners !== "object") return;
+  itemOwnerCounts = { ...itemOwnerCounts, ...owners };
+  renderSkinExist();
+  if (!skinShopScreenEl.hidden && !bundleShowcase) renderSkinPreviewLabels();
+  if (lastDrawProfile && !drawScreenEl.hidden) renderDrawOdds(lastDrawProfile);
+  if (lastWardrobeProfile && !wardrobeScreenEl.hidden) renderWardrobeGrid(lastWardrobeProfile);
+}
+const itemExistCount = (id) => (Number.isFinite(itemOwnerCounts[id]) ? itemOwnerCounts[id] : null);
+// 카드 · 칸에 붙이는 작은 표 — 얼티밋이 아니거나 아직 수를 못 받았으면 빈 문자열.
+function itemExistHtml(id, rarity, cls) {
+  const n = rarity === "ultimate" ? itemExistCount(id) : null;
+  return n == null ? "" : `<em class="${cls}" title="${escapeHtml(t("itemExistHint"))}">${escapeHtml(t("itemExistCount", n.toLocaleString()))}</em>`;
+}
+function renderSkinExist() {
+  for (const btn of skinBuyButtons) {
+    const tag = btn.querySelector(".skinExist");
+    if (!tag) continue;
+    const n = itemExistCount(btn.dataset.skin);
+    tag.hidden = n == null;
+    tag.textContent = n == null ? "" : t("itemExistCount", n.toLocaleString());
+    tag.title = t("itemExistHint");
+  }
 }
 
 // 스킨을 묶는 방식(사용자 요청 — "상점에서 희귀도, 총별로 둘중 바꿀수 있게"). 카드는 그대로 두고 어느 묶음에 넣을지만
@@ -1333,6 +1373,7 @@ try {
 } catch { /* 프라이빗 모드 — 기본값으로 시작한다 */ }
 
 function renderSkinRarityLabels() {
+  renderSkinExist();
   for (const btn of skinBuyButtons) {
     btn.querySelector(".skinRarity").textContent = translateRarity(btn.dataset.rarity);
     const def = SKINS.find((s) => s.id === btn.dataset.skin);
@@ -1417,6 +1458,10 @@ function renderSkinPreviewLabels() {
   skinShopPreviewNameEl.textContent = translateSkinName(skinPreviewSkin);
   skinShopPreviewRarityEl.textContent = translateRarity(btn.dataset.rarity);
   skinShopPreviewRarityEl.dataset.rarity = btn.dataset.rarity;
+  const existN = btn.dataset.rarity === "ultimate" ? itemExistCount(skinPreviewSkin) : null;
+  skinShopPreviewExistEl.hidden = existN == null;
+  skinShopPreviewExistEl.textContent = existN == null ? "" : t("itemExistDetail", existN.toLocaleString());
+  skinShopPreviewExistEl.title = t("itemExistHint");
   skinShopPreviewStateEl.innerHTML = btn.querySelector(".price").innerHTML;
   skinShopPreviewStateEl.classList.toggle("owned", btn.classList.contains("owned"));
   skinShopPreviewStateEl.classList.toggle("equipped", btn.classList.contains("equipped"));
@@ -1629,6 +1674,7 @@ function enterBundleShowcase(bundleId) {
   markPreviewing(skinBuyButtons, () => false);
   skinShopPreviewRarityEl.textContent = t("bundleTitle");
   skinShopPreviewRarityEl.dataset.rarity = "divine";
+  skinShopPreviewExistEl.hidden = true;
   skinShopPreviewNameEl.textContent = bundle.name;
   skinShopPreviewStateEl.classList.remove("owned", "equipped");
   skinShopPreviewStateEl.innerHTML = bundle.currency === "cash" ? escapeHtml(t("bundlePriceCash", bundle.price.toLocaleString())) : gemPriceHtml(bundle.price);
@@ -6410,7 +6456,8 @@ function renderDrawOdds(profile) {
       `<span class="dwSkin${owns(s.id) ? " owned" : ""}${outfit ? " outfit" : ""}">` +
         `<i class="dwSkinThumb"${drawThumbStyle(s.id)}></i>` +
         `<b class="dwSkinName">${escapeHtml(outfit ? translateCosmeticName(s.id) : translateSkinName(s.id))}</b>` +
-        `<em class="dwSkinWeapon">${escapeHtml(outfit ? translateCosmeticSlot(s.slot) : translateWeaponName(s.weaponId))}</em></span>`,
+        `<em class="dwSkinWeapon">${escapeHtml(outfit ? translateCosmeticSlot(s.slot) : translateWeaponName(s.weaponId))}</em>` +
+        `${itemExistHtml(s.id, rarity, "dwSkinExist")}</span>`,
     ).join("");
     return `<div class="dwRow" data-rarity="${rarity}">` +
       `<div class="dwRowHead"><b class="dwRarity">${escapeHtml(translateRarity(rarity))}</b>` +
@@ -8155,6 +8202,7 @@ function renderWardrobeGrid(profile) {
       `<i class="wrThumb"${drawThumbStyle(c.id)}></i>` +
       `<span class="wrRarity">${escapeHtml(translateRarity(c.rarity))}</span>` +
       `<b class="wrName">${escapeHtml(translateCosmeticName(c.id))}</b>` +
+      itemExistHtml(c.id, c.rarity, "wrExist") +
       `<span class="wrState">${escapeHtml(state)}</span></button>`;
   }).join("");
 }

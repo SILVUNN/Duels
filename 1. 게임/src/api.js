@@ -174,6 +174,11 @@ export const createPassOrder = (token, tier = "royal") =>
 
 export const fetchLeaderboard = (token) => request("/api/leaderboard", { method: "GET", token });
 
+// 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다") — 아이템(무기 스킨 · 꾸미기) id마다 그것을
+// 가진 계정 수. 한 계정은 1개로 센다(3. 서버/skin_owners.py). { owners: { id: 수 } }
+export const fetchItemOwners = (token, ids) =>
+  request(`/api/skins/owners?ids=${encodeURIComponent(ids.join(","))}`, { method: "GET", token });
+
 // 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다(관리자 페이지 "총" 탭,
 // 사용자 요청). 실패해도 플레이에 영향이 없어야 하므로 부르는 쪽에서 조용히 무시한다.
 export const reportWeaponStats = (token, weapons) =>

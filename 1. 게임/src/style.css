@@ -4992,6 +4992,45 @@ select:focus-visible {
   #skinShopPreviewRarity[data-rarity="ultimate"] { animation: none; }
 }
 
+/* 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다") — 무지갯빛 테두리의 작은 알약.
+   스킨 상점 카드(등급 글자 밑) · 옷장 칸(오른쪽 위) · 뽑기 등급표 칸(왼쪽 위)에 같은 모양으로 붙는다. 수는 지금 가진 계정 수다. */
+.skinExist,
+.wrExist,
+.dwSkinExist {
+  position: absolute;
+  z-index: 2;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #f3ecff;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(#171725, #171725) padding-box,
+    linear-gradient(100deg, #7af0ff, #c9a8ff, #ff9ad5, #ffe59a) border-box;
+  box-shadow: 0 0 10px rgba(200, 170, 255, 0.3);
+  pointer-events: auto;
+}
+.skinExist { top: 27px; left: 9px; }
+.skinExist[hidden] { display: none; }
+.wrExist { top: 7px; right: 7px; }
+.dwSkinExist { top: 5px; left: 5px; font-size: 10.5px; }
+.shopPreviewExist {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: transparent;
+  background: linear-gradient(100deg, #7af0ff, #c9a8ff, #ff9ad5, #ffe59a, #7af0ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.shopPreviewExist[hidden] { display: none; }
+
 .skinBuyBtn.equipped {
   border-color: rgba(255, 209, 102, 0.7);
   box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.25), 0 0 18px rgba(255, 209, 102, 0.16);

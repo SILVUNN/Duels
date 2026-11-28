@@ -34,7 +34,7 @@ import {
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
-  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies, buyUltimatePassWithRubies } from "./api.js";
+  startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies, buyUltimatePassWithRubies, fetchItemOwners } from "./api.js";
 import { getChargeConfig, createOrder as createChargeOrder, createWeaponPaymentOrder, createDrawPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
@@ -86,6 +86,7 @@ import {
   onPassClaimAll, onPassSkinConfirm, showPassSkinPicker, hidePassSkinPicker, playPassSkinWon, onRubyDraw, onRoyalBuyRubies, onRoyalBuyCash, onUltimateBuyRubies, onUltimateBuyCash, setPassBusy, playRubyDrawResult,
   onDrawButtonClick, onDrawClose, showDrawScreen, hideDrawScreen, syncDrawUI, setDrawStatus, setDrawHandlers, playDrawReveal, setDrawZone,
   attachOutfitThumbnailRenderer, attachWardrobePreview, setWardrobeHandlers, onWardrobeButtonClick, onWardrobeClose, showWardrobe, hideWardrobe,
+  ultimateItemIds, setItemOwnerCounts,
   syncWardrobeUI, setWardrobeStatus,
   onEarlyTicketButtonClick, onEarlyTicketClose, showEarlyTickets, hideEarlyTickets, isEarlyTicketsOpen,
   syncEarlyTicketUI, setEarlyTicketStatus, setEarlyTicketHandlers, playEarlyTicketFx, playEarlyTicketUpgrade, isEaProtectOn,
@@ -1207,7 +1208,17 @@ onSkinShopButtonClick(() => {
   syncSkinShopUI(profile);
   showSkinShop();
   loadBundles(); // 스킨 목록 아래 "상품"(사용자 요청) — 서버가 지금 판매 중인 것만 보낸다
+  refreshUltimateOwners();
 });
+
+// 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다") — 스킨 상점 · 뽑기 · 옷장을 열 때마다
+// 서버에서 새로 받는다(가진 계정 수, 한 계정은 1개 — 3. 서버/skin_owners.py). 못 받으면 그 표만 안 뜬다.
+function refreshUltimateOwners() {
+  if (!sessionToken) return;
+  fetchItemOwners(sessionToken, ultimateItemIds())
+    .then((data) => setItemOwnerCounts(data?.owners))
+    .catch(() => {});
+}
 onSkinShopClose(hideSkinShop);
 
 // ── 판매 상품(관리자가 만드는 묶음 상품, 사용자 요청) ────────────────────────────────
@@ -1574,6 +1585,7 @@ onDrawButtonClick(() => {
   syncDrawUI(profile);
   showDrawScreen();
   pollProfile(); // 막 결제했거나 관리자가 준 뽑기를 받아 둔다
+  refreshUltimateOwners();
 });
 onDrawClose(hideDrawScreen);
 
@@ -1692,6 +1704,7 @@ function wardrobeGun() {
 onWardrobeButtonClick(() => {
   if (!profile) return;
   showWardrobe(profile, wardrobeGun());
+  refreshUltimateOwners();
 });
 onWardrobeClose(hideWardrobe);
 setWardrobeHandlers({
