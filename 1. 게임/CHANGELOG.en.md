@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.202.1] — 2026-11-28
+
+### Changed
+
+- The MOONLIGHT KNIFE is now far more detailed (same colors and theme) — the blade has a real cross-section (rounded spine, grooved flat, ridge line and ground edge) so light breaks differently on each face, it is wider, and the clipped tip sweeps upward. Below a wavy temper line the bevel shimmers with a rainbow film and star dust, and a rainbow glow spills past the edge. The guard is a solid crescent, the orb is an opal showing the full moon's surface, the handle is a true over-under cord wrap with platinum diamonds between the cords, and the halo is now two rings spinning in opposite directions. The third-person model other players see was updated to match.
+
 ## [0.202.0] — 2026-11-28
 
 ### Added

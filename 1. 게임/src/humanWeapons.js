@@ -1025,17 +1025,21 @@ function buildCrystalKnife(b) {
   return { muzzle: [0, Y, -1.08] };
 }
 
-// 달빛 칼(얼티밋) — 1인칭 모양(viewmodel.js의 makeMoonlightKnife)을 3인칭 크기로 옮겼다. 등 쪽으로 휘어 오르는 흑요석 외날 아래로
-// 무지갯빛 날선이 비치고(날 쪽만 조금 넓힌 얇은 판을 안에 깔았다 — 꼭짓점 색이 날 길이를 따라 무지개로 바뀐다), 백금 초승달 날밑이
-// 오팔 구슬을 감싸며, 그 앞에 달무리 고리 하나가 기운다. 손잡이는 검은 칠에 백금 고리, 끝에 작은 초승달이 있다.
+// 달빛 칼(얼티밋) — 1인칭 모양(viewmodel.js의 makeMoonlightKnife v3)을 3인칭 크기로 옮겼다. 등 쪽으로 휘어 오르는 흑요석 외날(뿌리가
+// 좁아져 구슬 속으로 들어가고, 끝 쪽 등이 깎여 내려가는 클립 포인트) 아래로 무지갯빛 날선이 비치고(날 쪽만 조금 넓힌 얇은 판을 안에
+// 깔았다 — 꼭짓점 색이 날 길이를 따라 무지개로 바뀐다), 모서리를 둥글린 두꺼운 백금 초승달 날밑이 보름달 구슬을 감싸며, 그 앞에 달무리
+// 고리 두 겹이 서로 다르게 기운다. 손잡이는 검은 칠 위를 백금 줄 두 가닥이 서로 반대로 감아 마름모가 지고, 끝에 작은 초승달이 있다.
 function moonBladeShape(len, h, curve, spine, grow = 0) {
-  const N = 32;
+  const N = 40;
+  const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   const c = (t) => curve * t * t;
-  const hw = (t) => h * (1 + 0.16 * Math.sin(Math.PI * t)) * (1 - t ** 2.4);
+  const root = (t) => 0.45 + 0.55 * ss(0, 0.13, t);
+  const edge = (t) => h * root(t) * (1 + 0.14 * Math.sin(Math.PI * t)) * (1 - t ** 2.6);
+  const back = (t) => h * spine * root(t) * (1 - t ** 2.6) * (1 - 0.6 * ss(0.6, 1, t));
   const shape = new THREE.Shape();
-  shape.moveTo(0, c(0) + hw(0) * spine);
-  for (let i = 1; i <= N; i++) shape.lineTo((i / N) * len, c(i / N) + hw(i / N) * spine);
-  for (let i = N - 1; i >= 0; i--) shape.lineTo((i / N) * len * (1 + grow * 2), c(i / N) - hw(i / N) - grow);
+  shape.moveTo(0, c(0) + back(0));
+  for (let i = 1; i <= N; i++) shape.lineTo((i / N) * len, c(i / N) + back(i / N));
+  for (let i = N - 1; i >= 0; i--) shape.lineTo((i / N) * len * (1 + grow * 2), c(i / N) - edge(i / N) - grow);
   return shape;
 }
 function crescent3p(R, d, r) {
@@ -1052,15 +1056,17 @@ function buildUltimateKnife(b) {
   const S = 2.7;
   const Y = 0.14;
   const ROOT = -0.06;
-  const LEN = 0.37 * S;
-  const H = 0.0172 * S;
-  const CURVE = 0.026 * S;
-  const extrude = (shape, depth) => {
-    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 });
+  const LEN = 0.39 * S;
+  const H = 0.024 * S;
+  const CURVE = 0.03 * S;
+  const extrude = (shape, depth, bevel = 0) => {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth, curveSegments: 20, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 2,
+    });
     geo.translate(0, 0, -depth / 2);
     return geo;
   };
-  const edge = extrude(moonBladeShape(LEN, H, CURVE, 0.78, 0.012), 0.008).toNonIndexed();
+  const edge = extrude(moonBladeShape(LEN, H, CURVE, 0.7, 0.012), 0.008).toNonIndexed();
   const p = edge.attributes.position;
   const colors = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
@@ -1071,15 +1077,28 @@ function buildUltimateKnife(b) {
   }
   edge.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   b.add("ultEdge", edge, [0, Y, ROOT], [0, Math.PI / 2, 0]);
-  b.add("ultBlade", extrude(moonBladeShape(LEN, H, CURVE, 0.78), 0.022), [0, Y, ROOT], [0, Math.PI / 2, 0]);
-  b.add("ultPlat", extrude(crescent3p(0.034 * S, 0.011 * S, 0.03 * S), 0.016), [0, Y, ROOT + 0.011], [0, Math.PI / 2, 0]);
-  b.add("ultOrb", new THREE.SphereGeometry(0.026, 18, 12), [0, Y, ROOT + 0.011]);
-  b.add("ultPlat", new THREE.TorusGeometry(0.044 * S, 0.0036, 6, 48), [0, Y, ROOT - 0.054], [0.3, 0.12, 0]);
-  b.tube("ultCord", 0.04, 0.035, 0.36, [0, Y, 0.17], 12);
-  b.tube("ultPlat", 0.043, 0.043, 0.014, [0, Y, 0.0], 12);
-  b.tube("ultPlat", 0.046, 0.046, 0.014, [0, Y, 0.34], 12);
-  b.add("ultPlat", extrude(crescent3p(0.034, 0.011, 0.03), 0.008), [0, Y, 0.39]);
-  return { muzzle: [0, Y, -1.08] };
+  b.add("ultBlade", extrude(moonBladeShape(LEN, H, CURVE, 0.7), 0.02), [0, Y, ROOT], [0, Math.PI / 2, 0]);
+  b.add("ultPlat", extrude(crescent3p(0.037 * S, 0.012 * S, 0.031 * S), 0.012, 0.007), [0, Y, ROOT + 0.016], [0, Math.PI / 2, 0]);
+  b.add("ultOrb", new THREE.SphereGeometry(0.031, 20, 14), [0, Y, ROOT + 0.016]);
+  b.add("ultPlat", new THREE.TorusGeometry(0.046 * S, 0.0042, 6, 56), [0, Y, ROOT - 0.06], [0.3, 0.12, 0]);
+  b.add("ultPlat", new THREE.TorusGeometry(0.04 * S, 0.0026, 6, 48), [0, Y, ROOT - 0.06], [-0.42, 0.26, 0]);
+  b.tube("ultCord", 0.042, 0.034, 0.34, [0, Y, 0.18], 14);
+  for (const dir of [1, -1]) { // 백금 줄 두 가닥이 서로 반대로 감긴다 — 멀리서는 마름모 무늬로 읽힌다
+    const pts = [];
+    for (let i = 0; i <= 36; i++) {
+      const k = i / 36;
+      const z = 0.02 + k * 0.32;
+      const r = 0.035 + 0.008 * k + 0.002;
+      const a = dir * k * 3.4 * Math.PI * 2;
+      pts.push([Math.cos(a) * r, Y + Math.sin(a) * r, z]);
+    }
+    b.curve("ultPlat", pts, 0.0045, 72, 6);
+  }
+  b.tube("ultPlat", 0.04, 0.037, 0.03, [0, Y, 0.005], 14); // 후치
+  b.tube("ultPlat", 0.046, 0.046, 0.03, [0, Y, 0.355], 14); // 가시라
+  b.add("ultPlat", extrude(crescent3p(0.034, 0.011, 0.03), 0.01, 0.003), [0, Y, 0.4]);
+  b.add("ultOrb", new THREE.SphereGeometry(0.008, 10, 8), [0.01, Y, 0.4]);
+  return { muzzle: [0, Y, -1.12] };
 }
 
 // 발리송 — 거울 날 뒤에 흑금 손잡이 두 짝이 위아래로 나란하다. 금 테와 자개가 멀리서도 1인칭 모양과 이어지게 한다.
