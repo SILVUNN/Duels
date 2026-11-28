@@ -521,10 +521,10 @@ const DEFAULT_SKINS = [
   { id: "dragonStopper", weaponId: "stopper", name: "드래곤 스토퍼", rarity: "legendary" },
   // 사용자 요청 — "얼티밋 스킨으로는 얼티밋 칼 스킨을 레전드 스킨보다 훨씬 고퀄하고, 세련되게". 뒤에 "이름을 달빛 칼로 바꿔줘" —
   // id는 이미 받은 사람의 저장 때문에 처음 이름(ultimateKnife) 그대로다.
-  { id: "ultimateKnife", weaponId: "knife", name: "달빛 칼", rarity: "ultimate", drawZone: "moon" }, // 달빛 뽑기의 얼티밋은 이것뿐이다(사용자 요청 "울트라는 기존 달빛 칼")
+  { id: "ultimateKnife", weaponId: "knife", name: "달빛 칼", rarity: "ultimate", drawZone: "moon" }, // drawZone — 그 뽑기 구역의 얼티밋에 든다
   // 두 번째 얼티밋(사용자 요청 — "2번째 얼티밋 스킨을 만들건데, 이번에는 스나이퍼, 이름은 얼티밋 스나이퍼") — 빛을 가르는 프리즘. 룰렛의
-  // 얼티밋(0.1%)에서 나온다. 달빛 뽑기는 달빛 테마라 넣지 않았다(drawZone 없음).
-  { id: "ultimateSniper", weaponId: "sniper", name: "얼티밋 스나이퍼", rarity: "ultimate" },
+  // 얼티밋(0.1%)과 달빛 뽑기의 얼티밋(0.1%, 달빛 칼과 반씩)에서 나온다(사용자 요청 — "달빛 뽑기에도 얼티밋 스나이퍼 넣어줘").
+  { id: "ultimateSniper", weaponId: "sniper", name: "얼티밋 스나이퍼", rarity: "ultimate", drawZone: "moon" },
   // 달빛 뽑기 스킨(뽑기 전용 — 사용자 요청 "스킨을 따로 만들어줘 희긔는 10개, 초희긔는 7개, 영웅은 5개, 신성은 3개, 레전드는 2개",
   // "이번 뽑기 테마는 달빛임", 0. 설계/14. 스킨 뽑기.md). 스킨 뽑기에서만 나온다(drawOnly). 이름은 등급마다 달빛 → 초승달 →
   // 월광 · 그믐달 · 달무리 · 달토끼 · 은하수 → 월광 · 보름달 · 월화 → 월궁 · 월식으로 올라간다(설계 결정).

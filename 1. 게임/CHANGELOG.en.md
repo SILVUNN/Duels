@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.203.2] — 2026-11-28
+
+### Changed
+
+- The ULTIMATE SNIPER can now also come from the Moonlight Draw — an ultimate hit (0.1%) gives either the MOONLIGHT KNIFE or the ULTIMATE SNIPER with equal odds.
+
 ## [0.203.1] — 2026-11-28
 
 ### Added
