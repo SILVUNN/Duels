@@ -1803,6 +1803,8 @@ export function createProfile(token, username, serverProfile) {
     // 이번 매치의 처치·사망 — RP 성과 보정에 쓴다(사용자 확정). recordMatchKillCount()가
     // 매치 끝에 0으로 되돌리므로, 그보다 **먼저** 읽어야 한다(main.js의 onMatchEnd).
     get killsThisMatch() { return state.killsThisMatch; },
+    // 이번 매치에 준 피해 — 결과창의 "이번 판 기록"(main.js의 matchSummary). 정산(addMatchResult) 때 0으로 돌아간다.
+    get matchDamage() { return passMatch.damage; },
     get deathsThisMatch() { return state.deathsThisMatch; },
     get deaths() { return state.deaths; },
     get pvpPenaltyRemainingMs() { return Math.max(0, state.pvpPenaltyUntil - Date.now()); },

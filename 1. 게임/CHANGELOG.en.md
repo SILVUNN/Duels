@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.202.0] — 2026-11-28
+
+### Added
+
+- The match result screen is now much wider and flashier — below the big result word it splits into two columns (score and this match's stats on the left, rewards on the right), and a new **This match** panel counts up your kills, deaths, K/D, accuracy, headshot kills and damage dealt. Victory bursts with golden rays, rings and confetti, defeat cracks in red and shakes the panel, and a draw spreads silver rings. Light in the result color runs around the panel border, and leveling up sets off one more burst from the level badge.
+
 ## [0.201.1] — 2026-11-28
 
 ### Changed

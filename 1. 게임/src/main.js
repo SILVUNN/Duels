@@ -307,6 +307,16 @@ function noteShotFired() {
   matchStats.shots += 1;
 }
 
+// 결과창의 "이번 판 기록"(사용자 요청 — "마지막에 뜨는 엔딩 화면도 옆으로 더 크고, 더 화려하게") — 처치 · 사망 · 쏜 수 · 맞힌 수 ·
+// 헤드샷 처치 · 준 피해. 매치를 정산하면(addMatchResult · flushMatchStats) 비워지므로 그 전에 부른다.
+function matchSummary() {
+  return {
+    kills: profile.killsThisMatch, deaths: profile.deathsThisMatch,
+    shots: matchStats.shots, hits: matchStats.hits, headshotKills: matchStats.headshotKills,
+    damage: profile.matchDamage ?? 0,
+  };
+}
+
 function noteHitLanded(enemy) {
   matchStats.hits += 1;
   const since = enemyVisibleSince.get(enemy);
@@ -3923,6 +3933,7 @@ function finishMatch(winner, playerScore, botScore, info = {}) {
   // 전적에 남길 처치·사망 — 아래 recordMatchKillCount가 0으로 되돌리기 전에 잡아 둔다.
   const matchKills = profile.killsThisMatch;
   const matchDeaths = profile.deathsThisMatch;
+  const summary = matchSummary(); // 결과창의 "이번 판 기록" — 아래에서 통계 · 피해가 비워지기 전에 잡아 둔다
   // addMatchResult와 applyRankResult 둘 다 recordMatchKillCount보다 먼저 불러야 한다 —
   // 그쪽이 이번 매치 처치·사망 수를 0으로 되돌리는데, 둘 다 그 값을 읽는다
   // (경험치는 addMatchResult, 성과 점수는 applyRankResult).
@@ -3991,7 +4002,7 @@ function finishMatch(winner, playerScore, botScore, info = {}) {
   // 요청). 결과창을 먼저 띄우고 그 위에 덮으면, 가려진 동안 경험치 바 애니메이션이
   // 혼자 끝나 버려서 모션이 사라졌을 땐 이미 다 차 있다.
   showAfterRankMotion(rankResult, () => {
-    showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind });
+    showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind, summary });
     saved.then(setEndSaveWarning);
   });
 }
@@ -4137,6 +4148,7 @@ function forfeitMatch() {
   const matchKind = currentMatchKind();
   const [myScoreNow, oppScoreNow] = resultScores(); // 3판2선이면 판 점수
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
+  const summary = matchSummary(); // 결과창의 "이번 판 기록" — 아래에서 통계 · 피해가 비워지기 전에 잡아 둔다
   const rankResult = isRankedMatch()
     ? profile.applyRankResult(false, botRankedMatch ? [botRankPoints] : currentEnemyRankPoints, { testMatch: botRankedMatch })
     : undefined;
@@ -4160,7 +4172,7 @@ function forfeitMatch() {
   syncTrustUI(profile);
   const saved = commitMatchResult();
   showAfterRankMotion(rankResult, () => {
-    showEndScreen("bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind });
+    showEndScreen("bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind, summary });
     saved.then(setEndSaveWarning);
   });
 }
@@ -4896,6 +4908,7 @@ multiplayer.onOpponentLeft((msg) => {
   const expBefore = { level: profile.level, exp: profile.exp, expToNext: profile.expToNext };
   const matchKills = profile.killsThisMatch;
   const matchDeaths = profile.deathsThisMatch;
+  const summary = matchSummary(); // 결과창의 "이번 판 기록" — 아래에서 통계 · 피해가 비워지기 전에 잡아 둔다
   // 3점이 나오기 전에 끊긴 매치라 스코어 표(3:0 … 0:3)를 쓸 수 없다 — 제한시간 종료와
   // 같은 "우세 25 / 열세 10" 기준으로 준다(설계 결정). 남은 쪽이 상대 퇴장만으로 완승
   // 100을 받으면 고의 퇴장을 악용할 여지가 생긴다.
@@ -4923,7 +4936,7 @@ multiplayer.onOpponentLeft((msg) => {
   // 저장 결과도 그 뒤에 바로 반영한다.
   const saved = commitMatchResult();
   lastMatchKind = matchKind;
-  showEndScreen(leaverWasEnemy ? "player" : "bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind });
+  showEndScreen(leaverWasEnemy ? "player" : "bot", myScoreNow, oppScoreNow, progress, rankResult, expBefore, { matchKind, summary });
   saved.then(setEndSaveWarning);
   player.controls.unlock();
   endPvpMatch();

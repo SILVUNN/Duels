@@ -4964,7 +4964,7 @@ export function syncRankRules({ zone, need, have, free, entry = null, level = 1,
 // matchKind: 방금 끝난 매치의 종류 — "ranked" | "normal" | "practice" | "botRanked"(main.js의
 // currentMatchKind). 일반 매치는 랭크 포인트가 안 움직이므로 랭크 변동 줄 자리에 그 이유를 한 줄
 // 적는다. "다시 하기"는 사람과 한 매치면 같은 종류로 "한 판 더 찾기"가 된다.
-export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind = null } = {}) {
+export function showEndScreen(winner, playerScore, botScore, progress, rankResult, expBefore, { matchKind = null, summary = null } = {}) {
   clearEndAnimations();
   const restartEl = el("restartButton");
   restartEl.dataset.i18n = matchKind === "ranked" || matchKind === "normal" ? "restartButtonFind" : "restartButton";
@@ -5049,7 +5049,81 @@ export function showEndScreen(winner, playerScore, botScore, progress, rankResul
   endSaveWarningEl.hidden = true;
 
   animateEndExpBar(expBefore, progress);
+  renderEndStats(summary);
   endScreenEl.hidden = false;
+  scheduleEndBursts(outcome, progress);
+}
+
+// ── 엔딩 화면 v2(사용자 요청 — "마지막에 뜨는 엔딩 화면도 옆으로 더 크고, 더 화려하게") ─────────────────────────────
+// 이번 판 기록 — 처치 · 사망 · K/D · 명중률 · 헤드샷 · 피해. main.js가 매치가 끝나는 순간 잡아 둔 값(summary)이다.
+const endStatsEl = el("endStats");
+const endStatsGridEl = el("endStatsGrid");
+function renderEndStats(summary) {
+  endStatsEl.hidden = !summary;
+  if (!summary) return;
+  const kd = Math.round((summary.kills / Math.max(1, summary.deaths)) * 100) / 100;
+  const acc = summary.shots > 0 ? Math.min(100, Math.round((summary.hits / summary.shots) * 100)) : null;
+  const tiles = [
+    ["kills", t("endStatKills"), summary.kills, 0, ""],
+    ["deaths", t("endStatDeaths"), summary.deaths, 0, ""],
+    ["kd", "K/D", kd, 2, ""],
+    ["acc", t("endStatAccuracy"), acc, 0, "%"],
+    ["head", t("endStatHeadshots"), summary.headshotKills, 0, ""],
+    ["dmg", t("endStatDamage"), Math.round(summary.damage), 0, ""],
+  ];
+  endStatsGridEl.innerHTML = tiles.map(([key, label, value, dec, suffix], i) =>
+    `<div class="endStat s-${key}" style="--d:${0.78 + i * 0.07}s"><b>${value == null ? "—" : `<span data-count="${value}" data-dec="${dec}" data-suffix="${suffix}">0</span>`}</b>` +
+    `<span>${escapeHtml(label)}</span></div>`).join("");
+  endTimers.push(setTimeout(() => profileCountUp(endStatsGridEl), END_INTRO_MS + 200));
+}
+
+// 결과 터짐 — 큰 글자가 다 들어오는 순간(승리 금빛 빛줄기 · 충격파 · 색종이 · 별 / 패배 붉은 금 · 불씨 · 흔들림 / 무승부 은빛 고리),
+// 레벨이 오르면 경험치 바에서 한 번 더. 스킨 뽑기와 같은 빛 캔버스를 쓴다.
+let endFx = null;
+function endFxPoint(node) {
+  const c = el("endFxCanvas").getBoundingClientRect();
+  const r = node.getBoundingClientRect();
+  return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
+}
+function scheduleEndBursts(outcome, progress) {
+  endFx ??= createDrawFx(el("endFxCanvas"));
+  endFx.clear();
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const n = (v) => Math.round(v * (reduced ? 0.35 : 1));
+  const panel = el("endPanel");
+  endTimers.push(setTimeout(() => {
+    const { x, y } = endFxPoint(endHeroWordEl);
+    if (outcome === "win") {
+      endFx.rays(x, y, "#ffd166", { count: 16, length: 620, seconds: 2.8, spin: 0.35 });
+      endFx.rays(x, y, "#fff3d0", { count: 8, length: 420, seconds: 2.4, spin: -0.3, width: 0.08 });
+      ["#ffd166", "#fff3d0", "#7ee0ff"].forEach((c, i) => setTimeout(() => endFx.ring(x, y, c, 340 + i * 140, 1.1 + i * 0.25, 8 - i * 2), i * 150));
+      endFx.confetti(x, y, ["#ffd166", "#fff3d0", "#e8b14a", "#7ee0ff", "#7ee0a1", "#ffffff"], n(170));
+      endFx.sparks(x, y, "#ffe9a8", n(90), 520);
+      endFx.stars(x, y, "#fff6d8", n(30), 380);
+    } else if (outcome === "lose") {
+      endFx.bolts(x, y, "#ff5f5f", { count: 9, length: 260, seconds: 0.7, width: 2.6 });
+      endFx.bolts(x, y, "#ffd6d6", { count: 4, length: 180, seconds: 0.5, width: 1.4 });
+      endFx.ring(x, y, "#ff5f5f", 320, 0.9, 7);
+      endFx.embers(x, y + 60, "#ff6a3a", n(90));
+      endFx.shards(x, y, n(40), { color: "#6a5a58", speed: 420, gravity: 900 });
+      if (!reduced) restartClass(panel, "endShake");
+    } else {
+      endFx.ring(x, y, "#c3cfdd", 300, 1.1, 6);
+      setTimeout(() => endFx.ring(x, y, "#f1f5fa", 420, 1.4, 3), 160);
+      endFx.stars(x, y, "#f1f5fa", n(20), 300);
+      endFx.sparks(x, y, "#c3cfdd", n(40), 320);
+    }
+  }, outcome === "lose" ? 620 : 520)); // 패배는 글자가 떨어져 앉는 순간(판이 다 들어온 뒤 — 흔들림이 등장 애니메이션을 끊지 않게)
+  // 레벨 업 — 경험치 바가 한 번 꽉 차는 순간(animateEndExpBar의 START_DELAY + FILL_MS).
+  if (progress.leveledUp) {
+    endTimers.push(setTimeout(() => {
+      const { x, y } = endFxPoint(endExpLevelEl);
+      endFx.ring(x, y, "#7ee0ff", 180, 0.8, 6);
+      endFx.rays(x, y, "#7ee0ff", { count: 10, length: 260, seconds: 1.6, spin: 0.5 });
+      endFx.sparks(x, y, "#bff4ff", n(50), 320);
+      endFx.stars(x, y, "#ffffff", n(14), 160);
+    }, END_INTRO_MS + 620 + 950));
+  }
 }
 
 // 결과 글자 — 언어와 무관한 상징(아래 제목이 그 언어로 풀어 준다).
@@ -5157,6 +5231,7 @@ let endCountRaf = null;
 // 결과창을 다시 띄우거나 닫을 때 진행 중인 연출을 전부 멈춘다 — 안 멈추면 이전 매치의
 // 타이머가 새 결과창의 숫자를 덮어쓴다.
 function clearEndAnimations() {
+  endFx?.clear();
   if (endExpAnimTimer !== null) clearTimeout(endExpAnimTimer);
   endExpAnimTimer = null;
   endTimers.forEach(clearTimeout);
