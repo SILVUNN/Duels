@@ -2198,8 +2198,10 @@ export function playReloadSound(name, weaponId) {
       });
       break;
     // 얼티밋 스나이퍼 재장전(4초, reloadAnim.js의 prismReload · viewmodel.js의 chargeAt과 같은 시각표).
-    case "prismWake": // 받침대가 벌어지며 빛이 총열에서 셀로 빠져나가는 내려가는 음
+    case "prismWake": // 받침대가 벌어지며 빛이 총열에서 셀로 빠져나가는 내려가는 음, 총 뒤에 마법진이 떠오르는 낮은 울림과 맑은 화음
       clack(ctx, d, t, { freq: 2200, peak: 0.08, dur: 0.014, ring: 1300 });
+      tone(ctx, d, t + 0.05, { type: "sine", f0: 65.4, f1: 98, dur: 0.9, peak: 0.12, attack: 0.25, glide: 1 });
+      for (const [f, at] of [[1318.5, 0.08], [1975.5, 0.14], [2637, 0.2]]) tone(ctx, d, t + at, { type: "sine", f0: f, dur: 0.8, peak: 0.028, attack: 0.01 });
       tone(ctx, d, t, { type: "sine", f0: 1760, f1: 330, dur: 0.42, peak: 0.05, attack: 0.02, glide: 1 });
       tone(ctx, d, t, { type: "triangle", f0: 880, f1: 165, dur: 0.42, peak: 0.025, attack: 0.02, glide: 1 });
       noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 4200, sweepTo: 700, q: 1.4, peak: 0.05, attack: 0.04 });
@@ -2218,7 +2220,10 @@ export function playReloadSound(name, weaponId) {
       }
       for (const at of [0.22, 0.31, 0.42, 0.5]) clack(ctx, d, t + at + Math.random() * 0.03, { freq: 4200 + Math.random() * 1600, peak: 0.035, dur: 0.008 }); // 바닥에 떨어지는 조각
       break;
-    case "prismForm": { // 빛이 손 위로 소용돌이쳐 모이며 새 셀이 빚어진다 — 돌며 오르는 반짝임, 차오르는 숨, 완성의 "팅"과 화음(0.36초 뒤)
+    case "prismForm": { // 부서진 조각과 빛이 손 위로 소용돌이쳐 되돌아와 새 셀이 빚어진다 — 거꾸로 감기는 유리 소리, 돌며 오르는 반짝임,
+      // 차오르는 숨, 완성의 "팅"과 화음(0.36초 뒤)
+      noiseHit(ctx, d, t, { dur: 0.34, kind: "crackle", type: "highpass", freq: 3600, q: 0.8, peak: 0.1, attack: 0.3 }); // 바스러짐이 거꾸로 — 커지며 모인다
+      for (let i = 0; i < 8; i++) tone(ctx, d, t + 0.3 - i * 0.03, { type: "sine", f0: 2600 + Math.random() * 3200, dur: 0.1, peak: 0.018, attack: 0.001 });
       noiseHit(ctx, d, t, { dur: 0.38, kind: "pink", type: "bandpass", freq: 700, sweepTo: 6400, sweepTime: 0.36, q: 2, peak: 0.07, attack: 0.25 });
       tone(ctx, d, t, { type: "sine", f0: 330, f1: 1320, dur: 0.38, peak: 0.035, attack: 0.2, glide: 1 });
       for (let i = 0; i < 12; i++) {
@@ -2239,6 +2244,10 @@ export function playReloadSound(name, weaponId) {
     case "prismInfuse": { // 빛 구슬 일곱이 차례로 셀에서 나와(휙) 총열을 감아 돌고, 제 칸에 들어갈 때마다 도레미파솔라시가 한 음씩 오른다
       noiseHit(ctx, d, t, { dur: 1.1, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3600, sweepTime: 1.1, q: 1.3, peak: 0.06, attack: 0.4 });
       tone(ctx, d, t, { type: "sine", f0: 98, f1: 196, dur: 1.1, peak: 0.1, attack: 0.3, glide: 1 });
+      for (const at of [0.08, 0.57]) { // 프리즘이 받침대를 떠나 총열을 한 바퀴씩 도는 "휘잉"
+        noiseHit(ctx, d, t + at, { dur: 0.5, kind: "pink", type: "bandpass", freq: 700, sweepTo: 2800, sweepTime: 0.25, q: 3, peak: 0.05, attack: 0.12 });
+        noiseHit(ctx, d, t + at + 0.25, { dur: 0.26, kind: "pink", type: "bandpass", freq: 2800, sweepTo: 800, q: 3, peak: 0.035, attack: 0.02 });
+      }
       const step = 0.114;
       [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77].forEach((f, i) => {
         const go = t + i * step;
@@ -2264,9 +2273,11 @@ export function playReloadSound(name, weaponId) {
       noiseHit(ctx, d, t + 0.02, { dur: 0.1, kind: "pink", type: "bandpass", freq: 6200, q: 2, peak: 0.05, attack: 0.004 });
       clack(ctx, d, t + 0.2, { freq: 1100, peak: 0.26, dur: 0.024 });
       break;
-    case "prismReady": // 준비 완료 — "쿵"과 일곱 빛깔 부채가 펼쳐지는 유리 화음, 맑은 바람
-      transient(ctx, d, t, 0.45, 5200);
-      tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.4, peak: 0.34 });
+    case "prismReady": // 준비 완료 — "쿵"과 일곱 빛깔 부채가 펼쳐지는 유리 화음, 마법진이 커지며 흩어지는 바람과 반짝임
+      transient(ctx, d, t, 0.5, 5200);
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 42, dur: 0.5, peak: 0.38 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.7, kind: "pink", type: "highpass", freq: 3000, sweepTo: 9000, q: 0.7, peak: 0.05, attack: 0.08 });
+      for (let i = 0; i < 10; i++) tone(ctx, d, t + 0.1 + i * 0.04, { type: "sine", f0: 4186 * 2 ** (-(i % 7) / 12), dur: 0.3, peak: 0.016, attack: 0.001 });
       for (const [f, peak] of [[1046.5, 0.05], [1318.5, 0.045], [1568, 0.04], [2093, 0.035], [2637, 0.03], [3136, 0.022], [4186, 0.015]]) {
         tone(ctx, d, t + 0.01, { type: "sine", f0: f, dur: 1.0, peak, attack: 0.004 });
       }

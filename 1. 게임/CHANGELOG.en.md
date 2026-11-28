@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.203.4] — 2026-11-28
+
+### Changed
+
+- The ULTIMATE SNIPER's reload is flashier still — a golden sigil rises behind the rifle and spins for the whole reload, flaring at every key moment (its seven colored segments light up as each orb lands), and the shards of the broken cell swirl back into your palm to become the new cell. While the orbs fill the barrel, the prism leaves its cradle and circles the barrel twice trailing light before it is clamped back, four-pointed star glints flash at each key moment, and the ready burst is bigger. The new effects have their own sounds.
+
 ## [0.203.3] — 2026-11-28
 
 ### Changed
