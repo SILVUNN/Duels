@@ -237,6 +237,7 @@ const dormancyPenaltyEl = el("dormancyPenalty");
 const trustButtonEl = el("trustButton");
 const trustButtonValueEl = el("trustButtonValue");
 const trustScreenEl = el("trustScreen");
+const weaponProgressBadgeEl = el("weaponProgressBadge");
 const trustPanelEl = el("trustPanel");
 const trustCloseButtonEl = el("trustCloseButton");
 const trustValueEl = el("trustValue");
@@ -4706,6 +4707,10 @@ export function syncProfileUI(profile) {
   profileDrawsEl.innerHTML = `${symbolShapeHtml("drawSym", "currencyIcon drawIcon")}${profile.draws}`;
   syncEarlyAccessBadge(profile); // 얼리액세스 버튼의 조각 칩
   drawButtonBadgeEl.textContent = String(profile.draws);
+  // 무기 진행도 버튼 — 받을 보상이 있을 때만 숫자 배지가 붙는다(0. 설계/18. 무기 진행도.md).
+  const wpClaimable = profile.weaponProgressClaimable ?? 0;
+  weaponProgressBadgeEl.hidden = wpClaimable === 0;
+  weaponProgressBadgeEl.textContent = String(wpClaimable);
   // 패스 — 메뉴 카드(레벨·토큰·받을 보상 수)와, 열려 있으면 패스 창까지 같은 값으로 다시 그린다.
   syncPassUI(profile);
 
@@ -6854,11 +6859,12 @@ function eaConfirming(act, index) {
   return Boolean(eaConfirm && eaConfirm.act === act && eaConfirm.index === index && eaConfirm.until > Date.now());
 }
 
-// 단계 색(style.css의 .s-0 ~ .s-13과 같은 값) — 창의 빛(가장 높은 슬롯의 색)을 물들일 때 쓴다.
+// 단계 색(style.css의 .s-0 ~ .s-15와 같은 값) — 창의 빛(가장 높은 슬롯의 색)을 물들일 때 쓴다.
+// 14 심연의 사파이어(짙은 청보석) · 15 천상의 다이아몬드(무지갯빛 불을 머금은 흰빛)는 사용자 확정으로 15단계까지 늘며 더했다.
 const EA_STAGE_COLORS = ["#6b7280", "#7ee0a1", "#5eead4", "#38bdf8", "#a78bfa", "#ffa94d", "#ff5c7a", "#ffd166",
-  "#ff8ef0", "#e8b4a0", "#dfe8fb", "#3fe0a8", "#b18cff", "#ffcf5a"];
+  "#ff8ef0", "#e8b4a0", "#dfe8fb", "#3fe0a8", "#b18cff", "#ffcf5a", "#4d7dff", "#fff4fd"];
 
-// 13칸 원형 게이지 — 12시에서 시계 방향으로 한 칸이 한 단계. 칸마다 그 단계의 색(.s-N의 --s)으로 켜져서, 오른 길이
+// 15칸 원형 게이지 — 12시에서 시계 방향으로 한 칸이 한 단계. 칸마다 그 단계의 색(.s-N의 --s)으로 켜져서, 오른 길이
 // 초록 → 파랑 → 보라 → 금 → 무지개로 이어져 보인다. 경로는 한 번만 만들어 둔다.
 const EA_GAUGE_SEGS = Array.from({ length: EA_MAX_STAGE }, (_, i) => {
   const step = (Math.PI * 2) / EA_MAX_STAGE, pad = 0.075;
@@ -6874,10 +6880,11 @@ function eaGaugeSvg(stage) {
 }
 
 // 조각 수정 — 단계가 오를수록 **자란다**: 0 흐린 돌 하나 → 1 ~ 3 수정 하나 → 4 ~ 7 양옆에 작은 수정 둘 →
-// 8 ~ 10 뒤에 둘 더 + 반짝임 → 11 ~ 13 바닥에 둘 더 + 떠다니는 조각. 수정 한 개는 가운데 능선을 사이에 두고 여섯 면
+// 8 ~ 10 뒤에 둘 더 + 반짝임 → 11 ~ 13 바닥에 둘 더 + 떠다니는 조각 → 14 ~ 15 둘레를 도는 빛의 고리 + 위에 뜬 작은 수정 둘.
+// 수정 한 개는 가운데 능선을 사이에 두고 여섯 면
 // (위 두 면 · 몸통 두 면 · 아래 두 면)이고, 면의 밝기는 CSS가 단계 색 하나에서 뽑는다(.f1 가장 밝음 ~ .f6 가장 어두움).
 function eaCrystalSvg(stage) {
-  const tier = stage >= 11 ? 4 : stage >= 8 ? 3 : stage >= 4 ? 2 : stage >= 1 ? 1 : 0;
+  const tier = stage >= 14 ? 5 : stage >= 11 ? 4 : stage >= 8 ? 3 : stage >= 4 ? 2 : stage >= 1 ? 1 : 0;
   const P = (...pts) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   // 바닥 가운데 (cx, base) · 폭 w · 높이 h · 기울기 rot(도).
   const crystal = (cx, base, w, h, rot = 0, cls = "") => {
@@ -6897,23 +6904,28 @@ function eaCrystalSvg(stage) {
       `Q${x - k},${y + k} ${x - r},${y}Q${x - k},${y - k} ${x},${y - r}Z"/>`;
   };
   const parts = [];
+  if (tier >= 5) {
+    parts.push(`<ellipse class="eaOrbit" cx="50" cy="60" rx="47" ry="15"/><ellipse class="eaOrbit o2" cx="50" cy="60" rx="40" ry="12"/>`);
+    parts.push(crystal(13, 44, 8, 16, -18, "float"), crystal(87, 40, 8, 16, 18, "float f2"));
+  }
   if (tier >= 4) parts.push(crystal(17, 90, 12, 26, -40, "back"), crystal(83, 90, 12, 26, 40, "back"));
   if (tier >= 3) parts.push(crystal(37, 88, 15, 58, -11, "back"), crystal(63, 88, 15, 58, 11, "back"));
   if (tier >= 2) parts.push(crystal(28, 91, 17, 40, -24, "side"), crystal(72, 91, 17, 40, 24, "side"));
-  const main = [[26, 56], [30, 66], [32, 72], [33, 76], [34, 80]][tier];
+  const main = [[26, 56], [30, 66], [32, 72], [33, 76], [34, 80], [35, 84]][tier];
   parts.push(crystal(50, 93, main[0], main[1], 0, "main"));
   if (tier >= 3) parts.push(star(74, 22, 7, 0), star(22, 34, 5, -1.1), star(86, 56, 4, -2));
   if (tier >= 4) {
     parts.push(star(50, 6, 5, -0.6), star(12, 62, 4, -1.7));
     parts.push(`<polygon class="eaMote" points="24,10 27,15 24,20 21,15"/><polygon class="eaMote m2" points="80,36 82.5,40 80,44 77.5,40"/>`);
   }
+  if (tier >= 5) parts.push(star(30, 4, 4, -0.3), star(70, 8, 5, -1.4), star(94, 76, 4, -2.2), star(6, 82, 4, -0.9));
   return `<svg class="eaCrystal t-${tier}" viewBox="0 0 100 100" aria-hidden="true">${parts.join("")}</svg>`;
 }
 
 const eaShardIcon = (cls = "eaMiniShard") => symbolShapeHtml("eaShardSym", cls);
 
 function renderEaSlot(slot) {
-  const { shards, count, days } = slot.payout;
+  const { shards, days, drip, perDay } = slot.payout;
   const isMax = slot.stage >= EA_MAX_STAGE;
   // 보호권이 이 강화를 지켜 주는가 — 스위치가 켜져 있고 장수가 있고, 잃을 단계가 있을 때(0단계는 잃을 게 없다).
   const armed = !slot.finalized && !isMax && slot.stage > 0 && eaProtectOn && (eaLastStatus?.protect?.count ?? 0) > 0;
@@ -6937,15 +6949,22 @@ function renderEaSlot(slot) {
       `</div>` +
       `<p class="eaWarn${armed || eaLastStatus?.alwaysSucceed ? " safe" : ""}">${escapeHtml(eaLastStatus?.alwaysSucceed ? t("eaAdminAlways") : armed ? t("eaWarnProtected") : t("eaWarn"))}</p>`;
   } else {
-    // 지급 칸 — 하루에 한 칸. 받은 날은 켜지고 받은 조각이 적힌다.
-    const dayCells = Array.from({ length: days }, (_, i) =>
-      `<span class="eaDay${i < slot.paid ? " on" : i === slot.paid ? " next" : ""}"><small>${escapeHtml(t("eaDayN", i + 1))}</small>` +
-      `<b>${eaShardIcon()}+${fmtEaShards(shards)}</b></span>`).join("");
+    // 지급 칸 — 하루에 한 칸. 받은 날은 켜지고 받은 조각이 적힌다. 10분마다 받는 단계(10단계 이상)는 지금 받고 있는 날의 칸이
+    // 그날 받은 만큼 차오르고 "받은 조각 / 하루 몫"이 적힌다.
+    const today = Math.floor(slot.paid / perDay);
+    const dayCells = Array.from({ length: days }, (_, i) => {
+      const on = slot.paid >= (i + 1) * perDay;
+      const cur = !on && i === today;
+      const part = drip && cur ? Math.max(0, slot.received - i * shards) : 0;
+      const fill = drip && cur ? ` style="--fill:${((slot.paid - i * perDay) / perDay * 100).toFixed(1)}%"` : "";
+      return `<span class="eaDay${on ? " on" : cur ? " next" : ""}${drip ? " drip" : ""}"${fill}><small>${escapeHtml(t("eaDayN", i + 1))}</small>` +
+        `<b>${eaShardIcon()}+${drip && cur ? `${fmtEaShards(part)}<em>/${fmtEaShards(shards)}</em>` : fmtEaShards(shards)}</b></span>`;
+    }).join("");
     const discardConfirm = eaConfirming("discard", slot.index);
     body =
       `<div class="eaPayout">` +
         `<div class="eaDays">${dayCells}</div>` +
-        `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(t("eaPaidCount", slot.paid, count))}</span></p>` +
+        `<p><span>${escapeHtml(t("eaNextPayout"))}</span> <b class="eaCountdown" data-at="${slot.nextPayoutAt}">--:--:--</b><span class="eaPaid">${escapeHtml(drip ? t("eaPaidShards", fmtEaShards(slot.received), fmtEaShards(slot.total)) : t("eaPaidCount", slot.paid, slot.payout.count))}</span></p>` +
       `</div>` +
       `<button type="button" class="eaDiscard${discardConfirm ? " confirm" : ""}" data-act="discard" data-index="${slot.index}">` +
         `<span>${escapeHtml(discardConfirm ? t("eaConfirmDiscard") : t("eaDiscard"))}</span>${eaGemCost(EARLY_ACCESS.discardCostGems)}` +
@@ -6953,18 +6972,20 @@ function renderEaSlot(slot) {
   }
   return (
     `<div class="eaSlot s-${slot.stage}${slot.finalized ? " active" : ""}" data-index="${slot.index}">` +
+      (slot.stage >= 14 ? `<span class="eaAmbient" aria-hidden="true"></span>` : "") + // 14 떠오르는 물방울 · 15 도는 빛살과 별
       `<div class="eaSlotTop"><span class="eaSlotName">${escapeHtml(t("eaSlotLabel", slot.index + 1))}</span>` +
         `<span class="eaSlotState">${escapeHtml(slot.finalized ? t("eaStateActive") : t("eaStateUpgrading"))}</span></div>` +
       `<div class="eaCore">${eaGaugeSvg(slot.stage)}<span class="eaRing" aria-hidden="true"></span><span class="eaHalo" aria-hidden="true"></span>` +
         `${eaCrystalSvg(slot.stage)}<b class="eaStageNum">${slot.stage}</b></div>` +
       `<div class="eaStageName">${escapeHtml(t("eaStage", slot.stage))}</div>` +
       `<p class="eaYield">${slot.stage > 0 ? eaShardIcon() : ""}${escapeHtml(yieldText)}</p>` +
+      (drip ? `<p class="eaDripTag">${escapeHtml(t("eaDripNote"))}</p>` : "") +
       body +
     `</div>`
   );
 }
 
-// 단계 로드맵 — 13단계를 한 줄로 잇는다. 마디 위에는 그 단계로 오를 확률, 아래에는 하루 조각, 내 슬롯이 있는 단계에는
+// 단계 로드맵 — 15단계를 한 줄로 잇는다. 마디 위에는 그 단계로 오를 확률, 아래에는 하루 조각, 내 슬롯이 있는 단계에는
 // 슬롯 번호 표가 달린다. 내 가장 높은 단계까지는 길이 밝게 차 있다. 자세한 수(2일 합계 · 0단계부터 연속 성공)는 아래
 // 접어 둔 단계표에 그대로 있다.
 function renderEaOdds(status) {
@@ -6977,7 +6998,8 @@ function renderEaOdds(status) {
   for (let stage = 1; stage <= EA_MAX_STAGE; stage++) {
     const chance = EARLY_ACCESS.successChance[stage - 1];
     streak *= chance / 100;
-    const { shards } = eaPayout(stage);
+    const { shards, drip } = eaPayout(stage);
+    const dripMark = drip ? `<small class="eaDripMark">${escapeHtml(t("eaDripShort"))}</small>` : "";
     const streakPct = streak * 100;
     // 아주 작은 확률도 지수(4.7e-7)가 아니라 0.00000047%처럼 풀어 쓴다 — 유효숫자 두 자리까지.
     const streakText = streakPct >= 1
@@ -6985,12 +7007,12 @@ function renderEaOdds(status) {
       : `${streakPct.toFixed(Math.max(2, 1 - Math.floor(Math.log10(streakPct))))}%`;
     rows.push(
       `<div class="eaOddsRow s-${stage}"><span class="eaOddsStage">${escapeHtml(t("eaStage", stage))}</span>` +
-      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${fmtEaShards(shards)}</span>` +
+      `<span class="eaOddsChance">${chance}%</span><span class="eaOddsDay">${fmtEaShards(shards)}${dripMark}</span>` +
       `<span class="eaOddsTotal">${fmtEaShards(shards * days)}</span><span class="eaOddsStreak">${streakText}</span></div>`,
     );
     const mine = slots.filter((sl) => sl.stage === stage);
     nodes.push(
-      `<div class="eaNode s-${stage}${stage <= top ? " reached" : ""}${mine.length ? " mine" : ""}" title="${escapeHtml(`${t("eaStage", stage)} · ${t("eaOddsStreak")} ${streakText}`)}">` +
+      `<div class="eaNode s-${stage}${stage <= top ? " reached" : ""}${mine.length ? " mine" : ""}${drip ? " drip" : ""}" title="${escapeHtml(`${t("eaStage", stage)} · ${t("eaOddsStreak")} ${streakText}`)}">` +
         `<span class="eaNodeChance">${chance}%</span>` +
         `<span class="eaNodeGem"><b>${stage}</b></span>` +
         `<span class="eaNodeDay">${eaShardIcon()}${fmtEaShards(shards)}</span>` +
@@ -7145,16 +7167,18 @@ export function setEarlyTicketStatus(text, tone = "") {
 //      화면이 잠깐 잿빛). 보호권은 금이 가다 파란 방패가 튀어나와 막는다.
 //   4. 쇼케이스 — 8단계 이상에 오르면 화면 가운데에 그 단계의 큰 수정이 나와 잠시 머문다.
 // 연출 중에 다시 누르면(강화 버튼이든 화면이든) 기 모으기 · 쇼케이스를 건너뛴다.
-const EA_CHARGE_SEC = [0, 0.28, 0.32, 0.38, 0.45, 0.52, 0.62, 0.72, 0.85, 0.95, 1.05, 1.15, 1.25, 1.4];
+const EA_CHARGE_SEC = [0, 0.28, 0.32, 0.38, 0.45, 0.52, 0.62, 0.72, 0.85, 0.95, 1.05, 1.15, 1.25, 1.4, 1.55, 1.75];
 // 성공음이 터지는 시각(초) — uiSound.js의 playEaUpgrade가 단계마다 이만큼 쌓아 올린 뒤 터진다. 카드는 이때 바뀐다.
-const EA_HIT_SEC = [0, 0, 0, 0.18, 0.38, 0.06, 0.42, 0.67, 0.97, 1.65, 1.35, 1.0, 1.4, 1.6];
+const EA_HIT_SEC = [0, 0, 0, 0.18, 0.38, 0.06, 0.42, 0.67, 0.97, 1.65, 1.35, 1.0, 1.4, 1.6, 1.6, 2.1];
 // 성공음이 쌓아 올리는 동안의 박자(초) — 장전 소리 · 오르간 페달 · 풍경 · 행진 북 · 레이저 · 큰북에 맞춰 빛이 고동친다(uiSound.js).
 const EA_CUE_SEC = {
   7: [0, 0.12], 8: [0, 0.11, 0.22], 9: [0, 0.5, 1.0], 10: [0.2, 0.5, 0.8, 1.1],
   11: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], 12: [0, 0.6, 1.0], 13: [0, 0.13, 0.26, 0.8, 1.2],
+  14: [0, 0.55, 1.1], // 심연의 수중 음파(핑) 세 번
+  15: [0, 0.3, 0.6, 0.9, 1.2, 1.4, 1.6, 1.8], // 하프 · 종이 한 음씩 오르다 몰아친다
 };
-const EA_SHOW_SUB = { 8: "PRISM", 9: "OBSIDIAN · ROSE GOLD", 10: "PLATINUM · PEARL", 11: "EMERALD · GOLD", 12: "AMETHYST GALAXY", 13: "SOLAR CROWN" };
-const EA_SHOW_MS = { 8: 1700, 9: 1900, 10: 2000, 11: 2200, 12: 2300, 13: 3000 };
+const EA_SHOW_SUB = { 8: "PRISM", 9: "OBSIDIAN · ROSE GOLD", 10: "PLATINUM · PEARL", 11: "EMERALD · GOLD", 12: "AMETHYST GALAXY", 13: "SOLAR CROWN", 14: "ABYSSAL SAPPHIRE", 15: "CELESTIAL DIAMOND" };
+const EA_SHOW_MS = { 8: 1700, 9: 1900, 10: 2000, 11: 2200, 12: 2300, 13: 3000, 14: 3100, 15: 3800 };
 const EA_RAINBOW = ["#7af0ff", "#b79bff", "#ff8fd1", "#ffe59a", "#8affc8", "#ffffff"];
 
 // 연출 장치 — 창(화면 전체) 위에 깐다. 빛 캔버스 · 섬광은 누름을 그대로 아래로 흘리고, 쇼케이스만 누름을 받는다(건너뛰기).
@@ -7265,13 +7289,15 @@ async function eaAscend(card, S) {
   card.classList.add("ascend");
   if (S >= 8) eaPanelEl.classList.add("eaFocus");
   if (S === 10) restartClass(eaAuroraEl, "on");
-  eaFx.converge(x, y, S === 13 ? "#fff3c4" : c, lead, 90 + S * 8);
+  eaFx.converge(x, y, S === 13 ? "#fff3c4" : S === 14 ? "#9fd0ff" : c, lead, 90 + S * 8);
   const cues = (EA_CUE_SEC[S] ?? []).map((at, i) => setTimeout(() => {
     eaFx.ring(x, y, i % 2 && S === 11 ? "#ffcf5a" : c, 60 + S * 5 + i * 6, 0.45, S === 9 ? 6 : 3);
     if (S === 9) { eaFlash("#e8b4a0", 0.22); eaFx.sparks(x, y, "#ffd9a0", 14, 160); }
     else if (S === 10) eaFx.stars(x, y, i % 2 ? "#ffd6f5" : "#ffffff", 5, 90);
     else if (S === 12) eaFx.swirl(x, y, ["#b18cff", "#e0d0ff"], 24, 70 + i * 30, 0.9);
     else if (S === 13 && at >= 0.8) { eaShake(false); eaFlash("#ffcf5a", 0.2); }
+    else if (S === 14) { eaFx.ring(x, y, "#9fd0ff", 140 + i * 40, 1.1, 2); eaFlash("#2a4cff", 0.14); }
+    else if (S === 15) { eaFx.ring(x, y, EA_RAINBOW[i % EA_RAINBOW.length], 70 + i * 14, 0.5, 3); eaFx.stars(x, y, "#ffffff", 4, 80 + i * 10); }
     else eaFx.sparks(x, y, c, 10, 150);
   }, at * 1000));
   await eaWait(lead * 1000, false);
@@ -7355,7 +7381,34 @@ function eaSuccessBurst({ x, y }, S) {
     eaFx.rays(x, y, "#b18cff", { count: 16, length: 500, seconds: 2.6, spin: 1.1, width: 0.1 });
     eaFx.stars(x, y, "#ffffff", n(40), 300);
     ["#b18cff", "#ffffff", "#7aa8ff"].forEach((col, i) => later(i * 160, () => eaFx.ring(x, y, col, 220 + i * 80, 1 + i * 0.2, 6 - i)));
-  } else { // 13 태양의 왕관 — 가장 크다
+  } else if (S === 14) { // 심연의 사파이어 — 깊은 물속: 느리게 번지는 물결 고리와 소용돌이, 위로 오르는 빛 방울
+    eaFlash("#2a4cff", 0.8);
+    later(380, () => eaShake(true));
+    eaFx.rays(x, y, "#4d7dff", { count: 18, length: 680, seconds: 3.4, spin: -0.25, width: 0.16 });
+    eaFx.rays(x, y, "#c8e6ff", { count: 9, length: 480, seconds: 3.0, spin: 0.35, width: 0.06 });
+    [0, 220, 440, 660, 880].forEach((ms, i) => later(ms, () => eaFx.ring(x, y, i % 2 ? "#9fd0ff" : "#4d7dff", 200 + i * 70, 1.4 + i * 0.15, 6 - i)));
+    eaFx.swirl(x, y, ["#4d7dff", "#2a4cff", "#9fd0ff", "#e6f3ff", "#6ee7ff"], n(170), 340, 2.8);
+    eaFx.embers(x, y, "#b8dcff", n(120));
+    eaFx.shards(x, y, n(46), { color: "#4d7dff", speed: 420, gravity: 260 });
+    eaFx.stars(x, y, "#e6f3ff", n(36), 300);
+  } else if (S === 15) { // 천상의 다이아몬드 — 맨 위: 흰빛이 터지고 무지갯빛 불이 사방으로, 고리가 일곱 겹
+    eaFlash("#ffffff", 1.3);
+    later(300, () => eaShake(true));
+    later(900, () => eaShake(true));
+    eaFx.rays(x, y, "#ffffff", { count: 28, length: 820, seconds: 4.2, spin: 0.3, rainbow: true, width: 0.14 });
+    eaFx.rays(x, y, "#ffffff", { count: 14, length: 600, seconds: 3.8, spin: -0.4, width: 0.05, light: 92 });
+    EA_RAINBOW.concat(["#ffffff"]).forEach((col, i) => later(i * 120, () => eaFx.ring(x, y, col, 220 + i * 70, 1 + i * 0.18, 10 - i)));
+    eaFx.swirl(x, y, EA_RAINBOW, n(160), 360, 3);
+    eaFx.confetti(x, y, EA_RAINBOW.concat(["#ffcf5a"]), n(200));
+    eaFx.shards(x, y, n(70));
+    eaFx.sparks(x, y, "#ffffff", n(120), 560);
+    eaFx.stars(x, y, "#ffffff", n(50), 340);
+    later(1200, () => {
+      eaFlash("#fff4fd", 0.6);
+      eaFx.ring(x, y, "#ffffff", 520, 1.6, 4);
+      eaFx.stars(x, y, "#ffd6f5", n(30), 420);
+    });
+  } else { // 13 태양의 왕관
     eaFlash("#fff3c4", 1.15);
     later(450, () => eaShake(true));
     eaFx.rays(x, y, "#ffcf5a", { count: 24, length: 760, seconds: 3.6, spin: 0.35 });
@@ -7427,8 +7480,8 @@ async function eaShowcase(S) {
   restartClass(eaShowEl, "on");
   const c = EA_STAGE_COLORS[S];
   const { x, y } = eaPoint(eaShowEl.querySelector(".eaShowCore"));
-  eaFx.rays(x, y, c, { count: S >= 13 ? 20 : 14, length: 620, seconds: EA_SHOW_MS[S] / 1000 + 0.5, spin: 0.25, rainbow: S === 8 || S === 10, light: S === 10 ? 86 : 72 });
-  eaFx.stars(x, y, S === 8 || S === 10 || S === 13 ? "#ffffff" : c, 24, 240);
+  eaFx.rays(x, y, c, { count: S >= 13 ? 20 : 14, length: 620, seconds: EA_SHOW_MS[S] / 1000 + 0.5, spin: 0.25, rainbow: S === 8 || S === 10 || S === 15, light: S === 10 || S === 15 ? 86 : 72 });
+  eaFx.stars(x, y, S === 8 || S === 10 || S >= 13 ? "#ffffff" : c, S >= 14 ? 36 : 24, 240);
   eaFx.ring(x, y, c, 280, 1, 5);
   eaFxSkip = false;
   await eaWait(EA_SHOW_MS[S]);

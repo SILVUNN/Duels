@@ -4,14 +4,29 @@
 
 import { EARLY_ACCESS } from "./config.js";
 
-// 최고 단계 — 확률표의 칸 수다(0→1 … 9→10이라 10단계).
+// 최고 단계 — 확률표의 칸 수다(0→1 … 14→15라 15단계).
 export const EA_MAX_STAGE = EARLY_ACCESS.successChance.length;
-const EA_PAYOUT_MS = EARLY_ACCESS.payoutIntervalHours * 3600 * 1000;
+const EA_DAY_MS = EARLY_ACCESS.payoutIntervalHours * 3600 * 1000;
+const EA_DRIP_MS = EARLY_ACCESS.dripIntervalMinutes * 60 * 1000;
+const EA_DRIP_PER_DAY = Math.round(EA_DAY_MS / EA_DRIP_MS); // 144 — 하루를 10분씩 나눈 칸 수
 
-// 그 단계로 결정했을 때의 지급 — 한 번에 주는 조각(0.1개 단위의 정수 tenths와 보이는 값), 간격, 횟수(= 유지 일수).
+// 그 단계로 결정했을 때의 지급.
+//   shards · tenths  하루 몫(보이는 값과 0.1개 단위 정수)
+//   drip             10분마다 나눠 주나(dripFromStage 이상) — 아니면 24시간마다 하루 몫을 한 번에
+//   perDay           하루에 몇 번 주나(1 또는 144), intervalMs는 그 간격, count는 다 받기까지의 횟수(유지 일수 × perDay)
+// 몇 번째 지급까지 얼마를 받았는지는 eaPaidTenths로 센다 — 1/144로 나누면 0.1개 단위가 안 맞아서, 누계를 내림해 두 번 사이의 차를 준다
+// (그래서 하루가 지날 때마다 받은 합이 정확히 하루 몫이 된다).
 export function eaPayout(stage) {
   const shards = EARLY_ACCESS.shardsPerDay[stage] ?? 0;
-  return { shards, tenths: Math.round(shards * 10), intervalMs: EA_PAYOUT_MS, count: EARLY_ACCESS.payoutCount, days: EARLY_ACCESS.payoutCount };
+  const days = EARLY_ACCESS.payoutCount;
+  const drip = stage >= EARLY_ACCESS.dripFromStage;
+  const perDay = drip ? EA_DRIP_PER_DAY : 1;
+  return { shards, tenths: Math.round(shards * 10), drip, perDay, intervalMs: drip ? EA_DRIP_MS : EA_DAY_MS, count: days * perDay, days };
+}
+
+// k번째 지급까지 받은 조각의 누계(0.1개 단위 정수).
+export function eaPaidTenths(payout, k) {
+  return Math.floor((payout.tenths * k) / payout.perDay);
 }
 
 // 지금 단계에서 다음 단계로 오를 확률(%) — 최고 단계면 null.
@@ -20,8 +35,12 @@ export function eaSuccessChance(stage) {
 }
 
 export function eaEmptySlot() {
-  return { stage: 0, finalizedAt: 0, paid: 0 };
+  return { stage: 0, finalizedAt: 0, paid: 0, pv: 0 };
 }
+
+// 지급 방식의 판 — 2부터 paid가 "지급 횟수"다(10분마다 주는 단계면 10분 칸 수). 그 전(pv 없음)엔 모든 단계가 하루 한 번이라 paid가
+// "받은 날 수"였다 — 그런 슬롯이 10분 지급 단계면 받은 날 수 × 144로 옮겨, 이미 받은 날을 다시 주지 않는다.
+const EA_PAYOUT_VERSION = 2;
 
 // 서버에서 받은 슬롯 덩어리를 쓸 수 있는 모양으로 맞춘다 — 처음엔 통째로 없다(슬롯 1칸).
 // 서버(3. 서버/server.py의 normalize_ea_forge)와 같은 기본값 · 한도다.
@@ -34,8 +53,11 @@ export function normalizeForge(raw) {
     const it = items[i] && typeof items[i] === "object" ? items[i] : {};
     const stage = Number.isInteger(it.stage) ? Math.max(0, Math.min(EA_MAX_STAGE, it.stage)) : 0;
     const finalizedAt = Number.isFinite(it.finalizedAt) && it.finalizedAt > 0 && stage > 0 ? it.finalizedAt : 0;
-    const paid = finalizedAt && Number.isInteger(it.paid) ? Math.max(0, Math.min(EARLY_ACCESS.payoutCount, it.paid)) : 0;
-    out.push({ stage, finalizedAt, paid });
+    const payout = eaPayout(stage);
+    let paid = finalizedAt && Number.isInteger(it.paid) ? Math.max(0, it.paid) : 0;
+    if (finalizedAt && it.pv !== EA_PAYOUT_VERSION && payout.drip) paid *= payout.perDay;
+    paid = Math.min(payout.count, paid);
+    out.push({ stage, finalizedAt, paid, pv: finalizedAt ? EA_PAYOUT_VERSION : 0 });
   }
   return { slots, items: out };
 }

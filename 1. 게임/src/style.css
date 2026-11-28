@@ -15531,6 +15531,10 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 #leaderboardButton { --nav-c: #fcd34d; }
 #trustButton { --nav-c: #5eead4; }
 #drawButton { --nav-c: #c9d4ff; }
+/* 무기 진행도(호박빛) · 옷장 · 맵 메이커 — 색이 없으면 카드 바탕 전체가 무효가 돼 맨 글자만 남았다. */
+#weaponProgressButton { --nav-c: #ffb84a; }
+#wardrobeButton { --nav-c: #f0abfc; }
+#mapMakerButton { --nav-c: #86efac; }
 .mNav .drawChip { color: #0c1030; background: linear-gradient(180deg, #ffffff, #b9c8ff); }
 
 #blocker:not([data-layout="classic"]) .mNav {
@@ -22705,4 +22709,713 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmFrom { opacity: 0 !important; }
   #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmTo { opacity: 1 !important; transform: none !important; }
   #rankMotionScreen:is([data-kind="tierDown"], [data-kind="rankDown"], [data-kind="seasonReset"]) .rmEmblems::after { display: none; }
+}
+
+/* ── 얼리액세스 14 · 15단계(사용자 확정 — "15단계까지 넣어", 0. 설계/16. 얼리액세스.md) ─────────────────────────────────────
+   13단계(태양의 왕관) 위로 둘을 더했다. 11 ~ 13단계처럼 금속 테가 돌고 빛이 지나가되:
+     14 심연의 사파이어 — 칠흑 같은 심해 바탕에 사파이어 · 얼음빛 테, 카드 안에서 수중 음파의 물결이 번지고 빛이 깊게 숨 쉰다.
+     15 천상의 다이아몬드 — 검은 하늘에 별이 박히고 무지갯빛 불이 카드 안을 돌며, 흰빛 · 무지개 · 금 테가 가장 빠르게 돈다.
+   로드맵 · 게이지도 15칸이 된다. 10단계부터 10분마다 나눠 받는 표식(eaDripTag · eaDripMark)도 여기 있다. */
+.s-14 { --s: #4d7dff; }
+.s-15 { --s: #fff4fd; }
+
+.eaRoadTrack { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+.eaRoadTrack::before,
+.eaRoadTrack::after { left: calc(50% / 15); right: calc(50% / 15); }
+.eaRoadTrack::after {
+  background: linear-gradient(90deg, #7ee0a1, #5eead4, #38bdf8, #a78bfa, #ffa94d, #ff5c7a, #ffd166, #ff8ef0, #e8b4a0, #dfe8fb, #3fe0a8, #b18cff, #ffcf5a, #4d7dff, #ffffff);
+}
+.eaNodeChance { font-size: 10.5px; }
+.eaNodeDay { font-size: 11px; }
+.eaNode.drip .eaNodeDay::after { content: "⏱"; margin-left: 1px; font-size: 9px; opacity: 0.75; }
+
+.eaSlot.s-14, .eaSlot.s-15 {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+}
+.eaSlot.s-14 {
+  background:
+    radial-gradient(80% 55% at 50% 12%, rgba(77, 125, 255, 0.3), transparent 70%) padding-box,
+    radial-gradient(110% 70% at 50% 118%, rgba(20, 60, 210, 0.38), transparent 70%) padding-box,
+    repeating-radial-gradient(circle at 50% 36%, rgba(160, 205, 255, 0.06) 0 2px, transparent 2px 16px) padding-box,
+    linear-gradient(170deg, #060d26, #01030b) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #e6f3ff, #4d7dff, #0a1a6b, #6ee7ff, #ffffff, #2a4cff, #c0c8d8, #e6f3ff) border-box;
+  box-shadow: 0 0 0 1px rgba(200, 225, 255, 0.12) inset, 0 12px 56px rgba(60, 110, 255, 0.5);
+  animation: eaPrism 4.2s linear infinite, eaAbyssBreath 3.2s ease-in-out infinite;
+}
+.eaSlot.s-15 {
+  background:
+    radial-gradient(70% 48% at 50% 30%, rgba(255, 255, 255, 0.24), transparent 70%) padding-box,
+    conic-gradient(from var(--ea8, 0deg) at 50% 38%, rgba(122, 240, 255, 0.2), rgba(183, 155, 255, 0.2), rgba(255, 143, 209, 0.2), rgba(255, 229, 154, 0.2), rgba(138, 255, 200, 0.2), rgba(122, 240, 255, 0.2)) padding-box,
+    radial-gradient(1px 1px at 16% 22%, #fff, transparent 60%) padding-box,
+    radial-gradient(1.3px 1.3px at 72% 14%, #fff, transparent 60%) padding-box,
+    radial-gradient(1px 1px at 86% 48%, #ffe6fb, transparent 60%) padding-box,
+    radial-gradient(1.2px 1.2px at 30% 70%, #fff, transparent 60%) padding-box,
+    radial-gradient(1px 1px at 58% 86%, #e6f3ff, transparent 60%) padding-box,
+    linear-gradient(170deg, #0e0b18, #030207) padding-box,
+    conic-gradient(from var(--ea8, 0deg), #ffffff, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #ffffff, #ffcf5a, #ffffff) border-box;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 12px 64px rgba(255, 215, 250, 0.5);
+  animation: eaPrism 2.6s linear infinite, eaCelestialBreath 2.2s ease-in-out infinite;
+}
+.eaSlot.s-14::before, .eaSlot.s-15::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 40%, rgba(220, 236, 255, 0.2) 50%, transparent 60%) 220% 0 / 280% 100% no-repeat;
+  animation: eaLuxSheen 4.2s ease-in-out infinite;
+}
+.eaSlot.s-15::before {
+  background-image: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.3) 46%, rgba(255, 190, 240, 0.16) 50%, rgba(140, 240, 255, 0.16) 54%, transparent 64%);
+  animation-duration: 2.8s;
+}
+.eaSlot.s-14 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(1, 3, 11, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #ffffff, #6ee7ff, #4d7dff, #0a1a6b, #c0c8d8, #2a4cff, #ffffff);
+  box-shadow: 0 0 30px rgba(77, 125, 255, 0.7), 0 0 60px rgba(30, 70, 220, 0.35);
+  animation-duration: 8s;
+}
+.eaSlot.s-15 .eaRing {
+  background:
+    radial-gradient(closest-side, rgba(3, 2, 7, 0.95) 72%, transparent 73%),
+    conic-gradient(from 210deg, #ffffff, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #ffffff);
+  box-shadow: 0 0 34px rgba(255, 230, 252, 0.8), 0 0 70px rgba(183, 155, 255, 0.4);
+  animation-duration: 5s;
+}
+.eaSlot.s-14 .eaStageNum, .eaSlot.s-15 .eaStageNum {
+  background-size: 200% 200%;
+  animation: eaPrismNum 3.4s ease-in-out infinite alternate;
+}
+.eaSlot.s-14 .eaStageNum {
+  color: #04103a;
+  background-image: linear-gradient(135deg, #ffffff, #9fd0ff 34%, #4d7dff 60%, #e6f3ff 84%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(1, 3, 11, 0.95), 0 0 22px rgba(77, 125, 255, 0.9);
+}
+.eaSlot.s-15 .eaStageNum {
+  color: #1a0f2a;
+  background-image: linear-gradient(135deg, #ffffff, #7af0ff 20%, #b79bff 38%, #ff8fd1 56%, #ffe59a 74%, #ffffff);
+  box-shadow: 0 0 0 3px rgba(3, 2, 7, 0.95), 0 0 26px rgba(255, 240, 255, 0.95);
+}
+.eaSlot.s-14 .eaStageName, .eaSlot.s-15 .eaStageName {
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  letter-spacing: 0.02em;
+}
+.eaSlot.s-14 .eaStageName { background-image: linear-gradient(180deg, #ffffff, #9fd0ff 50%, #4d7dff); }
+.eaSlot.s-15 .eaStageName {
+  background-image: linear-gradient(90deg, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #7af0ff);
+  background-size: 200% 100%;
+  animation: dwRainbow 2.4s linear infinite;
+}
+.eaSlot.s-14.active .eaSlotState { color: #04103a; background: linear-gradient(180deg, #e6f3ff, #4d7dff); }
+.eaSlot.s-15.active .eaSlotState { color: #1a0f2a; background: linear-gradient(90deg, #c8f7ff, #e6dcff, #ffd6f0, #fff3c4); }
+.eaSlot.s-14 .eaCrystal { animation: eaFloat 4.6s ease-in-out infinite, eaAbyssGlow 3.2s ease-in-out infinite; }
+.eaSlot.s-15 .eaCrystal { animation: eaFloat 3.8s ease-in-out infinite, eaCelestialGlow 4s linear infinite; }
+
+/* 14 · 15단계 수정의 둘레를 도는 빛의 고리 · 위에 뜬 작은 수정(ui.js의 eaCrystalSvg, 단계 5묶음). */
+.eaOrbit {
+  fill: none;
+  stroke: color-mix(in srgb, var(--s) 55%, #ffffff);
+  stroke-width: 0.9;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  opacity: 0.75;
+  animation: eaOrbitDash 2.4s linear infinite;
+}
+.eaOrbit.o2 { stroke-width: 0.6; stroke-dasharray: 1 7; opacity: 0.5; animation-duration: 3.6s; animation-direction: reverse; }
+.eaCr.float { animation: eaFloatGem 3.4s ease-in-out infinite; }
+.eaCr.float.f2 { animation-delay: -1.7s; }
+.eaCr.float .glint { opacity: 0.6; }
+
+@keyframes eaOrbitDash { to { stroke-dashoffset: -64; } }
+@keyframes eaFloatGem { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes eaAbyssBreath {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(200, 225, 255, 0.12) inset, 0 12px 52px rgba(60, 110, 255, 0.42); }
+  50% { box-shadow: 0 0 0 1px rgba(200, 225, 255, 0.22) inset, 0 12px 76px rgba(80, 140, 255, 0.7); }
+}
+@keyframes eaCelestialBreath {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) inset, 0 12px 60px rgba(255, 215, 250, 0.42); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3) inset, 0 12px 90px rgba(200, 230, 255, 0.75); }
+}
+@keyframes eaAbyssGlow {
+  0%, 100% { filter: drop-shadow(0 0 9px rgba(77, 125, 255, 0.8)); }
+  50% { filter: drop-shadow(0 0 20px rgba(110, 160, 255, 1)) brightness(1.1); }
+}
+@keyframes eaCelestialGlow {
+  from { filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.95)) hue-rotate(0deg); }
+  to { filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.95)) hue-rotate(360deg); }
+}
+
+.eaShow.s-14 .eaShowRays { animation-duration: 7s; background: repeating-conic-gradient(from 0deg, rgba(77, 125, 255, 0.7) 0deg 6deg, transparent 6deg 12deg, rgba(200, 230, 255, 0.4) 12deg 14deg, transparent 14deg 20deg); }
+.eaShow.s-15 .eaShowRays {
+  animation-duration: 5s;
+  background: repeating-conic-gradient(from 0deg, rgba(122, 240, 255, 0.6) 0deg 5deg, transparent 5deg 12deg,
+    rgba(255, 143, 209, 0.6) 12deg 17deg, transparent 17deg 24deg, rgba(255, 229, 154, 0.6) 24deg 29deg, transparent 29deg 36deg);
+}
+.eaShow.s-14 .eaCrystal { animation: eaShowCrystal 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, eaFloat 4.6s ease-in-out 0.75s infinite, eaAbyssGlow 2s ease-in-out infinite; }
+.eaShow.s-15 .eaCrystal { animation: eaShowCrystal 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.4) both, eaFloat 3.8s ease-in-out 0.75s infinite, eaCelestialGlow 3s linear infinite; }
+.eaShow.s-14 .eaShowTitle { font-size: 80px; }
+.eaShow.s-15 .eaShowTitle {
+  font-size: 88px;
+  background: linear-gradient(90deg, #ffffff, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #8affc8, #ffffff) 0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: eaShowTitle 0.7s cubic-bezier(0.2, 1, 0.3, 1) 0.15s both, dwRainbow 1.6s linear infinite;
+}
+
+/* 10분마다 나눠 받는 단계(10단계 이상) — 카드의 표식, 단계표의 "10분마다", 지금 받고 있는 날 칸이 받은 만큼 찬다. */
+.eaDripTag {
+  justify-self: center;
+  margin: -2px auto 2px;
+  padding: 2px 9px;
+  width: fit-content;
+  font-size: 11px;
+  font-weight: 800;
+  color: color-mix(in srgb, var(--s) 45%, #ffffff);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--s) 45%, transparent);
+  background: color-mix(in srgb, var(--s) 12%, rgba(0, 0, 0, 0.35));
+}
+.eaDripMark {
+  margin-left: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.eaDay.drip.next {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--s) 30%, transparent) var(--fill, 0%), transparent var(--fill, 0%)),
+    rgba(0, 0, 0, 0.24);
+}
+.eaDay b em { font-style: normal; font-size: 11px; opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .eaSlot.s-14, .eaSlot.s-15, .eaSlot.s-14::before, .eaSlot.s-15::before, .eaSlot.s-14 .eaStageNum, .eaSlot.s-15 .eaStageNum,
+  .eaSlot.s-15 .eaStageName, .eaSlot.s-14 .eaCrystal, .eaSlot.s-15 .eaCrystal, .eaOrbit, .eaCr.float { animation: none; }
+}
+
+/* ── 무기 진행도(사용자 요청 — "각 무기마다 무기 진행도 … 버튼을 추가해서 거기서 볼수 있게", 0. 설계/18. 무기 진행도.md) ─────────
+   왼쪽은 슬롯별 무기 카드(상점과 같은 옆모습 그림 · 센 수 · 다음 단계까지 막대 · 받을 보상 수 배지), 오른쪽은 고른 무기의 큰 그림 ·
+   다음 단계까지 막대와 보상 · 단계 보상 사다리. 바탕은 짙은 금속에 호박빛(무기 상점의 금색과 같은 계열) — 받을 것이 있으면 그 칸이
+   금빛으로 숨 쉰다. 스킨 단계는 그 등급의 색(data-rarity)으로 칠한다. */
+.mNav .wpNavChip { color: #2a1400; background: linear-gradient(180deg, #ffe39a, #ff9f43); box-shadow: 0 0 10px rgba(255, 170, 70, 0.7); }
+
+#weaponProgressScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.86);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+#weaponProgressScreen[hidden] { display: none; }
+
+.wpPanel {
+  --wp: #ffb84a;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1200px, 96vw);
+  height: min(800px, 94vh);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 200, 120, 0.18);
+  border-top: 2px solid var(--wp);
+  background:
+    radial-gradient(90% 50% at 15% -10%, rgba(255, 184, 74, 0.16), transparent 70%),
+    radial-gradient(70% 50% at 100% 110%, rgba(255, 120, 40, 0.1), transparent 70%),
+    linear-gradient(170deg, #15130f, #0a0b0e 60%);
+  box-shadow: var(--shadow-panel), 0 0 80px rgba(255, 170, 60, 0.12);
+  animation: wpIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes wpIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+.wpAura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0 2px, transparent 2px 9px);
+}
+
+.wpHead {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 28px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.wpEyebrow { font-family: var(--font-logo); font-size: 12px; font-weight: 700; letter-spacing: 0.42em; color: var(--wp); }
+.wpHead h2 {
+  margin: 2px 0 4px;
+  font-size: 30px;
+  font-weight: 900;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 20%, #ffd38a 70%, #e48a2c);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.wpSub { margin: 0; font-size: 13px; color: var(--text-dim); }
+.wpHeadSide { display: flex; align-items: center; gap: 12px; }
+.wpWallet {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 7px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(185, 200, 255, 0.2);
+  background: rgba(20, 26, 48, 0.55);
+}
+.wpWallet .wpShard { grid-row: span 2; width: 26px; height: 26px; filter: drop-shadow(0 0 8px rgba(185, 200, 255, 0.6)); }
+.wpWalletNum { font-family: var(--font-game); font-size: 22px; line-height: 1; color: #e6ecff; font-variant-numeric: tabular-nums; }
+.wpWalletHint { font-size: 10.5px; color: var(--text-muted); }
+.wpClaimAll {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  color: #6b5a40;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+.wpClaimAll:disabled { cursor: default; opacity: 0.55; }
+.wpClaimAll.ready {
+  color: #2a1400;
+  border-color: transparent;
+  background: linear-gradient(180deg, #ffe39a, #ffb84a 60%, #f08a2a);
+  box-shadow: 0 8px 24px rgba(255, 170, 60, 0.4);
+  animation: wpReadyGlow 1.8s ease-in-out infinite;
+}
+.wpClaimAll.ready:hover { filter: brightness(1.08); }
+.wpClaimAllNum {
+  min-width: 22px;
+  padding: 1px 6px;
+  font-style: normal;
+  font-family: var(--font-game);
+  font-size: 14px;
+  text-align: center;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+}
+@keyframes wpReadyGlow {
+  0%, 100% { box-shadow: 0 8px 24px rgba(255, 170, 60, 0.35), 0 0 0 0 rgba(255, 200, 100, 0.5); }
+  50% { box-shadow: 0 8px 30px rgba(255, 170, 60, 0.6), 0 0 0 6px rgba(255, 200, 100, 0); }
+}
+
+.wpBody {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr);
+  min-height: 0;
+}
+.wpList { overflow-y: auto; padding: 16px 18px 18px 28px; border-right: 1px solid rgba(255, 255, 255, 0.06); }
+.wpGroup + .wpGroup { margin-top: 16px; }
+.wpGroupLabel {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+.wpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+
+.wpCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 62px auto auto auto;
+  align-items: end;
+  gap: 2px 6px;
+  padding: 8px 10px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.wpCard:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.2); }
+.wpCardArt {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  border-radius: 8px;
+  background: radial-gradient(70% 80% at 50% 60%, rgba(255, 255, 255, 0.06), transparent 70%);
+}
+.wpCard.hasThumb .wpCardArt { background: var(--thumb) center / contain no-repeat, radial-gradient(70% 80% at 50% 60%, rgba(255, 255, 255, 0.06), transparent 70%); }
+.wpCardName { grid-column: 1 / -1; font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wpCardCount { display: inline-flex; align-items: baseline; gap: 4px; }
+.wpCardCount b { font-family: var(--font-game); font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums; }
+.wpCardCount small { font-size: 11px; color: var(--text-muted); }
+.wpCardStep { justify-self: end; font-size: 10.5px; font-weight: 700; color: var(--text-muted); }
+.wpMini { grid-column: 1 / -1; height: 5px; margin-top: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.wpMini i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #ff9f43, #ffd166); }
+.wpDot {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-game);
+  font-size: 13px;
+  color: #2a1400;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe39a, #ff9f43);
+  box-shadow: 0 0 0 2px #0b0c0f, 0 0 12px rgba(255, 170, 60, 0.8);
+}
+.wpCard.ready { border-color: rgba(255, 184, 74, 0.55); animation: wpCardReady 1.8s ease-in-out infinite; }
+.wpCard.ready .wpMini i { background: linear-gradient(90deg, #ffd166, #fff3c4, #ffd166); }
+@keyframes wpCardReady {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 184, 74, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(255, 184, 74, 0), 0 0 22px rgba(255, 184, 74, 0.25); }
+}
+.wpCard.sel {
+  border-color: var(--wp);
+  background: linear-gradient(180deg, rgba(255, 184, 74, 0.16), rgba(255, 184, 74, 0.04));
+  box-shadow: 0 0 0 1px rgba(255, 184, 74, 0.4) inset;
+}
+.wpCard.locked .wpCardArt { filter: grayscale(1) brightness(0.55); }
+.wpCard.locked .wpCardName { color: var(--text-dim); }
+.wpLock {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-dim);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wpDetail { overflow-y: auto; padding: 18px 28px 20px 22px; }
+.wpHero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background:
+    radial-gradient(60% 90% at 20% 50%, rgba(255, 184, 74, 0.16), transparent 70%),
+    rgba(255, 255, 255, 0.025);
+}
+.wpHeroArt { height: 104px; border-radius: 12px; background: radial-gradient(60% 70% at 50% 55%, rgba(255, 255, 255, 0.08), transparent 70%); }
+.wpHero.hasThumb .wpHeroArt { background: var(--thumb) center / contain no-repeat; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.6)); }
+.wpKind {
+  display: inline-block;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 999px;
+  color: #ffd9a0;
+  background: rgba(255, 150, 60, 0.14);
+  border: 1px solid rgba(255, 170, 80, 0.35);
+}
+.wpKind.uses { color: #a9e8ff; background: rgba(60, 170, 255, 0.14); border-color: rgba(110, 200, 255, 0.35); }
+.wpHero h3 { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
+.wpHero h3 em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.wpBig { display: flex; align-items: baseline; gap: 6px; }
+.wpBig b {
+  font-family: var(--font-game);
+  font-size: 54px;
+  line-height: 1;
+  color: transparent;
+  background: linear-gradient(180deg, #ffffff 25%, #ffd38a 80%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  font-variant-numeric: tabular-nums;
+}
+.wpBig small { font-size: 15px; font-weight: 800; color: var(--text-dim); }
+
+.wpNext {
+  margin-top: 12px;
+  padding: 12px 14px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(0, 0, 0, 0.28);
+}
+.wpNext.ready { border-color: rgba(255, 184, 74, 0.5); background: linear-gradient(180deg, rgba(255, 184, 74, 0.14), rgba(0, 0, 0, 0.3)); }
+.wpNextHead { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 800; }
+.wpNextHead b { color: var(--wp); font-variant-numeric: tabular-nums; }
+.wpBar {
+  position: relative;
+  height: 18px;
+  margin: 8px 0 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.wpBar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #f08a2a, #ffb84a 55%, #ffe39a);
+  box-shadow: 0 0 14px rgba(255, 170, 60, 0.6);
+  transition: width 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.wpBar i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%) -100% 0 / 60% 100% no-repeat;
+  animation: wpBarSheen 2.4s ease-in-out infinite;
+}
+@keyframes wpBarSheen { to { background-position: 220% 0; } }
+.wpBarText {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-game);
+  font-size: 13px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.wpNextRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wpNextReward { display: flex; flex-wrap: wrap; gap: 6px; }
+.wpClaim {
+  flex: none;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  color: #2a1400;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffe39a, #ffb84a 60%, #f08a2a);
+  box-shadow: 0 6px 18px rgba(255, 170, 60, 0.35);
+  cursor: pointer;
+}
+.wpClaim:not(:disabled) { animation: wpReadyGlow 1.8s ease-in-out infinite; }
+.wpClaim:disabled { color: var(--text-muted); background: rgba(255, 255, 255, 0.06); box-shadow: none; cursor: default; }
+
+.wpChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(185, 200, 255, 0.25);
+  background: rgba(30, 38, 70, 0.55);
+}
+.wpChip b { font-weight: 800; color: #e6ecff; }
+.wpChip small { font-size: 10.5px; color: var(--text-dim); }
+.wpChip.skin { border-color: color-mix(in srgb, var(--rarity) 55%, transparent); background: color-mix(in srgb, var(--rarity) 14%, rgba(0, 0, 0, 0.4)); }
+.wpChip.skin b { color: color-mix(in srgb, var(--rarity) 50%, #ffffff); }
+.wpShard { width: 15px; height: 15px; flex: none; }
+.wpSkinGem {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  transform: rotate(45deg);
+  border-radius: 2px;
+  background: linear-gradient(135deg, #ffffff, var(--rarity) 55%);
+  box-shadow: 0 0 8px var(--rarity);
+}
+
+.wpLadderTitle { margin: 18px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-dim); }
+.wpLadder { position: relative; margin: 0; padding: 0; list-style: none; }
+.wpLadder::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 16px;
+  bottom: 16px;
+  width: 2px;
+  background: linear-gradient(180deg, rgba(255, 184, 74, 0.5), rgba(255, 255, 255, 0.06));
+}
+.wpStep {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 92px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 0;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  animation: wpStepIn 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 25ms);
+}
+@keyframes wpStepIn { from { opacity: 0; transform: translateX(8px); } }
+.wpStepNode {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-family: var(--font-game);
+  font-size: 14px;
+  color: var(--text-muted);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: #121318;
+}
+.wpStep.skinStep .wpStepNode { border-color: color-mix(in srgb, var(--rarity) 60%, transparent); color: color-mix(in srgb, var(--rarity) 60%, #ffffff); }
+.wpStepAt { display: flex; align-items: baseline; gap: 4px; }
+.wpStepAt b { font-family: var(--font-game); font-size: 18px; font-variant-numeric: tabular-nums; }
+.wpStepAt small { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+.wpStep.repeat .wpStepAt { flex-direction: column; gap: 0; }
+.wpStepReward { display: flex; flex-wrap: wrap; gap: 5px; }
+.wpStepState { font-size: 11.5px; font-weight: 800; color: var(--text-muted); white-space: nowrap; }
+.wpStep.done { opacity: 0.62; }
+.wpStep.done .wpStepNode { color: #10301c; border-color: transparent; background: linear-gradient(180deg, #a6f0bf, #5ed18a); }
+.wpStep.done .wpStepState { color: #7ee0a1; }
+.wpStep.ready { background: linear-gradient(90deg, rgba(255, 184, 74, 0.16), transparent 80%); }
+.wpStep.ready .wpStepNode { color: #2a1400; border-color: transparent; background: linear-gradient(180deg, #ffe39a, #ff9f43); box-shadow: 0 0 14px rgba(255, 170, 60, 0.8); animation: wpNodePulse 1.6s ease-in-out infinite; }
+.wpStep.ready .wpStepState { color: var(--wp); }
+.wpStep.next { background: linear-gradient(90deg, rgba(110, 200, 255, 0.1), transparent 80%); }
+.wpStep.next .wpStepNode { color: #bfe8ff; border-color: rgba(110, 200, 255, 0.7); }
+.wpStep.next .wpStepState { color: #9fd8ff; }
+.wpStep.locked .wpStepReward { opacity: 0.8; }
+.wpStep.skinStep { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--rarity) 70%, transparent); }
+@keyframes wpNodePulse { 50% { transform: scale(1.1); } }
+
+.wpFoot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 28px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.wpStatus { margin: 0; min-height: 20px; font-size: 13.5px; font-weight: 700; color: var(--text-dim); }
+.wpStatus[data-tone="good"] { color: #ffd38a; }
+.wpStatus[data-tone="error"] { color: var(--red); }
+.wpClose { margin: 0; padding: 10px 26px; font-size: 15px; }
+
+/* 받은 것 — 창 가운데 위로 떠올랐다 사라진다. */
+.wpToast {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 22px 30px;
+  transform: translate(-50%, -50%);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 210, 140, 0.4);
+  background: radial-gradient(120% 120% at 50% 0%, rgba(255, 184, 74, 0.3), transparent 60%), rgba(14, 12, 10, 0.94);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(255, 170, 60, 0.3);
+  pointer-events: none;
+}
+.wpToast.on { animation: wpToast 3.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes wpToast {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.85); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  16% { transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(0.98); }
+}
+.wpToastTitle { font-size: 14px; font-weight: 900; letter-spacing: 0.08em; color: #ffd38a; }
+.wpToastChips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.wpGot {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(185, 200, 255, 0.35);
+  background: rgba(30, 38, 70, 0.7);
+}
+.wpGot > :first-child { grid-row: span 2; }
+.wpGot small { font-size: 11px; color: var(--text-dim); }
+.wpGot b { font-family: var(--font-game); font-size: 24px; line-height: 1; color: #ffffff; }
+.wpGot .wpShard { width: 30px; height: 30px; filter: drop-shadow(0 0 10px rgba(185, 200, 255, 0.8)); }
+.wpGot.skin { border-color: color-mix(in srgb, var(--rarity) 70%, transparent); background: color-mix(in srgb, var(--rarity) 18%, rgba(10, 10, 14, 0.85)); box-shadow: 0 0 26px color-mix(in srgb, var(--rarity) 40%, transparent); }
+.wpGot.skin b { font-family: inherit; font-size: 18px; font-weight: 900; color: color-mix(in srgb, var(--rarity) 40%, #ffffff); }
+.wpGot .wpSkinGem { width: 18px; height: 18px; }
+
+@media (max-width: 900px) {
+  .wpBody { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .wpList, .wpDetail { overflow: visible; }
+  .wpList { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wpPanel, .wpClaimAll.ready, .wpCard.ready, .wpBar i::after, .wpStep, .wpStep.ready .wpStepNode, .wpClaim:not(:disabled), .wpToast.on { animation: none; }
+}
+
+/* 14 · 15단계 카드 안의 움직임(사용자 요청 — "더 고퀄하고 세련되게") — 14는 바닥에서 물방울이 천천히 떠오르고, 15는 수정 뒤로 빛살이
+   돌고 별이 깜박인다. 카드 바탕 위 · 글자 아래에 깔린다(.eaAmbient, ui.js의 renderEaSlot). */
+.eaSlot.s-14, .eaSlot.s-15 { isolation: isolate; }
+.eaAmbient { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.eaSlot.s-14 .eaAmbient::before,
+.eaSlot.s-14 .eaAmbient::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 200%;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(190, 225, 255, 0.55) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 28% 62%, rgba(190, 225, 255, 0.45) 0 1px, transparent 2px),
+    radial-gradient(circle at 46% 35%, rgba(200, 232, 255, 0.5) 0 2px, transparent 3px),
+    radial-gradient(circle at 63% 80%, rgba(190, 225, 255, 0.4) 0 1px, transparent 2px),
+    radial-gradient(circle at 81% 12%, rgba(190, 225, 255, 0.55) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 92% 54%, rgba(190, 225, 255, 0.4) 0 1px, transparent 2px);
+  background-size: 100% 50%;
+  animation: eaRise 9s linear infinite;
+}
+.eaSlot.s-14 .eaAmbient::after { left: 9%; animation-duration: 14s; opacity: 0.55; }
+.eaSlot.s-15 .eaAmbient::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  width: 190%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.13) 0deg 3deg, transparent 3deg 15deg);
+  -webkit-mask: radial-gradient(closest-side, #000 8%, transparent 68%);
+  mask: radial-gradient(closest-side, #000 8%, transparent 68%);
+  transform: translate(-50%, -50%);
+  animation: eaRaysSpin 26s linear infinite;
+}
+.eaSlot.s-15 .eaAmbient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 14% 18%, #ffffff 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 24%, #ffe6fb 0 1.3px, transparent 2.3px),
+    radial-gradient(circle at 70% 64%, #e6f3ff 0 1px, transparent 2px),
+    radial-gradient(circle at 22% 72%, #ffffff 0 1.2px, transparent 2.2px),
+    radial-gradient(circle at 48% 90%, #fff3c4 0 1px, transparent 2px),
+    radial-gradient(circle at 92% 84%, #ffffff 0 1px, transparent 2px);
+  animation: eaTwinkleField 2.6s ease-in-out infinite alternate;
+}
+@keyframes eaRise { to { transform: translateY(-50%); } }
+@keyframes eaRaysSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes eaTwinkleField { from { opacity: 0.25; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .eaAmbient::before, .eaAmbient::after { animation: none !important; }
 }

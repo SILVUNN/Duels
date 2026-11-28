@@ -850,7 +850,7 @@ export function playRankMotionSound(kind, beats, { pips = 0, reached = 0 } = {})
 // 많고 길다 — 잃은 게 클수록 아프게 들린다.
 
 // 단계별 으뜸음 — 단계마다 오른다(8단계 = 높은 D … 13단계 = 높은 B). 8단계부터는 단계마다 조가 달라 같은 소리로 들리지 않는다.
-const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 22, 24, 26].map((semi) => HZ(semi));
+const EA_ROOTS = [0, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 22, 24, 26, 27, 29].map((semi) => HZ(semi));
 const EA_TOP = EA_ROOTS.length - 1;
 
 function eaGlassPing(ctx, when, freq, peak, dest, pan = 0) {
@@ -931,10 +931,10 @@ export function playEaUpgrade(stage) {
   } else if (stage === 8) {
     playEaUltimate(ctx, t, root);
   } else {
-    // 9 ~ 13단계 — 단계마다 카드 재질에 맞춘 **다른 소리**다(사용자 지적 — "소리가 같잖아 8단계부터", "소리가 너무 비슷해 (특히 9단계에서
+    // 9 ~ 15단계 — 단계마다 카드 재질에 맞춘 **다른 소리**다(사용자 지적 — "소리가 같잖아 8단계부터", "소리가 너무 비슷해 (특히 9단계에서
     // 13단계)"). 예전엔 `표[stage]?.(…) ?? playEaSolar(…)`였는데, 소리 함수는 아무것도 돌려주지 않아(undefined) `??` 뒤의 13단계
     // 소리가 **9 ~ 12단계에서도 늘 함께 울렸다** — 다섯이 비슷하게 들린 가장 큰 까닭이다. 함수를 먼저 고르고 하나만 부른다.
-    const play = { 9: playEaCathedral, 10: playEaAurora, 11: playEaRoyal, 12: playEaCosmos }[stage] ?? playEaSolar;
+    const play = { 9: playEaCathedral, 10: playEaAurora, 11: playEaRoyal, 12: playEaCosmos, 14: playEaAbyss, 15: playEaCelestial }[stage] ?? playEaSolar;
     play(ctx, t, root);
   }
 }
@@ -1478,12 +1478,189 @@ function playEaSolar(ctx, t, root) {
   stringsTremolo(ctx, fin + 0.6, [semi(C * 4, 4), semi(C * 4, 7), C * 8], 3, 0.008, wet, 16); // 태양빛 — 아주 높은 현이 반짝이며 떤다
 }
 
+// ── 14 · 15단계 소리(사용자 확정 — 15단계까지, "14랑 15 너무 소리 비슷함, 그리고 더 고퀄하고 세련되게") ──────────────────────────
+// 둘은 악기부터 다르다. 14 심연의 사파이어는 **깊은 물속** — 수중 음파 · 고래의 노래 · 거품 · 유리 하모니카, 단조에서 장조로 떠오른다.
+// 15 천상의 다이아몬드는 **하늘의 관현악** — 수정 종 · 하프 · 금관 · 현 · 심벌, 처음부터 끝까지 밝은 장조로 행진한다.
+
+// 깊은 물의 일렁임 — 갈색 잡음을 낮게 거르고, 그 높이가 밀려왔다 빠지며 소리도 함께 부풀었다 가라앉는다.
+function oceanSwell(ctx, when, dur, peak, dest, top = 800) {
+  const length = Math.ceil(ctx.sampleRate * dur);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < length; i++) {
+    last = last * 0.985 + (Math.random() * 2 - 1) * 0.015;
+    data[i] = last * 9;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.Q.value = 1.1;
+  lp.frequency.setValueAtTime(90, when);
+  lp.frequency.exponentialRampToValueAtTime(top, when + dur * 0.72);
+  lp.frequency.exponentialRampToValueAtTime(140, when + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(peak, when + dur * 0.72);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  src.connect(lp).connect(g).connect(dest);
+  src.start(when);
+  src.stop(when + dur + 0.02);
+}
+
+// 수중 음파(핑) — 맑은 사인이 살짝 내려앉으며 길게 울리고, 먼 벽에 부딪혀 좌우로 작게 되돌아온다.
+function sonarPing(ctx, when, freq, peak, dest, echoes = 3) {
+  for (let i = 0; i <= echoes; i++) {
+    const at = when + i * 0.34;
+    const p = peak * Math.pow(0.4, i);
+    const d = i ? panned(ctx, dest, i % 2 ? 0.75 : -0.75) : dest;
+    tone(ctx, at, { type: "sine", from: freq, to: freq * 0.985, duration: 1.5 - i * 0.25, peak: p, dest: d });
+    tone(ctx, at, { type: "sine", from: freq * 2.006, duration: 0.45, peak: p * 0.16, dest: d });
+  }
+}
+
+// 고래의 노래 — 사인과 삼각파가 천천히 부풀며 미끄러져 오르내리고, 길게 끌수록 떨림(비브라토)이 깊어진다. path는 [시간 비율, 높이]들.
+function whaleSong(ctx, when, path, dur, peak, dest) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.linearRampToValueAtTime(peak, when + dur * 0.3);
+  g.gain.setValueAtTime(peak, when + dur * 0.68);
+  g.gain.linearRampToValueAtTime(0.0001, when + dur);
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 1500;
+  lp.connect(g).connect(dest);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 5;
+  vib.start(when);
+  vib.stop(when + dur + 0.05);
+  for (const [type, amp] of [["sine", 1], ["triangle", 0.3]]) {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(path[0][1], when);
+    for (const [k, f] of path.slice(1)) osc.frequency.exponentialRampToValueAtTime(f, when + dur * k);
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, when);
+    depth.gain.linearRampToValueAtTime(path[0][1] * 0.014, when + dur * 0.6);
+    vib.connect(depth).connect(osc.frequency);
+    const a = ctx.createGain();
+    a.gain.value = amp;
+    osc.connect(a).connect(lp);
+    osc.start(when);
+    osc.stop(when + dur + 0.05);
+  }
+}
+
+// 거품 — 작은 사인이 아주 빠르게 위로 튄다("뽁"). count개를 span초에 걸쳐 점점 촘촘하게 띄운다.
+function bubbles(ctx, when, count, span, peak, dest, low = 500, high = 1800) {
+  for (let i = 0; i < count; i++) {
+    const at = when + Math.pow(i / count, 0.8) * span + Math.random() * 0.03;
+    const f = low + Math.random() * (high - low);
+    tone(ctx, at, {
+      type: "sine", from: f, to: f * (1.7 + Math.random() * 0.7), duration: 0.045 + Math.random() * 0.04,
+      peak: peak * (0.55 + Math.random() * 0.45), dest: panned(ctx, dest, Math.random() * 1.6 - 0.8),
+    });
+  }
+}
+
+// 팀파니 한 방 — 낮은 사인이 조금 높게 시작해 제 음으로 내려앉고, 가죽을 치는 둔탁한 잡음을 얹는다.
+function timpaniHit(ctx, when, freq, peak, dest) {
+  tone(ctx, when, { type: "sine", from: freq * 1.18, to: freq, duration: 1.1, peak, dest });
+  tone(ctx, when, { type: "sine", from: freq * 2.01, duration: 0.5, peak: peak * 0.25, dest });
+  noiseClick(ctx, when, { duration: 0.12, filterType: "lowpass", freq: 900, q: 0.8, peak: peak * 0.6, dest });
+}
+
+// 14단계 — 심연의 사파이어: 깊은 물속. 물이 밀려오며 수중 음파가 세 번 울리고(점점 높게), 멀리서 고래가 부르고 거품이 오르다가,
+// 물속의 둔중한 "둥"과 함께 바닥이 꺼지고 사파이어의 맑은 종이 메아리친다. 유리 하모니카가 i(add9) → bVI(maj7)로 어둡게 출렁이고
+// 고래 둘이 크게 부르다가, 마지막에 같은 으뜸음의 **장조**(피카르디 3도)로 풀리며 빛 방울이 떠오른다 — 심연에서 빛으로(약 6.5초).
+function playEaAbyss(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.35 });
+  const wet = createVoice(ctx, { send: 0.85 });
+  dry.gain.value = ABYSS_DRY;
+  wet.gain.value = ABYSS_WET;
+  const C = root / 8; // 가운데 도
+  oceanSwell(ctx, t, 1.75, 0.2, dry, 900);
+  [0, 0.55, 1.1].forEach((at, i) => sonarPing(ctx, t + at, semi(C * 4, [0, 3, 7][i]), 0.05 + i * 0.012, wet));
+  whaleSong(ctx, t + 0.15, [[0, semi(C / 2, 7)], [0.45, semi(C / 2, 12)], [1, semi(C / 2, 10)]], 1.45, 0.03, wet);
+  tone(ctx, t + 0.2, { type: "sine", from: 32, to: 64, duration: 1.4, peak: 0.12, dest: dry }); // 아래에서 차오르는 낮음
+  bubbles(ctx, t + 0.8, 18, 0.8, 0.018, wet);
+  const hit = t + 1.6;
+  impactBoom(ctx, hit, 0.3, dry);
+  subDrop(ctx, hit, 0.24, dry, 120, 22, 2.6);
+  noiseClick(ctx, hit, { duration: 0.9, filterType: "lowpass", freq: 380, q: 0.7, peak: 0.22, dest: dry }); // 물이 밀려나는 "훅"
+  echoBell(ctx, hit + 0.02, semi(C * 8, 7), 0.05, wet, 4, 0.26, 0.75);
+  bubbles(ctx, hit + 0.05, 30, 1.3, 0.022, wet, 600, 2600);
+  const R = C / 2;
+  [[0, [0, 3, 7, 10, 14], 1.45], [1.4, [-4, 0, 3, 7, 11], 1.45], [2.8, [0, 4, 7, 11, 14], 3.4]].forEach(([d, ch, len], i) => {
+    const at = hit + d;
+    glassHarmonica(ctx, at, ch.map((n) => semi(R * 2, n)), len + 0.2, 0.02 + i * 0.004, wet);
+    widePad(ctx, at, ch.slice(0, 4).map((n) => semi(R, n)), len + 0.3, 0.018 + i * 0.004, wet);
+    tone(ctx, at, { type: "sine", from: semi(R / 2, ch[0]), duration: len + 0.6, peak: 0.11, dest: dry }); // 밑음
+    if (i) sonarPing(ctx, at, semi(C * 4, i === 2 ? 4 : 3), 0.04, wet, 2);
+  });
+  whaleSong(ctx, hit + 0.3, [[0, semi(R, 7)], [0.3, semi(R, 12)], [0.6, semi(R, 15)], [1, semi(R, 14)]], 2.6, 0.036, wet);
+  whaleSong(ctx, hit + 0.45, [[0, R], [0.4, semi(R, 7)], [1, semi(R, 3)]], 2.2, 0.022, panned(ctx, wet, 0.5));
+  const fin = hit + 2.8;
+  echoBell(ctx, fin, semi(C * 8, 4), 0.045, wet, 4, 0.3, 0.8);
+  sparkle(ctx, fin + 0.1, 26, 2.4, 0.024, wet);
+  bubbles(ctx, fin, 20, 2.2, 0.014, wet, 900, 3200);
+}
+
+// 15단계 — 천상의 다이아몬드: 하늘의 관현악. 수정 종과 하프가 리디안 음계를 한 음씩 짚으며 오르고(점점 빨라진다) 넓은 화음 · 현의
+// 떨림 · 바람 · 팀파니가 차오르다가, 심벌과 함께 금관이 장조로 열리고 다이아몬드의 "팅"이 세 겹으로 울리며 하프가 쓸어 오른다. 이어
+// I → III(장조 — 반음계 3도로 하늘이 열리는 느낌) → IV → I로 행진하고(화음마다 팀파니 · 하프 아르페지오), 끝은 높은 유리 화음과 별가루,
+// 멀리 메아리치는 종 하나(약 7.5초).
+function playEaCelestial(ctx, t, root) {
+  const dry = createVoice(ctx, { send: 0.3 });
+  const wet = createVoice(ctx, { send: 0.75 });
+  dry.gain.value = CELESTIAL_DRY;
+  wet.gain.value = CELESTIAL_WET;
+  const C = root / 8; // 으뜸음(레)
+  const lyd = [0, 2, 4, 6, 7, 9, 11, 12];
+  [0, 0.3, 0.6, 0.9, 1.2, 1.4, 1.6, 1.8].forEach((at, i) => {
+    const f = semi(C * 2, lyd[i]);
+    glassBell(ctx, t + at, f * 2, 0.034 + i * 0.003, panned(ctx, wet, i % 2 ? 0.55 : -0.55), 1.6);
+    harpPluck(ctx, t + at, f, 0.036, panned(ctx, wet, i % 2 ? -0.4 : 0.4));
+  });
+  widePad(ctx, t + 0.2, [C, semi(C, 4), semi(C, 7), semi(C, 11), semi(C * 2, 6)], 2.0, 0.024, wet); // maj7#11 — 리디안의 빛
+  stringsTremolo(ctx, t + 0.9, [semi(C * 2, 7), C * 4, semi(C * 4, 4)], 1.3, 0.008, wet, 14);
+  whooshUp(ctx, t + 0.6, 1.5, 0.045, wet);
+  timpaniRoll(ctx, t + 1.25, 0.85, C / 4, 0.16, dry);
+  sparkle(ctx, t + 1.2, 30, 0.9, 0.022, wet);
+  const hit = t + 2.1;
+  cymbalCrash(ctx, hit, 0.11, wet);
+  impactBoom(ctx, hit, 0.26, dry);
+  subDrop(ctx, hit, 0.14, dry, 90, 30, 1.6);
+  [C * 8, semi(C * 8, 7), semi(C * 16, 4)].forEach((f, i) => glassBell(ctx, hit + i * 0.05, f, 0.045, panned(ctx, wet, -0.5 + i * 0.5), 2.4));
+  for (let i = 0; i < 16; i++) {
+    harpPluck(ctx, hit + i * 0.018, semi(C, [0, 4, 7, 11, 14][i % 5] + 12 * Math.floor(i / 5)), 0.03, panned(ctx, wet, -0.8 + i * 0.1));
+  }
+  [[0, [0, 4, 7]], [0.9, [4, 8, 11]], [1.8, [5, 9, 12]], [2.7, [0, 4, 7]]].forEach(([d, ch], i) => {
+    const at = hit + d;
+    const last = i === 3;
+    const len = last ? 3.4 : 0.95;
+    brassChord(ctx, at, [semi(C / 2, ch[0]), ...ch.map((n) => semi(C, n)), semi(C * 2, ch[1])], len, last ? 0.066 : 0.054, wet);
+    stringsTremolo(ctx, at, ch.map((n) => semi(C * 2, n)), len + 0.1, last ? 0.013 : 0.009, wet, 12);
+    if (i) timpaniHit(ctx, at, semi(C / 4, ch[0]), last ? 0.24 : 0.17, dry);
+    const arp = [0, 1, 2, 3, 4, 5].map((k) => semi(C * 2, ch[k % 3] + 12 * Math.floor(k / 3)));
+    arp.forEach((f, k) => harpPluck(ctx, at + 0.08 + k * 0.11, f, 0.026, panned(ctx, wet, -0.6 + k * 0.24)));
+  });
+  const fin = hit + 2.7;
+  glassHarmonica(ctx, fin + 0.2, [C * 4, semi(C * 4, 4), semi(C * 4, 7), semi(C * 8, 2)], 3.2, 0.018, wet);
+  cymbalCrash(ctx, fin, 0.06, wet);
+  sparkle(ctx, fin + 0.15, 40, 3, 0.024, wet);
+  echoBell(ctx, fin + 1.2, C * 16, 0.03, wet, 4, 0.32, 0.8);
+}
+
 // 단계 사이 소리 크기 — 오프라인으로 구워 보고 맞춘 값(위 다섯 소리의 평균 · 가장 큰 순간이 예전과 같게, 8단계보다 조금 크고 넘치지 않게).
 const ORGAN_DRY = 1.68, ORGAN_WET = 1.68;
 const BOX_DRY = 2.5, BOX_WET = 2.5;
 const FANFARE_DRY = 1.55, FANFARE_WET = 1.55;
 const SYNTH_DRY = 2.2, SYNTH_WET = 2.2;
 const SOLAR_DRY = 1, SOLAR_WET = 1;
+const ABYSS_DRY = 1.5, ABYSS_WET = 1.5;
+const CELESTIAL_DRY = 1.4, CELESTIAL_WET = 1.4;
 
 // 7단계 — 3%의 순간. 길고 무겁다(약 3.5초).
 function playEaJackpot(ctx, t, root) {

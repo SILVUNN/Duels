@@ -462,14 +462,21 @@ def default_profile():
         # 스킨 뽑기 — 가진 뽑기 수와 모은 조각(0.1개 단위라 10배한 정수로 쥔다). 뽑기는 클라이언트가 계산한다.
         "draws": 0,
         "skinShardTenths": 0,
+        # 무기 진행도(0. 설계/18. 무기 진행도.md) — 무기 id → {"count": 처치 · 사용 수, "claimed": 받은 단계 수}. 세기와 보상은
+        # 클라이언트(1. 게임/src/profile.js)가 하고 여기는 모양만 맞춘다(normalize_weapon_progress).
+        "weaponProgress": {},
     }
 
 
 # 얼리액세스 강화 슬롯의 모양을 맞춘다 — 클라이언트의 normalizeForge(1. 게임/src/earlyAccess.js)와 같은 규칙이다. 깨진 칸은 저장을
-# 거부하지 않고 빈 슬롯으로 되돌린다. 한도(슬롯 5칸 · 13단계 · 지급 2번)는 config.js의 EARLY_ACCESS와 같다.
+# 거부하지 않고 빈 슬롯으로 되돌린다. 한도(슬롯 5칸 · 15단계 · 지급 2일)는 config.js의 EARLY_ACCESS와 같다.
 EA_MAX_SLOTS = 5
-EA_MAX_STAGE = 13  # 사용자 확정 — 11 · 12 · 13단계 추가
+EA_MAX_STAGE = 15  # 사용자 확정 — 11 · 12 · 13단계, 다시 14 · 15단계 추가
 EA_PAYOUT_COUNT = 2  # 사용자 요청 — "기존 3일이 아닌, 2일후에 깨진다"
+# 10단계부터는 하루 몫을 10분마다 나눠 준다(사용자 확정) — 하루 144번이라 2일이면 288번. pv(지급 방식의 판) 2부터 paid가 그 횟수다.
+# pv가 없는 옛 슬롯의 paid는 "받은 날 수"라 2로 자른다 — 게임(earlyAccess.js의 normalizeForge)이 읽을 때 10분 칸 수로 옮긴다.
+EA_DRIP_FROM_STAGE = 10
+EA_DRIP_PER_DAY = 144
 
 
 def normalize_ea_forge(value):
@@ -485,10 +492,39 @@ def normalize_ea_forge(value):
         stage = max(0, min(EA_MAX_STAGE, stage)) if isinstance(stage, int) and not isinstance(stage, bool) else 0
         fin = it.get("finalizedAt")
         fin = fin if isinstance(fin, (int, float)) and not isinstance(fin, bool) and 0 < fin < 1e15 and stage > 0 else 0
+        pv = 2 if fin and it.get("pv") == 2 else 0
+        cap = EA_PAYOUT_COUNT * (EA_DRIP_PER_DAY if pv == 2 and stage >= EA_DRIP_FROM_STAGE else 1)
         paid = it.get("paid")
-        paid = max(0, min(EA_PAYOUT_COUNT, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
-        items.append({"stage": stage, "finalizedAt": fin, "paid": paid})
+        paid = max(0, min(cap, paid)) if fin and isinstance(paid, int) and not isinstance(paid, bool) else 0
+        items.append({"stage": stage, "finalizedAt": fin, "paid": paid, "pv": pv})
     return {"slots": slots, "items": items}
+
+
+# 무기 진행도의 모양을 맞춘다 — 무기 id(영문 · 숫자 40자까지) → {"count", "claimed"} 정수. 깨진 칸은 저장을 거부하지 않고 버리고,
+# 받은 단계 수가 터무니없이 크면(처치 수보다 많을 수는 없다) 처치 수로 자른다. 단계 계산은 게임(src/weaponProgress.js)이 한다.
+WEAPON_PROGRESS_MAX_WEAPONS = 64
+WEAPON_PROGRESS_MAX_COUNT = 1_000_000_000
+
+
+def normalize_weapon_progress(value):
+    out = {}
+    if not isinstance(value, dict):
+        return out
+    for key, entry in value.items():
+        if len(out) >= WEAPON_PROGRESS_MAX_WEAPONS:
+            break
+        if not isinstance(key, str) or not (0 < len(key) <= 40) or not key.isascii() or not key.isalnum():
+            continue
+        if not isinstance(entry, dict):
+            continue
+        count, claimed = entry.get("count"), entry.get("claimed")
+        if not isinstance(count, int) or isinstance(count, bool) or not isinstance(claimed, int) or isinstance(claimed, bool):
+            continue
+        count = max(0, min(WEAPON_PROGRESS_MAX_COUNT, count))
+        claimed = max(0, min(count, claimed))
+        if count or claimed:
+            out[key] = {"count": count, "claimed": claimed}
+    return out
 
 
 # 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
@@ -786,6 +822,7 @@ def normalize_profile(data):
         **wallet_grants,
         "draws": draws,
         "skinShardTenths": skin_shard_tenths,
+        "weaponProgress": normalize_weapon_progress(data.get("weaponProgress")),
     }, None
 
 

@@ -10,7 +10,8 @@ import {
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
-import { EA_MAX_STAGE, eaPayout, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
+import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
+import { EA_MAX_STAGE, eaPayout, eaPaidTenths, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
 import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints, addRankPoints, rankPointsGap, maxRankPoints } from "./ranks.js";
@@ -282,6 +283,9 @@ export function createProfile(token, username, serverProfile) {
     // (0.1을 소수로 계속 더하면 오차가 쌓인다). 루비·패스와 같은 신뢰 모델로 여기서 계산해 저장한다.
     draws: normalizeCount(serverProfile.draws),
     skinShardTenths: normalizeCount(serverProfile.skinShardTenths),
+    // 무기 진행도(0. 설계/18. 무기 진행도.md) — 무기 id → { count: 처치 · 사용 수(평생), claimed: 받은 단계 수 }. 다른 진행 상황과
+    // 같은 신뢰 모델로 여기서 세고 저장한다. 이 기능 전의 처치는 무기별로 남아 있지 않아 모두 0에서 시작한다.
+    weaponProgress: normalizeWeaponProgress(serverProfile.weaponProgress),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -1085,7 +1089,108 @@ export function createProfile(token, username, serverProfile) {
     if (state.weaponQuests.weapons.includes(weaponId)) {
       state.weaponQuests.progress[weaponId] = (state.weaponQuests.progress[weaponId] ?? 0) + 1;
     }
+    if (progressKind(weaponId) === "kills") bumpWeaponProgress(weaponId);
     save();
+  }
+
+  // ── 무기 진행도(0. 설계/18. 무기 진행도.md) ─────────────────────────────────────────────
+  // 총 · 근접 무기는 처치(위 addKill), 던지는 것 · 까는 것 · 쓰는 것은 쓴 횟수(아래 addWeaponUse)로 센다(weaponProgress.js의
+  // progressKind). 단계에 닿아도 저절로 주지 않고 무기 진행도 창에서 받는다 — 스킨이 나오는 단계에서 무엇이 나왔는지 보여 준다.
+  function bumpWeaponProgress(weaponId) {
+    if (!WEAPONS[weaponId]) return;
+    const entry = state.weaponProgress[weaponId] ?? (state.weaponProgress[weaponId] = { count: 0, claimed: 0 });
+    entry.count += 1;
+  }
+
+  // 던지고 · 깔고 · 쓴 순간 main.js가 부른다(사용자 매치에서만 — 사용자 지정 방 · 로비에서는 부르지 않는다).
+  function addWeaponUse(weaponId) {
+    if (progressKind(weaponId) !== "uses") return;
+    bumpWeaponProgress(weaponId);
+    save();
+  }
+
+  // 그 무기에서 닿았지만 아직 안 받은 단계를 한꺼번에 받는다. 받은 게 없으면 null.
+  //   { weaponId, steps: 받은 단계 수, shards: 받은 조각 합, skins: [받은 스킨 id], fallbacks: 스킨 대신 조각을 받은 횟수 }
+  // 스킨 단계는 그 무기의 그 등급 스킨 중 **안 가진 것**에서 고르게 하나를 준다(받자마자 장착 — grantSkin). 다 가졌거나 하나도
+  // 없으면 대신 조각(WEAPON_PROGRESS.skinFallbackShards)을 준다 — 같은 등급 스킨 단계가 아직 없으니 중복 처리는 이 경우뿐이다.
+  function claimWeaponProgressQuiet(weaponId) {
+    const entry = state.weaponProgress[weaponId];
+    if (!entry) return null;
+    const reached = milestonesReached(entry.count);
+    if (entry.claimed >= reached) return null;
+    const out = { weaponId, steps: 0, shards: 0, skins: [], fallbacks: 0 };
+    let tenths = 0;
+    while (entry.claimed < reached) {
+      const step = progressMilestone(entry.claimed);
+      tenths += Math.round((step.shards ?? 0) * 10);
+      if (step.skin) {
+        const pool = progressSkinPool(weaponId, step.skin).filter((skin) => !isSkinOwned(skin.id));
+        if (pool.length) {
+          const skin = pool[Math.floor(Math.random() * pool.length)];
+          grantSkin(skin);
+          out.skins.push(skin.id);
+        } else {
+          tenths += Math.round(progressSkinFallback(step.skin) * 10);
+          out.fallbacks += 1;
+        }
+      }
+      entry.claimed += 1;
+      out.steps += 1;
+    }
+    state.skinShardTenths += tenths;
+    out.shards = tenths / 10;
+    return out;
+  }
+
+  function claimWeaponProgress(weaponId) {
+    const out = claimWeaponProgressQuiet(weaponId);
+    if (out) save();
+    return out;
+  }
+
+  // 모든 무기의 받을 단계를 한꺼번에 — { steps, shards, skins, fallbacks, weapons: [받은 무기 id] }. 받은 게 없으면 null.
+  function claimAllWeaponProgress() {
+    const total = { steps: 0, shards: 0, skins: [], fallbacks: 0, weapons: [] };
+    let tenths = 0;
+    for (const weaponId of Object.keys(state.weaponProgress)) {
+      const out = claimWeaponProgressQuiet(weaponId);
+      if (!out) continue;
+      total.steps += out.steps;
+      tenths += Math.round(out.shards * 10);
+      total.skins.push(...out.skins);
+      total.fallbacks += out.fallbacks;
+      total.weapons.push(weaponId);
+    }
+    if (!total.steps) return null;
+    total.shards = tenths / 10;
+    save();
+    return total;
+  }
+
+  // 무기 진행도 창이 그대로 그릴 수 있는 한 덩어리 — 무기 하나: { weaponId, kind, count, claimed, reached, claimable, next, prevAt }.
+  //   next: 다음에 닿을 단계(받을 게 남았으면 그 첫 단계), prevAt: 그 앞 단계의 수(막대의 출발점)
+  function weaponProgressStatus(weaponId) {
+    const entry = state.weaponProgress[weaponId] ?? { count: 0, claimed: 0 };
+    const reached = milestonesReached(entry.count);
+    const nextIndex = Math.min(entry.claimed, reached) < reached ? entry.claimed : reached;
+    return {
+      weaponId,
+      kind: progressKind(weaponId),
+      count: entry.count,
+      claimed: entry.claimed,
+      reached,
+      claimable: Math.max(0, reached - entry.claimed),
+      nextIndex,
+      next: progressMilestone(nextIndex),
+      prevAt: nextIndex > 0 ? progressMilestone(nextIndex - 1).at : 0,
+    };
+  }
+
+  // 받을 단계가 남은 수(모든 무기 합) — 메뉴 버튼의 배지.
+  function weaponProgressClaimable() {
+    let n = 0;
+    for (const entry of Object.values(state.weaponProgress)) n += Math.max(0, milestonesReached(entry.count) - entry.claimed);
+    return n;
   }
 
   // 본인이 죽었을 때 main.js가 부른다(연습 모드·랭크전 공통).
@@ -1565,15 +1670,20 @@ export function createProfile(token, username, serverProfile) {
 
   // 결정한 슬롯의 지급을 따라잡는다 — 지난 지급 시각만큼 한꺼번에 넣고, 2번을 다 받았으면 깨뜨린다.
   // 넣은 조각(보이는 값)과 깨진 슬롯 수를 돌려준다.
+  // gained — 이번에 들어온 조각 전부, lump — 그중 하루 한 번 몫으로 들어온 것(10분마다 조금씩 들어오는 10단계 이상은 빼고 센다 —
+  // 메뉴가 그 조각마다 배너를 띄우지 않게, main.js).
   function settleForge(now = Date.now()) {
     let gainedTenths = 0;
+    let lumpTenths = 0;
     let expired = 0;
     state.eaForge.items.forEach((item, index) => {
       if (!item.finalizedAt) return;
       const payout = eaPayout(item.stage);
       const due = Math.max(0, Math.min(payout.count, Math.floor((now - item.finalizedAt) / payout.intervalMs)));
       if (due > item.paid) {
-        gainedTenths += (due - item.paid) * payout.tenths;
+        const got = eaPaidTenths(payout, due) - eaPaidTenths(payout, item.paid);
+        gainedTenths += got;
+        if (!payout.drip) lumpTenths += got;
         item.paid = due;
       }
       if (item.paid >= payout.count) {
@@ -1583,7 +1693,7 @@ export function createProfile(token, username, serverProfile) {
     });
     if (gainedTenths > 0) state.skinShardTenths += gainedTenths;
     if (gainedTenths > 0 || expired > 0) save();
-    return { gained: gainedTenths / 10, expired };
+    return { gained: gainedTenths / 10, lump: lumpTenths / 10, expired };
   }
 
   function forgeItem(index) {
@@ -1672,6 +1782,7 @@ export function createProfile(token, username, serverProfile) {
     if (!item || item.finalizedAt || item.stage < 1) return false;
     item.finalizedAt = Date.now();
     item.paid = 0;
+    item.pv = 2; // 지급 방식의 판(earlyAccess.js의 EA_PAYOUT_VERSION)
     save();
     return true;
   }
@@ -1716,6 +1827,9 @@ export function createProfile(token, username, serverProfile) {
           payout,
           nextChance: finalized ? null : eaSuccessChance(item.stage),
           nextPayoutAt: finalized ? item.finalizedAt + (item.paid + 1) * payout.intervalMs : null,
+          // 지금까지 받은 조각 · 다 받으면 받을 조각 — 10분마다 받는 단계의 "받음 12.3 / 170"
+          received: finalized ? eaPaidTenths(payout, item.paid) / 10 : 0,
+          total: eaPaidTenths(payout, payout.count) / 10,
           endsAt: finalized ? item.finalizedAt + payout.count * payout.intervalMs : null,
         };
       }),
@@ -1839,6 +1953,7 @@ export function createProfile(token, username, serverProfile) {
     get passClaimable() { return passClaimableCount(); },
     get draws() { return state.draws; },
     get skinShards() { return state.skinShardTenths / 10; },
+    get weaponProgressClaimable() { return weaponProgressClaimable(); },
     // 개발자 계정(wkjwjn)인지 — 관리자가 /admin에서 예약한 새 버전 공개를 건너뛰는 건
     // 서버가 로그인 쿠키로 직접 판단한다(3. 서버/server.py). 여기 profile.isAdmin은
     // main.js가 "방금 로그인한 게 관리자면 한 번 새로고침"하는 데만 쓴다 — 로그인 응답으로
@@ -1873,6 +1988,10 @@ export function createProfile(token, username, serverProfile) {
     applyRankResult,
     addHeadshot,
     addKill,
+    addWeaponUse,
+    weaponProgressStatus,
+    claimWeaponProgress,
+    claimAllWeaponProgress,
     addDeath,
     recordMatchKillCount,
     clearSeasonReset,

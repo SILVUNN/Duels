@@ -759,7 +759,8 @@ const DEFAULT_PASS_QUEST_RULES = {
 //   rarities: 등급 확률(%) — 사용자 확정 "희긔 45%, 초희긔 29.5%, 영웅 15%, 신성 7.2%, 레전드 3%, 얼티밋 0.3%"였다가
 //     "초희긔 확률: 29.5% -> 29.7%, 얼티밋 확률: 0.3% -> 0.1%"로 바꿨다(2026-11). 합은 100.
 //   shards: 이미 가진 스킨이 나오면(그 등급을 다 가졌을 때도 마찬가지) 대신 주는 조각 — 사용자 확정 "0.1, 0.5, 1, 2, 3, 5".
-//   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "뽑기권 1개로 바꾸는데 필요하던 조각: 1개 -> 10개"(원래 1개), 그다음 "10개에서 20개".
+//   shardsPerDraw: 조각 몇 개로 뽑기 1개를 바꾸나 — 사용자 확정 "뽑기권 1개로 바꾸는데 필요하던 조각: 1개 -> 10개"(원래 1개), 그다음 "10개에서 20개",
+//     그다음 "20개 -> 50개"(무기 진행도가 조각을 주게 되며, 아래 WEAPON_PROGRESS).
 //   priceWon: 뽑기 1개의 현금 가격 — 사용자 확정 5,000원. **실제 값은 서버**(3. 서버/payments.py의 DRAW_PRICE_KRW)다.
 //   bulkPriceWon · bulkMin: 많이 살 때의 1개 값 — 사용자 요청 "많이 샀을때 가격 인하: 5개: 20000원, 10개: 40000원, 20개: 80000원"
 //     → 셋 다 1개 4,000원이라 "5개 이상이면 1개 4,000원". 실제 값은 서버(DRAW_BULK_PRICE_KRW · DRAW_BULK_MIN)다.
@@ -793,11 +794,38 @@ const DEFAULT_SKIN_DRAW = {
     { rarity: "ultimate", weight: 0.1 },
   ],
   shards: { rare: 0.1, superRare: 0.5, heroic: 1, divine: 2, legendary: 3, ultimate: 5 },
-  shardsPerDraw: 20, // 사용자 확정 — 조각 20개로 뽑기 1개(1개 → 10개 → 20개, 얼리액세스가 조각을 주게 되며 올렸다)
+  shardsPerDraw: 50, // 사용자 확정 — 조각 50개로 뽑기 1개(1개 → 10개 → 20개 → 50개. 얼리액세스, 그다음 무기 진행도가 조각을 주게 되며 올렸다)
   priceWon: 5000,
   bulkPriceWon: 4000,
   bulkMin: 5,
   maxBuy: 100, // 한 번에 살 수 있는 개수(서버의 create_draw_order와 같다)
+};
+
+// 무기 진행도(사용자 요청 — "각 무기마다 무기 진행도라고 쏘는 총은 킬수로, 던지는거, 투척용, 쓰는 용이 쓴 횟수로", 0. 설계/18. 무기 진행도.md).
+// 무기마다 처치 수(총 · 근접 무기) 또는 쓴 횟수(던지는 것 · 까는 것 · 쓰는 것 — src/weaponProgress.js의 progressKind)를 평생 센다.
+// 그 수가 단계에 닿으면 무기 진행도 창에서 보상을 받는다. 숫자는 전부 사용자 확정이다 — "5킬은 0.1조각, 20킬은 0.5조각, 50킬은 1조각,
+// 100킬은 2.5조각, 250킬은 5조각, 500킬은 그 무기 랜덤 희긔 스킨 1개(다 보유시 대체보상으로 0.1조각), 1000킬은 10조각, 2500킬은
+// 25조각, 5000킬은 50조각, 10000킬 이상은 그 무기 랜덤 초희긔 스킨 1개 + 50조각. 그 이상부터는 매 500킬마다 5조각 (누적)".
+//   milestones: 단계 — at(처치 · 사용 수), shards(받는 조각), skin(그 무기의 그 등급 스킨 하나, 안 가진 것 중에서 고르게)
+//   skinFallbackShards: 그 무기의 그 등급 스킨을 다 가졌거나 하나도 없을 때 스킨 대신 받는 조각 — 희귀 0.1은 사용자 확정, 초희귀는
+//     사용자가 정하지 않아 스킨 뽑기의 중복 조각(SKIN_DRAW.shards.superRare = 0.5)과 같게 했다(설계 결정)
+//   repeatEvery · repeatShards: 마지막 단계(10000) 뒤로는 500마다 5조각이 끝없이 이어진다
+const DEFAULT_WEAPON_PROGRESS = {
+  milestones: [
+    { at: 5, shards: 0.1 },
+    { at: 20, shards: 0.5 },
+    { at: 50, shards: 1 },
+    { at: 100, shards: 2.5 },
+    { at: 250, shards: 5 },
+    { at: 500, shards: 0, skin: "rare" },
+    { at: 1000, shards: 10 },
+    { at: 2500, shards: 25 },
+    { at: 5000, shards: 50 },
+    { at: 10000, shards: 50, skin: "superRare" },
+  ],
+  skinFallbackShards: { rare: 0.1, superRare: 0.5 },
+  repeatEvery: 500,
+  repeatShards: 5,
 };
 
 // 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로, 확률은 똑같고, 한번당 10보석도 동일. 단 1단계는 0.1조각, …
@@ -806,13 +834,18 @@ const DEFAULT_SKIN_DRAW = {
 // 0단계로), 원하는 단계에서 "최종 결정"하면 그때부터 24시간마다 그 단계의 조각을 2번 받고 깨진다.
 //   successChance[n]: n단계 → n+1단계 성공 확률(%) — 예전과 같다
 //   shardsPerDay[n]: n단계로 결정했을 때 하루 조각(0단계는 없음) — 조각은 0.1개 단위다(profile.js가 10배 정수로 쥔다)
+//   dripFromStage · dripIntervalMinutes: 이 단계부터는 하루 조각을 한 번에 주지 않고 10분마다 나눠 준다(사용자 확정 — "10단계부터는
+//     10분 단위로 준다 … 10분에 200개 준다는거 아님!!" — 표의 수는 여전히 하루 몫이다. 10분마다 하루 몫의 1/144씩, 24시간이면 딱 하루 몫)
 const DEFAULT_EARLY_ACCESS = {
   upgradeCostGems: 10,
-  // 사용자 확정(2026-11) — "7단계: 3% -> 5%, 8단계: 1% -> 2.5%, 9단계: 0.5% -> 1%, 10단계: 0.1% -> 0.5%, 추가로 11단계: 0.25%,
-  // 12단계: 0.1%, 13단계: 0.05%"(13단계까지 늘었다), 하루 조각 "순서대로 0.1개, 0.2개, 0.5개, 1개, 2개, 5개, 7.5개, 10개, 20개, 30개,
-  // 50개, 75개, 100개".
-  successChance: [90, 75, 50, 25, 15, 7.5, 5, 2.5, 1, 0.5, 0.25, 0.1, 0.05],
-  shardsPerDay: [0, 0.1, 0.2, 0.5, 1, 2, 5, 7.5, 10, 20, 30, 50, 75, 100],
+  // 사용자 확정(2026-11) — 처음엔 "7단계: 3% -> 5%, … 13단계: 0.05%"로 13단계까지였다가, 다시 "15단계까지 넣어, 확률을 1단계부터
+  // 차례대로 100%, 90%, 75%, 60%, 50%, 40%, 30%, 25%, 15%,10%,5%,2.5%,1%,0.5%,0.25%"(successChance[n]은 n단계 → n+1단계), 하루 조각
+  // "1단계부터 차례대로 … 1,2,5,7.5,10,15,25,40,60,85,120,150,175,200" + 15단계 "주는 조각은 250"(예전 0.1 · 0.2 · 0.5 · 1 · 2 · 5 · 7.5 ·
+  // 10 · 20 · 30 · 50 · 75 · 100).
+  successChance: [100, 90, 75, 60, 50, 40, 30, 25, 15, 10, 5, 2.5, 1, 0.5, 0.25],
+  shardsPerDay: [0, 1, 2, 5, 7.5, 10, 15, 25, 40, 60, 85, 120, 150, 175, 200, 250],
+  dripFromStage: 10,
+  dripIntervalMinutes: 10,
   payoutCount: 2, // "2일후에 깨진다" — 24 · 48시간에 한 번씩
   payoutIntervalHours: 24,
   discardCostGems: 100, // 결정한 슬롯 버리기(예전과 같다)
@@ -1556,6 +1589,7 @@ export const PASS_QUESTS = overrides.PASS_QUESTS ?? DEFAULT_PASS_QUESTS;
 export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, overrides.PASS_QUEST_RULES);
 export const SKIN_DRAW = mergeOverride(DEFAULT_SKIN_DRAW, overrides.SKIN_DRAW);
 export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_ACCESS);
+export const WEAPON_PROGRESS = mergeOverride(DEFAULT_WEAPON_PROGRESS, overrides.WEAPON_PROGRESS);
 // 클럽(0. 설계/17. 클럽.md) — 사용자 확정: "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명". 보석이 쓰이는 곳을
 // 늘리려고 넣었다(사용자 — "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음"). **판정과 차감은 서버가 한다**
 // (3. 서버/clubs.py의 CREATE_COST_GEMS · MAX_MEMBERS — 반드시 같은 값으로 유지한다). 여기 값은 화면에 적는 용도이고, 화면은

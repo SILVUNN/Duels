@@ -27,6 +27,7 @@ import { startVersionCheck } from "./versionCheck.js";
 // 랭크 구역별 규칙 — 밴픽·3판2선·무기 조건·시즌 무료 무기(0. 설계/4. 랭크 시스템.md "구역별 규칙").
 import { rankedRulesFor, rankedWeaponCounts, rankedEntryShortfall, seasonFreeWeapons } from "./rankRules.js";
 import { createBanScreen } from "./banScreen.js";
+import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
@@ -431,6 +432,12 @@ function countsForWinStreak(kind = currentMatchKind()) {
 // (0. 설계/6. 맵/6. 맵 메이커.md). 친구끼리 처치를 주고받는 보상 악용을 막는다.
 function isCustomMatch() {
   return pvpMode && pvpMatchMode === "custom";
+}
+
+// 무기 진행도의 "쓴 횟수"(던지는 것 · 까는 것 · 쓰는 것, 0. 설계/18. 무기 진행도.md) — 처치(profile.addKill)와 같은 기준으로
+// 매치에서만 센다: 로비 · 맵 메이커 시험 걷기 · 사용자 지정 방은 세지 않는다.
+function noteWeaponUse(weaponId) {
+  if (profile && appState === "match" && !isCustomMatch()) profile.addWeaponUse(weaponId);
 }
 
 function isTeamMatch() {
@@ -1651,7 +1658,7 @@ setEarlyTicketHandlers({
     refreshEarlyTickets();
     playEarlyTicketFx(index, "final");
     const slot = profile.forgeStatus().slots[index];
-    setEarlyTicketStatus(t("eaFinalized", slot.stage, slot.payout.shards, slot.payout.days), "good");
+    setEarlyTicketStatus(t(slot.payout.drip ? "eaFinalizedDrip" : "eaFinalized", slot.stage, slot.payout.shards, slot.payout.days), "good");
   },
   discard(index) {
     const result = profile.discardForge(index);
@@ -1686,7 +1693,8 @@ setEarlyTicketHandlers({
   },
 });
 
-// 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 조각 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다.
+// 창이 닫혀 있어도 10초마다 지급을 따라잡는다 — 메뉴의 조각 칩이 저절로 오르고, 매치 중이 아니면 배너로 알린다. 10단계 이상의
+// 10분마다 들어오는 조각(result.gained 중 lump가 아닌 몫)은 칩만 오르고 배너를 띄우지 않는다 — 10분마다 배너가 뜨면 성가시다.
 setInterval(() => {
   if (!profile || isEarlyTicketsOpen()) return;
   if (profile.ensureProtectDaily() > 0 && appState !== "match") showBanner(t("eaProtectFree"), 2600);
@@ -1694,8 +1702,19 @@ setInterval(() => {
   if (result.gained === 0 && result.expired === 0) return;
   syncProfileUI(profile);
   syncDrawUI(profile);
-  if (result.gained > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.gained), 2600);
+  if (result.lump > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.lump), 2600);
 }, 10000);
+
+// ── 무기 진행도(0. 설계/18. 무기 진행도.md) — 시작 메뉴의 "무기 진행도" 버튼으로 여는 창. 세기는 profile.addKill(처치) ·
+// addWeaponUse(던지기 · 깔기 · 쓰기, 아래 noteWeaponUse)가 하고, 받은 조각 · 스킨은 메뉴의 칩 · 뽑기 창 · 상점에 바로 보인다.
+const weaponProgressScreen = createWeaponProgressScreen({
+  getProfile: () => profile,
+  renderThumbnails: renderWeaponThumbnails, // 무기 카드 그림 — 상점 카드와 같은 것
+  onChanged: () => {
+    syncProfileUI(profile); // 조각 칩 · 무기 진행도 배지
+    syncDrawUI(profile); // 뽑기 창의 조각 수
+  },
+});
 
 // ── 옷장(0. 설계/15. 꾸미기.md) — 꾸미기 뽑기에서 얻은 얼굴 · 위옷 · 바지를 입는다. 입은 것은 프로필에 저장되고, 매치에서는
 // 위치 보고(outfitCode)로 상대 화면의 내 몸에 입혀진다.
@@ -5484,6 +5503,7 @@ function resolveAction(weapon, result) {
     playWeaponFire(fireSoundId("medkit"));
     viewmodel.onFire(); // 손의 메디킷이 뚜껑을 열며 초록빛을 낸다(viewmodel.js의 makeMedkit)
     player.heal(result.heal);
+    noteWeaponUse(weapon.def.id);
     return;
   }
 
@@ -5491,6 +5511,7 @@ function resolveAction(weapon, result) {
     playWeaponFire(fireSoundId("warhorn"));
     viewmodel.onFire(); // 스피커폰 스킨은 이때 음파 고리가 퍼진다
     player.applySpeedBoost(result.speedBoost.amount, result.speedBoost.duration);
+    noteWeaponUse(weapon.def.id);
     return;
   }
 
@@ -5509,6 +5530,7 @@ function resolveAction(weapon, result) {
     viewmodel.onFire();
     playWeaponFire(fireSoundId("c4"));
     placeC4();
+    noteWeaponUse(weapon.def.id);
     return;
   }
 
@@ -5517,10 +5539,12 @@ function resolveAction(weapon, result) {
       viewmodel.onFire(); // 손의 던지는 동작을 시작한다
       playWeaponFire(fireSoundId("grenade"));
       throwGrenade();
+      noteWeaponUse("grenade");
     } else if (weapon.def.id === "stopper") {
       viewmodel.onFire(); // 머리 위에서 돌리던 올가미를 앞으로 내던지는 동작
       playWeaponFire(fireSoundId("stopper"));
       throwStopper();
+      noteWeaponUse("stopper");
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
       shotSeq++;
@@ -5575,7 +5599,10 @@ function resolveAction(weapon, result) {
   // RPG 로켓 점프와 같은 순수 수직 물리(applyLaunch)를 쓰되, 낫의 대쉬와 달리 조준 방향을
   // 타지 않는다. hoverDuration을 같이 넘기면 정점에서 그 시간만큼 허버링한다(사용자
   // 확정, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "스프링" 참고).
-  if (weapon.def.launchSelf) player.applyLaunch(weapon.def.launchSelf, weapon.def.hoverDuration ?? 0);
+  if (weapon.def.launchSelf) {
+    player.applyLaunch(weapon.def.launchSelf, weapon.def.hoverDuration ?? 0);
+    noteWeaponUse(weapon.def.id); // 스프링 — 무기 진행도는 쓴 횟수로 센다
+  }
   for (const dmg of result) {
     // 개발자 치트 에임 — 어디를 보고 쏘든(벽 너머 · 사거리 밖이어도) 가장 가까운 적에게 맞는다(cheatHit).
     const hit = player.cheats.aim ? cheatHit(weapon.def)
@@ -5669,6 +5696,7 @@ function updateBandage(dt) {
     if (amount > 0) {
       player.heal(amount);
       playWeaponFire(fireSoundId("medkit"));
+      noteWeaponUse("medkit"); // 섬세한 치유도 메디킷을 한 번 쓴 것이다
     }
   }
 }

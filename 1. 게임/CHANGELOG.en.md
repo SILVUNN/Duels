@@ -10,6 +10,21 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.204.0] — 2026-11-29
+
+### Added
+
+- Weapon Progress — see each weapon's progress from the new "Weapon Progress" button on the start menu. Guns and melee weapons level up with kills; the GRENADE, STOPPER, LANDMINE, MEDIKIT, WARHORN and SPRING level up with uses. 5 · 20 · 50 · 100 · 250 give 0.1 · 0.5 · 1 · 2.5 · 5 shards, 500 gives a rare skin for that weapon, 1,000 · 2,500 · 5,000 give 10 · 25 · 50 shards, 10,000 gives a super rare skin plus 50 shards, and every 500 after that gives 5 shards (shards instead if you already own every skin). The button shows how many rewards are waiting.
+
+### Changed
+
+- Early Access now has 15 stages with much better odds and shards — the chance to reach each stage is 100 · 90 · 75 · 60 · 50 · 40 · 30 · 25 · 15 · 10 · 5 · 2.5 · 1 · 0.5 · 0.25%, and the daily shards are 1 · 2 · 5 · 7.5 · 10 · 15 · 25 · 40 · 60 · 85 · 120 · 150 · 175 · 200 · 250. From stage 10, each day's shards are paid out a little every 10 minutes. The new stage 14 (Abyssal Sapphire) and stage 15 (Celestial Diamond) have their own cards, effects and sounds.
+- Exchanging shards for a draw now takes 50 shards instead of 20.
+
+### Fixed
+
+- The Wardrobe and Map Maker buttons on the start menu showed only their labels without the card background the other buttons have.
+
 ## [0.203.4] — 2026-11-28
 
 ### Changed
