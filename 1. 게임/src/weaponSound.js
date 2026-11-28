@@ -842,6 +842,23 @@ const SKIN_FIRE_RECIPES = {
     tone(ctx, d, t + 0.08, { type: "sawtooth", f0: 118, f1: 62, dur: 0.5, peak: 0.1, attack: 0.04 });
     tone(ctx, d, t + 0.08, { type: "sawtooth", f0: 124, f1: 58, dur: 0.5, peak: 0.1, attack: 0.04 });
   },
+  // 얼티밋 스나이퍼 — 묵직한 대포 같은 "쿵" 위로 빛이 갈라지는 날카로운 "칭"과, 높은 곳에서 아래로 쏟아지는 일곱 음의 유리 화음
+  // (분광 — 빛이 무지개로 갈라지는 소리)이 흩어지고, 맑은 반짝임과 낮은 울림이 꼬리를 남긴다. 드래곤의 포효 · 에너지의 전기와 다르다.
+  ultimateSniper(ctx, d, t) {
+    const j = jitter(0.025);
+    transient(ctx, d, t, 0.85, 3600);
+    tone(ctx, d, t, { type: "sine", f0: 165 * j, f1: 34, dur: 0.58, peak: 0.62, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.07, type: "highpass", freq: 3000, q: 0.8, peak: 0.3, attack: 0.001 });
+    noiseHit(ctx, d, t, { dur: 0.42, kind: "brown", type: "lowpass", freq: 1300, sweepTo: 260, q: 0.7, peak: 0.3, attack: 0.002 });
+    tone(ctx, d, t, { type: "sawtooth", f0: 2200 * j, f1: 260, dur: 0.12, peak: 0.07, attack: 0.001 });
+    tone(ctx, d, t + 0.004, { type: "sine", f0: 5274 * j, f1: 5200, dur: 0.18, peak: 0.05, attack: 0.001 });
+    [4186, 3520, 3136, 2637, 2349, 2093, 1760].forEach((f, i) => {
+      tone(ctx, d, t + 0.012 + i * 0.013, { type: "sine", f0: f * j, dur: 0.55 - i * 0.04, peak: 0.038, attack: 0.002 });
+    });
+    noiseHit(ctx, d, t + 0.03, { dur: 0.55, kind: "pink", type: "bandpass", freq: 5200, sweepTo: 9000, q: 1.2, peak: 0.05, attack: 0.05 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 82.4, dur: 0.9, peak: 0.11, attack: 0.01 });
+    tone(ctx, d, t + 0.02, { type: "sine", f0: 83.1, dur: 0.9, peak: 0.08, attack: 0.01 });
+  },
   // 사이버 미니건 — 레이저처럼 내리꽂는 짧은 "피융"에 전기가 튄다. 돌아가는 소리는 전용 지속음(startCyberMinigun)이 낸다.
   cyberMinigun(ctx, d, t) {
     const j = jitter(0.1);
@@ -1379,7 +1396,7 @@ const SEND_BY_WEAPON = {
   angelBow: 0.62, demonBow: 0.4, voidSniper: 0.5, demonSpray: 0.34, voidScythe: 0.3, reaperScythe: 0.5, angelPistol: 0.5, jumpBooster: 0.2, retroBurstRifle: 0.26,
   pixelBow: 0.14, cyberHandgun: 0.24,
   bombLauncher: 0.3, voidBombLauncher: 0.42, crystalBombLauncher: 0.46, crystalBow: 0.6, moonPalaceBow: 0.62, eclipseLauncher: 0.5, crystalKnife: 0.5, ultimateKnife: 0.55, pixelLauncher: 0.14, pixelBombLauncher: 0.22, retroBombLauncher: 0.42, auroraBurstRifle: 0.3, angelRpg: 0.55, cyberSpray: 0.3, retroHandgun: 0.3, demonPaintball: 0.34, voidBurstRifle: 0.32, cyberShotgun: 0.3, auroraBow: 0.6, voidSpring: 0.36, crystalSpring: 0.4, crystalScythe: 0.5,
-  sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, strongGun: 0.34, retroStrongGun: 0.44, crystalStrongGun: 0.5, cyberStrongGun: 0.36, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
+  sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, ultimateSniper: 0.62, strongGun: 0.34, retroStrongGun: 0.44, crystalStrongGun: 0.5, cyberStrongGun: 0.36, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, crystalMinigun: 0.3, retroMinigun: 0.22, crystalBurstRifle: 0.4, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18, pixelDoubleHandgun: 0.12,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
   fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
@@ -1388,19 +1405,19 @@ const SEND_BY_WEAPON = {
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
 const DRIVE_BY_WEAPON = {
   bombLauncher: 1.8, voidBombLauncher: 1.6, crystalBombLauncher: 1.6, pixelLauncher: 1.2, pixelBombLauncher: 1.4, retroBombLauncher: 2.2, auroraBurstRifle: 1.5, angelRpg: 1.5, cyberSpray: 1.8, retroHandgun: 2, voidBurstRifle: 1.6, cyberShotgun: 2,
-  sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, strongGun: 2.6, retroStrongGun: 2.4, crystalStrongGun: 1.9, cyberStrongGun: 2.2, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
+  sniper: 2.6, retroSniper: 2.4, energySniper: 1.6, dragonSniper: 2.4, ultimateSniper: 1.8, strongGun: 2.6, retroStrongGun: 2.4, crystalStrongGun: 1.9, cyberStrongGun: 2.2, cannonLauncher: 2.8, shotgun: 2.8, voidShotgun: 2.2, rpg: 2.2, voidLauncher: 2, assaultRifle: 2.2, burstRifle: 1.8,
   minigun: 1.7, retroMinigun: 2.2, handgun: 2.0, doubleHandgun: 1.8, spray: 2.2, paintballGun: 1.2,
 };
 // 반사음 비율 — 화약 무기만. 근접·유틸리티는 주변에서 되돌아올 만큼 크지 않다.
 const SLAP_BY_WEAPON = {
   bombLauncher: 0.36, voidBombLauncher: 0.36, crystalBombLauncher: 0.36, pixelLauncher: 0.12, pixelBombLauncher: 0.16, retroBombLauncher: 0.5, auroraBurstRifle: 0.2, angelRpg: 0.4, cyberSpray: 0.26, retroHandgun: 0.34, voidBurstRifle: 0.22, cyberShotgun: 0.3,
-  sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, strongGun: 0.45, retroStrongGun: 0.6, crystalStrongGun: 0.55, cyberStrongGun: 0.45, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
+  sniper: 0.55, retroSniper: 0.65, energySniper: 0.4, dragonSniper: 0.6, ultimateSniper: 0.5, strongGun: 0.45, retroStrongGun: 0.6, crystalStrongGun: 0.55, cyberStrongGun: 0.45, cannonLauncher: 0.65, shotgun: 0.45, voidShotgun: 0.4, rpg: 0.5, voidLauncher: 0.4, assaultRifle: 0.32, burstRifle: 0.28,
   minigun: 0.18, retroMinigun: 0.3, handgun: 0.26, doubleHandgun: 0.22, spray: 0.3, warhorn: 0.35,
 };
 // 좌우 폭(0~1) — 큰 소리일수록 넓게.
 const WIDTH_BY_WEAPON = {
   bombLauncher: 0.5, voidBombLauncher: 0.65, crystalBombLauncher: 0.6, pixelLauncher: 0.3, pixelBombLauncher: 0.45, retroBombLauncher: 0.6, auroraBurstRifle: 0.5, angelRpg: 0.75, cyberSpray: 0.6, retroHandgun: 0.4, voidBurstRifle: 0.55, cyberShotgun: 0.6,
-  sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, strongGun: 0.55, retroStrongGun: 0.55, crystalStrongGun: 0.7, cyberStrongGun: 0.65, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
+  sniper: 0.7, retroSniper: 0.75, energySniper: 0.75, dragonSniper: 0.8, ultimateSniper: 0.85, strongGun: 0.55, retroStrongGun: 0.55, crystalStrongGun: 0.7, cyberStrongGun: 0.65, cannonLauncher: 0.75, shotgun: 0.65, voidShotgun: 0.75, rpg: 0.7, voidLauncher: 0.8, assaultRifle: 0.45, burstRifle: 0.4,
   minigun: 0.3, retroMinigun: 0.35, handgun: 0.35, doubleHandgun: 0.3, spray: 0.5, paintballGun: 0.25, warhorn: 0.6,
 };
 
@@ -1733,6 +1750,25 @@ export function playSkinDraw(skin) {
     }
     tone(ctx, d, glint, { type: "sine", f0: 164.8, f1: 82.4, dur: 0.5, peak: 0.12 });
     noiseHit(ctx, d, t + 0.72, { dur: 0.3, kind: "pink", type: "highpass", freq: 4200, sweepTo: 9000, q: 0.8, peak: 0.05, attack: 0.08 });
+  } else if (skin === "ultimateSniper") {
+    // 얼티밋 스나이퍼(1.1초) — viewmodel.js의 꺼내기와 같은 시각표다. 빛이 뒤에서 앞으로 차오르는 일곱 음의 오름(0.08~0.55초)과
+    // 밑에 깔리는 차오름 바람, 금 받침대가 펼쳐지는 "찰칵 · 찰칵"과 프리즘이 도는 "위잉"(0.33~0.6초), 맞물리는 순간(0.66초)의
+    // "쿵"과 넓게 피어나는 유리 화음.
+    noiseHit(ctx, d, t + 0.06, { dur: 0.52, kind: "pink", type: "bandpass", freq: 500, sweepTo: 4200, q: 1.6, peak: 0.07, attack: 0.3 });
+    [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5].forEach((f, i) => {
+      tone(ctx, d, t + 0.08 + i * 0.066, { type: "sine", f0: f, dur: 0.42, peak: 0.042, attack: 0.004 });
+      tone(ctx, d, t + 0.08 + i * 0.066, { type: "triangle", f0: f * 2, dur: 0.22, peak: 0.012, attack: 0.002 });
+    });
+    clack(ctx, d, t + 0.36, { freq: 2400, peak: 0.1, dur: 0.016, ring: 900 });
+    clack(ctx, d, t + 0.43, { freq: 2600, peak: 0.1, dur: 0.016, ring: 960 });
+    tone(ctx, d, t + 0.33, { type: "triangle", f0: 320, f1: 1400, dur: 0.32, peak: 0.03, attack: 0.08, glide: 1 });
+    const lock = t + 0.66;
+    transient(ctx, d, lock, 0.34, 5200);
+    tone(ctx, d, lock, { type: "sine", f0: 140, f1: 48, dur: 0.32, peak: 0.3 });
+    for (const [f, peak] of [[1046.5, 0.05], [1318.5, 0.045], [1568, 0.04], [2093, 0.035], [2637, 0.028], [3136, 0.02]]) {
+      tone(ctx, d, lock + 0.01, { type: "sine", f0: f, dur: 1.1, peak, attack: 0.004 });
+    }
+    noiseHit(ctx, d, lock + 0.02, { dur: 0.6, kind: "pink", type: "highpass", freq: 5000, sweepTo: 9000, q: 0.8, peak: 0.045, attack: 0.04 });
   } else if (skin === "moonPalaceBow" || skin === "eclipseLauncher") {
     // 달빛 뽑기 레전드(0.9초) — viewmodel.js의 꺼내기와 같은 시각표: 달이 떠오르는 맑은 상승음(0.05~0.5초), 고리가 펼쳐지는
     // "위잉"(0.25~0.75초), 다 펼쳐지면 은은한 종. 월식 런처는 마지막에 낮은 울림이 한 번 더 깔린다.
@@ -1827,9 +1863,9 @@ export function playSkinDraw(skin) {
   }
 }
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
-const LEGEND_DRAW = new Set(["dragonStopper", "moonPalaceBow", "eclipseLauncher", "ultimateKnife", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
+const LEGEND_DRAW = new Set(["dragonStopper", "moonPalaceBow", "eclipseLauncher", "ultimateKnife", "ultimateSniper", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["prismWake", "prismEject", "prismShatter", "prismSeat", "prismInfuse", "prismBolt", "prismReady", "eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
 // 음높이는 올라갔다 내려온다. 아래의 meowVoice보다 비싸서 미야옹 스킨에만 쓴다.
 function catMeow(ctx, d, t, { k = 1, peak = 0.26, len = 0.62 } = {}) {
@@ -2160,6 +2196,55 @@ export function playReloadSound(name, weaponId) {
       [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
         tone(ctx, d, t + i * 0.05, { type: "square", f0: f, dur: i === 4 ? 0.2 : 0.05, peak: 0.085, attack: 0.001 });
       });
+      break;
+    // 얼티밋 스나이퍼 재장전(4초, reloadAnim.js의 prismReload와 같은 시각표).
+    case "prismWake": // 빛이 총열에서 셀로 빠져나가는 내려가는 음
+      tone(ctx, d, t, { type: "sine", f0: 1760, f1: 330, dur: 0.42, peak: 0.05, attack: 0.02, glide: 1 });
+      tone(ctx, d, t, { type: "triangle", f0: 880, f1: 165, dur: 0.42, peak: 0.025, attack: 0.02, glide: 1 });
+      noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 4200, sweepTo: 700, q: 1.4, peak: 0.05, attack: 0.04 });
+      break;
+    case "prismEject": // 셀이 튕겨 나오는 "탁"과 유리의 "팅"
+      clack(ctx, d, t, { freq: 1600, peak: 0.16, dur: 0.02, ring: 1100 });
+      tone(ctx, d, t + 0.01, { type: "sine", f0: 3520, dur: 0.22, peak: 0.04, attack: 0.001 });
+      break;
+    case "prismShatter": // 손안에서 셀이 부서진다 — 유리가 바스러지는 소리와 흩어지는 반짝임, 밑에 낮은 "훅"
+      noiseHit(ctx, d, t, { dur: 0.36, kind: "crackle", type: "highpass", freq: 4200, q: 0.8, peak: 0.16, attack: 0.002 });
+      noiseHit(ctx, d, t, { dur: 0.12, type: "bandpass", freq: 2600, q: 1.2, peak: 0.14, attack: 0.001 });
+      tone(ctx, d, t, { type: "sine", f0: 180, f1: 70, dur: 0.22, peak: 0.12 });
+      for (let i = 0; i < 9; i++) {
+        tone(ctx, d, t + 0.03 + i * 0.045 + Math.random() * 0.02, { type: "sine", f0: 2800 + Math.random() * 3200, dur: 0.24, peak: 0.022, attack: 0.001 });
+      }
+      break;
+    case "prismSeat": // 빈 셀이 "착" 꽂히고 유리가 맑게 운다
+      clack(ctx, d, t, { freq: 900, peak: 0.24, dur: 0.028 });
+      tone(ctx, d, t, { type: "sine", f0: 160, f1: 60, dur: 0.2, peak: 0.26 });
+      tone(ctx, d, t + 0.01, { type: "sine", f0: 2093, dur: 0.5, peak: 0.035, attack: 0.002 });
+      break;
+    case "prismInfuse": { // 셀이 차오른 뒤 일곱 빛깔이 한 칸씩 총열을 채운다 — 도레미파솔라시가 한 음씩 오르고 밑에 낮은 울림이 차오른다
+      noiseHit(ctx, d, t, { dur: 1.0, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3600, sweepTime: 1, q: 1.3, peak: 0.06, attack: 0.4 });
+      tone(ctx, d, t, { type: "sine", f0: 98, f1: 196, dur: 1.0, peak: 0.1, attack: 0.3, glide: 1 });
+      const step = 0.114;
+      [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77].forEach((f, i) => {
+        const at = t + 0.16 + i * step;
+        tone(ctx, d, at, { type: "sine", f0: f, dur: 0.36, peak: 0.05, attack: 0.004 });
+        tone(ctx, d, at, { type: "triangle", f0: f * 2, dur: 0.2, peak: 0.016, attack: 0.002 });
+        clack(ctx, d, at, { freq: 3000 + i * 260, peak: 0.03, dur: 0.006 });
+      });
+      tone(ctx, d, t + 0.16 + 7 * step, { type: "sine", f0: 1046.5, dur: 0.6, peak: 0.055, attack: 0.004 });
+      break;
+    }
+    case "prismBolt": // 금 노리쇠 — 맑게 당겨지고 "착" 닫힌다
+      clack(ctx, d, t, { freq: 1700, peak: 0.2, dur: 0.02, ring: 1300 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.1, kind: "pink", type: "bandpass", freq: 6200, q: 2, peak: 0.05, attack: 0.004 });
+      clack(ctx, d, t + 0.12, { freq: 1100, peak: 0.24, dur: 0.024 });
+      break;
+    case "prismReady": // 준비 완료 — "쿵"과 무지갯빛 고리가 퍼지는 유리 화음, 맑은 바람
+      transient(ctx, d, t, 0.4, 5200);
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.36, peak: 0.32 });
+      for (const [f, peak] of [[1046.5, 0.05], [1318.5, 0.045], [1568, 0.04], [2093, 0.035], [2637, 0.025]]) {
+        tone(ctx, d, t + 0.01, { type: "sine", f0: f, dur: 0.9, peak, attack: 0.004 });
+      }
+      noiseHit(ctx, d, t, { dur: 0.45, kind: "pink", type: "bandpass", freq: 1200, sweepTo: 7000, q: 1, peak: 0.06, attack: 0.03 });
       break;
     case "dragonWake":
       tone(ctx, d, t, { type: "sawtooth", f0: 56, f1: 112, dur: 0.5, peak: 0.13, attack: 0.08 });
@@ -2595,6 +2680,8 @@ export function playKillFlourish(theme, { distance = 0, pan = 0 } = {}) {
     noiseHit(ctx, d, t + 0.1, { dur: 0.5, kind: "crackle", type: "highpass", freq: 2200, q: 0.7, peak: 0.12, attack: 0.03 });
   } else if (theme === "ultimate") {
     ultimateKillFlourish(ctx, d, t);
+  } else if (theme === "prism") {
+    prismKillFlourish(ctx, d, t);
   } else if (theme === "lunar") { // 달빛 뽑기 레전드 — 멀리서 울리는 낮은 징과 차오르는 맑은 화음, 떡방아 소리 둘
     tone(ctx, d, t, { type: "sine", f0: 98, f1: 92, dur: 1.4, peak: 0.16, attack: 0.004 });
     tone(ctx, d, t, { type: "sine", f0: 147, f1: 140, dur: 1.1, peak: 0.08, attack: 0.004 });
@@ -2659,6 +2746,65 @@ function ultimateKillFlourish(ctx, d, t) {
     }
     tone(ctx, d, fin + 0.6, { type: "sine", f0: 3951, dur: 1.4, peak: 0.04, attack: 0.002 });
     tone(ctx, d, fin + 0.6, { type: "sine", f0: 2637, dur: 1.6, peak: 0.035, attack: 0.002 });
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 얼티밋 스나이퍼의 처치(약 5초) — killFx.js의 createPrismGrand 시각표와 맞춘다.
+//   0~0.45초 하늘의 조준선이 맞춰지는 "삐 · 삐 · 삐"와 도는 소리, "띠링"(락온) → 0.45초 하늘에서 빛이 내리꽂히는 가장 큰 "쾅"과
+//   길게 남는 낮은 울림 → 0.55초부터 일곱 빛깔 빛이 맵을 쓸고 도는 넓은 화음과 휘몰아치는 바람 → 0.9초부터 맵 곳곳의 빛기둥이 솟을
+//   때마다 오르는 종소리 일곱 → 1~4초 하늘에서 쏟아지는 유리 조각의 반짝임 → 3초 빛이 한 점으로 모이는 오름 → 3.35초 큰 "쾅"과
+//   일곱 음 화음 → 3.6초 거대한 프리즘이 부서지며 쏟아지는 유리 소리로 닫는다.
+function prismKillFlourish(ctx, d, t) {
+  currentWidth = 0.9;
+  try {
+    [1760, 2093, 2637].forEach((f, i) => tone(ctx, d, t + i * 0.12, { type: "square", f0: f, dur: 0.055, peak: 0.035, attack: 0.001 }));
+    tone(ctx, d, t, { type: "sawtooth", f0: 180, f1: 760, dur: 0.42, peak: 0.03, attack: 0.05, glide: 1 });
+    tone(ctx, d, t + 0.36, { type: "sine", f0: 2637, dur: 0.14, peak: 0.05, attack: 0.001 });
+    tone(ctx, d, t + 0.36, { type: "sine", f0: 3520, dur: 0.14, peak: 0.04, attack: 0.001 });
+    noiseHit(ctx, d, t + 0.1, { dur: 0.35, kind: "pink", type: "bandpass", freq: 900, sweepTo: 6000, q: 1.2, peak: 0.08, attack: 0.3 });
+    const hit = t + 0.45;
+    transient(ctx, d, hit, 0.75, 3800);
+    tone(ctx, d, hit, { type: "sine", f0: 72, f1: 26, dur: 2.0, peak: 0.6 });
+    noiseHit(ctx, d, hit, { dur: 1.5, kind: "brown", type: "lowpass", freq: 900, sweepTo: 120, q: 0.7, peak: 0.36, attack: 0.004 });
+    noiseHit(ctx, d, hit, { dur: 0.14, type: "highpass", freq: 2800, q: 0.7, peak: 0.3, attack: 0.001 });
+    tone(ctx, d, hit + 0.02, { type: "sawtooth", f0: 55, dur: 2.2, peak: 0.05, attack: 0.1 });
+    tone(ctx, d, hit + 0.02, { type: "sawtooth", f0: 55.6, dur: 2.2, peak: 0.05, attack: 0.1 });
+    // 빛이 맵을 쓸고 돈다 — 일곱 음 화음과 휘몰아치는 바람.
+    for (const [f, peak] of [[261.63, 0.04], [329.63, 0.035], [392, 0.035], [493.88, 0.03], [587.33, 0.03], [739.99, 0.025], [880, 0.022]]) {
+      tone(ctx, d, t + 0.55, { type: "triangle", f0: f, dur: 2.5, peak, attack: 0.4 });
+      tone(ctx, d, t + 0.55, { type: "sine", f0: f * 1.004, dur: 2.5, peak: peak * 0.6, attack: 0.45 });
+    }
+    for (let i = 0; i < 8; i++) {
+      noiseHit(ctx, d, t + 0.6 + i * 0.28, { dur: 0.5, kind: "pink", type: "bandpass", freq: 700 + (i % 3) * 400, sweepTo: 4200, q: 1.6, peak: 0.04, attack: 0.18 });
+    }
+    // 빛기둥 일곱 — 솟을 때마다 한 음씩 오르는 종과 솟는 바람.
+    [1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32].forEach((f, i) => {
+      const at = t + 0.9 + i * 0.22;
+      tone(ctx, d, at, { type: "sine", f0: f, dur: 1.3, peak: 0.05, attack: 0.002 });
+      tone(ctx, d, at, { type: "sine", f0: f * 2.76, dur: 0.5, peak: 0.012, attack: 0.002 });
+      tone(ctx, d, at, { type: "sine", f0: 130, f1: 50, dur: 0.22, peak: 0.1 });
+      noiseHit(ctx, d, at, { dur: 0.45, kind: "pink", type: "bandpass", freq: 600, sweepTo: 3600, q: 1.2, peak: 0.045, attack: 0.05 });
+    });
+    // 하늘에서 쏟아지는 유리 조각.
+    for (let i = 0; i < 34; i++) {
+      tone(ctx, d, t + 1.0 + Math.random() * 3.0, { type: "sine", f0: 3000 + Math.random() * 3600, dur: 0.22, peak: 0.012 + Math.random() * 0.01, attack: 0.001 });
+    }
+    // 마지막 — 빛이 한 점으로 모이고, 큰 "쾅"과 일곱 음 화음, 거대한 프리즘이 부서진다.
+    noiseHit(ctx, d, t + 3.0, { dur: 0.38, kind: "pink", type: "bandpass", freq: 500, sweepTo: 6400, q: 1.4, peak: 0.09, attack: 0.3 });
+    tone(ctx, d, t + 3.0, { type: "sine", f0: 220, f1: 1760, dur: 0.36, peak: 0.04, attack: 0.25, glide: 1 });
+    const fin = t + 3.35;
+    transient(ctx, d, fin, 0.6, 4200);
+    tone(ctx, d, fin, { type: "sine", f0: 66, f1: 24, dur: 1.9, peak: 0.55 });
+    noiseHit(ctx, d, fin, { dur: 0.7, kind: "brown", type: "lowpass", freq: 1200, sweepTo: 150, q: 0.7, peak: 0.4 });
+    for (const [f, peak] of [[523.25, 0.05], [659.25, 0.045], [783.99, 0.045], [1046.5, 0.04], [1318.51, 0.035], [1567.98, 0.03], [2093, 0.025]]) {
+      tone(ctx, d, fin + 0.01, { type: "sine", f0: f, dur: 2.2, peak, attack: 0.01 });
+    }
+    noiseHit(ctx, d, fin + 0.25, { dur: 1.3, kind: "crackle", type: "highpass", freq: 3800, q: 0.7, peak: 0.12, attack: 0.02 });
+    for (let i = 0; i < 22; i++) {
+      tone(ctx, d, fin + 0.25 + i * 0.06 + Math.random() * 0.04, { type: "sine", f0: 5274 * 2 ** (-(i % 14) / 12), dur: 0.35, peak: 0.02, attack: 0.001 });
+    }
   } finally {
     currentWidth = 0;
   }

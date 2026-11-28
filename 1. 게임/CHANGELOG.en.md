@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.203.1] — 2026-11-28
+
+### Added
+
+- A second ultimate skin, the **ULTIMATE SNIPER** — themed on a prism splitting light into a rainbow: a pearl body with champagne gold, a rainbow beam flowing inside a glass barrel, a large glass prism held in a gold cradle at the muzzle, and a stock with a floating crystal prism. It has its own firing sound, draw animation (the cradle unfolds and the prism forms) and reload (the cell crumbles into rainbow dust in your hand, and after a new cell goes in the seven colors fill the barrel one by one), and it fires a beam that is white at the core and rainbow at the edges. Taking someone down turns the **whole map** into a show: a reticle locks on in the sky, a pillar of light strikes down, seven colored beams sweep the map, seven light pillars, a huge rainbow and a rain of glass shards follow, and a giant prism shatters at the end. It comes from the roulette's ultimate roll (0.1%) — the Moonlight Draw's ultimate is still the MOONLIGHT KNIFE.
+
 ## [0.203.0] — 2026-11-28
 
 ### Added

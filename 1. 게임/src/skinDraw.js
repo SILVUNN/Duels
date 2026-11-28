@@ -20,7 +20,8 @@ export function drawRaritiesFor(zone = "moon") {
 // (빈 등급에 걸려 조각만 나오지 않게).
 export function drawPoolFor(rarity, zone = "moon") {
   if (zone === "outfit") return COSMETICS.filter((c) => c.rarity === rarity);
-  if (rarity === "ultimate") return zone === "classic" ? [] : SKINS.filter((s) => s.rarity === rarity);
+  // 얼티밋은 그 구역에 놓인 것만(drawZone) — 달빛 뽑기는 달빛 칼뿐이다. 얼티밋 스나이퍼는 룰렛에서만 나온다.
+  if (rarity === "ultimate") return SKINS.filter((s) => s.rarity === rarity && s.drawZone === zone);
   // 스토퍼 스킨은 스토퍼가 정식 출시 전(관리자 전용)이어도 기본 스킨 구역에서 나온다(사용자 요청 — "뽑기에 추가하고").
   if (zone === "classic") return SKINS.filter((s) => s.rarity === rarity && !s.drawOnly);
   const pool = SKINS.filter((s) => s.rarity === rarity && s.drawOnly);

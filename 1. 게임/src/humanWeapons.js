@@ -1101,6 +1101,77 @@ function buildUltimateKnife(b) {
   return { muzzle: [0, Y, -1.12] };
 }
 
+// 얼티밋 스나이퍼(얼티밋) — 1인칭 모양(viewmodel.js의 makeUltimateSniper)을 3인칭 크기로 옮겼다. 진주빛 몸에 금 등줄 · 상감, 유리관
+// 속의 무지개 빛줄기(꼭짓점 색이 총열을 따라 무지개로 바뀐다)와 금 고리, 나팔처럼 벌어진 금 총구와 양옆 받침대가 붙든 가로 누운 큰
+// 프리즘, 진주빛 · 금 조준경, 유리 분광 셀, 금 삼각 창이 박힌 진주빛 개머리판. 멀리서도 흰 몸 · 금 · 무지개 · 총구의 프리즘으로 읽힌다.
+function rainbowAlong(geo, axis, from, to) {
+  const p = geo.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const k = THREE.MathUtils.clamp((p.getComponent(i, axis) - from) / (to - from), 0, 1);
+    c.setHSL(0.78 * k, 0.9, 0.62);
+    colors.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+function buildUltimateSniper(b) {
+  const Y = 0.05;
+  // 몸통 · 앞총몸 · 손잡이.
+  b.box("prismPearl", [0.2, 0.24, 1.1], [0, 0.06, -0.1], undefined, 0.07);
+  b.box("prismPearl", [0.19, 0.17, 0.5], [0, 0.04, -0.86], undefined, 0.06);
+  b.box("prismPearl", [0.18, 0.15, 0.56], [0, -0.03, -1.3], undefined, 0.05);
+  b.box("prismGold", [0.035, 0.022, 0.9], [0, 0.19, -0.2], undefined, 0.008);
+  b.box("prismGold", [0.205, 0.016, 1.2], [0, 0.04, -0.45], undefined, 0.006);
+  for (const s of [-1, 1]) b.add("prismGold", new THREE.TorusGeometry(0.055, 0.012, 4, 3), [s * 0.103, -0.02, -0.4], [0, Math.PI / 2, -Math.PI / 2]);
+  b.add("prismGem", new THREE.OctahedronGeometry(0.03), [0.104, -0.02, -0.4]);
+  b.add("prismGem", new THREE.OctahedronGeometry(0.03), [-0.104, -0.02, -0.4]);
+  b.box("prismPearl", [0.15, 0.44, 0.2], [0, -0.32, 0.32], [-0.36, 0, 0], 0.04);
+  b.add("prismGold", new THREE.TorusGeometry(0.075, 0.014, 6, 16), [0, -0.18, 0.12], [0, Math.PI / 2, 0]);
+  // 총열 — 유리관 속 무지개 빛줄기, 금 레일 · 고리.
+  const coreGeo = new THREE.CylinderGeometry(0.034, 0.034, 1.5, 10);
+  coreGeo.rotateX(Math.PI / 2);
+  b.add("prismCore", rainbowAlong(coreGeo.toNonIndexed(), 2, 0.75, -0.75), [0, Y, -2.12]);
+  b.tube("prismGlass", 0.08, 0.08, 1.4, [0, Y, -2.16], 16);
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
+    b.box("prismGold", [0.016, 0.016, 1.38], [Math.cos(a) * 0.088, Y + Math.sin(a) * 0.088, -2.16], undefined, 0.004);
+  }
+  for (const z of [-1.55, -1.95, -2.35, -2.75]) b.add("prismGold", new THREE.TorusGeometry(0.088, 0.014, 6, 20), [0, Y, z]);
+  // 총구 — 나팔 금 고리, 양옆 받침대, 가로 누운 큰 프리즘.
+  b.lathe("prismGold", [[0.05, -2.84], [0.1, -2.86], [0.11, -2.94], [0.09, -2.99], [0.05, -3.0]], 20);
+  for (const s of [-1, 1]) {
+    b.box("prismGold", [0.028, 0.03, 0.3], [s * 0.13, Y, -3.08], undefined, 0.01);
+    b.tube("prismGold", 0.055, 0.055, 0.02, [s * 0.12, Y, -3.2], 16, [0, 0, Math.PI / 2]);
+  }
+  const prismGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.2, 3);
+  prismGeo.rotateZ(Math.PI / 2);
+  b.add("prismGem", prismGeo, [0, Y, -3.2]);
+  // 조준경 — 진주빛 통 · 금 고리 · 결정 렌즈. 금 받침 둘로 몸통에 얹는다.
+  for (const z of [-0.42, 0.14]) b.box("prismGold", [0.09, 0.14, 0.09], [0, 0.27, z], undefined, 0.02);
+  b.tube("prismPearl", 0.085, 0.085, 0.8, [0, 0.4, -0.12], 20);
+  b.tube("prismPearl", 0.11, 0.085, 0.24, [0, 0.4, -0.62], 20);
+  b.tube("prismPearl", 0.085, 0.1, 0.16, [0, 0.4, 0.34], 20);
+  b.tube("prismGem", 0.1, 0.1, 0.01, [0, 0.4, -0.745], 20);
+  for (const z of [-0.42, 0.14]) b.add("prismGold", new THREE.TorusGeometry(0.095, 0.016, 8, 24), [0, 0.4, z]);
+  b.box("prismGold", [0.08, 0.1, 0.08], [0, 0.52, -0.12], undefined, 0.03);
+  b.add("prismGem", new THREE.OctahedronGeometry(0.04), [0, 0.6, -0.12]);
+  // 탄창 — 유리 분광 셀.
+  b.box("prismGlass", [0.13, 0.32, 0.25], [0, -0.26, -0.2], undefined, 0.03);
+  const cellGeo = new THREE.BoxGeometry(0.08, 0.28, 0.17);
+  b.add("prismCore", rainbowAlong(cellGeo.toNonIndexed(), 1, -0.14, 0.14), [0, -0.26, -0.2]);
+  b.box("prismGold", [0.14, 0.03, 0.26], [0, -0.42, -0.2], undefined, 0.01);
+  // 개머리판 — 진주빛 몸에 금 삼각 창과 결정, 금 어깨판.
+  b.box("prismPearl", [0.15, 0.34, 0.7], [0, -0.03, 0.88], undefined, 0.06);
+  for (const s of [-1, 1]) b.add("prismGold", new THREE.TorusGeometry(0.09, 0.016, 4, 3), [s * 0.078, -0.03, 0.9], [0, Math.PI / 2, -Math.PI / 2]);
+  const stockGem = new THREE.CylinderGeometry(0.045, 0.045, 0.16, 3);
+  stockGem.rotateZ(Math.PI / 2);
+  b.add("prismGem", stockGem, [0, -0.03, 0.9]);
+  b.box("prismGold", [0.17, 0.4, 0.05], [0, -0.04, 1.24], undefined, 0.02);
+  return { muzzle: [0, Y, -3.22] };
+}
+
 // 발리송 — 거울 날 뒤에 흑금 손잡이 두 짝이 위아래로 나란하다. 금 테와 자개가 멀리서도 1인칭 모양과 이어지게 한다.
 function buildBalisong(b) {
   b.add("blade", knifeBlade(0.78, 0.07), [0, 0.14, 0], [0, Math.PI / 2, 0]);
@@ -2807,6 +2878,10 @@ const MODELS = {
   retroBombLauncher: { build: buildRetroBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelLauncher: { build: buildPixelLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelBombLauncher: { build: buildPixelBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  ultimateSniper: {
+    build: buildUltimateSniper,
+    hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
+  },
   dragonSniper: {
     build: buildDragonSniper,
     hold: { ...shouldered(1.23), right: grip([0, -0.32, 0.32], [-0.36, 0, 0]), left: LEFT_HANDGUARD(-0.8, -0.1), head: [0.1, 0.1] },
@@ -2928,7 +3003,7 @@ const SKIN_MODEL = new Set([
   "retroSniper", "energySniper", "pixelScythe", "cyberMinigun", "cyberScythe", "voidSpray", "angelPistol", "pixelBow", "cyberHandgun", "dragonSniper",
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
   "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalSpring", "crystalScythe", "cyberStrongGun", "retroMinigun", "pixelDoubleHandgun", "crystalBombLauncher",
-  "ultimateKnife", "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
+  "ultimateKnife", "ultimateSniper", "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

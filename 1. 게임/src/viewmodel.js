@@ -14705,6 +14705,660 @@ function makeMoonlightKnife() {
   return model;
 }
 
+// ── 얼티밋 스나이퍼(얼티밋 등급 — 사용자 요청 "2번째 얼티밋 스킨을 만들건데, 이번에는 스나이퍼, 이름은 얼티밋 스나이퍼, 소리랑,
+// 재장전 모션 따로, 들었을때, 상대를 죽였을때 킬 이펙트, 맵 전체 그거 까지") ─────────────────────────────────────────────────
+// 주제는 **빛을 무지개로 가르는 프리즘**이다 — 달빛 칼이 밤하늘이라면 이쪽은 한낮의 분광. 얼티밋의 표식(무지갯빛)은 같지만 색 · 모양 ·
+// 움직임은 다른 스나이퍼 스킨 누구와도 겹치지 않게 했다(검은 기본, 파랑 · 분홍 도트, 흑요석 · 보라 공허, 호두나무 레트로, 흰 · 하늘색
+// 레일의 에너지, 붉은 · 금 드래곤, 밤하늘 월광).
+//  · 몸통 — 매끈하게 흐르는 곡선 윤곽을 깎아 낸 **진주빛** 몸(보는 각도마다 무지갯빛이 도는 얇은 막)에 샴페인 금 등줄 · 상감,
+//    옆구리에 금 삼각 문장과 가운데 결정, 앞쪽 삼각 통풍구, 금 테 두른 배출구. 손이 받치는 앞총몸도 진주빛.
+//    결정(프리즘 · 보석)은 면마다 다른 무지갯빛으로 빛나고 가장자리가 흰빛으로 번쩍이는 전용 재질이다.
+//  · 총열 — **유리관 속에 분광의 빛줄기**가 흐른다(뒤에서 앞으로 무지개가 흘러간다). 금 레일 세 줄이 삼각형으로 유리를 붙들고,
+//    양 끝과 사이에 금 고리. 쏘면 빛이 하얗게 번쩍인 뒤 비고, 다음 발(2초)까지 뒤에서 앞으로 다시 차오른다 — 차오르는 머리가 밝다.
+//  · 총구 — 나팔처럼 벌어진 금 고리에서 양옆으로 뻗은 금 받침대가 **가로로 누운 큰 유리 프리즘**을 붙들고 있다(빛이 그것을 지나
+//    무지개로 갈라진다). 프리즘은 제 축으로 천천히 구르고, 쏘면 빠르게 돌며 무지갯빛 고리와 일곱 빛깔 조각이 터진다.
+//  · 조준경 — 진주빛 몸통에 금 고리 · 금 터렛, 터렛 위에 보석. 대물렌즈 앞에 **무지갯빛 홀로그램 고리**가 떠서 돈다.
+//    통 안(십자선 · 렌즈)은 스나이퍼와 같은 부품이라 조준 성능은 같다.
+//  · 개머리판 — 진주빛 한 덩어리에 둥근 삼각 창이 뚫려 있고(창 둘레에 금 테), 그 안에 **결정 프리즘**이 떠서 돈다. 금 어깨판.
+//  · 탄창 — 금 마개를 씌운 유리 **분광 셀**. 안에서 무지개가 아래에서 위로 흐른다. 노리쇠 손잡이 끝은 깎은 보석.
+// 꺼낼 때(1.1초) — 총을 옆으로 돌려 들며, 총열의 빛이 뒤에서 앞으로 차오르고, 접혀 있던 금 받침대가 펼쳐지며 그 사이에 프리즘이
+// 생겨나 빠르게 돈다. 맞물리는 순간 무지갯빛 고리가 터지고 홀로그램 고리가 펼쳐진다. 재장전은 전용(reloadAnim.js의 prismReload) — 빛이 셀로 빠지고,
+// 셀이 손안에서 무지갯빛 가루로 부서지고, 빈 셀을 꽂으면 일곱 빛깔이 한 칸씩 총열을 채운 뒤 노리쇠가 당겨진다.
+// 쥐는 자리 · 탄창 자리 · 조준점은 스나이퍼와 같다.
+const ULT_SNIPER_DRAW = 1.1;
+const ULT_SNIPER_SPECTRUM = [0xff3d4a, 0xff8f2e, 0xffe14a, 0x4dff8a, 0x3ad7ff, 0x4f6bff, 0xb562ff]; // 빨주노초파남보
+const ULT_SNIPER_GLSL = /* glsl */ `
+  vec3 prism(float h) { return 0.56 + 0.44 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }
+  vec3 spectral(float i) { // 0 빨강 → 6 보라
+    vec3 k = vec3(1.0, 2.0 / 3.0, 1.0 / 3.0);
+    vec3 p = abs(fract(vec3(i / 7.0 * 0.78) + k) * 6.0 - 3.0);
+    return mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), 0.78);
+  }
+`;
+
+// 총열 속 빛줄기 — uv.y가 뒤 0 → 앞 1(cyl은 원기둥의 위가 앞이다). uFill까지만 차 있고, 차오르는 머리가 밝다. uBand(0~7)가 있으면
+// (재장전) 일곱 칸을 빨강부터 한 칸씩 그 색으로 채운다.
+function ultSniperCoreMaterial(u) {
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: /* glsl */ `
+      uniform float uTime; uniform float uFill; uniform float uFlash; uniform float uBand; uniform float uMode;
+      varying vec2 vUv;
+      ${ULT_SNIPER_GLSL}
+      void main() {
+        float s = vUv.y;
+        float lit = 1.0 - smoothstep(uFill - 0.05, uFill, s);
+        float head = uFill < 0.995 ? exp(-pow((s - uFill) * 26.0, 2.0)) : 0.0;
+        vec3 flow = prism(s * 1.7 - uTime * 0.55) * (0.72 + 0.28 * sin(s * 46.0 - uTime * 10.0));
+        float idx = floor(s * 7.0);
+        float band = step(fract(s * 7.0), clamp(uBand - idx, 0.0, 1.0));
+        vec3 bands = spectral(idx) * band * 1.6;
+        vec3 col = mix(flow * lit, bands, uMode) + vec3(1.0) * head * 1.3 * (1.0 - uMode) + vec3(1.0) * uFlash * 1.6;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+}
+
+// 쏘는 빛줄기 — 가운데(보는 쪽을 향한 면)는 흰빛, 가장자리는 무지개가 앞으로 흐른다. 3인칭 줄기(weaponFx.js)와 같은 모양이다.
+function ultSniperBeamMaterial() {
+  const u = { uTime: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; varying float vFace;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * normal);
+        vFace = abs(dot(n, normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float uTime; varying vec2 vUv; varying float vFace;
+      ${ULT_SNIPER_GLSL}
+      void main() {
+        vec3 rim = prism(vUv.y * 2.4 - uTime * 3.0 + vUv.x);
+        vec3 col = mix(rim * 1.1, vec3(1.0), smoothstep(0.35, 0.95, vFace));
+        gl_FragColor = vec4(col, 0.25 + 0.75 * vFace);
+      }`,
+  });
+  mat.userData.u = u;
+  return mat;
+}
+
+// 꼭짓점이 위인 정삼각형 — 모서리를 round(변 길이 비율)만큼 둥글린다. 총구 제퇴기의 단면이다.
+function ultRoundedTriangle(R, round) {
+  const P = [0, 1, 2].map((i) => {
+    const a = Math.PI / 2 + (i * TAU) / 3;
+    return new THREE.Vector2(Math.cos(a) * R, Math.sin(a) * R);
+  });
+  const s = new THREE.Shape();
+  for (let i = 0; i < 3; i++) {
+    const cur = P[i];
+    const a = cur.clone().lerp(P[(i + 2) % 3], round);
+    const b = cur.clone().lerp(P[(i + 1) % 3], round);
+    if (i === 0) s.moveTo(a.x, a.y);
+    else s.lineTo(a.x, a.y);
+    s.quadraticCurveTo(cur.x, cur.y, b.x, b.y);
+  }
+  s.closePath();
+  return s;
+}
+
+// 매끈하게 흐르는 몸통 — 옆에서 본 윤곽(z, y)을 곡선으로 그리고 좌우로 밀어낸 뒤 모서리를 크게 둥글린다.
+function ultSniperBodyGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.135, 0.026);
+  shape.splineThru([
+    new THREE.Vector2(0.08, 0.041), new THREE.Vector2(0.0, 0.045), new THREE.Vector2(-0.16, 0.045), new THREE.Vector2(-0.26, 0.04),
+    new THREE.Vector2(-0.33, 0.024), new THREE.Vector2(-0.37, 0.008),
+  ]);
+  shape.lineTo(-0.372, -0.018);
+  shape.splineThru([
+    new THREE.Vector2(-0.3, -0.03), new THREE.Vector2(-0.18, -0.036), new THREE.Vector2(-0.06, -0.044), new THREE.Vector2(-0.015, -0.062),
+  ]);
+  shape.lineTo(0.098, -0.064);
+  shape.splineThru([new THREE.Vector2(0.135, -0.05), new THREE.Vector2(0.158, -0.022), new THREE.Vector2(0.152, 0.006)]);
+  shape.lineTo(0.135, 0.026);
+  const depth = 0.048;
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth, curveSegments: 18, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.0075, bevelSegments: 5,
+  });
+  geo.translate(0, 0, -depth / 2);
+  geo.rotateY(-Math.PI / 2); // 윤곽의 가로 → 총의 앞뒤(z), 밀어낸 쪽 → 좌우(x)
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 깎은 결정(프리즘 · 보석) — 면마다 법선이 달라(면을 나눈 지오메트리) 보는 각도마다 면이 저마다 다른 무지갯빛으로 빛나고,
+// 가장자리(비스듬한 면)는 흰빛으로 번쩍인다. 쏘거나(uFlash) 빛을 채울 때(uTint) 그 빛깔로 물든다.
+function ultCrystalMaterial(u) {
+  return new THREE.ShaderMaterial({
+    uniforms: u,
+    transparent: true,
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main() {
+        vN = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float uTime; uniform float uFlash; uniform vec3 uTint; uniform float uTintAmt;
+      varying vec3 vN; varying vec3 vV;
+      ${ULT_SNIPER_GLSL}
+      void main() {
+        vec3 n = normalize(vN);
+        float f = 1.0 - abs(dot(n, vV));
+        vec3 disp = prism(dot(n, vec3(0.31, 0.62, 0.72)) * 1.6 + f * 1.3 + uTime * 0.12);
+        vec3 col = disp * (0.32 + 0.6 * f) + vec3(1.0) * pow(f, 3.0) * 0.8;
+        col += vec3(1.0) * pow(max(dot(reflect(-vV, n), normalize(vec3(-0.3, 0.8, 0.5))), 0.0), 36.0) * 1.4;
+        col = mix(col, uTint * (0.6 + f), uTintAmt * 0.7);
+        col += vec3(1.0) * uFlash * 0.9;
+        gl_FragColor = vec4(col, 0.62 + 0.38 * f);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+// 면을 나눈(꼭짓점을 공유하지 않는) 지오메트리 — 결정의 면이 저마다 평평하게 빛난다.
+function ultFaceted(geo) {
+  const flat = geo.toNonIndexed();
+  flat.computeVertexNormals();
+  return flat;
+}
+
+// 개머리판 — 옆에서 본 윤곽(z, y)을 밀어내고, 가운데에 둥근 삼각 창을 뚫는다(그 안에 프리즘이 떠서 돈다).
+const ULT_STOCK_HOLE = { z: 0.325, y: -0.018, R: 0.034 };
+function ultSniperStockGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.12, 0.026);
+  shape.splineThru([new THREE.Vector2(0.22, 0.04), new THREE.Vector2(0.34, 0.046), new THREE.Vector2(0.452, 0.05)]);
+  shape.quadraticCurveTo(0.468, 0.05, 0.468, 0.034);
+  shape.lineTo(0.468, -0.078);
+  shape.quadraticCurveTo(0.468, -0.094, 0.452, -0.094);
+  shape.splineThru([new THREE.Vector2(0.36, -0.084), new THREE.Vector2(0.26, -0.07), new THREE.Vector2(0.19, -0.054), new THREE.Vector2(0.15, -0.036)]);
+  shape.lineTo(0.12, -0.02);
+  shape.lineTo(0.12, 0.026);
+  const tri = ultRoundedTriangle(ULT_STOCK_HOLE.R, 0.22);
+  const hole = new THREE.Path();
+  const pts = tri.getPoints(12).map((p) => new THREE.Vector2(ULT_STOCK_HOLE.z - p.y, ULT_STOCK_HOLE.y + p.x)); // 꼭짓점이 앞(-z)을 보게 돌린다
+  hole.setFromPoints(pts.reverse());
+  shape.holes.push(hole);
+  const depth = 0.034;
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, curveSegments: 16, bevelEnabled: true, bevelThickness: 0.0075, bevelSize: 0.006, bevelSegments: 4 });
+  geo.translate(0, 0, -depth / 2);
+  geo.rotateY(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return { geo, holePoints: pts };
+}
+
+function makeUltimateSniper() {
+  const env = studioEnv();
+  const pearl = new THREE.MeshPhysicalMaterial({
+    color: 0xf7f0e4, metalness: 0.14, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04,
+    iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [300, 1100], envMap: env, envMapIntensity: 1.35,
+  });
+  const pearlSatin = pearl.clone();
+  pearlSatin.roughness = 0.36;
+  pearlSatin.color.set(0xe3dbcf);
+  pearlSatin.iridescence = 0.7;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf2d295, metalness: 1, roughness: 0.18, envMap: env, envMapIntensity: 1.7 }); // 샴페인 금
+  const goldDeep = new THREE.MeshStandardMaterial({ color: 0xc29a58, metalness: 1, roughness: 0.28, envMap: env, envMapIntensity: 1.5 });
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.3, depthWrite: false,
+    iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [300, 900], envMap: env, envMapIntensity: 2.4,
+  });
+  const crystalU = { uTime: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintAmt: { value: 0 } };
+  const crystal = ultCrystalMaterial(crystalU);
+  const coreU = { uTime: { value: 0 }, uFill: { value: 1 }, uFlash: { value: 0 }, uBand: { value: 0 }, uMode: { value: 0 } };
+
+  const root = new THREE.Group();
+  const g = new THREE.Group(); // 꺼낼 때 총 전체가 움직인다 — 재장전 자세(root)와 겹치지 않게 한 겹 안에 둔다
+  root.add(g);
+  const bore = -0.005;
+
+  // 몸통 — 곡선으로 흐르는 진주빛 몸. 위에는 금 등줄, 옆에는 금 상감 · 삼각 문장과 결정, 오른쪽에 금 테 두른 배출구, 앞쪽에 삼각 통풍구.
+  g.add(new THREE.Mesh(ultSniperBodyGeometry(), pearl));
+  const tubeAlong = (pts, r, mat) => g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 64, r, 8, false), mat));
+  tubeAlong([[0, 0.051, 0.1], [0, 0.0535, 0.0], [0, 0.0535, -0.16], [0, 0.048, -0.26], [0, 0.033, -0.33]], 0.0022, gold);
+  for (const side of [-1, 1]) {
+    const x = side * 0.0336;
+    tubeAlong([[x, 0.012, 0.12], [x * 1.01, 0.006, 0.0], [x * 1.01, 0.008, -0.2], [x * 0.96, 0.004, -0.33]], 0.0017, gold);
+    const emblem = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0026, 6, 3), gold); // 마디 셋인 고리 = 삼각 문장
+    emblem.rotation.set(0, Math.PI / 2, -Math.PI / 2);
+    emblem.position.set(side * 0.0352, -0.014, -0.11);
+    g.add(emblem);
+    const stone = new THREE.Mesh(ultFaceted(new THREE.OctahedronGeometry(0.0072)), crystal);
+    stone.scale.set(0.55, 1, 1);
+    stone.position.set(side * 0.0356, -0.0145, -0.11);
+    g.add(stone);
+    for (let k = 0; k < 3; k++) { // 앞쪽 삼각 통풍구
+      const vent = new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0013, 4, 3), gold);
+      vent.rotation.set(0, Math.PI / 2, Math.PI / 2);
+      vent.position.set(side * 0.0335, 0.002, -0.245 - k * 0.026);
+      g.add(vent);
+    }
+  }
+  g.add(roundedBox(0.004, 0.018, 0.06, 0.0018, gold, 0.0355, 0.02, 0.005)); // 배출구 금 테
+  g.add(box(0.002, 0.011, 0.052, new THREE.MeshBasicMaterial({ color: 0x14110e }), 0.0372, 0.02, 0.005));
+  g.add(roundedBox(0.054, 0.046, 0.2, 0.017, pearlSatin, 0, -0.014, -0.45)); // 앞총몸 — 받친 손 자리
+  for (const z of [-0.37, -0.53]) g.add(ring(0.0215, 0.0026, gold, { y: -0.008, z, seg: 28, tubeSeg: 6 }));
+
+  // 총열 — 유리관 속 빛줄기, 유리를 붙드는 금 레일 셋, 금 고리.
+  const BARREL_Z0 = -0.36;
+  const BARREL_Z1 = -0.87;
+  const blen = BARREL_Z0 - BARREL_Z1;
+  const bmid = (BARREL_Z0 + BARREL_Z1) / 2;
+  const core = cyl(0.0074, 0.0074, blen, ultSniperCoreMaterial(coreU), { y: bore, z: bmid, seg: 14, open: true });
+  core.renderOrder = 1;
+  g.add(core);
+  g.add(cyl(0.011, 0.011, blen, glass, { y: bore, z: bmid, seg: 24, open: true }));
+  const sleeve = cyl(0.0205, 0.0205, blen - 0.13, glass, { y: bore, z: bmid - 0.065, seg: 32, open: true });
+  sleeve.renderOrder = 2;
+  g.add(sleeve);
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (i * TAU) / 3;
+    g.add(box(0.0034, 0.0034, blen - 0.12, gold, Math.cos(a) * 0.0225, bore + Math.sin(a) * 0.0225, bmid - 0.06));
+  }
+  for (const z of [-0.55, -0.66, -0.77]) g.add(ring(0.0232, 0.0026, gold, { y: bore, z, seg: 30, tubeSeg: 6 }));
+
+  // 총구 — 나팔처럼 벌어진 금 고리, 양옆으로 뻗은 금 받침대가 가로로 누운 큰 유리 프리즘을 붙들고 있다. 빛이 프리즘을 지나
+  // 무지개로 갈라진다. 프리즘은 제 축(좌우)으로 천천히 구르고, 쏘면 빠르게 돈다.
+  g.add(lathe([
+    [0.011, -0.855, true], [0.0215, -0.858], [0.0255, -0.872], [0.0262, -0.892], [0.0228, -0.906], [0.0155, -0.91], [0.0112, -0.909],
+  ], gold, { y: bore, seg: 36 }));
+  g.add(ring(0.026, 0.0022, goldDeep, { y: bore, z: -0.882, seg: 36, tubeSeg: 6 }));
+  const PRISM_Z = -0.958;
+  const cradle = [-1, 1].map((side) => {
+    const arm = new THREE.Group(); // 꺼낼 때 총열 쪽으로 접혀 있다가 펼쳐진다 — 고리에 붙은 자리가 축이다
+    arm.position.set(side * 0.02, bore, -0.9);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(side * 0.012, 0, -0.022), new THREE.Vector3(side * 0.018, 0, -0.05), new THREE.Vector3(side * 0.017, 0, -0.078),
+    ]);
+    arm.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0036, 8, false), gold));
+    const pad = cyl(0.0118, 0.0118, 0.0042, gold, { x: side * 0.0165, z: PRISM_Z + 0.9, axis: "x", seg: 24 });
+    arm.add(pad);
+    arm.add(ring(0.0118, 0.0014, goldDeep, { x: side * 0.0187, z: PRISM_Z + 0.9, axis: "x", seg: 24, tubeSeg: 5 }));
+    g.add(arm);
+    return { arm, side };
+  });
+  const prismPivot = new THREE.Group();
+  prismPivot.position.set(0, bore, PRISM_Z);
+  g.add(prismPivot);
+  const bigPrism = new THREE.Mesh(ultFaceted((() => {
+    const geo = new THREE.CylinderGeometry(0.019, 0.019, 0.046, 3, 1);
+    geo.rotateZ(Math.PI / 2); // 축이 좌우(x)
+    return geo;
+  })()), crystal);
+  prismPivot.add(bigPrism);
+  const prismGlow = fxSprite(prismPivot, 0xffffff);
+  prismGlow.visible = true;
+
+  // 조준경 — 스나이퍼와 같은 통에 진주빛 · 금을 입힌다. 터렛 위 결정, 대물렌즈 앞에 무지갯빛 홀로그램 고리.
+  const scope = scopeAssembly(0.3, 0.029, { y: 0.095, z: -0.13 });
+  scope.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material === ANODIZED) o.material = pearl;
+    else if (o.material === KNURL || o.material === ENGRAVE) o.material = gold;
+    else if (o.material === RUBBER) o.material = goldDeep;
+  });
+  g.add(scope);
+  g.add(sniperReticle());
+  for (const z of [-0.235, -0.03]) {
+    g.add(ring(0.0335, 0.0034, gold, { y: 0.095, z, seg: 32, tubeSeg: 8 }));
+    g.add(roundedBox(0.03, 0.03, 0.022, 0.006, goldDeep, 0, 0.058, z));
+  }
+  const turretGem = new THREE.Mesh(ultFaceted(new THREE.OctahedronGeometry(0.0095)), crystal);
+  turretGem.position.set(0, 0.164, -0.134);
+  g.add(turretGem);
+  const holo = new THREE.Group();
+  holo.position.set(0, 0.095, -0.312);
+  g.add(holo);
+  const holoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  holo.add(new THREE.Mesh(new THREE.RingGeometry(0.041, 0.0435, 64), holoMat));
+  for (let i = 0; i < 3; i++) { // 고리 위의 삼각 눈금 — 도는 게 보이게
+    const mark = new THREE.Mesh(new THREE.CircleGeometry(0.0046, 3), holoMat);
+    const a = Math.PI / 2 + (i * TAU) / 3;
+    mark.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0);
+    mark.rotation.z = a + Math.PI;
+    holo.add(mark);
+  }
+  holo.userData.reloadProp = true;
+
+  // 노리쇠 — 금 손잡이 끝에 깎은 결정.
+  const bolt = new THREE.Group();
+  bolt.position.set(0, 0.02, 0.02);
+  bolt.add(cyl(0.0068, 0.0068, 0.05, gold, { x: 0.05, axis: "x", seg: 14 }));
+  const boltGem = new THREE.Mesh(ultFaceted(new THREE.OctahedronGeometry(0.0135)), crystal);
+  boltGem.position.set(0.078, 0, 0);
+  bolt.add(boltGem);
+  g.add(bolt);
+  g.add(cyl(0.021, 0.021, 0.036, goldDeep, { y: 0.02, z: 0.085, seg: 20 }));
+
+  // 탄창 — 금 마개를 씌운 유리 분광 셀. 안의 무지개 기둥(cellCore)은 재장전 때 비었다가 아래부터 다시 찬다.
+  const mag = new THREE.Group();
+  mag.add(roundedBox(0.048, 0.138, 0.068, 0.012, glass));
+  const cellCore = roundedBox(0.03, 0.118, 0.048, 0.008, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  {
+    const p = cellCore.geometry.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const k = THREE.MathUtils.clamp((p.getY(i) + 0.059) / 0.118, 0, 1);
+      c.setHSL(0.78 * (1 - k), 0.85, 0.62);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    cellCore.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  }
+  const cellFill = new THREE.Group(); // 아래 끝을 축으로 늘였다 줄인다
+  cellFill.position.y = -0.059;
+  cellCore.position.y = 0.059;
+  cellFill.add(cellCore);
+  mag.add(cellFill);
+  for (const y of [0.071, -0.071]) mag.add(roundedBox(0.054, 0.012, 0.074, 0.004, gold, 0, y, 0));
+  mag.rotation.x = -0.1;
+  mag.position.set(0, -0.13, 0.05);
+  g.add(mag);
+
+  g.add(triggerGroup(gold, 0, -0.05, 0.12));
+  g.add(pistolGrip(pearlSatin, 0, -0.12, 0.2, { h: 0.15, tilt: 0.3 }));
+
+  // 개머리판 — 진주빛 한 덩어리에 둥근 삼각 창이 뚫려 있고, 창 둘레에 금 테, 그 안에 결정 프리즘이 떠서 돈다. 끝은 금 어깨판.
+  {
+    const { geo, holePoints } = ultSniperStockGeometry();
+    g.add(new THREE.Mesh(geo, pearl));
+    for (const side of [-1, 1]) {
+      const x = side * 0.0236;
+      const c = new THREE.Vector2(ULT_STOCK_HOLE.z, ULT_STOCK_HOLE.y);
+      const loop = holePoints.map((p) => { const d = p.clone().sub(c).multiplyScalar(1.16).add(c); return new THREE.Vector3(x, d.y, d.x); });
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true), 60, 0.0019, 6, true), gold));
+    }
+    g.add(roundedBox(0.05, 0.152, 0.012, 0.005, gold, 0, -0.022, 0.474)); // 어깨판
+  }
+  const stockPrism = new THREE.Group();
+  stockPrism.position.set(0, ULT_STOCK_HOLE.y, ULT_STOCK_HOLE.z);
+  g.add(stockPrism);
+  {
+    const geo = new THREE.CylinderGeometry(0.0125, 0.0125, 0.03, 3);
+    geo.rotateZ(Math.PI / 2); // 축이 좌우(x)
+    stockPrism.add(new THREE.Mesh(ultFaceted(geo), crystal));
+  }
+  const stockGlow = fxSprite(stockPrism, 0xfff3e0);
+  stockGlow.visible = true;
+
+  g.add(makeHand(0, -0.11, 0.2, 0.3));
+  const support = makeHand(0, -0.06, -0.36, 0.08);
+  g.add(support);
+
+  // ── 빛 효과 ──
+  const MUZZLE = new THREE.Vector3(0, bore, -0.985);
+  const muzzleRings = [0, 1].map(() => fxRing(g, 0xffffff, 0.9));
+  const sparks = Array.from({ length: 21 }, () => ({ sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), t: 1 }));
+  let ringT = 1;
+  function burst(power) {
+    let n = 0;
+    for (const s of sparks) {
+      if (n >= Math.round(21 * power)) break;
+      const i = n % 7;
+      s.t = 0;
+      s.sprite.visible = true;
+      s.sprite.position.copy(MUZZLE);
+      s.sprite.material.color.set(ULT_SNIPER_SPECTRUM[i]);
+      const a = (i / 7) * TAU + Math.random() * 0.4;
+      const spread = 0.35 + Math.random() * 0.4;
+      s.v.set(Math.cos(a) * spread, Math.sin(a) * spread, -1.2 - Math.random() * 0.8).multiplyScalar(0.9 * power);
+      n++;
+    }
+    ringT = 0;
+  }
+  const motes = Array.from({ length: 34 }, () => ({ sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), t: 1 }));
+  const shatterFlash = fxSprite(g, 0xffffff);
+  let shatterT = 1;
+  function shatterCell() {
+    shatterT = 0;
+    motes.forEach((m, i) => {
+      m.t = 0;
+      m.sprite.visible = true;
+      m.sprite.position.copy(mag.position);
+      m.sprite.material.color.set(ULT_SNIPER_SPECTRUM[i % 7]);
+      const a = Math.random() * TAU;
+      const b = (Math.random() - 0.3) * 1.6;
+      m.v.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(0.1 + Math.random() * 0.22);
+      m.life = 0.7 + Math.random() * 0.5;
+    });
+  }
+  const seatRing = fxRing(g, 0xffffff, 0.84);
+
+  let time = 0;
+  let charge = 1; // 1이면 다음 발까지 다 찼다
+  let flash = 0;
+  let spin = 0.7; // 큰 프리즘이 제 축으로 구르는 빠르기(라디안/초)
+  let spinBoost = 0;
+  let prismAngle = 0;
+  let drawT = ULT_SNIPER_DRAW;
+  let reloading = false;
+  let shattered = false;
+  let readied = false;
+  let tintIdx = -1; // 재장전 때 프리즘이 물든 빛깔(-1이면 무지갯빛 그대로)
+
+  function present(k) {
+    g.position.set(0.02 * k, 0.12 * k, 0.17 * k);
+    g.rotation.set(0.05 * k, 0.72 * k, -0.22 * k);
+  }
+  function unfold(k) { // 받침대가 총열 쪽으로 접혔다(0) 펼쳐진다(1), 프리즘은 그 사이에서 생겨난다
+    for (const { arm, side } of cradle) arm.rotation.y = side * (1 - k) * 1.25;
+    prismPivot.scale.setScalar(Math.max(0.001, k));
+  }
+
+  // 재장전(reloadAnim.js의 prismReload) — 진행률(0~1)에 맞춰 빛을 그린다.
+  function chargeAt(p) {
+    reloading = true;
+    if (drawT < ULT_SNIPER_DRAW) {
+      drawT = ULT_SNIPER_DRAW;
+      present(0);
+      unfold(1);
+    }
+    // 빛이 총열에서 셀로 빠진다(0.02~0.12) → 셀이 부서진다(0.17~0.26) → 빈 셀(0.3~) → 꽂힌다(0.42) → 셀이 아래부터 차고(0.5~0.56)
+    // 일곱 빛깔이 한 칸씩 총열을 채운다(0.54~0.74) → 노리쇠(0.77) → 준비 완료의 무지갯빛 고리(0.86).
+    const drain = 1 - smoothRamp(p, 0.02, 0.12);
+    const infuse = fxRamp(p, 0.54, 0.74);
+    if (p < 0.54) {
+      coreU.uMode.value = 0;
+      coreU.uFill.value = drain;
+    } else if (p < 0.76) {
+      coreU.uMode.value = 1;
+      coreU.uBand.value = infuse * 7;
+    } else {
+      coreU.uMode.value = 1 - smoothRamp(p, 0.76, 0.82);
+      coreU.uBand.value = 7;
+      coreU.uFill.value = 1;
+    }
+    // 프리즘 — 빛이 빠지면 흐려지고, 총열에 빛깔이 한 칸 들어올 때마다 그 빛깔로 물든다.
+    tintIdx = p >= 0.54 && p < 0.76 ? Math.min(6, Math.floor(infuse * 7)) : -1;
+    crystalU.uTintAmt.value = tintIdx >= 0 ? 1 : p >= 0.12 && p < 0.54 ? 0.6 : 0;
+    if (tintIdx >= 0) crystalU.uTint.value.set(ULT_SNIPER_SPECTRUM[tintIdx]);
+    else if (p >= 0.12 && p < 0.54) crystalU.uTint.value.setRGB(0.25, 0.25, 0.3);
+    spin = p < 0.12 ? 0.7 * drain : p < 0.54 ? 0.08 : 0.08 + infuse * 3;
+    // 셀 — 부서지며 작아졌다가, 새 셀은 비어 있고, 꽂힌 뒤 아래부터 찬다.
+    const crumble = smoothRamp(p, 0.17, 0.26);
+    if (p >= 0.17 && !shattered) {
+      shattered = true;
+      shatterCell();
+    }
+    if (p < 0.17) shattered = false;
+    mag.scale.setScalar(p < 0.27 ? Math.max(0.001, 1 - crumble) : 1);
+    const fill = p < 0.27 ? 1 : smoothRamp(p, 0.5, 0.56);
+    cellFill.scale.y = Math.max(0.001, fill);
+    cellCore.visible = fill > 0.002;
+    const seat = fxRamp(p, 0.42, 0.5);
+    seatRing.visible = seat > 0 && seat < 1;
+    if (seatRing.visible) {
+      seatRing.position.copy(mag.position);
+      seatRing.rotation.set(Math.PI / 2 - 0.1, 0, 0);
+      seatRing.scale.setScalar(0.03 + seat * 0.12);
+      seatRing.material.opacity = (1 - seat) * 0.9;
+      seatRing.material.color.setHSL((p * 7) % 1, 0.9, 0.7);
+    }
+    if (p >= 0.86 && !readied) {
+      readied = true;
+      flash = 1;
+      spinBoost = 12;
+      burst(0.6);
+    }
+    if (p < 0.86) readied = false;
+  }
+  function endCharge() {
+    reloading = false;
+    shattered = readied = false;
+    tintIdx = -1;
+    crystalU.uTintAmt.value = 0;
+    coreU.uMode.value = 0;
+    coreU.uFill.value = 1;
+    coreU.uBand.value = 0;
+    charge = 1;
+    mag.scale.setScalar(1);
+    cellFill.scale.y = 1;
+    cellCore.visible = true;
+    seatRing.visible = false;
+    spin = 0.7;
+  }
+
+  const beamMat = ultSniperBeamMaterial();
+  const model = {
+    sight: new THREE.Vector3(0, 0.095, 0.015), group: root, muzzleZ: -0.985, muzzleY: bore, flashScale: 1.4,
+    onDraw() {
+      drawT = 0;
+      charge = 0;
+      unfold(0);
+    },
+    animate(dt) {
+      time += dt;
+      coreU.uTime.value = time;
+      crystalU.uTime.value = time;
+      beamMat.userData.u.uTime.value = time;
+      flash = Math.max(0, flash - dt * 3.2);
+      spinBoost = Math.max(0, spinBoost - dt * 9);
+      coreU.uFlash.value = flash;
+      crystalU.uFlash.value = flash * 0.8;
+      if (!reloading) {
+        charge = Math.min(1, charge + dt / 1.9);
+        coreU.uFill.value = charge;
+      }
+      // 꺼낼 때(1.1초) — 옆으로 돌려 들고, 빛이 뒤에서 앞으로 차오르고, 받침대가 펼쳐지며 프리즘이 생겨나 맞물린다.
+      let holoOpen = 1;
+      if (drawT < ULT_SNIPER_DRAW) {
+        const before = drawT / ULT_SNIPER_DRAW;
+        drawT = Math.min(ULT_SNIPER_DRAW, drawT + dt);
+        const a = drawT / ULT_SNIPER_DRAW;
+        present(smoothRamp(a, 0, 0.24) * (1 - smoothRamp(a, 0.76, 1)));
+        coreU.uFill.value = charge = smoothRamp(a, 0.08, 0.55);
+        unfold(fxBack(fxRamp(a, 0.3, 0.6)));
+        spinBoost = Math.max(spinBoost, (1 - fxRamp(a, 0.3, 0.72)) * 16);
+        holoOpen = fxBack(fxRamp(a, 0.5, 0.74));
+        if (before < 0.6 && a >= 0.6) {
+          flash = 1;
+          burst(1);
+        }
+        if (a >= 1) {
+          present(0);
+          unfold(1);
+        }
+      }
+      // 큰 프리즘 — 제 축으로 구르고, 빛이 찰수록 속이 밝다.
+      prismAngle += dt * (spin + spinBoost);
+      bigPrism.rotation.x = prismAngle;
+      prismGlow.scale.setScalar(0.035 + coreU.uFill.value * 0.02 + flash * 0.06 + Math.sin(time * 2.6) * 0.003);
+      prismGlow.material.opacity = 0.3 + coreU.uFill.value * 0.35 + flash * 0.35;
+      if (tintIdx >= 0) prismGlow.material.color.set(ULT_SNIPER_SPECTRUM[tintIdx]);
+      else prismGlow.material.color.setHSL((time * 0.15) % 1, 0.8, 0.78);
+      // 홀로그램 고리 · 개머리판 프리즘.
+      holo.rotation.z = -time * 0.6 - spinBoost * 0.02;
+      holo.scale.setScalar(Math.max(0.001, holoOpen * (1 + flash * 0.25)));
+      holoMat.color.setHSL((time * 0.12) % 1, 0.85, 0.72);
+      holoMat.opacity = 0.55 + 0.25 * Math.sin(time * 2.1) + flash * 0.3;
+      stockPrism.rotation.x = time * 0.5;
+      stockGlow.scale.setScalar(0.045 + Math.sin(time * 1.7) * 0.005 + flash * 0.03);
+      stockGlow.material.opacity = 0.3 + flash * 0.4;
+      stockGlow.material.color.setHSL((time * 0.08 + 0.5) % 1, 0.7, 0.75);
+      // 총구 고리 · 빛 조각 · 셀 가루.
+      if (ringT < 1) ringT = Math.min(1, ringT + dt / 0.45);
+      muzzleRings.forEach((r, i) => {
+        const k = Math.max(0, Math.min(1, ringT * 1.15 - i * 0.15));
+        r.visible = ringT < 1 && k > 0;
+        if (!r.visible) return;
+        r.position.copy(MUZZLE);
+        r.position.z -= k * 0.05;
+        r.scale.setScalar(0.02 + (1 - (1 - k) ** 3) * (0.11 + i * 0.07));
+        r.material.opacity = (1 - k) * 0.9;
+        r.material.color.setHSL((time * 0.5 + i * 0.33) % 1, 0.9, 0.7);
+      });
+      for (const s of sparks) {
+        if (s.t >= 1) continue;
+        s.t = Math.min(1, s.t + dt / 0.42);
+        s.sprite.visible = s.t < 1;
+        s.sprite.position.addScaledVector(s.v, dt);
+        s.v.multiplyScalar(Math.max(0, 1 - dt * 4));
+        s.sprite.scale.setScalar(0.022 * (1 - s.t) + 0.004);
+        s.sprite.material.opacity = 1 - s.t;
+      }
+      for (const m of motes) { // 부서진 셀의 무지갯빛 가루 — 떠오르며 반짝이다 사라진다
+        if (m.t >= 1) continue;
+        m.t = Math.min(1, m.t + dt / m.life);
+        m.sprite.visible = m.t < 1;
+        m.sprite.position.addScaledVector(m.v, dt);
+        m.v.multiplyScalar(Math.max(0, 1 - dt * 1.5));
+        m.v.y += dt * 0.1;
+        m.sprite.scale.setScalar((0.03 * (1 - m.t) + 0.006) * (0.75 + 0.25 * Math.sin(time * 30 + m.life * 40)));
+        m.sprite.material.opacity = 1 - m.t * m.t;
+      }
+      if (shatterT < 1) { // 셀이 부서지는 순간의 섬광
+        shatterT = Math.min(1, shatterT + dt / 0.35);
+        shatterFlash.visible = shatterT < 1;
+        shatterFlash.position.copy(mag.position);
+        shatterFlash.scale.setScalar(0.05 + shatterT * 0.12);
+        shatterFlash.material.opacity = (1 - shatterT) * 0.9;
+        shatterFlash.material.color.setHSL((time * 2) % 1, 0.7, 0.8);
+      }
+    },
+    reload: { style: "prismReload", support, mag, bolt, charge: chargeAt, endCharge },
+  };
+  addShotStreaks(model, { material: beamMat, length: 1.7, radius: 0.03, life: 0.2, flashColor: 0xffffff }, [
+    { group: g, muzzle: MUZZLE },
+  ]);
+  const fire = model.onRelease;
+  model.onRelease = () => {
+    fire();
+    charge = 0;
+    flash = 1;
+    spinBoost = 18;
+    drawT = ULT_SNIPER_DRAW;
+    present(0);
+    unfold(1);
+    burst(1);
+  };
+  const resetStreaks = model.reset;
+  model.reset = () => {
+    resetStreaks();
+    endCharge();
+    present(0);
+    unfold(1);
+    drawT = ULT_SNIPER_DRAW;
+    flash = spinBoost = 0;
+    ringT = 1;
+    for (const s of [...sparks, ...motes]) {
+      s.t = 1;
+      s.sprite.visible = false;
+    }
+    shatterT = 1;
+    shatterFlash.visible = false;
+  };
+  return model;
+}
+
 // 낫의 "공허의 낫" 스킨 — 흑요석 자루를 보랏빛 혈관이 감아 오르고, 날은 검게 갈린 뒤 바깥 날선만 빛난다. 날 뿌리에
 // 검은 구슬이 박혀 있고, 끝에서 공허가 새어 나온다. 휘두르면 날을 따라 보라색 호가 그려진다. 쥐는 자리는 낫과 같다.
 function makeVoidScythe() {
@@ -20979,6 +21633,7 @@ export const WEAPON_MODEL_BUILDERS = {
   crystalMinigun: makeCrystalMinigun,
   crystalKnife: makeCrystalKnife,
   ultimateKnife: makeMoonlightKnife, // 달빛 칼(얼티밋 등급) — id는 처음 이름 그대로
+  ultimateSniper: makeUltimateSniper, // 얼티밋 스나이퍼(얼티밋 등급)
   crystalBow: makeCrystalBow,
   crystalBombLauncher: makeCrystalBombLauncher,
   crystalBurstRifle: makeCrystalBurstRifle,

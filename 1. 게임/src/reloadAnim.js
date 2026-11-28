@@ -668,6 +668,82 @@ const PLANS = {
       ],
     };
   },
+  // 얼티밋 스나이퍼(얼티밋) — 빛이 총열에서 셀로 빠지고(0.02~0.12), 왼손이 셀을 뽑아 내리는 동안 셀이 손안에서 무지갯빛 가루로
+  // 부서진다(0.17~0.26). 화면 밖에서 빈 유리 셀을 가져와 꽂으면(0.42) 총을 옆으로 눕혀 들고, 셀이 아래부터 차오른 뒤 일곱 빛깔이
+  // 빨강부터 한 칸씩 총열을 채운다(0.54~0.74). 노리쇠가 저절로 당겨졌다 닫히고(0.77) 총구에서 무지갯빛 고리가 터진다(0.86).
+  // 재장전 4초 기준. 셀 · 총열 · 프리즘의 빛은 viewmodel.js의 makeUltimateSniper가 진행률로 그린다.
+  prismReload(spec) {
+    const H = rest(spec.support);
+    const M = rest(spec.mag);
+    const B = rest(spec.bolt);
+    const axis = upAxis(M.rot[0]);
+    const grip = [0, -0.04, -0.08];
+    const gripRot = [1.15, 0, 0.1];
+    const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
+    const pOut = sub(M.pos, mul(axis, 0.06)); // 튕겨 나온 자리
+    const crumbleRot = [0.45, 0.25, 0.35];
+    const pAway = add(M.pos, [-0.05, -0.15, 0.03]); // 손안에서 부서지는 자리 — 화면 아래 가장자리
+    const newRot = [-0.5, 0, -0.25];
+    const pNew = add(M.pos, [-0.04, OFF_Y + 0.02, -0.04]);
+    const pPre = sub(M.pos, mul(axis, 0.072));
+    const pSeat = add(M.pos, mul(axis, 0.006));
+    const mag = track(spec.mag, [
+      K(0, M.pos, M.rot, { vis: true }),
+      K(0.135, M.pos, M.rot),
+      K(0.16, pOut, M.rot, { ease: "out" }),
+      K(0.25, pAway, add(M.rot, crumbleRot), { ease: "inOut" }),
+      K(0.27, pAway, null, { vis: false }),
+      K(0.29, pNew, add(M.rot, newRot), { vis: false }),
+      K(0.3, pNew, add(M.rot, newRot), { vis: true }),
+      K(0.385, pPre, add(M.rot, [-0.18, 0, 0.04]), { ease: "inOut" }),
+      K(0.42, pSeat, M.rot, { ease: "in" }),
+      K(0.45, M.pos, M.rot, { ease: "out" }),
+      K(1, M.pos, M.rot),
+    ]);
+    const hand = track(spec.support, [
+      K(0, H.pos, H.rot),
+      K(0.1, H.pos, H.rot),
+      K(0.135, ...hold(M.pos), { ease: "inOut" }),
+      K(0.16, ...hold(pOut), { ease: "out" }),
+      K(0.25, ...hold(pAway, crumbleRot), { ease: "inOut" }),
+      K(0.3, ...hold(pNew, newRot), { ease: "in" }),
+      K(0.385, ...hold(pPre, [-0.18, 0, 0.04]), { ease: "inOut" }),
+      K(0.42, ...hold(pSeat), { ease: "in" }),
+      K(0.45, ...hold(M.pos), { ease: "out" }),
+      K(0.55, H.pos, H.rot, { ease: "inOut" }),
+      K(1, H.pos, H.rot),
+    ]);
+    const bolt = track(spec.bolt, [
+      K(0, B.pos, B.rot), K(0.76, B.pos), K(0.79, add(B.pos, [0, 0, 0.075]), null, { ease: "out" }),
+      K(0.815, add(B.pos, [0, 0, 0.075])), K(0.84, B.pos, null, { ease: "in" }), K(1, B.pos),
+    ]);
+    const C = { pos: [-0.03, 0.2, 0.03], rot: [0.12, 0.8, -0.2] }; // 셀을 가는 동안 — 들어 올려 비튼다(탄창 우물이 화면에 들어온다)
+    const E = { pos: [0.16, 0.15, 0.24], rot: [0.08, 1.02, -0.08] }; // 빛을 채우는 동안 — 옆으로 눕혀 총열이 화면을 가로지른다
+    const hum = (t, y, roll) => K(t, add(E.pos, [0, y, 0]), add(E.rot, [0, 0, roll]));
+    return {
+      tracks: [mag, hand, bolt],
+      custom: spec.charge,
+      restore: spec.endCharge,
+      rig: [
+        K(0, Z, Z),
+        K(0.1, C.pos, C.rot, { ease: "inOut" }),
+        K(0.415, C.pos, C.rot),
+        K(0.435, add(C.pos, [0, 0.014, 0]), add(C.rot, [0.06, 0, 0.025]), { ease: "out" }), // 셀을 꽂는 충격
+        K(0.53, E.pos, E.rot, { ease: "inOut" }),
+        hum(0.6, 0.002, 0.008), hum(0.67, -0.002, -0.008), hum(0.74, 0.002, 0.01),
+        K(0.765, E.pos, E.rot),
+        K(0.79, add(E.pos, [0, 0.006, 0.02]), add(E.rot, [0.05, 0, 0]), { ease: "out" }), // 노리쇠
+        K(0.84, E.pos, E.rot),
+        K(0.87, add(E.pos, [0, 0.018, 0.07]), add(E.rot, [0.16, 0, 0]), { ease: "out" }), // 준비 완료의 반동
+        K(0.92, add(E.pos, [0, 0.004, 0.015]), add(E.rot, [0.03, 0, 0])),
+        K(1, Z, Z, { ease: "inOut" }),
+      ],
+      events: [
+        [0.03, "prismWake"], [0.14, "prismEject"], [0.17, "prismShatter"], [0.42, "prismSeat"], [0.5, "prismInfuse"],
+        [0.77, "prismBolt"], [0.86, "prismReady"],
+      ],
+    };
+  },
   // 코인 런처(레전드) — 손이 옆면의 구멍에 동전을 밀어 넣으면 기계가 깨어나 드럼 뚜껑이 열린다. 들어오는 발 수만큼 폭탄이 테트리스
   // 블록처럼 칸칸이 떨어져 들어가고 화면의 칸이 하나씩 켜진다. 뚜껑이 닫히면 LED가 빠르게 돌고 READY!가 뜨며, 포구에 새
   // 폭탄이 아래부터 쌓인다(재장전 2.5초 기준). 뚜껑·폭탄·화면은 viewmodel.js의 load가 진행률로 그린다.

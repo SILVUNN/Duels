@@ -509,13 +509,14 @@ const SHOT_STREAKS = {
   voidSniper: { color: 0xc98bff, radius: 0.12, length: 46, life: 0.17, additive: true },
   energySniper: { color: 0x9ff5ff, radius: 0.11, length: 46, life: 0.17, additive: true },
   dragonSniper: { color: 0xffa64a, radius: 0.15, length: 46, life: 0.2, additive: true },
+  ultimateSniper: { color: 0xffffff, radius: 0.16, length: 50, life: 0.24, additive: true, prism: true }, // 흰 속 · 무지개 겉(weaponFx.js)
   demonSpray: { color: 0xff5a24, radius: 0.2, length: 8, life: 0.13, additive: true },
   cyberSpray: { color: 0x9ffbff, radius: 0.05, length: 8, life: 0.08, additive: true },
   voidBurstRifle: { color: 0xc98bff, radius: 0.04, length: 6, life: 0.08, additive: true },
   cyberShotgun: { color: 0x9ffbff, radius: 0.05, length: 8, life: 0.08, additive: true },
 };
 // 줄기를 내 화면의 월드에도 그리는 스킨 — 물줄기처럼 1인칭 모형이 혼자 그리기에는 긴 것들이다.
-const WORLD_STREAK = new Set(["voidSniper", "energySniper", "dragonSniper", "demonSpray"]);
+const WORLD_STREAK = new Set(["voidSniper", "energySniper", "dragonSniper", "ultimateSniper", "demonSpray"]);
 // 상대가 쏠 때 총구에서 튀는 빛 — 내 화면의 내 총은 1인칭 모형이 따로 그린다.
 const SHOT_SPARKS = {
   akat: { count: 5, speed: 18, spread: 0.3, colors: [0xffb3c9, 0xfff1dc, 0xee9a45], life: 0.3, size: 0.28, grav: 10 },
@@ -537,6 +538,7 @@ const DEMON_EMBERS = { count: 22, speed: 34, spread: 0.32, colors: [0xffc04a, 0x
 const STREAK_EMBERS = {
   demonSpray: DEMON_EMBERS,
   dragonSniper: { count: 26, speed: 30, spread: 0.3, colors: [0xffd08a, 0xff8a24, 0xd8300c], life: 0.6, size: 0.46, grav: -5 },
+  ultimateSniper: { count: 28, speed: 32, spread: 0.34, colors: [0xff3d4a, 0xff8f2e, 0xffe14a, 0x4dff8a, 0x3ad7ff, 0x4f6bff, 0xb562ff, 0xffffff], life: 0.55, size: 0.4, grav: 3 }, // 일곱 빛깔 조각
 };
 const SPRING_SPARKS = {
   candySpring: { count: 30, speed: 24, spread: 0.9, colors: [0xff7eb6, 0xfff6f2, 0x5fe3c0, 0xffdf5a, 0xb678ff], life: 0.95, size: 0.5, grav: 34 },
@@ -3346,8 +3348,8 @@ function killFlourish(feet, skinId) {
   const theme = killFx.play(skinId, feet);
   if (!theme) return;
   const where = spatialFor(_killAt.copy(feet).setY(feet.y + CHARACTER.eyeHeight * 0.6));
-  // 달빛 칼(얼티밋)은 맵 전체에서 터지는 이펙트라 소리도 맵 어디서나 크게 들린다 — 거리는 방향(좌우)만 남기고 거의 줄이지 않는다.
-  playKillFlourish(theme, theme === "ultimate" ? { ...where, distance: where.distance * 0.12 } : where);
+  // 얼티밋(달빛 칼 · 얼티밋 스나이퍼)은 맵 전체에서 터지는 이펙트라 소리도 맵 어디서나 크게 들린다 — 거리는 방향(좌우)만 남기고 거의 줄이지 않는다.
+  playKillFlourish(theme, theme === "ultimate" || theme === "prism" ? { ...where, distance: where.distance * 0.12 } : where);
 }
 const _rocketRay = new THREE.Ray();
 const _rocketHit = new THREE.Vector3();

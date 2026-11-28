@@ -241,6 +241,30 @@ export function createFlameFx(scene, colliders) {
   return { update, emit, clear, setStyle };
 }
 
+// 얼티밋 스나이퍼의 빛줄기 재질 — 보는 쪽을 향한 가운데는 흰빛, 비스듬한 가장자리는 무지개가 줄기를 따라 흐른다.
+function prismStreakMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uAlpha: { value: 1 }, uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; varying float vFace;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vFace = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform float uAlpha; uniform float uTime; varying vec2 vUv; varying float vFace;
+      vec3 prism(float h) { return 0.56 + 0.44 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }
+      void main() {
+        vec3 rim = prism(vUv.y * 3.0 - uTime * 3.0 + vUv.x);
+        vec3 col = mix(rim * 1.15, vec3(1.0), smoothstep(0.4, 0.95, vFace));
+        gl_FragColor = vec4(col, (0.3 + 0.7 * vFace) * uAlpha);
+      }`,
+  });
+}
+
 // ── 총알 줄기 ────────────────────────────────────────────────────────────────
 // 상대가 쏘는 물총·에너지 피스톨의 물줄기·빛줄기. 총구에서 앞으로 뻗어 나가며 사라진다 — 판정과
 // 무관한 보이는 것뿐이다. 내 총의 줄기는 1인칭 모형이 따로 그린다(viewmodel.js의 addShotStreaks).
@@ -251,14 +275,16 @@ export function createStreakFx(scene) {
   geo.translate(0, 0, -0.5); // 밑동이 원점이고 −Z로 뻗는다
   const pool = [];
   for (let i = 0; i < STREAK_POOL; i++) {
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    const basic = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const mesh = new THREE.Mesh(geo, basic);
     mesh.visible = false;
     scene.add(mesh);
-    pool.push({ mesh, t: -1, life: 0.1, length: 1, radius: 0.05, from: new THREE.Vector3(), dir: new THREE.Vector3() });
+    pool.push({ mesh, basic, prism: null, t: -1, life: 0.1, length: 1, radius: 0.05, from: new THREE.Vector3(), dir: new THREE.Vector3() });
   }
   let cursor = 0;
+  let time = 0;
 
-  function fire(origin, dir, { color, radius, length, life, additive = false }) {
+  function fire(origin, dir, { color, radius, length, life, additive = false, prism = false }) {
     const s = pool[cursor];
     cursor = (cursor + 1) % STREAK_POOL;
     s.t = 0;
@@ -267,10 +293,16 @@ export function createStreakFx(scene) {
     s.radius = radius;
     s.from.copy(origin);
     s.dir.copy(dir);
-    const m = s.mesh.material;
-    m.color.set(color);
-    m.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
-    m.needsUpdate = true;
+    if (prism) { // 얼티밋 스나이퍼 — 가운데는 흰빛, 가장자리는 무지개가 앞으로 흐르는 빛줄기(1인칭 모형과 같은 모양)
+      s.prism ??= prismStreakMaterial();
+      s.mesh.material = s.prism;
+    } else {
+      s.mesh.material = s.basic;
+      const m = s.basic;
+      m.color.set(color);
+      m.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+      m.needsUpdate = true;
+    }
     s.mesh.position.copy(origin);
     _tmp.copy(origin).sub(dir); // Object3D.lookAt은 +Z를 목표로 돌린다 — 반대쪽을 보게 해 −Z가 앞이 된다
     s.mesh.lookAt(_tmp);
@@ -278,6 +310,7 @@ export function createStreakFx(scene) {
   }
 
   function update(dt) {
+    time += dt;
     for (const s of pool) {
       if (s.t < 0) continue;
       s.t += dt / s.life;
@@ -288,7 +321,12 @@ export function createStreakFx(scene) {
       }
       s.mesh.scale.set(s.radius, s.radius, s.length * Math.min(1, s.t * 3));
       s.mesh.position.copy(s.from).addScaledVector(s.dir, s.t * s.t * s.length * 1.4);
-      s.mesh.material.opacity = 0.9 * (1 - s.t * s.t);
+      if (s.mesh.material === s.prism) {
+        s.prism.uniforms.uAlpha.value = 0.95 * (1 - s.t * s.t);
+        s.prism.uniforms.uTime.value = time;
+      } else {
+        s.mesh.material.opacity = 0.9 * (1 - s.t * s.t);
+      }
     }
   }
 

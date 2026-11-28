@@ -469,6 +469,12 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunUltPlat: std({ color: 0xe9e1d2, roughness: 0.2, metalness: 0.85 }, null, 1),
     gunUltOrb: std({ color: 0xf6f2ff, roughness: 0.08, metalness: 0.1, emissive: 0xb79bff, emissiveIntensity: 0.65 }, null, 1),
     gunUltCord: std({ color: 0x0a0b12, roughness: 0.34, metalness: 0.3 }, null, 0.6),
+    // 얼티밋 스나이퍼 — 진주빛 몸, 샴페인 금, 유리, 무지개 빛줄기(꼭짓점 색), 결정(프리즘 · 보석).
+    gunPrismPearl: std({ color: 0xf3ece0, roughness: 0.2, metalness: 0.25 }, null, 1.3),
+    gunPrismGold: std({ color: 0xf0cf8e, roughness: 0.2, metalness: 0.9 }, null, 1.3),
+    gunPrismGlass: new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.32, depthWrite: false }),
+    gunPrismCore: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }),
+    gunPrismGem: std({ color: 0xffffff, roughness: 0.05, metalness: 0.1, emissive: 0xd8c8ff, emissiveIntensity: 0.7, flatShading: true }, null, 1.5),
     // 달빛 뽑기 스킨(뽑기 전용 27개) — 3인칭은 기본 무기 모양 그대로 이 재질로 다시 칠한다(humanoid.js의 moonGunMaterial).
     gunMoonNavy: std({ color: 0x161d44, roughness: 0.32, metalness: 0.45 }, null, 0.8),
     gunMoonSky: std({ color: 0x141b46, roughness: 0.25, metalness: 0.4, emissive: 0x1d2a70, emissiveIntensity: 0.55 }, null, 1),

@@ -325,6 +325,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     demonIron: "gunDemonIron", demonBone: "gunDemonBone", demonRed: "gunDemonRed", demonWing: "gunDemonWing", demonGlow: "gunDemonGlow",
     cyber: "gunCyber", cyberPlate: "gunCyberPlate", cyberCyan: "gunCyberCyan", cyberPink: "gunCyberPink", cyberBlade: "gunCyberBlade",
     ultBlade: "gunUltBlade", ultEdge: "gunUltEdge", ultPlat: "gunUltPlat", ultOrb: "gunUltOrb", ultCord: "gunUltCord",
+    prismPearl: "gunPrismPearl", prismGold: "gunPrismGold", prismGlass: "gunPrismGlass", prismCore: "gunPrismCore", prismGem: "gunPrismGem",
     blade: "gunBlade", soul: "gunSoul", reaperBlade: "gunReaperBlade", voidShell: "gunVoidShell", voidTrim: "gunVoidTrim", voidGlow: "gunVoidGlow", voidCore: "gunVoidCore", voidHalo: "gunVoidHalo",
   };
   // 달빛 뽑기 스킨(뽑기 전용) — 3인칭은 따로 깎지 않고 기본 무기 모양을 달빛으로 다시 칠한다(1인칭 viewmodel.js의 moonRecolor와
