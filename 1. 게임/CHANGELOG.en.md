@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.203.3] — 2026-11-28
+
+### Changed
+
+- The ULTIMATE SNIPER's reload is far flashier — the cell shatters into crystal shards and rainbow dust in your hand and a new cell is spun out of swirling light above your palm. Once it is in, seven light orbs spiral around the barrel one by one to fill their sections (each bursts into a ring of its color), a white surge races down the barrel as the cradle clamps the prism, sparks fly from the bolt, the prism fires a seven-color fan and the rifle does a full barrel roll on its way back. Every step has new sounds.
+
 ## [0.203.2] — 2026-11-28
 
 ### Changed

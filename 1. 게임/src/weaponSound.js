@@ -1865,7 +1865,7 @@ export function playSkinDraw(skin) {
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
 const LEGEND_DRAW = new Set(["dragonStopper", "moonPalaceBow", "eclipseLauncher", "ultimateKnife", "ultimateSniper", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["prismWake", "prismEject", "prismShatter", "prismSeat", "prismInfuse", "prismBolt", "prismReady", "eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["prismWake", "prismEject", "prismShatter", "prismForm", "prismSeat", "prismInfuse", "prismSurge", "prismBolt", "prismReady", "prismTwirl", "eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
 // 음높이는 올라갔다 내려온다. 아래의 meowVoice보다 비싸서 미야옹 스킨에만 쓴다.
 function catMeow(ctx, d, t, { k = 1, peak = 0.26, len = 0.62 } = {}) {
@@ -2197,54 +2197,86 @@ export function playReloadSound(name, weaponId) {
         tone(ctx, d, t + i * 0.05, { type: "square", f0: f, dur: i === 4 ? 0.2 : 0.05, peak: 0.085, attack: 0.001 });
       });
       break;
-    // 얼티밋 스나이퍼 재장전(4초, reloadAnim.js의 prismReload와 같은 시각표).
-    case "prismWake": // 빛이 총열에서 셀로 빠져나가는 내려가는 음
+    // 얼티밋 스나이퍼 재장전(4초, reloadAnim.js의 prismReload · viewmodel.js의 chargeAt과 같은 시각표).
+    case "prismWake": // 받침대가 벌어지며 빛이 총열에서 셀로 빠져나가는 내려가는 음
+      clack(ctx, d, t, { freq: 2200, peak: 0.08, dur: 0.014, ring: 1300 });
       tone(ctx, d, t, { type: "sine", f0: 1760, f1: 330, dur: 0.42, peak: 0.05, attack: 0.02, glide: 1 });
       tone(ctx, d, t, { type: "triangle", f0: 880, f1: 165, dur: 0.42, peak: 0.025, attack: 0.02, glide: 1 });
       noiseHit(ctx, d, t, { dur: 0.4, kind: "pink", type: "bandpass", freq: 4200, sweepTo: 700, q: 1.4, peak: 0.05, attack: 0.04 });
       break;
     case "prismEject": // 셀이 튕겨 나오는 "탁"과 유리의 "팅"
-      clack(ctx, d, t, { freq: 1600, peak: 0.16, dur: 0.02, ring: 1100 });
+      clack(ctx, d, t, { freq: 1600, peak: 0.18, dur: 0.02, ring: 1100 });
       tone(ctx, d, t + 0.01, { type: "sine", f0: 3520, dur: 0.22, peak: 0.04, attack: 0.001 });
       break;
-    case "prismShatter": // 손안에서 셀이 부서진다 — 유리가 바스러지는 소리와 흩어지는 반짝임, 밑에 낮은 "훅"
-      noiseHit(ctx, d, t, { dur: 0.36, kind: "crackle", type: "highpass", freq: 4200, q: 0.8, peak: 0.16, attack: 0.002 });
-      noiseHit(ctx, d, t, { dur: 0.12, type: "bandpass", freq: 2600, q: 1.2, peak: 0.14, attack: 0.001 });
-      tone(ctx, d, t, { type: "sine", f0: 180, f1: 70, dur: 0.22, peak: 0.12 });
-      for (let i = 0; i < 9; i++) {
-        tone(ctx, d, t + 0.03 + i * 0.045 + Math.random() * 0.02, { type: "sine", f0: 2800 + Math.random() * 3200, dur: 0.24, peak: 0.022, attack: 0.001 });
+    case "prismShatter": // 손안에서 셀이 산산이 부서진다 — 유리가 터지는 "쨍", 바스러지는 소리, 흩어지는 조각들의 맑은 소리, 밑에 낮은 "훅"
+      transient(ctx, d, t, 0.32, 6000);
+      noiseHit(ctx, d, t, { dur: 0.5, kind: "crackle", type: "highpass", freq: 3800, q: 0.8, peak: 0.2, attack: 0.002 });
+      noiseHit(ctx, d, t, { dur: 0.14, type: "bandpass", freq: 2600, q: 1.2, peak: 0.16, attack: 0.001 });
+      tone(ctx, d, t, { type: "sine", f0: 200, f1: 64, dur: 0.26, peak: 0.16 });
+      for (let i = 0; i < 16; i++) {
+        tone(ctx, d, t + 0.02 + i * 0.035 + Math.random() * 0.025, { type: "sine", f0: 2600 + Math.random() * 3800, dur: 0.2 + Math.random() * 0.15, peak: 0.02 + Math.random() * 0.012, attack: 0.001 });
       }
+      for (const at of [0.22, 0.31, 0.42, 0.5]) clack(ctx, d, t + at + Math.random() * 0.03, { freq: 4200 + Math.random() * 1600, peak: 0.035, dur: 0.008 }); // 바닥에 떨어지는 조각
       break;
-    case "prismSeat": // 빈 셀이 "착" 꽂히고 유리가 맑게 운다
-      clack(ctx, d, t, { freq: 900, peak: 0.24, dur: 0.028 });
-      tone(ctx, d, t, { type: "sine", f0: 160, f1: 60, dur: 0.2, peak: 0.26 });
-      tone(ctx, d, t + 0.01, { type: "sine", f0: 2093, dur: 0.5, peak: 0.035, attack: 0.002 });
-      break;
-    case "prismInfuse": { // 셀이 차오른 뒤 일곱 빛깔이 한 칸씩 총열을 채운다 — 도레미파솔라시가 한 음씩 오르고 밑에 낮은 울림이 차오른다
-      noiseHit(ctx, d, t, { dur: 1.0, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3600, sweepTime: 1, q: 1.3, peak: 0.06, attack: 0.4 });
-      tone(ctx, d, t, { type: "sine", f0: 98, f1: 196, dur: 1.0, peak: 0.1, attack: 0.3, glide: 1 });
-      const step = 0.114;
-      [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77].forEach((f, i) => {
-        const at = t + 0.16 + i * step;
-        tone(ctx, d, at, { type: "sine", f0: f, dur: 0.36, peak: 0.05, attack: 0.004 });
-        tone(ctx, d, at, { type: "triangle", f0: f * 2, dur: 0.2, peak: 0.016, attack: 0.002 });
-        clack(ctx, d, at, { freq: 3000 + i * 260, peak: 0.03, dur: 0.006 });
-      });
-      tone(ctx, d, t + 0.16 + 7 * step, { type: "sine", f0: 1046.5, dur: 0.6, peak: 0.055, attack: 0.004 });
+    case "prismForm": { // 빛이 손 위로 소용돌이쳐 모이며 새 셀이 빚어진다 — 돌며 오르는 반짝임, 차오르는 숨, 완성의 "팅"과 화음(0.36초 뒤)
+      noiseHit(ctx, d, t, { dur: 0.38, kind: "pink", type: "bandpass", freq: 700, sweepTo: 6400, sweepTime: 0.36, q: 2, peak: 0.07, attack: 0.25 });
+      tone(ctx, d, t, { type: "sine", f0: 330, f1: 1320, dur: 0.38, peak: 0.035, attack: 0.2, glide: 1 });
+      for (let i = 0; i < 12; i++) {
+        tone(ctx, d, t + i * 0.028, { type: "sine", f0: 1046.5 * 2 ** (i / 12), dur: 0.12, peak: 0.018 + i * 0.0015, attack: 0.002 });
+      }
+      const done = t + 0.36;
+      transient(ctx, d, done, 0.22, 7000);
+      for (const [f, peak] of [[2093, 0.05], [2637, 0.04], [3136, 0.035], [4186, 0.025]]) tone(ctx, d, done, { type: "sine", f0: f, dur: 0.7, peak, attack: 0.002 });
+      tone(ctx, d, done, { type: "sine", f0: 196, f1: 98, dur: 0.24, peak: 0.12 });
       break;
     }
-    case "prismBolt": // 금 노리쇠 — 맑게 당겨지고 "착" 닫힌다
-      clack(ctx, d, t, { freq: 1700, peak: 0.2, dur: 0.02, ring: 1300 });
-      noiseHit(ctx, d, t + 0.02, { dur: 0.1, kind: "pink", type: "bandpass", freq: 6200, q: 2, peak: 0.05, attack: 0.004 });
-      clack(ctx, d, t + 0.12, { freq: 1100, peak: 0.24, dur: 0.024 });
+    case "prismSeat": // 빛으로 빚은 셀이 "착" 꽂히고 유리가 맑게 운다
+      clack(ctx, d, t, { freq: 900, peak: 0.26, dur: 0.028 });
+      tone(ctx, d, t, { type: "sine", f0: 160, f1: 60, dur: 0.22, peak: 0.28 });
+      tone(ctx, d, t + 0.01, { type: "sine", f0: 2093, dur: 0.6, peak: 0.04, attack: 0.002 });
+      tone(ctx, d, t + 0.01, { type: "sine", f0: 3136, dur: 0.4, peak: 0.022, attack: 0.002 });
       break;
-    case "prismReady": // 준비 완료 — "쿵"과 무지갯빛 고리가 퍼지는 유리 화음, 맑은 바람
-      transient(ctx, d, t, 0.4, 5200);
-      tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.36, peak: 0.32 });
-      for (const [f, peak] of [[1046.5, 0.05], [1318.5, 0.045], [1568, 0.04], [2093, 0.035], [2637, 0.025]]) {
-        tone(ctx, d, t + 0.01, { type: "sine", f0: f, dur: 0.9, peak, attack: 0.004 });
+    case "prismInfuse": { // 빛 구슬 일곱이 차례로 셀에서 나와(휙) 총열을 감아 돌고, 제 칸에 들어갈 때마다 도레미파솔라시가 한 음씩 오른다
+      noiseHit(ctx, d, t, { dur: 1.1, kind: "pink", type: "bandpass", freq: 400, sweepTo: 3600, sweepTime: 1.1, q: 1.3, peak: 0.06, attack: 0.4 });
+      tone(ctx, d, t, { type: "sine", f0: 98, f1: 196, dur: 1.1, peak: 0.1, attack: 0.3, glide: 1 });
+      const step = 0.114;
+      [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77].forEach((f, i) => {
+        const go = t + i * step;
+        noiseHit(ctx, d, go, { dur: 0.22, kind: "pink", type: "bandpass", freq: 1500 + i * 300, sweepTo: 5200, q: 2.4, peak: 0.03, attack: 0.05 });
+        const at = go + 0.24;
+        tone(ctx, d, at, { type: "sine", f0: f, dur: 0.4, peak: 0.055, attack: 0.004 });
+        tone(ctx, d, at, { type: "triangle", f0: f * 2, dur: 0.22, peak: 0.018, attack: 0.002 });
+        clack(ctx, d, at, { freq: 3000 + i * 260, peak: 0.03, dur: 0.006 });
+      });
+      tone(ctx, d, t + 0.24 + 7 * step, { type: "sine", f0: 1046.5, dur: 0.6, peak: 0.055, attack: 0.004 });
+      break;
+    }
+    case "prismSurge": // 흰 서지가 총열을 달린다 — 0.18초 동안 치솟는 "위이잉"과 전기 튀는 소리, 끝에 받침대가 프리즘을 "철컥" 붙든다
+      tone(ctx, d, t, { type: "sawtooth", f0: 220, f1: 1760, dur: 0.19, peak: 0.05, attack: 0.03, glide: 1 });
+      tone(ctx, d, t, { type: "sine", f0: 440, f1: 3520, dur: 0.19, peak: 0.04, attack: 0.03, glide: 1 });
+      noiseHit(ctx, d, t, { dur: 0.2, kind: "crackle", type: "bandpass", freq: 2400, sweepTo: 7000, q: 1, peak: 0.08, attack: 0.05 });
+      clack(ctx, d, t + 0.18, { freq: 1300, peak: 0.24, dur: 0.026, ring: 1500 });
+      transient(ctx, d, t + 0.18, 0.28, 5200);
+      break;
+    case "prismBolt": // 금 노리쇠 — 맑게 당겨지고(지금) 불꽃이 튀며, 0.2초 뒤 "착" 닫힌다
+      clack(ctx, d, t, { freq: 1700, peak: 0.2, dur: 0.02, ring: 1300 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.14, kind: "crackle", type: "highpass", freq: 5200, q: 0.8, peak: 0.07, attack: 0.004 });
+      noiseHit(ctx, d, t + 0.02, { dur: 0.1, kind: "pink", type: "bandpass", freq: 6200, q: 2, peak: 0.05, attack: 0.004 });
+      clack(ctx, d, t + 0.2, { freq: 1100, peak: 0.26, dur: 0.024 });
+      break;
+    case "prismReady": // 준비 완료 — "쿵"과 일곱 빛깔 부채가 펼쳐지는 유리 화음, 맑은 바람
+      transient(ctx, d, t, 0.45, 5200);
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 46, dur: 0.4, peak: 0.34 });
+      for (const [f, peak] of [[1046.5, 0.05], [1318.5, 0.045], [1568, 0.04], [2093, 0.035], [2637, 0.03], [3136, 0.022], [4186, 0.015]]) {
+        tone(ctx, d, t + 0.01, { type: "sine", f0: f, dur: 1.0, peak, attack: 0.004 });
       }
-      noiseHit(ctx, d, t, { dur: 0.45, kind: "pink", type: "bandpass", freq: 1200, sweepTo: 7000, q: 1, peak: 0.06, attack: 0.03 });
+      noiseHit(ctx, d, t, { dur: 0.5, kind: "pink", type: "bandpass", freq: 1200, sweepTo: 7000, q: 1, peak: 0.07, attack: 0.03 });
+      break;
+    case "prismTwirl": // 총이 제 축으로 한 바퀴 구른다 — 휘감아 도는 바람(0.4초)과 끝에 맑은 "팅"
+      noiseHit(ctx, d, t, { dur: 0.42, kind: "pink", type: "bandpass", freq: 900, sweepTo: 3400, sweepTime: 0.22, q: 2.6, peak: 0.07, attack: 0.08 });
+      noiseHit(ctx, d, t + 0.18, { dur: 0.24, kind: "pink", type: "bandpass", freq: 3400, sweepTo: 1000, q: 2.6, peak: 0.05, attack: 0.02 });
+      tone(ctx, d, t + 0.4, { type: "sine", f0: 3136, dur: 0.45, peak: 0.035, attack: 0.002 });
+      tone(ctx, d, t + 0.4, { type: "sine", f0: 4186, dur: 0.3, peak: 0.02, attack: 0.002 });
       break;
     case "dragonWake":
       tone(ctx, d, t, { type: "sawtooth", f0: 56, f1: 112, dur: 0.5, peak: 0.13, attack: 0.08 });

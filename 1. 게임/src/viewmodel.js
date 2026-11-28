@@ -14722,8 +14722,10 @@ function makeMoonlightKnife() {
 //  · 개머리판 — 진주빛 한 덩어리에 둥근 삼각 창이 뚫려 있고(창 둘레에 금 테), 그 안에 **결정 프리즘**이 떠서 돈다. 금 어깨판.
 //  · 탄창 — 금 마개를 씌운 유리 **분광 셀**. 안에서 무지개가 아래에서 위로 흐른다. 노리쇠 손잡이 끝은 깎은 보석.
 // 꺼낼 때(1.1초) — 총을 옆으로 돌려 들며, 총열의 빛이 뒤에서 앞으로 차오르고, 접혀 있던 금 받침대가 펼쳐지며 그 사이에 프리즘이
-// 생겨나 빠르게 돈다. 맞물리는 순간 무지갯빛 고리가 터지고 홀로그램 고리가 펼쳐진다. 재장전은 전용(reloadAnim.js의 prismReload) — 빛이 셀로 빠지고,
-// 셀이 손안에서 무지갯빛 가루로 부서지고, 빈 셀을 꽂으면 일곱 빛깔이 한 칸씩 총열을 채운 뒤 노리쇠가 당겨진다.
+// 생겨나 빠르게 돈다. 맞물리는 순간 무지갯빛 고리가 터지고 홀로그램 고리가 펼쳐진다. 재장전은 전용(reloadAnim.js의
+// prismReload) — 받침대가 벌어지며 빛이 셀로 빠지고, 셀이 손안에서 결정 조각과 무지갯빛 가루로 부서지고, 손 위로 빛이 소용돌이쳐
+// 새 셀이 빚어진다. 꽂으면 셀에서 빛 구슬 일곱이 차례로 나와 총열을 감아 돌며 제 칸을 채우고, 흰 서지가 총열을 달려 받침대가 닫히고,
+// 노리쇠의 불꽃 뒤에 프리즘이 일곱 빛깔 부채를 쏘아 내며, 총이 제 축으로 한 바퀴 구르며 돌아온다(chargeAt 위의 시각표).
 // 쥐는 자리 · 탄창 자리 · 조준점은 스나이퍼와 같다.
 const ULT_SNIPER_DRAW = 1.1;
 const ULT_SNIPER_SPECTRUM = [0xff3d4a, 0xff8f2e, 0xffe14a, 0x4dff8a, 0x3ad7ff, 0x4f6bff, 0xb562ff]; // 빨주노초파남보
@@ -14746,7 +14748,7 @@ function ultSniperCoreMaterial(u) {
     blending: THREE.AdditiveBlending,
     vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uFill; uniform float uFlash; uniform float uBand; uniform float uMode;
+      uniform float uTime; uniform float uFill; uniform float uFlash; uniform float uBand; uniform float uMode; uniform float uSurge;
       varying vec2 vUv;
       ${ULT_SNIPER_GLSL}
       void main() {
@@ -14758,6 +14760,7 @@ function ultSniperCoreMaterial(u) {
         float band = step(fract(s * 7.0), clamp(uBand - idx, 0.0, 1.0));
         vec3 bands = spectral(idx) * band * 1.6;
         vec3 col = mix(flow * lit, bands, uMode) + vec3(1.0) * head * 1.3 * (1.0 - uMode) + vec3(1.0) * uFlash * 1.6;
+        col += uSurge < 0.0 ? vec3(0.0) : vec3(1.0) * exp(-pow((s - uSurge) * 16.0, 2.0)) * 2.2; // 재장전의 흰 서지
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -14866,7 +14869,7 @@ function ultCrystalMaterial(u) {
 }
 // 면을 나눈(꼭짓점을 공유하지 않는) 지오메트리 — 결정의 면이 저마다 평평하게 빛난다.
 function ultFaceted(geo) {
-  const flat = geo.toNonIndexed();
+  const flat = geo.index ? geo.toNonIndexed() : geo; // 다면체(정팔면체 · 정사면체)는 처음부터 면이 나뉘어 있다
   flat.computeVertexNormals();
   return flat;
 }
@@ -14914,7 +14917,7 @@ function makeUltimateSniper() {
   });
   const crystalU = { uTime: { value: 0 }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintAmt: { value: 0 } };
   const crystal = ultCrystalMaterial(crystalU);
-  const coreU = { uTime: { value: 0 }, uFill: { value: 1 }, uFlash: { value: 0 }, uBand: { value: 0 }, uMode: { value: 0 } };
+  const coreU = { uTime: { value: 0 }, uFill: { value: 1 }, uFlash: { value: 0 }, uBand: { value: 0 }, uMode: { value: 0 }, uSurge: { value: -1 } };
 
   const root = new THREE.Group();
   const g = new THREE.Group(); // 꺼낼 때 총 전체가 움직인다 — 재장전 자세(root)와 겹치지 않게 한 겹 안에 둔다
@@ -15095,6 +15098,7 @@ function makeUltimateSniper() {
   g.add(support);
 
   // ── 빛 효과 ──
+  const easeOutCubic = (x) => 1 - (1 - x) ** 3;
   const MUZZLE = new THREE.Vector3(0, bore, -0.985);
   const muzzleRings = [0, 1].map(() => fxRing(g, 0xffffff, 0.9));
   const sparks = Array.from({ length: 21 }, () => ({ sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), t: 1 }));
@@ -15115,9 +15119,19 @@ function makeUltimateSniper() {
     }
     ringT = 0;
   }
-  const motes = Array.from({ length: 34 }, () => ({ sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), t: 1 }));
+
+  // 재장전 효과들 — 부서지는 셀의 결정 조각 · 가루, 손 위에서 빛이 빚어 내는 새 셀, 셀에서 나와 총열을 감아 도는 빛 구슬 일곱,
+  // 칸마다 터지는 빛깔 고리, 총열을 달리는 흰 서지, 노리쇠의 불꽃, 프리즘이 쏘아 내는 일곱 빛깔 부채.
+  const motes = Array.from({ length: 34 }, () => ({ sprite: fxSprite(g, 0xffffff), v: new THREE.Vector3(), t: 1, life: 1 }));
   const shatterFlash = fxSprite(g, 0xffffff);
   let shatterT = 1;
+  const shards = Array.from({ length: 14 }, (_, i) => {
+    const mesh = new THREE.Mesh(ultFaceted(new THREE.TetrahedronGeometry(0.0075 + (i % 4) * 0.0028)), crystal);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return { mesh, v: new THREE.Vector3(), spin: new THREE.Vector3(), t: 1 };
+  });
   function shatterCell() {
     shatterT = 0;
     motes.forEach((m, i) => {
@@ -15130,8 +15144,71 @@ function makeUltimateSniper() {
       m.v.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(0.1 + Math.random() * 0.22);
       m.life = 0.7 + Math.random() * 0.5;
     });
+    for (const s of shards) { // 결정 조각 — 사방으로 튀며 구르다 떨어진다
+      s.t = 0;
+      s.mesh.visible = true;
+      s.mesh.position.copy(mag.position);
+      const a = Math.random() * TAU;
+      s.v.set(Math.cos(a) * (0.25 + Math.random() * 0.35), 0.15 + Math.random() * 0.4, Math.sin(a) * (0.25 + Math.random() * 0.35));
+      s.spin.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
+    }
   }
   const seatRing = fxRing(g, 0xffffff, 0.84);
+  const gather = Array.from({ length: 28 }, (_, i) => { // 새 셀로 모여드는 빛 알갱이
+    const sprite = fxSprite(g, ULT_SNIPER_SPECTRUM[i % 7]);
+    return { sprite, a0: (i / 28) * TAU * 3 + Math.random(), r0: 0.07 + Math.random() * 0.06, lag: Math.random() * 0.03, rise: (Math.random() - 0.5) * 0.08 };
+  });
+  const formGlow = fxSprite(g, 0xffffff);
+  const formRing = fxRing(g, 0xffffff, 0.86);
+  // 빛 구슬 일곱 — 셀에서 나와 총열을 감아 돌며 자기 칸까지 가서 들어간다. 머리 하나에 꼬리 둘.
+  const BARREL_LEN_Z0 = -0.36;
+  const BARREL_LEN_Z1 = -0.87;
+  const bandZ = (i) => BARREL_LEN_Z0 + (BARREL_LEN_Z1 - BARREL_LEN_Z0) * ((i + 0.5) / 7);
+  const orbs = ULT_SNIPER_SPECTRUM.map((color) => ({
+    head: fxSprite(g, color), tails: [fxSprite(g, color), fxSprite(g, color), fxSprite(g, color)], ring: fxRing(g, color, 0.8),
+  }));
+  const ORB_START = 0.48;
+  const ORB_STEP = 0.2 / 7;
+  const ORB_TRAVEL = 0.06;
+  const _orbP = new THREE.Vector3();
+  function orbAt(i, u, out) { // u 0 → 1: 셀 → 총열 뿌리 → 나선으로 감아 돌며 자기 칸 → 총열 속으로
+    const r0 = 0.034;
+    const start = _orbP.set(Math.cos(i) * r0, bore + Math.sin(i) * r0, -0.38);
+    if (u < 0.28) return out.copy(mag.position).lerp(start, smoothRamp(u, 0, 0.28));
+    const k = (u - 0.28) / 0.72;
+    const a = i + k * 2.4 * TAU;
+    const r = r0 * (1 - smoothRamp(k, 0.82, 1) * 0.8);
+    return out.set(Math.cos(a) * r, bore + Math.sin(a) * r, -0.38 + (bandZ(i) + 0.38) * k);
+  }
+  // 흰 서지가 총열을 달릴 때 유리관 겉이 함께 빛난다.
+  const sleeveGlow = cyl(0.0225, 0.0225, BARREL_LEN_Z0 - BARREL_LEN_Z1 - 0.13, new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  }), { y: bore, z: (BARREL_LEN_Z0 + BARREL_LEN_Z1) / 2 - 0.065, seg: 30, open: true });
+  sleeveGlow.visible = false;
+  sleeveGlow.userData.reloadProp = true;
+  sleeveGlow.renderOrder = 3;
+  g.add(sleeveGlow);
+  const boltSparks = Array.from({ length: 10 }, () => ({ sprite: fxSprite(g, 0xffe7b0), v: new THREE.Vector3(), t: 1 }));
+  function sparkBolt() {
+    for (const s of boltSparks) {
+      s.t = 0;
+      s.sprite.visible = true;
+      s.sprite.position.set(bolt.position.x + 0.078, bolt.position.y, bolt.position.z);
+      s.v.set(0.1 + Math.random() * 0.25, (Math.random() - 0.2) * 0.3, (Math.random() - 0.5) * 0.3);
+    }
+  }
+  const fanGeo = new THREE.CylinderGeometry(0.0026, 0.0007, 1, 6, 1, true);
+  fanGeo.translate(0, 0.5, 0);
+  fanGeo.rotateX(-Math.PI / 2); // 밑동이 원점, 앞(-z)으로 뻗는다
+  const fan = ULT_SNIPER_SPECTRUM.map((color, i) => {
+    const mesh = new THREE.Mesh(fanGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    mesh.position.copy(MUZZLE);
+    mesh.rotation.set(0.04 + (i % 2) * 0.02, (i - 3) * 0.11, 0);
+    mesh.visible = false;
+    mesh.userData.reloadProp = true;
+    g.add(mesh);
+    return mesh;
+  });
 
   let time = 0;
   let charge = 1; // 1이면 다음 발까지 다 찼다
@@ -15142,6 +15219,8 @@ function makeUltimateSniper() {
   let drawT = ULT_SNIPER_DRAW;
   let reloading = false;
   let shattered = false;
+  let formed = false;
+  let sparked = false;
   let readied = false;
   let tintIdx = -1; // 재장전 때 프리즘이 물든 빛깔(-1이면 무지갯빛 그대로)
 
@@ -15149,12 +15228,23 @@ function makeUltimateSniper() {
     g.position.set(0.02 * k, 0.12 * k, 0.17 * k);
     g.rotation.set(0.05 * k, 0.72 * k, -0.22 * k);
   }
+  function setArms(a) { // 받침대 — 0이면 제자리, 양수면 총열 쪽으로 접히고, 음수면 바깥으로 벌어진다
+    for (const { arm, side } of cradle) arm.rotation.y = side * a;
+  }
   function unfold(k) { // 받침대가 총열 쪽으로 접혔다(0) 펼쳐진다(1), 프리즘은 그 사이에서 생겨난다
-    for (const { arm, side } of cradle) arm.rotation.y = side * (1 - k) * 1.25;
+    setArms((1 - k) * 1.25);
     prismPivot.scale.setScalar(Math.max(0.001, k));
   }
 
-  // 재장전(reloadAnim.js의 prismReload) — 진행률(0~1)에 맞춰 빛을 그린다.
+  // 재장전(reloadAnim.js의 prismReload, 4초) — 진행률(0~1)에 맞춰 빛을 그린다. 시각표:
+  //   0.02~0.12 받침대가 벌어지며 프리즘이 앞으로 떠오르고, 총열의 빛이 셀로 빠진다.
+  //   0.14 셀이 튕겨 나온다 → 0.17 손안에서 부서진다 — 섬광, 결정 조각 열넷이 튀어 구르고, 무지갯빛 가루가 흩어진다.
+  //   0.27~0.36 손 위로 빛 알갱이가 소용돌이치며 모여 새 셀이 빚어진다 → 0.36 완성의 섬광과 고리 → 0.42 꽂힌다.
+  //   0.48~0.74 셀에서 빛 구슬 일곱이 차례로 나와 총열을 감아 돌며 자기 칸으로 들어가고, 들어갈 때마다 그 칸이 그 빛깔로 차며
+  //             그 빛깔 고리가 터진다. 프리즘도 그 빛깔로 물들며 점점 빨리 돈다.
+  //   0.745~0.79 흰 서지가 뒤에서 앞으로 총열을 달리고 유리관이 빛난다 → 0.79 받침대가 "탁" 닫히며 프리즘을 붙든다.
+  //   0.79 노리쇠가 당겨지며 불꽃이 튄다 → 0.86 준비 완료 — 프리즘이 일곱 빛깔 부채를 쏘아 내고 무지갯빛 고리 · 빛 조각이 터진다.
+  //   0.9~1 총이 제 축으로 한 바퀴 구르며 제자리로 돌아온다(reloadAnim.js의 rig).
   function chargeAt(p) {
     reloading = true;
     if (drawT < ULT_SNIPER_DRAW) {
@@ -15162,68 +15252,157 @@ function makeUltimateSniper() {
       present(0);
       unfold(1);
     }
-    // 빛이 총열에서 셀로 빠진다(0.02~0.12) → 셀이 부서진다(0.17~0.26) → 빈 셀(0.3~) → 꽂힌다(0.42) → 셀이 아래부터 차고(0.5~0.56)
-    // 일곱 빛깔이 한 칸씩 총열을 채운다(0.54~0.74) → 노리쇠(0.77) → 준비 완료의 무지갯빛 고리(0.86).
+    // 받침대 · 프리즘 — 벌어져 프리즘이 떠오르고(0.02~0.12), 서지가 닿는 순간 닫힌다(0.79, 살짝 넘쳤다 돌아온다).
+    const open = smoothRamp(p, 0.02, 0.12) * (1 - fxBack(fxRamp(p, 0.775, 0.81)));
+    setArms(-0.42 * open);
+    prismPivot.position.z = PRISM_Z - 0.03 * open;
+    prismPivot.scale.setScalar(1);
+    // 총열 속 빛.
     const drain = 1 - smoothRamp(p, 0.02, 0.12);
     const infuse = fxRamp(p, 0.54, 0.74);
     if (p < 0.54) {
       coreU.uMode.value = 0;
       coreU.uFill.value = drain;
-    } else if (p < 0.76) {
+    } else if (p < 0.79) {
       coreU.uMode.value = 1;
       coreU.uBand.value = infuse * 7;
     } else {
-      coreU.uMode.value = 1 - smoothRamp(p, 0.76, 0.82);
+      coreU.uMode.value = 1 - smoothRamp(p, 0.79, 0.85);
       coreU.uBand.value = 7;
       coreU.uFill.value = 1;
     }
-    // 프리즘 — 빛이 빠지면 흐려지고, 총열에 빛깔이 한 칸 들어올 때마다 그 빛깔로 물든다.
-    tintIdx = p >= 0.54 && p < 0.76 ? Math.min(6, Math.floor(infuse * 7)) : -1;
+    const surge = fxRamp(p, 0.745, 0.79);
+    coreU.uSurge.value = surge > 0 && surge < 1 ? surge * 1.1 - 0.05 : -1;
+    sleeveGlow.visible = surge > 0 && surge < 1;
+    sleeveGlow.material.opacity = Math.sin(surge * Math.PI) * 0.32;
+    sleeveGlow.material.color.setHSL((surge * 0.8) % 1, 0.6, 0.8);
+    // 프리즘 — 빛이 빠지면 흐려지고, 빛깔이 한 칸 들어올 때마다 그 빛깔로 물든다.
+    tintIdx = p >= 0.54 && p < 0.745 ? Math.min(6, Math.floor(infuse * 7)) : -1;
     crystalU.uTintAmt.value = tintIdx >= 0 ? 1 : p >= 0.12 && p < 0.54 ? 0.6 : 0;
     if (tintIdx >= 0) crystalU.uTint.value.set(ULT_SNIPER_SPECTRUM[tintIdx]);
     else if (p >= 0.12 && p < 0.54) crystalU.uTint.value.setRGB(0.25, 0.25, 0.3);
-    spin = p < 0.12 ? 0.7 * drain : p < 0.54 ? 0.08 : 0.08 + infuse * 3;
-    // 셀 — 부서지며 작아졌다가, 새 셀은 비어 있고, 꽂힌 뒤 아래부터 찬다.
-    const crumble = smoothRamp(p, 0.17, 0.26);
+    spin = p < 0.12 ? 0.7 * drain : p < 0.54 ? 0.08 : 0.08 + infuse * 4 + surge * 6;
+    // 셀 — 손안에서 부서지고(0.17~0.24), 손 위에서 빛으로 빚어진다(0.29~0.36).
     if (p >= 0.17 && !shattered) {
       shattered = true;
       shatterCell();
     }
     if (p < 0.17) shattered = false;
-    mag.scale.setScalar(p < 0.27 ? Math.max(0.001, 1 - crumble) : 1);
-    const fill = p < 0.27 ? 1 : smoothRamp(p, 0.5, 0.56);
-    cellFill.scale.y = Math.max(0.001, fill);
-    cellCore.visible = fill > 0.002;
+    const crumble = smoothRamp(p, 0.17, 0.24);
+    const grow = fxBack(fxRamp(p, 0.29, 0.36));
+    mag.scale.setScalar(Math.max(0.001, p < 0.26 ? 1 - crumble : p < 0.36 ? grow : 1));
+    cellFill.scale.y = 1;
+    cellCore.visible = true;
+    gather.forEach((d, i) => {
+      const k = fxRamp(p, 0.27 + d.lag, 0.35 + d.lag);
+      d.sprite.visible = k > 0 && k < 1;
+      if (!d.sprite.visible) return;
+      const a = d.a0 + k * 7;
+      const r = d.r0 * (1 - k) ** 1.4;
+      d.sprite.position.set(mag.position.x + Math.cos(a) * r, mag.position.y + Math.sin(a) * r * 0.7 + d.rise * (1 - k), mag.position.z + Math.sin(a + 1.3) * r * 0.6);
+      d.sprite.scale.setScalar(0.012 + Math.sin(k * Math.PI) * 0.014);
+      d.sprite.material.opacity = Math.min(1, k * 4) * (1 - k * 0.3);
+      d.sprite.material.color.set(ULT_SNIPER_SPECTRUM[i % 7]);
+    });
+    const form = fxRamp(p, 0.28, 0.4);
+    formGlow.visible = form > 0 && form < 1;
+    if (formGlow.visible) {
+      formGlow.position.copy(mag.position);
+      const pop = Math.max(0, 1 - Math.abs(p - 0.36) / 0.025);
+      formGlow.scale.setScalar(0.04 + smoothRamp(p, 0.28, 0.35) * 0.05 + pop * 0.1);
+      formGlow.material.opacity = Math.min(1, form * 3) * (1 - smoothRamp(p, 0.37, 0.4)) * 0.8 + pop * 0.2;
+      formGlow.material.color.setHSL((p * 9) % 1, 0.55, 0.85);
+    }
+    if (p >= 0.36 && !formed) formed = true;
+    if (p < 0.36) formed = false;
+    const fr = fxRamp(p, 0.36, 0.41);
+    formRing.visible = fr > 0 && fr < 1;
+    if (formRing.visible) {
+      formRing.position.copy(mag.position);
+      formRing.rotation.set(Math.PI / 2 - 0.1, 0, 0);
+      formRing.scale.setScalar(0.03 + easeOutCubic(fr) * 0.12);
+      formRing.material.opacity = (1 - fr) * 0.9;
+      formRing.material.color.setHSL((fr * 0.7) % 1, 0.85, 0.75);
+    }
     const seat = fxRamp(p, 0.42, 0.5);
     seatRing.visible = seat > 0 && seat < 1;
     if (seatRing.visible) {
       seatRing.position.copy(mag.position);
       seatRing.rotation.set(Math.PI / 2 - 0.1, 0, 0);
-      seatRing.scale.setScalar(0.03 + seat * 0.12);
+      seatRing.scale.setScalar(0.03 + seat * 0.14);
       seatRing.material.opacity = (1 - seat) * 0.9;
       seatRing.material.color.setHSL((p * 7) % 1, 0.9, 0.7);
     }
+    // 빛 구슬 일곱과 칸마다 터지는 고리.
+    orbs.forEach((o, i) => {
+      const t0 = ORB_START + i * ORB_STEP;
+      const u = (p - t0) / ORB_TRAVEL;
+      const live = u > 0 && u < 1;
+      o.head.visible = live;
+      if (live) {
+        orbAt(i, u, o.head.position);
+        o.head.scale.setScalar(0.034 + Math.sin(u * Math.PI) * 0.016);
+        o.head.material.opacity = 1;
+      }
+      o.tails.forEach((tail, k) => {
+        const ut = u - (k + 1) * 0.06;
+        tail.visible = live && ut > 0;
+        if (!tail.visible) return;
+        orbAt(i, ut, tail.position);
+        tail.scale.setScalar(0.026 - k * 0.006);
+        tail.material.opacity = 0.75 - k * 0.2;
+      });
+      const rk = (p - (t0 + ORB_TRAVEL)) / 0.05;
+      o.ring.visible = rk > 0 && rk < 1;
+      if (o.ring.visible) {
+        o.ring.position.set(0, bore, bandZ(i));
+        o.ring.scale.setScalar(0.026 + easeOutCubic(rk) * 0.06);
+        o.ring.material.opacity = (1 - rk) * 0.95;
+      }
+    });
+    // 노리쇠의 불꽃(0.79).
+    if (p >= 0.79 && !sparked) {
+      sparked = true;
+      sparkBolt();
+    }
+    if (p < 0.79) sparked = false;
+    // 준비 완료(0.86) — 무지갯빛 고리 · 빛 조각과 일곱 빛깔 부채.
     if (p >= 0.86 && !readied) {
       readied = true;
       flash = 1;
-      spinBoost = 12;
-      burst(0.6);
+      spinBoost = 14;
+      burst(0.8);
     }
     if (p < 0.86) readied = false;
+    const fk = fxRamp(p, 0.86, 0.95);
+    fan.forEach((m, i) => {
+      m.visible = fk > 0 && fk < 1;
+      if (!m.visible) return;
+      const w = 1 + (1 - fk) * 1.5;
+      m.scale.set(w, w, 0.05 + easeOutCubic(Math.min(1, fk * 2.2)) * (0.42 + (i % 3) * 0.05));
+      m.material.opacity = (1 - fk) ** 1.5 * 0.95;
+    });
   }
   function endCharge() {
     reloading = false;
-    shattered = readied = false;
+    shattered = formed = sparked = readied = false;
     tintIdx = -1;
     crystalU.uTintAmt.value = 0;
     coreU.uMode.value = 0;
     coreU.uFill.value = 1;
     coreU.uBand.value = 0;
+    coreU.uSurge.value = -1;
     charge = 1;
     mag.scale.setScalar(1);
     cellFill.scale.y = 1;
     cellCore.visible = true;
-    seatRing.visible = false;
+    setArms(0);
+    prismPivot.position.z = PRISM_Z;
+    for (const fx of [seatRing, formGlow, formRing, sleeveGlow, ...fan, ...gather.map((d) => d.sprite)]) fx.visible = false;
+    for (const o of orbs) {
+      o.head.visible = o.ring.visible = false;
+      for (const tail of o.tails) tail.visible = false;
+    }
     spin = 0.7;
   }
 
@@ -15319,9 +15498,29 @@ function makeUltimateSniper() {
         shatterT = Math.min(1, shatterT + dt / 0.35);
         shatterFlash.visible = shatterT < 1;
         shatterFlash.position.copy(mag.position);
-        shatterFlash.scale.setScalar(0.05 + shatterT * 0.12);
-        shatterFlash.material.opacity = (1 - shatterT) * 0.9;
+        shatterFlash.scale.setScalar(0.06 + shatterT * 0.16);
+        shatterFlash.material.opacity = (1 - shatterT) * 0.95;
         shatterFlash.material.color.setHSL((time * 2) % 1, 0.7, 0.8);
+      }
+      for (const sh of shards) { // 결정 조각 — 튀어 구르다 떨어지며 작아진다
+        if (sh.t >= 1) continue;
+        sh.t = Math.min(1, sh.t + dt / 0.9);
+        sh.mesh.visible = sh.t < 1;
+        sh.v.y -= dt * 0.9;
+        sh.mesh.position.addScaledVector(sh.v, dt);
+        sh.mesh.rotation.x += sh.spin.x * dt;
+        sh.mesh.rotation.y += sh.spin.y * dt;
+        sh.mesh.rotation.z += sh.spin.z * dt;
+        sh.mesh.scale.setScalar(Math.max(0.001, 1 - sh.t ** 3));
+      }
+      for (const s of boltSparks) { // 노리쇠의 불꽃
+        if (s.t >= 1) continue;
+        s.t = Math.min(1, s.t + dt / 0.32);
+        s.sprite.visible = s.t < 1;
+        s.v.y -= dt * 0.6;
+        s.sprite.position.addScaledVector(s.v, dt);
+        s.sprite.scale.setScalar(0.012 * (1 - s.t) + 0.003);
+        s.sprite.material.opacity = 1 - s.t;
       }
     },
     reload: { style: "prismReload", support, mag, bolt, charge: chargeAt, endCharge },
@@ -15349,9 +15548,13 @@ function makeUltimateSniper() {
     drawT = ULT_SNIPER_DRAW;
     flash = spinBoost = 0;
     ringT = 1;
-    for (const s of [...sparks, ...motes]) {
+    for (const s of [...sparks, ...motes, ...boltSparks]) {
       s.t = 1;
       s.sprite.visible = false;
+    }
+    for (const sh of shards) {
+      sh.t = 1;
+      sh.mesh.visible = false;
     }
     shatterT = 1;
     shatterFlash.visible = false;

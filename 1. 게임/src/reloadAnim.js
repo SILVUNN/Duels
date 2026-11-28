@@ -668,10 +668,15 @@ const PLANS = {
       ],
     };
   },
-  // 얼티밋 스나이퍼(얼티밋) — 빛이 총열에서 셀로 빠지고(0.02~0.12), 왼손이 셀을 뽑아 내리는 동안 셀이 손안에서 무지갯빛 가루로
-  // 부서진다(0.17~0.26). 화면 밖에서 빈 유리 셀을 가져와 꽂으면(0.42) 총을 옆으로 눕혀 들고, 셀이 아래부터 차오른 뒤 일곱 빛깔이
-  // 빨강부터 한 칸씩 총열을 채운다(0.54~0.74). 노리쇠가 저절로 당겨졌다 닫히고(0.77) 총구에서 무지갯빛 고리가 터진다(0.86).
-  // 재장전 4초 기준. 셀 · 총열 · 프리즘의 빛은 viewmodel.js의 makeUltimateSniper가 진행률로 그린다.
+  // 얼티밋 스나이퍼(얼티밋, 사용자 요청 — "재장전 모션 훨씬 더 고퀄이고, 화려하게") — 재장전 4초 기준. 빛은 viewmodel.js의
+  // makeUltimateSniper가 진행률로 그리고(chargeAt 위의 시각표), 여기서는 손 · 셀 · 노리쇠와 총 전체의 자세(rig)를 짠다:
+  //   0~0.1   총을 들어 올려 비튼다(셀 우물이 화면에 들어온다). 받침대가 벌어지며 빛이 셀로 빠진다.
+  //   0.135   왼손이 셀을 잡아 → 0.14 셀이 튕겨 나오는 충격 → 0.17 손안에서 셀이 부서지는 충격(총이 한 번 떨린다).
+  //   0.27~0.37 빈손을 화면 가운데 쪽으로 들어 올리면 그 위로 빛이 소용돌이쳐 새 셀이 빚어지고, 총도 손 쪽으로 기울여 들여다본다.
+  //   0.4~0.42 셀을 비스듬히 걸어 밀어 넣는다(꽂히는 충격).
+  //   0.47~0.53 총을 옆으로 눕혀 들어 총열이 화면을 가로지르게 한다 → 0.53~0.74 빛 구슬이 총열을 채우는 동안 천천히 돌려 보여 준다.
+  //   0.745~0.79 흰 서지가 달리는 동안 총이 잘게 떤다 → 0.79 받침대가 닫히는 충격과 노리쇠(당겨졌다 0.84에 닫힌다).
+  //   0.86    준비 완료의 반동 → 0.9~1 총이 제 축(총열)으로 한 바퀴 구르며 제자리로 돌아온다.
   prismReload(spec) {
     const H = rest(spec.support);
     const M = rest(spec.mag);
@@ -682,20 +687,21 @@ const PLANS = {
     const hold = (magPos, dRot = Z) => [add(magPos, grip), add(gripRot, dRot)];
     const pOut = sub(M.pos, mul(axis, 0.06)); // 튕겨 나온 자리
     const crumbleRot = [0.45, 0.25, 0.35];
-    const pAway = add(M.pos, [-0.05, -0.15, 0.03]); // 손안에서 부서지는 자리 — 화면 아래 가장자리
-    const newRot = [-0.5, 0, -0.25];
-    const pNew = add(M.pos, [-0.04, OFF_Y + 0.02, -0.04]);
+    const pAway = add(M.pos, [-0.05, -0.13, 0.03]); // 손안에서 부서지는 자리
+    const formRot = [-0.3, 0.35, -0.2];
+    const pForm = add(M.pos, [-0.075, -0.07, -0.06]); // 빛이 새 셀을 빚는 자리 — 화면 안, 셀 우물의 앞 아래
     const pPre = sub(M.pos, mul(axis, 0.072));
     const pSeat = add(M.pos, mul(axis, 0.006));
     const mag = track(spec.mag, [
       K(0, M.pos, M.rot, { vis: true }),
       K(0.135, M.pos, M.rot),
       K(0.16, pOut, M.rot, { ease: "out" }),
-      K(0.25, pAway, add(M.rot, crumbleRot), { ease: "inOut" }),
-      K(0.27, pAway, null, { vis: false }),
-      K(0.29, pNew, add(M.rot, newRot), { vis: false }),
-      K(0.3, pNew, add(M.rot, newRot), { vis: true }),
-      K(0.385, pPre, add(M.rot, [-0.18, 0, 0.04]), { ease: "inOut" }),
+      K(0.24, pAway, add(M.rot, crumbleRot), { ease: "inOut" }),
+      K(0.25, pAway, null, { vis: false }),
+      K(0.27, pForm, add(M.rot, formRot), { vis: false }),
+      K(0.28, pForm, add(M.rot, formRot), { vis: true }),
+      K(0.37, add(pForm, [0, 0.012, 0]), add(M.rot, add(formRot, [0, 0.6, 0]))), // 빚어지는 동안 손 위에서 천천히 돈다
+      K(0.4, pPre, add(M.rot, [-0.18, 0, 0.04]), { ease: "inOut" }),
       K(0.42, pSeat, M.rot, { ease: "in" }),
       K(0.45, M.pos, M.rot, { ease: "out" }),
       K(1, M.pos, M.rot),
@@ -705,21 +711,25 @@ const PLANS = {
       K(0.1, H.pos, H.rot),
       K(0.135, ...hold(M.pos), { ease: "inOut" }),
       K(0.16, ...hold(pOut), { ease: "out" }),
-      K(0.25, ...hold(pAway, crumbleRot), { ease: "inOut" }),
-      K(0.3, ...hold(pNew, newRot), { ease: "in" }),
-      K(0.385, ...hold(pPre, [-0.18, 0, 0.04]), { ease: "inOut" }),
+      K(0.24, ...hold(pAway, crumbleRot), { ease: "inOut" }),
+      K(0.275, ...hold(add(pForm, [0, -0.014, 0]), formRot), { ease: "inOut" }),
+      K(0.37, ...hold(add(pForm, [0, -0.002, 0]), add(formRot, [0, 0.6, 0]))),
+      K(0.4, ...hold(pPre, [-0.18, 0, 0.04]), { ease: "inOut" }),
       K(0.42, ...hold(pSeat), { ease: "in" }),
       K(0.45, ...hold(M.pos), { ease: "out" }),
       K(0.55, H.pos, H.rot, { ease: "inOut" }),
       K(1, H.pos, H.rot),
     ]);
     const bolt = track(spec.bolt, [
-      K(0, B.pos, B.rot), K(0.76, B.pos), K(0.79, add(B.pos, [0, 0, 0.075]), null, { ease: "out" }),
-      K(0.815, add(B.pos, [0, 0, 0.075])), K(0.84, B.pos, null, { ease: "in" }), K(1, B.pos),
+      K(0, B.pos, B.rot), K(0.785, B.pos), K(0.8, add(B.pos, [0, 0, 0.08]), null, { ease: "out" }),
+      K(0.825, add(B.pos, [0, 0, 0.08])), K(0.84, B.pos, null, { ease: "in" }), K(1, B.pos),
     ]);
-    const C = { pos: [-0.03, 0.2, 0.03], rot: [0.12, 0.8, -0.2] }; // 셀을 가는 동안 — 들어 올려 비튼다(탄창 우물이 화면에 들어온다)
-    const E = { pos: [0.16, 0.15, 0.24], rot: [0.08, 1.02, -0.08] }; // 빛을 채우는 동안 — 옆으로 눕혀 총열이 화면을 가로지른다
-    const hum = (t, y, roll) => K(t, add(E.pos, [0, y, 0]), add(E.rot, [0, 0, roll]));
+    const C = { pos: [-0.03, 0.2, 0.03], rot: [0.12, 0.8, -0.2] }; // 셀을 가는 동안 — 들어 올려 비튼다
+    const F = { pos: [-0.05, 0.215, 0.05], rot: [0.2, 0.86, -0.3] }; // 새 셀이 빚어지는 동안 — 손 쪽으로 기울여 들여다본다
+    const E = { pos: [0.2, 0.13, 0.16], rot: [0.08, 0.86, -0.08] }; // 빛을 채우는 동안 — 옆으로 눕혀 총열이 화면을 가로지른다(총구까지 화면 안)
+    const E2 = { pos: [0.19, 0.135, 0.16], rot: [0.06, 0.96, -0.12] }; // 채우는 동안 천천히 돌려 보인 끝
+    const jolt = (base, t, dy, dRot) => K(t, add(base.pos, [0, dy, 0]), add(base.rot, dRot), { ease: "out" });
+    const shake = (t, y, roll) => K(t, add(E2.pos, [0, y, 0]), add(E2.rot, [0, 0, roll]));
     return {
       tracks: [mag, hand, bolt],
       custom: spec.charge,
@@ -727,20 +737,31 @@ const PLANS = {
       rig: [
         K(0, Z, Z),
         K(0.1, C.pos, C.rot, { ease: "inOut" }),
-        K(0.415, C.pos, C.rot),
-        K(0.435, add(C.pos, [0, 0.014, 0]), add(C.rot, [0.06, 0, 0.025]), { ease: "out" }), // 셀을 꽂는 충격
+        K(0.135, C.pos, C.rot),
+        jolt(C, 0.148, 0.01, [0.045, 0, 0.02]), // 셀이 튕겨 나오는 충격
+        K(0.165, C.pos, C.rot),
+        jolt(C, 0.178, -0.008, [-0.04, 0, -0.03]), // 셀이 부서지는 충격
+        K(0.2, C.pos, C.rot),
+        K(0.29, F.pos, F.rot, { ease: "inOut" }),
+        K(0.37, F.pos, F.rot),
+        K(0.415, C.pos, C.rot, { ease: "inOut" }),
+        jolt(C, 0.432, 0.015, [0.065, 0, 0.028]), // 셀을 꽂는 충격
+        K(0.47, C.pos, C.rot),
         K(0.53, E.pos, E.rot, { ease: "inOut" }),
-        hum(0.6, 0.002, 0.008), hum(0.67, -0.002, -0.008), hum(0.74, 0.002, 0.01),
-        K(0.765, E.pos, E.rot),
-        K(0.79, add(E.pos, [0, 0.006, 0.02]), add(E.rot, [0.05, 0, 0]), { ease: "out" }), // 노리쇠
-        K(0.84, E.pos, E.rot),
-        K(0.87, add(E.pos, [0, 0.018, 0.07]), add(E.rot, [0.16, 0, 0]), { ease: "out" }), // 준비 완료의 반동
-        K(0.92, add(E.pos, [0, 0.004, 0.015]), add(E.rot, [0.03, 0, 0])),
-        K(1, Z, Z, { ease: "inOut" }),
+        K(0.745, E2.pos, E2.rot), // 빛 구슬이 총열을 채우는 동안 천천히 돌려 보인다
+        shake(0.752, 0.002, 0.012), shake(0.759, -0.002, -0.012), shake(0.766, 0.003, 0.014), shake(0.773, -0.003, -0.014),
+        shake(0.78, 0.002, 0.01), K(0.787, E2.pos, E2.rot),
+        jolt(E2, 0.8, 0.008, [0.06, 0, 0]), // 받침대가 닫히고 노리쇠가 당겨지는 충격
+        K(0.825, E2.pos, E2.rot),
+        jolt(E2, 0.845, 0.005, [0.03, 0, 0]), // 노리쇠가 닫히는 충격
+        K(0.855, E2.pos, E2.rot),
+        K(0.875, add(E2.pos, [0, 0.022, 0.08]), add(E2.rot, [0.2, 0, 0]), { ease: "out" }), // 준비 완료의 반동
+        K(0.9, add(E2.pos, [0, 0.008, 0.025]), add(E2.rot, [0.05, 0, 0])),
+        K(1, Z, [0, 0, -Math.PI * 2], { ease: "inOut" }), // 제 축으로 한 바퀴 구르며 돌아온다(-2π는 0과 같은 자세다)
       ],
       events: [
-        [0.03, "prismWake"], [0.14, "prismEject"], [0.17, "prismShatter"], [0.42, "prismSeat"], [0.5, "prismInfuse"],
-        [0.77, "prismBolt"], [0.86, "prismReady"],
+        [0.03, "prismWake"], [0.14, "prismEject"], [0.17, "prismShatter"], [0.27, "prismForm"], [0.42, "prismSeat"], [0.48, "prismInfuse"],
+        [0.745, "prismSurge"], [0.79, "prismBolt"], [0.86, "prismReady"], [0.9, "prismTwirl"],
       ],
     };
   },
