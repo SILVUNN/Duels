@@ -59,6 +59,13 @@ export function createWeapon(def) {
     state.chargeTime = 0;
   }
 
+  // 탄만 다시 채운다(사격장 — 다 쓴 탄을 바로 채운다, src/main.js의 updateRangeExtras). resetAmmo와 달리 재사용 대기 시간 ·
+  // 특수 동작 대기 · 당기는 중 · 점사 중은 건드리지 않는다 — 건드리면 대기 없이 연달아 써지고, 당기던 올가미가 매번 풀린다.
+  function refillAmmo() {
+    state.ammo = def.reloadChunk ?? def.maxAmmo ?? 0;
+    state.reserveAmmo = def.reloadChunk != null ? Math.max(0, (def.maxAmmo ?? 0) - def.reloadChunk) : 0;
+  }
+
   function canFire() {
     if (state.fireTimer > 0) return false;
     // 워혼 · 스토퍼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
@@ -338,5 +345,6 @@ export function createWeapon(def) {
     tickCooldown,
     update,
     resetAmmo,
+    refillAmmo,
   };
 }

@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.205.1] — 2026-11-30
+
+### Fixed
+
+- In the Shooting Range, the FIST, KNIFE, SCYTHE, SPRING and WARHORN could be used over and over with no cooldown (the scythe dash too), and the STOPPER would not throw — the ammo refill was wiping these ammo-less weapons' cooldowns and the lasso wind-up every frame.
+- In the Shooting Range, the MEDIKIT's careful heal no longer cancels the moment you start wrapping the bandage.
+
 ## [0.205.0] — 2026-11-29
 
 ### Added

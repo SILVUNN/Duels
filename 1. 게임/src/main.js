@@ -1818,10 +1818,14 @@ function rangeHit(enemy, weaponId, amount, isHead, root) {
 }
 
 // 사격장의 매 프레임 — 든 무기 셋은 탄을 다 쓰면 바로 다시 찬다(던지는 것 · 지뢰 · 메디킷도), 4초 안 맞으면 체력이 다시 찬다.
+// 탄이 없는 무기(주먹 · 칼 · 낫 · 스프링 · 워혼 · 스토퍼 — 대기 시간만 있다)는 채울 것이 없어 건너뛴다. 탄만 채우고(refillAmmo)
+// 대기 시간은 그대로 둔다 — 예전엔 resetAmmo로 채워서 이 무기들이 늘 "탄 0"으로 보여 매 프레임 대기 시간 · 당기기가 지워졌다
+// (사용자 지적 — "주먹, 칼, 낫, 스프링은 계속 써지고, 스토퍼는 작동도 안해").
 function updateRangeExtras(dt) {
   for (const slot of [1, 2, 3]) {
     const w = player.loadout[slot][player.loadoutIndex[slot]];
-    if (w && w.ammo <= 0 && w.reserveAmmo <= 0 && !w.reloading) w.resetAmmo();
+    if (!w || !((w.def.maxAmmo ?? 0) > 0 || (w.def.reloadChunk ?? 0) > 0)) continue;
+    if (w.ammo <= 0 && w.reserveAmmo <= 0 && !w.reloading) w.refillAmmo();
   }
   if (player.alive && player.hp < CHARACTER.maxHP && performance.now() - rangeHurtAt > 4000) {
     player.heal(Math.min(CHARACTER.maxHP - player.hp, 90 * dt));
@@ -5837,7 +5841,8 @@ function cancelBandage() {
 
 function updateBandage(dt) {
   if (!bandage) return;
-  if (player.activeWeapon !== bandage.weapon || !player.alive || roundManager.state !== "active") {
+  // 사격장은 라운드가 없어 늘 감을 수 있다 — 예전엔 라운드 상태만 봐서 사격장에서 섬세한 치유가 감자마자 취소됐다.
+  if (player.activeWeapon !== bandage.weapon || !player.alive || (roundManager.state !== "active" && appState !== "range")) {
     cancelBandage();
     return;
   }
