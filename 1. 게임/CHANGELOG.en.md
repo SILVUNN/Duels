@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.205.2] — 2026-11-30
+
+### Changed
+
+- The Shooting Range is much bigger — 128 m wide and 320 m long (about 290 m from the firing line to the far end), with 60 m walls and a 120 m ceiling so you can try SPRING and rocket jumps up high. Standing dummies now include 150 m and 200 m (seven in all, fanned out so you can see every one from the firing line), and a fast walker at 70 m joins the moving dummies (three in all).
+
 ## [0.205.1] — 2026-11-30
 
 ### Fixed

@@ -2,9 +2,11 @@
 // 매치가 아닌 혼자 쓰는 공간이다 — 맵(buildRangeMap)과 과녁 인형(createRangeTargets)을 여기 둔다. 무기 고르기 창 · 기록판은
 // rangeUi.js, 들어가고 나오기 · 판정 연결은 main.js(appState "range")가 맡는다.
 //
-// 모양: 남쪽 끝 사격대(빨강 · 검정 사선 띠가 사격선)에서 북쪽으로 120m 넘게 뻗은 밤의 야외 사격장. 바닥에 10m마다 거리선 ·
-// 숫자, 레인 구분선, 끝에 흙 둔덕(백스톱)과 "DUELS RANGE" 간판, 머리 위로 25m마다 조명 문(門). 과녁은 레인마다 하나씩 10 ·
-// 25 · 50 · 75 · 100m에 서 있는 인형 다섯과, 18m · 40m에서 좌우로 걷는 인형 둘이다.
+// 모양: 남쪽 끝 사격대(빨강 · 검정 사선 띠가 사격선)에서 북쪽으로 290m 가까이 뻗은 밤의 야외 사격장(폭 128m — 사용자 요청
+// "사격장을 훨씬 더 크게, 천장도 더 높이"로 예전 72 × 148m에서 넓혔다). 바닥에 거리선 · 숫자(100m까지 10m마다, 그 뒤 25m마다),
+// 레인 구분선, 끝에 두 단 흙 둔덕(백스톱)과 "DUELS RANGE" 간판, 머리 위로 25m마다 조명 문(門). 담은 60m, 보이지 않는 천장은
+// 120m다. 과녁은 10 · 25 · 50 · 75 · 100 · 150 · 200m에 서 있는 인형 일곱(사격대에서 다 보이게 부채꼴로)과, 18 · 40 · 70m에서
+// 좌우로 걷는 인형 셋이다.
 // 판정에 들어가는 것은 바닥 · 담 · 백스톱뿐이다(사격 차폐 · 충돌). 간판 · 조명 문 · 바닥 그림은 보이기만 한다.
 
 import * as THREE from "three";
@@ -15,23 +17,28 @@ import {
 } from "./mapArt.js";
 import { createHumanoidBody } from "./humanoid.js";
 
-const HALF_W = 36;
-const HALF_L = 74;
-const LINE_Z = 52; // 사격선 — 과녁 거리는 여기서 잰다
-const WALL_H = MAP.wallHeight;
-const CEIL_H = Math.max(WALL_H, MAP.ceilingHeight ?? WALL_H);
+const HALF_W = 64;
+const HALF_L = 160;
+const LINE_Z = 130; // 사격선 — 과녁 거리는 여기서 잰다
+const WALL_H = 60; // 담 — 다른 맵(30)의 두 배
+const CEIL_H = 120; // 보이지 않는 천장 — 스프링 · 로켓 점프를 마음껏 해 보게 높게 둔다
 
-export const RANGE_SPAWN = { x: 0, z: 63 };
+export const RANGE_SPAWN = { x: 0, z: 142 };
 
 // 과녁 — 서 있는 인형은 레인 하나에 하나씩(x), 걷는 인형은 from ~ to를 오간다(speed m/s). dist는 사격선에서의 거리(m).
+// 서 있는 인형은 가까운 것부터 가운데에서 좌우로 번갈아 벌어지는 부채꼴이다 — 사격대에서 고개를 크게 돌리지 않아도 다 보이고, 가장
+// 먼 200m가 정면 가운데에 선다.
 export const RANGE_TARGETS = [
-  { id: "d10", x: -24, dist: 10 },
-  { id: "d25", x: -12, dist: 25 },
-  { id: "d50", x: 0, dist: 50 },
-  { id: "d75", x: 12, dist: 75 },
-  { id: "d100", x: 24, dist: 100 },
-  { id: "m18", dist: 18, moving: { from: -22, to: 22, speed: 11 } },
-  { id: "m40", dist: 40, moving: { from: -28, to: 28, speed: 19 } },
+  { id: "d10", x: -12, dist: 10 },
+  { id: "d25", x: 12, dist: 25 },
+  { id: "d50", x: -28, dist: 50 },
+  { id: "d75", x: 28, dist: 75 },
+  { id: "d100", x: -44, dist: 100 },
+  { id: "d150", x: 44, dist: 150 },
+  { id: "d200", x: 0, dist: 200 },
+  { id: "m18", dist: 18, moving: { from: -36, to: 36, speed: 11 } },
+  { id: "m40", dist: 40, moving: { from: -50, to: 50, speed: 19 } },
+  { id: "m70", dist: 70, moving: { from: -56, to: 56, speed: 26 } },
 ];
 
 const TARGET_HP = CHARACTER.maxHP;
@@ -84,13 +91,13 @@ export function buildRangeMap(group) {
   // 레인 구분선 — 사격선에서 백스톱까지.
   const laneMat = decal({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, opacity: 0.32 });
   const laneLen = LINE_Z + HALF_L - 8;
-  for (const x of [-30, -18, -6, 6, 18, 30]) art.add(laneMat, floorPlane(0.16, laneLen, x, LINE_Z - laneLen / 2 - 1, 0.03));
+  for (const x of [-56, -40, -24, -8, 8, 24, 40, 56]) art.add(laneMat, floorPlane(0.16, laneLen, x, LINE_Z - laneLen / 2 - 1, 0.03));
 
   // 거리선 · 숫자 — 10m마다. 25 · 50 · 75 · 100m는 더 밝고 굵다.
   const tickMat = decal({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.2, opacity: 0.2 });
   const majorMat = decal({ color: 0xffd166, emissive: 0xffd166, emissiveIntensity: 0.5, opacity: 0.5 });
-  for (let d = 10; LINE_Z - d > -HALF_L + 10; d += (d < 20 ? 10 : 5)) {
-    if (d % 10 !== 0 && d % 25 !== 0) continue;
+  for (let d = 10; LINE_Z - d > -HALF_L + 16; d += 5) {
+    if (d <= 100 ? d % 10 !== 0 && d % 25 !== 0 : d % 25 !== 0) continue;
     const z = LINE_Z - d;
     const major = d % 25 === 0;
     art.add(major ? majorMat : tickMat, floorPlane(HALF_W * 2 - 4, major ? 0.22 : 0.1, 0, z, 0.033));
@@ -99,7 +106,7 @@ export function buildRangeMap(group) {
         font: '800 150px "Rajdhani", "Arial Black", sans-serif' }),
       opacity: major ? 0.85 : 0.5,
     });
-    for (const side of [-1, 1]) art.add(numMat, floorPlane(5.2, 2.6, side * (HALF_W - 3.6), z + 1.8, 0.036));
+    for (const side of [-1, 1]) art.add(numMat, floorPlane(6.4, 3.2, side * (HALF_W - 4.4), z + 2.2, 0.036));
   }
 
   // 담 — 콘크리트 판넬. 사격 차폐 · 충돌.
@@ -112,37 +119,44 @@ export function buildRangeMap(group) {
     { w: HALF_W * 2 + t * 2, d: t, x: 0, z: HALF_L },
     { w: t, d: HALF_L * 2, x: -HALF_W, z: 0 },
     { w: t, d: HALF_L * 2, x: HALF_W, z: 0 },
-  ]) solid(blockGeometry(s.w, WALL_H, s.d, s.x, WALL_H / 2, s.z, 0.12), wallMat);
-  // 보이지 않는 천장 — 스프링 · 로켓 점프로 담 너머로 빠져나가지 못하게(다른 맵의 buildCeiling과 같다).
+  ]) {
+    solid(blockGeometry(s.w, WALL_H, s.d, s.x, WALL_H / 2, s.z, 0.12), wallMat);
+    // 담 위에서 천장까지 보이지 않는 벽 — 담을 넘어 빠져나가지 못하게(다른 맵의 buildCeiling과 같다). 로켓은 담 높이 위의 상자를
+    // 무시하므로(main.js의 rocketBlockers) 하늘로 쏜 로켓이 허공에서 터지지 않는다.
+    colliders.push(new THREE.Box3(
+      new THREE.Vector3(s.x - s.w / 2, WALL_H, s.z - s.d / 2), new THREE.Vector3(s.x + s.w / 2, CEIL_H + 4, s.z + s.d / 2),
+    ));
+  }
+  // 보이지 않는 천장 — 스프링 · 로켓 점프로 하늘로 빠져나가지 못하게.
   colliders.push(new THREE.Box3(new THREE.Vector3(-HALF_W, CEIL_H, -HALF_L), new THREE.Vector3(HALF_W, CEIL_H + 4, HALF_L)));
   // 담 윗단의 빛줄 — 양옆 담 안쪽 면을 따라.
   const railGlow = glow(0x7ee0ff, 1.1);
   for (const side of [-1, 1]) {
-    glowArt.add(railGlow, blockGeometry(0.12, 0.18, HALF_L * 2 - 4, side * (HALF_W - 1.05), 9, 0));
+    for (const y of [12, 31, 58]) glowArt.add(railGlow, blockGeometry(0.12, 0.2, HALF_L * 2 - 4, side * (HALF_W - 1.05), y, 0));
     glowArt.add(glow(0xffb84a, 0.9), blockGeometry(0.1, 0.12, HALF_L * 2 - 4, side * (HALF_W - 1.05), 2.4, 0));
   }
 
   // 백스톱 — 끝의 흙 둔덕 두 단과 그 위 간판. 사격 차폐 · 충돌.
   const berm = standard(0xffffff, { map: concreteTexture({ key: "rangeBerm", base: 0x5a4a39 }), roughness: 1 });
-  solid(blockGeometry(HALF_W * 2, 7, 7, 0, 3.5, -HALF_L + 4.5, 0.15), berm);
-  solid(blockGeometry(HALF_W * 2, 4, 5, 0, 9, -HALF_L + 3.5, 0.15), berm);
+  solid(blockGeometry(HALF_W * 2, 12, 12, 0, 6, -HALF_L + 7, 0.15), berm);
+  solid(blockGeometry(HALF_W * 2, 8, 8, 0, 16, -HALF_L + 5, 0.15), berm);
   const bigSign = new THREE.MeshBasicMaterial({
     map: signTexture({ key: "range-title", title: "DUELS RANGE", sub: "SHOOTING RANGE · ALL WEAPONS", color: 0xffffff, glowColor: 0xffb84a }),
-    transparent: true, depthWrite: false,
+    transparent: true, depthWrite: false, fog: false, // 300m 끝에서도 안개에 묻히지 않게
   });
-  glowArt.add(bigSign, wallPlane(40, 10, 0, 17, -HALF_L + 1.2, "+z"));
+  glowArt.add(bigSign, wallPlane(84, 21, 0, 34, -HALF_L + 1.2, "+z"));
 
   // 조명 문 — 25m마다 레인을 가로지르는 높은 빔과 아래로 빛나는 등, 바닥의 빛 웅덩이.
   const beamMat = standard(0x1a1d23, { roughness: 0.5, metalness: 0.7 });
   const lampMat = glow(0xfff1d6, 2.2);
   const poolMat = additive({ map: radialGlowTexture(), color: 0xffe8c0, opacity: 0.16 });
-  for (let d = 0; LINE_Z - d > -HALF_L + 12; d += 25) {
+  for (let d = 0; LINE_Z - d > -HALF_L + 20; d += 25) {
     const z = LINE_Z - d - 2;
-    art.box(beamMat, HALF_W * 2 - 2.4, 0.9, 0.9, 0, 18, z);
-    for (const side of [-1, 1]) art.box(beamMat, 0.8, 18, 0.8, side * (HALF_W - 1.6), 9, z);
-    for (const x of [-24, -12, 0, 12, 24]) {
-      glowArt.add(lampMat, blockGeometry(2.6, 0.12, 0.5, x, 17.5, z));
-      const pool = new THREE.Mesh(floorPlane(14, 14, x, z, 0.02), poolMat);
+    art.box(beamMat, HALF_W * 2 - 2.4, 1.4, 1.4, 0, 30, z);
+    for (const side of [-1, 1]) art.box(beamMat, 1.2, 30, 1.2, side * (HALF_W - 1.8), 15, z);
+    for (const x of [-48, -32, -16, 0, 16, 32, 48]) {
+      glowArt.add(lampMat, blockGeometry(3.2, 0.16, 0.6, x, 29.2, z));
+      const pool = new THREE.Mesh(floorPlane(18, 18, x, z, 0.02), poolMat);
       pool.renderOrder = 1;
       group.add(pool);
     }
@@ -171,7 +185,7 @@ export function buildRangeMap(group) {
     const signMat = new THREE.MeshBasicMaterial({
       map: signTexture({ key: `range-sign-${spec.id}`, title: `${spec.dist} M`, sub: spec.moving ? "MOVING" : "", color: 0xffffff,
         glowColor: spec.moving ? 0xff8f3a : 0xffb84a, w: 1024, h: 256 }),
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, fog: false, // 먼 과녁의 거리 간판도 또렷하게
     });
     const sx = spec.moving ? spec.moving.to + 2.2 : spec.x;
     const sy = spec.moving ? 4.4 : 11.5;
@@ -181,11 +195,12 @@ export function buildRangeMap(group) {
   art.flush(group);
   glowArt.flush(group, { castShadow: false, receiveShadow: false });
 
-  const spawns = { red: [RANGE_SPAWN], blue: [{ x: 0, z: -40 }] };
+  const spawns = { red: [RANGE_SPAWN], blue: [{ x: 0, z: -100 }] };
   const bounds = { halfWidth: HALF_W, halfLength: HALF_L, wallGapHalfWidth: HALF_W };
+  // 안개는 멀리(200m 인형이 흐려지지 않게), 그림자는 사격장 전체를 덮게.
   const env = {
-    background: 0x0b111c, fog: [0x0b111c, 140, 330], ambient: 0.42,
-    hemi: [0xa6bce6, 0x1a1c22, 0.6], sun: { color: 0xfff0db, intensity: 1.05, dir: [0.3, 0.9, 0.45] }, shadowRadius: 90,
+    background: 0x0b111c, fog: [0x0b111c, 300, 760], ambient: 0.44,
+    hemi: [0xa6bce6, 0x1a1c22, 0.62], sun: { color: 0xfff0db, intensity: 1.05, dir: [0.3, 0.9, 0.45] }, shadowRadius: 175,
   };
   return { colliders, obstacles, spawns, bounds, decorations, env };
 }
