@@ -23419,3 +23419,229 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   .eaAmbient::before, .eaAmbient::after { animation: none !important; }
 }
+
+/* ── 홈 화면 v3(사용자 요청 — "홈 화면을 더 세련되게", 0. 설계/2. 게임 시스템.md "시작 메뉴") ─────────────────────────────────
+   새 디자인(대시보드)만 다듬는다 — 이전 디자인(classic)은 그대로다. 버튼 · 정보는 하나도 바꾸지 않고 놓는 방식과 결만 바꿨다.
+     1. 아이콘 메뉴 — 열넷을 7칸 두 줄로 맞췄다(예전엔 10칸 + 4칸이라 아랫줄이 왼쪽에 쏠렸다). 윗줄(무기 상점 ~ 룰렛)은 큰 타일,
+        아랫줄(.mNavSub — 패치 노트 ~ 신뢰도)은 낮은 가로 버튼으로 한 단계 가라앉혀 무엇이 주 메뉴인지 바로 보인다.
+     2. 판 셋(레벨 · 재화 줄, PLAY, 퀘스트) — 같은 짙은 유리판에 위쪽 한 줄 빛(PLAY 금빛 · 퀘스트 청록)과 안쪽 하이라이트.
+     3. 레벨 · 재화 줄 — 재화와 충전을 오른쪽 끝으로 모아 좌우 균형을 맞춘다(예전엔 왼쪽에 몰리고 오른쪽 절반이 비었다).
+     4. 매치 카드 — 제목을 키우고, 그림을 은은한 원판 위에 올려 느리게 도는 점선 고리를 두르고, 잔잔한 사선 결을 깔았다. 오른쪽
+        아래 → 화살표가 커서를 올리면 앞으로 밀린다.
+     5. 계정 줄 — 아바타 · 이름 · 프로필 · 친구 · 클럽 · 전적을 하나의 알약으로 묶었다(로그아웃만 따로).
+     6. 메뉴가 뜰 때 머리 → 레벨 줄 → 두 판 → 아이콘 메뉴가 차례로 살짝 떠오른다(움직임 줄이기면 없다). */
+#blocker:not([data-layout="classic"]) .mPlay,
+#blocker:not([data-layout="classic"]) .mSide,
+#blocker:not([data-layout="classic"]) #menu #profileBar {
+  position: relative;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  background:
+    radial-gradient(110% 70% at 0% 0%, rgba(126, 224, 255, 0.045), transparent 60%),
+    linear-gradient(180deg, rgba(22, 26, 34, 0.84), rgba(10, 12, 17, 0.84));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px rgba(0, 0, 0, 0.36);
+}
+#blocker:not([data-layout="classic"]) .mPlay { padding: clamp(16px, 1.6vw, 22px) clamp(16px, 1.6vw, 24px) 14px; }
+#blocker:not([data-layout="classic"]) .mSide { padding: clamp(16px, 1.6vw, 22px) clamp(16px, 1.5vw, 22px); }
+#blocker:not([data-layout="classic"]) .mPlay::before,
+#blocker:not([data-layout="classic"]) .mSide::before {
+  content: "";
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 209, 102, 0.6), transparent);
+}
+#blocker:not([data-layout="classic"]) .mSide::before { background: linear-gradient(90deg, transparent, rgba(126, 224, 255, 0.55), transparent); }
+#blocker:not([data-layout="classic"]) .mHead { margin-bottom: 14px; }
+#blocker:not([data-layout="classic"]) .mHead h2 { font-size: 18px; font-weight: 800; }
+
+/* 3. 레벨 · 재화 줄 */
+#blocker:not([data-layout="classic"]) #menu #profileBar { padding: 10px 12px; gap: 8px 10px; }
+#blocker:not([data-layout="classic"]) #profileGems { margin-left: auto; }
+#blocker:not([data-layout="classic"]) #chargeButton { margin-left: 4px; }
+
+/* 4. 매치 카드 */
+#blocker:not([data-layout="classic"]) .findRow { gap: 14px; margin-bottom: 14px; }
+#blocker:not([data-layout="classic"]) .modeCard {
+  grid-template-columns: clamp(84px, 7.6vw, 128px) minmax(0, 1fr);
+  column-gap: clamp(14px, 1.4vw, 22px);
+  padding: clamp(16px, 1.6vw, 24px);
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 10px),
+    linear-gradient(160deg, var(--mc-top), var(--mc-bottom));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset, 0 -24px 40px -28px color-mix(in srgb, var(--mc) 55%, transparent) inset, 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+#blocker:not([data-layout="classic"]) .modeArt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 7.6vw, 128px);
+  height: clamp(84px, 7.6vw, 128px);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--mc) 24%, transparent), color-mix(in srgb, var(--mc) 4%, transparent) 66%, transparent 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mc) 26%, transparent) inset, 0 0 30px color-mix(in srgb, var(--mc) 14%, transparent);
+}
+#blocker:not([data-layout="classic"]) .modeArt::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--mc) 38%, transparent);
+  animation: hmSpin 24s linear infinite;
+}
+#blocker:not([data-layout="classic"]) .modeArt svg { width: 74%; height: 74%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)); }
+#blocker:not([data-layout="classic"]) .modeText { gap: 6px; }
+#blocker:not([data-layout="classic"]) .modeCard .findBtnLabel {
+  font-size: clamp(21px, 1.75vw, 30px);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+#blocker:not([data-layout="classic"]) .modeCard .findBtnSub { color: color-mix(in srgb, var(--mc) 55%, #ffffff); opacity: 0.88; }
+#blocker:not([data-layout="classic"]) .modeText::after {
+  content: "→";
+  position: absolute;
+  right: clamp(16px, 1.5vw, 22px);
+  bottom: clamp(12px, 1.2vw, 18px);
+  font-size: clamp(18px, 1.5vw, 24px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--mc);
+  opacity: 0.5;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4), opacity 0.2s ease;
+}
+#blocker:not([data-layout="classic"]) .modeCard:hover .modeText::after { transform: translateX(5px); opacity: 1; }
+#blocker:not([data-layout="classic"]) .modeCard:hover .modeArt::after { animation-duration: 6s; }
+#blocker:not([data-layout="classic"]) .modeChip { top: 12px; right: 14px; backdrop-filter: none; }
+
+/* 랭크 카드 · 랭크전 인원 · 로비 안내 — 판과 같은 결 */
+#blocker:not([data-layout="classic"]) .mRankCard { border-radius: 16px; padding: 12px 16px; }
+#blocker:not([data-layout="classic"]) #menu .cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+#blocker:not([data-layout="classic"]) #menu .cta::before,
+#blocker:not([data-layout="classic"]) #menu .cta::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12));
+}
+#blocker:not([data-layout="classic"]) #menu .cta::after { background: linear-gradient(90deg, rgba(255, 255, 255, 0.12), transparent); }
+
+/* 5. 계정 줄 — 아바타 · 이름 · 버튼 넷을 한 알약으로 */
+#blocker:not([data-layout="classic"]) #menu #accountBarUser {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(26, 30, 40, 0.86), rgba(12, 14, 20, 0.86));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 22px rgba(0, 0, 0, 0.3);
+}
+#blocker:not([data-layout="classic"]) #menu #authUserLabel { margin: 0 8px 0 4px; }
+#blocker:not([data-layout="classic"]) #accountBarUser .profileInlineBtn {
+  padding: 5px 12px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+#blocker:not([data-layout="classic"]) #accountBarUser .profileInlineBtn:hover {
+  color: #ffffff;
+  background: rgba(126, 224, 255, 0.12);
+  box-shadow: 0 0 0 1px rgba(126, 224, 255, 0.35) inset;
+}
+
+/* 1. 아이콘 메뉴 — 7칸 두 줄, 아랫줄은 낮은 가로 버튼 */
+#blocker:not([data-layout="classic"]) .menuActionRow { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+#blocker:not([data-layout="classic"]) .mNav:not(.mNavSub) { padding: 13px 6px 11px; font-size: 13px; }
+#blocker:not([data-layout="classic"]) .mNav.mNavSub {
+  flex-direction: row;
+  gap: 8px;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)) padding-box,
+    linear-gradient(180deg, rgba(18, 21, 28, 0.9), rgba(10, 12, 17, 0.9)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 14px rgba(0, 0, 0, 0.28);
+}
+#blocker:not([data-layout="classic"]) .mNav.mNavSub .mIcon {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--nav-c) 35%, transparent));
+}
+#blocker:not([data-layout="classic"]) .mNav.mNavSub:hover {
+  transform: translateY(-2px);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--nav-c) 14%, transparent), rgba(255, 255, 255, 0.02)) padding-box,
+    linear-gradient(180deg, rgba(20, 24, 32, 0.95), rgba(11, 13, 18, 0.95)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--nav-c) 70%, #ffffff), color-mix(in srgb, var(--nav-c) 20%, transparent)) border-box;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 10px 22px rgba(0, 0, 0, 0.36), 0 0 18px color-mix(in srgb, var(--nav-c) 20%, transparent);
+}
+#blocker:not([data-layout="classic"]) .mNav.mNavSub:hover .mIcon { transform: none; background: none; box-shadow: none; }
+#blocker:not([data-layout="classic"]) .mNav.mNavSub .trustChip { position: static; margin-left: 2px; }
+
+/* 6. 메뉴가 뜰 때 — 차례로 살짝 떠오른다(끝나면 아무 것도 남기지 않게 backwards만) */
+#blocker:not([data-layout="classic"]) #menu > .mTop,
+#blocker:not([data-layout="classic"]) #menu > #profileBar,
+#blocker:not([data-layout="classic"]) .mGrid > .mPlay,
+#blocker:not([data-layout="classic"]) .mGrid > .mSide,
+#blocker:not([data-layout="classic"]) #menu > .menuActionRow { animation: hmRise 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+#blocker:not([data-layout="classic"]) #menu > #profileBar { animation-delay: 0.05s; }
+#blocker:not([data-layout="classic"]) .mGrid > .mPlay { animation-delay: 0.1s; }
+#blocker:not([data-layout="classic"]) .mGrid > .mSide { animation-delay: 0.15s; }
+#blocker:not([data-layout="classic"]) #menu > .menuActionRow { animation-delay: 0.2s; }
+@keyframes hmRise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes hmSpin { to { transform: rotate(360deg); } }
+
+@media (max-width: 1100px) {
+  #blocker:not([data-layout="classic"]) .menuActionRow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #blocker:not([data-layout="classic"]) #menu > *,
+  #blocker:not([data-layout="classic"]) .mGrid > *,
+  #blocker:not([data-layout="classic"]) .modeArt::after { animation: none !important; }
+}
+/* 큰 화면(1080 이상)에서 PLAY 판 아래가 비지 않게 — 매치 카드가 화면 높이를 따라 자라고, 그림 · 제목도 같이 커진다. */
+#blocker:not([data-layout="classic"]) .findRow { max-height: clamp(230px, 36vh, 400px); }
+#blocker:not([data-layout="classic"]) .modeCard { grid-template-columns: clamp(84px, min(7.6vw, 14vh), 156px) minmax(0, 1fr); }
+#blocker:not([data-layout="classic"]) .modeArt { width: clamp(84px, min(7.6vw, 14vh), 156px); height: clamp(84px, min(7.6vw, 14vh), 156px); }
+#blocker:not([data-layout="classic"]) .modeCard .findBtnLabel { font-size: clamp(21px, min(1.9vw, 3.4vh), 36px); }
+#blocker:not([data-layout="classic"]) .modeCard .findBtnSub { font-size: clamp(12px, min(0.9vw, 1.5vh), 15px); }
+/* 낮은 화면(노트북 1366×768 · 1280×720 등 — 창 안 높이 760 이하) — 아이콘 메뉴가 PLAY 판을 덮지 않게 한 단계씩 줄인다.
+   로고 · 매치 카드 · 랭크 카드 · 윗줄 타일을 낮추고 로비 안내 한 줄은 뺀다. 그래도 넘치면 PLAY 판이 퀘스트 판처럼 안에서 스크롤된다. */
+@media (max-height: 760px) {
+  #blocker:not([data-layout="classic"]) #menu { gap: 9px; padding-top: 12px; padding-bottom: 10px; }
+  #blocker:not([data-layout="classic"]) #menu .mBrand h1 { font-size: 42px; }
+  #blocker:not([data-layout="classic"]) #menu #profileBar { padding: 6px 10px; }
+  #blocker:not([data-layout="classic"]) .mPlay { padding: 12px 16px 10px; overflow-y: auto; }
+  #blocker:not([data-layout="classic"]) .mSide { padding: 12px 16px; }
+  #blocker:not([data-layout="classic"]) .mHead { margin-bottom: 8px; }
+  #blocker:not([data-layout="classic"]) .findRow { min-height: 92px; gap: 10px; margin-bottom: 8px; }
+  #blocker:not([data-layout="classic"]) .modeCard { padding: 10px 14px; }
+  #blocker:not([data-layout="classic"]) .mSizeRow { margin-bottom: 6px; }
+  #blocker:not([data-layout="classic"]) .mRankCard { grid-template-columns: 44px minmax(0, 1fr) auto; padding: 7px 14px; margin-bottom: 4px; }
+  #blocker:not([data-layout="classic"]) .mRankEmblem,
+  #blocker:not([data-layout="classic"]) .mRankEmblem svg { width: 44px; height: 44px; }
+  #blocker:not([data-layout="classic"]) #menu .cta { display: none; }
+  #blocker:not([data-layout="classic"]) .menuActionRow { gap: 8px; }
+  #blocker:not([data-layout="classic"]) .mNav:not(.mNavSub) { padding: 8px 6px 7px; gap: 5px; }
+  #blocker:not([data-layout="classic"]) .mNav:not(.mNavSub) .mIcon { padding: 6px; }
+  #blocker:not([data-layout="classic"]) .mNav.mNavSub { padding: 7px 10px; }
+}

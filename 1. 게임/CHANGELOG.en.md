@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.204.1] — 2026-11-29
+
+### Changed
+
+- The home screen (new start menu layout) is more polished — the icon menu now sits in two even rows of seven with the bottom row (PATCH NOTE to TRUST) as slimmer buttons, your currencies line up at the right end of the level bar, and the panels share one glass style. The match cards have bigger titles with their art on a glowing disc, and the account buttons are grouped into a single pill. Panels rise in one after another when the menu opens, and on short laptop screens everything steps down a size so the icon menu no longer covers the match panel.
+
 ## [0.204.0] — 2026-11-29
 
 ### Added
