@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.205.0] — 2026-11-29
+
+### Added
+
+- Shooting Range — open it from the new "Shooting Range" card in the PLAY panel and fire every released weapon (including ones you haven't bought) at practice dummies. Dummies stand at 10, 25, 50, 75 and 100 m and walk side to side at 18 m and 40 m, show their health overhead and get back up after going down. Press B to open the weapon picker or press 1, 2 or 3 again to cycle to the next weapon; your equipped skins show as usual, kill effects included. The stats panel in the top left shows accuracy, headshots, DPS and time to kill (with your best), and ammo refills as soon as you run out. Nothing you do in the range counts toward kills, quests, weapon progress or any other record.
+
 ## [0.204.1] — 2026-11-29
 
 ### Changed

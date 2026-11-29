@@ -471,7 +471,9 @@ export function setHudMode(mode) {
   // 관전 중엔 내 전투 HUD(체력·무기·조준점)가 뜰 이유가 없다 — 관전 화면(#spectateHud)이 대신한다.
   hudEl.hidden = mode === "spectate";
   hudEl.classList.toggle("lobby-mode", mode === "lobby" || mode === "pvpWaiting");
-  lobbyHintEl.hidden = mode === "match";
+  // 사격장 — 점수판 · 카운트다운 · 무기 선택 창 대신 왼쪽 위 기록판(src/rangeUi.js)이 뜬다. 조작 안내도 기록판에 있다.
+  hudEl.classList.toggle("range-mode", mode === "range");
+  lobbyHintEl.hidden = mode === "match" || mode === "range";
   // 로비의 Enter는 관리자면 봇 연습 매치, 그 외 계정이면 일반 매치 찾기다(syncPlayModes).
   lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting")
     : practiceAllowed ? t("lobbyHintEnter") : t("lobbyHintEnterNormal");

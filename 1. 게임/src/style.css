@@ -23645,3 +23645,179 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   #blocker:not([data-layout="classic"]) .mNav:not(.mNavSub) .mIcon { padding: 6px; }
   #blocker:not([data-layout="classic"]) .mNav.mNavSub { padding: 7px 10px; }
 }
+
+/* ── 사격장(사용자 요청 — "사격장 만들어줘 (모든 무기를 체험해볼수 있게)", 0. 설계/19. 사격장.md) ─────────────────────────────────
+   시작 메뉴 PLAY 판의 "사격장" 카드(호박빛 과녁 아이콘 — 매치 카드 둘 아래 한 줄), 사격장 HUD(점수판 · 카운트다운 대신 왼쪽 위
+   기록판), 무기 고르기 창(B — 슬롯별 모든 무기 카드). */
+.mRangeCard {
+  --rc: #ffb84a;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--rc) 34%, transparent);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 10px),
+    linear-gradient(100deg, color-mix(in srgb, var(--rc) 16%, transparent), rgba(255, 255, 255, 0.02) 70%);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+}
+.mRangeCard:hover {
+  transform: translateY(-2px);
+  border-color: var(--rc);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--rc) 24%, transparent);
+}
+.mRangeIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rc) 26%, transparent), transparent 70%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc) 35%, transparent) inset;
+}
+.mRangeIcon svg { width: 24px; height: 24px; fill: none; stroke: var(--rc); stroke-width: 1.7; stroke-linecap: round; }
+.mRangeCard:hover .mRangeIcon svg { animation: hmSpin 2.4s linear infinite; }
+.mRangeText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mRangeText b { font-size: 16px; font-weight: 900; color: #fff; }
+.mRangeText small { font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--rc) 55%, #ffffff); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mRangeGo { font-size: 22px; color: var(--rc); opacity: 0.6; transition: transform 0.2s ease, opacity 0.2s ease; }
+.mRangeCard:hover .mRangeGo { transform: translateX(4px); opacity: 1; }
+#blocker[data-layout="classic"] .mRangeCard { order: 9; margin: 0 0 12px; }
+@media (max-height: 760px) {
+  #blocker:not([data-layout="classic"]) .mRangeCard { padding: 6px 12px; margin-bottom: 8px; }
+  #blocker:not([data-layout="classic"]) .mRangeIcon { width: 32px; height: 32px; }
+}
+
+/* 사격장 HUD — 점수판 · 카운트다운 · 무기 선택 창은 숨기고 기록판을 띄운다. */
+#hud.range-mode #topbar,
+#hud.range-mode #countdown,
+#hud.range-mode #weaponSelectPanel { display: none; }
+#rangePanel {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: 290px;
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 184, 74, 0.28);
+  background: linear-gradient(180deg, rgba(20, 18, 14, 0.82), rgba(10, 10, 12, 0.82));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  pointer-events: none;
+}
+#rangePanel[hidden] { display: none; }
+.rgHead { display: flex; align-items: center; justify-content: space-between; }
+.rgEyebrow { font-family: var(--font-logo); font-size: 11px; font-weight: 700; letter-spacing: 0.36em; color: #ffb84a; }
+.rgOwn { padding: 1px 8px; font-size: 11px; font-weight: 800; border-radius: 999px; }
+.rgOwn.own { color: #0f2a19; background: #5fe08f; }
+.rgOwn.trial { color: #2a1400; background: #ffd166; }
+.rgName { margin: 4px 0 2px; font-size: 22px; font-weight: 900; }
+.rgFacts { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 10px; }
+.rgFacts span { padding: 1px 7px; font-size: 11px; font-weight: 700; color: var(--text-dim); border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+.rgGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.rgRow {
+  display: flex;
+  flex-direction: column;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.rgRow span { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.rgRow b { font-family: var(--font-game); font-size: 22px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
+.rgRow small { font-size: 10.5px; color: #ffd38a; }
+.rgKeys { margin-top: 10px; font-size: 11px; line-height: 1.7; color: var(--text-dim); }
+.rgKeys kbd, .rpHead kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin: 0 1px;
+  padding: 0 5px;
+  font: 800 11px/16px var(--font-game);
+  text-align: center;
+  color: #fff;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* 무기 고르기 창 */
+#rangePicker {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 5, 8, 0.82);
+}
+#rangePicker[hidden] { display: none; }
+.rpPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(1240px, 96vw);
+  max-height: 92vh;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 200, 120, 0.2);
+  border-top: 2px solid #ffb84a;
+  background:
+    radial-gradient(80% 50% at 10% -10%, rgba(255, 184, 74, 0.14), transparent 70%),
+    linear-gradient(170deg, #15130f, #0a0b0e 60%);
+  box-shadow: var(--shadow-panel);
+  animation: wpIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.rpHead { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 20px 26px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.rpEyebrow { font-family: var(--font-logo); font-size: 12px; font-weight: 700; letter-spacing: 0.4em; color: #ffb84a; }
+.rpHead h2 { margin: 2px 0 4px; font-size: 28px; font-weight: 900; }
+.rpHead p { margin: 0; font-size: 13px; color: var(--text-dim); }
+.rpClose { margin: 0; padding: 11px 22px; font-size: 15px; }
+.rpBody { overflow-y: auto; padding: 14px 26px 22px; }
+.rpSlot + .rpSlot { margin-top: 16px; }
+.rpSlot h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--text-dim); }
+.rpSlot h3 b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-family: var(--font-game);
+  font-size: 14px;
+  color: #2a1400;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffe39a, #ffb84a);
+}
+.rpGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+.rpCard {
+  position: relative;
+  display: grid;
+  grid-template-rows: 70px auto auto;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+}
+.rpCard:hover { transform: translateY(-2px); border-color: #ffb84a; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 18px rgba(255, 184, 74, 0.2); }
+.rpCard.on { border-color: #ffb84a; background: linear-gradient(180deg, rgba(255, 184, 74, 0.16), rgba(255, 184, 74, 0.04)); }
+.rpArt { border-radius: 8px; background: radial-gradient(70% 80% at 50% 60%, rgba(255, 255, 255, 0.06), transparent 70%); }
+.rpCard.hasThumb .rpArt { background: var(--thumb) center / contain no-repeat, radial-gradient(70% 80% at 50% 60%, rgba(255, 255, 255, 0.06), transparent 70%); }
+.rpName { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpFacts { display: flex; flex-wrap: wrap; gap: 3px 5px; }
+.rpFacts i { padding: 0 6px; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--text-dim); border-radius: 5px; background: rgba(255, 255, 255, 0.06); }
+.rpTag { position: absolute; top: 8px; left: 8px; padding: 0 7px; font-size: 10px; font-weight: 800; border-radius: 999px; }
+.rpTag.own { color: #0f2a19; background: #5fe08f; }
+.rpTag.trial { color: #2a1400; background: #ffd166; }
+.rpOn { position: absolute; top: 8px; right: 8px; padding: 0 7px; font-size: 10px; font-weight: 800; color: #2a1400; border-radius: 999px; background: #ffb84a; }

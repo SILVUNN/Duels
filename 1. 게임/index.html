@@ -450,6 +450,13 @@
               <span class="modeChip" id="pvpFindSize">1v1</span>
             </button>
           </div>
+          <!-- 사격장(사용자 요청 — "사격장 만들어줘 (모든 무기를 체험해볼수 있게)", 0. 설계/19. 사격장.md) — 매치가 아닌 혼자 쓰는
+               공간에서 모든 무기를 과녁 인형에 쏴 본다. 기록에 남지 않는다. -->
+          <button type="button" id="rangeButton" class="mRangeCard">
+            <span class="mRangeIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.2"/><path d="M12 1.6v4M12 18.4v4M1.6 12h4M18.4 12h4"/></svg></span>
+            <span class="mRangeText"><b data-i18n="rangeButton">사격장</b><small data-i18n="rangeSub">모든 무기를 과녁에 마음껏 쏴 보기 · 기록에 남지 않습니다</small></span>
+            <span class="mRangeGo" aria-hidden="true">›</span>
+          </button>
           <!-- 랭크전 인원(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘"). 칸을 누르거나 T. 일반
                매치는 버튼을 누르면 뜨는 창에서 따로 고른다. 큐에 들어갈 때만 서버에 알린다. -->
           <div class="mSizeRow">
@@ -611,6 +618,8 @@
   </div>
 
   <div id="hud">
+    <!-- 사격장 기록판(0. 설계/19. 사격장.md) — 사격장에 있는 동안만 왼쪽 위에 뜬다. 안은 src/rangeUi.js가 그린다. -->
+    <div id="rangePanel" hidden></div>
     <div id="crosshair">+</div>
     <div id="hitMarker"></div>
     <!-- 접안 비네트 — 망원 조준경(스나이퍼)을 눈에 붙여 들여다볼 때 주변이 어두워지는
@@ -1389,6 +1398,9 @@
   <!-- 레벨 상세(사용자 요청 — "상세보기 누르면 자세히 볼 수 있게", 0. 설계/3. 레벨 시스템.md "레벨 상세").
        시작 메뉴의 레벨 상자를 누르면 뜬다 — 큰 엠블럼 · 지금 단계, 다음 레벨까지, 다음 단계까지, 열여섯 단계 전부, 경험치 얻는 법.
        내용은 src/ui.js의 showLevelDetail이 열 때마다 다시 그린다. 바깥(어두운 곳)을 눌러도 닫힌다. -->
+  <!-- 사격장 무기 고르기 창(B) — 안은 src/rangeUi.js가 열 때마다 그린다. -->
+  <div id="rangePicker" hidden></div>
+
   <!-- 무기 진행도 창 — 안은 src/weaponProgressScreen.js가 처음 만들 때 한 번 채운다. 바깥(어두운 곳)을 눌러도 닫힌다. -->
   <div id="weaponProgressScreen" hidden></div>
 

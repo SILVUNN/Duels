@@ -28,6 +28,8 @@ import { startVersionCheck } from "./versionCheck.js";
 import { rankedRulesFor, rankedWeaponCounts, rankedEntryShortfall, seasonFreeWeapons } from "./rankRules.js";
 import { createBanScreen } from "./banScreen.js";
 import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
+import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
+import { createRangeUi } from "./rangeUi.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
@@ -229,7 +231,7 @@ function rebuildMap(mapId) {
   scene.remove(mapGroup);
   disposeMapGroup(mapGroup);
   mapGroup = new THREE.Group();
-  const result = buildMap(mapGroup, mapId);
+  const result = mapId === "range" ? buildRangeMap(mapGroup) : buildMap(mapGroup, mapId); // 사격장은 shootingRange.js가 짓는다
   scene.add(mapGroup);
   applyMapEnv(result.env);
 
@@ -250,6 +252,8 @@ function rebuildMap(mapId) {
 
 const player = new Player(camera, renderer.domElement, colliders);
 const practiceBot = new Bot(scene, colliders);
+// 사격장의 과녁 인형(0. 설계/19. 사격장.md) — 사격장에 있는 동안만 opponents가 된다(startRange).
+const rangeTargets = createRangeTargets(scene);
 // 현재 라운드/사격 판정이 상대하는 적 "팀" — 연습 모드에선 [practiceBot] 하나뿐이고, 랭크
 // 대전(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") 중엔 RemotePlayer 1~3명으로
 // 바뀐다. 전부 hp/alive/group.position/hittables 같은 최소 인터페이스를 가져서, 이 배열의
@@ -669,7 +673,7 @@ let currentEnemyRankPoints = []; // matched 메시지로 받은, 서버가 DB에
 const multiplayer = createMultiplayer();
 // 로그인 후 곧장 매치가 아니라 걸어다니는 대기공간(로비)부터 보여준다 — 실제 매치 맵은
 // startPracticeMatch()/enterPvpWaitingRoom()이 그때 다시 rebuildMap("basic")으로 지어 준다.
-let appState = "lobby"; // "lobby" | "pvpWaiting" | "match" | "spectate"(남의 매치를 관전 중) | "mapTest"(맵 메이커의 시험 걷기)
+let appState = "lobby"; // "lobby" | "pvpWaiting" | "match" | "spectate"(남의 매치를 관전 중) | "mapTest"(맵 메이커의 시험 걷기) | "range"(사격장)
 let mapEditing = false;
 
 rebuildMap("lobby");
@@ -686,6 +690,7 @@ player.onSlotChange = (weapon) => {
   const skin = profile?.equippedSkinFor(weapon.def.id);
   viewmodel.setWeapon(weapon.def, skin);
   playSkinDraw(skin); // 레전드 스킨은 꺼낼 때 전용 소리가 난다
+  if (appState === "range") rangeUi.setWeapon(weapon.def.id); // 사격장 기록판은 손에 든 무기의 기록을 보인다
 };
 
 const rankBadge = createRankBadge(document.getElementById("rankBadgeCanvas"));
@@ -1134,6 +1139,12 @@ player.controls.addEventListener("unlock", () => {
   closeScoreboard();
   // 밴 중에는 커서로 고르느라 일부러 풀어 둔다 — 이탈이 아니다(아래 "밴픽 · 3판2선").
   if (appState === "ban") return;
+  // 사격장 — Esc로 나간다. 무기 고르기 창을 여느라 푼 잠금이면 나가는 게 아니다.
+  if (appState === "range") {
+    if (rangeUi.pickerOpen) return;
+    exitRange();
+    return;
+  }
   // 매치가 시작된 뒤(무기 선택 시간 포함) 포인터락이 풀리면(Esc 등) 그 즉시 패배 처리한다
   // — 사용자 확정: "봇 매치든 사람 매치든 잡히고 총 고르는 순간부터 나가면 지게".
   //
@@ -1705,6 +1716,137 @@ setInterval(() => {
   if (result.lump > 0 && appState !== "match") showBanner(t("eaPayoutBanner", result.lump), 2600);
 }, 10000);
 
+// ── 사격장(사용자 요청 — "사격장 만들어줘 (모든 무기를 체험해볼수 있게)", 0. 설계/19. 사격장.md) ─────────────────────────────
+// 시작 메뉴 PLAY 판의 "사격장" 카드로 들어간다. 매치가 아니다 — 라운드 · 시간 · 상대 없이 과녁 인형(shootingRange.js)을 쏜다.
+// 가진 무기든 아니든 **출시된 모든 무기**를 들 수 있고(canUseWeapon), 낀 스킨은 그대로 보인다(처치 이펙트까지). 무엇을 해도
+// 기록에 남지 않는다 — 처치 · 헤드샷 · 피해 · 퀘스트 · 패스 · 무기 진행도 · 안티치트 통계 · 무기별 통계를 모두 건너뛴다
+// (damageOpponent · applyDamage · resolveAction · noteWeaponUse가 appState로 가린다). 탄은 다 쓰면 바로 다시 차고, 내 지뢰에
+// 맞아도 체력 1에서 멈춘다. Esc로 메뉴에 돌아온다.
+let rangeHurtAt = 0;
+const rangeUi = createRangeUi({
+  renderThumbnails: renderWeaponThumbnails,
+  getSlots: () => {
+    const ids = (slot) => player.loadout[slot].map((w) => w.def.id).filter((id) => profile?.isReleased(id));
+    return { 1: ids(1), 2: ids(2), 3: ids(3) };
+  },
+  isOwned: (id) => Boolean(profile?.isUnlocked(id)),
+  currentIn: (slot) => player.loadout[slot][player.loadoutIndex[slot]]?.def.id,
+  onPick: (slot, weaponId) => {
+    const index = player.loadout[slot].findIndex((w) => w.def.id === weaponId);
+    if (index >= 0) {
+      if (player.activeSlot === slot) player.selectLoadout(slot, index);
+      else {
+        player.loadoutIndex[slot] = index;
+        player.activeSlot = slot;
+        player.onSlotChange?.(player.activeWeapon);
+      }
+    }
+    lastDigitSlot = slot;
+    rangeUi.setWeapon(player.activeWeapon.def.id);
+    player.controls.lock();
+  },
+  onClose: () => player.controls.lock(),
+});
+
+function startRange() {
+  if (!profile || appState !== "lobby") return;
+  appState = "range";
+  firing = false;
+  aiming = false;
+  lastDigitSlot = null;
+  hideMenu();
+  rebuildMap("range");
+  practiceBot.group.visible = false;
+  opponents = rangeTargets.list;
+  teammates = [];
+  rangeTargets.setActive(true);
+  player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight, 0));
+  camera.quaternion.identity(); // 사격선 너머(북쪽, -z)를 본다
+  rangeHurtAt = 0;
+  setHudMode("range");
+  rangeUi.reset();
+  rangeUi.setWeapon(player.activeWeapon.def.id);
+  rangeUi.showPanel(true);
+  showBanner(t("rangeEnterBanner"), 3600);
+  player.controls.lock();
+}
+
+// toMenu — 메뉴로 돌아가나. 사격장에서 파티의 "함께 입장"을 받으면 메뉴 없이 곧장 대기실로 간다(followPartySearch).
+function exitRange({ toMenu = true } = {}) {
+  firing = false;
+  aiming = false;
+  rangeUi.closePicker();
+  rangeUi.showPanel(false);
+  clearThrowables();
+  rangeTargets.setActive(false);
+  opponents = [practiceBot];
+  appState = "lobby";
+  ensureUsableLoadout(); // 사격장에서 든 안 가진 무기는 내려놓는다 — 매치에는 가진 무기만 든다
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  player.spawnAt(getSpawnPoint(spawns, "red", CHARACTER.eyeHeight, 0));
+  if (!toMenu) return;
+  showMenu();
+  syncProfileUI(profile);
+}
+
+function openRangePicker() {
+  if (appState !== "range" || rangeUi.pickerOpen) return;
+  firing = false;
+  aiming = false;
+  rangeUi.openPicker();
+  player.controls.unlock();
+}
+
+// 과녁에 맞았다 — 기록판에만 적는다(어떤 기록 · 보상에도 들어가지 않는다). 쓰러뜨리면 낀 스킨의 처치 이펙트가 뜬다.
+function rangeHit(enemy, weaponId, amount, isHead, root) {
+  if (root > 0 && enemy.alive !== false) {
+    const look = weaponId === "stopper" ? equippedSkin("stopper") : null;
+    stopperFx.bind(enemy, root, look);
+    playStopperBind(false, spatialFor(enemy.group.position), look);
+    enemy.applyRoot?.(root);
+  }
+  const wasAlive = enemy.alive;
+  const dealt = Math.max(0, Math.min(amount, enemy.hp));
+  rangeUi.noteHit(weaponId, dealt, isHead);
+  if (amount > 0) enemy.takeDamage(amount);
+  if (wasAlive && !enemy.alive) {
+    rangeUi.noteKill(weaponId, enemy.lastTtk);
+    playDeathSound(spatialFor(enemy.group.position));
+    killFlourish(enemy.group.position, equippedSkin(weaponId));
+  }
+}
+
+// 사격장의 매 프레임 — 든 무기 셋은 탄을 다 쓰면 바로 다시 찬다(던지는 것 · 지뢰 · 메디킷도), 4초 안 맞으면 체력이 다시 찬다.
+function updateRangeExtras(dt) {
+  for (const slot of [1, 2, 3]) {
+    const w = player.loadout[slot][player.loadoutIndex[slot]];
+    if (w && w.ammo <= 0 && w.reserveAmmo <= 0 && !w.reloading) w.resetAmmo();
+  }
+  if (player.alive && player.hp < CHARACTER.maxHP && performance.now() - rangeHurtAt > 4000) {
+    player.heal(Math.min(CHARACTER.maxHP - player.hp, 90 * dt));
+  }
+}
+
+document.getElementById("rangeButton")?.addEventListener("click", (e) => {
+  e.stopPropagation(); // 메뉴 클릭(로비 입장)으로 번지지 않게
+  requestFullscreenIfPossible();
+  startRange();
+});
+// 무기 고르기 창을 Esc로 닫으면(잠금은 이미 풀려 있다) 창만 닫고 화면 클릭으로 다시 잠근다. 창 없이 풀려 있을 때 Esc는 나가기.
+document.addEventListener("keydown", (e) => {
+  if (appState !== "range" || player.controls.isLocked || e.code !== "Escape") return;
+  if (rangeUi.pickerOpen) {
+    rangeUi.closePicker();
+    showBanner(t("rangeResume"), 2400);
+  } else {
+    exitRange();
+  }
+});
+renderer.domElement.addEventListener("click", () => {
+  if (appState === "range" && !player.controls.isLocked && !rangeUi.pickerOpen) player.controls.lock();
+});
+
 // ── 무기 진행도(0. 설계/18. 무기 진행도.md) — 시작 메뉴의 "무기 진행도" 버튼으로 여는 창. 세기는 profile.addKill(처치) ·
 // addWeaponUse(던지기 · 깔기 · 쓰기, 아래 noteWeaponUse)가 하고, 받은 조각 · 스킨은 메뉴의 칩 · 뽑기 창 · 상점에 바로 보인다.
 const weaponProgressScreen = createWeaponProgressScreen({
@@ -2150,6 +2292,7 @@ function applyPartyState(res) {
 
 // 방장이 시작한 찾기를 따라 들어간다 — "함께 입장"(클릭이나 Y 키) 안에서 불려야 포인터 잠금이 된다.
 function followPartySearch(party) {
+  if (appState === "range") exitRange({ toMenu: false }); // 사격장에 있었다 — 정리하고 그대로 따라 들어간다
   handledSearchId = party.searchId;
   const mode = party.mode === "normal" ? "normal" : "ranked";
   if (!isPartyReady(mode)) {
@@ -3832,6 +3975,7 @@ function slotWeaponIds() {
 // 이번 판에 이 무기를 들 수 있나 — 밴된 무기는 누구도 못 들고, 랭크전에서는 이번 시즌 무료 무기도 든다
 // (0. 설계/4. 랭크 시스템.md "구역별 규칙").
 function canUseWeapon(weaponId) {
+  if (appState === "range") return Boolean(profile?.isReleased(weaponId)); // 사격장 — 안 가진 무기도 체험한다(출시 전 무기만 빼고)
   if (bannedWeapons.has(weaponId)) return false;
   if (profile?.isUnlocked(weaponId)) return true;
   return isRankedMatch() && Object.values(seasonFreeWeapons(slotWeaponIds())).includes(weaponId);
@@ -5223,7 +5367,7 @@ const _upAxis = new THREE.Vector3(0, 1, 0);
 const _dashDir = new THREE.Vector3(); // 낫 특수공격 — camera.getWorldDirection()을 담는 스크래치
 
 function canPlayerAct() {
-  return player.controls.isLocked && player.alive && roundManager.state === "active";
+  return player.controls.isLocked && player.alive && (roundManager.state === "active" || appState === "range");
 }
 
 // 조준 시야각을 목표치로 부드럽게 옮기고, 마우스 감도를 같은 비율로 낮춘다 — 화면상
@@ -5362,6 +5506,10 @@ function spatialFor(position) {
 // root — 스토퍼(밧줄)처럼 맞힌 상대를 그 자리에 묶는 무기면 묶는 시간(초). 사람 상대는 피격 통보에 실어 보내고(그쪽 게임이
 // 자기를 묶는다), 봇은 여기서 바로 묶는다. 어느 쪽이든 내 화면에는 그 사람 다리에 밧줄이 감긴다(stopperFx.bind).
 function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
+  if (appState === "range") {
+    rangeHit(enemy, weaponId, amount, isHead, root);
+    return;
+  }
   lastHitWeaponId = weaponId;
   lastHitWasHead = isHead;
   // 무기별 통계 — 실제로 맞힌 피해만 센다(빗나간 발사는 DPS에 안 들어간다).
@@ -5414,6 +5562,13 @@ function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
 // (동시 사망 판정, round.js). 내 폭발물에 내가 맞는 것처럼 서버를 거치지 않은 피해에는 이 값이 없다 — 그때는
 // 서버가 death를 받은 시각으로 정해 돌려준다(multiplayer.onDeathAt).
 function damageLocalPlayer(amount, attacker = null, hitSt = null) {
+  // 사격장 — 내 지뢰 등에 맞아도 쓰러지지 않는다(체력 1 아래로는 안 내려간다). 4초 안 맞으면 다시 찬다(updateRangeExtras).
+  if (appState === "range") {
+    const allowed = Math.min(amount, Math.max(0, player.hp - 1));
+    if (allowed > 0) player.takeDamage(allowed);
+    if (amount > 0) rangeHurtAt = performance.now();
+    return;
+  }
   const wasAlive = player.alive;
   if (wasAlive && amount > 0) {
     roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
@@ -5476,9 +5631,9 @@ function applyDamage(weapon, hit, dmg, knockDir) {
     viewmodel.onMeleeHit(isBackstabHit ? "back" : "front");
   }
   // 안티치트 통계 — 명중률·반응 시간의 재료. 화염방사기는 뺀다: 원뿔 판정이라 가까이서 쏘면 정상 플레이로도 명중률이 98%를 넘는다.
-  if (!weapon.def.flameRadius) noteHitLanded(enemy);
+  if (!weapon.def.flameRadius && appState !== "range") noteHitLanded(enemy);
   showHitMarker(amount, isBackstabHit ? "backstab" : isHead ? "head" : "body");
-  if (isHead && !isCustomMatch()) profile.addHeadshot();
+  if (isHead && !isCustomMatch() && appState !== "range") profile.addHeadshot();
   if (weapon.def.knockback) {
     const dir = knockDir ?? camera.getWorldDirection(_forward);
     enemy.applyKnockback?.(dir.x * weapon.def.knockback, dir.z * weapon.def.knockback);
@@ -5535,6 +5690,7 @@ function resolveAction(weapon, result) {
   }
 
   if (result.throw) {
+    if (appState === "range") rangeUi.noteShot(weapon.def.id, result.count ?? 1);
     if (weapon.def.id === "grenade") {
       viewmodel.onFire(); // 손의 던지는 동작을 시작한다
       playWeaponFire(fireSoundId("grenade"));
@@ -5564,7 +5720,8 @@ function resolveAction(weapon, result) {
   // 안티치트 통계 — 실제로 한 발 나간 순간이다(치유·대쉬·투척은 위에서 이미 return했고,
   // 탄약이 없어 못 쐈으면 result가 null이라 이 함수 자체가 일찍 돌아간다). 명중률의
   // 분모가 된다.
-  if (!weapon.def.flameRadius) noteShotFired();
+  if (appState === "range") rangeUi.noteShot(weapon.def.id, result.length || 1); // 사격장 기록판의 명중률 — 산탄은 알마다 센다
+  else if (!weapon.def.flameRadius) noteShotFired();
   shotSeq++; // 관전 화면이 이 숫자가 늘 때마다 발사음을 낸다
   // 발사음 — 이제 모든 무기에 있다(사용자 요청). 점사소총은 burstCount 덕에 한 트리거에도
   // weapon.fire()가 발마다 따로 불려 resolveAction도 발마다 도니, 여기서 한 번 재생하면
@@ -5819,6 +5976,19 @@ document.addEventListener("keydown", (e) => {
   const action = getActionForCode(e.code);
   if (action === "special") handleSpecial();
 
+  // 사격장 — 같은 슬롯 숫자를 다시 누르면 그 슬롯의 다음 무기(가진 것 · 안 가진 것 모두), B(다른 기능에 묶여 있으면 Tab)는
+  // 무기 고르기 창.
+  if (appState === "range") {
+    const slot = { Digit1: 1, Digit2: 2, Digit3: 3 }[e.code];
+    if (slot) {
+      if (lastDigitSlot === slot) cycleLoadoutSlot(slot);
+      lastDigitSlot = slot;
+    }
+    if ((e.code === "KeyB" && !getActionForCode("KeyB")) || e.code === "Tab") {
+      e.preventDefault();
+      openRangePicker();
+    }
+  }
   // 라운드 시작 전 10초(무기 선택 시간) 동안만: 같은 슬롯 숫자를 다시 누르면 그 슬롯 안
   // 무기를 순환한다. Player._onKey가 이미 이 키로 activeSlot을 바꿨으니, 여기서는 "이번에
   // 누른 슬롯이 저번과 같은가"만 이 파일이 직접 기억해 판단한다.
@@ -5885,7 +6055,8 @@ function animate() {
       // roundManager.update()를 안 부르니 state가 그대로 멈춰 있어 canPlayerAct()가
       // 자연히 false가 되고, 사격도 저절로 막힌다(별도 방어 코드 불필요).
       player.update(dt);
-    } else if (roundManager.state === "active") {
+    } else if (roundManager.state === "active" || appState === "range") {
+      // 사격장(appState "range")도 이 갈래다 — 라운드 없이 늘 교전 중처럼 쏘고, 적 대신 과녁 인형이 움직인다(아래).
       // 점사(burstCount) 무기는 트리거를 한 번만 눌러도(짧게 클릭해도) 마우스를 뗀 뒤까지
       // "따따딱" 나머지 발이 자동으로 마저 나가야 한다 — midBurst가 그동안 계속 참이라
       // firing이 꺼져도 이 프레임 루프가 이어서 fire()를 불러 준다.
@@ -5902,17 +6073,22 @@ function animate() {
       // 네 번째 인자는 봇이 방아쇠를 당길 때마다(맞든 빗나가든) 부르는 콜백이다 — 예전엔
       // 봇의 사격이 완전히 무음이라 맞기 전까지 쏘는지도 몰랐다(0. 설계/2. 게임 시스템.md
       // "봇 AI"). RemotePlayer.update는 이 인자들을 그냥 무시한다.
-      for (const enemy of opponents) {
-        // 봇이 든 무기의 소리로 낸다(사용자 요청 — 봇이 스나이퍼를 들면 스나이퍼 소리가
-        // 나야 무슨 총에 맞는지 듣고 안다). 실제 사람의 발사음은 위치 보고로 낸다(onRemoteShots).
-        enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg, BOT_ROW),
-          () => {
-            // 쏜 방향에서 들린다 — 거리만이 아니라 좌우도(소리로 위치를 읽을 수 있게).
-            const sp = spatialFor(enemy.group.position);
-            playEnemyShot(enemy.weaponId ?? "assaultRifle", sp.distance, sp.pan);
-          });
+      if (appState === "range") {
+        rangeTargets.update(dt);
+        updateRangeExtras(dt);
+      } else {
+        for (const enemy of opponents) {
+          // 봇이 든 무기의 소리로 낸다(사용자 요청 — 봇이 스나이퍼를 들면 스나이퍼 소리가
+          // 나야 무슨 총에 맞는지 듣고 안다). 실제 사람의 발사음은 위치 보고로 낸다(onRemoteShots).
+          enemy.update(dt, camera.position, (dmg) => damageLocalPlayer(dmg, BOT_ROW),
+            () => {
+              // 쏜 방향에서 들린다 — 거리만이 아니라 좌우도(소리로 위치를 읽을 수 있게).
+              const sp = spatialFor(enemy.group.position);
+              playEnemyShot(enemy.weaponId ?? "assaultRifle", sp.distance, sp.pan);
+            });
+        }
+        trackEnemyVisibility();
       }
-      trackEnemyVisibility();
       for (const teammate of teammates) teammate.update(dt);
       if (pvpMode) {
         // 시선은 YXZ 순서로 풀어 보낸다 — camera.rotation(기본 XYZ 순서)의 y는 위·아래를 보거나
@@ -5978,7 +6154,7 @@ function animate() {
 
   // 지속음 — 화염방사기의 불꽃 소리, 미니건의 모터 소리(사용자 요청). 켜고 끄는 순간에만
   // 소리가 바뀐다(src/weaponSound.js의 updateWeaponLoops).
-  const holdingFire = appState === "match" && roundManager.state === "active" && firing && canPlayerAct();
+  const holdingFire = ((appState === "match" && roundManager.state === "active") || appState === "range") && firing && canPlayerAct();
   updateWeaponLoops({
     flame: flameActive,
     flameStyle: flameStyle(equippedSkin("flamethrower")),
@@ -6002,7 +6178,7 @@ function animate() {
     moving: player.moving,
     reloading: player.activeWeapon.reloading,
     reloadProgress: player.activeWeapon.reloadProgress,
-    ready: roundManager.state === "active",
+    ready: roundManager.state === "active" || appState === "range",
     // 활 — 당긴 정도를 모델에 넘겨 시위·화살이 실제로 뒤로 끌려가게 한다.
     chargeRatio: player.activeWeapon.chargeRatio ?? 0,
     // 조준 중이면 총을 눈앞으로 끌어올려 **그 총에 달린 조준기**를 들여다보게 한다
@@ -6017,7 +6193,7 @@ function animate() {
     botScore: roundManager.botScore,
     mySide,
     weapon: player.activeWeapon,
-    state: roundManager.state,
+    state: appState === "range" ? "active" : roundManager.state, // 사격장엔 카운트다운 · 라운드 표시가 없다
     countdownLeft: roundManager.countdownLeft,
     // 붕대 감기 진행(없으면 null)과, 지금 장착한 세 무기 — 재사용 대기 시간 표시에 쓴다.
     channel: bandage ? { t: bandage.t, seconds: bandage.seconds, pet: equippedSkin("medkit") === "meowMedkit" } : null,
