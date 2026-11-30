@@ -12,10 +12,12 @@
 import * as THREE from "three";
 import { CHARACTER, MAP } from "./config.js";
 import {
-  Batch, floorPlane, wallPlane, standard, glow, decal, worldUV, blockGeometry,
-  concreteTexture, floorTileTexture, hazardTexture, wallPanelTexture, signTexture, textTexture, radialGlowTexture,
+  Batch, floorPlane, wallPlane, standard, glow, decal, worldUV, blockGeometry, skyDome, canvasTexture, css, rng,
+  concreteTexture, floorTileTexture, hazardTexture, wallPanelTexture, seamGlowTexture, signTexture, textTexture, radialGlowTexture,
+  chevronTexture, beamTexture,
 } from "./mapArt.js";
 import { createHumanoidBody } from "./humanoid.js";
+import { WEAPON_MODEL_BUILDERS } from "./viewmodel.js";
 
 const HALF_W = 64;
 const HALF_L = 160;
@@ -47,14 +49,177 @@ const REGEN_AFTER = 2.5; // 이만큼 안 맞으면 체력이 가득 찬다 — 
 const GRAVITY = CHARACTER.gravity ?? 220;
 
 // ── 맵 ──────────────────────────────────────────────────────────────────────────────
+// 다듬기(사용자 요청 — "사격장 디자인을 더 고퀄이고, 더 화려하게, 더 세련되게"): 호박빛(AMBER) · 청록(CYAN) · 흰빛 세 색으로 맞췄다.
+//   하늘      별이 박힌 밤하늘, 백스톱 위로 뜬 달
+//   사격 부스 사격선 뒤에 칸막이 부스 일곱 — 강철 아래판 + 빛나는 테의 유리 윗판, 받침대(1.1m — 걸어서 넘는다), 레인 모니터,
+//             지붕 아래 부스 등과 빛줄기, 부스 번호 01 ~ 07, 지붕 앞 흐르는 LED 띠
+//   레인      부스마다 사격선에서 과녁 쪽으로 흐르는 청록 꺾쇠
+//   담        조명 문마다 세로 빛기둥, 그 사이에 호박빛 테의 LED 광고판
+//   백스톱    과녁 무늬 LED 스크린(은은히 숨 쉰다)과 그 아래 흐르는 LED 띠, 둔덕 위 강철 방탄판, 둔덕 모서리 빛줄
+//   과녁      발밑에서 도는 점선 고리와 위로 오르는 빛기둥, 걷는 인형 레일 위를 흐르는 불빛
+//   사격대 뒤 "무기 전시대" — 빛나는 받침대 여덟 위에서 무기가 천천히 돈다, 바닥의 DUELS 로고
+//   공기      조명 아래 떠다니는 먼지 빛 알갱이
+// 판정에 새로 들어간 것은 부스 칸막이 · 받침대 · 부스 지붕 · 전시대 받침대뿐이다(모두 사격선 뒤 — 과녁 쪽 사격을 가리지 않는다).
+const AMBER = 0xffb84a;
+const CYAN = 0x7ee0ff;
+const BOOTH_EDGES = [-56, -40, -24, -8, 8, 24, 40, 56]; // 부스 칸막이(레인 구분선과 같은 자리)
+const BOOTH_CENTERS = [-48, -32, -16, 0, 16, 32, 48];
+const BOOTH_FRONT = LINE_Z + 0.7; // 부스 앞면(사격선 바로 뒤)
+const BOOTH_DEPTH = 8;
+const BOOTH_H = 4.6; // 칸막이 높이
+const CANOPY_Y = 9.6; // 부스 지붕 밑면
+const ARMORY = [
+  ["sniper", "SNIPER"], ["rpg", "RPG"], ["minigun", "MINIGUN"], ["bow", "BOW"],
+  ["flamethrower", "FLAMETHROWER"], ["scythe", "SCYTHE"], ["strongGun", "STRONG GUN"], ["bombLauncher", "BOMB LAUNCHER"],
+];
+const BILLBOARDS = [
+  { key: "duels", title: "DUELS", sub: "OFFICIAL SHOOTING RANGE", glow: AMBER },
+  { key: "all", title: "ALL WEAPONS", sub: "TRY · TRAIN · MASTER", glow: CYAN },
+  { key: "head", title: "HEADSHOT", sub: "AIM FOR THE HEAD", glow: 0xff6b5a },
+  { key: "range", title: "LONG RANGE", sub: "200 M · MOVING TARGETS", glow: CYAN },
+];
+
+// 전시대 무기 — 로비 진열대와 같은 방식(1인칭 모델에서 손 · 재장전 소품을 떼고 크기를 맞춘다).
+function showcaseModel(weaponId, size) {
+  try {
+    const build = WEAPON_MODEL_BUILDERS[weaponId];
+    if (!build) return null;
+    const model = build().group;
+    const strip = [];
+    model.traverse((o) => { if (o.userData.isHand || o.userData.reloadProp) strip.push(o); });
+    for (const o of strip) o.removeFromParent();
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = false;
+      }
+    });
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return null;
+    const dims = box.getSize(new THREE.Vector3());
+    model.position.sub(box.getCenter(new THREE.Vector3()));
+    const pivot = new THREE.Group();
+    pivot.add(model);
+    pivot.scale.setScalar(size / Math.max(dims.x, dims.y, dims.z, 0.01));
+    return pivot;
+  } catch {
+    return null; // 모델을 못 지어도 사격장은 열린다
+  }
+}
+
+// 흐르는 LED 띠의 무늬 — 어두운 바탕에 호박빛 칸 넷(가로로 되풀이해 offset.x를 밀면 불빛이 달린다).
+function marqueeTexture(key, color) {
+  const tex = canvasTexture(`range-marquee-${key}`, 256, 32, (g, w, h) => {
+    g.fillStyle = "#07080b";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) {
+      const x = i * (w / 4) + 8;
+      const grad = g.createLinearGradient(x, 0, x + w / 4 - 16, 0);
+      grad.addColorStop(0, css(color, 0.15));
+      grad.addColorStop(1, css(color, 1));
+      g.fillStyle = grad;
+      g.fillRect(x, 6, w / 4 - 16, h - 12);
+    }
+  });
+  return tex;
+}
+
+// 백스톱 LED 스크린 — 남색 격자 위에 양쪽 과녁 무늬, 가운데 DUELS RANGE, 주사선.
+function screenTexture() {
+  return canvasTexture("range-screen", 2048, 512, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#0d1a3a");
+    bg.addColorStop(1, "#04060e");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(126, 224, 255, 0.09)";
+    g.lineWidth = 2;
+    for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    for (const cx of [250, w - 250]) {
+      [190, 150, 110, 70, 30].forEach((r, i) => {
+        g.beginPath();
+        g.arc(cx, h / 2, r, 0, Math.PI * 2);
+        g.lineWidth = i === 4 ? 30 : 10;
+        g.strokeStyle = i % 2 ? "rgba(255, 255, 255, 0.85)" : css(AMBER, 0.95);
+        g.shadowColor = css(AMBER, 0.9);
+        g.shadowBlur = 24;
+        g.stroke();
+      });
+      g.shadowBlur = 0;
+      g.strokeStyle = "rgba(255, 255, 255, 0.5)";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(cx - 220, h / 2); g.lineTo(cx + 220, h / 2);
+      g.moveTo(cx, h / 2 - 220); g.lineTo(cx, h / 2 + 220);
+      g.stroke();
+    }
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    if ("letterSpacing" in g) g.letterSpacing = "18px";
+    g.font = '800 190px "Rajdhani", "Arial Black", sans-serif';
+    g.shadowColor = css(AMBER, 1);
+    g.shadowBlur = 40;
+    g.fillStyle = "#ffffff";
+    g.fillText("DUELS RANGE", w / 2, h * 0.44);
+    g.shadowBlur = 16;
+    if ("letterSpacing" in g) g.letterSpacing = "10px";
+    g.font = '700 58px "Rajdhani", "Arial", sans-serif';
+    g.fillStyle = "#ffd38a";
+    g.fillText("SHOOTING RANGE · ALL WEAPONS · ALL SKINS", w / 2, h * 0.8);
+    g.shadowBlur = 0;
+    g.fillStyle = "rgba(0, 0, 0, 0.22)";
+    for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
+  });
+}
+
+// 레인 모니터 — 받침대 위 작은 화면. 레인 번호와 조준 표시.
+function monitorTexture(n) {
+  return canvasTexture(`range-monitor-${n}`, 256, 160, (g, w, h) => {
+    g.fillStyle = "#06121c";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = css(CYAN, 0.18);
+    g.lineWidth = 1;
+    for (let x = 0; x <= w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y <= h; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.strokeStyle = css(CYAN, 0.95);
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(70, 82, 34, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(70, 82, 12, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(26, 82); g.lineTo(114, 82); g.moveTo(70, 38); g.lineTo(70, 126); g.stroke();
+    g.fillStyle = "#ffffff";
+    g.font = '800 40px "Rajdhani", "Arial", sans-serif';
+    g.textAlign = "left";
+    g.fillText(`LANE ${String(n).padStart(2, "0")}`, 124, 74);
+    g.fillStyle = css(AMBER, 1);
+    g.font = '700 22px "Rajdhani", "Arial", sans-serif';
+    g.fillText("READY", 126, 106);
+  });
+}
+
+// 점선 고리 — 과녁 발밑에서 돈다.
+function dashRingTexture() {
+  return canvasTexture("range-dashring", 256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = "#ffffff";
+    g.lineWidth = 10;
+    g.setLineDash([20, 14]);
+    g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 12, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 34, 0, Math.PI * 2); g.stroke();
+  });
+}
+
 export function buildRangeMap(group) {
   const colliders = [];
   const obstacles = [];
   const decorations = [];
   const art = new Batch();
   const glowArt = new Batch(); // 빛만 내는 것(그림자 없음)
+  const glassArt = new Batch(); // 부스 유리(반투명, 그림자 없음)
   const additive = (opts) => new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...opts,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, ...opts,
   });
   const solid = (geo, mat) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -65,35 +230,65 @@ export function buildRangeMap(group) {
     obstacles.push(mesh);
     return mesh;
   };
+  const animated = (obj, fn) => {
+    obj.userData.animate = fn;
+    decorations.push(obj);
+    return obj;
+  };
+  const steel = standard(0x262b33, { roughness: 0.38, metalness: 0.75 });
+  const steelDark = standard(0x14171c, { roughness: 0.48, metalness: 0.65 });
+  const amberGlow = glow(AMBER, 1.7);
+  const cyanGlow = glow(CYAN, 1.35);
+  const whiteGlow = glow(0xfff1d6, 2.2);
 
-  // 바닥 — 사격 구역은 거친 콘크리트, 사격대(사격선 뒤)는 고무 매트 타일.
+  // ── 하늘 — 별이 박힌 밤하늘, 백스톱(북쪽) 위로 달.
+  skyDome(group, { top: 0x02040b, horizon: 0x1a2546, bottom: 0x0a0f1a, sunDir: [0, 0.3, -1], sunColor: 0xe6ecff, sunSize: 0.0035, stars: 1 });
+
+  // ── 바닥 — 사격 구역은 짙은 광택 콘크리트, 사격대(사격선 뒤)는 고무 매트 타일.
   const floorGeo = new THREE.PlaneGeometry(HALF_W * 2, HALF_L * 2);
   floorGeo.rotateX(-Math.PI / 2);
   worldUV(floorGeo, 10);
-  const ground = new THREE.Mesh(floorGeo, standard(0xffffff, { map: concreteTexture({ key: "range", base: 0x474b52 }), roughness: 0.92 }));
+  const ground = new THREE.Mesh(floorGeo, standard(0xffffff, {
+    map: concreteTexture({ key: "range2", base: 0x3b4048 }), roughness: 0.62, metalness: 0.18,
+  }));
   ground.receiveShadow = true;
   group.add(ground);
   obstacles.push(ground);
   const matMat = standard(0xffffff, {
-    map: floorTileTexture({ key: "rangeMat", base: 0x1d2128, grout: 0x0f1115, tiles: 4, variation: 0.03 }), roughness: 0.75,
+    map: floorTileTexture({ key: "rangeMat2", base: 0x181b21, grout: 0x0c0e11, tiles: 4, variation: 0.03 }), roughness: 0.7,
   });
   const matGeo = floorPlane(HALF_W * 2, HALF_L - LINE_Z, 0, (HALF_L + LINE_Z) / 2, 0.012);
   worldUV(matGeo, 6);
   art.add(matMat, matGeo);
 
-  // 사격선 — 빨강 · 검정 사선 띠와 그 앞의 흰 선.
+  // 사격선 — 빨강 · 검정 사선 띠, 그 앞 흰 선, 부스 앞면을 따라 호박빛 띠.
   const lineMat = decal({ map: hazardTexture({ key: "rangeLine", a: 0xe8453c, b: 0x16171b }), opacity: 0.95 });
   const lineGeo = floorPlane(HALF_W * 2 - 2, 1.4, 0, LINE_Z, 0.04);
   worldUV(lineGeo, 2);
   art.add(lineMat, lineGeo);
   glowArt.add(glow(0xffffff, 0.9), floorPlane(HALF_W * 2 - 2, 0.14, 0, LINE_Z - 0.9, 0.042));
+  glowArt.add(amberGlow, floorPlane(116, 0.16, 0, BOOTH_FRONT - 0.15, 0.044));
+
+  // 사격대 뒤 바닥 로고.
+  const logoMat = decal({
+    map: textTexture({ key: "range-logo", text: "DUELS", w: 1024, h: 256, color: AMBER, font: '900 200px "Rajdhani", "Arial Black", sans-serif' }),
+    color: AMBER, emissive: AMBER, emissiveIntensity: 0.35, opacity: 0.32,
+  });
+  art.add(logoMat, floorPlane(30, 7.5, 0, LINE_Z + 19, 0.045, Math.PI)); // 무기 전시대 쪽을 볼 때 바로 읽히게
 
   // 레인 구분선 — 사격선에서 백스톱까지.
   const laneMat = decal({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, opacity: 0.32 });
   const laneLen = LINE_Z + HALF_L - 8;
-  for (const x of [-56, -40, -24, -8, 8, 24, 40, 56]) art.add(laneMat, floorPlane(0.16, laneLen, x, LINE_Z - laneLen / 2 - 1, 0.03));
+  for (const x of BOOTH_EDGES) art.add(laneMat, floorPlane(0.16, laneLen, x, LINE_Z - laneLen / 2 - 1, 0.03));
+  // 부스마다 과녁 쪽으로 흐르는 청록 꺾쇠(60m).
+  const chevTex = chevronTexture({ key: "range-lane" }).clone();
+  chevTex.repeat.set(1, 60 / 5);
+  chevTex.needsUpdate = true;
+  const chevMat = decal({ map: chevTex, color: CYAN, emissive: CYAN, emissiveIntensity: 0.9, emissiveMap: chevTex, opacity: 0.26 });
+  for (const cx of BOOTH_CENTERS) art.add(chevMat, floorPlane(2.4, 60, cx, LINE_Z - 2.5 - 30, 0.038));
+  animated(new THREE.Object3D(), (dt) => { chevTex.offset.y -= dt * 0.5; });
 
-  // 거리선 · 숫자 — 10m마다. 25 · 50 · 75 · 100m는 더 밝고 굵다.
+  // 거리선 · 숫자 — 100m까지 10m마다, 그 뒤 25m마다. 25의 배수는 금빛.
   const tickMat = decal({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.2, opacity: 0.2 });
   const majorMat = decal({ color: 0xffd166, emissive: 0xffd166, emissiveIntensity: 0.5, opacity: 0.5 });
   for (let d = 10; LINE_Z - d > -HALF_L + 16; d += 5) {
@@ -109,9 +304,80 @@ export function buildRangeMap(group) {
     for (const side of [-1, 1]) art.add(numMat, floorPlane(6.4, 3.2, side * (HALF_W - 4.4), z + 2.2, 0.036));
   }
 
-  // 담 — 콘크리트 판넬. 사격 차폐 · 충돌.
+  // ── 사격 부스 — 칸막이(강철 아래 + 유리 위), 받침대, 지붕과 그 밑의 등 · 빛줄기, 번호.
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x9fdcff, transparent: true, opacity: 0.14, roughness: 0.06, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const boothMid = BOOTH_FRONT + BOOTH_DEPTH / 2;
+  for (const x of BOOTH_EDGES) {
+    colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.2, 0, BOOTH_FRONT), new THREE.Vector3(x + 0.2, BOOTH_H, BOOTH_FRONT + BOOTH_DEPTH)));
+    art.box(steel, 0.32, 1.7, BOOTH_DEPTH, x, 0.85, boothMid);
+    glassArt.add(glassMat, blockGeometry(0.08, BOOTH_H - 1.7, BOOTH_DEPTH - 0.4, x, 1.7 + (BOOTH_H - 1.7) / 2, boothMid));
+    for (const z of [BOOTH_FRONT, BOOTH_FRONT + BOOTH_DEPTH]) art.box(steelDark, 0.42, BOOTH_H, 0.42, x, BOOTH_H / 2, z);
+    glowArt.add(cyanGlow, blockGeometry(0.12, 0.12, BOOTH_DEPTH, x, BOOTH_H + 0.04, boothMid));
+    glowArt.add(amberGlow, blockGeometry(0.36, 0.06, BOOTH_DEPTH, x, 1.73, boothMid));
+    // 칸막이 기둥에서 지붕까지 — 가는 강철 기둥.
+    art.box(steelDark, 0.3, CANOPY_Y - BOOTH_H, 0.3, x, BOOTH_H + (CANOPY_Y - BOOTH_H) / 2, BOOTH_FRONT + 0.2);
+  }
+  // 지붕 — 사격대 위를 덮는 강철 판(밑면에 부스 등). 판정: 부스 안에서 뛰면 머리가 닿는다.
+  const canopyW = 118;
+  const canopyD = BOOTH_DEPTH + 1.4;
+  solid(blockGeometry(canopyW, 0.7, canopyD, 0, CANOPY_Y + 0.35, BOOTH_FRONT + canopyD / 2 - 0.3), steelDark);
+  // 지붕 앞 흐르는 LED 띠(사격장 쪽을 향한다)와 뒤쪽 호박빛 띠.
+  const frontLed = marqueeTexture("canopy", AMBER).clone();
+  frontLed.repeat.set(canopyW / 4, 1);
+  frontLed.needsUpdate = true;
+  const frontLedMat = new THREE.MeshBasicMaterial({ map: frontLed, toneMapped: false });
+  const frontStrip = new THREE.Mesh(wallPlane(canopyW, 0.5, 0, CANOPY_Y + 0.35, BOOTH_FRONT - 0.33, "-z"), frontLedMat);
+  group.add(frontStrip);
+  const backLed = frontLed.clone();
+  backLed.needsUpdate = true;
+  group.add(new THREE.Mesh(wallPlane(canopyW, 0.5, 0, CANOPY_Y + 0.35, BOOTH_FRONT + canopyD - 0.27, "+z"), new THREE.MeshBasicMaterial({ map: backLed, toneMapped: false })));
+  animated(new THREE.Object3D(), (dt) => {
+    frontLed.offset.x += dt * 0.9;
+    backLed.offset.x -= dt * 0.9;
+  });
+  const coneTex = beamTexture({ key: "range-cone" }).clone();
+  coneTex.repeat.set(1, -1);
+  coneTex.offset.set(0, 1);
+  coneTex.needsUpdate = true;
+  const coneMat = additive({ map: coneTex, color: 0xffe6c0, opacity: 0.08 }); // 부스 안에 서면 빛줄기 면이 눈앞에 온다 — 옅게
+  const counterTop = standard(0x2a2118, { roughness: 0.45, metalness: 0.15 });
+  const tubeGlow = glow(0xfff1d6, 1.3);
+  BOOTH_CENTERS.forEach((cx, i) => {
+    const n = i + 1;
+    const cz = BOOTH_FRONT + 0.8;
+    // 받침대 — 1.1m라 걸어서 넘는다(디딤 높이 1.5).
+    colliders.push(new THREE.Box3(new THREE.Vector3(cx - 7.5, 0, cz - 0.7), new THREE.Vector3(cx + 7.5, 1.1, cz + 0.7)));
+    art.box(steel, 15, 1.0, 1.4, cx, 0.5, cz);
+    art.box(counterTop, 15.2, 0.12, 1.6, cx, 1.06, cz);
+    glowArt.add(amberGlow, blockGeometry(15, 0.06, 0.06, cx, 1.0, cz - 0.82));
+    // 레인 모니터 — 받침대 오른쪽, 사격수 쪽으로 기울어 있다.
+    const monGeo = new THREE.PlaneGeometry(1.7, 1.06);
+    monGeo.rotateX(-0.55);
+    monGeo.translate(cx + 4.6, 1.62, cz + 0.15);
+    glowArt.add(new THREE.MeshBasicMaterial({ map: monitorTexture(n), toneMapped: false }), monGeo);
+    art.box(steelDark, 0.2, 0.5, 0.2, cx + 4.6, 1.3, cz - 0.1);
+    // 부스 등(지붕 밑면)과 받침대로 떨어지는 빛줄기.
+    // 등은 가는 LED 관 둘 — 넓은 판이면 부스 뒤에서 볼 때 하얀 덩어리가 시야 위를 덮었다.
+    for (const dz of [2.5, 3.9]) glowArt.add(tubeGlow, blockGeometry(9, 0.1, 0.16, cx, CANOPY_Y - 0.08, BOOTH_FRONT + dz));
+    const cone = new THREE.CylinderGeometry(1.2, 3.6, CANOPY_Y - 0.2, 24, 1, true);
+    cone.translate(cx, (CANOPY_Y - 0.2) / 2, BOOTH_FRONT + 3.2);
+    glowArt.add(coneMat, cone);
+    // 부스 번호 — 지붕 뒤 가장자리 위에 서서 사격대 뒤(스폰 쪽)를 본다. 예전엔 지붕 밑 앞쪽에 매달아 부스 안 사격수의 시야 위를
+    // 가렸다.
+    const numMat = new THREE.MeshBasicMaterial({
+      map: signTexture({ key: `range-booth-${n}`, title: String(n).padStart(2, "0"), sub: "LANE", color: 0xffffff, glowColor: AMBER, w: 512, h: 256 }),
+      transparent: true, depthWrite: false,
+    });
+    glowArt.add(numMat, wallPlane(3.2, 1.6, cx, CANOPY_Y + 1.6, BOOTH_FRONT + BOOTH_DEPTH + 0.95, "+z"));
+  });
+
+  // ── 담 — 콘크리트 판넬에 청록 이음매. 사격 차폐 · 충돌.
   const wallMat = standard(0xffffff, {
-    map: wallPanelTexture({ key: "rangeWall", base: 0x2b3038, seam: 0x15181d, bolt: 0x5a616c }), roughness: 0.8, metalness: 0.1,
+    map: wallPanelTexture({ key: "rangeWall2", base: 0x23272f, seam: 0x111317, bolt: 0x4f5661 }),
+    emissiveMap: seamGlowTexture({ key: "range-cyan", color: CYAN }), emissive: 0xffffff, emissiveIntensity: 0.35,
+    roughness: 0.6, metalness: 0.2,
   });
   const t = 2;
   for (const s of [
@@ -129,71 +395,213 @@ export function buildRangeMap(group) {
   }
   // 보이지 않는 천장 — 스프링 · 로켓 점프로 하늘로 빠져나가지 못하게.
   colliders.push(new THREE.Box3(new THREE.Vector3(-HALF_W, CEIL_H, -HALF_L), new THREE.Vector3(HALF_W, CEIL_H + 4, HALF_L)));
-  // 담 윗단의 빛줄 — 양옆 담 안쪽 면을 따라.
-  const railGlow = glow(0x7ee0ff, 1.1);
+  // 담의 빛줄 — 양옆 담 안쪽 면을 따라 가로로 세 단, 바닥 가까이 호박빛 한 단.
   for (const side of [-1, 1]) {
-    for (const y of [12, 31, 58]) glowArt.add(railGlow, blockGeometry(0.12, 0.2, HALF_L * 2 - 4, side * (HALF_W - 1.05), y, 0));
-    glowArt.add(glow(0xffb84a, 0.9), blockGeometry(0.1, 0.12, HALF_L * 2 - 4, side * (HALF_W - 1.05), 2.4, 0));
+    for (const y of [12, 31, 58]) glowArt.add(cyanGlow, blockGeometry(0.12, 0.2, HALF_L * 2 - 4, side * (HALF_W - 1.05), y, 0));
+    glowArt.add(amberGlow, blockGeometry(0.1, 0.12, HALF_L * 2 - 4, side * (HALF_W - 1.05), 2.4, 0));
   }
 
-  // 백스톱 — 끝의 흙 둔덕 두 단과 그 위 간판. 사격 차폐 · 충돌.
+  // ── 백스톱 — 흙 둔덕 두 단, 위에 강철 방탄판, 모서리 빛줄, 그 위 LED 스크린과 흐르는 LED 띠. 사격 차폐 · 충돌.
   const berm = standard(0xffffff, { map: concreteTexture({ key: "rangeBerm", base: 0x5a4a39 }), roughness: 1 });
   solid(blockGeometry(HALF_W * 2, 12, 12, 0, 6, -HALF_L + 7, 0.15), berm);
   solid(blockGeometry(HALF_W * 2, 8, 8, 0, 16, -HALF_L + 5, 0.15), berm);
-  const bigSign = new THREE.MeshBasicMaterial({
-    map: signTexture({ key: "range-title", title: "DUELS RANGE", sub: "SHOOTING RANGE · ALL WEAPONS", color: 0xffffff, glowColor: 0xffb84a }),
-    transparent: true, depthWrite: false, fog: false, // 300m 끝에서도 안개에 묻히지 않게
+  glowArt.add(amberGlow, blockGeometry(HALF_W * 2 - 2, 0.16, 0.16, 0, 12.05, -HALF_L + 13.05));
+  glowArt.add(amberGlow, blockGeometry(HALF_W * 2 - 2, 0.16, 0.16, 0, 20.05, -HALF_L + 9.05));
+  for (let x = -HALF_W + 8; x <= HALF_W - 8; x += 14) {
+    const plate = new THREE.BoxGeometry(12, 0.5, 5);
+    plate.rotateX(-0.55);
+    plate.translate(x, 21.6, -HALF_L + 6);
+    art.add(steel, plate);
+  }
+  art.box(steelDark, 90, 26, 1, 0, 34, -HALF_L + 1.6);
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenTexture(), fog: false, toneMapped: false });
+  group.add(new THREE.Mesh(wallPlane(86, 21.5, 0, 34, -HALF_L + 2.15, "+z"), screenMat));
+  for (const y of [22.8, 45.2]) glowArt.add(amberGlow, blockGeometry(90, 0.3, 0.3, 0, y, -HALF_L + 2.2));
+  for (const x of [-44.85, 44.85]) glowArt.add(amberGlow, blockGeometry(0.3, 22.6, 0.3, x, 34, -HALF_L + 2.2));
+  const screenLed = marqueeTexture("screen", AMBER).clone();
+  screenLed.repeat.set(30, 1);
+  screenLed.needsUpdate = true;
+  group.add(new THREE.Mesh(wallPlane(86, 0.9, 0, 21.6, -HALF_L + 2.2, "+z"), new THREE.MeshBasicMaterial({ map: screenLed, fog: false, toneMapped: false })));
+  let screenT = 0;
+  animated(new THREE.Object3D(), (dt) => {
+    screenT += dt;
+    screenLed.offset.x -= dt * 0.8;
+    screenMat.color.setScalar(0.88 + 0.12 * Math.sin(screenT * 1.6)); // 은은히 숨 쉰다
   });
-  glowArt.add(bigSign, wallPlane(84, 21, 0, 34, -HALF_L + 1.2, "+z"));
 
-  // 조명 문 — 25m마다 레인을 가로지르는 높은 빔과 아래로 빛나는 등, 바닥의 빛 웅덩이.
-  const beamMat = standard(0x1a1d23, { roughness: 0.5, metalness: 0.7 });
-  const lampMat = glow(0xfff1d6, 2.2);
+  // ── 조명 문 — 25m마다 레인을 가로지르는 높은 빔과 등, 바닥의 빛 웅덩이, 가운데 거리판, 양옆 담의 세로 빛기둥.
   const poolMat = additive({ map: radialGlowTexture(), color: 0xffe8c0, opacity: 0.16 });
+  const gantryZs = [];
   for (let d = 0; LINE_Z - d > -HALF_L + 20; d += 25) {
     const z = LINE_Z - d - 2;
-    art.box(beamMat, HALF_W * 2 - 2.4, 1.4, 1.4, 0, 30, z);
-    for (const side of [-1, 1]) art.box(beamMat, 1.2, 30, 1.2, side * (HALF_W - 1.8), 15, z);
+    gantryZs.push(z);
+    art.box(steelDark, HALF_W * 2 - 2.4, 1.4, 1.4, 0, 30, z);
+    for (const side of [-1, 1]) {
+      art.box(steelDark, 1.2, 30, 1.2, side * (HALF_W - 1.8), 15, z);
+      glowArt.add(cyanGlow, blockGeometry(0.14, WALL_H - 2, 0.34, side * (HALF_W - 1.08), WALL_H / 2, z));
+    }
+    glowArt.add(amberGlow, blockGeometry(HALF_W * 2 - 4, 0.1, 0.12, 0, 29.25, z + 0.72));
     for (const x of [-48, -32, -16, 0, 16, 32, 48]) {
-      glowArt.add(lampMat, blockGeometry(3.2, 0.16, 0.6, x, 29.2, z));
+      glowArt.add(whiteGlow, blockGeometry(3.2, 0.16, 0.6, x, 29.2, z));
       const pool = new THREE.Mesh(floorPlane(18, 18, x, z, 0.02), poolMat);
       pool.renderOrder = 1;
       group.add(pool);
     }
+    if (d > 0) {
+      art.box(steelDark, 11, 3.2, 0.4, 0, 27.6, z + 0.6);
+      const boardMat = new THREE.MeshBasicMaterial({
+        map: signTexture({ key: `range-gantry-${d}`, title: `${d} M`, color: 0xffffff, glowColor: AMBER, w: 1024, h: 256 }),
+        transparent: true, depthWrite: false, fog: false,
+      });
+      glowArt.add(boardMat, wallPlane(10, 2.5, 0, 27.6, z + 0.82, "+z"));
+    }
   }
 
-  // 과녁 자리 — 서 있는 인형은 발밑 빛 고리와 머리 위 거리 간판, 걷는 인형은 길(레일)과 양 끝 기둥.
-  const padMat = decal({ color: 0xffb84a, emissive: 0xffb84a, emissiveIntensity: 0.9, opacity: 0.85 });
+  // ── LED 광고판 — 조명 문 사이, 양옆 담에.
+  const bbBack = new THREE.MeshBasicMaterial({ color: 0x080b12 });
+  for (let i = 0; i + 1 < gantryZs.length; i++) {
+    const z = (gantryZs[i] + gantryZs[i + 1]) / 2;
+    for (const side of [-1, 1]) {
+      const b = BILLBOARDS[(i * 2 + (side > 0 ? 1 : 0)) % BILLBOARDS.length];
+      const wx = side * (HALF_W - 1.3);
+      art.box(steelDark, 0.4, 10.6, 19.4, wx, 20, z);
+      const mat = new THREE.MeshBasicMaterial({
+        map: signTexture({ key: `range-bb-${b.key}`, title: b.title, sub: b.sub, color: 0xffffff, glowColor: b.glow, w: 1024, h: 512 }),
+        transparent: true, depthWrite: false,
+      });
+      glowArt.add(bbBack, wallPlane(18.6, 9.8, side * (HALF_W - 1.52), 20, z, side < 0 ? "+x" : "-x"));
+      glowArt.add(mat, wallPlane(18.4, 9.2, side * (HALF_W - 1.54), 20, z, side < 0 ? "+x" : "-x"));
+      for (const y of [14.75, 25.25]) glowArt.add(glow(b.glow, 1.6), blockGeometry(0.16, 0.16, 19.4, side * (HALF_W - 1.52), y, z));
+    }
+  }
+
+  // ── 과녁 자리 — 서 있는 인형: 발밑 빛 고리 + 도는 점선 고리 + 빛기둥 + 머리 위 거리 간판. 걷는 인형: 레일과 흐르는 불빛 · 양 끝 기둥.
+  const padMat = decal({ color: AMBER, emissive: AMBER, emissiveIntensity: 0.9, opacity: 0.85 });
   const railMat = glow(0xff8f3a, 1.2);
-  const postMat = standard(0x2a2e35, { roughness: 0.5, metalness: 0.6 });
+  const dashMat = additive({ map: dashRingTexture(), color: AMBER, opacity: 0.55 });
+  const columnTex = beamTexture({ key: "range-column" });
+  const columnMat = additive({ map: columnTex, color: AMBER, opacity: 0.16 });
+  const railLed = marqueeTexture("rail", 0xff8f3a).clone();
+  railLed.needsUpdate = true;
+  const railLeds = [];
   for (const spec of RANGE_TARGETS) {
     const z = LINE_Z - spec.dist;
     if (spec.moving) {
       const { from, to } = spec.moving;
-      glowArt.add(railMat, floorPlane(to - from + 3, 0.22, (from + to) / 2, z - 1.6, 0.04));
-      glowArt.add(railMat, floorPlane(to - from + 3, 0.22, (from + to) / 2, z + 1.6, 0.04));
+      const len = to - from + 3;
+      glowArt.add(railMat, floorPlane(len, 0.22, (from + to) / 2, z - 1.6, 0.04));
+      glowArt.add(railMat, floorPlane(len, 0.22, (from + to) / 2, z + 1.6, 0.04));
+      const led = railLed.clone();
+      led.repeat.set(len / 4, 1);
+      led.needsUpdate = true;
+      railLeds.push(led);
+      const strip = new THREE.Mesh(floorPlane(len, 0.6, (from + to) / 2, z, 0.041), new THREE.MeshBasicMaterial({
+        map: led, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      group.add(strip);
       for (const x of [from - 2.2, to + 2.2]) {
-        art.box(postMat, 0.6, 2.2, 0.6, x, 1.1, z);
-        glowArt.add(glow(0xff8f3a, 1.8), blockGeometry(0.66, 0.2, 0.66, x, 2.3, z));
+        art.box(steel, 0.7, 2.6, 0.7, x, 1.3, z);
+        glowArt.add(glow(0xff8f3a, 1.8), blockGeometry(0.76, 0.22, 0.76, x, 2.7, z));
       }
     } else {
       const ring = new THREE.RingGeometry(2.0, 2.35, 48);
       ring.rotateX(-Math.PI / 2);
       ring.translate(spec.x, 0.045, z);
       art.add(padMat, ring);
+      const dashGeo = new THREE.PlaneGeometry(6.2, 6.2);
+      dashGeo.rotateX(-Math.PI / 2);
+      const dash = new THREE.Mesh(dashGeo, dashMat);
+      dash.position.set(spec.x, 0.05, z);
+      dash.renderOrder = 2;
+      group.add(dash);
+      animated(dash, (dt) => { dash.rotation.y += dt * 0.5; });
+      for (const a of [0, Math.PI / 2]) {
+        const col = new THREE.PlaneGeometry(3.6, 12);
+        col.rotateY(a);
+        col.translate(spec.x, 6, z);
+        glowArt.add(columnMat, col);
+      }
     }
     const signMat = new THREE.MeshBasicMaterial({
       map: signTexture({ key: `range-sign-${spec.id}`, title: `${spec.dist} M`, sub: spec.moving ? "MOVING" : "", color: 0xffffff,
-        glowColor: spec.moving ? 0xff8f3a : 0xffb84a, w: 1024, h: 256 }),
+        glowColor: spec.moving ? 0xff8f3a : AMBER, w: 1024, h: 256 }),
       transparent: true, depthWrite: false, fog: false, // 먼 과녁의 거리 간판도 또렷하게
     });
     const sx = spec.moving ? spec.moving.to + 2.2 : spec.x;
-    const sy = spec.moving ? 4.4 : 11.5;
+    const sy = spec.moving ? 4.8 : 12.5;
     glowArt.add(signMat, wallPlane(spec.moving ? 5 : 6.4, spec.moving ? 1.25 : 1.6, sx, sy, z + 0.4, "+z"));
   }
+  animated(new THREE.Object3D(), (dt) => { for (const led of railLeds) led.offset.x += dt * 1.2; });
+
+  // ── 무기 전시대 — 사격대 뒤(스폰 뒤쪽)에 빛나는 받침대 여덟, 그 위에서 무기가 천천히 돈다. 뒤 담에 "ARMORY" 간판.
+  const armZ = LINE_Z + 25;
+  ARMORY.forEach(([weaponId, label], i) => {
+    const x = -42 + i * 12;
+    const base = new THREE.CylinderGeometry(1.9, 2.2, 1.2, 32);
+    base.translate(x, 0.6, armZ);
+    art.add(steel, base);
+    colliders.push(new THREE.Box3(new THREE.Vector3(x - 2, 0, armZ - 2), new THREE.Vector3(x + 2, 1.2, armZ + 2)));
+    const top = new THREE.RingGeometry(1.5, 1.85, 40);
+    top.rotateX(-Math.PI / 2);
+    top.translate(x, 1.22, armZ);
+    glowArt.add(amberGlow, top);
+    const col = new THREE.CylinderGeometry(1.4, 1.7, 5, 24, 1, true);
+    col.translate(x, 3.7, armZ);
+    glowArt.add(columnMat, col);
+    const model = showcaseModel(weaponId, 3.4);
+    if (model) {
+      let tt = i * 0.8;
+      model.position.set(x, 3.4, armZ);
+      model.rotation.y = i * 0.7;
+      group.add(model);
+      animated(model, (dt) => {
+        tt += dt;
+        model.rotation.y += dt * 0.45;
+        model.position.y = 3.4 + Math.sin(tt * 1.2) * 0.12;
+      });
+    }
+    const labelMat = new THREE.MeshBasicMaterial({
+      map: signTexture({ key: `range-arm-${weaponId}`, title: label, color: 0xffffff, glowColor: AMBER, w: 1024, h: 256 }),
+      transparent: true, depthWrite: false,
+    });
+    glowArt.add(labelMat, wallPlane(4, 1, x, 0.62, armZ - 2.25, "-z"));
+  });
+  for (const x of [-28, 0, 28]) { // 무기는 1인칭과 같은 어두운 금속이라 앞에서 비춰야 보인다(로비 진열대와 같은 까닭)
+    const light = new THREE.PointLight(0xfff0dc, 40, 30, 2);
+    light.position.set(x, 8, armZ - 4);
+    group.add(light);
+  }
+  const armorySign = new THREE.MeshBasicMaterial({
+    map: signTexture({ key: "range-armory", title: "ARMORY", sub: "EVERY WEAPON · READY TO FIRE", color: 0xffffff, glowColor: CYAN }),
+    transparent: true, depthWrite: false,
+  });
+  glowArt.add(armorySign, wallPlane(40, 10, 0, 16, HALF_L - 1.1, "-z"));
+
+  // ── 먼지 빛 알갱이 — 조명 아래 떠다닌다.
+  const dustCount = 700;
+  const dustPos = new Float32Array(dustCount * 3);
+  const r = rng(77);
+  for (let i = 0; i < dustCount; i++) {
+    dustPos[i * 3] = (r() * 2 - 1) * (HALF_W - 4);
+    dustPos[i * 3 + 1] = 0.6 + r() * 26;
+    dustPos[i * 3 + 2] = LINE_Z + 26 - r() * 170;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    map: radialGlowTexture(), color: 0xffe2b8, size: 0.32, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  group.add(dust);
+  let dustT = 0;
+  animated(dust, (dt) => {
+    dustT += dt;
+    dust.position.y = Math.sin(dustT * 0.18) * 0.9;
+    dust.position.x = Math.sin(dustT * 0.07) * 1.4;
+  });
 
   art.flush(group);
   glowArt.flush(group, { castShadow: false, receiveShadow: false });
+  glassArt.flush(group, { castShadow: false, receiveShadow: false });
 
   const spawns = { red: [RANGE_SPAWN], blue: [{ x: 0, z: -100 }] };
   const bounds = { halfWidth: HALF_W, halfLength: HALF_L, wallGapHalfWidth: HALF_W };

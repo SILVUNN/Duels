@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.205.3] — 2026-11-30
+
+### Fixed
+
+- On the start menu (new layout), the PLAY panel no longer spills under the icon menu when it has extra rows (such as the admin map and bot difficulty rows) — the match cards shrink first (their art shrinks to fit), and the panel scrolls if it still runs out of room.
+
+### Changed
+
+- The Shooting Range has a much flashier new look — a starry night sky with a moon, seven glass-walled shooting booths behind the firing line (counters, lane monitors, booth lights, running LED strips and booth numbers), chevron lights flowing down every lane, LED billboards and light pillars along the walls, distance boards on the gantries, a giant LED screen on the backstop, spinning rings and light columns under the dummies, an armory behind the booths with eight weapons turning on lit pedestals, and drifting motes of light.
+
 ## [0.205.2] — 2026-11-30
 
 ### Changed
