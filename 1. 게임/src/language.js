@@ -524,6 +524,7 @@ const T = {
       reload: { label: "재장전", desc: "현재 무기를 재장전합니다." },
       special: { label: "보조 동작", desc: "무기별 보조 동작을 사용합니다(낫의 대쉬, 메디킷의 정밀 치유 등)." },
       scoreboard: { label: "상세 정보", desc: "매치 중 양 팀의 킬·도움·데스·데미지를 봅니다. 꾹 누르면 누르는 동안, 짧게 누르면 다시 누를 때까지 열립니다." },
+      inspect: { label: "무기 살펴보기", desc: "손에 든 무기를 들어 이리저리 돌려 봅니다. 쏘거나 조준·재장전하면 멈춥니다. 얼티밋 스킨은 전용 동작이 있습니다." },
     },
 
     // 랭크전
@@ -1849,6 +1850,7 @@ const T = {
       reload: { label: "Reload", desc: "Reloads your current weapon." },
       special: { label: "Secondary Action", desc: "Uses each weapon's secondary action (scythe dash, medkit careful heal, etc.)." },
       scoreboard: { label: "Match Details", desc: "Shows both teams' kills, assists, deaths and damage during a match. Hold to view while pressed, or tap to keep it open until you press again." },
+      inspect: { label: "Inspect Weapon", desc: "Raise the weapon in your hand and turn it over to look at it. Firing, aiming or reloading stops it. Ultimate skins have their own inspect." },
     },
 
     rankTitle: "Rank",
@@ -3136,6 +3138,7 @@ const T = {
       reload: { label: "Перезарядка", desc: "Перезаряжает текущее оружие." },
       special: { label: "Доп. действие", desc: "Использует особое действие оружия (рывок косы, точное лечение аптечкой и т.д.)." },
       scoreboard: { label: "Подробности", desc: "Показывает убийства, помощь, смерти и урон обеих команд во время матча. Удерживайте для просмотра или нажмите коротко, чтобы оставить открытым до следующего нажатия." },
+      inspect: { label: "Осмотр оружия", desc: "Поднимает оружие в руке и поворачивает его, чтобы рассмотреть. Выстрел, прицеливание или перезарядка прерывают осмотр. У ультимативных скинов свой осмотр." },
     },
 
     rankTitle: "Рейтинг",
@@ -4423,6 +4426,7 @@ const T = {
       reload: { label: "リロード", desc: "現在の武器をリロードします。" },
       special: { label: "サブアクション", desc: "武器ごとのサブアクションを使用します(大鎌のダッシュ、メディキットの精密ヒールなど)。" },
       scoreboard: { label: "詳細情報", desc: "マッチ中に両チームのキル・アシスト・デス・ダメージを表示します。長押しで押している間、短く押すと次に押すまで開きます。" },
+      inspect: { label: "武器を眺める", desc: "手に持った武器を持ち上げて回しながら眺めます。撃つ・エイム・リロードで止まります。アルティメットスキンには専用の動きがあります。" },
     },
 
     rankTitle: "ランク戦",
@@ -5711,6 +5715,7 @@ const T = {
       reload: { label: "रीलोड", desc: "मौजूदा हथियार को रीलोड करता है।" },
       special: { label: "विशेष क्रिया", desc: "हर हथियार की विशेष क्रिया इस्तेमाल करता है (दरांती की डैश, मेडकिट की सटीक हीलिंग आदि)।" },
       scoreboard: { label: "मैच विवरण", desc: "मैच के दौरान दोनों टीमों के किल, असिस्ट, डेथ और डैमेज दिखाता है। दबाए रखने पर दबे रहने तक, छोटा दबाने पर अगली बार दबाने तक खुला रहता है।" },
+      inspect: { label: "हथियार देखें", desc: "हाथ के हथियार को उठाकर घुमा-घुमाकर देखें। फायर, निशाना या रीलोड करने पर रुक जाता है। अल्टीमेट स्किन का अपना अलग अंदाज़ है।" },
     },
 
     rankTitle: "रैंक मैच",

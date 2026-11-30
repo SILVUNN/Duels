@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.206.0] — 2026-11-30
+
+### Added
+
+- Weapon inspect — press G (rebindable in Settings) to raise the weapon in your hand and turn it over. Guns show off both sides, the KNIFE and SCYTHE get tossed and spun before you catch them, and the FIST checks its knuckles. Ultimate skins have their own inspect that floats the weapon out in front for a slow full turn and replays the draw effect and sound. Works in the lobby, in matches and in the Shooting Range, and firing, aiming or reloading stops it instantly.
+
 ## [0.205.3] — 2026-11-30
 
 ### Fixed

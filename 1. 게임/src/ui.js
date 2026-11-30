@@ -3234,7 +3234,7 @@ window.addEventListener("duels:languagechange", () => {
 const KEYBIND_GROUPS = [
   { id: "move", key: "keybindGroupMove", actions: ["moveForward", "moveLeft", "moveBack", "moveRight", "jump", "slide"] },
   { id: "combat", key: "keybindGroupCombat", actions: ["fire", "aim", "reload"] },
-  { id: "other", key: "keybindGroupOther", actions: ["special", "scoreboard"] },
+  { id: "other", key: "keybindGroupOther", actions: ["special", "scoreboard", "inspect"] },
 ];
 
 function keybindGroupOf(actionId) {

@@ -26,6 +26,7 @@ import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMO
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
 import { HAND_POSES, handGeometry, handPalmGeometry, buildFingers, setFingerCurl, skinMaterial, sleeveGroup } from "./hands.js";
 import { createReloadAnimator } from "./reloadAnim.js";
+import { createInspect, inspectKindFor } from "./inspectAnim.js";
 
 // ── 재질 ──────────────────────────────────────────────────────────────────────
 // 부품을 금속/폴리머/강재/흑연처리강/고무/목재/황동/유리로 갈라 거칠기·금속성을 다르게
@@ -22182,6 +22183,10 @@ export function createViewmodel(aspect) {
   let swingT = -1;
   let swingDir = -1;
 
+  // 무기 살펴보기(src/inspectAnim.js) — 손 전체에 얹는 동작이라 스킨도 같은 동작을 탄다. 쏘기 · 재장전 · 조준 · 무기 바꾸기 ·
+  // 붕대 · 대쉬가 시작되면 부드럽게 멈춘다.
+  const inspectAnim = createInspect();
+
   // skinId가 있고(장착된 스킨) 그 스킨의 모델이 있으면 무기 기본 모델 대신 그걸 쓴다
   // (0. 설계/7. 경제 시스템.md "스킨" — src/profile.js의 equippedSkinFor가 넘겨준다).
   function setWeapon(def, skinId) {
@@ -22191,6 +22196,7 @@ export function createViewmodel(aspect) {
     currentWeaponId = def.id;
     current = (skinId && models[skinId]) || models[def.id] || models.fist;
     current.group.visible = true;
+    inspectAnim.cancel(true); // 살펴보다 바꿨으면 새 무기는 제자리에서 든다
     current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
     current.onDraw?.(); // 레전드 스킨의 꺼내는 연출
     sweepWeapon = def.id === "scythe"; // 낫 · 낫 스킨 모두
@@ -22202,6 +22208,7 @@ export function createViewmodel(aspect) {
   }
 
   function onFire() {
+    inspectAnim.cancel();
     recoil = current?.recoilKick ?? 1; // 대포처럼 무거운 스킨은 더 크게 튄다
     if (!current) return;
     if (sweepWeapon) {
@@ -22235,8 +22242,15 @@ export function createViewmodel(aspect) {
     current?.animate?.(dt);
     current?.setChargeAmount?.(chargeRatio);
 
+    // 무기 살펴보기 — 조준 · 재장전이 시작되면 멈춘다. 살펴보는 동안은 내려 둔 자세(로비 · 라운드 대기)에서도 들어 올린다.
+    if (aiming || reloading) inspectAnim.cancel();
+    const ins = inspectAnim.update(dt);
+    if (ins.events.length && reloadEventHandler) {
+      for (const name of ins.events) reloadEventHandler(name, currentWeaponId);
+    }
+
     // 라운드 대기·사망 등 "지금 쏠 수 없음" 상태는 기존처럼 은은하게 내려가 있는 포즈다.
-    const loweredTarget = !ready ? 1 : 0;
+    const loweredTarget = !ready && !ins.active ? 1 : 0;
     lowered += (loweredTarget - lowered) * Math.min(1, dt * 8);
 
     // 재장전은 그 위에 얹는 별개의 모션이다 — reloadProgress(0→1)를 sin으로 매핑해
@@ -22324,6 +22338,13 @@ export function createViewmodel(aspect) {
       lowered * 0.3 + (rigRot ? rigRot[1] : 0) + swYaw,
       reloadDip * 0.1 + (rigRot ? rigRot[2] : 0) + swRoll,
     );
+    holder.position.x += ins.pos[0];
+    holder.position.y += ins.pos[1];
+    holder.position.z += ins.pos[2];
+    holder.rotation.x += ins.rot[0];
+    holder.rotation.y += ins.rot[1];
+    holder.rotation.z += ins.rot[2];
+    holder.scale.setScalar(ins.scale);
 
     if (flashTimer > 0) {
       flashTimer -= dt;
@@ -22350,14 +22371,22 @@ export function createViewmodel(aspect) {
   // 재장전이 **시작되는 순간**을 모델에 알린다(활이 새 화살을 끼우는 모션에 쓴다).
   // reloadProgress만으로는 "시작한 프레임"을 알 수 없어서 따로 둔다 — main.js가 부른다.
   function onReloadStart() {
+    inspectAnim.cancel();
     current?.onReloadStart?.();
   }
 
+  // 무기 살펴보기를 시작한다(main.js — 살펴보기 키). ultimate면 전용 동작(앞으로 띄워 한 바퀴)에 그 스킨의 꺼내기 연출을 다시 튼다.
+  function inspect({ ultimate = false } = {}) {
+    if (!current) return;
+    inspectAnim.start(inspectKindFor(currentWeaponId, ultimate));
+    if (ultimate) current.onDraw?.();
+  }
+
   // 낫 대쉬 순간 — 전용 대쉬 연출이 있는 스킨(크리스탈 낫의 onDash)만 받는다. main.js가 부른다.
-  function onDash() { current?.onDash?.(); }
+  function onDash() { inspectAnim.cancel(); current?.onDash?.(); }
 
   // 메디킷 섬세한 치유 — 붕대를 꺼내 감는 모션(makeMedkit의 startBandage). 다른 무기는 무시한다.
-  function startBandage(seconds) { current?.startBandage?.(seconds); }
+  function startBandage(seconds) { inspectAnim.cancel(); current?.startBandage?.(seconds); }
   function cancelBandage() { current?.cancelBandage?.(); }
 
   // 재장전 소리 사건(탄창 멈치·빠짐·꽂힘·노리쇠…)을 받을 곳 — main.js가 소리를 낸다.
@@ -22365,5 +22394,8 @@ export function createViewmodel(aspect) {
   // 근접 무기가 맞혔을 때(main.js의 applyDamage) — 달빛 칼은 앞 찌르기·뒤 찌르기마다 다른 빛을 낸다.
   function onMeleeHit(kind) { current?.onHit?.(kind); }
 
-  return { scene, camera, setWeapon, onFire, onDash, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent, onMeleeHit };
+  return {
+    scene, camera, setWeapon, onFire, onDash, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent, onMeleeHit, inspect,
+    get inspecting() { return inspectAnim.active; },
+  };
 }

@@ -5863,6 +5863,21 @@ function updateBandage(dt) {
   }
 }
 
+// 무기 살펴보기(살펴보기 키, 기본 G — 사용자 요청 "무기 살펴보기 넣어줘", 0. 설계/2. 게임 시스템.md "무기 살펴보기") — 손에 든 무기를
+// 들어 돌려 본다(viewmodel.js · inspectAnim.js). 쏘는 중 · 조준 · 재장전 · 활 당기기 · 붕대 중엔 시작하지 않고, 시작한 뒤 그것들이
+// 시작되면 viewmodel이 부드럽게 멈춘다. 로비 · 매치(라운드 전 무기 고르기 포함) · 사격장 · 대기실 · 맵 시험 걷기에서 된다.
+// 얼티밋 스킨은 전용 동작(앞으로 띄워 한 바퀴)과 그 스킨의 꺼내기 연출 · 소리가 다시 나온다.
+function tryInspect() {
+  if (!player.controls.isLocked || !player.alive || bandage || aiming || firing) return;
+  if (appState === "spectate" || appState === "ban") return;
+  const weapon = player.activeWeapon;
+  if (weapon.reloading || weapon.charging) return;
+  const skin = equippedSkin(weapon.def.id);
+  const ultimate = SKINS.find((s) => s.id === skin)?.rarity === "ultimate";
+  viewmodel.inspect({ ultimate });
+  if (ultimate) playSkinDraw(skin);
+}
+
 function handleSpecial() {
   if (!canPlayerAct()) return;
   if (bandage) return; // 붕대를 감는 중
@@ -5980,6 +5995,7 @@ document.addEventListener("keydown", (e) => {
   }
   const action = getActionForCode(e.code);
   if (action === "special") handleSpecial();
+  if (action === "inspect") tryInspect();
 
   // 사격장 — 같은 슬롯 숫자를 다시 누르면 그 슬롯의 다음 무기(가진 것 · 안 가진 것 모두), B(다른 기능에 묶여 있으면 Tab)는
   // 무기 고르기 창.

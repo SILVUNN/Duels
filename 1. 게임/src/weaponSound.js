@@ -1950,6 +1950,34 @@ export function playReloadSound(name, weaponId) {
   const t = ctx.currentTime;
   const k = (RELOAD_PITCH[weaponId] ?? 1) * jitter(0.05);
   switch (name) {
+    // 무기 살펴보기(src/inspectAnim.js) — 손을 드는 옷 스침, 굴릴 때 손 안에서 나는 금속 딸깍, 칼을 던지는 휙과 받는 탁, 주먹 너클,
+    // 내려놓는 스침과 딸깍, 얼티밋 전용 동작의 반짝임. 무기마다 RELOAD_PITCH로 음높이가 조금씩 다르다.
+    case "inspectRaise":
+      noiseHit(ctx, d, t, { dur: 0.22, kind: "pink", type: "bandpass", freq: 1400, sweepTo: 2600, q: 0.9, peak: 0.05, attack: 0.06 });
+      clack(ctx, d, t + 0.16, { freq: 2400 * k, peak: 0.05, dur: 0.012 });
+      break;
+    case "inspectFlip":
+      noiseHit(ctx, d, t, { dur: 0.16, kind: "pink", type: "bandpass", freq: 2200, sweepTo: 1200, q: 1.1, peak: 0.045, attack: 0.03 });
+      clack(ctx, d, t + 0.1, { freq: 1700 * k, peak: 0.07, dur: 0.016, ring: 900 * k });
+      break;
+    case "inspectToss":
+      noiseHit(ctx, d, t, { dur: 0.3, kind: "pink", type: "bandpass", freq: 900, sweepTo: 3600, sweepTime: 0.18, q: 2.4, peak: 0.06, attack: 0.04 });
+      break;
+    case "inspectCatch":
+      clack(ctx, d, t, { freq: 900 * k, peak: 0.12, dur: 0.02 });
+      noiseHit(ctx, d, t, { dur: 0.08, type: "lowpass", freq: 1200, q: 0.7, peak: 0.08, attack: 0.002 });
+      break;
+    case "inspectKnuckle":
+      for (const at of [0, 0.07, 0.13]) clack(ctx, d, t + at, { freq: (1500 + at * 2000) * k, peak: 0.045, dur: 0.008 });
+      break;
+    case "inspectLower":
+      noiseHit(ctx, d, t, { dur: 0.2, kind: "pink", type: "bandpass", freq: 2400, sweepTo: 1100, q: 0.9, peak: 0.04, attack: 0.03 });
+      clack(ctx, d, t + 0.14, { freq: 1300 * k, peak: 0.06, dur: 0.014 });
+      break;
+    case "inspectGrand":
+      for (const [f, at] of [[1318.5, 0], [1975.5, 0.09], [2637, 0.18], [3951, 0.27]]) tone(ctx, d, t + at, { type: "sine", f0: f, dur: 0.9, peak: 0.03, attack: 0.004 });
+      noiseHit(ctx, d, t, { dur: 0.6, kind: "pink", type: "highpass", freq: 5000, sweepTo: 9000, q: 0.7, peak: 0.035, attack: 0.1 });
+      break;
     // 발리송 — 칼의 동작마다 viewmodel.js가 부른다. 꺼내기를 공격으로 끊으면 남은 소리도 같이 끊긴다.
     // 사이버 스프레이 — 꺾이며 김 빠지는 "치익", 전지가 꽂히는 "딸깍", 닫히는 "철컥"과 전자음 둘.
     // 월식 런처 — 달이 돌판처럼 미끄러져 비켜나며 해가 확 드러나고, 빛이 손바닥으로 감겨 들며 차오르고, 검은 달이 입구에 "쿵" 물리고,
