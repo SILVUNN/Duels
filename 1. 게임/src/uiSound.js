@@ -1875,6 +1875,47 @@ export function playDrawFlick() {
   tone(ctx, t + 0.01, { type: "sine", from: 1760, duration: 0.18, peak: 0.02, dest: d });
 }
 
+// 일일 스킨 상점에서 샀을 때(0. 설계/20. 일일 스킨 상점.md) — 동전 두 닢이 떨어지는 짤랑, 이어서 종소리가 아르페지오로 오른다.
+// 등급이 높을수록 종이 더 높이 쌓이고(희귀 둘 → 레전드 여섯), 영웅부터 반짝임이 얹힌다.
+const PURCHASE_STEPS = { rare: 2, superRare: 3, heroic: 4, divine: 5, legendary: 6 };
+const PURCHASE_SCALE = [0, 4, 7, 12, 16, 19]; // C5에서 도 · 미 · 솔 · 도 · 미 · 솔
+
+export function playShopPurchase(rarity = "rare") {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.35 });
+  d.gain.value = 1.2;
+  for (const [dt, freq, pan] of [[0, 2093, -0.25], [0.07, 2637, 0.25]]) {
+    glassBell(ctx, t + dt, freq, 0.035, panned(ctx, d, pan), 0.35, 2.76);
+    noiseClick(ctx, t + dt, { duration: 0.02, filterType: "highpass", freq: 5200, q: 0.8, peak: 0.05, dest: d });
+  }
+  const steps = PURCHASE_STEPS[rarity] ?? 2;
+  for (let i = 0; i < steps; i++) {
+    glassBell(ctx, t + 0.16 + i * 0.075, HZ(3 + PURCHASE_SCALE[i]), 0.045, panned(ctx, d, -0.3 + i * 0.12), 1.0 + i * 0.15);
+  }
+  if (steps >= 4) sparkle(ctx, t + 0.3, 6 + steps * 2, 0.7, 0.022, d);
+}
+
+// 오늘의 상점 다시 뽑기 — 바람이 한 번 쓸고 지나가며, 카드 넷이 차례로 뒤집히는 때(style.css의 .dailyCard.fresh — 0.08초 간격)에
+// 맞춰 카드 넘기는 소리가 네 번 난다. 마지막에 작은 종 하나.
+export function playShopReroll() {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.3 });
+  d.gain.value = 1.2;
+  noiseClick(ctx, t, { duration: 0.32, filterType: "bandpass", freq: 1400, q: 0.7, peak: 0.08, dest: d });
+  tone(ctx, t, { type: "sine", from: 380, to: 900, duration: 0.3, peak: 0.025, dest: d });
+  for (let i = 0; i < 4; i++) {
+    const at = t + 0.12 + i * 0.08;
+    const p = panned(ctx, d, -0.45 + i * 0.3);
+    noiseClick(ctx, at, { duration: 0.03, filterType: "bandpass", freq: 3000 + i * 250, q: 1.3, peak: 0.12, dest: p });
+    tone(ctx, at, { type: "triangle", from: 1500 + i * 120, to: 1100 + i * 120, duration: 0.05, peak: 0.014, dest: p });
+  }
+  glassBell(ctx, t + 0.5, HZ(15), 0.03, d, 0.8); // C6
+}
+
 // 좋은 등급의 당첨음 — 룰렛의 당첨음(영웅 보석 폭포 · 신성 베일 · 레전드 팡파르 · 얼티밋 별)에, 신성부터는 바닥을 울리는 충격과
 // 합창처럼 넓은 화음을 한 겹 더 얹는다.
 export function playDrawJackpot(rank) {

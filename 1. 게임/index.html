@@ -928,6 +928,20 @@
       </header>
       <div id="skinShopBody">
         <div id="skinShopMain">
+      <!-- 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md).
+           매일 KST 자정에 스킨 칸이 새로 올라오고 보석으로 산다. 칸은 src/ui.js의 renderDailyShop이 profile.dailyShopStatus()만 보고
+           그린다. 맨 위에 둔다 — 날마다 바뀌는 곳이라 상점을 열자마자 보여야 한다(설계 결정). -->
+      <section id="dailyShopSection">
+        <header class="dailyShopHead">
+          <div class="dailyShopTitle">
+            <span class="dailyShopEyebrow">DAILY</span>
+            <h3 data-i18n="dailyShopTitle">오늘의 상점</h3>
+          </div>
+          <span id="dailyShopTimer" class="dailyShopTimer"></span>
+          <button type="button" id="dailyShopReroll" class="dailyShopReroll"></button>
+        </header>
+        <div id="dailyShopList"></div>
+      </section>
       <!-- 관리자가 만든 판매 상품(사용자 요청 — "관리자 페이지에서 돈으로 살수 있는 상품"). 목록은 src/ui.js의 renderBundles가
            /api/bundles 응답만 보고 매번 새로 그린다 — 상품은 관리자가 수시로 만들고 내리므로 index.html에 고정 행을 둘 수 없다.
            팔 상품이 하나도 없으면 이 영역 전체가 숨는다. 스킨이 62종이라 목록 아래에서는 보이지 않아 맨 위로 올렸다(설계 결정). -->

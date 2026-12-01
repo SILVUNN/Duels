@@ -828,6 +828,29 @@ const DEFAULT_WEAPON_PROGRESS = {
   repeatShards: 5,
 };
 
+// 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md).
+// 매일 KST 자정에 상점 맨 위 "오늘의 상점"에 스킨 몇 개가 새로 올라오고, 보석으로 산다. 숫자는 slots만 빼고 전부 사용자 확정이다 —
+// "가격은 희긔:50보석, 초희긔:75보석, 영웅:100보석, 신성:150보석, 레전드:200보석 (단 얼티밋이랑 달빛 스킨들은 나오지 않는다).
+// 확률은 희긔: 50%, 초희긔: 36%, 영웅:10%, 신성:3%, 레전드:1% 또한 리롤은 하루에 3번 할수 있고, 1개의 가격은 25보석이다".
+//   slots: 하루에 올라오는 칸 수 — 사용자가 정하지 않아 4로 했다(설계 결정)
+//   rarities: 칸마다 등급을 이 확률(%)로 따로 뽑는다. 합은 100
+//   prices: 등급별 보석 가격
+//   rerollsPerDay · rerollCost: 하루에 다시 뽑을 수 있는 횟수와 한 번의 보석 값(칸 전부를 새로 뽑는다)
+// 나오는 스킨은 src/dailyShop.js의 dailyShopPool — 얼티밋 · 달빛(뽑기 전용 drawOnly) · 출시 전 무기 스킨 · 이미 가진 스킨은 빠진다.
+const DEFAULT_DAILY_SHOP = {
+  slots: 4,
+  rarities: [
+    { rarity: "rare", weight: 50 },
+    { rarity: "superRare", weight: 36 },
+    { rarity: "heroic", weight: 10 },
+    { rarity: "divine", weight: 3 },
+    { rarity: "legendary", weight: 1 },
+  ],
+  prices: { rare: 50, superRare: 75, heroic: 100, divine: 150, legendary: 200 },
+  rerollsPerDay: 3,
+  rerollCost: 25,
+};
+
 // 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로, 확률은 똑같고, 한번당 10보석도 동일. 단 1단계는 0.1조각, …
 // 10단계는 100조각. 단 기존 3일이 아닌, 2일후에 깨진다", 0. 설계/16. 얼리액세스.md). 예전 얼리액세스 티켓의 강화 슬롯을 그대로 살리되
 // 받는 것이 **스킨 뽑기 조각**이다(티켓 · 티켓으로 무기 사기는 없다). 슬롯에서 0단계부터 강화하고(1번에 보석 10개, 실패하면 깨져
@@ -1581,7 +1604,8 @@ export const DAILY_QUESTS = overrides.DAILY_QUESTS ?? DEFAULT_DAILY_QUESTS;
 export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFAULT_WEAPON_QUEST_CYCLE_DAYS;
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
-// 스킨은 상점에서 팔지 않는다(사용자 요청) — 룰렛 · 패스 50레벨 · 스킨 뽑기로만 얻는다. 상점은 가진 스킨을 보고 장착하는 곳이다.
+// 스킨은 상점에서 팔지 않는다(사용자 요청) — 룰렛 · 패스 50레벨 · 스킨 뽑기로 얻는다. 상점은 가진 스킨을 보고 장착하는 곳이다.
+// 예외는 상점 맨 위의 오늘의 상점(아래 DAILY_SHOP — 매일 4칸만 보석으로 판다).
 export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
 export const COSMETICS = overrides.COSMETICS ?? DEFAULT_COSMETICS;
 export const COSMETIC_SLOTS = DEFAULT_COSMETIC_SLOTS;
@@ -1593,6 +1617,7 @@ export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, override
 export const SKIN_DRAW = mergeOverride(DEFAULT_SKIN_DRAW, overrides.SKIN_DRAW);
 export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_ACCESS);
 export const WEAPON_PROGRESS = mergeOverride(DEFAULT_WEAPON_PROGRESS, overrides.WEAPON_PROGRESS);
+export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP);
 // 클럽(0. 설계/17. 클럽.md) — 사용자 확정: "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명". 보석이 쓰이는 곳을
 // 늘리려고 넣었다(사용자 — "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음"). **판정과 차감은 서버가 한다**
 // (3. 서버/clubs.py의 CREATE_COST_GEMS · MAX_MEMBERS — 반드시 같은 값으로 유지한다). 여기 값은 화면에 적는 용도이고, 화면은

@@ -465,6 +465,9 @@ def default_profile():
         # 무기 진행도(0. 설계/18. 무기 진행도.md) — 무기 id → {"count": 처치 · 사용 수, "claimed": 받은 단계 수}. 세기와 보상은
         # 클라이언트(1. 게임/src/profile.js)가 하고 여기는 모양만 맞춘다(normalize_weapon_progress).
         "weaponProgress": {},
+        # 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — 오늘의 칸과 그날 다시 뽑은 횟수. 뽑기 · 구매는 클라이언트(1. 게임/src/profile.js)가
+        # 하고 여기는 모양만 맞춘다(normalize_daily_shop).
+        "dailyShop": {"day": "", "items": [], "rerolls": 0},
     }
 
 
@@ -525,6 +528,35 @@ def normalize_weapon_progress(value):
         if count or claimed:
             out[key] = {"count": count, "claimed": claimed}
     return out
+
+
+# 일일 스킨 상점의 모양을 맞춘다 — 클라이언트의 normalizeDailyShop(1. 게임/src/dailyShop.js)과 같은 규칙이다. 스킨 id는 영문 · 숫자
+# 40자까지, 칸은 DAILY_SHOP_MAX_ITEMS개까지(겹친 칸은 버린다), 다시 뽑은 횟수는 하루 한도(config.js의 DAILY_SHOP.rerollsPerDay)까지.
+DAILY_SHOP_MAX_ITEMS = 8
+DAILY_SHOP_REROLLS_PER_DAY = 3  # 사용자 확정 — "리롤은 하루에 3번"
+
+
+def normalize_daily_shop(value):
+    raw = value if isinstance(value, dict) else {}
+    day = raw.get("day")
+    day = day if isinstance(day, str) and len(day) == 10 and day[4] == "-" and day[7] == "-" and day.replace("-", "").isdigit() else ""
+    items = []
+    seen = set()
+    for it in raw.get("items") if isinstance(raw.get("items"), list) else []:
+        if len(items) >= DAILY_SHOP_MAX_ITEMS:
+            break
+        if not isinstance(it, dict):
+            continue
+        skin_id = it.get("skinId")
+        if not isinstance(skin_id, str) or not (0 < len(skin_id) <= 40) or not skin_id.isascii() or not skin_id.isalnum():
+            continue
+        if skin_id in seen:
+            continue
+        seen.add(skin_id)
+        items.append({"skinId": skin_id, "sold": it.get("sold") is True})
+    rerolls = raw.get("rerolls")
+    rerolls = max(0, min(DAILY_SHOP_REROLLS_PER_DAY, rerolls)) if isinstance(rerolls, int) and not isinstance(rerolls, bool) else 0
+    return {"day": day, "items": items, "rerolls": rerolls}
 
 
 # 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
@@ -823,6 +855,7 @@ def normalize_profile(data):
         "draws": draws,
         "skinShardTenths": skin_shard_tenths,
         "weaponProgress": normalize_weapon_progress(data.get("weaponProgress")),
+        "dailyShop": normalize_daily_shop(data.get("dailyShop")),
     }, None
 
 

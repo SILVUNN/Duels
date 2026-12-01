@@ -60,6 +60,7 @@ import {
   attachWeaponPreview, attachThumbnailRenderer, playShopUnlockMotion, attachRankBadge,
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
+  onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -1306,7 +1307,8 @@ onBundleBuyClick(async (bundleId) => {
   }
 });
 // 스킨 카드 — 가진 스킨은 장착/해제만 한다. 상점에서 스킨을 팔지 않게 됐다(사용자 요청 — "그냥 스킨을 상점에서 보석으로
-// 살수 있는걸 삭제해줘. 그냥 무슨 스킨 가지고 있는지, 장착만 하고 볼수 있게"). 안 가진 스킨은 얻는 곳만 알려 준다.
+// 살수 있는걸 삭제해줘. 그냥 무슨 스킨 가지고 있는지, 장착만 하고 볼수 있게"). 안 가진 스킨은 얻는 곳만 알려 준다 — 보석으로
+// 사는 곳은 맨 위의 오늘의 상점(아래 onDailyShopBuy)뿐이다.
 onSkinBuyClick((skinId) => {
   const def = SKINS.find((s) => s.id === skinId);
   const skinName = translateSkinName(skinId);
@@ -1324,6 +1326,53 @@ onSkinBuyClick((skinId) => {
   if (player.activeWeapon.def.id === def.weaponId) {
     viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(def.weaponId));
   }
+});
+
+// ── 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md) ──
+// 상점 맨 위 "오늘의 상점" 칸을 사고(받자마자 장착 — 다른 곳에서 스킨을 받을 때와 같다) 하루 세 번까지 다시 뽑는다. 두 번 누르기는
+// ui.js가 이미 거쳤다.
+const DAILY_SHOP_FAIL = {
+  noGems: "shopNotEnoughGems",
+  expired: "dailyShopExpired",
+  owned: "dailyShopOwnedStatus",
+  missing: "dailyShopExpired",
+  limit: "dailyShopRerollLimit",
+  empty: "dailyShopEmpty",
+};
+
+onDailyShopBuy((index, skinId) => {
+  const result = profile.buyDailySkin(index, skinId);
+  syncSkinShopUI(profile);
+  if (!result.ok) {
+    setSkinShopStatus(t(DAILY_SHOP_FAIL[result.reason] ?? "dailyShopExpired"));
+    return;
+  }
+  syncProfileUI(profile);
+  setSkinShopStatus(t("dailyShopBought", translateSkinName(result.skinId)));
+  celebrateDailyPurchase(result.skinId, result.rarity);
+  // 지금 들고 있는 무기의 스킨이면 1인칭 모델도 바로 바꾼다(스킨 카드의 장착과 같은 이유).
+  if (player.activeWeapon.def.id === result.weaponId) {
+    viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(result.weaponId));
+  }
+});
+
+onDailyShopReroll(() => {
+  const result = profile.rerollDailyShop();
+  syncSkinShopUI(profile);
+  if (!result.ok) {
+    setSkinShopStatus(t(DAILY_SHOP_FAIL[result.reason] ?? "dailyShopExpired"));
+    return;
+  }
+  syncProfileUI(profile);
+  setSkinShopStatus(t("dailyShopRerolled", result.left));
+  celebrateDailyReroll();
+});
+
+// 상점을 연 채로 KST 자정을 넘겼다 — 새 칸으로 다시 그린다(dailyShopStatus가 날짜를 보고 새로 뽑는다).
+onDailyShopExpire(() => {
+  if (!profile) return;
+  syncSkinShopUI(profile);
+  setSkinShopStatus(t("dailyShopExpired"));
 });
 
 // ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") — 일일 퀘스트 3개를 하루

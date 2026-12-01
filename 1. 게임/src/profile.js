@@ -4,13 +4,14 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
 } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
+import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop } from "./dailyShop.js";
 import { EA_MAX_STAGE, eaPayout, eaPaidTenths, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
@@ -286,6 +287,9 @@ export function createProfile(token, username, serverProfile) {
     // 무기 진행도(0. 설계/18. 무기 진행도.md) — 무기 id → { count: 처치 · 사용 수(평생), claimed: 받은 단계 수 }. 다른 진행 상황과
     // 같은 신뢰 모델로 여기서 세고 저장한다. 이 기능 전의 처치는 무기별로 남아 있지 않아 모두 0에서 시작한다.
     weaponProgress: normalizeWeaponProgress(serverProfile.weaponProgress),
+    // 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — { day: 칸을 뽑은 KST 날짜, items: [{ skinId, sold }], rerolls: 그날 다시 뽑은 횟수 }.
+    // 다른 진행 상황과 같은 신뢰 모델로 여기서 뽑고 사고 저장한다(ensureDailyShop · buyDailySkin · rerollDailyShop).
+    dailyShop: normalizeDailyShop(serverProfile.dailyShop),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -508,6 +512,7 @@ export function createProfile(token, username, serverProfile) {
   ensureWeaponQuestReset();
   ensurePassReset();
   ensurePassDaily();
+  ensureDailyShop();
   if (applyAdminGrants(serverProfile)) save(); // 접속하지 않은 동안 관리자가 준 패스 토큰, 사거나 받은 스킨 뽑기
   // 접속하지 않은 동안 지난 얼리액세스 조각 지급과 오늘의 무료 보호권 — 메뉴가 들어오자마자 한 번 알린다(takeInitialForge).
   let initialForge = { ...settleForge(), protect: 0 };
@@ -638,7 +643,7 @@ export function createProfile(token, username, serverProfile) {
     return state.equippedSkins[weaponId] ?? null;
   }
 
-  // 스킨을 보유시키고 바로 장착한다 — 룰렛 당첨 · 패스 50레벨 · 스킨 뽑기가 함께 쓴다. 받자마자 바로 장착되는 건
+  // 스킨을 보유시키고 바로 장착한다 — 룰렛 당첨 · 패스 50레벨 · 스킨 뽑기 · 오늘의 상점이 함께 쓴다. 받자마자 바로 장착되는 건
   // 예전 상점 구매 때 정한 원칙(사용자 확정)을 그대로 이어 쓴 것이다. 상점에서 보석으로 사는 길은 없어졌다(사용자 요청).
   function grantSkin(def) {
     state.ownedSkins.push(def.id);
@@ -1890,6 +1895,83 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
+  // ── 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) ─────────────────────────────────────────
+  // 칸은 계정 이름 · 날짜 · 다시 뽑은 횟수로 정해지는 씨앗으로 뽑는다(src/dailyShop.js) — 새로고침해도 같은 칸이다.
+  function rollDailyItems(day, rerolls, avoid = []) {
+    return rollDailyShop({ seed: dailyShopSeed(state.username, day, rerolls), isOwned: isSkinOwned, avoid })
+      .map((skinId) => ({ skinId, sold: false }));
+  }
+
+  // KST 날짜가 바뀌었으면 오늘의 칸을 새로 뽑고 다시 뽑기 횟수를 되돌린다. 새로 뽑았으면 true.
+  function ensureDailyShop() {
+    const today = todayKeyKST();
+    if (state.dailyShop.day === today) return false;
+    state.dailyShop = { day: today, items: rollDailyItems(today, 0), rerolls: 0 };
+    save();
+    return true;
+  }
+
+  // 상점 화면이 그대로 그리는 한 덩어리.
+  //   items: [{ index, skinId, weaponId, rarity, price, sold: 여기서 샀나, owned: 가졌나(다른 곳에서 얻었어도) }]
+  //   resetAt: 다음 KST 자정(epoch ms), rerollsLeft · rerollsPerDay · rerollCost
+  function dailyShopStatus() {
+    ensureDailyShop();
+    const shop = state.dailyShop;
+    return {
+      day: shop.day,
+      resetAt: Date.parse(`${shop.day}T00:00:00+09:00`) + 86400000,
+      items: shop.items.map((item, index) => {
+        const def = SKINS.find((s) => s.id === item.skinId);
+        return {
+          index,
+          skinId: item.skinId,
+          weaponId: def.weaponId,
+          rarity: def.rarity,
+          price: dailyShopPrice(def.rarity),
+          sold: item.sold,
+          owned: isSkinOwned(item.skinId),
+        };
+      }),
+      rerollsLeft: Math.max(0, DAILY_SHOP.rerollsPerDay - shop.rerolls),
+      rerollsPerDay: DAILY_SHOP.rerollsPerDay,
+      rerollCost: DAILY_SHOP.rerollCost,
+    };
+  }
+
+  // 오늘의 칸 하나를 산다 — 보석을 내고 스킨을 받아 바로 장착한다(grantSkin — 다른 곳에서 받을 때와 같다). skinId는 화면이 본 칸과
+  // 지금 칸이 같은지 확인하는 데 쓴다(그 사이 날짜가 바뀌었거나 다시 뽑았으면 사지 않는다).
+  //   { ok: true, skinId, weaponId, rarity, price } | { ok: false, reason: "expired" | "missing" | "owned" | "noGems" }
+  function buyDailySkin(index, skinId) {
+    if (ensureDailyShop()) return { ok: false, reason: "expired" };
+    const item = state.dailyShop.items[index];
+    if (!item || item.skinId !== skinId) return { ok: false, reason: "missing" };
+    const def = SKINS.find((s) => s.id === item.skinId);
+    const price = dailyShopPrice(def?.rarity);
+    if (!def || price == null) return { ok: false, reason: "missing" };
+    if (item.sold || isSkinOwned(def.id)) return { ok: false, reason: "owned" };
+    if (!trySpendGems(price)) return { ok: false, reason: "noGems" };
+    grantSkin(def);
+    item.sold = true;
+    save();
+    return { ok: true, skinId: def.id, weaponId: def.weaponId, rarity: def.rarity, price };
+  }
+
+  // 오늘의 칸을 전부 새로 뽑는다(하루 DAILY_SHOP.rerollsPerDay번, 한 번에 rerollCost 보석 — 사용자 확정). 산 칸도 새 칸으로 바뀐다.
+  // 새로 뽑을 스킨이 하나도 없으면(살 수 있는 스킨을 다 가졌으면) 보석을 받지 않는다.
+  //   { ok: true, left } | { ok: false, reason: "expired" | "limit" | "empty" | "noGems" }
+  function rerollDailyShop() {
+    if (ensureDailyShop()) return { ok: false, reason: "expired" };
+    const shop = state.dailyShop;
+    if (shop.rerolls >= DAILY_SHOP.rerollsPerDay) return { ok: false, reason: "limit" };
+    const items = rollDailyItems(shop.day, shop.rerolls + 1, shop.items.map((item) => item.skinId));
+    if (!items.length) return { ok: false, reason: "empty" };
+    if (!trySpendGems(DAILY_SHOP.rerollCost)) return { ok: false, reason: "noGems" };
+    shop.rerolls += 1;
+    shop.items = items;
+    save();
+    return { ok: true, left: DAILY_SHOP.rerollsPerDay - shop.rerolls };
+  }
+
   // 다음 무기 퀘스트 초기화 시각(epoch ms) — 카운트다운 표시용.
   function weaponQuestResetAt() {
     ensureWeaponQuestReset();
@@ -1992,6 +2074,9 @@ export function createProfile(token, username, serverProfile) {
     weaponProgressStatus,
     claimWeaponProgress,
     claimAllWeaponProgress,
+    dailyShopStatus,
+    buyDailySkin,
+    rerollDailyShop,
     addDeath,
     recordMatchKillCount,
     clearSeasonReset,

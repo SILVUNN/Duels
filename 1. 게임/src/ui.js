@@ -6,7 +6,7 @@ import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } f
 import { applySfxVolume } from "./audioBus.js";
 import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
-import { playButtonClick } from "./uiSound.js";
+import { playButtonClick, playShopPurchase, playShopReroll } from "./uiSound.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF, ELITE } from "./ranks.js";
@@ -1290,12 +1290,14 @@ export function showSkinShop() {
   skinPreview?.setWeapon(skinPreviewSkin);
   renderSkinPreviewLabels();
   skinPreview?.start();
+  startDailyShopTimer();
 }
 
 export function hideSkinShop() {
   skinShopScreenEl.hidden = true;
   leaveBundleShowcase();
   skinPreview?.stop();
+  stopDailyShopTimer();
 }
 
 export function setSkinShopStatus(text) {
@@ -1420,6 +1422,7 @@ renderSkinGroups();
 
 export function syncSkinShopUI(profile) {
   renderStoreBalance(profile);
+  renderDailyShop(profile.dailyShopStatus());
   renderSkinRarityLabels();
   for (const btn of skinBuyButtons) {
     const skinId = btn.dataset.skin;
@@ -1471,6 +1474,16 @@ function renderSkinPreviewLabels() {
   const buy = el("skinShopPreviewBuy");
   buy.hidden = !btn.classList.contains("owned"); // 가졌고 장착하지 않은 스킨만 "장착하기"
   buy.textContent = t("skinEquip");
+  buy.classList.remove("armed");
+  // 오늘의 상점에서 살 수 있는 스킨이면(목록 카드로 봐도) 가격과 사기 버튼을 보인다 — 사기는 오늘의 상점 카드와 같은 두 번 누르기다.
+  const offer = dailyOfferFor(skinPreviewSkin);
+  if (offer) {
+    skinShopPreviewStateEl.innerHTML = `${gemPriceHtml(offer.price)} <span class="dailyPreviewTag">${escapeHtml(t("dailyShopTitle"))}</span>`;
+    const armed = dailyArmed?.key === dailyBuyKey(offer);
+    buy.hidden = false;
+    buy.textContent = armed ? t("dailyShopConfirm") : t("shopBuyNow");
+    buy.classList.toggle("armed", armed);
+  }
   skinPreview?.setAccent(getComputedStyle(btn).getPropertyValue("--rarity").trim() || "#ffd166");
 }
 
@@ -1478,6 +1491,11 @@ el("skinShopPreviewBuy").addEventListener("click", (e) => {
   e.stopPropagation();
   if (bundleShowcase) {
     bundleListEl.querySelector(`.bundleBuyBtn[data-bundle="${CSS.escape(bundleShowcase.bundle.bundleId)}"]`)?.click();
+    return;
+  }
+  const offer = dailyOfferFor(skinPreviewSkin);
+  if (offer) {
+    requestDailyBuy(offer.index, offer.skinId);
     return;
   }
   skinBuyButtons.find((b) => b.dataset.skin === skinPreviewSkin)?.click();
@@ -1489,6 +1507,7 @@ function setSkinPreviewSkin(skinId) {
   else if (skinId === skinPreviewSkin) return;
   skinPreviewSkin = skinId;
   markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinId);
+  markPreviewing([...dailyShopListEl.querySelectorAll(".dailyCard")], (c) => c.dataset.skin === skinId);
   skinPreview?.setWeapon(skinId);
   renderSkinPreviewLabels();
 }
@@ -1675,6 +1694,7 @@ function enterBundleShowcase(bundleId) {
   bundleShowcase = { bundle, items, index: 0, timer: 0 };
   for (const card of bundleListEl.querySelectorAll(".bundleCard")) card.classList.toggle("previewing", card.dataset.card === bundleId);
   markPreviewing(skinBuyButtons, () => false);
+  markPreviewing([...dailyShopListEl.querySelectorAll(".dailyCard")], () => false);
   skinShopPreviewRarityEl.textContent = t("bundleTitle");
   skinShopPreviewRarityEl.dataset.rarity = "divine";
   skinShopPreviewExistEl.hidden = true;
@@ -1710,6 +1730,7 @@ function leaveBundleShowcase(restore = true) {
   if (!restore) return;
   skinPreview?.setWeapon(skinPreviewSkin);
   markPreviewing(skinBuyButtons, (b) => b.dataset.skin === skinPreviewSkin);
+  markPreviewing([...dailyShopListEl.querySelectorAll(".dailyCard")], (c) => c.dataset.skin === skinPreviewSkin);
   renderSkinPreviewLabels();
 }
 
@@ -1761,6 +1782,208 @@ export function renderBundles(bundles) {
     })
     .join("");
   paintBundleArt();
+}
+
+// ── 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md) ──
+// 상점 맨 위 "오늘의 상점". profile.dailyShopStatus()를 그대로 그린다(syncSkinShopUI가 부른다). 사고 다시 뽑는 판단은 main.js →
+// profile.js가 한다. 실수로 보석을 쓰지 않게 사기 · 다시 뽑기는 두 번 눌러야 한다 — 처음 누르면 버튼이 "한 번 더 눌러 …"로 바뀌고
+// 4초 안에 다시 누르면 된다(설계 결정). 카드에 커서를 올리면 오른쪽 3D 미리보기가 그 스킨으로 바뀐다(목록 카드와 같다).
+const dailyShopListEl = el("dailyShopList");
+const dailyShopTimerEl = el("dailyShopTimer");
+const dailyShopRerollEl = el("dailyShopReroll");
+const DAILY_CONFIRM_MS = 4000;
+let dailyNow = null; // 마지막으로 그린 상태
+let dailyListKey = ""; // 칸 구성(날짜 · 스킨 · 언어) — 바뀔 때만 카드를 새로 만든다
+let dailyArmed = null; // 두 번 누르기 — { key: "buy:<칸>:<스킨>" | "reroll", timer }
+let dailyTimer = 0;
+let dailyExpireAsked = 0;
+let onDailyBuy = null;
+let onDailyReroll = null;
+let onDailyExpire = null;
+
+export function onDailyShopBuy(callback) {
+  onDailyBuy = callback;
+}
+export function onDailyShopReroll(callback) {
+  onDailyReroll = callback;
+}
+// 상점을 연 채로 KST 자정을 넘기면 부른다 — main.js가 새 칸으로 다시 그린다.
+export function onDailyShopExpire(callback) {
+  onDailyExpire = callback;
+}
+
+const dailyBuyKey = (item) => `buy:${item.index}:${item.skinId}`;
+
+// 미리보기에 올린 스킨이 오늘의 상점에서 지금 살 수 있는 칸이면 그 칸.
+function dailyOfferFor(skinId) {
+  return dailyNow?.items.find((item) => item.skinId === skinId && !item.sold && !item.owned) ?? null;
+}
+
+function disarmDaily() {
+  if (!dailyArmed) return;
+  clearTimeout(dailyArmed.timer);
+  dailyArmed = null;
+}
+
+// 두 번 누르기 — 같은 버튼이 이미 눌려 있으면 풀고 true(실행), 아니면 눌린 상태로 두고 false.
+function confirmDaily(key) {
+  if (dailyArmed?.key === key) {
+    disarmDaily();
+    return true;
+  }
+  disarmDaily();
+  dailyArmed = {
+    key,
+    timer: setTimeout(() => {
+      dailyArmed = null;
+      paintDailyState();
+    }, DAILY_CONFIRM_MS),
+  };
+  paintDailyState();
+  return false;
+}
+
+function requestDailyBuy(index, skinId) {
+  if (confirmDaily(`buy:${index}:${skinId}`)) onDailyBuy?.(index, skinId);
+}
+
+const REROLL_ICON = '<svg class="dailyRerollIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+export function renderDailyShop(status) {
+  dailyNow = status;
+  const key = `${status.day}|${status.items.map((item) => item.skinId).join(",")}|${getLanguage()}`;
+  if (key !== dailyListKey) {
+    // 처음 그릴 때가 아니라 칸이 바뀌었을 때(다시 뽑기 · 자정)만 카드가 차례로 뒤집히며 나타난다.
+    const sameDayChange = dailyListKey !== "" && dailyListKey.split("|")[2] === getLanguage();
+    dailyListKey = key;
+    disarmDaily();
+    dailyShopListEl.innerHTML = status.items.length
+      ? status.items.map((item) => `
+        <article class="dailyCard${sameDayChange ? " fresh" : ""}" data-rarity="${item.rarity}" data-index="${item.index}"
+                 data-skin="${escapeHtml(item.skinId)}" style="--i:${item.index}">
+          <div class="dailyArt"><img data-art="weapon:${escapeHtml(item.skinId)}" alt="" draggable="false"></div>
+          <span class="dailyRarity">${escapeHtml(translateRarity(item.rarity))}</span>
+          <div class="dailyInfo">
+            <span class="dailyName">${escapeHtml(translateSkinName(item.skinId))}</span>
+            <span class="dailyWeapon">${escapeHtml(translateWeaponName(item.weaponId))}</span>
+          </div>
+          <button type="button" class="dailyBuyBtn" data-index="${item.index}" data-skin="${escapeHtml(item.skinId)}"></button>
+        </article>`).join("")
+      : `<p class="dailyEmpty">${escapeHtml(t("dailyShopEmpty"))}</p>`;
+    paintDailyArt();
+  }
+  paintDailyState();
+}
+
+// 칸을 다시 만들지 않고 상태만 칠한다 — 산 칸 · 가진 칸, 두 번 누르기, 다시 뽑기 버튼, 남은 시간.
+function paintDailyState() {
+  const status = dailyNow;
+  if (!status) return;
+  for (const card of dailyShopListEl.querySelectorAll(".dailyCard")) {
+    const item = status.items[Number(card.dataset.index)];
+    if (!item) continue;
+    const done = item.sold || item.owned;
+    const armed = !done && dailyArmed?.key === dailyBuyKey(item);
+    card.classList.toggle("done", done);
+    card.classList.toggle("previewing", item.skinId === skinPreviewSkin && !bundleShowcase);
+    const btn = card.querySelector(".dailyBuyBtn");
+    btn.disabled = done;
+    btn.classList.toggle("armed", armed);
+    btn.classList.toggle("done", done);
+    btn.innerHTML = done
+      ? `<span>${escapeHtml(item.sold ? t("dailyShopSold") : t("dailyShopOwned"))}</span>`
+      : armed ? `<span>${escapeHtml(t("dailyShopConfirm"))}</span>` : gemPriceHtml(item.price);
+  }
+  const left = status.rerollsLeft;
+  const armed = dailyArmed?.key === "reroll";
+  dailyShopRerollEl.disabled = left <= 0;
+  dailyShopRerollEl.classList.toggle("armed", armed);
+  dailyShopRerollEl.innerHTML = left <= 0
+    ? `${REROLL_ICON}<span>${escapeHtml(t("dailyShopRerollNone"))}</span>`
+    : armed
+      ? `${REROLL_ICON}<span>${escapeHtml(t("dailyShopRerollConfirm"))}</span>`
+      : `${REROLL_ICON}<span>${escapeHtml(t("dailyShopReroll"))}</span>${gemPriceHtml(status.rerollCost)}<small>${left}/${status.rerollsPerDay}</small>`;
+  dailyShopRerollEl.title = t("dailyShopRerollHint", status.rerollsPerDay);
+  tickDailyShopTimer();
+  if (!skinShopScreenEl.hidden && !bundleShowcase) renderSkinPreviewLabels();
+}
+
+// 카드 그림 — 상품 카드와 같은 모형 사진(같은 캐시)을 쓴다. 창을 먼저 띄운 뒤 찍는다(applyCardThumbnails와 같은 이유).
+function paintDailyArt() {
+  applyBundleArt(dailyShopListEl);
+  if (!bundleArtTools) return;
+  const missing = new Set();
+  for (const image of dailyShopListEl.querySelectorAll("img[data-art]")) {
+    if (!bundleArtCache.has(image.dataset.art)) missing.add(image.dataset.art.split(":")[1]);
+  }
+  if (!missing.size) return;
+  setTimeout(() => {
+    try {
+      for (const [id, url] of bundleArtTools.weapons([...missing], { width: 360, height: 200 })) bundleArtCache.set(`weapon:${id}`, url);
+      applyBundleArt(dailyShopListEl);
+    } catch {
+      // 그림이 실패해도 이름 · 등급 · 가격만으로 살 수 있다.
+    }
+  }, 40);
+}
+
+function tickDailyShopTimer() {
+  if (!dailyNow) return;
+  const left = dailyNow.resetAt - Date.now();
+  dailyShopTimerEl.textContent = t("dailyShopResetIn", formatCountdown(left));
+  // 자정을 넘겼다 — 새 칸을 받아 온다(같은 순간에 여러 번 묻지 않게 5초 간격).
+  if (left <= 0 && !skinShopScreenEl.hidden && Date.now() - dailyExpireAsked > 5000) {
+    dailyExpireAsked = Date.now();
+    onDailyExpire?.();
+  }
+}
+
+function startDailyShopTimer() {
+  clearInterval(dailyTimer);
+  tickDailyShopTimer();
+  dailyTimer = setInterval(tickDailyShopTimer, 1000);
+}
+
+function stopDailyShopTimer() {
+  clearInterval(dailyTimer);
+  disarmDaily();
+  paintDailyState();
+}
+
+// 산 순간 — 그 스킨을 미리보기에 올려 해제 연출(무기 상점과 같은 모션)을 틀고, 카드가 등급 색으로 번쩍인다.
+export function celebrateDailyPurchase(skinId, rarity) {
+  setSkinPreviewSkin(skinId);
+  skinPreview?.playUnlockMotion();
+  playShopPurchase(rarity);
+  const card = dailyShopListEl.querySelector(`.dailyCard[data-skin="${CSS.escape(skinId)}"]`);
+  if (card) {
+    card.classList.remove("justBought");
+    void card.offsetWidth; // 같은 카드를 연달아 살 일은 없지만, 애니메이션을 처음부터 다시 튼다
+    card.classList.add("justBought");
+  }
+}
+
+export function celebrateDailyReroll() {
+  playShopReroll();
+}
+
+dailyShopListEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".dailyBuyBtn");
+  if (!btn) return;
+  e.stopPropagation();
+  if (btn.disabled) return;
+  requestDailyBuy(Number(btn.dataset.index), btn.dataset.skin);
+});
+dailyShopRerollEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (dailyShopRerollEl.disabled) return;
+  if (confirmDaily("reroll")) onDailyReroll?.();
+});
+for (const type of ["mouseover", "focusin"]) {
+  dailyShopListEl.addEventListener(type, (e) => {
+    const card = e.target.closest(".dailyCard");
+    if (card) setSkinPreviewSkin(card.dataset.skin);
+  });
 }
 
 // ── 룰렛(사용자 확정, 0. 설계/7. 경제 시스템.md "코인과 룰렛") ──────────────────────
@@ -3218,6 +3441,7 @@ window.addEventListener("duels:languagechange", () => {
   if (!settingsScreenEl.hidden) renderKeybinds(); // 언어를 고르는 곳이 설정 안이라, 창이 열린 채로 탭만 옮겨도 새 언어로 보여야 한다
   renderSlotLabels();
   renderShopPreviewLabels();
+  if (dailyNow) renderDailyShop(dailyNow); // 오늘의 상점 카드의 스킨 · 무기 이름(칸 구성 열쇠에 언어가 들어 있어 새로 만든다)
   renderSkinPreviewLabels();
   renderRouletteOdds();
   renderRouletteWheel();

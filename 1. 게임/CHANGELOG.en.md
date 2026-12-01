@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.207.0] — 2026-12-01
+
+### Added
+
+- Daily Shop — the new "Daily Shop" row at the top of the Store offers 4 fresh skins every day at midnight KST, bought with gems (RARE 50 · SUPER RARE 75 · HEROIC 100 · DIVINE 150 · LEGENDARY 200). Each slot rolls its rarity at RARE 50% · SUPER RARE 36% · HEROIC 10% · DIVINE 3% · LEGENDARY 1%, and skins you already own, ULTIMATE skins and moonlight skins never appear. You can reroll up to 3 times a day for 25 gems, and a skin you buy is equipped right away. The price button needs a second click so you never buy by accident.
+
 ## [0.206.0] — 2026-11-30
 
 ### Added
