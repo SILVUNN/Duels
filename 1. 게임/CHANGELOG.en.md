@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.208.0] — 2026-12-01
+
+### Added
+
+- Crosshair customization — Settings has a new "Crosshair" tab. Pick the shape (cross, T, dot, circle, chevron), color (six presets or any custom color), length, thickness, center gap, outline and opacity, plus a center dot and hide-while-aiming. The bright, dark and 4× previews and the crosshair in the middle of the screen update instantly. The default looks almost exactly like the old "+".
+- Achievements and titles — 20 achievements (75 tiers) for eliminations, headshots, victories, win streaks, rank, level, collecting and more. Each tier you clear adds achievement points and pops a notification at the top of the screen (tiers cleared during a match show up after it ends). Some tiers unlock one of 32 titles; the title you pick shows next to your name on the start menu and profile, and on the match-found card and match details (V), so other players see it too. Open it from the new "Achievements" button on the start menu or the achievements section of your profile. Your existing eliminations, level, rank and collection count right away; new stats such as victories and headshots start counting now.
+
+### Fixed
+
+- The crosshair no longer sits on top of your gun's sight while aiming (X) — it now hides while you aim (you can turn this off in Settings → Crosshair).
+
 ## [0.207.0] — 2026-12-01
 
 ### Added

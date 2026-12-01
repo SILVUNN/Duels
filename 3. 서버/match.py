@@ -191,8 +191,8 @@ def _custom_start_locked(room):
         "mapData": room["mapData"],
         "startedAt": time.time(),
         "roster": {
-            "A": [{"username": p[0], "rankPoints": p[2]} for p in team_a],
-            "B": [{"username": p[0], "rankPoints": p[2]} for p in team_b],
+            "A": [_roster_entry(p[0], p[2]) for p in team_a],
+            "B": [_roster_entry(p[0], p[2]) for p in team_b],
         },
         "history": collections.deque(),
         "spectators": [],
@@ -211,8 +211,8 @@ def _custom_start_locked(room):
             "map": map_id, "mapData": room["mapData"],
             "side": "A" if mine is team_a else "B",
             "mySlot": mine.index(p),
-            "teammates": [{"username": m[0], "rankPoints": m[2]} for m in mine if m[0] != p[0]],
-            "enemyTeam": [{"username": e[0], "rankPoints": e[2]} for e in enemy],
+            "teammates": [_roster_entry(m[0], m[2]) for m in mine if m[0] != p[0]],
+            "enemyTeam": [_roster_entry(e[0], e[2]) for e in enemy],
         }))
     threading.Thread(target=_count_play, args=(room["mapCode"],), daemon=True).start()
     return messages
@@ -322,6 +322,17 @@ def _lookup_profile(username):
         return json.loads(row["data"]) if row else {}
     except (json.JSONDecodeError, TypeError):
         return {}
+
+
+# 매치 명단 한 줄 — 이름 · 랭크 포인트 · 단 칭호(0. 설계/21. 업적과 칭호.md). 칭호는 매치가 잡히는 순간 DB에서 읽는다 — 접속한
+# 뒤에 칭호를 바꿔도 다음 매치에 맞게 보인다. 모양이 이상하면 빈 값(게임은 모르는 칭호를 그리지 않는다).
+def _lookup_title(username):
+    title = _lookup_profile(username).get("title")
+    return title if isinstance(title, str) and 0 < len(title) <= 40 and title.isascii() and title.isalnum() else ""
+
+
+def _roster_entry(username, rank_points):
+    return {"username": username, "rankPoints": rank_points, "title": _lookup_title(username)}
 
 
 def _lookup_rank_points(username):
@@ -796,8 +807,8 @@ def _try_form_room(group, team_size, mode="ranked"):
             "map": _pick_map(mode),
             "startedAt": time.time(),
             "roster": {
-                "A": [{"username": p[0], "rankPoints": p[3]} for p in team_a],
-                "B": [{"username": p[0], "rankPoints": p[3]} for p in team_b],
+                "A": [_roster_entry(p[0], p[3]) for p in team_a],
+                "B": [_roster_entry(p[0], p[3]) for p in team_b],
             },
             # 관전 — 최근 중계(시각, 메시지)와 관전자들, 마지막으로 보고된 스코어(A/B 기준).
             "history": collections.deque(),
@@ -843,8 +854,8 @@ def _try_form_room(group, team_size, mode="ranked"):
             # 값이 없어 **양 팀 모두 자기를 빨간 스폰에 세웠다**(같은 자리에서 시작하던 버그).
             "side": "A" if my_team is team_a else "B",
             "mySlot": my_slot,
-            "teammates": [{"username": m[0], "rankPoints": m[3]} for m in my_team if m[0] != name],
-            "enemyTeam": [{"username": e[0], "rankPoints": e[3]} for e in enemy_team],
+            "teammates": [_roster_entry(m[0], m[3]) for m in my_team if m[0] != name],
+            "enemyTeam": [_roster_entry(e[0], e[3]) for e in enemy_team],
             # 구역 규칙 — 밴픽이면 첫 판의 밴이 이 메시지와 함께 시작된다(아래 "밴픽").
             "rules": {"bans": rules["bans"], "bestOf": rules["bestOf"], "banSeconds": rank_rules.BAN_SECONDS},
             **({"ban": {"game": 1, "seconds": rank_rules.BAN_SECONDS}} if rules["bans"] else {}),

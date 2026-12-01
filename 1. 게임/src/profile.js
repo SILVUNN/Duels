@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP, ACHIEVEMENTS } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -12,6 +12,10 @@ import {
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
 import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop } from "./dailyShop.js";
+import {
+  tiersReached, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES,
+  ACHIEVEMENT_MAX_POINTS, ACHIEVEMENT_TOTAL_TIERS,
+} from "./achievements.js";
 import { EA_MAX_STAGE, eaPayout, eaPaidTenths, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
@@ -290,11 +294,22 @@ export function createProfile(token, username, serverProfile) {
     // 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — { day: 칸을 뽑은 KST 날짜, items: [{ skinId, sold }], rerolls: 그날 다시 뽑은 횟수 }.
     // 다른 진행 상황과 같은 신뢰 모델로 여기서 뽑고 사고 저장한다(ensureDailyShop · buyDailySkin · rerollDailyShop).
     dailyShop: normalizeDailyShop(serverProfile.dailyShop),
+    // 업적과 칭호(0. 설계/21. 업적과 칭호.md) — earned: 업적 id → 깬 단계 수(한 번 깬 단계는 남는다 — 관리자가 레벨을 깎아도),
+    // seen: 업적 창에서 본 단계 수(그보다 많이 깼으면 NEW), stats: 이 기능부터 새로 세는 기록(승리 · 판 수 · 헤드샷 …).
+    // title: 단 칭호 id(없으면 ""). 다른 진행 상황과 같은 신뢰 모델로 여기서 세고 저장한다.
+    achievements: normalizeAchievements(serverProfile.achievements),
+    title: normalizeTitle(serverProfile.title),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
   // "한 판" 퀘스트(한 판 딜량 500 등)의 재료이고, startTokens는 결과창이 "Lv.12 → 13"을 그릴 출발점이다.
   let passMatch = { damage: 0, headshotKills: 0, startTokens: state.pass.tokens };
+  // 새로 깬 업적 단계 — 메뉴가 하나씩 알림으로 띄우고 비운다(takeAchievementNotices). 저장할 때마다 단계를 다시 재므로(save)
+  // 어디서 숫자가 올라도 빠지지 않는다. 처음 불러올 때 이미 닿아 있던 단계는 알림 없이 깬 것으로만 남긴다 — 기능이 생긴 날
+  // 오래 한 계정에 알림이 수십 개 쏟아지지 않게(업적 창에는 NEW로 보인다).
+  let achievementNotices = [];
+  let onAchievement = null;
+  updateAchievements();
   // 이번 매치 동안 끝낸 일일 패스 퀘스트 — 결과창이 한 줄씩 보여 주고 비운다(settlePassMatch).
   let passNotices = [];
   // 달이 바뀌며 지난달의 받지 않은 보상을 자동으로 받았을 때 — 메뉴가 한 번 알려 주고 비운다.
@@ -373,6 +388,12 @@ export function createProfile(token, username, serverProfile) {
   // 않는다) 돌려주는 Promise는 보통 무시해도 된다 — 매치 종료처럼 "지금 확실히
   // 저장됐는지"가 중요한 곳만 flushSave()로 기다린다.
   function save() {
+    const fresh = updateAchievements();
+    if (fresh.length) {
+      achievementNotices.push(...fresh);
+      // 화면은 지금 실행 중인 일(매치 정산 등)이 끝난 뒤에 알린다.
+      queueMicrotask(() => onAchievement?.());
+    }
     saveDirty = true;
     saveFailed = false;
     if (!saveLoop) saveLoop = runSaveLoop();
@@ -757,6 +778,14 @@ export function createProfile(token, username, serverProfile) {
     const { leveledUp, gemsGained } = ranked ? { leveledUp: false, gemsGained: 0 } : addExp(breakdown.total);
     bumpQuestProgress("matches");
     if (won) bumpQuestProgress("wins");
+    // 업적 — 끝까지 한 판 · 승리 · 랭크전 승리 · 한 번도 안 죽은 승리(상대가 나가 끝난 판은 빼고).
+    const achStats = state.achievements.stats;
+    achStats.matches += 1;
+    if (won) {
+      achStats.wins += 1;
+      if (ranked) achStats.rankedWins += 1;
+      if (!opponentLeft && state.deathsThisMatch === 0) achStats.flawless += 1;
+    }
     // 끝까지 한 매치는 신뢰도를 되돌려 준다(0. 설계/8. 신뢰도.md). **연습 모드도 센다** —
     // 신뢰도가 70 이하로 떨어지면 랭크전 자체를 못 돌리니, 랭크전만 완주로 셌다면 한 번
     // 잠긴 계정은 영원히 풀 길이 없다.
@@ -920,6 +949,7 @@ export function createProfile(token, username, serverProfile) {
 
   function addHeadshot() {
     bumpQuestProgress("headshots");
+    state.achievements.stats.headshots += 1; // 업적 "헤드샷" — 헤드샷으로 낸 처치
     save();
   }
 
@@ -1009,6 +1039,7 @@ export function createProfile(token, username, serverProfile) {
     if ((state.quests.progress[quest.track] ?? 0) < quest.goal) return false;
     state.quests.claimed.push(questId);
     addGems(quest.reward);
+    state.achievements.stats.quests += 1; // 업적 "일일 퀘스트"
     // 일일 퀘스트 3개를 오늘 안에 전부 "받기"까지 마치면(진행도만 채운 게 아니라 실제
     // 수령까지) 코인 1개를 추가로 준다(사용자 확정) — 방금 이 호출로 막 다 채워졌을 때만
     // 한 번, coinClaimed로 같은 날 중복 지급을 막는다.
@@ -1861,6 +1892,7 @@ export function createProfile(token, username, serverProfile) {
     const pool = drawPoolFor(rarity, zone);
     const skin = pool[Math.floor(Math.random() * pool.length)] ?? null;
     state.draws -= 1;
+    state.achievements.stats.draws += 1; // 업적 "스킨 뽑기"
     // 꾸미기 뽑기 — 처음 받은 아이템은 그 부위에 바로 입는다(스킨을 받자마자 장착하는 원칙과 같다).
     if (zone === "outfit") {
       if (!skin || isCosmeticOwned(skin.id)) {
@@ -1893,6 +1925,109 @@ export function createProfile(token, username, serverProfile) {
     state.draws += 1;
     save();
     return true;
+  }
+
+  // ── 업적과 칭호(0. 설계/21. 업적과 칭호.md) ───────────────────────────────────────────────
+  // 업적이 세는 숫자 — config.js ACHIEVEMENTS의 stat. 이미 있던 기록(처치 · 레벨 · 랭크 · 수집 · 무기 진행도)은 그대로 쓰고,
+  // 새로 세는 기록은 achievements.stats에서 읽는다.
+  function achievementValue(stat) {
+    const st = state.achievements.stats;
+    switch (stat) {
+      case "kills": return state.totalKills;
+      case "headshots": return st.headshots;
+      case "bestMatch": return state.maxKillsInMatch;
+      case "wins": return st.wins;
+      case "streak": return state.bestWinStreak;
+      case "flawless": return st.flawless;
+      case "weaponMaster": return Math.max(0, ...Object.values(state.weaponProgress).map((entry) => entry.count));
+      case "maxRank": return getRankInfo(state.maxRankPoints).rankIndex;
+      case "rankedWins": return st.rankedWins;
+      case "level": return state.level;
+      case "matches": return st.matches;
+      case "quests": return st.quests;
+      case "passLevel": return Math.max(st.passBest, passLevel());
+      case "skins": return state.ownedSkins.length;
+      case "legendarySkins": return state.ownedSkins.filter((id) => SKINS.find((s) => s.id === id)?.rarity === "legendary").length;
+      case "ultimateSkins": return state.ownedSkins.filter((id) => SKINS.find((s) => s.id === id)?.rarity === "ultimate").length;
+      case "weapons": return Object.keys(WEAPONS).filter((id) => !WEAPONS[id].adminOnly && isUnlocked(id)).length;
+      case "cosmetics": return state.ownedCosmetics.length;
+      case "draws": return st.draws;
+      case "dailyBuys": return st.dailyBuys;
+      default: return 0;
+    }
+  }
+
+  // 단계를 다시 잰다 — 새로 깬 단계 [{ id, tier }]를 돌려준다. 한 번 깬 단계는 숫자가 내려가도 남는다. 패스 레벨은 달마다
+  // 돌아가므로 지금까지의 최고를 stats.passBest에 남겨 둔다.
+  function updateAchievements() {
+    const st = state.achievements.stats;
+    st.passBest = Math.max(st.passBest, passLevel());
+    const fresh = [];
+    for (const def of ACHIEVEMENTS) {
+      const reached = tiersReached(def, achievementValue(def.stat));
+      const before = state.achievements.earned[def.id] ?? 0;
+      if (reached <= before) continue;
+      state.achievements.earned[def.id] = reached;
+      for (let tier = before + 1; tier <= reached; tier++) fresh.push({ id: def.id, tier });
+    }
+    return fresh;
+  }
+
+  // 업적 창이 그대로 그리는 한 덩어리.
+  //   list: [{ id, cat, tiers, value, earned, seen }], points · maxPoints, tiers · totalTiers(깬 단계 / 전체), unseen(NEW 단계 수),
+  //   titles: [{ id, achId, tier, rarity, earned }], title(단 칭호)
+  function achievementStatus() {
+    const { earned, seen } = state.achievements;
+    const list = ACHIEVEMENTS.map((def) => ({
+      id: def.id, cat: def.cat, tiers: def.tiers, value: achievementValue(def.stat),
+      earned: earned[def.id] ?? 0, seen: seen[def.id] ?? 0,
+    }));
+    return {
+      list,
+      points: achievementPoints(earned),
+      maxPoints: ACHIEVEMENT_MAX_POINTS,
+      tiers: list.reduce((sum, a) => sum + a.earned, 0),
+      totalTiers: ACHIEVEMENT_TOTAL_TIERS,
+      unseen: unseenAchievements(),
+      titles: TITLES.map((title) => ({ ...title, earned: titleEarned(title, earned) })),
+      title: equippedTitle(),
+    };
+  }
+
+  function unseenAchievements() {
+    let n = 0;
+    for (const [id, tier] of Object.entries(state.achievements.earned)) n += Math.max(0, tier - (state.achievements.seen[id] ?? 0));
+    return n;
+  }
+
+  // 업적 창을 열었다 — 지금까지 깬 단계를 본 것으로 남긴다(NEW가 사라진다).
+  function markAchievementsSeen() {
+    if (!unseenAchievements()) return;
+    state.achievements.seen = { ...state.achievements.earned };
+    save();
+  }
+
+  // 단 칭호 — 깬 칭호만(혹시 저장된 칭호의 단계가 없으면 없는 것으로 본다).
+  function equippedTitle() {
+    const title = titleById(state.title);
+    return title && titleEarned(title, state.achievements.earned) ? title.id : "";
+  }
+
+  // 칭호를 단다("" — 떼기). 안 깬 칭호면 false.
+  function equipTitle(id) {
+    if (id) {
+      const title = titleById(id);
+      if (!title || !titleEarned(title, state.achievements.earned)) return false;
+    }
+    state.title = id || "";
+    save();
+    return true;
+  }
+
+  function takeAchievementNotices() {
+    const out = achievementNotices;
+    achievementNotices = [];
+    return out;
   }
 
   // ── 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) ─────────────────────────────────────────
@@ -1952,6 +2087,7 @@ export function createProfile(token, username, serverProfile) {
     if (!trySpendGems(price)) return { ok: false, reason: "noGems" };
     grantSkin(def);
     item.sold = true;
+    state.achievements.stats.dailyBuys += 1; // 업적 "오늘의 상점"
     save();
     return { ok: true, skinId: def.id, weaponId: def.weaponId, rarity: def.rarity, price };
   }
@@ -2077,6 +2213,14 @@ export function createProfile(token, username, serverProfile) {
     dailyShopStatus,
     buyDailySkin,
     rerollDailyShop,
+    achievementStatus,
+    markAchievementsSeen,
+    equipTitle,
+    takeAchievementNotices,
+    get title() { return equippedTitle(); },
+    get achievementUnseen() { return unseenAchievements(); },
+    // 새 업적 단계를 깼을 때 부를 함수 — main.js가 알림을 띄운다.
+    set onAchievement(fn) { onAchievement = fn; },
     addDeath,
     recordMatchKillCount,
     clearSeasonReset,

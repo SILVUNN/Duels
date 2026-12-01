@@ -61,6 +61,8 @@ import {
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
   onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
+  onTitleEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
+  queueAchievementToasts, refreshProfileAchievements,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -476,11 +478,11 @@ function startMatchBoard() {
   if (!profile) return;
   const enemySide = mySide === "red" ? "blue" : "red";
   board.reset([
-    { id: profile.username, name: profile.username, side: mySide, me: true },
-    ...teammates.map((r) => ({ id: r.username, name: r.username, side: mySide })),
+    { id: profile.username, name: profile.username, side: mySide, me: true, title: profile.title },
+    ...teammates.map((r) => ({ id: r.username, name: r.username, side: mySide, title: r.title ?? "" })),
     ...opponents.map((r) => (r === practiceBot
       ? { id: BOT_ROW, name: t("scoreboardBot"), side: enemySide, local: true }
-      : { id: r.username, name: r.username, side: enemySide })),
+      : { id: r.username, name: r.username, side: enemySide, title: r.title ?? "" })),
   ]);
   roundAttackers.clear();
   setScoreboardOpen(false);
@@ -981,6 +983,13 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
     syncProfileUI(profile);
     if (appState !== "match") maybeShowSeasonResetMotion();
   };
+  // 새 업적 단계 — 알림은 교전 중에는 쌓아 두고(아래 flushAchievementNotices), 계정 줄의 NEW 배지는 바로 맞춘다.
+  pendingAchievementNotices = [];
+  profile.onAchievement = () => {
+    pendingAchievementNotices.push(...profile.takeAchievementNotices());
+    syncProfileUI(profile);
+    flushAchievementNotices();
+  };
   setAuthUser(username);
   startPartyPolling(); // 방 초대·"함께 입장"을 받으려면 메뉴에 있는 동안 계속 물어야 한다
   if (freshLogin && profile.isAdmin) {
@@ -1326,6 +1335,33 @@ onSkinBuyClick((skinId) => {
   if (player.activeWeapon.def.id === def.weaponId) {
     viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(def.weaponId));
   }
+});
+
+// ── 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md) ──────────────────────────────
+// 깨는 판단은 profile.js(저장할 때마다 단계를 다시 잰다). 여기서는 달성 알림을 띄울 때를 고르고(교전 · 밴 중에는 쌓아 두었다가
+// 끝나면), 업적 창 · 칭호 달기를 잇는다.
+let pendingAchievementNotices = [];
+function flushAchievementNotices() {
+  if (!pendingAchievementNotices.length || appState === "match" || appState === "ban") return;
+  queueAchievementToasts(pendingAchievementNotices);
+  pendingAchievementNotices = [];
+}
+setInterval(flushAchievementNotices, 1000);
+
+onAchievementScreenOpen((tab) => {
+  if (!profile) return;
+  showAchievementScreen(profile.achievementStatus(), { tab });
+  // 연 순간 NEW로 보인 단계는 본 것으로 남긴다(다음에 열면 NEW가 사라진다) — 화면은 연 순간의 NEW를 그대로 보여 준다.
+  profile.markAchievementsSeen();
+  syncProfileUI(profile);
+  refreshProfileAchievements(profile);
+});
+
+onTitleEquip((titleId) => {
+  if (!profile.equipTitle(titleId)) return;
+  syncProfileUI(profile);
+  refreshAchievementScreen(profile.achievementStatus());
+  refreshProfileAchievements(profile);
 });
 
 // ── 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md) ──
@@ -4620,8 +4656,8 @@ function beginPvpRound(msg) {
     mapName: currentMapName(),
     image: currentMapPreview(),
     mode: pvpMatchMode === "custom" ? t("matchIntroCustom") : pvpMatchMode === "ranked" ? t("matchIntroRanked") : t("matchIntroNormal", size),
-    myTeam: [currentUsername, ...msg.teammates.map((tm) => tm.username)],
-    enemyTeam: msg.enemyTeam.map((e) => e.username),
+    myTeam: [{ name: currentUsername, title: profile?.title ?? "" }, ...msg.teammates.map((tm) => ({ name: tm.username, title: tm.title ?? "" }))],
+    enemyTeam: msg.enemyTeam.map((e) => ({ name: e.username, title: e.title ?? "" })),
   });
 }
 
@@ -4660,11 +4696,13 @@ function preparePvpMatch(msg) {
   opponents = msg.enemyTeam.map((e) => {
     const remote = new RemotePlayer(scene, { bodyColor: enemyColor });
     remote.username = e.username;
+    remote.title = typeof e.title === "string" ? e.title : ""; // 단 칭호(서버가 명단에 싣는다 — 3. 서버/match.py의 _roster_entry)
     return remote;
   });
   teammates = msg.teammates.map((tm) => {
     const remote = new RemotePlayer(scene, { bodyColor: SIDE_BODY_COLOR[mySide], ally: true });
     remote.username = tm.username;
+    remote.title = typeof tm.title === "string" ? tm.title : "";
     return remote;
   });
   roundManager.setOpponent(opponents);

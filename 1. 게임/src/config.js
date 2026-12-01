@@ -936,6 +936,58 @@ export const PREFERENCES = {
   sfxVolume: { min: 0, max: 100, step: 1, value: 100 },
 };
 
+// 조준점 꾸미기(사용자 요청 — "조준경 꾸미기", 0. 설계/2. 게임 시스템.md "조준점 꾸미기"). 설정의 "조준점" 탭에서 바꾸고, 감도 ·
+// 조작 키처럼 계정이 아니라 이 브라우저에 남는다(src/crosshair.js). 범위와 기본값은 전부 설계 결정이다 — 기본값은 예전 조준점
+// (흰 "+" 글자, 길이 약 6px · 두께 2px · 그림자)과 거의 같게 잡아, 아무것도 안 바꾼 사람에게는 달라진 게 없어 보인다.
+//   shapes: 모양 — cross(십자) · tee(T자, 위 팔 없음) · dot(점) · circle(원) · chevron(꺾쇠)
+//   colors: 고를 수 있는 색(맨 앞이 기본). 이 밖의 색은 색상 고르기로 아무 색이나 쓴다
+//   length · thickness · gap · opacity · outline: 팔 길이 · 선 두께 · 가운데 틈(px) · 불투명도(%) · 검은 테두리 두께(px)
+//   centerDot: 가운데 점(점 모양이 아닐 때만 의미가 있다), hideOnAim: 조준(X)하는 동안 숨기기 — 총에 달린 조준기와 겹치지 않게
+export const CROSSHAIR = {
+  shapes: ["cross", "tee", "dot", "circle", "chevron"],
+  colors: ["#ffffff", "#3dff7a", "#fff23d", "#3de8ff", "#ff4d6d", "#ff6bf0"],
+  length: { min: 2, max: 20, step: 1 },
+  thickness: { min: 1, max: 6, step: 1 },
+  gap: { min: 0, max: 14, step: 1 },
+  opacity: { min: 20, max: 100, step: 5 },
+  outline: { min: 0, max: 2, step: 1 },
+  defaults: {
+    shape: "cross", color: "#ffffff", length: 6, thickness: 2, gap: 0, opacity: 100, outline: 1, centerDot: false, hideOnAim: true,
+  },
+};
+
+// 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md). 업적은 숫자 하나(stat)가 단계(tiers)에 닿으면 깨지고,
+// 몇몇 단계는 칭호(titles — 단계 번호 → 칭호 색 등급)를 준다. 칭호 id는 "업적 id + 단계 번호"(예: kills3), 이름은 language.js의
+// titleNames, 색은 스킨 등급 색(style.css의 data-rarity)을 빌린다. 단계 · 칭호 · 점수는 전부 설계 결정이다(사용자가 정하지 않았다).
+// 보석 같은 재화는 주지 않는다(설계 결정) — 이미 쌓인 처치 · 레벨 · 수집으로 한꺼번에 깨지는 단계가 많아, 재화를 주면 오래 한 계정에
+// 한꺼번에 쏟아진다. 대신 단계마다 업적 점수(ACHIEVEMENT_POINTS — 1단계부터 차례로)가 쌓인다.
+//   cat: 묶음 — combat(전투) · rank(랭크) · growth(성장) · collection(수집)
+//   stat: 무엇을 세나 — profile.js의 achievementValue. maxRank의 단계는 랭크 번호(ranks.js의 rankIndex — 2 골드 · 4 에메랄드 ·
+//     5 다이아 · 7 마스터 · 9 프로)다
+export const ACHIEVEMENT_POINTS = [10, 25, 50, 100, 200];
+export const ACHIEVEMENTS = [
+  { id: "kills", cat: "combat", stat: "kills", tiers: [10, 100, 1000, 5000, 10000], titles: { 1: "rare", 3: "superRare", 5: "legendary" } },
+  { id: "headshots", cat: "combat", stat: "headshots", tiers: [50, 250, 1000, 5000], titles: { 3: "heroic", 4: "divine" } },
+  { id: "bestMatch", cat: "combat", stat: "bestMatch", tiers: [5, 10, 15, 25], titles: { 4: "divine" } },
+  { id: "wins", cat: "combat", stat: "wins", tiers: [10, 50, 100, 500, 1000], titles: { 3: "superRare", 5: "legendary" } },
+  { id: "streak", cat: "combat", stat: "streak", tiers: [3, 5, 10, 20], titles: { 3: "heroic", 4: "legendary" } },
+  { id: "flawless", cat: "combat", stat: "flawless", tiers: [1, 10, 50], titles: { 2: "heroic", 3: "divine" } },
+  { id: "weaponMaster", cat: "combat", stat: "weaponMaster", tiers: [100, 500, 1000, 5000], titles: { 3: "heroic", 4: "divine" } },
+  { id: "maxRank", cat: "rank", stat: "maxRank", tiers: [2, 4, 5, 7, 9], titles: { 3: "heroic", 4: "divine", 5: "legendary" } },
+  { id: "rankedWins", cat: "rank", stat: "rankedWins", tiers: [10, 50, 200], titles: { 3: "divine" } },
+  { id: "level", cat: "growth", stat: "level", tiers: [10, 30, 50, 100, 200], titles: { 4: "heroic", 5: "legendary" } },
+  { id: "matches", cat: "growth", stat: "matches", tiers: [10, 100, 500, 1000], titles: { 1: "rare", 4: "heroic" } },
+  { id: "quests", cat: "growth", stat: "quests", tiers: [10, 50, 200, 500], titles: { 3: "superRare" } },
+  { id: "passLevel", cat: "growth", stat: "passLevel", tiers: [30, 60, 100], titles: { 3: "divine" } },
+  { id: "skins", cat: "collection", stat: "skins", tiers: [5, 20, 40, 70, 100], titles: { 4: "heroic", 5: "divine" } },
+  { id: "legendarySkins", cat: "collection", stat: "legendarySkins", tiers: [1, 3, 10], titles: { 3: "legendary" } },
+  { id: "ultimateSkins", cat: "collection", stat: "ultimateSkins", tiers: [1], titles: { 1: "ultimate" } },
+  { id: "weapons", cat: "collection", stat: "weapons", tiers: [5, 10, 15, 20], titles: { 4: "superRare" } },
+  { id: "cosmetics", cat: "collection", stat: "cosmetics", tiers: [3, 10, 20], titles: { 3: "heroic" } },
+  { id: "draws", cat: "collection", stat: "draws", tiers: [10, 50, 200], titles: { 3: "divine" } },
+  { id: "dailyBuys", cat: "collection", stat: "dailyBuys", tiers: [1, 10, 50], titles: { 3: "heroic" } },
+];
+
 // 무기 스탯: 0. 설계/5. 아이템/총기류/*.md 그대로.
 // 특수공격 쿨다운은 문서에 없어 각 무기 문서에 "설계 결정"으로 확정해 둔 값을 그대로 옮겼다.
 // 1번 슬롯(메인무기) 총들과 핸드건(2번 슬롯)의 특수공격은 전부 사용자 확정으로 제거했다 —

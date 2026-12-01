@@ -468,6 +468,11 @@ def default_profile():
         # 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — 오늘의 칸과 그날 다시 뽑은 횟수. 뽑기 · 구매는 클라이언트(1. 게임/src/profile.js)가
         # 하고 여기는 모양만 맞춘다(normalize_daily_shop).
         "dailyShop": {"day": "", "items": [], "rerolls": 0},
+        # 업적과 칭호(0. 설계/21. 업적과 칭호.md) — 깬 단계 · 본 단계 · 새로 세는 기록, 단 칭호 id. 세기와 판단은 클라이언트
+        # (1. 게임/src/profile.js)가 하고 여기는 모양만 맞춘다(normalize_achievements · normalize_title). 칭호는 매치 상대에게도
+        # 보인다(match.py의 _roster_entry).
+        "achievements": {"earned": {}, "seen": {}, "stats": {}},
+        "title": "",
     }
 
 
@@ -557,6 +562,44 @@ def normalize_daily_shop(value):
     rerolls = raw.get("rerolls")
     rerolls = max(0, min(DAILY_SHOP_REROLLS_PER_DAY, rerolls)) if isinstance(rerolls, int) and not isinstance(rerolls, bool) else 0
     return {"day": day, "items": items, "rerolls": rerolls}
+
+
+# 업적의 모양을 맞춘다 — 클라이언트의 normalizeAchievements(1. 게임/src/achievements.js)와 같은 규칙이다. 업적 · 칭호 목록은
+# 게임(config.js의 ACHIEVEMENTS)만 알므로 여기서는 id 모양(영문 · 숫자 40자)과 숫자 범위만 본다 — 모르는 id는 게임이 읽을 때 버린다.
+ACHIEVEMENT_MAX_IDS = 64
+ACHIEVEMENT_MAX_TIER = 20
+ACHIEVEMENT_STAT_KEYS = ("wins", "matches", "headshots", "rankedWins", "flawless", "quests", "draws", "dailyBuys", "passBest")
+
+
+def _short_id(v):
+    return isinstance(v, str) and 0 < len(v) <= 40 and v.isascii() and v.isalnum()
+
+
+def normalize_achievements(value):
+    raw = value if isinstance(value, dict) else {}
+
+    def count(v, top):
+        return max(0, min(top, v)) if isinstance(v, int) and not isinstance(v, bool) else 0
+
+    def tiers(d):
+        out = {}
+        for key, v in (d.items() if isinstance(d, dict) else []):
+            if len(out) >= ACHIEVEMENT_MAX_IDS:
+                break
+            if _short_id(key) and count(v, ACHIEVEMENT_MAX_TIER):
+                out[key] = count(v, ACHIEVEMENT_MAX_TIER)
+        return out
+
+    earned = tiers(raw.get("earned"))
+    seen = {k: min(v, earned.get(k, 0)) for k, v in tiers(raw.get("seen")).items() if earned.get(k, 0)}
+    stats_in = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
+    stats = {k: count(stats_in.get(k), 1_000_000_000) for k in ACHIEVEMENT_STAT_KEYS}
+    return {"earned": earned, "seen": seen, "stats": stats}
+
+
+# 단 칭호 id — 모양만 본다(어느 칭호가 있는지는 게임이 안다). 매치 상대 화면에 이 id를 넘기고, 화면은 아는 칭호만 그린다.
+def normalize_title(value):
+    return value if _short_id(value) else ""
 
 
 # 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
@@ -856,6 +899,8 @@ def normalize_profile(data):
         "skinShardTenths": skin_shard_tenths,
         "weaponProgress": normalize_weapon_progress(data.get("weaponProgress")),
         "dailyShop": normalize_daily_shop(data.get("dailyShop")),
+        "achievements": normalize_achievements(data.get("achievements")),
+        "title": normalize_title(data.get("title")),
     }, None
 
 

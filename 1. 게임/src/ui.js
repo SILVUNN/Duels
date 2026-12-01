@@ -1,12 +1,14 @@
 import { VERSION_LABEL } from "./version.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
 import { applySfxVolume } from "./audioBus.js";
 import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
-import { playButtonClick, playShopPurchase, playShopReroll } from "./uiSound.js";
+import { playButtonClick, playShopPurchase, playShopReroll, playAchievement } from "./uiSound.js";
+import { getCrosshair, setCrosshair, resetCrosshair, crosshairSvg, applyCrosshair } from "./crosshair.js";
+import { ACHIEVEMENT_CATS, achievementById, titleById, tierPoints, TITLES } from "./achievements.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF, ELITE } from "./ranks.js";
@@ -614,7 +616,7 @@ function scoreboardRowsHtml(rows) {
     `<div class="sbRow head"><span>${escapeHtml(t("scoreboardPlayer"))}</span><span>${escapeHtml(t("scoreboardKills"))}</span>` +
     `<span>${escapeHtml(t("scoreboardAssists"))}</span><span>${escapeHtml(t("scoreboardDeaths"))}</span><span>${escapeHtml(t("scoreboardDamage"))}</span></div>`;
   return head + rows.map((r) =>
-    `<div class="sbRow${r.me ? " me" : ""}"><span class="sbName">${escapeHtml(r.name)}${r.me ? `<i>${escapeHtml(t("scoreboardMe"))}</i>` : ""}</span>` +
+    `<div class="sbRow${r.me ? " me" : ""}"><span class="sbName">${escapeHtml(r.name)}${r.me ? `<i>${escapeHtml(t("scoreboardMe"))}</i>` : ""}${r.title ? titleChipHtml(r.title, "small") : ""}</span>` +
     `<b>${r.kills}</b><span>${r.assists}</span><span>${r.deaths}</span><b class="sbDamage">${Math.round(r.damage).toLocaleString()}</b></div>`).join("");
 }
 
@@ -2977,6 +2979,7 @@ export function showProfileScreen(profile) {
   el("profileStatBestStreakValue").classList.toggle("hot", best >= 5);
   el("profileStatStreakNow").textContent = t("profileStreakNow", bigNum(streak, 1e6));
   renderProfileClub(); // 내 클럽 · 등급(0. 설계/17. 클럽.md "프로필과 전적")
+  renderProfileAchievements(profile); // 칭호 단추 · 업적 칸(0. 설계/21. 업적과 칭호.md)
 
   // ── 프로필 v2(사용자 요청 — "프로필에 훨씬 더 정보가 더 많고, 더 키워주고, 더 화려하게") ──
   // 히어로의 큰 현재 랭크 엠블럼 · 아바타의 레벨 배지 · 하이라이트 · 컬렉션 · 계정. 전적과 순위는 서버에서 받아(main.js) 따로 채운다.
@@ -3339,6 +3342,7 @@ export function showSettings() {
   renderKeybinds();
   renderLanguageToggle();
   renderSettingsSliders();
+  renderCrosshairSettings();
   showSettingsTab(settingsTabNow);
   settingsScreenEl.hidden = false;
 }
@@ -4933,6 +4937,7 @@ export function syncProfileUI(profile) {
   profileDrawsEl.innerHTML = `${symbolShapeHtml("drawSym", "currencyIcon drawIcon")}${profile.draws}`;
   syncEarlyAccessBadge(profile); // 얼리액세스 버튼의 조각 칩
   drawButtonBadgeEl.textContent = String(profile.draws);
+  syncAchievementBar(profile); // 이름 옆 칭호 · 업적 단추의 NEW 배지(0. 설계/21. 업적과 칭호.md)
   // 무기 진행도 버튼 — 받을 보상이 있을 때만 숫자 배지가 붙는다(0. 설계/18. 무기 진행도.md).
   const wpClaimable = profile.weaponProgressClaimable ?? 0;
   weaponProgressBadgeEl.hidden = wpClaimable === 0;
@@ -5159,8 +5164,13 @@ export function showMatchIntro({ mapName, image, mode, myTeam, enemyTeam }) {
   el("matchIntroArt").style.setProperty("--map", image ? `url('${image}')` : "none");
   el("matchIntroMap").textContent = mapName;
   el("matchIntroMode").textContent = mode;
-  el("matchIntroUs").textContent = myTeam.join(" · ");
-  el("matchIntroThem").textContent = enemyTeam.join(" · ");
+  const rosterHtml = (list) => list.map((p) => {
+    const name = typeof p === "string" ? p : p.name;
+    const chip = typeof p === "string" ? "" : titleChipHtml(p.title, "small");
+    return `<span class="miPlayer">${escapeHtml(name)}${chip}</span>`;
+  }).join(`<span class="miDot"> · </span>`);
+  el("matchIntroUs").innerHTML = rosterHtml(myTeam);
+  el("matchIntroThem").innerHTML = rosterHtml(enemyTeam);
   clearTimeout(matchIntroTimer);
   root.hidden = false;
   root.classList.remove("show", "leaving");
@@ -9909,4 +9919,405 @@ export function showSpectateLost() {
   el("spectateEndTitle").textContent = t("spectateLost");
   el("spectateEndScore").innerHTML = "";
   el("spectateEndSub").textContent = "";
+}
+
+// ── 조준점 꾸미기(사용자 요청 — "조준경 꾸미기", 0. 설계/2. 게임 시스템.md "조준점 꾸미기") ─────────────────────────
+// 설정의 "조준점" 탭. 고르면 그 자리에서 화면 가운데 조준점(#crosshair)과 미리보기 세 칸(밝은 곳 · 어두운 곳 · 4배)이 함께 바뀐다.
+// 값은 이 브라우저에 남는다(src/crosshair.js).
+const crosshairEl = el("crosshair");
+applyCrosshair(crosshairEl);
+const chShapesEl = el("chShapes");
+const chSwatchesEl = el("chSwatches");
+const chColorInputEl = el("chColorInput");
+const CH_SLIDERS = ["length", "thickness", "gap", "outline", "opacity"];
+// 모양마다 쓰지 않는 칸 — 흐리게 둔다(점은 길이 · 틈 · 가운데 점이 없다).
+const CH_UNUSED = { dot: ["length", "gap", "centerDot"], circle: [], cross: [], tee: [], chevron: [] };
+
+function chValueText(key, v) {
+  if (key === "opacity") return `${v}%`;
+  if (key === "outline" && v === 0) return t("crosshairOff");
+  return `${v}px`;
+}
+
+function paintCrosshair() {
+  const cfg = getCrosshair();
+  applyCrosshair(crosshairEl, cfg);
+  for (const slot of document.querySelectorAll("[data-ch-preview]")) {
+    slot.innerHTML = crosshairSvg(cfg, Number(slot.dataset.chPreview));
+    slot.style.opacity = String(cfg.opacity / 100);
+  }
+}
+
+function renderCrosshairSettings() {
+  const cfg = getCrosshair();
+  const names = t("crosshairShapes");
+  chShapesEl.innerHTML = CROSSHAIR.shapes.map((shape) => {
+    // 모양 단추의 그림은 지금 색 · 두께로, 크기만 단추에 맞춘다.
+    const sample = { ...cfg, shape, length: 6, gap: shape === "circle" ? 2 : 2, outline: Math.min(cfg.outline, 1), centerDot: false, thickness: Math.min(cfg.thickness, 3) };
+    return `<button type="button" class="chShape${cfg.shape === shape ? " active" : ""}" data-shape="${shape}">` +
+      `<span class="chShapeArt">${crosshairSvg(sample, 2)}</span><span>${escapeHtml(names?.[shape] ?? shape)}</span></button>`;
+  }).join("");
+  chSwatchesEl.innerHTML = CROSSHAIR.colors.map((color) =>
+    `<button type="button" class="chSwatch${cfg.color === color ? " active" : ""}" data-color="${color}" style="--sw:${color}" aria-label="${color}"></button>`).join("");
+  chColorInputEl.value = cfg.color;
+  chColorInputEl.closest(".chCustom").classList.toggle("active", !CROSSHAIR.colors.includes(cfg.color));
+  for (const key of CH_SLIDERS) {
+    const spec = CROSSHAIR[key];
+    const input = document.querySelector(`input[data-ch="${key}"]`);
+    input.min = spec.min;
+    input.max = spec.max;
+    input.step = spec.step;
+    input.value = cfg[key];
+    input.style.setProperty("--fill", `${((cfg[key] - spec.min) / (spec.max - spec.min)) * 100}%`);
+    el(`${input.id}Value`).textContent = chValueText(key, cfg[key]);
+  }
+  for (const box of document.querySelectorAll("[data-ch-toggle]")) {
+    const on = Boolean(cfg[box.dataset.chToggle]);
+    for (const btn of box.querySelectorAll(".chToggleBtn")) btn.classList.toggle("active", (btn.dataset.value === "on") === on);
+  }
+  const unused = CH_UNUSED[cfg.shape] ?? [];
+  for (const row of document.querySelectorAll("[data-ch-row]")) row.classList.toggle("chUnused", unused.includes(row.dataset.chRow));
+  paintCrosshair();
+}
+
+function changeCrosshair(patch) {
+  setCrosshair(patch);
+  renderCrosshairSettings();
+}
+
+chShapesEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".chShape");
+  if (!btn) return;
+  e.stopPropagation();
+  changeCrosshair({ shape: btn.dataset.shape });
+});
+chSwatchesEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".chSwatch");
+  if (!btn) return;
+  e.stopPropagation();
+  changeCrosshair({ color: btn.dataset.color });
+});
+chColorInputEl.addEventListener("input", () => changeCrosshair({ color: chColorInputEl.value }));
+chColorInputEl.addEventListener("click", (e) => e.stopPropagation());
+for (const key of CH_SLIDERS) {
+  const input = document.querySelector(`input[data-ch="${key}"]`);
+  input.addEventListener("input", () => changeCrosshair({ [key]: Number(input.value) }));
+  input.addEventListener("click", (e) => e.stopPropagation());
+}
+for (const box of document.querySelectorAll("[data-ch-toggle]")) {
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".chToggleBtn");
+    if (!btn) return;
+    e.stopPropagation();
+    changeCrosshair({ [box.dataset.chToggle]: btn.dataset.value === "on" });
+  });
+}
+el("chResetButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  resetCrosshair();
+  renderCrosshairSettings();
+});
+
+// ── 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md) ──────────────────────────────────
+// 업적 창(업적 칸 · 칭호 칸), 프로필의 업적 칸과 칭호 단추, 계정 줄의 칭호 · 업적 배지, 달성 알림, 그리고 매치 명단 · 상세
+// 정보(V)의 칭호. 모든 그림은 profile.achievementStatus()만 보고 그린다 — 세기와 판단은 profile.js가 한다.
+const ACH_ROMAN = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ", "Ⅵ", "Ⅶ", "Ⅷ"];
+// 단계 메달 색 — 동 · 은 · 금 · 백금 · 다이아(설계 결정).
+const ACH_MEDAL = ["#d08a4e", "#cfd8e4", "#ffd166", "#7fe3ff", "#d79bff"];
+const ACH_CAT_ICONS = {
+  combat: '<path d="M5 19 19 5M14.5 5H19v4.5M9 15l-2.5 2.5M6.6 13.4l4 4"/>',
+  rank: '<path d="M12 3.2 19 7v5.2c0 4.1-3 7.2-7 8.6-4-1.4-7-4.5-7-8.6V7z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  growth: '<path d="M4 18.5 9.5 13l3.5 3.5L20 9.5"/><path d="M15 9.5h5v5"/>',
+  collection: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
+};
+const achIcon = (cat) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ACH_CAT_ICONS[cat] ?? ""}</svg>`;
+
+const achievementScreenEl = el("achievementScreen");
+const achListEl = el("achList");
+const achTitlesEl = el("achTitles");
+const achCatsEl = el("achCats");
+let achNow = null; // 마지막으로 그린 상태
+let achTab = "list";
+let achCat = "all";
+let onTitlePick = null;
+let onAchievementOpen = null;
+
+export function onTitleEquip(callback) {
+  onTitlePick = callback;
+}
+// 계정 줄의 업적 단추 · 프로필의 칭호 단추 · "모든 업적" — main.js가 상태를 넘겨 창을 연다(tab: "list" | "titles").
+export function onAchievementScreenOpen(callback) {
+  onAchievementOpen = callback;
+}
+
+function titleName(id) {
+  return t("titleNames")?.[id] ?? id;
+}
+
+// 칭호 칩 — 모르는 칭호(다른 버전이 보낸 것 등)면 빈 문자열.
+export function titleChipHtml(id, extra = "") {
+  const title = titleById(id);
+  if (!title) return "";
+  return `<span class="titleChip${extra ? ` ${extra}` : ""}" data-rarity="${title.rarity}">${escapeHtml(titleName(id))}</span>`;
+}
+
+// 랭크 번호 → 이름(업적 "랭크 등반"의 단계가 랭크 번호다).
+function rankNameByIndex(index) {
+  const tier = RANK_TIERS.find((x) => x.rankIndex === index);
+  return tier ? translateRankLabel(tier.rank) : String(index);
+}
+
+function achName(id) {
+  return t("achNames")?.[id] ?? id;
+}
+
+// 단계 하나의 설명 — "적 1,000명 처치"처럼. 랭크 등반은 랭크 이름이 들어간다.
+function achDesc(id, need) {
+  const fn = t("achDesc")?.[id];
+  const value = id === "maxRank" ? rankNameByIndex(need) : need.toLocaleString();
+  return typeof fn === "function" ? fn(value) : String(value);
+}
+
+function achValueText(a, v) {
+  return a.id === "maxRank" ? rankNameByIndex(v) : v.toLocaleString();
+}
+
+function medalSvg(tier) {
+  const color = tier > 0 ? ACH_MEDAL[Math.min(tier, ACH_MEDAL.length) - 1] : "#4a5262";
+  return `<svg viewBox="0 0 48 52" aria-hidden="true"><defs><linearGradient id="achm${tier}" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.45" stop-color="${color}" stop-opacity="1"/><stop offset="1" stop-color="#000" stop-opacity="0.35"/></linearGradient></defs>` +
+    `<path d="M24 2 44 13v24L24 50 4 37V13z" fill="${color}"/><path d="M24 2 44 13v24L24 50 4 37V13z" fill="url(#achm${tier})" opacity="0.9"/>` +
+    `<path d="M24 7.5 39.5 16v19L24 44.5 8.5 35V16z" fill="none" stroke="#000" stroke-opacity="0.28" stroke-width="1.6"/></svg>`;
+}
+
+// 칭호가 걸린 다음 단계(지금 깬 단계 뒤로 가장 가까운).
+function nextTitleOf(a, status) {
+  return status.titles.find((title) => title.achId === a.id && title.tier > a.earned) ?? null;
+}
+
+function achCardHtml(a, status, i) {
+  const total = a.tiers.length;
+  const complete = a.earned >= total;
+  const nextIdx = complete ? total - 1 : a.earned;
+  const need = a.tiers[nextIdx];
+  const pct = complete ? 100 : Math.max(0, Math.min(100, (a.value / need) * 100));
+  const isNew = a.earned > a.seen;
+  const nextTitle = nextTitleOf(a, status);
+  const pips = a.tiers.map((n, k) => {
+    const hasTitle = status.titles.some((title) => title.achId === a.id && title.tier === k + 1);
+    return `<i class="${k < a.earned ? "on" : ""}${hasTitle ? " hasTitle" : ""}" style="--pc:${ACH_MEDAL[Math.min(k, ACH_MEDAL.length - 1)]}" title="${ACH_ROMAN[k]} · ${escapeHtml(achDesc(a.id, n))}"></i>`;
+  }).join("");
+  const earnedTitles = status.titles.filter((title) => title.achId === a.id && title.earned);
+  return `
+    <article class="achCard${complete ? " complete" : ""}${isNew ? " new" : ""}${a.earned ? "" : " none"}" style="--i:${i};--medal:${a.earned ? ACH_MEDAL[Math.min(a.earned, ACH_MEDAL.length) - 1] : "#59627a"}">
+      <div class="achMedal">${medalSvg(a.earned)}<b>${a.earned ? ACH_ROMAN[a.earned - 1] : ""}</b><span class="achCatIcon">${achIcon(a.cat)}</span></div>
+      <div class="achInfo">
+        <div class="achNameRow"><b class="achName">${escapeHtml(achName(a.id))}</b>${isNew ? `<em class="achNew">NEW</em>` : ""}<span class="achPips">${pips}</span></div>
+        <p class="achDesc">${escapeHtml(achDesc(a.id, need))}</p>
+        <div class="achBar"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div class="achMeta">
+          <span class="achCount">${complete ? escapeHtml(t("achComplete")) : `${escapeHtml(achValueText(a, a.value))} <small>/ ${escapeHtml(achValueText(a, need))}</small>`}</span>
+          ${complete ? "" : `<span class="achPts">+${tierPoints(nextIdx + 1)}</span>`}
+        </div>
+        ${nextTitle || earnedTitles.length ? `<div class="achRewards">${earnedTitles.map((title) => titleChipHtml(title.id, "small")).join("")}${nextTitle ? `<span class="achNextTitle">${escapeHtml(t("achTitleAt", ACH_ROMAN[nextTitle.tier - 1]))} ${titleChipHtml(nextTitle.id, "small locked")}</span>` : ""}</div>` : ""}
+      </div>
+    </article>`;
+}
+
+function renderAchievementScreen() {
+  const status = achNow;
+  if (!status) return;
+  const pct = status.maxPoints ? (status.points / status.maxPoints) * 100 : 0;
+  el("achSummary").innerHTML =
+    `<div class="achSumPts"><b>${status.points.toLocaleString()}</b><small>/ ${status.maxPoints.toLocaleString()} ${escapeHtml(t("achPoints"))}</small></div>` +
+    `<div class="achSumBar"><i style="width:${pct.toFixed(1)}%"></i></div>` +
+    `<div class="achSumTiers">${escapeHtml(t("achTiersDone", status.tiers, status.totalTiers))}</div>`;
+  for (const tab of document.querySelectorAll(".achTab")) tab.classList.toggle("active", tab.dataset.achTab === achTab);
+  achListEl.hidden = achTab !== "list";
+  achTitlesEl.hidden = achTab !== "titles";
+  achCatsEl.hidden = achTab !== "list";
+  const cats = ["all", ...ACHIEVEMENT_CATS];
+  const catNames = t("achCats") ?? {};
+  achCatsEl.innerHTML = cats.map((cat) => {
+    const list = cat === "all" ? status.list : status.list.filter((a) => a.cat === cat);
+    const fresh = list.some((a) => a.earned > a.seen);
+    return `<button type="button" class="achCat${achCat === cat ? " active" : ""}${fresh ? " fresh" : ""}" data-cat="${cat}">${cat === "all" ? "" : achIcon(cat)}<span>${escapeHtml(catNames[cat] ?? cat)}</span></button>`;
+  }).join("");
+  if (achTab === "list") {
+    const list = achCat === "all" ? status.list : status.list.filter((a) => a.cat === achCat);
+    achListEl.innerHTML = list.map((a, i) => achCardHtml(a, status, i)).join("");
+  } else {
+    const owned = status.titles.filter((title) => title.earned).length;
+    const cards = status.titles.map((title, i) => {
+      const equipped = status.title === title.id;
+      const from = `${achName(title.achId)} ${ACH_ROMAN[title.tier - 1]} — ${achDesc(title.achId, achievementById(title.achId).tiers[title.tier - 1])}`;
+      return `<button type="button" class="achTitleCard${equipped ? " equipped" : ""}${title.earned ? "" : " locked"}" data-title="${title.id}" data-rarity="${title.rarity}" style="--i:${i}"${title.earned ? "" : " disabled"}>` +
+        `${titleChipHtml(title.id, "big")}<span class="achTitleFrom">${escapeHtml(from)}</span>` +
+        `<span class="achTitleState">${escapeHtml(equipped ? t("achTitleEquipped") : title.earned ? t("achTitleEquip") : t("achTitleLocked"))}</span></button>`;
+    }).join("");
+    achTitlesEl.innerHTML =
+      `<p class="achTitlesHead">${escapeHtml(t("achTitlesOwned", owned, status.titles.length))}</p>` +
+      `<div class="achTitleGrid">` +
+      `<button type="button" class="achTitleCard none${status.title ? "" : " equipped"}" data-title="">` +
+      `<span class="titleChip big none">${escapeHtml(t("achNoTitle"))}</span><span class="achTitleFrom">${escapeHtml(t("achNoTitleDesc"))}</span>` +
+      `<span class="achTitleState">${escapeHtml(status.title ? t("achTitleEquip") : t("achTitleEquipped"))}</span></button>` +
+      cards + `</div>`;
+  }
+}
+
+export function showAchievementScreen(status, { tab } = {}) {
+  achNow = status;
+  if (tab) achTab = tab;
+  renderAchievementScreen();
+  achievementScreenEl.hidden = false;
+  el("achBody").scrollTop = 0;
+}
+
+// 칭호를 바꾼 뒤 등 — 열려 있으면 새 상태로 다시 그린다(NEW 표시는 연 순간의 것을 그대로 둔다).
+export function refreshAchievementScreen(status) {
+  if (achievementScreenEl.hidden) return;
+  const seenBefore = achNow ? Object.fromEntries(achNow.list.map((a) => [a.id, a.seen])) : null;
+  achNow = seenBefore ? { ...status, list: status.list.map((a) => ({ ...a, seen: seenBefore[a.id] ?? a.seen })) } : status;
+  renderAchievementScreen();
+}
+
+export function hideAchievementScreen() {
+  achievementScreenEl.hidden = true;
+}
+
+el("achievementCloseButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideAchievementScreen();
+});
+achievementScreenEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (e.target === achievementScreenEl) hideAchievementScreen();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && !achievementScreenEl.hidden) {
+    e.stopPropagation();
+    hideAchievementScreen();
+  }
+}, true);
+for (const tab of document.querySelectorAll(".achTab")) {
+  tab.addEventListener("click", (e) => {
+    e.stopPropagation();
+    achTab = tab.dataset.achTab;
+    renderAchievementScreen();
+    el("achBody").scrollTop = 0;
+  });
+}
+achCatsEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".achCat");
+  if (!btn) return;
+  e.stopPropagation();
+  achCat = btn.dataset.cat;
+  renderAchievementScreen();
+});
+achTitlesEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".achTitleCard");
+  if (!btn || btn.disabled) return;
+  e.stopPropagation();
+  onTitlePick?.(btn.dataset.title);
+});
+el("achievementButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  onAchievementOpen?.("list");
+});
+el("profileTitleButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  onAchievementOpen?.("titles");
+});
+el("profileAchievements").addEventListener("click", (e) => {
+  if (!e.target.closest(".pfAchAll, .pfAchRow")) return;
+  e.stopPropagation();
+  onAchievementOpen?.("list");
+});
+
+// 계정 줄 — 이름 옆 칭호, 업적 단추의 NEW 배지. syncProfileUI가 부른다.
+function syncAchievementBar(profile) {
+  const chip = el("authUserTitle");
+  const id = profile.title;
+  chip.hidden = !id;
+  chip.dataset.rarity = titleById(id)?.rarity ?? "";
+  chip.textContent = id ? titleName(id) : "";
+  const badge = el("achievementBadge");
+  const n = profile.achievementUnseen;
+  badge.hidden = n <= 0;
+  badge.textContent = n > 99 ? "99+" : String(n);
+}
+
+// 프로필 — 이름 아래 칭호 단추, 업적 칸(점수 · 깬 단계 · 곧 깰 업적 셋).
+function renderProfileAchievements(profile) {
+  const status = profile.achievementStatus();
+  const btn = el("profileTitleButton");
+  btn.innerHTML = status.title
+    ? `${titleChipHtml(status.title)}<span class="pfTitleEdit">${escapeHtml(t("achChangeTitle"))}</span>`
+    : `<span class="pfTitleAdd">+ ${escapeHtml(t("achAddTitle"))}</span>`;
+  const near = status.list
+    .filter((a) => a.earned < a.tiers.length)
+    .map((a) => ({ a, ratio: a.value / a.tiers[a.earned] }))
+    .sort((x, y) => y.ratio - x.ratio)
+    .slice(0, 3);
+  const pct = status.maxPoints ? (status.points / status.maxPoints) * 100 : 0;
+  el("profileAchievements").innerHTML =
+    `<div class="pfAchHead"><div class="pfAchPts"><b>${status.points.toLocaleString()}</b><small>${escapeHtml(t("achPoints"))}</small></div>` +
+    `<div class="pfAchSum"><span>${escapeHtml(t("achTiersDone", status.tiers, status.totalTiers))}</span><span class="pfBar"><i style="width:${pct.toFixed(1)}%;--c:#ffd166"></i></span>` +
+    `<span>${escapeHtml(t("achTitlesOwned", status.titles.filter((x) => x.earned).length, status.titles.length))}</span></div>` +
+    `<button type="button" class="pfAchAll">${escapeHtml(t("achSeeAll"))}${status.unseen ? `<em class="achNew">NEW ${status.unseen}</em>` : ""}</button></div>` +
+    `<div class="pfAchNear">${near.map(({ a, ratio }) => {
+      const need = a.tiers[a.earned];
+      return `<button type="button" class="pfAchRow" style="--medal:${ACH_MEDAL[Math.min(a.earned, ACH_MEDAL.length - 1)]}">` +
+        `<span class="pfAchIcon">${achIcon(a.cat)}</span><span class="pfAchText"><b>${escapeHtml(achName(a.id))} ${ACH_ROMAN[a.earned]}</b><small>${escapeHtml(achDesc(a.id, need))}</small></span>` +
+        `<span class="pfAchBar"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>` +
+        `<span class="pfAchVal">${escapeHtml(achValueText(a, a.value))} / ${escapeHtml(achValueText(a, need))}</span></button>`;
+    }).join("")}</div>`;
+}
+
+// ── 업적 달성 알림 — 위쪽 가운데에 하나씩(3.4초). 칭호가 함께 열린 단계면 칭호도 보인다. ──
+const achToastEl = el("achToast");
+const achToastQueue = [];
+let achToastTimer = 0;
+
+export function queueAchievementToasts(notices) {
+  achToastQueue.push(...notices);
+  if (!achToastTimer) nextAchievementToast();
+}
+
+function nextAchievementToast() {
+  const n = achToastQueue.shift();
+  if (!n) {
+    achToastTimer = 0;
+    achToastEl.hidden = true;
+    return;
+  }
+  const def = achievementById(n.id);
+  if (!def) {
+    nextAchievementToast();
+    return;
+  }
+  const title = TITLES.find((x) => x.achId === n.id && x.tier === n.tier);
+  const color = ACH_MEDAL[Math.min(n.tier, ACH_MEDAL.length) - 1];
+  achToastEl.style.setProperty("--medal", color);
+  achToastEl.innerHTML =
+    `<div class="achToastMedal">${medalSvg(n.tier)}<b>${ACH_ROMAN[n.tier - 1]}</b></div>` +
+    `<div class="achToastText"><span class="achToastEyebrow">${escapeHtml(t("achUnlocked"))} <em>+${tierPoints(n.tier)}</em></span>` +
+    `<b>${escapeHtml(achName(n.id))} ${ACH_ROMAN[n.tier - 1]}</b><small>${escapeHtml(achDesc(n.id, def.tiers[n.tier - 1]))}</small>` +
+    `${title ? `<span class="achToastTitle">${escapeHtml(t("achTitleUnlocked"))} ${titleChipHtml(title.id, "small")}</span>` : ""}</div>`;
+  achToastEl.hidden = false;
+  achToastEl.classList.remove("show");
+  void achToastEl.offsetWidth;
+  achToastEl.classList.add("show");
+  playAchievement(n.tier, Boolean(title));
+  achToastTimer = setTimeout(nextAchievementToast, 3400);
+}
+
+window.addEventListener("duels:languagechange", () => {
+  if (!settingsScreenEl.hidden) renderCrosshairSettings();
+  if (!achievementScreenEl.hidden) renderAchievementScreen();
+});
+
+// 프로필 창이 열려 있으면 칭호 단추 · 업적 칸만 다시 그린다(칭호를 바꾸거나 업적 창을 연 뒤).
+export function refreshProfileAchievements(profile) {
+  if (!profileScreenEl.hidden) renderProfileAchievements(profile);
 }

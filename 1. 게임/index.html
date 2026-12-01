@@ -380,6 +380,8 @@
         <div id="accountBarUser">
           <span id="authUserAvatar" class="mAvatar" aria-hidden="true"></span>
           <span id="authUserLabel"></span>
+          <!-- 단 칭호(0. 설계/21. 업적과 칭호.md) — 없으면 숨는다. -->
+          <span id="authUserTitle" class="titleChip" hidden></span>
           <!-- 프로필 버튼(사용자 확정 — "프로필 버튼은 닉네임 옆에다가 붙여줘") — 원래
                menuActionRow에 있었는데 닉네임 옆으로 옮겼다. -->
           <button type="button" id="profileButton" class="profileInlineBtn" data-i18n="profileButton">프로필</button>
@@ -396,6 +398,10 @@
           <!-- 전적(사용자 요청 — "전적이라는걸 만들어서 누구랑 몇대몇으로 이기거나 졌는지 볼 수
                있고"). 설계는 0. 설계/12. 전적과 관전.md. -->
           <button type="button" id="historyButton" class="profileInlineBtn" data-i18n="historyButton">전적</button>
+          <!-- 업적(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md). 아직 안 본 새 단계가 있으면 숫자 배지가 붙는다. -->
+          <button type="button" id="achievementButton" class="profileInlineBtn friendsInlineBtn">
+            <span data-i18n="achButton">업적</span><span id="achievementBadge" class="friendsBadge" hidden>0</span>
+          </button>
         </div>
         <button type="button" id="logoutButton" data-i18n="logoutButton">로그아웃</button>
       </div>
@@ -620,7 +626,8 @@
   <div id="hud">
     <!-- 사격장 기록판(0. 설계/19. 사격장.md) — 사격장에 있는 동안만 왼쪽 위에 뜬다. 안은 src/rangeUi.js가 그린다. -->
     <div id="rangePanel" hidden></div>
-    <div id="crosshair">+</div>
+    <!-- 조준점 — 설정 "조준점" 탭에서 꾸민 모양을 src/crosshair.js가 SVG로 그려 넣는다(0. 설계/2. 게임 시스템.md "조준점 꾸미기"). -->
+    <div id="crosshair"></div>
     <div id="hitMarker"></div>
     <!-- 접안 비네트 — 망원 조준경(스나이퍼)을 눈에 붙여 들여다볼 때 주변이 어두워지는
          느낌만 남긴 층이다. 조준선 자체는 화면이 아니라 **총에 달린 조준기**에 있다
@@ -1470,6 +1477,8 @@
         <div class="pfHeroText">
           <span class="pfEyebrow">PLAYER PROFILE</span>
           <p id="profileIdentityName"></p>
+          <!-- 단 칭호 — 누르면 업적 창의 칭호 칸이 열린다(없으면 "칭호 달기"). -->
+          <button type="button" id="profileTitleButton" class="pfTitleBtn"></button>
           <p id="profileIdentityMeta">
             <span id="profileStatLevelValue" class="lvPill" data-lv="stone">Lv.1</span>
             <!-- 연승(사용자 요청 — "프로필에 표시되고, 2연승부터 표시되고", 0. 설계/3. 레벨 시스템.md "연승"). 2 미만이면 숨는다. -->
@@ -1551,6 +1560,12 @@
         </div>
       </section>
 
+      <!-- 업적(0. 설계/21. 업적과 칭호.md) — 점수 · 깬 단계 · 곧 깰 업적 셋, "모든 업적" 버튼. src/ui.js의 renderProfileAchievements. -->
+      <section class="pfSection">
+        <h3 class="pfSecTitle" data-i18n="achTitle">업적</h3>
+        <div id="profileAchievements" class="pfAch"></div>
+      </section>
+
       <!-- 컬렉션 — 가진 무기 · 스킨(등급별 색 막대) · 꾸미기. -->
       <section class="pfSection">
         <h3 class="pfSecTitle" data-i18n="profileSecCollection">컬렉션</h3>
@@ -1573,6 +1588,33 @@
     </div>
   </div>
 
+  <!-- 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md). 업적 칸 · 칭호 칸 두 탭이다. 카드와 칭호는
+       src/ui.js의 renderAchievementScreen이 profile.achievementStatus()만 보고 그린다. 프로필 위에 겹쳐 뜬다. -->
+  <div id="achievementScreen" hidden>
+    <div id="achievementPanel" role="dialog" aria-modal="true" aria-labelledby="achievementTitle">
+      <header class="achHead">
+        <div class="achHeadTitle">
+          <span class="achEyebrow">ACHIEVEMENTS</span>
+          <h2 id="achievementTitle" data-i18n="achTitle">업적</h2>
+        </div>
+        <div id="achSummary" class="achSummary"></div>
+        <button type="button" id="achievementCloseButton" class="storeClose"><span data-i18n="close">닫기</span><kbd>Esc</kbd></button>
+      </header>
+      <nav class="achTabs" role="tablist">
+        <button type="button" class="achTab active" role="tab" data-ach-tab="list" data-i18n="achTabList">업적</button>
+        <button type="button" class="achTab" role="tab" data-ach-tab="titles" data-i18n="achTabTitles">칭호</button>
+        <span class="achTabSpacer"></span>
+        <div id="achCats" class="achCats"></div>
+      </nav>
+      <div id="achBody">
+        <div id="achList" class="achList"></div>
+        <div id="achTitles" class="achTitles" hidden></div>
+      </div>
+    </div>
+  </div>
+  <!-- 업적 달성 알림 — 화면 위쪽 가운데. 매치 중에는 쌓아 두었다가 끝나면 하나씩 띄운다(src/main.js). -->
+  <div id="achToast" hidden></div>
+
   <!-- 설정(사용자 요청 — "설정도 훨씬 고퀄하게") — 왼쪽 분류 탭과 오른쪽 카드로 나눴다. 탭은 src/ui.js의
        showSettingsTab이 바꾼다. 여기서 고른 값은 계정이 아니라 이 브라우저에 남는다(language.js, keybinds.js,
        preferences.js, ui.js의 MENU_LAYOUT_KEY·MENU_MUSIC_KEY) — 계정에 저장되는 진행 상황과는 별개다. -->
@@ -1590,6 +1632,7 @@
         <div class="settingsTabs" role="tablist" aria-labelledby="settingsTitle">
           <button type="button" class="settingsTab active" role="tab" data-settings-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3z"/></svg><span class="settingsTabText"><b data-i18n="settingsTabGeneral">일반</b><small data-i18n="settingsTabGeneralHint">언어 · 메뉴 화면</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAudio">소리</b><small data-i18n="settingsTabAudioHint">배경음악 · 효과음</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="crosshair"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="0.9"/></svg><span class="settingsTabText"><b data-i18n="settingsTabCrosshair">조준점</b><small data-i18n="settingsTabCrosshairHint">모양 · 색 · 크기</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/></svg><span class="settingsTabText"><b data-i18n="settingsTabControls">조작</b><small data-i18n="settingsTabControlsHint">마우스 · 키</small></span></button>
         </div>
 
@@ -1665,6 +1708,87 @@
               </div>
               <div class="settingsSlider"><input type="range" id="sfxVolumeSlider" /><output id="sfxVolumeValue" class="settingsSliderValue" for="sfxVolumeSlider"></output></div>
             </div>
+          </div>
+        </section>
+
+        <!-- 조준점 꾸미기(사용자 요청 — "조준경 꾸미기"). 고른 값은 이 브라우저에 남는다(src/crosshair.js). 미리보기는 밝은 하늘 ·
+             어두운 벽 · 4배 확대 세 칸 — 어느 배경에서도 잘 보이는지 한눈에 본다. 칸들은 src/ui.js의 renderCrosshairSettings가 그린다. -->
+        <section class="settingsPage" data-settings-page="crosshair" hidden>
+          <header class="settingsPageHead">
+            <span class="settingsEyebrow">CROSSHAIR</span>
+            <h3 data-i18n="settingsTabCrosshair">조준점</h3>
+            <p data-i18n="settingsCrosshairDesc">화면 가운데 조준점의 모양과 색, 크기를 고릅니다.</p>
+          </header>
+
+          <div class="settingsSection chPreviewSection">
+            <div id="chPreview" class="chPreview">
+              <div class="chScene sky"><span class="chSlot" data-ch-preview="1"></span><span class="chSceneLabel" data-i18n="crosshairBgBright">밝은 곳</span></div>
+              <div class="chScene wall"><span class="chSlot" data-ch-preview="1"></span><span class="chSceneLabel" data-i18n="crosshairBgDark">어두운 곳</span></div>
+              <div class="chScene zoom"><span class="chSlot" data-ch-preview="4"></span><span class="chSceneLabel">×4</span></div>
+            </div>
+          </div>
+
+          <div class="settingsSection">
+            <p class="settingsSectionLabel" data-i18n="crosshairShapeLabel">모양</p>
+            <div id="chShapes" class="chShapes"></div>
+          </div>
+
+          <div class="settingsSection">
+            <p class="settingsSectionLabel" data-i18n="crosshairColorLabel">색</p>
+            <div class="chColors">
+              <div id="chSwatches" class="chSwatches"></div>
+              <label class="chCustom"><input type="color" id="chColorInput" /><span data-i18n="crosshairCustomColor">직접 고르기</span></label>
+            </div>
+          </div>
+
+          <div class="settingsSection" id="chSliders">
+            <div class="settingsRow" data-ch-row="length">
+              <div class="settingsRowText"><label class="settingsSectionLabel" for="chLength" data-i18n="crosshairLength">길이</label></div>
+              <div class="settingsSlider"><input type="range" id="chLength" data-ch="length" /><output class="settingsSliderValue" id="chLengthValue"></output></div>
+            </div>
+            <div class="settingsRow" data-ch-row="thickness">
+              <div class="settingsRowText"><label class="settingsSectionLabel" for="chThickness" data-i18n="crosshairThickness">두께</label></div>
+              <div class="settingsSlider"><input type="range" id="chThickness" data-ch="thickness" /><output class="settingsSliderValue" id="chThicknessValue"></output></div>
+            </div>
+            <div class="settingsRow" data-ch-row="gap">
+              <div class="settingsRowText"><label class="settingsSectionLabel" for="chGap" data-i18n="crosshairGap">가운데 틈</label></div>
+              <div class="settingsSlider"><input type="range" id="chGap" data-ch="gap" /><output class="settingsSliderValue" id="chGapValue"></output></div>
+            </div>
+            <div class="settingsRow" data-ch-row="outline">
+              <div class="settingsRowText"><label class="settingsSectionLabel" for="chOutline" data-i18n="crosshairOutline">테두리</label></div>
+              <div class="settingsSlider"><input type="range" id="chOutline" data-ch="outline" /><output class="settingsSliderValue" id="chOutlineValue"></output></div>
+            </div>
+            <div class="settingsRow" data-ch-row="opacity">
+              <div class="settingsRowText"><label class="settingsSectionLabel" for="chOpacity" data-i18n="crosshairOpacity">불투명도</label></div>
+              <div class="settingsSlider"><input type="range" id="chOpacity" data-ch="opacity" /><output class="settingsSliderValue" id="chOpacityValue"></output></div>
+            </div>
+          </div>
+
+          <div class="settingsSection">
+            <div class="settingsRow" data-ch-row="centerDot">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="crosshairCenterDot">가운데 점</p>
+                <p class="settingsHint" data-i18n="crosshairCenterDotDesc">조준점 한가운데에 작은 점을 찍습니다.</p>
+              </div>
+              <div class="menuLayoutToggle chToggle" data-ch-toggle="centerDot">
+                <button type="button" class="chToggleBtn" data-value="on"><span class="langCode">ON</span></button>
+                <button type="button" class="chToggleBtn" data-value="off"><span class="langCode">OFF</span></button>
+              </div>
+            </div>
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="crosshairHideOnAim">조준할 때 숨기기</p>
+                <p class="settingsHint" data-i18n="crosshairHideOnAimDesc">조준(스코프)하는 동안 조준점을 숨겨 총에 달린 조준기만 보이게 합니다.</p>
+              </div>
+              <div class="menuLayoutToggle chToggle" data-ch-toggle="hideOnAim">
+                <button type="button" class="chToggleBtn" data-value="on"><span class="langCode">ON</span></button>
+                <button type="button" class="chToggleBtn" data-value="off"><span class="langCode">OFF</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settingsSection chFoot">
+            <button type="button" id="chResetButton" class="settingsGhostBtn" data-i18n="keybindResetButton">기본값으로 초기화</button>
           </div>
         </section>
 

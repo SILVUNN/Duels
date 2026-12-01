@@ -1897,6 +1897,30 @@ export function playShopPurchase(rarity = "rare") {
   if (steps >= 4) sparkle(ctx, t + 0.3, 6 + steps * 2, 0.7, 0.022, d);
 }
 
+// 업적 달성(0. 설계/21. 업적과 칭호.md) — 낮은 북 한 번에 종소리 화음이 위로 펼쳐진다. 단계가 높을수록 화음이 높이 쌓이고(1단계 셋
+// → 5단계 일곱), 칭호가 함께 열리면 마지막에 반짝임과 한 옥타브 위 종이 한 번 더 울린다. 구매음(위)과 겹치지 않게 장조 화음을
+// 한꺼번에가 아니라 빠르게 펼친다.
+const ACH_SCALE = [0, 7, 12, 16, 19, 24, 28]; // G4에서 솔 · 레 · 솔 · 시 · 레 · 솔 · 시
+export function playAchievement(tier = 1, withTitle = false) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const d = createVoice(ctx, { send: 0.45 });
+  d.gain.value = 1.15;
+  tone(ctx, t, { type: "sine", from: 150, to: 70, duration: 0.28, peak: 0.12, dest: d });
+  noiseClick(ctx, t, { duration: 0.05, filterType: "lowpass", freq: 900, q: 0.8, peak: 0.08, dest: d });
+  const steps = Math.min(ACH_SCALE.length, 2 + Math.max(1, tier));
+  for (let i = 0; i < steps; i++) {
+    glassBell(ctx, t + 0.08 + i * 0.055, HZ(-2 + ACH_SCALE[i]), 0.04, panned(ctx, d, -0.35 + (i / Math.max(1, steps - 1)) * 0.7), 1.3 + i * 0.1);
+  }
+  if (withTitle) {
+    const at = t + 0.12 + steps * 0.055;
+    glassBell(ctx, at, HZ(22), 0.035, d, 1.8);
+    glassBell(ctx, at + 0.02, HZ(26), 0.025, d, 1.8);
+    sparkle(ctx, at, 16, 0.9, 0.024, d);
+  }
+}
+
 // 오늘의 상점 다시 뽑기 — 바람이 한 번 쓸고 지나가며, 카드 넷이 차례로 뒤집히는 때(style.css의 .dailyCard.fresh — 0.08초 간격)에
 // 맞춰 카드 넘기는 소리가 네 번 난다. 마지막에 작은 종 하나.
 export function playShopReroll() {
