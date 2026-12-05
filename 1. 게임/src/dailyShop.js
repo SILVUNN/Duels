@@ -87,5 +87,26 @@ export function normalizeDailyShop(raw) {
     items.push({ skinId: def.id, sold: it.sold === true });
   }
   const rerolls = Number.isInteger(r.rerolls) ? Math.max(0, Math.min(DAILY_SHOP.rerollsPerDay, r.rerolls)) : 0;
-  return { day, items, rerolls };
+  // wishSeen — 오늘의 칸에 찜한 스킨이 있다는 걸 이미 봤나(상점을 열었나). 새로 뽑히면 false로 돌아가 다시 알린다.
+  return { day, items, rerolls, wishSeen: r.wishSeen === true };
+}
+
+// ── 찜하기(사용자 요청 — "스킨 찜하기 + 오늘의 상점 알림", 0. 설계/20. 일일 스킨 상점.md "찜하기") ──────────────────────
+// 갖고 싶은 스킨을 찜해 두면 그 스킨이 오늘의 상점에 올라온 날 알려 준다. 오늘의 상점에 오를 수 있는 스킨(dailyShopPool)만 찜할 수
+// 있다 — 얼티밋 · 달빛 스킨은 영영 올라오지 않으니 찜해도 알릴 날이 없다. 확률은 바꾸지 않는다(설계 결정 — 찜은 알림일 뿐이다).
+export const WISHLIST_MAX = 128; // 저장 모양의 상한(서버의 WISHLIST_MAX와 같다) — 상점에 오를 수 있는 스킨 수보다 넉넉하다
+
+export function wishEligible(skinId) {
+  const def = SKINS.find((s) => s.id === skinId);
+  return Boolean(def) && dailyShopPool(def.rarity).includes(def);
+}
+
+// 저장된 찜 목록의 모양을 맞춘다 — 찜할 수 있는 스킨 id만, 겹치지 않게, 찜한 순서대로.
+export function normalizeWishlist(raw) {
+  const out = [];
+  for (const id of Array.isArray(raw) ? raw : []) {
+    if (out.length >= WISHLIST_MAX) break;
+    if (typeof id === "string" && !out.includes(id) && wishEligible(id)) out.push(id);
+  }
+  return out;
 }

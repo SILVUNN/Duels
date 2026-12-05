@@ -1323,6 +1323,26 @@ for (const btn of skinBuyButtons) {
   }
 }
 
+// 찜하기(0. 설계/20. 일일 스킨 상점.md "찜하기") — 카드 오른쪽 아래의 ♥. 오늘의 상점에 오를 수 있는 안 가진 스킨에만 보인다(.wishable).
+// 카드 자체가 단추라 단추를 겹칠 수 없어 span으로 두고, 누르면 카드의 장착 동작으로 번지지 않게 막는다.
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 7.8 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.4 0 5.6 3.3 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
+let onWishPick = null;
+export function onWishToggle(callback) {
+  onWishPick = callback;
+}
+for (const btn of skinBuyButtons) {
+  const heart = document.createElement("span");
+  heart.className = "wishBtn";
+  heart.setAttribute("role", "button");
+  heart.innerHTML = HEART_SVG;
+  heart.addEventListener("click", (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    onWishPick?.(btn.dataset.skin);
+  });
+  btn.append(heart);
+}
+
 // ── 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다. (단, 중복은 카운트되지 않는다). 한
 // 계정당 보유중인 1개만 인정된다") ── 서버(3. 서버/skin_owners.py)가 아이템마다 그것을 지금 가진 계정 수를 센다 — 한 계정은 1개.
 // 스킨 상점 카드 · 미리보기, 옷장 칸, 뽑기 등급표의 얼티밋 칸에 "N개 존재"로 보인다. 받기 전(또는 못 받으면)에는 띄우지 않는다.
@@ -1422,7 +1442,12 @@ for (const btn of skinSortButtons) {
 }
 renderSkinGroups();
 
+let skinShopProfile = null;
+let wishFilterOn = false;
+const skinWishFilterEl = el("skinWishFilter");
+
 export function syncSkinShopUI(profile) {
+  skinShopProfile = profile;
   renderStoreBalance(profile);
   renderDailyShop(profile.dailyShopStatus());
   renderSkinRarityLabels();
@@ -1430,7 +1455,14 @@ export function syncSkinShopUI(profile) {
     const skinId = btn.dataset.skin;
     const def = SKINS.find((s) => s.id === skinId);
     // 정식 출시 전 무기(config.js의 adminOnly — 스토퍼)의 스킨은 관리자 · 뽑기로 가진 사람에게만 보인다.
-    btn.hidden = Boolean(WEAPONS[def.weaponId]?.adminOnly) && !profile?.isAdmin && !profile.isSkinOwned(skinId);
+    const wished = profile.isWished(skinId);
+    btn.hidden = (Boolean(WEAPONS[def.weaponId]?.adminOnly) && !profile?.isAdmin && !profile.isSkinOwned(skinId)) || (wishFilterOn && !wished);
+    btn.classList.toggle("wishable", wished || profile.canWish(skinId));
+    btn.classList.toggle("wished", wished);
+    const heart = btn.querySelector(".wishBtn");
+    heart.title = wished ? t("wishRemove") : t("wishHeartTitle");
+    heart.setAttribute("aria-label", heart.title);
+    heart.setAttribute("aria-pressed", String(wished));
     const owned = profile.isSkinOwned(skinId);
     const equipped = owned && profile.equippedSkinFor(def.weaponId) === skinId;
     btn.classList.toggle("owned", owned && !equipped);
@@ -1443,8 +1475,22 @@ export function syncSkinShopUI(profile) {
   }
   // 카드가 다 숨은 무기 묶음(스토퍼 스킨을 하나도 안 가진 사람)은 이름표까지 숨긴다.
   for (const { box, buttons } of skinWeaponGroups) box.hidden = buttons.every((b) => b.hidden);
+  for (const { box, buttons } of skinRarityGroups) box.hidden = buttons.every((b) => b.hidden);
+  // 찜한 스킨만 보기 — 단추에 찜한 수, 하나도 없으면 안내 한 줄.
+  const wishCount = profile.wishCount;
+  el("skinWishCount").textContent = String(wishCount);
+  skinWishFilterEl.classList.toggle("active", wishFilterOn);
+  skinWishFilterEl.setAttribute("aria-pressed", String(wishFilterOn));
+  el("skinWishEmpty").hidden = !(wishFilterOn && wishCount === 0);
   renderSkinPreviewLabels();
 }
+
+skinWishFilterEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  wishFilterOn = !wishFilterOn;
+  if (skinShopProfile) syncSkinShopUI(skinShopProfile);
+  el("skinShopMain").scrollTop = 0;
+});
 
 // ── 스킨 상점 3D 미리보기 (사용자 요청 — "스킨 상점도 미리보기 나오고") ───────────────
 // 무기 상점 미리보기(위 attachWeaponPreview)와 똑같은 구조다. 스킨은 viewmodel.js의
@@ -1477,6 +1523,12 @@ function renderSkinPreviewLabels() {
   buy.hidden = !btn.classList.contains("owned"); // 가졌고 장착하지 않은 스킨만 "장착하기"
   buy.textContent = t("skinEquip");
   buy.classList.remove("armed");
+  // 찜 단추 — 찜할 수 있는 스킨(또는 이미 찜한 스킨)일 때만.
+  const wishBtn = el("skinShopPreviewWish");
+  const wished = btn.classList.contains("wished");
+  wishBtn.hidden = !btn.classList.contains("wishable");
+  wishBtn.classList.toggle("on", wished);
+  wishBtn.innerHTML = `${HEART_SVG}<span>${escapeHtml(wished ? t("wishRemove") : t("wishAdd"))}</span>`;
   // 오늘의 상점에서 살 수 있는 스킨이면(목록 카드로 봐도) 가격과 사기 버튼을 보인다 — 사기는 오늘의 상점 카드와 같은 두 번 누르기다.
   const offer = dailyOfferFor(skinPreviewSkin);
   if (offer) {
@@ -1488,6 +1540,11 @@ function renderSkinPreviewLabels() {
   }
   skinPreview?.setAccent(getComputedStyle(btn).getPropertyValue("--rarity").trim() || "#ffd166");
 }
+
+el("skinShopPreviewWish").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (skinPreviewSkin) onWishPick?.(skinPreviewSkin);
+});
 
 el("skinShopPreviewBuy").addEventListener("click", (e) => {
   e.stopPropagation();
@@ -1704,6 +1761,7 @@ function enterBundleShowcase(bundleId) {
   skinShopPreviewStateEl.classList.remove("owned", "equipped");
   skinShopPreviewStateEl.innerHTML = bundle.currency === "cash" ? escapeHtml(t("bundlePriceCash", bundle.price.toLocaleString())) : gemPriceHtml(bundle.price);
   const soldOut = bundle.remaining === 0;
+  el("skinShopPreviewWish").hidden = true;
   const buy = el("skinShopPreviewBuy");
   buy.hidden = Boolean(soldOut);
   buy.textContent = t("shopBuyNow");
@@ -1864,6 +1922,7 @@ export function renderDailyShop(status) {
         <article class="dailyCard${sameDayChange ? " fresh" : ""}" data-rarity="${item.rarity}" data-index="${item.index}"
                  data-skin="${escapeHtml(item.skinId)}" style="--i:${item.index}">
           <div class="dailyArt"><img data-art="weapon:${escapeHtml(item.skinId)}" alt="" draggable="false"></div>
+          <span class="dailyWish">${HEART_SVG}<span>${escapeHtml(t("dailyWished"))}</span></span>
           <span class="dailyRarity">${escapeHtml(translateRarity(item.rarity))}</span>
           <div class="dailyInfo">
             <span class="dailyName">${escapeHtml(translateSkinName(item.skinId))}</span>
@@ -1887,6 +1946,7 @@ function paintDailyState() {
     const done = item.sold || item.owned;
     const armed = !done && dailyArmed?.key === dailyBuyKey(item);
     card.classList.toggle("done", done);
+    card.classList.toggle("wished", Boolean(item.wished) && !done);
     card.classList.toggle("previewing", item.skinId === skinPreviewSkin && !bundleShowcase);
     const btn = card.querySelector(".dailyBuyBtn");
     btn.disabled = done;
@@ -4938,6 +4998,7 @@ export function syncProfileUI(profile) {
   syncEarlyAccessBadge(profile); // 얼리액세스 버튼의 조각 칩
   drawButtonBadgeEl.textContent = String(profile.draws);
   syncAchievementBar(profile); // 이름 옆 칭호 · 업적 단추의 NEW 배지(0. 설계/21. 업적과 칭호.md)
+  syncWishBadge(profile); // 상점 단추의 ♥ 배지(0. 설계/20. 일일 스킨 상점.md "찜하기")
   // 무기 진행도 버튼 — 받을 보상이 있을 때만 숫자 배지가 붙는다(0. 설계/18. 무기 진행도.md).
   const wpClaimable = profile.weaponProgressClaimable ?? 0;
   weaponProgressBadgeEl.hidden = wpClaimable === 0;
@@ -10320,4 +10381,14 @@ window.addEventListener("duels:languagechange", () => {
 // 프로필 창이 열려 있으면 칭호 단추 · 업적 칸만 다시 그린다(칭호를 바꾸거나 업적 창을 연 뒤).
 export function refreshProfileAchievements(profile) {
   if (!profileScreenEl.hidden) renderProfileAchievements(profile);
+}
+
+// 시작 메뉴 상점 단추의 ♥ 배지 — 오늘의 상점에 찜한 스킨이 올랐고 아직 상점을 열어 보지 않았을 때(0. 설계/20. 일일 스킨 상점.md "찜하기").
+function syncWishBadge(profile) {
+  const badge = el("skinShopWishBadge");
+  const st = profile.dailyShopStatus();
+  const show = st.wishedToday > 0 && !st.wishSeen;
+  badge.hidden = !show;
+  badge.innerHTML = show ? `${HEART_SVG}${st.wishedToday}` : "";
+  badge.title = show ? t("wishBadgeTitle") : "";
 }

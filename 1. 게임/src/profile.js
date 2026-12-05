@@ -11,7 +11,7 @@ import {
 } from "./pass.js";
 import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
-import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop } from "./dailyShop.js";
+import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop, wishEligible, normalizeWishlist } from "./dailyShop.js";
 import {
   tiersReached, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES,
   ACHIEVEMENT_MAX_POINTS, ACHIEVEMENT_TOTAL_TIERS,
@@ -294,6 +294,8 @@ export function createProfile(token, username, serverProfile) {
     // 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — { day: 칸을 뽑은 KST 날짜, items: [{ skinId, sold }], rerolls: 그날 다시 뽑은 횟수 }.
     // 다른 진행 상황과 같은 신뢰 모델로 여기서 뽑고 사고 저장한다(ensureDailyShop · buyDailySkin · rerollDailyShop).
     dailyShop: normalizeDailyShop(serverProfile.dailyShop),
+    // 찜한 스킨(0. 설계/20. 일일 스킨 상점.md "찜하기") — 오늘의 상점에 오르면 알려 준다. 계정에 남아 어느 기기에서나 같다.
+    wishlist: normalizeWishlist(serverProfile.wishlist),
     // 업적과 칭호(0. 설계/21. 업적과 칭호.md) — earned: 업적 id → 깬 단계 수(한 번 깬 단계는 남는다 — 관리자가 레벨을 깎아도),
     // seen: 업적 창에서 본 단계 수(그보다 많이 깼으면 NEW), stats: 이 기능부터 새로 세는 기록(승리 · 판 수 · 헤드샷 …).
     // title: 단 칭호 id(없으면 ""). 다른 진행 상황과 같은 신뢰 모델로 여기서 세고 저장한다.
@@ -669,6 +671,8 @@ export function createProfile(token, username, serverProfile) {
   function grantSkin(def) {
     state.ownedSkins.push(def.id);
     state.equippedSkins[def.weaponId] = def.id;
+    // 가졌으니 더 기다릴 일이 없다 — 찜 목록에서 뺀다.
+    if (state.wishlist.includes(def.id)) state.wishlist = state.wishlist.filter((id) => id !== def.id);
   }
 
   // 이미 산 스킨을 장착/해제 토글한다 — 장착 중이면 기본 모양으로 되돌리고, 해제돼 있으면
@@ -2041,7 +2045,7 @@ export function createProfile(token, username, serverProfile) {
   function ensureDailyShop() {
     const today = todayKeyKST();
     if (state.dailyShop.day === today) return false;
-    state.dailyShop = { day: today, items: rollDailyItems(today, 0), rerolls: 0 };
+    state.dailyShop = { day: today, items: rollDailyItems(today, 0), rerolls: 0, wishSeen: false };
     save();
     return true;
   }
@@ -2065,12 +2069,47 @@ export function createProfile(token, username, serverProfile) {
           price: dailyShopPrice(def.rarity),
           sold: item.sold,
           owned: isSkinOwned(item.skinId),
+          wished: state.wishlist.includes(item.skinId),
         };
       }),
       rerollsLeft: Math.max(0, DAILY_SHOP.rerollsPerDay - shop.rerolls),
       rerollsPerDay: DAILY_SHOP.rerollsPerDay,
       rerollCost: DAILY_SHOP.rerollCost,
+      // 오늘 칸 중 찜한 스킨(아직 안 샀고 안 가진 것)의 수와, 그걸 이미 봤나(상점을 열었나).
+      wishedToday: shop.items.filter((item) => state.wishlist.includes(item.skinId) && !item.sold && !isSkinOwned(item.skinId)).length,
+      wishSeen: shop.wishSeen,
     };
+  }
+
+  // 상점을 열었다 — 오늘 칸에 찜한 스킨이 있다는 알림(시작 메뉴 상점 단추의 배지)을 끈다.
+  function markDailyWishSeen() {
+    ensureDailyShop();
+    if (state.dailyShop.wishSeen) return;
+    state.dailyShop.wishSeen = true;
+    save();
+  }
+
+  // ── 찜하기 ──
+  // 찜할 수 있나 — 오늘의 상점에 오를 수 있고(얼티밋 · 달빛 · 출시 전 무기 스킨은 아니다) 아직 안 가진 스킨.
+  function canWish(skinId) {
+    return wishEligible(skinId) && !isSkinOwned(skinId);
+  }
+
+  function isWished(skinId) {
+    return state.wishlist.includes(skinId) && !isSkinOwned(skinId);
+  }
+
+  // 찜 ↔ 해제. 돌려주는 값: true(찜했다) · false(해제했다) · null(찜할 수 없는 스킨).
+  function toggleWish(skinId) {
+    if (state.wishlist.includes(skinId)) {
+      state.wishlist = state.wishlist.filter((id) => id !== skinId);
+      save();
+      return false;
+    }
+    if (!canWish(skinId)) return null;
+    state.wishlist.push(skinId);
+    save();
+    return true;
   }
 
   // 오늘의 칸 하나를 산다 — 보석을 내고 스킨을 받아 바로 장착한다(grantSkin — 다른 곳에서 받을 때와 같다). skinId는 화면이 본 칸과
@@ -2104,6 +2143,7 @@ export function createProfile(token, username, serverProfile) {
     if (!trySpendGems(DAILY_SHOP.rerollCost)) return { ok: false, reason: "noGems" };
     shop.rerolls += 1;
     shop.items = items;
+    shop.wishSeen = true; // 다시 뽑기는 상점 안에서만 한다 — 새 칸을 지금 보고 있다
     save();
     return { ok: true, left: DAILY_SHOP.rerollsPerDay - shop.rerolls };
   }
@@ -2213,6 +2253,11 @@ export function createProfile(token, username, serverProfile) {
     dailyShopStatus,
     buyDailySkin,
     rerollDailyShop,
+    markDailyWishSeen,
+    canWish,
+    isWished,
+    toggleWish,
+    get wishCount() { return state.wishlist.filter((id) => !isSkinOwned(id)).length; },
     achievementStatus,
     markAchievementsSeen,
     equipTitle,

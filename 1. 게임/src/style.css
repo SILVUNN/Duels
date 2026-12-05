@@ -24829,3 +24829,153 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   .achCard, .achTitleCard { animation: none; }
   .titleChip[data-rarity="ultimate"] { animation: none; }
 }
+
+/* ── 찜하기(0. 설계/20. 일일 스킨 상점.md "찜하기") — 분홍 ♥. 카드 오른쪽 아래 · 미리보기 단추 · 오늘의 상점 칸 · 상점 단추 배지 ────── */
+.wishBtn {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  z-index: 3;
+  display: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(8, 10, 14, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.skinBuyBtn.wishable .wishBtn { display: grid; opacity: 0; }
+/* 안 찜한 ♥는 카드에 올렸을 때만 — 카드 80여 장에 모두 떠 있으면 어수선하다. 찜한 ♥는 늘 보인다. */
+.skinBuyBtn.wishable:is(:hover, :focus-visible, .previewing) .wishBtn,
+.skinBuyBtn.wished .wishBtn { opacity: 1; }
+.wishBtn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.wishBtn:hover { color: #ff7aa2; border-color: rgba(255, 122, 162, 0.6); transform: scale(1.12); }
+
+.skinBuyBtn.wished .wishBtn {
+  color: #ff5c8a;
+  background: rgba(255, 92, 138, 0.16);
+  border-color: rgba(255, 92, 138, 0.7);
+  box-shadow: 0 0 12px rgba(255, 92, 138, 0.45);
+  animation: wishPop 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.skinBuyBtn.wished .wishBtn svg { fill: currentColor; }
+
+@keyframes wishPop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+/* 찜한 스킨만 보기 */
+.skinWishFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  vertical-align: top;
+  color: var(--text-dim);
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.skinWishFilter svg { width: 15px; height: 15px; fill: none; stroke: #ff7aa2; stroke-width: 2.2; stroke-linejoin: round; }
+.skinWishFilter b { padding: 0 6px; font-size: 12px; color: var(--text); background: rgba(255, 255, 255, 0.08); border-radius: 6px; }
+.skinWishFilter:hover { color: var(--text); }
+.skinWishFilter.active { color: #ffd1de; background: rgba(255, 92, 138, 0.14); border-color: rgba(255, 92, 138, 0.6); }
+.skinWishFilter.active svg { fill: #ff5c8a; stroke: #ff5c8a; }
+.skinWishFilter.active b { color: #2a0612; background: #ff7aa2; }
+
+.skinWishEmpty {
+  margin: 4px 0 18px;
+  padding: 16px 18px;
+  font-size: 14px;
+  color: var(--text-faint);
+  background: rgba(255, 92, 138, 0.06);
+  border: 1px dashed rgba(255, 92, 138, 0.35);
+  border-radius: 12px;
+}
+
+.skinWishEmpty[hidden] { display: none; }
+
+/* 미리보기 — 찜 단추 */
+.shopPreviewWish {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 9px 13px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #ffb3c8;
+  background: rgba(255, 92, 138, 0.08);
+  border: 1px solid rgba(255, 92, 138, 0.45);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.14s ease;
+}
+
+.shopPreviewWish[hidden] { display: none; }
+.shopPreviewWish svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.shopPreviewWish:hover { background: rgba(255, 92, 138, 0.16); transform: translateY(-1px); }
+.shopPreviewWish.on { color: #fff; background: linear-gradient(180deg, #ff7aa2, #ff4f7f); border-color: transparent; }
+.shopPreviewWish.on svg { fill: currentColor; }
+
+/* 오늘의 상점 — 찜한 스킨 칸 */
+.dailyWish {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(180deg, #ff7aa2, #ff4f7f);
+  border-radius: 999px;
+  box-shadow: 0 0 12px rgba(255, 92, 138, 0.55);
+}
+
+.dailyWish svg { width: 12px; height: 12px; fill: currentColor; }
+.dailyCard.wished .dailyWish { display: inline-flex; }
+.dailyCard.wished { border-color: rgba(255, 92, 138, 0.75); animation: wishGlow 2.2s ease-in-out infinite; }
+.dailyCard.wished.fresh { animation: dailyFlipIn 0.55s cubic-bezier(0.2, 1.2, 0.4, 1) both, wishGlow 2.2s ease-in-out 0.6s infinite; animation-delay: calc(var(--i) * 0.08s), 0.6s; }
+
+@keyframes wishGlow {
+  0%, 100% { box-shadow: 0 0 0 rgba(255, 92, 138, 0); }
+  50% { box-shadow: 0 0 22px rgba(255, 92, 138, 0.45); }
+}
+
+/* 시작 메뉴 상점 단추 — 오늘 칸에 찜한 스킨이 오르면 */
+.mNav .wishNavChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff8fb2, #ff4f7f);
+  box-shadow: 0 0 10px rgba(255, 92, 138, 0.75);
+  animation: wishGlow 2.2s ease-in-out infinite;
+}
+
+.mNav .wishNavChip[hidden] { display: none; }
+.mNav .wishNavChip svg { width: 10px; height: 10px; fill: currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dailyCard.wished, .mNav .wishNavChip, .skinBuyBtn.wished .wishBtn { animation: none; }
+}

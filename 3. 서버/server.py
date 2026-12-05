@@ -467,7 +467,9 @@ def default_profile():
         "weaponProgress": {},
         # 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) — 오늘의 칸과 그날 다시 뽑은 횟수. 뽑기 · 구매는 클라이언트(1. 게임/src/profile.js)가
         # 하고 여기는 모양만 맞춘다(normalize_daily_shop).
-        "dailyShop": {"day": "", "items": [], "rerolls": 0},
+        "dailyShop": {"day": "", "items": [], "rerolls": 0, "wishSeen": False},
+        # 찜한 스킨(0. 설계/20. 일일 스킨 상점.md "찜하기") — 오늘의 상점에 오르면 게임이 알려 준다. 모양만 맞춘다(normalize_wishlist).
+        "wishlist": [],
         # 업적과 칭호(0. 설계/21. 업적과 칭호.md) — 깬 단계 · 본 단계 · 새로 세는 기록, 단 칭호 id. 세기와 판단은 클라이언트
         # (1. 게임/src/profile.js)가 하고 여기는 모양만 맞춘다(normalize_achievements · normalize_title). 칭호는 매치 상대에게도
         # 보인다(match.py의 _roster_entry).
@@ -561,7 +563,22 @@ def normalize_daily_shop(value):
         items.append({"skinId": skin_id, "sold": it.get("sold") is True})
     rerolls = raw.get("rerolls")
     rerolls = max(0, min(DAILY_SHOP_REROLLS_PER_DAY, rerolls)) if isinstance(rerolls, int) and not isinstance(rerolls, bool) else 0
-    return {"day": day, "items": items, "rerolls": rerolls}
+    return {"day": day, "items": items, "rerolls": rerolls, "wishSeen": raw.get("wishSeen") is True}
+
+
+# 찜 목록 — 스킨 id(영문 · 숫자 40자까지)를 겹치지 않게 WISHLIST_MAX개까지. 어느 스킨을 찜할 수 있는지는 게임
+# (1. 게임/src/dailyShop.js의 wishEligible)이 안다 — 모르는 id는 게임이 읽을 때 버린다.
+WISHLIST_MAX = 128
+
+
+def normalize_wishlist(value):
+    out = []
+    for skin_id in value if isinstance(value, list) else []:
+        if len(out) >= WISHLIST_MAX:
+            break
+        if isinstance(skin_id, str) and 0 < len(skin_id) <= 40 and skin_id.isascii() and skin_id.isalnum() and skin_id not in out:
+            out.append(skin_id)
+    return out
 
 
 # 업적의 모양을 맞춘다 — 클라이언트의 normalizeAchievements(1. 게임/src/achievements.js)와 같은 규칙이다. 업적 · 칭호 목록은
@@ -899,6 +916,7 @@ def normalize_profile(data):
         "skinShardTenths": skin_shard_tenths,
         "weaponProgress": normalize_weapon_progress(data.get("weaponProgress")),
         "dailyShop": normalize_daily_shop(data.get("dailyShop")),
+        "wishlist": normalize_wishlist(data.get("wishlist")),
         "achievements": normalize_achievements(data.get("achievements")),
         "title": normalize_title(data.get("title")),
     }, None

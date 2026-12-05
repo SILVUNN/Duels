@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.209.0] — 2026-12-05
+
+### Added
+
+- Skin wishlist — tap ♥ on a skin card in the Store (or "Wishlist" in the preview) to wishlist it. When a wishlisted skin shows up in the Daily Shop, a banner tells you on the start menu and the Store button gets a ♥ badge until you open the Store. Wishlisted slots in the Daily Shop get a "Wishlisted" tag, and the "Wishlist" button above the skin list shows only your wishlisted skins. Only skins that can appear in the Daily Shop can be wishlisted (not ULTIMATE or moonlight skins), and a skin leaves your wishlist once you own it. Odds are unchanged.
+
 ## [0.208.0] — 2026-12-01
 
 ### Added

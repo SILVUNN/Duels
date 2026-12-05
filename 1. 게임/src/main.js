@@ -62,7 +62,7 @@ import {
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
   onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
   onTitleEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
-  queueAchievementToasts, refreshProfileAchievements,
+  queueAchievementToasts, refreshProfileAchievements, onWishToggle,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -985,6 +985,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   };
   // 새 업적 단계 — 알림은 교전 중에는 쌓아 두고(아래 flushAchievementNotices), 계정 줄의 NEW 배지는 바로 맞춘다.
   pendingAchievementNotices = [];
+  wishAnnouncedDay = ""; // 다른 계정으로 들어왔을 수 있다 — 오늘의 찜 알림을 이 계정 기준으로 다시 본다
   profile.onAchievement = () => {
     pendingAchievementNotices.push(...profile.takeAchievementNotices());
     syncProfileUI(profile);
@@ -1237,6 +1238,9 @@ onShopBuyClick((weaponId) => {
 onSkinShopButtonClick(() => {
   syncSkinShopUI(profile);
   showSkinShop();
+  // 오늘 칸에 찜한 스킨이 있다는 알림은 상점을 열었으니 본 것이다 — 상점 단추의 ♥ 배지를 끈다.
+  profile.markDailyWishSeen();
+  syncProfileUI(profile);
   loadBundles(); // 스킨 목록 아래 "상품"(사용자 요청) — 서버가 지금 판매 중인 것만 보낸다
   refreshUltimateOwners();
 });
@@ -1336,6 +1340,32 @@ onSkinBuyClick((skinId) => {
     viewmodel.setWeapon(player.activeWeapon.def, profile.equippedSkinFor(def.weaponId));
   }
 });
+
+// ── 찜하기(사용자 요청 — "스킨 찜하기 + 오늘의 상점 알림", 0. 설계/20. 일일 스킨 상점.md "찜하기") ─────────────────────
+// 카드 · 미리보기의 ♥로 찜 ↔ 해제. 찜한 스킨이 오늘의 상점에 오르면 그날 처음 메뉴에 있을 때 한 번 알리고(배너), 상점을 열 때까지
+// 상점 단추에 ♥ 배지를 단다(ui.js의 syncWishBadge). 날짜가 바뀌는 것도 메뉴에 있는 동안 1초마다 본다.
+onWishToggle((skinId) => {
+  const result = profile.toggleWish(skinId);
+  if (result === null) {
+    setSkinShopStatus(t("wishNotAllowed"));
+    return;
+  }
+  syncSkinShopUI(profile);
+  setSkinShopStatus(t(result ? "wishAdded" : "wishRemoved", translateSkinName(skinId)));
+});
+
+let wishAnnouncedDay = "";
+function announceWishedDaily() {
+  if (!profile || appState === "match" || appState === "ban") return;
+  const st = profile.dailyShopStatus();
+  if (st.day === wishAnnouncedDay) return;
+  wishAnnouncedDay = st.day;
+  syncProfileUI(profile); // 날짜가 바뀌었으면 상점 단추의 ♥ 배지도 새 칸으로
+  if (st.wishSeen || !st.wishedToday) return;
+  const names = st.items.filter((item) => item.wished && !item.sold && !item.owned).map((item) => translateSkinName(item.skinId));
+  showBanner(t("wishInShopBanner", names.join(", ")), 4200);
+}
+setInterval(announceWishedDaily, 1000);
 
 // ── 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md) ──────────────────────────────
 // 깨는 판단은 profile.js(저장할 때마다 단계를 다시 잰다). 여기서는 달성 알림을 띄울 때를 고르고(교전 · 밴 중에는 쌓아 두었다가
