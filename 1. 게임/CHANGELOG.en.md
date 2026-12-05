@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.212.0] — 2026-12-06
+
+### Added
+
+- Maintenance notice — before a server update, the top of the screen shows "Server maintenance soon" with a countdown. New matches can't start in the meantime, but matches in progress can finish (updates used to cut them off instantly). Admins start and cancel it under Admin page › Operations › "Maintenance notice", and the deploy script (`4. 배포/deploy.sh`) waits for all matches to end before updating.
+- Player reports — the results screen of ranked and Normal matches against people now has a "Report" button. Pick someone from the match, choose a reason (cheating, abuse, offensive name, trolling, other) and add a note; reports collect in Admin page › Accounts › "Reports". One report per person per match, up to 20 a day, and nothing is punished automatically.
+
+### Fixed
+
+- When a round ended on time, the two screens could disagree on who won — each player now shares their HP at the moment their timer ran out, and everyone decides with the same numbers. During that brief wait (usually under a second) you can't shoot, and damage taken afterwards doesn't count.
+
 ## [0.211.1] — 2026-12-06
 
 ### Changed

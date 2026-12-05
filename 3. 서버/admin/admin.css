@@ -951,3 +951,19 @@ button.balChipBtn.on .balChipCount { background: var(--accent-ink); color: var(-
 @media (max-width: 860px) {
   .balEditor { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 점검 예고(4. 배포/README.md "코드 갱신") — 서버 상태 카드와 같은 줄 모양 */
+#maintenanceStatusRow { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 12.5px; color: var(--text-faint); }
+#maintenanceMinutesInput { width: 80px; }
+.fieldHint { font-size: 12.5px; color: var(--text-faint); }
+
+/* 신고함(0. 설계/22. 신고.md) — 안티치트 목록과 같은 줄 모양 */
+button.secondary.on { border-color: var(--accent); color: var(--accent); }
+.rpRow.closed { opacity: 0.6; }
+.rpNote { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+.rpActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rpActions button { padding: 5px 11px; font-size: 12px; }
+/* 안티치트 단계 · 신고 사유 알약 — 예전엔 클래스만 붙고 색이 없었다 */
+.pill.neutral { background: rgba(174, 182, 194, 0.13); color: var(--text-dim); }
+.pill.warn { background: rgba(244, 201, 93, 0.14); color: var(--accent); }
+.pill.bad { background: rgba(244, 127, 127, 0.15); color: var(--red); }

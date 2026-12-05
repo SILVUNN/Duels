@@ -45,13 +45,23 @@ docker compose logs -f app   # "DUELS 서버 시작"이 보이면 됨
 
 ```bash
 cd "Duels/4. 배포"
-git pull
-docker compose restart app
+bash deploy.sh        # 진행 중인 매치가 끝나기를 최대 5분 기다린 뒤 배포 (bash deploy.sh 10 — 최대 10분, 0 — 기다리지 않음)
 ```
 
+`deploy.sh`가 하는 일:
+
+1. **점검 예고**(`drain.py`, app 컨테이너 안에서 관리자 계정으로 `/api/admin/maintenance`를 부른다) — 새 매치(대기열 · 친구 방 찾기 ·
+   대전 방)를 막고, 대기 중이던 사람은 로비로 돌려보낸다. 게임 화면 위쪽에 "곧 서버 점검"과 남은 시간이 뜬다.
+2. 진행 중인 매치가 **다 끝날 때까지** 기다린다(최대 N분 — 지나면 남은 매치는 끊기고 플레이어는 로비로 돌아간다).
+3. `git pull` → `docker compose restart app`(`Dockerfile` · `docker-compose.yml` · `Caddyfile`이 바뀌었으면 `docker compose up -d --build`).
+   다시 켜지면 점검 예고는 저절로 사라진다(파일에 남기지 않는다). 중간에 실패하면 점검 예고를 거둔다.
+
+관리자 페이지 › 운영 › "점검 예고"에서 직접 걸고 거둘 수도 있다(진행 중인 매치 수가 보인다 — 0이 되면 다시 켜도 된다).
+로컬 서버(`python3 "3. 서버/server.py"`)에서는 그 카드로 걸고, 0이 되면 손으로 다시 켠다.
+
+- 예전처럼 곧바로 `git pull` → `docker compose restart app`을 해도 되지만, 그 순간 진행 중인 매치가 끊긴다.
 - 관리자 페이지의 "버전 공개 예약"은 작업 트리가 깨끗해야 합니다. VM의 저장소에서 파일을 직접
   고치지 마세요(`.env`는 `.gitignore`에 들어 있어 괜찮습니다).
-- `Dockerfile` · `docker-compose.yml` · `Caddyfile`을 바꿨을 때만 `docker compose up -d --build`.
 
 ## 이 컴퓨터에서 시험하기
 

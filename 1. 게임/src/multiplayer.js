@@ -82,6 +82,7 @@ export function createMultiplayer() {
           case "opponent_death": handlers.opponentDeath?.(msg); break;
           // 내 death에 서버가 정해 준 사망 시각 — 동시 사망 판정은 모두가 같은 시각을 써야 한다(round.js).
           case "death_at": handlers.deathAt?.(msg); break;
+          case "opponent_time_up": handlers.opponentTimeUp?.(msg); break;
           // 밴픽·3판2선(랭크전 — 모든 랭크가 밴픽, 다이아 이상은 3판2선, 3. 서버/match.py "밴픽 · 3판2선") — 판마다 밴 시작·우리 팀 밴·마감과
           // 양 팀 공개, 그리고 3판2선에서 한 판이 끝날 때마다 서버가 정한 시리즈 점수.
           case "ban_start": handlers.banStart?.(msg); break;
@@ -167,6 +168,8 @@ export function createMultiplayer() {
   // 라운드가 끝날 때 내 판 전체 기록 { k, a, d, dmg } — 상세 정보(V) 표를 채운다. 데미지는 쏜 사람만 정확히
   // 알아서(hit는 맞은 사람에게만 간다) 각자 자기 기록을 보낸다.
   function sendRoundStats(stats) { send({ type: "round_stats", ...stats }); }
+  // 라운드 제한시간이 끝난 순간의 내 체력 { round, hp } — 모두가 같은 숫자로 시간 초과 승패를 정한다(src/round.js의 timeUp).
+  function sendTimeUp({ round, hp }) { send({ type: "time_up", round, hp }); }
   // 던진 폭탄 { pos, vel, skin } — 다른 사람 화면에 보여 주는 용도다. 피해는 던진 사람이 계산해 hit로 보낸다.
   function sendGrenade(grenade) { send({ type: "grenade", ...grenade }); }
   function sendRocket(rocket) { send({ type: "rocket", ...rocket }); }
@@ -220,6 +223,7 @@ export function createMultiplayer() {
     sendMatchStats,
     sendDeath,
     sendRoundStats,
+    sendTimeUp,
     sendGrenade,
     sendRocket,
     sendBomb,
@@ -241,6 +245,7 @@ export function createMultiplayer() {
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
     onDeathAt: (cb) => { handlers.deathAt = cb; },
+    onOpponentTimeUp: (cb) => { handlers.opponentTimeUp = cb; },
     onBanStart: (cb) => { handlers.banStart = cb; },
     onBanUpdate: (cb) => { handlers.banUpdate = cb; },
     onBanDone: (cb) => { handlers.banDone = cb; },

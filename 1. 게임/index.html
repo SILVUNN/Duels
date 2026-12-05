@@ -3008,6 +3008,8 @@
              추가해줘"). 예전에는 결과창에서 나갈 길이 "다시 하기" 하나뿐이라, 상점에
              들르거나 랭크를 보려면 또 한 판을 시작했다 나와야 했다. -->
         <button id="endLobbyButton" type="button" class="endLobbyBtn" data-i18n="endLobbyButton">로비로 나가기</button>
+        <!-- 신고(0. 설계/22. 신고.md) — 사람과 한 랭크전 · 일반 매치의 결과창에만 보인다. 누르면 아래 #reportScreen. -->
+        <button id="endReportButton" type="button" class="endLobbyBtn endReportBtn" data-i18n="reportButton" hidden>신고</button>
       </div>
     </div>
     <!-- 결과 터짐 — 큰 글자가 들어올 때(승리 금빛 빛줄기 · 충격파 · 색종이 / 패배 붉은 금 · 불씨 / 무승부 은빛 고리)와 레벨이
@@ -3023,6 +3025,34 @@
     <div id="pausePanel">
       <h2 data-i18n="pauseTitle">서버가 일시 정지되었습니다</h2>
       <p id="pauseMessage"></p>
+    </div>
+  </div>
+
+  <!-- 점검 예고(4. 배포/README.md "코드 갱신") — 관리자가 배포 전에 걸면 모든 화면 맨 위에 뜬다. 진행 중인 매치는 끝까지 하고,
+       새 매치는 점검 뒤에 시작할 수 있다는 것과 남은 시간을 알린다(src/main.js의 pollServerStatus → ui.js의 setMaintenance). -->
+  <div id="maintenanceBar" role="status" hidden>
+    <span class="mtDot" aria-hidden="true"></span>
+    <span id="maintenanceText"></span>
+    <b id="maintenanceTime"></b>
+  </div>
+
+  <!-- 플레이어 신고(0. 설계/22. 신고.md) — 결과창의 "신고"로 연다. 함께 한 사람을 고르고 사유 · 내용을 적어 보낸다.
+       자동 제재는 없고, 관리자가 신고함(관리자 페이지 › 계정)에서 본다. -->
+  <div id="reportScreen" hidden>
+    <div id="reportPanel" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+      <span class="rgEyebrow">REPORT</span>
+      <h2 id="reportTitle" data-i18n="reportTitle">플레이어 신고</h2>
+      <p class="rgSub" data-i18n="reportSub">방금 매치에서 함께 한 사람만 신고할 수 있습니다. 관리자가 확인합니다.</p>
+      <p class="rpLabel" data-i18n="reportWho">누구를</p>
+      <div id="reportPlayers" class="rpChoices"></div>
+      <p class="rpLabel" data-i18n="reportWhy">사유</p>
+      <div id="reportReasons" class="rpChoices"></div>
+      <textarea id="reportNote" rows="3" maxlength="200" data-i18n-placeholder="reportNotePlaceholder" placeholder="무슨 일이 있었는지 적어 주세요(선택, 200자)"></textarea>
+      <p id="reportStatus" class="rpStatus" hidden></p>
+      <div class="rpButtons">
+        <button type="button" id="reportCancel" class="endLobbyBtn" data-i18n="reportCancel">닫기</button>
+        <button type="button" id="reportSubmit" class="rgClose" data-i18n="reportSubmit">신고하기</button>
+      </div>
     </div>
   </div>
 

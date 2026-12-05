@@ -9070,6 +9070,148 @@ export function hidePauseOverlay() {
   pauseOverlayEl.hidden = true;
 }
 
+// ── 점검 예고(4. 배포/README.md "코드 갱신") ───────────────────────────────────────────────────────
+// 관리자가 배포 전에 걸면 /api/server-status에 실려 온다(src/main.js의 pollServerStatus). 화면 맨 위에 띠를 띄우고 1초마다 남은
+// 시간을 줄인다. 서버는 끝나는 시각이 아니라 남은 시간(leftMs)을 준다 — 내 컴퓨터 시계가 어긋나 있어도 맞게 셀 수 있다.
+const maintenanceBarEl = el("maintenanceBar");
+const maintenanceTextEl = el("maintenanceText");
+const maintenanceTimeEl = el("maintenanceTime");
+let maintenanceInfo = null; // { endsAt: 이 컴퓨터 시계로 끝나는 시각, message }
+let maintenanceTimer = null;
+
+export function setMaintenance(info) {
+  maintenanceInfo = info && typeof info.leftMs === "number"
+    ? { endsAt: Date.now() + info.leftMs, message: typeof info.message === "string" ? info.message : "" }
+    : null;
+  maintenanceBarEl.hidden = !maintenanceInfo;
+  if (!maintenanceInfo) {
+    clearInterval(maintenanceTimer);
+    maintenanceTimer = null;
+    return;
+  }
+  renderMaintenance();
+  if (!maintenanceTimer) maintenanceTimer = setInterval(renderMaintenance, 1000);
+}
+
+function renderMaintenance() {
+  if (!maintenanceInfo) return;
+  const left = Math.max(0, Math.ceil((maintenanceInfo.endsAt - Date.now()) / 1000));
+  maintenanceTextEl.textContent = maintenanceInfo.message ? `${t("maintenanceBar")} · ${maintenanceInfo.message}` : t("maintenanceBar");
+  maintenanceTimeEl.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : t("maintenanceSoon");
+}
+window.addEventListener("duels:languagechange", renderMaintenance);
+
+// ── 플레이어 신고(0. 설계/22. 신고.md) ──────────────────────────────────────────────────────────────
+// 결과창의 "신고"는 사람과 한 랭크전 · 일반 매치에서만 보인다 — main.js가 매치가 잡힐 때 그 매치의 사람들을 넘기고(setReportContext),
+// 봇 매치 · 맵 메이커 대전에서는 비운다. 한 매치에서 같은 사람은 한 번만 신고할 수 있다(서버도 막는다).
+const endReportButtonEl = el("endReportButton");
+const reportScreenEl = el("reportScreen");
+const reportPlayersEl = el("reportPlayers");
+const reportReasonsEl = el("reportReasons");
+const reportNoteEl = el("reportNote");
+const reportStatusEl = el("reportStatus");
+const reportSubmitEl = el("reportSubmit");
+const REPORT_REASONS = ["cheat", "abuse", "name", "troll", "other"];
+let reportCtx = null; // { matchId, players: [{ username, ally }] }
+let reportPick = { target: null, reason: null };
+let reportSending = false;
+let reportSend = null;
+const reportedInMatch = new Set(); // `${matchId}:${username}` — 이번 접속에서 이미 보낸 신고
+
+export function onReportSubmit(callback) {
+  reportSend = callback;
+}
+
+export function setReportContext(ctx) {
+  reportCtx = ctx && ctx.matchId && ctx.players?.length ? ctx : null;
+  endReportButtonEl.hidden = !reportCtx;
+  if (!reportCtx) reportScreenEl.hidden = true;
+}
+
+function renderReport() {
+  reportPlayersEl.replaceChildren(...reportCtx.players.map((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rpChoice";
+    btn.classList.toggle("on", reportPick.target === p.username);
+    btn.disabled = reportedInMatch.has(`${reportCtx.matchId}:${p.username}`);
+    btn.textContent = p.username;
+    const tag = document.createElement("small");
+    tag.textContent = btn.disabled ? t("reportDone") : p.ally ? t("reportAlly") : t("reportEnemy");
+    btn.append(tag);
+    btn.addEventListener("click", () => {
+      reportPick.target = p.username;
+      renderReport();
+    });
+    return btn;
+  }));
+  reportReasonsEl.replaceChildren(...REPORT_REASONS.map((id) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rpChoice";
+    btn.classList.toggle("on", reportPick.reason === id);
+    btn.textContent = t("reportReasons")[id];
+    btn.addEventListener("click", () => {
+      reportPick.reason = id;
+      renderReport();
+    });
+    return btn;
+  }));
+  reportSubmitEl.disabled = reportSending || !reportPick.target || !reportPick.reason;
+}
+
+function setReportStatus(text, ok = false) {
+  reportStatusEl.hidden = !text;
+  reportStatusEl.textContent = text ?? "";
+  reportStatusEl.classList.toggle("ok", ok);
+}
+
+function closeReport() {
+  reportScreenEl.hidden = true;
+}
+
+endReportButtonEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!reportCtx) return;
+  const open = reportCtx.players.find((p) => !reportedInMatch.has(`${reportCtx.matchId}:${p.username}`));
+  reportPick = { target: open?.username ?? null, reason: null };
+  reportNoteEl.value = "";
+  setReportStatus("");
+  renderReport();
+  reportScreenEl.hidden = false;
+});
+reportScreenEl.addEventListener("click", (e) => {
+  e.stopPropagation(); // 결과창 뒤의 화면 클릭(포인터 잠금 등)으로 번지지 않게
+  if (e.target === reportScreenEl) closeReport(); // 바깥(어두운 배경)을 누르면 닫는다
+});
+el("reportCancel").addEventListener("click", closeReport);
+reportNoteEl.addEventListener("keydown", (e) => e.stopPropagation()); // 적는 글자가 게임 조작으로 새지 않게
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && !reportScreenEl.hidden) closeReport();
+});
+reportSubmitEl.addEventListener("click", async () => {
+  if (!reportCtx || !reportSend || reportSending || !reportPick.target || !reportPick.reason) return;
+  const { matchId } = reportCtx;
+  const target = reportPick.target;
+  reportSending = true;
+  renderReport();
+  try {
+    await reportSend({ matchId, target, reason: reportPick.reason, note: reportNoteEl.value.trim() });
+    reportedInMatch.add(`${matchId}:${target}`);
+    reportPick = { target: null, reason: null };
+    reportNoteEl.value = "";
+    setReportStatus(t("reportSent", target), true);
+  } catch (err) {
+    setReportStatus(err.message);
+  } finally {
+    reportSending = false;
+    if (reportCtx) renderReport();
+  }
+});
+window.addEventListener("duels:languagechange", () => {
+  if (reportCtx && !reportScreenEl.hidden) renderReport();
+});
+
 export function showAnnouncementModal(message) {
   announcementMessageEl.textContent = message;
   announcementModalEl.hidden = false;

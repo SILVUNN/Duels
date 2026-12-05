@@ -26,11 +26,17 @@
 // 받는다), 한 팀이 전멸해도 MATCH.deathSettleTime만큼 상대의 사망 소식을 기다린 뒤 닫는다. 예전엔 자기
 // 죽음은 즉시, 상대 죽음은 네트워크를 건너 늦게 알아서 맞교환하면 두 화면 모두 "내가 졌다"가 됐다(검수 06).
 // 봇 매치는 모두 이 화면 안의 일이라 기다리지 않고, 사망 시각은 이 매니저가 처음 본 순간으로 잰다.
+//
+// 시간 초과 판정(사람과 하는 매치 — 0. 설계/2. 게임 시스템.md "시간 초과 판정"): 제한시간이 끝나면 바로 정하지 않고 timeUp에
+// 들어가 **그 순간의 내 체력을 보고**한다(onTimeUp). 다른 사람들의 보고(timeUpHpOf)가 다 오면 모두 같은 숫자로 팀 체력 합을
+// 비교한다. 예전엔 상대 체력을 마지막 위치 보고로 읽어, 끝나기 직전에 맞힌 피해가 한쪽 화면에만 들어가 승패가 갈렸다. 보고가
+// MATCH.timeUpSettleTime 안에 끝내 안 오면 무승부로 닫는다(사망 소식과 같은 규칙). timeUp 동안에는 쏠 수 없고, 보고한 뒤 들어온
+// 피해는 세지 않는다(main.js의 damageLocalPlayer).
 
 import { MATCH } from "./config.js";
 
 export class RoundManager {
-  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot, isNetworked = () => false, deathTimeOf = () => null, matchTimeLimit = () => MATCH.matchTimeLimit }) {
+  constructor({ player, bot, onRoundEnd, onMatchEnd, onRoundStart, onCountdownStart, onCountdownTick, onMatchReset, respawnPlayer, respawnBot, isNetworked = () => false, deathTimeOf = () => null, timeUpHpOf = () => null, onTimeUp = null, matchTimeLimit = () => MATCH.matchTimeLimit }) {
     this.matchTimeLimit = matchTimeLimit; // 이번 매치의 전체 제한시간(초) — 새 판을 시작할 때마다 묻는다
     this.player = player; // 배열 — [나] 또는 [나, 팀원...]
     this.bot = bot; // 배열 — [봇] 또는 [상대1, 상대2, ...]
@@ -48,6 +54,10 @@ export class RoundManager {
     // 사람과 하는 매치인가 — 그때는 사망 시각을 서버 시각(ms)으로 deathTimeOf(사람)에서 받는다. 아직 모르면 null.
     this.isNetworked = isNetworked;
     this.deathTimeOf = deathTimeOf;
+    this.timeUpHpOf = timeUpHpOf; // 사람이 보고한 "제한시간이 끝난 순간의 체력" — 이번 라운드 것이 아직 없으면 null
+    this.onTimeUp = onTimeUp; // 내 제한시간이 끝났다 — 내 체력을 보고한다
+    this._timeUpTimer = 0; // timeUp에 들어간 뒤 흐른 시간
+    this.roundNo = 0; // 이번 판의 몇 번째 라운드인가 — 보고가 어느 라운드 것인지 가린다(모두 같은 순서로 센다)
     this._clockMs = 0; // 이 매니저가 흘려 온 시간 — 봇 매치의 사망 시각을 재는 시계
     this._seenDeath = new Map(); // 봇 매치에서 사람·봇이 쓰러진 걸 처음 본 시각
     this._settleTimer = 0; // 한 팀이 전멸한 뒤 흐른 시간
@@ -56,7 +66,7 @@ export class RoundManager {
     this.botScore = 0;
     this.timeLeft = MATCH.roundTimeLimit;
     this.countdownLeft = MATCH.countdownTime;
-    this.state = "countdown"; // countdown | active | transition | matchEnd
+    this.state = "countdown"; // countdown | active | timeUp(사람과 하는 매치의 시간 초과 판정 대기) | transition | matchEnd
     this.transitionTimer = 0;
     // 매치 전체에 걸쳐 흐르는 시계 — 라운드 시계(timeLeft)와 달리 라운드가 바뀌어도
     // 이어진다. 카운트다운·정산 시간까지 포함해 "매치에 들어간 실제 시간"을 센다.
@@ -143,6 +153,12 @@ export class RoundManager {
       }
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
+        if (this.isNetworked()) {
+          this.state = "timeUp";
+          this._timeUpTimer = 0;
+          this.onTimeUp?.();
+          return;
+        }
         // 시간초과 판정도 "팀 체력 합"으로 한다 — 1v1에선 그 한 명의 체력 그대로다.
         const playerHp = this.player.reduce((sum, p) => sum + Math.max(0, p.hp), 0);
         const botHp = this.bot.reduce((sum, p) => sum + Math.max(0, p.hp), 0);
@@ -150,6 +166,27 @@ export class RoundManager {
         if (botHp > playerHp) return this._endRound("bot");
         return this._endRound("draw");
       }
+      return;
+    }
+
+    if (this.state === "timeUp") {
+      this._timeUpTimer += dt;
+      // 내 시계가 끝나기 전에 쓰러진 사람의 사망 소식이 늦게 왔으면 그 라운드는 시간 초과가 아니라 전멸로 끝난 것이다.
+      const playerTeamAlive = this.player.some((p) => p.alive);
+      const botTeamAlive = this.bot.some((p) => p.alive);
+      if (!playerTeamAlive || !botTeamAlive) {
+        this._settleTimer += dt;
+        const winner = this._wipeWinner(playerTeamAlive, botTeamAlive);
+        if (winner) this._endRound(winner);
+        return;
+      }
+      const mine = this._teamTimeUpHp(this.player);
+      const theirs = this._teamTimeUpHp(this.bot);
+      if (mine != null && theirs != null) {
+        this._endRound(mine > theirs ? "player" : theirs > mine ? "bot" : "draw");
+        return;
+      }
+      if (this._timeUpTimer >= MATCH.timeUpSettleTime) this._endRound("draw");
       return;
     }
 
@@ -187,6 +224,17 @@ export class RoundManager {
     return latest;
   }
 
+  // 그 팀이 보고한 체력의 합 — 한 명이라도 이번 라운드 보고가 없으면 null(아직 기다린다).
+  _teamTimeUpHp(team) {
+    let sum = 0;
+    for (const p of team) {
+      const hp = this.timeUpHpOf(p);
+      if (typeof hp !== "number") return null;
+      sum += Math.max(0, hp);
+    }
+    return sum;
+  }
+
   _endRound(winner) {
     this.state = "transition";
     this.transitionTimer = winner === "draw" ? MATCH.drawTransitionTime : MATCH.roundTransitionTime;
@@ -208,6 +256,8 @@ export class RoundManager {
   }
 
   _startRound() {
+    this.roundNo += 1;
+    this._timeUpTimer = 0;
     this.timeLeft = MATCH.roundTimeLimit;
     this.countdownLeft = MATCH.countdownTime;
     this.state = "countdown";
@@ -220,6 +270,7 @@ export class RoundManager {
   }
 
   resetMatch() {
+    this.roundNo = 0;
     this.playerScore = 0;
     this.botScore = 0;
     this.matchTimeLeft = this.matchTimeLimit();

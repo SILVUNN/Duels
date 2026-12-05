@@ -296,6 +296,45 @@ def broadcast_pause(message):
         c.send({"type": "server_paused", "message": message})
 
 
+# ── 점검 예고(admin.start_maintenance) — 새 매치를 막고, 진행 중인 매치는 끝까지 둔다 ───────────────────────
+# 문구는 서버가 보내는 다른 오류처럼 한글이다. 게임은 점검을 /api/server-status로 미리 알아 자기 언어로 먼저 막으므로
+# (src/main.js의 findMatch), 이 문구는 그 사이에 들어온 요청에만 보인다.
+MAINTENANCE_MESSAGE = "곧 서버 점검이 시작돼 새 매치를 시작할 수 없습니다. 점검이 끝난 뒤 다시 찾아 주세요."
+
+
+def active_match_count():
+    """지금 진행 중인 매치(대전 방) 수 — 점검 예고 중 배포 스크립트가 0이 되기를 기다린다(4. 배포/drain.py)."""
+    with _lock:
+        return len(_rooms)
+
+
+def drain_waiting():
+    """점검 예고가 켜지는 순간 — 대기열 · 친구 방 찾기 · 모이는 중인 대전 방을 모두 비우고 알린다. 받은 게임은 로비로 돌아간다
+    (error · party_cancel 처리). 진행 중인 매치(_rooms)는 건드리지 않는다."""
+    solo, parties = [], []
+    with _lock:
+        for bucket in _waiting.values():
+            for group in bucket:
+                if group.get("party"):
+                    parties.append((group["party"], group.get("search_id"), [m[1] for m in group["members"]]))
+                else:
+                    solo.extend(m[1] for m in group["members"])
+            bucket.clear()
+        for party_id, pending in _party_pending.items():
+            parties.append((party_id, pending.get("searchId"), [c for (c, _ri, _rp) in pending["members"].values()]))
+        _party_pending.clear()
+        for room in _custom_rooms.values():
+            solo.extend(p[1] for p in room["players"])
+        _custom_rooms.clear()
+        _custom_by_user.clear()
+    for c in solo:
+        c.send({"type": "error", "message": MAINTENANCE_MESSAGE})
+    for party_id, search_id, conns in parties:
+        party.end_search(party_id, search_id)
+        for c in conns:
+            c.send({"type": "party_cancel", "reason": "maintenance", "message": MAINTENANCE_MESSAGE})
+
+
 def _lookup_username(token):
     if not token or not _db_path:
         return None
@@ -1236,6 +1275,16 @@ def handle(handler):
 
             if mtype == "queue_join":
                 mode = _mode(msg.get("mode"))
+                # 점검 예고 중 — 새 매치를 시작하지 않는다(위 drain_waiting). 방으로 찾던 중이면 방 전체의 찾기를 멈춘다.
+                if admin.maintenance_state():
+                    party_id = msg.get("partyId")
+                    if isinstance(party_id, str) and party_id:
+                        party.end_search(party_id, msg.get("searchId"))
+                        _cancel_party_search(party_id, "maintenance", MAINTENANCE_MESSAGE)
+                        conn.send({"type": "party_cancel", "reason": "maintenance", "message": MAINTENANCE_MESSAGE})
+                    else:
+                        conn.send({"type": "error", "message": MAINTENANCE_MESSAGE})
+                    continue
                 # 안티치트 — 의심 점수가 기준(BLOCK_SCORE)을 넘은 계정은 랭크전에 들어올 수
                 # 없다(0. 설계/10. 안티치트.md). 영구 차단이 아니라 랭크전만 막는 것이고,
                 # 점수는 시간이 지나면 깎인다. 일반 매치는 그대로 할 수 있다.
@@ -1298,12 +1347,18 @@ def handle(handler):
                     for target_conn, payload_out in messages:
                         target_conn.send(payload_out)
 
+            elif mtype == "custom_create" and admin.maintenance_state():
+                conn.send({"type": "error", "message": MAINTENANCE_MESSAGE})  # 점검 예고 중 — 대전 방도 새로 열지 않는다
+
             elif mtype == "custom_create":
                 team_size = msg.get("teamSize") if msg.get("teamSize") in (1, 2, 3) else 1
                 map_code = msg.get("mapCode")
                 map_code = map_code.upper()[:12] if isinstance(map_code, str) else ""
                 for target, news in _custom_create(username, conn, my_rank_points, map_code, team_size):
                     target.send(news)
+
+            elif mtype == "custom_join" and admin.maintenance_state():
+                conn.send({"type": "error", "message": MAINTENANCE_MESSAGE})  # 점검 예고 중 — 대전 방도 새로 열지 않는다
 
             elif mtype == "custom_join":
                 code = msg.get("code")
@@ -1409,6 +1464,16 @@ def handle(handler):
                     out["from"] = username
                     out["st"] = _server_ms()  # 이 피격으로 죽으면 그 사람의 사망 시각이 된다(위 _death_time)
                     target_conn.send(out)
+
+            # 라운드 제한시간이 끝났을 때 각자 보내는 "그 순간의 내 체력"(0. 설계/2. 게임 시스템.md "시간 초과 판정") — 같은 방
+            # 나머지 전원에게 뿌린다. 모두가 같은 숫자들로 승패를 정해야 두 화면이 어긋나지 않는다.
+            elif mtype == "time_up":
+                rnd, hp = msg.get("round"), msg.get("hp")
+                if (isinstance(rnd, int) and not isinstance(rnd, bool) and 1 <= rnd <= 1000
+                        and isinstance(hp, (int, float)) and not isinstance(hp, bool)):
+                    out = {"type": "opponent_time_up", "from": username, "round": rnd, "hp": max(0.0, min(10000.0, float(hp)))}
+                    for member_conn in _other_members(username):
+                        member_conn.send(out)
 
             # 라운드가 끝날 때 각자 보내는 자기 기록 — 상세 정보(V) 표(0. 설계/2. 게임 시스템.md). 같은 방
             # 나머지 전원에게 뿌린다. 표시 전용이라 점수·보상에 쓰이지 않고, 숫자 범위만 맞춘다.

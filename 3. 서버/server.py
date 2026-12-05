@@ -49,6 +49,7 @@ import polls
 import profanity
 import presence
 import ranks
+import reports
 import season
 import skin_owners
 
@@ -1127,6 +1128,15 @@ def _gzip_bytes(raw):
     return gzip.compress(raw, compresslevel=6, mtime=0)
 
 
+def _maintenance_public():
+    """게임에 보여 줄 점검 예고 — {leftMs: 남은 시간, message} 또는 None(누가 켰는지는 빼고). 끝나는 시각 대신 남은 시간을 준다 —
+    플레이어 컴퓨터의 시계가 서버와 어긋나 있어도 남은 시간 표시가 맞게."""
+    state = admin.maintenance_state()
+    if not state:
+        return None
+    return {"leftMs": max(0, int(state["deadline"] - time.time() * 1000)), "message": state["message"]}
+
+
 def reject_json_constant(name):
     """json.loads의 parse_constant — NaN · Infinity를 받지 않는다. 표준 JSON이 아니고 브라우저의 JSON.stringify는 만들지 않는데, 파이썬은
     기본으로 받아들인다. 예전엔 프로필 저장의 숫자 칸(레벨 · 신뢰도 · 처치 수 등 32곳)에 Infinity를 넣으면 int()에서 터져 요청이 응답 없이
@@ -1615,6 +1625,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_pause()
         elif self.path == "/api/admin/kick":
             self.handle_admin_kick()
+        elif self.path == "/api/admin/maintenance":
+            self.handle_admin_maintenance()
+        elif self.path == "/api/admin/maintenance/cancel":
+            self.handle_admin_maintenance_cancel()
+        elif self.path == "/api/reports":
+            self.handle_report_player()
+        elif self.path == "/api/admin/reports/resolve":
+            self.handle_admin_resolve_report()
         elif self.path == "/api/admin/ban":
             self.handle_admin_ban()
         elif self.path == "/api/admin/unban":
@@ -1697,6 +1715,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 # 시작 메뉴의 "지금 대기/대전 중" 인원 — 예전엔 /api/online-count를 따로 5초마다 물었다. 같은 주기라 여기 실어
                 # 요청 하나로 합쳤다(성능 최적화 — 접속자 한 명당 1분에 12번 줄어든다). /api/online-count는 예전 화면을 위해 남겨 둔다.
                 "online": match.online_count(),
+                # 점검 예고(배포 전 대기) — 켜져 있으면 게임이 위쪽에 "곧 점검"과 남은 시간을 띄우고 새 매치를 막는다(src/main.js).
+                "maintenance": _maintenance_public(),
             })
             return
         if self.path == "/api/announcement":
@@ -1817,6 +1837,21 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"bundles": bundles.visible_bundles(username)})
+            return
+        # 점검 예고 상태와 지금 진행 중인 매치 수 — 관리자 카드와 배포 스크립트(4. 배포/drain.py)가 0이 되기를 기다린다.
+        if self.path == "/api/admin/maintenance":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, {"maintenance": admin.maintenance_state(), "activeMatches": match.active_match_count()})
+            return
+        # 신고함(0. 설계/22. 신고.md) — ?status=open(처리 전, 기본) | all
+        if self.path.split("?", 1)[0] == "/api/admin/reports":
+            username = self.require_admin()
+            if username is None:
+                return
+            status = parse_qs(urlsplit(self.path).query).get("status", ["open"])[0]
+            self.send_json(200, reports.listing(status))
             return
         # 지금 몇 개의 봇 계정이 있나 — 관리자 카드가 "봇 모두 제거" 버튼 옆에 보여준다.
         if self.path == "/api/admin/bots":
@@ -2634,6 +2669,58 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if paused:
             match.broadcast_pause(state["message"])
         self.send_json(200, state)
+
+    # 점검 예고(4. 배포/README.md "배포") — 새 매치를 막고 대기열을 비운 뒤, 진행 중인 매치가 끝나기를 기다린다. minutes는
+    # 게임 화면에 보여 줄 "최대 기다리는 시간"(1 ~ 60분)이다 — 그 시간이 지나면 배포 스크립트가 남은 매치째로 서버를 다시 띄운다.
+    def handle_admin_maintenance(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        minutes = data.get("minutes", 5)
+        if not isinstance(minutes, (int, float)) or isinstance(minutes, bool):
+            self.send_json(400, {"error": "기다릴 시간(분)을 숫자로 넣어 주세요."})
+            return
+        message = data.get("message") if isinstance(data.get("message"), str) else ""
+        state = admin.start_maintenance(minutes, message, username)
+        match.drain_waiting()
+        self.send_json(200, {"maintenance": state, "activeMatches": match.active_match_count()})
+
+    def handle_admin_maintenance_cancel(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        admin.cancel_maintenance()
+        self.send_json(200, {"maintenance": None, "activeMatches": match.active_match_count()})
+
+    # 플레이어 신고(0. 설계/22. 신고.md) — 같이 한 매치의 사람만, 매치마다 한 번.
+    def handle_report_player(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        result, error = reports.create(username, data.get("target"), data.get("reason"), data.get("note"), data.get("matchId"))
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(201, result)
+
+    def handle_admin_resolve_report(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        error = reports.resolve(data.get("id"), data.get("status"), username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, reports.listing(data.get("view") if data.get("view") in ("open", "all") else "open"))
 
     def handle_admin_kick(self):
         username = self.require_admin()
@@ -3523,6 +3610,7 @@ def main():
         print("DUELS_ADMIN_PASSWORD가 6~100자가 아니라 관리자 계정을 만들지 않았습니다")
     match.init(DB_PATH)
     polls.init(DB_PATH)
+    reports.init(DB_PATH)
     maps.init(DB_PATH)
     leaderboard.init(DB_PATH)
     skin_owners.init(DB_PATH)

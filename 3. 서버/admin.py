@@ -98,6 +98,36 @@ def set_paused(paused, message, by):
         return dict(_pause_cache)
 
 
+# ── 점검 예고(배포 전 대기 — 4. 배포/README.md "배포") ────────────────────────
+# 켜면 새 매치를 막고(match.py — 대기열 · 대전 방도 비운다) 게임 화면 위쪽에 "곧 점검"이 뜬다. 진행 중인 매치는 끝까지 한다 —
+# 다 끝나면(또는 정한 시간이 지나면) 배포 스크립트(4. 배포/deploy.sh)가 새 코드로 서버를 다시 띄운다. 파일에 남기지 않는다 —
+# 서버가 다시 켜지면 점검은 끝난 것이다.
+_maintenance_lock = threading.Lock()
+_maintenance = None  # {"startedAt": ms, "deadline": ms, "message": str, "by": 아이디} 또는 None
+MAINTENANCE_MAX_MINUTES = 60
+
+
+def start_maintenance(minutes, message, by):
+    global _maintenance
+    minutes = max(1.0, min(float(MAINTENANCE_MAX_MINUTES), float(minutes)))
+    now = time.time() * 1000
+    with _maintenance_lock:
+        _maintenance = {"startedAt": now, "deadline": now + minutes * 60 * 1000,
+                        "message": (message or "").strip()[:200], "by": by}
+        return dict(_maintenance)
+
+
+def cancel_maintenance():
+    global _maintenance
+    with _maintenance_lock:
+        _maintenance = None
+
+
+def maintenance_state():
+    with _maintenance_lock:
+        return dict(_maintenance) if _maintenance else None
+
+
 # ── 접속자 현황(하트비트) ──────────────────────────────────────────────
 def touch(username):
     with _heartbeat_lock:

@@ -196,6 +196,10 @@ export const clubRequest = (token, action, body = {}) =>
 // ── 친구 (0. 설계/11. 친구.md, 서버는 3. 서버/friends.py) ──────────────────────────
 // 관계를 바꾸는 요청은 전부 **바뀐 뒤의 목록(overview)**을 함께 돌려준다 — 화면이 곧바로
 // 다시 조회하지 않아도 된다.
+// 플레이어 신고(0. 설계/22. 신고.md) — 방금 함께 한 매치(matchId)의 사람만.
+export const reportPlayer = (token, { matchId, target, reason, note }) =>
+  request("/api/reports", { method: "POST", token, body: { matchId, target, reason, note } });
+
 export const fetchFriends = (token) => request("/api/friends", { method: "GET", token });
 export const searchFriends = (token, query) =>
   request("/api/friends/search", { method: "POST", token, body: { query } });

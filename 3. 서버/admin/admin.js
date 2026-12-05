@@ -188,6 +188,149 @@ el("pauseStopButton").addEventListener("click", async () => {
   }
 });
 
+// ── 점검 예고(4. 배포/README.md "코드 갱신") ──────────────────────────────────────
+// 배포 전에 건다 — 새 매치를 막고, 진행 중인 매치 수가 0이 되면 서버를 다시 켜도 된다(4. 배포/deploy.sh는 이걸 자동으로 한다).
+function setMaintenanceActionStatus(text, kind) {
+  const p = el("maintenanceActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function renderMaintenance({ maintenance, activeMatches }) {
+  const badge = el("maintenanceBadge");
+  const on = Boolean(maintenance);
+  badge.className = `badge ${on ? "paused" : "ok"}`;
+  badge.innerHTML = `<span class="dot"></span>${on ? "점검 예고 중" : "꺼짐"}`;
+  if (!on) {
+    el("maintenanceInfo").textContent = `진행 중인 매치 ${activeMatches}개`;
+    return;
+  }
+  const left = Math.max(0, Math.round((maintenance.deadline - Date.now()) / 1000));
+  const time = left > 0 ? `남은 시간 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "기다리는 시간이 끝났습니다";
+  el("maintenanceInfo").textContent = activeMatches === 0
+    ? `진행 중인 매치 0개 — 지금 서버를 다시 켜도 됩니다 · ${time}`
+    : `진행 중인 매치 ${activeMatches}개 · ${time}`;
+}
+
+async function refreshMaintenance() {
+  try {
+    renderMaintenance(await request("/api/admin/maintenance"));
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다 — 다른 카드와 같다.
+  }
+}
+
+el("maintenanceStartButton").addEventListener("click", async () => {
+  const minutes = Number(el("maintenanceMinutesInput").value);
+  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 60) {
+    setMaintenanceActionStatus("기다리는 시간은 1 ~ 60분입니다.", "error");
+    return;
+  }
+  try {
+    const res = await request("/api/admin/maintenance", {
+      method: "POST", body: { minutes, message: el("maintenanceMessageInput").value.trim() },
+    });
+    renderMaintenance(res);
+    setMaintenanceActionStatus("점검 예고를 걸었습니다 — 새 매치를 막고, 대기 중이던 사람은 로비로 돌려보냈습니다.", "ok");
+  } catch (err) {
+    setMaintenanceActionStatus(err.message, "error");
+  }
+});
+
+el("maintenanceCancelButton").addEventListener("click", async () => {
+  try {
+    renderMaintenance(await request("/api/admin/maintenance/cancel", { method: "POST", body: {} }));
+    setMaintenanceActionStatus("점검 예고를 거뒀습니다 — 다시 매치를 찾을 수 있습니다.", "ok");
+  } catch (err) {
+    setMaintenanceActionStatus(err.message, "error");
+  }
+});
+
+// ── 신고함(0. 설계/22. 신고.md) ──────────────────────────────────────────────
+let reportView = "open"; // "open"(처리 전) | "all"
+const REPORT_STATUS_TEXT = { open: "처리 전", done: "처리함", dismissed: "기각" };
+
+function setReportActionStatus(text, kind) {
+  const p = el("reportActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function renderReports(res) {
+  const list = el("reportList");
+  list.dataset.open = String(res.openCount ?? 0); // 왼쪽 메뉴 "계정"의 배지(adminShell.js)
+  el("reportViewOpenButton").classList.toggle("on", reportView === "open");
+  el("reportViewAllButton").classList.toggle("on", reportView === "all");
+  const rows = res.reports ?? [];
+  if (rows.length === 0) {
+    list.innerHTML = `<p class="anticheatEmpty">${reportView === "open" ? "처리할 신고가 없습니다." : "받은 신고가 없습니다."}</p>`;
+    return;
+  }
+  list.innerHTML = rows.map((r) => {
+    const when = new Date(r.createdAt).toLocaleString("ko-KR");
+    const open = r.status === "open";
+    const handled = open ? "" : ` · ${REPORT_STATUS_TEXT[r.status] ?? r.status}(${escapeHtml(r.handledBy ?? "")})`;
+    const actions = open
+      ? `<button type="button" class="secondary" data-report="${r.id}" data-status="done">처리함</button>
+         <button type="button" class="secondary" data-report="${r.id}" data-status="dismissed">기각</button>`
+      : `<button type="button" class="secondary" data-report="${r.id}" data-status="open">다시 열기</button>`;
+    return `
+      <div class="acRow rpRow${open ? "" : " closed"}">
+        <div class="acMain">
+          <span class="acName">${escapeHtml(r.target)}</span>
+          <span class="pill ${r.reason === "cheat" ? "bad" : "warn"}">${escapeHtml(r.reasonLabel)}</span>
+          <span class="acScore">처리 전 신고 ${r.openAgainst}건</span>
+        </div>
+        <div class="acSignals">
+          <span class="acSignal">신고한 사람 <b>${escapeHtml(r.reporter)}</b></span>
+          <span class="acSignal">매치 <b>${escapeHtml(String(r.matchId).slice(0, 8))}</b></span>
+        </div>
+        ${r.note ? `<p class="rpNote">${escapeHtml(r.note)}</p>` : ""}
+        <div class="acFoot">
+          <span class="acWhen">${escapeHtml(when)}${handled}</span>
+          <span class="rpActions">
+            ${actions}
+            <button type="button" class="secondary" data-ban="${escapeHtml(r.target)}">차단 칸에 넣기</button>
+          </span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+async function refreshReports() {
+  try {
+    renderReports(await request(`/api/admin/reports?status=${reportView}`));
+  } catch {
+    // 폴링 중 한 번 실패하는 건 조용히 넘긴다 — 다른 카드와 같다.
+  }
+}
+
+el("reportViewOpenButton").addEventListener("click", () => { reportView = "open"; refreshReports(); });
+el("reportViewAllButton").addEventListener("click", () => { reportView = "all"; refreshReports(); });
+el("reportList").addEventListener("click", async (e) => {
+  const ban = e.target.closest("[data-ban]");
+  if (ban) {
+    // 차단은 사람이 정한다 — 아래 "플레이어 차단" 칸에 아이디만 넣어 두고 그 카드로 옮겨 간다.
+    el("banUsernameInput").value = ban.dataset.ban;
+    el("banCard").scrollIntoView({ behavior: "smooth", block: "center" });
+    el("banReasonInput").focus();
+    return;
+  }
+  const button = e.target.closest("[data-report]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const res = await request("/api/admin/reports/resolve", {
+      method: "POST", body: { id: Number(button.dataset.report), status: button.dataset.status, view: reportView },
+    });
+    renderReports(res);
+    setReportActionStatus(`신고를 "${REPORT_STATUS_TEXT[button.dataset.status]}"(으)로 바꿨습니다.`, "ok");
+  } catch (err) {
+    setReportActionStatus(err.message, "error");
+    button.disabled = false;
+  }
+});
+
 // ── 접속자 현황 ──────────────────────────────────────────────────────
 const STATUS_LABEL = { menu: "메뉴/상점", queue: "대기열", match: "대전 중" };
 const STATUS_PILL_CLASS = { menu: "pill-menu", queue: "pill-queue", match: "pill-match" };
@@ -1797,6 +1940,8 @@ function refreshAll() {
   refreshWeaponStats();
   if (!isAdmin) return;
   refreshPauseState();
+  refreshMaintenance();
+  refreshReports();
   refreshAnnouncements();
   refreshBans();
   refreshReleaseSchedule();

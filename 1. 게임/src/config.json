@@ -24,7 +24,8 @@
     "matchTimeLimit": 600,
     "rankedMatchTimeLimit": 1200,
     "simultaneousDeathWindow": 0.001,
-    "deathSettleTime": 0.5
+    "deathSettleTime": 0.5,
+    "timeUpSettleTime": 3
   },
   "MAP": {
     "halfWidth": 60,

@@ -24983,3 +24983,103 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 /* 그래픽(성능 최적화) — 렌더링 해상도는 세 칸 */
 .chToggle.three { grid-template-columns: repeat(3, minmax(56px, auto)); }
 .settingsSection > [data-i18n="gfxTitle"] { margin-bottom: 10px; }
+
+/* ── 점검 예고(4. 배포/README.md "코드 갱신") — 모든 화면 맨 위 가운데의 얇은 띠. 클릭을 막지 않는다. ── */
+#maintenanceBar {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 58;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(860px, 94vw);
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(48, 36, 10, 0.94), rgba(26, 20, 6, 0.94));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffe7b0;
+  pointer-events: none;
+}
+#maintenanceBar[hidden] { display: none; }
+#maintenanceBar .mtDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.9);
+  animation: mtPulse 1.2s ease-in-out infinite;
+}
+#maintenanceTime { flex: none; font-variant-numeric: tabular-nums; color: var(--accent); }
+@keyframes mtPulse { 50% { opacity: 0.35; } }
+
+/* ── 플레이어 신고(0. 설계/22. 신고.md) — 결과창 위에 뜨는 창. 생김새는 랭크전 참가 조건 창(#rankGateScreen)과 같다. ── */
+.endReportBtn { color: #ff9aa5; }
+.endReportBtn:hover { color: #ffc4cb; }
+#reportScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(90% 70% at 50% 0%, rgba(140, 16, 36, 0.32), transparent 62%), rgba(3, 4, 8, 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#reportScreen[hidden] { display: none; }
+#reportPanel {
+  width: min(520px, 94vw);
+  padding: 26px 28px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(24, 26, 35, 0.97), rgba(11, 12, 18, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: bwIn 0.36s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+#reportPanel h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 800; color: #ffffff; }
+.rpLabel { margin: 14px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: var(--text-faint); }
+.rpChoices { display: flex; flex-wrap: wrap; gap: 8px; }
+.rpChoice {
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.rpChoice:hover { color: var(--text); border-color: var(--border-hover); }
+.rpChoice.on { color: #ffffff; border-color: rgba(255, 93, 110, 0.7); background: rgba(255, 60, 84, 0.16); }
+.rpChoice:disabled { opacity: 0.4; cursor: default; }
+.rpChoice small { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--text-faint); }
+#reportNote {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  resize: none;
+}
+#reportNote:focus { outline: none; border-color: rgba(255, 93, 110, 0.6); }
+.rpStatus { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #ff9aa5; }
+.rpStatus.ok { color: var(--green); }
+.rpStatus[hidden] { display: none; }
+.rpButtons { display: flex; gap: 10px; margin-top: 16px; }
+.rpButtons .endLobbyBtn { flex: 1; padding: 12px; }
+.rpButtons .rgClose { flex: 2; margin-top: 0; }
+.rpButtons .rgClose:disabled { opacity: 0.45; cursor: default; filter: none; }

@@ -34,6 +34,7 @@ import {
   reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
+  reportPlayer,
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
@@ -63,7 +64,7 @@ import {
   onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
   onTitleEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
   queueAchievementToasts, refreshProfileAchievements, onWishToggle,
-  screenCovered, onGraphicsChange,
+  screenCovered, onGraphicsChange, setMaintenance, setReportContext, onReportSubmit,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -802,11 +803,15 @@ const pageHidden = () => document.hidden;
 // wkjwjn만 서버 일시정지를 해도 할수 있게"). 로그인 전(토큰 없음)엔 누군지 모르니
 // 당연히 예외를 못 받는다.
 let wasServerPaused = false;
+let maintenanceActive = false; // 점검 예고 중 — 새 매치(랭크전 · 일반 매치 · 대전 방)를 시작하지 않는다
 async function pollServerStatus() {
   if (pageHidden()) return;
   try {
-    const { paused, message, exempt, menuTrack, balanceRev, online } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack, balanceRev, online, maintenance } = await fetchServerStatus(sessionToken);
     if (typeof online === "number") setOnlineCount(online);
+    // 점검 예고(4. 배포/README.md "코드 갱신") — 화면 맨 위에 남은 시간을 띄우고, 그동안 새 매치를 막는다(findMatch).
+    maintenanceActive = Boolean(maintenance);
+    setMaintenance(maintenance ?? null);
     // 관리자 밸런스 패치 — 번호가 바뀌었으면 새 무기 값을 받아 온다(로비에 있을 때만, 아래 refreshBalance).
     if (typeof balanceRev === "number" && balanceRev !== balanceState.rev) refreshBalance();
     // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려
@@ -4178,6 +4183,16 @@ const roundManager = new RoundManager({
   // 시각으로 잰다. 봇 매치는 round.js가 스스로 잰다.
   isNetworked: () => pvpMode,
   deathTimeOf: (who) => who.deathAt ?? null,
+  // 시간 초과 판정(사용자 확정 — 0. 설계/2. 게임 시스템.md "시간 초과 판정") — 사람과 하는 매치는 각자 제한시간이 끝난 순간의
+  // 자기 체력을 보고하고(onTimeUp), 모두 같은 숫자(보고된 체력)로 승패를 정한다. 예전엔 상대 체력을 마지막 위치 보고로 읽어,
+  // 끝나기 직전에 맞힌 피해가 한쪽 화면에만 들어가 두 화면의 승패가 갈렸다.
+  timeUpHpOf: (who) => (who.timeUpReport && who.timeUpReport.round === roundManager.roundNo ? who.timeUpReport.hp : null),
+  onTimeUp: () => {
+    firing = false;
+    const report = { round: roundManager.roundNo, hp: Math.max(0, player.hp) };
+    player.timeUpReport = report;
+    if (pvpMode) multiplayer.sendTimeUp(report);
+  },
   // 매치 전체 제한시간 — 랭크전(봇 랭크 매치 포함)은 20분, 일반 매치·맵 메이커 대전은 10분(사용자 확정, 2. 게임
   // 시스템.md "매치 제한시간과 무승부"). 새 판을 시작할 때 묻는다 — 그때는 매치 종류가 이미 정해져 있다
   // (beginPvpRound가 pvpMatchMode를, startBotRankedMatch가 botRankedMatch를 resetMatch 전에 정한다).
@@ -4414,6 +4429,10 @@ function endMapTest() {
 
 // 대전 방 — 클릭(사용자 제스처) 안에서 대기실로 옮긴다. 방 코드는 서버가 알려 주면 대기 표시에 띄운다.
 function startCustomRoom(request) {
+  if (maintenanceActive) {
+    showBanner(t("maintenanceNoMatch"), 2600);
+    return;
+  }
   pvpMatchMode = "custom";
   hideMenu();
   enterPvpWaitingRoom();
@@ -4522,7 +4541,7 @@ function forfeitMatch() {
 function matchStatusPayload() {
   return {
     sc: [roundManager.playerScore, roundManager.botScore],
-    ph: roundManager.state,
+    ph: roundManager.state === "timeUp" ? "active" : roundManager.state, // 판정을 기다리는 잠깐은 관전 화면에 "교전 중"으로
     cd: Math.round(roundManager.countdownLeft * 10) / 10,
     mt: Math.round(roundManager.matchTimeLeft),
   };
@@ -4693,6 +4712,7 @@ function onlineMapId(id) {
 }
 
 function enterPvpWaitingRoom() {
+  setReportContext(null); // 지난 매치의 신고 대상 — 새 매치가 잡히면 다시 채운다
   appState = "pvpWaiting";
   pvpMode = true;
   rebuildMap("basic"); // 상대를 찾는 동안 돌아다니는 자리 — 실제 맵은 매치가 잡히면 서버가 정한다(beginPvpRound)
@@ -5084,6 +5104,7 @@ function startPracticeMatch() {
   // 봇과 붙는 매치는 관리자 전용이다(사용자 요청 — "다른 계정들을 봇 매치 못함"). 부르는 쪽
   // (로비 Enter·봇 랭크 매치·다시 하기)이 이미 가려 부르지만 한 번 더 막는다.
   if (!profile?.isAdmin) return;
+  setReportContext(null); // 봇은 신고할 대상이 아니다
   appState = "match";
   mySide = "red";
   aiMatchStartedAt = performance.now();
@@ -5166,6 +5187,12 @@ multiplayer.onOpponentHit((msg) => {
   if (msg.root) rootLocalPlayer(msg.root); // 스토퍼(밧줄)에 맞았다 — 그 자리에 묶인다
 });
 // 서버가 정한 내 사망 시각 — 다른 사람들도 같은 값을 받는다. 그 사이 되살아났으면(다음 라운드) 지난 판 소식이다.
+// 다른 사람의 "제한시간이 끝난 순간의 체력"(위 timeUpHpOf) — 몇 번째 라운드 것인지와 함께 그 사람에게 붙여 둔다.
+multiplayer.onOpponentTimeUp((msg) => {
+  const who = findRemoteByUsername(msg.from);
+  if (who && Number.isInteger(msg.round) && typeof msg.hp === "number") who.timeUpReport = { round: msg.round, hp: msg.hp };
+});
+
 multiplayer.onDeathAt((msg) => {
   if (!player.alive && typeof msg.at === "number") player.deathAt = msg.at;
 });
@@ -5313,6 +5340,8 @@ multiplayer.onClosed(() => {
   showBanner(t("matchConnectionLost"), 3500);
 });
 
+onReportSubmit((report) => reportPlayer(sessionToken, report));
+
 multiplayer.onServerPaused((msg) => {
   firing = false;
   if (pvpMode) endPvpMatch();
@@ -5340,6 +5369,14 @@ multiplayer.onMatched((msg) => {
   matchRules = msg.rules ?? NO_RANKED_RULES;
   series = matchRules.bestOf > 1 ? { game: 1, wins: { A: 0, B: 0 } } : null;
   bannedWeapons = new Set();
+  // 결과창의 "신고"(0. 설계/22. 신고.md) — 전적에 남는 랭크전 · 일반 매치만. 맵 메이커 대전은 전적이 없어 신고할 매치가 없다.
+  setReportContext(msg.mode === "custom" || typeof msg.matchId !== "string" ? null : {
+    matchId: msg.matchId,
+    players: [
+      ...msg.enemyTeam.map((e) => ({ username: e.username, ally: false })),
+      ...msg.teammates.map((tm) => ({ username: tm.username, ally: true })),
+    ],
+  });
   if (msg.ban && matchRules.bans) {
     preparePvpMatch(msg);
     startBanPhase(msg.ban);
@@ -5425,6 +5462,11 @@ function showRankGateIfBlocked() {
 // 찾기를 시작했으면 true, 막혔으면(이유는 배너로) false.
 function findMatch(mode) {
   if (!sessionToken || !profile) return false;
+  // 곧 서버 점검 — 서버도 막지만(3. 서버/match.py) 대기실로 옮기기 전에 내 언어로 알린다. 진행 중인 매치는 끝까지 한다.
+  if (maintenanceActive) {
+    showBanner(t("maintenanceNoMatch"), 2600);
+    return false;
+  }
   if (mode === "ranked") {
     // 이탈 페널티 중 — 버튼이 잠겨 있지만 방어적으로 한 번 더 막는다. 큐 페널티는 랭크전만
     // 막는다 — 그 동안에도 일반 매치로 신뢰도를 되돌릴 수 있어야 한다(0. 설계/8. 신뢰도.md).
@@ -5784,6 +5826,9 @@ function damageLocalPlayer(amount, attacker = null, hitSt = null) {
     if (amount > 0) rangeHurtAt = performance.now();
     return;
   }
+  // 내 제한시간이 끝나 체력을 이미 보고했다(위 onTimeUp) — 시계가 조금 늦은 상대가 그 뒤에 맞힌 것은 세지 않는다. 세면 보고한
+  // 체력과 실제 체력이 달라져 두 화면의 판정이 다시 어긋난다.
+  if (roundManager.state === "timeUp") return;
   const wasAlive = player.alive;
   if (wasAlive && amount > 0) {
     roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"

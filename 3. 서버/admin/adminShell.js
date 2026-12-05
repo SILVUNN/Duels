@@ -61,11 +61,13 @@ function setBadge(view, text) {
   node.textContent = text;
   node.hidden = !text;
 }
+// "계정" 배지 — 안티치트에 걸린 계정 수 + 처리 전 신고 수(신고함, admin.js의 renderReports가 data-open에 적는다).
 function copyAnticheat() {
-  const flagged = el("anticheatList").querySelectorAll(".acRow").length;
+  const flagged = el("anticheatList").querySelectorAll(".acRow").length + (Number(el("reportList").dataset.open) || 0);
   setBadge("accounts", flagged ? String(flagged) : "");
 }
 new MutationObserver(copyAnticheat).observe(el("anticheatList"), { childList: true });
+new MutationObserver(copyAnticheat).observe(el("reportList"), { childList: true, attributes: true, attributeFilter: ["data-open"] });
 
 // 로그인한 사람 — 이름 첫 글자를 동그라미에 넣는다.
 function copyUser() { el("whoamiAvatar").textContent = el("whoamiLabel").textContent.trim().charAt(0).toUpperCase(); }
