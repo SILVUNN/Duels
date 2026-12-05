@@ -1677,6 +1677,33 @@
               <button type="button" class="layoutOption" data-layout="classic"><span class="layoutThumb thumbClassic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="layoutCaption"><span class="langCode">CLASSIC</span><span class="langName" data-i18n="menuLayoutClassic">이전 디자인</span></span></button>
             </div>
           </div>
+
+          <!-- 그래픽(성능 최적화) — 사양이 낮은 컴퓨터에서 프레임을 올리는 선택. 값은 이 브라우저에 남는다(src/preferences.js).
+               기본은 100% · 그림자 켜기(예전 그대로). 바꾸면 src/main.js의 applyGraphicsSettings가 바로 적용한다. -->
+          <div class="settingsSection">
+            <p class="settingsSectionLabel" data-i18n="gfxTitle">그래픽</p>
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="gfxResolution">렌더링 해상도</p>
+                <p class="settingsHint" data-i18n="gfxResolutionDesc">낮추면 화면이 조금 흐려지는 대신 프레임이 오릅니다. 노트북이나 사양이 낮은 컴퓨터에서 버벅이면 낮춰 보세요.</p>
+              </div>
+              <div class="menuLayoutToggle chToggle gfxToggle three" data-gfx="renderScale">
+                <button type="button" class="chToggleBtn" data-value="1"><span class="langCode">100%</span></button>
+                <button type="button" class="chToggleBtn" data-value="0.75"><span class="langCode">75%</span></button>
+                <button type="button" class="chToggleBtn" data-value="0.5"><span class="langCode">50%</span></button>
+              </div>
+            </div>
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="gfxShadows">그림자</p>
+                <p class="settingsHint" data-i18n="gfxShadowsDesc">끄면 그림자를 그리지 않아 그래픽 부담이 크게 줄어듭니다.</p>
+              </div>
+              <div class="menuLayoutToggle chToggle gfxToggle" data-gfx="shadows">
+                <button type="button" class="chToggleBtn" data-value="1"><span class="langCode">ON</span></button>
+                <button type="button" class="chToggleBtn" data-value="0"><span class="langCode">OFF</span></button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="settingsPage" data-settings-page="audio" hidden>

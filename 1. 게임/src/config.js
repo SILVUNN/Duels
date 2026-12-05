@@ -934,6 +934,10 @@ export const PREFERENCES = {
   mouseSensitivity: { min: 0.2, max: 3, step: 0.05, value: 1 },
   musicVolume: { min: 0, max: 100, step: 1, value: 100 },
   sfxVolume: { min: 0, max: 100, step: 1, value: 100 },
+  // 그래픽(성능 최적화 — "이제 성능 최적화 좀 해줘") — 사양이 낮은 컴퓨터를 위한 선택. 기본값은 예전 그대로(100% · 그림자 켜기)라
+  // 아무것도 안 바꾼 사람의 화면은 달라지지 않는다(설계 결정). renderScale은 화면 배율(최대 2)에 곱하는 렌더링 해상도, shadows는 1 · 0.
+  renderScale: { min: 0.5, max: 1, step: 0.25, value: 1 },
+  shadows: { min: 0, max: 1, step: 1, value: 1 },
 };
 
 // 조준점 꾸미기(사용자 요청 — "조준경 꾸미기", 0. 설계/2. 게임 시스템.md "조준점 꾸미기"). 설정의 "조준점" 탭에서 바꾸고, 감도 ·

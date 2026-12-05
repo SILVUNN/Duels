@@ -9,6 +9,7 @@
 실행: python3 "3. 서버/server.py" [포트]  (기본 8080, 저장소 루트에서 실행 권장)
 """
 
+import gzip
 import hashlib
 import hmac
 import http.cookies
@@ -1079,17 +1080,173 @@ def account_created_at(username):
         conn.close()
     return row["created_at"] if row else None
 
+# ── 정적 파일 전송 최적화(성능 최적화 — "이제 성능 최적화 좀 해줘") ────────────────────────────────────────────────
+# 예전에는 모든 응답에 "no-store"를 붙이고 압축 없이 보냈다 — 들어올 때마다 게임 파일 약 8MB를 처음부터 다시 받았다. 이제는:
+#   1. 압축(gzip) — JS · CSS · HTML · JSON 같은 글자 파일을 압축해 보낸다(약 1/4 크기). 압축한 결과는 파일이 바뀔 때까지 메모리에
+#      두고 다시 쓴다(한 번 압축하면 끝).
+#   2. 조건부 캐시(ETag + 304) — "no-cache": 브라우저가 가진 사본을 쓰기 전에 **매번** 바뀌었는지 묻는다. 안 바뀌었으면 304(본문
+#      없음)로 답한다. 새 코드가 바로 보이게 하려던 예전 의도(스프레이 추가 때 옛 JS가 남던 문제)는 그대로 지킨다 — 파일이 바뀌면
+#      ETag가 달라져 새로 받는다.
+#   3. 예전 버전 보여 주기(버전 공개 예약 · 타임립스)는 파일마다 git show를 실행했다 — 같은 커밋의 같은 파일은 다시 실행하지 않고
+#      메모리에 둔다(커밋의 내용은 바뀌지 않는다).
+COMPRESSIBLE_TYPES = ("text/", "application/javascript", "application/json", "image/svg+xml", "application/xml")
+GZIP_MIN_BYTES = 1024
+STATIC_CACHE_MAX_ENTRIES = 600
+_static_cache = {}  # 캐시 열쇠 → (원본 bytes, 압축 bytes 또는 None)
+_static_cache_lock = threading.Lock()
+_GIT_MISSING = object()  # 그 커밋에 없던 파일
+
+
+def _cache_get(key):
+    with _static_cache_lock:
+        return _static_cache.get(key)
+
+
+def _cache_put(key, value):
+    with _static_cache_lock:
+        if len(_static_cache) >= STATIC_CACHE_MAX_ENTRIES:
+            # 가장 오래 넣은 것부터 버린다(dict는 넣은 순서를 지킨다) — 파일이 자주 바뀌는 개발 중에도 메모리가 늘지만은 않게.
+            for old in list(_static_cache)[: STATIC_CACHE_MAX_ENTRIES // 4]:
+                _static_cache.pop(old, None)
+        _static_cache[key] = value
+
+
+def _compressible(content_type):
+    return any(content_type.startswith(t) for t in COMPRESSIBLE_TYPES)
+
+
+def _gzip_bytes(raw):
+    return gzip.compress(raw, compresslevel=6, mtime=0)
+
+
+def _git_show_cached(commit, rel_path):
+    """그 커밋의 파일 내용(bytes) — 없던 파일이면 _GIT_MISSING, git이 실패하면 None. 커밋 해시(40자)일 때만 메모리에 둔다."""
+    cacheable = isinstance(commit, str) and len(commit) == 40 and all(c in "0123456789abcdef" for c in commit)
+    key = ("git", commit, rel_path)
+    if cacheable:
+        hit = _cache_get(key)
+        if hit is not None:
+            return hit[0]
+    try:
+        result = subprocess.run(
+            ["git", "show", f"{commit}:1. 게임/{rel_path}"],
+            cwd=REPO_ROOT, capture_output=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    value = result.stdout if result.returncode == 0 else _GIT_MISSING
+    if cacheable:
+        _cache_put(key, (value, None))
+    return value
+
+
 class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_ROOT), **kwargs)
 
     # 개발 서버라 파일을 수시로 고친다 — 브라우저가 예전 index.html/JS를 캐시해
     # 새 코드가 반영 안 된 것처럼 보이는 문제(스프레이 무기 추가 때 실제로 겪었다)를
-    # 막기 위해 모든 응답에 캐시 금지 헤더를 붙인다.
+    # 막기 위해 캐시 헤더를 붙인다. API 응답은 저장 자체를 막고(no-store), 정적 파일은 저장은 하되 쓸 때마다 바뀌었는지
+    # 묻게 한다(no-cache + ETag — send_static_bytes). 어느 쪽이든 새 코드는 바로 보인다.
+    _cache_policy = None
+
+    # HTTP/1.1로 답한다 — 브라우저(Chrome)는 HTTP/1.0 응답의 ETag로는 다시 묻지 않아(사본을 쓰지 않고 통째로 다시 받는다) 위 조건부
+    # 캐시가 듣지 않았다. 다만 **연결은 예전처럼 요청마다 닫는다**(Connection: close) — 연결을 이어 쓰면 본문을 다 읽지 않고 답하는
+    # 경로(일시정지 503 · 너무 큰 요청 413 등)의 남은 본문이 다음 요청으로 읽혀 꼬인다. 웹소켓 핸드셰이크(101)에는 붙이지 않는다.
+    protocol_version = "HTTP/1.1"
+    _status = None
+    _connection_sent = False
+
+    def send_response(self, code, message=None):
+        self._status = code
+        self._connection_sent = False
+        super().send_response(code, message)
+
+    def send_header(self, keyword, value):
+        if keyword.lower() == "connection":
+            self._connection_sent = True
+        super().send_header(keyword, value)
+
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
-        self.send_header("Pragma", "no-cache")
+        policy, self._cache_policy = self._cache_policy, None
+        if policy == "revalidate":
+            self.send_header("Cache-Control", "no-cache")
+        else:
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+        if self._status != 101 and not self._connection_sent:
+            self.send_header("Connection", "close")
+        self.close_connection = True
         super().end_headers()
+
+    def accepts_gzip(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
+    # 정적 파일 한 개를 보낸다 — 브라우저가 가진 사본과 ETag가 같으면 304(본문 없음), 아니면 (압축할 수 있으면 압축해) 200.
+    # cache_key가 같으면 압축한 결과를 다시 쓴다(파일이 바뀌면 열쇠가 달라진다).
+    def send_static_bytes(self, raw, content_type, etag, cache_key):
+        # Vary에 Cookie는 넣지 않는다 — 첫 방문 뒤에 기기 쿠키가 생기면 브라우저가 사본을 "다른 요청의 것"으로 보고 묻지도 않고 다시
+        # 받는다. 관리자 쿠키로 다른 버전을 보내는 경우(버전 공개 예약 · 타임립스)는 ETag가 버전마다 달라 매번 묻는 것으로 충분하다.
+        vary = "Accept-Encoding"
+        if_none_match = self.headers.get("If-None-Match") or ""
+        if etag in [tag.strip() for tag in if_none_match.split(",")]:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Vary", vary)
+            self._cache_policy = "revalidate"
+            self.end_headers()
+            return
+        body, encoding = raw, None
+        if len(raw) >= GZIP_MIN_BYTES and _compressible(content_type) and self.accepts_gzip():
+            hit = _cache_get(cache_key)
+            gz = hit[1] if hit and hit[1] is not None else None
+            if gz is None:
+                gz = _gzip_bytes(raw)
+                _cache_put(cache_key, (raw, gz))
+            if len(gz) < len(raw):
+                body, encoding = gz, "gzip"
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
+        self.send_header("ETag", etag)
+        self.send_header("Vary", vary)
+        self._cache_policy = "revalidate"
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    # 디스크의 게임 파일(1. 게임/) — 이 처리기가 보낼 수 없는 경우(폴더 목록 · 없는 파일 · 폴더 주소의 / 보정)는 예전 그대로
+    # SimpleHTTPRequestHandler에 맡긴다.
+    def serve_static(self):
+        fs_path = self.translate_path(self.path)
+        if os.path.isdir(fs_path):
+            if not self.path.split("?", 1)[0].split("#", 1)[0].endswith("/"):
+                return super().do_GET()
+            index = os.path.join(fs_path, "index.html")
+            if not os.path.isfile(index):
+                return super().do_GET()
+            fs_path = index
+        try:
+            st = os.stat(fs_path)
+        except OSError:
+            return super().do_GET()
+        if not os.path.isfile(fs_path):
+            return super().do_GET()
+        key = ("disk", fs_path, st.st_mtime_ns, st.st_size)
+        hit = _cache_get(key)
+        if hit is not None:
+            raw = hit[0]
+        else:
+            try:
+                with open(fs_path, "rb") as f:
+                    raw = f.read()
+            except OSError:
+                return super().do_GET()
+            _cache_put(key, (raw, None))
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        self.send_static_bytes(raw, self.guess_type(fs_path), etag, key)
 
     # ── 공통 유틸 ──────────────────────────────────────────
     # extra_headers는 [(key, value), ...] 목록이다 — dict가 아닌 이유는 쿠키를 한 번에
@@ -1098,9 +1255,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def send_json(self, status, payload, extra_headers=None):
         # 16자리를 넘는 정수(보석·코인)는 문자열로 — 브라우저가 끝자리를 잃지 않게(currency.py)
         body = json.dumps(currency.js_safe(payload), ensure_ascii=False).encode("utf-8")
+        # 큰 응답(리더보드 · 전적 등)은 압축한다 — 작은 응답은 압축해도 얻는 게 없다.
+        encoding = None
+        if len(body) >= 4096 and self.accepts_gzip():
+            body, encoding = _gzip_bytes(body), "gzip"
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
+            self.send_header("Vary", "Accept-Encoding")
         for key, value in (extra_headers or []):
             self.send_header(key, value)
         self.end_headers()
@@ -1152,25 +1316,18 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if url_path == "/":
             url_path = "/index.html"
         rel_path = url_path.lstrip("/")
-        try:
-            result = subprocess.run(
-                ["git", "show", f"{commit}:1. 게임/{rel_path}"],
-                cwd=REPO_ROOT, capture_output=True, timeout=5,
-            )
-        except (OSError, subprocess.SubprocessError):
+        content = _git_show_cached(commit, rel_path)
+        if content is None:
             return False
-        if result.returncode != 0:
+        if content is _GIT_MISSING:
             # send_error의 메시지는 HTTP 상태줄에 그대로 들어가는데, 상태줄은 latin-1로만
             # 인코딩되므로 한글을 넣으면 그 자리에서 UnicodeEncodeError가 난다(favicon.ico
             # 요청으로 실제로 겪었다) — ASCII 메시지만 쓴다.
             self.send_error(404, "Not found in previous version")
             return True
         content_type = self.guess_type(rel_path)  # 문자열 하나를 돌려준다(튜플 아님)
-        self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(result.stdout)))
-        self.end_headers()
-        self.wfile.write(result.stdout)
+        etag = f'"git-{commit[:12]}-{hashlib.sha1(rel_path.encode()).hexdigest()[:10]}"'
+        self.send_static_bytes(content, content_type, etag, ("git", commit, rel_path))
         return True
 
     # 타임립스(사용자 요청) — 관리자가 time_travel_state.json에 과거 버전을 지정해 뒀으면
@@ -1188,22 +1345,15 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if url_path == "/":
             url_path = "/index.html"
         rel_path = url_path.lstrip("/")
-        try:
-            result = subprocess.run(
-                ["git", "show", f"{commit}:1. 게임/{rel_path}"],
-                cwd=REPO_ROOT, capture_output=True, timeout=5,
-            )
-        except (OSError, subprocess.SubprocessError):
+        content = _git_show_cached(commit, rel_path)
+        if content is None:
             return False
-        if result.returncode != 0:
+        if content is _GIT_MISSING:
             self.send_error(404, "Not found in that version")
             return True
         content_type = self.guess_type(rel_path)
-        self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(result.stdout)))
-        self.end_headers()
-        self.wfile.write(result.stdout)
+        etag = f'"git-{commit[:12]}-{hashlib.sha1(rel_path.encode()).hexdigest()[:10]}"'
+        self.send_static_bytes(content, content_type, etag, ("git", commit, rel_path))
         return True
 
     def read_json_body(self):
@@ -1350,7 +1500,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         elif self.serve_holdback_file_if_needed():
             pass  # 예전 버전 파일을 이미 응답으로 보냈다
         else:
-            super().do_GET()
+            self.serve_static()
 
     def do_POST(self):
         if self.pause_blocked():
@@ -1516,6 +1666,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "menuTrack": read_menu_track(),
                 # 밸런스 패치 번호 — 바뀌면 게임이 /api/balance에서 새 무기 값을 받아 간다(src/balance.js).
                 "balanceRev": balance.rev(),
+                # 시작 메뉴의 "지금 대기/대전 중" 인원 — 예전엔 /api/online-count를 따로 5초마다 물었다. 같은 주기라 여기 실어
+                # 요청 하나로 합쳤다(성능 최적화 — 접속자 한 명당 1분에 12번 줄어든다). /api/online-count는 예전 화면을 위해 남겨 둔다.
+                "online": match.online_count(),
             })
             return
         if self.path == "/api/announcement":
@@ -1683,9 +1836,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             dormancy.maybe_apply_all() # 휴면 방지 차감 따라잡기(0. 설계/9. 휴면 방지.md)
             # 공통 표는 leaderboard.py가 만들어 둔 JSON을 그대로 보낸다(요청마다 수천 줄을 다시 만들지 않게).
             body = leaderboard.leaderboard_body(username)
+            # 리더보드는 수천 줄이라 가장 큰 응답이다 — 압축해 보낸다(성능 최적화, send_json과 같은 기준).
+            gzipped = len(body) >= 4096 and self.accepts_gzip()
+            if gzipped:
+                body = _gzip_bytes(body)
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            if gzipped:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.end_headers()
             self.wfile.write(body)
             return

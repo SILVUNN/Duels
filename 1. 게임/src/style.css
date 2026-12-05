@@ -24979,3 +24979,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 @media (prefers-reduced-motion: reduce) {
   .dailyCard.wished, .mNav .wishNavChip, .skinBuyBtn.wished .wishBtn { animation: none; }
 }
+
+/* 그래픽(성능 최적화) — 렌더링 해상도는 세 칸 */
+.chToggle.three { grid-template-columns: repeat(3, minmax(56px, auto)); }
+.settingsSection > [data-i18n="gfxTitle"] { margin-bottom: 10px; }

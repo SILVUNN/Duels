@@ -22148,9 +22148,10 @@ export function createViewmodel(aspect) {
   const models = {};
   for (const [id, build] of Object.entries(WEAPON_MODEL_BUILDERS)) models[id] = build();
 
+  // 모델은 미리 다 만들어 두지만 장면(holder)에는 **지금 든 하나만** 단다(setWeapon) — 무기 · 스킨 모델이 100개가 넘어 전부 달아
+  // 두면 숨겨 놓아도 three.js가 매 프레임 모든 부품(1만 개 넘게)의 행렬을 다시 계산했다(성능 최적화 — 한 프레임에 약 6ms).
   for (const m of new Set(Object.values(models))) {
     m.group.visible = false;
-    holder.add(m.group);
     // 탄창을 뺐다 넣는 재장전 모션(src/reloadAnim.js) — 모델이 reload 부품을 알려 준 무기만.
     m.reloadAnim = createReloadAnimator(m);
     m.emitSound = (name) => reloadEventHandler?.(name, currentWeaponId); // 재장전이 아닌 동작의 소리(발리송의 묘기)
@@ -22192,10 +22193,14 @@ export function createViewmodel(aspect) {
   function setWeapon(def, skinId) {
     // 재장전하다 무기를 바꿨으면 그 총의 부품(빠져 있던 탄창 등)을 제자리로 돌려 둔다.
     for (const m of Object.values(models)) m.reloadAnim?.restore();
-    for (const m of Object.values(models)) m.group.visible = false;
+    if (current) {
+      current.group.visible = false;
+      holder.remove(current.group);
+    }
     currentWeaponId = def.id;
     current = (skinId && models[skinId]) || models[def.id] || models.fist;
     current.group.visible = true;
+    holder.add(current.group);
     inspectAnim.cancel(true); // 살펴보다 바꿨으면 새 무기는 제자리에서 든다
     current.reset?.(); // 활 — 쏘다 만 모션/빈 시위 상태로 다시 들리지 않게 되돌린다
     current.onDraw?.(); // 레전드 스킨의 꺼내는 연출

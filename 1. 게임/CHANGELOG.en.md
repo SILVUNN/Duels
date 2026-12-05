@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.210.0] — 2026-12-05
+
+### Added
+
+- Settings › General › Graphics — choose the render resolution (100 · 75 · 50%) and turn shadows on or off. Lower them if the game stutters on a laptop or a low-end PC. Changes apply instantly, and the defaults match the previous look (100% · on).
+
+### Changed
+
+- Performance — the first-person weapon view no longer recalculates 100-plus hidden weapon and skin models (about 13,000 parts) every frame, and hidden explosion and kill effect particles are skipped too (about 22ms → 4ms per frame in the Shooting Range). While you're on the start menu, the 3D world hidden behind it is no longer drawn, so the game barely uses your computer there.
+- Loading and server — game files are now sent compressed, cutting the first download from about 7.9MB to 2.9MB, and later visits only fetch files that changed (about 31KB). The online-player count now rides along with the server status check, and status and profile checks pause while the tab is hidden (they run again as soon as you come back).
+
 ## [0.209.0] — 2026-12-05
 
 ### Added

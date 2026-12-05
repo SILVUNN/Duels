@@ -747,6 +747,13 @@ function fullMoonTexture() {
 }
 
 // 불티 묶음 — 점 하나에 크기 · 색 · 투명도를 따로 둔다. split이 있는 점은 수명의 그 자리에서 여러 개로 갈라진다(크로세트).
+// 화면 높이의 절반(그리는 픽셀 단위) — 점 입자의 크기를 화면 픽셀로 맞추는 데 쓴다. 모든 입자 판이 이 값 하나를 나눠 쓰고,
+// 창 크기 · 그래픽 해상도가 바뀌면 main.js가 setKillFxViewHeight로 고친다(예전엔 처음 값으로 굳어 있었다).
+const viewHalfH = { value: window.innerHeight * 0.5 * Math.min(window.devicePixelRatio || 1, 2) };
+export function setKillFxViewHeight(drawingBufferHeight) {
+  if (drawingBufferHeight > 0) viewHalfH.value = drawingBufferHeight * 0.5;
+}
+
 function particleField(parent, max, keep) {
   const pos = new Float32Array(max * 3);
   const col = new Float32Array(max * 3);
@@ -757,7 +764,7 @@ function particleField(parent, max, keep) {
   geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
   geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
   geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
-  const uniforms = { uHalfH: { value: window.innerHeight * 0.5 * Math.min(window.devicePixelRatio || 1, 2) } };
+  const uniforms = { uHalfH: viewHalfH };
   const points = new THREE.Points(geo, keep(new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; uniform float uHalfH;

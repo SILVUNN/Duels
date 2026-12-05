@@ -31,7 +31,7 @@ import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, fetchOnlineCount, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   fetchFriends, searchFriends, sendFriendRequest, acceptFriend, declineFriend, removeFriend, hideFriendSuggestion,
@@ -63,6 +63,7 @@ import {
   onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
   onTitleEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
   queueAchievementToasts, refreshProfileAchievements, onWishToggle,
+  screenCovered, onGraphicsChange,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
   onPatchNotesButtonClick, onPatchNotesClose, showPatchNotes, hidePatchNotes, onBalanceUpdated,
   onRulesButtonClick, onRulesClose, showRules, hideRules,
@@ -107,7 +108,7 @@ import { createStopperFx } from "./stopperFx.js";
 import { applyOverrides, setBalanceState, fetchBalance, balanceState } from "./balance.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
-import { createKillFx } from "./killFx.js";
+import { createKillFx, setKillFxViewHeight } from "./killFx.js";
 import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./rocketMath.js";
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
@@ -162,7 +163,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.8);
 sun.position.set(60, 120, 40);
 // 그림자(사용자 요청 — "맵이 엄청 디테일 하고 세련되게") — 해 하나만 그림자를 드리운다. 그림자
 // 카메라는 맵 크기에 맞춰 applyMapEnv가 넓힌다.
-sun.castShadow = true;
+sun.castShadow = getPreference("shadows") === 1; // 설정에서 그림자를 끄면 그림자 판을 아예 그리지 않는다(applyGraphicsSettings)
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.6;
@@ -173,7 +174,8 @@ const camera = new THREE.PerspectiveCamera(CAMERA.fov, window.innerWidth / windo
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// 렌더링 해상도 — 화면 배율(최대 2)에 설정의 그래픽 해상도(100 · 75 · 50%)를 곱한다(아래 applyGraphicsSettings).
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * getPreference("renderScale"));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -253,10 +255,21 @@ function rebuildMap(mapId) {
   }
 }
 
+// 숨겨 두고 꺼내 쓰는 것들의 묶음 — 폭발 · 처치 · 무기 효과의 입자 풀(1,300개 넘는 스프라이트)과 사격장 과녁. 대부분 늘 숨어
+// 있는데, three.js는 숨은 물체의 행렬도 매 프레임 다시 계산한다(장면 전체 갱신의 절반이 이것이었다). 이 묶음은 움직이지 않는
+// 원점이라 자기 행렬은 건너뛰고, **보이는 것만** 갱신한다 — 숨었다가 다시 보이면 그 프레임에 바로 갱신되니 화면은 똑같다.
+// 여기 넣는 것은 숨어 있는 동안 위치를 읽을 일이 없는 것뿐이다(효과 · 쓰러진 과녁).
+const poolLayer = new THREE.Group();
+poolLayer.matrixAutoUpdate = false;
+poolLayer.updateMatrixWorld = function updateVisibleOnly(force) {
+  for (const child of this.children) if (child.visible) child.updateMatrixWorld(force);
+};
+scene.add(poolLayer);
+
 const player = new Player(camera, renderer.domElement, colliders);
 const practiceBot = new Bot(scene, colliders);
 // 사격장의 과녁 인형(0. 설계/19. 사격장.md) — 사격장에 있는 동안만 opponents가 된다(startRange).
-const rangeTargets = createRangeTargets(scene);
+const rangeTargets = createRangeTargets(poolLayer);
 // 현재 라운드/사격 판정이 상대하는 적 "팀" — 연습 모드에선 [practiceBot] 하나뿐이고, 랭크
 // 대전(1v1/2v2/3v3, 사용자 요청 — "2대2 및 3대3도 추가해줘") 중엔 RemotePlayer 1~3명으로
 // 바뀐다. 전부 hp/alive/group.position/hittables 같은 최소 인터페이스를 가져서, 이 배열의
@@ -729,13 +742,24 @@ let profile = null; // 로그인 성공 후에 채워진다 — 그 전까지는
 // 나머지 세션 상태보다 먼저 선언해 둔다.
 let sessionToken = null;
 
+const _bufferSize = new THREE.Vector2();
 function syncRendererSize() {
   const aspect = window.innerWidth / window.innerHeight;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   viewmodel.resize(aspect);
   renderer.setSize(window.innerWidth, window.innerHeight);
+  setKillFxViewHeight(renderer.getDrawingBufferSize(_bufferSize).y); // 처치 이펙트의 점 입자 크기를 그리는 픽셀에 맞춘다
 }
+
+// 설정의 그래픽(렌더링 해상도 · 그림자)을 바로 적용한다 — 새로고침하지 않아도 된다. 그림자를 끄면 해가 그림자를 드리우지 않아
+// 매 프레임의 그림자 판 그리기가 통째로 빠진다(재질은 three.js가 알아서 다시 맞춘다).
+function applyGraphicsSettings() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * getPreference("renderScale"));
+  sun.castShadow = getPreference("shadows") === 1;
+  syncRendererSize();
+}
+onGraphicsChange(applyGraphicsSettings);
 
 window.addEventListener("resize", syncRendererSize);
 // 전체화면 전환 시 브라우저가 resize 이벤트를 곧바로 안 주는 경우가 있어(특히 진입
@@ -750,13 +774,13 @@ startQuestResetTimer();
 startWeaponQuestResetTimer(() => profile); // profile은 로그인 전엔 null — 타이머 쪽에서 그때는 건너뛴다
 startSeasonCountdownTimer();
 
-// 시작 메뉴의 "지금 1v1 대기/대전 중" 인원수 — 로그인 여부와 무관하게 5초마다 갱신한다.
-// 실패해도(서버 재시작 등) 조용히 넘어가고 다음 주기에 다시 시도한다.
-function pollOnlineCount() {
-  fetchOnlineCount().then(({ count }) => setOnlineCount(count)).catch(() => {});
-}
-pollOnlineCount();
-setInterval(pollOnlineCount, 5000);
+// 시작 메뉴의 "지금 1v1 대기/대전 중" 인원수 — 로그인 여부와 무관하게 5초마다 갱신한다. 따로 묻지 않고 아래 서버 상태
+// 조회(pollServerStatus)의 응답에 실려 온다(성능 최적화 — 같은 주기의 요청 둘을 하나로 합쳤다).
+//
+// 탭이 가려져 있으면(최소화 · 다른 탭) 서버 상태 · 프로필을 묻지 않는다 — 보이지 않는 화면을 위해 접속자마다 서버에 요청을
+// 보내던 것을 줄였다(성능 최적화). 다시 보이는 순간 한 번 바로 묻는다(아래 visibilitychange). 파티 조회는 그대로 둔다 — 다른 탭에
+// 있어도 파티장의 "함께 입장"을 따라가야 한다.
+const pageHidden = () => document.hidden;
 
 // ── 관리자 페이지 연동: 서버 일시정지(사용자 요청) ───────────────────────────────
 // 로그인 화면을 포함해 항상 폴링한다 — 관리자가 서버를 멈추면 아직 로그인도 안 한
@@ -768,8 +792,10 @@ setInterval(pollOnlineCount, 5000);
 // 당연히 예외를 못 받는다.
 let wasServerPaused = false;
 async function pollServerStatus() {
+  if (pageHidden()) return;
   try {
-    const { paused, message, exempt, menuTrack, balanceRev } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack, balanceRev, online } = await fetchServerStatus(sessionToken);
+    if (typeof online === "number") setOnlineCount(online);
     // 관리자 밸런스 패치 — 번호가 바뀌었으면 새 무기 값을 받아 온다(로비에 있을 때만, 아래 refreshBalance).
     if (typeof balanceRev === "number" && balanceRev !== balanceState.rev) refreshBalance();
     // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려
@@ -796,6 +822,9 @@ async function pollServerStatus() {
 }
 pollServerStatus();
 setInterval(pollServerStatus, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) pollServerStatus();
+});
 
 // 관리자 밸런스 패치(0. 설계/5. 아이템/총기류/0. 무기 개요.md "관리자 밸런스 패치") — 게임을 켠 채로 있어도 새 값이 들어오게 한다.
 // **로비에 있을 때만** 덮어쓴다: 매치 도중에 값이 바뀌면 나와 상대가 서로 다른 값으로 싸우게 된다(피해는 쏘는 쪽이 계산한다).
@@ -832,7 +861,7 @@ async function refreshBalance() {
 const PROFILE_SYNC_INTERVAL_MS = 5000;
 
 async function pollProfile() {
-  if (!sessionToken || !profile) return;
+  if (!sessionToken || !profile || pageHidden()) return;
   if (appState !== "lobby") return;
   if (profile.hasPendingSave()) return;
   try {
@@ -3617,10 +3646,11 @@ function updateGrenades(dt) {
 //   - 프레임마다 점 하나가 아니라 **지나온 구간 전체**로 판정한다 — 빨라진 로켓이 한 프레임에 2.5유닛씩
 //     움직여, 점 판정이면 사람·얇은 벽을 건너뛸 수 있다.
 //   - 날아가는 동안 꼬리 불꽃·연기 줄·불빛, 지나가는 "쉬이익"(소리가 로켓을 따라간다).
-const explosionFx = createExplosionFx(scene);
+const explosionFx = createExplosionFx(poolLayer);
 // 레전드 스킨의 처치 이펙트. 달빛 칼(얼티밋)은 맵 전체로 퍼지므로 지금 맵의 크기(player.bounds — rebuildMap이 정한다)를 그때그때
 // 읽고, 저무는 하늘과 달은 내 카메라 기준으로 띄운다.
-const killFx = createKillFx(scene, explosionFx, CHARACTER.height, () => player.bounds, () => camera);
+const killFx = createKillFx(poolLayer, explosionFx, CHARACTER.height, () => player.bounds, () => camera);
+setKillFxViewHeight(renderer.getDrawingBufferSize(new THREE.Vector2()).y); // 그래픽 해상도를 낮춰 둔 채 켜도 점 입자 크기가 맞게
 // 처치 이펙트(사용자 요청 — "죽일떄 레전드 스킨들은 처치 이펙트 넣어줘 (다)") — 쓰러진 자리(발밑)에 막타 친 무기의 스킨 상징을 띄운다.
 // 레전드가 아니면 killFx.play가 아무것도 하지 않는다. 보이는 것뿐이고 판정·보상과는 상관없다.
 const _killAt = new THREE.Vector3();
@@ -3981,16 +4011,16 @@ const _shakeOffset = new THREE.Vector3();
 // 예전엔 반투명 원뿔 하나라 "주황 깔때기"처럼 보였고 벽도 뚫고 나갔다. 이제 불덩이가
 // 커지며 식고, 연기가 피어오르고, 벽에 닿으면 거기서 번진다(src/weaponFx.js).
 // 데미지 판정은 예전 그대로 hitscan이 한다 — 여기는 보이는 것만.
-const flameFx = createFlameFx(scene, () => colliders);
-const streakFx = createStreakFx(scene);
-const bubbleFx = createBubbleFx(scene);
-const cannonballFx = createCannonballFx(scene, (from, to) => explosionFx.smokeLine(from, to, 2));
+const flameFx = createFlameFx(poolLayer, () => colliders);
+const streakFx = createStreakFx(poolLayer);
+const bubbleFx = createBubbleFx(poolLayer);
+const cannonballFx = createCannonballFx(poolLayer, (from, to) => explosionFx.smokeLine(from, to, 2));
 const _remoteMuzzle = new THREE.Vector3();
 const _remoteDir = new THREE.Vector3();
 // 페인트볼 건의 페인트 알·자국·방울(사용자 요청 — "말 그대로 페인트를 발사해서").
-const paintFx = createPaintFx(scene);
+const paintFx = createPaintFx(poolLayer);
 // 스토퍼(올가미 밧줄) — 쥔 손에서 뻗는 밧줄 · 걸린 상대 다리에 감긴 밧줄(src/stopperFx.js).
-const stopperFx = createStopperFx(scene);
+const stopperFx = createStopperFx(poolLayer);
 let rootTotal = 0; // 내가 지금 묶인 시간 전체(화면의 묶임 막대 비율)
 
 // 스토퍼(밧줄)에 맞아 내 다리가 묶였다(사용자 요청 — "맞추면 상대를 1.75초 동안 제자리에 묶어놓을"). 상대가 보낸 시간은 무기 표의 값을
@@ -6339,6 +6369,10 @@ function animate() {
     rooted: player.alive && player.rooted ? { left: player.rootLeft, total: rootTotal || player.rootLeft } : null,
     equipped: [1, 2, 3].map((slot) => player.loadout[slot][player.loadoutIndex[slot]]).filter(Boolean),
   });
+
+  // 시작 메뉴 · 로그인 화면이 화면을 다 덮고 있으면 3D는 그리지 않는다 — 보이지 않는 그림이다(ui.js의 screenCovered).
+  // 게임 진행(위)은 그대로 돈다. 메뉴를 닫으면 다음 프레임부터 다시 그린다.
+  if (screenCovered()) return;
 
   // 폭발 화면 흔들림 — 그리는 동안만 카메라를 옮긴다(src/explosionFx.js와 함께, explodeRocket 참고).
   let shaken = false;

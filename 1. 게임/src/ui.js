@@ -849,6 +849,12 @@ export function hideMenu() {
   stopMenuMusic();
 }
 
+// 화면 전체를 불투명한 창이 덮고 있나 — 시작 메뉴(#blocker)와 로그인 화면은 배경이 불투명해 뒤의 3D가 하나도 안 보인다. 그동안은
+// main.js가 3D를 그리지 않는다(성능 최적화 — 메뉴에 가만히 있어도 매 프레임 로비 전체와 손에 든 총을 다시 그리고 있었다).
+export function screenCovered() {
+  return !blockerEl.hidden || !authGateEl.hidden;
+}
+
 export function onMenuClick(callback) {
   blockerEl.addEventListener("click", callback);
 }
@@ -3403,6 +3409,7 @@ export function showSettings() {
   renderLanguageToggle();
   renderSettingsSliders();
   renderCrosshairSettings();
+  renderGraphicsSettings();
   showSettingsTab(settingsTabNow);
   settingsScreenEl.hidden = false;
 }
@@ -3476,6 +3483,30 @@ for (const item of SETTINGS_SLIDERS) {
     item.apply?.();
   });
   if (item.onRelease) slider.addEventListener("change", item.onRelease);
+}
+
+// 그래픽(성능 최적화) — 렌더링 해상도 100 · 75 · 50%, 그림자 켜기/끄기. 값은 preferences.js가 이 브라우저에 남기고, 적용은 main.js가
+// 한다(onGraphicsChange). 설정 창을 열 때와 누를 때마다 지금 값에 불을 켠다.
+let graphicsChanged = null;
+export function onGraphicsChange(callback) {
+  graphicsChanged = callback;
+}
+const gfxGroups = [...document.querySelectorAll("[data-gfx]")];
+function renderGraphicsSettings() {
+  for (const box of gfxGroups) {
+    const now = getPreference(box.dataset.gfx);
+    for (const btn of box.querySelectorAll(".chToggleBtn")) btn.classList.toggle("active", Number(btn.dataset.value) === now);
+  }
+}
+for (const box of gfxGroups) {
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".chToggleBtn");
+    if (!btn) return;
+    e.stopPropagation();
+    setPreference(box.dataset.gfx, Number(btn.dataset.value));
+    renderGraphicsSettings();
+    graphicsChanged?.();
+  });
 }
 
 // 시작 메뉴 버튼 몇 개를 영문으로 보여주는 번역 기능(사용자 확정, src/language.js) — 지금
