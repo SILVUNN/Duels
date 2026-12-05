@@ -54,12 +54,20 @@ import skin_owners
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 STATIC_ROOT = REPO_ROOT / "1. 게임"
-DB_PATH = SCRIPT_DIR / "duels.db"
-RELEASE_STATE_PATH = SCRIPT_DIR / "release_state.json"
-PAUSE_STATE_PATH = SCRIPT_DIR / "pause_state.json"
-SEASON_STATE_PATH = SCRIPT_DIR / "season_state.json"
-TIME_TRAVEL_STATE_PATH = SCRIPT_DIR / "time_travel_state.json"
-MENU_MUSIC_STATE_PATH = SCRIPT_DIR / "menu_music_state.json"
+# 계정 DB와 런타임 상태 파일을 두는 곳. 실제 서비스(4. 배포/, Docker)는 저장소를 읽기 전용으로
+# 붙이고 이 값들을 볼륨(DUELS_DATA_DIR)에 둔다 — 코드 갱신(git pull)이 데이터를 건드리지 않게.
+# 환경변수가 없으면 예전처럼 이 폴더(3. 서버/)다.
+DATA_DIR = Path(os.environ.get("DUELS_DATA_DIR") or SCRIPT_DIR)
+DB_PATH = DATA_DIR / "duels.db"
+RELEASE_STATE_PATH = DATA_DIR / "release_state.json"
+PAUSE_STATE_PATH = DATA_DIR / "pause_state.json"
+SEASON_STATE_PATH = DATA_DIR / "season_state.json"
+TIME_TRAVEL_STATE_PATH = DATA_DIR / "time_travel_state.json"
+MENU_MUSIC_STATE_PATH = DATA_DIR / "menu_music_state.json"
+# 리버스 프록시(Caddy) 뒤에서 돌 때만 "1" — 그때는 모든 요청이 프록시 주소에서 오므로 실제
+# 접속 주소를 프록시가 붙인 X-Forwarded-For에서 읽는다(client_ip). 프록시 없이 외부에 직접
+# 열린 서버에서 켜면 누구나 주소를 속일 수 있으니 켜지 않는다.
+TRUST_PROXY = os.environ.get("DUELS_TRUST_PROXY") == "1"
 # 관리자 페이지(/admin) 정적 파일 — STATIC_ROOT(1. 게임/) 밖에 둬서 "새 버전 지연 적용"
 # (serve_holdback_file_if_needed)의 영향을 받지 않고 항상 최신 파일을 그대로 서빙한다.
 ADMIN_ROOT = SCRIPT_DIR / "admin"
@@ -1091,6 +1099,19 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Pragma", "no-cache")
         super().end_headers()
 
+    # 접속한 쪽의 주소. 프록시 뒤(TRUST_PROXY)면 프록시가 X-Forwarded-For 맨 끝에 붙인 주소다 —
+    # 맨 앞은 브라우저가 마음대로 적어 보낼 수 있어 믿지 않는다.
+    def client_ip(self):
+        if TRUST_PROXY:
+            last = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+            if last:
+                return last
+        return self.client_address[0]
+
+    # 요청 로그(log_message)에도 실제 접속 주소가 찍히게 한다.
+    def address_string(self):
+        return self.client_ip()
+
     # ── 공통 유틸 ──────────────────────────────────────────
     # extra_headers는 [(key, value), ...] 목록이다 — dict가 아닌 이유는 쿠키를 한 번에
     # 두 개(관리자 쿠키 + 기기 쿠키) 심어야 할 때 "Set-Cookie" 헤더가 두 번 나와야 하는데,
@@ -1780,6 +1801,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         # 로그인(validate_credentials를 같이 쓴다)에는 걸지 않는다 — 예전에 만든 계정이 갑자기 못 들어오면 안 된다.
         if not profanity.is_clean(username):
             self.send_json(400, {"error": "아이디에 쓸 수 없는 말이 들어 있습니다. 다른 아이디를 골라 주세요."})
+            return
+        # 관리자 아이디는 가입으로 만들 수 없다 — 새 DB에서 누구든 먼저 가입하면 관리자가 되던 구멍.
+        # 관리자 계정은 서버가 켜질 때 DUELS_ADMIN_PASSWORD로 만든다(ensure_admin_account).
+        # 대소문자만 바꾼 아이디도 막는다(관리자 사칭).
+        if username.lower() == ADMIN_USERNAME.lower():
+            self.send_json(403, {"error": "쓸 수 없는 아이디입니다. 다른 아이디를 골라 주세요."})
             return
         conn = get_db()
         try:
@@ -3237,7 +3264,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         option_index = data.get("optionIndex") if isinstance(data, dict) else None
         device_id, device_headers = self.device_id_and_headers()
-        ip = self.client_address[0]
+        ip = self.client_ip()
         ok, error = polls.cast_vote(username, poll_id, option_index, device_id, ip)
         if error:
             self.send_json(400, {"error": error}, device_headers)
@@ -3286,9 +3313,47 @@ def local_lan_ip():
         s.close()
 
 
+# 관리자 계정이 아직 없으면 password로 만든다 — 가입으로는 만들 수 없게 막았으므로(handle_signup)
+# 새 DB에서는 이 길뿐이다. 이미 있으면 아무것도 바꾸지 않는다(비밀번호를 덮어쓰지 않는다).
+def ensure_admin_account(password):
+    conn = get_db()
+    try:
+        if conn.execute("SELECT 1 FROM accounts WHERE username = ?", (ADMIN_USERNAME,)).fetchone():
+            return "exists"
+        if not password:
+            return "missing"
+        _, _, error = validate_credentials({"username": ADMIN_USERNAME, "password": password})
+        if error:
+            return "invalid"
+        salt, pw_hash = make_account_secret(password)
+        conn.execute(
+            "INSERT INTO accounts (username, salt, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (ADMIN_USERNAME, salt, pw_hash, datetime.now(KST).isoformat()),
+        )
+        conn.execute("INSERT OR IGNORE INTO profiles (username, data) VALUES (?, ?)", (ADMIN_USERNAME, json.dumps(default_profile())))
+        conn.commit()
+        return "created"
+    finally:
+        conn.close()
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    # 설정은 환경변수가 먼저, 없으면 3. 서버/.env(예전 방식 그대로). Docker(4. 배포/)는 환경변수로 넣는다.
+    file_env = payments.load_env(SCRIPT_DIR / ".env")
+
+    def setting(key):
+        return os.environ.get(key) or file_env.get(key)
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     init_db()
+    admin_state = ensure_admin_account(setting("DUELS_ADMIN_PASSWORD"))
+    if admin_state == "created":
+        print(f"관리자 계정({ADMIN_USERNAME})을 DUELS_ADMIN_PASSWORD로 만들었습니다")
+    elif admin_state == "missing":
+        print(f"관리자 계정({ADMIN_USERNAME})이 없습니다 — DUELS_ADMIN_PASSWORD를 넣고 다시 켜면 만들어집니다")
+    elif admin_state == "invalid":
+        print("DUELS_ADMIN_PASSWORD가 6~100자가 아니라 관리자 계정을 만들지 않았습니다")
     match.init(DB_PATH)
     polls.init(DB_PATH)
     maps.init(DB_PATH)
@@ -3320,12 +3385,11 @@ def main():
         print(f"끝나지 못한 매치 {stale}개를 전적에 '중단됨'으로 남겼습니다")
     threading.Thread(target=_run_online_sampler, daemon=True).start()
 
-    env = payments.load_env(SCRIPT_DIR / ".env")
-    payments.init(DB_PATH, env.get("TOSS_CLIENT_KEY"), env.get("TOSS_SECRET_KEY"))
+    payments.init(DB_PATH, setting("TOSS_CLIENT_KEY"), setting("TOSS_SECRET_KEY"))
     if payments.configured():
         print("현질(토스페이먼츠) 연동 활성화됨")
     else:
-        print("현질(토스페이먼츠) 키 없음 — 3. 서버/.env 에 TOSS_CLIENT_KEY/TOSS_SECRET_KEY를 채우면 켜집니다")
+        print("현질(토스페이먼츠) 키 없음 — TOSS_CLIENT_KEY/TOSS_SECRET_KEY를 환경변수나 3. 서버/.env 에 채우면 켜집니다")
     # host를 ""(모든 인터페이스)로 바인딩하므로 같은 Wi-Fi/LAN의 다른 기기에서도
     # http://<이 컴퓨터의 LAN IP>:포트 로 접속할 수 있다 — 방화벽이 막고 있지 않다면.
     httpd = http.server.ThreadingHTTPServer(("", port), DuelsHandler)

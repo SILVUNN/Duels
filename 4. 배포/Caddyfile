@@ -1,0 +1,6 @@
+# DUELS 앞단 — HTTPS 인증서(Let's Encrypt 자동 발급 · 갱신), HTTP→HTTPS 전환,
+# 웹소켓(/ws) 중계. 도메인은 .env의 DUELS_DOMAIN(없으면 localhost — 자체 서명 인증서).
+{$DUELS_DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy app:8080
+}
