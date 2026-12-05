@@ -325,6 +325,7 @@ const T = {
     rankFreeWeaponsLine: (w1, w2, w3) => `이번 시즌 랭크전 무료 무기: ${w1} · ${w2} · ${w3} (갖고 있지 않아도 랭크전에서 쓸 수 있습니다)`,
     matchmakingUnavailable: "매칭 서버에 연결할 수 없습니다",
     matchServerUnreachable: "대전 서버에 연결할 수 없습니다.",
+    matchConnectionLost: "대전 서버와 연결이 끊겨 로비로 돌아왔습니다",
     opponentBanner: (name) => `상대: ${name}`,
     opponentLeft: "상대가 나갔습니다",
 
@@ -1768,6 +1769,7 @@ const T = {
     rankFreeWeaponsLine: (w1, w2, w3) => `This season's free Ranked weapons: ${w1} · ${w2} · ${w3} (usable in Ranked even if you don't own them)`,
     matchmakingUnavailable: "Unable to connect to the matchmaking server",
     matchServerUnreachable: "Unable to connect to the match server.",
+    matchConnectionLost: "Lost connection to the match server — back to the lobby",
     opponentBanner: (name) => `Opponent: ${name}`,
     opponentLeft: "Your opponent has left",
 
@@ -3162,6 +3164,7 @@ const T = {
     rankFreeWeaponsLine: (w1, w2, w3) => `Бесплатное оружие сезона в рейтинговых: ${w1} · ${w2} · ${w3} (можно использовать в рейтинговых, даже если его у вас нет)`,
     matchmakingUnavailable: "Не удалось подключиться к серверу подбора игр",
     matchServerUnreachable: "Не удалось подключиться к игровому серверу.",
+    matchConnectionLost: "Связь с игровым сервером потеряна — вы вернулись в лобби",
     opponentBanner: (name) => `Соперник: ${name}`,
     opponentLeft: "Соперник покинул матч",
 
@@ -4556,6 +4559,7 @@ const T = {
     rankFreeWeaponsLine: (w1, w2, w3) => `今シーズンのランク戦無料武器: ${w1} · ${w2} · ${w3}(持っていなくてもランク戦で使えます)`,
     matchmakingUnavailable: "マッチングサーバーに接続できません",
     matchServerUnreachable: "対戦サーバーに接続できません。",
+    matchConnectionLost: "対戦サーバーとの接続が切れたため、ロビーに戻りました",
     opponentBanner: (name) => `対戦相手: ${name}`,
     opponentLeft: "対戦相手が退出しました",
 
@@ -5951,6 +5955,7 @@ const T = {
     rankFreeWeaponsLine: (w1, w2, w3) => `इस सीज़न के मुफ़्त रैंक्ड हथियार: ${w1} · ${w2} · ${w3} (आपके पास न हों तब भी रैंक्ड में चला सकते हैं)`,
     matchmakingUnavailable: "मैचमेकिंग सर्वर से जुड़ नहीं सके",
     matchServerUnreachable: "मैच सर्वर से जुड़ नहीं सके।",
+    matchConnectionLost: "मैच सर्वर से कनेक्शन टूट गया — लॉबी में वापस आ गए",
     opponentBanner: (name) => `प्रतिद्वंद्वी: ${name}`,
     opponentLeft: "प्रतिद्वंद्वी ने मैच छोड़ दिया",
 

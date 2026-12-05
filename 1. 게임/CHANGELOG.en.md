@@ -10,6 +10,22 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.211.1] — 2026-12-06
+
+### Changed
+
+- Performance (older devices) — small body parts and held guns on player models no longer cast shadows, flat transparent effects are drawn in one pass, and the per-frame HUD only rewrites values that actually changed.
+
+### Fixed
+
+- When a match was found, the slower computer started its countdown later, letting the faster player move and shoot first — the countdown now makes up the time spent building the map, so both sides start together.
+- If the server restarted or the internet dropped, you stayed on "searching" forever in the queue, or alone in front of a frozen opponent for up to 10 minutes in a match — you now return to the lobby with "Lost connection to the match server — back to the lobby" (no Trust penalty).
+- Typing in the login ID/password, map name or poll question changed the ranked team size (T), map (M) or bot difficulty (N), and pressing M on the results or ban screen restarted the match so the next Esc counted as leaving mid-match (Trust penalty) — these shortcuts now only work in the start menu.
+- After switching languages in Settings, the "님" next to your name and the lobby's Enter hint stayed in the previous language; admins also saw the "find a Normal match" hint after logging in.
+- Older English patch-note entries now use the in-game English weapon and rank names instead of Korean ones.
+- A modified client could send damage to itself or its own teammates — the server now only relays hits aimed at the enemy team.
+- Server — requests containing NaN or Infinity (e.g. number fields in a profile save) dropped without a response, and so did poll creation when the question wasn't text.
+
 ## [0.211.0] — 2026-12-05
 
 ### Added
@@ -3839,7 +3855,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **New slot-3 weapon "스프링" (Spring)**: left-click always launches you upward regardless of whether you hit anyone ("further increases jump power"), and deals an extra 20 damage if an opponent is within melee range — a melee weapon that doubles as a movement tool. Instead of falling right after the peak, it **hovers in place for 0.6 seconds**. 2.4s cooldown, 100 gems, available in the shop starting October 1st, 10 PM KST.
+- **New slot-3 weapon "SPRING"**: left-click always launches you upward regardless of whether you hit anyone ("further increases jump power"), and deals an extra 20 damage if an opponent is within melee range — a melee weapon that doubles as a movement tool. Instead of falling right after the peak, it **hovers in place for 0.6 seconds**. 2.4s cooldown, 100 gems, available in the shop starting October 1st, 10 PM KST.
 
 ## [0.47.0] — 2026-09-30
 
@@ -3872,7 +3888,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Early access — pay to unlock a weapon before its release date**: clicking a weapon that still has a release countdown (e.g. 강력 총, 화염방사기, 낫) in the shop now goes straight to the payment screen (Toss Payments) instead of waiting out the remaining time. The price is that weapon's gem price × 50 KRW (e.g. a 300-gem weapon costs 15,000 KRW) — the server computes the amount itself, since letting the client report the price would allow cheating. **This feature is also subject to the delayed-rollout rule, so it only appears after the post-release wait time has passed.**
+- **Early access — pay to unlock a weapon before its release date**: clicking a weapon that still has a release countdown (e.g. POWERGUN, FLAME THROWER, SCYTHE) in the shop now goes straight to the payment screen (Toss Payments) instead of waiting out the remaining time. The price is that weapon's gem price × 50 KRW (e.g. a 300-gem weapon costs 15,000 KRW) — the server computes the amount itself, since letting the client report the price would allow cheating. **This feature is also subject to the delayed-rollout rule, so it only appears after the post-release wait time has passed.**
 
 ## [0.44.1] — 2026-09-29
 
@@ -3885,7 +3901,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **New slot-1 weapon "미니건"**: 300-round magazine, 5 body / 8 head damage, 0.1s delay per round, 5s reload. Built a dedicated first-person model with a Gatling-style cylindrical bundle of barrels. Not a scope (aim-down-sights) weapon. Costs 400 gems, purchasable in the shop starting September 30 at 9 PM — **for regular users, this release itself is also subject to v0.43.0's "delayed version rollout" rule and only appears an hour after release.**
+- **New slot-1 weapon "MINIGUN"**: 300-round magazine, 5 body / 8 head damage, 0.1s delay per round, 5s reload. Built a dedicated first-person model with a Gatling-style cylindrical bundle of barrels. Not a scope (aim-down-sights) weapon. Costs 400 gems, purchasable in the shop starting September 30 at 9 PM — **for regular users, this release itself is also subject to v0.43.0's "delayed version rollout" rule and only appears an hour after release.**
 
 ## [0.43.0] — 2026-09-28
 
@@ -3903,69 +3919,69 @@ All three perform exactly like their base weapons.
 
 ### Balance
 
-- **돌격소총**: per-shot delay 0.3s → 0.13s (buff).
+- **RIFLE**: per-shot delay 0.3s → 0.13s (buff).
 
 ## [0.42.4] — 2026-09-26
 
 ### Changed
 
-- **Changed the default secondary-action key from Q to F**: now that every weapon's offensive special attack has been removed, the only things left on this key are "non-attack" functions like 낫's dash and 메디킷's precision heal, so the label was also renamed from "Special Attack" to "Secondary Action." Anyone who had already rebound this key in the Settings screen keeps their custom binding — only the default changes.
+- **Changed the default secondary-action key from Q to F**: now that every weapon's offensive special attack has been removed, the only things left on this key are "non-attack" functions like SCYTHE's dash and MEDIKIT's precision heal, so the label was also renamed from "Special Attack" to "Secondary Action." Anyone who had already rebound this key in the Settings screen keeps their custom binding — only the default changes.
 
 ## [0.42.3] — 2026-09-25
 
 ### Removed
 
-- **Also removed 핸드건's special attack**: following the slot-1 weapons, 핸드건's "fire 5 rounds at once" was removed too — pressing Q now does nothing on 핸드건. 낫's "movement ability" (dash) stays, since it's a mobility tool rather than a combat special attack.
+- **Also removed HANDGUN's special attack**: following the slot-1 weapons, HANDGUN's "fire 5 rounds at once" was removed too — pressing Q now does nothing on HANDGUN. SCYTHE's "movement ability" (dash) stays, since it's a mobility tool rather than a combat special attack.
 
 ## [0.42.2] — 2026-09-25
 
 ### Balance
 
-- **돌격소총**: reload time 2.5s → 2s (buff), per-shot delay 0.25s → 0.3s (nerf).
-- **점사소총**: reload time 2.8s → 2.3s (buff), gap between rounds "within" a burst 0.255s → 0.18s (buff).
-- **스나이퍼**: reload time 4.2s → 3.8s (buff).
+- **RIFLE**: reload time 2.5s → 2s (buff), per-shot delay 0.25s → 0.3s (nerf).
+- **BURST RIFLE**: reload time 2.8s → 2.3s (buff), gap between rounds "within" a burst 0.255s → 0.18s (buff).
+- **SNIPER**: reload time 4.2s → 3.8s (buff).
 
 ## [0.42.1] — 2026-09-25
 
 ### Removed
 
-- **Removed all special attacks from slot-1 (primary) guns**: removed them from 돌격소총 ("next 8 rounds deal double damage"), 점사소총 ("instantly fire 9 rounds"), 스나이퍼 ("next round deals double damage"), RPG ("fire two rounds instead of one"), 페인트볼 건 ("next round deals triple damage"), and 화염방사기 ("3 seconds of invincibility"). Pressing Q on a slot-1 gun now does nothing. Always-on effects that aren't special attacks — 스나이퍼's scope kick, RPG's explosion knockback and launch (rocket jump) — are unaffected. Slot-2 핸드건 and slot-3 낫 special attacks are unaffected. Also cleaned up the now-unused related code (invincibility / damage multiplier / one-shot-vs-two-shot logic).
+- **Removed all special attacks from slot-1 (primary) guns**: removed them from RIFLE ("next 8 rounds deal double damage"), BURST RIFLE ("instantly fire 9 rounds"), SNIPER ("next round deals double damage"), RPG ("fire two rounds instead of one"), PAINTBALL GUN ("next round deals triple damage"), and FLAME THROWER ("3 seconds of invincibility"). Pressing Q on a slot-1 gun now does nothing. Always-on effects that aren't special attacks — SNIPER's scope kick, RPG's explosion knockback and launch (rocket jump) — are unaffected. Slot-2 HANDGUN and slot-3 SCYTHE special attacks are unaffected. Also cleaned up the now-unused related code (invincibility / damage multiplier / one-shot-vs-two-shot logic).
 
 ## [0.42.0] — 2026-09-25
 
 ### Added
 
-- **Dedicated first-person model for 스프레이**: replaced the reused 핸드건 model. Since it's a "spray" weapon that fires 4 pellets per trigger pull, it was modeled after a sawed-off shotgun (short, stubby body + a single thick barrel).
+- **Dedicated first-person model for SPRAY**: replaced the reused HANDGUN model. Since it's a "spray" weapon that fires 4 pellets per trigger pull, it was modeled after a sawed-off shotgun (short, stubby body + a single thick barrel).
 
 ## [0.41.0] — 2026-09-25
 
 ### Added
 
-- **Added a new top rank, "프로," to the rank system**. The former top rank, 듀얼, now has the same 3-tier structure as other ranks (4800–5999), with the tier-less 프로 newly added above it. Reflected in the matchmaking range, the rank badge (a platinum-white octahedron, shown with a gold ring instead of tiers), and the opponent-range table.
+- **Added a new top rank, "Pro," to the rank system**. The former top rank, Duel, now has the same 3-tier structure as other ranks (4800–5999), with the tier-less Pro newly added above it. Reflected in the matchmaking range, the rank badge (a platinum-white octahedron, shown with a gold ring instead of tiers), and the opponent-range table.
 
 ### Changed
 
-- The rank badge's "tier-less gold ring" indicator moved from 듀얼 to 프로 (since 듀얼 now has tiers).
-- **Raised the admin account's rank floor from 듀얼 (4800) to 프로 (6000)**: now that 듀얼 has a 1/2/3 tier structure, the admin landed exactly at the "듀얼 1" starting point, which made its progress display "0/400" — indistinguishable from a new account's "브론즈 1 (0/100)" (per the feedback "듀얼 1 looks the same as 브론즈 1") — raising it to the true tier-less top rank (프로) fixed this.
+- The rank badge's "tier-less gold ring" indicator moved from Duel to Pro (since Duel now has tiers).
+- **Raised the admin account's rank floor from Duel (4800) to Pro (6000)**: now that Duel has a 1/2/3 tier structure, the admin landed exactly at the "Duel 1" starting point, which made its progress display "0/400" — indistinguishable from a new account's "Bronze 1 (0/100)" (per the feedback "Duel 1 looks the same as Bronze 1") — raising it to the true tier-less top rank (Pro) fixed this.
 
 ## [0.40.1] — 2026-09-25
 
 ### Changed
 
-- **Changed 낫's special attack to dash toward the aim direction**: it used to always launch straight up; now it launches in the direction the camera is facing (including pitch) — look up and it launches up, look forward and it launches forward.
-- **Replaced 낫's first-person model with a "grim reaper's scythe" style**: switched to a long black shaft with a large, sharply curving blade. The original model reused a simple ring (TorusGeometry), which left the tip blunt — it was rebuilt the same way as 카람빗 (a Shape + Extrude where the outer and inner curves meet at a point to form an angle), giving it a sharp point.
+- **Changed SCYTHE's special attack to dash toward the aim direction**: it used to always launch straight up; now it launches in the direction the camera is facing (including pitch) — look up and it launches up, look forward and it launches forward.
+- **Replaced SCYTHE's first-person model with a "grim reaper's scythe" style**: switched to a long black shaft with a large, sharply curving blade. The original model reused a simple ring (TorusGeometry), which left the tip blunt — it was rebuilt the same way as KARAMBIT (a Shape + Extrude where the outer and inner curves meet at a point to form an angle), giving it a sharp point.
 
 ## [0.40.0] — 2026-09-25
 
 ### Added
 
-- **New slot-3 weapon "낫"**: left-click is a normal melee attack (30 damage), and the special attack (Q) triggers a "movement ability" that launches the player straight up from where they stand (reuses the same physics as RPG's rocket jump, 3s cooldown). Built a dedicated first-person model with a curved blade at the end of a long shaft. Costs 40 gems, purchasable in the shop from 3:30 PM the day after implementation.
+- **New slot-3 weapon "SCYTHE"**: left-click is a normal melee attack (30 damage), and the special attack (Q) triggers a "movement ability" that launches the player straight up from where they stand (reuses the same physics as RPG's rocket jump, 3s cooldown). Built a dedicated first-person model with a curved blade at the end of a long shaft. Costs 40 gems, purchasable in the shop from 3:30 PM the day after implementation.
 
 ## [0.39.0] — 2026-09-25
 
 ### Added
 
-- **New slot-3 weapon "워혼"**: pressing the fire key instantly raises the user's own move speed by +15 for 8 seconds, then it's unusable again for 30 seconds (no ammo concept). The buff persists even if you switch weapons. Built a dedicated first-person model shaped like a curved horn held to the mouth. Since it deals no damage, it's excluded from weapon quests. Costs 50 gems, purchasable in the shop from 10 PM three days after implementation.
+- **New slot-3 weapon "WARHORN"**: pressing the fire key instantly raises the user's own move speed by +15 for 8 seconds, then it's unusable again for 30 seconds (no ammo concept). The buff persists even if you switch weapons. Built a dedicated first-person model shaped like a curved horn held to the mouth. Since it deals no damage, it's excluded from weapon quests. Costs 50 gems, purchasable in the shop from 10 PM three days after implementation.
 
 ## [0.38.0] — 2026-09-25
 
@@ -3989,7 +4005,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Skin system + 칼's "카람빗" skin and 돌격소총's "AK47" skin**: built a brand-new cosmetic (skin) system that didn't exist before. Skins are entirely separate from weapons, so stats (damage, range, reload time, etc.) never change — only the first-person model's appearance changes. Skins are bought in a separate "Skin Shop" screen apart from the Weapon Shop; buying one equips it immediately, after which the same button toggles between equip/unequip. 카람빗 (100 gems) gets its silhouette from an inward-curving hook blade plus a finger ring at the end of the handle instead of a straight blade — the blade shape went through several redesigns based on feedback: a uniform-thickness torus arc → a tapered cone chain going from a thick base to a sharp tip (with spheres filling the seams) → a thin crescent filled by drawing both the outer blade curve and the inner spine curve together (with base/thickness tweaks) — but it still read as "just a hook." The inner curve was removed entirely, letting the shape return straight from the sharp tip to the handle, finally settling on a thick wedge that fills in the entire concave space the hook wraps around. AK47 (100 gems) is distinguished from the stock 돌격소총, which is all metal and plastic, by a wooden stock, handguard, and grip, plus a curved banana magazine that sweeps forward toward the bottom. A purchased skin is kept permanently (no need to buy it again), and unequipping was fixed to delete the key entirely instead of leaving it set to null — leaving it null tripped the server's "equippedSkins values must be strings" validation, silently failing the entire profile save every time a skin was unequipped (found via the feedback "buying it once shouldn't require buying it again")
+- **Skin system + KNIFE's "KARAMBIT" skin and RIFLE's "AK47" skin**: built a brand-new cosmetic (skin) system that didn't exist before. Skins are entirely separate from weapons, so stats (damage, range, reload time, etc.) never change — only the first-person model's appearance changes. Skins are bought in a separate "Skin Shop" screen apart from the Weapon Shop; buying one equips it immediately, after which the same button toggles between equip/unequip. KARAMBIT (100 gems) gets its silhouette from an inward-curving hook blade plus a finger ring at the end of the handle instead of a straight blade — the blade shape went through several redesigns based on feedback: a uniform-thickness torus arc → a tapered cone chain going from a thick base to a sharp tip (with spheres filling the seams) → a thin crescent filled by drawing both the outer blade curve and the inner spine curve together (with base/thickness tweaks) — but it still read as "just a hook." The inner curve was removed entirely, letting the shape return straight from the sharp tip to the handle, finally settling on a thick wedge that fills in the entire concave space the hook wraps around. AK47 (100 gems) is distinguished from the stock RIFLE, which is all metal and plastic, by a wooden stock, handguard, and grip, plus a curved banana magazine that sweeps forward toward the bottom. A purchased skin is kept permanently (no need to buy it again), and unequipping was fixed to delete the key entirely instead of leaving it set to null — leaving it null tripped the server's "equippedSkins values must be strings" validation, silently failing the entire profile save every time a skin was unequipped (found via the feedback "buying it once shouldn't require buying it again")
 
 ## [0.36.4] — 2026-09-23
 
@@ -4019,13 +4035,13 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Added 칼 to slot 3 (release timer: 3 days later at 11 PM)**: 30 gems, +10 move speed while held, 50 damage on a frontal stab, **150 damage on a backstab**. Range, angle, and attack delay aren't specified in the doc, so they were matched to 주먹. A backstab registers when the angle between the direction the opponent is facing and the "opponent → me" direction is 120° or more (i.e. the opponent's back is to me) — practice-mode bots are hardcoded to always face the player every frame, so this condition can structurally never be met against them, meaning backstabs only happen against 1v1 opponents (whose actual facing direction is synced) (a known limitation in scope). A landed backstab shows "BACKSTAB -150" on screen in the same emphasized style as a headshot. Also built a dedicated first-person model with a long, thin blade and gripped handle
+- **Added KNIFE to slot 3 (release timer: 3 days later at 11 PM)**: 30 gems, +10 move speed while held, 50 damage on a frontal stab, **150 damage on a backstab**. Range, angle, and attack delay aren't specified in the doc, so they were matched to FIST. A backstab registers when the angle between the direction the opponent is facing and the "opponent → me" direction is 120° or more (i.e. the opponent's back is to me) — practice-mode bots are hardcoded to always face the player every frame, so this condition can structurally never be met against them, meaning backstabs only happen against 1v1 opponents (whose actual facing direction is synced) (a known limitation in scope). A landed backstab shows "BACKSTAB -150" on screen in the same emphasized style as a headshot. Also built a dedicated first-person model with a long, thin blade and gripped handle
 
 ## [0.35.0] — 2026-09-23
 
 ### Added
 
-- **Dedicated first-person model for 페인트볼 건**: replaced the reused 돌격소총 model with a dedicated model that shows off its identity as "the gun that shoots paint" — a dark green boxy body distinct from the military rifles, a yellow hopper for holding paintballs, and a silver CO2 tank behind the grip. Since the hopper isn't a detachable magazine, the reload magazine animation doesn't apply to it (same reasoning as 화염방사기)
+- **Dedicated first-person model for PAINTBALL GUN**: replaced the reused RIFLE model with a dedicated model that shows off its identity as "the gun that shoots paint" — a dark green boxy body distinct from the military rifles, a yellow hopper for holding paintballs, and a silver CO2 tank behind the grip. Since the hopper isn't a detachable magazine, the reload magazine animation doesn't apply to it (same reasoning as FLAME THROWER)
 
 ## [0.34.0] — 2026-09-23
 
@@ -4043,25 +4059,25 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **스나이퍼 scope kick**: for 스나이퍼 only, firing a round while aiming (X) kicks the scope off from the recoil. Holding X (even with browser key repeat) does not re-engage the scope — it has to be released and pressed again to scope back in. No other gun is affected
+- **SNIPER scope kick**: for SNIPER only, firing a round while aiming (X) kicks the scope off from the recoil. Holding X (even with browser key repeat) does not re-engage the scope — it has to be released and pressed again to scope back in. No other gun is affected
 
 ## [0.31.0] — 2026-09-23
 
 ### Added
 
-- **Circular scope view**: aiming with X (for guns with a zoomFov) used to just narrow the field of view; now the whole screen is covered in black with a circular hole in the middle, like actually looking through a scope lens. The hole size is inversely proportional to zoomFov, so a high-magnification gun like 스나이퍼 has a narrower hole
+- **Circular scope view**: aiming with X (for guns with a zoomFov) used to just narrow the field of view; now the whole screen is covered in black with a circular hole in the middle, like actually looking through a scope lens. The hole size is inversely proportional to zoomFov, so a high-magnification gun like SNIPER has a narrower hole
 
 ## [0.30.0] — 2026-09-23
 
 ### Added
 
-- **Dedicated first-person model for 스나이퍼**: replaced the reused 돌격소총 model with a dedicated model distinguished by a longer, thinner barrel, a muzzle brake, and a large scope on top (including objective and ocular lenses)
+- **Dedicated first-person model for SNIPER**: replaced the reused RIFLE model with a dedicated model distinguished by a longer, thinner barrel, a muzzle brake, and a large scope on top (including objective and ocular lenses)
 
 ## [0.29.0] — 2026-09-23
 
 ### Added
 
-- **Weapon quests**: separate from daily quests, per-weapon kill quests that reset every 2 days. Each cycle randomly picks 2 weapons (determined by account + cycle start date, so it survives a refresh), and getting 5/10/25/50 kills with that weapon rewards 1/5/10/25 gems respectively — only one milestone is shown at a time, and claiming it advances to the next. 메디킷 can't score kills so it's excluded; everything else, including 주먹, 수류탄, and C4, is included. Since PvP kill notifications don't carry weapon info, the weapon is approximated as "whatever last landed a hit before the kill"
+- **Weapon quests**: separate from daily quests, per-weapon kill quests that reset every 2 days. Each cycle randomly picks 2 weapons (determined by account + cycle start date, so it survives a refresh), and getting 5/10/25/50 kills with that weapon rewards 1/5/10/25 gems respectively — only one milestone is shown at a time, and claiming it advances to the next. MEDIKIT can't score kills so it's excluded; everything else, including FIST, GRENADE, and C4, is included. Since PvP kill notifications don't carry weapon info, the weapon is approximated as "whatever last landed a hit before the kill"
 
 ## [0.28.0] — 2026-09-23
 
@@ -4073,7 +4089,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Admin account's rank is always at least 듀얼**. If it actually has more points than that, it keeps them (a floor, not a ceiling)
+- **Admin account's rank is always at least Duel**. If it actually has more points than that, it keeps them (a floor, not a ceiling)
 
 ## [0.26.0] — 2026-09-23
 
@@ -4091,7 +4107,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **3D rank-tier models + a "Ranked" button**: added a differently-colored octahedron model for each of the 9 ranks (Bronze through 듀얼) — tiers 1–3 are distinguished by the number of orbs underneath, and tier-less 듀얼 by a gold ring. The rank score bar, which used to always be visible on the menu, moved into a panel that only opens via a (slightly larger) "Ranked" button next to Patch Notes, and the tier model now appears above the score bar inside that panel
+- **3D rank-tier models + a "Ranked" button**: added a differently-colored octahedron model for each of the 9 ranks (Bronze through Duel) — tiers 1–3 are distinguished by the number of orbs underneath, and tier-less Duel by a gold ring. The rank score bar, which used to always be visible on the menu, moved into a panel that only opens via a (slightly larger) "Ranked" button next to Patch Notes, and the tier model now appears above the score bar inside that panel
 
 ## [0.24.1] — 2026-09-22
 
@@ -4115,37 +4131,37 @@ All three perform exactly like their base weapons.
 
 ### Changed
 
-- **Made the reload motion look like an actual magazine swap**: it used to be a single motion of the whole gun dipping down and coming back up; now each weapon has its actual magazine (or the equivalent part) drop out and get reinserted. 돌격소총, 점사소총, 핸드건, and 더블 핸드건 drop their magazine downward and out, then a new one slides up; RPG's rocket slides out of the tube and a new one slides in; 강력 총 (a revolver) swings its cylinder out to the side and back. Weapons without a magazine concept, like 화염방사기, keep their existing motion
+- **Made the reload motion look like an actual magazine swap**: it used to be a single motion of the whole gun dipping down and coming back up; now each weapon has its actual magazine (or the equivalent part) drop out and get reinserted. RIFLE, BURST RIFLE, HANDGUN, and DOUBLE HANDGUN drop their magazine downward and out, then a new one slides up; RPG's rocket slides out of the tube and a new one slides in; POWERGUN (a revolver) swings its cylinder out to the side and back. Weapons without a magazine concept, like FLAME THROWER, keep their existing motion
 
 ## [0.23.0] — 2026-09-22
 
 ### Added
 
-- **Dedicated first-person model for 점사소총**: replaced the reused 돌격소총 model with a dedicated model distinguished by a shorter, carbine-length body, a 3-hole muzzle (for the 3-round-burst concept), a dot sight, and a vertical foregrip
+- **Dedicated first-person model for BURST RIFLE**: replaced the reused RIFLE model with a dedicated model distinguished by a shorter, carbine-length body, a 3-hole muzzle (for the 3-round-burst concept), a dot sight, and a vertical foregrip
 
 ## [0.22.3] — 2026-09-22
 
 ### Fixed
 
-- **Fixed 화염방사기's effect covering the whole screen + re-tuned its range**: the cause wasn't the range but the flame-stream cylinder's orientation being reversed, so its wide end was right in front of the camera (distance 0) — flipped it so the narrow end sits at the muzzle (camera) and the wide end sits at the far edge of the range. While at it, also increased the range back to 12 after feedback that the 8 set in the previous version felt "too short"
+- **Fixed FLAME THROWER's effect covering the whole screen + re-tuned its range**: the cause wasn't the range but the flame-stream cylinder's orientation being reversed, so its wide end was right in front of the camera (distance 0) — flipped it so the narrow end sits at the muzzle (camera) and the wide end sits at the far edge of the range. While at it, also increased the range back to 12 after feedback that the 8 set in the previous version felt "too short"
 
 ## [0.22.2] — 2026-09-22
 
 ### Fixed
 
-- **Fixed 화염방사기 to actually be a close-range weapon that breathes fire**: it was an invisible unlimited-range hitscan; now it's limited to range 8 (similar to 주먹's melee range of 7), and an actual flame-stream effect shoots out in front while firing. After the user actually tried it and found the effect excessive, its radius and opacity were lowered
+- **Fixed FLAME THROWER to actually be a close-range weapon that breathes fire**: it was an invisible unlimited-range hitscan; now it's limited to range 8 (similar to FIST's melee range of 7), and an actual flame-stream effect shoots out in front while firing. After the user actually tried it and found the effect excessive, its radius and opacity were lowered
 
 ## [0.22.1] — 2026-09-22
 
 ### Changed
 
-- **더블 핸드건 now fires from its left and right barrels alternately**: with each shot, the muzzle flash effect now comes from whichever gun just fired (left → right → left…), and only that gun receives the slight backward recoil kick. The damage logic is unchanged — only how the first-person model represents it
+- **DOUBLE HANDGUN now fires from its left and right barrels alternately**: with each shot, the muzzle flash effect now comes from whichever gun just fired (left → right → left…), and only that gun receives the slight backward recoil kick. The damage logic is unchanged — only how the first-person model represents it
 
 ## [0.22.0] — 2026-09-22
 
 ### Added
 
-- **Added 더블 핸드건 to slot 2 (release timer: tomorrow at 10 AM)**: 40 gems, 100-round magazine (50 loaded at a time), 6 body / 10 head damage, 0.14s per-shot delay — a rapid-fire dual-pistol setup. Following the same pattern as 강력 총 and 화염방사기, it becomes purchasable the day after the instruction time (2026-09-22 21:55 KST) at 10 AM the next day, 2026-09-23 10:00 KST, and the admin account can buy it early. Also built a dedicated first-person model holding two small handguns, one in each hand
+- **Added DOUBLE HANDGUN to slot 2 (release timer: tomorrow at 10 AM)**: 40 gems, 100-round magazine (50 loaded at a time), 6 body / 10 head damage, 0.14s per-shot delay — a rapid-fire dual-pistol setup. Following the same pattern as POWERGUN and FLAME THROWER, it becomes purchasable the day after the instruction time (2026-09-22 21:55 KST) at 10 AM the next day, 2026-09-23 10:00 KST, and the admin account can buy it early. Also built a dedicated first-person model holding two small handguns, one in each hand
 
 ## [0.21.0] — 2026-09-22
 
@@ -4157,7 +4173,7 @@ All three perform exactly like their base weapons.
 
 ### Fixed
 
-- **Built dedicated first-person models for 강력 총 and 화염방사기**: 강력 총 was missing a viewmodel mapping entirely and was actually showing the 주먹 model by mistake — fixed with a model that has a thicker, longer barrel than a regular handgun with a visible revolver cylinder, held in both hands. 화염방사기, which had been temporarily borrowing the 돌격소총 model, got a dedicated model with a fuel tank, hose, thick nozzle, and a glowing red ignition ring
+- **Built dedicated first-person models for POWERGUN and FLAME THROWER**: POWERGUN was missing a viewmodel mapping entirely and was actually showing the FIST model by mistake — fixed with a model that has a thicker, longer barrel than a regular handgun with a visible revolver cylinder, held in both hands. FLAME THROWER, which had been temporarily borrowing the RIFLE model, got a dedicated model with a fuel tank, hose, thick nozzle, and a glowing red ignition ring
 
 ## [0.20.0] — 2026-09-22
 
@@ -4169,13 +4185,13 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Added 화염방사기 to slot 1 (release timer: 22 hours later)**: 300 gems, 100 flame units (fixed 10 damage regardless of hit location, 0.15s delay per flame unit). Instead of a clip/reserve setup, it's **a single resource that auto-regenerates by 10 every 3 seconds while not firing**, so there's no R-key reload. Its special attack grants 3 seconds of invincibility where HP can't drop below 1 (20s cooldown). Following the same pattern as 강력 총, it becomes purchasable in the shop 22 hours after implementation (KST 2026-09-22 23:00), with a live countdown shown until then
+- **Added FLAME THROWER to slot 1 (release timer: 22 hours later)**: 300 gems, 100 flame units (fixed 10 damage regardless of hit location, 0.15s delay per flame unit). Instead of a clip/reserve setup, it's **a single resource that auto-regenerates by 10 every 3 seconds while not firing**, so there's no R-key reload. Its special attack grants 3 seconds of invincibility where HP can't drop below 1 (20s cooldown). Following the same pattern as POWERGUN, it becomes purchasable in the shop 22 hours after implementation (KST 2026-09-22 23:00), with a live countdown shown until then
 
 ## [0.18.0] — 2026-09-22
 
 ### Added
 
-- **Added 강력 총 to slot 2 (release timer: 3 days later)**: 75 gems, 4-round magazine, a high-damage low-capacity sidearm with 50 body / 100 head damage. Purchasable in the shop starting 3 days after implementation (midnight KST 2026-09-25) — until then, the shop button shows a live "Nd HH:MM:SS" countdown instead of a price and purchase is blocked, then it automatically switches to purchasable the instant the time passes, with no refresh needed
+- **Added POWERGUN to slot 2 (release timer: 3 days later)**: 75 gems, 4-round magazine, a high-damage low-capacity sidearm with 50 body / 100 head damage. Purchasable in the shop starting 3 days after implementation (midnight KST 2026-09-25) — until then, the shop button shows a live "Nd HH:MM:SS" countdown instead of a price and purchase is blocked, then it automatically switches to purchasable the instant the time passes, with no refresh needed
 
 ## [0.17.4] — 2026-09-22
 
@@ -4211,13 +4227,13 @@ All three perform exactly like their base weapons.
 
 ### Changed
 
-- **Changed RPG from a hitscan to an actual projectile**: it used to resolve instantly along the aim line; now a rocket actually flies out and detonates on the spot when it hits an opponent or the ground (reusing the same projectile-hit path as 수류탄, but unlike 수류탄, it still reloads normally). Even without a direct hit, anyone within the explosion radius takes splash damage. Also built a dedicated first-person model with a rocket loaded in the launch tube (replacing the borrowed 돌격소총 model)
+- **Changed RPG from a hitscan to an actual projectile**: it used to resolve instantly along the aim line; now a rocket actually flies out and detonates on the spot when it hits an opponent or the ground (reusing the same projectile-hit path as GRENADE, but unlike GRENADE, it still reloads normally). Even without a direct hit, anyone within the explosion radius takes splash damage. Also built a dedicated first-person model with a rocket loaded in the launch tube (replacing the borrowed RIFLE model)
 
 ## [0.16.0] — 2026-09-22
 
 ### Added
 
-- **Added RPG and 페인트볼 건 to slot 1**: actually implemented RPG (25 gems, 40 body / 80 head damage, special attack fires 2 rounds on the next trigger pull with each round's damage reduced by 20) and 페인트볼 건 (350 gems, 30 body / 40 head damage, special attack triples the damage of the next round). RPG also has a knockback effect on hit, but since 1v1 opponents run on a self-authoritative position model, only practice-mode bots are actually knocked back.
+- **Added RPG and PAINTBALL GUN to slot 1**: actually implemented RPG (25 gems, 40 body / 80 head damage, special attack fires 2 rounds on the next trigger pull with each round's damage reduced by 20) and PAINTBALL GUN (350 gems, 30 body / 40 head damage, special attack triples the damage of the next round). RPG also has a knockback effect on hit, but since 1v1 opponents run on a self-authoritative position model, only practice-mode bots are actually knocked back.
 
 ## [0.15.1] — 2026-09-21
 
@@ -4254,13 +4270,13 @@ All three perform exactly like their base weapons.
 
 ### Changed
 
-- **Rank progress bar**: replaced the small rank badge on the profile bar (which only showed text like `브론즈 1`) with a dedicated progress bar below the level/XP bar. It visualizes how far along the current rank tier you are toward promotion (e.g. `50 / 100`) the same way the XP bar does. 듀얼 (the top tier) has no next tier, so it always displays as a full bar.
+- **Rank progress bar**: replaced the small rank badge on the profile bar (which only showed text like `Bronze 1`) with a dedicated progress bar below the level/XP bar. It visualizes how far along the current rank tier you are toward promotion (e.g. `50 / 100`) the same way the XP bar does. Duel (the top tier) has no next tier, so it always displays as a full bar.
 
 ## [0.12.0] — 2026-09-20
 
 ### Added
 
-- **Rank system**: "Find 1v1 Match" is now a ranked match. The 9 ranks from Bronze to 듀얼 (25 tiers total) are shown on the profile bar, and matchmaking only looks for opponents within ±2 of the player's rank (the server queries the DB directly, so opponents can't fake their rank). The match results screen shows win/loss rank points (e.g. +22 RP, ranging from -29 to +45 depending on the tier gap with the opponent). Rank points never drop below 0. Practice matches against bots don't count toward rank. Seasons and a 듀얼 leaderboard are out of scope for now
+- **Rank system**: "Find 1v1 Match" is now a ranked match. The 9 ranks from Bronze to Duel (25 tiers total) are shown on the profile bar, and matchmaking only looks for opponents within ±2 of the player's rank (the server queries the DB directly, so opponents can't fake their rank). The match results screen shows win/loss rank points (e.g. +22 RP, ranging from -29 to +45 depending on the tier gap with the opponent). Rank points never drop below 0. Practice matches against bots don't count toward rank. Seasons and a Duel leaderboard are out of scope for now
 
 ## [0.11.0] — 2026-09-20
 
@@ -4273,7 +4289,7 @@ All three perform exactly like their base weapons.
 
 ### Fixed
 
-- **Fixed 점사소총 firing only one round and cutting off on a short click**: releasing the mouse partway through a 3-round burst left the remaining rounds unfired — because it was handled the same way as other "hold to fire" guns. Now, even a single short click fires the trigger once, and the rest of the burst automatically finishes firing ("tat-tat-tat") even after the mouse is released
+- **Fixed BURST RIFLE firing only one round and cutting off on a short click**: releasing the mouse partway through a 3-round burst left the remaining rounds unfired — because it was handled the same way as other "hold to fire" guns. Now, even a single short click fires the trigger once, and the rest of the burst automatically finishes firing ("tat-tat-tat") even after the mouse is released
 
 ## [0.10.0] — 2026-09-20
 
@@ -4297,7 +4313,7 @@ All three perform exactly like their base weapons.
 
 ### Fixed
 
-- **Fixed 점사소총 being plain full-auto instead of a real "burst"**. Added a new firing mode that fires 3 rounds "tat-tat-tat" (0.255s apart), then pauses 0.6s before the next burst — distinct from 스프레이's simultaneous-pellet mode.
+- **Fixed BURST RIFLE being plain full-auto instead of a real "burst"**. Added a new firing mode that fires 3 rounds "tat-tat-tat" (0.255s apart), then pauses 0.6s before the next burst — distinct from SPRAY's simultaneous-pellet mode.
 
 ## [0.7.0] — 2026-09-19
 
@@ -4320,7 +4336,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **Added 스프레이 to slot 2 (secondary weapon)**: a second sidearm costing 5 gems. Introduced a new firing mode (pelletsPerShot) that fires 4 pellets simultaneously per trigger pull — 60-round total magazine, loaded 20 at a time, 0.6s reload, 8 body / 15 head damage. It doesn't have a dedicated 3D model yet, so it temporarily reuses the 핸드건 model
+- **Added SPRAY to slot 2 (secondary weapon)**: a second sidearm costing 5 gems. Introduced a new firing mode (pelletsPerShot) that fires 4 pellets simultaneously per trigger pull — 60-round total magazine, loaded 20 at a time, 0.6s reload, 8 body / 15 head damage. It doesn't have a dedicated 3D model yet, so it temporarily reuses the HANDGUN model
 
 ## [0.5.0] — 2026-09-19
 
@@ -4344,11 +4360,11 @@ All three perform exactly like their base weapons.
 
 ### Balance
 
-- **Tuned slot-1 gun fire rates**: 돌격소총 and 점사소총 felt too slow, so they were buffed, and 스나이퍼 was nerfed to compensate — per-shot delay: 돌격소총 0.5s → 0.25s, 점사소총 0.4s → 0.255s, 스나이퍼 0.9s → 1.5s
+- **Tuned slot-1 gun fire rates**: RIFLE and BURST RIFLE felt too slow, so they were buffed, and SNIPER was nerfed to compensate — per-shot delay: RIFLE 0.5s → 0.25s, BURST RIFLE 0.4s → 0.255s, SNIPER 0.9s → 1.5s
 
 ### Fixed
 
-- **Fixed the magazine starting full at the beginning of a round**: 돌격소총 started with the full 60-round magazine, making the "rounds loaded per reload" rule (20 rounds) meaningless.
+- **Fixed the magazine starting full at the beginning of a round**: RIFLE started with the full 60-round magazine, making the "rounds loaded per reload" rule (20 rounds) meaningless.
 
 ## [0.3.0] — 2026-09-19
 
@@ -4356,16 +4372,16 @@ All three perform exactly like their base weapons.
 
 - **Growth/economy system (M3)**: level/XP, gems, weapon purchases, and daily quests are now saved in the browser, so progress persists after a match ends
   - Matches now grant XP on completion (50 for a win / 25 for a loss) — a level-up is shown on the results screen
-  - **The start-menu weapon buttons now double as a shop**. 점사소총 (💎30), 스나이퍼 (💎65), 메디킷 (💎200), and 수류탄 (💎10) are locked and show a price; clicking checks if you have enough gems and buys + equips it on the spot. The default weapons (돌격소총, 핸드건, 주먹, C4) remain free as before
+  - **The start-menu weapon buttons now double as a shop**. BURST RIFLE (💎30), SNIPER (💎65), MEDIKIT (💎200), and GRENADE (💎10) are locked and show a price; clicking checks if you have enough gems and buys + equips it on the spot. The default weapons (RIFLE, HANDGUN, FIST, C4) remain free as before
   - **3 daily quests**: play 3 matches (💎20), win 1 match (💎30), get 5 headshots (💎20), resetting at local midnight. The menu shows a progress bar and a "Claim" button
   - New users receive 50 starting gems
-- **Added 2 new slot-1 weapons**: 점사소총 (15/25 damage per shot, special attack instantly fires 9 rounds), 스나이퍼 (60/150 damage, special attack doubles body damage on the next shot — headshots excluded)
-- **Added 2 new slot-3 utility items**: 메디킷 (left-click for a quick 20 HP heal / Q for a careful 50 HP heal, shared charge once per round), 수류탄 (75 damage on a direct hit, 3 per round, follows an arcing trajectory)
-- **Weapon-select screen in the start menu**: slot 1 (돌격소총/점사소총/스나이퍼) and slot 3 (주먹/메디킷/수류탄) are now chosen via buttons before a match starts. Once chosen, that weapon is locked in for the match, and pressing 1/2/3 during play only "switches" between slots — you can't pull out a weapon you didn't select
+- **Added 2 new slot-1 weapons**: BURST RIFLE (15/25 damage per shot, special attack instantly fires 9 rounds), SNIPER (60/150 damage, special attack doubles body damage on the next shot — headshots excluded)
+- **Added 2 new slot-3 utility items**: MEDIKIT (left-click for a quick 20 HP heal / Q for a careful 50 HP heal, shared charge once per round), GRENADE (75 damage on a direct hit, 3 per round, follows an arcing trajectory)
+- **Weapon-select screen in the start menu**: slot 1 (RIFLE/BURST RIFLE/SNIPER) and slot 3 (FIST/MEDIKIT/GRENADE) are now chosen via buttons before a match starts. Once chosen, that weapon is locked in for the match, and pressing 1/2/3 during play only "switches" between slots — you can't pull out a weapon you didn't select
 - **Added 1 new map — a sniper map**: no central dividing wall, and longer spawn-to-spawn distance, favoring long-range weapons. Switch to it from the base map with the M key in the menu
 - **Adjustable bot difficulty**: 3 tiers (Easy/Normal/Hard), varying accuracy, headshot chance, move speed, and fire interval. Switch with the N key in the menu
-- **Dedicated first-person model for 메디킷**: added a model of a white box with a red cross, held in both hands (it previously borrowed the 핸드건 model temporarily)
-- **Added X (aim/scope) to all guns**: holding it narrows the field of view per weapon (돌격소총 55°/점사소총 50°/핸드건 60°/스나이퍼 20°, default 75°), and mouse sensitivity lowers by the same ratio. Has no effect on 주먹, 메디킷, or 수류탄
+- **Dedicated first-person model for MEDIKIT**: added a model of a white box with a red cross, held in both hands (it previously borrowed the HANDGUN model temporarily)
+- **Added X (aim/scope) to all guns**: holding it narrows the field of view per weapon (RIFLE 55°/BURST RIFLE 50°/HANDGUN 60°/SNIPER 20°, default 75°), and mouse sensitivity lowers by the same ratio. Has no effect on FIST, MEDIKIT, or GRENADE
 - **Damage numbers on hit**: hitting an opponent briefly shows a damage number over the crosshair — headshots are shown large in orange, body shots in white (health bars are still hidden)
 
 ### Balance / Changed
@@ -4381,7 +4397,7 @@ All three perform exactly like their base weapons.
 
 ### Added
 
-- **First-person hand/weapon models (viewmodel)**: 돌격소총, 핸드건, and 주먹 are now shown on screen along with hands. Includes recoil, muzzle flash, walking sway, and lowering the gun on reload. Drawn in a dedicated scene overlay so it never clips through walls
+- **First-person hand/weapon models (viewmodel)**: RIFLE, HANDGUN, and FIST are now shown on screen along with hands. Includes recoil, muzzle flash, walking sway, and lowering the gun on reload. Drawn in a dedicated scene overlay so it never clips through walls
 - **Round-start countdown (3 seconds)**: added a delay after spawning so bullets don't start flying immediately, showing 3 → 2 → 1 → Start! in the center of the screen
 - **Match results screen**: a screen with the final score and a "Play Again" button appears when a match ends
 - **Map cover objects**: added crates, pillars, and cover walls. Low crates (height 6) can be jumped onto
@@ -4391,7 +4407,7 @@ All three perform exactly like their base weapons.
 
 - **Lowered move speed**.
 - **Holding left-click now fires continuously**: it used to fire once per click.
-- **Increased 주먹's range from 3.5 to 7**, and relaxed the hit check to within a 45° cone — previously it was practically impossible to land a hit
+- **Increased FIST's range from 3.5 to 7**, and relaxed the hit check to within a 45° cone — previously it was practically impossible to land a hit
 - Replaced collision detection from an eye-height sphere to a full-body box. Fixed passing through objects lower than eye level with your body, and low ledges (1.5 or under) no longer snag movement
 - Bots no longer pass through cover, and hold off firing and approach instead when their line of sight is blocked
 
@@ -4410,7 +4426,7 @@ The first playable prototype. Implemented a first-person shooter that runs direc
 
 - First-person movement/look/jump/collision (WASD, Space, pointer lock)
 - A basic map: red/blue spawn zones, a wall passable only through the center
-- 3 weapon slots: 돌격소총, 핸드건, 주먹, plus the always-available gadget C4 (G key)
+- 3 weapon slots: RIFLE, HANDGUN, FIST, plus the always-available gadget C4 (G key)
 - Implemented magazine/reload/per-shot delay/location-based damage/special attack (Q)
 - Practice-mode opponent bot AI (1v1)
 - Round/match rules: 1-minute limit, first to 3 points wins, higher HP wins on timeout

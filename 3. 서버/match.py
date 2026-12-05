@@ -380,6 +380,11 @@ def _ranked_entry_error(username, rank_index):
     return f"{username}님은 랭크전에 필요한 무기가 부족합니다({detail}, 이번 시즌 무료 무기 포함)."
 
 
+# json.loads의 parse_constant — NaN · Infinity는 표준 JSON이 아니라 받지 않는다(server.py의 reject_json_constant와 같다).
+def _reject_json_constant(name):
+    raise ValueError(f"JSON에 {name}은 쓸 수 없습니다")
+
+
 def _do_handshake(handler):
     key = handler.headers.get("Sec-WebSocket-Key")
     if not key:
@@ -467,11 +472,17 @@ def _other_members(username):
 
 def _member_conn(username, target_username):
     """같은 방 안에서 target_username 한 명의 소켓만 — hit처럼 특정 한 명에게만 보낼 때
-    쓴다. 같은 방이 아니거나(이미 나갔거나 공격자가 방에 없으면) None."""
+    쓴다. 같은 방이 아니거나(이미 나갔거나 공격자가 방에 없으면) None.
+    **상대 팀만** 돌려준다 — 게임은 적에게만 hit를 보낸다(src/main.js의 sendHit). 예전엔 자기 자신이나 팀원도 골라져,
+    고친 클라이언트가 팀원을 쏘아 죽일 수 있었다."""
     with _lock:
         room_id = _player_room.get(username)
         room = _rooms.get(room_id) if room_id else None
         if not room:
+            return None
+        teams = room.get("teams", {})
+        my_team, target_team = teams.get(username), teams.get(target_username)
+        if my_team is None or target_team is None or my_team == target_team:
             return None
         return room["members"].get(target_username)
 
@@ -1152,8 +1163,8 @@ def _serve_spectator(handler, conn, username, target):
             if opcode != 0x1:
                 continue
             try:
-                msg = json.loads(payload.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                msg = json.loads(payload.decode("utf-8"), parse_constant=_reject_json_constant)
+            except ValueError:  # UnicodeDecodeError · JSONDecodeError · NaN/Infinity(그대로 중계하면 받는 브라우저의 JSON.parse가 버린다)
                 continue
             if not isinstance(msg, dict):
                 continue
@@ -1215,8 +1226,8 @@ def handle(handler):
             if opcode != 0x1:  # 텍스트(JSON) 프레임만 처리
                 continue
             try:
-                msg = json.loads(payload.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
+                msg = json.loads(payload.decode("utf-8"), parse_constant=_reject_json_constant)
+            except ValueError:  # UnicodeDecodeError · JSONDecodeError · NaN/Infinity(그대로 중계하면 받는 브라우저의 JSON.parse가 버린다)
                 continue
             if not isinstance(msg, dict):
                 continue

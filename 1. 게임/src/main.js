@@ -255,6 +255,17 @@ function rebuildMap(mapId) {
   }
 }
 
+// 투명 + 양면 재질을 한 번에 그리기(성능 최적화 — 오래된 기기). three.js는 이런 재질을 뒷면 → 앞면 두 번에 나눠 그리는데, 그때마다
+// 재질을 "다시 맞춰야 함"으로 표시해 셰이더 열쇠를 다시 계산하고 프로그램을 갈아 끼운다 — 사격장에서는 한 재질이 한 프레임에 150번씩
+// 다시 맞춰지고 있었다. 순서가 상관없는 것(가산 혼합 — 빛 · 빛무리)과 납작한 판(평면 · 고리 · 원 — 한 삼각형은 앞이든 뒤든 한쪽만
+// 보인다)은 한 번에 그려도 화면이 똑같다. 닫힌 투명 물체(유리 상자 등)는 예전처럼 두 번 그린다. 재질을 그리기 직전에 three.js가
+// 부르는 자리(material.onBeforeRender)에서 한 번만 표시한다.
+const FLAT_GEOMETRIES = new Set(["PlaneGeometry", "CircleGeometry", "RingGeometry", "ShapeGeometry"]);
+THREE.Material.prototype.onBeforeRender = function singlePassWhenSafe(_renderer, _scene, _camera, geometry) {
+  if (this.forceSinglePass || this.transparent !== true || this.side !== THREE.DoubleSide) return;
+  if (this.blending === THREE.AdditiveBlending || FLAT_GEOMETRIES.has(geometry?.type)) this.forceSinglePass = true;
+};
+
 // 숨겨 두고 꺼내 쓰는 것들의 묶음 — 폭발 · 처치 · 무기 효과의 입자 풀(1,300개 넘는 스프라이트)과 사격장 과녁. 대부분 늘 숨어
 // 있는데, three.js는 숨은 물체의 행렬도 매 프레임 다시 계산한다(장면 전체 갱신의 절반이 이것이었다). 이 묶음은 움직이지 않는
 // 원점이라 자기 행렬은 건너뛰고, **보이는 것만** 갱신한다 — 숨었다가 다시 보이면 그 프레임에 바로 갱신되니 화면은 똑같다.
@@ -2532,7 +2543,7 @@ multiplayer.onPartyCancel((msg) => {
 document.addEventListener("keydown", (e) => {
   if (e.code !== "KeyY" || e.repeat || !partyToastKey()) return;
   if (getActionForCode("KeyY")) return;
-  if (e.target instanceof HTMLInputElement) return;
+  if (isTypingTarget(e.target)) return;
   e.preventDefault();
   acceptPartyToast();
 });
@@ -5276,6 +5287,32 @@ multiplayer.onOpponentLeft((msg) => {
 // 먼저 바꿔 두는 이유는, 아래 unlock()이 쏘는 "unlock" 이벤트 리스너가 appState가
 // "match"면 패배(forfeitMatch)로 처리해 버리기 때문이다 — 이건 플레이어 잘못이 아니라
 // 관리자 조치이므로 패배 처리하면 안 된다.
+// 대전 서버와의 연결이 끊겼다(서버 재시작 · 업데이트 배포 · 인터넷 끊김) — 서버는 이미 나를 나간 사람으로 처리했다(3. 서버/
+// match.py의 _cleanup — 상대는 "상대가 나갔습니다"로 이긴다). 예전엔 화면이 이를 몰라, 대기 중이면 영영 "찾는 중"에 머물고
+// 매치 중이면 멈춘 상대를 앞에 두고 라운드 · 매치 제한시간(최대 10분)이 끝날 때까지 혼자 남았다. 창을 닫고 나간 것과 같이
+// 결과는 매기지 않고, 로비로 돌려보낸 뒤 알린다. 이미 끝난 매치(결과창)는 건드리지 않는다.
+multiplayer.onClosed(() => {
+  if (!pvpMode || (appState === "match" && roundManager.state === "matchEnd")) return;
+  firing = false;
+  partySearch = null;
+  hideMatchmaking();
+  // 아래에서 포인터 잠금을 풀 때 "unlock" 처리가 도중 이탈(forfeitMatch)로 보지 않게 판을 먼저 끝낸다.
+  if (appState === "match") roundManager.forceMatchEnd();
+  endPvpMatch();
+  if (pvpMatchMode === "custom") pvpMatchMode = "ranked";
+  appState = "lobby";
+  stopMatchWaitTimer();
+  rebuildMap("lobby");
+  setHudMode("lobby");
+  roundManager.resetMatch(); // 다음에 들어올 때 끊긴 판의 점수가 남아 있지 않게(leaveToLobby와 같다)
+  if (player.controls.isLocked) player.controls.unlock(); // "unlock" 처리가 시작 메뉴를 띄운다
+  else {
+    showMenu();
+    syncProfileUI(profile);
+  }
+  showBanner(t("matchConnectionLost"), 3500);
+});
+
 multiplayer.onServerPaused((msg) => {
   firing = false;
   if (pvpMode) endPvpMatch();
@@ -5295,6 +5332,7 @@ multiplayer.onServerPaused((msg) => {
 // 클릭 뒤에 된다 — 그 사이에도 카운트다운(무기 선택 10초)은 상대와 똑같이 흐른다. 클릭은 아래 document 클릭이 받는다.
 let clickToPlayHintShown = false;
 multiplayer.onMatched((msg) => {
+  const arrivedAt = performance.now(); // 아래 catchUpCountdown — 맵을 짓느라 흐른 시간을 잰다
   partySearch = null; // 방으로 찾던 중이었다면 찾기는 여기서 끝난다(방은 남는다)
   hidePartyToast();
   hideMatchmaking();
@@ -5308,8 +5346,21 @@ multiplayer.onMatched((msg) => {
     return;
   }
   beginPvpRound(msg);
+  catchUpCountdown(arrivedAt);
   if (!player.controls.isLocked) promptClickToPlay();
 });
+
+// 매치가 잡힌 순간부터 맵을 짓고 미리보기를 찍느라 흐른 시간만큼 첫 카운트다운을 당긴다. 모두가 같은 순간에 "잡혔다"를
+// 받지만, 예전엔 카운트다운이 맵을 다 지은 **뒤에** 10초부터 시작해 느린 컴퓨터일수록 늦게 시작했다 — 그 차이(오래된 기기는
+// 몇 초)만큼 빠른 쪽이 먼저 움직이고 쏠 수 있었고, 라운드 시계도 끝까지 어긋났다. 뺀 시간은 다음 프레임의 시계에서 또 빼지
+// 않게 시계를 지금으로 맞춘다(그 프레임의 dt는 0.1초로 잘려서, 지은 시간이 그대로 사라졌었다).
+function catchUpCountdown(since) {
+  const spent = (performance.now() - since) / 1000;
+  if (roundManager.state === "countdown" && spent > 0) {
+    roundManager.countdownLeft = Math.max(0.05, roundManager.countdownLeft - spent);
+  }
+  clock.getDelta();
+}
 document.addEventListener("click", () => {
   if (appState === "match" && !player.controls.isLocked && roundManager.state !== "matchEnd") player.controls.lock();
 });
@@ -5478,6 +5529,13 @@ refreshCycleLabels();
 
 document.addEventListener("keydown", (e) => {
   if (player.controls.isLocked) return;
+  // 글자를 치는 중이면 단축키가 아니다 — 예전엔 로그인 아이디 · 비밀번호, 맵 이름, 투표 질문에 "t"를 치면 랭크전 인원이,
+  // "m"을 치면 맵이 바뀌었다(아이디 "tester"를 치면 인원이 3v3이 돼 있었다).
+  if (isTypingTarget(e.target)) return;
+  // 시작 메뉴(로비)에서만 바꾼다. 예전엔 매치 중이라도 포인터만 풀려 있으면(잡히고 클릭하기 전 · 밴 · 결과창) M이
+  // roundManager.resetMatch()를 불러 판이 처음부터 다시 시작됐다 — 사람과 하는 매치면 상대와 점수가 어긋나고, 결과창에서
+  // 누르면 끝난 매치가 "진행 중"으로 돌아가 다음 Esc가 도중 이탈(신뢰도 차감)로 처리됐다. 맵 메이커 편집 화면도 제외한다.
+  if (appState !== "lobby" || mapEditing) return;
   if (e.code === "KeyM") {
     // M은 라벨만 바꾼다 — 예전엔 여기서 곧장 rebuildMap(MAP_CYCLE[mapIndex].id)을 불러
     // 고른 전투 맵을 그 자리에서 미리 지었는데, 그러면 메뉴를 보는 동안(아직 포인터 잠금
@@ -5519,6 +5577,12 @@ const _dashDir = new THREE.Vector3(); // 낫 특수공격 — camera.getWorldDir
 
 function canPlayerAct() {
   return player.controls.isLocked && player.alive && (roundManager.state === "active" || appState === "range");
+}
+
+// 키를 누른 곳이 글자 입력칸인가 — 그때 누른 키는 게임 단축키로 쓰지 않는다.
+function isTypingTarget(target) {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
+    || Boolean(target?.isContentEditable);
 }
 
 // 조준 시야각을 목표치로 부드럽게 옮기고, 마우스 감도를 같은 비율로 낮춘다 — 화면상

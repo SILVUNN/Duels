@@ -54,7 +54,8 @@ def _new_poll_id():
 def create_poll(username, question, options):
     if username != ADMIN_USERNAME:
         return None, "투표는 관리자 계정만 만들 수 있습니다."
-    question = (question or "").strip()
+    # 문자열이 아니면(숫자 등) 빈 질문으로 본다 — 예전엔 .strip()에서 터져 요청이 응답 없이 끊겼다.
+    question = question.strip() if isinstance(question, str) else ""
     if not question:
         return None, "질문을 입력해 주세요."
     if len(question) > MAX_QUESTION_LEN:

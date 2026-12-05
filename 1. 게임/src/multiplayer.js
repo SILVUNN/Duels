@@ -29,6 +29,7 @@ export function createMultiplayer() {
     opponentLeft: null,
     serverPaused: null,
     error: null,
+    closed: null,
     partyWaiting: null,
     partyQueued: null,
     partyCancel: null,
@@ -45,18 +46,27 @@ export function createMultiplayer() {
         return;
       }
       ws = socket;
+      let opened = false;
 
       socket.addEventListener("open", () => {
+        opened = true;
         startPinging();
         resolve();
       }, { once: true });
+      // 붙지도 못했다 — 붙은 뒤에 끊긴 것은 아래 close가 알린다(여기서도 알리면 같은 일을 두 번 처리한다).
       socket.addEventListener("error", () => {
+        if (opened) return;
         handlers.error?.(t("matchServerUnreachable"));
         reject(new Error("웹소켓 연결 실패")); // 화면엔 안 뜨는 내부 진단용 메시지라 번역 대상이 아니다
       }, { once: true });
       socket.addEventListener("close", () => {
-        if (ws === socket) ws = null;
+        // disconnect()로 우리가 닫았거나 이미 새 연결로 바꿨으면 지난 소켓의 일이다 — 새 연결의 핑을 멈추면 안 된다.
+        if (ws !== socket) return;
+        ws = null;
         stopPinging();
+        // 붙어 있다가 저쪽에서 끊겼다(서버 재시작 · 업데이트 배포 · 인터넷 끊김). 예전엔 아무에게도 알리지 않아, 대기 중이면
+        // 영영 "찾는 중"이었고 매치 중이면 멈춘 상대를 앞에 두고 혼자 남았다(main.js의 onClosed).
+        if (opened) handlers.closed?.();
       });
       socket.addEventListener("message", (e) => {
         let msg;
@@ -239,6 +249,7 @@ export function createMultiplayer() {
     onOpponentLeft: (cb) => { handlers.opponentLeft = cb; },
     onServerPaused: (cb) => { handlers.serverPaused = cb; },
     onError: (cb) => { handlers.error = cb; },
+    onClosed: (cb) => { handlers.closed = cb; },
     onPartyWaiting: (cb) => { handlers.partyWaiting = cb; },
     onCustomRoom: (cb) => { handlers.customRoom = cb; },
     onPartyQueued: (cb) => { handlers.partyQueued = cb; },

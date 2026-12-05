@@ -476,8 +476,15 @@ export function setHudMode(mode) {
   // 사격장 — 점수판 · 카운트다운 · 무기 선택 창 대신 왼쪽 위 기록판(src/rangeUi.js)이 뜬다. 조작 안내도 기록판에 있다.
   hudEl.classList.toggle("range-mode", mode === "range");
   lobbyHintEl.hidden = mode === "match" || mode === "range";
-  // 로비의 Enter는 관리자면 봇 연습 매치, 그 외 계정이면 일반 매치 찾기다(syncPlayModes).
-  lobbyHintEl.textContent = mode === "pvpWaiting" ? t("lobbyHintWaiting")
+  hudMode = mode;
+  renderLobbyHint();
+}
+
+// 로비의 Enter는 관리자면 봇 연습 매치, 그 외 계정이면 일반 매치 찾기다(syncPlayModes). 언어를 바꾸면 다시 쓴다 — 예전엔 모드가
+// 바뀔 때만 써서, 설정에서 언어를 바꿔도 로비 안내가 앞 언어로 남았다.
+let hudMode = "lobby";
+function renderLobbyHint() {
+  lobbyHintEl.textContent = hudMode === "pvpWaiting" ? t("lobbyHintWaiting")
     : practiceAllowed ? t("lobbyHintEnter") : t("lobbyHintEnterNormal");
 }
 
@@ -489,6 +496,7 @@ let practiceAllowed = false;
 export function syncPlayModes(profile) {
   practiceAllowed = Boolean(profile?.isAdmin);
   for (const row of document.querySelectorAll(".practiceOnly")) row.hidden = !practiceAllowed;
+  renderLobbyHint(); // 관리자면 "매치 시작", 아니면 "일반 매치 찾기" — 로그인한 계정에 맞춘다
   syncKeybindHints();
 }
 
@@ -597,6 +605,18 @@ function renderReload(weapon) {
   }
 }
 
+// 매 프레임 불리는 HUD의 쓰기 — 값이 바뀔 때만 DOM을 건드린다(성능 최적화 — 오래된 기기). 같은 글자 · 같은 너비를 다시
+// 넣기만 해도 브라우저는 매 프레임 스타일을 다시 계산하고 배치를 다시 잡았다(교전 중 프레임마다 한 번씩).
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+function setWidth(el, value) {
+  if (el.style.width !== value) el.style.width = value;
+}
+function setHidden(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
 // 점수가 바뀌는 순간만 튀어 오른다 — updateHUD는 매 프레임 불리므로 값이 같으면 건드리지 않는다.
 function setTeamScore(scoreEl, value) {
   const text = String(value);
@@ -668,14 +688,14 @@ let lastTrayKey = "";
 let lastHpShown = -1;
 export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = "red", weapon, state, countdownLeft, channel = null, equipped = [], rooted = null }) {
   // 스토퍼(밧줄)에 다리가 묶였다 — 남은 시간과 막대. 풀리면 숨는다.
-  rootedHudEl.hidden = !rooted;
-  rootedVignetteEl.hidden = !rooted;
+  setHidden(rootedHudEl, !rooted);
+  setHidden(rootedVignetteEl, !rooted);
   if (rooted) {
-    rootedLabelEl.textContent = t("rootedLabel", rooted.left.toFixed(1));
-    rootedFillEl.style.width = `${Math.max(0, Math.min(100, (rooted.left / Math.max(0.01, rooted.total)) * 100)).toFixed(1)}%`;
+    setText(rootedLabelEl, t("rootedLabel", rooted.left.toFixed(1)));
+    setWidth(rootedFillEl, `${Math.max(0, Math.min(100, (rooted.left / Math.max(0.01, rooted.total)) * 100)).toFixed(1)}%`);
   }
   const playerPct = Math.max(0, (playerHP / CHARACTER.maxHP) * 100);
-  hpPlayerEl.style.width = `${playerPct}%`;
+  setWidth(hpPlayerEl, `${playerPct.toFixed(2)}%`);
   // 살아 있는데 0으로 보이지 않게 올림한다. 매 프레임 불리므로 값이 바뀔 때만 건드린다.
   const hpShown = Math.max(0, Math.ceil(playerHP));
   if (hpShown !== lastHpShown) {
@@ -696,15 +716,17 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
 
   const m = Math.floor(Math.max(0, timeLeft) / 60);
   const s = Math.floor(Math.max(0, timeLeft) % 60);
-  timerEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
+  setText(timerEl, `${m}:${String(s).padStart(2, "0")}`);
 
   // 왼쪽은 늘 파란 팀, 오른쪽은 늘 빨간 팀 — 내 점수(playerScore)가 어느 쪽인지는 내 팀에 달렸다.
   setTeamScore(scoreBlueEl, mySide === "blue" ? playerScore : botScore);
   setTeamScore(scoreRedEl, mySide === "blue" ? botScore : playerScore);
-  teamBlueEl.classList.toggle("mine", mySide === "blue");
-  teamRedEl.classList.toggle("mine", mySide !== "blue");
+  if (teamBlueEl.classList.contains("mine") !== (mySide === "blue")) {
+    teamBlueEl.classList.toggle("mine", mySide === "blue");
+    teamRedEl.classList.toggle("mine", mySide !== "blue");
+  }
 
-  weaponNameEl.textContent = translateWeaponName(weapon.def.id);
+  setText(weaponNameEl, translateWeaponName(weapon.def.id));
   // 워혼은 탄약이 아니라 대기시간(fireDelay 30초)만으로 무제한 사용하는 유틸리티라
   // 근접무기와 같은 자리에 "—"를 보여준다 — 탄약 수(항상 0)를 그대로 보여주면 "못 쓴다"는
   // 오해를 준다.
@@ -712,8 +734,8 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
   // 남았는지도 뜨게"). 준비됐으면 "준비됨". 예전엔 근접·워혼이 늘 "—"라 언제 다시 쓸 수 있는지
   // 알 수 없었다.
   const activeCd = cooldownOf(weapon);
-  ammoTextEl.classList.toggle("cooling", Boolean(activeCd));
-  ammoTextEl.textContent = activeCd
+  if (ammoTextEl.classList.contains("cooling") !== Boolean(activeCd)) ammoTextEl.classList.toggle("cooling", Boolean(activeCd));
+  setText(ammoTextEl, activeCd
     ? t("cooldownLeft", fmtCooldown(activeCd.left))
     : isReusable(weapon.def) && !weapon.def.maxAmmo // 탄약 없이 대기 시간만 있는 무기(워혼·C4·스프링·낫)
       ? t("cooldownReady")
@@ -721,7 +743,7 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
         ? "—"
         : weapon.def.reloadChunk != null
           ? `${weapon.ammo} / ${weapon.reserveAmmo}`
-          : String(weapon.ammo);
+          : String(weapon.ammo));
 
   // 손에 들지 않은 장착 무기 중 대기 중인 것 — 칩(이름 · 남은 초 · 줄어드는 막대).
   const tray = equipped.filter((w) => w !== weapon).map((w) => ({ w, cd: cooldownOf(w) })).filter((x) => x.cd);
@@ -735,25 +757,25 @@ export function updateHUD({ playerHP, timeLeft, playerScore, botScore, mySide = 
   }
 
   // 붕대 감기 진행 막대.
-  channelBarEl.hidden = !channel;
+  setHidden(channelBarEl, !channel);
   if (channel) {
     const left = Math.max(0, channel.seconds - channel.t);
-    channelLabelEl.textContent = t(channel.pet ? "channelPet" : "channelBandage", left.toFixed(1));
-    channelFillEl.style.width = `${Math.min(100, (channel.t / channel.seconds) * 100).toFixed(1)}%`;
+    setText(channelLabelEl, t(channel.pet ? "channelPet" : "channelBandage", left.toFixed(1)));
+    setWidth(channelFillEl, `${Math.min(100, (channel.t / channel.seconds) * 100).toFixed(1)}%`);
   }
   renderReload(weapon);
 
   // 활 충전 게이지 — 활을 들었을 때만 보인다. 당긴 비율로 막대를 채우고 지금 단계를
   // 숫자로 적는다(단계가 올라가는 순간 색이 바뀌어 "올랐다"가 눈에 들어온다).
   const stages = weapon.def.chargeStages;
-  chargeGaugeEl.hidden = !stages;
+  setHidden(chargeGaugeEl, !stages);
   if (stages) {
     const ratio = weapon.chargeRatio ?? 0;
     const stage = weapon.chargeStage ?? 0;
-    chargeFillEl.style.width = `${ratio * 100}%`;
-    chargeGaugeEl.classList.toggle("charging", Boolean(weapon.charging));
-    chargeGaugeEl.dataset.stage = String(stage);
-    chargeStageTextEl.textContent = t("chargeStage", stage, stages.length - 1);
+    setWidth(chargeFillEl, `${(ratio * 100).toFixed(1)}%`);
+    if (chargeGaugeEl.classList.contains("charging") !== Boolean(weapon.charging)) chargeGaugeEl.classList.toggle("charging", Boolean(weapon.charging));
+    if (chargeGaugeEl.dataset.stage !== String(stage)) chargeGaugeEl.dataset.stage = String(stage);
+    setText(chargeStageTextEl, t("chargeStage", stage, stages.length - 1));
   }
 
   updateCountdown(state, countdownLeft);
@@ -771,12 +793,12 @@ export function updateNetStats(fps, ping) {
 // 이 창은 무기 선택 시간도 겸하므로 #weaponSelectPanel도 같은 조건으로 같이 띄운다.
 function updateCountdown(state, countdownLeft) {
   if (state !== "countdown") {
-    countdownEl.classList.remove("show");
-    weaponSelectPanelEl.classList.remove("show");
+    if (countdownEl.classList.contains("show")) countdownEl.classList.remove("show");
+    if (weaponSelectPanelEl.classList.contains("show")) weaponSelectPanelEl.classList.remove("show");
     return;
   }
   const n = Math.ceil(countdownLeft);
-  countdownEl.textContent = n > 0 ? String(n) : t("matchStart");
+  setText(countdownEl, n > 0 ? String(n) : t("matchStart"));
   countdownEl.classList.add("show");
   weaponSelectPanelEl.classList.add("show");
 }
@@ -3532,6 +3554,9 @@ for (const btn of langOptionButtons) {
 // 소유한(퀘스트 진행도·랭크 표시처럼 profile이 있어야 하는) 부분은 main.js가 같은
 // 이벤트를 따로 듣는다.
 window.addEventListener("duels:languagechange", () => {
+  // 계정 줄의 "님"(한국어일 때만 붙는다)과 로비 안내 — 로그인 · 모드가 바뀔 때만 쓰던 것이라 언어를 바꿔도 앞 언어로 남았다.
+  setAuthUser(authUsername);
+  renderLobbyHint();
   syncKeybindHints();
   if (!settingsScreenEl.hidden) renderKeybinds(); // 언어를 고르는 곳이 설정 안이라, 창이 열린 채로 탭만 옮겨도 새 언어로 보여야 한다
   renderSlotLabels();

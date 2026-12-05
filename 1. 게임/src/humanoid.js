@@ -256,25 +256,28 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
       lods[key] = lod3(ms);
       rig.add(lods[key]);
     }
-    const attach = (boneObj, key, mat) => {
+    // 그림자는 윤곽을 만드는 큰 부품만 드리운다(성능 최적화 — 오래된 기기). 그림자 판은 맵 전체를 2048칸으로 덮어 한 칸이
+    // 10 ~ 15cm라, 손 · 허리띠 · 무릎 보호대 · 발 · 머리카락 같은 작은 부품은 그림자에 거의 보이지 않는데 사람마다 그림자 그리기를
+    // 10번 넘게 더했다.
+    const attach = (boneObj, key, mat, shadow = false) => {
       const ms = parts[key].map((geo) => {
         const m = new THREE.Mesh(geo, mat);
-        m.castShadow = true;
+        m.castShadow = shadow;
         return m;
       });
       const lod = lod3(ms);
       boneObj.add(lod);
       return lod;
     };
-    lods.head = attach(bone.head, "head", mats.skin);
+    lods.head = attach(bone.head, "head", mats.skin, true);
     lods.hair = attach(bone.head, "hair", mats.hair);
-    lods.vest = attach(bone.chest, "vest", mats.vest);
+    lods.vest = attach(bone.chest, "vest", mats.vest, true);
     attach(bone.hips, "belt", mats.belt);
     attach(bone.handR, "handR", mats.glove);
     attach(bone.handL, "handL", mats.glove);
     for (const s of ["L", "R"]) {
       attach(bone[`foot${s}`], "bootFoot", mats.boot);
-      attach(bone[`shin${s}`], "bootShaft", mats.boot);
+      attach(bone[`shin${s}`], "bootShaft", mats.boot, true);
       lods.kneePads.push(attach(bone[`shin${s}`], "kneePad", mats.pad));
     }
     partsReady = parts;
@@ -349,7 +352,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
       for (const [k, geo] of Object.entries(gun.geos)) {
         const base = mats[GUN_MAT[k]];
         const m = new THREE.Mesh(geo, moon && base ? moonGunMaterial(base, moon.rarity) : base);
-        m.castShadow = true;
+        m.castShadow = false; // 가슴 앞에 든 총은 몸 그림자와 겹친다 — 부품마다 그림자 그리기를 더하지 않는다(성능 최적화)
         root.add(m);
         gunMeshes.push(m);
       }

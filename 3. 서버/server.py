@@ -1127,6 +1127,13 @@ def _gzip_bytes(raw):
     return gzip.compress(raw, compresslevel=6, mtime=0)
 
 
+def reject_json_constant(name):
+    """json.loads의 parse_constant — NaN · Infinity를 받지 않는다. 표준 JSON이 아니고 브라우저의 JSON.stringify는 만들지 않는데, 파이썬은
+    기본으로 받아들인다. 예전엔 프로필 저장의 숫자 칸(레벨 · 신뢰도 · 처치 수 등 32곳)에 Infinity를 넣으면 int()에서 터져 요청이 응답 없이
+    끊겼다."""
+    raise ValueError(f"JSON에 {name}은 쓸 수 없습니다")
+
+
 def _git_show_cached(commit, rel_path):
     """그 커밋의 파일 내용(bytes) — 없던 파일이면 _GIT_MISSING, git이 실패하면 None. 커밋 해시(40자)일 때만 메모리에 둔다."""
     cacheable = isinstance(commit, str) and len(commit) == 40 and all(c in "0123456789abcdef" for c in commit)
@@ -1387,8 +1394,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return None
         raw = self.rfile.read(length)
         try:
-            data = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            data = json.loads(raw.decode("utf-8"), parse_constant=reject_json_constant)
+        except ValueError:  # UnicodeDecodeError · JSONDecodeError · NaN/Infinity 모두 ValueError다
             self.send_json(400, {"error": "JSON 형식이 아닙니다."})
             return None
         # 모든 API의 본문은 JSON 객체다 — 배열 · 문자열 · 숫자가 오면 처리기가 data.get(...)에서 죽어 응답 없이 연결이 끊겼다
