@@ -10,6 +10,8 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.211.0] — 2026-12-05
+
 ### Added
 
 - Production server setup (`4. 배포/`) — a single Docker Compose stack brings up HTTPS (automatic domain certificates), the game server and automatic account-database backups. Account data is stored separately from the code, so updates never touch it.
