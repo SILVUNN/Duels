@@ -1,0 +1,61 @@
+# DUELS 실제 서비스 구성 — 이 폴더에서 `docker compose up -d --build`.
+# 자세한 설명은 README.md.
+#
+#   caddy  : 바깥(80 · 443)을 받는 유일한 입구. HTTPS · 웹소켓을 app으로 넘긴다.
+#   app    : 3. 서버/server.py. 저장소(..)를 읽기 전용으로 붙이고, DB · 상태 파일은 duels-data 볼륨에.
+#   backup : duels-data의 duels.db를 주기적으로 backups/에 떠 둔다.
+name: duels
+
+services:
+  app:
+    build: .
+    image: duels-runtime:local
+    init: true  # docker stop 신호를 파이썬에 바로 전한다
+    restart: unless-stopped
+    working_dir: /repo
+    command: ["python3", "/repo/3. 서버/server.py", "8080"]
+    env_file: .env
+    environment:
+      DUELS_DATA_DIR: /data
+      DUELS_TRUST_PROXY: "1"
+    volumes:
+      - ..:/repo:ro
+      - duels-data:/data
+    expose:
+      - "8080"  # 바깥에는 열지 않는다 — caddy만 닿는다(X-Forwarded-For를 믿을 수 있는 이유)
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "${DUELS_HTTP_PORT:-80}:80"
+      - "${DUELS_HTTPS_PORT:-443}:443"
+    environment:
+      DUELS_DOMAIN: ${DUELS_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data  # 발급받은 인증서 — 지우면 다시 발급받는다
+      - caddy-config:/config
+
+  backup:
+    image: python:3.12-slim-bookworm  # 표준 라이브러리(sqlite3)만 쓴다
+    depends_on:
+      - app
+    init: true
+    restart: unless-stopped
+    command: ["python3", "/opt/backup.py"]
+    environment:
+      DUELS_DATA_DIR: /data
+      TZ: KST-9  # 이 이미지엔 tzdata가 없어 POSIX 표기로 한국 시간(백업 파일 이름 · 로그)
+      DUELS_BACKUP_INTERVAL_HOURS: ${DUELS_BACKUP_INTERVAL_HOURS:-24}
+      DUELS_BACKUP_KEEP: ${DUELS_BACKUP_KEEP:-14}
+    volumes:
+      - ./backup.py:/opt/backup.py:ro
+      - duels-data:/data
+
+volumes:
+  duels-data:
+  caddy-data:
+  caddy-config:

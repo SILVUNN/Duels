@@ -14,6 +14,7 @@ Roblox 라이벌 계열을 참고한 PC용 1인칭 슈팅 게임. 이 파일은 
 | [1. 게임/](1.%20게임/README.md) | 실행 가능한 게임 코드 + [CHANGELOG](1.%20게임/CHANGELOG.md) |
 | [2. 개발/](2.%20개발/README.md) | 개발 운영 문서 — 규칙, 로드맵, 릴리스 절차 |
 | [3. 서버/](3.%20서버/README.md) | 계정/로그인·프로필 저장 서버 (Python 표준 라이브러리) |
+| [4. 배포/](4.%20배포/README.md) | 실제 서버 배포 — Docker Compose(Caddy HTTPS + 서버 + DB 백업) |
 
 ## 반드시 지킬 것
 
