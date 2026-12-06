@@ -35,10 +35,21 @@
 //   그리고 10초 내내 아주 작은 **긴장 상승음**이 깔린다(낮은 A에서 한 옥타브 위로, 점점 밝게).
 //   (사용자 요청 — "카운트다운 소리도 세련되게")
 //
-// ## 적이 죽는 소리 — 내가 죽인 건지 알 수 있어야 한다
+// ## 사람이 쓰러지는 소리 — 신호음이 아니라 사람이어야 한다
 //
-// 피격음과 구분되지 않으면 "맞혔다"와 "죽였다"를 헷갈린다. 네 겹으로 쌓고(하강음 · 임팩트 ·
-// 장비 쓸리는 소리 · 금속 울림) **왼쪽에서 죽었으면 왼쪽에서** 들리게 패닝한다.
+// 사용자 요청 — "사람 죽는 소리 훨씬 더 좋게 (지금은 너무 별로)". 예전 판은 전자음 하강(톱니 "뾰-ㅇ") + 쿵 + 금속 "쨍"이라
+// 사람이 쓰러지는 게 아니라 게임 신호음으로 들렸다. 이제는 실제로 사람이 쓰러질 때 나는 소리를 **시간 순서대로** 쌓는다
+// (scheduleDeathSound):
+//
+//   0.00초 — 목소리. 짧은 신음 셋("윽" · "어억" · "크억") 가운데 하나다. 성대 펄스(배음이 위로 갈수록 줄어드는 파형)가 음높이가
+//            떨어지며 잘게 떨리고(지터), 입 모양(포먼트 셋)이 모음에서 모음으로 미끄러지고, 끝은 목이 잠긴 듯 갈라진다(보컬
+//            프라이). 숨소리가 같은 입 모양을 지나 섞이고, 길게 꺾이는 신음 뒤에는 숨이 빠져나간다.
+//   0.12초 — 무릎이 먼저 바닥에 닿는 작은 "툭"과 옷이 쓸리는 소리.
+//   0.32초 — 옷이 펄럭이는 "훅" 끝에 상체가 바닥에 떨어지는 "쿵"(묵직한 저음 + 몸이 바닥을 치는 "퍽").
+//   0.36초 — 버클 · 끈이 짤랑이고, 놓친 총이 바닥에 떨어져 두세 번 튄다(점점 작게, 금속의 비정수배 울림).
+//
+// 매번 같은 소리면 기계음이다 — 신음을 셋 중에서 고르고 음높이 · 박자 · 총이 튀는 소리를 매번 조금씩 바꾼다. 그리고
+// **왼쪽에서 죽었으면 왼쪽에서** 들리게 패닝하고, 멀리서 죽었으면 작고 먹먹하게(고역이 먼저 죽는다) 잔향을 더 섞는다.
 
 import { getSharedAudioContext } from "./audioContext.js";
 import { createVoice } from "./audioBus.js";
@@ -59,7 +70,7 @@ const SILENT = 0.0001;
 
 // 짧은 잡음 한 방 — "때리는" 트랜지언트의 재료. sweepTo를 주면 필터가 그 주파수까지
 // 미끄러져 "치익" 하고 지나가는 느낌이 된다.
-function noise(ctx, out, when, { duration, filterType, freq, sweepTo, q = 1, peak }) {
+function noise(ctx, out, when, { duration, filterType, freq, sweepTo, q = 1, peak, attack = 0 }) {
   const length = Math.max(1, Math.ceil(ctx.sampleRate * duration));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -72,7 +83,12 @@ function noise(ctx, out, when, { duration, filterType, freq, sweepTo, q = 1, pea
   if (sweepTo) filter.frequency.exponentialRampToValueAtTime(Math.max(30, sweepTo), when + duration);
   filter.Q.value = q;
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(peak, when);
+  if (attack > 0) { // 부풀어 오르는 잡음(옷이 펄럭이는 "훅") — 커졌다가 사라진다
+    gain.gain.setValueAtTime(SILENT, when);
+    gain.gain.exponentialRampToValueAtTime(peak, when + attack);
+  } else {
+    gain.gain.setValueAtTime(peak, when);
+  }
   gain.gain.exponentialRampToValueAtTime(SILENT, when + duration);
   src.connect(filter).connect(gain).connect(out);
   src.start(when);
@@ -107,15 +123,6 @@ function tone(ctx, out, when, {
   node.connect(gain).connect(out);
   osc.start(when);
   osc.stop(when + duration + 0.02);
-}
-
-// 같은 음을 살짝 어긋난 여러 겹으로 쌓는다 — 맥놀이가 생겨 한 겹보다 훨씬 두껍고 살아
-// 있는 소리가 된다(유니즌). 겹마다 음량을 나눠 전체 크기는 그대로 둔다.
-function unison(ctx, out, when, opts, spreadCents = 7, voices = 2) {
-  for (let i = 0; i < voices; i++) {
-    const offset = voices === 1 ? 0 : (i / (voices - 1) - 0.5) * 2 * spreadCents;
-    tone(ctx, out, when, { ...opts, peak: opts.peak / voices, detune: offset });
-  }
 }
 
 // FM 종 — 운반파에 **비정수 배** 변조파를 걸고 변조 깊이를 빠르게 줄인다. 처음엔 금속을 때린 듯
@@ -284,40 +291,208 @@ export function playRoundStart() {
 export function playDeathSound({ distance = 0, pan = 0 } = {}) {
   const ctx = readyContext();
   if (!ctx) return;
-  const when = ctx.currentTime;
   const volume = Math.max(0.2, Math.min(1, 20 / Math.max(20, distance)));
   // 멀수록 원음 대비 잔향이 많이 섞인다 — 실제로 멀리서 난 소리가 그렇게 들린다.
-  const send = 0.22 + 0.33 * (1 - volume);
-  const voice = createVoice(ctx, { pan, send });
-  const jitter = 1 + (Math.random() - 0.5) * 0.05; // 매번 조금씩 다른 죽음
-
-  // 1) 쓰러지는 하강음 — 두 겹 디튠 톱니에 필터를 닫아 가며 떨어뜨린다. 이 하강이
-  //    "죽었다"를 말하는 주된 층이다.
-  unison(ctx, voice, when, {
-    type: "sawtooth", from: 430 * jitter, to: 82, duration: 0.42, peak: 0.15 * volume,
-    attack: 0.004, cutoff: 2600, cutoffTo: 320, q: 1.1,
-  }, 11, 2);
-  // 그 아래를 받치는 사인 — 저역으로 몸을 만든다.
-  tone(ctx, voice, when + 0.02, {
-    type: "sine", from: 200 * jitter, to: 48, duration: 0.5, peak: 0.13 * volume, attack: 0.005,
-  });
-
-  // 2) 바닥에 닿는 둔탁한 임팩트 — 짧은 저역 노이즈 + 아래로 꺾이는 사인(킥 드럼과 같은 수법).
-  noise(ctx, voice, when + 0.07, {
-    duration: 0.17, filterType: "lowpass", freq: 520, sweepTo: 170, q: 0.7, peak: 0.2 * volume,
-  });
-  tone(ctx, voice, when + 0.07, {
-    type: "sine", from: 120, to: 42, duration: 0.2, peak: 0.16 * volume, attack: 0.002,
-  });
-
-  // 3) 장비가 쓸리는 소리 — 임팩트 바로 뒤에 짧게. 이 한 겹이 "사람이 쓰러졌다"는 실감을
-  //    만든다(순수한 전자음으로만 두면 신호음처럼 들린다).
-  noise(ctx, voice, when + 0.13, {
-    duration: 0.22, filterType: "bandpass", freq: 2600, sweepTo: 900, q: 0.9, peak: 0.055 * volume,
-  });
-
-  // 4) 금속 울림 — 총성·피격음과 헷갈리지 않게 구분해 주는 층. 두 음을 어긋난 비율로 겹쳐
-  //    (1 : 1.48) 조성이 없는 "쨍" 소리를 만든다.
-  tone(ctx, voice, when + 0.04, { type: "sine", from: 1570, to: 1020, duration: 0.26, peak: 0.045 * volume, attack: 0.002 });
-  tone(ctx, voice, when + 0.04, { type: "sine", from: 2324, to: 1510, duration: 0.2, peak: 0.028 * volume, attack: 0.002 });
+  const voice = createVoice(ctx, { pan, send: 0.2 + 0.34 * (1 - volume) });
+  scheduleDeathSound(ctx, voice, ctx.currentTime, { volume });
 }
+
+// ── 신음 ─────────────────────────────────────────────────────────────────
+// 성대 펄스 — 배음 n의 크기가 1/n^1.5로 줄어드는 파형(실제 성대 진동 + 입술 방사의 기울기). 사인 · 톱니로는 사람 목소리가
+// 안 난다: 사인은 배음이 없어 휘파람이고, 톱니는 고역이 너무 세서 전자음이다.
+const glottalWaves = new WeakMap();
+function glottalWave(ctx) {
+  if (!glottalWaves.has(ctx)) {
+    const n = 48;
+    const real = new Float32Array(n + 1);
+    const imag = new Float32Array(n + 1);
+    for (let k = 1; k <= n; k++) imag[k] = 1 / k ** 1.5; // 1.25면 3kHz 위가 너무 밝아 전자음처럼 윙윙거렸다(스펙트로그램으로 확인)
+    glottalWaves.set(ctx, ctx.createPeriodicWave(real, imag));
+  }
+  return glottalWaves.get(ctx);
+}
+
+// 신음 셋 — f0: [시작, 힘이 들어간 꼭대기, 끝](Hz), from/to: 입 모양(포먼트 F1 · F2 · F3, Hz)이 미끄러지는 처음과 끝,
+// fry: 끝이 갈라지는 정도, breath: 숨소리 섞이는 정도, exhale: 뒤에 숨이 빠져나가는 길이(초), stop: 성문이 닫히듯 뚝 끊긴다.
+const GROANS = [
+  { dur: 0.2, f0: [148, 162, 112], from: [520, 1150, 2450], to: [380, 1380, 2400], fry: 0.15, breath: 0.22, exhale: 0, stop: true }, // 윽
+  { dur: 0.44, f0: [160, 176, 86], from: [690, 1180, 2550], to: [520, 1040, 2450], fry: 0.6, breath: 0.32, exhale: 0.38, stop: false }, // 어억
+  { dur: 0.3, f0: [132, 150, 92], from: [610, 1260, 2500], to: [450, 1120, 2350], fry: 0.9, breath: 0.5, exhale: 0.22, stop: true }, // 크억
+];
+
+// 잘게 떨리는 신호(0 둘레를 오간다) — 음높이의 지터에 쓴다. 30Hz 아래로 거른 잡음이라 사람 목처럼 불규칙하게 흔들린다.
+function wobble(ctx, when, duration, rate = 26) {
+  const length = Math.max(1, Math.ceil(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const smooth = ctx.createBiquadFilter();
+  smooth.type = "lowpass";
+  smooth.frequency.value = rate;
+  src.connect(smooth);
+  src.start(when);
+  src.stop(when + duration);
+  return smooth;
+}
+
+// 입 모양 — 소리를 포먼트 셋(봉우리)에 통과시킨다. 봉우리 자리가 시간에 따라 미끄러져 모음이 바뀐다.
+function mouth(ctx, when, duration, from, to, cutoff) {
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = cutoff;
+  low.Q.value = 0.5;
+  let node = low;
+  [[18, 3.2], [15, 4.2], [10, 5]].forEach(([gainDb, q], i) => {
+    const peak = ctx.createBiquadFilter();
+    peak.type = "peaking";
+    peak.gain.value = gainDb;
+    peak.Q.value = q;
+    peak.frequency.setValueAtTime(from[i], when);
+    peak.frequency.exponentialRampToValueAtTime(to[i], when + duration);
+    node.connect(peak);
+    node = peak;
+  });
+  const high = ctx.createBiquadFilter();
+  high.type = "highpass";
+  high.frequency.value = 100;
+  node.connect(high);
+  return { input: low, output: high };
+}
+
+function groan(ctx, out, when, { volume, muffle }) {
+  const g = GROANS[Math.floor(Math.random() * GROANS.length)];
+  const k = 0.9 + Math.random() * 0.2; // 사람마다 목소리 높이가 다르다
+  const end = when + g.dur;
+  const tract = mouth(ctx, when, g.dur, g.from, g.to, 3000 * muffle);
+
+  // 성대 — 음높이가 힘을 주며 살짝 올랐다가 떨어진다. 지터로 잘게 흔들린다.
+  const fold = ctx.createOscillator();
+  fold.setPeriodicWave(glottalWave(ctx));
+  fold.frequency.setValueAtTime(g.f0[0] * k, when);
+  fold.frequency.linearRampToValueAtTime(g.f0[1] * k, when + Math.min(0.04, g.dur * 0.2));
+  fold.frequency.exponentialRampToValueAtTime(g.f0[2] * k, end);
+  const jitter = ctx.createGain();
+  jitter.gain.value = g.f0[0] * k * 0.045;
+  wobble(ctx, when, g.dur + 0.05).connect(jitter).connect(fold.frequency);
+  // 목이 조이는 소리 — 약하게 찌그러뜨린다(배음이 거칠어진다).
+  const strain = ctx.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2);
+  }
+  strain.curve = curve;
+  // 끝이 갈라진다(보컬 프라이) — 뒤 40%에서 40Hz 남짓으로 소리가 뚝뚝 끊긴다.
+  const fry = ctx.createGain();
+  fry.gain.value = 1;
+  if (g.fry > 0) {
+    const lfo = ctx.createOscillator();
+    lfo.type = "square";
+    lfo.frequency.setValueAtTime(46, when);
+    lfo.frequency.linearRampToValueAtTime(34, end);
+    const depth = ctx.createGain();
+    depth.gain.setValueAtTime(0, when);
+    depth.gain.setValueAtTime(0, when + g.dur * 0.55);
+    depth.gain.linearRampToValueAtTime(g.fry * 0.55, end);
+    lfo.connect(depth).connect(fry.gain);
+    lfo.start(when);
+    lfo.stop(end + 0.05);
+  }
+  const voiced = ctx.createGain();
+  voiced.gain.setValueAtTime(SILENT, when);
+  voiced.gain.exponentialRampToValueAtTime(0.5, when + 0.014); // 성문이 터지듯 열린다
+  voiced.gain.setValueAtTime(0.5, when + g.dur * 0.35);
+  voiced.gain.exponentialRampToValueAtTime(0.18, end - (g.stop ? 0.02 : 0.06));
+  voiced.gain.exponentialRampToValueAtTime(SILENT, end + (g.stop ? 0.012 : 0.07));
+  fold.connect(strain).connect(fry).connect(voiced).connect(tract.input);
+  fold.start(when);
+  fold.stop(end + 0.1);
+
+  // 숨 — 같은 입 모양을 지나는 잡음. 처음과 끝에 많다.
+  const breathLength = Math.ceil(ctx.sampleRate * (g.dur + 0.1));
+  const breathBuf = ctx.createBuffer(1, breathLength, ctx.sampleRate);
+  const bd = breathBuf.getChannelData(0);
+  for (let i = 0; i < breathLength; i++) bd[i] = Math.random() * 2 - 1;
+  const breath = ctx.createBufferSource();
+  breath.buffer = breathBuf;
+  const breathTone = ctx.createBiquadFilter();
+  breathTone.type = "bandpass";
+  breathTone.frequency.value = 1600;
+  breathTone.Q.value = 0.5;
+  const breathGain = ctx.createGain();
+  breathGain.gain.setValueAtTime(SILENT, when);
+  breathGain.gain.exponentialRampToValueAtTime(g.breath * 0.4, when + 0.01);
+  breathGain.gain.exponentialRampToValueAtTime(g.breath * 0.12, when + g.dur * 0.5);
+  breathGain.gain.exponentialRampToValueAtTime(g.breath * 0.3, end);
+  breathGain.gain.exponentialRampToValueAtTime(SILENT, end + 0.08);
+  breath.connect(breathTone).connect(breathGain).connect(tract.input);
+  breath.start(when);
+  breath.stop(end + 0.1);
+
+  // 신음은 몸이 쓰러지는 소리와 같은 크기로 — 더 크면 비명처럼 튀어 귀에 거슬린다(구간별 음량을 재서 맞췄다).
+  const level = ctx.createGain();
+  level.gain.value = 0.12 * volume;
+  tract.output.connect(level).connect(out);
+
+  // 길게 꺾인 신음 뒤에는 숨이 빠져나간다("하아…") — 같은 입 모양으로 작게.
+  if (g.exhale > 0) {
+    const sigh = mouth(ctx, end, g.exhale, g.to, [g.to[0] * 0.9, g.to[1] * 0.95, g.to[2]], 3000 * muffle);
+    noise(ctx, sigh.input, end + 0.02, { duration: g.exhale, filterType: "bandpass", freq: 1300, sweepTo: 900, q: 0.5, peak: 0.11, attack: g.exhale * 0.25 });
+    const sighLevel = ctx.createGain();
+    sighLevel.gain.value = 0.3 * volume;
+    sigh.output.connect(sighLevel).connect(out);
+  }
+}
+
+// ── 몸이 쓰러지는 소리 ──────────────────────────────────────────────────
+// 둔탁한 "쿵" — 아래로 꺾이는 사인(킥 드럼과 같은 수법) + 낮게 거른 잡음.
+function thud(ctx, out, when, { from, to, duration, peak, rumble, rumbleFreq }) {
+  tone(ctx, out, when, { type: "sine", from, to, duration, peak, attack: 0.002 });
+  noise(ctx, out, when, { duration: duration * 0.75, filterType: "lowpass", freq: rumbleFreq, sweepTo: rumbleFreq * 0.35, q: 0.7, peak: rumble });
+}
+
+// 총이 바닥에 떨어지는 "땡" — 금속판의 비정수배 울림(1 : 2.38 : 4.1 : 6.3)과 맞부딪는 순간의 "딱".
+function clank(ctx, out, when, { freq, peak }) {
+  noise(ctx, out, when, { duration: 0.012, filterType: "bandpass", freq: freq * 4.5, q: 2, peak: peak * 1.4 });
+  [[1, 1, 0.24], [2.38, 0.55, 0.16], [4.1, 0.32, 0.1], [6.3, 0.18, 0.06]].forEach(([ratio, amp, decay]) => {
+    tone(ctx, out, when, { type: "sine", from: freq * ratio, duration: decay, peak: peak * amp, attack: 0.001 });
+  });
+}
+
+// 신음 → 무릎 → 상체 → 장비 · 총의 순서로 한 사람이 쓰러지는 소리를 when부터 out에 쌓는다. volume(0.2 ~ 1)이 작을수록
+// 멀리서 난 소리라 고역을 깎는다(먹먹하게).
+export function scheduleDeathSound(ctx, out, when, { volume = 1 } = {}) {
+  const muffle = 0.45 + 0.55 * volume;
+  const v = volume;
+  const r = (spread) => (Math.random() - 0.5) * spread;
+  groan(ctx, out, when, { volume, muffle });
+
+  // 무릎이 먼저 닿는다 — 작은 "툭"과 옷이 쓸리는 소리.
+  const knees = when + 0.12 + r(0.04);
+  thud(ctx, out, knees, { from: 125, to: 64, duration: 0.11, peak: 0.16 * v, rumble: 0.13 * v, rumbleFreq: 520 });
+  noise(ctx, out, knees + 0.01, { duration: 0.15, filterType: "bandpass", freq: 1800 * muffle, sweepTo: 800, q: 0.8, peak: 0.045 * v });
+
+  // 상체가 떨어진다 — 옷이 펄럭이는 "훅"이 부풀다 바닥을 치는 "쿵"(저음 두 겹 + 몸이 바닥을 치는 "퍽")에서 끝난다.
+  const torso = when + 0.33 + r(0.06);
+  noise(ctx, out, torso - 0.12, { duration: 0.13, filterType: "bandpass", freq: 520, sweepTo: 1700 * muffle, q: 0.7, peak: 0.035 * v, attack: 0.1 });
+  thud(ctx, out, torso, { from: 84, to: 38, duration: 0.34, peak: 0.3 * v, rumble: 0.3 * v, rumbleFreq: 380 });
+  tone(ctx, out, torso, { type: "sine", from: 50, to: 33, duration: 0.42, peak: 0.16 * v, attack: 0.004 });
+  noise(ctx, out, torso, { duration: 0.04, filterType: "bandpass", freq: 1050 * muffle, q: 0.9, peak: 0.11 * v });
+  noise(ctx, out, torso + 0.015, { duration: 0.22, filterType: "bandpass", freq: 2200 * muffle, sweepTo: 950, q: 0.7, peak: 0.035 * v });
+
+  // 장비 — 버클 · 끈이 짤랑인다.
+  for (let i = 0; i < 5; i++) {
+    noise(ctx, out, torso + 0.01 + i * 0.024 + Math.random() * 0.02, {
+      duration: 0.012, filterType: "bandpass", freq: (2800 + Math.random() * 2400) * muffle, q: 6, peak: (0.025 + Math.random() * 0.025) * v,
+    });
+  }
+  // 놓친 총이 떨어져 두세 번 튄다 — 튈수록 작고 빨라진다.
+  const metal = 470 + Math.random() * 170;
+  const drop = torso + 0.05 + Math.random() * 0.04;
+  clank(ctx, out, drop, { freq: metal, peak: 0.06 * v * muffle });
+  clank(ctx, out, drop + 0.13 + Math.random() * 0.03, { freq: metal * 1.03, peak: 0.035 * v * muffle });
+  if (Math.random() < 0.7) clank(ctx, out, drop + 0.21 + Math.random() * 0.03, { freq: metal * 0.98, peak: 0.017 * v * muffle });
+}
+

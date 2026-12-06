@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.215.2] — 2026-12-06
+
+### Changed
+
+- New sound for a player going down — instead of an electronic tone, you now hear a short groan (one of three), the knees hitting the floor, a heavy thud as the body drops, gear rattling and the dropped gun bouncing on the floor. It varies a little every time and sounds muffled when it happens far away.
+
 ## [0.215.1] — 2026-12-06
 
 ### Balance
