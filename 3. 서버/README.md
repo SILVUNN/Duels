@@ -108,7 +108,8 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/admin/anticheat` | 토큰(관리자) | 의심 점수가 쌓인 계정 목록과 왜 걸렸는지 (`anticheat.py`) |
 | POST | `/api/admin/anticheat/reset` | 토큰(관리자) | `{username}` 계정의 의심 기록 초기화 |
 | GET | `/api/balance` | 없음 | 무기 밸런스 패치 — 지금 덮어쓸 값(`overrides`)과 패치 기록(최신이 앞, 전 → 후). 게임이 켜질 때 받고(`src/config.js`), 상태 조회의 `balanceRev`가 바뀌면 다시 받는다 (`balance.py`) |
-| POST | `/api/admin/balance` | 토큰(관리자) | `{changes: [{weapon, path, before, after}], note, limits}` — 관리자 페이지가 두 번 확인받은 뒤 보낸다. 무기 · 칸 · 숫자를 검사해 기록하고, `limits`로 안티치트 한도를 넓힌다 (`balance.py`) |
+| POST | `/api/admin/balance` | 토큰(관리자) | `{changes: [{weapon, path, before, after}], note, limits}` — 관리자 페이지가 두 번 확인받은 뒤 보낸다. 무기 · 칸 · 숫자를 검사해 기록하고, `limits`로 안티치트 한도를 넓힌다 (`balance.py`). 다른 서버를 따라가는 서버(`DUELS_BALANCE_SOURCE`)는 409로 거절한다 |
+| GET | `/api/balance/log` | 없음 | 패치 기록 전부(한도 · 패치한 사람 포함, 오래된 것부터) — 다른 서버가 `DUELS_BALANCE_SOURCE`로 이 서버의 밸런스를 따라올 때 5초마다 받아 간다 (`balance.py`의 `sync_from_source`) |
 | POST | `/api/admin/bots/delete-all` | 토큰(관리자) | `is_bot` 표식이 붙은 계정 전부와 그 흔적을 지운다 |
 | GET/POST | `/api/admin/*` | 토큰(관리자) | 관리자 페이지(`/admin`) 전용 — 아래 "관리자 페이지" 참고. 보석 지급 · 제거(`give-gems` · `take-gems`)와 코인 지급(`give-coins`)은 지갑이 아니라 지급 누계(`gemGrants` · `gemTakes` · `coinGrants`)를 올리고 게임이 그 차이를 지갑에 넣는다. 랭크 조정(`rank-adjust`)은 `rankRev`를 올려 접속 중인 게임이 옛 점수로 덮지 못하게 한다 |
 | POST | `/api/admin/trust-lookup` | 토큰(관리자) | `{username}` → 그 계정의 신뢰도·이탈 기록·연속 완주 |

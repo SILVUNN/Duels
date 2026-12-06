@@ -85,6 +85,20 @@ DUELS_HTTPS_PORT=18443
 
 `https://localhost:18443`에 접속합니다. 자체 서명 인증서라 브라우저 경고가 뜨는데, 진행하면 됩니다.
 
+### 밸런스를 개발 서버(8080)에 맞추기
+
+이 컴퓨터에서 개발 서버(`python3 "3. 서버/server.py" 8080`)와 Docker 시험 서버(18080)를 함께 띄우면 DB가 따로라 관리자 밸런스 패치가
+갈라집니다. `.env`에 아래 한 줄을 넣으면 Docker 서버가 8080의 밸런스를 **따라갑니다**(사용자 요청 — "18080을 8080에 맞춰").
+
+```bash
+DUELS_BALANCE_SOURCE=http://host.docker.internal:8080
+```
+
+- 5초마다 8080의 패치 기록(`/api/balance/log`)을 받아 자기 기록을 똑같게 만듭니다 — 무기 값 · 패치 노트 · 안티치트 한도가 모두 같아집니다.
+- 이 서버의 관리자 페이지에서는 밸런스 패치를 받지 않습니다(두 기록이 다시 갈라지지 않게) — 8080의 관리자 페이지에서 패치하세요.
+- 8080이 꺼져 있으면 마지막으로 받은 값으로 돕니다. `.env`를 바꾼 뒤에는 `docker compose up -d app`.
+- **실제 서비스 VM의 `.env`에는 넣지 않습니다** — VM은 스스로 원본입니다.
+
 ## 백업
 
 - 자동: `backup` 서비스가 `duels-data` 볼륨 안 `backups/duels-YYYYMMDD-HHMMSS.db`로 뜹니다.
@@ -116,6 +130,7 @@ docker compose start app
 | `DUELS_ADMIN_PASSWORD` | 관리자 계정이 없을 때 만들 비밀번호(6~100자) |
 | `TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY` | 토스페이먼츠 키. 비우면 결제가 꺼집니다 |
 | `DUELS_BACKUP_INTERVAL_HOURS` · `DUELS_BACKUP_KEEP` | 백업 주기(시간) · 보관 개수 |
+| `DUELS_BALANCE_SOURCE` | (시험용) 밸런스를 따라갈 원본 서버 주소 — 위 "밸런스를 개발 서버(8080)에 맞추기". 실제 서비스에서는 비운다 |
 
 `server.py`는 같은 이름의 환경변수를 먼저 보고, 없으면 예전처럼 `3. 서버/.env`를 읽습니다.
 

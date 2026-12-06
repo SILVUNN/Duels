@@ -15,13 +15,22 @@
 **판정은 게임이 한다**: 피해 · 연사 · 재장전은 쏘는 쪽 게임이 계산한다(2. 개발/3. 서버 기술 선택.md). 서버는 값을 나눠 주고,
 안티치트의 한도(anticheat.py의 한 방 · 초당 피해, 초당 피격 수)가 올린 값 때문에 정상 공격을 막지 않게 넓혀 주기만 한다
 (damage_caps).
+
+**다른 서버를 따라가기(follow)**: 사용자 요청 — "8080이랑 18080이랑 밸런스 연동이 안되면 어떡해", "18080을 8080에 맞춰". 서버마다
+DB가 따로라 한 서버에서 한 패치가 다른 서버에는 없었다. 환경변수 DUELS_BALANCE_SOURCE에 원본 서버 주소를 주면 이 서버는 패치
+기록을 직접 받지 않고, SYNC_SECONDS마다 원본의 기록(GET /api/balance/log)을 받아 **자기 기록을 원본과 똑같게** 만든다(번호까지 같다).
+기록을 자기 DB에 그대로 두므로 원본이 꺼져 있어도 마지막으로 받은 값으로 돈다. 따라가는 서버에서는 패치를 받지 않는다(두 기록이
+다시 갈라지지 않게) — 원본 서버의 관리자 페이지에서 한다.
 """
 
 import json
 import math
 import re
 import sqlite3
+import threading
 import time
+import urllib.error
+import urllib.request
 
 import weapon_prices
 
@@ -38,13 +47,18 @@ DAMAGE_KEYS = {
 }
 DELAY_KEYS = {"fireDelay", "burstFireDelay"}
 
+SYNC_SECONDS = 5  # 따라가는 서버가 원본의 기록을 확인하는 간격
+
 _db_path = None
 _cache = None  # (rev, patches, overrides, limits) — 패치가 들어오면 비운다
+_source = None  # 따라가는 원본 서버 주소(DUELS_BALANCE_SOURCE) — 없으면 이 서버가 원본이다
+_sync_lock = threading.Lock()
 
 
-def init(db_path):
-    global _db_path
+def init(db_path, source=None):
+    global _db_path, _source
     _db_path = db_path
+    _source = (source or "").strip().rstrip("/") or None
     conn = _connect()
     try:
         conn.execute(
@@ -175,6 +189,102 @@ def apply_patch(changes, note, by_user, limits=None, now=None):
         conn.close()
     _cache = None
     return state(), None
+
+
+def following():
+    """따라가는 원본 서버 주소 — 이 서버가 원본이면 None."""
+    return _source
+
+
+def log():
+    """GET /api/balance/log — 패치 기록 전부(한도 · 패치한 사람 포함, 오래된 것부터). 다른 서버가 이 서버를 따라올 때 받아 간다.
+    한도는 공개된 무기 값으로 계산한 것이라 숨길 것이 없다."""
+    conn = _connect()
+    try:
+        rows = conn.execute("SELECT id, created_at, by_user, note, changes, limits FROM balance_patches ORDER BY id").fetchall()
+    finally:
+        conn.close()
+    out = []
+    for row in rows:
+        try:
+            out.append({"id": row["id"], "at": row["created_at"], "by": row["by_user"], "note": row["note"],
+                        "changes": json.loads(row["changes"]), "limits": json.loads(row["limits"] or "{}")})
+        except ValueError:
+            continue
+    return {"patches": out}
+
+
+def _clean_log_row(item):
+    """원본 서버가 보낸 기록 한 줄을 검사한다 — 형식이 틀리면 None(그 줄은 버린다)."""
+    if not isinstance(item, dict):
+        return None
+    pid, at, by, note, changes = item.get("id"), item.get("at"), item.get("by"), item.get("note"), item.get("changes")
+    if not (isinstance(pid, int) and not isinstance(pid, bool) and pid > 0 and isinstance(at, int) and not isinstance(at, bool)):
+        return None
+    if not isinstance(changes, list) or not changes or len(changes) > MAX_CHANGES_PER_PATCH:
+        return None
+    clean = []
+    for c in changes:
+        if not isinstance(c, dict):
+            return None
+        weapon, path, after = c.get("weapon"), c.get("path"), _number(c.get("after"))
+        if weapon not in weapon_prices.ALL_WEAPON_IDS or not isinstance(path, str) or not _PATH_RE.match(path) or after is None:
+            return None
+        before = c.get("before")
+        clean.append({"weapon": weapon, "path": path, "before": None if before is None else _number(before), "after": after})
+    return (
+        pid, at, (by if isinstance(by, str) else "")[:40], (note if isinstance(note, str) else "")[:MAX_NOTE],
+        json.dumps(clean, ensure_ascii=False), json.dumps(_clean_limits(item.get("limits"))),
+    )
+
+
+def sync_from_source(timeout=4):
+    """원본 서버의 패치 기록을 받아 이 서버의 기록을 똑같게 만든다. 바뀌었으면 True(게임들은 balanceRev가 바뀐 걸 보고 새 값을
+    받아 간다). 원본에 닿지 못하면 예외를 그대로 올린다 — 부르는 쪽이 지금 값을 그대로 둔다."""
+    global _cache
+    if not _source:
+        return False
+    request = urllib.request.Request(f"{_source}/api/balance/log", headers={"User-Agent": "duels-balance-follow"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    items = data.get("patches") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise ValueError("원본 서버의 밸런스 기록 형식이 아닙니다")
+    incoming = [row for row in (_clean_log_row(item) for item in items) if row]
+    with _sync_lock:
+        conn = _connect()
+        try:
+            current = [tuple(row) for row in conn.execute(
+                "SELECT id, created_at, by_user, note, changes, limits FROM balance_patches ORDER BY id")]
+            if current == incoming:
+                return False
+            conn.execute("DELETE FROM balance_patches")
+            conn.executemany(
+                "INSERT INTO balance_patches (id, created_at, by_user, note, changes, limits) VALUES (?, ?, ?, ?, ?, ?)", incoming)
+            conn.commit()
+        finally:
+            conn.close()
+        _cache = None
+    return True
+
+
+def run_follower():
+    """따라가는 서버의 배경 스레드 — SYNC_SECONDS마다 원본과 맞춘다. 원본이 꺼져 있으면 마지막으로 받은 값으로 돌며, 끊기거나
+    다시 닿을 때만 한 줄씩 알린다(5초마다 같은 경고가 쌓이지 않게)."""
+    reachable = None
+    while True:
+        try:
+            changed = sync_from_source()
+            if reachable is not True:
+                print(f"밸런스: {_source}의 값을 따라갑니다 (패치 {rev()}번까지)", flush=True)
+            elif changed:
+                print(f"밸런스: {_source}에서 새 패치를 받았습니다 (패치 {rev()}번까지)", flush=True)
+            reachable = True
+        except (OSError, ValueError, urllib.error.URLError) as err:
+            if reachable is not False:
+                print(f"밸런스: {_source}에 닿지 못해 마지막으로 받은 값을 씁니다 ({err})", flush=True)
+            reachable = False
+        time.sleep(SYNC_SECONDS)
 
 
 def damage_caps(single_base, per_second_base, hits_base):

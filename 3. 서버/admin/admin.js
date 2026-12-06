@@ -86,7 +86,21 @@ function showDashboard(username, admin) {
   document.querySelectorAll(".adminOnly").forEach((card) => { card.hidden = !admin; });
   if (admin) loadRouletteFilter();
   renderBalanceView();
+  if (admin) noteBalanceFollow();
   startPolling();
+}
+
+// 이 서버가 다른 서버의 밸런스를 따라가는 중이면(3. 서버/balance.py "다른 서버를 따라가기" — 사용자 요청 "18080을 8080에 맞춰")
+// 패치를 준비하기 전에 알린다. 여기서 보낸 패치는 서버가 거절한다.
+async function noteBalanceFollow() {
+  try {
+    const state = await request("/api/balance");
+    if (state.following) {
+      setStatusText("balStatus", "이 서버는 다른 서버(원본)의 밸런스를 따라갑니다 — 패치는 원본 서버의 관리자 페이지에서 하세요. 원본에서 패치하면 여기에도 5초 안에 들어옵니다.");
+    }
+  } catch {
+    // 알림일 뿐이다 — 못 받아도 패치를 보내면 서버가 같은 말로 거절한다
+  }
 }
 
 async function tryResumeSession() {

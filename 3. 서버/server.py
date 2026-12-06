@@ -130,7 +130,8 @@ DEVICE_COOKIE = "duels_device"
 # 아무도 못 풀 수 있다 — "자물쇠 안에 열쇠" 문제를 피한다). /api/admin/*는 require_admin()이
 # 따로 권한을 검사하므로 pause 여부와 무관하게 항상 통과시켜도 안전하다.
 # /api/balance — 게임이 켜질 때 무기 값을 받는다(src/config.js). 점검 중에도 관리자는 게임을 쓰므로 막지 않는다.
-PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave", "/api/balance"}
+# /api/balance/log — 다른 서버가 이 서버의 밸런스를 따라올 때 받아 간다. 점검 중이라고 끊으면 따라가는 서버가 옛 값에 머문다.
+PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave", "/api/balance", "/api/balance/log"}
 
 # 한 계정 한 곳 접속(presence.py) — 다른 기기·브라우저에서 이미 플레이 중일 때 보내는 오류 코드. 화면 문구는
 # 클라이언트가 언어에 맞춰 띄운다(SERVER_PAUSED와 같은 방식).
@@ -1976,8 +1977,13 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if self.path == "/api/balance":
             # 무기 밸런스(0. 설계/5. 아이템/총기류/0. 무기 개요.md "관리자 밸런스 패치") — 로그인 전에도 받는다. 게임이 켜질 때
-            # 이 값을 기본값 위에 덮어쓰고(src/config.js), 패치 노트의 "밸런스" 탭이 기록을 보여 준다.
-            self.send_json(200, balance.state())
+            # 이 값을 기본값 위에 덮어쓰고(src/config.js), 패치 노트의 "밸런스" 탭이 기록을 보여 준다. following — 다른 서버를
+            # 따라가는 중이면 true(관리자 페이지가 패치 단추 대신 안내를 띄운다).
+            self.send_json(200, {**balance.state(), "following": bool(balance.following())})
+            return
+        if self.path == "/api/balance/log":
+            # 패치 기록 전부 — 다른 서버가 이 서버의 밸런스를 따라올 때(DUELS_BALANCE_SOURCE) 받아 간다(balance.py "다른 서버를 따라가기").
+            self.send_json(200, balance.log())
             return
         if self.path == "/api/release-state":
             # 로그인 여부와 무관하다 — 대기 중인 업데이트가 있는지, 언제 적용되는지를
@@ -3103,6 +3109,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         data = self.read_json_body()
         if data is None:
             return
+        if balance.following():
+            # 다른 서버를 따라가는 중(DUELS_BALANCE_SOURCE) — 여기서 패치하면 두 서버의 기록이 다시 갈라진다.
+            self.send_json(409, {"error": "이 서버는 다른 서버의 밸런스를 따라갑니다(DUELS_BALANCE_SOURCE). 원본 서버의 관리자 페이지에서 패치하면 이 서버에도 5초 안에 들어옵니다."})
+            return
         result, error = balance.apply_patch(data.get("changes"), data.get("note"), username, data.get("limits"))
         if error:
             self.send_json(400, {"error": error})
@@ -3788,7 +3798,11 @@ def main():
             anticheat.set_cheat_exempt(ADMIN_USERNAME, cheats_active(normalize_admin_cheats(json.loads(row["data"]).get("adminCheats"))))
     except (sqlite3.Error, json.JSONDecodeError):
         pass
-    balance.init(DB_PATH)  # 관리자 밸런스 패치(무기 값) — 안티치트 한도도 여기서 넓힌다
+    # 관리자 밸런스 패치(무기 값) — 안티치트 한도도 여기서 넓힌다. DUELS_BALANCE_SOURCE가 있으면 그 서버의 밸런스를 따라간다
+    # (balance.py "다른 서버를 따라가기") — 켜자마자 한 번 맞추고, 그 뒤로는 배경에서 5초마다.
+    balance.init(DB_PATH, os.environ.get("DUELS_BALANCE_SOURCE"))
+    if balance.following():
+        threading.Thread(target=balance.run_follower, daemon=True).start()
     friends.init(DB_PATH)
     clubs.init(DB_PATH, ADMIN_USERNAME)  # 관리자가 든 클럽에 파란 체크(공식 클럽)
     matches.init(DB_PATH)

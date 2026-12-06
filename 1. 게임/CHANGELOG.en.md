@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.215.3] — 2026-12-06
+
+### Fixed
+
+- Admin balance patches differed when running two servers — one server can now follow another server's balance (`DUELS_BALANCE_SOURCE`). It pulls the source's patch history every 5 seconds so weapon values and patch notes match, and patches are made only on the source server.
+
 ## [0.215.2] — 2026-12-06
 
 ### Changed
