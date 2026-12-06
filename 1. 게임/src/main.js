@@ -3013,6 +3013,9 @@ function detonateC4(bomb) {
 //   1. 떼는 순간 던져진다(입력은 handleFireReleased, 여기는 실제로 날리는 쪽)
 //   2. 적의 **몸 중심**을 기준으로 판정한다 — 예전엔 발밑 기준이라 거의 안 맞았다
 //   3. 바닥·벽에 닿으면 **튕긴다** — 예전엔 그 자리에서 사라졌다. 신관(3초)에 터진다
+// 그 뒤 "수류탄을 훨씬 더 멀리 던질 수 있고, 땅에 닿기 까지는 절대 터지지 않는다"(사용자 요청)로 — 중력을 줄여(def.gravityScale)
+// 2.5배 멀리 날아가고, 땅(바닥 · 엄폐물 윗면)에 한 번이라도 닿기 전에는 신관이 다 돼도 터지지 않는다(g.landed). 공중에서 적에게
+// 맞아도 터지지 않고 몸에 맞고 튕겨 떨어진다(updateGrenades).
 const GRENADE_RADIUS = 0.5;
 
 function throwGrenade() {
@@ -3564,9 +3567,11 @@ function cheatAim() {
   camera.quaternion.copy(_aimQuat); // 바로 붙인다 — 이번 프레임에 나가는 발이 머리로 간다
 }
 
+const _bodyNormal = new THREE.Vector3();
 function updateGrenades(dt) {
   const def = WEAPONS.grenade;
   const bounce = def.bounce ?? 0.45;
+  const grenadeFall = CHARACTER.gravity * (def.gravityScale ?? 0.5); // 폭탄 런처의 탄은 예전 그대로 0.5배
   for (let i = activeGrenades.length - 1; i >= 0; i--) {
     const g = activeGrenades[i];
     if (g.cheat) {
@@ -3576,14 +3581,15 @@ function updateGrenades(dt) {
       steerToCheatTarget(g.mesh.position, _cheatSteer, null);
       g.velocity.copy(_cheatSteer).multiplyScalar(speed);
     } else {
-      g.velocity.y -= CHARACTER.gravity * 0.5 * dt;
+      g.velocity.y -= (g.bomb ? CHARACTER.gravity * 0.5 : grenadeFall) * dt;
     }
     _segA.copy(g.mesh.position);
     g.mesh.position.addScaledVector(g.velocity, dt);
     g.fuse -= dt;
     // 벽을 먼저 본다 — 벽 너머의 사람을 직격하거나 벽을 뚫고 지나가지 않게.
     const wall = g.cheat ? null : sweepGrenade(g, _segA, bounce);
-    if (g.bomb && wall === "top") g.fuse = 0; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
+    if (wall === "top") g.landed = true; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
+    if (g.bomb && wall === "top") g.fuse = 0;
     if (g.bomb && g.fuse > 0) {
       _segB.copy(g.mesh.position);
       checkBombContact(g);
@@ -3613,6 +3619,7 @@ function updateGrenades(dt) {
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
     if (g.mesh.position.y <= GRENADE_RADIUS) {
       g.mesh.position.y = GRENADE_RADIUS;
+      g.landed = true;
       if (g.bomb) {
         g.fuse = 0; // 폭탄 런처의 탄은 튕기지 않고 땅에 닿는 순간 터진다(사용자 확정)
       } else if (g.velocity.y < 0) {
@@ -3649,22 +3656,49 @@ function updateGrenades(dt) {
       const [axis, depth, sign] = options[0];
       g.mesh.position[axis] += sign * (depth + GRENADE_RADIUS);
       g.velocity[axis] = -g.velocity[axis] * bounce;
-      if (g.bomb && axis === "y" && sign > 0) g.fuse = 0; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
+      if (axis === "y" && sign > 0) g.landed = true; // 엄폐물 윗면도 땅이다 — 옆면에는 튕긴다
+      if (g.bomb && axis === "y" && sign > 0) g.fuse = 0;
       break;
     }
 
-    // ── 적에게 직격하면 그 자리에서 터진다 ── 폭탄 런처의 탄은 위 checkBombContact가 따로 맡는다
+    // ── 적에게 닿으면 몸에 맞고 튕겨 나온다 ── 땅에 닿기 전에는 절대 터지지 않는다(사용자 요청 — 예전엔 그 자리에서 터졌다).
+    // 몸을 선 기둥(발밑 ~ 키, 반지름 reach)으로 보고 옆면에서는 옆으로 되튕기고, 머리 위에 떨어지면 위로 튄다. 공으로 보면 비스듬히
+    // 맞은 수류탄이 트램펄린처럼 하늘로 솟았다(헤드리스 시험에서 드러났다). 개발자 치트 에임 폭탄(g.cheat — 중력 없이 적에게
+    // 곧장 날아간다)만 예전처럼 닿는 순간 터진다. 폭탄 런처의 탄은 위 checkBombContact가 따로 맡는다.
     let exploded = false;
     for (const enemy of g.bomb ? [] : opponents) {
       if (!enemy.alive) continue;
-      if (g.mesh.position.distanceTo(enemyBodyCenter(enemy)) > CHARACTER.radius + GRENADE_RADIUS + 0.3) continue;
-      explodeGrenade(g.mesh.position, g.style, g.remote);
-      exploded = true;
+      const feet = enemy.group.position;
+      const pos = g.mesh.position;
+      if (pos.y < feet.y || pos.y > feet.y + CHARACTER.height + GRENADE_RADIUS) continue;
+      const reach = CHARACTER.radius + GRENADE_RADIUS;
+      _bodyNormal.set(pos.x - feet.x, 0, pos.z - feet.z);
+      const side = _bodyNormal.length();
+      if (side > reach) continue;
+      if (g.cheat) {
+        explodeGrenade(pos, g.style, g.remote);
+        exploded = true;
+        break;
+      }
+      const onHead = pos.y > feet.y + CHARACTER.height - 0.4 && g.velocity.y < 0;
+      if (onHead) _bodyNormal.set(0, 1, 0);
+      else if (side < 1e-4) _bodyNormal.set(0, 0, 1);
+      else _bodyNormal.divideScalar(side);
+      const into = g.velocity.dot(_bodyNormal);
+      if (into < 0) {
+        g.velocity.addScaledVector(_bodyNormal, -(1 + bounce) * into);
+        g.velocity.x *= 0.6; // 몸에 부딪히며 힘이 빠진다 — 발치로 떨어진다
+        g.velocity.z *= 0.6;
+        g.spin.multiplyScalar(0.6);
+        playGrenadeBounce(-into, g.style);
+      }
+      if (onHead) pos.y = feet.y + CHARACTER.height + GRENADE_RADIUS;
+      else pos.set(feet.x + _bodyNormal.x * reach, pos.y, feet.z + _bodyNormal.z * reach);
       break;
     }
 
-    // ── 신관이 다 되면 놓인 자리에서 터진다 ──
-    if (!exploded && g.fuse <= 0) {
+    // ── 신관이 다 되면 놓인 자리에서 터진다 ── 수류탄은 땅에 한 번이라도 닿은 뒤에만(g.landed) — 공중에서 시간이 다 되면 닿는 순간 터진다.
+    if (!exploded && g.fuse <= 0 && (g.bomb || g.landed)) {
       if (g.bomb) explodeBomb(g);
       else explodeGrenade(g.mesh.position, g.style, g.remote);
       exploded = true;

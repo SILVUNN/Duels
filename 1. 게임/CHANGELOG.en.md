@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.215.1] — 2026-12-06
+
+### Balance
+
+- ▲ GRENADE — can be thrown much farther (fall gravity 0.5 → 0.2, 2.5× the distance for the same throw). It also never explodes before touching the ground (the floor or the top of cover): if its timer runs out in the air, it explodes the moment it lands, and hitting an enemy directly no longer sets it off — it bounces off their body and drops (no more direct-hit damage).
+
 ## [0.215.0] — 2026-12-06
 
 ### Added

@@ -60,6 +60,8 @@ export const STAT_FIELDS = {
   carefulHeal: { dir: 1, names: ["붕대 치유량", "Bandage heal", "Лечение бинтом", "包帯の回復量", "पट्टी हील"] },
   carefulHealTime: { dir: -1, unit: "s", names: ["붕대 감는 시간", "Bandage time", "Время перевязки", "包帯を巻く時間", "पट्टी का समय"] },
   throwSpeed: { dir: 1, names: ["던지는 속도", "Throw speed", "Скорость броска", "投げる速さ", "फेंकने की गति"] },
+  // 수류탄이 날아가며 받는 중력(몸의 중력에 곱한다) — 작을수록 멀리 날아간다.
+  gravityScale: { dir: -1, names: ["낙하 중력", "Fall gravity", "Гравитация полёта", "落下の重力", "गिरने का गुरुत्व"] },
   fuseTime: { dir: 0, unit: "s", names: ["터지기까지 시간", "Fuse time", "Время до взрыва", "爆発までの時間", "फ्यूज़ समय"] },
   bounce: { dir: 0, names: ["튕김", "Bounce", "Отскок", "跳ね返り", "उछाल"] },
   "speedBoost.amount": { dir: 1, names: ["속도 증가량", "Speed boost", "Прибавка скорости", "速度上昇量", "गति बढ़त"] },
