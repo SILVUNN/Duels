@@ -82,6 +82,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | PUT | `/api/profile` | 토큰 | 프로필 전체를 덮어쓴다 (클라이언트가 계산한 값을 그대로 저장). 다른 기기·브라우저가 플레이 중인 세션의 저장은 409 `ALREADY_PLAYING`으로 거절한다 — 밀려난 창의 옛 상태가 진행 상황을 지우지 않게 |
 | GET | `/ws?token=<토큰>` | 토큰(쿼리) | 웹소켓 업그레이드 — 1v1 실시간 대전 매치메이킹/중계 |
 | POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) → `{ok, trustRev, notices}` — 관리자가 신뢰도를 바꿨으면 클라이언트가 이 번호로 알아챈다. 본문 `{pid}`로 플레이 자리도 갱신하고, 그 사이 다른 곳이 자리를 잡았으면 409 `ALREADY_PLAYING`(이 창은 밀려났다) — `notices`는 읽지 않은 알림(신고 결과 등, `notices.py`) |
+| POST | `/api/club-tags` | 토큰 | 이름 → 클럽 태그 — 본문 `{names}`(200개까지) → `{tags: {이름: 태그 또는 ""}}`. 게임이 화면의 이름 앞에 "태그/ "를 붙인다(0. 설계/17. 클럽.md "태그") |
 | POST | `/api/notices/read` | 토큰 | 게임이 보여 준 알림을 읽음으로 — 본문 `{ids}`, 자기 알림만 바뀐다 → `{ok, read}` |
 | POST | `/api/account/password` | 토큰 | 비밀번호 바꾸기 — 본문 `{current, next}`, 다른 기기의 로그인을 끊는다(이 세션은 그대로) → `{ok, signedOut}` (0. 설계/24. 계정 관리.md) |
 | POST | `/api/account/rename` | 토큰 | 이름(아이디) 바꾸기 — 본문 `{name, password}`, 30일에 한 번 · 버린 이름 30일 보호 · 매치/대기열/파티 중 409 · 관리자 불가. 아이디가 든 모든 칸을 한 트랜잭션에서 고친다(`rename.py`) → `{ok, username, nextAt}` |
@@ -127,7 +128,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/skins/owners?ids=a,b` | 토큰 | 아이템(무기 스킨 · 꾸미기) id마다 그것을 **지금 가진 계정 수** — `{ owners: { id: 수 } }`. 한 계정은 1개로 세고(가진 목록에 같은 id가 두 번 있어도), 봇 계정은 빼고, 장착만 된 것은 세지 않는다. 얼티밋이 세상에 몇 개 있는지 보여 주는 데 쓴다(`skin_owners.py`, 프로필 저장 뒤 5초 · 그 밖엔 60초마다 다시 센다). id는 영문 · 숫자, 한 번에 20개까지 |
 | GET | `/api/club` | 토큰 | 내 클럽(구성원 — 랭크 포인트 · 리더보드 등수 `rankPosition` 포함 · 운영진 이상이면 받은 가입 신청) 또는 보낸 가입 신청 + `config`(개설 비용 50 · 정원 50) (`clubs.py`, `0. 설계/17. 클럽.md`) |
 | POST | `/api/club/list` | 토큰 | `{query}` → 클럽 목록(사람 많은 순, 검색어가 있으면 이름 검색) |
-| POST | `/api/club/create` | 토큰 | `{name, description, badge, color, joinMode}` — **서버가 보석 50개를 깎고** 클럽을 만든다. 깎은 프로필(`profile`)과 `overview` 반환 |
+| POST | `/api/club/create` | 토큰 | `{name, description, badge, color, joinMode, tag}` — **서버가 보석 50개를 깎고** 클럽을 만든다. 깎은 프로필(`profile`)과 `overview` 반환 |
 | POST | `/api/club/join` · `cancel` · `leave` | 토큰 | `{clubId}` 가입(승인제면 신청) / 신청 취소 / 탈퇴(클럽장이 나가면 가장 먼저 들어온 사람이 승계, 마지막 한 사람이 나가면 클럽 삭제) |
 | POST | `/api/club/accept` · `decline` | 토큰(운영진 이상) | `{username}` 가입 신청 수락 / 거절 |
 | POST | `/api/club/role` · `kick` | 토큰(부클럽장 이상) | `{username, role}` 등급 바꾸기(`vice`·`officer`·`member`) / `{username}` 내보내기 — 둘 다 자기보다 낮은 등급에게만 |

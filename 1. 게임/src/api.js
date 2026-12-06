@@ -79,6 +79,9 @@ export const sendHeartbeat = (token, pid) => request("/api/heartbeat", { method:
 // 알림(신고 결과 등) — 하트비트가 준 것을 보여 준 뒤 읽음으로 표시한다(3. 서버/notices.py).
 export const markNoticesRead = (token, ids) => request("/api/notices/read", { method: "POST", token, body: { ids } });
 
+// 클럽 태그 — 이름 목록 → {이름: 태그}(src/clubTag.js가 화면에 보이는 이름을 모아 묻는다, 3. 서버/clubs.py의 tag_map).
+export const fetchClubTags = (token, names) => request("/api/club-tags", { method: "POST", token, body: { names } });
+
 // 계정 관리(0. 설계/24. 계정 관리.md) — 둘 다 지금 비밀번호를 다시 받는다.
 export const changePassword = (token, current, next) =>
   request("/api/account/password", { method: "POST", token, body: { current, next } });

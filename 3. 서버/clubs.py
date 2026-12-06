@@ -23,6 +23,12 @@
   - 운영진   가입 신청 수락 · 거절
   - 멤버     권한 없음
 
+**태그**(사용자 요청 — "클럽에 필수 앞 닉네임을 써놓으면, 그 클럽에 가입하였을때 강제로 닉네임 앞에 예시로: WAK/ 원래 닉네임으로
+표기된다"): 클럽장이 태그를 정해 두면 구성원의 이름은 어디서든 "태그/ 이름"으로 보인다. 구성원이 끌 수 없다(클럽이 정한다).
+표시는 게임이 한다 — 서버는 이름 → 태그를 알려 준다(tag_map, server.py의 /api/club-tags · 매치 명단). 아이디 자체는 바뀌지 않는다
+(로그인 · 친구 · 전적의 열쇠는 그대로). 규칙은 TAG_MIN ~ TAG_MAX자 영문 · 숫자 · 한글, 비속어 · 운영자 사칭 금지, 다른 클럽과
+겹치지 않게(대소문자 무시). 비워 두면 태그 없음.
+
 **정원**: 가입·수락은 전부 BEGIN IMMEDIATE 안에서 인원을 세고 넣는다 — 마지막 한 자리에 두 사람이 동시에
 들어와 51명이 되는 일이 없다.
 """
@@ -59,6 +65,12 @@ LIST_LIMIT = 40             # 목록·검색 한 번에 돌려주는 클럽 수
 
 # 이름에 쓸 수 있는 글자 — 한글 · 영문 · 숫자 · 밑줄 · 가운데 공백.
 _NAME_RE = re.compile(r"^[0-9A-Za-z가-힣_ ]+$")
+
+# 태그(위 "태그") — 이름 앞에 붙어 늘 보이니 짧게. 운영진으로 보이는 말은 막는다(대소문자 · 띄어쓰기 무시).
+TAG_MIN = 2
+TAG_MAX = 5
+_TAG_RE = re.compile(r"^[0-9A-Za-z가-힣]+$")
+_TAG_RESERVED = {"admin", "gm", "dev", "duels", "mod", "staff", "관리자", "운영자", "운영", "개발자", "개발", "공식", "운영진"}
 
 _db_path = None
 
@@ -99,6 +111,12 @@ def init(db_path, admin_username=None):
         if "role" not in cols:
             conn.execute("ALTER TABLE club_members ADD COLUMN role TEXT NOT NULL DEFAULT 'member'")
         conn.execute("CREATE INDEX IF NOT EXISTS club_members_club ON club_members (club_id)")
+        club_cols = {row[1] for row in conn.execute("PRAGMA table_info(clubs)")}
+        if "tag" not in club_cols:
+            conn.execute("ALTER TABLE clubs ADD COLUMN tag TEXT NOT NULL DEFAULT ''")
+        if "tag_key" not in club_cols:
+            conn.execute("ALTER TABLE clubs ADD COLUMN tag_key TEXT NOT NULL DEFAULT ''")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS clubs_tag_key ON clubs (tag_key) WHERE tag_key != ''")
         conn.execute(
             """CREATE TABLE IF NOT EXISTS club_requests (
                  club_id INTEGER NOT NULL,
@@ -133,6 +151,33 @@ def _clean_name(value):
     if not profanity.is_clean(name):
         return None, "클럽 이름에 쓸 수 없는 말이 들어 있습니다. 다른 이름을 골라 주세요."
     return name, None
+
+
+def _clean_tag(value):
+    """태그를 다듬어 (태그, 오류)로 — 빈 값이면 ("", None)(태그 없음)."""
+    if value is None:
+        return "", None
+    if not isinstance(value, str):
+        return None, "태그를 다시 확인해 주세요."
+    tag = "".join(value.split())
+    if not tag:
+        return "", None
+    if not TAG_MIN <= len(tag) <= TAG_MAX:
+        return None, f"태그는 {TAG_MIN}~{TAG_MAX}자로 정해 주세요."
+    if not _TAG_RE.match(tag):
+        return None, "태그에는 한글 · 영문 · 숫자만 쓸 수 있습니다."
+    if tag.casefold() in _TAG_RESERVED:
+        return None, "운영진으로 보일 수 있는 태그는 쓸 수 없습니다."
+    if not profanity.is_clean(tag):
+        return None, "태그에 쓸 수 없는 말이 들어 있습니다. 다른 태그를 골라 주세요."
+    return tag, None
+
+
+def _tag_taken(conn, tag, except_club=None):
+    if not tag:
+        return False
+    row = conn.execute("SELECT club_id FROM clubs WHERE tag_key = ?", (tag.casefold(),)).fetchone()
+    return bool(row) and row["club_id"] != except_club
 
 
 # 같은 이름인지 견줄 때 쓰는 열쇠 — 대소문자와 공백을 무시한다("Night Owls" = "nightowls").
@@ -193,6 +238,7 @@ def _club_card(conn, row):
         "verified": _verified(conn, row["club_id"]),
         "id": row["club_id"],
         "name": row["name"],
+        "tag": row["tag"],
         "description": row["description"],
         "badge": row["badge"],
         "color": row["color"],
@@ -211,6 +257,8 @@ def config():
         "nameMin": NAME_MIN,
         "nameMax": NAME_MAX,
         "descriptionMax": DESCRIPTION_MAX,
+        "tagMin": TAG_MIN,
+        "tagMax": TAG_MAX,
         "maxRequests": MAX_REQUESTS_PER_USER,
     }
 
@@ -271,6 +319,7 @@ def overview(me, online_usernames=(), rank_lookup=None, position_lookup=None):
         "verified": any(m["username"] == _admin_username for m in member_list) if _admin_username else False,
         "id": club["club_id"],
         "name": club["name"],
+        "tag": club["tag"],
         "description": club["description"],
         "badge": club["badge"],
         "color": club["color"],
@@ -346,10 +395,13 @@ def _write(action):
         conn.close()
 
 
-def create(me, name, description="", badge=0, color=0, join_mode="open", now=None):
+def create(me, name, description="", badge=0, color=0, join_mode="open", tag="", now=None):
     """클럽을 만든다 — 보석 50개를 깎고, 만든 사람이 클럽장이 된다. 갱신된 프로필을 함께 돌려준다."""
     now = time.time() if now is None else now
     clean, error = _clean_name(name)
+    if error:
+        return {"error": error}
+    clean_tag, error = _clean_tag(tag)
     if error:
         return {"error": error}
 
@@ -358,6 +410,8 @@ def create(me, name, description="", badge=0, color=0, join_mode="open", now=Non
             return {"error": "이미 클럽에 가입해 있습니다. 먼저 탈퇴해 주세요."}
         if conn.execute("SELECT 1 FROM clubs WHERE name_key = ?", (_name_key(clean),)).fetchone():
             return {"error": "이미 있는 클럽 이름입니다."}
+        if _tag_taken(conn, clean_tag):
+            return {"error": "다른 클럽이 이미 쓰는 태그입니다."}
         row = conn.execute("SELECT data FROM profiles WHERE username = ?", (me,)).fetchone()
         if row is None:
             return {"error": "계정을 찾을 수 없습니다."}
@@ -368,10 +422,10 @@ def create(me, name, description="", badge=0, color=0, join_mode="open", now=Non
         profile["gems"] = gems - CREATE_COST_GEMS
         conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), me))
         cur = conn.execute(
-            "INSERT INTO clubs (name, name_key, description, badge, color, join_mode, leader, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO clubs (name, name_key, description, badge, color, join_mode, leader, created_at, tag, tag_key)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (clean, _name_key(clean), _clean_description(description), _clean_index(badge, BADGE_ICONS),
-             _clean_index(color, BADGE_COLORS), _clean_join_mode(join_mode), me, now),
+             _clean_index(color, BADGE_COLORS), _clean_join_mode(join_mode), me, now, clean_tag, clean_tag.casefold()),
         )
         conn.execute(
             "INSERT INTO club_members (username, club_id, joined_at, role) VALUES (?, ?, ?, 'member')",
@@ -601,12 +655,23 @@ def decline(me, target):
     return _write(action)
 
 
-def update_settings(me, description=None, join_mode=None, badge=None, color=None):
-    """클럽장(또는 개발자)이 소개 · 가입 방식 · 엠블럼을 바꾼다. 이름은 못 바꾼다(설계 결정)."""
+def update_settings(me, description=None, join_mode=None, badge=None, color=None, tag=None):
+    """클럽장(또는 개발자)이 소개 · 가입 방식 · 엠블럼 · 태그를 바꾼다. 이름은 못 바꾼다(설계 결정). tag가 None이면 그대로, ""면 지운다."""
+    clean_tag = None
+    if tag is not None:
+        clean_tag, error = _clean_tag(tag)
+        if error:
+            return {"error": error}
+
     def action(conn):
         club = _settings_club(conn, me)
         if not club:
             return {"error": "클럽장만 할 수 있습니다."}
+        if clean_tag is not None:
+            if _tag_taken(conn, clean_tag, except_club=club["club_id"]):
+                return {"error": "다른 클럽이 이미 쓰는 태그입니다."}
+            conn.execute("UPDATE clubs SET tag = ?, tag_key = ? WHERE club_id = ?",
+                         (clean_tag, clean_tag.casefold(), club["club_id"]))
         conn.execute(
             "UPDATE clubs SET description = ?, join_mode = ?, badge = ?, color = ? WHERE club_id = ?",
             (
@@ -638,6 +703,7 @@ def club_of(username):
         return {
             "id": club["club_id"],
             "name": club["name"],
+            "tag": club["tag"],
             "badge": club["badge"],
             "color": club["color"],
             "role": _role_of(club, mine),
@@ -647,3 +713,27 @@ def club_of(username):
         }
     finally:
         conn.close()
+
+
+def tag_map(usernames):
+    """이름 목록 → {이름: 태그}(태그가 없거나 클럽이 없으면 "") — 게임이 이름 앞에 "태그/ "를 붙인다(위 "태그")."""
+    names = [u for u in dict.fromkeys(usernames) if isinstance(u, str) and u][:200]
+    out = {u: "" for u in names}
+    if not names:
+        return out
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            f"SELECT m.username, c.tag FROM club_members m JOIN clubs c ON c.club_id = m.club_id"
+            f" WHERE m.username IN ({','.join('?' * len(names))})",
+            names,
+        ).fetchall()
+    finally:
+        conn.close()
+    for row in rows:
+        out[row["username"]] = row["tag"] or ""
+    return out
+
+
+def tag_of(username):
+    return tag_map([username]).get(username, "") if isinstance(username, str) else ""

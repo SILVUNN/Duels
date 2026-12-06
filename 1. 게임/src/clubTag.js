@@ -1,0 +1,108 @@
+// 클럽 태그(0. 설계/17. 클럽.md "태그") — 사용자 요청: "클럽에 필수 앞 닉네임을 써놓으면, 그 클럽에 가입하였을때 강제로
+// 닉네임 앞에 예시로: WAK/ 원래 닉네임으로 표기된다". 클럽장이 태그를 정해 두면 그 클럽 사람의 이름은 어디서든 "태그/ 이름"이다.
+//
+// 이름을 그리는 곳은 많다(매치 점수판 · 매치 성사 카드 · 리더보드 · 친구 · 방 · 전적 · 관전 · 클럽 · 신고 창 · 내 이름).
+// 응답마다 태그를 싣는 대신, 화면에 그릴 때 displayName(이름)을 부르면 모르는 이름을 모아 서버에 한 번에 묻고
+// (POST /api/club-tags, 3. 서버/clubs.py의 tag_map), 답이 오면 이미 그려 둔 이름(data-club-name이 붙은 요소)을 그 자리에서
+// 고친다 — 각 화면이 다시 그리지 않아도 된다. 그래서 이름은 nameHtml(이름) 또는 setNameText(요소, 이름)으로 그린다.
+// 아이디 자체(데이터 · data-user · 누를 때 쓰는 값)는 그대로 둔다 — 태그는 보이는 글자에만 붙는다.
+
+import { fetchClubTags } from "./api.js";
+
+const TTL_MS = 2 * 60 * 1000; // 이만큼 지나면 다시 묻는다(가입 · 탈퇴 · 태그 변경이 다른 사람 화면에도 따라가게)
+const RETRY_MS = 15 * 1000; // 묻다가 실패했으면 이만큼 뒤에 다시
+const BATCH = 200; // 서버가 한 번에 받는 이름 수
+
+const known = new Map(); // 이름 → { tag, at }
+const pending = new Set();
+let flushTimer = 0;
+let tokenOf = () => null;
+
+// 로그인 토큰을 알려 준다(main.js) — 로그인 전에는 묻지 않고 이름만 그린다.
+export function setClubTagToken(getter) {
+  tokenOf = getter;
+}
+
+export const formatClubName = (name, tag) => (tag ? `${tag}/ ${name}` : name);
+
+export function clubTagOf(name) {
+  if (typeof name !== "string" || !name) return "";
+  want(name);
+  return known.get(name)?.tag ?? "";
+}
+
+export function displayName(name) {
+  return formatClubName(name, clubTagOf(name));
+}
+
+export function nameHtml(name) {
+  const safe = escapeHtml(name);
+  return `<span class="clubName" data-club-name="${safe}">${escapeHtml(displayName(name))}</span>`;
+}
+
+export function setNameText(el, name) {
+  if (!el) return;
+  el.dataset.clubName = name ?? "";
+  el.textContent = displayName(name ?? "");
+}
+
+// 이미 아는 태그를 바로 넣는다 — 매치 명단(서버가 clubTag를 싣는다) · 내 클럽 구성원. 묻지 않고 곧장 그린다.
+export function rememberClubTag(name, tag) {
+  if (typeof name !== "string" || !name || typeof tag !== "string") return;
+  const before = known.get(name)?.tag;
+  known.set(name, { tag, at: Date.now() });
+  if (before !== tag) repaint(new Set([name]));
+}
+
+// 클럽에 들고 나거나 태그를 바꿨을 때(내 화면) — 다 잊고 지금 보이는 이름을 다시 묻는다.
+export function refreshClubTags() {
+  known.clear();
+  for (const el of document.querySelectorAll("[data-club-name]")) want(el.dataset.clubName);
+}
+
+function want(name) {
+  const entry = known.get(name);
+  if (entry && Date.now() - entry.at < TTL_MS) return;
+  if (pending.has(name)) return;
+  pending.add(name);
+  if (!flushTimer) flushTimer = setTimeout(flush, 60);
+}
+
+async function flush() {
+  flushTimer = 0;
+  const token = tokenOf();
+  const names = [...pending].slice(0, BATCH);
+  for (const n of names) pending.delete(n);
+  if (!token || names.length === 0) {
+    pending.clear();
+    return;
+  }
+  // 답을 기다리는 동안 같은 이름을 또 묻지 않게 — 지금 값(없으면 "")을 방금 받은 것으로 둔다.
+  const now = Date.now();
+  for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", at: now });
+  try {
+    const res = await fetchClubTags(token, names);
+    const changed = new Set();
+    for (const n of names) {
+      const tag = typeof res?.tags?.[n] === "string" ? res.tags[n] : "";
+      if (known.get(n)?.tag !== tag) changed.add(n);
+      known.set(n, { tag, at: Date.now() });
+    }
+    if (changed.size) repaint(changed);
+  } catch {
+    for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", at: now - TTL_MS + RETRY_MS });
+  }
+  if (pending.size && !flushTimer) flushTimer = setTimeout(flush, 60);
+}
+
+// 이미 그려 둔 이름을 새 태그로 고친다.
+function repaint(names) {
+  for (const el of document.querySelectorAll("[data-club-name]")) {
+    const name = el.dataset.clubName;
+    if (names.has(name)) el.textContent = formatClubName(name, known.get(name)?.tag ?? "");
+  }
+}
+
+function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}

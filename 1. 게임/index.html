@@ -2356,6 +2356,12 @@
               <label class="clField"><span data-i18n="clubDescLabel">소개</span>
                 <input id="clubDescInput" type="text" maxlength="60" spellcheck="false" autocomplete="off"
                        data-i18n-placeholder="clubDescPlaceholder" placeholder="어떤 클럽인지 한 줄로 (선택)"></label>
+              <!-- 태그(사용자 요청 — "클럽에 필수 앞 닉네임을 써놓으면 … WAK/ 원래 닉네임으로 표기된다") — 정해 두면 구성원의 이름이
+                   어디서든 "태그/ 이름"으로 보인다(src/clubTag.js). 비워 두면 태그 없음. -->
+              <label class="clField"><span data-i18n="clubTagLabel">태그</span>
+                <input id="clubTagInput" type="text" maxlength="5" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="clubTagPlaceholder" placeholder="이름 앞에 붙는 말 (선택 · 2~5자)">
+                <small id="clubTagPreview" class="clTagPreview"></small></label>
             </div>
           </div>
           <div class="clPickRow"><span data-i18n="clubIconLabel">엠블럼</span><div id="clubIconPicker" class="clIconPicker"></div></div>
@@ -2390,7 +2396,7 @@
           <div class="clHeroText">
             <h3 id="clubHeroName"></h3>
             <p id="clubHeroDesc" class="clHeroDesc"></p>
-            <div class="clHeroMeta"><span id="clubHeroLeader" class="clChip leader"></span><span id="clubHeroMode" class="clChip"></span><span id="clubHeroRole" class="clChip mine"></span></div>
+            <div class="clHeroMeta"><span id="clubHeroTag" class="clChip tag" hidden></span><span id="clubHeroLeader" class="clChip leader"></span><span id="clubHeroMode" class="clChip"></span><span id="clubHeroRole" class="clChip mine"></span></div>
             <div id="clubHeroRoles" class="clRoleCounts"></div>
           </div>
           <div class="clHeroCount">
@@ -2410,6 +2416,10 @@
             <div class="clFields">
               <label class="clField"><span data-i18n="clubDescLabel">소개</span>
                 <input id="clubEditDescInput" type="text" maxlength="60" spellcheck="false" autocomplete="off"></label>
+              <label class="clField"><span data-i18n="clubTagLabel">태그</span>
+                <input id="clubEditTagInput" type="text" maxlength="5" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="clubTagPlaceholder" placeholder="이름 앞에 붙는 말 (선택 · 2~5자)">
+                <small id="clubEditTagPreview" class="clTagPreview"></small></label>
               <div class="clPickRow"><span data-i18n="clubJoinLabel">가입 방식</span><div id="clubEditJoinPicker" class="clSeg"></div></div>
             </div>
           </div>

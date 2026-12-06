@@ -21714,6 +21714,28 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 
 .clChip.leader { color: #ffe6a8; border: 1px solid rgba(255, 209, 102, 0.34); background: rgba(255, 209, 102, 0.1); }
+/* 클럽 태그(0. 설계/17. 클럽.md "태그") — 클럽 색(--c)으로 칠한 각진 칩. 구성원 이름 앞에 붙는 그 글자 그대로("WAK/"). */
+.clChip.tag,
+.clTagChip {
+  color: #fff;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  border: 1px solid color-mix(in srgb, var(--c, #8c9bff) 70%, transparent);
+  background: color-mix(in srgb, var(--c, #8c9bff) 26%, transparent);
+  border-radius: 6px;
+}
+.clChip.tag[hidden] { display: none; }
+.clTagChip {
+  flex: none;
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  vertical-align: 1px;
+}
+.clTagPreview { min-height: 16px; font-size: 11.5px; line-height: 1.4; color: var(--text-muted); }
+.clTagPreview.bad { color: var(--red); }
 
 .clCrown { flex-shrink: 0; width: 15px; height: 15px; fill: #ffd166; filter: drop-shadow(0 0 4px rgba(255, 209, 102, 0.6)); }
 

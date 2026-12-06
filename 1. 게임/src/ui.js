@@ -1,4 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
+import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag } from "./clubTag.js";
 import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
@@ -636,7 +637,7 @@ function scoreboardRowsHtml(rows) {
     `<div class="sbRow head"><span>${escapeHtml(t("scoreboardPlayer"))}</span><span>${escapeHtml(t("scoreboardKills"))}</span>` +
     `<span>${escapeHtml(t("scoreboardAssists"))}</span><span>${escapeHtml(t("scoreboardDeaths"))}</span><span>${escapeHtml(t("scoreboardDamage"))}</span></div>`;
   return head + rows.map((r) =>
-    `<div class="sbRow${r.me ? " me" : ""}"><span class="sbName">${escapeHtml(r.name)}${r.me ? `<i>${escapeHtml(t("scoreboardMe"))}</i>` : ""}${r.title ? titleChipHtml(r.title, "small") : ""}</span>` +
+    `<div class="sbRow${r.me ? " me" : ""}"><span class="sbName">${r.local ? escapeHtml(r.name) : nameHtml(r.name)}${r.me ? `<i>${escapeHtml(t("scoreboardMe"))}</i>` : ""}${r.title ? titleChipHtml(r.title, "small") : ""}</span>` +
     `<b>${r.kills}</b><span>${r.assists}</span><span>${r.deaths}</span><b class="sbDamage">${Math.round(r.damage).toLocaleString()}</b></div>`).join("");
 }
 
@@ -3012,7 +3013,7 @@ export function showProfileScreen(profile) {
   profilePanelEl.style.setProperty("--rank-color-light", lightenHex(rankColor, 0.45));
 
   const name = authUsername ?? "";
-  profileIdentityNameEl.textContent = name;
+  setNameText(profileIdentityNameEl, name); // 클럽 태그가 있으면 "태그/ 이름"(src/clubTag.js)
   // 머리글자 — 한글·영문 모두 첫 글자 하나를 쓴다. 닉네임을 아직 모르면 비워 둔다.
   profileAvatarEl.textContent = name ? [...name][0].toUpperCase() : "";
 
@@ -4929,7 +4930,7 @@ function leaderboardPodiumHtml(row, place, mine) {
     <div class="lbPodium place${place}${mine ? " mine" : ""}" data-user="${escapeHtml(row.username)}" style="--medal: ${LEADERBOARD_MEDALS[place - 1]}">
       <div class="lbPodiumWho">
         <span class="lbPodiumAvatar">${place === 1 ? LB_LAUREL_SVG + LB_CROWN_SVG : ""}${avatarHtml(row.username, "big")}</span>
-        <span class="lbPodiumName"><span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
+        <span class="lbPodiumName">${nameHtml(row.username)}${mine ? meChipHtml() : ""}</span>
         ${badge}
         <span class="lbPodiumScore">${score}</span>
       </div>
@@ -4987,7 +4988,7 @@ function renderLeaderboardTab() {
       return `${divider}
         <div class="leaderboardRow${mine ? " mine" : ""}${row.rank <= 10 ? " top10" : ""}${cells.elite ? " elite" : ""}" data-user="${escapeHtml(row.username)}" style="--i: ${Math.min(i, 14)}; --chip: ${cells.chip}">
           <span class="leaderboardRank"><b>${row.rank}</b></span>
-          <span class="leaderboardName">${avatarHtml(row.username)}<span>${escapeHtml(row.username)}</span>${mine ? meChipHtml() : ""}</span>
+          <span class="leaderboardName">${avatarHtml(row.username)}${nameHtml(row.username)}${mine ? meChipHtml() : ""}</span>
           <span class="lbTier">${cells.tier}</span>
           <span class="lbScore">${cells.score}</span>
         </div>`;
@@ -5025,7 +5026,7 @@ function renderLeaderboardTab() {
       `<div class="lbMyPos"><small>${escapeHtml(t("leaderboardMyPos"))}</small>` +
         `<span><b>#${myRank}</b><i>/ ${fmtScore(totalPlayers)}</i></span></div>` +
       `<div class="lbMyInfo" style="--chip: ${cells.chip}">` +
-        `<div class="lbMyLine">${avatarHtml(myRow.username)}<span class="lbMyName">${escapeHtml(myRow.username)}</span>` +
+        `<div class="lbMyLine">${avatarHtml(myRow.username)}<span class="lbMyName">${nameHtml(myRow.username)}</span>` +
           `<span class="lbMyTop">${escapeHtml(t("leaderboardTopPercent", top))}</span></div>` +
         `<div class="lbMyLine">${cells.tier}<span class="lbScore">${cells.score}</span></div>` +
         // 아랫줄 — 앞 사람과의 차이 + "내 위치로"(내 줄이 순위표, 곧 4위 아래에 있을 때만).
@@ -5475,7 +5476,7 @@ export function showMatchIntro({ mapName, image, mode, myTeam, enemyTeam }) {
   const rosterHtml = (list) => list.map((p) => {
     const name = typeof p === "string" ? p : p.name;
     const chip = typeof p === "string" ? "" : titleChipHtml(p.title, "small");
-    return `<span class="miPlayer">${escapeHtml(name)}${chip}</span>`;
+    return `<span class="miPlayer">${nameHtml(name)}${chip}</span>`;
   }).join(`<span class="miDot"> · </span>`);
   el("matchIntroUs").innerHTML = rosterHtml(myTeam);
   el("matchIntroThem").innerHTML = rosterHtml(enemyTeam);
@@ -6178,7 +6179,7 @@ let authUsername = null;
 
 export function setAuthUser(username) {
   authUsername = username ?? null;
-  authUserLabelEl.textContent = username ? (getLanguage() === "ko" ? `${username}님` : username) : "";
+  authUserLabelEl.innerHTML = username ? nameHtml(username) + (getLanguage() === "ko" ? "님" : "") : "";
   // 머리글자 아바타(친구 탭과 같은 방식)
   authUserAvatarEl.textContent = username ? [...username][0].toUpperCase() : "";
   authUserAvatarEl.hidden = !username;
@@ -8141,6 +8142,8 @@ const clubLobbyEl = el("clubLobby");
 const clubHomeEl = el("clubHome");
 const clubNameInputEl = el("clubNameInput");
 const clubDescInputEl = el("clubDescInput");
+const clubTagInputEl = el("clubTagInput");
+const clubTagPreviewEl = el("clubTagPreview");
 const clubCreateButtonEl = el("clubCreateButton");
 const clubCreateCostEl = el("clubCreateCost");
 const clubCreateNoteEl = el("clubCreateNote");
@@ -8166,6 +8169,9 @@ const clubEditButtonEl = el("clubEditButton");
 const clubLeaveButtonEl = el("clubLeaveButton");
 const clubSettingsEl = el("clubSettings");
 const clubEditDescInputEl = el("clubEditDescInput");
+const clubEditTagInputEl = el("clubEditTagInput");
+const clubEditTagPreviewEl = el("clubEditTagPreview");
+const clubHeroTagEl = el("clubHeroTag");
 const clubEditCancelEl = el("clubEditCancel");
 const clubEditSaveEl = el("clubEditSave");
 const clubRequestsSectionEl = el("clubRequestsSection");
@@ -8251,7 +8257,29 @@ const clubConfig = () => ({
   createCost: clubData?.config?.createCost ?? CLUB.createCostGems,
   maxMembers: clubData?.config?.maxMembers ?? CLUB.maxMembers,
   nameMin: clubData?.config?.nameMin ?? CLUB.nameMin,
+  tagMin: clubData?.config?.tagMin ?? CLUB.tagMin,
+  tagMax: clubData?.config?.tagMax ?? CLUB.tagMax,
 });
+
+// 태그 칸 — 쓸 수 있는 글자(한글 · 영문 · 숫자)만 남기고, 아래에 "태그/ 내 이름" 미리 보기를 띄운다. 규칙 판정은 서버가 한다
+// (3. 서버/clubs.py의 _clean_tag — 비속어 · 운영진 사칭 · 다른 클럽과 겹침).
+const CLUB_TAG_CHARS = /[^0-9A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]/g;
+function syncClubTagPreview(input, preview) {
+  const cleaned = input.value.replace(CLUB_TAG_CHARS, "");
+  if (cleaned !== input.value) input.value = cleaned;
+  const tag = cleaned.trim();
+  const cfg = clubConfig();
+  preview.classList.toggle("bad", tag.length > 0 && tag.length < cfg.tagMin);
+  preview.textContent = !tag
+    ? t("clubTagNone")
+    : tag.length < cfg.tagMin
+      ? t("clubTagTooShort", cfg.tagMin, cfg.tagMax)
+      : t("clubTagPreview", formatClubName(authUsername ?? "", tag));
+}
+const clubTagOk = (input) => {
+  const len = input.value.trim().length;
+  return len === 0 || len >= clubConfig().tagMin;
+};
 
 function clubConfirming(act, user = "") {
   return Boolean(clubConfirm && clubConfirm.act === act && clubConfirm.user === user && clubConfirm.until > Date.now());
@@ -8312,16 +8340,24 @@ const drawClubEdit = buildClubPickers(
 );
 
 // 입력창에서 누른 키가 게임 조작(WASD 등)으로 새지 않게 한다.
-for (const input of [clubNameInputEl, clubDescInputEl, clubSearchInputEl, clubEditDescInputEl]) {
+for (const input of [clubNameInputEl, clubDescInputEl, clubSearchInputEl, clubEditDescInputEl, clubTagInputEl, clubEditTagInputEl]) {
   input.addEventListener("keydown", (e) => e.stopPropagation());
 }
 clubNameInputEl.addEventListener("input", () => syncClubCreateButton());
+clubTagInputEl.addEventListener("input", () => {
+  syncClubTagPreview(clubTagInputEl, clubTagPreviewEl);
+  syncClubCreateButton();
+});
+clubEditTagInputEl.addEventListener("input", () => {
+  syncClubTagPreview(clubEditTagInputEl, clubEditTagPreviewEl);
+  clubEditSaveEl.disabled = !clubTagOk(clubEditTagInputEl);
+});
 
 function syncClubCreateButton() {
   const cfg = clubConfig();
   const nameOk = clubNameInputEl.value.trim().length >= cfg.nameMin;
   clubCreateCostEl.innerHTML = gemPriceHtml(cfg.createCost);
-  clubCreateButtonEl.disabled = clubBusy || !clubCanAfford || !nameOk;
+  clubCreateButtonEl.disabled = clubBusy || !clubCanAfford || !nameOk || !clubTagOk(clubTagInputEl);
   clubCreateButtonEl.classList.toggle("poor", !clubCanAfford);
   clubCreateNoteEl.textContent = !clubCanAfford
     ? t("clubNeedGems", clubGemsShort)
@@ -8376,9 +8412,9 @@ function clubCardHtml(club) {
   }
   return `<div class="clCard${full ? " full" : ""}" style="--c: ${CLUB_COLORS[club.color] ?? CLUB_COLORS[0]}">` +
     `<span class="clBadgeBox">${clubBadgeSvg(club.badge, club.color, 50)}</span>` +
-    `<div class="clCardMain"><b><span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club)}</b>` +
+    `<div class="clCardMain"><b>${club.tag ? `<em class="clTagChip">${escapeHtml(club.tag)}/</em>` : ""}<span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club)}</b>` +
       `<p>${escapeHtml(club.description || t("clubNoDesc"))}</p>` +
-      `<span class="clCardMeta"><span>${escapeHtml(t("clubLeaderIs", club.leader))}</span><i class="clMode ${club.joinMode}">${escapeHtml(clubModeText(club.joinMode))}</i></span></div>` +
+      `<span class="clCardMeta"><span>${escapeHtml(t("clubLeaderIs", displayName(club.leader)))}</span><i class="clMode ${club.joinMode}">${escapeHtml(clubModeText(club.joinMode))}</i></span></div>` +
     `<div class="clCardSide"><span class="clCardCount"><b>${club.memberCount}</b> / ${club.maxMembers}</span>` +
       `${clubCountBar(club.memberCount, club.maxMembers)}${btn}</div>` +
   `</div>`;
@@ -8457,7 +8493,7 @@ function clubMemberHtml(member, club) {
   }
   return `<li class="clMember${mine ? " mine" : ""} r-${member.role}${member.online ? " online" : ""}${open ? " open" : ""}">` +
     `<button type="button" class="clMemberWho" data-act="history" data-user="${user}">${avatarHtml(member.username)}` +
-      `<span class="clMemberMain"><span class="clMemberName"><span>${user}</span>${clubRoleChip(member.role)}${mine ? meChipHtml() : ""}</span>` +
+      `<span class="clMemberMain"><span class="clMemberName">${nameHtml(member.username)}${clubRoleChip(member.role)}${mine ? meChipHtml() : ""}</span>` +
       `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(member.online ? "clubOnline" : "clubOffline"))} · ${escapeHtml(t("clubJoinedOn", clubDate(member.joinedAt)))}</span></span></button>` +
     `${clubRankChip(member.rankPoints, member.rankPosition)}${acts}${panel}</li>`;
 }
@@ -8465,7 +8501,7 @@ function clubMemberHtml(member, club) {
 function clubRequestHtml(request) {
   return `<li class="clMember request${request.online ? " online" : ""}">` +
     `<button type="button" class="clMemberWho" data-act="history" data-user="${escapeHtml(request.username)}">${avatarHtml(request.username)}` +
-      `<span class="clMemberMain"><span class="clMemberName"><span>${escapeHtml(request.username)}</span></span>` +
+      `<span class="clMemberMain"><span class="clMemberName">${nameHtml(request.username)}</span>` +
       `<span class="clMemberSub"><i class="clDot"></i>${escapeHtml(t(request.online ? "clubOnline" : "clubOffline"))}</span></span></button>` +
     `${clubRankChip(request.rankPoints, request.rankPosition)}` +
     `<div class="clMemberActs"><button type="button" class="clRowBtn good" data-act="accept" data-user="${escapeHtml(request.username)}">${escapeHtml(t("clubAccept"))}</button>` +
@@ -8478,7 +8514,10 @@ function renderClubHome(club) {
   clubHeroNameEl.innerHTML = `<span>${escapeHtml(club.name)}</span>${clubVerifiedHtml(club, "big")}`;
   clubHeroDescEl.textContent = club.description || t("clubNoDesc");
   clubHeroDescEl.classList.toggle("empty", !club.description);
-  clubHeroLeaderEl.innerHTML = `${CLUB_CROWN_SVG}${escapeHtml(club.leader)}`;
+  clubHeroLeaderEl.innerHTML = `${CLUB_CROWN_SVG}${nameHtml(club.leader)}`;
+  clubHeroTagEl.hidden = !club.tag;
+  clubHeroTagEl.textContent = club.tag ? `${club.tag}/` : "";
+  clubHeroTagEl.title = club.tag ? t("clubTagChipHint", club.tag) : "";
   clubHeroModeEl.textContent = clubModeText(club.joinMode);
   clubHeroModeEl.className = `clChip clMode ${club.joinMode}`;
   clubHeroCountEl.textContent = String(club.memberCount);
@@ -8523,6 +8562,10 @@ function renderClubLobby(overview) {
 // overview: 서버 GET /api/club 응답({ config, club, requests, pending }).
 export function renderClub(overview) {
   clubData = overview;
+  // 클럽 태그(src/clubTag.js) — 내 클럽의 태그는 여기서 바로 안다. 들고 나거나 클럽장이 태그를 바꾸면 내 이름 · 구성원 이름이
+  // 그 자리에서 바뀐다(묻지 않고).
+  if (authUsername) rememberClubTag(authUsername, overview?.club?.tag ?? "");
+  for (const m of overview?.club?.members ?? []) rememberClubTag(m.username, overview.club.tag ?? "");
   if (!profileScreenEl.hidden) renderProfileClub();
   const club = overview?.club ?? null;
   const cfg = clubConfig();
@@ -8538,6 +8581,8 @@ export function renderClub(overview) {
 export function resetClubForm() {
   clubNameInputEl.value = "";
   clubDescInputEl.value = "";
+  clubTagInputEl.value = "";
+  syncClubTagPreview(clubTagInputEl, clubTagPreviewEl);
   clubSearchInputEl.value = "";
   clubSettingsEl.hidden = true;
   syncClubCreateButton();
@@ -8549,6 +8594,7 @@ clubCreateButtonEl.addEventListener("click", (e) => {
   clubHandlers.create?.({
     name: clubNameInputEl.value.trim(),
     description: clubDescInputEl.value.trim(),
+    tag: clubTagInputEl.value.trim(),
     badge: clubDraft.badge,
     color: clubDraft.color,
     joinMode: clubDraft.joinMode,
@@ -8605,6 +8651,9 @@ clubEditButtonEl.addEventListener("click", (e) => {
   clubEdit.color = club.color;
   clubEdit.joinMode = club.joinMode;
   clubEditDescInputEl.value = club.description;
+  clubEditTagInputEl.value = club.tag ?? "";
+  syncClubTagPreview(clubEditTagInputEl, clubEditTagPreviewEl);
+  clubEditSaveEl.disabled = false;
   drawClubEdit();
   clubSettingsEl.hidden = false;
 });
@@ -8616,6 +8665,7 @@ clubEditSaveEl.addEventListener("click", (e) => {
   e.stopPropagation();
   clubHandlers.saveSettings?.({
     description: clubEditDescInputEl.value.trim(),
+    tag: clubEditTagInputEl.value.trim(),
     badge: clubEdit.badge,
     color: clubEdit.color,
     joinMode: clubEdit.joinMode,
@@ -9353,7 +9403,7 @@ function renderReport() {
     btn.className = "rpChoice";
     btn.classList.toggle("on", reportPick.target === p.username);
     btn.disabled = reportedInMatch.has(`${reportCtx.matchId}:${p.username}`);
-    btn.textContent = p.username;
+    setNameText(btn, p.username);
     const tag = document.createElement("small");
     tag.textContent = btn.disabled ? t("reportDone") : p.ally ? t("reportAlly") : t("reportEnemy");
     btn.append(tag);
@@ -9613,7 +9663,7 @@ function friendRow(entry, { meta = "", buttons = [] } = {}) {
   top.className = "fTop";
   const name = document.createElement("span");
   name.className = "friendName";
-  name.textContent = entry.username;
+  setNameText(name, entry.username);
   top.appendChild(name);
   if (entry.rank != null) {
     const info = getRankInfo(entry.rank);
@@ -9814,7 +9864,7 @@ export function renderParty(state, me, actions) {
     li.appendChild(friendAvatar(m.username));
     const name = document.createElement("span");
     name.className = "partySlotName";
-    name.textContent = m.username;
+    setNameText(name, m.username);
     li.appendChild(name);
     const tag = document.createElement("span");
     tag.className = "partySlotTag";
@@ -9831,7 +9881,7 @@ export function renderParty(state, me, actions) {
     li.appendChild(friendAvatar(inv.username));
     const name = document.createElement("span");
     name.className = "partySlotName";
-    name.textContent = inv.username;
+    setNameText(name, inv.username);
     li.appendChild(name);
     const tag = document.createElement("span");
     tag.className = "partySlotTag";
@@ -10077,7 +10127,7 @@ historyScreenEl.addEventListener("click", (e) => {
 export function setHistoryLoading(username, isMe) {
   historyHeadEl.innerHTML = `<div class="hHero loading"><span class="hEmblem skeleton"></span>
     <div class="hWho"><p class="hKicker">${escapeHtml(isMe ? t("historyMine") : t("historyTitle"))}</p>
-    <h2 class="hName">${escapeHtml(username)}</h2><p class="hRank skeletonLine"></p></div></div>`;
+    <h2 class="hName">${nameHtml(username)}</h2><p class="hRank skeletonLine"></p></div></div>`;
   historyLiveEl.hidden = true;
   historyListEl.innerHTML = Array.from({ length: 4 }, () => '<li class="hMatch skeleton"></li>').join("");
   historyEmptyEl.hidden = true;
@@ -10114,7 +10164,7 @@ function historyPlayerChip(m, { me, clickable = true } = {}) {
   const tag = clickable && !isMe ? "button" : "span";
   return `<${tag} ${tag === "button" ? 'type="button" ' : ""}class="hPlayer${isMe ? " me" : ""}"` +
     `${tag === "button" ? ` data-history-user="${escapeHtml(m.username)}"` : ""} title="${escapeHtml(translateRankLabel(info.rank, info.division))}">` +
-    `${rankMiniEmblemHtml(info.rank, 18)}<span class="hPlayerName">${escapeHtml(m.username)}</span></${tag}>`;
+    `${rankMiniEmblemHtml(info.rank, 18)}<span class="hPlayerName">${nameHtml(m.username)}</span></${tag}>`;
 }
 
 function historyModeLabel(match) {
@@ -10206,7 +10256,7 @@ export function renderHistory(data, me, kind = "all") {
       <span class="hEmblem">${rankEmblemSvg(info.rank, info.division, { size: 86, id: "hist" })}</span>
       <div class="hWho">
         <p class="hKicker">${escapeHtml(isMe ? t("historyMine") : t("historyTitle"))}</p>
-        <h2 class="hName">${escapeHtml(data.username)}${data.live ? '<span class="hNameLive">LIVE</span>' : data.online ? '<span class="hNameOnline" aria-hidden="true"></span>' : ""}</h2>
+        <h2 class="hName">${nameHtml(data.username)}${data.live ? '<span class="hNameLive">LIVE</span>' : data.online ? '<span class="hNameOnline" aria-hidden="true"></span>' : ""}</h2>
         <p class="hRank">${escapeHtml(translateRankLabel(info.rank, info.division))} · ${data.rankPoints ?? 0} RP</p>
         ${data.club ? `<div class="hClub">${clubSummaryHtml(data.club, { size: 30 })}</div>` : ""}
       </div>
@@ -10288,7 +10338,7 @@ export function hideSpectateHud() {
 
 function spectateRosterCard(p, followed) {
   return `<div class="specCard${p.alive ? "" : " dead"}${followed ? " followed" : ""}" data-name="${escapeHtml(p.username)}">
-    <span class="specCardName">${escapeHtml(p.username)}</span>
+    <span class="specCardName">${nameHtml(p.username)}</span>
     <span class="specCardWeapon">${p.alive ? escapeHtml(p.weapon ? translateWeaponName(p.weapon) : "") : escapeHtml(t("spectateDead"))}</span>
     <span class="specHp"><i style="width: ${Math.max(0, Math.min(100, p.hp / CHARACTER.maxHP * 100)).toFixed(0)}%"></i></span>
   </div>`;
@@ -10356,7 +10406,8 @@ export function updateSpectateTags(tags) {
     const scale = Math.max(0.62, Math.min(1, 18 / Math.max(1, tag.dist)));
     d.style.transform = `translate(${tag.x.toFixed(0)}px, ${tag.y.toFixed(0)}px) translate(-50%, -100%) scale(${scale.toFixed(2)})`;
     const name = d.firstChild;
-    if (name.textContent !== tag.username) name.textContent = tag.username;
+    const shown = displayName(tag.username); // 클럽 태그(src/clubTag.js) — 매 프레임 부르지만 아는 이름은 바로 돌려준다
+    if (name.textContent !== shown) name.textContent = shown;
     d.lastChild.firstChild.style.width = `${Math.max(0, Math.min(100, tag.hp / CHARACTER.maxHP * 100)).toFixed(0)}%`;
   });
 }
@@ -10366,11 +10417,11 @@ export function addSpectateFeed({ killer, killerTeam, victim, victimTeam, weapon
   const li = document.createElement("li");
   li.className = "specFeedRow";
   li.innerHTML = (killer
-    ? `<span class="specFeedName" data-team="${killerTeam ?? ""}">${escapeHtml(killer)}</span>` +
+    ? `<span class="specFeedName" data-team="${killerTeam ?? ""}">${nameHtml(killer)}</span>` +
       `<span class="specFeedWeapon">${escapeHtml(weapon ? translateWeaponName(weapon) : "")}</span>`
     : "") +
     '<span class="specFeedArrow" aria-hidden="true">✕</span>' +
-    `<span class="specFeedName" data-team="${victimTeam ?? ""}">${escapeHtml(victim)}</span>`;
+    `<span class="specFeedName" data-team="${victimTeam ?? ""}">${nameHtml(victim)}</span>`;
   spectateFeedEl.prepend(li);
   while (spectateFeedEl.children.length > 5) spectateFeedEl.lastElementChild.remove();
   setTimeout(() => li.classList.add("out"), 5400);

@@ -1699,7 +1699,7 @@ export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP
 // 늘리려고 넣었다(사용자 — "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음"). **판정과 차감은 서버가 한다**
 // (3. 서버/clubs.py의 CREATE_COST_GEMS · MAX_MEMBERS — 반드시 같은 값으로 유지한다). 여기 값은 화면에 적는 용도이고, 화면은
 // 서버가 내려준 config(GET /api/club)를 받으면 그쪽을 쓴다. 이름 · 소개 글자 수는 설계 결정.
-export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60 };
+export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60, tagMin: 2, tagMax: 5 };
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);
 // 이 스킨이 룰렛 · 패스에서 나올 수 있나 — 정식 출시 전 무기(adminOnly — 스토퍼)의 스킨은 아니다(받아도 그 무기를 아직 못 쓴다).
 // 무기가 출시되어 adminOnly가 빠지면 저절로 들어간다. 스킨 뽑기는 예외로 넣는다(사용자 요청 — "뽑기에 추가하고", src/skinDraw.js).

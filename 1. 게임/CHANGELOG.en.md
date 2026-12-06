@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.217.0] — 2026-12-06
+
+### Added
+
+- Club tags — when a club leader sets a 2–5 character tag (on creation or in club settings), every member's name shows as "TAG/ name" (e.g. WAK/ name) everywhere: your name in the menu, profile, match intro card, scoreboard, leaderboard, friends, party, match history, spectating and the club screen. It goes away when you leave. Your login ID doesn't change. Tags must be unique and can't look like staff.
+
 ## [0.216.0] — 2026-12-06
 
 ### Added

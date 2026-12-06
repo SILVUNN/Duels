@@ -41,6 +41,7 @@ import threading
 import time
 import uuid
 
+import clubs
 import anticheat
 import currency
 from urllib.parse import parse_qs, urlsplit
@@ -382,7 +383,8 @@ def _lookup_title(username):
 
 
 def _roster_entry(username, rank_points):
-    return {"username": username, "rankPoints": rank_points, "title": _lookup_title(username)}
+    # clubTag — 클럽 태그(0. 설계/17. 클럽.md "태그"). 게임이 명단을 받자마자 "태그/ 이름"으로 그린다(따로 묻지 않아도 되게).
+    return {"username": username, "rankPoints": rank_points, "title": _lookup_title(username), "clubTag": clubs.tag_of(username)}
 
 
 def _lookup_rank_points(username):

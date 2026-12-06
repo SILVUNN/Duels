@@ -1575,6 +1575,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_heartbeat()
         elif self.path == "/api/notices/read":
             self.handle_notices_read()
+        elif self.path == "/api/club-tags":
+            self.handle_club_tags()
         elif self.path == "/api/account/password":
             self.handle_account_password()
         elif self.path == "/api/account/rename":
@@ -2673,6 +2675,21 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
     def _club_overview(self, username):
         return clubs.overview(username, self._online_usernames(), self._rank_points_for, leaderboard.rank_positions)
 
+    # POST /api/club-tags {names} — 이름 → 클럽 태그(없으면 ""). 게임이 화면에 보이는 이름을 모아 묻고 "태그/ 이름"으로 그린다
+    # (src/clubTag.js). 친구 · 리더보드 · 전적 · 관전 같은 응답마다 태그를 싣는 대신 한 곳에서 준다. 한 번에 200개까지.
+    def handle_club_tags(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        names = data.get("names") if isinstance(data, dict) else None
+        if not isinstance(names, list):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        self.send_json(200, {"tags": clubs.tag_map([n for n in names[:200] if isinstance(n, str) and len(n) <= 20])})
+
     def handle_club_overview(self):
         username = self.require_auth()
         if username is None:
@@ -2701,7 +2718,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         if action == "create":
             result = clubs.create(username, data.get("name"), data.get("description"),
-                                  data.get("badge"), data.get("color"), data.get("joinMode"))
+                                  data.get("badge"), data.get("color"), data.get("joinMode"), data.get("tag"))
         elif action == "join":
             result = clubs.join(username, club_id)
         elif action == "cancel":
@@ -2720,7 +2737,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             result = clubs.decline(username, text("username"))
         elif action == "settings":
             result = clubs.update_settings(username, data.get("description"), data.get("joinMode"),
-                                           data.get("badge"), data.get("color"))
+                                           data.get("badge"), data.get("color"), data.get("tag"))
         else:
             self.send_json(404, {"error": "없는 요청입니다."})
             return

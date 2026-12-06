@@ -30,6 +30,7 @@ import { createBanScreen } from "./banScreen.js";
 import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
+import { setClubTagToken, rememberClubTag, displayName } from "./clubTag.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
@@ -997,6 +998,7 @@ function sendHeartbeatIfLoggedIn() {
     });
 }
 setInterval(sendHeartbeatIfLoggedIn, 20000);
+setClubTagToken(() => sessionToken); // 클럽 태그는 로그인한 뒤에만 묻는다(src/clubTag.js)
 
 // 알림(신고 결과 등, 3. 서버/notices.py) — 로비(시작 메뉴)에 있을 때만 띄운다. 매치 · 관전 · 사격장 · 맵 메이커 중에는
 // 그대로 두면 서버가 읽지 않은 채로 갖고 있다가 다음 하트비트(20초)에 다시 준다. 띄운 뒤 바로 읽음으로 표시하고, 표시
@@ -2201,13 +2203,13 @@ async function friendAction(call, username, okMessage) {
 
 const friendActions = {
   request: (u) => friendAction(sendFriendRequest, u, (name, res) =>
-    res.state === "friend" ? t("friendsNowFriends", name) : t("friendsRequestSent", name)),
-  accept: (u) => friendAction(acceptFriend, u, (name) => t("friendsNowFriends", name)),
+    res.state === "friend" ? t("friendsNowFriends", displayName(name)) : t("friendsRequestSent", displayName(name))),
+  accept: (u) => friendAction(acceptFriend, u, (name) => t("friendsNowFriends", displayName(name))),
   decline: (u) => friendAction(declineFriend, u, null),
   cancel: (u) => friendAction(declineFriend, u, null), // 보낸 신청 취소도 서버에선 같은 "decline"
-  remove: (u) => friendAction(removeFriend, u, (name) => t("friendsRemoved", name)),
+  remove: (u) => friendAction(removeFriend, u, (name) => t("friendsRemoved", displayName(name))),
   hide: (u) => friendAction(hideFriendSuggestion, u, null),
-  invite: (u) => partyAction(inviteToParty, u, (name) => t("partyInviteSent", name)), // 방 초대(아래 "방(파티)")
+  invite: (u) => partyAction(inviteToParty, u, (name) => t("partyInviteSent", displayName(name))), // 방 초대(아래 "방(파티)")
   // 대전 중인 친구 관전(5초 지연) · 친구의 전적(0. 설계/12. 전적과 관전.md)
   spectate: (u) => startSpectating(u),
   history: (u) => {
@@ -2484,7 +2486,7 @@ function applyPartyState(res) {
     showPartyToast({
       key: `follow:${party.searchId}`,
       kind: "follow",
-      title: t("partyFollowTitle", party.host, `${party.teamSize}v${party.teamSize} ${t(party.mode === "normal" ? "modeNormal" : "modeRanked")}`),
+      title: t("partyFollowTitle", displayName(party.host), `${party.teamSize}v${party.teamSize} ${t(party.mode === "normal" ? "modeNormal" : "modeRanked")}`),
       sub: t("partyFollowSub"),
       acceptLabel: t("partyFollowAccept"),
       seconds: PARTY_FOLLOW_SECONDS,
@@ -2504,7 +2506,7 @@ function applyPartyState(res) {
     showPartyToast({
       key: `invite:${invite.partyId}`,
       kind: "invite",
-      title: t("partyInviteTitle", invite.from),
+      title: t("partyInviteTitle", displayName(invite.from)),
       sub: t("partyInviteSub", invite.size, 3),
       acceptLabel: t("partyAcceptKey"),
       seconds,
@@ -2602,7 +2604,7 @@ multiplayer.onPartyQueued(() => {
 });
 multiplayer.onPartyCancel((msg) => {
   abortPartySearch(msg.message
-    ?? (msg.reason === "left" && msg.username ? t("partyCancelLeft", msg.username) : t("partyCancelDeclined")));
+    ?? (msg.reason === "left" && msg.username ? t("partyCancelLeft", displayName(msg.username)) : t("partyCancelDeclined")));
 });
 
 // 알림이 떠 있을 때 Y — 로비를 걷는 중(포인터 잠금)에는 알림의 버튼을 누를 수 없다. 이 키가
@@ -4884,12 +4886,14 @@ function preparePvpMatch(msg) {
     const remote = new RemotePlayer(scene, { bodyColor: enemyColor });
     remote.username = e.username;
     remote.title = typeof e.title === "string" ? e.title : ""; // 단 칭호(서버가 명단에 싣는다 — 3. 서버/match.py의 _roster_entry)
+    rememberClubTag(e.username, e.clubTag); // 클럽 태그 — 점수판 · 매치 성사 카드가 "태그/ 이름"으로 그린다
     return remote;
   });
   teammates = msg.teammates.map((tm) => {
     const remote = new RemotePlayer(scene, { bodyColor: SIDE_BODY_COLOR[mySide], ally: true });
     remote.username = tm.username;
     remote.title = typeof tm.title === "string" ? tm.title : "";
+    rememberClubTag(tm.username, tm.clubTag);
     return remote;
   });
   roundManager.setOpponent(opponents);
