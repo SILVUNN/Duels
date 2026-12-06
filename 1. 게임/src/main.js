@@ -807,11 +807,11 @@ let maintenanceActive = false; // 점검 예고 중 — 새 매치(랭크전 · 
 async function pollServerStatus() {
   if (pageHidden()) return;
   try {
-    const { paused, message, exempt, menuTrack, balanceRev, online, maintenance } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack, balanceRev, online, maintenance, maintenanceSchedule } = await fetchServerStatus(sessionToken);
     if (typeof online === "number") setOnlineCount(online);
     // 점검 예고(4. 배포/README.md "코드 갱신") — 화면 맨 위에 남은 시간을 띄우고, 그동안 새 매치를 막는다(findMatch).
     maintenanceActive = Boolean(maintenance);
-    setMaintenance(maintenance ?? null);
+    setMaintenance(maintenance ?? null, maintenanceSchedule ?? null); // 점검 예약은 시작 전까지 메뉴에 "점검 예정"으로 뜬다
     // 관리자 밸런스 패치 — 번호가 바뀌었으면 새 무기 값을 받아 온다(로비에 있을 때만, 아래 refreshBalance).
     if (typeof balanceRev === "number" && balanceRev !== balanceState.rev) refreshBalance();
     // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려

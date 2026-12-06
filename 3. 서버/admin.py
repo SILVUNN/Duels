@@ -107,12 +107,15 @@ _maintenance = None  # {"startedAt": ms, "deadline": ms, "message": str, "by": �
 MAINTENANCE_MAX_MINUTES = 60
 
 
-def start_maintenance(minutes, message, by):
+def start_maintenance(minutes, message, by, deadline_ms=None):
+    """deadline_ms를 주면 그 시각까지(점검 예약이 시작 시각에 맞춰 건다), 아니면 지금부터 minutes분."""
     global _maintenance
-    minutes = max(1.0, min(float(MAINTENANCE_MAX_MINUTES), float(minutes)))
     now = time.time() * 1000
+    if deadline_ms is None:
+        minutes = max(1.0, min(float(MAINTENANCE_MAX_MINUTES), float(minutes)))
+        deadline_ms = now + minutes * 60 * 1000
     with _maintenance_lock:
-        _maintenance = {"startedAt": now, "deadline": now + minutes * 60 * 1000,
+        _maintenance = {"startedAt": now, "deadline": float(deadline_ms),
                         "message": (message or "").strip()[:200], "by": by}
         return dict(_maintenance)
 
@@ -126,6 +129,79 @@ def cancel_maintenance():
 def maintenance_state():
     with _maintenance_lock:
         return dict(_maintenance) if _maintenance else None
+
+
+# ── 점검 예약 ──────────────────────────────────────────────────────────────
+# 시작 시각 · 점검 시간을 정해 두면 서버가 알아서 진행한다(server.py의 maintenance_tick): 예약한 때부터 게임 메뉴에 "점검 예정"이
+# 뜨고 → 시작 SCHEDULE_DRAIN_LEAD_MIN분 전에 점검 예고(새 매치 막기)가 걸리고 → 시작 시각에 서버 일시정지(점검 화면) → 끝나는
+# 시각에 일시정지를 푼다. 점검 중에 서버를 다시 켜도(배포) 이어지도록 파일(DATA_DIR)에 남긴다.
+SCHEDULE_DRAIN_LEAD_MIN = 10
+SCHEDULE_MIN_MINUTES = 5
+SCHEDULE_MAX_MINUTES = 12 * 60
+SCHEDULE_MAX_AHEAD_DAYS = 30
+_schedule_lock = threading.Lock()
+
+
+def _schedule_path():
+    return _pause_path.with_name("maintenance_schedule.json")
+
+
+def schedule_state():
+    """{"startAt", "endAt"(ms), "message", "by", "drainStarted", "started"} 또는 None."""
+    with _schedule_lock:
+        try:
+            state = json.loads(_schedule_path().read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return None
+        return state if isinstance(state, dict) and "startAt" in state and "endAt" in state else None
+
+
+def _write_schedule(state):
+    path = _schedule_path()
+    if state is None:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        return
+    path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+
+
+def schedule_maintenance(start_ms, minutes, message, by):
+    """(상태, 오류 문구)."""
+    now = time.time() * 1000
+    if not isinstance(start_ms, (int, float)) or isinstance(start_ms, bool):
+        return None, "시작 시각을 골라 주세요."
+    if not isinstance(minutes, (int, float)) or isinstance(minutes, bool):
+        return None, "점검 시간(분)을 숫자로 넣어 주세요."
+    if start_ms < now + 60 * 1000:
+        return None, "시작 시각은 지금부터 1분 뒤 이후여야 합니다."
+    if start_ms > now + SCHEDULE_MAX_AHEAD_DAYS * 24 * 3600 * 1000:
+        return None, f"{SCHEDULE_MAX_AHEAD_DAYS}일 안으로만 예약할 수 있습니다."
+    if not SCHEDULE_MIN_MINUTES <= minutes <= SCHEDULE_MAX_MINUTES:
+        return None, f"점검 시간은 {SCHEDULE_MIN_MINUTES}분 ~ {SCHEDULE_MAX_MINUTES // 60}시간입니다."
+    state = {"startAt": float(start_ms), "endAt": float(start_ms) + float(minutes) * 60 * 1000,
+             "message": (message or "").strip()[:200], "by": by, "createdAt": now,
+             "drainStarted": False, "started": False}
+    with _schedule_lock:
+        _write_schedule(state)
+    return dict(state), None
+
+
+def update_schedule(**changes):
+    with _schedule_lock:
+        try:
+            state = json.loads(_schedule_path().read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return None
+        state.update(changes)
+        _write_schedule(state)
+        return dict(state)
+
+
+def cancel_schedule():
+    with _schedule_lock:
+        _write_schedule(None)
 
 
 # ── 접속자 현황(하트비트) ──────────────────────────────────────────────

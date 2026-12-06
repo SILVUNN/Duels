@@ -4,9 +4,12 @@
 - 같이 한 사람과의 매치(랭크전 · 일반 매치 — matches.py에 남는 것)에서 그 매치에 함께 있던 사람만 신고할 수 있다. 아무 아이디나
   신고할 수 있으면 모르는 사람을 괴롭히는 데 쓰인다. 매치가 시작된 지 REPORT_WINDOW_SEC 안에만 받는다.
 - 한 매치에서 같은 사람은 한 번만(PRIMARY KEY가 아니라 사전 확인 + UNIQUE 인덱스로 막는다), 하루(24시간)에 MAX_PER_DAY건까지.
-- 신고는 기록일 뿐 자동 제재는 없다 — 관리자가 신고함(관리자 페이지 › 계정)에서 보고 차단 · 기각을 정한다.
+- **신고를 받으면 신뢰도가 TRUST_PENALTY 깎인다**(사용자 확정 — "신고를 먹으면 신뢰도가 깍인다", 0. 설계/8. 신뢰도.md "신고").
+  한 매치에서 같은 사람은 여럿이 신고해도 한 번만 깎인다(상대 팀이 짜고 몰아서 신고해도 한 판에 한 번). 관리자가 그 신고를
+  **기각하면 돌려준다**. 관리자 계정은 깎이지 않는다(이탈과 같다). 차단 · 계정 정지 같은 제재는 여전히 관리자가 정한다.
 """
 
+import json
 import sqlite3
 import time
 
@@ -17,6 +20,9 @@ MAX_NOTE = 200
 MAX_PER_DAY = 20
 REPORT_WINDOW_SEC = 3 * 24 * 3600
 STATUSES = ("open", "done", "dismissed")
+TRUST_PENALTY = 3  # 신고 한 번(한 매치)에 깎이는 신뢰도 — 첫 이탈(5)보다 작게(설계 결정)
+TRUST_MAX = 100
+ADMIN_USERNAME = "wkjwjn"
 
 _db_path = None
 
@@ -44,6 +50,10 @@ def init(db_path):
             CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, created_at);
             """
         )
+        # 이 신고로 깎인 신뢰도(기각하면 돌려준다) — v0.212.0의 표에는 없던 칸이라 없으면 더한다.
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(reports)")}
+        if "trust_taken" not in cols:
+            conn.execute("ALTER TABLE reports ADD COLUMN trust_taken INTEGER NOT NULL DEFAULT 0")
         conn.commit()
     finally:
         conn.close()
@@ -53,6 +63,23 @@ def _connect():
     conn = sqlite3.connect(str(_db_path), timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _change_trust(conn, username, delta):
+    """그 계정의 신뢰도를 delta만큼(0 ~ 100) 바꾸고 trustRev를 올린다 — 게임이 다음 하트비트(20초)에 새 값을 받아 가고,
+    그 전에 저장이 와도 서버 값을 지킨다(server.py의 handle_save_profile, 관리자 신뢰도 조정과 같은 방식). 실제로 바뀐 양을 돌려준다."""
+    row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+    if not row:
+        return 0
+    profile = json.loads(row["data"])
+    before = int(profile.get("trust", TRUST_MAX) or 0)
+    after = max(0, min(TRUST_MAX, before + delta))
+    if after == before:
+        return 0
+    profile["trust"] = after
+    profile["trustRev"] = int(profile.get("trustRev", 0) or 0) + 1
+    conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
+    return after - before
 
 
 def create(reporter, target, reason, note, match_id, now=None):
@@ -84,10 +111,17 @@ def create(reporter, target, reason, note, match_id, now=None):
         if today >= MAX_PER_DAY:
             return None, f"신고는 하루에 {MAX_PER_DAY}번까지 할 수 있습니다."
         try:
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO reports (reporter, target, reason, note, match_id, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'open')",
                 (reporter, target, reason, note, match_id, now),
             )
+            # 신뢰도 — 이 매치에서 이 사람이 아직 안 깎였을 때만(기각돼 돌려받은 신고는 "안 깎인" 것으로 본다).
+            charged = conn.execute("SELECT 1 FROM reports WHERE target = ? AND match_id = ? AND trust_taken > 0",
+                                   (target, match_id)).fetchone()
+            if not charged and target != ADMIN_USERNAME:
+                taken = -_change_trust(conn, target, -TRUST_PENALTY)
+                if taken > 0:
+                    conn.execute("UPDATE reports SET trust_taken = ? WHERE id = ?", (taken, cur.lastrowid))
             conn.commit()
         except sqlite3.IntegrityError:  # 동시에 두 번 눌렀다 — 위 확인과 UNIQUE 인덱스 사이의 틈
             return None, "이 매치에서 이미 신고한 사람입니다."
@@ -116,6 +150,7 @@ def listing(status="open", limit=200):
             "createdAt": row["created_at"] * 1000, "status": row["status"], "handledBy": row["handled_by"],
             "handledAt": row["handled_at"] * 1000 if row["handled_at"] else None,
             "openAgainst": open_against.get(row["target"], 0),
+            "trustTaken": row["trust_taken"],
         } for row in rows],
         "openCount": open_count,
     }
@@ -128,13 +163,18 @@ def resolve(report_id, status, by, now=None):
     now = time.time() if now is None else now
     conn = _connect()
     try:
-        cur = conn.execute(
+        row = conn.execute("SELECT target, trust_taken FROM reports WHERE id = ?", (report_id,)).fetchone()
+        if not row:
+            return "없는 신고입니다."
+        conn.execute(
             "UPDATE reports SET status = ?, handled_by = ?, handled_at = ? WHERE id = ?",
             (status, None if status == "open" else by, None if status == "open" else now, report_id),
         )
+        # 기각 — 잘못된 신고였다. 이 신고로 깎인 신뢰도를 돌려준다(다시 열어도 다시 깎지는 않는다).
+        if status == "dismissed" and row["trust_taken"] > 0:
+            _change_trust(conn, row["target"], row["trust_taken"])
+            conn.execute("UPDATE reports SET trust_taken = 0 WHERE id = ?", (report_id,))
         conn.commit()
-        if cur.rowcount == 0:
-            return "없는 신고입니다."
     finally:
         conn.close()
     return None

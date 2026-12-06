@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.213.0] — 2026-12-06
+
+### Added
+
+- Scheduled server maintenance — when an admin sets a start time and duration, the top of the start menu shows "Server maintenance scheduled — when, about how long" from then on. From 10 minutes before the start, new matches can't begin (matches in progress can finish); at the start time the maintenance screen appears, and it lifts on its own when the time is up.
+
+### Changed
+
+- Being reported now lowers your Trust by 3. Within one match it only drops once no matter how many people report you, and it comes back if an admin dismisses the report. As before, finishing matches earns it back.
+
 ## [0.212.0] — 2026-12-06
 
 ### Added

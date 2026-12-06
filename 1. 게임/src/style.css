@@ -25083,3 +25083,13 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 .rpButtons .endLobbyBtn { flex: 1; padding: 12px; }
 .rpButtons .rgClose { flex: 2; margin-top: 0; }
 .rpButtons .rgClose:disabled { opacity: 0.45; cursor: default; filter: none; }
+/* 게임 중에는 위쪽 점수판(#topbar) 아래로 내린다 */
+#maintenanceBar.inGame { top: 78px; }
+/* 점검 예약(시작 전) — 아직 먼 일이라 차분하게: 깜빡이지 않고 남은 시간 칸도 없다 */
+#maintenanceBar.scheduled {
+  border-color: rgba(126, 224, 255, 0.35);
+  background: linear-gradient(180deg, rgba(10, 30, 42, 0.94), rgba(6, 18, 26, 0.94));
+  color: #cdefff;
+}
+#maintenanceBar.scheduled .mtDot { background: var(--cyan); box-shadow: 0 0 8px rgba(126, 224, 255, 0.8); animation: none; }
+#maintenanceBar.scheduled #maintenanceTime { display: none; }

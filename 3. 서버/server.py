@@ -1137,6 +1137,16 @@ def _maintenance_public():
     return {"leftMs": max(0, int(state["deadline"] - time.time() * 1000)), "message": state["message"]}
 
 
+def _schedule_public():
+    """게임 메뉴의 "점검 예정" — {startsInMs, durationMs, message}. 이미 시작했으면 None(그때는 점검 화면이 뜬다)."""
+    sched = admin.schedule_state()
+    if not sched or sched.get("started"):
+        return None
+    now = time.time() * 1000
+    return {"startsInMs": max(0, int(sched["startAt"] - now)), "durationMs": int(sched["endAt"] - sched["startAt"]),
+            "message": sched.get("message", "")}
+
+
 def reject_json_constant(name):
     """json.loads의 parse_constant — NaN · Infinity를 받지 않는다. 표준 JSON이 아니고 브라우저의 JSON.stringify는 만들지 않는데, 파이썬은
     기본으로 받아들인다. 예전엔 프로필 저장의 숫자 칸(레벨 · 신뢰도 · 처치 수 등 32곳)에 Infinity를 넣으면 int()에서 터져 요청이 응답 없이
@@ -1629,6 +1639,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_maintenance()
         elif self.path == "/api/admin/maintenance/cancel":
             self.handle_admin_maintenance_cancel()
+        elif self.path == "/api/admin/maintenance/schedule":
+            self.handle_admin_schedule_maintenance()
+        elif self.path == "/api/admin/maintenance/schedule/cancel":
+            self.handle_admin_cancel_schedule()
         elif self.path == "/api/reports":
             self.handle_report_player()
         elif self.path == "/api/admin/reports/resolve":
@@ -1717,6 +1731,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "online": match.online_count(),
                 # 점검 예고(배포 전 대기) — 켜져 있으면 게임이 위쪽에 "곧 점검"과 남은 시간을 띄우고 새 매치를 막는다(src/main.js).
                 "maintenance": _maintenance_public(),
+                # 점검 예약 — 시작 전이면 메뉴에 "점검 예정 · 언제부터 몇 분"이 뜬다.
+                "maintenanceSchedule": _schedule_public(),
             })
             return
         if self.path == "/api/announcement":
@@ -1843,7 +1859,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             username = self.require_admin()
             if username is None:
                 return
-            self.send_json(200, {"maintenance": admin.maintenance_state(), "activeMatches": match.active_match_count()})
+            self.send_json(200, {"maintenance": admin.maintenance_state(), "activeMatches": match.active_match_count(),
+                                 "schedule": admin.schedule_state()})
             return
         # 신고함(0. 설계/22. 신고.md) — ?status=open(처리 전, 기본) | all
         if self.path.split("?", 1)[0] == "/api/admin/reports":
@@ -2664,6 +2681,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         paused = bool(data.get("paused"))
         message = data.get("message") if isinstance(data.get("message"), str) else ""
         state = admin.set_paused(paused, message, username)
+        # 예약 점검이 진행 중일 때 관리자가 직접 풀면 그 예약은 끝난 것이다 — 안 그러면 다음 2초에 다시 멈추지는 않지만
+        # 끝나는 시각에 또 "해제"를 하고, 메뉴에도 예약이 남는다.
+        sched = admin.schedule_state()
+        if not paused and sched and sched.get("started"):
+            admin.cancel_schedule()
         # 일시정지를 "켤" 때만 지금 대기열/방에 있는 연결에 알린다 — 끌 때는 알릴 대상이
         # 없다(끊겼던 클라이언트는 각자 /api/server-status 폴링으로 복귀를 감지한다).
         if paused:
@@ -2693,7 +2715,38 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if username is None:
             return
         admin.cancel_maintenance()
-        self.send_json(200, {"maintenance": None, "activeMatches": match.active_match_count()})
+        self.send_json(200, {"maintenance": None, "activeMatches": match.active_match_count(), "schedule": admin.schedule_state()})
+
+    # 점검 예약 — startAt(epoch ms, 관리자 브라우저가 고른 시각) · minutes(점검 시간) · message(선택). 진행은 maintenance_tick이 한다.
+    def handle_admin_schedule_maintenance(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        message = data.get("message") if isinstance(data.get("message"), str) else ""
+        state, error = admin.schedule_maintenance(data.get("startAt"), data.get("minutes"), message, username)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        maintenance_tick()  # 10분 안쪽으로 예약했으면 점검 예고를 바로 건다
+        self.send_json(200, {"maintenance": admin.maintenance_state(), "activeMatches": match.active_match_count(),
+                             "schedule": admin.schedule_state()})
+
+    # 예약 취소 — 예약이 건 점검 예고 · 일시정지도 함께 거둔다(관리자가 직접 건 것과 구분하지 않는다).
+    def handle_admin_cancel_schedule(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        sched = admin.schedule_state()
+        admin.cancel_schedule()
+        if sched and sched.get("drainStarted") and not sched.get("started"):
+            admin.cancel_maintenance()
+        if sched and sched.get("started") and admin.is_paused():
+            admin.set_paused(False, "", username)
+        self.send_json(200, {"maintenance": admin.maintenance_state(), "activeMatches": match.active_match_count(),
+                             "schedule": None})
 
     # 플레이어 신고(0. 설계/22. 신고.md) — 같이 한 매치의 사람만, 매치마다 한 번.
     def handle_report_player(self):
@@ -3544,6 +3597,42 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 # 수(관리자 현황판과 같은 계산 — 하트비트 유저 ∪ 대기열/방에 있는 유저)를 재서
 # admin.record_online_sample()에 쌓는다. 서버가 켜져 있는 동안 계속 돌아야 하는
 # 백그라운드 작업이라 daemon 스레드로 띄운다(메인 스레드가 끝나면 같이 끝난다).
+def maintenance_tick(now_ms=None):
+    """점검 예약을 시각에 맞춰 진행한다(admin.schedule_maintenance) — 2초마다 부른다(_run_maintenance_scheduler).
+    시작 10분 전: 점검 예고(새 매치 막기) → 시작: 서버 일시정지(점검 화면, 진행 중인 매치에도 알린다) → 끝: 일시정지를 푼다."""
+    sched = admin.schedule_state()
+    if not sched:
+        return
+    now = time.time() * 1000 if now_ms is None else now_ms
+    if now >= sched["endAt"]:
+        if sched.get("started") and admin.is_paused():
+            admin.set_paused(False, "", "점검 예약")
+        admin.cancel_schedule()
+        return
+    if now >= sched["startAt"]:
+        if not sched.get("started"):
+            end_kst = datetime.fromtimestamp(sched["endAt"] / 1000, KST)
+            message = sched.get("message") or f"서버 점검 중입니다. {end_kst:%H:%M}(한국 시간)에 끝날 예정입니다."
+            state = admin.set_paused(True, message, "점검 예약")
+            admin.update_schedule(started=True)
+            admin.cancel_maintenance()  # 예고는 끝났다 — 이제 점검 화면이다
+            match.broadcast_pause(state["message"])
+        return
+    if now >= sched["startAt"] - admin.SCHEDULE_DRAIN_LEAD_MIN * 60 * 1000 and not sched.get("drainStarted"):
+        admin.start_maintenance(0, sched.get("message", ""), "점검 예약", deadline_ms=sched["startAt"])
+        admin.update_schedule(drainStarted=True)  # 관리자가 예고만 거둬도 다시 걸지 않는다
+        match.drain_waiting()
+
+
+def _run_maintenance_scheduler():
+    while True:
+        try:
+            maintenance_tick()
+        except Exception as err:  # 예약 하나가 잘못돼도 서버 전체가 죽으면 안 된다
+            print(f"[점검 예약] 진행 실패: {err}")
+        time.sleep(2)
+
+
 def _run_online_sampler():
     while True:
         try:
@@ -3639,6 +3728,7 @@ def main():
     if stale:
         print(f"끝나지 못한 매치 {stale}개를 전적에 '중단됨'으로 남겼습니다")
     threading.Thread(target=_run_online_sampler, daemon=True).start()
+    threading.Thread(target=_run_maintenance_scheduler, daemon=True).start()
 
     payments.init(DB_PATH, setting("TOSS_CLIENT_KEY"), setting("TOSS_SECRET_KEY"))
     if payments.configured():

@@ -9077,14 +9077,22 @@ const maintenanceBarEl = el("maintenanceBar");
 const maintenanceTextEl = el("maintenanceText");
 const maintenanceTimeEl = el("maintenanceTime");
 let maintenanceInfo = null; // { endsAt: 이 컴퓨터 시계로 끝나는 시각, message }
+let maintenanceSchedule = null; // 점검 예약 — { startsAt, minutes, message } (시작 10분 전부터는 위 maintenanceInfo가 대신 뜬다)
 let maintenanceTimer = null;
 
-export function setMaintenance(info) {
+export function setMaintenance(info, schedule = null) {
   maintenanceInfo = info && typeof info.leftMs === "number"
     ? { endsAt: Date.now() + info.leftMs, message: typeof info.message === "string" ? info.message : "" }
     : null;
-  maintenanceBarEl.hidden = !maintenanceInfo;
-  if (!maintenanceInfo) {
+  maintenanceSchedule = schedule && typeof schedule.startsInMs === "number"
+    ? {
+      startsAt: Date.now() + schedule.startsInMs,
+      minutes: Math.round((schedule.durationMs ?? 0) / 60000),
+      message: typeof schedule.message === "string" ? schedule.message : "",
+    }
+    : null;
+  if (!maintenanceInfo && !maintenanceSchedule) {
+    maintenanceBarEl.hidden = true;
     clearInterval(maintenanceTimer);
     maintenanceTimer = null;
     return;
@@ -9093,11 +9101,30 @@ export function setMaintenance(info) {
   if (!maintenanceTimer) maintenanceTimer = setInterval(renderMaintenance, 1000);
 }
 
+const LOCALES = { ko: "ko-KR", en: "en-US", ru: "ru-RU", ja: "ja-JP", hi: "hi-IN" };
+
 function renderMaintenance() {
-  if (!maintenanceInfo) return;
-  const left = Math.max(0, Math.ceil((maintenanceInfo.endsAt - Date.now()) / 1000));
-  maintenanceTextEl.textContent = maintenanceInfo.message ? `${t("maintenanceBar")} · ${maintenanceInfo.message}` : t("maintenanceBar");
-  maintenanceTimeEl.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : t("maintenanceSoon");
+  // 게임 중에는 위쪽 점수판(#topbar)을 가리지 않게 그 아래로 내린다.
+  const inGame = blockerEl.hidden && authGateEl.hidden;
+  maintenanceBarEl.classList.toggle("inGame", inGame);
+  if (maintenanceInfo) {
+    const left = Math.max(0, Math.ceil((maintenanceInfo.endsAt - Date.now()) / 1000));
+    maintenanceBarEl.classList.remove("scheduled");
+    maintenanceBarEl.hidden = false;
+    maintenanceTextEl.textContent = maintenanceInfo.message ? `${t("maintenanceBar")} · ${maintenanceInfo.message}` : t("maintenanceBar");
+    maintenanceTimeEl.textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : t("maintenanceSoon");
+    return;
+  }
+  if (!maintenanceSchedule) return;
+  // 아직 먼 예약은 메뉴에서만 알린다 — 매치 중에 몇 시간 뒤 일을 띄울 까닭이 없다.
+  maintenanceBarEl.hidden = inGame;
+  maintenanceBarEl.classList.add("scheduled");
+  const when = new Date(maintenanceSchedule.startsAt).toLocaleString(LOCALES[getLanguage()] ?? "ko-KR", {
+    month: "numeric", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit",
+  });
+  const text = t("maintenanceScheduled", when, maintenanceSchedule.minutes);
+  maintenanceTextEl.textContent = maintenanceSchedule.message ? `${text} · ${maintenanceSchedule.message}` : text;
+  maintenanceTimeEl.textContent = "";
 }
 window.addEventListener("duels:languagechange", renderMaintenance);
 

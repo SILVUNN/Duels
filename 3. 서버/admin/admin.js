@@ -196,7 +196,27 @@ function setMaintenanceActionStatus(text, kind) {
   p.className = `status ${kind ?? ""}`;
 }
 
-function renderMaintenance({ maintenance, activeMatches }) {
+const SCHEDULE_PHASE = (sched) => {
+  if (!sched) return "";
+  if (sched.started) return "점검 중(서버 일시정지)";
+  if (sched.drainStarted) return "점검 예고 중(새 매치 막음)";
+  return "예정";
+};
+
+function renderSchedule(sched) {
+  const box = el("scheduleInfo");
+  if (!sched) {
+    box.textContent = "예약된 점검이 없습니다.";
+    return;
+  }
+  const fmt = (ms) => new Date(ms).toLocaleString("ko-KR", { month: "numeric", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" });
+  box.innerHTML = `<b>${escapeHtml(fmt(sched.startAt))} ~ ${escapeHtml(fmt(sched.endAt))}</b> · ${SCHEDULE_PHASE(sched)}`
+    + (sched.message ? ` · ${escapeHtml(sched.message)}` : "")
+    + `<br>시작 10분 전부터 새 매치를 막고, 시작하면 점검 화면, 끝나면 저절로 풀립니다(예약한 사람 ${escapeHtml(sched.by ?? "")}).`;
+}
+
+function renderMaintenance({ maintenance, activeMatches, schedule }) {
+  if (schedule !== undefined) renderSchedule(schedule);
   const badge = el("maintenanceBadge");
   const on = Boolean(maintenance);
   badge.className = `badge ${on ? "paused" : "ok"}`;
@@ -234,6 +254,40 @@ el("maintenanceStartButton").addEventListener("click", async () => {
     setMaintenanceActionStatus("점검 예고를 걸었습니다 — 새 매치를 막고, 대기 중이던 사람은 로비로 돌려보냈습니다.", "ok");
   } catch (err) {
     setMaintenanceActionStatus(err.message, "error");
+  }
+});
+
+function setScheduleActionStatus(text, kind) {
+  const p = el("scheduleActionStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("scheduleButton").addEventListener("click", async () => {
+  const value = el("scheduleStartInput").value; // 이 브라우저의 시각(한국 시간)
+  const startAt = value ? new Date(value).getTime() : NaN;
+  const minutes = Number(el("scheduleMinutesInput").value);
+  if (!Number.isFinite(startAt)) {
+    setScheduleActionStatus("시작 시각을 골라 주세요.", "error");
+    return;
+  }
+  try {
+    const res = await request("/api/admin/maintenance/schedule", {
+      method: "POST", body: { startAt, minutes, message: el("scheduleMessageInput").value.trim() },
+    });
+    renderMaintenance(res);
+    setScheduleActionStatus("점검을 예약했습니다 — 지금부터 게임 메뉴에 \"점검 예정\"이 뜹니다.", "ok");
+  } catch (err) {
+    setScheduleActionStatus(err.message, "error");
+  }
+});
+
+el("scheduleCancelButton").addEventListener("click", async () => {
+  try {
+    renderMaintenance(await request("/api/admin/maintenance/schedule/cancel", { method: "POST", body: {} }));
+    setScheduleActionStatus("예약을 취소했습니다 — 예약이 건 점검 예고 · 일시정지도 함께 풀었습니다.", "ok");
+  } catch (err) {
+    setScheduleActionStatus(err.message, "error");
   }
 });
 
@@ -280,6 +334,7 @@ function renderReports(res) {
           <span class="acName">${escapeHtml(r.target)}</span>
           <span class="pill ${r.reason === "cheat" ? "bad" : "warn"}">${escapeHtml(r.reasonLabel)}</span>
           <span class="acScore">처리 전 신고 ${r.openAgainst}건</span>
+          ${r.trustTaken > 0 ? `<span class="pill neutral">신뢰도 -${r.trustTaken} · 기각하면 돌려줌</span>` : ""}
         </div>
         <div class="acSignals">
           <span class="acSignal">신고한 사람 <b>${escapeHtml(r.reporter)}</b></span>

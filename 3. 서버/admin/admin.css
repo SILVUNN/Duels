@@ -967,3 +967,8 @@ button.secondary.on { border-color: var(--accent); color: var(--accent); }
 .pill.neutral { background: rgba(174, 182, 194, 0.13); color: var(--text-dim); }
 .pill.warn { background: rgba(244, 201, 93, 0.14); color: var(--accent); }
 .pill.bad { background: rgba(244, 127, 127, 0.15); color: var(--red); }
+
+/* 점검 예약 */
+.scheduleInfo { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); font-size: 12.5px; color: var(--text-dim); }
+.scheduleInfo b { color: var(--text); }
+#scheduleMinutesInput { width: 80px; }

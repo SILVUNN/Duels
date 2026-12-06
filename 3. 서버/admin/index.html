@@ -238,6 +238,24 @@
           <button type="button" id="maintenanceCancelButton" class="secondary">거두기</button>
         </div>
         <p id="maintenanceActionStatus" class="status"></p>
+        <!-- 점검 예약 — 시작 시각 · 점검 시간을 정해 두면 서버가 알아서 진행한다(3. 서버/server.py의 maintenance_tick): 예약한 때부터
+             게임 메뉴에 "점검 예정" → 시작 10분 전 점검 예고(새 매치 막기) → 시작 시각에 서버 일시정지(점검 화면) → 끝나는 시각에 해제. -->
+        <h3>점검 예약</h3>
+        <div id="scheduleInfo" class="scheduleInfo">예약된 점검이 없습니다.</div>
+        <div class="buttonRow">
+          <input type="datetime-local" id="scheduleStartInput" aria-label="점검 시작 시각">
+          <input type="number" id="scheduleMinutesInput" min="5" max="720" step="5" value="30" aria-label="점검 시간(분)">
+          <span class="fieldHint">분 동안</span>
+        </div>
+        <label class="field">
+          <span>점검 화면에 보여줄 말(선택 — 비우면 끝나는 시각을 알려 줍니다)</span>
+          <input type="text" id="scheduleMessageInput" maxlength="200" placeholder="예: 새 시즌 준비">
+        </label>
+        <div class="buttonRow">
+          <button type="button" id="scheduleButton">점검 예약</button>
+          <button type="button" id="scheduleCancelButton" class="secondary">예약 취소</button>
+        </div>
+        <p id="scheduleActionStatus" class="status"></p>
       </section>
 
       <!-- 전체 공지 — 등록하면 모든 클라이언트가 30초 폴링 안에 모달로 한 번 보게 된다
@@ -295,7 +313,7 @@
           <span class="cardIcon"><svg class="ico"><use href="#i-mark"/></svg></span>
           <div>
             <h2>신고함</h2>
-            <p class="cardSub">플레이어가 결과창에서 보낸 신고 · 자동 제재는 없습니다</p>
+            <p class="cardSub">플레이어가 결과창에서 보낸 신고 · 받은 사람은 신뢰도가 3 깎이고(한 매치에 한 번), 기각하면 돌려받습니다</p>
           </div>
         </div>
         <div class="buttonRow">
