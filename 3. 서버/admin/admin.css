@@ -170,6 +170,11 @@ button.danger:hover { background: var(--red); border-color: var(--red); color: v
 .buttonRow + .field, .buttonRow + .buttonRow, .field + .buttonRow { margin-top: 12px; }
 .buttonRow + .hint { margin-top: 10px; }
 .status.ok { color: var(--green); }
+/* 임시 비밀번호 — 한 번만 보이니 크게, 바로 복사할 수 있게. */
+.tempPassword { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--well); }
+.tempPassword[hidden] { display: none; }
+.tempPassword > span { font-size: 12px; color: var(--text-dim); }
+.tempPassword code { flex: 1; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; user-select: all; }
 .status.error { color: var(--red); }
 .error { margin: 0 0 12px; color: var(--red); font-size: 13px; }
 

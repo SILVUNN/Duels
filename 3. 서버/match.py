@@ -273,6 +273,17 @@ def active_sessions():
         return result
 
 
+def is_busy(username):
+    """대기열 · 파티 대기 · 대전 방 · 커스텀 방 중 하나에 있나 — 이름 바꾸기(server.py의 handle_account_rename)가 막는다.
+    매치 도중에 이름이 바뀌면 방 명단 · 점수 · 결과 기록이 옛 이름으로 남아 어긋난다."""
+    with _lock:
+        if username in _player_room or username in _custom_by_user:
+            return True
+        if any(username in pending["members"] for pending in _party_pending.values()):
+            return True
+        return any(m[0] == username for bucket in _waiting.values() for group in bucket for m in group["members"])
+
+
 # 관리자가 서버를 일시정지하면(server.py의 handle_admin_pause) 지금 대기열/방에 있는 모든
 # 연결에 즉시 알린다 — 받은 클라이언트(src/multiplayer.js의 onServerPaused)가 스스로
 # 매치를 정리하고 연결을 끊는다. 여기서 직접 소켓을 닫지 않는 이유는 이 프로젝트의 다른

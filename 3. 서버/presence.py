@@ -71,3 +71,19 @@ def release_user(username):
     """관리자의 강제 로그아웃·차단 — 세션이 지워졌으니 자리도 비운다."""
     with _lock:
         _holders.pop(username, None)
+
+
+def rename(old, new):
+    """이름 바꾸기 — 지금 잡고 있는 자리를 새 이름으로 옮긴다(같은 세션 토큰이 그대로 이어진다)."""
+    with _lock:
+        holder = _holders.pop(old, None)
+        if holder is not None:
+            _holders[new] = holder
+
+
+def release_other_tokens(username, keep_token):
+    """비밀번호를 바꾼 뒤 — 다른 기기의 세션이 잡은 자리를 푼다(이 세션 keep_token은 그대로)."""
+    with _lock:
+        holder = _holders.get(username)
+        if holder is not None and holder["token"] != keep_token:
+            del _holders[username]

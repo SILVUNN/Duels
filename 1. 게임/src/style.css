@@ -7094,6 +7094,159 @@ select:focus-visible {
   border-color: rgba(255, 209, 102, 0.34);
 }
 
+/* 설정 → 계정(이름 · 비밀번호 바꾸기). 입력칸은 클럽 만들기 칸과 같은 모양, 강조색은 설정의 금색. */
+.accountForm { display: flex; flex-direction: column; }
+.accountForm .settingsSectionHead { margin-bottom: 14px; }
+.accountNameNow {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 209, 102, 0.22);
+  border-radius: 11px;
+  background: rgba(255, 209, 102, 0.06);
+}
+.accountNameNow small { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-muted); }
+.accountNameNow b { font-size: 16px; color: var(--accent); }
+.accountFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.accountFields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+.accountField { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.accountField > span { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-muted); }
+.accountField input {
+  min-width: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14.5px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.accountField input::placeholder { color: var(--text-muted); }
+.accountField input:focus {
+  border-color: rgba(255, 209, 102, 0.6);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.14);
+}
+.accountField input:disabled { opacity: 0.45; cursor: not-allowed; }
+.accountActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 14px;
+}
+.accountMessage { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-faint); }
+.accountMessage[data-kind="error"] { color: var(--red); }
+.accountMessage[data-kind="ok"] { color: var(--green); }
+.accountBtn {
+  flex: none;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  border: 0;
+  border-radius: 10px;
+  box-shadow: var(--shadow-btn);
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s, background 0.15s;
+}
+.accountBtn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.accountBtn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+/* 이름 바꾸기 확정 대기 — 한 번 더 누르라는 붉은 단추. */
+.accountBtn.armed {
+  color: #fff;
+  background: linear-gradient(180deg, #ee8f8f, #d45f5f);
+  box-shadow: 0 10px 24px rgba(226, 128, 128, 0.28);
+  animation: accountArmed 0.9s ease-in-out infinite alternate;
+}
+@keyframes accountArmed {
+  from { box-shadow: 0 0 0 0 rgba(226, 128, 128, 0.45); }
+  to { box-shadow: 0 0 0 6px rgba(226, 128, 128, 0); }
+}
+
+/* 알림(신고 결과 등) — 오른쪽 위에 쌓이는 카드. 막지 않는다(로비를 걷는 중에도 그대로). */
+#noticeStack {
+  position: fixed;
+  top: calc(84px + env(safe-area-inset-top, 0px));
+  right: 18px;
+  z-index: 58;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.noticeCard {
+  --tone: var(--accent);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 42%, transparent);
+  border-left: 3px solid var(--tone);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(20, 26, 36, 0.97), rgba(12, 15, 22, 0.97));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 22px color-mix(in srgb, var(--tone) 12%, transparent);
+  pointer-events: auto;
+  animation: noticeIn 0.34s cubic-bezier(0.2, 1.25, 0.4, 1) both;
+}
+.noticeCard.bad { --tone: var(--red); }
+.noticeCard.good { --tone: var(--green); }
+.noticeCard.info { --tone: var(--accent); }
+.noticeCard.muted { --tone: var(--text-faint); }
+.noticeCard.leaving { animation: noticeOut 0.26s ease forwards; }
+@keyframes noticeIn {
+  from { opacity: 0; transform: translateX(26px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes noticeOut {
+  to { opacity: 0; transform: translateX(26px); }
+}
+.noticeBadge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--tone);
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+}
+.noticeBody { flex: 1; min-width: 0; }
+.noticeTitle { margin: 1px 0 3px; font-size: 14.5px; font-weight: 800; color: var(--text); }
+.noticeSub { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
+.noticeClose {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.noticeClose:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
+
 /* 슬라이더 — 금색으로 채워지는 막대와 숫자 칩. --fill은 ui.js가 넣는다. */
 .settingsSlider {
   flex: none;
@@ -7554,6 +7707,9 @@ select:focus-visible {
   #settingsBody { padding: 20px 16px 28px; }
   .settingsPageHead h3 { font-size: 24px; }
   .settingsSection { padding: 16px; }
+  .accountFields, .accountFields.three { grid-template-columns: minmax(0, 1fr); }
+  .accountForm .settingsSectionHead { flex-direction: column; }
+  .accountNameNow { align-items: flex-start; }
   .languageToggle { grid-template-columns: repeat(3, 1fr); }
   .settingsRow { flex-direction: column; align-items: stretch; gap: 10px; }
   #musicToggle { justify-self: start; align-self: flex-start; }

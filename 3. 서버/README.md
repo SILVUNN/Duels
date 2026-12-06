@@ -81,7 +81,10 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/profile` | 토큰 | 현재 프로필 조회 (KST 자정이 지났으면 일일 퀘스트 초기화 — 무기 퀘스트의 2일 주기 초기화는 서버가 아니라 클라이언트가 판단한다) |
 | PUT | `/api/profile` | 토큰 | 프로필 전체를 덮어쓴다 (클라이언트가 계산한 값을 그대로 저장). 다른 기기·브라우저가 플레이 중인 세션의 저장은 409 `ALREADY_PLAYING`으로 거절한다 — 밀려난 창의 옛 상태가 진행 상황을 지우지 않게 |
 | GET | `/ws?token=<토큰>` | 토큰(쿼리) | 웹소켓 업그레이드 — 1v1 실시간 대전 매치메이킹/중계 |
-| POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) → `{ok, trustRev}` — 관리자가 신뢰도를 바꿨으면 클라이언트가 이 번호로 알아챈다. 본문 `{pid}`로 플레이 자리도 갱신하고, 그 사이 다른 곳이 자리를 잡았으면 409 `ALREADY_PLAYING`(이 창은 밀려났다) |
+| POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) → `{ok, trustRev, notices}` — 관리자가 신뢰도를 바꿨으면 클라이언트가 이 번호로 알아챈다. 본문 `{pid}`로 플레이 자리도 갱신하고, 그 사이 다른 곳이 자리를 잡았으면 409 `ALREADY_PLAYING`(이 창은 밀려났다) — `notices`는 읽지 않은 알림(신고 결과 등, `notices.py`) |
+| POST | `/api/notices/read` | 토큰 | 게임이 보여 준 알림을 읽음으로 — 본문 `{ids}`, 자기 알림만 바뀐다 → `{ok, read}` |
+| POST | `/api/account/password` | 토큰 | 비밀번호 바꾸기 — 본문 `{current, next}`, 다른 기기의 로그인을 끊는다(이 세션은 그대로) → `{ok, signedOut}` (0. 설계/24. 계정 관리.md) |
+| POST | `/api/account/rename` | 토큰 | 이름(아이디) 바꾸기 — 본문 `{name, password}`, 30일에 한 번 · 버린 이름 30일 보호 · 매치/대기열/파티 중 409 · 관리자 불가. 아이디가 든 모든 칸을 한 트랜잭션에서 고친다(`rename.py`) → `{ok, username, nextAt}` |
 | GET | `/api/server-status` | — | `{paused, message}` — 서버 일시정지 여부 |
 | GET | `/api/announcement` | — | `{announcement}` — 현재 활성 공지(없으면 null) |
 | POST | `/api/weapon-stats` | 토큰 | 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다 (관리자 페이지 "총" 카드용) |
@@ -89,6 +92,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET/POST | `/api/admin/songs` | 토큰(관리자) | 노래 만들기(0. 설계/23. 노래 만들기.md) — GET은 저장한 곡 전부(곡 데이터 포함), POST `{id?, song}`은 새로 만들기 · 고치기(`songs.py`가 다시 검사, 본문 64KB까지) |
 | POST | `/api/admin/songs/delete` | 토큰(관리자) | `{id}` — 곡 지우기. 메뉴에서 트는 곡이면 1번 곡으로 돌린다 |
 | GET | `/api/menu-song` | — | 메뉴 배경음악으로 고른 곡이 만든 곡이면 `{id, rev, song}`(아니면 404) — 게임이 받아 직접 굽는다 |
+| POST | `/api/admin/reset-password` | 토큰(관리자) | `{username}` — 비밀번호를 잊은 계정에 10자 임시 비밀번호를 만들어 응답으로 한 번만 준다(저장하지 않음), 그 계정의 모든 로그인을 끊는다. 관리자 계정은 안 된다 → `{ok, username, password}` |
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
 | POST | `/api/admin/give-levels` · `/api/admin/take-levels` | 토큰(관리자) | `{username, amount}` — 레벨 지급 · 차감(1000조 이하, 1 아래로는 안 내려감). 같은 지급 누계 방식(`levelGrants` · `levelTakes`) |

@@ -4,6 +4,8 @@
 - 같이 한 사람과의 매치(랭크전 · 일반 매치 — matches.py에 남는 것)에서 그 매치에 함께 있던 사람만 신고할 수 있다. 아무 아이디나
   신고할 수 있으면 모르는 사람을 괴롭히는 데 쓰인다. 매치가 시작된 지 REPORT_WINDOW_SEC 안에만 받는다.
 - 한 매치에서 같은 사람은 한 번만(PRIMARY KEY가 아니라 사전 확인 + UNIQUE 인덱스로 막는다), 하루(24시간)에 MAX_PER_DAY건까지.
+- 결과는 알림(notices.py)으로 알린다(사용자 요청 — "신고 결과 알림"): 받은 사람에게는 신뢰도가 깎였을 때 · 기각돼 돌려받았을 때,
+  넣은 사람에게는 관리자가 처리하거나 기각했을 때. 누가 신고했는지는 받은 사람에게 알리지 않는다(보복 방지).
 - **신고를 받으면 신뢰도가 TRUST_PENALTY 깎인다**(사용자 확정 — "신고를 먹으면 신뢰도가 깍인다", 0. 설계/8. 신뢰도.md "신고").
   한 매치에서 같은 사람은 여럿이 신고해도 한 번만 깎인다(상대 팀이 짜고 몰아서 신고해도 한 판에 한 번). 관리자가 그 신고를
   **기각하면 돌려준다**. 관리자 계정은 깎이지 않는다(이탈과 같다). 차단 · 계정 정지 같은 제재는 여전히 관리자가 정한다.
@@ -12,6 +14,8 @@
 import json
 import sqlite3
 import time
+
+import notices
 
 REASONS = ("cheat", "abuse", "name", "troll", "other")
 REASON_LABELS = {"cheat": "핵 · 부정 프로그램", "abuse": "욕설 · 비매너", "name": "부적절한 이름 · 칭호",
@@ -122,6 +126,7 @@ def create(reporter, target, reason, note, match_id, now=None):
                 taken = -_change_trust(conn, target, -TRUST_PENALTY)
                 if taken > 0:
                     conn.execute("UPDATE reports SET trust_taken = ? WHERE id = ?", (taken, cur.lastrowid))
+                    notices.add(conn, target, "reportTrust", {"amount": taken, "reason": reason}, now)
             conn.commit()
         except sqlite3.IntegrityError:  # 동시에 두 번 눌렀다 — 위 확인과 UNIQUE 인덱스 사이의 틈
             return None, "이 매치에서 이미 신고한 사람입니다."
@@ -163,7 +168,7 @@ def resolve(report_id, status, by, now=None):
     now = time.time() if now is None else now
     conn = _connect()
     try:
-        row = conn.execute("SELECT target, trust_taken FROM reports WHERE id = ?", (report_id,)).fetchone()
+        row = conn.execute("SELECT reporter, target, status, trust_taken FROM reports WHERE id = ?", (report_id,)).fetchone()
         if not row:
             return "없는 신고입니다."
         conn.execute(
@@ -172,8 +177,13 @@ def resolve(report_id, status, by, now=None):
         )
         # 기각 — 잘못된 신고였다. 이 신고로 깎인 신뢰도를 돌려준다(다시 열어도 다시 깎지는 않는다).
         if status == "dismissed" and row["trust_taken"] > 0:
-            _change_trust(conn, row["target"], row["trust_taken"])
+            refunded = _change_trust(conn, row["target"], row["trust_taken"])
             conn.execute("UPDATE reports SET trust_taken = 0 WHERE id = ?", (report_id,))
+            if refunded > 0:
+                notices.add(conn, row["target"], "reportRefund", {"amount": refunded}, now)
+        # 넣은 사람에게 결과를 — 열린 신고가 처음 닫힐 때만(처리함 ↔ 기각을 오가며 고쳐도 알림이 여러 번 가지 않게).
+        if row["status"] == "open" and status in ("done", "dismissed"):
+            notices.add(conn, row["reporter"], "reportResolved", {"status": status, "target": row["target"]}, now)
         conn.commit()
     finally:
         conn.close()

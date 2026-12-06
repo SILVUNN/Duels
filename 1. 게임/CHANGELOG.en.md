@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.216.0] — 2026-12-06
+
+### Added
+
+- Change name — rename yourself (your login ID) in Settings → Account. Enter your password again and click twice to confirm; you can change it once every 30 days. Friends, club, match history and items come with you, and the old name stays reserved for 30 days. You can't rename during a match, matchmaking or a party with friends.
+- Change password — in Settings → Account, enter your current password and pick a new one. Other devices and browsers are logged out. Forgot your password? An admin can give you a temporary one.
+- Report result notices — a card appears at the top right of the start menu when a report lowers your Trust, when a wrong report gives it back, and when an admin handles a report you made. Who reported you is never shown.
+
 ## [0.215.3] — 2026-12-06
 
 ### Fixed

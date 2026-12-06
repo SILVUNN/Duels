@@ -3427,6 +3427,7 @@ export function hideSettings() {
 
 export function showSettings() {
   showSettingsStatus("");
+  resetAccountForms();
   renderKeybinds();
   renderLanguageToggle();
   renderSettingsSliders();
@@ -3464,6 +3465,196 @@ for (const tab of settingsTabButtons) {
   tab.addEventListener("click", (e) => {
     e.stopPropagation();
     showSettingsTab(tab.dataset.settingsTab);
+  });
+}
+
+// ── 설정 → 계정(0. 설계/24. 계정 관리.md) ─────────────────────────────────────────
+// 이름 · 비밀번호 바꾸기. 입력 검사(형식 · 확인 칸)는 여기서, 서버 요청과 그 뒤 처리는 main.js가 한다(onAccountRename ·
+// onAccountPassword에 넘긴 함수가 Promise를 돌려주고, 실패하면 Error의 message가 그대로 보인다 — 서버 문구는 한글).
+const ACCOUNT_NAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const accountNameNowEl = el("accountNameNow");
+const accountRenameFormEl = el("accountRenameForm");
+const accountNewNameEl = el("accountNewName");
+const accountRenamePasswordEl = el("accountRenamePassword");
+const accountRenameButtonEl = el("accountRenameButton");
+const accountRenameMessageEl = el("accountRenameMessage");
+const accountPasswordFormEl = el("accountPasswordForm");
+const accountCurrentPasswordEl = el("accountCurrentPassword");
+const accountNewPasswordEl = el("accountNewPassword");
+const accountNewPasswordConfirmEl = el("accountNewPasswordConfirm");
+const accountPasswordButtonEl = el("accountPasswordButton");
+const accountPasswordMessageEl = el("accountPasswordMessage");
+let accountUsername = "";
+let accountIsAdmin = false;
+let accountRenameArmed = 0; // 이름 바꾸기는 두 번 눌러야 된다 — 첫 번째 누름의 시각(4초 안에 다시 눌러야 확정)
+let accountRenameHandler = null;
+let accountPasswordHandler = null;
+
+export function setAccountInfo({ username, isAdmin }) {
+  accountUsername = username ?? "";
+  accountIsAdmin = Boolean(isAdmin);
+  accountNameNowEl.textContent = accountUsername;
+}
+
+function setAccountMessage(target, kind, text) {
+  target.textContent = text ?? "";
+  target.dataset.kind = kind;
+}
+
+function disarmRename() {
+  accountRenameArmed = 0;
+  accountRenameButtonEl.classList.remove("armed");
+  accountRenameButtonEl.textContent = t("accountRenameButton");
+}
+
+function resetAccountForms() {
+  for (const input of [accountNewNameEl, accountRenamePasswordEl, accountCurrentPasswordEl, accountNewPasswordEl, accountNewPasswordConfirmEl]) {
+    input.value = "";
+  }
+  setAccountMessage(accountRenameMessageEl, "", "");
+  setAccountMessage(accountPasswordMessageEl, "", "");
+  disarmRename();
+  accountNameNowEl.textContent = accountUsername;
+  // 관리자 계정은 이름을 바꿀 수 없다(서버도 막는다) — 칸을 잠가 처음부터 보이게.
+  for (const input of [accountNewNameEl, accountRenamePasswordEl]) input.disabled = accountIsAdmin;
+  accountRenameButtonEl.disabled = accountIsAdmin;
+  if (accountIsAdmin) setAccountMessage(accountRenameMessageEl, "info", t("accountAdminNoRename"));
+}
+
+export function onAccountRename(handler) { accountRenameHandler = handler; }
+export function onAccountPassword(handler) { accountPasswordHandler = handler; }
+
+accountNewNameEl.addEventListener("input", disarmRename);
+// 언어를 바꾸면 확정 대기와 남은 안내를 지운다 — 단추 글씨는 [data-i18n]이 새 언어로 바꾸지만 붉은 확정 모양과 이전 언어의
+// 안내가 남아 어긋난다.
+window.addEventListener("duels:languagechange", () => {
+  disarmRename();
+  if (accountRenameMessageEl.dataset.kind !== "ok") setAccountMessage(accountRenameMessageEl, "", "");
+  if (accountPasswordMessageEl.dataset.kind !== "ok") setAccountMessage(accountPasswordMessageEl, "", "");
+  if (accountIsAdmin) setAccountMessage(accountRenameMessageEl, "info", t("accountAdminNoRename"));
+});
+
+accountRenameFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (accountIsAdmin || !accountRenameHandler || accountRenameButtonEl.disabled) return;
+  const name = accountNewNameEl.value.trim();
+  const password = accountRenamePasswordEl.value;
+  let error = null;
+  if (!ACCOUNT_NAME_RE.test(name)) error = t("accountNameInvalid");
+  else if (name === accountUsername) error = t("accountNameSame");
+  else if (!password) error = t("accountPasswordNeeded");
+  if (error) {
+    disarmRename();
+    setAccountMessage(accountRenameMessageEl, "error", error);
+    return;
+  }
+  // 첫 누름 — 확정 안내만. 4초 안에 한 번 더 누르면 보낸다.
+  if (!accountRenameArmed || performance.now() - accountRenameArmed > 4000) {
+    accountRenameArmed = performance.now();
+    accountRenameButtonEl.classList.add("armed");
+    accountRenameButtonEl.textContent = t("accountRenameConfirm");
+    setAccountMessage(accountRenameMessageEl, "info", t("accountRenameConfirmHint"));
+    return;
+  }
+  disarmRename();
+  accountRenameButtonEl.disabled = true;
+  setAccountMessage(accountRenameMessageEl, "info", "…");
+  try {
+    await accountRenameHandler(name, password);
+    accountRenamePasswordEl.value = "";
+    setAccountMessage(accountRenameMessageEl, "ok", t("accountRenameDone"));
+  } catch (err) {
+    accountRenameButtonEl.disabled = false;
+    setAccountMessage(accountRenameMessageEl, "error", err.message);
+  }
+});
+
+accountPasswordFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!accountPasswordHandler || accountPasswordButtonEl.disabled) return;
+  const current = accountCurrentPasswordEl.value;
+  const next = accountNewPasswordEl.value;
+  let error = null;
+  if (!current) error = t("accountPasswordNeeded");
+  else if (next.length < 6 || next.length > 100) error = t("accountPasswordShort");
+  else if (next !== accountNewPasswordConfirmEl.value) error = t("accountPasswordMismatch");
+  else if (next === current) error = t("accountPasswordUnchanged");
+  if (error) {
+    setAccountMessage(accountPasswordMessageEl, "error", error);
+    return;
+  }
+  accountPasswordButtonEl.disabled = true;
+  setAccountMessage(accountPasswordMessageEl, "info", "…");
+  try {
+    const res = await accountPasswordHandler(current, next);
+    for (const input of [accountCurrentPasswordEl, accountNewPasswordEl, accountNewPasswordConfirmEl]) input.value = "";
+    setAccountMessage(accountPasswordMessageEl, "ok", t("accountPasswordDone", res?.signedOut ?? 0));
+  } catch (err) {
+    setAccountMessage(accountPasswordMessageEl, "error", err.message);
+  } finally {
+    accountPasswordButtonEl.disabled = false;
+  }
+});
+
+// ── 알림(신고 결과 등, 3. 서버/notices.py) ───────────────────────────────────────
+// 하트비트가 가져온 읽지 않은 알림을 오른쪽 위에 쌓는다 — 막지 않는 카드라 로비를 걷는 중에도 그대로 둔다. 하나씩
+// NOTICE_SECONDS 뒤에 사라지고, 닫기로 먼저 지울 수 있다. 문구는 종류(kind)와 숫자로 여기서 지금 언어에 맞춰 만든다.
+const NOTICE_SECONDS = 14;
+const noticeStackEl = el("noticeStack");
+
+function noticeText(notice) {
+  const d = notice.data ?? {};
+  switch (notice.kind) {
+    case "reportTrust":
+      return { tone: "bad", badge: `−${d.amount}`, title: t("noticeReportTrustTitle", d.amount),
+               sub: t("noticeReportTrustSub", t("reportReasons")?.[d.reason] ?? d.reason) };
+    case "reportRefund":
+      return { tone: "good", badge: `+${d.amount}`, title: t("noticeReportRefundTitle", d.amount), sub: t("noticeReportRefundSub") };
+    case "reportResolved":
+      return d.status === "done"
+        ? { tone: "info", badge: "✓", title: t("noticeReportDoneTitle"), sub: t("noticeReportDoneSub", d.target) }
+        : { tone: "muted", badge: "✓", title: t("noticeReportDismissedTitle"), sub: t("noticeReportDismissedSub", d.target) };
+    default:
+      return null;
+  }
+}
+
+export function showNotices(list) {
+  list.forEach((notice, i) => {
+    const text = noticeText(notice);
+    if (!text) return;
+    const card = document.createElement("div");
+    card.className = `noticeCard ${text.tone}`;
+    card.style.animationDelay = `${i * 0.12}s`;
+    const badge = document.createElement("span");
+    badge.className = "noticeBadge";
+    badge.textContent = text.badge;
+    const body = document.createElement("div");
+    body.className = "noticeBody";
+    const title = document.createElement("p");
+    title.className = "noticeTitle";
+    title.textContent = text.title;
+    const sub = document.createElement("p");
+    sub.className = "noticeSub";
+    sub.textContent = text.sub;
+    body.append(title, sub);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "noticeClose";
+    close.setAttribute("aria-label", t("noticeClose"));
+    close.textContent = "×";
+    const remove = () => {
+      if (!card.isConnected || card.classList.contains("leaving")) return;
+      card.classList.add("leaving");
+      setTimeout(() => card.remove(), 260);
+    };
+    close.addEventListener("click", (e) => {
+      e.stopPropagation();
+      remove();
+    });
+    card.append(badge, body, close);
+    noticeStackEl.append(card);
+    setTimeout(remove, (NOTICE_SECONDS + i * 2) * 1000);
   });
 }
 

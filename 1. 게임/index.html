@@ -350,6 +350,7 @@
         </form>
         <div class="agFoot">
           <p class="hint" data-i18n="authHint">아이디는 영문/숫자/밑줄 3~20자, 비밀번호는 6자 이상입니다.</p>
+          <p class="hint" data-i18n="authForgotHint">비밀번호를 잊었다면 관리자에게 임시 비밀번호를 받으세요.</p>
           <!-- 규칙(사용자 확정 — "로그인/시작 화면에서부터 볼 수 있게", "게임 내에서") — 시작 메뉴의 #rulesButton과 똑같이
                ui.js의 showRules()를 부른다(규칙 내용은 로그인과 무관한 정적 번역 문자열). -->
           <a href="#" id="authRulesLink" class="authRulesLink" data-i18n="rulesButton">규칙</a>
@@ -1638,6 +1639,7 @@
           <button type="button" class="settingsTab" role="tab" data-settings-tab="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAudio">소리</b><small data-i18n="settingsTabAudioHint">배경음악 · 효과음</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="crosshair"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="0.9"/></svg><span class="settingsTabText"><b data-i18n="settingsTabCrosshair">조준점</b><small data-i18n="settingsTabCrosshairHint">모양 · 색 · 크기</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/></svg><span class="settingsTabText"><b data-i18n="settingsTabControls">조작</b><small data-i18n="settingsTabControlsHint">마우스 · 키</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAccount">계정</b><small data-i18n="settingsTabAccountHint">이름 · 비밀번호</small></span></button>
         </div>
 
         <div class="settingsNavFoot">
@@ -1863,6 +1865,61 @@
               <button type="button" id="keybindResetButton" class="settingsGhostBtn" data-i18n="keybindResetButton">기본값으로 초기화</button>
             </div>
             <div id="keybindList"><!-- ui.js의 renderKeybinds()가 config.js의 KEYBIND_ACTIONS로 매번 그린다 --></div>
+          </div>
+        </section>
+
+        <!-- 계정(사용자 요청 — "비밀번호 변경", "이름도 바꿀수 있게", 0. 설계/24. 계정 관리.md). 이름은 곧 로그인 아이디라 바꾸면
+             친구 · 클럽 · 전적이 서버에서 새 이름으로 따라온다(3. 서버/rename.py). 처리는 src/main.js의 onAccountRename · onAccountPassword. -->
+        <section class="settingsPage" data-settings-page="account" hidden>
+          <header class="settingsPageHead">
+            <span class="settingsEyebrow">ACCOUNT</span>
+            <h3 data-i18n="settingsTabAccount">계정</h3>
+            <p data-i18n="settingsAccountDesc">로그인할 때 쓰는 이름과 비밀번호를 바꿉니다.</p>
+          </header>
+
+          <form id="accountRenameForm" class="settingsSection accountForm" method="post" action="#" autocomplete="off">
+            <div class="settingsSectionHead">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="accountRenameTitle">이름 바꾸기</p>
+                <p class="settingsHint" data-i18n="accountRenameDesc">이름은 로그인 아이디이기도 합니다.</p>
+              </div>
+              <div class="accountNameNow"><small data-i18n="accountCurrentName">지금 이름</small><b id="accountNameNow"></b></div>
+            </div>
+            <div class="accountFields">
+              <label class="accountField"><span data-i18n="accountNewName">새 이름</span>
+                <input id="accountNewName" type="text" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off"
+                       data-i18n-placeholder="accountNewNamePlaceholder" placeholder="영문 · 숫자 · 밑줄 3~20자"></label>
+              <label class="accountField"><span data-i18n="accountPassword">비밀번호</span>
+                <input id="accountRenamePassword" type="password" maxlength="100" autocomplete="current-password"
+                       data-i18n-placeholder="accountPasswordPlaceholder" placeholder="본인 확인용"></label>
+            </div>
+            <div class="accountActions">
+              <p id="accountRenameMessage" class="accountMessage" role="status"></p>
+              <button type="submit" id="accountRenameButton" class="accountBtn" data-i18n="accountRenameButton">이름 바꾸기</button>
+            </div>
+          </form>
+
+          <form id="accountPasswordForm" class="settingsSection accountForm" method="post" action="#" autocomplete="off">
+            <p class="settingsSectionLabel" data-i18n="accountPasswordTitle">비밀번호 바꾸기</p>
+            <p class="settingsHint" data-i18n="accountPasswordDesc">바꾸면 다른 기기와 브라우저의 로그인이 모두 풀립니다.</p>
+            <div class="accountFields three">
+              <label class="accountField"><span data-i18n="accountCurrentPassword">지금 비밀번호</span>
+                <input id="accountCurrentPassword" type="password" maxlength="100" autocomplete="current-password"></label>
+              <label class="accountField"><span data-i18n="accountNewPassword">새 비밀번호</span>
+                <input id="accountNewPassword" type="password" maxlength="100" autocomplete="new-password"
+                       data-i18n-placeholder="accountNewPasswordPlaceholder" placeholder="6~100자"></label>
+              <label class="accountField"><span data-i18n="accountNewPasswordConfirm">새 비밀번호 확인</span>
+                <input id="accountNewPasswordConfirm" type="password" maxlength="100" autocomplete="new-password"></label>
+            </div>
+            <div class="accountActions">
+              <p id="accountPasswordMessage" class="accountMessage" role="status"></p>
+              <button type="submit" id="accountPasswordButton" class="accountBtn" data-i18n="accountPasswordButton">비밀번호 바꾸기</button>
+            </div>
+          </form>
+
+          <div class="settingsSection">
+            <p class="settingsSectionLabel" data-i18n="accountForgotTitle">비밀번호를 잊었다면</p>
+            <p class="settingsHint" data-i18n="accountForgotDesc">관리자에게 문의하면 임시 비밀번호를 받을 수 있습니다.</p>
           </div>
         </section>
       </div>
@@ -2644,6 +2701,9 @@
       </div>
     </div>
   </div>
+
+  <!-- 알림(신고 결과 등, 0. 설계/24. 계정 관리.md) — 하트비트로 받은 것을 로비에서만 오른쪽 위에 쌓는다(src/ui.js의 showNotices). -->
+  <div id="noticeStack" aria-live="polite"></div>
 
   <div id="partyToast" hidden>
     <div class="partyToastIcon" aria-hidden="true"></div>

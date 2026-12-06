@@ -23,6 +23,7 @@
     <symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.500"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.300 7a8 8 0 1 0 11.400 0"/></symbol>
     <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4 10v4l3 .5L18 19V5L7 9.500 4 10Z"/><path d="M7.500 14.500 9 20h3l-1.500-4.500"/><path d="M21 10v4"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.500-8.500M16 7l2.500 2.500M18.500 4.500 21 7"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5v16h4"/><path d="M15 8l4 4-4 4M19 12H9"/></symbol>
     <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0V4Z"/><path d="M8 6H4v1.500A3.500 3.500 0 0 0 8 11M16 6h4v1.500A3.500 3.500 0 0 1 16 11M12 14v4M8.500 20h7"/></symbol>
@@ -371,6 +372,32 @@
           <button type="button" id="kickButton" class="danger">강제 로그아웃</button>
         </div>
         <p id="kickActionStatus" class="status"></p>
+      </section>
+
+      <!-- 임시 비밀번호(사용자 요청 — "비밀번호 변경", 0. 설계/24. 계정 관리.md) — 이메일이 없는 게임이라 비밀번호를 잊은
+           사람은 관리자가 본인인지 따로 확인한 뒤 여기서 임시 비밀번호를 만들어 준다. 그 계정의 모든 로그인이 끊기고,
+           임시 비밀번호는 이 화면에 한 번만 보인다(서버는 저장하지 않는다). -->
+      <section data-tone="red" class="card adminOnly" id="resetPasswordCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-key"/></svg></span>
+          <div>
+            <h2>임시 비밀번호</h2>
+            <p class="cardSub">비밀번호를 잊은 계정에 새 비밀번호를 만들어 줍니다</p>
+          </div>
+        </div>
+        <p class="hint">본인인지 먼저 확인하세요. 만들면 그 계정의 모든 로그인이 끊기고, 예전 비밀번호로는 들어갈 수
+          없습니다. 임시 비밀번호는 여기서 한 번만 보이니 바로 전해 주고, 받은 사람은 로그인한 뒤
+          설정 → 계정에서 바꾸면 됩니다.</p>
+        <div class="buttonRow">
+          <input type="text" id="resetPasswordUsernameInput" placeholder="아이디">
+          <button type="button" id="resetPasswordButton" class="danger">임시 비밀번호 만들기</button>
+        </div>
+        <p id="resetPasswordStatus" class="status"></p>
+        <div id="resetPasswordResult" class="tempPassword" hidden>
+          <span>임시 비밀번호</span>
+          <code id="resetPasswordValue"></code>
+          <button type="button" id="resetPasswordCopy">복사</button>
+        </div>
       </section>
 
       <!-- 관리자 전용 랭크 포인트 조정(사용자 요청 — "다른 사람의 티어도 오르락 내리락

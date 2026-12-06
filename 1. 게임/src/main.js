@@ -31,7 +31,7 @@ import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   reportPlayer,
@@ -77,7 +77,7 @@ import {
   renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
-  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard,
@@ -984,6 +984,7 @@ function sendHeartbeatIfLoggedIn() {
   const token = sessionToken;
   sendHeartbeat(token, PRESENCE_ID)
     .then((res) => {
+      if (token === sessionToken) deliverNotices(token, res?.notices);
       if (!profile || token !== sessionToken || !(res?.trustRev > profile.trustRev)) return null;
       return fetchProfile(token).then((data) => {
         if (profile && token === sessionToken) profile.applyServerTrust(data?.profile ?? data);
@@ -996,6 +997,42 @@ function sendHeartbeatIfLoggedIn() {
     });
 }
 setInterval(sendHeartbeatIfLoggedIn, 20000);
+
+// 알림(신고 결과 등, 3. 서버/notices.py) — 로비(시작 메뉴)에 있을 때만 띄운다. 매치 · 관전 · 사격장 · 맵 메이커 중에는
+// 그대로 두면 서버가 읽지 않은 채로 갖고 있다가 다음 하트비트(20초)에 다시 준다. 띄운 뒤 바로 읽음으로 표시하고, 표시
+// 요청이 닿기 전에 다음 하트비트가 같은 알림을 또 줘도 두 번 띄우지 않는다(shownNoticeIds).
+const shownNoticeIds = new Set();
+function deliverNotices(token, list) {
+  if (!Array.isArray(list) || list.length === 0) return;
+  if (appState !== "lobby" || mapEditing) return;
+  const fresh = list.filter((n) => Number.isInteger(n?.id) && !shownNoticeIds.has(n.id));
+  if (fresh.length === 0) return;
+  for (const n of fresh) shownNoticeIds.add(n.id);
+  showNotices(fresh);
+  markNoticesRead(token, fresh.map((n) => n.id)).catch(() => {
+    // 못 보냈으면 다음 하트비트에 다시 온다 — 그때는 다시 띄워도 된다.
+    for (const n of fresh) shownNoticeIds.delete(n.id);
+  });
+}
+
+// ── 설정 → 계정: 비밀번호 · 이름 바꾸기(0. 설계/24. 계정 관리.md) ────────────────────────────────
+onAccountPassword((current, next) => {
+  if (!sessionToken) return Promise.reject(new Error(t("accountPasswordNeeded")));
+  return changePassword(sessionToken, current, next);
+});
+
+// 이름은 곧 로그인 아이디다. 서버가 친구 · 클럽 · 전적을 새 이름으로 옮기면, 이 창은 같은 세션 그대로 다시 불러와
+// 새 이름으로 모든 화면을 다시 그린다(여러 곳이 이름을 들고 있어 하나하나 고치는 것보다 확실하다). 바꾸기 전에 진행 상황을
+// 먼저 저장한다 — 저장 요청이 이름을 바꾸는 순간과 겹치면 옛 이름으로 가서 사라질 수 있다.
+onAccountRename(async (name, password) => {
+  if (!sessionToken || !profile) throw new Error(t("accountPasswordNeeded"));
+  await profile.flushSave();
+  const token = sessionToken;
+  const res = await renameAccount(token, name, password);
+  currentUsername = res?.username ?? name;
+  setTimeout(() => location.reload(), 1400);
+  return res;
+});
 
 // ── 한 계정 한 곳 접속(사용자 확정 — "이미 다른곳에 로그인이 되어 있고 다른 기기또는 브라우저로 접속을 시도하면,
 // 이미 누가 플레이중입니다라고 뜨고, 한쪽이 나갈때까지 못하게", 3. 서버/presence.py) ────────────────────────
@@ -1041,6 +1078,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
   refreshClub(); // 클럽 버튼의 가입 신청 배지(내가 클럽장일 때)
   profile = createProfile(token, username, serverProfile);
+  setAccountInfo({ username, isAdmin: profile.isAdmin }); // 설정 → 계정의 "지금 이름"
   // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
   profile.onServerTrustChange = () => {
     syncTrustUI(profile);

@@ -210,6 +210,13 @@ def touch(username):
         _last_seen[username] = time.time()
 
 
+def rename_seen(old, new):
+    """이름 바꾸기 — 메뉴에 있다는 기록을 새 이름으로 옮긴다(바꾼 직후에도 친구 목록에 "접속 중"으로 보이게)."""
+    with _heartbeat_lock:
+        if old in _last_seen:
+            _last_seen[new] = _last_seen.pop(old)
+
+
 def online_usernames():
     cutoff = time.time() - ONLINE_THRESHOLD_SEC
     with _heartbeat_lock:

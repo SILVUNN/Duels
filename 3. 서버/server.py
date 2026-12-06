@@ -43,12 +43,14 @@ import leaderboard
 import maps
 import match
 import matches
+import notices
 import party
 import payments
 import polls
 import profanity
 import presence
 import ranks
+import rename
 import reports
 import season
 import songs
@@ -1571,6 +1573,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_logout()
         elif self.path == "/api/heartbeat":
             self.handle_heartbeat()
+        elif self.path == "/api/notices/read":
+            self.handle_notices_read()
+        elif self.path == "/api/account/password":
+            self.handle_account_password()
+        elif self.path == "/api/account/rename":
+            self.handle_account_rename()
         elif self.path == "/api/presence/claim":
             self.handle_presence_claim()
         elif self.path == "/api/presence/leave":
@@ -1647,6 +1655,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_pause()
         elif self.path == "/api/admin/kick":
             self.handle_admin_kick()
+        elif self.path == "/api/admin/reset-password":
+            self.handle_admin_reset_password()
         elif self.path == "/api/admin/maintenance":
             self.handle_admin_maintenance()
         elif self.path == "/api/admin/maintenance/cancel":
@@ -2332,7 +2342,133 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 trust_rev = int(json.loads(row["data"]).get("trustRev", 0) or 0)
         except (sqlite3.Error, json.JSONDecodeError, TypeError, ValueError):
             pass
-        self.send_json(200, {"ok": True, "trustRev": trust_rev})
+        # 읽지 않은 알림(신고 결과 등, notices.py) — 게임이 메뉴에서 보여 주고 /api/notices/read로 읽음 표시한다.
+        try:
+            unread = notices.unread(username)
+        except sqlite3.Error:
+            unread = []
+        self.send_json(200, {"ok": True, "trustRev": trust_rev, "notices": unread})
+
+    def handle_notices_read(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        ids = data.get("ids") if isinstance(data, dict) else None
+        self.send_json(200, {"ok": True, "read": notices.mark_read(username, ids)})
+
+    # ── 계정 관리 — 비밀번호 · 이름 바꾸기(0. 설계/24. 계정 관리.md) ───────────────────────
+    # 둘 다 지금 비밀번호를 다시 받는다 — 켜 둔 창을 누가 잠깐 만져서 계정을 가로채지 못하게.
+    def handle_account_password(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        current = data.get("current") if isinstance(data, dict) else None
+        new = data.get("next") if isinstance(data, dict) else None
+        if not isinstance(current, str) or not current:
+            self.send_json(400, {"error": "지금 비밀번호를 입력해 주세요."})
+            return
+        if not isinstance(new, str) or not (6 <= len(new) <= 100):
+            self.send_json(400, {"error": "새 비밀번호는 6~100자여야 합니다."})
+            return
+        if new == current:
+            self.send_json(400, {"error": "새 비밀번호가 지금 비밀번호와 같습니다."})
+            return
+        token = self.bearer_token()
+        conn = get_db()
+        try:
+            account = conn.execute("SELECT salt, password_hash FROM accounts WHERE username = ?", (username,)).fetchone()
+            if not account or not verify_password(current, account["salt"], account["password_hash"]):
+                self.send_json(403, {"error": "지금 비밀번호가 올바르지 않습니다."})
+                return
+            salt, password_hash = make_account_secret(new)
+            conn.execute("UPDATE accounts SET salt = ?, password_hash = ? WHERE username = ?", (salt, password_hash, username))
+            # 다른 기기 · 브라우저의 로그인은 끊는다 — 비밀번호를 바꾸는 흔한 이유가 "누가 내 계정에 들어온 것 같다"이다.
+            # 이 창(지금 세션)은 그대로 둔다.
+            cur = conn.execute("DELETE FROM sessions WHERE username = ? AND token != ?", (username, token))
+            conn.commit()
+            signed_out = cur.rowcount
+        finally:
+            conn.close()
+        presence.release_other_tokens(username, token)
+        self.send_json(200, {"ok": True, "signedOut": signed_out})
+
+    def handle_account_rename(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        name = data.get("name") if isinstance(data, dict) else None
+        password = data.get("password") if isinstance(data, dict) else None
+        if username == ADMIN_USERNAME:
+            self.send_json(403, {"error": "관리자 계정은 이름을 바꿀 수 없습니다."})
+            return
+        if not isinstance(name, str) or not USERNAME_RE.match(name):
+            self.send_json(400, {"error": "아이디는 영문/숫자/밑줄 3~20자여야 합니다."})
+            return
+        if name == username:
+            self.send_json(400, {"error": "지금 이름과 같습니다."})
+            return
+        if not profanity.is_clean(name):
+            self.send_json(400, {"error": "아이디에 쓸 수 없는 말이 들어 있습니다. 다른 아이디를 골라 주세요."})
+            return
+        if name.lower() == ADMIN_USERNAME.lower():
+            self.send_json(403, {"error": "쓸 수 없는 아이디입니다. 다른 아이디를 골라 주세요."})
+            return
+        if not isinstance(password, str) or not password:
+            self.send_json(400, {"error": "비밀번호를 입력해 주세요."})
+            return
+        # 매치 · 대기열 · 친구와 만든 파티 중에는 못 바꾼다 — 방 명단과 결과 기록이 옛 이름으로 남아 어긋난다.
+        if match.is_busy(username):
+            self.send_json(409, {"error": "매치나 매치 찾기가 끝난 뒤에 바꿔 주세요."})
+            return
+        my_party = party.party_of(username)
+        if my_party and len(my_party["members"]) > 1:
+            self.send_json(409, {"error": "파티에서 나온 뒤에 바꿔 주세요."})
+            return
+        now = time.time()
+        conn = get_db()
+        try:
+            account = conn.execute("SELECT salt, password_hash FROM accounts WHERE username = ?", (username,)).fetchone()
+            if not account or not verify_password(password, account["salt"], account["password_hash"]):
+                self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
+                return
+            last = rename.last_rename_at(conn, username)
+            if last is not None and now - last < rename.RENAME_COOLDOWN_SEC:
+                wait_days = max(1, int((rename.RENAME_COOLDOWN_SEC - (now - last)) // 86400) + 1)
+                self.send_json(429, {"error": f"이름은 30일에 한 번 바꿀 수 있습니다. {wait_days}일 뒤에 다시 해 주세요.",
+                                     "nextAt": int((last + rename.RENAME_COOLDOWN_SEC) * 1000)})
+                return
+            # 대소문자만 다른 이름도 남의 것이면 막는다(사칭) — 자기 이름의 대소문자만 바꾸는 건 된다.
+            taken = conn.execute("SELECT 1 FROM accounts WHERE username = ? COLLATE NOCASE AND username != ?",
+                                 (name, username)).fetchone()
+            if taken or rename.reserved(conn, name, owner=username, now=now):
+                self.send_json(409, {"error": "이미 쓰이고 있는 이름입니다."})
+                return
+            try:
+                rename.rename_everywhere(conn, username, name, now)
+                conn.commit()
+            except sqlite3.IntegrityError:  # 같은 순간 다른 사람이 그 이름을 가져갔다
+                conn.rollback()
+                self.send_json(409, {"error": "이미 쓰이고 있는 이름입니다."})
+                return
+        finally:
+            conn.close()
+        # 혼자 있는 파티 방은 닫는다(방 열쇠가 옛 이름이다).
+        if my_party:
+            party.leave(username)
+        presence.rename(username, name)
+        admin.rename_seen(username, name)
+        leaderboard.mark_dirty()
+        print(f"[계정] 이름 바꿈: {username} → {name}", flush=True)
+        self.send_json(200, {"ok": True, "username": name, "nextAt": int((now + rename.RENAME_COOLDOWN_SEC) * 1000)})
 
     # 사용자 요청 — "일반인들은 웹사이트로 로그인시에 접속자 현황만 볼수 있게" — 관리자가
     # ── 친구 (0. 설계/11. 친구.md) ────────────────────────
@@ -2837,6 +2973,41 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             conn.close()
         presence.release_user(target)
         self.send_json(200, {"ok": True})
+
+    # 비밀번호를 잊은 사람 — 관리자가 임시 비밀번호를 만들어 준다(0. 설계/24. 계정 관리.md). 이메일이 없는 게임이라
+    # 본인 확인은 관리자가 따로 한다. 그 계정의 모든 로그인을 끊고, 임시 비밀번호는 응답으로 한 번만 보여 준다(저장하지 않는다).
+    # 받은 사람은 로그인한 뒤 설정 → 계정에서 바로 바꾸면 된다.
+    def handle_admin_reset_password(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        if target == ADMIN_USERNAME:
+            self.send_json(400, {"error": "관리자 계정의 비밀번호는 여기서 바꿀 수 없습니다."})
+            return
+        # 헷갈리는 글자(0 · O · 1 · l · I)는 뺐다 — 사람이 보고 옮겨 적는다.
+        alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+        temp = "".join(secrets.choice(alphabet) for _ in range(10))
+        salt, password_hash = make_account_secret(temp)
+        conn = get_db()
+        try:
+            cur = conn.execute("UPDATE accounts SET salt = ?, password_hash = ? WHERE username = ?", (salt, password_hash, target))
+            if cur.rowcount == 0:
+                self.send_json(404, {"error": "없는 계정입니다."})
+                return
+            conn.execute("DELETE FROM sessions WHERE username = ?", (target,))
+            conn.commit()
+        finally:
+            conn.close()
+        presence.release_user(target)
+        print(f"[계정] 임시 비밀번호 발급: {target} (관리자 {username})", flush=True)
+        self.send_json(200, {"ok": True, "username": target, "password": temp})
 
     # "강제 로그아웃"과 달리 지정한 기간 동안 로그인 자체를 막는다(사용자 요청 — "플레이어를
     # 원하는 기간동안 차단할수 있는 기능"). 이미 로그인돼 있던 세션도 같이 끊는다 — 기간
@@ -3777,7 +3948,9 @@ def main():
         print("DUELS_ADMIN_PASSWORD가 6~100자가 아니라 관리자 계정을 만들지 않았습니다")
     match.init(DB_PATH)
     polls.init(DB_PATH)
+    notices.init(DB_PATH)
     reports.init(DB_PATH)
+    rename.init(DB_PATH)
     songs.init(DB_PATH)
     maps.init(DB_PATH)
     leaderboard.init(DB_PATH)

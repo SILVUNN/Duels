@@ -76,6 +76,15 @@ export const fetchOnlineCount = () => request("/api/online-count", { method: "GE
 // 이 창이 계속 플레이 중이라는 소식도 겸한다(pid) — 그 사이 다른 기기가 자리를 잡았으면 "ALREADY_PLAYING".
 export const sendHeartbeat = (token, pid) => request("/api/heartbeat", { method: "POST", token, body: { pid } });
 
+// 알림(신고 결과 등) — 하트비트가 준 것을 보여 준 뒤 읽음으로 표시한다(3. 서버/notices.py).
+export const markNoticesRead = (token, ids) => request("/api/notices/read", { method: "POST", token, body: { ids } });
+
+// 계정 관리(0. 설계/24. 계정 관리.md) — 둘 다 지금 비밀번호를 다시 받는다.
+export const changePassword = (token, current, next) =>
+  request("/api/account/password", { method: "POST", token, body: { current, next } });
+export const renameAccount = (token, name, password) =>
+  request("/api/account/rename", { method: "POST", token, body: { name, password } });
+
 // 로그인 여부와 무관하다 — 로그인 화면에도 공지를 띄울 수 있어야 한다.
 export const fetchAnnouncement = () => request("/api/announcement", { method: "GET" });
 

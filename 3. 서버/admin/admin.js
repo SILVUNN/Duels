@@ -713,6 +713,50 @@ el("kickButton").addEventListener("click", () => {
   el("kickUsernameInput").value = "";
 });
 
+// ── 임시 비밀번호(0. 설계/24. 계정 관리.md) ─────────────────────────────────
+// 두 번 눌러야 만든다 — 한 번 만들면 그 사람의 비밀번호가 바로 바뀌어 되돌릴 수 없다.
+let resetPasswordArmed = { username: "", at: 0 };
+
+function setResetPasswordStatus(text, kind) {
+  const p = el("resetPasswordStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+el("resetPasswordButton").addEventListener("click", async () => {
+  const username = el("resetPasswordUsernameInput").value.trim();
+  el("resetPasswordResult").hidden = true;
+  if (!username) return;
+  if (username === ADMIN_USERNAME) {
+    setResetPasswordStatus("관리자 계정의 비밀번호는 여기서 바꿀 수 없습니다.", "error");
+    return;
+  }
+  if (resetPasswordArmed.username !== username || Date.now() - resetPasswordArmed.at > 5000) {
+    resetPasswordArmed = { username, at: Date.now() };
+    setResetPasswordStatus(`${username} 계정의 비밀번호를 바꿉니다. 맞으면 5초 안에 한 번 더 누르세요.`, "");
+    return;
+  }
+  resetPasswordArmed = { username: "", at: 0 };
+  try {
+    const res = await request("/api/admin/reset-password", { method: "POST", body: { username } });
+    el("resetPasswordValue").textContent = res.password;
+    el("resetPasswordResult").hidden = false;
+    setResetPasswordStatus(`${res.username} 계정에 임시 비밀번호를 만들고 모든 로그인을 끊었습니다.`, "ok");
+    refreshOnlineUsers();
+  } catch (err) {
+    setResetPasswordStatus(err.message, "error");
+  }
+});
+
+el("resetPasswordCopy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(el("resetPasswordValue").textContent);
+    setResetPasswordStatus("임시 비밀번호를 복사했습니다.", "ok");
+  } catch {
+    setResetPasswordStatus("복사하지 못했습니다. 직접 골라 복사해 주세요.", "error");
+  }
+});
+
 // ── 플레이어 차단(기간제, 사용자 요청) ──────────────────────────────────
 // 강제 로그아웃과 달리 끊은 뒤 지정한 기간(분/시간/일을 골라 "원하는 기간") 동안
 // 로그인 자체를 막는다 — 실제 판단은 서버(3. 서버/admin.py의 active_ban)가 한다.
