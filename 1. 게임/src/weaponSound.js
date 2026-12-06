@@ -2630,6 +2630,10 @@ export function playMeleeImpact(weaponId, { skin = null, backstab = false } = {}
     ultimateStab(ctx, ctx.currentTime, backstab);
     return;
   }
+  if (weaponId === "knife" && backstab) {
+    (KNIFE_BACKSTAB_SOUNDS[skin] ?? KNIFE_BACKSTAB_SOUNDS.knife)(ctx, ctx.currentTime);
+    return;
+  }
   const d = output(ctx, { send: 0.08 });
   const t = ctx.currentTime;
   if (weaponId === "knife") {
@@ -2645,6 +2649,92 @@ export function playMeleeImpact(weaponId, { skin = null, backstab = false } = {}
     tone(ctx, d, t, { type: "sine", f0: 120, f1: 55, dur: 0.1, peak: 0.42 });
   }
 }
+
+// 칼 뒤찌르기(백스탭) 전용 소리 — 사용자 요청 "칼 백스탭 전용 소리와 모션, 모든 스킨에 다 다르게 (스킨 없는 버전에도". 1인칭 모션
+// (viewmodel.js의 KNIFE_BACKSTAB · 각 스킨의 backstab 클립)과 박자를 맞췄다 — 찌르는 순간(0초) 뒤에 비틀기 · 당기기 · 뽑기가 이어진다.
+// 달빛 칼은 아래 ultimateStab, 발리송 · 크리스탈 칼은 모션의 사건 소리(걸쇠 · 펼치기 · 잠금, 파쇄 · 맞물림)가 뒤를 잇는다.
+const KNIFE_BACKSTAB_SOUNDS = {
+  // 기본 칼 — 깊이 박히는 둔탁한 "퍽", 날을 비트는 "끼긱"(0.1 ~ 0.22초), 뽑아내는 "스윽"(0.44초).
+  knife(ctx, t) {
+    const d = output(ctx, { send: 0.12, drive: 0.6 });
+    transient(ctx, d, t, 0.4, 5600);
+    noiseHit(ctx, d, t, { dur: 0.1, kind: "brown", type: "lowpass", freq: 650, q: 0.8, peak: 0.55 });
+    tone(ctx, d, t, { type: "sine", f0: 150, f1: 58, dur: 0.16, peak: 0.44 });
+    noiseHit(ctx, d, t + 0.005, { dur: 0.05, type: "bandpass", freq: 1000, q: 1.6, peak: 0.24 });
+    for (let i = 0; i < 4; i++) {
+      noiseHit(ctx, d, t + 0.1 + i * 0.03, { dur: 0.028, type: "bandpass", freq: 1900 + i * 280, q: 7, peak: 0.07 });
+    }
+    noiseHit(ctx, d, t + 0.1, { dur: 0.14, type: "bandpass", freq: 1600, sweepTo: 2600, q: 4, peak: 0.05, attack: 0.03 });
+    noiseHit(ctx, d, t + 0.44, { dur: 0.17, type: "highpass", freq: 2400, sweepTo: 5200, q: 0.8, peak: 0.09, attack: 0.04 });
+    tone(ctx, d, t + 0.5, { type: "sine", f0: 3150, dur: 0.32, peak: 0.022, attack: 0.002 });
+  },
+  // 카람빗 — 갈고리가 걸리는 "턱", 당기며 찢는 소리(0.06 ~ 0.3초), 고리를 돌리는 "휘리릭" 두 번(0.36 · 0.54초), 다시 쥐는 금빛 "팅"(0.74초).
+  karambit(ctx, t) {
+    const d = output(ctx, { send: 0.16 });
+    clack(ctx, d, t, { freq: 1300, peak: 0.16, dur: 0.02 });
+    noiseHit(ctx, d, t, { dur: 0.07, type: "bandpass", freq: 850, q: 1.3, peak: 0.32 });
+    tone(ctx, d, t, { type: "sine", f0: 165, f1: 70, dur: 0.12, peak: 0.34 });
+    for (let i = 0; i < 9; i++) {
+      noiseHit(ctx, d, t + 0.06 + i * 0.026, { dur: 0.024, type: "bandpass", freq: 800 + i * 190, q: 2.4, peak: 0.08 + (i % 2) * 0.03 });
+    }
+    swing(ctx, d, t + 0.36, { freq: 650, to: 1700, dur: 0.17, peak: 0.12 });
+    swing(ctx, d, t + 0.54, { freq: 850, to: 2200, dur: 0.16, peak: 0.13 });
+    clack(ctx, d, t + 0.74, { freq: 2600, peak: 0.12, dur: 0.014 });
+    tone(ctx, d, t + 0.745, { type: "sine", f0: 2637, dur: 0.55, peak: 0.05, attack: 0.002 });
+    tone(ctx, d, t + 0.745, { type: "sine", f0: 3951, dur: 0.38, peak: 0.025, attack: 0.002 });
+  },
+  // 네온 칼 — 전기가 튀는 "지직", 과부하로 떨리는 윙윙거림과 올라가는 신스 아르페지오(0.06 ~ 0.42초), 튕겨 뽑는 "피융"(0.46초).
+  neonKnife(ctx, t) {
+    const d = output(ctx, { send: 0.3 });
+    transient(ctx, d, t, 0.42, 6400);
+    tone(ctx, d, t, { type: "sawtooth", f0: 230, f1: 110, dur: 0.12, peak: 0.13 });
+    noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 1500, q: 1.4, peak: 0.24 });
+    tone(ctx, d, t + 0.05, { type: "sawtooth", f0: 110, f1: 104, dur: 0.38, peak: 0.055, attack: 0.02 });
+    tone(ctx, d, t + 0.05, { type: "square", f0: 55.5, dur: 0.38, peak: 0.04, attack: 0.02 });
+    noiseHit(ctx, d, t + 0.06, { dur: 0.36, kind: "crackle", type: "bandpass", freq: 3200, q: 0.9, peak: 0.1, attack: 0.02 });
+    [659.25, 880, 1046.5, 1318.5, 1760].forEach((f, i) => {
+      tone(ctx, d, t + 0.1 + i * 0.055, { type: "square", f0: f, dur: 0.07, peak: 0.032, attack: 0.002 });
+    });
+    tone(ctx, d, t + 0.46, { type: "square", f0: 620, f1: 2600, dur: 0.15, peak: 0.05, glide: 0.8 });
+    noiseHit(ctx, d, t + 0.46, { dur: 0.12, type: "highpass", freq: 4200, q: 0.7, peak: 0.05, attack: 0.01 });
+  },
+  // 공허 칼 — 가슴을 누르는 "쿵", 공허로 빨려 드는 소리가 점점 커지다(0.05 ~ 0.5초) 닫히는 "뚝", 무겁게 뽑는 바람(0.68초).
+  voidKnife(ctx, t) {
+    const d = output(ctx, { send: 0.5, drive: 0.8 });
+    tone(ctx, d, t, { type: "sine", f0: 92, f1: 38, dur: 0.32, peak: 0.48 });
+    noiseHit(ctx, d, t, { dur: 0.12, kind: "brown", type: "lowpass", freq: 520, q: 0.8, peak: 0.34 });
+    noiseHit(ctx, d, t + 0.005, { dur: 0.05, type: "bandpass", freq: 900, q: 1.5, peak: 0.2 });
+    noiseHit(ctx, d, t + 0.05, { dur: 0.45, kind: "pink", type: "bandpass", freq: 3200, sweepTo: 280, q: 1.3, peak: 0.13, attack: 0.36 });
+    tone(ctx, d, t + 0.05, { type: "sine", f0: 440, f1: 58, dur: 0.46, peak: 0.2, attack: 0.3, glide: 0.9 });
+    noiseHit(ctx, d, t + 0.1, { dur: 0.38, kind: "pink", type: "bandpass", freq: 1200, q: 5, peak: 0.035, attack: 0.15 });
+    clack(ctx, d, t + 0.5, { freq: 620, peak: 0.17, dur: 0.032 });
+    tone(ctx, d, t + 0.5, { type: "sine", f0: 55, dur: 0.45, peak: 0.3, attack: 0.003 });
+    noiseHit(ctx, d, t + 0.68, { dur: 0.26, kind: "pink", type: "highpass", freq: 1300, sweepTo: 420, q: 0.7, peak: 0.05, attack: 0.06 });
+  },
+  // 발리송 — 정확하게 꽂히는 짧은 "칙"과 맑게 우는 "칭". 걸쇠 · 펼치기 · 잠금 소리는 모션의 사건 소리가 낸다.
+  balisong(ctx, t) {
+    const d = output(ctx, { send: 0.22 });
+    transient(ctx, d, t, 0.36, 6000);
+    noiseHit(ctx, d, t, { dur: 0.05, type: "bandpass", freq: 1350, q: 1.6, peak: 0.3 });
+    tone(ctx, d, t, { type: "sine", f0: 195, f1: 86, dur: 0.1, peak: 0.3 });
+    tone(ctx, d, t + 0.004, { type: "sine", f0: 3520, dur: 0.55, peak: 0.04, attack: 0.001 });
+    tone(ctx, d, t + 0.004, { type: "sine", f0: 4699, dur: 0.32, peak: 0.02, attack: 0.001 });
+    noiseHit(ctx, d, t + 0.1, { dur: 0.12, type: "bandpass", freq: 2400, sweepTo: 3600, q: 5, peak: 0.04, attack: 0.03 }); // 손목을 비트는 "끽"
+  },
+  // 크리스탈 칼 — 결정이 박히며 금 가는 "쩍", 사방으로 터지는 유리 조각들이 내려가며 흩어진다(0.12 ~ 0.45초). 맞물리는 소리는 모션이 낸다.
+  crystalKnife(ctx, t) {
+    const d = output(ctx, { send: 0.45 });
+    clack(ctx, d, t, { freq: 3200, peak: 0.18, dur: 0.016, ring: 1600 });
+    transient(ctx, d, t, 0.4, 6200);
+    noiseHit(ctx, d, t, { dur: 0.08, type: "highpass", freq: 2800, q: 0.8, peak: 0.18 });
+    tone(ctx, d, t, { type: "sine", f0: 205, f1: 90, dur: 0.11, peak: 0.26 });
+    for (let i = 0; i < 12; i++) {
+      const f = 5600 * 2 ** (-i / 9) * (0.94 + Math.random() * 0.12);
+      tone(ctx, d, t + 0.12 + i * 0.026, { type: "sine", f0: f, dur: 0.26 - i * 0.01, peak: 0.03, attack: 0.001 });
+    }
+    noiseHit(ctx, d, t + 0.12, { dur: 0.36, type: "highpass", freq: 5200, sweepTo: 3000, q: 0.7, peak: 0.06, attack: 0.01 });
+  },
+};
 
 // 달빛 칼이 맞혔을 때(사용자 요청 — "찌르는 소리 (앞이랑 뒤 둘다 다르게)").
 //   앞 찌르기 — 날이 파고드는 짧은 "칙"과 맑은 "칭" 하나. 빠르게 끝나 연속으로 찔러도 겹치지 않는다.

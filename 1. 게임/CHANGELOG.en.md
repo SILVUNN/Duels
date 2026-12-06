@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.215.0] — 2026-12-06
+
+### Added
+
+- Knife backstab sound and motion — landing a backstab now plays a motion and sound unique to each knife. The default knife drives in, twists and rips out; the KARAMBIT hooks and pulls, then spins twice on its ring; the NEON KNIFE overloads in a flicker and flicks out; the VOID KNIFE drains the void into its blade; the BALISONG flips open like a butterfly as it pulls out and locks; the CRYSTAL KNIFE bursts into shards that snap back together; and the MOONLIGHT KNIFE draws a crescent and raises its blade.
+
 ## [0.214.0] — 2026-12-06
 
 ### Added

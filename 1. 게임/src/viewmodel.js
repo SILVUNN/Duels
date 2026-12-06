@@ -12353,6 +12353,56 @@ function makeDragonLasso() {
 // 곧게 뻗은 찌르기 자세를 기본 포즈로 잡았다 — 문서상 핵심이 "앞/뒤 찌르기"이기 때문이다.
 // 원뿔 하나였던 칼날을 2D 윤곽 압출로 바꿔, 날 쪽은 얇고 등 쪽은 두꺼운 실제 칼 단면에
 // 가깝게 만들고 중앙 홈(피홈)·날밑·감은 손잡이·손잡이 끝 쇠를 더했다.
+// ── 칼 뒤찌르기(백스탭) 전용 모션 ─────────────────────────────────────────────────────────────────────────────
+// 사용자 요청 — "칼 백스탭 전용 소리와 모션, 모든 스킨에 다 다르게 (스킨 없는 버전에도". 뒤찌르기가 들어간 순간(main.js의 applyDamage →
+// viewmodel.onMeleeHit("back")) 손 전체(holder)에 얹어 트는 키프레임이다 — 값은 기본 자세에서 더하는 양(x · y · z 위치, rx · ry · rz
+// 회전), 키는 [초, 값, 이징](balisongTrack). shake는 [시작, 끝, 세기] — 그 사이 손이 떨린다. 손목 클립을 따로 가진 스킨(발리송 ·
+// 크리스탈 칼 · 달빛 칼)은 모델 안의 자기 클립(각 CLIPS의 backstab)으로 튼다. 스킨마다 동작이 겹치지 않게 잡았다:
+//   기본 칼 — 깊이 찔러 90° 비튼 뒤 뽑아낸다         카람빗 — 걸어서 대각선으로 당겨 뜯고, 손가락 고리로 두 바퀴 돌린다(모델)
+//   네온 칼 — 찌른 채 손이 떨리며 네온이 과부하로 번쩍이다 위로 튕겨 뽑는다   공허 칼 — 더 깊이 빨려 들어가며 공허가 날로 오그라든 뒤 무겁게 뽑는다
+const KNIFE_BACKSTAB = {
+  knife: {
+    dur: 0.7,
+    x: [[0, 0], [0.07, -0.06, "out"], [0.42, -0.06], [0.55, 0.02], [0.7, 0]],
+    y: [[0, 0], [0.07, 0.04, "out"], [0.42, 0.04], [0.55, -0.05, "out"], [0.7, 0]],
+    z: [[0, 0], [0.07, -0.21, "out"], [0.42, -0.2], [0.55, 0.05, "out"], [0.7, 0]],
+    rx: [[0, 0], [0.07, 0.08], [0.42, 0.08], [0.55, -0.28, "out"], [0.7, 0]],
+    ry: [[0, 0], [0.07, 0.14], [0.42, 0.14], [0.7, 0]],
+    rz: [[0, 0], [0.1, 0], [0.22, -1.55, "out"], [0.42, -1.55], [0.56, 0]],
+    shake: [0.12, 0.3, 0.003],
+  },
+  // 걸어 당긴 뒤(0 ~ 0.24초) 손을 화면 가운데로 들어 올려 고리 돌리기(모델, 0.34 ~ 0.74초)가 잘 보이게 한다.
+  karambit: {
+    dur: 0.84,
+    x: [[0, 0], [0.06, 0.02, "out"], [0.24, -0.12, "out"], [0.4, -0.1], [0.72, -0.08], [0.84, 0]],
+    y: [[0, 0], [0.06, 0.08, "out"], [0.24, -0.03, "out"], [0.4, 0.06], [0.72, 0.06], [0.84, 0]],
+    z: [[0, 0], [0.06, -0.15, "out"], [0.24, 0], [0.4, -0.03], [0.72, -0.03], [0.84, 0]],
+    rx: [[0, 0], [0.06, 0.3], [0.24, -0.45], [0.4, 0.05], [0.84, 0]],
+    ry: [[0, 0], [0.24, 0.3], [0.4, 0.36], [0.72, 0.36], [0.84, 0]],
+    rz: [[0, 0], [0.06, -0.3], [0.24, 0.55], [0.4, 0], [0.84, 0]],
+  },
+  neonKnife: {
+    dur: 0.74,
+    x: [[0, 0], [0.06, -0.06, "out"], [0.4, -0.06], [0.5, -0.03], [0.74, 0]],
+    y: [[0, 0], [0.06, 0.03, "out"], [0.4, 0.03], [0.5, 0.1, "out"], [0.74, 0]],
+    z: [[0, 0], [0.06, -0.19, "out"], [0.4, -0.18], [0.52, -0.02, "out"], [0.74, 0]],
+    rx: [[0, 0], [0.06, 0.06], [0.4, 0.06], [0.5, 0.78, "out"], [0.74, 0]],
+    ry: [[0, 0], [0.06, 0.1], [0.74, 0]],
+    rz: [[0, 0], [0.4, 0], [0.5, -0.3], [0.74, 0]],
+    shake: [0.07, 0.42, 0.006],
+  },
+  voidKnife: {
+    dur: 0.92,
+    x: [[0, 0], [0.07, -0.07, "out"], [0.5, -0.09], [0.92, 0]],
+    y: [[0, 0], [0.07, 0.03, "out"], [0.5, 0.045], [0.68, -0.035, "out"], [0.92, 0]],
+    z: [[0, 0], [0.07, -0.19, "out"], [0.5, -0.28, "in"], [0.68, 0.04, "out"], [0.92, 0]],
+    rx: [[0, 0], [0.07, 0.05], [0.5, 0.11], [0.68, -0.22, "out"], [0.92, 0]],
+    ry: [[0, 0], [0.07, 0.1], [0.5, 0.16], [0.92, 0]],
+    rz: [[0, 0], [0.07, 0], [0.5, 0.55, "in"], [0.68, -0.12], [0.92, 0]],
+    shake: [0.1, 0.5, 0.0035],
+  },
+};
+
 // 칼날 지오메트리 — 등(위)은 곧게 뻗고 날(아래)은 끝에서 올라와 뾰족한 촉에서 만난다. 칼과 네온 칼이 같은
 // 윤곽을 쓴다(k로 윤곽을 굵히고, depth는 두께).
 function knifeBladeGeometry(depth, k = 1) {
@@ -12397,7 +12447,7 @@ function makeKnife() {
   }
 
   g.add(makeHand(0, -0.04, 0.12, 0.18)); // 칼자루를 쥔 손
-  return { group: g, muzzleZ: null }; // 근접 무기라 총구 화염 없음
+  return { group: g, muzzleZ: null, backstab: KNIFE_BACKSTAB.knife }; // 근접 무기라 총구 화염 없음
 }
 
 // 칼의 "네온 칼" 스킨 — 윤곽은 칼과 같고, 날이 분홍 네온관처럼 빛난다. 흰 심 + 분홍 날 + 둘레의 번짐 세 겹이고,
@@ -12422,13 +12472,36 @@ function makeNeonKnife() {
   for (let i = 0; i < 3; i++) g.add(ring(0.0165, 0.0028, NEON_CYAN, { y: -0.01, z: 0.03 + i * 0.03, seg: 16 }));
   g.add(cyl(0.018, 0.018, 0.016, CALC_BODY, { y: -0.01, z: 0.115, seg: 16 }));
   g.add(makeHand(0, -0.04, 0.12, 0.18));
+  // 뒤찌르기 — 찌른 채 네온이 과부하로 깜빡이며 번지고(0.07 ~ 0.42초), 위로 튕겨 뽑을 때 날끝에서 분홍 빛이 터진다.
+  const flash = fxSprite(g, 0xff5fd2);
+  const TIP = new THREE.Vector3(0, -0.01, -0.39);
   let phase = 0;
+  let overload = 1; // 뒤찌르기 뒤 지난 시간(초) — 1 이상이면 끝났다
+  function onHit(kind) {
+    if (kind === "back") overload = 0;
+  }
   function animate(dt) {
     phase += dt * 3.2;
-    halo.scale.setScalar(1 + Math.sin(phase) * 0.05);
-    NEON_HALO.opacity = 0.2 + Math.sin(phase * 1.7) * 0.06;
+    let surge = 0;
+    let strobe = 0;
+    if (overload < 1) {
+      overload = Math.min(1, overload + dt);
+      surge = smoothRamp(overload, 0.04, 0.12) * (1 - smoothRamp(overload, 0.42, 0.7));
+      strobe = overload < 0.42 && Math.sin(overload * 95) > 0 ? 1 : 0;
+      const burst = fxRamp(overload, 0.46, 0.7);
+      flash.visible = burst > 0 && burst < 1;
+      if (flash.visible) {
+        flash.position.copy(TIP);
+        flash.scale.setScalar(0.06 + burst * 0.22);
+        flash.material.opacity = (1 - burst) * 0.9;
+      }
+    } else {
+      flash.visible = false;
+    }
+    halo.scale.setScalar(1 + Math.sin(phase) * 0.05 + surge * (0.9 + strobe * 0.5));
+    NEON_HALO.opacity = 0.2 + Math.sin(phase * 1.7) * 0.06 + surge * (0.35 + strobe * 0.3);
   }
-  return { group: g, muzzleZ: null, animate };
+  return { group: g, muzzleZ: null, animate, onHit, backstab: KNIFE_BACKSTAB.neonKnife };
 }
 
 // 전용 재장전 이펙트의 공용 재료 — 가산 혼합 빛 입자와 퍼지는 고리. 상점 그림에서는 뗀다.
@@ -12559,7 +12632,35 @@ function makeVoidKnife() {
     const fwd = 0.06 + ((seed * 0.17) % 0.26);
     out.set(Math.sin(seed + t * 3) * 0.018, -0.01 + 0.02 + t * 0.07, -0.06 - fwd);
   });
-  return { group: g, muzzleZ: null, animate: (dt) => { orb.animate(dt); wisps(dt); } };
+  // 뒤찌르기 — 보라 고리 둘이 크게 벌어졌다가 날 가운데로 오그라들며(빨려 든다) 구슬이 부풀고, 다 빨아들인 순간(0.5초) 닫힌다.
+  const rings = [fxRing(g, 0xa45cff, 0.8), fxRing(g, 0x6a2bff, 0.9)];
+  for (const ring of rings) {
+    ring.position.set(0, -0.01, -0.2);
+    ring.rotation.y = -0.62; // 칼을 옆으로 돌려 둔 만큼 되돌려 고리가 화면을 마주 본다
+  }
+  let drain = 1;
+  function onHit(kind) {
+    if (kind === "back") drain = 0;
+  }
+  function animate(dt) {
+    let pull = 0;
+    if (drain < 1) {
+      drain = Math.min(1, drain + dt);
+      pull = smoothRamp(drain, 0.05, 0.2) * (1 - smoothRamp(drain, 0.5, 0.62));
+      rings.forEach((ring, i) => {
+        const k = fxRamp(drain, 0.06 + i * 0.12, 0.5);
+        ring.visible = k > 0 && k < 1;
+        ring.scale.setScalar(0.26 * (1 - k) ** 1.6 + 0.004);
+        ring.material.opacity = Math.sin(k * Math.PI) * 0.95;
+      });
+    } else {
+      for (const ring of rings) ring.visible = false;
+    }
+    orb.group.scale.setScalar(1 + pull * 1.5);
+    orb.animate(dt * (1 + pull * 5));
+    wisps(dt * (1 + pull * 4));
+  }
+  return { group: g, muzzleZ: null, animate, onHit, backstab: KNIFE_BACKSTAB.voidKnife };
 }
 
 // 다마스커스 강철 — 어두운 바탕에 은빛 결이 촘촘히 물결친다. 같은 그림을 요철로도 써서 결이 빛을 받는다.
@@ -12830,6 +12931,23 @@ const BALISONG_CLIPS = {
     curl: [[0, 1], [0.05, 0.4, "out"], [0.11, 1, "in"], [0.32, 1], [0.37, 0.5, "out"], [0.46, 1, "in"]],
     trail: [[0.1, 0], [0.13, 1], [0.25, 1], [0.3, 0]],
     events: [[0.1, "balisongTick"], [0.46, "balisongTick"]],
+  },
+  // 뒤찌르기(KNIFE_BACKSTAB 머리말) — 깊이 찔러 손목을 비틀고, 뽑아 올리면서 걸쇠를 풀어 날을 나비처럼 한 바퀴 펼쳤다 잠근다.
+  backstab: {
+    dur: 1.0,
+    x: [[0, 0], [0.07, -0.08, "out"], [0.3, -0.08], [0.44, -0.13], [0.84, -0.13], [1.0, 0]],
+    y: [[0, 0], [0.07, 0.04, "out"], [0.3, 0.04], [0.46, 0.09, "out"], [0.84, 0.09], [1.0, 0]],
+    z: [[0, 0], [0.07, -0.21, "out"], [0.3, -0.2], [0.44, 0.03, "out"], [1.0, 0]],
+    rx: [[0, 0], [0.07, 0.1], [0.3, 0.1], [0.44, -0.22], [0.86, -0.06], [0.9, -0.18, "out"], [1.0, 0]],
+    ry: [[0, 0], [0.07, 0.18], [0.3, 0.18], [0.46, 0.62], [0.84, 0.62], [1.0, 0]],
+    rz: [[0, 0], [0.09, 0], [0.22, -1.2, "out"], [0.3, -1.2], [0.44, 0.1], [0.84, 0], [1.0, 0]],
+    blade: [[0, 0], [0.48, 0], [0.84, -TAU, "flick"]],
+    bite: [[0, 0], [0.48, 0], [0.84, -2 * TAU, "flick"]],
+    latch: [[0, 0], [0.42, 0], [0.47, 1.4, "out"], [0.86, 1.4], [0.9, -0.12, "in"], [0.94, 0]],
+    curl: [[0, 1], [0.44, 1], [0.5, 0.6], [0.84, 0.6], [0.9, 1]],
+    trail: [[0.44, 0], [0.5, 0.85], [0.82, 0.85], [0.88, 0]],
+    glint: [0.9, 1.0],
+    events: [[0.45, "balisongLatch"], [0.52, "balisongFlip"], [0.9, "balisongLock"]],
   },
   // 한가할 때 — 엄지로 걸쇠를 풀고 손잡이를 툭툭 튕겼다가 잠근다.
   flutter: {
@@ -13219,6 +13337,9 @@ function makeBalisong() {
     play(BALISONG_ATTACKS[attackCount % BALISONG_ATTACKS.length]);
     attackCount++;
   }
+  function onHit(kind) {
+    if (kind === "back") play("backstab");
+  }
   function animate(dt) {
     time += dt;
     const sheen = Math.sin(time * 0.55) * 0.55 + time * 0.08;
@@ -13266,7 +13387,7 @@ function makeBalisong() {
       rest();
     }
   }
-  const model = { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
+  const model = { group: g, muzzleZ: null, onRelease, animate, reset, onDraw, onHit };
   return model;
 }
 
@@ -13311,6 +13432,24 @@ const CRYSTAL_KNIFE_CLIPS = {
     stretch: [[0, 0], [0.09, 0], [0.18, 1.9, "out"], [0.31, 0.5], [0.44, 0]],
     trail: [[0.09, 0], [0.12, 0.7], [0.19, 0.7], [0.25, 0]],
     chips: 0.16,
+  },
+  // 뒤찌르기(KNIFE_BACKSTAB 머리말) — 찌르는 순간 날이 길게 쏘아졌다가, 조각들이 사방으로 터져 나가(reach) 빠르게 돌고 다시 날로 맞물린다.
+  backstab: {
+    dur: 1.0,
+    x: [[0, 0], [0.07, -0.07, "out"], [0.2, -0.08], [0.62, -0.05], [1.0, 0]],
+    y: [[0, 0], [0.07, 0.03, "out"], [0.2, 0.05], [0.74, 0.05], [1.0, 0]],
+    z: [[0, 0], [0.07, -0.2, "out"], [0.16, -0.18], [0.32, -0.02], [0.76, -0.02], [1.0, 0]],
+    rx: [[0, 0], [0.07, 0.08], [0.32, -0.16], [0.76, -0.16], [1.0, 0]],
+    ry: [[0, 0], [0.07, 0.2], [0.32, 0.08], [1.0, 0]],
+    rz: [[0, 0], [0.32, -0.22], [0.76, -0.22], [1.0, 0]],
+    stretch: [[0, 0], [0.07, 1.7, "out"], [0.14, 0.4], [0.3, 0]],
+    open: [[0, 0], [0.12, 0], [0.19, 1, "out"], [0.62, 1], [0.8, 0, "in"]],
+    reach: [[0, 1], [0.12, 1], [0.22, 2.1, "out"], [0.46, 1.1], [0.8, 1]],
+    spin: [[0.12, 0], [0.8, TAU * 1.5, "out"]],
+    // 잔상(trail)은 뺐다 — 짧게 찔렀다 터지는 사이 띠가 넓은 판으로 펴져 보였다(헤드리스 렌더로 확인).
+    chips: 0.13,
+    flare: 0.8,
+    events: [[0.12, "crystalShatter"], [0.79, "crystalSeat"]],
   },
   // 가만히 들고 있으면 조각들이 풀려나 손잡이 앞에서 꽃처럼 한 바퀴 돈 뒤 다시 날로 맞물린다.
   fidget: {
@@ -13508,6 +13647,7 @@ function makeCrystalKnife() {
   let stretch = 0;
   let open = 0; // 꽃처럼 풀린 정도. 공격으로 끊겨도 빠르게 닫힌다
   let spin = 0;
+  let reach = 1; // 풀린 조각이 도는 고리의 크기 — 뒤찌르기에서는 사방으로 터져 나갔다 돌아온다
 
   const v = balisongTrack;
   function poseWrist(c, t) {
@@ -13518,6 +13658,7 @@ function makeCrystalKnife() {
     if (c.open) {
       open = v(c.open, t);
       spin = v(c.spin, t);
+      reach = v(c.reach, t, 1);
     }
   }
   function poseShards() {
@@ -13536,8 +13677,8 @@ function makeCrystalKnife() {
       r.x = Math.sin(time * 1.3 + i * 2.1) * 0.012;
       if (open > 0) {
         const a = (i / shards.length) * TAU + spin + Math.PI / 2;
-        p.x += (Math.cos(a) * 0.088 - p.x) * open;
-        p.y += (AXIS_Y + Math.sin(a) * 0.088 - p.y) * open;
+        p.x += (Math.cos(a) * 0.088 * reach - p.x) * open;
+        p.y += (AXIS_Y + Math.sin(a) * 0.088 * reach - p.y) * open;
         p.z += (ROOT_Z - 0.17 + (i - 2) * 0.014 - p.z) * open;
         r.z = (a - Math.PI / 2) * open;
       }
@@ -13595,6 +13736,11 @@ function makeCrystalKnife() {
     play(CRYSTAL_KNIFE_ATTACKS[attackCount % CRYSTAL_KNIFE_ATTACKS.length]);
     attackCount++;
     flare = Math.max(flare, 0.5);
+  }
+  function onHit(kind) {
+    if (kind !== "back") return;
+    play("backstab");
+    flare = 1;
   }
   function reset() {
     clip = null;
@@ -13681,11 +13827,14 @@ function makeCrystalKnife() {
         if (idle <= 0) play("fidget");
       }
     }
-    if (!clip?.open) open = Math.max(0, open - dt * 9);
+    if (!clip?.open) {
+      open = Math.max(0, open - dt * 9);
+      reach = 1;
+    }
     heat.uCrystalHeat.value = Math.min(1, flare + stretch * 0.34 + (Math.sin(time * 0.8) * 0.5 + 0.5) ** 8 * 0.3);
     poseShards();
   }
-  const model = { group: g, muzzleZ: null, onRelease, animate, reset, onDraw };
+  const model = { group: g, muzzleZ: null, onRelease, animate, reset, onDraw, onHit };
   return model;
 }
 
@@ -14198,6 +14347,22 @@ const MOON_KNIFE_CLIPS = {
     trail: [[0.08, 0], [0.11, 0.7], [0.17, 0.7], [0.23, 0]],
     glint: 0.16,
   },
+  // 뒤찌르기(KNIFE_BACKSTAB 머리말) — 찔러 넣은 날을 초승달을 그리며 뽑아 올려(왼쪽 위 → 오른쪽으로 휘어 돈다) 똑바로 세운다. 세우는
+  // 순간 달무리 고리가 맞물리고 빛이 날을 따라 달린다.
+  backstab: {
+    dur: 0.98,
+    x: [[0, 0], [0.06, -0.08, "out"], [0.22, -0.1], [0.4, -0.18, "out"], [0.6, -0.08], [0.8, -0.04], [0.98, 0]],
+    y: [[0, 0], [0.06, 0.04, "out"], [0.22, 0.04], [0.4, 0.06], [0.6, 0.1, "out"], [0.8, 0.1], [0.98, 0]],
+    z: [[0, 0], [0.06, -0.2, "out"], [0.22, -0.18], [0.4, -0.08], [0.8, -0.04], [0.98, 0]],
+    rx: [[0, 0], [0.06, 0.08], [0.22, 0.08], [0.4, 0.3], [0.6, 1.0, "out"], [0.8, 1.0], [0.98, 0]],
+    ry: [[0, 0], [0.06, 0.2], [0.4, 0.85], [0.6, 0.3], [0.8, 0.3], [0.98, 0]],
+    rz: [[0, 0], [0.22, -0.2], [0.4, 0.6], [0.6, -0.1], [0.98, 0]],
+    align: [[0, 0], [0.5, 0], [0.62, 1, "out"], [0.84, 1], [0.98, 0]],
+    spin: [[0, 0], [0.1, 1], [0.84, 1], [0.98, 0]],
+    trail: [[0.22, 0], [0.3, 1], [0.6, 1], [0.68, 0]],
+    sweep: 0.62,
+    events: [[0.6, "ultimateAlign"]],
+  },
   // 가만히 들고 있으면 날을 비스듬히 세워 달빛에 비춰 본다 — 달무리 고리가 빨라지며 똑바로 서는 순간 빛이 날을 따라 달린다.
   admire: {
     dur: 2.0,
@@ -14527,12 +14692,12 @@ function makeMoonlightKnife() {
   // 맞혔을 때(main.js → viewmodel.onMeleeHit). 앞 찌르기는 날끝에서 빛이 튀고, 뒤 찌르기는 고리가 번쩍이며 빛이 크게 터진다.
   function onHit(kind) {
     if (kind === "back") {
+      play("backstab"); // 초승달을 그리며 뽑아 세운다 — 빛이 날을 따라 달리는 것(sweep)은 세우는 순간에
       fireGlint(0.2);
       burstSparks(16, 0.5);
       flare = 1;
       ringPulse = 1;
       spinBoost = 14;
-      startSweep(0.36);
     } else {
       fireGlint(0.11);
       burstSparks(8, 0.32);
@@ -16738,24 +16903,35 @@ function makeKarambit() {
   // 곧게 들면 날의 옆면이 카메라를 등져 칼날이 선 하나로 보인다 — 살짝 돌려 굽은 날을 보여 준다.
   g.rotation.set(0.04, 0.72, 0.1);
 
-  // 들 때 고리를 축으로 두 바퀴, 휘두를 때는 앞으로 짧게 베고 돌아온다.
+  // 들 때 고리를 축으로 두 바퀴, 휘두를 때는 앞으로 짧게 베고 돌아온다. 뒤찌르기는 걸어 당긴 뒤(손 전체 — KNIFE_BACKSTAB.karambit)
+  // 고리를 축으로 두 바퀴 휙 돌려 다시 쥔다.
   const DRAW = 0.62;
+  const RING_SPIN = [[0, 0], [0.34, 0], [0.74, -Math.PI * 4, "flick"]];
   let draw = 1;
   let slash = 1;
+  let flourish = 1; // 뒤찌르기 뒤 지난 시간(초)
   function reset() {
     draw = 0;
     slash = 1;
+    flourish = 1;
   }
   function onRelease() {
     slash = 0;
   }
+  function onHit(kind) {
+    if (kind !== "back") return;
+    flourish = 0;
+    slash = 1; // 앞으로 베는 짧은 손목질 대신 당기기 · 고리 돌리기가 주인공이다
+  }
   function animate(dt) {
     draw = Math.min(1, draw + dt / DRAW);
     slash = Math.min(1, slash + dt / 0.3);
+    flourish = Math.min(1, flourish + dt);
     const eased = 1 - (1 - draw) ** 3;
-    spin.rotation.x = -(1 - eased) * Math.PI * 4 + Math.sin(slash * Math.PI) * 0.75;
+    const ring = flourish < 1 ? balisongTrack(RING_SPIN, flourish) : 0;
+    spin.rotation.x = -(1 - eased) * Math.PI * 4 + Math.sin(slash * Math.PI) * 0.75 + ring;
   }
-  return { group: g, muzzleZ: null, onRelease, animate, reset };
+  return { group: g, muzzleZ: null, onRelease, animate, reset, onHit, backstab: KNIFE_BACKSTAB.karambit };
 }
 
 // 금도금에 남은 가는 결 — 날 방향으로 줄이 흐른다. 판을 그대로 칠하면 금색 플라스틱처럼 보인다.
@@ -22184,6 +22360,10 @@ export function createViewmodel(aspect) {
   let swingT = -1;
   let swingDir = -1;
 
+  // 칼 뒤찌르기 — 모델이 손 전체 클립(KNIFE_BACKSTAB)을 들고 있으면 여기서 튼다. 손목 클립을 따로 가진 스킨은 모델이 onHit에서 튼다.
+  let stabClip = null;
+  let stabT = 0;
+
   // 무기 살펴보기(src/inspectAnim.js) — 손 전체에 얹는 동작이라 스킨도 같은 동작을 탄다. 쏘기 · 재장전 · 조준 · 무기 바꾸기 ·
   // 붕대 · 대쉬가 시작되면 부드럽게 멈춘다.
   const inspectAnim = createInspect();
@@ -22206,6 +22386,7 @@ export function createViewmodel(aspect) {
     current.onDraw?.(); // 레전드 스킨의 꺼내는 연출
     sweepWeapon = def.id === "scythe"; // 낫 · 낫 스킨 모두
     swingT = -1;
+    stabClip = null;
     flash.material.color.set(current.flashColor ?? 0xffcc55); // 물총·에너지 스킨은 불꽃 색이 다르다
     recoil = 1; // 무기를 바꾸면 한 번 들어올리는 느낌
     nextBarrel = 0;
@@ -22333,6 +22514,30 @@ export function createViewmodel(aspect) {
       }
     }
 
+    // 칼 뒤찌르기(KNIFE_BACKSTAB) — 기본 자세 위에 더한다. shake 구간에서는 손이 잘게 떨린다.
+    if (stabClip) {
+      stabT += dt;
+      if (stabT >= stabClip.dur) {
+        stabClip = null;
+      } else {
+        const c = stabClip;
+        const t = stabT;
+        const v = balisongTrack;
+        swX += v(c.x, t);
+        swY += v(c.y, t);
+        swZ += v(c.z, t);
+        swPitch += v(c.rx, t);
+        swYaw += v(c.ry, t);
+        swRoll += v(c.rz, t);
+        if (c.shake) {
+          const amp = Math.sin(Math.PI * fxRamp(t, c.shake[0], c.shake[1])) * c.shake[2];
+          swX += Math.sin(t * 97) * amp;
+          swY += Math.sin(t * 83 + 1.3) * amp;
+          swRoll += Math.sin(t * 71 + 0.4) * amp * 6;
+        }
+      }
+    }
+
     holder.position.set(
       lerp(BASE.x, adsX, ads) + bobX * bobScale + (rigPos ? rigPos[0] : 0) + swX,
       lerp(BASE.y, adsY, ads) + bobY * bobScale - lowered * 0.22 - reloadDip * 0.08 + (rigPos ? rigPos[1] : 0) + swY,
@@ -22396,8 +22601,19 @@ export function createViewmodel(aspect) {
 
   // 재장전 소리 사건(탄창 멈치·빠짐·꽂힘·노리쇠…)을 받을 곳 — main.js가 소리를 낸다.
   function onReloadEvent(fn) { reloadEventHandler = fn; }
-  // 근접 무기가 맞혔을 때(main.js의 applyDamage) — 달빛 칼은 앞 찌르기·뒤 찌르기마다 다른 빛을 낸다.
-  function onMeleeHit(kind) { current?.onHit?.(kind); }
+  // 근접 무기가 맞혔을 때(main.js의 applyDamage). 칼의 뒤찌르기는 스킨마다 전용 모션을 튼다(KNIFE_BACKSTAB 머리말) — 손 전체 클립은
+  // 여기서, 손목 클립을 가진 스킨(발리송 · 크리스탈 칼 · 달빛 칼)은 모델의 onHit에서. 휘두를 때 뒤로 튄 반동은 빼야 찌른 손이 흔들리지 않는다.
+  function onMeleeHit(kind) {
+    if (kind === "back" && (current?.backstab || current?.onHit)) {
+      inspectAnim.cancel();
+      recoil = 0;
+      if (current.backstab) {
+        stabClip = current.backstab;
+        stabT = 0;
+      }
+    }
+    current?.onHit?.(kind);
+  }
 
   return {
     scene, camera, setWeapon, onFire, onDash, onReloadStart, update, resize, startBandage, cancelBandage, onReloadEvent, onMeleeHit, inspect,
