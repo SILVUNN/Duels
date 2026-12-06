@@ -51,6 +51,7 @@ import presence
 import ranks
 import reports
 import season
+import songs
 import skin_owners
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -303,7 +304,13 @@ def read_menu_track():
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         return DEFAULT_MENU_TRACK
     track = state.get("track") if isinstance(state, dict) else None
-    return track if track in MENU_TRACK_IDS else DEFAULT_MENU_TRACK
+    return track if is_menu_track(track) else DEFAULT_MENU_TRACK
+
+
+# 고를 수 있는 곡 — 게임에 들어 있는 곡이거나, 관리자 페이지에서 만든 곡(songs.py, 0. 설계/23. 노래 만들기.md). 만든 곡을 지우면
+# 그 곡을 고른 상태는 저절로 1번 곡으로 돌아간다(read_menu_track).
+def is_menu_track(track):
+    return track in MENU_TRACK_IDS or (songs.is_song_id(track) and songs.exists(track))
 
 
 def set_menu_track(track):
@@ -1404,12 +1411,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         self.send_static_bytes(content, content_type, etag, ("git", commit, rel_path))
         return True
 
-    def read_json_body(self):
+    def read_json_body(self, max_bytes=MAX_BODY_BYTES):
         length = int(self.headers.get("Content-Length", 0) or 0)
         if length <= 0:
             self.send_json(400, {"error": "요청 본문이 비어 있습니다."})
             return None
-        if length > MAX_BODY_BYTES:
+        if length > max_bytes:
             self.send_json(413, {"error": "요청이 너무 큽니다."})
             return None
         raw = self.rfile.read(length)
@@ -1599,6 +1606,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_reset_anticheat()
         elif self.path == "/api/admin/menu-track":
             self.handle_admin_set_menu_track()
+        elif self.path == "/api/admin/songs":
+            self.handle_admin_save_song()
+        elif self.path == "/api/admin/songs/delete":
+            self.handle_admin_delete_song()
         elif self.path == "/api/friends/search":
             self.handle_friends_search()
         elif self.path == "/api/friends/request":
@@ -1717,13 +1728,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             # (사용자 요청 — "관리자 계정인 wkjwjn만 서버 일시정지를 해도 할수 있게") — 실제
             # 예외 적용은 pause_blocked()가 한다, 여기 값은 점검 화면을 띄울지 판단하는 데만 쓴다.
             state = admin.pause_state()
+            menu_track = read_menu_track()
             self.send_json(200, {
                 "paused": state["paused"],
                 "message": state.get("message", ""),
                 "exempt": self._is_admin_session(),
                 # 관리자가 고른 메뉴 배경음악 — 이 응답을 이미 30초마다 폴링하므로
                 # 여기 실어 보내면 곡 선택을 위한 요청이 따로 들지 않는다.
-                "menuTrack": read_menu_track(),
+                "menuTrack": menu_track,
+                # 관리자가 만든 곡이면 그 판(수정 시각) — 바뀌면 게임이 /api/menu-song에서 곡을 다시 받는다(0. 설계/23. 노래 만들기.md).
+                "menuSongRev": songs.rev(menu_track),
                 # 밸런스 패치 번호 — 바뀌면 게임이 /api/balance에서 새 무기 값을 받아 간다(src/balance.js).
                 "balanceRev": balance.rev(),
                 # 시작 메뉴의 "지금 대기/대전 중" 인원 — 예전엔 /api/online-count를 따로 5초마다 물었다. 같은 주기라 여기 실어
@@ -1890,6 +1904,23 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if username is None:
                 return
             self.send_json(200, {"track": read_menu_track()})
+            return
+        # 노래 만들기(0. 설계/23. 노래 만들기.md) — 저장해 둔 곡 전부(편집기가 바로 연다).
+        if self.path == "/api/admin/songs":
+            username = self.require_admin()
+            if username is None:
+                return
+            self.send_json(200, songs.listing())
+            return
+        # 메뉴 배경음악으로 고른 곡이 관리자가 만든 곡이면 그 곡 데이터 — 게임이 받아 직접 굽는다(src/main.js의 applyMenuTrack).
+        # 메뉴 음악은 로그인 전에도 나므로 토큰을 요구하지 않는다(곡 데이터에는 숨길 것이 없다).
+        if self.path == "/api/menu-song":
+            track = read_menu_track()
+            song = songs.get(track) if songs.is_song_id(track) else None
+            if not song:
+                self.send_json(404, {"error": "고른 곡이 만든 곡이 아닙니다."})
+                return
+            self.send_json(200, {"id": song["id"], "rev": song["updatedAt"], "song": song["song"]})
             return
         if self.path == "/api/polls":
             username = self.require_auth()
@@ -3420,11 +3451,48 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if data is None:
             return
         track = data.get("track") if isinstance(data, dict) else None
-        if track not in MENU_TRACK_IDS:
+        if not is_menu_track(track):
             self.send_json(400, {"error": "그런 곡이 없습니다."})
             return
         set_menu_track(track)
         self.send_json(200, {"track": track})
+
+    # 노래 만들기(0. 설계/23. 노래 만들기.md) — {id?, song}. id가 없으면 새로 만든다. 저장하면 판(수정 시각)이 바뀌어, 그 곡이
+    # 메뉴 배경음악이면 접속자들이 다음 폴링(5초)에 새 판을 받아 그 자리에서 다시 튼다.
+    def handle_admin_save_song(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body(songs.MAX_BODY_BYTES)
+        if data is None:
+            return
+        song_id = data.get("id")
+        if song_id is not None and not isinstance(song_id, str):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        song, error = songs.save(song_id, data.get("song"), username)
+        if error:
+            self.send_json(404 if "없는 곡" in error else 400, {"error": error})
+            return
+        self.send_json(200, {"song": song, "menuTrack": read_menu_track()})
+
+    # 지우기 — 그 곡이 메뉴 배경음악이었으면 1번 곡으로 돌린다(read_menu_track이 없는 곡을 기본값으로 읽지만, 파일에도 남겨 둔다).
+    def handle_admin_delete_song(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        song_id = data.get("id")
+        was_menu = song_id == read_menu_track()
+        error = songs.delete(song_id)
+        if error:
+            self.send_json(404, {"error": error})
+            return
+        if was_menu:
+            set_menu_track(DEFAULT_MENU_TRACK)
+        self.send_json(200, {"ok": True, "menuTrack": read_menu_track()})
 
     def handle_admin_create_bots(self):
         username = self.require_admin()
@@ -3700,6 +3768,7 @@ def main():
     match.init(DB_PATH)
     polls.init(DB_PATH)
     reports.init(DB_PATH)
+    songs.init(DB_PATH)
     maps.init(DB_PATH)
     leaderboard.init(DB_PATH)
     skin_owners.init(DB_PATH)

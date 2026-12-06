@@ -23,6 +23,8 @@ import {
 // 메뉴 배경음악 목록도 게임 쪽 정의를 그대로 가져다 쓴다 — 곡 이름을 여기 또 적어
 // 두면 곡을 바꿀 때 관리자 페이지만 옛 이름으로 남는다.
 import { MENU_TRACKS } from "/src/menuSound.js";
+// 노래 만들기(0. 설계/23. 노래 만들기.md) — 편집기는 따로 둔 파일이고, 여기서는 띄우고 메뉴 배경음악 카드와 이어 주기만 한다.
+import { initSongEditor } from "./songEditor.js";
 
 const TOKEN_KEY = "duels.admin.token";
 const REFRESH_MS = 3000;
@@ -1943,21 +1945,53 @@ async function refreshBots() {
 }
 
 // ── 메뉴 배경음악 선택 (사용자 요청) ──────────────────────────────────
-// 고른 곡은 /api/server-status 응답에 실려 모든 접속자에게 30초 안에 퍼진다.
+// 고른 곡은 /api/server-status 응답에 실려 모든 접속자에게 5초 안에 퍼진다(게임이 5초마다 묻는다). 아래 "노래 만들기"로 만든 곡도 함께 고른다.
 
 let currentMenuTrack = null;
+// 관리자 페이지에서 만든 곡 — 노래 만들기 편집기(songEditor.js)가 받아 와 알려 준다. 게임에 들어 있는 곡 뒤에 따로 묶어 보인다.
+let customSongs = [];
+let songsRequested = false;
+
+const songEditor = initSongEditor({
+  request,
+  onSongsChange(list) {
+    customSongs = list;
+    renderMenuTracks();
+  },
+  onMenuTrackChange(id) {
+    currentMenuTrack = id;
+    renderMenuTracks();
+  },
+  getMenuTrack: () => currentMenuTrack,
+});
 
 function renderMenuTracks() {
-  el("menuTrackList").innerHTML = MENU_TRACKS.map((track) => `
+  const builtIn = MENU_TRACKS.map((track) => `
     <button type="button" class="menuTrackBtn${track.id === currentMenuTrack ? " on" : ""}"
             data-track="${escapeHtml(track.id)}">
       <span class="menuTrackName">${escapeHtml(track.name)}</span>
       <span class="menuTrackMeta">${track.bpm} BPM · 약 ${Math.round(track.bars * track.cycles * 4 * 60 / track.bpm)}초</span>
       <span class="menuTrackState">${track.id === currentMenuTrack ? "재생 중" : "고르기"}</span>
     </button>`).join("");
+  const custom = customSongs.map(({ id, name, song }) => `
+    <div class="menuTrackItem">
+      <button type="button" class="menuTrackBtn${id === currentMenuTrack ? " on" : ""}" data-track="${escapeHtml(id)}">
+        <span class="menuTrackName">${escapeHtml(name)}</span>
+        <span class="menuTrackMeta">직접 만듦 · ${song.bpm} BPM · ${song.bars}마디 · 한 바퀴 ${Math.round(song.bars * 4 * 60 / song.bpm)}초</span>
+        <span class="menuTrackState">${id === currentMenuTrack ? "재생 중" : "고르기"}</span>
+      </button>
+      <button type="button" class="ghost menuTrackEdit" data-edit="${escapeHtml(id)}">편집</button>
+    </div>`).join("");
+  el("menuTrackList").innerHTML = builtIn + (custom ? `<p class="menuTrackGroup">직접 만든 노래</p>${custom}` : "");
+  songEditor.menuTrackChanged();
 }
 
 el("menuTrackList").addEventListener("click", async (e) => {
+  const editBtn = e.target.closest("[data-edit]");
+  if (editBtn) {
+    songEditor.edit(editBtn.dataset.edit);
+    return;
+  }
   const btn = e.target.closest(".menuTrackBtn");
   if (!btn || btn.dataset.track === currentMenuTrack) return;
   const p = el("menuMusicStatus");
@@ -1967,9 +2001,9 @@ el("menuTrackList").addEventListener("click", async (e) => {
     const res = await request("/api/admin/menu-track", { method: "POST", body: { track: btn.dataset.track } });
     currentMenuTrack = res.track;
     renderMenuTracks();
-    const name = MENU_TRACKS.find((x) => x.id === res.track)?.name ?? res.track;
+    const name = MENU_TRACKS.find((x) => x.id === res.track)?.name ?? customSongs.find((x) => x.id === res.track)?.name ?? res.track;
     p.className = "status ok";
-    p.textContent = `"${name}"으로 바꿨습니다 — 접속자들은 30초 안에 적용됩니다.`;
+    p.textContent = `"${name}"(으)로 바꿨습니다 — 접속자들은 5초 안에 적용됩니다.`;
   } catch (err) {
     p.className = "status error";
     p.textContent = err.message;
@@ -2005,6 +2039,11 @@ function refreshAll() {
   refreshBots();
   refreshAnticheat();
   refreshMenuTrack();
+  // 만든 곡 목록은 곡 데이터까지 담겨 무겁다 — 폴링하지 않고 처음 한 번만 받는다(저장 · 지우기는 편집기가 목록을 직접 고친다).
+  if (!songsRequested) {
+    songsRequested = true;
+    songEditor.refresh();
+  }
 }
 
 function startPolling() {

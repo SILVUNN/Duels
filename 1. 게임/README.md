@@ -261,13 +261,14 @@ python3 "3. 서버/server.py" 8080
     ui.js                  HUD 갱신
     audioContext.js   오프닝/메뉴 음악이 공유하는 AudioContext 하나
     openingSound.js   오프닝 화면 효과음 — 외부 음원 없이 Web Audio API로 직접 합성
-    menuSound.js       시작 메뉴 배경음악 8곡(직접 작곡) — 관리자 페이지에서 고른다. 굽기·반복 재생
+    menuSound.js       시작 메뉴 배경음악 8곡(직접 작곡) + 관리자가 만든 곡 — 관리자 페이지에서 고른다. 굽기·반복 재생
     musicAfterglow.js 3번 곡 "DUELS (AFTERGLOW)" — 174 BPM 리퀴드 드럼앤베이스, 믹스 버스 포함
     musicHorizon.js 4번 곡 "DUELS (HORIZON)" — 150 BPM 퓨처 베이스(믹스 도구는 musicAfterglow.js에서 가져온다)
     musicOverdrive.js 5번 곡 "DUELS (OVERDRIVE)" — 140 BPM 드리프트 폰크
     musicPixelRush.js 6번 곡 "DUELS (PIXEL RUSH)" — 160 BPM 칩튠(펄스파·계단 삼각파·주기 잡음)
     musicMirrorball.js 7번 곡 "DUELS (MIRRORBALL)" — 118 BPM 누디스코(옥타브 베이스·토크박스·필터 하우스)
     musicEclipse.js   8번 곡 "DUELS (ECLIPSE)" — 124 BPM 멜로딕 테크노(럼블·구르는 베이스·페달 아르페지오·미끄러지는 리드)
+    songMaker.js      관리자 페이지에서 만든 곡의 엔진 — 곡 데이터(음표·화음·북 칸)를 합성해 굽는다(편집기 미리 듣기와 함께 쓴다)
     spectator.js       관전 — 서버가 5초 늦춰 보내는 중계로 남의 매치를 그린다(추적·1인칭·전체 시점)
     uiSound.js         룰렛 회전음 + 버튼 누르는 소리 — 마찬가지로 직접 합성
     matchSound.js     라운드 시작 카운트다운 + 적 사망 효과음 — 직접 합성

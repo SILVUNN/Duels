@@ -619,6 +619,54 @@ main { padding: 24px 30px 56px; }
 .menuTrackMeta { font-size: 11.5px; font-weight: 500; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .menuTrackState { font-size: 11px; font-weight: 700; color: var(--text-faint); }
 .menuTrackBtn.on .menuTrackState { color: var(--cyan); }
+/* 직접 만든 곡 — 고르기 단추 옆 귀퉁이에 "편집"을 단다(단추 안에 단추를 넣을 수 없어 겹쳐 둔다). */
+.menuTrackGroup { grid-column: 1 / -1; margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-faint); }
+.menuTrackItem { position: relative; display: grid; }
+.menuTrackItem .menuTrackBtn { padding-right: 62px; }
+.menuTrackEdit { position: absolute; top: 8px; right: 8px; padding: 4px 10px; font-size: 11.5px; }
+
+/* ── 노래 만들기(0. 설계/23. 노래 만들기.md · songEditor.js) ── */
+input[type="range"] { padding: 0; border: 0; background: transparent; box-shadow: none; accent-color: var(--accent); }
+input[type="range"]:focus { box-shadow: none; }
+.songFileRow, .songSettings, .songTransport, .songPartBar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.songFileRow, .songSettings { margin-bottom: 14px; }
+.songField { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--text-faint); }
+.songField b { color: var(--text-dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+.songField select, .songField input:not([type="range"]) { padding: 8px 10px; font-size: 13px; }
+.songField #songPicker { min-width: 220px; }
+.songName input { width: 210px; }
+#songBpm { width: 84px; }
+.songSlider input { width: 120px; height: 34px; }
+.songCount { align-self: center; margin-left: auto; font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.songTransport { align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.songPlay { display: inline-flex; align-items: center; gap: 8px; }
+.songPlay svg { width: 14px; height: 14px; fill: currentColor; }
+.songPlay.on { background: var(--surface-3); border-color: var(--accent); color: var(--accent); }
+.songTime { font-size: 12.5px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.songDirty { padding: 3px 9px; border-radius: 999px; background: rgba(244, 201, 93, 0.12); color: var(--accent); font-size: 11.5px; font-weight: 700; }
+.songSpacer { flex: 1; }
+.songTabs { display: flex; gap: 4px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+.songTabs button {
+  position: relative;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-faint);
+}
+.songTabs button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; background: var(--part); opacity: 0.55; }
+.songTabs button:hover { background: var(--surface-2); color: var(--text); }
+.songTabs button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--part); }
+.songTabs button.on::before { opacity: 1; }
+.songPartBar { align-items: center; padding: 12px 0; }
+.songPartBar .songField { flex-direction: row; align-items: center; gap: 8px; }
+.songCheck { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
+.songGrid { display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--well); }
+#songLabels { flex-shrink: 0; border-right: 1px solid var(--line-strong); cursor: pointer; }
+.songScroll { position: relative; overflow-x: auto; overflow-y: hidden; }
+#songCanvas { display: block; cursor: crosshair; touch-action: none; }
+.songPlayhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.6); pointer-events: none; }
+.songHint { margin-top: 10px; font-size: 12px; line-height: 1.6; color: var(--text-faint); }
 
 /* ── 계정 ── */
 .rankJumpButtons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }

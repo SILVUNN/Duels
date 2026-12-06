@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.214.0] — 2026-12-06
+
+### Added
+
+- Song maker — admins can now compose the start menu background music themselves under Admin page › "Songs". Place notes on the keyboard grid for the melody and bass (drag to lengthen them), pick a chord for each bar, and switch on cells for the drums. Choose sounds (5 melody, 4 bass, 4 chord and 3 drum sounds), key, scale, tempo, swing, reverb and delay, and preview the song while you build it. Saved songs (up to 30) can be picked as the menu background music, where their 1–16 bar loop repeats seamlessly.
+
+### Changed
+
+- The admin page's "Menu background music" card moved from the Operations screen to the new "Songs" screen, and songs you made are listed there too.
+
 ## [0.213.0] — 2026-12-06
 
 ### Added

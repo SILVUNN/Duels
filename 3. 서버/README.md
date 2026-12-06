@@ -85,7 +85,10 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | GET | `/api/server-status` | — | `{paused, message}` — 서버 일시정지 여부 |
 | GET | `/api/announcement` | — | `{announcement}` — 현재 활성 공지(없으면 null) |
 | POST | `/api/weapon-stats` | 토큰 | 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다 (관리자 페이지 "총" 카드용) |
-| GET/POST | `/api/admin/menu-track` | 토큰(관리자) | GET은 지금 고른 메뉴 배경음악, POST `{track}`은 변경 |
+| GET/POST | `/api/admin/menu-track` | 토큰(관리자) | GET은 지금 고른 메뉴 배경음악, POST `{track}`은 변경(게임에 든 곡 id 또는 만든 곡 id `song-…`) |
+| GET/POST | `/api/admin/songs` | 토큰(관리자) | 노래 만들기(0. 설계/23. 노래 만들기.md) — GET은 저장한 곡 전부(곡 데이터 포함), POST `{id?, song}`은 새로 만들기 · 고치기(`songs.py`가 다시 검사, 본문 64KB까지) |
+| POST | `/api/admin/songs/delete` | 토큰(관리자) | `{id}` — 곡 지우기. 메뉴에서 트는 곡이면 1번 곡으로 돌린다 |
+| GET | `/api/menu-song` | — | 메뉴 배경음악으로 고른 곡이 만든 곡이면 `{id, rev, song}`(아니면 404) — 게임이 받아 직접 굽는다 |
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
 | POST | `/api/admin/give-levels` · `/api/admin/take-levels` | 토큰(관리자) | `{username, amount}` — 레벨 지급 · 차감(1000조 이하, 1 아래로는 안 내려감). 같은 지급 누계 방식(`levelGrants` · `levelTakes`) |
@@ -237,6 +240,10 @@ WebSocket API가 커스텀 헤더를 못 보내 쿼리 스트링으로 받는다
     떨어집니다.
   - 클라이언트는 이 응답으로 곡을 받기 전에는 아무것도 틀지 않고, 재생은 탭마다 따로 돌므로 마지막으로 튼 탭만
     소리를 내며 가려진 탭은 멈춥니다(`menuSound.js`) — 기본값인 1번 곡이 다른 탭의 곡과 겹치던 문제의 재발 방지입니다.
+  - **관리자가 만든 곡**(관리자 페이지 › 노래 › 노래 만들기, `songs.py`, [0. 설계/23. 노래 만들기.md](../0.%20설계/23.%20노래%20만들기.md))도
+    고를 수 있습니다. 곡 데이터는 DB의 `songs` 표에 있고, 고른 곡이면 `/api/server-status`에 판(`menuSongRev`, 마지막 저장 시각)이
+    실려 게임이 바뀐 판을 `/api/menu-song`에서 받아 갑니다. 만든 곡은 서버를 다시 띄우지 않아도 바로 고를 수 있고, 지우면 그 곡을
+    고른 상태는 1번 곡으로 돌아갑니다.
 - **봇 계정 (시험용)** — 리더보드·랭크 경계처럼 **사람이 많아야 확인되는 것**을 시험할
   계정을 한꺼번에 만들고, 한 번에 전부 지웁니다(사용자 요청 — "봇 계정 73개를 더
   만들어주고 ... 관리자 페이지에 봇 모두 제거를 넣어서 한꺼번에 다 제거할수 있게").

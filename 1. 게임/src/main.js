@@ -31,7 +31,7 @@ import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   reportPlayer,
@@ -114,7 +114,8 @@ import { segmentClosest, boxFaceNormal, blastFalloff, blastPushDir } from "./roc
 // 라운드 시작 카운트다운·적 사망 효과음(사용자 요청 — "게임 시작할때 10초 카운트다운에
 // 효과음 넣어줘. 그리고 적이 죽는 소리도").
 import { playCountdownTick, playRoundStart, playDeathSound } from "./matchSound.js";
-import { setMenuTrack } from "./menuSound.js";
+import { setMenuTrack, customTrackRev, loadCustomTrack } from "./menuSound.js";
+import { isSongId } from "./songMaker.js";
 import { attachButtonClickSound } from "./uiSound.js";
 import { getActionForCode } from "./keybinds.js";
 import { getPreference } from "./preferences.js";
@@ -807,7 +808,7 @@ let maintenanceActive = false; // 점검 예고 중 — 새 매치(랭크전 · 
 async function pollServerStatus() {
   if (pageHidden()) return;
   try {
-    const { paused, message, exempt, menuTrack, balanceRev, online, maintenance, maintenanceSchedule } = await fetchServerStatus(sessionToken);
+    const { paused, message, exempt, menuTrack, menuSongRev, balanceRev, online, maintenance, maintenanceSchedule } = await fetchServerStatus(sessionToken);
     if (typeof online === "number") setOnlineCount(online);
     // 점검 예고(4. 배포/README.md "코드 갱신") — 화면 맨 위에 남은 시간을 띄우고, 그동안 새 매치를 막는다(findMatch).
     maintenanceActive = Boolean(maintenance);
@@ -817,7 +818,7 @@ async function pollServerStatus() {
     // 관리자가 고른 메뉴 배경음악을 반영한다(사용자 요청) — 이미 폴링하는 응답에 실려
     // 오므로 요청이 따로 들지 않는다. 메뉴에 머문 채 바뀌면 그 자리에서 곡이 교체된다
     // (src/menuSound.js의 setMenuTrack).
-    if (menuTrack) setMenuTrack(menuTrack);
+    if (menuTrack) applyMenuTrack(menuTrack, menuSongRev);
     if (paused && !exempt) {
       wasServerPaused = true;
       showPauseOverlay(message);
@@ -838,6 +839,29 @@ async function pollServerStatus() {
 }
 pollServerStatus();
 setInterval(pollServerStatus, 5000);
+
+// 관리자가 만든 곡(0. 설계/23. 노래 만들기.md)이면 곡 데이터를 먼저 받아 넣고 튼다 — 받기 전에 setMenuTrack을 부르면 모르는
+// id라 1번 곡이 나온다. 관리자가 그 곡을 고쳐 저장하면 판(menuSongRev)이 바뀌어 다시 받는다. 받지 못하면 다음 폴링(5초)에 다시.
+let menuSongLoading = false;
+async function applyMenuTrack(id, rev) {
+  if (!isSongId(id) || customTrackRev(id) === rev) {
+    setMenuTrack(id);
+    return;
+  }
+  if (menuSongLoading) return;
+  menuSongLoading = true;
+  try {
+    const got = await fetchMenuSong();
+    if (got?.id && got.song) {
+      loadCustomTrack(got.id, got.rev, got.song);
+      if (got.id === id) setMenuTrack(id);
+    }
+  } catch {
+    // 다음 폴링에 다시 시도한다
+  } finally {
+    menuSongLoading = false;
+  }
+}
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) pollServerStatus();
 });

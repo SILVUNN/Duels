@@ -1647,7 +1647,21 @@ export const MAP_MAKER = {
     sandbag: { w: 8, h: 3, d: 2 },
   },
 };
-export const COVER = overrides.COVER ?? DEFAULT_COVER;
+// 노래 만들기(관리자 페이지에서 메뉴 배경음악을 직접 만든다) — 0. 설계/23. 노래 만들기.md. 상한은 3. 서버/songs.py에도 같은 값이
+// 있다(서버가 다시 검사한다 — 모든 접속자의 게임이 이 데이터로 곡을 굽는다). 음색 · 음계 이름은 src/songMaker.js.
+export const SONG_MAKER = {
+  maxSongs: 30, // 저장해 둘 수 있는 곡 수
+  maxNameLength: 24,
+  bpm: { min: 60, max: 200, value: 120 },
+  barChoices: [1, 2, 4, 8, 16], // 한 바퀴의 마디 수 — 메뉴에서는 이 길이를 이음매 없이 되풀이한다
+  stepsPerBar: 16, // 16분음표 칸
+  maxNotes: 512, // 멜로디 · 베이스 각각의 음표 수
+  maxSwing: 60, // 스윙(%) — 뒤 16분음표를 늦추는 정도
+  leadRange: [60, 84], // 멜로디 건반 — MIDI 번호(C4 ~ C6, 두 옥타브)
+  bassRange: [24, 48], // 베이스 건반 — MIDI 번호(C1 ~ C3, 두 옥타브)
+  history: 60, // 되돌리기 단계
+};
+export const COVER =overrides.COVER ?? DEFAULT_COVER;
 export const RAMP = mergeOverride(DEFAULT_RAMP, overrides.RAMP);
 export const SNIPER_MAP = mergeOverride(DEFAULT_SNIPER_MAP, overrides.SNIPER_MAP);
 export const NEON_MAP = mergeOverride(DEFAULT_NEON_MAP, overrides.NEON_MAP);

@@ -50,6 +50,8 @@ import { OVERDRIVE_TRACK } from "./musicOverdrive.js";
 import { PIXEL_RUSH_TRACK } from "./musicPixelRush.js";
 import { MIRRORBALL_TRACK } from "./musicMirrorball.js";
 import { ECLIPSE_TRACK } from "./musicEclipse.js";
+// 관리자 페이지에서 만든 곡(0. 설계/23. 노래 만들기.md) — 곡 데이터를 서버에서 받아 loadCustomTrack으로 넣는다.
+import { songTrack } from "./songMaker.js";
 
 const BPM = 132;
 const BEAT = 60 / BPM; // 약 0.4545s (4분음표)
@@ -496,8 +498,29 @@ export const MENU_TRACKS = [
 
 export const DEFAULT_MENU_TRACK = "doom";
 
+// 관리자 페이지에서 만든 곡 — id("song-…") → { track, rev }. 고른 곡만 받아 오므로 보통 하나다.
+const customTracks = new Map();
+
 function trackById(id) {
-  return MENU_TRACKS.find((x) => x.id === id) ?? MENU_TRACKS[0];
+  return MENU_TRACKS.find((x) => x.id === id) ?? customTracks.get(id)?.track ?? MENU_TRACKS[0];
+}
+
+// 이미 받아 둔 만든 곡의 판(서버의 수정 시각) — 다르면 main.js가 새로 받아 온다.
+export function customTrackRev(id) {
+  return customTracks.get(id)?.rev ?? null;
+}
+
+// 만든 곡을 넣는다(또는 고친 판으로 바꾼다). 관리자가 지금 흐르는 곡을 고쳐 저장했으면 구워 둔 버퍼를 버리고 그 자리에서
+// 새 판으로 다시 튼다 — setMenuTrack은 id가 같으면 아무것도 안 하므로 여기서 직접 한다.
+export function loadCustomTrack(id, rev, song) {
+  const had = customTracks.has(id);
+  customTracks.set(id, { track: songTrack(id, song), rev });
+  bufferPromises.delete(id);
+  headPromises.delete(id);
+  if (had && trackKnown && currentTrack === id && wantPlaying) {
+    stopMenuMusic();
+    startMenuMusic();
+  }
 }
 
 // BPM에서 리듬 그리드를 뽑는다 — 곡마다 템포가 달라 모듈 상수를 공유할 수 없다.
@@ -537,7 +560,15 @@ function createEchoBus(ctx, g) {
 // 맞고, 앞부분 → 전체로 넘어가는 이음매(16초쯤)는 꼬리(앞 몇 초)와 상관없는 자리라 두
 // 렌더링이 그대로 같다.
 async function renderTrack(trackId, seconds) {
-  const track = trackById(trackId);
+  return renderTrackData(trackById(trackId), seconds);
+}
+
+// 관리자 페이지의 노래 만들기가 미리 듣기에 쓴다 — 메뉴에서 나는 소리와 같게 이 함수로 굽는다(꼬리 겹치기까지).
+export function renderTrackLoop(track) {
+  return renderTrackData(track, null);
+}
+
+async function renderTrackData(track, seconds) {
   const g = gridFor(track);
   const total = g.cycle * track.cycles;
   const full = seconds == null || seconds >= total;
@@ -550,14 +581,15 @@ async function renderTrack(trackId, seconds) {
   return tail ? wrapTail(rendered, loopLength) : rendered;
 }
 
-// 곡 길이(loopLength)를 넘친 샘플을 앞머리에 더해 넣고 곡 길이로 자른다(위 주석).
+// 곡 길이(loopLength)를 넘친 샘플을 앞머리에 더해 넣고 곡 길이로 자른다(위 주석). 꼬리가 곡보다 긴 경우(관리자가 만든
+// 한 마디짜리 곡)는 몇 바퀴에 걸쳐 겹친다 — 그래서 나머지(%)로 접는다.
 function wrapTail(buffer, loopLength) {
   const out = new AudioBuffer({ length: loopLength, numberOfChannels: buffer.numberOfChannels, sampleRate: buffer.sampleRate });
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
     const src = buffer.getChannelData(ch);
     const dst = out.getChannelData(ch);
     dst.set(src.subarray(0, loopLength));
-    for (let i = loopLength; i < src.length; i++) dst[i - loopLength] += src[i];
+    for (let i = loopLength; i < src.length; i++) dst[i % loopLength] += src[i];
   }
   return out;
 }

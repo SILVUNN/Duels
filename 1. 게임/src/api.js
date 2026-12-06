@@ -85,6 +85,9 @@ export const fetchAnnouncement = () => request("/api/announcement", { method: "G
 // 서버 일시정지를 해도 할수 있게"). token이 없으면(로그인 전) 그냥 공개 조회다.
 export const fetchServerStatus = (token) => request("/api/server-status", { method: "GET", token });
 
+// 관리자가 만든 곡을 메뉴 배경음악으로 골랐을 때 그 곡 데이터(0. 설계/23. 노래 만들기.md) — { id, rev, song }.
+export const fetchMenuSong = () => request("/api/menu-song", { method: "GET" });
+
 export const saveProfile = (token, profile) =>
   request("/api/profile", { method: "PUT", token, body: profile, keepalive: true });
 

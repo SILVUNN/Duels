@@ -83,6 +83,7 @@
         <button type="button" class="navItem adminOnly" data-view="grants" data-sub="계정에 재화·레벨을 더해 줍니다"><svg class="ico"><use href="#i-gem"/></svg><span class="navLabel">지급</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem" data-view="balance" data-sub="모든 총의 값을 보고, 관리자는 밸런스 패치를 합니다"><svg class="ico"><use href="#i-sliders"/></svg><span class="navLabel">밸런스</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="shop" data-sub="플레이어에게 팔 상품을 만들고 내립니다"><svg class="ico"><use href="#i-bag"/></svg><span class="navLabel">상점</span><span class="navBadge" hidden></span></button>
+        <button type="button" class="navItem adminOnly" data-view="music" data-sub="메뉴 배경음악을 고르고, 직접 만듭니다"><svg class="ico"><use href="#i-music"/></svg><span class="navLabel">노래</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="tools" data-sub="관리자 계정으로 확인할 때 쓰는 기능입니다"><svg class="ico"><use href="#i-tool"/></svg><span class="navLabel">시험 도구</span><span class="navBadge" hidden></span></button>
         <button type="button" class="navItem adminOnly" data-view="release" data-sub="새 버전을 언제 어떻게 보여줄지"><svg class="ico"><use href="#i-rocket"/></svg><span class="navLabel">배포</span><span class="navBadge" hidden></span></button>
       </nav>
@@ -284,21 +285,6 @@
         <ul id="announcementHistory"></ul>
       </section>
 
-      <!-- 메뉴 배경음악 선택(사용자 요청 — "그 노래를 선택할수 있는 걸 관리자 페이지에
-           만들고"). 곡 목록은 admin.js가 /src/menuSound.js의 MENU_TRACKS를 그대로 읽어
-           그리므로, 곡을 추가하면 이 카드는 자동으로 따라온다. 고른 곡은 모든 접속자가
-           /api/server-status 폴링(30초) 안에 받아 간다. -->
-      <section data-tone="cyan" class="card adminOnly" id="menuMusicCard">
-        <div class="cardHead">
-          <span class="cardIcon"><svg class="ico"><use href="#i-music"/></svg></span>
-          <div>
-            <h2>메뉴 배경음악</h2>
-            <p class="cardSub">시작 메뉴에서 어떤 곡을 틀지 고릅니다</p>
-          </div>
-        </div>
-        <div id="menuTrackList" class="menuTrackList"></div>
-        <p id="menuMusicStatus" class="status"></p>
-      </section>
       </div>
 
       <div class="view" data-view="accounts" hidden>
@@ -691,6 +677,84 @@
 
         <h3 class="bundleListHead">등록된 상품</h3>
         <div id="bundleAdminList" class="bundleAdminList"></div>
+      </section>
+      </div>
+
+      <div class="view" data-view="music" hidden>
+      <!-- 메뉴 배경음악 선택(사용자 요청 — "그 노래를 선택할수 있는 걸 관리자 페이지에
+           만들고"). 곡 목록은 admin.js가 /src/menuSound.js의 MENU_TRACKS를 그대로 읽어
+           그리므로, 곡을 추가하면 이 카드는 자동으로 따라온다. 아래 "노래 만들기"로 만든 곡도 함께 뜬다.
+           고른 곡은 모든 접속자가 /api/server-status 폴링(5초) 안에 받아 간다. -->
+      <section data-tone="cyan" class="card cardWide adminOnly" id="menuMusicCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-music"/></svg></span>
+          <div>
+            <h2>메뉴 배경음악</h2>
+            <p class="cardSub">시작 메뉴에서 어떤 곡을 틀지 고릅니다</p>
+          </div>
+        </div>
+        <div id="menuTrackList" class="menuTrackList"></div>
+        <p id="menuMusicStatus" class="status"></p>
+      </section>
+
+      <!-- 노래 만들기(사용자 요청 — "노래를 관리자 페이지에서 직접 만들 수 있게", 0. 설계/23. 노래 만들기.md). 음표 · 화음 · 북 칸을
+           찍어 곡 데이터를 만들고, 게임과 같은 엔진(/src/songMaker.js)으로 미리 듣는다. 저장한 곡은 위 카드에서 메뉴 배경음악으로
+           고른다. 편집기는 songEditor.js. -->
+      <section data-tone="amber" class="card cardWide adminOnly" id="songMakerCard">
+        <div class="cardHead">
+          <span class="cardIcon"><svg class="ico"><use href="#i-music"/></svg></span>
+          <div>
+            <h2>노래 만들기</h2>
+            <p class="cardSub">멜로디 · 베이스 · 화음 · 드럼을 칸에 찍어 메뉴 배경음악을 만듭니다. 만든 곡은 한 바퀴를 이음매 없이 되풀이합니다</p>
+          </div>
+        </div>
+        <div class="songFileRow">
+          <label class="songField"><span>편집할 곡</span><select id="songPicker"></select></label>
+          <button type="button" class="secondary" id="songNewButton">새 노래</button>
+          <button type="button" class="secondary" id="songCopyButton">복제</button>
+          <button type="button" class="danger" id="songDeleteButton">지우기</button>
+          <span class="songCount" id="songCount"></span>
+        </div>
+        <div class="songSettings">
+          <label class="songField songName"><span>곡 이름</span><input id="songName" maxlength="24" autocomplete="off" /></label>
+          <label class="songField"><span>빠르기(BPM)</span><input id="songBpm" type="number" /></label>
+          <label class="songField"><span>마디</span><select id="songBars"></select></label>
+          <label class="songField"><span>조</span><select id="songKey"></select></label>
+          <label class="songField"><span>음계</span><select id="songScale"></select></label>
+          <label class="songField songSlider"><span>스윙 <b id="songSwingValue"></b></span><input id="songSwing" type="range" /></label>
+          <label class="songField songSlider"><span>잔향 <b id="songReverbValue"></b></span><input id="songReverb" type="range" min="0" max="100" /></label>
+          <label class="songField songSlider"><span>딜레이 <b id="songDelayValue"></b></span><input id="songDelay" type="range" min="0" max="100" /></label>
+        </div>
+        <div class="songTransport">
+          <button type="button" id="songPlayButton" class="songPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="songPlayIcon" d="M7 5l12 7-12 7z"/></svg><span id="songPlayLabel">미리 듣기</span></button>
+          <span class="songTime" id="songTime"></span>
+          <span class="songDirty" id="songDirty" hidden>저장 안 됨</span>
+          <span class="songSpacer"></span>
+          <button type="button" class="ghost" id="songUndoButton" title="Ctrl+Z">되돌리기</button>
+          <button type="button" class="ghost" id="songRedoButton" title="Ctrl+Shift+Z">다시 하기</button>
+          <button type="button" id="songSaveButton">저장</button>
+          <button type="button" class="secondary" id="songUseButton">메뉴에 틀기</button>
+        </div>
+        <div class="songTabs" role="tablist" id="songTabs">
+          <button type="button" role="tab" data-part="lead" style="--part: var(--accent)">멜로디</button>
+          <button type="button" role="tab" data-part="bass" style="--part: var(--cyan)">베이스</button>
+          <button type="button" role="tab" data-part="chords" style="--part: var(--green)">화음</button>
+          <button type="button" role="tab" data-part="drums" style="--part: var(--red)">드럼</button>
+        </div>
+        <div class="songPartBar">
+          <label class="songField"><span>음색</span><select id="songInst"></select></label>
+          <label class="songField" id="songStyleField"><span>리듬</span><select id="songStyle"></select></label>
+          <label class="songCheck" id="songSeventhsField"><input type="checkbox" id="songSevenths" /> 7화음(더 풍성하게)</label>
+          <label class="songField songSlider"><span>음량 <b id="songVolValue"></b></span><input id="songVol" type="range" min="0" max="100" /></label>
+          <span class="songSpacer"></span>
+          <button type="button" class="ghost" id="songClearPartButton">이 파트 비우기</button>
+        </div>
+        <div class="songGrid">
+          <canvas id="songLabels"></canvas>
+          <div class="songScroll" id="songScroll"><canvas id="songCanvas"></canvas></div>
+        </div>
+        <p class="songHint" id="songHint"></p>
+        <p id="songStatus" class="status"></p>
       </section>
       </div>
 
