@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.218.0] — 2026-12-12
+
+### Added
+
+- Weapon leaderboards — a new "Weapons" tab on the leaderboard. Pick a weapon to see the top 500 by kills with it (or by uses for throwables, placeables and usables).
+- If you're in the top 500 for a weapon, its kill or use count glows rainbow in the Weapon Progress window, along with your rank.
+
 ## [0.217.0] — 2026-12-06
 
 ### Added

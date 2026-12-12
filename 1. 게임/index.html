@@ -2846,12 +2846,22 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
             <span data-i18n="leaderboardTabKills">킬</span>
           </button>
+          <!-- 무기(사용자 요청 — "무기별로 리더보드에 킬수, 사용수 써주고") — 총은 처치 수, 던지는 것 · 까는 것 · 쓰는 것은 쓴 횟수
+               (무기 진행도와 같은 수, 3. 서버/leaderboard.py의 weapon_board). -->
+          <button type="button" class="leaderboardTab" data-tab="weapon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5h13l2-2h4v4h-3l-1.2 1.2h-3.3l-1.5 5.3H8.6l1.2-5.3H2.5z" fill="currentColor"/></svg>
+            <span data-i18n="leaderboardTabWeapon">무기</span>
+          </button>
         </div>
         <!-- 현재 / 최대(사용자 요청 — "연승 랭킹, 현재 최대. 랭크전도 현재 최대") — 랭크전 · 연승 탭에서만 보인다. -->
         <div id="leaderboardSub" class="lbSub" role="tablist">
           <button type="button" class="active" data-sub="current" data-i18n="leaderboardSubCurrent">현재</button>
           <button type="button" data-sub="best" data-i18n="leaderboardSubBest">최대</button>
         </div>
+        <!-- 무기 탭의 무기 고르기 — 슬롯별로 묶은 목록(src/ui.js가 채운다). 고른 무기는 다음에 열어도 남는다. -->
+        <label id="leaderboardWeapon" class="lbSub lbWeaponPick">
+          <select id="leaderboardWeaponSelect" data-i18n-title="leaderboardWeaponPick" title="무기 고르기"></select>
+        </label>
         <!-- 킬 탭의 기간 — 24시간 · 3일 · 7일 · 1달 · 1년 · 전체(서버 leaderboard.py의 KILL_PERIODS + all). -->
         <div id="leaderboardPeriod" class="lbSub lbPeriod" role="tablist">
           <button type="button" class="active" data-period="24h" data-i18n="leaderboardPeriod24h">24시간</button>

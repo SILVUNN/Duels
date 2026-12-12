@@ -1951,6 +1951,24 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             ids = skin_owners.clean_ids((parse_qs(urlsplit(self.path).query).get("ids") or [""])[0])
             self.send_json(200, {"owners": skin_owners.counts(ids)})
             return
+        # 무기별 리더보드(leaderboard.py의 weapon_board) — GET /api/leaderboard/weapon?id=무기 id. 무기가 수십 개라 공통 리더보드에
+        # 싣지 않고 고른 무기만 준다. GET /api/leaderboard/my-weapons — 내 무기별 등수(무기 진행도 창의 무지개색).
+        if urlsplit(self.path).path == "/api/leaderboard/weapon":
+            username = self.require_auth()
+            if username is None:
+                return
+            result = leaderboard.weapon_board((parse_qs(urlsplit(self.path).query).get("id") or [""])[0], username)
+            if result is None:
+                self.send_json(400, {"error": "없는 무기입니다."})
+                return
+            self.send_json(200, result)
+            return
+        if self.path == "/api/leaderboard/my-weapons":
+            username = self.require_auth()
+            if username is None:
+                return
+            self.send_json(200, leaderboard.my_weapon_ranks(username))
+            return
         if self.path == "/api/leaderboard":
             username = self.require_auth()
             if username is None:

@@ -188,6 +188,10 @@ export const createPassOrder = (token, tier = "royal") =>
 // 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).
 
 export const fetchLeaderboard = (token) => request("/api/leaderboard", { method: "GET", token });
+// 무기별 리더보드 — 고른 무기 하나({rows, myRank, total, limit}), 내 무기별 등수({ranks: {무기 id: 등수}, limit}) — 3. 서버/leaderboard.py.
+export const fetchWeaponLeaderboard = (token, weaponId) =>
+  request(`/api/leaderboard/weapon?id=${encodeURIComponent(weaponId)}`, { method: "GET", token });
+export const fetchMyWeaponRanks = (token) => request("/api/leaderboard/my-weapons", { method: "GET", token });
 
 // 얼티밋이 세상에 몇 개 있는지(사용자 요청 — "얼티밋 등급은 몇개가 존재하는지 볼수 있다") — 아이템(무기 스킨 · 꾸미기) id마다 그것을
 // 가진 계정 수. 한 계정은 1개로 센다(3. 서버/skin_owners.py). { owners: { id: 수 } }

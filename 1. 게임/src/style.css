@@ -9820,7 +9820,8 @@ select:focus-visible {
 
 #leaderboardPanel[data-tab="level"] .lbStat.season,
 #leaderboardPanel[data-tab="streak"] .lbStat.season,
-#leaderboardPanel[data-tab="kills"] .lbStat.season { display: none; }
+#leaderboardPanel[data-tab="kills"] .lbStat.season,
+#leaderboardPanel[data-tab="weapon"] .lbStat.season { display: none; }
 
 #leaderboardStatus {
   min-height: 1.2em;
@@ -22255,6 +22256,33 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
    "현재 | 최대" 자리에 기간 여섯이 들어서고, 점수 칸 · 시상대는 조준선 + 처치 수, 줄 띠 · 막대 · 고른 기간은 붉다. */
 #leaderboardPeriod { display: none; }
 #leaderboardPanel[data-tab="kills"] #leaderboardPeriod { display: inline-flex; }
+/* 무기 탭(사용자 요청 — "무기별로 리더보드에 킬수, 사용수 써주고") — "현재 | 최대" 자리에 무기 고르기 목록. 띠 · 막대는 하늘색. */
+#leaderboardPanel[data-tab="weapon"] #leaderboardSub { display: none; }
+#leaderboardWeapon { display: none; padding: 0; }
+#leaderboardPanel[data-tab="weapon"] #leaderboardWeapon { display: inline-flex; }
+#leaderboardWeaponSelect {
+  max-width: 190px;
+  padding: 6px 30px 6px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #10131a;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #d7f6ff, #7ee0ff) no-repeat;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2310131a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #d7f6ff, #7ee0ff);
+  background-repeat: no-repeat;
+  background-position: right 10px center, 0 0;
+  background-size: 12px 12px, 100% 100%;
+}
+#leaderboardWeaponSelect option, #leaderboardWeaponSelect optgroup { color: #10131a; background: #eef6fa; }
+.lbPodiumKills.lbPodiumWeapon b { text-shadow: 0 0 14px rgba(126, 224, 255, 0.6); }
+.lbPodiumKills.lbPodiumWeapon small { color: #bfefff; }
 .lbPeriod button { padding: 6px 10px; }
 #leaderboardPanel[data-tab="kills"] .lbPeriod button.active { background: linear-gradient(180deg, #ffc2c8, #ff5f6d); }
 
@@ -23333,6 +23361,42 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   font-variant-numeric: tabular-nums;
 }
 .wpBig small { font-size: 15px; font-weight: 800; color: var(--text-dim); }
+
+/* 무지개(사용자 요청 — "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함") — 그 무기 리더보드
+   500위 안이면 센 수와 "처치" · "사용" 글자를 흐르는 무지개로 칠한다(src/weaponProgressScreen.js의 countHtml). 글자 자체에
+   그라디언트를 입히고(background-clip: text) 옆으로 흘려 보낸다. 수 글자의 원래 그림자 · 색은 지운다. */
+.wpRainbow b,
+.wpRainbow small,
+.wpRankBadge {
+  color: transparent;
+  background-image: linear-gradient(90deg, #ff5a5a, #ffa53d, #ffe14d, #5cf27a, #4dc8ff, #8c7bff, #ff5ad2, #ff5a5a);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  animation: wpRainbowFlow 2.6s linear infinite;
+}
+.wpRainbow b { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.18)); }
+.wpRainbow small { font-weight: 900; }
+@keyframes wpRainbowFlow {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+/* 상세 칸의 등수 표시 — 무지개 글씨에 흐린 테두리. */
+.wpRankBadge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wpRainbow b, .wpRainbow small, .wpRankBadge { animation: none; }
+}
 
 .wpNext {
   margin-top: 12px;

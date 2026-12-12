@@ -17,7 +17,10 @@ const fmtShards = (n) => String(Math.round(n * 10) / 10);
 const FIXED = WEAPON_PROGRESS.milestones.length;
 const SLOTS = [1, 2, 3];
 
-export function createWeaponProgressScreen({ getProfile, renderThumbnails = null, onChanged = () => {} }) {
+// 무지개색(사용자 요청 — "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함") — 그 무기의 리더보드
+// (3. 서버/leaderboard.py의 weapon_board) 등수가 limit(500) 안이면 센 수와 "처치" · "사용" 글자를 무지개로 칠한다(style.css의 .wpRainbow).
+// 등수는 창을 열 때마다 getWeaponRanks로 다시 받는다 — 못 받으면 그냥 평소 색이다.
+export function createWeaponProgressScreen({ getProfile, renderThumbnails = null, onChanged = () => {}, getWeaponRanks = null }) {
   const root = document.getElementById("weaponProgressScreen");
   const button = document.getElementById("weaponProgressButton");
   root.innerHTML =
@@ -45,11 +48,20 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
   const claimAllEl = $(".wpClaimAll");
 
   let selected = null;
+  let ranks = {};
+  let rankLimit = 500;
   let thumbs = new Map();
   let thumbsAsked = false;
   let toastTimer = 0;
 
   const kindLabel = (kind) => t(kind === "uses" ? "wpKindUses" : "wpKindKills");
+  const rankOf = (id) => (Number.isInteger(ranks[id]) && ranks[id] >= 1 && ranks[id] <= rankLimit ? ranks[id] : null);
+  // 센 수 칸 — 500위 안이면 무지개(그리고 마우스를 올리면 몇 위인지).
+  const countHtml = (id, st, cls) => {
+    const rank = rankOf(id);
+    return `<span class="${cls}${rank ? " wpRainbow" : ""}"${rank ? ` title="${esc(t("wpRankTip", rank, rankLimit))}"` : ""}>` +
+      `<b>${fmt(st.count)}</b><small>${esc(kindLabel(st.kind))}</small></span>`;
+  };
   const thumbStyle = (id) => (thumbs.get(id) ? ` style="--thumb:url(&quot;${thumbs.get(id)}&quot;)"` : "");
 
   function weaponIds(profile) {
@@ -85,7 +97,7 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
           `<button type="button" class="wpCard${id === selected ? " sel" : ""}${st.claimable ? " ready" : ""}${owned ? "" : " locked"}${thumbs.get(id) ? " hasThumb" : ""}" data-weapon="${id}"${thumbStyle(id)}>` +
             `<span class="wpCardArt" aria-hidden="true"></span>` +
             `<span class="wpCardName">${esc(translateWeaponName(id))}</span>` +
-            `<span class="wpCardCount"><b>${fmt(st.count)}</b><small>${esc(kindLabel(st.kind))}</small></span>` +
+            countHtml(id, st, "wpCardCount") +
             `<span class="wpMini"><i style="width:${pct.toFixed(1)}%"></i></span>` +
             `<span class="wpCardStep">${esc(t("wpStepN", st.reached))}</span>` +
             (st.claimable ? `<span class="wpDot">${st.claimable}</span>` : "") +
@@ -155,7 +167,8 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
         `<div class="wpHeroText">` +
           `<span class="wpKind ${st.kind}">${esc(t(st.kind === "uses" ? "wpKindUsesLong" : "wpKindKillsLong"))}</span>` +
           `<h3>${esc(translateWeaponName(selected))}${owned ? "" : `<em>${esc(t("wpNotOwned"))}</em>`}</h3>` +
-          `<div class="wpBig"><b>${fmt(st.count)}</b><small>${esc(kind)}</small></div>` +
+          countHtml(selected, st, "wpBig") +
+          (rankOf(selected) ? `<span class="wpRankBadge">${esc(t("wpRankBadge", rankOf(selected)))}</span>` : "") +
         `</div>` +
       `</div>` +
       `<div class="wpNext${st.claimable ? " ready" : ""}">` +
@@ -286,6 +299,20 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
     root.hidden = false;
     render();
     askThumbnails();
+    refreshRanks();
+  }
+
+  // 내 무기별 등수를 받아 다시 그린다(무지개색). 실패하면 지난 값 그대로.
+  function refreshRanks() {
+    if (!getWeaponRanks) return;
+    Promise.resolve(getWeaponRanks())
+      .then((res) => {
+        if (!res || typeof res.ranks !== "object") return;
+        ranks = res.ranks ?? {};
+        rankLimit = Number.isInteger(res.limit) ? res.limit : rankLimit;
+        if (!root.hidden) render();
+      })
+      .catch(() => {});
   }
 
   function close() {

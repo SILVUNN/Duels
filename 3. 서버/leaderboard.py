@@ -10,6 +10,7 @@ profiles 테이블 전체를 훑어 레벨/랭크 포인트로 정렬한다. 이
 """
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -38,6 +39,12 @@ KILL_LIMIT = 500
 KILL_PERIODS = (("24h", 86400), ("3d", 3 * 86400), ("7d", 7 * 86400), ("30d", 30 * 86400), ("365d", 365 * 86400))
 # 저장 한 번에 늘어날 수 있는 처치의 상한 — 이상한 값(클라이언트 신뢰 모델)이 기간 표를 망치지 않게.
 KILL_DELTA_MAX = 1000
+# 무기별(사용자 요청 — "무기별로 리더보드에 킬수, 사용수 써주고, 500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가
+# 무지개색으로 변함"). 값은 프로필의 무기 진행도(weaponProgress — {무기 id: {count, claimed}})의 count다: 총 · 근접 무기는 그 무기로
+# 친 처치, 던지는 것 · 까는 것 · 쓰는 것은 쓴 횟수(어느 쪽인지는 게임이 정한다 — 1. 게임/src/weaponProgress.js의 progressKind).
+# 1 이상인 사람만 올리고, 길이는 랭크 리더보드와 같다. 무기가 수십 개라 공통 JSON에 싣지 않고 무기 하나씩 따로 준다(weapon_board).
+WEAPON_LIMIT = 500
+_WEAPON_ID_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
 # 기간 집계는 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
 KILL_CACHE_SEC = 20
 _kill_cache = {"at": 0.0, "totals": None}
@@ -161,7 +168,26 @@ def _period_kills(now=None):
     return totals
 
 
-_FIELDS = ("level", "exp", "rankPoints", "maxRankPoints", "winStreak", "bestWinStreak", "totalKills")
+_FIELDS = ("level", "exp", "rankPoints", "maxRankPoints", "winStreak", "bestWinStreak", "totalKills", "weaponProgress")
+
+
+def _weapon_counts(raw):
+    """프로필의 무기 진행도 → {무기 id: 센 수}(1 이상만). json_extract는 객체를 JSON 글자로 돌려준다."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for weapon_id, entry in raw.items():
+        if not isinstance(weapon_id, str) or not _WEAPON_ID_RE.match(weapon_id) or not isinstance(entry, dict):
+            continue
+        count = _count(entry.get("count"))
+        if count >= 1:
+            out[weapon_id] = count
+    return out
 
 
 def _read_entries():
@@ -200,6 +226,7 @@ def _read_entries():
             "winStreak": win_streak,
             "bestWinStreak": max(win_streak, _count(data.get("bestWinStreak"))),
             "totalKills": _count(data.get("totalKills")),
+            "weapons": _weapon_counts(data.get("weaponProgress")),
         })
     return entries
 
@@ -251,7 +278,19 @@ def _build_board():
         shared["byKills"][key], index["kills"][key] = _top_and_index(rows, ["kills", "level", "exp"], KILL_LIMIT)
     shared["totalPlayers"] = len(entries)
     shared_json = json.dumps(currency.js_safe(shared), ensure_ascii=False)
-    return {"shared": shared, "index": index, "json": shared_json}
+
+    # 무기별 — 센 수 순, 같으면 레벨 · 경험치가 높은 사람이 위, 그다음 아이디(킬과 같다). 공통 JSON에는 싣지 않는다.
+    per_weapon = {}
+    for e in entries:
+        for weapon_id, count in e["weapons"].items():
+            per_weapon.setdefault(weapon_id, []).append(
+                {"username": e["username"], "count": count, "level": e["level"], "exp": e["exp"]})
+    weapons = {}
+    for weapon_id, rows in per_weapon.items():
+        rows.sort(key=lambda r: (-r["count"], -r["level"], -r["exp"], r["username"]))
+        top, idx = _top_and_index(rows, ["count", "level", "exp"], WEAPON_LIMIT)
+        weapons[weapon_id] = {"rows": top, "index": idx, "total": len(rows)}
+    return {"shared": shared, "index": index, "json": shared_json, "weapons": weapons}
 
 
 def _snapshot():
@@ -308,3 +347,30 @@ def leaderboard_body(username):
     board = _snapshot()
     mine = json.dumps(_my_ranks(board["index"], username), ensure_ascii=False)
     return (board["json"][:-1] + "," + mine[1:]).encode("utf-8")
+
+
+def weapon_board(weapon_id, username):
+    """무기 하나의 리더보드 — 위에서 WEAPON_LIMIT줄 · 내 등수(순위 밖이면 실제 등수, 기록이 없으면 None) · 그 무기를 쓴 사람 수."""
+    if not isinstance(weapon_id, str) or not _WEAPON_ID_RE.match(weapon_id):
+        return None
+    board = _snapshot()
+    table = board.get("weapons", {}).get(weapon_id) or {"rows": [], "index": {}, "total": 0}
+    return {
+        "weapon": weapon_id,
+        "rows": table["rows"],
+        "myRank": table["index"].get(username),
+        "total": table["total"],
+        "totalPlayers": board["shared"].get("totalPlayers", 0),
+        "limit": WEAPON_LIMIT,
+    }
+
+
+def my_weapon_ranks(username):
+    """내 무기별 등수 {무기 id: 등수} — 무기 진행도 창이 WEAPON_LIMIT위 안이면 센 수를 무지개색으로 그린다."""
+    weapons = _snapshot().get("weapons", {})
+    ranks_out = {}
+    for weapon_id, table in weapons.items():
+        rank = table["index"].get(username)
+        if rank is not None:
+            ranks_out[weapon_id] = rank
+    return {"ranks": ranks_out, "limit": WEAPON_LIMIT}

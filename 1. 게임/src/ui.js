@@ -24,6 +24,7 @@ import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
+import { progressKind } from "./weaponProgress.js";
 import { levelBadgeHtml, setLevelTier, formatLevelFull, formatLevelCompact, levelTier as levelTierOf, LEVEL_TIERS, nextLevelTier } from "./levelBadge.js";
 import { balanceState, recentVerdicts, verdictOf, changeDirection, statInfo, formatStatValue, VERDICT_DAYS } from "./balance.js";
 
@@ -4716,6 +4717,66 @@ leaderboardPeriodEl.addEventListener("click", (e) => {
   for (const b of leaderboardPeriodEl.children) b.classList.toggle("active", b === btn);
   renderLeaderboardTab();
 });
+// 무기 탭(사용자 요청 — "무기별로 리더보드에 킬수, 사용수 써주고") — 무기 하나씩 서버에 묻는다(무기가 수십 개라 공통 리더보드에
+// 싣지 않는다, 3. 서버/leaderboard.py의 weapon_board). 받은 표는 이번에 연 리더보드 동안 담아 둔다(leaderboardData.byWeapon).
+// 고른 무기는 이 브라우저에 남는다.
+const LB_WEAPON_KEY = "duels.leaderboardWeapon";
+const leaderboardWeaponSelectEl = el("leaderboardWeaponSelect");
+const lbWeaponIds = () => Object.keys(WEAPONS).filter((id) => !WEAPONS[id].adminOnly);
+let leaderboardWeapon = (() => {
+  try {
+    const saved = localStorage.getItem(LB_WEAPON_KEY);
+    if (saved && WEAPONS[saved] && !WEAPONS[saved].adminOnly) return saved;
+  } catch { /* 무시 */ }
+  return lbWeaponIds()[0] ?? null;
+})();
+let leaderboardWeaponFetcher = null;
+const lbWeaponLoading = new Set();
+
+export function setLeaderboardWeaponFetcher(fn) {
+  leaderboardWeaponFetcher = fn;
+}
+
+// 무기 고르기 목록 — 슬롯별로 묶고, 언어가 바뀌면 다시 채운다.
+function fillLeaderboardWeaponSelect() {
+  const ids = lbWeaponIds();
+  leaderboardWeaponSelectEl.innerHTML = [1, 2, 3].map((slot) => {
+    const opts = ids.filter((id) => WEAPONS[id].slot === slot)
+      .map((id) => `<option value="${escapeHtml(id)}"${id === leaderboardWeapon ? " selected" : ""}>${escapeHtml(translateWeaponName(id))}</option>`).join("");
+    return opts ? `<optgroup label="${escapeHtml(t("wpSlot", slot))}">${opts}</optgroup>` : "";
+  }).join("");
+}
+fillLeaderboardWeaponSelect();
+window.addEventListener("duels:languagechange", fillLeaderboardWeaponSelect);
+leaderboardWeaponSelectEl.addEventListener("click", (e) => e.stopPropagation());
+leaderboardWeaponSelectEl.addEventListener("keydown", (e) => e.stopPropagation());
+leaderboardWeaponSelectEl.addEventListener("change", () => {
+  leaderboardWeapon = leaderboardWeaponSelectEl.value;
+  try { localStorage.setItem(LB_WEAPON_KEY, leaderboardWeapon); } catch { /* 무시 */ }
+  renderLeaderboardTab();
+});
+
+// 고른 무기의 표가 아직 없으면 서버에 묻고, 받으면 (그 무기를 아직 보고 있을 때) 다시 그린다.
+function ensureLeaderboardWeapon(weaponId) {
+  if (!leaderboardData || !weaponId || leaderboardData.byWeapon?.[weaponId] || lbWeaponLoading.has(weaponId) || !leaderboardWeaponFetcher) return;
+  lbWeaponLoading.add(weaponId);
+  const asked = leaderboardData;
+  Promise.resolve(leaderboardWeaponFetcher(weaponId))
+    .then((res) => {
+      if (leaderboardData !== asked) return; // 그사이 리더보드를 다시 열었다
+      leaderboardData.byWeapon = { ...(leaderboardData.byWeapon ?? {}), [weaponId]: res ?? { rows: [], myRank: null, total: 0 } };
+      if (leaderboardTab === "weapon" && leaderboardWeapon === weaponId) renderLeaderboardTab();
+    })
+    .catch((err) => setLeaderboardStatus(err?.message ?? ""))
+    .finally(() => {
+      lbWeaponLoading.delete(weaponId);
+      // 묻는 사이 리더보드를 닫았다 다시 열었으면 그 새 표로 다시 묻는다.
+      if (leaderboardData && leaderboardData !== asked && leaderboardTab === "weapon") ensureLeaderboardWeapon(leaderboardWeapon);
+    });
+}
+const lbWeaponUses = (weaponId) => progressKind(weaponId) === "uses";
+const lbWeaponCount = (weaponId, n) => t(lbWeaponUses(weaponId) ? "leaderboardWeaponUses" : "leaderboardWeaponKills", lbNum(n, 1e6));
+
 const LB_PERIOD_LABEL = { "24h": "leaderboardPeriod24h", "3d": "leaderboardPeriod3d", "7d": "leaderboardPeriod7d", "30d": "leaderboardPeriod30d", "365d": "leaderboardPeriod365d", all: "leaderboardPeriodAll" };
 
 // 지금 보는 목록 — 탭 × 현재/최대(킬은 × 기간). rows · my는 서버 응답(leaderboard.py의 get_leaderboard)의 칸 이름이거나, 응답에서
@@ -4725,6 +4786,10 @@ const LB_VIEWS = {
     rows: (d) => d.byKills?.[leaderboardPeriod], my: (d) => d.myKillsRank?.[leaderboardPeriod],
     tier: "leaderboardColLevel", value: "leaderboardColKills",
   },
+  weapon: {
+    rows: (d) => d.byWeapon?.[leaderboardWeapon]?.rows, my: (d) => d.byWeapon?.[leaderboardWeapon]?.myRank,
+    tier: "leaderboardColLevel", value: () => (lbWeaponUses(leaderboardWeapon) ? "leaderboardColUses" : "leaderboardColKills"),
+  },
   level: { rows: "byLevel", my: "myLevelRank", tier: "leaderboardColLevel", value: "leaderboardColExp" },
   rank: { rows: "byRank", my: "myRankRank", tier: "leaderboardColTier", value: "leaderboardColPoints" },
   rankBest: { rows: "byRankMax", my: "myRankMaxRank", tier: "leaderboardColBestTier", value: "leaderboardColBestPoints" },
@@ -4732,11 +4797,12 @@ const LB_VIEWS = {
   streakBest: { rows: "byStreakBest", my: "myStreakBestRank", tier: "leaderboardColLevel", value: "leaderboardColBestStreak" },
 };
 function leaderboardView() {
-  if (leaderboardTab === "level" || leaderboardTab === "kills") return leaderboardTab;
+  if (leaderboardTab === "level" || leaderboardTab === "kills" || leaderboardTab === "weapon") return leaderboardTab;
   return leaderboardSub === "best" ? `${leaderboardTab}Best` : leaderboardTab;
 }
 const STREAK_COLOR = "#ff7a2a";
 const KILL_COLOR = "#ff5f6d";
+const WEAPON_COLOR = "#7ee0ff";
 const KILL_ICON_SVG = `<svg class="lbKillIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>`;
 
 // 시상대 메달 색(1·2·3위) — 금·은·동.
@@ -4796,6 +4862,17 @@ function leaderboardCells(row) {
       chip: KILL_COLOR,
       tier: levelChipHtml(row.level),
       score: `<span class="lbScoreNum lbKillNum">${KILL_ICON_SVG}<b class="lbRp" title="${escapeHtml(Number(row.kills).toLocaleString())}">${escapeHtml(t("leaderboardKillsCount", lbNum(row.kills, 1e6)))}</b><small>${escapeHtml(t(LB_PERIOD_LABEL[leaderboardPeriod]))}</small></span>` +
+        `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
+    };
+  }
+  // 무기 — 등급 칸은 레벨, 점수 칸은 처치 수 또는 쓴 횟수(아래에 무기 이름). 막대는 킬과 같이 1위 대비를 로그로.
+  if (view === "weapon") {
+    const top = Math.max(1, (LB_VIEWS.weapon.rows(leaderboardData) ?? [])[0]?.count ?? 1);
+    const pct = Math.min(100, (Math.log1p(row.count) / Math.log1p(top)) * 100);
+    return {
+      chip: WEAPON_COLOR,
+      tier: levelChipHtml(row.level),
+      score: `<span class="lbScoreNum lbWeaponNum"><b class="lbRp" title="${escapeHtml(Number(row.count).toLocaleString())}">${escapeHtml(lbWeaponCount(leaderboardWeapon, row.count))}</b><small>${escapeHtml(translateWeaponName(leaderboardWeapon))}</small></span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
   }
@@ -4899,6 +4976,10 @@ function leaderboardPodiumHtml(row, place, mine) {
     // 킬 — 엠블럼 자리에 큰 조준선과 처치 수, 아래 줄은 레벨 · 기간.
     badge = `<span class="lbPodiumKills" title="${escapeHtml(Number(row.kills).toLocaleString())}">${KILL_ICON_SVG}<b>${lbNum(row.kills, 1e5)}</b><small>${escapeHtml(t("leaderboardKillsUnit"))}</small></span>`;
     score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(t(LB_PERIOD_LABEL[leaderboardPeriod]))}</small>`;
+  } else if (view === "weapon") {
+    // 무기 — 엠블럼 자리에 큰 수(처치 · 사용), 아래 줄은 레벨 · 무기 이름.
+    badge = `<span class="lbPodiumKills lbPodiumWeapon" title="${escapeHtml(Number(row.count).toLocaleString())}"><b>${lbNum(row.count, 1e5)}</b><small>${escapeHtml(t(lbWeaponUses(leaderboardWeapon) ? "leaderboardWeaponUsesUnit" : "leaderboardKillsUnit"))}</small></span>`;
+    score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(translateWeaponName(leaderboardWeapon))}</small>`;
   } else if (view === "streak" || view === "streakBest") {
     // 연승 — 엠블럼 자리에 큰 불꽃과 연승 수.
     const best = view === "streakBest";
@@ -4954,15 +5035,19 @@ function renderLeaderboardTab() {
   const isRank = view === "rank"; // 엘리트 기준선 · 등수로 정하는 등급은 "현재 랭크"에만 있다
   const isStreak = view === "streak" || view === "streakBest";
   const isKills = view === "kills";
+  const isWeapon = view === "weapon";
   const pick = (key) => (typeof key === "function" ? key(leaderboardData) : leaderboardData[key]);
   const rows = pick(spec.rows) ?? []; // 옛 서버 응답엔 새 목록이 없다 — 빈 목록으로
   const myRank = pick(spec.my) ?? null;
+  // 무기 탭 — 고른 무기의 표가 아직 없으면 묻는다(받으면 다시 그린다). 그동안은 "불러오는 중".
+  const weaponLoading = isWeapon && !leaderboardData.byWeapon?.[leaderboardWeapon];
+  if (isWeapon) ensureLeaderboardWeapon(leaderboardWeapon);
 
   leaderboardPanelEl.dataset.tab = leaderboardTab; // 탭마다 표 머리 · 시즌 칸 · 현재/최대 줄이 달라진다(style.css)
   leaderboardPanelEl.dataset.view = view;
   leaderboardTotalEl.textContent = fmtScore(totalPlayers ?? 0);
   leaderboardColTierEl.textContent = t(spec.tier);
-  leaderboardColValueEl.textContent = t(spec.value);
+  leaderboardColValueEl.textContent = t(typeof spec.value === "function" ? spec.value() : spec.value);
 
   // 상위 3명은 시상대 무대에, 4위 이하는 순위표에(사용자 요청 — "훨씬 고퀄하게"). 3명이 안 되면 있는 사람만 세운다.
   leaderboardPodiumEl.innerHTML = rows.slice(0, 3)
@@ -4970,7 +5055,7 @@ function renderLeaderboardTab() {
     .join("");
 
   if (rows.length === 0) {
-    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t(isKills ? "leaderboardKillsEmpty" : isStreak ? "leaderboardStreakEmpty" : "leaderboardEmpty")}</p>`;
+    leaderboardListEl.innerHTML = `<p class="leaderboardEmpty">${t(weaponLoading ? "leaderboardLoading" : isWeapon ? "leaderboardWeaponEmpty" : isKills ? "leaderboardKillsEmpty" : isStreak ? "leaderboardStreakEmpty" : "leaderboardEmpty")}</p>`;
   } else if (rows.length <= 3) {
     leaderboardListEl.innerHTML = ""; // 셋 이하면 전부 시상대에 섰다
   } else {
@@ -5016,6 +5101,8 @@ function renderLeaderboardTab() {
         gap = t("leaderboardGapStreak", rival.rank, lbNum(hi[key] - lo[key]));
       } else if (isKills) {
         gap = t("leaderboardGapKills", rival.rank, lbNum(hi.kills - lo.kills));
+      } else if (isWeapon) {
+        gap = t("leaderboardGapWeapon", rival.rank, lbWeaponCount(leaderboardWeapon, hi.count - lo.count));
       } else if (hi.level !== lo.level) {
         gap = t("leaderboardGapLevel", rival.rank, lbNum(hi.level - lo.level));
       } else {
@@ -5041,7 +5128,7 @@ function renderLeaderboardTab() {
   } else {
     leaderboardMyRankEl.textContent = myRank
       ? t("leaderboardMyRank", myRank, totalPlayers)
-      : t(isKills ? "leaderboardKillsUnranked" : isStreak ? "leaderboardStreakUnranked" : "leaderboardMyRankUnranked");
+      : t(weaponLoading ? "leaderboardLoading" : isWeapon ? "leaderboardWeaponUnranked" : isKills ? "leaderboardKillsUnranked" : isStreak ? "leaderboardStreakUnranked" : "leaderboardMyRankUnranked");
     leaderboardMyRankEl.classList.remove("hasCard");
   }
 }

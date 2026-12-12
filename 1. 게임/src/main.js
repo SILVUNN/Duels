@@ -32,7 +32,7 @@ import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import { setClubTagToken, rememberClubTag, displayName } from "./clubTag.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard,
+  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   reportPlayer,
@@ -81,7 +81,7 @@ import {
   onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
-  onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard,
+  onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard, setLeaderboardWeaponFetcher,
   setLeaderboardStatus, renderLeaderboard,
   updateNetStats,
   onLeaderboardPlayerClick,
@@ -999,6 +999,8 @@ function sendHeartbeatIfLoggedIn() {
 }
 setInterval(sendHeartbeatIfLoggedIn, 20000);
 setClubTagToken(() => sessionToken); // 클럽 태그는 로그인한 뒤에만 묻는다(src/clubTag.js)
+// 리더보드 무기 탭 — 고른 무기 하나씩 서버에 묻는다(src/ui.js의 ensureLeaderboardWeapon).
+setLeaderboardWeaponFetcher((weaponId) => (sessionToken ? fetchWeaponLeaderboard(sessionToken, weaponId) : Promise.resolve(null)));
 
 // 알림(신고 결과 등, 3. 서버/notices.py) — 로비(시작 메뉴)에 있을 때만 띄운다. 매치 · 관전 · 사격장 · 맵 메이커 중에는
 // 그대로 두면 서버가 읽지 않은 채로 갖고 있다가 다음 하트비트(20초)에 다시 준다. 띄운 뒤 바로 읽음으로 표시하고, 표시
@@ -2080,6 +2082,13 @@ renderer.domElement.addEventListener("click", () => {
 const weaponProgressScreen = createWeaponProgressScreen({
   getProfile: () => profile,
   renderThumbnails: renderWeaponThumbnails, // 무기 카드 그림 — 상점 카드와 같은 것
+  // 내 무기별 리더보드 등수 — 500위 안인 무기는 센 수가 무지개색이다(3. 서버/leaderboard.py의 my_weapon_ranks). 열기 전에 진행 상황을
+  // 먼저 저장해 방금 센 수가 등수에 들어가게 한다(서버는 저장된 프로필로 센다).
+  getWeaponRanks: async () => {
+    if (!sessionToken) return null;
+    await profile?.flushSave?.().catch?.(() => {});
+    return fetchMyWeaponRanks(sessionToken);
+  },
   onChanged: () => {
     syncProfileUI(profile); // 조각 칩 · 무기 진행도 배지
     syncDrawUI(profile); // 뽑기 창의 조각 수
