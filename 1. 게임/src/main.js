@@ -32,7 +32,7 @@ import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import { setClubTagToken, rememberClubTag, rememberFrame, pinFrame, displayName } from "./clubTag.js";
 import {
-  reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
+  reportWeaponStats, signup, login, sendLoginCode, verifyLoginCode, fetchTwoFactor, sendTwoFactorSetupCode, enableTwoFactor, disableTwoFactor, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   reportPlayer,
@@ -78,7 +78,7 @@ import {
   renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
-  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, showNotices,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, onTwoFactorSettings, startLoginTwoFactor, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard, setLeaderboardWeaponFetcher,
@@ -1035,6 +1035,15 @@ onHistoryPrivacyChange((value) => {
   profile.flushSave?.();
 });
 
+// 2단계 인증 켜고 끄기(설정 → 계정, 3. 서버/two_factor.py) — 화면은 ui.js의 onTwoFactorSettings가 맡는다.
+const needSession = () => Promise.reject(new Error(t("accountPasswordNeeded")));
+onTwoFactorSettings({
+  load: () => (sessionToken ? fetchTwoFactor(sessionToken) : needSession()),
+  send: (email) => (sessionToken ? sendTwoFactorSetupCode(sessionToken, email) : needSession()),
+  enable: (email, code) => (sessionToken ? enableTwoFactor(sessionToken, email, code) : needSession()),
+  disable: (password) => (sessionToken ? disableTwoFactor(sessionToken, password) : needSession()),
+});
+
 onAccountRename(async (name, password) => {
   if (!sessionToken || !profile) throw new Error(t("accountPasswordNeeded"));
   await profile.flushSave();
@@ -1199,9 +1208,33 @@ onAuthSubmit({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const { token, profile: serverProfile, username: name, accountCreatedAt: created } = await login(username, password, PRESENCE_ID);
-      accountCreatedAt = created ?? null;
-      enterGame(token, name, serverProfile, { freshLogin: true });
+      const res = await login(username, password, PRESENCE_ID);
+      // 2단계 인증을 켜 둔 계정(0. 설계/24. 계정 관리.md "2단계 인증") — 세션 대신 로그인 표가 온다. 등록한 이메일로 받은 번호가
+      // 맞아야 같은 모양의 로그인 응답이 온다(verify). 화면은 ui.js의 startLoginTwoFactor가 맡는다.
+      if (res?.twoFactor) {
+        startLoginTwoFactor(res, {
+          send: (email) => sendLoginCode(res.ticket, email),
+          verify: async (code) => {
+            let done;
+            try {
+              done = await verifyLoginCode(res.ticket, code);
+            } catch (err) {
+              // 번호는 맞았지만 다른 곳에서 플레이 중이거나(표는 이미 썼다) 그 사이 이용 제한이 걸렸다 — 로그인 단계로 돌아간다.
+              if (err.message === "ALREADY_PLAYING" || err.status === 403) {
+                const stop = new Error(err.message === "ALREADY_PLAYING" ? t("alreadyPlayingLogin") : err.message);
+                stop.abort = true;
+                throw stop;
+              }
+              throw err;
+            }
+            accountCreatedAt = done.accountCreatedAt ?? null;
+            enterGame(done.token, done.username, done.profile, { freshLogin: true });
+          },
+        });
+        return;
+      }
+      accountCreatedAt = res.accountCreatedAt ?? null;
+      enterGame(res.token, res.username, res.profile, { freshLogin: true });
     } catch (err) {
       // 다른 기기·브라우저에서 이 계정으로 플레이 중이다 — 그쪽이 나간 뒤 다시 로그인해야 한다.
       setAuthError(err.message === "ALREADY_PLAYING" ? t("alreadyPlayingLogin") : err.message);

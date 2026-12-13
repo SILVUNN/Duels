@@ -213,6 +213,19 @@ button.danger:hover { background: var(--red); border-color: var(--red); color: v
 #loginPanel .brand { font-size: 30px; }
 #loginPanel .sub { margin-bottom: 24px; font-size: 13px; color: var(--text-dim); }
 #loginButton { width: 100%; margin-top: 4px; padding: 12px 16px; }
+/* 2단계 인증 단계 — 이메일 칸 옆에 [인증 번호 받기], 인증 번호는 넓은 자간, 남은 시간은 오른쪽 위. */
+#loginTfForm[hidden] { display: none; }
+.tfNote { margin: 0 0 16px; font-size: 13px; line-height: 1.55; color: var(--text-dim); }
+.tfRow { display: flex; gap: 8px; }
+.tfRow input { flex: 1; min-width: 0; }
+.tfRow button { flex: none; padding: 0 12px; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tfHead { display: flex; justify-content: space-between; align-items: baseline; }
+.tfTimer { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+.tfTimer.low { color: var(--red); }
+.tfCode { font-size: 20px !important; font-weight: 700 !important; letter-spacing: 0.4em; text-transform: uppercase; }
+.tfCode::placeholder { font-size: 13px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+#loginTfVerify { width: 100%; margin-top: 4px; padding: 12px 16px; }
+#loginTfBack { width: 100%; margin-top: 8px; }
 
 /* ── 틀 — 왼쪽 메뉴 + 작업 영역 ── */
 #dashboard {

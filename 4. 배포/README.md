@@ -29,7 +29,7 @@ Docker와 Docker Compose(v2)가 깔린 리눅스 VM 기준입니다.
 git clone https://github.com/SILVUNN/Duels.git
 cd "Duels/4. 배포"
 cp .env.example .env
-nano .env               # DUELS_DOMAIN · DUELS_ADMIN_PASSWORD · (토스 키) 채우기
+nano .env               # DUELS_DOMAIN · DUELS_ADMIN_PASSWORD · (토스 키) · 메일(SMTP) 채우기
 docker compose up -d --build
 docker compose logs -f app   # "DUELS 서버 시작"이 보이면 됨
 ```
@@ -129,6 +129,7 @@ docker compose start app
 | `DUELS_HTTP_PORT` · `DUELS_HTTPS_PORT` | 바깥에 여는 포트(기본 80 · 443) |
 | `DUELS_ADMIN_PASSWORD` | 관리자 계정이 없을 때 만들 비밀번호(6~100자) |
 | `TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY` | 토스페이먼츠 키. 비우면 결제가 꺼집니다 |
+| `DUELS_SMTP_HOST` · `DUELS_SMTP_PORT` · `DUELS_SMTP_SSL` · `DUELS_SMTP_USER` · `DUELS_SMTP_PASSWORD` · `DUELS_SMTP_FROM` | 2단계 인증 번호를 보낼 메일 서버. **실제 서비스에서는 반드시 채웁니다** — 비우면 메일 대신 `docker compose logs app`에 번호가 찍혀, 2단계 인증을 켠 사람이 로그인하지 못합니다. Gmail은 "앱 비밀번호"를 `DUELS_SMTP_PASSWORD`에 |
 | `DUELS_BACKUP_INTERVAL_HOURS` · `DUELS_BACKUP_KEEP` | 백업 주기(시간) · 보관 개수 |
 | `DUELS_BALANCE_SOURCE` | (시험용) 밸런스를 따라갈 원본 서버 주소 — 위 "밸런스를 개발 서버(8080)에 맞추기". 실제 서비스에서는 비운다 |
 

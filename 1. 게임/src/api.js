@@ -39,6 +39,10 @@ async function request(path, { method = "GET", token, body, keepalive = false } 
   if (!res.ok) {
     const err = new Error(data?.error ?? t("requestFailed", res.status));
     err.status = res.status; // 부르는 쪽이 "서버가 이 API를 모른다(404)"처럼 상태로 가를 때 쓴다
+    // 서버가 실패 까닭을 기계가 읽을 이름으로도 주면(2단계 인증의 "expired" · "wait" 등) 그대로 싣는다 — 부르는 쪽이 이것으로
+    // 화면 언어에 맞는 안내를 고른다.
+    if (typeof data?.code === "string") err.code = data.code;
+    if (Number.isFinite(data?.retryAfter)) err.retryAfter = data.retryAfter;
     throw err;
   }
   return data;
@@ -51,6 +55,24 @@ export const signup = (username, password, pid) =>
 
 export const login = (username, password, pid) =>
   request("/api/login", { method: "POST", body: { username, password, pid } });
+
+// 2단계 인증(0. 설계/24. 계정 관리.md "2단계 인증", 3. 서버/two_factor.py) — 켜 둔 계정은 login이 세션 대신
+// { twoFactor: true, ticket, emailHint }를 준다. 등록한 이메일 주소를 적어 인증 번호(영문 대문자 · 숫자 6자리, 1분)를 받고,
+// 그 번호가 맞으면 verify가 login과 같은 응답(token · profile …)을 준다.
+export const sendLoginCode = (ticket, email) =>
+  request("/api/login/2fa/send", { method: "POST", body: { ticket, email } });
+
+export const verifyLoginCode = (ticket, code) =>
+  request("/api/login/2fa/verify", { method: "POST", body: { ticket, code } });
+
+// 설정 → 계정에서 켜고 끈다 — 켤 때는 그 이메일로 받은 번호로 주소가 내 것인지 확인하고, 끌 때는 비밀번호를 받는다.
+export const fetchTwoFactor = (token) => request("/api/account/2fa", { method: "GET", token });
+export const sendTwoFactorSetupCode = (token, email) =>
+  request("/api/account/2fa/send", { method: "POST", token, body: { email } });
+export const enableTwoFactor = (token, email, code) =>
+  request("/api/account/2fa/enable", { method: "POST", token, body: { email, code } });
+export const disableTwoFactor = (token, password) =>
+  request("/api/account/2fa/disable", { method: "POST", token, body: { password } });
 
 // 저장된 세션으로 다시 들어올 때 먼저 자리를 잡는다 — 다른 곳에서 플레이 중이면 "ALREADY_PLAYING".
 export const claimPresence = (token, pid) =>

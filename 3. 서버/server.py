@@ -52,6 +52,8 @@ import presence
 import ranks
 import rename
 import season_honors
+import mailer
+import two_factor
 import reports
 import season
 import songs
@@ -135,7 +137,7 @@ DEVICE_COOKIE = "duels_device"
 # 따로 권한을 검사하므로 pause 여부와 무관하게 항상 통과시켜도 안전하다.
 # /api/balance — 게임이 켜질 때 무기 값을 받는다(src/config.js). 점검 중에도 관리자는 게임을 쓰므로 막지 않는다.
 # /api/balance/log — 다른 서버가 이 서버의 밸런스를 따라올 때 받아 간다. 점검 중이라고 끊으면 따라가는 서버가 옛 값에 머문다.
-PAUSE_BYPASS_PATHS = {"/api/login", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave", "/api/balance", "/api/balance/log"}
+PAUSE_BYPASS_PATHS = {"/api/login", "/api/login/2fa/send", "/api/login/2fa/verify", "/api/logout", "/api/server-status", "/api/announcement", "/api/presence/leave", "/api/balance", "/api/balance/log"}
 
 # 한 계정 한 곳 접속(presence.py) — 다른 기기·브라우저에서 이미 플레이 중일 때 보내는 오류 코드. 화면 문구는
 # 클라이언트가 언어에 맞춰 띄운다(SERVER_PAUSED와 같은 방식).
@@ -1609,6 +1611,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_signup()
         elif self.path == "/api/login":
             self.handle_login()
+        elif self.path == "/api/login/2fa/send":
+            self.handle_login_2fa_send()
+        elif self.path == "/api/login/2fa/verify":
+            self.handle_login_2fa_verify()
+        elif self.path == "/api/account/2fa/send":
+            self.handle_account_2fa_send()
+        elif self.path == "/api/account/2fa/enable":
+            self.handle_account_2fa_enable()
+        elif self.path == "/api/account/2fa/disable":
+            self.handle_account_2fa_disable()
         elif self.path == "/api/logout":
             self.handle_logout()
         elif self.path == "/api/heartbeat":
@@ -1701,6 +1713,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_kick()
         elif self.path == "/api/admin/reset-password":
             self.handle_admin_reset_password()
+        elif self.path == "/api/admin/two-factor-off":
+            self.handle_admin_two_factor_off()
         elif self.path == "/api/admin/maintenance":
             self.handle_admin_maintenance()
         elif self.path == "/api/admin/maintenance/cancel":
@@ -1772,7 +1786,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
 
     # ── API 구현 ──────────────────────────────────────────
     def handle_api_get(self):
-        if self.path == "/api/online-count":
+        if self.path == "/api/account/2fa":
+            self.handle_account_2fa_status()
+        elif self.path == "/api/online-count":
             # 로그인 여부와 무관하게 시작 메뉴에서 바로 보여줄 값이라 인증을 요구하지 않는다.
             self.send_json(200, {"count": match.online_count()})
             return
@@ -2192,16 +2208,35 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             account = conn.execute(
                 "SELECT salt, password_hash FROM accounts WHERE username = ?", (username,)
             ).fetchone()
-            if not account or not verify_password(password, account["salt"], account["password_hash"]):
-                self.send_json(401, {"error": "아이디 또는 비밀번호가 올바르지 않습니다."})
-                return
-            ban = admin.active_ban(username)
-            if ban:
-                self.send_json(403, {"error": ban_message(ban)})
-                return
-            # 게임에서 로그인할 때만 pid가 온다(관리자 페이지는 안 보낸다) — 다른 기기·브라우저에서 이 계정으로
-            # 플레이 중이면 세션을 만들지 않고 거절한다(presence.py). 비밀번호를 확인한 뒤라 남의 접속 여부가 새지 않는다.
-            pid = data.get("pid") if isinstance(data.get("pid"), str) else None
+        finally:
+            conn.close()
+        if not account or not verify_password(password, account["salt"], account["password_hash"]):
+            self.send_json(401, {"error": "아이디 또는 비밀번호가 올바르지 않습니다."})
+            return
+        ban = admin.active_ban(username)
+        if ban:
+            self.send_json(403, {"error": ban_message(ban)})
+            return
+        # 게임에서 로그인할 때만 pid가 온다(관리자 페이지는 안 보낸다).
+        pid = data.get("pid") if isinstance(data.get("pid"), str) else None
+        # 2단계 인증(two_factor.py) — 켜 둔 계정은 세션 대신 로그인 표를 주고, 등록한 이메일로 받은 인증 번호가 맞아야
+        # 세션이 생긴다(handle_login_2fa_verify). 게임 · 관리자 페이지 모두 같다(pid 없이 불러 건너뛸 수 없다).
+        email = two_factor.email_of(username)
+        if email:
+            ticket = two_factor.new_ticket(username, pid)
+            self.send_json(200, {
+                "twoFactor": True, "ticket": ticket, "emailHint": two_factor.mask(email),
+                "codeSeconds": two_factor.CODE_TTL, "resendSeconds": two_factor.RESEND_GAP,
+            })
+            return
+        self._complete_login(username, pid)
+
+    def _complete_login(self, username, pid):
+        """비밀번호(와 2단계 인증)를 통과한 뒤 — 플레이 자리를 잡고 세션을 만들어 응답한다."""
+        conn = get_db()
+        try:
+            # 다른 기기·브라우저에서 이 계정으로 플레이 중이면 세션을 만들지 않고 거절한다(presence.py).
+            # 비밀번호를 확인한 뒤라 남의 접속 여부가 새지 않는다.
             token = secrets.token_hex(32)
             if pid is not None and not presence.claim(username, token, pid):
                 self.send_json(409, {"error": ALREADY_PLAYING})
@@ -2225,6 +2260,127 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         _, device_headers = self.device_id_and_headers()
         headers = self.admin_cookie_header(username == ADMIN_USERNAME) + device_headers
         self.send_json(200, {"token": token, "profile": profile, "username": username, "accountCreatedAt": account_created_at(username)}, headers)
+
+    # ── 2단계 인증(two_factor.py, 0. 설계/24. 계정 관리.md "2단계 인증") ──────────────────────
+    TWO_FACTOR_ERRORS = {
+        "missing": "먼저 인증 번호를 받아 주세요.",
+        "expired": "인증 번호가 만료됐습니다(1분) — 다시 받아 주세요.",
+        "invalid": "인증 번호가 올바르지 않습니다.",
+        "locked": "여러 번 틀려 이 인증 번호는 더 쓸 수 없습니다 — 다시 받아 주세요.",
+    }
+
+    def _two_factor_fail(self, result):
+        self.send_json(400, {"error": self.TWO_FACTOR_ERRORS.get(result, "인증에 실패했습니다."), "code": result})
+
+    def handle_login_2fa_send(self):
+        data = self.read_json_body()
+        if data is None:
+            return
+        ticket = data.get("ticket")
+        info = two_factor.ticket_info(ticket)
+        if not info:
+            self.send_json(400, {"error": "로그인 시간이 지났습니다 — 처음부터 다시 로그인해 주세요.", "code": "ticket"})
+            return
+        registered = two_factor.email_of(info["username"])
+        typed = two_factor.normalize_email(data.get("email"))
+        if not registered:  # 그 사이 2단계 인증을 껐다
+            self.send_json(400, {"error": "로그인 시간이 지났습니다 — 처음부터 다시 로그인해 주세요.", "code": "ticket"})
+            return
+        if not typed or typed.lower() != registered.lower():
+            self.send_json(400, {"error": "등록한 이메일 주소와 다릅니다.", "code": "email"})
+            return
+        if not two_factor.count_send(ticket):
+            two_factor.drop_ticket(ticket)
+            self.send_json(429, {"error": "인증 번호를 너무 많이 받았습니다 — 처음부터 다시 로그인해 주세요.", "code": "ticket"})
+            return
+        sent, wait = two_factor.issue(f"login:{ticket}", registered, "login")
+        if not sent:
+            self.send_json(429, {"error": f"{wait}초 뒤에 다시 받을 수 있습니다.", "code": "wait", "retryAfter": wait})
+            return
+        self.send_json(200, {"ok": True, "expiresIn": two_factor.CODE_TTL, "resendIn": two_factor.RESEND_GAP})
+
+    def handle_login_2fa_verify(self):
+        data = self.read_json_body()
+        if data is None:
+            return
+        ticket = data.get("ticket")
+        info = two_factor.ticket_info(ticket)
+        if not info:
+            self.send_json(400, {"error": "로그인 시간이 지났습니다 — 처음부터 다시 로그인해 주세요.", "code": "ticket"})
+            return
+        result = two_factor.check(f"login:{ticket}", data.get("code"))
+        if result != "ok":
+            self._two_factor_fail(result)
+            return
+        username = info["username"]
+        ban = admin.active_ban(username)
+        if ban:
+            self.send_json(403, {"error": ban_message(ban)})
+            return
+        two_factor.drop_ticket(ticket)
+        self._complete_login(username, info["pid"])
+
+    def handle_account_2fa_status(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        self.send_json(200, {**two_factor.status(username), "codeSeconds": two_factor.CODE_TTL, "resendSeconds": two_factor.RESEND_GAP})
+
+    def handle_account_2fa_send(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        email = two_factor.normalize_email(data.get("email"))
+        if not email:
+            self.send_json(400, {"error": "이메일 주소가 올바르지 않습니다.", "code": "email"})
+            return
+        sent, wait = two_factor.issue(f"enable:{username}", email, "enable")
+        if not sent:
+            self.send_json(429, {"error": f"{wait}초 뒤에 다시 받을 수 있습니다.", "code": "wait", "retryAfter": wait})
+            return
+        self.send_json(200, {"ok": True, "emailHint": two_factor.mask(email), "expiresIn": two_factor.CODE_TTL, "resendIn": two_factor.RESEND_GAP})
+
+    def handle_account_2fa_enable(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        email = two_factor.normalize_email(data.get("email"))
+        if not email:
+            self.send_json(400, {"error": "이메일 주소가 올바르지 않습니다.", "code": "email"})
+            return
+        result = two_factor.check(f"enable:{username}", data.get("code"), email)
+        if result != "ok":
+            self._two_factor_fail(result)
+            return
+        two_factor.enable(username, email)
+        print(f"[2단계 인증] {username} — 켰습니다", flush=True)
+        self.send_json(200, two_factor.status(username))
+
+    def handle_account_2fa_disable(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        password = data.get("password") if isinstance(data.get("password"), str) else ""
+        conn = get_db()
+        try:
+            account = conn.execute("SELECT salt, password_hash FROM accounts WHERE username = ?", (username,)).fetchone()
+        finally:
+            conn.close()
+        if not account or not verify_password(password, account["salt"], account["password_hash"]):
+            self.send_json(400, {"error": "비밀번호가 올바르지 않습니다.", "code": "password"})
+            return
+        two_factor.disable(username)
+        print(f"[2단계 인증] {username} — 껐습니다", flush=True)
+        self.send_json(200, two_factor.status(username))
 
     def handle_logout(self):
         token = self.bearer_token()
@@ -3123,6 +3279,33 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         presence.release_user(target)
         print(f"[계정] 임시 비밀번호 발급: {target} (관리자 {username})", flush=True)
         self.send_json(200, {"ok": True, "username": target, "password": temp})
+
+    # 등록한 이메일을 더 쓸 수 없게 된 사람의 2단계 인증을 관리자가 끈다(0. 설계/24. 계정 관리.md "2단계 인증") — 임시 비밀번호와
+    # 같이, 본인인지 따로 확인한 뒤에만. 끄면 비밀번호만으로 들어오고, 설정에서 새 주소로 다시 켤 수 있다.
+    def handle_admin_two_factor_off(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        target = data.get("username") if isinstance(data, dict) else None
+        if not isinstance(target, str) or not target:
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        conn = get_db()
+        try:
+            exists = conn.execute("SELECT 1 FROM accounts WHERE username = ?", (target,)).fetchone()
+        finally:
+            conn.close()
+        if not exists:
+            self.send_json(404, {"error": "없는 계정입니다."})
+            return
+        was_on = two_factor.email_of(target) is not None
+        two_factor.disable(target)
+        if was_on:
+            print(f"[2단계 인증] {target} — 관리자 {username}가 껐습니다", flush=True)
+        self.send_json(200, {"ok": True, "username": target, "wasOn": was_on})
 
     # "강제 로그아웃"과 달리 지정한 기간 동안 로그인 자체를 막는다(사용자 요청 — "플레이어를
     # 원하는 기간동안 차단할수 있는 기능"). 이미 로그인돼 있던 세션도 같이 끊는다 — 기간
@@ -4086,6 +4269,7 @@ def main():
     notices.init(DB_PATH)
     reports.init(DB_PATH)
     weapon_rewards.init(DB_PATH)
+    two_factor.init(DB_PATH)  # 2단계 인증(등록한 이메일)
     season_honors.init(DB_PATH)  # 시즌 프로 · 엘리트 칭호와 테두리(리더보드를 새로 만들 때 준다)  # 무기 리더보드 매일 낮 12시 보상(처음 켜면 다음 낮 12시부터)
     rename.init(DB_PATH)
     songs.init(DB_PATH)
@@ -4124,6 +4308,14 @@ def main():
     threading.Thread(target=_run_maintenance_scheduler, daemon=True).start()
     threading.Thread(target=weapon_rewards.run_scheduler, daemon=True).start()
 
+    # 메일(2단계 인증 번호, mailer.py)도 같은 규칙 — 환경변수가 없으면 3. 서버/.env에 적은 값을 쓴다.
+    for key in mailer.SETTING_KEYS:
+        if not os.environ.get(key) and file_env.get(key):
+            os.environ[key] = file_env[key]
+    if mailer.configured():
+        print("메일(SMTP) 설정됨 — 2단계 인증 번호를 이메일로 보냅니다")
+    else:
+        print("메일(SMTP) 설정 없음 — 2단계 인증 번호를 보내지 않고 이 로그에 찍습니다(DUELS_SMTP_HOST 등을 채우면 보냅니다)")
     payments.init(DB_PATH, setting("TOSS_CLIENT_KEY"), setting("TOSS_SECRET_KEY"))
     if payments.configured():
         print("현질(토스페이먼츠) 연동 활성화됨")

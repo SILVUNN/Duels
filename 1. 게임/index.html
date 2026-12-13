@@ -319,6 +319,7 @@
       </section>
 
       <section class="agFormSide">
+        <div id="authLoginStep" class="agStep">
         <h2 data-i18n="authLoginBtn">로그인</h2>
         <p class="sub" data-i18n="authIntro">로그인해야 플레이할 수 있습니다. 처음이라면 아이디/비밀번호를 정하고
           "계정 만들기"를 눌러 주세요 — 진행 상황이 이 계정에 저장됩니다.</p>
@@ -348,6 +349,44 @@
             <button type="button" id="authSignupBtn" data-i18n="authSignupBtn">계정 만들기</button>
           </div>
         </form>
+        </div>
+
+        <!-- 2단계 인증(사용자 요청 — "2단 인증이라고, 설정에서 할수 있고, 이메일 적으면 로그인 할때 그 이메일 주소를 쓰고 거기로 받은
+             인증 번호 6자리를 써야되게. (숫자 알바벳 조합), 1분뒤에 그 6자리 인증 번호 코드의 효력은 사라지게", 0. 설계/24. 계정 관리.md).
+             켜 둔 계정은 비밀번호가 맞으면 로그인 단계 대신 이 단계가 뜬다 — 등록한 이메일 주소를 적어 번호를 받고, 칸 6개에 넣으면
+             (다 차면 바로) 확인한다. 남은 시간 막대가 1분 동안 줄고, 다 줄면 번호를 다시 받아야 한다. 동작은 src/ui.js의 startLoginTwoFactor. -->
+        <div id="authTwoFactor" class="agStep agTwoFactor" hidden>
+          <span class="agTfBadge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.5 5.6v5.6c0 4.6-3.1 8.6-7.5 10-4.4-1.4-7.5-5.4-7.5-10V5.6z"/><path d="m8.6 12.1 2.4 2.4 4.6-4.8"/></svg>
+            2-STEP VERIFICATION
+          </span>
+          <h2 data-i18n="tfTitle">2단계 인증</h2>
+          <p class="sub" id="authTfIntro"></p>
+          <form id="authTfForm" method="post" action="#" autocomplete="off">
+            <label class="authField">
+              <span data-i18n="tfEmailLabel">이메일 주소</span>
+              <span class="agInput agInputSend">
+                <svg class="agIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.4"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>
+                <input id="authTfEmail" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@example.com">
+                <button type="button" id="authTfSendBtn" class="agSendBtn" data-i18n="tfSendBtn">인증 번호 받기</button>
+              </span>
+            </label>
+            <div class="authField agCodeField">
+              <span class="agCodeHead"><span id="authTfCodeLabel" data-i18n="tfCodeLabel">인증 번호</span><em id="authTfTimer" class="agTfTimer"></em></span>
+              <div id="authTfCode" class="agCode">
+                <input id="authTfCodeInput" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="6" aria-labelledby="authTfCodeLabel">
+                <span class="agCodeCell"></span><span class="agCodeCell"></span><span class="agCodeCell"></span><span class="agCodeCell"></span><span class="agCodeCell"></span><span class="agCodeCell"></span>
+              </div>
+              <div class="agTfBar" aria-hidden="true"><i id="authTfBar"></i></div>
+              <p id="authTfInfo" class="agTfInfo" role="status"></p>
+            </div>
+            <p id="authTfError" class="authError" hidden></p>
+            <div class="authButtons">
+              <button type="submit" id="authTfVerifyBtn" data-i18n="tfVerifyBtn">확인</button>
+              <button type="button" id="authTfBackBtn" data-i18n="tfBackBtn">다른 계정으로</button>
+            </div>
+          </form>
+        </div>
         <div class="agFoot">
           <p class="hint" data-i18n="authHint">아이디는 영문/숫자/밑줄 3~20자, 비밀번호는 6자 이상입니다.</p>
           <p class="hint" data-i18n="authForgotHint">비밀번호를 잊었다면 관리자에게 임시 비밀번호를 받으세요.</p>
@@ -1644,7 +1683,7 @@
           <button type="button" class="settingsTab" role="tab" data-settings-tab="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAudio">소리</b><small data-i18n="settingsTabAudioHint">배경음악 · 효과음</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="crosshair"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="0.9"/></svg><span class="settingsTabText"><b data-i18n="settingsTabCrosshair">조준점</b><small data-i18n="settingsTabCrosshairHint">모양 · 색 · 크기</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/></svg><span class="settingsTabText"><b data-i18n="settingsTabControls">조작</b><small data-i18n="settingsTabControlsHint">마우스 · 키</small></span></button>
-          <button type="button" class="settingsTab" role="tab" data-settings-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAccount">계정</b><small data-i18n="settingsTabAccountHint">이름 · 비밀번호 · 전적 공개</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAccount">계정</b><small data-i18n="settingsTabAccountHint">이름 · 비밀번호 · 2단계 인증 · 전적 공개</small></span></button>
         </div>
 
         <div class="settingsNavFoot">
@@ -1879,7 +1918,7 @@
           <header class="settingsPageHead">
             <span class="settingsEyebrow">ACCOUNT</span>
             <h3 data-i18n="settingsTabAccount">계정</h3>
-            <p data-i18n="settingsAccountDesc">로그인할 때 쓰는 이름과 비밀번호를 바꾸고, 전적을 누구에게 보일지 정합니다.</p>
+            <p data-i18n="settingsAccountDesc">로그인할 때 쓰는 이름과 비밀번호를 바꾸고, 2단계 인증을 켜고 끄고, 전적을 누구에게 보일지 정합니다.</p>
           </header>
 
           <form id="accountRenameForm" class="settingsSection accountForm" method="post" action="#" autocomplete="off">
@@ -1921,6 +1960,43 @@
               <button type="submit" id="accountPasswordButton" class="accountBtn" data-i18n="accountPasswordButton">비밀번호 바꾸기</button>
             </div>
           </form>
+
+          <!-- 2단계 인증(0. 설계/24. 계정 관리.md "2단계 인증") — 꺼져 있으면 이메일 → [인증 번호 받기] → 번호 → [켜기](그 주소가 내 것인지
+               확인한다), 켜져 있으면 등록한 주소(가린 것)와 비밀번호로 [끄기]. 동작은 src/ui.js의 onTwoFactorSettings, 요청은 main.js. -->
+          <div id="tfSection" class="settingsSection accountForm tfSection">
+            <div class="settingsSectionHead">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel"><span data-i18n="tfTitle">2단계 인증</span> <span id="tfState" class="tfState" data-on="0"></span></p>
+                <p class="settingsHint" data-i18n="tfSettingsDesc">켜 두면 로그인할 때 비밀번호에 더해, 등록한 이메일 주소를 적고 그 메일로 받은 인증 번호(영문 · 숫자 6자리)를 넣어야 합니다. 번호는 1분 뒤 효력이 사라져 다시 받아야 합니다.</p>
+              </div>
+              <div id="tfEmailNow" class="accountNameNow tfEmailNow" hidden><small data-i18n="tfEmailNow">등록한 이메일</small><b id="tfEmailHint"></b></div>
+            </div>
+            <form id="tfSetupForm" method="post" action="#" autocomplete="off">
+              <div class="accountFields tfFields">
+                <label class="accountField"><span data-i18n="tfEmailLabel">이메일 주소</span>
+                  <input id="tfSetupEmail" type="email" maxlength="254" autocapitalize="none" spellcheck="false" autocomplete="email" placeholder="name@example.com"></label>
+                <label class="accountField"><span class="tfCodeHead"><span data-i18n="tfCodeLabel">인증 번호</span><em id="tfSetupTimer" class="tfTimer"></em></span>
+                  <input id="tfSetupCode" class="tfCodeInput" type="text" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code"
+                         data-i18n-placeholder="tfCodePlaceholder" placeholder="6자리"></label>
+              </div>
+              <div class="accountActions">
+                <p id="tfSetupMessage" class="accountMessage" role="status"></p>
+                <button type="button" id="tfSetupSendBtn" class="accountBtn ghost" data-i18n="tfSendBtn">인증 번호 받기</button>
+                <button type="submit" id="tfSetupEnableBtn" class="accountBtn" data-i18n="tfEnableBtn">켜기</button>
+              </div>
+            </form>
+            <form id="tfOffForm" method="post" action="#" autocomplete="off" hidden>
+              <div class="accountFields tfFields">
+                <label class="accountField"><span data-i18n="accountPassword">비밀번호</span>
+                  <input id="tfOffPassword" type="password" maxlength="100" autocomplete="current-password"
+                         data-i18n-placeholder="accountPasswordPlaceholder" placeholder="본인 확인용"></label>
+              </div>
+              <div class="accountActions">
+                <p id="tfOffMessage" class="accountMessage" role="status"></p>
+                <button type="submit" id="tfOffBtn" class="accountBtn danger" data-i18n="tfDisableBtn">끄기</button>
+              </div>
+            </form>
+          </div>
 
           <!-- 전적 공개(사용자 요청 — "설정에서 남이 전투 기록 보는거 막을수 있고", 0. 설계/12. 전적과 관전.md "전적 공개") — 계정에 남고
                서버가 남이 볼 때 막는다(3. 서버/server.py의 handle_matches_history). 처리는 src/main.js의 onHistoryPrivacyChange. -->

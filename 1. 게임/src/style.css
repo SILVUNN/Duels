@@ -886,7 +886,7 @@ canvas { display: block; }
   margin-top: 6px;
 }
 
-#authLoginBtn, #authSignupBtn {
+#authLoginBtn, #authSignupBtn, #authTfVerifyBtn, #authTfBackBtn {
   position: relative;
   overflow: hidden;
   padding: 13px;
@@ -899,13 +899,13 @@ canvas { display: block; }
   transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
-#authLoginBtn {
+#authLoginBtn, #authTfVerifyBtn {
   color: #251800;
   background: linear-gradient(180deg, #ffe7a6, var(--accent) 55%, #f0b63e);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 10px 26px -8px rgba(255, 209, 102, 0.6);
 }
 
-#authLoginBtn::after { /* 위를 지나가는 광택 */
+#authLoginBtn::after, #authTfVerifyBtn::after { /* 위를 지나가는 광택 */
   content: "";
   position: absolute;
   inset: 0;
@@ -914,18 +914,18 @@ canvas { display: block; }
   transition: transform 0.6s ease;
 }
 
-#authLoginBtn:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 14px 32px -8px rgba(255, 209, 102, 0.75); }
-#authLoginBtn:hover::after { transform: translateX(120%); }
+#authLoginBtn:hover, #authTfVerifyBtn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 14px 32px -8px rgba(255, 209, 102, 0.75); }
+#authLoginBtn:hover::after, #authTfVerifyBtn:hover:not(:disabled)::after { transform: translateX(120%); }
 
-#authSignupBtn {
+#authSignupBtn, #authTfBackBtn {
   color: var(--text);
   background: rgba(255, 255, 255, 0.05);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
-#authSignupBtn:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(126, 224, 255, 0.5); }
+#authSignupBtn:hover, #authTfBackBtn:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.09); box-shadow: inset 0 0 0 1px rgba(126, 224, 255, 0.5); }
 
-#authLoginBtn:disabled, #authSignupBtn:disabled {
+#authLoginBtn:disabled, #authSignupBtn:disabled, #authTfVerifyBtn:disabled, #authTfBackBtn:disabled {
   opacity: 0.6;
   cursor: default;
   transform: none;
@@ -963,6 +963,188 @@ canvas { display: block; }
 }
 
 .authRulesLink:hover { color: var(--text); border-color: rgba(126, 224, 255, 0.5); }
+
+/* 로그인 단계 ↔ 2단계 인증 단계 — 바뀔 때 살짝 떠오르며 나타난다. */
+.agStep { display: flex; flex-direction: column; }
+.agStep[hidden] { display: none; }
+.agStep:not([hidden]) { animation: agStepIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes agStepIn {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* 2단계 인증 단계(0. 설계/24. 계정 관리.md "2단계 인증") — 방패 배지, 보내기 단추가 붙은 이메일 칸, 칸 6개짜리 인증 번호,
+   1분 동안 줄어드는 남은 시간 막대. */
+.agTfBadge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 5px 11px 5px 8px;
+  border-radius: 999px;
+  font-family: var(--font-logo);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--cyan);
+  background: linear-gradient(90deg, rgba(126, 224, 255, 0.14), rgba(184, 146, 255, 0.1));
+  box-shadow: inset 0 0 0 1px rgba(126, 224, 255, 0.32);
+}
+.agTfBadge svg { width: 16px; height: 16px; fill: rgba(126, 224, 255, 0.16); stroke: var(--cyan); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 이메일 칸 오른쪽 안에 붙은 [인증 번호 받기] — 기다리는 동안은 남은 초가 뜨고 잠긴다. */
+.agInputSend input { padding-right: 132px; }
+.agSendBtn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 112px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: #04131a;
+  background: linear-gradient(180deg, #b6efff, var(--cyan));
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 6px 16px -6px rgba(126, 224, 255, 0.7);
+  cursor: pointer;
+  transition: filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.agSendBtn:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 8px 20px -6px rgba(126, 224, 255, 0.9); }
+.agSendBtn:disabled {
+  cursor: default;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  font-variant-numeric: tabular-nums;
+}
+
+.agCodeField { margin-bottom: 12px; }
+.agCodeHead { display: flex !important; align-items: baseline; justify-content: space-between; gap: 10px; }
+.agTfTimer {
+  font-style: normal;
+  font-family: var(--font-logo);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  transition: color 0.2s ease;
+}
+.agCodeField.low .agTfTimer { color: #ff9b9b; animation: agTfLow 1s ease-in-out infinite; }
+@keyframes agTfLow { 50% { opacity: 0.45; } }
+
+/* 칸 6개 — 진짜 입력 칸은 그 위에 투명하게 덮여 있어(붙여 넣기 · 자동 채우기 · 모바일 키보드가 그대로 된다) 글자만 칸에 옮겨 그린다. */
+.agCode {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.agCode input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px; /* iOS가 칸을 누를 때 화면을 키우지 않게 */
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  cursor: text;
+}
+.agCodeCell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  font-family: var(--font-logo);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 0 14px rgba(126, 224, 255, 0.45);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0.26));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, opacity 0.2s ease;
+}
+/* 번호를 받기 전에는 칸이 흐리다. */
+.agCode:not(.ready) .agCodeCell { opacity: 0.55; }
+.agCodeCell.filled { border-color: rgba(126, 224, 255, 0.42); background: linear-gradient(180deg, rgba(126, 224, 255, 0.1), rgba(0, 0, 0, 0.3)); }
+.agCodeCell.cur {
+  border-color: rgba(126, 224, 255, 0.85);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(126, 224, 255, 0.13);
+}
+.agCodeCell.cur::after { /* 깜빡이는 커서 */
+  content: "";
+  width: 2px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--cyan);
+  animation: agCaret 1s steps(1) infinite;
+}
+@keyframes agCaret { 50% { opacity: 0; } }
+.agCodeCell.pop { animation: agCellPop 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes agCellPop { from { transform: scale(0.82); } to { transform: none; } }
+.agCode.full .agCodeCell { border-color: rgba(255, 209, 102, 0.55); text-shadow: 0 0 16px rgba(255, 209, 102, 0.55); }
+.agCode.good .agCodeCell {
+  color: #eafff1;
+  border-color: rgba(126, 224, 161, 0.85);
+  background: linear-gradient(180deg, rgba(126, 224, 161, 0.2), rgba(0, 0, 0, 0.28));
+  text-shadow: 0 0 16px rgba(126, 224, 161, 0.7);
+}
+.agCode.bad { animation: agShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.agCode.bad .agCodeCell { border-color: rgba(255, 92, 92, 0.75); text-shadow: 0 0 14px rgba(255, 92, 92, 0.6); }
+@keyframes agShake {
+  15%, 85% { transform: translateX(-2px); }
+  30%, 70% { transform: translateX(5px); }
+  45%, 55% { transform: translateX(-7px); }
+}
+.agCode.expired .agCodeCell { opacity: 0.35; text-decoration: line-through; text-decoration-color: rgba(255, 155, 155, 0.8); }
+
+/* 남은 시간 막대 — 1분 동안 오른쪽에서 왼쪽으로 줄고, 10초가 남으면 붉어진다. */
+.agTfBar {
+  height: 3px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.agTfBar i {
+  display: block;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b892ff, var(--cyan));
+  box-shadow: 0 0 10px rgba(126, 224, 255, 0.6);
+  /* 0.2초마다 새 길이를 받는다(1분 중 0.3%씩) — 전환을 걸면 무거운 화면에서 막대가 남은 시간보다 뒤처진다. */
+  transition: background 0.3s ease;
+}
+.agCodeField.low .agTfBar i { background: linear-gradient(90deg, #ff6b6b, #ffb36b); box-shadow: 0 0 10px rgba(255, 107, 107, 0.6); }
+.agTfInfo {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-align: left;
+}
+.agTfInfo[data-kind="ok"] { color: #9fe6bd; }
+.agTfInfo[data-kind="warn"] { color: #ffb38a; }
+/* 인증 단계에서는 아이디 · 비밀번호 규칙 안내가 필요 없다 — 규칙 링크만 남긴다. */
+#authTwoFactor:not([hidden]) ~ .agFoot { justify-content: flex-end; }
+#authTwoFactor:not([hidden]) ~ .agFoot .hint { display: none; }
 
 /* 좁은 화면 — 브랜드를 위로 쌓고 엠블럼은 뺀다. */
 @media (max-width: 760px) {
@@ -2958,7 +3140,9 @@ canvas { display: block; }
 .keybindBtn:active,
 #shopPreviewZoomButton:active,
 #authLoginBtn:active,
-#authSignupBtn:active {
+#authSignupBtn:active,
+#authTfVerifyBtn:active:not(:disabled),
+#authTfBackBtn:active {
   transform: translateY(1px) scale(0.985);
 }
 
@@ -7206,6 +7390,63 @@ select:focus-visible {
   from { box-shadow: 0 0 0 0 rgba(226, 128, 128, 0.45); }
   to { box-shadow: 0 0 0 6px rgba(226, 128, 128, 0); }
 }
+
+/* 설정 → 계정 → 2단계 인증 — 켜짐 · 꺼짐 알약, 등록한 이메일(가린 것), 인증 번호 칸은 넓은 자간의 로고 글꼴. */
+.tfState {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  vertical-align: 1px;
+  font-family: var(--font-logo);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.tfState[data-on="1"] {
+  color: #0b2416;
+  background: linear-gradient(180deg, #b6f3cf, var(--green));
+  box-shadow: 0 0 14px rgba(126, 224, 161, 0.35);
+}
+.tfEmailNow { border-color: rgba(126, 224, 161, 0.3); background: rgba(126, 224, 161, 0.07); }
+.tfEmailNow b { color: var(--green); font-size: 14.5px; }
+.tfFields { margin-top: 14px; }
+.tfCodeHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tfTimer {
+  font-style: normal;
+  font-family: var(--font-logo);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+}
+.tfTimer.low { color: #ff9b9b; }
+.accountField input.tfCodeInput {
+  font-family: var(--font-logo);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+}
+.accountField input.tfCodeInput::placeholder { font-family: var(--font); font-size: 14px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+/* 보조 단추(인증 번호 받기) · 끄기 단추 */
+.accountBtn.ghost {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  font-variant-numeric: tabular-nums;
+}
+.accountBtn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(126, 224, 255, 0.5); }
+.accountBtn.danger {
+  color: #fff;
+  background: linear-gradient(180deg, #ee8f8f, #d45f5f);
+  box-shadow: 0 10px 24px rgba(226, 128, 128, 0.22);
+}
+.tfLoadNote { margin-top: 12px; }
 
 /* 알림(신고 결과 등) — 오른쪽 위에 쌓이는 카드. 막지 않는다(로비를 걷는 중에도 그대로). */
 #noticeStack {

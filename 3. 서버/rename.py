@@ -45,6 +45,7 @@ COLUMNS = (
     ("notices", "username"),
     ("name_history", "username"),
     ("season_honors", "username"),
+    ("two_factor", "username"),
 )
 
 

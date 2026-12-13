@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.223.0] — 2026-12-14
+
+### Added
+
+- 2-Step Verification — turn it on in Settings → Account by entering your email address and the code sent to it. Once on, logging in also asks for your registered email address and the code (6 capital letters and numbers) sent there. Each code expires after 1 minute and must be requested again (a countdown bar shows the time left); you can request a new one every 15 seconds, and a code locks after 5 wrong tries. Turning it off asks for your password. The admin page login works the same way, and an admin can turn it off for you if you lose access to your email.
+
 ## [0.222.2] — 2026-12-14
 
 ### Changed

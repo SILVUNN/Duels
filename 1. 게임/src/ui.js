@@ -3501,6 +3501,8 @@ let accountRenameHandler = null;
 let accountPasswordHandler = null;
 
 export function setAccountInfo({ username, isAdmin }) {
+  // 다른 계정으로 바뀌었으면 그 전 계정이 받던 2단계 인증 번호의 기다림을 버린다.
+  if ((username ?? "") !== accountUsername) Object.assign(tfSettings, { loaded: false, enabled: false, emailHint: "", sentEmail: "", codeDeadline: 0, resendAt: 0 });
   accountUsername = username ?? "";
   accountIsAdmin = Boolean(isAdmin);
   accountNameNowEl.textContent = accountUsername;
@@ -3529,6 +3531,7 @@ function resetAccountForms() {
   for (const input of [accountNewNameEl, accountRenamePasswordEl]) input.disabled = accountIsAdmin;
   accountRenameButtonEl.disabled = accountIsAdmin;
   if (accountIsAdmin) setAccountMessage(accountRenameMessageEl, "info", t("accountAdminNoRename"));
+  resetTwoFactorSettings();
 }
 
 export function onAccountRename(handler) { accountRenameHandler = handler; }
@@ -3548,6 +3551,214 @@ historyPrivacyToggleEl.addEventListener("click", (e) => {
   if (!btn) return;
   e.stopPropagation();
   historyPrivacyHandler?.(btn.dataset.value);
+});
+
+// 2단계 인증(설정 → 계정, 0. 설계/24. 계정 관리.md "2단계 인증") — 꺼져 있으면 이메일 → [인증 번호 받기] → 번호 → [켜기], 켜져 있으면
+// 등록한 주소(가린 것)를 보이고 비밀번호로 [끄기]. 서버 요청은 main.js가 넘긴 load · send · enable · disable이 한다.
+const tfStateEl = el("tfState");
+const tfEmailNowEl = el("tfEmailNow");
+const tfEmailHintEl = el("tfEmailHint");
+const tfSetupFormEl = el("tfSetupForm");
+const tfSetupEmailEl = el("tfSetupEmail");
+const tfSetupCodeEl = el("tfSetupCode");
+const tfSetupTimerEl = el("tfSetupTimer");
+const tfSetupMessageEl = el("tfSetupMessage");
+const tfSetupSendBtnEl = el("tfSetupSendBtn");
+const tfSetupEnableBtnEl = el("tfSetupEnableBtn");
+const tfOffFormEl = el("tfOffForm");
+const tfOffPasswordEl = el("tfOffPassword");
+const tfOffMessageEl = el("tfOffMessage");
+const tfOffBtnEl = el("tfOffBtn");
+let tfHandlers = null;
+// 보낸 번호의 남은 시간과 다시 받기 기다림은 설정을 닫았다 열어도 이어진다(메일을 보러 갔다 와도 그 번호를 그대로 쓴다).
+const tfSettings = { loaded: false, enabled: false, emailHint: "", sentEmail: "", codeDeadline: 0, resendAt: 0, busy: false };
+let tfSettingsTimer = 0;
+
+export function onTwoFactorSettings(handlers) { tfHandlers = handlers; }
+
+function renderTwoFactorSettings() {
+  const { loaded, enabled } = tfSettings;
+  tfStateEl.hidden = !loaded;
+  tfStateEl.textContent = t(enabled ? "tfStateOn" : "tfStateOff");
+  tfStateEl.dataset.on = enabled ? "1" : "0";
+  tfEmailNowEl.hidden = !enabled;
+  tfEmailHintEl.textContent = tfSettings.emailHint;
+  tfSetupFormEl.hidden = !loaded || enabled;
+  tfOffFormEl.hidden = !enabled;
+  tfSettingsTick();
+}
+
+function tfSettingsTick() {
+  const now = Date.now();
+  const wait = Math.ceil((tfSettings.resendAt - now) / 1000);
+  tfSetupSendBtnEl.disabled = tfSettings.busy || wait > 0;
+  tfSetupSendBtnEl.textContent = wait > 0 ? t("tfResendIn", wait) : t(tfSettings.sentEmail ? "tfResendBtn" : "tfSendBtn");
+  tfSetupEnableBtnEl.disabled = tfSettings.busy;
+  tfOffBtnEl.disabled = tfSettings.busy;
+  const left = tfSettings.codeDeadline ? Math.max(0, tfSettings.codeDeadline - now) : 0;
+  tfSetupTimerEl.textContent = left > 0 ? t("tfTimeLeft", tfClock(Math.ceil(left / 1000))) : "";
+  tfSetupTimerEl.classList.toggle("low", left > 0 && left <= 10_000);
+  if (tfSettings.codeDeadline && left <= 0) {
+    tfSettings.codeDeadline = 0;
+    if (!tfSettings.enabled) setAccountMessage(tfSetupMessageEl, "error", t("tfErr_expired"));
+  }
+  if (wait <= 0 && !tfSettings.codeDeadline) {
+    clearInterval(tfSettingsTimer);
+    tfSettingsTimer = 0;
+  }
+}
+
+function startTfSettingsTimer() {
+  if (!tfSettingsTimer) tfSettingsTimer = setInterval(tfSettingsTick, 250);
+  tfSettingsTick();
+}
+
+async function resetTwoFactorSettings() {
+  tfOffPasswordEl.value = "";
+  setAccountMessage(tfOffMessageEl, "", "");
+  // 번호를 기다리는 중이 아니면 칸과 안내를 비운다.
+  if (!tfSettings.codeDeadline) {
+    tfSetupCodeEl.value = "";
+    setAccountMessage(tfSetupMessageEl, "", "");
+  }
+  if (!tfHandlers) return;
+  try {
+    const st = await tfHandlers.load();
+    tfSettings.enabled = Boolean(st?.enabled);
+    tfSettings.emailHint = st?.emailHint ?? "";
+    tfSettings.loaded = true;
+    if (!tfSettings.enabled && !tfSettings.codeDeadline && !tfSetupMessageEl.textContent) {
+      setAccountMessage(tfSetupMessageEl, "", t("tfSetupHint"));
+    }
+  } catch {
+    // 불러오지 못했으면 켜기 · 끄기를 모두 숨기고 안내만 — 서버가 이 기능을 모르는 옛 버전일 때도 여기로 온다.
+    tfSettings.loaded = false;
+    tfStateEl.hidden = true;
+    tfSetupFormEl.hidden = true;
+    tfOffFormEl.hidden = true;
+    tfEmailNowEl.hidden = true;
+    const note = tfSetupFormEl.parentElement.querySelector(".tfLoadNote") ?? Object.assign(document.createElement("p"), { className: "accountMessage tfLoadNote" });
+    note.dataset.kind = "error";
+    note.textContent = t("tfLoadFailed");
+    tfSetupFormEl.before(note);
+    return;
+  }
+  tfSetupFormEl.parentElement.querySelector(".tfLoadNote")?.remove();
+  renderTwoFactorSettings();
+}
+
+tfSetupCodeEl.addEventListener("input", () => {
+  const clean = tfCleanCode(tfSetupCodeEl.value);
+  if (tfSetupCodeEl.value !== clean) tfSetupCodeEl.value = clean;
+});
+
+async function tfSettingsSend() {
+  if (!tfHandlers || tfSettings.busy || Date.now() < tfSettings.resendAt) return;
+  const email = tfSetupEmailEl.value.trim();
+  if (!email) {
+    setAccountMessage(tfSetupMessageEl, "error", t("tfEmailNeeded"));
+    tfSetupEmailEl.focus();
+    return;
+  }
+  tfSettings.busy = true;
+  setAccountMessage(tfSetupMessageEl, "info", "…");
+  tfSettingsTick();
+  try {
+    const res = await tfHandlers.send(email);
+    const now = Date.now();
+    tfSettings.sentEmail = email;
+    tfSettings.codeDeadline = now + (res?.expiresIn ?? 60) * 1000;
+    tfSettings.resendAt = now + (res?.resendIn ?? 15) * 1000;
+    tfSetupCodeEl.value = "";
+    setAccountMessage(tfSetupMessageEl, "info", t("tfSetupSent"));
+    tfSetupCodeEl.focus();
+  } catch (err) {
+    if (err.code === "wait") tfSettings.resendAt = Date.now() + (err.retryAfter ?? 15) * 1000;
+    setAccountMessage(tfSetupMessageEl, "error", twoFactorErrorText(err));
+  } finally {
+    tfSettings.busy = false;
+    startTfSettingsTimer();
+  }
+}
+
+tfSetupSendBtnEl.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  tfSettingsSend();
+});
+tfSetupEmailEl.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  tfSettingsSend();
+});
+
+tfSetupFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!tfHandlers || tfSettings.busy) return;
+  const email = tfSetupEmailEl.value.trim();
+  const code = tfCleanCode(tfSetupCodeEl.value);
+  let error = null;
+  if (!email) error = t("tfEmailNeeded");
+  else if (!tfSettings.sentEmail) error = t("tfErr_missing");
+  else if (!tfSettings.codeDeadline) error = t("tfErr_expired");
+  else if (code.length < TF_CODE_LEN) error = t("tfCodeShort");
+  if (error) {
+    setAccountMessage(tfSetupMessageEl, "error", error);
+    return;
+  }
+  tfSettings.busy = true;
+  setAccountMessage(tfSetupMessageEl, "info", "…");
+  tfSettingsTick();
+  try {
+    const st = await tfHandlers.enable(email, code);
+    tfSettings.enabled = Boolean(st?.enabled);
+    tfSettings.emailHint = st?.emailHint ?? "";
+    tfSettings.sentEmail = "";
+    tfSettings.codeDeadline = 0;
+    tfSetupEmailEl.value = "";
+    tfSetupCodeEl.value = "";
+    setAccountMessage(tfSetupMessageEl, "", "");
+    setAccountMessage(tfOffMessageEl, "ok", t("tfEnabledDone"));
+  } catch (err) {
+    if (err.code === "expired" || err.code === "locked") tfSettings.codeDeadline = 0;
+    setAccountMessage(tfSetupMessageEl, "error", twoFactorErrorText(err));
+  } finally {
+    tfSettings.busy = false;
+    renderTwoFactorSettings();
+  }
+});
+
+tfOffFormEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!tfHandlers || tfSettings.busy) return;
+  const password = tfOffPasswordEl.value;
+  if (!password) {
+    setAccountMessage(tfOffMessageEl, "error", t("accountPasswordNeeded"));
+    tfOffPasswordEl.focus();
+    return;
+  }
+  tfSettings.busy = true;
+  setAccountMessage(tfOffMessageEl, "info", "…");
+  tfSettingsTick();
+  try {
+    const st = await tfHandlers.disable(password);
+    tfSettings.enabled = Boolean(st?.enabled);
+    tfSettings.emailHint = st?.emailHint ?? "";
+    tfOffPasswordEl.value = "";
+    setAccountMessage(tfOffMessageEl, "", "");
+    setAccountMessage(tfSetupMessageEl, "ok", t("tfDisabledDone"));
+  } catch (err) {
+    setAccountMessage(tfOffMessageEl, "error", twoFactorErrorText(err));
+  } finally {
+    tfSettings.busy = false;
+    renderTwoFactorSettings();
+  }
+});
+
+window.addEventListener("duels:languagechange", () => {
+  renderTwoFactorSettings();
+  const note = tfSetupFormEl.parentElement.querySelector(".tfLoadNote");
+  if (note) note.textContent = t("tfLoadFailed");
 });
 
 accountNewNameEl.addEventListener("input", disarmRename);
@@ -6292,6 +6503,7 @@ export function onRestartClick(callback) {
 }
 
 export function showAuthGate() {
+  exitLoginTwoFactor();
   authGateEl.hidden = false;
 }
 
@@ -6332,6 +6544,273 @@ export function onAuthSubmit({ onLogin, onSignup }) {
     onSignup(authUsernameEl.value.trim(), authPasswordEl.value);
   });
 }
+
+// ── 로그인 2단계 인증(0. 설계/24. 계정 관리.md "2단계 인증", 3. 서버/two_factor.py) ─────────────────────────────
+// 비밀번호가 맞았는데 2단계 인증을 켜 둔 계정이면 main.js가 startLoginTwoFactor를 부른다. 이 단계가 화면(칸 6개 · 남은 시간 막대 ·
+// 다시 받기 기다림)을 맡고, 서버 요청은 main.js가 넘긴 send(email) · verify(code)가 한다 — 실패하면 Error의 code(서버가 준 까닭)로
+// 지금 언어의 안내를 고른다. err.abort가 붙어 오거나 code가 "ticket"이면 이 로그인은 끝난 것이라 로그인 단계로 돌아간다.
+const authLoginStepEl = el("authLoginStep");
+const authTwoFactorEl = el("authTwoFactor");
+const authTfIntroEl = el("authTfIntro");
+const authTfFormEl = el("authTfForm");
+const authTfEmailEl = el("authTfEmail");
+const authTfSendBtnEl = el("authTfSendBtn");
+const authTfCodeEl = el("authTfCode");
+const authTfCodeInputEl = el("authTfCodeInput");
+const authTfCellEls = [...authTfCodeEl.querySelectorAll(".agCodeCell")];
+const authTfTimerEl = el("authTfTimer");
+const authTfBarEl = el("authTfBar");
+const authTfInfoEl = el("authTfInfo");
+const authTfErrorEl = el("authTfError");
+const authTfVerifyBtnEl = el("authTfVerifyBtn");
+const authTfBackBtnEl = el("authTfBackBtn");
+
+const TF_CODE_LEN = 6;
+// 서버(two_factor.py의 CODE_ALPHABET)는 영문 대문자와 숫자만 쓴다(헷갈리는 I · O · 0 · 1은 아예 없다). 소문자는 대문자로 바꾸고,
+// 붙여 넣은 글의 빈칸 · 기호는 버린다.
+const tfCleanCode = (raw) => String(raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, TF_CODE_LEN);
+const tfClock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+// 실패 까닭(서버의 code) → 지금 언어의 안내. 이메일이 틀린 것은 로그인(등록한 주소와 다름)과 설정(주소 모양이 틀림)이 뜻이 달라
+// 부르는 쪽이 고른다. 모르는 까닭은 서버가 준 문구 그대로.
+function twoFactorErrorText(err, emailKey = "tfErr_emailInvalid") {
+  switch (err?.code) {
+    case "email": return t(emailKey);
+    case "wait": return t("tfErr_wait", err.retryAfter ?? 15);
+    case "missing": case "expired": case "invalid": case "locked": case "ticket": case "password":
+      return t(`tfErr_${err.code}`);
+    default: return err?.message ?? "";
+  }
+}
+
+let loginTf = null; // { send, verify, emailHint, codeSeconds, resendSeconds, codeDeadline, resendAt, sentOnce, expired, busy }
+let loginTfTimer = 0;
+
+function tfSetError(message) {
+  authTfErrorEl.textContent = message ?? "";
+  authTfErrorEl.hidden = !message;
+}
+
+function tfSetInfo(text, kind = "") {
+  authTfInfoEl.textContent = text ?? "";
+  authTfInfoEl.dataset.kind = kind;
+}
+
+// 칸 6개를 숨은 입력 칸의 글자로 채운다 — 새로 들어온 글자는 톡 튀어나오고, 다음에 적을 칸에 깜빡이는 커서가 선다.
+function tfRenderCells() {
+  const value = authTfCodeInputEl.value;
+  const focused = document.activeElement === authTfCodeInputEl;
+  authTfCellEls.forEach((cell, i) => {
+    const ch = value[i] ?? "";
+    if (cell.textContent !== ch) {
+      cell.textContent = ch;
+      cell.classList.remove("pop");
+      if (ch) {
+        void cell.offsetWidth;
+        cell.classList.add("pop");
+      }
+    }
+    cell.classList.toggle("filled", Boolean(ch));
+    cell.classList.toggle("cur", focused && i === value.length);
+  });
+  authTfCodeEl.classList.toggle("full", value.length === TF_CODE_LEN);
+}
+
+// 0.2초마다 — 다시 받기 단추의 기다림, 남은 시간 글씨와 막대, 1분이 지나면 번호를 못 쓰게 바꾼다.
+function tfTick() {
+  const tf = loginTf;
+  if (!tf) return;
+  const now = Date.now();
+  const wait = Math.ceil((tf.resendAt - now) / 1000);
+  authTfSendBtnEl.disabled = tf.busy || wait > 0;
+  authTfSendBtnEl.textContent = wait > 0 ? t("tfResendIn", wait) : t(tf.sentOnce ? "tfResendBtn" : "tfSendBtn");
+  const field = authTfCodeEl.parentElement;
+  if (tf.codeDeadline) {
+    const left = Math.max(0, tf.codeDeadline - now);
+    const sec = Math.ceil(left / 1000);
+    authTfTimerEl.textContent = left > 0 ? t("tfTimeLeft", tfClock(sec)) : "";
+    authTfBarEl.style.transform = `scaleX(${(left / (tf.codeSeconds * 1000)).toFixed(4)})`;
+    field.classList.toggle("low", left > 0 && sec <= 10);
+    if (left <= 0 && !tf.expired) tfExpire();
+  } else {
+    authTfTimerEl.textContent = "";
+    authTfBarEl.style.transform = "scaleX(0)";
+    field.classList.remove("low");
+  }
+  authTfVerifyBtnEl.disabled = tf.busy || tf.expired;
+}
+
+// 번호의 효력이 사라졌다(1분이 지났거나, 서버가 만료 · 잠김이라고 했다) — 다시 받아야 한다.
+function tfExpire() {
+  const tf = loginTf;
+  if (!tf) return;
+  tf.expired = true;
+  tf.codeDeadline = 0;
+  authTfCodeEl.classList.add("expired");
+  authTfCodeEl.classList.remove("ready");
+  tfSetInfo(t("tfErr_expired"), "warn");
+}
+
+async function tfSend() {
+  const tf = loginTf;
+  if (!tf || tf.busy || Date.now() < tf.resendAt) return;
+  const email = authTfEmailEl.value.trim();
+  if (!email) {
+    tfSetError(t("tfEmailNeeded"));
+    authTfEmailEl.focus();
+    return;
+  }
+  tf.busy = true;
+  tfSetError(null);
+  tfTick();
+  try {
+    const res = await tf.send(email);
+    if (loginTf !== tf) return;
+    const now = Date.now();
+    tf.sentOnce = true;
+    tf.expired = false;
+    tf.codeSeconds = res?.expiresIn ?? tf.codeSeconds;
+    tf.codeDeadline = now + tf.codeSeconds * 1000;
+    tf.resendAt = now + (res?.resendIn ?? tf.resendSeconds) * 1000;
+    authTfCodeEl.classList.remove("expired", "bad", "good");
+    authTfCodeEl.classList.add("ready");
+    authTfCodeInputEl.value = "";
+    tfSetInfo(t("tfSent"), "ok");
+    authTfCodeInputEl.focus();
+    tfRenderCells();
+  } catch (err) {
+    if (loginTf !== tf) return;
+    if (err.abort || err.code === "ticket") {
+      abortLoginTwoFactor(err.abort ? err.message : twoFactorErrorText(err));
+      return;
+    }
+    if (err.code === "wait") tf.resendAt = Date.now() + (err.retryAfter ?? tf.resendSeconds) * 1000;
+    tfSetError(twoFactorErrorText(err, "tfErr_emailMismatch"));
+  } finally {
+    tf.busy = false;
+    tfTick();
+  }
+}
+
+async function tfVerify() {
+  const tf = loginTf;
+  if (!tf || tf.busy) return;
+  const code = tfCleanCode(authTfCodeInputEl.value);
+  let error = null;
+  if (!tf.sentOnce) error = t("tfErr_missing");
+  else if (tf.expired) error = t("tfErr_expired");
+  else if (code.length < TF_CODE_LEN) error = t("tfCodeShort");
+  if (error) {
+    tfSetError(error);
+    (tf.sentOnce ? authTfCodeInputEl : authTfEmailEl).focus();
+    return;
+  }
+  tf.busy = true;
+  tfSetError(null);
+  tfTick();
+  try {
+    await tf.verify(code);
+    // 맞았다 — main.js가 게임으로 들어가며 로그인 화면을 닫는다. 다음에 로그인 화면이 뜨면(showAuthGate) 로그인 단계부터다.
+    authTfCodeEl.classList.add("good");
+  } catch (err) {
+    if (loginTf !== tf) return;
+    if (err.abort || err.code === "ticket") {
+      abortLoginTwoFactor(err.abort ? err.message : twoFactorErrorText(err));
+      return;
+    }
+    tfSetError(twoFactorErrorText(err));
+    if (err.code === "expired" || err.code === "locked") tfExpire();
+    if (err.code === "invalid") {
+      // 칸을 흔들고 비운다 — 바로 다시 적을 수 있게.
+      authTfCodeEl.classList.remove("bad");
+      void authTfCodeEl.offsetWidth;
+      authTfCodeEl.classList.add("bad");
+      setTimeout(() => {
+        if (loginTf !== tf) return;
+        authTfCodeInputEl.value = "";
+        tfRenderCells();
+      }, 420);
+      authTfCodeInputEl.focus();
+    }
+  } finally {
+    tf.busy = false;
+    tfTick();
+  }
+}
+
+// 로그인 단계로 돌아간다(다른 계정으로 · 로그인 시간 지남 · 다른 곳에서 플레이 중).
+function exitLoginTwoFactor() {
+  loginTf = null;
+  clearInterval(loginTfTimer);
+  loginTfTimer = 0;
+  authTwoFactorEl.hidden = true;
+  authLoginStepEl.hidden = false;
+}
+
+function abortLoginTwoFactor(message) {
+  exitLoginTwoFactor();
+  setAuthError(message || null);
+  authPasswordEl.value = "";
+  authPasswordEl.focus();
+}
+
+export function startLoginTwoFactor({ emailHint = "", codeSeconds = 60, resendSeconds = 15 } = {}, { send, verify }) {
+  loginTf = {
+    send, verify, emailHint, codeSeconds, resendSeconds,
+    codeDeadline: 0, resendAt: 0, sentOnce: false, expired: false, busy: false,
+  };
+  setAuthError(null);
+  authTfIntroEl.textContent = t("tfLoginIntro", emailHint);
+  authTfEmailEl.value = "";
+  authTfCodeInputEl.value = "";
+  authTfCodeEl.className = "agCode";
+  tfSetError(null);
+  tfSetInfo(t("tfCodeHint"));
+  tfRenderCells();
+  authLoginStepEl.hidden = true;
+  authTwoFactorEl.hidden = false;
+  clearInterval(loginTfTimer);
+  loginTfTimer = setInterval(tfTick, 200);
+  tfTick();
+  authTfEmailEl.focus();
+}
+
+authTfSendBtnEl.addEventListener("click", (e) => {
+  e.preventDefault();
+  tfSend();
+});
+// 이메일 칸에서 Enter는 "인증 번호 받기"(폼 제출 = 확인이 아니라).
+authTfEmailEl.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  tfSend();
+});
+authTfCodeInputEl.addEventListener("input", () => {
+  const clean = tfCleanCode(authTfCodeInputEl.value);
+  if (authTfCodeInputEl.value !== clean) authTfCodeInputEl.value = clean;
+  authTfCodeEl.classList.remove("bad");
+  tfSetError(null);
+  tfRenderCells();
+  // 6자리가 다 차면 바로 확인한다.
+  if (clean.length === TF_CODE_LEN && loginTf?.sentOnce && !loginTf.expired) tfVerify();
+});
+for (const type of ["focus", "blur", "keyup", "click"]) authTfCodeInputEl.addEventListener(type, tfRenderCells);
+authTfFormEl.addEventListener("submit", (e) => {
+  e.preventDefault();
+  tfVerify();
+});
+authTfBackBtnEl.addEventListener("click", (e) => {
+  e.preventDefault();
+  abortLoginTwoFactor(null);
+});
+window.addEventListener("duels:languagechange", () => {
+  if (!loginTf) return;
+  authTfIntroEl.textContent = t("tfLoginIntro", loginTf.emailHint);
+  if (!authTfInfoEl.dataset.kind) tfSetInfo(t("tfCodeHint"));
+  else if (authTfInfoEl.dataset.kind === "ok") tfSetInfo(t("tfSent"), "ok");
+  else if (authTfInfoEl.dataset.kind === "warn") tfSetInfo(t("tfErr_expired"), "warn");
+  tfTick();
+});
 
 // 프로필 화면이 닉네임과 머리글자에 쓴다 — profile 객체에는 username 게터가 없고(계산에
 // 안 쓰이는 값이라) 로그인할 때 이 함수로만 들어오기 때문에, 여기서 한 번 기억해 둔다.

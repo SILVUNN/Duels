@@ -53,6 +53,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | `DUELS_TRUST_PROXY` | `1`이면 실제 접속 주소를 `X-Forwarded-For` 맨 끝에서 읽는다(투표의 IP당 제한 · 요청 로그). 리버스 프록시 뒤에서만 켠다 |
 | `DUELS_ADMIN_PASSWORD` | 관리자 계정이 없을 때 만들 비밀번호 |
 | `TOSS_CLIENT_KEY` · `TOSS_SECRET_KEY` | 토스페이먼츠 키 |
+| `DUELS_SMTP_HOST` · `DUELS_SMTP_PORT` · `DUELS_SMTP_SSL` · `DUELS_SMTP_USER` · `DUELS_SMTP_PASSWORD` · `DUELS_SMTP_FROM` | 2단계 인증 번호를 보낼 메일 서버(`mailer.py`). 포트는 비우면 587(STARTTLS), `DUELS_SMTP_SSL=1`이면 465. **비우면 메일을 보내지 않고 서버 로그에 번호를 찍는다**(시험용) — 켤 때 콘솔에 어느 쪽인지 나온다 |
 
 실제 서버에 올릴 때는 [4. 배포](../4.%20배포/README.md)의 Docker Compose 구성이 이 값들을 채웁니다.
 
@@ -74,7 +75,9 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/maps/publish` | 필요 | `{code, on}` 공개·비공개 |
 | POST | `/api/maps/like` | 필요 | `{code, on}` 좋아요 |
 | POST | `/api/signup` | — | `{username, password, pid?}` → 계정 생성, 토큰·프로필 반환. 비속어 · 욕설이 든 아이디는 400(`profanity.py`) |
-| POST | `/api/login` | — | `{username, password, pid?}` → 토큰·프로필 반환. 게임은 `pid`를 보내고, 다른 기기·브라우저가 이 계정으로 플레이 중이면 409 `ALREADY_PLAYING`(관리자 페이지는 `pid`를 안 보내 제한받지 않는다, `presence.py`) |
+| POST | `/api/login` | — | `{username, password, pid?}` → 토큰·프로필 반환(2단계 인증을 켜 둔 계정은 대신 `{twoFactor: true, ticket, …}` — 아래 `/api/login/2fa/*`). 게임은 `pid`를 보내고, 다른 기기·브라우저가 이 계정으로 플레이 중이면 409 `ALREADY_PLAYING`(관리자 페이지는 `pid`를 안 보내 제한받지 않는다, `presence.py`) |
+| POST | `/api/login/2fa/send` | — | 2단계 인증(`two_factor.py`, 0. 설계/24. 계정 관리.md) — `/api/login`이 켜 둔 계정에 준 `{twoFactor, ticket, emailHint, codeSeconds, resendSeconds}`의 표로 `{ticket, email}`. 등록한 주소와 같아야(대소문자 무시) 영문 대문자 · 숫자 6자리 번호(1분)를 보낸다 → `{ok, expiresIn, resendIn}`. 15초 안에 다시 받으면 429 `code: "wait"`(`retryAfter`) |
+| POST | `/api/login/2fa/verify` | — | `{ticket, code}` → 맞으면 `/api/login`과 같은 응답(토큰 · 프로필). 실패는 400에 `code`: `missing` · `expired` · `invalid` · `locked`(5번 틀림) · `ticket`(로그인 표 10분 지남 · 다 씀) |
 | POST | `/api/logout` | 토큰 | 현재 세션 토큰 무효화 · 플레이 자리도 푼다 |
 | POST | `/api/presence/claim` | 토큰 | `{pid}` — 저장된 세션으로 게임에 다시 들어올 때 자리를 잡는다. 다른 곳이 플레이 중이면 409 `ALREADY_PLAYING` |
 | POST | `/api/presence/leave` | 본문 토큰 | `{token, pid}` — 창을 닫을 때 `sendBeacon`으로 자리를 푼다(헤더를 못 붙여 본문에 싣는다). 그 페이지가 잡은 자리만 푼다 |
@@ -88,6 +91,10 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/notices/read` | 토큰 | 게임이 보여 준 알림을 읽음으로 — 본문 `{ids}`, 자기 알림만 바뀐다 → `{ok, read}` |
 | POST | `/api/account/password` | 토큰 | 비밀번호 바꾸기 — 본문 `{current, next}`, 다른 기기의 로그인을 끊는다(이 세션은 그대로) → `{ok, signedOut}` (0. 설계/24. 계정 관리.md) |
 | POST | `/api/account/rename` | 토큰 | 이름(아이디) 바꾸기 — 본문 `{name, password}`, 30일에 한 번 · 버린 이름 30일 보호 · 매치/대기열/파티 중 409 · 관리자 불가. 아이디가 든 모든 칸을 한 트랜잭션에서 고친다(`rename.py`) → `{ok, username, nextAt}` |
+| GET | `/api/account/2fa` | 토큰 | 2단계 인증 상태 `{enabled, emailHint, codeSeconds, resendSeconds}` |
+| POST | `/api/account/2fa/send` | 토큰 | 켜기 전에 그 주소가 내 것인지 — `{email}`로 번호를 보낸다 → `{ok, emailHint, expiresIn, resendIn}` |
+| POST | `/api/account/2fa/enable` | 토큰 | `{email, code}` — 받은 번호가 맞으면 켠다 → `{enabled, emailHint}` |
+| POST | `/api/account/2fa/disable` | 토큰 | `{password}` — 비밀번호가 맞으면 끈다(틀리면 400 `code: "password"`) → `{enabled: false}` |
 | GET | `/api/server-status` | — | `{paused, message}` — 서버 일시정지 여부 |
 | GET | `/api/announcement` | — | `{announcement}` — 현재 활성 공지(없으면 null) |
 | POST | `/api/weapon-stats` | 토큰 | 라운드가 끝날 때 그 라운드의 무기별 피해·사용 시간을 보고한다 (관리자 페이지 "총" 카드용) |
@@ -96,6 +103,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/songs/delete` | 토큰(관리자) | `{id}` — 곡 지우기. 메뉴에서 트는 곡이면 1번 곡으로 돌린다 |
 | GET | `/api/menu-song` | — | 메뉴 배경음악으로 고른 곡이 만든 곡이면 `{id, rev, song}`(아니면 404) — 게임이 받아 직접 굽는다 |
 | POST | `/api/admin/reset-password` | 토큰(관리자) | `{username}` — 비밀번호를 잊은 계정에 10자 임시 비밀번호를 만들어 응답으로 한 번만 준다(저장하지 않음), 그 계정의 모든 로그인을 끊는다. 관리자 계정은 안 된다 → `{ok, username, password}` |
+| POST | `/api/admin/two-factor-off` | 토큰(관리자) | `{username}` — 등록한 이메일을 잃은 계정의 2단계 인증을 끈다(본인 확인은 관리자가 따로) → `{ok, username, wasOn}` |
 | POST | `/api/admin/give-pass-tokens` | 토큰(관리자) | `{username, amount}` — 패스 토큰 지급(1000 이하). 지급 누계만 올리고 게임이 그 차이를 패스에 더한다 |
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
 | POST | `/api/admin/give-levels` · `/api/admin/take-levels` | 토큰(관리자) | `{username, amount}` — 레벨 지급 · 차감(1000조 이하, 1 아래로는 안 내려감). 같은 지급 누계 방식(`levelGrants` · `levelTakes`) |

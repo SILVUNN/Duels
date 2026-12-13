@@ -57,7 +57,12 @@ async function request(path, { method = "GET", body } = {}) {
   const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   let data = null;
   try { data = await res.json(); } catch { /* 본문 없는 응답 */ }
-  if (!res.ok) throw new Error(data?.error ?? `요청이 실패했습니다 (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(data?.error ?? `요청이 실패했습니다 (${res.status})`);
+    if (typeof data?.code === "string") err.code = data.code; // 2단계 인증의 "ticket" · "wait" 등
+    if (Number.isFinite(data?.retryAfter)) err.retryAfter = data.retryAfter;
+    throw err;
+  }
   return data;
 }
 
@@ -130,18 +135,141 @@ el("loginForm").addEventListener("submit", async (e) => {
   button.disabled = true;
   try {
     const loginResult = await request("/api/login", { method: "POST", body: { username, password } });
-    token = loginResult.token;
-    // 로그인 자체는 모든 계정이 할 수 있다(게임과 같은 API) — 관리자인지는 whoami가
-    // 알려주는 isAdmin으로 판단해서 보여줄 카드만 가른다(위 showDashboard 참고).
-    const who = await request("/api/admin/whoami");
-    storeToken(loginResult.token);
-    showDashboard(who.username, who.isAdmin);
+    // 2단계 인증을 켜 둔 계정 — 게임과 똑같이 등록한 이메일로 받은 번호를 넣어야 들어온다(아래 loginTfForm).
+    if (loginResult.twoFactor) {
+      startAdminTwoFactor(loginResult);
+      return;
+    }
+    await finishLogin(loginResult.token);
   } catch (err) {
     token = null;
     errorEl.textContent = err.message;
     errorEl.hidden = false;
   } finally {
     button.disabled = false;
+  }
+});
+
+// 로그인 자체는 모든 계정이 할 수 있다(게임과 같은 API) — 관리자인지는 whoami가 알려주는 isAdmin으로 판단해서 보여줄 카드만
+// 가른다(위 showDashboard 참고).
+async function finishLogin(newToken) {
+  token = newToken;
+  const who = await request("/api/admin/whoami");
+  storeToken(newToken);
+  showDashboard(who.username, who.isAdmin);
+}
+
+// ── 2단계 인증(0. 설계/24. 계정 관리.md "2단계 인증", 3. 서버/two_factor.py) ───────────────────────────
+// 비밀번호가 맞으면 로그인 표(ticket)가 온다 → 등록한 이메일 주소를 적어 번호(영문 대문자 · 숫자 6자리, 1분)를 받고 넣는다.
+let adminTf = null; // { ticket, codeDeadline, resendAt, timer }
+
+function setTfError(text) {
+  el("loginTfError").textContent = text ?? "";
+  el("loginTfError").hidden = !text;
+}
+
+function tickAdminTf() {
+  if (!adminTf) return;
+  const now = Date.now();
+  const wait = Math.ceil((adminTf.resendAt - now) / 1000);
+  const send = el("loginTfSend");
+  send.disabled = adminTf.busy || wait > 0;
+  send.textContent = wait > 0 ? `${wait}초 뒤 다시 받기` : adminTf.sent ? "다시 받기" : "인증 번호 받기";
+  const left = adminTf.codeDeadline ? Math.max(0, adminTf.codeDeadline - now) : 0;
+  const sec = Math.ceil(left / 1000);
+  el("loginTfTimer").textContent = left > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} 남음` : "";
+  el("loginTfTimer").classList.toggle("low", left > 0 && sec <= 10);
+  if (adminTf.codeDeadline && left <= 0) {
+    adminTf.codeDeadline = 0;
+    setTfError("인증 번호의 효력이 사라졌습니다(1분) — 다시 받아 주세요.");
+  }
+}
+
+function startAdminTwoFactor({ ticket, emailHint }) {
+  stopAdminTwoFactor();
+  adminTf = { ticket, codeDeadline: 0, resendAt: 0, sent: false, busy: false, timer: setInterval(tickAdminTf, 250) };
+  el("loginForm").hidden = true;
+  el("loginTfForm").hidden = false;
+  el("loginTfNote").textContent = `이 계정은 2단계 인증을 켜 두었습니다. 등록한 이메일 주소(${emailHint ?? ""})를 적고 받은 인증 번호 6자리를 넣어 주세요.`;
+  el("loginTfEmail").value = "";
+  el("loginTfCode").value = "";
+  setTfError(null);
+  tickAdminTf();
+  el("loginTfEmail").focus();
+}
+
+function stopAdminTwoFactor(message) {
+  if (adminTf) clearInterval(adminTf.timer);
+  adminTf = null;
+  el("loginTfForm").hidden = true;
+  el("loginForm").hidden = false;
+  const errorEl = el("loginError");
+  errorEl.textContent = message ?? "";
+  errorEl.hidden = !message;
+}
+
+async function sendAdminTfCode() {
+  if (!adminTf || adminTf.busy || Date.now() < adminTf.resendAt) return;
+  const email = el("loginTfEmail").value.trim();
+  if (!email) {
+    setTfError("이메일 주소를 적어 주세요.");
+    return;
+  }
+  const tf = adminTf;
+  tf.busy = true;
+  setTfError(null);
+  tickAdminTf();
+  try {
+    const res = await request("/api/login/2fa/send", { method: "POST", body: { ticket: tf.ticket, email } });
+    const now = Date.now();
+    tf.sent = true;
+    tf.codeDeadline = now + (res.expiresIn ?? 60) * 1000;
+    tf.resendAt = now + (res.resendIn ?? 15) * 1000;
+    el("loginTfCode").value = "";
+    el("loginTfCode").focus();
+  } catch (err) {
+    if (err.code === "ticket") return stopAdminTwoFactor(err.message);
+    if (err.code === "wait") tf.resendAt = Date.now() + (err.retryAfter ?? 15) * 1000;
+    setTfError(err.message);
+  } finally {
+    tf.busy = false;
+    tickAdminTf();
+  }
+}
+
+el("loginTfSend").addEventListener("click", sendAdminTfCode);
+el("loginTfEmail").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  sendAdminTfCode();
+});
+el("loginTfCode").addEventListener("input", (e) => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+});
+el("loginTfBack").addEventListener("click", () => stopAdminTwoFactor(null));
+el("loginTfForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!adminTf || adminTf.busy) return;
+  const code = el("loginTfCode").value;
+  if (!adminTf.sent) return setTfError("먼저 인증 번호를 받아 주세요.");
+  if (code.length < 6) return setTfError("인증 번호 6자리를 모두 넣어 주세요.");
+  const tf = adminTf;
+  tf.busy = true;
+  el("loginTfVerify").disabled = true;
+  setTfError(null);
+  try {
+    const res = await request("/api/login/2fa/verify", { method: "POST", body: { ticket: tf.ticket, code } });
+    stopAdminTwoFactor(null);
+    await finishLogin(res.token);
+  } catch (err) {
+    token = null;
+    if (err.code === "ticket" || !adminTf) return stopAdminTwoFactor(err.message);
+    if (err.code === "expired" || err.code === "locked") tf.codeDeadline = 0;
+    setTfError(err.message);
+  } finally {
+    tf.busy = false;
+    el("loginTfVerify").disabled = false;
+    tickAdminTf();
   }
 });
 
@@ -744,6 +872,26 @@ el("resetPasswordButton").addEventListener("click", async () => {
     el("resetPasswordResult").hidden = false;
     setResetPasswordStatus(`${res.username} 계정에 임시 비밀번호를 만들고 모든 로그인을 끊었습니다.`, "ok");
     refreshOnlineUsers();
+  } catch (err) {
+    setResetPasswordStatus(err.message, "error");
+  }
+});
+
+// 2단계 인증 끄기 — 등록한 이메일을 잃은 사람용. 이것도 두 번 눌러야 한다.
+let resetTwoFactorArmed = { username: "", at: 0 };
+el("resetTwoFactorButton").addEventListener("click", async () => {
+  const username = el("resetPasswordUsernameInput").value.trim();
+  el("resetPasswordResult").hidden = true;
+  if (!username) return;
+  if (resetTwoFactorArmed.username !== username || Date.now() - resetTwoFactorArmed.at > 5000) {
+    resetTwoFactorArmed = { username, at: Date.now() };
+    setResetPasswordStatus(`${username} 계정의 2단계 인증을 끕니다. 맞으면 5초 안에 한 번 더 누르세요.`, "");
+    return;
+  }
+  resetTwoFactorArmed = { username: "", at: 0 };
+  try {
+    const res = await request("/api/admin/two-factor-off", { method: "POST", body: { username } });
+    setResetPasswordStatus(res.wasOn ? `${res.username} 계정의 2단계 인증을 껐습니다.` : `${res.username} 계정은 2단계 인증을 켜 두지 않았습니다.`, "ok");
   } catch (err) {
     setResetPasswordStatus(err.message, "error");
   }
