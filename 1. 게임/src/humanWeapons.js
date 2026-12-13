@@ -457,6 +457,47 @@ function buildVoidMedkit(b) {
   for (const [x, y] of [[-0.28, 0.46], [0, 0.5], [0.28, 0.46]]) b.add("voidGlow", shard.clone(), [x, y, 0]);
   return { muzzle: [0, 0, -0.3] };
 }
+// 월광 메디킷(신성, 달빛 뽑기) — 1인칭 viewmodel.js의 moonbeamShell과 같은 짜임: 밤하늘 에나멜 원반에 은 테 · 잔 홈, 앞뒤 면에 달의
+// 모양 여덟과 월장석 진주, 은 초승달 덮개와 빛나는 네 갈래 별, 위에 회중시계 용두와 고리. 달빛 뽑기 스킨이지만 새로 깎은 모양이라
+// 달빛으로 다시 칠하지 않는다(ownLook).
+function buildMoonbeamMedkit(b) {
+  b.lathe("moonSky", [[0, -0.1], [0.3, -0.095], [0.4, -0.07], [0.44, -0.035], [0.44, 0.035], [0.4, 0.07], [0.3, 0.095], [0, 0.1]], 40);
+  for (const z of [-0.075, 0.075]) b.add("moonSilver", new THREE.TorusGeometry(0.43, 0.022, 8, 56), [0, 0, z]);
+  b.tube("moonSilver", 0.445, 0.445, 0.06, [0, 0, 0], 48);
+  const star = (r, inner) => {
+    const s = new THREE.Shape();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 2 + (i / 8) * Math.PI * 2;
+      const rr = i % 2 ? r * inner : r;
+      if (i === 0) s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    s.closePath();
+    return s;
+  };
+  const crescent = new THREE.Shape();
+  crescent.absarc(0, 0, 0.24, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0.09, 0.03, 0.19, 0, Math.PI * 2, true);
+  crescent.holes.push(hole);
+  for (const side of [-1, 1]) {
+    const z = side * 0.1;
+    const face = side > 0 ? [0, 0, 0] : [0, Math.PI, 0];
+    b.add("moonNavy", new THREE.CircleGeometry(0.36, 40), [0, 0, z], face);
+    b.add("moonGlow", new THREE.SphereGeometry(0.13, 20, 14).scale(1, 1, 0.55), [0, 0.03, z]);
+    b.add("moonSilver", new THREE.ExtrudeGeometry(crescent, { depth: 0.02, bevelEnabled: false, curveSegments: 20 }).rotateZ(0.5), [-0.03 * side, 0.01, z + side * 0.01], face);
+    b.add("moonGlow", new THREE.ExtrudeGeometry(star(0.13, 0.3), { depth: 0.02, bevelEnabled: false }), [0.06 * side, -0.02, z + side * 0.025], face);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 2 + (i / 8) * Math.PI * 2;
+      b.add("moonGlow", new THREE.SphereGeometry(0.026, 10, 8).scale(1, 1, 0.5), [Math.cos(a) * 0.4, Math.sin(a) * 0.4, z * 0.98]);
+    }
+  }
+  b.tube("moonSilver", 0.03, 0.03, 0.08, [0, 0.47, 0], 12, [Math.PI / 2, 0, 0]);
+  b.tube("moonSilver", 0.055, 0.055, 0.05, [0, 0.53, 0], 16, [Math.PI / 2, 0, 0]);
+  b.add("moonSilver", new THREE.TorusGeometry(0.08, 0.016, 8, 24).scale(1, 0.85, 1), [0, 0.64, 0]);
+  b.add("moonGlow", new THREE.ExtrudeGeometry(star(0.06, 0.38), { depth: 0.012, bevelEnabled: false }), [0.12, 0.45, 0.02]);
+  return { muzzle: [0, 0, -0.3] };
+}
 function buildCalculator(b) {
   b.box("dark", [0.96, 1.36, 0.1], [0, 0, 0], undefined, 0.04);
   b.box("poly", [0.86, 1.26, 0.012], [0, 0, -0.052], undefined, 0.004);
@@ -2675,6 +2716,15 @@ const MODELS = {
       left: grip([-0.47, -0.3, 0.02], [0, 0, -0.12]),
     },
   },
+  moonbeamMedkit: {
+    build: buildMoonbeamMedkit,
+    ownLook: true,
+    hold: {
+      pos: [0.02, 4.86, -1.5], rot: [-0.1, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.44, -0.12, 0.02], [0, 0, 0.12]),
+      left: grip([-0.44, -0.12, 0.02], [0, 0, -0.12]),
+    },
+  },
   computerMedkit: {
     build: buildComputerMedkit,
     hold: {
@@ -3103,7 +3153,7 @@ const SKIN_MODEL = new Set([
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
   "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalSpring", "crystalScythe", "cyberStrongGun", "retroMinigun", "pixelDoubleHandgun", "crystalBombLauncher",
   "ultimateKnife", "ultimateSniper", "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
-  "crystalGrenade", "energyLauncher",
+  "crystalGrenade", "energyLauncher", "moonbeamMedkit",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",
@@ -3128,7 +3178,7 @@ export function gunModel(name) {
   const def = MODELS[name] ?? MODELS.rifle;
   const b = new GunBuilder();
   const { muzzle } = def.build(b);
-  const out = { name, geos: b.build(), muzzle, hold: def.hold };
+  const out = { name, geos: b.build(), muzzle, hold: def.hold, ownLook: !!def.ownLook };
   _built.set(name, out);
   return out;
 }

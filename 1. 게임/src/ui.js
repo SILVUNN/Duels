@@ -806,7 +806,13 @@ function updateCountdown(state, countdownLeft) {
 }
 
 export function showBanner(text, duration = 1400) {
+  // 새 안내는 아래에서 다시 떠오른다(같은 자리에 글자만 바뀌면 바뀐 줄 모른다) — 클래스를 뗐다 붙여 전환을 다시 튼다.
+  const fresh = bannerEl.textContent !== text || !bannerEl.classList.contains("show");
   bannerEl.textContent = text;
+  if (fresh) {
+    bannerEl.classList.remove("show");
+    void bannerEl.offsetWidth;
+  }
   bannerEl.classList.add("show");
   if (bannerTimeout) clearTimeout(bannerTimeout);
   bannerTimeout = setTimeout(() => bannerEl.classList.remove("show"), duration);

@@ -315,7 +315,7 @@ export function createExplosionFx(scene) {
   // 충격파 고리 — 맞은 면을 따라 눕는다.
   const ringGeo = new THREE.RingGeometry(0.86, 1, 64);
   const rings = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) { // 신성 스킨의 폭발은 셋씩 쓴다 — 넷이면 겹칠 때 서로 빼앗았다
     const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
       color: 0xffe3b0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     }));
@@ -1852,39 +1852,604 @@ export function createExplosionFx(scene) {
     u.skin.scale.setScalar(pulse);
     u.halo.scale.setScalar(u.radius * 7 * pulse);
   }
-  // 에너지 런처의 폭발 — 에너지 수류탄의 푸른 섬광 · 충격파 위로 한 박자 늦게 두 번째 고리 둘이 번지고, 빛 불티가 위로 솟는다.
-  function plasmaBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
-    energyBlast(position, { normal, size, scorch });
+  // ── 신성 스킨의 고급 폭발(사용자 요청, 2026-12 — "크리스탈 수류탄은 터지는걸 훨씬 더 고퀄하게, 에너지 폭탄 런처는 터지는 거랑 재장전") ──
+  // 풀(pool)에 없는 모양(원석 파편 · 결정 꽃 · 결정 격자 돔 · 플라스마 구 · 번개)은 터질 때마다 묶음(Group)으로 만들어 step(dt)으로 움직인 뒤
+  // 버린다. 모양(지오메트리)은 처음 한 번만 만들어 같이 쓰고, 사라지며 투명해지는 재질 · 매 순간 다시 그리는 번개 모양만 폭발마다 새로
+  // 만들어 끝나면 버린다(disposables).
+  const liveFx = [];
+  function addLiveFx(group, step, disposables) {
+    scene.add(group);
+    liveFx.push({ group, step, disposables });
+  }
+  function stepLiveFx(dt) {
+    for (let i = liveFx.length - 1; i >= 0; i--) {
+      const fx = liveFx[i];
+      if (fx.step(dt) !== false) continue;
+      scene.remove(fx.group);
+      for (const d of fx.disposables) d.dispose();
+      liveFx.splice(i, 1);
+    }
+  }
+  function clearLiveFx() {
+    for (const fx of liveFx) {
+      scene.remove(fx.group);
+      for (const d of fx.disposables) d.dispose();
+    }
+    liveFx.length = 0;
+  }
+  // 유리 · 이온 불티 전용 풀 — 결정 꽃과 가시가 한꺼번에 부서질 때 공용 불티 풀을 다 빼앗지 않게 따로 둔다.
+  const glassSparks = pool(scene, 260, soft, true);
+  function burstGlass(position, dir, { count = 8, speed = 14, spread = 1, colors = [0xffffff], life = 0.55, size = 0.45, grav = 10 } = {}) {
+    for (let i = 0; i < count; i++) {
+      const p = glassSparks.take();
+      p.kind = 2;
+      p.life = life * (0.6 + Math.random() * 0.7);
+      p.size0 = size * (0.7 + Math.random() * 0.6);
+      p.size1 = p.size0 * 0.3;
+      p.sprite.position.copy(position);
+      p.vel.copy(dir);
+      p.vel.x += (Math.random() - 0.5) * spread * 2;
+      p.vel.y += (Math.random() - 0.5) * spread * 2;
+      p.vel.z += (Math.random() - 0.5) * spread * 2;
+      p.vel.normalize().multiplyScalar(speed * (0.45 + Math.random() * 0.75));
+      p.drag = 1.4;
+      p.grav = grav;
+      p.sprite.material.color.set(colors[i % colors.length]);
+      p.sprite.visible = true;
+    }
+  }
+  let fxGeo = null;
+  function fxGeos() {
+    if (fxGeo) return fxGeo;
+    // 육각 결정 — 밑동이 원점이고 위(+y)로 길이 1, 끝이 뾰족하다.
+    const prism = new THREE.LatheGeometry([new THREE.Vector2(0, 0), new THREE.Vector2(0.5, 0.02), new THREE.Vector2(0.44, 0.76), new THREE.Vector2(0, 1)], 6);
+    prism.computeVertexNormals();
+    // 원석 덩어리 — 정이십면체 꼭짓점을 흔든 것 넷(같은 꼭짓점은 같이 움직여 틈이 나지 않는다).
+    const chunks = [0, 1, 2, 3].map((k) => {
+      const g = new THREE.IcosahedronGeometry(1, 0);
+      const pos = g.attributes.position;
+      const jit = new Map();
+      for (let i = 0; i < pos.count; i++) {
+        const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+        if (!jit.has(key)) jit.set(key, 0.62 + Math.random() * 0.6);
+        const m = jit.get(key);
+        pos.setXYZ(i, pos.getX(i) * m, pos.getY(i) * m * (k % 2 ? 0.68 : 1), pos.getZ(i) * m);
+      }
+      g.computeVertexNormals();
+      return g;
+    });
+    fxGeo = {
+      prism,
+      chunks,
+      shard: new THREE.OctahedronGeometry(1, 0).scale(0.35, 1, 0.35),
+      lattice: new THREE.IcosahedronGeometry(1, 1),
+      ball: new THREE.SphereGeometry(1, 32, 20),
+      gyro: new THREE.TorusGeometry(1, 0.022, 8, 120),
+      beam: new THREE.CylinderGeometry(1, 1, 1, 18, 1, true).translate(0, 0.5, 0),
+    };
+    return fxGeo;
+  }
+  let geodeStone = null;
+  const geodeStoneMat = () => (geodeStone ??= new THREE.MeshStandardMaterial({ color: 0x5a4a6c, roughness: 0.88, metalness: 0.05, flatShading: true }));
+  const backOut = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2; // 살짝 넘쳤다가 제자리로
+  function lightFlash(position, n, S, life, s0, s1, color, lift = 1) {
+    const f = flashes.take();
+    f.kind = 0;
+    f.life = life;
+    f.size0 = s0 * S;
+    f.size1 = s1 * S;
+    f.vel.set(0, 0, 0);
+    f.drag = 0;
+    f.grav = 0;
+    f.sprite.position.copy(position).addScaledVector(n, lift);
+    f.sprite.material.color.set(color);
+    f.sprite.visible = true;
+  }
+  function shockRing(position, n, S, delay, radius, color, life = 0.42, lift = 0.15) {
+    const r = rings[ringCursor];
+    ringCursor = (ringCursor + 1) % rings.length;
+    r.alive = true;
+    r.age = 0;
+    r.delay = delay;
+    r.life = life;
+    r.radius = radius * S;
+    r.mesh.material.color.set(color);
+    r.mesh.position.copy(position).addScaledVector(n, lift);
+    r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    r.mesh.visible = delay === 0;
+  }
+  function tintedScorch(position, n, S, color, opacity) {
+    const s = scorches[scorchCursor];
+    scorchCursor = (scorchCursor + 1) % scorches.length;
+    s.alive = true;
+    s.age = 0;
+    s.mesh.position.copy(position).addScaledVector(n, 0.04);
+    s.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    s.mesh.rotateZ(Math.random() * Math.PI * 2);
+    const sc = (10 + Math.random() * 3) * S;
+    s.mesh.scale.set(sc, sc, 1);
+    s.mesh.material.color.set(color);
+    s.mesh.material.opacity = opacity;
+    s.mesh.visible = true;
+  }
+
+  // 크리스탈 수류탄의 폭발 — 원석이 갈라져 터진다. 하얀 · 보랏빛 섬광과 충격파 셋, 테두리만 빛나는 결정 격자 돔이 번지고, 가운데에서
+  // 커다란 결정 꽃(얼음빛 · 자수정 열셋)이 피어난다. 안쪽에 결정이 박힌 원석 껍데기 조각이 돌며 튀어 나가 땅에서 튕기고, 유리 조각이
+  // 흩어진다. 둘레의 땅에서 결정 가시가 두 겹 물결로 솟아(밑동엔 돌가루), 다 솟은 가시와 꽃이 차례로 산산이 부서지며 반짝이 가루가
+  // 천천히 떠오른다. 땅에는 보랏빛 서리 자국.
+  const GEODE_SHATTER = { count: 7, speed: 15, spread: 1, colors: [0xffffff, 0xc9a6ff, 0xbff4ff], life: 0.6, size: 0.5, grav: 12 };
+  const GEODE_DUST = { count: 4, speed: 7, spread: 1.2, colors: [0x8d7da0, 0xc3b4d6], life: 0.5, size: 0.7, grav: 9 };
+  function geodeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const G = fxGeos();
     const n = normal.clone().normalize();
     const S = size;
-    [[0.2, 30, 0x55efff], [0.28, 18, 0xffffff]].forEach(([delay, radius, color]) => {
-      const r = rings[ringCursor];
-      ringCursor = (ringCursor + 1) % rings.length;
-      r.alive = true;
-      r.age = 0;
-      r.delay = delay;
-      r.life = 0.5;
-      r.radius = radius * S;
-      r.mesh.material.color.set(color);
-      r.mesh.position.copy(position).addScaledVector(n, 0.25);
-      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      r.mesh.visible = false;
-    });
+    const u = new THREE.Vector3(1, 0, 0);
+    if (Math.abs(n.x) > 0.9) u.set(0, 0, 1);
+    u.cross(n).normalize();
+    const w = n.clone().cross(u);
+    const local = (x, y, z) => u.clone().multiplyScalar(x).addScaledVector(n, y).addScaledVector(w, z);
+    const grounded = n.y > 0.7; // 땅(바닥 · 엄폐물 윗면)에서 터졌으면 조각이 그 높이에서 튕긴다
+    blastLight.color.set(0xd2bcff);
+    blastLight.position.copy(position).addScaledVector(n, 3);
+    blastLightPeak = 2000 * S;
+    blastLightAge = 0;
+    lightFlash(position, n, S, 0.2, 14, 34, 0xffffff);
+    lightFlash(position, n, S, 0.45, 10, 46, 0xb58cff);
+    shockRing(position, n, S, 0, 24, 0xd8f6ff);
+    shockRing(position, n, S, 0.06, 17, 0xb07cff);
+    shockRing(position, n, S, 0.14, 10, 0xffffff);
+    if (scorch) tintedScorch(position, n, S, 0xd4c2ff, 0.8);
+
+    const group = new THREE.Group();
+    group.position.copy(position);
+    const ice = new THREE.MeshStandardMaterial({ color: 0xc4f2ff, emissive: 0x3c8fe0, emissiveIntensity: 1.1, roughness: 0.05, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.93 });
+    const violet = new THREE.MeshStandardMaterial({ color: 0xdcbcff, emissive: 0x7a3cff, emissiveIntensity: 1.15, roughness: 0.05, metalness: 0.15, flatShading: true, transparent: true, opacity: 0.93 });
+    const lattice = new THREE.MeshBasicMaterial({ color: 0xdccfff, wireframe: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+    const veil = new THREE.MeshBasicMaterial({ color: 0x9c7bff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const glints = [0xffffff, 0xc9a6ff, 0xbff4ff].map((c) => new THREE.SpriteMaterial({ map: soft, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const innerGlow = new THREE.MeshBasicMaterial({ color: 0xeefcff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
+    const haloMat = new THREE.SpriteMaterial({ map: soft, color: 0xb894ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const orient = (obj, dir) => obj.quaternion.setFromUnitVectors(_up, dir);
+    // 꽃을 감싼 빛무리 — 피어 있는 동안 숨 쉬듯 일렁인다.
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.copy(n).multiplyScalar(3.2 * S);
+    group.add(halo);
+
+    // 결정 격자 돔 — 테두리선과 옅은 막.
+    const dome = new THREE.Mesh(G.lattice, lattice);
+    const domeVeil = new THREE.Mesh(G.lattice, veil);
+    group.add(dome, domeVeil);
+
+    // 가운데 결정 꽃 — 곧게 선 큰 결정 하나, 비스듬한 결정 여섯, 바깥으로 누운 작은 결정 여섯.
+    const flower = [];
+    const petal = (dir, len, wid, mat, delay) => {
+      const m = new THREE.Mesh(G.prism, mat);
+      orient(m, dir);
+      m.position.copy(n).multiplyScalar(-0.3 * S);
+      m.scale.setScalar(0.001);
+      const core = new THREE.Mesh(G.prism, innerGlow); // 속에서 빛나는 심
+      core.scale.set(0.42, 0.9, 0.42);
+      m.add(core);
+      const tip = new THREE.Sprite(glints[0]); // 끝에서 반짝이는 빛
+      tip.position.y = 0.97;
+      tip.scale.setScalar(0.001);
+      m.add(tip);
+      group.add(m);
+      flower.push({ m, dir, len, wid, delay, tip, phase: Math.random() * 6 });
+    };
+    petal(n.clone(), 10 * S, 2.3 * S, ice, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const tilt = 0.42 + (i % 2) * 0.14;
+      petal(local(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize(), (5.8 - (i % 2) * 1.3) * S, 1.55 * S, i % 2 ? violet : ice, 0.03 + i * 0.012);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const tilt = 0.98;
+      petal(local(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize(), 3 * S, 1.05 * S, i % 2 ? ice : violet, 0.08 + i * 0.01);
+    }
+
+    // 원석 껍데기 조각 — 바깥은 거친 돌, 안쪽 면에 결정 둘이 박혀 있다.
+    const chunks = [];
+    for (let i = 0; i < 16; i++) {
+      const c = new THREE.Group();
+      c.add(new THREE.Mesh(G.chunks[i % 4], geodeStoneMat()));
+      for (let k = 0; k < 2; k++) {
+        const cr = new THREE.Mesh(G.prism, k ? violet : ice);
+        cr.position.set((Math.random() - 0.5) * 0.5, 0.45, (Math.random() - 0.5) * 0.5);
+        cr.rotation.set((Math.random() - 0.5) * 0.9, 0, (Math.random() - 0.5) * 0.9);
+        cr.scale.set(0.42, 0.85 + Math.random() * 0.55, 0.42);
+        c.add(cr);
+      }
+      const r = (0.55 + Math.random() * 0.6) * S;
+      c.scale.setScalar(r);
+      c.position.copy(n).multiplyScalar(0.8 * S);
+      c.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      randomHemisphere(_v, n, 0.1);
+      group.add(c);
+      chunks.push({
+        c, r, bounces: 0,
+        vel: _v.clone().multiplyScalar((15 + Math.random() * 20) * S).addScaledVector(n, 9 * S),
+        spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14),
+      });
+    }
+    // 유리 조각 — 작은 결정 파편이 빠르게 흩어진다.
+    const shards = [];
     for (let i = 0; i < 28; i++) {
-      const p = sparks.take();
+      const m = new THREE.Mesh(G.shard, i % 3 ? ice : violet);
+      const sc = (0.25 + Math.random() * 0.35) * S;
+      m.scale.setScalar(sc);
+      m.position.copy(n).multiplyScalar(1 * S);
+      randomHemisphere(_v, n, 0.2);
+      group.add(m);
+      shards.push({ m, sc, vel: _v.clone().multiplyScalar((24 + Math.random() * 30) * S), spin: (Math.random() - 0.5) * 30 });
+    }
+    // 땅의 결정 가시 — 안쪽 열, 바깥 열여섯이 거리만큼 늦게 솟는 물결.
+    const gspikes = [];
+    const spikeRing = (count, d0, d1, len0, len1, wid, delay0, perDist) => {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + Math.random() * 0.25;
+        const dist = (d0 + Math.random() * (d1 - d0)) * S;
+        const out = local(Math.cos(a), 0, Math.sin(a));
+        const m = new THREE.Mesh(G.prism, i % 3 === 1 ? violet : ice);
+        m.position.copy(out).multiplyScalar(dist).addScaledVector(n, -0.4 * S);
+        orient(m, n.clone().addScaledVector(out, 0.45 + Math.random() * 0.35).normalize());
+        m.scale.setScalar(0.001);
+        group.add(m);
+        gspikes.push({ m, out, len: (len0 + Math.random() * (len1 - len0)) * S, wid: wid * S * (0.8 + Math.random() * 0.4), delay: delay0 + (dist / S) * perDist, dusted: false, broken: false });
+      }
+    };
+    spikeRing(10, 2.8, 4.2, 4.5, 7, 1.5, 0.04, 0.012);
+    spikeRing(16, 5.5, 8.5, 3, 5.5, 1.15, 0.08, 0.018);
+    // 반짝이 가루 — 천천히 떠오르며 깜빡인다.
+    const motes = [];
+    for (let i = 0; i < 54; i++) {
+      const sp = new THREE.Sprite(glints[i % 3]);
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * 7 * S;
+      sp.position.copy(local(Math.cos(a) * d, (0.4 + Math.random() * 2.5) * S, Math.sin(a) * d));
+      sp.visible = false;
+      group.add(sp);
+      motes.push({
+        sp, age: 0, phase: Math.random() * 6,
+        delay: 0.25 + Math.random() * 0.9, life: 1.2 + Math.random() * 1.2, base: (0.25 + Math.random() * 0.45) * S,
+        vel: n.clone().multiplyScalar((1.2 + Math.random() * 2.4) * S).addScaledVector(local(Math.random() - 0.5, 0, Math.random() - 0.5), 1.2 * S),
+      });
+    }
+
+    const FLOWER_BREAK = 1.25;
+    let flowerBroken = false;
+    let t = 0;
+    addLiveFx(group, (dt) => {
+      t += dt;
+      // 돔 — 0.5초에 걸쳐 크게 번지며 사라진다.
+      const dk = Math.min(1, t / 0.5);
+      const dr = (1.5 + 9.5 * (1 - (1 - dk) ** 3)) * S;
+      dome.scale.setScalar(dr);
+      domeVeil.scale.setScalar(dr * 0.985);
+      dome.rotation.y = domeVeil.rotation.y = t * 0.8;
+      lattice.opacity = 0.85 * (1 - dk) ** 1.4;
+      veil.opacity = 0.28 * (1 - dk) ** 1.6;
+      dome.visible = domeVeil.visible = dk < 1;
+      // 꽃 — 피어나 서 있다가 산산이 부서진다.
+      for (const f of flower) {
+        const g = Math.max(0, Math.min(1, (t - f.delay) / 0.2));
+        let k = g > 0 ? Math.max(0.001, backOut(g)) : 0.001;
+        if (t > FLOWER_BREAK) k *= Math.max(0.001, 1 - (t - FLOWER_BREAK) / 0.14);
+        f.m.scale.set(f.wid * k, f.len * k, f.wid * k);
+        // 끝의 반짝임 — 부모(결정)의 늘인 크기를 되돌려 동그랗게, 깜빡이며.
+        const tw = g > 0.6 && t < FLOWER_BREAK ? (0.6 + 0.4 * Math.sin(t * 11 + f.phase)) * 2.2 * S : 0.001;
+        f.tip.scale.set(tw / Math.max(0.001, f.wid * k), tw / Math.max(0.001, f.len * k), 1);
+      }
+      const bloom = Math.min(1, Math.max(0, (t - 0.05) / 0.25)) * (t > FLOWER_BREAK ? Math.max(0, 1 - (t - FLOWER_BREAK) / 0.2) : 1);
+      halo.scale.setScalar((11 + Math.sin(t * 6) * 0.8) * S);
+      haloMat.opacity = 0.55 * bloom;
+      halo.visible = bloom > 0.01;
+      if (!flowerBroken && t > FLOWER_BREAK) {
+        flowerBroken = true;
+        lightFlash(position, n, S, 0.25, 8, 22, 0xc9a6ff, 3 * S);
+        for (const f of flower) burstGlass(_v.copy(position).addScaledVector(f.dir, f.len * 0.55), f.dir, GEODE_SHATTER);
+      }
+      // 원석 조각 — 돌며 날아가 땅에서 튕기고, 1.5초 뒤 작아지며 사라진다.
+      const chunkFade = t > 1.5 ? Math.max(0.001, 1 - (t - 1.5) / 0.5) : 1;
+      for (const ch of chunks) {
+        ch.vel.y -= 46 * S * dt;
+        ch.c.position.addScaledVector(ch.vel, dt);
+        ch.c.rotation.x += ch.spin.x * dt;
+        ch.c.rotation.y += ch.spin.y * dt;
+        ch.c.rotation.z += ch.spin.z * dt;
+        if (grounded && ch.c.position.y < ch.r * 0.5 && ch.vel.y < 0) {
+          ch.c.position.y = ch.r * 0.5;
+          if (ch.bounces++ === 0 && -ch.vel.y > 6) burstGlass(_v.copy(position).add(ch.c.position), _up, GEODE_DUST);
+          ch.vel.y = -ch.vel.y * 0.32;
+          ch.vel.x *= 0.55;
+          ch.vel.z *= 0.55;
+          ch.spin.multiplyScalar(0.5);
+        }
+        ch.c.scale.setScalar(ch.r * chunkFade);
+      }
+      // 유리 조각
+      const shardFade = t > 0.7 ? Math.max(0.001, 1 - (t - 0.7) / 0.5) : 1;
+      for (const sh of shards) {
+        sh.vel.y -= 34 * S * dt;
+        sh.vel.multiplyScalar(Math.max(0, 1 - dt * 0.8));
+        sh.m.position.addScaledVector(sh.vel, dt);
+        sh.m.rotation.x += sh.spin * dt;
+        sh.m.rotation.z += sh.spin * 0.6 * dt;
+        if (grounded && sh.m.position.y < 0) {
+          sh.m.position.y = 0;
+          sh.vel.set(sh.vel.x * 0.5, Math.abs(sh.vel.y) * 0.25, sh.vel.z * 0.5);
+        }
+        sh.m.scale.setScalar(sh.sc * shardFade);
+      }
+      // 땅의 가시 — 솟을 때 밑동에 돌가루, 서 있다가 차례로 부서진다.
+      for (const g of gspikes) {
+        const lt = t - g.delay;
+        if (lt <= 0) continue;
+        if (!g.dusted) {
+          g.dusted = true;
+          burstGlass(_v.copy(position).add(g.m.position).addScaledVector(n, 0.4 * S), n, GEODE_DUST);
+        }
+        let k = Math.max(0.001, backOut(Math.min(1, lt / 0.16)));
+        const endAt = 1.05 + g.delay * 0.8;
+        if (t > endAt) {
+          if (!g.broken) {
+            g.broken = true;
+            _v.set(0, 1, 0).applyQuaternion(g.m.quaternion);
+            burstGlass(_v.clone().multiplyScalar(g.len * 0.6).add(g.m.position).add(position), _v, GEODE_SHATTER);
+          }
+          k *= Math.max(0.001, 1 - (t - endAt) / 0.12);
+        }
+        g.m.scale.set(g.wid * k, g.len * k, g.wid * k);
+      }
+      // 반짝이 가루
+      for (const m of motes) {
+        if (t < m.delay) continue;
+        m.age += dt;
+        const k = m.age / m.life;
+        if (k >= 1) {
+          m.sp.visible = false;
+          continue;
+        }
+        m.sp.visible = true;
+        m.sp.position.addScaledVector(m.vel, dt);
+        m.vel.multiplyScalar(Math.max(0, 1 - dt * 0.6));
+        const twinkle = 0.5 + 0.5 * Math.sin(m.age * 14 + m.phase);
+        m.sp.scale.setScalar(Math.max(0.001, m.base * twinkle * (k < 0.15 ? k / 0.15 : 1 - ((k - 0.15) / 0.85) * 0.7)));
+      }
+      const fadeAll = t > 2.0 ? Math.max(0, 1 - (t - 2.0) / 0.6) : 1;
+      ice.opacity = violet.opacity = 0.93 * fadeAll;
+      innerGlow.opacity = 0.6 * fadeAll;
+      for (const g of glints) g.opacity = fadeAll;
+      return t < 2.7;
+    }, [ice, violet, lattice, veil, innerGlow, haloMat, ...glints]);
+  }
+
+  // 플라스마 막 — 테두리만 빛나는 구(가운데는 거의 투명하다).
+  function plasmaShell(color) {
+    return new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 1 } },
+      vertexShader: "varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+      fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying vec3 vN; varying vec3 vV; void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.4); gl_FragColor = vec4(uColor * (0.1 + f * 1.8) * uOpacity, 1.0); }",
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+  }
+  // 플라스마 핵 — 가운데가 가장 밝고 테두리로 갈수록 스러지는 빛 덩어리(꽉 찬 공처럼 보이지 않게).
+  function plasmaCoreMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(0xffffff) }, uOpacity: { value: 1 } },
+      vertexShader: "varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+      fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying vec3 vN; varying vec3 vV; void main() { float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.8); gl_FragColor = vec4(uColor * f * 1.5 * uOpacity, 1.0); }",
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+  }
+  // 빛기둥 — 밑동이 가장 밝고 위로 갈수록 사라진다.
+  function plasmaBeamMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(0x7ff4ff) }, uOpacity: { value: 1 } },
+      vertexShader: "varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+      fragmentShader: "uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float fade = pow(1.0 - vUv.y, 1.6); gl_FragColor = vec4(uColor * edge * fade * 1.4 * uOpacity, 1.0); }",
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+  }
+  // 번개 한 줄기 — 서로 엇갈린 띠 둘이라 어느 쪽에서 봐도 보인다. draw를 부를 때마다 꺾이는 자리를 새로 뽑는다.
+  function makeBolt(material, seg = 12) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new THREE.BufferAttribute(new Float32Array((seg + 1) * 4 * 3), 3);
+    geo.setAttribute("position", pos);
+    const index = [];
+    for (let r = 0; r < 2; r++) {
+      for (let i = 0; i < seg; i++) {
+        const a = r * (seg + 1) * 2 + i * 2;
+        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    const d = new THREE.Vector3();
+    const p1 = new THREE.Vector3();
+    const p2 = new THREE.Vector3();
+    const pt = new THREE.Vector3();
+    return {
+      mesh, geo,
+      draw(from, to, jag, width) {
+        d.subVectors(to, from);
+        p1.set(0, 1, 0).cross(d);
+        if (p1.lengthSq() < 1e-6) p1.set(1, 0, 0).cross(d);
+        p1.normalize();
+        p2.crossVectors(d, p1).normalize();
+        for (let i = 0; i <= seg; i++) {
+          const k = i / seg;
+          const bow = Math.sin(k * Math.PI);
+          pt.lerpVectors(from, to, k).addScaledVector(p1, (Math.random() - 0.5) * jag * bow).addScaledVector(p2, (Math.random() - 0.5) * jag * bow);
+          const wd = width * (1 - k * 0.6) * 0.5;
+          for (let r = 0; r < 2; r++) {
+            const side = r ? p2 : p1;
+            const base = (r * (seg + 1) * 2 + i * 2) * 3;
+            pos.array[base] = pt.x + side.x * wd;
+            pos.array[base + 1] = pt.y + side.y * wd;
+            pos.array[base + 2] = pt.z + side.z * wd;
+            pos.array[base + 3] = pt.x - side.x * wd;
+            pos.array[base + 4] = pt.y - side.y * wd;
+            pos.array[base + 5] = pt.z - side.z * wd;
+          }
+        }
+        pos.needsUpdate = true;
+      },
+    };
+  }
+  // 에너지 런처의 폭발 — 빛이 한 점으로 빨려 들었다가 하얗게 터지며 플라스마 핵이 부풀고, 테두리만 빛나는 플라스마 막 둘이 크게 번진다.
+  // 자이로 고리 셋이 서로 엇갈려 돌며 넓어지고, 번개 아홉 줄기가 사방으로 지직거리며 뻗는다. 위로 빛기둥이 솟고, 땅에는 하늘빛 충격파
+  // 셋 · 이온 불티. 다 터진 뒤에도 바닥에서 잔 전기가 잠시 튀고 이온이 떠오른다.
+  const _plasmaC = new THREE.Color();
+  const _boltA = new THREE.Vector3();
+  const _boltB = new THREE.Vector3();
+  function plasmaBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    const G = fxGeos();
+    const n = normal.clone().normalize();
+    const S = size;
+    const u = new THREE.Vector3(1, 0, 0);
+    if (Math.abs(n.x) > 0.9) u.set(0, 0, 1);
+    u.cross(n).normalize();
+    const w = n.clone().cross(u);
+    blastLight.color.set(0x8ff6ff);
+    blastLight.position.copy(position).addScaledVector(n, 3);
+    blastLightPeak = 2300 * S;
+    blastLightAge = 0;
+    lightFlash(position, n, S, 0.16, 16, 36, 0xffffff);
+    lightFlash(position, n, S, 0.48, 12, 52, 0x55efff);
+    shockRing(position, n, S, 0, 26, 0x9ff5ff);
+    shockRing(position, n, S, 0.07, 16, 0xffffff);
+    shockRing(position, n, S, 0.16, 34, 0x55efff, 0.55);
+    if (scorch) tintedScorch(position, n, S, 0xaef6ff, 0.75);
+    for (let i = 0; i < 70; i++) {
+      const p = glassSparks.take();
       p.kind = 2;
-      p.life = 0.5 + Math.random() * 0.5;
-      p.size0 = (0.6 + Math.random() * 0.5) * S;
-      p.size1 = 0.1;
-      _v.set((Math.random() - 0.5) * 0.5, 1, (Math.random() - 0.5) * 0.5).normalize();
-      if (Math.abs(n.y) < 0.5) _v.copy(n).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5)).normalize();
-      p.sprite.position.copy(position).addScaledVector(n, 0.6 * S);
-      p.vel.copy(_v).multiplyScalar((12 + Math.random() * 22) * S);
-      p.drag = 1.6;
-      p.grav = -2; // 가볍게 떠오른다
+      p.life = 0.3 + Math.random() * 0.55;
+      p.size0 = (0.5 + Math.random() * 0.6) * S;
+      p.size1 = 0.08;
+      randomHemisphere(_v, n, 0.15);
+      p.sprite.position.copy(position).addScaledVector(n, 1 * S);
+      p.vel.copy(_v).multiplyScalar((18 + Math.random() * 46) * S);
+      p.drag = 2.4;
+      p.grav = 4;
+      p.sprite.material.color.set(i % 3 ? 0x55efff : 0xffffff);
+      p.sprite.visible = true;
+    }
+    for (let i = 0; i < 34; i++) { // 이온 — 땅에서 천천히 떠오른다
+      const p = glassSparks.take();
+      p.kind = 2;
+      p.life = 0.8 + Math.random() * 0.8;
+      p.size0 = (0.35 + Math.random() * 0.45) * S;
+      p.size1 = 0.05;
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * 7 * S;
+      p.sprite.position.copy(position).addScaledVector(u, Math.cos(a) * d).addScaledVector(w, Math.sin(a) * d).addScaledVector(n, 0.3 * S);
+      p.vel.copy(n).multiplyScalar((3 + Math.random() * 5) * S);
+      p.drag = 1.2;
+      p.grav = -2;
       p.sprite.material.color.set(i % 2 ? 0x9ff5ff : 0xffffff);
       p.sprite.visible = true;
     }
+
+    const group = new THREE.Group();
+    group.position.copy(position).addScaledVector(n, 1.2 * S);
+    const coreMat = plasmaCoreMat();
+    const shellA = plasmaShell(0x55efff);
+    const shellB = plasmaShell(0xc8fbff);
+    const gyroMat = new THREE.MeshBasicMaterial({ color: 0x9ff5ff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+    const boltHot = new THREE.MeshBasicMaterial({ color: 0xe8fdff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const boltCyan = new THREE.MeshBasicMaterial({ color: 0x55efff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const boltGround = new THREE.MeshBasicMaterial({ color: 0x9ff5ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const beamMat = plasmaBeamMat();
+    const core = new THREE.Mesh(G.ball, coreMat);
+    const shell1 = new THREE.Mesh(G.ball, shellA);
+    const shell2 = new THREE.Mesh(G.ball, shellB);
+    group.add(core, shell1, shell2);
+    const gyros = [0, 1, 2].map((i) => {
+      const m = new THREE.Mesh(G.gyro, gyroMat);
+      m.rotation.set(i * 1.05 + 0.4, i * 0.7, i * 0.5);
+      group.add(m);
+      return { m, axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), speed: 5 + i * 2 };
+    });
+    const beam = new THREE.Mesh(G.beam, beamMat);
+    beam.quaternion.setFromUnitVectors(_up, n);
+    beam.position.copy(n).multiplyScalar(-1.2 * S);
+    group.add(beam);
+    const bolts = Array.from({ length: 9 }, (_, i) => {
+      const b = makeBolt(i % 3 ? boltCyan : boltHot);
+      group.add(b.mesh);
+      randomHemisphere(_v, n, 0.25);
+      return { b, dir: _v.clone(), reach: (7 + Math.random() * 7) * S, next: 0 };
+    });
+    const groundBolts = Array.from({ length: 3 }, () => {
+      const b = makeBolt(boltGround, 8);
+      group.add(b.mesh);
+      return { b, next: 0 };
+    });
+    let t = 0;
+    addLiveFx(group, (dt) => {
+      t += dt;
+      // 핵 — 0.05초 동안 빨려 들듯 작아졌다가 부풀어 오르며 하양에서 하늘빛으로 식는다.
+      const grow = Math.min(1, Math.max(0, (t - 0.05) / 0.22));
+      core.scale.setScalar((t < 0.05 ? 1.2 * (1 - (t / 0.05) * 0.6) : 0.5 + 4.2 * (1 - (1 - grow) ** 3)) * S);
+      const coreOp = t < 0.27 ? 1 : Math.max(0, 1 - (t - 0.27) / 0.2);
+      coreMat.uniforms.uOpacity.value = coreOp;
+      coreMat.uniforms.uColor.value.setRGB(1, 1, 1).lerp(_plasmaC.set(0x55efff), Math.min(1, t / 0.4));
+      core.visible = coreOp > 0.01;
+      // 막 둘
+      const sk = Math.min(1, t / 0.55);
+      shell1.scale.setScalar((1 + 9 * (1 - (1 - sk) ** 2.5)) * S);
+      shellA.uniforms.uOpacity.value = (1 - sk) ** 1.3;
+      shell1.visible = sk < 1;
+      const sk2 = Math.min(1, Math.max(0, (t - 0.06) / 0.4));
+      shell2.scale.setScalar((0.8 + 6 * (1 - (1 - sk2) ** 2)) * S);
+      shellB.uniforms.uOpacity.value = (1 - sk2) ** 1.5 * 1.2;
+      shell2.visible = t >= 0.06 && sk2 < 1;
+      // 자이로 고리
+      const gk = Math.min(1, t / 0.65);
+      for (const g of gyros) {
+        g.m.rotateOnAxis(g.axis, g.speed * dt * (1 - gk * 0.6));
+        g.m.scale.setScalar((1.5 + 9 * (1 - (1 - gk) ** 2)) * S);
+      }
+      gyroMat.opacity = (1 - gk) ** 1.2;
+      // 빛기둥
+      const bk = Math.min(1, t / 0.4);
+      beam.scale.set(Math.max(0.01, (1.2 - bk) * 0.7) * S, (8 + 26 * bk) * S, Math.max(0.01, (1.2 - bk) * 0.7) * S);
+      beamMat.uniforms.uOpacity.value = 1 - bk;
+      beam.visible = bk < 1;
+      // 번개 — 0.5초 동안 지직거리며 점점 드물어진다.
+      for (const bo of bolts) {
+        const on = t < 0.65 && Math.random() > t * 1.15;
+        bo.b.mesh.visible = on;
+        if (!on) continue;
+        bo.next -= dt;
+        if (bo.next > 0) continue;
+        bo.next = 0.045;
+        _boltA.set(0, 0, 0);
+        _boltB.copy(bo.dir).multiplyScalar(bo.reach * (0.6 + Math.min(1, t * 6) * 0.4));
+        bo.b.draw(_boltA, _boltB, 2.2 * S, Math.max(0.08, 0.62 - t * 0.7) * S);
+      }
+      boltHot.opacity = boltCyan.opacity = Math.max(0, 1 - t / 0.7);
+      // 바닥의 잔 전기
+      for (const gb of groundBolts) {
+        const on = t > 0.3 && t < 1.3 && Math.random() < 0.4 * (1 - (t - 0.3));
+        gb.b.mesh.visible = on;
+        if (!on) continue;
+        gb.next -= dt;
+        if (gb.next > 0) continue;
+        gb.next = 0.05;
+        const a = Math.random() * Math.PI * 2;
+        const d = (2 + Math.random() * 5) * S;
+        _boltA.copy(u).multiplyScalar(Math.cos(a) * d).addScaledVector(w, Math.sin(a) * d).addScaledVector(n, -1.1 * S);
+        _boltB.copy(_boltA).addScaledVector(u, (Math.random() - 0.5) * 3 * S).addScaledVector(w, (Math.random() - 0.5) * 3 * S).addScaledVector(n, Math.random() * 1.2 * S);
+        gb.b.draw(_boltA, _boltB, 0.9 * S, 0.26 * S);
+      }
+      boltGround.opacity = t < 1.1 ? 0.9 : Math.max(0, 0.9 * (1 - (t - 1.1) / 0.2));
+      return t < 1.4;
+    }, [coreMat, shellA, shellB, gyroMat, boltHot, boltCyan, boltGround, beamMat, ...bolts.map((b) => b.b.geo), ...groundBolts.map((b) => b.b.geo)]);
   }
   // 코인 런처의 폭발 — 픽셀 폭발에 무지개 칸 고리 셋이 계단으로 번지고, 머리 위에 "BOOM!"이 찍힌다.
   function arcadeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
@@ -2002,6 +2567,8 @@ export function createExplosionFx(scene) {
   }
 
   function update(dt) {
+    stepLiveFx(dt);
+    stepPool(glassSparks, dt);
     for (const s of spikes) {
       if (!s.alive) continue;
       s.age += dt;
@@ -2131,7 +2698,8 @@ export function createExplosionFx(scene) {
   }
 
   function clear() {
-    for (const pl of [flashes, pixels, feathers, fire, sparks, smoke, trail]) pl.clear();
+    for (const pl of [flashes, pixels, feathers, fire, sparks, smoke, trail, glassSparks]) pl.clear();
+    clearLiveFx();
     for (const pl of pillars) { pl.alive = false; pl.mesh.visible = false; }
     for (const s of spikes) { s.alive = false; s.mesh.visible = false; }
     for (const r of rings) { r.alive = false; r.mesh.visible = false; }
@@ -2143,7 +2711,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, eclipseBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, plasmaBlast, buildPlasmaBomb, updatePlasmaBomb, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, eclipseBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, plasmaBlast, buildPlasmaBomb, updatePlasmaBomb, geodeBlast, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

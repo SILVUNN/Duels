@@ -10,6 +10,19 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.222.2] — 2026-12-14
+
+### Changed
+
+- Rebuilt MOONBEAM MEDKIT (divine) — instead of the same box as MOONLIGHT MEDKIT, it's now a round silver pocket-watch moon locket (night-sky enamel, eight moon phases, a moonstone pearl, a silver crescent lid with a glowing four-point star, a swinging star charm). Using it flips the lid wide open as the pearl shines, and it spins in when drawn. The third-person model matches.
+- CRYSTAL GRENADE's explosion is far more spectacular — a crystal lattice dome, a giant crystal flower blooming in the center, geode fragments that fly out and bounce, crystal spikes rising in two waves, crystals shattering one after another into drifting glitter, and a dedicated blast sound.
+- ENERGY LAUNCHER's explosion and reload are far more spectacular — the blast has a plasma core, glowing plasma shells, gyro rings, lightning bolts in every direction, a light pillar and a dedicated sound; the reload ejects spent capsules, links the new pack to the chamber with electricity, lights the capsules and ammo gauge one by one, and sends light racing down the accelerator.
+- In-match notices (bandage torn off, medkit HP limit, etc.) now appear just below the crosshair in refined lettering on a frosted-glass pill.
+
+### Fixed
+
+- Medkit skins looked small and pushed to one side in the shop preview and card images — hidden parts (the bandage and the bandaging arm) were counted in their size.
+
 ## [0.222.1] — 2026-12-14
 
 ### Balance

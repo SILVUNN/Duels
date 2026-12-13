@@ -323,6 +323,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     orange: "gunOrange", yellow: "gunYellow", blue: "gunBlue", red: "gunRed", white: "gunWhite", grey: "gunGrey",
     crystal: "gunCrystal", crystalGlow: "gunCrystalGlow", crystalViolet: "gunCrystalViolet", amethyst: "gunAmethyst", amethystGlow: "gunAmethystGlow",
     geode: "gunGeode", energyGlass: "gunEnergyGlass",
+    moonSky: "gunMoonSky", moonNavy: "gunMoonNavy", moonSilver: "gunMoonSilver", moonGlow: "gunMoonGlow",
     dark: "gunDark", glow: "gunGlow", gold: "gunGold", feather: "gunFeather", water: "gunWater", lcd: "gunLcd",
     pink: "gunPink", mint: "gunMint", purple: "gunPurple", aqua: "gunAqua", ivory: "gunIvory", tan: "gunTan",
     neon: "gunNeon", slime: "gunSlime", slimeSolid: "gunSlimeSolid", nickel: "gunNickel", caseHard: "gunCaseHard",
@@ -347,7 +348,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     gunMeshes.length = 0;
     gun = gunModel(modelNameFor(weaponId, skinId));
     muzzle.set(...gun.muzzle);
-    const moon = SKINS.find((s) => s.id === skinId && s.drawOnly);
+    const moon = !gun.ownLook && SKINS.find((s) => s.id === skinId && s.drawOnly); // 새로 깎은 달빛 스킨(월광 메디킷)은 다시 칠하지 않는다
     for (const [root, on] of [[gunRoot, true], [gunLRoot, !!gun.hold.dual]]) {
       if (!on) continue;
       for (const [k, geo] of Object.entries(gun.geos)) {

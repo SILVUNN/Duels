@@ -1896,7 +1896,7 @@ export function playSkinDraw(skin) {
 // 꺼낼 때 전용 소리가 나는 스킨 — 레전드 전부와 몇몇 신성. 발리송은 동작마다 소리를 낸다(playReloadSound의 balisong*).
 const LEGEND_DRAW = new Set(["energyLauncher", "dragonStopper", "moonPalaceBow", "eclipseLauncher", "ultimateKnife", "ultimateSniper", "crystalSpring", "crystalScythe", "crystalBombLauncher", "crystalBow", "crystalKnife", "crystalStrongGun", "crystalMinigun", "demonPaintball", "voidFlamethrower", "auroraBow", "angelRpg", "cyberSpray", "cyberBomb", "computerMedkit", "meowMedkit", "pixelPaintball", "pixelBombLauncher", "angelBow", "demonBow", "voidLauncher", "demonSpray", "voidMedkit", "reaperScythe", "angelPistol", "dragonSniper"]);
 
-const LEGEND_RELOAD = new Set(["energyVent", "energySeat", "energyCharge", "prismWake", "prismEject", "prismShatter", "prismForm", "prismSeat", "prismInfuse", "prismSurge", "prismBolt", "prismReady", "prismTwirl", "eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
+const LEGEND_RELOAD = new Set(["energyVent", "energyEject", "energyLink", "energySeat", "energyCells", "energyCharge", "prismWake", "prismEject", "prismShatter", "prismForm", "prismSeat", "prismInfuse", "prismSurge", "prismBolt", "prismReady", "prismTwirl", "eclipseOpen", "eclipseGather", "eclipseSeat", "eclipseRing", "ultimateHum", "ultimateAlign", "crystalCrack", "crystalShatter", "crystalGather", "crystalSeat", "crystalGrow", "crystalHum", "cyberBreak", "cyberShell", "cyberSeal", "balisongLock", "arcadeCoin", "arcadeHatch", "arcadeDrop0", "arcadeDrop1", "arcadeDrop2", "arcadeDrop3", "arcadeDrop4", "arcadeShut", "arcadeReady", "dragonWake", "dragonMagOut", "dragonMagIn", "dragonInhale", "dragonBolt", "dragonRoar", "dragonFold", "voidBreak", "voidDrain", "voidSeal", "angelRelease", "angelDescend", "angelWing", "angelForge", "angelSeal", "railOpen", "railChargeStart", "railLock", "forgeOpen", "forgeDraw", "forgeSnap", "forgeLock", "mawOpen", "hellBelch", "shellBurn", "mawSnap"]); // 레전드 재장전은 공간을 크게 울린다
 // 고양이가 정말 우는 소리 — "미이야오". 입이 닫힌 "미"에서 벌어지는 "야"를 지나 다시 오므라드는 "오"로, 세 공명대가 움직이고
 // 음높이는 올라갔다 내려온다. 아래의 meowVoice보다 비싸서 미야옹 스킨에만 쓴다.
 function catMeow(ctx, d, t, { k = 1, peak = 0.26, len = 0.62 } = {}) {
@@ -2052,13 +2052,34 @@ export function playReloadSound(name, weaponId) {
       tone(ctx, d, t, { type: "sawtooth", f0: 1200, f1: 160, dur: 0.22, peak: 0.05, attack: 0.002 });
       noiseHit(ctx, d, t + 0.02, { dur: 0.32, kind: "pink", type: "highpass", freq: 3600, sweepTo: 1800, q: 0.7, peak: 0.12, attack: 0.01 });
       break;
-    case "energySeat":
-      clack(ctx, d, t, { freq: 2000, peak: 0.14, dur: 0.012 });
-      tone(ctx, d, t + 0.01, { type: "sine", f0: 1760, dur: 0.18, peak: 0.06, attack: 0.002 });
-      tone(ctx, d, t + 0.01, { type: "sawtooth", f0: 300, f1: 900, dur: 0.12, peak: 0.03, attack: 0.01 });
+    case "energyEject": // 빈 유리 캡슐 다섯이 튕겨 나가 "찰랑 · 땡그랑" 떨어진다
+      for (let i = 0; i < 5; i++) {
+        const at = t + i * 0.035 + Math.random() * 0.02;
+        clack(ctx, d, at, { freq: 3800 + i * 220, peak: 0.05, dur: 0.008 });
+        tone(ctx, d, at + 0.25 + i * 0.03, { type: "sine", f0: 2600 + Math.random() * 1400, dur: 0.12, peak: 0.03, attack: 0.001 });
+      }
       break;
-    case "energyCharge":
+    case "energyLink": // 새 묶음이 다가가며 약실과 전기가 이어지는 "지지직" — 점점 높아진다
+      noiseHit(ctx, d, t, { dur: 0.26, kind: "crackle", type: "bandpass", freq: 2400, sweepTo: 5200, q: 1.1, peak: 0.07, attack: 0.04 });
+      tone(ctx, d, t, { type: "sawtooth", f0: 180, f1: 620, dur: 0.26, peak: 0.03, attack: 0.05 });
+      break;
+    case "energySeat":
+      clack(ctx, d, t, { freq: 2000, peak: 0.16, dur: 0.012 });
+      tone(ctx, d, t, { type: "sine", f0: 150, f1: 70, dur: 0.12, peak: 0.18 });
+      tone(ctx, d, t + 0.01, { type: "sine", f0: 1760, dur: 0.22, peak: 0.06, attack: 0.002 });
+      tone(ctx, d, t + 0.01, { type: "sawtooth", f0: 300, f1: 900, dur: 0.12, peak: 0.03, attack: 0.01 });
+      for (let i = 0; i < 6; i++) clack(ctx, d, t + 0.03 + i * 0.03, { freq: 2600 + i * 120, peak: 0.035, dur: 0.006 }); // 약실이 한 바퀴 도는 틱틱
+      break;
+    case "energyCells": // 캡슐 다섯이 하나씩 켜지는 "핑-핑-핑-핑-핑"
+      [1319, 1568, 1760, 2093, 2637].forEach((f, i) => {
+        tone(ctx, d, t + i * 0.056, { type: "sine", f0: f, dur: 0.14, peak: 0.05, attack: 0.002 });
+        tone(ctx, d, t + i * 0.056, { type: "square", f0: f / 2, dur: 0.04, peak: 0.012, attack: 0.002 });
+      });
+      break;
+    case "energyCharge": // 코일이 차오르는 "삐-삐-삐-삐-삥", 빛이 가속기를 달려 나가는 "슈웅", 구슬이 맺히는 "우웅"
       [988, 1175, 1397, 1661, 1976].forEach((f, i) => tone(ctx, d, t + i * 0.035, { type: "square", f0: f, dur: 0.05, peak: 0.025, attack: 0.002 }));
+      noiseHit(ctx, d, t + 0.02, { dur: 0.2, kind: "pink", type: "bandpass", freq: 1200, sweepTo: 5200, q: 1.4, peak: 0.07, attack: 0.03 });
+      tone(ctx, d, t + 0.1, { type: "sawtooth", f0: 260, f1: 1400, dur: 0.18, peak: 0.03, attack: 0.02 });
       tone(ctx, d, t + 0.18, { type: "sine", f0: 200, f1: 560, dur: 0.3, peak: 0.1, attack: 0.04 });
       break;
     case "balisongLatch":
@@ -3107,6 +3128,64 @@ export function playCrystalBlast({ distance = 0, pan = 0, size = 1 } = {}) {
     noiseHit(ctx, d, t, { dur: 0.42 * size, type: "highpass", freq: 3600, sweepTo: 7600, q: 0.7, peak: 0.26, attack: 0.002 });
     for (let i = 0; i < 12; i++) {
       tone(ctx, d, t + 0.04 + i * 0.03 + Math.random() * 0.03, { type: "sine", f0: 1800 + Math.random() * 4600, dur: 0.2, peak: 0.05, attack: 0.001 });
+    }
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 크리스탈 수류탄의 폭발 — 원석이 "쩍" 갈라지는 낮은 충격과 돌 부서지는 소리, 유리가 산산이 깨지는 소리, 결정이 내려오며 울리는
+// 종소리 폭포, 1.2초 뒤 결정 꽃이 부서지는 두 번째 "챙그랑"과 반짝이는 잔향.
+export function playGeodeBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.55, drive: 1.6, slap: 0.4 });
+  currentWidth = 0.8;
+  try {
+    transient(ctx, d, t, 0.7 * size, 4200);
+    tone(ctx, d, t, { type: "sine", f0: 170, f1: 36, dur: 0.62 * size, peak: 0.6, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.3 * size, kind: "crackle", type: "bandpass", freq: 1400, sweepTo: 500, q: 0.9, peak: 0.34, attack: 0.002 });
+    noiseHit(ctx, d, t, { dur: 0.45 * size, kind: "brown", type: "lowpass", freq: 900, sweepTo: 140, q: 0.7, peak: 0.38, attack: 0.002 });
+    noiseHit(ctx, d, t + 0.01, { dur: 0.5 * size, type: "highpass", freq: 4200, sweepTo: 8200, q: 0.7, peak: 0.24, attack: 0.002 });
+    [4186, 3520, 3136, 2637, 2349, 2093, 1760, 1568, 1319].forEach((f, i) => {
+      tone(ctx, d, t + 0.05 + i * 0.045, { type: "sine", f0: f, dur: 0.5, peak: 0.055, attack: 0.002 });
+      tone(ctx, d, t + 0.05 + i * 0.045, { type: "sine", f0: f * 2.76, dur: 0.18, peak: 0.012, attack: 0.002 });
+    });
+    const shatter = t + 1.2;
+    noiseHit(ctx, d, shatter, { dur: 0.35, type: "highpass", freq: 3800, sweepTo: 9000, q: 0.8, peak: 0.18, attack: 0.002 });
+    for (let i = 0; i < 14; i++) {
+      tone(ctx, d, shatter + i * 0.022 + Math.random() * 0.03, { type: "sine", f0: 2200 + Math.random() * 4800, dur: 0.22, peak: 0.04, attack: 0.001 });
+    }
+    tone(ctx, d, shatter + 0.05, { type: "sine", f0: 2093, dur: 1.1, peak: 0.03, attack: 0.01 });
+    tone(ctx, d, shatter + 0.05, { type: "sine", f0: 3136, dur: 0.9, peak: 0.02, attack: 0.01 });
+  } finally {
+    currentWidth = 0;
+  }
+}
+
+// 에너지 런처의 폭발 — 빛이 빨려 드는 짧은 "흡" 뒤에 묵직한 플라스마 "쿠웅"과 찢어지는 방전, 번개가 지직거리는 꼬리, 높게
+// 떨며 식는 이온 소리, 바닥에서 잔 전기가 몇 번 "틱틱" 튄다.
+export function playPlasmaBlast({ distance = 0, pan = 0, size = 1 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const t = ctx.currentTime + Math.min(0.6, (distance * 0.27) / 343);
+  const d = output(ctx, { distance, pan, send: 0.5, drive: 2, slap: 0.45 });
+  currentWidth = 0.8;
+  try {
+    tone(ctx, d, t, { type: "sine", f0: 300, f1: 900, dur: 0.05, peak: 0.12, attack: 0.002 });
+    const hit = t + 0.045;
+    transient(ctx, d, hit, 0.75 * size, 3000);
+    tone(ctx, d, hit, { type: "sine", f0: 150, f1: 32, dur: 0.75 * size, peak: 0.62, attack: 0.002 });
+    tone(ctx, d, hit, { type: "sawtooth", f0: 4200, f1: 160, dur: 0.34 * size, peak: 0.14, attack: 0.002 });
+    tone(ctx, d, hit, { type: "square", f0: 90, f1: 40, dur: 0.3 * size, peak: 0.08, attack: 0.002 });
+    noiseHit(ctx, d, hit, { dur: 0.5 * size, kind: "brown", type: "lowpass", freq: 900, sweepTo: 130, q: 0.7, peak: 0.44, attack: 0.002 });
+    noiseHit(ctx, d, hit, { dur: 0.55 * size, kind: "crackle", type: "bandpass", freq: 3800, sweepTo: 1200, q: 0.8, peak: 0.32, attack: 0.002 });
+    tone(ctx, d, hit + 0.12, { type: "sine", f0: 2400, f1: 900, dur: 0.6, peak: 0.035, attack: 0.02 });
+    tone(ctx, d, hit + 0.12, { type: "sine", f0: 2460, f1: 930, dur: 0.6, peak: 0.03, attack: 0.02 });
+    for (let i = 0; i < 6; i++) {
+      const at = hit + 0.35 + i * 0.13 + Math.random() * 0.06;
+      noiseHit(ctx, d, at, { dur: 0.03, kind: "crackle", type: "highpass", freq: 3000, peak: 0.07 * (1 - i / 7), attack: 0.001 });
     }
   } finally {
     currentWidth = 0;

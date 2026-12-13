@@ -2299,6 +2299,29 @@ function makeEnergyLauncher() {
   const wave = fxRing(barrel, 0xc8fbff, 0.9);
   const steam = Array.from({ length: 10 }, () => fxSprite(g, 0xd8fcff));
   const cellFlash = fxSprite(barrel, 0x9ff5ff);
+  // 재장전(신성 — 사용자 요청 "에너지 폭탄 런처는 터지는 거랑 재장전 훨씬 더 고퀄하게") 효과:
+  //   빈 캡슐 다섯이 경첩 틈에서 튕겨 나가 떨어지고(husks), 손의 새 묶음엔 빛 고리가 돌며(packRing) 약실에 다가가면 전기가 이어지고
+  //   (packArcs), 꽂히면 약실 둘레로 고리가 번지며(drumWave) 캡슐이 하나씩 켜지고(cellPops) 눈금이 하나씩 찬다. 닫으면 빛 덩어리가
+  //   가속기를 달려 나가고(railPulse) 사방의 빛이 구슬 자리로 모여든다(gather).
+  const spentCore = new THREE.MeshBasicMaterial({ color: 0x1c3a44 });
+  const husks = Array.from({ length: 5 }, (_, i) => {
+    const h = reloadProp(energyCapsule(spentCore, glass, 0.85));
+    g.add(h);
+    return { h, side: i % 2 ? 1 : -1, spin: 9 + i * 2.3, lift: 0.9 + (i % 3) * 0.12 };
+  });
+  const packRing = fxRing(g, 0x9ff5ff, 0.88);
+  const packArcs = [energyArc(g, 0xc8fbff), energyArc(g, 0x55efff)];
+  const drumWave = fxRing(barrel, 0xc8fbff, 0.9);
+  const cellPops = rounds.map((r) => {
+    const sp = fxSprite(drum, 0xbff8ff);
+    sp.position.copy(r.position).setZ(-0.05);
+    return sp;
+  });
+  const railPulse = fxSprite(barrel, 0xe6feff);
+  const gather = Array.from({ length: 8 }, (_, i) => ({ sp: fxSprite(barrel, i % 2 ? 0x55efff : 0xffffff), a: (i / 8) * Math.PI * 2, tilt: (i % 3 - 1) * 0.6 }));
+  const _chamberAt = new THREE.Vector3();
+  const _packAt = new THREE.Vector3();
+  let spunAtSeat = false;
 
   const WAKE = 0.8;
   const SHOT = 0.75; // 쏜 뒤 코일이 다시 차는 시간(초)
@@ -2315,8 +2338,9 @@ function makeEnergyLauncher() {
   const _from = new THREE.Vector3();
   const _to = new THREE.Vector3();
   const left = () => rounds.reduce((n, r) => n + (r.visible ? 1 : 0), 0);
+  let barsLit = -1; // 재장전 중 캡슐이 켜지는 대로 차는 눈금 수(-1이면 남은 발 수를 그대로)
   const paintBars = () => {
-    const n = left();
+    const n = barsLit >= 0 ? barsLit : left();
     bars.forEach((mat, i) => mat.color.copy(i < n ? BRIGHT : DIM));
   };
   const refill = () => {
@@ -2331,6 +2355,12 @@ function makeEnergyLauncher() {
     for (const puff of steam) puff.visible = false;
     cellFlash.visible = false;
     for (const arc of arcs) arc.mesh.visible = false;
+    for (const hk of husks) hk.h.visible = false;
+    packRing.visible = drumWave.visible = railPulse.visible = false;
+    for (const arc of packArcs) arc.mesh.visible = false;
+    for (const sp of cellPops) sp.visible = false;
+    for (const m of gather) m.sp.visible = false;
+    spunAtSeat = false;
   };
   const fire = () => {
     if (wake < 1) settle();
@@ -2413,6 +2443,79 @@ function makeEnergyLauncher() {
       cellFlash.material.opacity = (1 - seat) * 0.9;
     }
     if (p >= 0.93 && waveT >= 1) waveT = 0;
+
+    // 약실 자리(꺾인 포신을 따라 움직인다)와 손의 묶음 자리 — 둘 다 몸통(g) 기준.
+    _chamberAt.set(0, yD, 0.04).applyEuler(barrel.rotation).add(barrel.position);
+    _packAt.copy(shell.position);
+    // 빈 캡슐 — 열자마자(0.07) 경첩 틈에서 뒤로 튕겨 올랐다가 양옆 아래로 돌며 떨어진다.
+    const e = (p - 0.07) / 0.3;
+    husks.forEach((hk, i) => {
+      hk.h.visible = e > 0 && e < 1;
+      if (!hk.h.visible) return;
+      const k = Math.max(0, e - i * 0.04);
+      hk.h.position.set(_chamberAt.x + hk.side * (0.03 + i * 0.012) * k * 3, _chamberAt.y + 0.4 * k * hk.lift - 0.85 * k * k, _chamberAt.z + 0.22 * k + (i - 2) * 0.008); // 위 · 내 쪽으로 튀어 보인다
+      hk.h.rotation.set(k * hk.spin, k * hk.spin * 0.4, hk.side * k * 3);
+    });
+    // 새 묶음 — 손에 들린 동안 빛 고리가 돌고, 약실에 다가가면 전기가 이어진다.
+    const holding = p > 0.24 && p < 0.58;
+    packRing.visible = holding;
+    if (holding) {
+      packRing.position.copy(_packAt).add(new THREE.Vector3(0, 0, -0.01));
+      packRing.rotation.set(0, 0, p * 30);
+      packRing.scale.setScalar(0.058 + Math.sin(p * 60) * 0.004);
+      packRing.material.opacity = 0.75 * Math.min(1, (p - 0.24) / 0.06);
+    }
+    const linking = p > 0.4 && p < 0.565;
+    packArcs.forEach((arc, i) => {
+      if (!linking || (i && Math.random() < 0.5)) {
+        arc.mesh.visible = false;
+        return;
+      }
+      arc.draw(_packAt, _chamberAt, 0.025 + (p - 0.4) * 0.1, 0.0014 + i * 0.0008);
+    });
+    // 꽂히는 순간 — 약실이 한 바퀴 돌고, 둘레로 고리가 번진다.
+    if (p >= 0.56 && !spunAtSeat) {
+      spunAtSeat = true;
+      turned += Math.PI * 2;
+    }
+    const dw = fxRamp(p, 0.56, 0.7);
+    drumWave.visible = dw > 0 && dw < 1;
+    if (drumWave.visible) {
+      drumWave.position.set(0, yD, -0.066);
+      drumWave.scale.setScalar(0.05 + dw * 0.09);
+      drumWave.material.opacity = (1 - dw) * 0.9;
+    }
+    // 캡슐이 하나씩 켜지고(0.6 ~ 0.74), 그때마다 눈금이 하나씩 찬다.
+    if (p < 0.56) barsLit = -1;
+    else barsLit = Math.min(5, Math.max(0, Math.floor((p - 0.6) / 0.028) + 1));
+    paintBars();
+    cellPops.forEach((sp, i) => {
+      const at = 0.6 + i * 0.028;
+      const k = fxRamp(p, at, at + 0.06);
+      sp.visible = k > 0 && k < 1;
+      if (!sp.visible) return;
+      sp.scale.setScalar(0.03 + Math.sin(k * Math.PI) * 0.05);
+      sp.material.opacity = 1 - k * 0.6;
+    });
+    // 닫은 뒤 — 빛 덩어리가 약실에서 포구까지 가속기를 달려 나간다(0.8 ~ 0.9).
+    const rp = fxRamp(p, 0.8, 0.9);
+    railPulse.visible = rp > 0 && rp < 1;
+    if (railPulse.visible) {
+      railPulse.position.set(0, yB, -0.09 + (-0.37 + 0.09) * rp);
+      railPulse.scale.setScalar(0.045 + Math.sin(rp * Math.PI) * 0.03);
+      railPulse.material.opacity = 0.95;
+    }
+    // 사방의 빛이 구슬 자리로 모여든다(0.85 ~ 0.95).
+    const gk = fxRamp(p, 0.85, 0.95);
+    gather.forEach((m) => {
+      m.sp.visible = gk > 0 && gk < 1;
+      if (!m.sp.visible) return;
+      const r = 0.09 * (1 - gk) ** 1.4;
+      const a = m.a + gk * 4;
+      m.sp.position.set(Math.cos(a) * r, yB + Math.sin(a) * r * 0.8 + m.tilt * r * 0.3, ORB_Z + m.tilt * r * 0.5);
+      m.sp.scale.setScalar(0.014 + gk * 0.012);
+      m.sp.material.opacity = Math.min(1, gk * 3);
+    });
   };
 
   const model = {
@@ -2487,10 +2590,11 @@ function makeEnergyLauncher() {
       charge,
       endCharge() {
         reloadP = -1;
+        barsLit = -1;
         refill();
         quiet();
       },
-      events: [[0.04, "breakOpen"], [0.08, "energyVent"], [0.55, "energySeat"], [0.79, "breakClose"], [0.8, "energyCharge"]],
+      events: [[0.04, "breakOpen"], [0.07, "energyVent"], [0.1, "energyEject"], [0.42, "energyLink"], [0.55, "energySeat"], [0.6, "energyCells"], [0.79, "breakClose"], [0.8, "energyCharge"]],
     },
   };
   addShotStreaks(model, { material: ENERGY_BOLT, length: 0.7, radius: 0.017, life: 0.12, flashColor: 0x9ff5ff }, [
@@ -2508,6 +2612,8 @@ function makeEnergyLauncher() {
     settle();
     quiet();
     reloadP = -1;
+    barsLit = -1;
+    paintBars();
     shotT = slugT = waveT = 1;
     slug.visible = false;
     wave.visible = false;
@@ -18001,6 +18107,270 @@ function makeMedkit(buildShell = medkitShell) {
   return { group: g, muzzleZ: null, onRelease, animate, startBandage, cancelBandage, reset: cancelBandage, onDraw: shell.onDraw };
 }
 
+// 메디킷의 "월광 메디킷" 스킨(신성, 달빛 뽑기) — 사용자 지적(2026-12): "왜 달빛 메디킷이랑 월광 메디킷이랑 비슷해. 신성 스킨인 월광
+// 메디킷은 모델링이 아얘 다르고 훨씬 더 고퀄하게". 예전엔 둘 다 기본 메디킷 상자에 달빛을 입힌 것이라(희귀 · 신성 차이는 위의 장식뿐)
+// 거의 같아 보였다. 이제 월광 메디킷은 상자가 아니라 **둥근 은 회중시계 모양의 달 로켓(약합)**이다.
+//   - 몸통: 별이 흐르는 밤하늘 에나멜(달빛 스킨의 하늘 재질) 원반을 은 테가 두르고, 앞 테 둘레에 달의 모양 여덟(보름 · 초승이 번갈아)이
+//     박혀 숨 쉬듯 빛난다. 테 바깥에는 잔 홈(널링)이 돈다.
+//   - 속(덮개가 열리면 보인다): 은 초승달 받침에 앉은 커다란 월장석 진주가 천천히 돌며 빛나고, 그 아래 은빛 붕대 두루마리가 있다.
+//   - 덮개: 얕은 유리 돔 위에 은 초승달과 작은 별 여섯을 투각한 덮개, 가운데에 네 갈래로 빛나는 별(= 치유의 십자). 쓰면 덮개가
+//     위로 크게 튀어 열리며 진주가 환해진다.
+//   - 위: 회중시계 용두와 고리, 고리에 사슬로 매달린 별 장식이 흔들린다. 뒤로 은은한 달무리가 비치고 달빛 가루가 떠돈다.
+// 꺼내면(신성) 로켓이 한 바퀴 돌며 들어오고 진주에 빛이 한 번 번진다. 치유 · 붕대 감기 동작과 판정은 메디킷 그대로다(makeMedkit).
+let MOONSTONE_TEX = null;
+function moonstoneTexture() {
+  if (MOONSTONE_TEX) return MOONSTONE_TEX;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const c = canvas.getContext("2d");
+  const grad = c.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#f4f6ff");
+  grad.addColorStop(0.5, "#e6ecff");
+  grad.addColorStop(1, "#f6f2ff");
+  c.fillStyle = grad;
+  c.fillRect(0, 0, 256, 128);
+  // 달의 바다(어두운 얼룩)와 작은 구덩이.
+  for (let i = 0; i < 9; i++) {
+    const x = Math.random() * 256, y = 20 + Math.random() * 88, r = 10 + Math.random() * 22;
+    const sp = c.createRadialGradient(x, y, 0, x, y, r);
+    sp.addColorStop(0, "rgba(150,165,205,0.55)");
+    sp.addColorStop(1, "rgba(150,165,205,0)");
+    c.fillStyle = sp;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 256, y = 12 + Math.random() * 104, r = 1.5 + Math.random() * 4;
+    c.strokeStyle = "rgba(120,135,180,0.45)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.stroke();
+  }
+  MOONSTONE_TEX = new THREE.CanvasTexture(canvas);
+  MOONSTONE_TEX.colorSpace = THREE.SRGBColorSpace;
+  MOONSTONE_TEX.wrapS = THREE.RepeatWrapping;
+  return MOONSTONE_TEX;
+}
+// 네 갈래 별 — 가운데가 오목하게 들어간 십자 모양(치유의 표시를 겸한다).
+function locketStar(r, inner = 0.26) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI / 2 + (i / 8) * Math.PI * 2;
+    const rr = i % 2 ? r * inner : r;
+    const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+    if (i === 0) s.moveTo(x, y);
+    else s.lineTo(x, y);
+  }
+  s.closePath();
+  return s;
+}
+function locketCrescent(r, cut = 0.72, offset = 0.42) {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, r, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(r * offset, r * 0.12, r * cut, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  return s;
+}
+function moonbeamShell(g) {
+  const kit = moonKit();
+  const R = 0.13, Z = -0.06;
+  const skyU = { uTime: { value: 1.3 } };
+  const sky = moonSkyMaterial(skyU);
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0xeef2ff, emissive: 0x9fb8ff, emissiveIntensity: 1.1, roughness: 0.25, metalness: 0.3 });
+  const starMat = new THREE.MeshBasicMaterial({ color: 0xd8e6ff });
+  const pearlMat = new THREE.MeshStandardMaterial({ map: moonstoneTexture(), color: 0xffffff, emissive: 0xaec6ff, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.05, envMap: studioEnv(), envMapIntensity: 0.8 });
+
+  const locket = new THREE.Group();
+  locket.position.set(0, -0.004, Z);
+  locket.rotation.x = -0.3; // 얼굴이 눈 쪽으로 조금 누워 있다
+  g.add(locket);
+  const spin = new THREE.Group(); // 꺼낼 때 한 바퀴 도는 축
+  locket.add(spin);
+  const add = (m) => { spin.add(m); return m; };
+
+  // 몸통 — 밤하늘 에나멜 원반(뒤가 살짝 볼록), 은 테 둘, 바깥의 잔 홈.
+  add(lathe([[0, -0.036], [0.07, -0.034], [0.104, -0.028], [R - 0.004, -0.018], [R, -0.008], [R, 0.016]], sky, { seg: 64 }));
+  add(ring(R + 0.001, 0.0075, kit.silver, { z: 0.016, seg: 72, tubeSeg: 10 }));
+  add(ring(R - 0.002, 0.0045, kit.silver, { z: -0.015, seg: 72, tubeSeg: 8 }));
+  const knurl = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.006, 0.022), kit.silver, 72);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    o.position.set(Math.cos(a) * (R + 0.0035), Math.sin(a) * (R + 0.0035), 0);
+    o.rotation.set(0, 0, a);
+    o.updateMatrix();
+    knurl.setMatrixAt(i, o.matrix);
+  }
+  add(knurl);
+  // 앞 테 — 은 고리판에 달의 모양 여덟.
+  const bezel = new THREE.Mesh(new THREE.RingGeometry(R - 0.026, R + 0.002, 72), kit.silver);
+  bezel.position.z = 0.0215;
+  add(bezel);
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI / 2 + (i / 8) * Math.PI * 2;
+    const at = new THREE.Vector3(Math.cos(a) * (R - 0.012), Math.sin(a) * (R - 0.012), 0.024);
+    if (i % 2 === 0) {
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.0072, 14, 10), ledMat);
+      gem.position.copy(at);
+      gem.scale.z = 0.55;
+      add(gem);
+    } else {
+      const c = new THREE.Mesh(new THREE.ExtrudeGeometry(locketCrescent(0.0078), { depth: 0.002, bevelEnabled: false, curveSegments: 10 }), ledMat);
+      c.position.copy(at);
+      c.rotation.z = a + Math.PI;
+      add(c);
+    }
+  }
+  // 속 — 어두운 쟁반, 은 초승달 받침에 앉은 월장석 진주, 붕대 두루마리.
+  add(cyl(R - 0.026, R - 0.026, 0.004, kit.navy, { z: 0.006, seg: 48 }));
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.043, 32, 20), pearlMat);
+  pearl.position.set(0, 0.016, 0.03);
+  add(pearl);
+  const cradle = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.0055, 8, 40, Math.PI * 1.15), kit.silver);
+  cradle.position.copy(pearl.position).setZ(0.022);
+  cradle.rotation.z = Math.PI + (Math.PI - Math.PI * 1.15) / 2; // 아래를 받친다
+  add(cradle);
+  for (const side of [-1, 1]) {
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), kit.silver);
+    const a = Math.PI + (Math.PI - Math.PI * 1.15) / 2 + (side > 0 ? Math.PI * 1.15 : 0);
+    tip.position.set(pearl.position.x + Math.cos(a) * 0.049, pearl.position.y + Math.sin(a) * 0.049, 0.022);
+    add(tip);
+  }
+  const boxRoll = new THREE.Group();
+  boxRoll.add(cyl(0.017, 0.017, 0.06, MEDKIT_BANDAGE, { axis: "x", seg: 16 }));
+  boxRoll.add(cyl(0.007, 0.007, 0.062, kit.silver, { axis: "x", seg: 10 }));
+  const rollPos = new THREE.Vector3(0, -0.06, 0.022);
+  boxRoll.position.copy(rollPos);
+  spin.add(boxRoll);
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xd2e2ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(R - 0.03, 40), glowMat);
+  glow.position.z = 0.036;
+  add(glow);
+
+  // 덮개 — 위쪽이 경첩. 유리 돔 + 은 테 + 은 초승달 · 별 여섯 투각 + 가운데 빛나는 네 갈래 별.
+  const HINGE_Y = R - 0.024;
+  const lid = new THREE.Group();
+  lid.position.set(0, HINGE_Y, 0.03);
+  spin.add(lid);
+  const cover = new THREE.Group(); // makeMedkit이 lid를 열면, 덮개는 그보다 더 크게 젖혀진다(아래 tick)
+  lid.add(cover);
+  const C = (m) => { m.position.y -= HINGE_Y; cover.add(m); return m; }; // 위치를 다 정한 뒤에 부른다(경첩 높이만큼 내린다)
+  const coverGlass = kit.glass.clone();
+  coverGlass.opacity = 0.2; // 속의 진주와 초승달이 비치게 맑게
+  C(lathe([[R - 0.027, 0], [(R - 0.027) * 0.82, 0.011], [(R - 0.027) * 0.5, 0.019], [0, 0.021]], coverGlass, { seg: 48 }));
+  C(ring(R - 0.026, 0.0042, kit.silver, { seg: 64, tubeSeg: 8 }));
+  const lining = new THREE.Mesh(new THREE.CircleGeometry(R - 0.028, 48), sky); // 덮개 안쪽 — 열면 별이 흐르는 밤하늘이 보인다
+  lining.rotation.y = Math.PI;
+  lining.position.z = -0.0015;
+  C(lining);
+  const moon = new THREE.Mesh(new THREE.ExtrudeGeometry(locketCrescent(0.066, 0.78, 0.36), { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 24 }), kit.silver);
+  moon.position.set(-0.012, 0.004, 0.013);
+  moon.rotation.z = 0.5;
+  C(moon);
+  for (let i = 0; i < 6; i++) {
+    const a = -0.3 + (i / 6) * Math.PI * 1.35;
+    const st = new THREE.Mesh(new THREE.ExtrudeGeometry(locketStar(i % 2 ? 0.0075 : 0.01), { depth: 0.002, bevelEnabled: false }), kit.silver);
+    st.position.set(Math.cos(a) * 0.078, Math.sin(a) * 0.078, 0.016);
+    C(st);
+  }
+  const heal = new THREE.Mesh(new THREE.ExtrudeGeometry(locketStar(0.046, 0.3), { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 1 }), starMat);
+  heal.position.set(0.024, -0.008, 0.02);
+  C(heal);
+  const healGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTexture(), color: 0xbfd6ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  healGlow.position.set(0.024, -0.008 - HINGE_Y, 0.03);
+  healGlow.scale.setScalar(0.09);
+  cover.add(healGlow);
+  // 앞 걸쇠 — 덮개 아래쪽의 작은 은 고리.
+  C(box(0.016, 0.008, 0.006, kit.silver, 0, -(R - 0.03), 0.004));
+
+  // 위 — 용두와 고리, 사슬로 매달린 별 장식.
+  add(cyl(0.008, 0.009, 0.02, kit.silver, { y: R + 0.008, axis: "y", seg: 14 }));
+  add(cyl(0.015, 0.015, 0.014, kit.silver, { y: R + 0.025, axis: "y", seg: 20 }));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    add(box(0.003, 0.014, 0.003, kit.steel, Math.cos(a) * 0.0152, R + 0.025, Math.sin(a) * 0.0152));
+  }
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), kit.silver)).position.set(0, R + 0.034, 0);
+  const bow = add(ring(0.024, 0.0042, kit.silver, { y: R + 0.058, seg: 32, tubeSeg: 8 }));
+  bow.scale.y = 0.85;
+  const charm = new THREE.Group();
+  charm.position.set(0.02, R + 0.045, 0.004);
+  spin.add(charm);
+  for (let i = 0; i < 3; i++) {
+    const link = ring(0.0055, 0.0014, kit.silver, { y: -0.006 - i * 0.0095, seg: 14, tubeSeg: 5 });
+    if (i % 2) link.rotation.y = Math.PI / 2;
+    charm.add(link);
+  }
+  const charmStar = new THREE.Mesh(new THREE.ExtrudeGeometry(locketStar(0.014, 0.38), { depth: 0.003, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1 }), ledMat);
+  charmStar.position.set(0, -0.042, -0.0015);
+  charm.add(charmStar);
+
+  // 달무리와 달빛 가루.
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softPuffTexture(), color: 0x9fb6ff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.position.set(0, 0.004, -0.045);
+  halo.scale.setScalar(0.4);
+  spin.add(halo);
+  const dust = Array.from({ length: 9 }, (_, i) => ({ sp: fxSprite(locket, i % 3 ? 0xd8e4ff : 0xffffff), a: (i / 9) * Math.PI * 2, t: i / 9 }));
+
+  let time = 0;
+  let drawT = 1;
+  let swing = 0;
+  let swingV = 0;
+  let used = 0;
+  return {
+    lid, boxRoll, rollPos, glowMat, ledMat, Z: Z + 0.03, plusColor: 0xd2e2ff, plusZ: Z + 0.07,
+    onDraw() { drawT = 0; },
+    tick(dt, bandP, useP) {
+      time += dt;
+      skyU.uTime.value = 1.3 + time * 0.2;
+      // 덮개는 makeMedkit이 연 각도보다 더 크게 젖혀진다(로켓처럼 활짝).
+      cover.rotation.x = lid.rotation.x * 1.6;
+      const active = Math.max(useP >= 0 ? Math.sin(Math.min(1, useP) * Math.PI) : 0, bandP >= 0 ? Math.min(1, bandP * 8, (1 - bandP) * 8) : 0);
+      used += (active - used) * Math.min(1, dt * 8);
+      pearl.rotation.y += dt * (0.4 + used * 3);
+      pearlMat.emissiveIntensity = 0.55 + Math.sin(time * 1.7) * 0.08 + used * 1.6;
+      starMat.color.setRGB(0.85 + used * 0.15, 0.9 + used * 0.1, 1);
+      healGlow.material.opacity = 0.45 + Math.sin(time * 2.4) * 0.12 + used * 0.5;
+      healGlow.scale.setScalar(0.09 + used * 0.06);
+      halo.material.opacity = 0.26 + Math.sin(time * 1.1) * 0.05 + used * 0.3;
+      halo.scale.setScalar(0.4 + used * 0.12);
+      // 별 장식 — 흔들리는 추.
+      swingV += (-swing * 40 - swingV * 2.6) * dt + Math.sin(time * 1.3) * 0.02;
+      swing += swingV * dt;
+      charm.rotation.z = swing + Math.sin(time * 0.9) * 0.08;
+      charmStar.rotation.y = Math.sin(time * 1.6) * 0.5;
+      // 달빛 가루 — 로켓 둘레를 천천히 맴돌며 떠오른다.
+      for (const d of dust) {
+        d.t = (d.t + dt * (0.18 + used * 0.5)) % 1;
+        const a = d.a + d.t * 1.5;
+        const r = R * (1.05 + d.t * 0.35);
+        d.sp.visible = true;
+        d.sp.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.9 + d.t * 0.04, 0.01 + Math.sin(a * 2) * 0.02);
+        d.sp.scale.setScalar(0.007 + Math.sin(d.t * Math.PI) * 0.008);
+        d.sp.material.opacity = Math.sin(d.t * Math.PI) * (0.55 + used * 0.4);
+      }
+      // 꺼낼 때(신성) — 로켓이 한 바퀴 돌며 들어오고 진주에 빛이 한 번 번진다.
+      if (drawT < 1) {
+        drawT = Math.min(1, drawT + dt / 0.7);
+        const k = 1 - (1 - drawT) ** 3;
+        spin.rotation.y = (1 - k) * Math.PI * 2;
+        spin.scale.setScalar(0.6 + 0.4 * k + Math.sin(drawT * Math.PI) * 0.06);
+        glowMat.opacity = Math.max(glowMat.opacity, Math.sin(drawT * Math.PI) * 0.5);
+      } else {
+        spin.rotation.y = 0;
+        spin.scale.setScalar(1);
+      }
+    },
+  };
+}
+function makeMoonbeamMedkit() {
+  const model = makeMedkit(moonbeamShell);
+  model.flashColor = MOON_GLOW;
+  return model;
+}
+
 // 메디킷의 "공허 메디킷" 스킨(레전드) — 검은 결정 상자가 가운데서 두 쪽으로 갈라지고, 그 속의 작은 공허가 상처를
 // 메운다. 평소에는 가운데 둥근 창으로 구슬이 보이고, 위에 결정 조각 셋이 떠 있다. 꺼낼 때·빠른 치유·섬세한 치유가
 // 모두 전용 동작이다(아래 animate). 치유 소리의 "땅"과 BURST가 맞물려 있다(weaponSound.js의 voidMedkit).
@@ -22788,7 +23158,7 @@ const MOON_SKIN_BUILDERS = {
   moonRabbitGrenade: () => makeGrenade(moonRabbitBomb), // 폭탄 자리 자체가 달토끼라 따로 장식하지 않는다
   milkyWaySpray: moonSkin("spray", 3),
   // 신성
-  moonbeamMedkit: moonSkin("medkit", 4),
+  moonbeamMedkit: makeMoonbeamMedkit, // 기본 상자에 달빛을 입힌 것이 아니라 새로 깎은 달 로켓(사용자 지적 — 달빛 메디킷과 비슷했다)
   fullMoonMinigun: moonSkin("minigun", 4),
   moonfireThrower: moonSkin("flamethrower", 4),
   // 레전드

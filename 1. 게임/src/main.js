@@ -103,7 +103,7 @@ import {
 } from "./ui.js";
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
-  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEclipseBlast, playEnergyBlast, playCrystalBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
+  SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEclipseBlast, playEnergyBlast, playCrystalBlast, playGeodeBlast, playPlasmaBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
   primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw, playStopperBind,
 } from "./weaponSound.js";
 import { createStopperFx } from "./stopperFx.js";
@@ -3307,9 +3307,9 @@ function explodeGrenade(position, style = null, remote = false) {
     explosionFx.pixelBlast(position, { size: 0.8, scorch: position.y < 1.2 });
     playPixelBlast({ ...spatialFor(position), size: 0.9 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
-  } else if (style === "crystal") { // 크리스탈 수류탄 — 맑은 섬광 · 충격파 뒤로 둘레의 땅에서 결정 가시가 솟았다 부서진다
-    explosionFx.crystalBlast(position, { size: 0.8, scorch: position.y < 1.2 });
-    playCrystalBlast({ ...spatialFor(position), size: 1.0 });
+  } else if (style === "crystal") { // 크리스탈 수류탄 — 원석이 터지며 결정 꽃이 피고 땅에서 결정 가시가 두 겹 물결로 솟았다 부서진다
+    explosionFx.geodeBlast(position, { size: 0.85, scorch: position.y < 1.2 });
+    playGeodeBlast({ ...spatialFor(position), size: 1.0 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   } else {
     explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
@@ -4113,7 +4113,7 @@ function rocketBlast(position, def, normal, scorch, style) {
     playCrystalBlast({ ...spatialFor(position), size: 1.35 });
   } else if (style === "plasma") { // 에너지 런처
     explosionFx.plasmaBlast(position, { normal, size: 1.15, scorch });
-    playEnergyBlast({ ...spatialFor(position), size: 1.35 });
+    playPlasmaBlast({ ...spatialFor(position), size: 1.35 });
   } else {
     explosionFx.explode(position, { normal, size: 1.15, scorch });
     playExplosion({ ...spatialFor(position), size: 1.35 });

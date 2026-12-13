@@ -30,6 +30,27 @@ const easeOut = (x) => 1 - (1 - x) ** 3;
 // 어긋나게 터뜨리는 데 쓴다 — 한꺼번에 터지면 한 덩어리로 보여서 되레 심심하다.
 const span = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
 
+// 보이는 부품만으로 잰 상자 — Box3.setFromObject는 숨긴 부품(메디킷의 붕대 · 붕대 감는 팔처럼 쓸 때만 나오는 것)까지 넣어서, 모델이
+// 작아지고 한쪽으로 밀려 보였다(사용자 지적 — 월광 메디킷 "초점이..."). 숨은 가지는 통째로 건너뛰고, 빛 알갱이(스프라이트)도 뺀다.
+const _vbTmp = new THREE.Box3();
+function visibleBox(root) {
+  const box = new THREE.Box3();
+  root.updateWorldMatrix(true, true);
+  root.traverseVisible((obj) => {
+    if (obj.isSprite || !obj.geometry) return;
+    if (obj.isInstancedMesh) {
+      if (obj.count === 0) return;
+      obj.computeBoundingBox();
+      _vbTmp.copy(obj.boundingBox);
+    } else if (obj.isMesh || obj.isLine || obj.isPoints) {
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      _vbTmp.copy(obj.geometry.boundingBox);
+    } else return;
+    box.union(_vbTmp.applyMatrix4(obj.matrixWorld));
+  });
+  return box.isEmpty() ? new THREE.Box3().setFromObject(root) : box;
+}
+
 export function createWeaponPreview(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -179,7 +200,7 @@ export function createWeaponPreview(canvas) {
 
   // 모델의 중심을 원점으로 옮기고, 회전해도 화면에 들어오는 크기로 맞춘다.
   function frame(pivot, group) {
-    const box = new THREE.Box3().setFromObject(group);
+    const box = visibleBox(group);
     group.position.sub(box.getCenter(new THREE.Vector3()));
     const size = box.getSize(new THREE.Vector3());
     const spinRadius = Math.hypot(size.x, size.z) / 2; // 세로축으로 돌 때 쓸고 지나는 반경
@@ -403,7 +424,7 @@ export function renderWeaponThumbnails(ids, { width = 240, height = 132 } = {}) 
     pivot.rotation.set(0.12, -Math.PI / 2 + 0.42, 0);
     scene.add(pivot);
     pivot.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(pivot);
+    const box = visibleBox(pivot);
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     // 카메라는 +Z 쪽에서 원점을 본다 — 화면 가로는 x, 세로는 y. 여백 14%.
