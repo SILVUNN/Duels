@@ -10,6 +10,14 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.222.0] — 2026-12-13
+
+### Added
+
+- Settings → Account now has "Match History Visibility" — choose whether your match history (past matches, summary, spectating) is visible to Everyone / Friends only / Only me. When hidden, other players only see your name and rank with a locked card. The server enforces it, so it can't be bypassed.
+- New divine skin "CRYSTAL GRENADE" — a geode cracked around its middle, bristling with crystals and held by silver straps. Aiming pries the crack open and grows the crystals, pulling the pin splits the stone with a crystal chime, and the thrown grenade trails crystal dust before bursting into crystal spikes rising from the ground.
+- New divine skin "ENERGY LAUNCHER" (Bomb Launcher) — a white plasma cannon matching the Energy Sniper, Energy Pistol and Energy Grenade: an open accelerator barrel wrapped in glowing coils, a glass cell chamber of plasma capsules, an ammo gauge and spinning reactor windows. Firing flashes the coils and launches a plasma orb that bursts in a blue shockwave, with its own draw and reload animations and sounds.
+
 ## [0.221.0] — 2026-12-13
 
 ### Added

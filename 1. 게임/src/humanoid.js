@@ -322,6 +322,7 @@ export function createHumanoidBody({ bodyColor, headColor = pick(SKIN_TONES), ha
     body: "gunBody", metal: "gunMetal", poly: "gunPoly", glass: "gunGlass", wood: "gunWood", olive: "gunOlive",
     orange: "gunOrange", yellow: "gunYellow", blue: "gunBlue", red: "gunRed", white: "gunWhite", grey: "gunGrey",
     crystal: "gunCrystal", crystalGlow: "gunCrystalGlow", crystalViolet: "gunCrystalViolet", amethyst: "gunAmethyst", amethystGlow: "gunAmethystGlow",
+    geode: "gunGeode", energyGlass: "gunEnergyGlass",
     dark: "gunDark", glow: "gunGlow", gold: "gunGold", feather: "gunFeather", water: "gunWater", lcd: "gunLcd",
     pink: "gunPink", mint: "gunMint", purple: "gunPurple", aqua: "gunAqua", ivory: "gunIvory", tan: "gunTan",
     neon: "gunNeon", slime: "gunSlime", slimeSolid: "gunSlimeSolid", nickel: "gunNickel", caseHard: "gunCaseHard",

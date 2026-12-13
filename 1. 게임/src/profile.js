@@ -41,6 +41,9 @@ export function expToNext(level) {
 // 서버도 프로필을 불러오거나 저장할 때마다 같은 기준으로 한 번 더 검사한다(최종 판단은 서버
 // 쪽 — 여러 기기·세션 사이 정합성 때문). 여기서는 로그인한 세션이 오래 열려 있는 동안에도
 // 자정을 넘기면 바로 반영되도록 클라이언트에서도 확인한다.
+// 전적 공개 범위 — 3. 서버/server.py의 HISTORY_PRIVACY와 같다.
+const HISTORY_PRIVACY = ["all", "friends", "none"];
+
 function todayKeyKST() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
 }
@@ -305,6 +308,8 @@ export function createProfile(token, username, serverProfile) {
     // (3. 서버/season_honors.py — 등수는 서버만 안다). 게임은 받아서 칭호 · 테두리 · 업적에 쓴다. frame: 단 테두리 id(없으면 "").
     seasonHonors: normalizeSeasonHonors(serverProfile.seasonHonors),
     frame: normalizeFrame(serverProfile.frame),
+    // 전적 공개 범위(0. 설계/12. 전적과 관전.md "전적 공개") — "all" | "friends" | "none". 서버가 남이 볼 때 막는다.
+    historyPrivacy: HISTORY_PRIVACY.includes(serverProfile.historyPrivacy) ? serverProfile.historyPrivacy : "all",
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -2179,6 +2184,14 @@ export function createProfile(token, username, serverProfile) {
     return title && titleEarned(title, state.achievements.earned, state.seasonHonors) ? title.id : "";
   }
 
+  // 전적 공개 범위를 바꾼다(설정 → 계정).
+  function setHistoryPrivacy(value) {
+    if (!HISTORY_PRIVACY.includes(value) || state.historyPrivacy === value) return false;
+    state.historyPrivacy = value;
+    save();
+    return true;
+  }
+
   // 단 테두리 — 가진 것만.
   function equippedFrame() {
     return ownsSeasonItem(state.seasonHonors, state.frame) ? state.frame : "";
@@ -2440,6 +2453,8 @@ export function createProfile(token, username, serverProfile) {
     takeAchievementNotices,
     get title() { return equippedTitle(); },
     get frame() { return equippedFrame(); },
+    get historyPrivacy() { return state.historyPrivacy; },
+    setHistoryPrivacy,
     get seasonHonors() { return { ...state.seasonHonors }; },
     get achievementUnseen() { return unseenAchievements(); },
     // 새 업적 단계를 깼을 때 부를 함수 — main.js가 알림을 띄운다.

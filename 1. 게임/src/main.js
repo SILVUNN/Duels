@@ -78,7 +78,7 @@ import {
   renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
-  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, showNotices,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard, setLeaderboardWeaponFetcher,
@@ -1028,6 +1028,13 @@ onAccountPassword((current, next) => {
 // 이름은 곧 로그인 아이디다. 서버가 친구 · 클럽 · 전적을 새 이름으로 옮기면, 이 창은 같은 세션 그대로 다시 불러와
 // 새 이름으로 모든 화면을 다시 그린다(여러 곳이 이름을 들고 있어 하나하나 고치는 것보다 확실하다). 바꾸기 전에 진행 상황을
 // 먼저 저장한다 — 저장 요청이 이름을 바꾸는 순간과 겹치면 옛 이름으로 가서 사라질 수 있다.
+// 전적 공개 범위(설정 → 계정, 0. 설계/12. 전적과 관전.md "전적 공개") — 계정에 남기고 바로 저장한다.
+onHistoryPrivacyChange((value) => {
+  if (!profile || !profile.setHistoryPrivacy(value)) return;
+  renderHistoryPrivacy(profile.historyPrivacy, { changed: true });
+  profile.flushSave?.();
+});
+
 onAccountRename(async (name, password) => {
   if (!sessionToken || !profile) throw new Error(t("accountPasswordNeeded"));
   await profile.flushSave();
@@ -1084,6 +1091,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   profile = createProfile(token, username, serverProfile);
   pinFrame(username, profile.frame); // 내 테두리는 서버에 묻지 않고 게임 값으로 그린다(src/clubTag.js)
   setAccountInfo({ username, isAdmin: profile.isAdmin }); // 설정 → 계정의 "지금 이름"
+  renderHistoryPrivacy(profile.historyPrivacy); // 설정 → 계정의 전적 공개 범위
   // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
   profile.onServerTrustChange = () => {
     syncTrustUI(profile);
@@ -3091,6 +3099,7 @@ function throwGrenade() {
 // (판정 권위 모델, 2. 개발/3. 서버 기술 선택.md). 같은 물리로 굴러가므로 터지는 자리도 거의 같다.
 function grenadeStyle(skin) {
   if (THROWN_LOOK_SKINS.has(skin)) return skin; // 달빛 스킨 — 손에 든 폭탄 모양 그대로 날아간다(viewmodel.js의 thrownGrenadeLook)
+  if (skin === "crystalGrenade") return "crystal"; // 크리스탈 수류탄 — 손에 든 정동 그대로 날아가 결정 가시 폭발로 터진다
   return skin === "waterBalloon" ? "water" : skin === "voidGrenade" ? "void" : skin === "energyGrenade" ? "energy" : skin === "pixelGrenade" ? "pixel" : null;
 }
 const THROWN_LOOK_SKINS = new Set(["moonRabbitGrenade", "moonGrenade"]);
@@ -3100,6 +3109,7 @@ function buildBombMesh(style) {
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
   if (style === "arcade") return explosionFx.buildArcadeBomb();
   if (style === "crystal") return explosionFx.buildCrystalBomb(GRENADE_RADIUS);
+  if (style === "plasma") return explosionFx.buildPlasmaBomb(GRENADE_RADIUS * 1.1); // 에너지 런처 — 플라스마 구슬
   bombParts ??= {
     ball: new THREE.SphereGeometry(GRENADE_RADIUS * 1.15, 18, 14),
     hoop: new THREE.TorusGeometry(GRENADE_RADIUS * 1.17, 0.05, 8, 26),
@@ -3138,9 +3148,10 @@ const BOMB_TRAIL = {
   void: { count: 2, speed: 3, spread: 1, colors: [0xc98bff, 0x7a3dff], life: 0.34, size: 0.3, grav: 0 },
   pixel: { count: 2, speed: 3, spread: 1, colors: [0xffd23c, 0xff4fa3], life: 0.34, size: 0.3, grav: 4 },
   crystal: { count: 2, speed: 3, spread: 1, colors: [0xbff4ff, 0xc98bff, 0xffffff], life: 0.36, size: 0.3, grav: 6 },
+  plasma: { count: 3, speed: 4, spread: 1, colors: [0x55efff, 0xffffff, 0x9ff5ff], life: 0.3, size: 0.32, grav: 0 }, // 에너지 런처 — 전기 불티
 };
 function bombStyle(skin) {
-  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : skin === "pixelBombLauncher" ? "arcade" : skin === "crystalBombLauncher" ? "crystal" : null;
+  return skin === "voidBombLauncher" ? "void" : skin === "pixelLauncher" ? "pixel" : skin === "pixelBombLauncher" ? "arcade" : skin === "crystalBombLauncher" ? "crystal" : skin === "energyLauncher" ? "plasma" : null;
 }
 function launchBomb(position, velocity, style, remote = false) {
   const mesh = buildBombMesh(style);
@@ -3215,6 +3226,10 @@ function buildGrenadeMesh(style) {
   if (style === "void") return explosionFx.buildVoidGrenade(GRENADE_RADIUS);
   if (style === "energy") return explosionFx.buildEnergyGrenade(GRENADE_RADIUS);
   if (style === "pixel") return pixelGrenadeMesh();
+  if (style === "crystal") {
+    const look = thrownGrenadeLook("crystalGrenade", GRENADE_RADIUS);
+    if (look) return look;
+  }
   if (THROWN_LOOK_SKINS.has(style)) {
     const look = thrownGrenadeLook(style, GRENADE_RADIUS);
     if (look) return look;
@@ -3291,6 +3306,10 @@ function explodeGrenade(position, style = null, remote = false) {
   } else if (style === "pixel") {
     explosionFx.pixelBlast(position, { size: 0.8, scorch: position.y < 1.2 });
     playPixelBlast({ ...spatialFor(position), size: 0.9 });
+    shakeCamera(position, 0.8, def.explosionRadius ?? 9);
+  } else if (style === "crystal") { // 크리스탈 수류탄 — 맑은 섬광 · 충격파 뒤로 둘레의 땅에서 결정 가시가 솟았다 부서진다
+    explosionFx.crystalBlast(position, { size: 0.8, scorch: position.y < 1.2 });
+    playCrystalBlast({ ...spatialFor(position), size: 1.0 });
     shakeCamera(position, 0.8, def.explosionRadius ?? 9);
   } else {
     explosionFx.explode(position, { size: 0.8, scorch: position.y < 1.2 });
@@ -3674,6 +3693,14 @@ function updateGrenades(dt) {
       }
     }
     if (g.style === "arcade") explosionFx.updateArcadeBomb(g.mesh, dt);
+    if (g.style === "plasma") explosionFx.updatePlasmaBomb(g.mesh, dt);
+    if (g.style === "crystal" && !g.bomb) { // 크리스탈 수류탄 — 날아가며 결정 가루를 흘린다(어디로 가는지 따라갈 수 있게)
+      g.trail = (g.trail ?? 0) - dt;
+      if (g.trail <= 0) {
+        g.trail = 0.06;
+        explosionFx.burstSparks(g.mesh.position, g.velocity, BOMB_TRAIL.crystal);
+      }
+    }
 
     // ── 바닥 — 사라지지 않고 튕긴다(사용자 요청 — "바닥으로 사라지지 말고") ──
     if (g.mesh.position.y <= GRENADE_RADIUS) {
@@ -4084,6 +4111,9 @@ function rocketBlast(position, def, normal, scorch, style) {
   } else if (style === "crystal") {
     explosionFx.crystalBlast(position, { normal, size: 1.15, scorch });
     playCrystalBlast({ ...spatialFor(position), size: 1.35 });
+  } else if (style === "plasma") { // 에너지 런처
+    explosionFx.plasmaBlast(position, { normal, size: 1.15, scorch });
+    playEnergyBlast({ ...spatialFor(position), size: 1.35 });
   } else {
     explosionFx.explode(position, { normal, size: 1.15, scorch });
     playExplosion({ ...spatialFor(position), size: 1.35 });

@@ -3528,6 +3528,22 @@ function resetAccountForms() {
 export function onAccountRename(handler) { accountRenameHandler = handler; }
 export function onAccountPassword(handler) { accountPasswordHandler = handler; }
 
+// 전적 공개 범위(설정 → 계정) — 고르면 main.js가 profile.setHistoryPrivacy로 남긴다(계정에 저장, 서버가 막는다).
+const historyPrivacyToggleEl = el("historyPrivacyToggle");
+const historyPrivacyNoteEl = el("historyPrivacyNote");
+let historyPrivacyHandler = null;
+export function onHistoryPrivacyChange(handler) { historyPrivacyHandler = handler; }
+export function renderHistoryPrivacy(value, { changed = false } = {}) {
+  for (const btn of historyPrivacyToggleEl.querySelectorAll(".chToggleBtn")) btn.classList.toggle("active", btn.dataset.value === value);
+  setAccountMessage(historyPrivacyNoteEl, changed ? "good" : "", t(`historyPrivacyNote_${value}`) ?? "");
+}
+historyPrivacyToggleEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".chToggleBtn");
+  if (!btn) return;
+  e.stopPropagation();
+  historyPrivacyHandler?.(btn.dataset.value);
+});
+
 accountNewNameEl.addEventListener("input", disarmRename);
 // 언어를 바꾸면 확정 대기와 남은 안내를 지운다 — 단추 글씨는 [data-i18n]이 새 언어로 바꾸지만 붉은 확정 모양과 이전 언어의
 // 안내가 남아 어긋난다.
@@ -10414,9 +10430,20 @@ export function renderHistory(data, me, kind = "all") {
     </div>`;
   historyLiveEl.hidden = !data.live;
   historyLiveEl.innerHTML = data.live ? historyLiveHtml(data, me) : "";
+  // 전적 공개 범위 — 남의 전적이 막혀 있으면 기록 대신 잠김 카드. 내 전적이면 이름 옆에 지금 공개 범위를 단다.
+  const locked = !isMe && (data.private === "none" || data.private === "friends");
+  historyScreenEl.classList.toggle("privateHistory", locked);
+  if (isMe && data.privacy && data.privacy !== "all") {
+    historyHeadEl.querySelector(".hKicker")?.insertAdjacentHTML("beforeend",
+      ` <span class="hPrivacyChip" data-privacy="${data.privacy}">${escapeHtml(t(`historyPrivacyChip_${data.privacy}`))}</span>`);
+  }
   const matches = data.matches ?? [];
-  historyListEl.innerHTML = matches.map((m, i) => historyMatchHtml(m, i, data.username)).join("");
-  historyEmptyEl.hidden = matches.length > 0;
+  historyListEl.innerHTML = locked
+    ? `<li class="hPrivate"><span class="hPrivateIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/><circle cx="12" cy="15.4" r="1.4"/></svg></span>` +
+      `<b>${escapeHtml(t(data.private === "friends" ? "historyPrivateFriendsTitle" : "historyPrivateTitle"))}</b>` +
+      `<small>${escapeHtml(t(data.private === "friends" ? "historyPrivateFriendsDesc" : "historyPrivateDesc"))}</small></li>`
+    : matches.map((m, i) => historyMatchHtml(m, i, data.username)).join("");
+  historyEmptyEl.hidden = locked || matches.length > 0;
   historyEmptyEl.textContent = kind === "all" ? t("historyEmpty") : t("historyEmptyFilter");
   historyBackButtonEl.hidden = isMe;
   setHistoryFilter(kind);

@@ -454,6 +454,10 @@ export function humanMaterials(bodyColor, skinColor, gunColor, hairColor = 0x2c2
     gunAmethyst: std({ color: 0x8f4dff, roughness: 0.1, metalness: 0.2, flatShading: true, emissive: 0x7a1fd8, emissiveIntensity: 0.7 }, null, 1.4),
     gunAmethystGlow: new THREE.MeshBasicMaterial({ color: 0xe6c4ff }),
     gunCrystalViolet: std({ color: 0xcfa8ff, roughness: 0.1, metalness: 0.2, flatShading: true, emissive: 0x6a3dd8, emissiveIntensity: 0.55 }, null, 1.4),
+    // 원석(정동) — 크리스탈 수류탄의 돌 껍데기 · 크리스탈 폭탄 런처의 약실 · 손잡이. 거칠고 어두운 남보랏빛.
+    gunGeode: std({ color: 0x3a3048, roughness: 0.9, metalness: 0.06, flatShading: true }, null, 0.4),
+    // 에너지 런처의 유리 셀 · 가속기 유리관 — 속의 빛이 비치는 맑은 하늘빛 유리.
+    gunEnergyGlass: new THREE.MeshStandardMaterial({ color: 0xc8fbff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false }),
     gunSoul: new THREE.MeshBasicMaterial({ color: 0xff2a3a }), // 사신의 낫 — 핏빛 불
     gunCyber: std({ color: 0x14161f, roughness: 0.3, metalness: 0.55 }, null, 0.6),
     gunCyberPlate: std({ color: 0x2a3042, roughness: 0.34, metalness: 0.5 }, null, 0.5),

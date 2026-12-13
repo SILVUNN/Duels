@@ -1817,6 +1817,75 @@ export function createExplosionFx(scene) {
       s.mesh.visible = true;
     }
   }
+  // 에너지 런처의 탄 — 흰 껍데기 없이 드러난 플라스마 구슬이다. 흰 심, 일렁이는 하늘빛 겉, 서로 엇갈려 도는 자이로 고리 둘, 큰 빛무리.
+  let plasmaParts = null;
+  function buildPlasmaBomb(radius) {
+    plasmaParts ??= {
+      hot: new THREE.SphereGeometry(radius * 0.55, 14, 10),
+      skin: new THREE.IcosahedronGeometry(radius, 1),
+      gyro: new THREE.TorusGeometry(radius * 1.6, radius * 0.06, 6, 40),
+      white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      cyan: new THREE.MeshBasicMaterial({ color: 0x55efff, transparent: true, opacity: 0.8 }),
+      ring: new THREE.MeshBasicMaterial({ color: 0x9ff5ff }),
+    };
+    const p = plasmaParts;
+    const g = new THREE.Group();
+    const skin = new THREE.Mesh(p.skin, p.cyan);
+    g.add(new THREE.Mesh(p.hot, p.white), skin);
+    const gyroA = new THREE.Mesh(p.gyro, p.ring);
+    const gyroB = new THREE.Mesh(p.gyro, p.ring);
+    gyroB.scale.setScalar(1.18);
+    g.add(gyroA, gyroB);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0x55efff, opacity: 0.85, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(radius * 7);
+    g.add(halo);
+    g.userData = { gyroA, gyroB, skin, halo, t: 0, radius };
+    return g;
+  }
+  function updatePlasmaBomb(mesh, dt) {
+    const u = mesh.userData;
+    u.t += dt;
+    u.gyroA.rotation.set(u.t * 9, u.t * 5, 0);
+    u.gyroB.rotation.set(-u.t * 6, 0.9, u.t * 8);
+    u.skin.rotation.set(u.t * 3, u.t * 4, 0);
+    const pulse = 1 + Math.sin(u.t * 30) * 0.08;
+    u.skin.scale.setScalar(pulse);
+    u.halo.scale.setScalar(u.radius * 7 * pulse);
+  }
+  // 에너지 런처의 폭발 — 에너지 수류탄의 푸른 섬광 · 충격파 위로 한 박자 늦게 두 번째 고리 둘이 번지고, 빛 불티가 위로 솟는다.
+  function plasmaBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
+    energyBlast(position, { normal, size, scorch });
+    const n = normal.clone().normalize();
+    const S = size;
+    [[0.2, 30, 0x55efff], [0.28, 18, 0xffffff]].forEach(([delay, radius, color]) => {
+      const r = rings[ringCursor];
+      ringCursor = (ringCursor + 1) % rings.length;
+      r.alive = true;
+      r.age = 0;
+      r.delay = delay;
+      r.life = 0.5;
+      r.radius = radius * S;
+      r.mesh.material.color.set(color);
+      r.mesh.position.copy(position).addScaledVector(n, 0.25);
+      r.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+      r.mesh.visible = false;
+    });
+    for (let i = 0; i < 28; i++) {
+      const p = sparks.take();
+      p.kind = 2;
+      p.life = 0.5 + Math.random() * 0.5;
+      p.size0 = (0.6 + Math.random() * 0.5) * S;
+      p.size1 = 0.1;
+      _v.set((Math.random() - 0.5) * 0.5, 1, (Math.random() - 0.5) * 0.5).normalize();
+      if (Math.abs(n.y) < 0.5) _v.copy(n).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5)).normalize();
+      p.sprite.position.copy(position).addScaledVector(n, 0.6 * S);
+      p.vel.copy(_v).multiplyScalar((12 + Math.random() * 22) * S);
+      p.drag = 1.6;
+      p.grav = -2; // 가볍게 떠오른다
+      p.sprite.material.color.set(i % 2 ? 0x9ff5ff : 0xffffff);
+      p.sprite.visible = true;
+    }
+  }
   // 코인 런처의 폭발 — 픽셀 폭발에 무지개 칸 고리 셋이 계단으로 번지고, 머리 위에 "BOOM!"이 찍힌다.
   function arcadeBlast(position, { normal = _up, size = 1, scorch = true } = {}) {
     pixelBlast(position, { normal, size, scorch });
@@ -2074,7 +2143,7 @@ export function createExplosionFx(scene) {
     tailLight.intensity = 0;
   }
 
-  return { explode, voidBlast, eclipseBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
+  return { explode, voidBlast, eclipseBlast, pixelBlast, cyberBlast, angelBlast, energyBlast, buildEnergyGrenade, updateEnergyGrenade, plasmaBlast, buildPlasmaBomb, updatePlasmaBomb, crystalBlast, buildCrystalBomb, arcadeBlast, arcadeTrail, buildArcadeBomb, updateArcadeBomb, pixelPuff, splash, buildWaterBalloon, buildVoidGrenade, updateVoidGrenade, buildRocket, updateRocket, muzzleSmoke, smokeLine, burstSparks, rocketGone, update, clear };
 }
 
 const ARCADE_COLORS = ARCADE_HUES.map((hex) => new THREE.Color(hex));

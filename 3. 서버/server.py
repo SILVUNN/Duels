@@ -501,6 +501,8 @@ def default_profile():
         # (season_honors.py — 게임이 보낸 값은 저장 때 버린다). frame은 단 테두리 id("s1elite" 같은 — 없으면 "").
         "seasonHonors": {},
         "frame": "",
+        # 전적 공개 범위(0. 설계/12. 전적과 관전.md "전적 공개") — "all"(누구나) | "friends"(친구만) | "none"(나만). 설정 → 계정에서 고른다.
+        "historyPrivacy": "all",
     }
 
 
@@ -655,6 +657,14 @@ def normalize_title(value):
 # 단 테두리 — 지금은 시즌 프로 · 엘리트 테두리뿐이라 그 모양("s1pro" · "s1elite")만 받는다. 가졌는지는 저장 때 season_honors 표로 본다.
 def normalize_frame(value):
     return value if _short_id(value) and season_honors.parse_id(value) else ""
+
+
+# 전적 공개 범위 — 모르는 값은 "all"(예전처럼 누구나).
+HISTORY_PRIVACY = ("all", "friends", "none")
+
+
+def normalize_history_privacy(value):
+    return value if value in HISTORY_PRIVACY else "all"
 
 
 # 시즌 프로 · 엘리트 기록 — 모양만(저장 때는 어차피 season_honors 표로 다시 채운다).
@@ -968,6 +978,7 @@ def normalize_profile(data):
         "title": normalize_title(data.get("title")),
         "seasonHonors": normalize_season_honors(data.get("seasonHonors")),
         "frame": normalize_frame(data.get("frame")),
+        "historyPrivacy": normalize_history_privacy(data.get("historyPrivacy")),
     }, None
 
 
@@ -2607,14 +2618,39 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(404, {"error": "그런 플레이어가 없습니다."})
             return
         try:
-            rank_points = json.loads(row["data"] or "{}").get("rankPoints", 0)
+            profile_data = json.loads(row["data"] or "{}")
         except (ValueError, TypeError):
-            rank_points = 0
+            profile_data = {}
+        rank_points = profile_data.get("rankPoints", 0) if isinstance(profile_data, dict) else 0
+        # 전적 공개 범위(사용자 요청 — "설정에서 남이 전투 기록 보는거 막을수 있고") — 본인 · 관리자는 늘 본다. 막혔으면 머리(이름 ·
+        # 랭크 · 클럽)만 주고 매치 · 요약 · 지금 하는 매치(관전 카드)는 주지 않는다.
+        privacy = normalize_history_privacy(profile_data.get("historyPrivacy") if isinstance(profile_data, dict) else None)
+        owner = row["username"]
+        allowed = (
+            owner == me or privacy == "all" or self._is_admin_session()
+            or (privacy == "friends" and friends.are_friends(me, owner))
+        )
+        if not allowed:
+            self.send_json(200, {
+                "username": target,
+                "rankPoints": rank_points,
+                "club": clubs.club_of(owner),
+                "rankPosition": leaderboard.rank_positions([owner]).get(owner),
+                "online": target in self._online_usernames(),
+                "live": None,
+                "canSpectate": False,
+                "private": privacy,
+                "matches": [],
+                "summary": {},
+            })
+            return
         data = matches.history(target, kind=kind if kind in ("pvp", "normal", "ai") else None)
         live = match.live_info(target)
         self.send_json(200, {
             "username": target,
             "rankPoints": rank_points,
+            # 공개 범위 — 내 전적이면 화면이 "친구에게만 공개" 같은 표시를 붙인다.
+            "privacy": privacy if owner == me else None,
             # 그 사람의 클럽(이름 · 엠블럼 · 등급) — 전적 머리에 띄운다(0. 설계/17. 클럽.md "프로필과 전적"). 없으면 None.
             "club": clubs.club_of(row["username"]),
             # 리더보드 등수 — 전적 머리의 랭크를 랭크전 창과 같은 기준(엘리트 · 프로 · 듀얼 5)으로 그리게 한다.

@@ -1642,7 +1642,7 @@
           <button type="button" class="settingsTab" role="tab" data-settings-tab="audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAudio">소리</b><small data-i18n="settingsTabAudioHint">배경음악 · 효과음</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="crosshair"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/><circle cx="12" cy="12" r="0.9"/></svg><span class="settingsTabText"><b data-i18n="settingsTabCrosshair">조준점</b><small data-i18n="settingsTabCrosshairHint">모양 · 색 · 크기</small></span></button>
           <button type="button" class="settingsTab" role="tab" data-settings-tab="controls"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3.5"/></svg><span class="settingsTabText"><b data-i18n="settingsTabControls">조작</b><small data-i18n="settingsTabControlsHint">마우스 · 키</small></span></button>
-          <button type="button" class="settingsTab" role="tab" data-settings-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAccount">계정</b><small data-i18n="settingsTabAccountHint">이름 · 비밀번호</small></span></button>
+          <button type="button" class="settingsTab" role="tab" data-settings-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/></svg><span class="settingsTabText"><b data-i18n="settingsTabAccount">계정</b><small data-i18n="settingsTabAccountHint">이름 · 비밀번호 · 전적 공개</small></span></button>
         </div>
 
         <div class="settingsNavFoot">
@@ -1877,7 +1877,7 @@
           <header class="settingsPageHead">
             <span class="settingsEyebrow">ACCOUNT</span>
             <h3 data-i18n="settingsTabAccount">계정</h3>
-            <p data-i18n="settingsAccountDesc">로그인할 때 쓰는 이름과 비밀번호를 바꿉니다.</p>
+            <p data-i18n="settingsAccountDesc">로그인할 때 쓰는 이름과 비밀번호를 바꾸고, 전적을 누구에게 보일지 정합니다.</p>
           </header>
 
           <form id="accountRenameForm" class="settingsSection accountForm" method="post" action="#" autocomplete="off">
@@ -1919,6 +1919,23 @@
               <button type="submit" id="accountPasswordButton" class="accountBtn" data-i18n="accountPasswordButton">비밀번호 바꾸기</button>
             </div>
           </form>
+
+          <!-- 전적 공개(사용자 요청 — "설정에서 남이 전투 기록 보는거 막을수 있고", 0. 설계/12. 전적과 관전.md "전적 공개") — 계정에 남고
+               서버가 남이 볼 때 막는다(3. 서버/server.py의 handle_matches_history). 처리는 src/main.js의 onHistoryPrivacyChange. -->
+          <div class="settingsSection">
+            <div class="settingsRow">
+              <div class="settingsRowText">
+                <p class="settingsSectionLabel" data-i18n="historyPrivacyTitle">전적 공개</p>
+                <p class="settingsHint" data-i18n="historyPrivacyDesc">다른 사람이 내 전적(매치 기록 · 승률 · K/D)을 볼 수 있는지 고릅니다. 이름과 랭크는 그대로 보입니다.</p>
+              </div>
+              <div id="historyPrivacyToggle" class="menuLayoutToggle chToggle gfxToggle three">
+                <button type="button" class="chToggleBtn" data-value="all"><span class="langCode" data-i18n="historyPrivacyAll">모두</span></button>
+                <button type="button" class="chToggleBtn" data-value="friends"><span class="langCode" data-i18n="historyPrivacyFriends">친구만</span></button>
+                <button type="button" class="chToggleBtn" data-value="none"><span class="langCode" data-i18n="historyPrivacyNone">나만</span></button>
+              </div>
+            </div>
+            <p id="historyPrivacyNote" class="accountMessage" role="status"></p>
+          </div>
 
           <div class="settingsSection">
             <p class="settingsSectionLabel" data-i18n="accountForgotTitle">비밀번호를 잊었다면</p>

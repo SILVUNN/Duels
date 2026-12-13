@@ -1674,6 +1674,96 @@ function buildCrystalBombLauncher(b) {
   for (const [x, y, z, r, len, rx, ry] of [[-0.14, 0.12, 0.02, 0.04, 0.2, -1.2, 0.5], [-0.15, 0.1, 0.18, 0.032, 0.16, -1.5, 0.8]]) shardZ(b, "crystal", r, len, [x, y, z], [rx, ry, 0]);
   return out;
 }
+// 에너지 런처(신성) — 1인칭 viewmodel.js의 makeEnergyLauncher와 같은 짜임: 흰 몸통 · 검은 아랫배 · 빛 선 · 옆의 반응로 창,
+// 유리 셀 약실(플라스마 캡슐 다섯), 흰 레일 셋과 빛 코일 다섯의 열린 가속기, 그 속의 빛 구슬, 포구의 발광 고리와 방전 날 셋.
+function buildEnergyLauncher(b) {
+  b.box("white", [0.2, 0.23, 0.56], [0, -0.02, 0.1], undefined, 0.03);
+  b.box("dark", [0.206, 0.09, 0.32], [0, -0.1, 0.16], undefined, 0.01);
+  b.box("glow", [0.21, 0.012, 0.46], [0, 0.03, 0.1], undefined, 0.003);
+  b.box("dark", [0.14, 0.035, 0.44], [0, 0.1, 0.06], undefined, 0.01);
+  for (let i = 0; i < 5; i++) b.box("glow", [0.08, 0.01, 0.03], [0, 0.12, -0.12 + i * 0.048], undefined, 0.002);
+  b.add("dark", new THREE.CylinderGeometry(0.062, 0.062, 0.212, 20).rotateZ(Math.PI / 2), [0, -0.03, 0.2]);
+  b.add("glow", new THREE.CylinderGeometry(0.046, 0.046, 0.216, 20).rotateZ(Math.PI / 2), [0, -0.03, 0.2]);
+  b.box("dark", [0.15, 0.42, 0.2], [0, -0.32, 0.38], [-0.36, 0, 0], 0.04);
+  // 흰 뼈대 개머리판.
+  b.box("white", [0.13, 0.06, 0.66], [0, 0.04, 0.72], undefined, 0.02);
+  b.box("glow", [0.136, 0.01, 0.6], [0, 0.04, 0.72], undefined, 0.002);
+  b.box("white", [0.12, 0.055, 0.72], [0, -0.17, 0.66], undefined, 0.02);
+  b.box("white", [0.11, 0.25, 0.07], [0, -0.07, 0.96], undefined, 0.02);
+  b.box("dark", [0.17, 0.34, 0.06], [0, -0.07, 1.02], undefined, 0.02);
+  b.box("glow", [0.176, 0.012, 0.066], [0, -0.07, 1.02], undefined, 0.003);
+  // 유리 셀 약실 — 흰 앞뒤판 사이 유리 통 안의 플라스마 캡슐 다섯.
+  const axis = -0.01;
+  for (const z of [-0.2, -0.54]) {
+    const out = z > -0.3 ? 1 : -1;
+    b.tube("white", 0.17, 0.17, 0.03, [0, axis, z], 24);
+    b.tube("dark", 0.174, 0.174, 0.01, [0, axis, z + out * 0.02], 24);
+    b.add("glow", new THREE.TorusGeometry(0.13, 0.006, 6, 30), [0, axis, z + out * 0.026]);
+  }
+  b.tube("dark", 0.04, 0.04, 0.34, [0, axis, -0.37], 10);
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i / 5) * Math.PI * 2;
+    const [x, y] = [Math.cos(a) * 0.104, axis + Math.sin(a) * 0.104];
+    b.tube("glow", 0.026, 0.026, 0.26, [x, y, -0.37], 8);
+    b.tube("dark", 0.047, 0.047, 0.03, [x, y, -0.235], 12);
+    b.lathe("white", [[0.047, -0.47], [0.047, -0.49], [0.03, -0.51], [0, -0.515]], 12, [x, y, 0]);
+  }
+  b.tube("energyGlass", 0.165, 0.165, 0.31, [0, axis, -0.37], 24);
+  // 가속기 — 약실 깃, 흰 레일 셋, 유리관 속 플라스마 심, 빛 코일 다섯, 빛 구슬.
+  const yB = 0.094;
+  b.tube("dark", 0.118, 0.118, 0.06, [0, yB, -0.58], 20);
+  b.add("glow", new THREE.TorusGeometry(0.118, 0.006, 6, 30), [0, yB, -0.615]);
+  const RAIL_A = [Math.PI / 2, Math.PI / 2 + (Math.PI * 2) / 3, Math.PI / 2 - (Math.PI * 2) / 3];
+  for (const a of RAIL_A) b.box("white", [0.04, 0.034, 0.78], [Math.cos(a) * 0.088, yB + Math.sin(a) * 0.088, -0.98], [0, 0, a - Math.PI / 2], 0.01);
+  b.tube("glow", 0.013, 0.013, 0.74, [0, yB, -0.98], 8);
+  b.tube("energyGlass", 0.028, 0.028, 0.74, [0, yB, -0.98], 10);
+  for (let i = 0; i < 5; i++) {
+    const z = -0.696 - i * 0.155;
+    b.tube("white", 0.118, 0.118, 0.044, [0, yB, z], 24);
+    b.add("glow", new THREE.TorusGeometry(0.121, 0.007, 6, 30), [0, yB, z]);
+  }
+  b.add("glow", new THREE.IcosahedronGeometry(0.036, 1), [0, yB, -0.774]);
+  b.add("glow", new THREE.TorusGeometry(0.055, 0.004, 5, 24), [0, yB, -0.774], [0.7, 0.4, 0]);
+  // 포구 — 검은 나팔, 발광 고리, 흰 방전 날 셋과 끝의 빛.
+  b.lathe("dark", [[0.095, -1.33], [0.125, -1.36], [0.145, -1.41], [0.145, -1.44], [0.125, -1.46], [0.09, -1.44]], 24, [0, yB, 0]);
+  b.add("glow", new THREE.TorusGeometry(0.14, 0.008, 6, 32), [0, yB, -1.455]);
+  for (const a of RAIL_A) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    b.box("white", [0.034, 0.02, 0.15], [c * 0.124, yB + s * 0.124, -1.52], [s * 0.22, -c * 0.22, a - Math.PI / 2], 0.008);
+    b.add("glow", new THREE.SphereGeometry(0.013, 10, 8), [c * 0.11, yB + s * 0.11, -1.6]);
+  }
+  b.box("dark", [0.02, 0.07, 0.02], [0, yB + 0.15, -1.3], undefined, 0.004);
+  // 앞 손잡이.
+  b.box("dark", [0.09, 0.05, 0.3], [0, yB - 0.145, -0.98], undefined, 0.015);
+  b.box("glow", [0.094, 0.008, 0.27], [0, yB - 0.13, -0.98], undefined, 0.002);
+  b.box("dark", [0.11, 0.3, 0.14], [0, yB - 0.3, -0.98], [-0.1, 0, 0], 0.035);
+  return { muzzle: [0, yB, -1.62] };
+}
+// 크리스탈 수류탄(신성) — 거친 원석 알이 가운데를 따라 갈라져 결정이 돋고, 은 띠가 위아래에서 붙들며, 꼭대기에서 결정 침이 솟는다.
+function buildCrystalGrenade(b) {
+  b.add("geode", new THREE.IcosahedronGeometry(0.27, 1).scale(1, 1.14, 1), [0, 0, 0]);
+  b.add("amethyst", new THREE.IcosahedronGeometry(0.23, 0).scale(1, 1.1, 1), [0, 0, 0]);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const tilt = i % 2 ? 0.3 : -0.25;
+    const dir = new THREE.Vector3(Math.cos(a), tilt, Math.sin(a)).normalize();
+    const rot = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir));
+    const len = i % 3 ? 0.14 : 0.2;
+    shardZ(b, i % 4 === 1 ? "crystalViolet" : "crystal", i % 3 ? 0.03 : 0.04, len, dir.clone().multiplyScalar(0.24 + len / 2).toArray(), [rot.x, rot.y, rot.z]);
+  }
+  for (let k = 0; k < 4; k++) {
+    const yaw = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    for (const [start, arc] of [[0.16 * Math.PI, 0.34 * Math.PI], [-0.5 * Math.PI, 0.34 * Math.PI]]) {
+      const g = new THREE.TorusGeometry(0.29, 0.012, 6, 16, arc).rotateZ(start).scale(1, 1.14, 1).rotateY(yaw);
+      b.add("nickel", g, [0, 0, 0]);
+    }
+  }
+  b.add("nickel", new THREE.CylinderGeometry(0.07, 0.09, 0.05, 16), [0, 0.32, 0]);
+  shardZ(b, "crystal", 0.04, 0.24, [0, 0.46, 0], [Math.PI / 2, 0, 0]);
+  b.add("nickel", new THREE.TorusGeometry(0.06, 0.012, 6, 20), [0.11, 0.28, 0], [0, Math.PI / 2 - 0.4, 0]);
+  return { muzzle: [0, 0, -0.4] };
+}
 // 크리스탈 활 — 강철 뼈대의 컴파운드 보우. 멀리서는 벌어진 자수정 날이 윤곽을 만든다(오로라 보우의 매끈한 흰 활과 달라야 한다).
 function buildCrystalBow(b) {
   const toward = (x, y, z) => {
@@ -2875,6 +2965,15 @@ const MODELS = {
   },
   bombLauncher: { build: buildBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   voidBombLauncher: { build: buildVoidBombLauncher, hold: BOMB_LAUNCHER_HOLD },
+  energyLauncher: { build: buildEnergyLauncher, hold: BOMB_LAUNCHER_HOLD },
+  crystalGrenade: {
+    build: buildCrystalGrenade,
+    hold: {
+      pos: [0.02, 4.72, -1.42], rot: [0, 0, 0], blade: 0, head: [0.1, 0.0],
+      right: grip([0.4, -0.08, 0.02], [0, 0, 0.5]),
+      left: grip([-0.4, -0.08, 0.02], [0, 0, -0.5]),
+    },
+  },
   retroBombLauncher: { build: buildRetroBombLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelLauncher: { build: buildPixelLauncher, hold: BOMB_LAUNCHER_HOLD },
   pixelBombLauncher: { build: buildPixelBombLauncher, hold: BOMB_LAUNCHER_HOLD },
@@ -3004,6 +3103,7 @@ const SKIN_MODEL = new Set([
   "voidBombLauncher", "pixelLauncher", "pixelBombLauncher", "energyDrink", "pixelPaintball", "computerMedkit", "meowMedkit",
   "auroraBurstRifle", "retroBombLauncher", "cyberBomb", "angelRpg", "cyberSpray", "crystalMinigun", "crystalBurstRifle", "crystalBow", "crystalKnife", "crystalStrongGun", "voidPistol", "pixelGrenade", "retroRpg", "pixelSpray", "crystalSpring", "crystalScythe", "cyberStrongGun", "retroMinigun", "pixelDoubleHandgun", "crystalBombLauncher",
   "ultimateKnife", "ultimateSniper", "energyGrenade", "retroHandgun", "voidFlamethrower", "demonPaintball", "voidBurstRifle", "cyberShotgun", "auroraBow", "voidSpring", "retroBomb",
+  "crystalGrenade", "energyLauncher",
 ]);
 const WEAPON_MODEL = {
   assaultRifle: "rifle",

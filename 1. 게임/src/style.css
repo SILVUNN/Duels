@@ -25767,3 +25767,42 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   .titleChip[data-rarity="pro"], .titleChip[data-rarity="elite"], .achFrameCard[data-rarity="elite"] .achFrameName { animation: none; }
   .avFrame[data-frame="elite"] .avFrameGlow::before, .avFrame[data-frame="elite"] .avFrameGlow::after { opacity: 0.8; }
 }
+
+/* ── 전적 공개(사용자 요청 — "설정에서 남이 전투 기록 보는거 막을수 있고", 0. 설계/12. 전적과 관전.md "전적 공개") ─────────────
+   남의 전적이 막혀 있으면 승률 고리 · 요약 · 분류를 숨기고 목록 자리에 잠김 카드를 둔다. 내 전적에는 지금 공개 범위 칩. */
+#historyScreen.privateHistory .hRing,
+#historyScreen.privateHistory .hStats,
+#historyScreen.privateHistory #historyFilter { display: none; }
+.hPrivate {
+  list-style: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 18px auto;
+  padding: 34px 24px 30px;
+  max-width: 460px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: radial-gradient(80% 90% at 50% 0%, color-mix(in srgb, var(--rank-color, #8c9bff) 12%, transparent), transparent 70%), rgba(255, 255, 255, 0.02);
+}
+.hPrivateIcon { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.hPrivateIcon svg { width: 28px; height: 28px; fill: none; stroke: var(--text-dim); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hPrivate b { font-size: 17px; font-weight: 900; color: var(--text); }
+.hPrivate small { font-size: 13px; color: var(--text-dim); }
+.hPrivacyChip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 1px;
+  border-radius: 999px;
+  color: #ffd9a0;
+  background: rgba(255, 170, 60, 0.12);
+  border: 1px solid rgba(255, 190, 110, 0.35);
+}
+.hPrivacyChip[data-privacy="none"] { color: #ffb8b8; background: rgba(255, 90, 90, 0.12); border-color: rgba(255, 130, 130, 0.35); }
+#historyPrivacyNote:empty { display: none; }
+#historyPrivacyNote { margin-top: 8px; }
