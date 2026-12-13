@@ -855,7 +855,7 @@ const DEFAULT_DAILY_SHOP = {
 };
 
 // 얼리액세스(사용자 요청 — "이제 얼리엑세스 살릴건데 다른 방식으로, 확률은 똑같고, 한번당 10보석도 동일. 단 1단계는 0.1조각, …
-// 10단계는 100조각. 단 기존 3일이 아닌, 2일후에 깨진다", 0. 설계/16. 얼리액세스.md). 예전 얼리액세스 티켓의 강화 슬롯을 그대로 살리되
+// 10단계는 100조각. 단 기존 3일이 아닌, 2일후에 깨진다", 0. 설계/16. 조각 RPG.md). 예전 얼리액세스 티켓의 강화 슬롯을 그대로 살리되
 // 받는 것이 **스킨 뽑기 조각**이다(티켓 · 티켓으로 무기 사기는 없다). 슬롯에서 0단계부터 강화하고(1번에 보석 10개, 실패하면 깨져
 // 0단계로), 원하는 단계에서 "최종 결정"하면 그때부터 24시간마다 그 단계의 조각을 2번 받고 깨진다.
 //   successChance[n]: n단계 → n+1단계 성공 확률(%) — 예전과 같다
@@ -1013,6 +1013,35 @@ export const ACHIEVEMENTS = [
   { id: "heroicSkins", cat: "collection", stat: "heroicSkins", tiers: [3, 10, 25], titles: { 3: "heroic" } },
   { id: "divineSkins", cat: "collection", stat: "divineSkins", tiers: [1, 5, 15], titles: { 3: "divine" } },
   { id: "titlesOwned", cat: "collection", stat: "titlesOwned", tiers: [5, 15, 30, 50], titles: { 4: "legendary" } },
+  // ── 2026-12 두 번째 추가(사용자 요청 — "랭크, 성장, 수집 좀 더 만들어줘 … 조각 RPG에 대한 업적도 만들어줘. 이건 성장에"). ──
+  // 랭크
+  { id: "proDivision", cat: "rank", stat: "proDivision", tiers: [1, 5, 10, 15, 25], titles: { 5: "legendary" } },
+  { id: "rankedFlawless", cat: "rank", stat: "rankedFlawless", tiers: [1, 10, 30, 100], titles: { 4: "divine" } },
+  { id: "rankedStreak", cat: "rank", stat: "rankedBestStreak", tiers: [3, 5, 10, 15], titles: { 3: "heroic", 4: "legendary" } },
+  { id: "promotions", cat: "rank", stat: "promotions", tiers: [5, 25, 100, 250], titles: { 4: "heroic" } },
+  { id: "bestRankGain", cat: "rank", stat: "bestRankGain", tiers: [20, 30, 45, 60], titles: { 4: "divine" } },
+  { id: "rankSeasons", cat: "rank", stat: "rankSeasons", tiers: [1, 3, 6, 12], titles: { 4: "legendary" } },
+  // 성장
+  { id: "dayStreak", cat: "growth", stat: "bestDayStreak", tiers: [3, 7, 14, 30, 60], titles: { 4: "divine", 5: "legendary" } },
+  { id: "passQuests", cat: "growth", stat: "passQuests", tiers: [10, 50, 200, 500], titles: { 3: "heroic" } },
+  { id: "weaponQuests", cat: "growth", stat: "weaponQuests", tiers: [5, 25, 100, 300], titles: { 3: "superRare" } },
+  // 성장 — 조각 RPG(0. 설계/16. 조각 RPG.md, 예전 이름 얼리액세스)
+  { id: "eaUpgrades", cat: "growth", stat: "eaUpgrades", tiers: [10, 50, 200, 1000, 3000], titles: { 4: "heroic" } },
+  { id: "eaBest", cat: "growth", stat: "eaBest", tiers: [3, 6, 9, 12, 15], titles: { 3: "divine", 5: "legendary" } },
+  { id: "eaShards", cat: "growth", stat: "eaShards", tiers: [10, 100, 1000, 5000, 20000], titles: { 4: "divine" } },
+  { id: "eaFinalizes", cat: "growth", stat: "eaFinalizes", tiers: [1, 10, 50, 200], titles: { 3: "superRare" } },
+  { id: "eaBreaks", cat: "growth", stat: "eaBreaks", tiers: [10, 50, 200, 1000], titles: { 3: "rare" } },
+  { id: "eaHighBreaks", cat: "growth", stat: "eaHighBreaks", tiers: [1, 5, 20], titles: { 3: "heroic" } },
+  { id: "eaProtects", cat: "growth", stat: "eaProtects", tiers: [5, 25, 100], titles: { 3: "superRare" } },
+  { id: "eaSlots", cat: "growth", stat: "eaSlots", tiers: [2, 3, 5], titles: { 3: "heroic" } },
+  // 수집
+  { id: "rareSkins", cat: "collection", stat: "rareSkins", tiers: [5, 10, 20], titles: { 3: "rare" } },
+  { id: "superRareSkins", cat: "collection", stat: "superRareSkins", tiers: [5, 10, 20], titles: { 3: "superRare" } },
+  { id: "oneWeaponSkins", cat: "collection", stat: "oneWeaponSkins", tiers: [2, 4, 6], titles: { 3: "heroic" } },
+  { id: "skinWeapons", cat: "collection", stat: "skinWeapons", tiers: [5, 10, 20], titles: { 3: "divine" } },
+  { id: "gemsSpent", cat: "collection", stat: "gemsSpent", tiers: [1000, 10000, 50000, 200000], titles: { 4: "legendary" } },
+  { id: "shardTrades", cat: "collection", stat: "shardTrades", tiers: [1, 10, 50], titles: { 3: "heroic" } },
+  { id: "rouletteSpins", cat: "collection", stat: "rouletteSpins", tiers: [10, 50, 200, 500], titles: { 4: "heroic" } },
 ];
 
 // 무기 업적(2026-12, 사용자 요청 — "업적도 훨씬더 많이 만들어주고") — 무기마다 하나씩, 그 무기의 무기 진행도 수(0. 설계/18. 무기 진행도.md —

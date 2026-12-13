@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.221.0] — 2026-12-13
+
+### Added
+
+- 24 new achievements (84 in total) — Rank: Pro Division, Flawless Ranked, Ranked Streak, Promotions, Best Ranked Gain, Season Regular · Growth: Daily Streak, Pass Quests, Weapon Quests, plus 8 Shard RPG achievements (Upgrades, Peak, Harvest, Decisions, Shattered Crystals, Ill-Fated Upgrades, Shield's Blessing, Forges) · Collection: Rare and Super Rare Collections, One-Weapon Collection, Wider Wardrobe, Gems Spent, Shard Trades, Roulette. 27 new titles come with them.
+
+### Changed
+
+- Early Access is now called "Shard RPG". Its rules and numbers are unchanged.
+
 ## [0.220.0] — 2026-12-13
 
 ### Added

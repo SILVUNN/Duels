@@ -15,6 +15,8 @@ export const ACHIEVEMENT_CATS = ["combat", "rank", "growth", "collection", "weap
 export const ACHIEVEMENT_STAT_KEYS = [
   "wins", "matches", "headshots", "rankedWins", "flawless", "quests", "draws", "dailyBuys", "passBest",
   "duelWins", "teamWins", "shutouts", "clutchWins", "totalDamage", "bestDamage", "bestHeadshots", "rankedMatches", "days", "lastDay",
+  "rankedFlawless", "rankedStreak", "rankedBestStreak", "promotions", "bestRankGain", "rankSeasons", "lastRankSeason", "dayStreak", "bestDayStreak", "passQuests", "weaponQuests",
+  "eaUpgrades", "eaBest", "eaShardTenths", "eaFinalizes", "eaBreaks", "eaHighBreaks", "eaProtects", "gemsSpent", "shardTrades", "rouletteSpins",
 ];
 
 // 무기 업적 — 무기마다 하나. 정식 출시 전 무기(adminOnly)는 빠진다(출시되면 저절로 들어온다).

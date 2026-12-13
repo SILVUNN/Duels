@@ -264,7 +264,7 @@ export function createProfile(token, username, serverProfile) {
     // (face · top · pants) → 입은 아이템 id(안 입었으면 키가 없다). 스킨과 같은 신뢰 모델이다.
     ownedCosmetics: [...(serverProfile.ownedCosmetics ?? [])],
     equippedCosmetics: { ...(serverProfile.equippedCosmetics ?? {}) },
-    // 얼리액세스(0. 설계/16. 얼리액세스.md) — 강화 슬롯과 보호권. 받는 것은 스킨 뽑기 조각(skinShardTenths)이다.
+    // 얼리액세스(0. 설계/16. 조각 RPG.md) — 강화 슬롯과 보호권. 받는 것은 스킨 뽑기 조각(skinShardTenths)이다.
     eaForge: normalizeForge(serverProfile.eaForge),
     eaProtect: normalizeProtect(serverProfile.eaProtect),
     // 패스(0. 설계/13. 패스.md) — 토큰·수령·일일 패스 퀘스트는 여기서 계산해 저장한다(다른 진행
@@ -566,6 +566,11 @@ export function createProfile(token, username, serverProfile) {
     const dayNum = Number(today.replaceAll("-", ""));
     const achStats = state.achievements.stats;
     if (Number.isInteger(dayNum) && achStats.lastDay !== dayNum) {
+      // 업적 "연속 출석" — 어제도 들어왔으면 이어지고, 아니면 1일부터 다시.
+      const prev = String(achStats.lastDay);
+      const prevKey = prev.length === 8 ? `${prev.slice(0, 4)}-${prev.slice(4, 6)}-${prev.slice(6, 8)}` : "";
+      achStats.dayStreak = prevKey && daysBetweenKstDates(prevKey, today) === 1 ? achStats.dayStreak + 1 : 1;
+      achStats.bestDayStreak = Math.max(achStats.bestDayStreak, achStats.dayStreak);
       achStats.lastDay = dayNum;
       achStats.days += 1;
       save();
@@ -628,6 +633,9 @@ export function createProfile(token, username, serverProfile) {
     const cost = toCurrency(amount);
     if (state.gems < cost) return false;
     state.gems -= cost;
+    // 업적 "보석 사용" — 쓴 보석의 합(10억에서 멈춘다)
+    const st = state.achievements.stats;
+    st.gemsSpent = Number(BigInt(st.gemsSpent) + cost > 1_000_000_000n ? 1_000_000_000n : BigInt(st.gemsSpent) + cost);
     return true;
   }
 
@@ -812,7 +820,12 @@ export function createProfile(token, username, serverProfile) {
     // 업적 — 끝까지 한 판 · 승리 · 랭크전 승리 · 한 번도 안 죽은 승리(상대가 나가 끝난 판은 빼고).
     const achStats = state.achievements.stats;
     achStats.matches += 1;
-    if (ranked) achStats.rankedMatches += 1;
+    if (ranked) {
+      achStats.rankedMatches += 1;
+      // 랭크전 연승 — 랭크전끼리만 잇는다(일반 매치 연승과 따로).
+      achStats.rankedStreak = won ? achStats.rankedStreak + 1 : 0;
+      achStats.rankedBestStreak = Math.max(achStats.rankedBestStreak, achStats.rankedStreak);
+    }
     // 한 판 최고 피해 · 헤드샷 처치 — 패스가 이번 판 동안 센 값(settlePassMatch가 아래에서 비우기 전에 읽는다).
     achStats.bestDamage = Math.max(achStats.bestDamage, Math.round(passMatch.damage));
     achStats.bestHeadshots = Math.max(achStats.bestHeadshots, passMatch.headshotKills);
@@ -821,7 +834,10 @@ export function createProfile(token, username, serverProfile) {
       if (ranked) achStats.rankedWins += 1;
       if (teamMode) achStats.teamWins += 1;
       else achStats.duelWins += 1;
-      if (!opponentLeft && state.deathsThisMatch === 0) achStats.flawless += 1;
+      if (!opponentLeft && state.deathsThisMatch === 0) {
+        achStats.flawless += 1;
+        if (ranked) achStats.rankedFlawless += 1;
+      }
       // 완승(상대 0점) · 접전 승리(1점 차) — 상대가 나가 끝난 판은 빼고.
       if (!opponentLeft && Number.isFinite(myScore) && Number.isFinite(oppScore)) {
         if (oppScore === 0) achStats.shutouts += 1;
@@ -1047,6 +1063,16 @@ export function createProfile(token, username, serverProfile) {
     // 프로필 화면의 "최대 랭크"용 — 역대 최고점을 따로 기억해 둔다(시즌 리셋 — 브론즈 1 — 으로
     // rankPoints가 내려가도 이 값은 그대로 남는다).
     if (state.rankPoints > state.maxRankPoints) state.maxRankPoints = state.rankPoints;
+    // 업적 — 승급(티어 · 랭크가 오른 횟수) · 한 판 최고 점수 · 랭크전을 뛴 시즌 수(시즌 번호 + 1을 남겨 같은 시즌은 한 번만).
+    const achStats = state.achievements.stats;
+    const moved = rankTransition(before, state.rankPoints);
+    if (moved && (moved.kind === "rankUp" || moved.kind === "tierUp")) achStats.promotions += 1;
+    if (delta > 0) achStats.bestRankGain = Math.max(achStats.bestRankGain, Math.min(delta, 1_000_000_000));
+    const seasonMark = seasonAt().number + 1;
+    if (achStats.lastRankSeason !== seasonMark) {
+      achStats.lastRankSeason = seasonMark;
+      achStats.rankSeasons += 1;
+    }
     save();
     const info = getRankInfo(state.rankPoints);
     // transition은 단계가 실제로 바뀌었을 때만 들어온다(ranks.js의 rankTransition) —
@@ -1116,6 +1142,7 @@ export function createProfile(token, username, serverProfile) {
   // 당첨된 칸에 맞춰 멈추는 애니메이션에 쓴다.
   function spinRoulette() {
     if (!trySpendCoins(1)) return null;
+    state.achievements.stats.rouletteSpins += 1; // 업적 "룰렛"
     const index = pickWeightedIndex(ROULETTE, (e) => rouletteFilter.slots.includes(rouletteSlotKey(e)));
     const entry = ROULETTE[index];
     if (entry.weapon) {
@@ -1323,6 +1350,7 @@ export function createProfile(token, username, serverProfile) {
     if ((state.weaponQuests.progress[weaponId] ?? 0) < tier.goal) return false;
     state.weaponQuests.claimed.push(`${weaponId}:${claimedCount}`);
     addGems(tier.reward);
+    state.achievements.stats.weaponQuests += 1; // 업적 "무기 퀘스트"
     save();
     return true;
   }
@@ -1537,6 +1565,7 @@ export function createProfile(token, username, serverProfile) {
         const tokens = PASS.questTokens[quest.grade] ?? 0;
         addPassTokens(tokens);
         passNotices.push({ id, grade: quest.grade, tokens });
+        state.achievements.stats.passQuests += 1; // 업적 "패스 퀘스트"
         completed = true;
       }
     }
@@ -1736,7 +1765,7 @@ export function createProfile(token, username, serverProfile) {
     };
   }
 
-  // ── 얼리액세스(0. 설계/16. 얼리액세스.md) ────────────────────────────────────────────────
+  // ── 얼리액세스(0. 설계/16. 조각 RPG.md) ────────────────────────────────────────────────
   // 슬롯마다 0단계에서 강화한다(보석 10개, 실패하면 깨져 0단계로). "최종 결정"하면 그 시각부터 24시간마다 그 단계의
   // 조각을 받고, 2번 받으면 깨진다(빈 0단계 슬롯으로). 결정한 슬롯은 보석 100개로 버릴 수 있다. 예전 얼리액세스 티켓의
   // 규칙 그대로이고 받는 것만 스킨 뽑기 조각이다(사용자 요청).
@@ -1771,7 +1800,12 @@ export function createProfile(token, username, serverProfile) {
         expired += 1;
       }
     });
-    if (gainedTenths > 0) state.skinShardTenths += gainedTenths;
+    if (gainedTenths > 0) {
+      state.skinShardTenths += gainedTenths;
+      // 업적 "조각 RPG 수확" — 받은 조각(0.1개 단위로 쌓는다)
+      const st = state.achievements.stats;
+      st.eaShardTenths = Math.min(1_000_000_000, st.eaShardTenths + gainedTenths);
+    }
     if (gainedTenths > 0 || expired > 0) save();
     return { gained: gainedTenths / 10, lump: lumpTenths / 10, expired };
   }
@@ -1791,14 +1825,23 @@ export function createProfile(token, username, serverProfile) {
     const from = item.stage;
     // 관리자 계정은 누르면 무조건 성공한다(사용자 요청 — "관리자 계정은 누르면 무저껀 성공하게") — 높은 단계를 시험할 수 있게.
     const success = hasUnlimitedProtect() || Math.random() * 100 < eaSuccessChance(from);
+    // 업적 — 강화 성공 · 최고 단계 · 깨짐(8단계 이상에서 깨짐은 따로) · 보호권이 막음
+    const st = state.achievements.stats;
     if (success) {
       item.stage = from + 1;
+      st.eaUpgrades += 1;
+      st.eaBest = Math.max(st.eaBest, item.stage);
     } else if (protect && from > 0 && (hasUnlimitedProtect() || state.eaProtect.count > 0)) {
       if (!hasUnlimitedProtect()) state.eaProtect.count -= 1;
+      st.eaProtects += 1;
       save();
       return { outcome: "protected", from, stage: from, protectLeft: hasUnlimitedProtect() ? "∞" : state.eaProtect.count };
     } else {
       item.stage = 0;
+      if (from > 0) {
+        st.eaBreaks += 1;
+        if (from >= 8) st.eaHighBreaks += 1;
+      }
     }
     save();
     return { outcome: success ? "success" : "broken", from, stage: item.stage };
@@ -1863,6 +1906,7 @@ export function createProfile(token, username, serverProfile) {
     item.finalizedAt = Date.now();
     item.paid = 0;
     item.pv = 2; // 지급 방식의 판(earlyAccess.js의 EA_PAYOUT_VERSION)
+    state.achievements.stats.eaFinalizes += 1; // 업적 "조각 RPG 결정"
     save();
     return true;
   }
@@ -1967,6 +2011,7 @@ export function createProfile(token, username, serverProfile) {
     if (state.skinShardTenths < cost) return false;
     state.skinShardTenths -= cost;
     state.draws += 1;
+    state.achievements.stats.shardTrades += 1; // 업적 "조각 교환"
     save();
     return true;
   }
@@ -2016,10 +2061,46 @@ export function createProfile(token, username, serverProfile) {
       case "heroicSkins": return countSkinsOf("heroic");
       case "divineSkins": return countSkinsOf("divine");
       case "titlesOwned": return ownedTitleCount();
+      // 2026-12 두 번째 추가
+      case "proDivision": return getRankInfo(state.maxRankPoints).rank === "프로" ? getRankInfo(state.maxRankPoints).division ?? 0 : 0;
+      case "rankedFlawless": return st.rankedFlawless;
+      case "rankedBestStreak": return st.rankedBestStreak;
+      case "promotions": return st.promotions;
+      case "bestRankGain": return st.bestRankGain;
+      case "rankSeasons": return st.rankSeasons;
+      case "bestDayStreak": return st.bestDayStreak;
+      case "passQuests": return st.passQuests;
+      case "weaponQuests": return st.weaponQuests;
+      case "eaUpgrades": return st.eaUpgrades;
+      // 조각 RPG 최고 단계 — 센 최고와 지금 슬롯의 단계 중 큰 쪽(이 업적 전에 올려 둔 슬롯도 들어간다)
+      case "eaBest": return Math.max(st.eaBest, ...state.eaForge.items.map((item) => item.stage ?? 0));
+      case "eaShards": return Math.floor(st.eaShardTenths / 10);
+      case "eaFinalizes": return st.eaFinalizes;
+      case "eaBreaks": return st.eaBreaks;
+      case "eaHighBreaks": return st.eaHighBreaks;
+      case "eaProtects": return st.eaProtects;
+      case "eaSlots": return state.eaForge.slots;
+      case "rareSkins": return countSkinsOf("rare");
+      case "superRareSkins": return countSkinsOf("superRare");
+      case "oneWeaponSkins": return Math.max(0, ...Object.values(ownedSkinsByWeapon()));
+      case "skinWeapons": return Object.keys(ownedSkinsByWeapon()).length;
+      case "gemsSpent": return st.gemsSpent;
+      case "shardTrades": return st.shardTrades;
+      case "rouletteSpins": return st.rouletteSpins;
       // 무기 업적 — 그 무기의 무기 진행도 수(처치 · 쓴 횟수 …)
       case "weapon": return state.weaponProgress[def.weapon]?.count ?? 0;
       default: return 0;
     }
+  }
+
+  // 무기 id → 가진 스킨 수(가진 것이 있는 무기만).
+  function ownedSkinsByWeapon() {
+    const out = {};
+    for (const id of state.ownedSkins) {
+      const weaponId = SKINS.find((skin) => skin.id === id)?.weaponId;
+      if (weaponId) out[weaponId] = (out[weaponId] ?? 0) + 1;
+    }
+    return out;
   }
 
   function countSkinsOf(rarity) {

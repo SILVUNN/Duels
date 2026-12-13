@@ -435,7 +435,7 @@ def default_profile():
         # 꾸미기(얼굴 · 위옷 · 바지, 0. 설계/15. 꾸미기.md) — 가진 아이템 id 목록과 부위 → 입은 아이템 id. 스킨과 같은 신뢰 모델.
         "ownedCosmetics": [],
         "equippedCosmetics": {},
-        # 얼리액세스(0. 설계/16. 얼리액세스.md) — 강화 슬롯과 보호권. 강화 · 지급(스킨 뽑기 조각)은 클라이언트(1. 게임/src/profile.js)가
+        # 얼리액세스(0. 설계/16. 조각 RPG.md) — 강화 슬롯과 보호권. 강화 · 지급(스킨 뽑기 조각)은 클라이언트(1. 게임/src/profile.js)가
         # 계산하고 여기는 모양만 맞춘다(normalize_ea_forge · normalize_ea_protect).
         "eaForge": {"slots": 1, "items": [{"stage": 0, "finalizedAt": 0, "paid": 0}]},
         "eaProtect": {"count": 0, "freeDay": "", "buyDay": "", "buys": 0},
@@ -615,6 +615,9 @@ ACHIEVEMENT_STAT_KEYS = (
     "wins", "matches", "headshots", "rankedWins", "flawless", "quests", "draws", "dailyBuys", "passBest",
     # 2026-12 업적 추가(사용자 요청 — "업적도 훨씬더 많이 만들어주고")
     "duelWins", "teamWins", "shutouts", "clutchWins", "totalDamage", "bestDamage", "bestHeadshots", "rankedMatches", "days", "lastDay",
+    # 2026-12 두 번째 추가(랭크 · 성장 · 수집 · 조각 RPG)
+    "rankedFlawless", "rankedStreak", "rankedBestStreak", "promotions", "bestRankGain", "rankSeasons", "lastRankSeason", "dayStreak", "bestDayStreak", "passQuests", "weaponQuests",
+    "eaUpgrades", "eaBest", "eaShardTenths", "eaFinalizes", "eaBreaks", "eaHighBreaks", "eaProtects", "gemsSpent", "shardTrades", "rouletteSpins",
 )
 
 
