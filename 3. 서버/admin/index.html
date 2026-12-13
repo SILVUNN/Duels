@@ -894,6 +894,31 @@
           <button type="button" id="botDeleteButton" class="danger">봇 모두 제거</button>
         </div>
         <p id="botStatus" class="status"></p>
+
+        <!-- 봇에게 주기(사용자 요청 — "관리자 페이지에서 봇한테 레벨도 주고, 연승도 주고, 무기별 처치도 주고, 킬수도 줄수 있게") —
+             봇은 로그인하지 않아 프로필 값을 서버가 직접 바꾼다(3. 서버/bots.py의 give). 사람 계정에는 쓸 수 없다. -->
+        <div class="botGive">
+          <p class="botGiveTitle">봇에게 주기</p>
+          <div class="buttonRow">
+            <input type="text" id="botGiveTarget" placeholder="봇 아이디 (비우면 모든 봇)">
+            <select id="botGiveKind">
+              <option value="level">레벨</option>
+              <option value="winStreak">연승</option>
+              <option value="weaponCount">무기별 처치</option>
+              <option value="kills">킬 수</option>
+            </select>
+            <select id="botGiveWeapon" hidden></select>
+            <input type="number" id="botGiveAmount" min="1" step="1" value="10" placeholder="얼마나">
+          </div>
+          <div class="buttonRow">
+            <label class="botGiveSpread"><input type="checkbox" id="botGiveSpread"> 봇마다 1 ~ 입력한 수 사이 무작위로(동점 없이 등수 시험)</label>
+            <button type="button" id="botGiveButton">주기</button>
+          </div>
+          <p class="hint">레벨은 레벨 리더보드, 연승은 연승 리더보드(현재 · 최대), 무기별 처치는 무기 리더보드(총 · 근접은 처치, 수류탄은 맞힌 횟수,
+            낫은 대쉬 횟수, 스토퍼는 묶은 횟수, 지뢰는 밟힌 횟수, 나머지는 쓴 횟수), 킬 수는 킬 리더보드(전체 · 그리고 지금 시각으로 기간에도)에
+            바로 들어갑니다.</p>
+          <p id="botGiveStatus" class="status"></p>
+        </div>
       </section>
 
       <!-- 시즌 종료 테스트(사용자 확정 — "관리자 계정인 wkjwjn 관리자 페이지에 시즌

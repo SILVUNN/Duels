@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.219.2] — 2026-12-13
+
+### Changed
+
+- Grenade and Scythe progress and leaderboards now count differently — the Grenade counts enemies hit (1 per enemy) and the Scythe counts dashes (previously throws and kills). Existing counts are kept.
+- Admin page: "Give to bots" on the bot account card — give bots levels, win streaks, per-weapon counts or kills (one bot or all, optionally randomized per bot).
+
 ## [0.219.1] — 2026-12-13
 
 ### Changed

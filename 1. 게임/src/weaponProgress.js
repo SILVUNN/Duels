@@ -10,6 +10,9 @@ import { WEAPONS, SKINS, WEAPON_PROGRESS, skinObtainable } from "./config.js";
 // 기준 변경(사용자 요청, 2026-12 — "스토퍼: 상대를 묶은 횟수, 지뢰: 상대가 밟은 횟수") — 무기 정의의 progressBy가 있으면 그것이다:
 //   binds    스토퍼 — 내 올가미가 상대를 묶을 때마다 1(던지기만 하고 빗나가면 세지 않는다)
 //   triggers 지뢰 — 상대가 내 지뢰를 밟아 터질 때마다 1(깔기만 해서는 세지 않는다)
+// 그 뒤 다시(사용자 요청 — "수류탄은 맞춘 횟수, 낫은 대쉬 횟수"):
+//   hits     수류탄 — 터져서 상대에게 피해가 들어갈 때마다 1(상대 한 명마다)
+//   dashes   낫 — 대쉬(특수 공격)를 쓸 때마다 1(낫으로 친 처치는 더는 세지 않는다)
 // 바꾸기 전에 쌓인 수(던진 · 깐 횟수)는 그대로 둔다(받은 단계 보상을 되돌리지 않게 — 설계 결정).
 export function progressKind(weaponId) {
   const def = WEAPONS[weaponId];
@@ -24,6 +27,8 @@ export const PROGRESS_LABELS = {
   uses: { unit: "wpKindUses", long: "wpKindUsesLong", col: "leaderboardColUses", count: "leaderboardWeaponUses" },
   binds: { unit: "wpKindBinds", long: "wpKindBindsLong", col: "leaderboardColBinds", count: "leaderboardWeaponBinds" },
   triggers: { unit: "wpKindTriggers", long: "wpKindTriggersLong", col: "leaderboardColTriggers", count: "leaderboardWeaponTriggers" },
+  hits: { unit: "wpKindHits", long: "wpKindHitsLong", col: "leaderboardColHits", count: "leaderboardWeaponHits" },
+  dashes: { unit: "wpKindDashes", long: "wpKindDashesLong", col: "leaderboardColDashes", count: "leaderboardWeaponDashes" },
 };
 export const progressLabels = (kind) => PROGRESS_LABELS[kind] ?? PROGRESS_LABELS.kills;
 

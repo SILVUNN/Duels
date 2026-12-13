@@ -24,8 +24,12 @@
 """
 
 import json
+import random
 import secrets
 import sqlite3
+import time
+
+import weapon_prices
 
 # 한 번에 만들 수 있는 최대 개수 — 오타로 10만 개를 만들어 DB를 채우는 걸 막는다.
 # 랭크 경계(상위 100위) 시험에는 수백 개면 충분하다.
@@ -138,6 +142,8 @@ def delete_all():
         marks = ",".join("?" for _ in names)
         for table, col in (
             ("profiles", "username"),
+            ("kill_log", "username"),  # 봇에게 준 킬(give "kills")의 기간 기록
+            ("notices", "username"),   # 무기 리더보드 보상 알림 등
             ("sessions", "username"),
             ("orders", "username"),
             ("poll_votes", "username"),
@@ -157,3 +163,94 @@ def delete_all():
         raise
     finally:
         conn.close()
+
+
+# ── 봇에게 주기(사용자 요청 — "관리자 페이지에서 봇한테 레벨도 주고, 연승도 주고, 무기별 처치도 주고, 킬수도 줄수 있게") ─────────────────
+# 리더보드(레벨 · 연승 · 킬 · 무기)를 봇으로 채워 시험하려는 것이다. 사람 계정은 관리자 지급이 "지급 누계"를 올리고 게임이 접속할 때
+# 받아들이지만(server.py의 _handle_admin_adjust), 봇은 로그인하지 않아 누계를 받아들일 게임이 없다 — 그래서 봇은 **프로필 값을 직접**
+# 바꾼다(봇 프로필을 덮어쓸 게임도 없으니 안전하다). 사람 계정에는 쓰지 못하게 is_bot 표식을 확인한다.
+#   level        레벨 +N(경험치는 그대로)
+#   winStreak    지금 연승 +N(최고 연승도 따라 오른다)
+#   weaponCount  그 무기의 무기 진행도 수 +N — 무기 리더보드 값(총 · 근접은 처치, 나머지는 쓴 · 묶은 · 밟힌 · 맞힌 · 대쉬 횟수)
+#   kills        총 킬 수 +N — 킬 리더보드 "전체"와, 지금 시각으로 남겨 기간(24시간 ~ 1년)에도 든다(kill_log)
+# spread가 참이면 봇마다 1 ~ N 사이 무작위로 준다 — 모두 같은 수면 동점이라 등수 시험이 안 된다.
+GIVE_KINDS = ("level", "winStreak", "weaponCount", "kills")
+GIVE_MAX = 10 ** 15        # 한 번에 줄 수 있는 양
+VALUE_MAX = 9 * 10 ** 15   # 쌓인 값의 상한 — 브라우저 숫자가 정확히 세는 범위 안(연승 상한과 같다)
+
+
+def _int(value):
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def give(target, kind, amount, weapon=None, spread=False, now=None):
+    """봇에게 레벨 · 연승 · 무기별 처치 · 킬 수를 준다. target이 비면 모든 봇. ({bots, given}, 오류)."""
+    if kind not in GIVE_KINDS:
+        return None, "무엇을 줄지 골라 주세요."
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+        return None, "얼마나 줄지 1 이상의 정수로 입력해 주세요."
+    if amount > GIVE_MAX:
+        return None, f"한 번에 {GIVE_MAX:,}까지 줄 수 있습니다."
+    if kind == "weaponCount" and weapon not in weapon_prices.ALL_WEAPON_IDS:
+        return None, "무기를 골라 주세요."
+    target = target.strip() if isinstance(target, str) else ""
+    now = time.time() if now is None else now
+    conn = _get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if target:
+            row = conn.execute("SELECT is_bot FROM accounts WHERE username = ?", (target,)).fetchone()
+            if not row:
+                conn.rollback()
+                return None, "없는 계정입니다."
+            if not row["is_bot"]:
+                conn.rollback()
+                return None, "봇 계정에만 줄 수 있습니다. 사람 계정은 위의 지급 카드를 쓰세요."
+            names = [target]
+        else:
+            names = [row["username"] for row in conn.execute("SELECT username FROM accounts WHERE is_bot = 1 ORDER BY username")]
+        if not names:
+            conn.rollback()
+            return None, "봇 계정이 없습니다. 먼저 만들어 주세요."
+        given_total = 0
+        for name in names:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (name,)).fetchone()
+            if not row:
+                continue
+            try:
+                data = json.loads(row["data"])
+            except (json.JSONDecodeError, TypeError):
+                continue
+            n = random.randint(1, amount) if spread else amount
+            if kind == "level":
+                data["level"] = min(VALUE_MAX, max(1, _int(data.get("level")) or 1) + n)
+            elif kind == "winStreak":
+                streak = min(VALUE_MAX, _int(data.get("winStreak")) + n)
+                data["winStreak"] = streak
+                data["bestWinStreak"] = max(streak, _int(data.get("bestWinStreak")))
+            elif kind == "weaponCount":
+                progress = data.get("weaponProgress") if isinstance(data.get("weaponProgress"), dict) else {}
+                entry = progress.get(weapon) if isinstance(progress.get(weapon), dict) else {"count": 0, "claimed": 0}
+                entry["count"] = min(VALUE_MAX, _int(entry.get("count")) + n)
+                entry["claimed"] = _int(entry.get("claimed"))
+                progress[weapon] = entry
+                data["weaponProgress"] = progress
+            else:  # kills
+                data["totalKills"] = min(VALUE_MAX, _int(data.get("totalKills")) + n)
+                try:
+                    conn.execute("INSERT INTO kill_log (username, at, kills) VALUES (?, ?, ?)", (name, now, n))
+                except sqlite3.OperationalError:
+                    pass  # kill_log가 아직 없는 DB — 전체 킬만 오른다
+            conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(data), name))
+            given_total += n
+        conn.commit()
+        return {"bots": len(names), "given": given_total}, None
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+

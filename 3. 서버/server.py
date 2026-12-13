@@ -1614,6 +1614,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_create_bots()
         elif self.path == "/api/admin/bots/delete-all":
             self.handle_admin_delete_bots()
+        elif self.path == "/api/admin/bots/give":
+            self.handle_admin_give_bots()
         elif self.path == "/api/admin/anticheat/reset":
             self.handle_admin_reset_anticheat()
         elif self.path == "/api/admin/menu-track":
@@ -3745,6 +3747,26 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         anticheat.reset(target.strip())
         self.send_json(200, anticheat.report())
+
+    # 봇에게 레벨 · 연승 · 무기별 처치 · 킬 수 주기(bots.give) — 리더보드를 봇으로 채워 시험한다. 바뀐 값이 리더보드에 바로 보이게
+    # 표를 낡음으로 표시한다.
+    def handle_admin_give_bots(self):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        if not isinstance(data, dict):
+            self.send_json(400, {"error": "잘못된 요청입니다."})
+            return
+        result, error = bots.give(data.get("target"), data.get("kind"), data.get("amount"),
+                                  data.get("weapon"), bool(data.get("spread")))
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        leaderboard.forget_kill_cache()
+        self.send_json(200, result)
 
     def handle_admin_delete_bots(self):
         username = self.require_admin()

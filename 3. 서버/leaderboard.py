@@ -129,6 +129,12 @@ def record_kills(conn, username, before, after, now=None):
     mark_dirty()
 
 
+def forget_kill_cache():
+    """기간 킬 합계를 다시 세게 한다 — 관리자가 봇에게 킬을 줬을 때(bots.give)."""
+    _kill_cache["totals"] = None
+    mark_dirty()
+
+
 def _get_db():
     conn = sqlite3.connect(str(_db_path))
     conn.row_factory = sqlite3.Row

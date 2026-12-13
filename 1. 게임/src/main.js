@@ -3297,6 +3297,7 @@ function explodeGrenade(position, style = null, remote = false) {
     if (!enemy.alive) continue;
     if (position.distanceTo(enemyBodyCenter(enemy)) > radius) continue;
     damageOpponent(enemy, "grenade", def.damage, false);
+    noteWeaponUse("grenade"); // 상대를 맞혔다 — 수류탄의 무기 진행도는 맞힌 횟수로 센다(사용자 요청 — "수류탄은 맞춘 횟수")
     hitAny = true;
   }
   if (hitAny) showHitMarker(def.damage, "body");
@@ -6050,6 +6051,7 @@ function resolveAction(weapon, result) {
     playScytheDash(equippedSkin("scythe"));
     viewmodel.onDash(); // 크리스탈 낫은 손의 낫이 앞으로 내밀리며 눈앞의 결정 장막이 깨진다
     player.applyDash(result.dash, camera.getWorldDirection(_dashDir));
+    noteWeaponUse(weapon.def.id); // 낫의 무기 진행도는 대쉬 횟수로 센다(사용자 요청 — "낫은 대쉬 횟수")
     blastSeq++; // 대쉬 순간 속도는 평소 상한을 넘는다 — 로켓 점프처럼 서버에 미리 알린다(3. 서버/anticheat.py)
     return;
   }
@@ -6067,8 +6069,7 @@ function resolveAction(weapon, result) {
     if (weapon.def.id === "grenade") {
       viewmodel.onFire(); // 손의 던지는 동작을 시작한다
       playWeaponFire(fireSoundId("grenade"));
-      throwGrenade();
-      noteWeaponUse("grenade");
+      throwGrenade(); // 무기 진행도는 던질 때가 아니라 터져서 상대를 맞혔을 때 센다(explodeGrenade)
     } else if (weapon.def.id === "stopper") {
       viewmodel.onFire(); // 머리 위에서 돌리던 올가미를 앞으로 내던지는 동작
       playWeaponFire(fireSoundId("stopper"));

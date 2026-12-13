@@ -15,6 +15,7 @@ import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, trustLockLevel } from "/sr
 // 무기 이름도 게임 쪽 정의를 그대로 가져다 쓴다 — 여기 또 적어 두면 무기가 늘거나
 // 이름이 바뀔 때 관리자 페이지만 옛 이름으로 남는다.
 import { WEAPONS, BASE_WEAPONS } from "/src/config.js";
+import { progressKind } from "/src/weaponProgress.js";
 // 밸런스 패치 — 칸 이름 · 좋아지는 방향 · 덮어쓰기 규칙을 게임과 같은 파일에서 가져온다(패치 노트와 판정이 어긋나지 않게).
 import {
   balanceState, setBalanceState, applyOverrides, statInfo, statOrder, numericPaths, getPath, formatStatValue,
@@ -1987,6 +1988,53 @@ el("anticheatList").addEventListener("click", async (e) => {
     setAnticheatStatus(`${username} 의심 기록을 지웠습니다.`, "ok");
   } catch (err) {
     setAnticheatStatus(err.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// 봇에게 주기(사용자 요청) — 레벨 · 연승 · 무기별 처치 · 킬 수(3. 서버/bots.py의 give). 무기 목록은 게임 설정(WEAPONS)을 그대로
+// 읽고, 무기마다 무엇을 세는지(처치 · 맞힘 · 대쉬 · 묶음 · 밟힘 · 사용 — /src/weaponProgress.js의 progressKind)를 이름 옆에 붙인다.
+const BOT_GIVE_KIND_LABEL = { kills: "처치", uses: "사용", binds: "묶음", triggers: "밟힘", hits: "맞힘", dashes: "대쉬" };
+const BOT_GIVE_NAME = { level: "레벨", winStreak: "연승", weaponCount: "무기 기록", kills: "킬" };
+{
+  const select = el("botGiveWeapon");
+  select.innerHTML = [1, 2, 3].map((slot) => {
+    const opts = Object.values(WEAPONS).filter((w) => w.slot === slot)
+      .map((w) => `<option value="${w.id}">${w.name} (${BOT_GIVE_KIND_LABEL[progressKind(w.id)] ?? "처치"})</option>`).join("");
+    return opts ? `<optgroup label="${slot}번 슬롯">${opts}</optgroup>` : "";
+  }).join("");
+  el("botGiveKind").addEventListener("change", () => {
+    select.hidden = el("botGiveKind").value !== "weaponCount";
+  });
+}
+
+function setBotGiveStatus(text, kind) {
+  const p = el("botGiveStatus");
+  p.textContent = text;
+  p.className = "status" + (kind ? ` ${kind}` : "");
+}
+
+el("botGiveButton").addEventListener("click", async () => {
+  const button = el("botGiveButton");
+  const kind = el("botGiveKind").value;
+  const amount = Number(el("botGiveAmount").value.trim());
+  const target = el("botGiveTarget").value.trim();
+  const weapon = el("botGiveWeapon").value;
+  const spread = el("botGiveSpread").checked;
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    setBotGiveStatus("얼마나 줄지 1 이상의 정수로 입력해 주세요.", "error");
+    return;
+  }
+  button.disabled = true;
+  setBotGiveStatus("주고 있습니다…", null);
+  try {
+    const res = await request("/api/admin/bots/give", { method: "POST", body: { target, kind, amount, weapon, spread } });
+    const what = kind === "weaponCount" ? `${WEAPONS[weapon]?.name ?? weapon} ${BOT_GIVE_KIND_LABEL[progressKind(weapon)] ?? "처치"}` : BOT_GIVE_NAME[kind];
+    setBotGiveStatus(`${target || `봇 ${res.bots.toLocaleString("ko-KR")}개`}에게 ${what} ${spread ? `1 ~ ${amount.toLocaleString("ko-KR")} 무작위로 ` : ""}` +
+      `총 ${res.given.toLocaleString("ko-KR")}만큼 줬습니다. 리더보드에 몇 초 안에 보입니다.`, "ok");
+  } catch (err) {
+    setBotGiveStatus(err.message, "error");
   } finally {
     button.disabled = false;
   }

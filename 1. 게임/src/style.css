@@ -23370,6 +23370,9 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 /* 스토퍼(묶은 횟수) · 지뢰(밟힌 횟수) — 기준 변경(사용자 요청). */
 .wpKind.binds { color: #ffd9a8; background: rgba(255, 170, 70, 0.14); border-color: rgba(255, 190, 110, 0.38); }
 .wpKind.triggers { color: #ffb8b8; background: rgba(255, 90, 90, 0.14); border-color: rgba(255, 130, 130, 0.38); }
+/* 수류탄(맞힌 횟수) · 낫(대쉬 횟수) — 기준 변경(사용자 요청). */
+.wpKind.hits { color: #c9f5a8; background: rgba(120, 220, 90, 0.14); border-color: rgba(150, 230, 120, 0.38); }
+.wpKind.dashes { color: #e0c8ff; background: rgba(170, 110, 255, 0.14); border-color: rgba(190, 150, 255, 0.38); }
 .wpHero h3 { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
 .wpHero h3 em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .wpBig { display: flex; align-items: baseline; gap: 6px; }
