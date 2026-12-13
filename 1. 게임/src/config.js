@@ -1707,7 +1707,8 @@ export const WEAPON_PROGRESS = mergeOverride(DEFAULT_WEAPON_PROGRESS, overrides.
 // 4등부터 10등은 15보석, 11등부터 100등은 10보석, 101등 부터 500등은 5보석 … 각 무기별로 받는 보석수는 1000등까지 받는다 (501등
 // 부터 1000등까지는 3보석)", 0. 설계/18. 무기 진행도.md "리더보드 보상"). 매일 한국 시간 낮 12시, 그 순간의 무기별 등수대로 무기마다 따로.
 // **판정 · 지급은 서버가 한다**(3. 서버/weapon_rewards.py의 REWARD_TABLE — 반드시 같은 값으로 유지). 여기 값은 화면에 적는 용도다.
-// rainbowLimit — 이 등수 안이면 무기 진행도 창의 센 수가 무지개색이다(3. 서버/leaderboard.py의 WEAPON_RAINBOW_LIMIT과 같다).
+// rankLooks — 무기 진행도 창의 센 수 글자 색(사용자 요청 — "500위 이상 들면 … 무지개색", "500등 부터 1000등 색깔 표시 다이아 101등 부터
+// 500등까지 색깔 은하수"): 그 무기 리더보드 1 ~ 100위 무지개 · 101 ~ 500위 은하수 · 501 ~ 1000위 다이아(src/weaponProgressScreen.js).
 export const WEAPON_BOARD_REWARDS = {
   hourKst: 12,
   table: [
@@ -1719,7 +1720,11 @@ export const WEAPON_BOARD_REWARDS = {
     { upto: 500, gems: 5 },
     { upto: 1000, gems: 3 },
   ],
-  rainbowLimit: 500,
+  rankLooks: [
+    { upto: 100, look: "rainbow" },
+    { upto: 500, look: "galaxy" },
+    { upto: 1000, look: "diamond" },
+  ],
 };
 export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP);
 // 클럽(0. 설계/17. 클럽.md) — 사용자 확정: "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명". 보석이 쓰이는 곳을

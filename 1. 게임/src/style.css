@@ -23390,7 +23390,7 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
    그라디언트를 입히고(background-clip: text) 옆으로 흘려 보낸다. 수 글자의 원래 그림자 · 색은 지운다. */
 .wpRainbow b,
 .wpRainbow small,
-.wpRankBadge {
+.wpRankBadge.wpRainbow {
   color: transparent;
   background-image: linear-gradient(90deg, #ff5a5a, #ffa53d, #ffe14d, #5cf27a, #4dc8ff, #8c7bff, #ff5ad2, #ff5a5a);
   background-size: 200% 100%;
@@ -23417,8 +23417,61 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
+/* 은하수(사용자 요청 — "101등 부터 500등까지 색깔 은하수") — 깊은 남보라 성운 위로 분홍 · 하늘빛이 천천히 흐르고, 별 알갱이(작은
+   흰 점 여러 겹)가 글자 속을 다른 속도로 지나가며 반짝인다. 무지개보다 어둡고 느리다. */
+.wpGalaxy b,
+.wpGalaxy small,
+.wpRankBadge.wpGalaxy {
+  color: transparent;
+  background-image:
+    radial-gradient(circle at 12% 30%, #ffffff 0 0.9px, transparent 1.6px),
+    radial-gradient(circle at 38% 72%, #fff6d6 0 0.8px, transparent 1.5px),
+    radial-gradient(circle at 63% 22%, #ffffff 0 1px, transparent 1.8px),
+    radial-gradient(circle at 86% 64%, #d9f2ff 0 0.8px, transparent 1.5px),
+    linear-gradient(100deg, #3b2a9e 0%, #7b4dff 22%, #d66bff 40%, #ff8fd6 50%, #8fd8ff 62%, #5b52ff 80%, #3b2a9e 100%);
+  background-size: 22px 18px, 30px 24px, 26px 20px, 34px 26px, 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  animation: wpGalaxyFlow 7s linear infinite;
+}
+.wpGalaxy b { filter: drop-shadow(0 0 7px rgba(150, 110, 255, 0.45)); }
+.wpGalaxy small { font-weight: 900; }
+.wpRankBadge.wpGalaxy { box-shadow: inset 0 0 0 1px rgba(180, 140, 255, 0.4), 0 0 12px rgba(130, 90, 255, 0.25); }
+@keyframes wpGalaxyFlow {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0% 50%; }
+  to { background-position: 44px -18px, -60px 24px, 52px 20px, -68px -26px, 260% 50%; }
+}
+
+/* 다이아(사용자 요청 — "500등 부터 1000등 색깔 표시 다이아") — 얼음처럼 차가운 흰 · 하늘색 면들이 각지게 갈리고(딱딱 끊기는 색 띠),
+   그 위로 하얀 빛줄기가 비스듬히 한 번씩 훑고 지나간다(보석이 빛을 받아 반짝이는 느낌). */
+.wpDiamond b,
+.wpDiamond small,
+.wpRankBadge.wpDiamond {
+  color: transparent;
+  background-image:
+    linear-gradient(115deg, transparent 0 40%, rgba(255, 255, 255, 0.95) 47%, transparent 54% 100%),
+    linear-gradient(180deg, #ffffff 0 18%, #c9f3ff 18% 38%, #7fd6ff 38% 52%, #e8fbff 52% 66%, #9fe2ff 66% 82%, #5fbfff 82% 100%);
+  background-size: 300% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  animation: wpDiamondGlint 3.2s ease-in-out infinite;
+}
+.wpDiamond b { filter: drop-shadow(0 0 6px rgba(140, 220, 255, 0.45)); }
+.wpDiamond small { font-weight: 900; }
+.wpRankBadge.wpDiamond { box-shadow: inset 0 0 0 1px rgba(170, 230, 255, 0.45), 0 0 10px rgba(120, 210, 255, 0.22); }
+@keyframes wpDiamondGlint {
+  0%, 35% { background-position: 150% 0, 0 0; }
+  75%, 100% { background-position: -50% 0, 0 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wpRainbow b, .wpRainbow small, .wpRankBadge { animation: none; }
+  .wpRainbow b, .wpRainbow small, .wpRankBadge,
+  .wpGalaxy b, .wpGalaxy small, .wpDiamond b, .wpDiamond small { animation: none; }
 }
 
 .wpNext {

@@ -44,9 +44,9 @@ KILL_DELTA_MAX = 1000
 # 친 처치, 던지는 것 · 까는 것 · 쓰는 것은 쓴 횟수(어느 쪽인지는 게임이 정한다 — 1. 게임/src/weaponProgress.js의 progressKind).
 # 1 이상인 사람만 올린다. 무기가 수십 개라 공통 JSON에 싣지 않고 무기 하나씩 따로 준다(weapon_board).
 # 길이는 1000위 — 매일 낮 12시 보상이 1000위까지 나간다(사용자 요청 — "각 무기별로 받는 보석수는 1000등까지", weapon_rewards.py).
-# 무기 진행도 창의 무지개는 그대로 500위 안이다(WEAPON_RAINBOW_LIMIT).
+# 무기 진행도 창의 글자 색은 등수 단계마다 다르다 — 1 ~ 100위 무지개 · 101 ~ 500위 은하수 · 501 ~ 1000위 다이아(게임이 정한다,
+# 1. 게임/src/config.js의 WEAPON_BOARD_REWARDS.rankLooks). 서버는 등수만 준다(my_weapon_ranks).
 WEAPON_LIMIT = 1000
-WEAPON_RAINBOW_LIMIT = 500
 _WEAPON_ID_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
 # 기간 집계는 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
 KILL_CACHE_SEC = 20
@@ -369,14 +369,14 @@ def weapon_board(weapon_id, username):
 
 
 def my_weapon_ranks(username):
-    """내 무기별 등수 {무기 id: 등수} — 무기 진행도 창이 WEAPON_RAINBOW_LIMIT위 안이면 센 수를 무지개색으로 그린다."""
+    """내 무기별 등수 {무기 id: 등수} — 무기 진행도 창이 등수 단계(무지개 · 은하수 · 다이아)에 맞춰 센 수를 칠한다."""
     weapons = _snapshot().get("weapons", {})
     ranks_out = {}
     for weapon_id, table in weapons.items():
         rank = table["index"].get(username)
         if rank is not None:
             ranks_out[weapon_id] = rank
-    return {"ranks": ranks_out, "limit": WEAPON_RAINBOW_LIMIT}
+    return {"ranks": ranks_out, "limit": WEAPON_LIMIT}
 
 
 def weapon_reward_ranks():

@@ -6,7 +6,7 @@
 // WebGL(카드 그림)은 main.js가 넘겨주는 renderThumbnails(상점 카드와 같은 것)를 쓴다.
 
 import { t, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
-import { WEAPONS, WEAPON_PROGRESS, SKIN_DRAW, SKINS } from "./config.js";
+import { WEAPONS, WEAPON_PROGRESS, SKIN_DRAW, SKINS, WEAPON_BOARD_REWARDS } from "./config.js";
 import { progressMilestone, progressSkinPool, progressSkinFallback, progressLabels } from "./weaponProgress.js";
 import { playEaFinalize, playDrawJackpot } from "./uiSound.js";
 
@@ -17,9 +17,12 @@ const fmtShards = (n) => String(Math.round(n * 10) / 10);
 const FIXED = WEAPON_PROGRESS.milestones.length;
 const SLOTS = [1, 2, 3];
 
-// 무지개색(사용자 요청 — "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함") — 그 무기의 리더보드
-// (3. 서버/leaderboard.py의 weapon_board) 등수가 limit(500) 안이면 센 수와 "처치" · "사용" 글자를 무지개로 칠한다(style.css의 .wpRainbow).
-// 등수는 창을 열 때마다 getWeaponRanks로 다시 받는다 — 못 받으면 그냥 평소 색이다.
+// 등수 색(사용자 요청 — "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함" → "500등 부터 1000등
+// 색깔 표시 다이아 101등 부터 500등까지 색깔 은하수") — 그 무기의 리더보드(3. 서버/leaderboard.py의 weapon_board) 등수에 따라 센 수와
+// "처치" · "사용" 글자를 칠한다: 1 ~ 100위 무지개(.wpRainbow) · 101 ~ 500위 은하수(.wpGalaxy) · 501 ~ 1000위 다이아(.wpDiamond)
+// (config.js의 WEAPON_BOARD_REWARDS.rankLooks). 등수는 창을 열 때마다 getWeaponRanks로 다시 받는다 — 못 받으면 그냥 평소 색이다.
+const LOOK_CLASS = { rainbow: "wpRainbow", galaxy: "wpGalaxy", diamond: "wpDiamond" };
+const LOOK_NAME = { rainbow: "wpLookRainbow", galaxy: "wpLookGalaxy", diamond: "wpLookDiamond" };
 export function createWeaponProgressScreen({ getProfile, renderThumbnails = null, onChanged = () => {}, getWeaponRanks = null }) {
   const root = document.getElementById("weaponProgressScreen");
   const button = document.getElementById("weaponProgressButton");
@@ -49,17 +52,27 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
 
   let selected = null;
   let ranks = {};
-  let rankLimit = 500;
   let thumbs = new Map();
   let thumbsAsked = false;
   let toastTimer = 0;
 
   const kindLabel = (kind) => t(progressLabels(kind).unit);
-  const rankOf = (id) => (Number.isInteger(ranks[id]) && ranks[id] >= 1 && ranks[id] <= rankLimit ? ranks[id] : null);
-  // 센 수 칸 — 500위 안이면 무지개(그리고 마우스를 올리면 몇 위인지).
+  // 그 무기의 등수와 색 단계 — 1000위 밖이거나 기록이 없으면 null.
+  const lookOf = (id) => {
+    const rank = ranks[id];
+    if (!Number.isInteger(rank) || rank < 1) return null;
+    let from = 1;
+    for (const tier of WEAPON_BOARD_REWARDS.rankLooks) {
+      if (rank <= tier.upto) return { rank, look: tier.look, from, upto: tier.upto };
+      from = tier.upto + 1;
+    }
+    return null;
+  };
+  // 센 수 칸 — 등수에 맞는 색(그리고 마우스를 올리면 몇 위 · 어느 색인지).
   const countHtml = (id, st, cls) => {
-    const rank = rankOf(id);
-    return `<span class="${cls}${rank ? " wpRainbow" : ""}"${rank ? ` title="${esc(t("wpRankTip", rank, rankLimit))}"` : ""}>` +
+    const tier = lookOf(id);
+    const tip = tier ? t("wpRankTip", tier.rank, t(LOOK_NAME[tier.look]), tier.from, tier.upto) : "";
+    return `<span class="${cls}${tier ? ` ${LOOK_CLASS[tier.look]}` : ""}"${tier ? ` title="${esc(tip)}"` : ""}>` +
       `<b>${fmt(st.count)}</b><small>${esc(kindLabel(st.kind))}</small></span>`;
   };
   const thumbStyle = (id) => (thumbs.get(id) ? ` style="--thumb:url(&quot;${thumbs.get(id)}&quot;)"` : "");
@@ -168,7 +181,7 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
           `<span class="wpKind ${st.kind}">${esc(t(progressLabels(st.kind).long))}</span>` +
           `<h3>${esc(translateWeaponName(selected))}${owned ? "" : `<em>${esc(t("wpNotOwned"))}</em>`}</h3>` +
           countHtml(selected, st, "wpBig") +
-          (rankOf(selected) ? `<span class="wpRankBadge">${esc(t("wpRankBadge", rankOf(selected)))}</span>` : "") +
+          (lookOf(selected) ? `<span class="wpRankBadge ${LOOK_CLASS[lookOf(selected).look]}">${esc(t("wpRankBadge", lookOf(selected).rank))}</span>` : "") +
         `</div>` +
       `</div>` +
       `<div class="wpNext${st.claimable ? " ready" : ""}">` +
@@ -309,7 +322,6 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
       .then((res) => {
         if (!res || typeof res.ranks !== "object") return;
         ranks = res.ranks ?? {};
-        rankLimit = Number.isInteger(res.limit) ? res.limit : rankLimit;
         if (!root.hidden) render();
       })
       .catch(() => {});

@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.219.1] — 2026-12-13
+
+### Changed
+
+- Weapon Progress rank colors — your kill/use count glows rainbow for #1–100 on that weapon's leaderboard, galaxy for #101–500 (a purple nebula with twinkling stars) and diamond for #501–1000 (icy facets with a sweeping glint).
+
 ## [0.219.0] — 2026-12-13
 
 ### Added
