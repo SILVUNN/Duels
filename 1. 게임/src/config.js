@@ -993,7 +993,49 @@ export const ACHIEVEMENTS = [
   { id: "cosmetics", cat: "collection", stat: "cosmetics", tiers: [3, 10, 20], titles: { 3: "heroic" } },
   { id: "draws", cat: "collection", stat: "draws", tiers: [10, 50, 200], titles: { 3: "divine" } },
   { id: "dailyBuys", cat: "collection", stat: "dailyBuys", tiers: [1, 10, 50], titles: { 3: "heroic" } },
+  // ── 2026-12 추가(사용자 요청 — "업적도 훨씬더 많이 만들어주고"). 단계 · 칭호는 설계 결정. ──
+  { id: "duelWins", cat: "combat", stat: "duelWins", tiers: [10, 50, 200, 500], titles: { 4: "heroic" } },
+  { id: "teamWins", cat: "combat", stat: "teamWins", tiers: [10, 50, 200, 500], titles: { 4: "heroic" } },
+  { id: "shutouts", cat: "combat", stat: "shutouts", tiers: [1, 10, 50, 150], titles: { 4: "divine" } },
+  { id: "clutchWins", cat: "combat", stat: "clutchWins", tiers: [5, 25, 100], titles: { 3: "heroic" } },
+  { id: "totalDamage", cat: "combat", stat: "totalDamage", tiers: [10000, 100000, 500000, 1000000, 5000000], titles: { 3: "superRare", 5: "legendary" } },
+  { id: "bestDamage", cat: "combat", stat: "bestDamage", tiers: [500, 1000, 2000, 3000], titles: { 4: "divine" } },
+  { id: "bestHeadshots", cat: "combat", stat: "bestHeadshots", tiers: [3, 5, 10, 15], titles: { 4: "divine" } },
+  { id: "deaths", cat: "combat", stat: "deaths", tiers: [100, 500, 2000, 5000], titles: { 3: "rare" } },
+  { id: "rankedMatches", cat: "rank", stat: "rankedMatches", tiers: [10, 50, 200, 500, 1000], titles: { 5: "heroic" } },
+  // 시즌 프로 · 엘리트를 몇 시즌 했나(시즌 칭호 — 3. 서버/season_honors.py). 엘리트를 한 시즌은 프로도 한 시즌으로 센다.
+  { id: "seasonPro", cat: "rank", stat: "seasonPro", tiers: [1, 3, 5, 10], titles: { 2: "divine", 4: "legendary" } },
+  { id: "seasonElite", cat: "rank", stat: "seasonElite", tiers: [1, 3, 5], titles: { 3: "legendary" } },
+  { id: "days", cat: "growth", stat: "days", tiers: [7, 30, 100, 365], titles: { 3: "heroic", 4: "legendary" } },
+  { id: "weaponSteps", cat: "growth", stat: "weaponSteps", tiers: [10, 50, 150, 300], titles: { 4: "divine" } },
+  { id: "versatile", cat: "growth", stat: "versatile", tiers: [3, 5, 10, 15], titles: { 4: "divine" } },
+  { id: "achTiers", cat: "growth", stat: "achTiers", tiers: [25, 50, 100, 150, 200], titles: { 4: "divine", 5: "legendary" } },
+  { id: "heroicSkins", cat: "collection", stat: "heroicSkins", tiers: [3, 10, 25], titles: { 3: "heroic" } },
+  { id: "divineSkins", cat: "collection", stat: "divineSkins", tiers: [1, 5, 15], titles: { 3: "divine" } },
+  { id: "titlesOwned", cat: "collection", stat: "titlesOwned", tiers: [5, 15, 30, 50], titles: { 4: "legendary" } },
 ];
+
+// 무기 업적(2026-12, 사용자 요청 — "업적도 훨씬더 많이 만들어주고") — 무기마다 하나씩, 그 무기의 무기 진행도 수(0. 설계/18. 무기 진행도.md —
+// 처치 · 쓴 횟수 · 묶은 횟수 …)로 깬다. 단계는 그 무기를 세는 기준(src/weaponProgress.js의 progressKind)마다 다르고, titleTier 단계가
+// 그 무기만의 칭호(titleRarity 색)를 준다. 업적 id는 "w" + 무기 id 첫 글자 대문자(wKnife), 칭호 id는 그 뒤에 단계 번호(wKnife4).
+// 정식 출시 전 무기(adminOnly)는 출시될 때까지 보이지 않는다(src/achievements.js).
+export const WEAPON_ACHIEVEMENTS = {
+  ids: [
+    "assaultRifle", "burstRifle", "bow", "sniper", "rpg", "bombLauncher", "paintballGun", "flamethrower", "minigun", "shotgun",
+    "handgun", "spray", "strongGun", "doubleHandgun", "warhorn",
+    "fist", "scythe", "knife", "medkit", "grenade", "spring", "c4", "stopper",
+  ],
+  tiers: {
+    kills: [25, 100, 500, 1000, 2500],
+    uses: [50, 250, 1000, 2500, 5000],
+    hits: [25, 100, 500, 1000, 2500],
+    dashes: [50, 250, 1000, 2500, 5000],
+    triggers: [10, 50, 200, 500, 1000],
+    binds: [10, 50, 200, 500, 1000],
+  },
+  titleTier: 4,
+  titleRarity: "divine",
+};
 
 // 무기 스탯: 0. 설계/5. 아이템/총기류/*.md 그대로.
 // 특수공격 쿨다운은 문서에 없어 각 무기 문서에 "설계 결정"으로 확정해 둔 값을 그대로 옮겼다.

@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP, ACHIEVEMENTS } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -13,13 +13,13 @@ import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
 import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop, wishEligible, normalizeWishlist } from "./dailyShop.js";
 import {
-  tiersReached, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES,
-  ACHIEVEMENT_MAX_POINTS, ACHIEVEMENT_TOTAL_TIERS,
+  tiersReached, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES, ALL_ACHIEVEMENTS,
+  ACHIEVEMENT_MAX_POINTS, ACHIEVEMENT_TOTAL_TIERS, normalizeSeasonHonors, normalizeFrame, ownsSeasonItem, seasonItems,
 } from "./achievements.js";
 import { EA_MAX_STAGE, eaPayout, eaPaidTenths, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
 import { saveProfile } from "./api.js";
 import { toCurrency } from "./currency.js";
-import { getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints, addRankPoints, rankPointsGap, maxRankPoints } from "./ranks.js";
+import { seasonAt, getRankInfo, rankTransition, computeRankDelta, applyProRegulation, getRankProgress, rankBonusBreakdown, normalizeRankPoints, addRankPoints, rankPointsGap, maxRankPoints } from "./ranks.js";
 import {
   TRUST_START, TRUST_MAX, applyLeave as applyTrustLeave, applyCleanMatch as applyTrustCleanMatch,
   canPlayRanked, canPlayTeamMode, leavePenaltyFor, recoverAmountFor, trustLockLevel,
@@ -301,6 +301,10 @@ export function createProfile(token, username, serverProfile) {
     // title: 단 칭호 id(없으면 ""). 다른 진행 상황과 같은 신뢰 모델로 여기서 세고 저장한다.
     achievements: normalizeAchievements(serverProfile.achievements),
     title: normalizeTitle(serverProfile.title),
+    // 시즌 프로 · 엘리트(0. 설계/21. 업적과 칭호.md "시즌 칭호와 테두리") — { "시즌 번호": "pro" | "elite" }. **서버만** 채운다
+    // (3. 서버/season_honors.py — 등수는 서버만 안다). 게임은 받아서 칭호 · 테두리 · 업적에 쓴다. frame: 단 테두리 id(없으면 "").
+    seasonHonors: normalizeSeasonHonors(serverProfile.seasonHonors),
+    frame: normalizeFrame(serverProfile.frame),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -464,6 +468,16 @@ export function createProfile(token, username, serverProfile) {
     state.coinGrantsApplied = toCurrency(serverProfile.coinGrantsApplied);
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
     if (typeof serverProfile.passUltimateMonth === "string") state.passUltimateMonth = serverProfile.passUltimateMonth;
+    applyServerHonors(serverProfile);
+  }
+
+  // 시즌 프로 · 엘리트 기록은 서버만 바꾼다 — 받은 값이 다르면 그대로 쓴다. 바뀌었으면 true.
+  function applyServerHonors(serverProfile) {
+    if (!serverProfile || typeof serverProfile.seasonHonors !== "object") return false;
+    const next = normalizeSeasonHonors(serverProfile.seasonHonors);
+    if (JSON.stringify(next) === JSON.stringify(state.seasonHonors)) return false;
+    state.seasonHonors = next;
+    return true;
   }
 
   // 서버가 **혼자** 바꾸는 값만 골라 받아들인다 — 새로고침 없이 화면에 반영하기 위한
@@ -513,6 +527,11 @@ export function createProfile(token, username, serverProfile) {
     if (applyServerSeason(serverProfile)) changed = true;
     // 관리자가 랭크 포인트를 바꿨다(applyServerRank).
     if (applyServerRank(serverProfile)) changed = true;
+    // 시즌 프로 · 엘리트를 받았다(서버가 리더보드 등수로 준다) — 새로고침 없이 칭호 · 테두리가 열리고 업적("프로 시즌" 등)도 다시 잰다.
+    if (applyServerHonors(serverProfile)) {
+      save();
+      changed = true;
+    }
     // 시즌 종료 표식 — 관리자 페이지 "시즌 종료(테스트)"처럼 시즌 번호와 함께 오지 않는 경우를 위해 남겨 둔다.
     if (serverProfile.pendingSeasonReset && !state.pendingSeasonReset) {
       state.pendingSeasonReset = serverProfile.pendingSeasonReset;
@@ -543,6 +562,14 @@ export function createProfile(token, username, serverProfile) {
 
   function ensureDailyReset() {
     const today = todayKeyKST();
+    // 업적 "출석" — 접속한 날(KST) 수. 날짜를 숫자(20261213)로 남겨 같은 날은 한 번만 센다.
+    const dayNum = Number(today.replaceAll("-", ""));
+    const achStats = state.achievements.stats;
+    if (Number.isInteger(dayNum) && achStats.lastDay !== dayNum) {
+      achStats.lastDay = dayNum;
+      achStats.days += 1;
+      save();
+    }
     if (state.quests.date !== today) {
       state.quests = { date: today, progress: {}, claimed: [], coinClaimed: false };
       save();
@@ -785,10 +812,21 @@ export function createProfile(token, username, serverProfile) {
     // 업적 — 끝까지 한 판 · 승리 · 랭크전 승리 · 한 번도 안 죽은 승리(상대가 나가 끝난 판은 빼고).
     const achStats = state.achievements.stats;
     achStats.matches += 1;
+    if (ranked) achStats.rankedMatches += 1;
+    // 한 판 최고 피해 · 헤드샷 처치 — 패스가 이번 판 동안 센 값(settlePassMatch가 아래에서 비우기 전에 읽는다).
+    achStats.bestDamage = Math.max(achStats.bestDamage, Math.round(passMatch.damage));
+    achStats.bestHeadshots = Math.max(achStats.bestHeadshots, passMatch.headshotKills);
     if (won) {
       achStats.wins += 1;
       if (ranked) achStats.rankedWins += 1;
+      if (teamMode) achStats.teamWins += 1;
+      else achStats.duelWins += 1;
       if (!opponentLeft && state.deathsThisMatch === 0) achStats.flawless += 1;
+      // 완승(상대 0점) · 접전 승리(1점 차) — 상대가 나가 끝난 판은 빼고.
+      if (!opponentLeft && Number.isFinite(myScore) && Number.isFinite(oppScore)) {
+        if (oppScore === 0) achStats.shutouts += 1;
+        else if (myScore - oppScore === 1) achStats.clutchWins += 1;
+      }
     }
     // 끝까지 한 매치는 신뢰도를 되돌려 준다(0. 설계/8. 신뢰도.md). **연습 모드도 센다** —
     // 신뢰도가 70 이하로 떨어지면 랭크전 자체를 못 돌리니, 랭크전만 완주로 셌다면 한 번
@@ -1509,6 +1547,7 @@ export function createProfile(token, username, serverProfile) {
   function passOnDamage(amount, weaponId, isHead) {
     if (!(amount > 0)) return;
     passMatch.damage += amount;
+    state.achievements.stats.totalDamage = Math.min(1_000_000_000, state.achievements.stats.totalDamage + Math.round(amount)); // 업적 "누적 피해"
     let completed = passQuestEvent("damage", amount);
     completed = passQuestEvent("matchDamage", passMatch.damage) || completed;
     if (isHead) {
@@ -1935,9 +1974,9 @@ export function createProfile(token, username, serverProfile) {
   // ── 업적과 칭호(0. 설계/21. 업적과 칭호.md) ───────────────────────────────────────────────
   // 업적이 세는 숫자 — config.js ACHIEVEMENTS의 stat. 이미 있던 기록(처치 · 레벨 · 랭크 · 수집 · 무기 진행도)은 그대로 쓰고,
   // 새로 세는 기록은 achievements.stats에서 읽는다.
-  function achievementValue(stat) {
+  function achievementValue(def) {
     const st = state.achievements.stats;
-    switch (stat) {
+    switch (def.stat) {
       case "kills": return state.totalKills;
       case "headshots": return st.headshots;
       case "bestMatch": return state.maxKillsInMatch;
@@ -1958,8 +1997,40 @@ export function createProfile(token, username, serverProfile) {
       case "cosmetics": return state.ownedCosmetics.length;
       case "draws": return st.draws;
       case "dailyBuys": return st.dailyBuys;
+      // 2026-12 추가
+      case "duelWins": return st.duelWins;
+      case "teamWins": return st.teamWins;
+      case "shutouts": return st.shutouts;
+      case "clutchWins": return st.clutchWins;
+      case "totalDamage": return st.totalDamage;
+      case "bestDamage": return st.bestDamage;
+      case "bestHeadshots": return st.bestHeadshots;
+      case "deaths": return state.deaths ?? 0;
+      case "rankedMatches": return st.rankedMatches;
+      case "seasonPro": return Object.keys(state.seasonHonors).length;
+      case "seasonElite": return Object.values(state.seasonHonors).filter((h) => h === "elite").length;
+      case "days": return st.days;
+      case "weaponSteps": return Object.values(state.weaponProgress).reduce((sum, entry) => sum + (entry.claimed ?? 0), 0);
+      case "versatile": return Object.values(state.weaponProgress).filter((entry) => entry.count >= 100).length;
+      case "achTiers": return Object.entries(state.achievements.earned).reduce((sum, [id, n]) => sum + (id === "achTiers" ? 0 : n), 0);
+      case "heroicSkins": return countSkinsOf("heroic");
+      case "divineSkins": return countSkinsOf("divine");
+      case "titlesOwned": return ownedTitleCount();
+      // 무기 업적 — 그 무기의 무기 진행도 수(처치 · 쓴 횟수 …)
+      case "weapon": return state.weaponProgress[def.weapon]?.count ?? 0;
       default: return 0;
     }
+  }
+
+  function countSkinsOf(rarity) {
+    return state.ownedSkins.filter((id) => SKINS.find((s) => s.id === id)?.rarity === rarity).length;
+  }
+
+  // 가진 칭호 수 — 업적 칭호 + 시즌 칭호(엘리트를 받은 시즌은 프로 칭호도 가져 둘로 센다).
+  function ownedTitleCount() {
+    const fromAchievements = TITLES.filter((title) => titleEarned(title, state.achievements.earned, state.seasonHonors)).length;
+    const fromSeasons = Object.values(state.seasonHonors).reduce((sum, h) => sum + (h === "elite" ? 2 : 1), 0);
+    return fromAchievements + fromSeasons;
   }
 
   // 단계를 다시 잰다 — 새로 깬 단계 [{ id, tier }]를 돌려준다. 한 번 깬 단계는 숫자가 내려가도 남는다. 패스 레벨은 달마다
@@ -1968,12 +2039,18 @@ export function createProfile(token, username, serverProfile) {
     const st = state.achievements.stats;
     st.passBest = Math.max(st.passBest, passLevel());
     const fresh = [];
-    for (const def of ACHIEVEMENTS) {
-      const reached = tiersReached(def, achievementValue(def.stat));
-      const before = state.achievements.earned[def.id] ?? 0;
-      if (reached <= before) continue;
-      state.achievements.earned[def.id] = reached;
-      for (let tier = before + 1; tier <= reached; tier++) fresh.push({ id: def.id, tier });
+    // "업적 사냥꾼"(깬 단계 수) · "칭호 수집가"(가진 칭호 수)는 다른 업적을 따라가므로, 더 바뀌지 않을 때까지 몇 바퀴 돈다.
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (const def of ALL_ACHIEVEMENTS) {
+        const reached = tiersReached(def, achievementValue(def));
+        const before = state.achievements.earned[def.id] ?? 0;
+        if (reached <= before) continue;
+        state.achievements.earned[def.id] = reached;
+        moved = true;
+        for (let tier = before + 1; tier <= reached; tier++) fresh.push({ id: def.id, tier });
+      }
+      if (!moved) break;
     }
     return fresh;
   }
@@ -1983,8 +2060,8 @@ export function createProfile(token, username, serverProfile) {
   //   titles: [{ id, achId, tier, rarity, earned }], title(단 칭호)
   function achievementStatus() {
     const { earned, seen } = state.achievements;
-    const list = ACHIEVEMENTS.map((def) => ({
-      id: def.id, cat: def.cat, tiers: def.tiers, value: achievementValue(def.stat),
+    const list = ALL_ACHIEVEMENTS.map((def) => ({
+      id: def.id, cat: def.cat, tiers: def.tiers, value: achievementValue(def), weapon: def.weapon ?? null,
       earned: earned[def.id] ?? 0, seen: seen[def.id] ?? 0,
     }));
     return {
@@ -1994,8 +2071,11 @@ export function createProfile(token, username, serverProfile) {
       tiers: list.reduce((sum, a) => sum + a.earned, 0),
       totalTiers: ACHIEVEMENT_TOTAL_TIERS,
       unseen: unseenAchievements(),
-      titles: TITLES.map((title) => ({ ...title, earned: titleEarned(title, earned) })),
+      titles: TITLES.map((title) => ({ ...title, earned: titleEarned(title, earned, state.seasonHonors) })),
+      // 시즌 칭호 · 테두리 — 가진 시즌 것 + 이번 시즌 것(못 가졌으면 잠김). 칭호와 테두리가 같은 목록이다.
+      seasonTitles: seasonItems(state.seasonHonors, seasonAt().number),
       title: equippedTitle(),
+      frame: equippedFrame(),
     };
   }
 
@@ -2015,14 +2095,27 @@ export function createProfile(token, username, serverProfile) {
   // 단 칭호 — 깬 칭호만(혹시 저장된 칭호의 단계가 없으면 없는 것으로 본다).
   function equippedTitle() {
     const title = titleById(state.title);
-    return title && titleEarned(title, state.achievements.earned) ? title.id : "";
+    return title && titleEarned(title, state.achievements.earned, state.seasonHonors) ? title.id : "";
+  }
+
+  // 단 테두리 — 가진 것만.
+  function equippedFrame() {
+    return ownsSeasonItem(state.seasonHonors, state.frame) ? state.frame : "";
+  }
+
+  // 테두리를 단다("" — 떼기). 안 가진 테두리면 false.
+  function equipFrame(id) {
+    if (id && !ownsSeasonItem(state.seasonHonors, id)) return false;
+    state.frame = id || "";
+    save();
+    return true;
   }
 
   // 칭호를 단다("" — 떼기). 안 깬 칭호면 false.
   function equipTitle(id) {
     if (id) {
       const title = titleById(id);
-      if (!title || !titleEarned(title, state.achievements.earned)) return false;
+      if (!title || !titleEarned(title, state.achievements.earned, state.seasonHonors)) return false;
     }
     state.title = id || "";
     save();
@@ -2262,8 +2355,11 @@ export function createProfile(token, username, serverProfile) {
     achievementStatus,
     markAchievementsSeen,
     equipTitle,
+    equipFrame,
     takeAchievementNotices,
     get title() { return equippedTitle(); },
+    get frame() { return equippedFrame(); },
+    get seasonHonors() { return { ...state.seasonHonors }; },
     get achievementUnseen() { return unseenAchievements(); },
     // 새 업적 단계를 깼을 때 부를 함수 — main.js가 알림을 띄운다.
     set onAchievement(fn) { onAchievement = fn; },

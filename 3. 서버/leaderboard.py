@@ -18,6 +18,7 @@ import time
 import admin
 import currency
 import ranks
+import season_honors
 
 LEVEL_LIMIT = 50
 # 랭크 리더보드는 레벨보다 넓게 보여준다(사용자 확정 — "리더보드에는 상위 500등까지
@@ -299,6 +300,12 @@ def _build_board():
         rows.sort(key=lambda r: (-r["count"], -r["level"], -r["exp"], r["username"]))
         top, idx = _top_and_index(rows, ["count", "level", "exp"], WEAPON_LIMIT)
         weapons[weapon_id] = {"rows": top, "index": idx, "total": len(rows)}
+    # 시즌 프로 · 엘리트 칭호와 테두리(season_honors.py) — 새 등수로 조건에 맞는데 아직 못 받은 사람에게 바로 준다("도달하면 바로",
+    # 사용자 확정). 실패해도 리더보드는 그대로 나간다.
+    try:
+        season_honors.grant_from_board(by_rank)
+    except Exception as err:
+        print(f"[시즌 칭호] 주기 실패: {err}", flush=True)
     return {"shared": shared, "index": index, "json": shared_json, "weapons": weapons}
 
 

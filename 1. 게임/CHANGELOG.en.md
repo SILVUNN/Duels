@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.220.0] — 2026-12-13
+
+### Added
+
+- Season Pro and Elite titles and borders — the moment you reach Pro (3600+ RP · ranked top 500) or Elite (5000+ RP · top 100) during a season, you get the "Season N Pro" / "Season N Elite" title and a matching avatar border (Elite also gets the Pro ones). Pro is platinum, Elite is pearl aurora, and the border shows on your avatar in the account bar, profile, leaderboards, clubs, friends and the match-found card. The Achievements window has a new "Borders" tab, and a lobby notice tells you when you earn one.
+- 40 new achievements (60 in total) — 1v1 and team wins, shutouts, clutch wins, total and single-match damage, headshots in a match, Unbroken, ranked matches, Pro and Elite seasons, attendance, weapon progress steps, Versatile, achievement hunting, Heroic and Divine collections, title collection, plus one "Mastery" achievement per weapon (cleared by weapon progress, with a weapon-only title at tier IV). The Achievements window has a new "Weapons" group.
+
 ## [0.219.3] — 2026-12-13
 
 ### Changed

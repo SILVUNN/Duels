@@ -382,9 +382,16 @@ def _lookup_title(username):
     return title if isinstance(title, str) and 0 < len(title) <= 40 and title.isascii() and title.isalnum() else ""
 
 
+def _lookup_frame(username):
+    frame = _lookup_profile(username).get("frame")
+    return frame if isinstance(frame, str) and 0 < len(frame) <= 40 and frame.isascii() and frame.isalnum() else ""
+
+
 def _roster_entry(username, rank_points):
     # clubTag — 클럽 태그(0. 설계/17. 클럽.md "태그"). 게임이 명단을 받자마자 "태그/ 이름"으로 그린다(따로 묻지 않아도 되게).
-    return {"username": username, "rankPoints": rank_points, "title": _lookup_title(username), "clubTag": clubs.tag_of(username)}
+    # frame — 단 테두리(시즌 프로 · 엘리트, 0. 설계/21. 업적과 칭호.md). 매치 성사 카드의 아바타에 두른다.
+    return {"username": username, "rankPoints": rank_points, "title": _lookup_title(username), "frame": _lookup_frame(username),
+            "clubTag": clubs.tag_of(username)}
 
 
 def _lookup_rank_points(username):

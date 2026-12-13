@@ -7,13 +7,18 @@
 // 고친다 — 각 화면이 다시 그리지 않아도 된다. 그래서 이름은 nameHtml(이름) 또는 setNameText(요소, 이름)으로 그린다.
 // 아이디 자체(데이터 · data-user · 누를 때 쓰는 값)는 그대로 둔다 — 태그는 보이는 글자에만 붙는다.
 
+//
+// 테두리(0. 설계/21. 업적과 칭호.md "시즌 칭호와 테두리")도 같은 길로 묻는다 — 같은 응답의 frames(이름 → 단 테두리 id)를 받아,
+// 이미 그려 둔 아바타(data-frame-user가 붙은 요소)의 테두리를 그 자리에서 고친다(frameOf · paintFrame).
+
 import { fetchClubTags } from "./api.js";
+import { parseSeasonId } from "./achievements.js";
 
 const TTL_MS = 2 * 60 * 1000; // 이만큼 지나면 다시 묻는다(가입 · 탈퇴 · 태그 변경이 다른 사람 화면에도 따라가게)
 const RETRY_MS = 15 * 1000; // 묻다가 실패했으면 이만큼 뒤에 다시
 const BATCH = 200; // 서버가 한 번에 받는 이름 수
 
-const known = new Map(); // 이름 → { tag, at }
+const known = new Map(); // 이름 → { tag, frame, at }
 const pending = new Set();
 let flushTimer = 0;
 let tokenOf = () => null;
@@ -40,6 +45,58 @@ export function nameHtml(name) {
   return `<span class="clubName" data-club-name="${safe}">${escapeHtml(displayName(name))}</span>`;
 }
 
+// ── 테두리 ──
+// 내 테두리는 서버 답보다 게임이 아는 값이 맞다(바꾼 직후 저장이 닿기 전에 서버가 옛 값을 줄 수 있다) — pinFrame으로 고정해 둔다.
+const pinnedFrames = new Map();
+const effectiveFrame = (name) => (pinnedFrames.has(name) ? pinnedFrames.get(name) : known.get(name)?.frame ?? "");
+
+export function frameOf(name) {
+  if (typeof name !== "string" || !name) return "";
+  want(name);
+  return effectiveFrame(name);
+}
+
+export function pinFrame(name, frame) {
+  if (typeof name !== "string" || !name) return;
+  const value = typeof frame === "string" ? frame : "";
+  if (pinnedFrames.get(name) === value) return;
+  pinnedFrames.set(name, value);
+  repaint(new Set([name]));
+}
+
+// 테두리 그림 — 아바타 안에 넣는 링(+ 큰 아바타에서만 보이는 "S1 PRO" 판). 모르는 id면 빈 글.
+export function frameHtml(frameId) {
+  const parsed = parseSeasonId(frameId);
+  if (!parsed) return "";
+  return `<i class="avFrame" data-frame="${parsed.honor}" aria-hidden="true"><i class="avFrameGlow"></i><b>S${parsed.season}</b></i>`;
+}
+
+// 아바타 요소의 테두리를 갈아 끼운다(없으면 뗀다).
+export function paintFrame(el, frameId) {
+  if (!el) return;
+  el.querySelector(":scope > .avFrame")?.remove();
+  const html = frameHtml(frameId);
+  el.classList.toggle("framed", Boolean(html));
+  if (html) el.insertAdjacentHTML("beforeend", html);
+}
+
+// 이 아바타는 그 사람의 테두리를 따라간다 — 지금 아는 값으로 그리고, 답이 오면 repaint가 고친다.
+export function trackFrame(el, name) {
+  if (!el) return;
+  el.dataset.frameUser = name ?? "";
+  paintFrame(el, frameOf(name ?? ""));
+}
+
+// 이미 아는 테두리를 바로 넣는다 — 매치 명단(서버가 frame을 싣는다).
+export function rememberFrame(name, frame) {
+  if (typeof name !== "string" || !name) return;
+  const entry = known.get(name);
+  const value = typeof frame === "string" ? frame : "";
+  if (entry && entry.frame === value) return;
+  known.set(name, { tag: entry?.tag ?? "", frame: value, at: entry?.at ?? 0 });
+  if (!pinnedFrames.has(name)) repaint(new Set([name]));
+}
+
 export function setNameText(el, name) {
   if (!el) return;
   el.dataset.clubName = name ?? "";
@@ -50,7 +107,7 @@ export function setNameText(el, name) {
 export function rememberClubTag(name, tag) {
   if (typeof name !== "string" || !name || typeof tag !== "string") return;
   const before = known.get(name)?.tag;
-  known.set(name, { tag, at: Date.now() });
+  known.set(name, { tag, frame: known.get(name)?.frame ?? "", at: Date.now() });
   if (before !== tag) repaint(new Set([name]));
 }
 
@@ -58,6 +115,7 @@ export function rememberClubTag(name, tag) {
 export function refreshClubTags() {
   known.clear();
   for (const el of document.querySelectorAll("[data-club-name]")) want(el.dataset.clubName);
+  for (const el of document.querySelectorAll("[data-frame-user]")) want(el.dataset.frameUser);
 }
 
 function want(name) {
@@ -79,18 +137,20 @@ async function flush() {
   }
   // 답을 기다리는 동안 같은 이름을 또 묻지 않게 — 지금 값(없으면 "")을 방금 받은 것으로 둔다.
   const now = Date.now();
-  for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", at: now });
+  for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", frame: known.get(n)?.frame ?? "", at: now });
   try {
     const res = await fetchClubTags(token, names);
     const changed = new Set();
     for (const n of names) {
       const tag = typeof res?.tags?.[n] === "string" ? res.tags[n] : "";
-      if (known.get(n)?.tag !== tag) changed.add(n);
-      known.set(n, { tag, at: Date.now() });
+      const frame = typeof res?.frames?.[n] === "string" ? res.frames[n] : "";
+      const before = known.get(n);
+      if (before?.tag !== tag || before?.frame !== frame) changed.add(n);
+      known.set(n, { tag, frame, at: Date.now() });
     }
     if (changed.size) repaint(changed);
   } catch {
-    for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", at: now - TTL_MS + RETRY_MS });
+    for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", frame: known.get(n)?.frame ?? "", at: now - TTL_MS + RETRY_MS });
   }
   if (pending.size && !flushTimer) flushTimer = setTimeout(flush, 60);
 }
@@ -100,6 +160,10 @@ function repaint(names) {
   for (const el of document.querySelectorAll("[data-club-name]")) {
     const name = el.dataset.clubName;
     if (names.has(name)) el.textContent = formatClubName(name, known.get(name)?.tag ?? "");
+  }
+  for (const el of document.querySelectorAll("[data-frame-user]")) {
+    const name = el.dataset.frameUser;
+    if (names.has(name)) paintFrame(el, effectiveFrame(name));
   }
 }
 

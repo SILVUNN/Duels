@@ -1,5 +1,5 @@
 import { VERSION_LABEL } from "./version.js";
-import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag } from "./clubTag.js";
+import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag, frameOf, frameHtml, trackFrame } from "./clubTag.js";
 import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
@@ -9,7 +9,7 @@ import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { playButtonClick, playShopPurchase, playShopReroll, playAchievement } from "./uiSound.js";
 import { getCrosshair, setCrosshair, resetCrosshair, crosshairSvg, applyCrosshair } from "./crosshair.js";
-import { ACHIEVEMENT_CATS, achievementById, titleById, tierPoints, TITLES } from "./achievements.js";
+import { ACHIEVEMENT_CATS, achievementById, titleById, tierPoints, TITLES, parseSeasonId } from "./achievements.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF, ELITE } from "./ranks.js";
@@ -3017,6 +3017,8 @@ export function showProfileScreen(profile) {
   setNameText(profileIdentityNameEl, name); // 클럽 태그가 있으면 "태그/ 이름"(src/clubTag.js)
   // 머리글자 — 한글·영문 모두 첫 글자 하나를 쓴다. 닉네임을 아직 모르면 비워 둔다.
   profileAvatarEl.textContent = name ? [...name][0].toUpperCase() : "";
+  // 단 테두리 — 아바타 둘레의 랭크 색 고리 자리에 두른다(.pfAvatarWrap.framed).
+  trackFrame(profileAvatarEl.parentElement, name);
 
   // 랭크는 글자 칩 대신 엠블럼 그림 + 등급 이름으로 보여준다(사용자 요청). 그림은
   // 랭크전 패널의 3D 배지와 같은 방패 윤곽을 쓰는 SVG다(src/rankEmblem.js). id 접두사를
@@ -3618,6 +3620,11 @@ function noticeText(notice) {
       const shown = items.slice(0, 3).map((it) => t("noticeWeaponRewardItem", translateWeaponName(it.weapon), it.rank, it.gems));
       const more = items.length > 3 ? ` ${t("noticeWeaponRewardMore", items.length - 3)}` : "";
       return { tone: "gem", badge: `+${d.total}`, title: t("noticeWeaponRewardTitle", d.total), sub: shown.join(" · ") + more };
+    }
+    case "seasonHonor": {
+      // 시즌 프로 · 엘리트 달성(3. 서버/season_honors.py) — 칭호 · 테두리를 받았다.
+      const honor = d.honor === "elite" ? "elite" : "pro";
+      return { tone: honor, badge: `S${d.season}`, title: t("noticeSeasonHonorTitle", d.season, honor), sub: t("noticeSeasonHonorSub", d.season, honor) };
     }
     case "reportResolved":
       return d.status === "done"
@@ -4969,7 +4976,9 @@ function avatarHtml(username, size = "") {
   for (const ch of username) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   const hue = h % 360;
   const initial = [...username][0]?.toUpperCase() ?? "?";
-  return `<span class="lbAvatar${size ? ` ${size}` : ""}" style="--hue: ${hue}" aria-hidden="true">${escapeHtml(initial)}</span>`;
+  // 그 사람의 테두리(시즌 프로 · 엘리트) — 모르면 서버에 묻고 답이 오면 그 자리에서 고친다(src/clubTag.js).
+  const frame = frameOf(username);
+  return `<span class="lbAvatar${size ? ` ${size}` : ""}${frame ? " framed" : ""}" style="--hue: ${hue}" data-frame-user="${escapeHtml(username)}" aria-hidden="true">${escapeHtml(initial)}${frameHtml(frame)}</span>`;
 }
 
 // 1위 머리 위의 왕관.
@@ -5605,7 +5614,7 @@ export function showMatchIntro({ mapName, image, mode, myTeam, enemyTeam }) {
   const rosterHtml = (list) => list.map((p) => {
     const name = typeof p === "string" ? p : p.name;
     const chip = typeof p === "string" ? "" : titleChipHtml(p.title, "small");
-    return `<span class="miPlayer">${nameHtml(name)}${chip}</span>`;
+    return `<span class="miPlayer">${avatarHtml(name, "mi")}${nameHtml(name)}${chip}</span>`;
   }).join(`<span class="miDot"> · </span>`);
   el("matchIntroUs").innerHTML = rosterHtml(myTeam);
   el("matchIntroThem").innerHTML = rosterHtml(enemyTeam);
@@ -6312,6 +6321,7 @@ export function setAuthUser(username) {
   // 머리글자 아바타(친구 탭과 같은 방식)
   authUserAvatarEl.textContent = username ? [...username][0].toUpperCase() : "";
   authUserAvatarEl.hidden = !username;
+  trackFrame(authUserAvatarEl, username ?? ""); // 단 테두리(시즌 프로 · 엘리트) — main.js가 내 값을 고정해 둔다(pinFrame)
 }
 
 export function onLogoutClick(callback) {
@@ -9759,6 +9769,7 @@ function friendAvatar(username) {
   const dot = document.createElement("span");
   dot.className = "friendDot";
   av.appendChild(dot);
+  trackFrame(av, String(username)); // 단 테두리(시즌 프로 · 엘리트)
   return av;
 }
 
@@ -10686,21 +10697,28 @@ const ACH_CAT_ICONS = {
   rank: '<path d="M12 3.2 19 7v5.2c0 4.1-3 7.2-7 8.6-4-1.4-7-4.5-7-8.6V7z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   growth: '<path d="M4 18.5 9.5 13l3.5 3.5L20 9.5"/><path d="M15 9.5h5v5"/>',
   collection: '<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>',
+  weapon: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
 };
 const achIcon = (cat) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ACH_CAT_ICONS[cat] ?? ""}</svg>`;
 
 const achievementScreenEl = el("achievementScreen");
 const achListEl = el("achList");
 const achTitlesEl = el("achTitles");
+const achFramesEl = el("achFrames");
 const achCatsEl = el("achCats");
 let achNow = null; // 마지막으로 그린 상태
 let achTab = "list";
 let achCat = "all";
 let onTitlePick = null;
+let onFramePick = null;
 let onAchievementOpen = null;
 
 export function onTitleEquip(callback) {
   onTitlePick = callback;
+}
+// 테두리 칸에서 테두리를 골랐다(""이면 떼기) — main.js가 profile.equipFrame을 부른다.
+export function onFrameEquip(callback) {
+  onFramePick = callback;
 }
 // 계정 줄의 업적 단추 · 프로필의 칭호 단추 · "모든 업적" — main.js가 상태를 넘겨 창을 연다(tab: "list" | "titles").
 export function onAchievementScreenOpen(callback) {
@@ -10708,6 +10726,9 @@ export function onAchievementScreenOpen(callback) {
 }
 
 function titleName(id) {
+  // 시즌 칭호("s1elite")는 이름을 만들어 쓴다 — "시즌 1 엘리트".
+  const season = parseSeasonId(id);
+  if (season) return t("seasonTitleName", season.season, season.honor);
   return t("titleNames")?.[id] ?? id;
 }
 
@@ -10725,11 +10746,20 @@ function rankNameByIndex(index) {
 }
 
 function achName(id) {
+  // 무기 업적은 무기 이름으로 만든다 — "칼 숙련".
+  const weapon = achievementById(id)?.weapon;
+  if (weapon) return t("achWeaponName", translateWeaponName(weapon));
   return t("achNames")?.[id] ?? id;
 }
 
 // 단계 하나의 설명 — "적 1,000명 처치"처럼. 랭크 등반은 랭크 이름이 들어간다.
 function achDesc(id, need) {
+  const weapon = achievementById(id)?.weapon;
+  if (weapon) {
+    // 무기 업적 — 그 무기를 세는 기준(처치 · 쓴 횟수 · 묶은 횟수 …)에 맞는 문장.
+    const fn = t("achWeaponDesc")?.[progressKind(weapon)] ?? t("achWeaponDesc")?.kills;
+    return typeof fn === "function" ? fn(translateWeaponName(weapon), need.toLocaleString()) : need.toLocaleString();
+  }
   const fn = t("achDesc")?.[id];
   const value = id === "maxRank" ? rankNameByIndex(need) : need.toLocaleString();
   return typeof fn === "function" ? fn(value) : String(value);
@@ -10792,6 +10822,7 @@ function renderAchievementScreen() {
   for (const tab of document.querySelectorAll(".achTab")) tab.classList.toggle("active", tab.dataset.achTab === achTab);
   achListEl.hidden = achTab !== "list";
   achTitlesEl.hidden = achTab !== "titles";
+  achFramesEl.hidden = achTab !== "frames";
   achCatsEl.hidden = achTab !== "list";
   const cats = ["all", ...ACHIEVEMENT_CATS];
   const catNames = t("achCats") ?? {};
@@ -10803,9 +10834,19 @@ function renderAchievementScreen() {
   if (achTab === "list") {
     const list = achCat === "all" ? status.list : status.list.filter((a) => a.cat === achCat);
     achListEl.innerHTML = list.map((a, i) => achCardHtml(a, status, i)).join("");
+  } else if (achTab === "frames") {
+    renderFrameTab(status);
   } else {
-    const owned = status.titles.filter((title) => title.earned).length;
-    const cards = status.titles.map((title, i) => {
+    const seasonal = status.seasonTitles ?? [];
+    const owned = status.titles.filter((title) => title.earned).length + seasonal.filter((x) => x.earned).length;
+    // 시즌 칭호(프로 · 엘리트)가 맨 앞 — 가진 시즌 것 + 이번 시즌 것(못 가졌으면 잠김).
+    const seasonCards = seasonal.map((title, i) => {
+      const equipped = status.title === title.id;
+      return `<button type="button" class="achTitleCard seasonal${equipped ? " equipped" : ""}${title.earned ? "" : " locked"}" data-title="${title.id}" data-rarity="${title.rarity}" style="--i:${i}"${title.earned ? "" : " disabled"}>` +
+        `${titleChipHtml(title.id, "big")}<span class="achTitleFrom">${escapeHtml(t("seasonItemFrom", title.season, title.honor))}</span>` +
+        `<span class="achTitleState">${escapeHtml(equipped ? t("achTitleEquipped") : title.earned ? t("achTitleEquip") : t("achTitleLocked"))}</span></button>`;
+    }).join("");
+    const cards = seasonCards + status.titles.map((title, i) => {
       const equipped = status.title === title.id;
       const from = `${achName(title.achId)} ${ACH_ROMAN[title.tier - 1]} — ${achDesc(title.achId, achievementById(title.achId).tiers[title.tier - 1])}`;
       return `<button type="button" class="achTitleCard${equipped ? " equipped" : ""}${title.earned ? "" : " locked"}" data-title="${title.id}" data-rarity="${title.rarity}" style="--i:${i}"${title.earned ? "" : " disabled"}>` +
@@ -10813,13 +10854,39 @@ function renderAchievementScreen() {
         `<span class="achTitleState">${escapeHtml(equipped ? t("achTitleEquipped") : title.earned ? t("achTitleEquip") : t("achTitleLocked"))}</span></button>`;
     }).join("");
     achTitlesEl.innerHTML =
-      `<p class="achTitlesHead">${escapeHtml(t("achTitlesOwned", owned, status.titles.length))}</p>` +
+      `<p class="achTitlesHead">${escapeHtml(t("achTitlesOwned", owned, status.titles.length + seasonal.length))}</p>` +
       `<div class="achTitleGrid">` +
       `<button type="button" class="achTitleCard none${status.title ? "" : " equipped"}" data-title="">` +
       `<span class="titleChip big none">${escapeHtml(t("achNoTitle"))}</span><span class="achTitleFrom">${escapeHtml(t("achNoTitleDesc"))}</span>` +
       `<span class="achTitleState">${escapeHtml(status.title ? t("achTitleEquip") : t("achTitleEquipped"))}</span></button>` +
       cards + `</div>`;
   }
+}
+
+// 테두리 칸 — "테두리 없음" + 시즌 프로 · 엘리트 테두리(가진 시즌 것 + 이번 시즌 것). 카드마다 내 아바타에 그 테두리를 둘러 보여 준다.
+function renderFrameTab(status) {
+  const name = authUsername ?? "";
+  const initial = [...name][0]?.toUpperCase() ?? "?";
+  const hue = hueOf(name);
+  const preview = (frameId) =>
+    `<span class="lbAvatar big achFramePreview${frameId ? " framed" : ""}" style="--hue: ${hue}" aria-hidden="true">${escapeHtml(initial)}${frameHtml(frameId)}</span>`;
+  const items = status.seasonTitles ?? [];
+  const owned = items.filter((x) => x.earned).length;
+  const cards = items.map((item, i) => {
+    const equipped = status.frame === item.id;
+    return `<button type="button" class="achTitleCard achFrameCard${equipped ? " equipped" : ""}${item.earned ? "" : " locked"}" data-frame="${item.id}" data-rarity="${item.rarity}" style="--i:${i + 1}"${item.earned ? "" : " disabled"}>` +
+      `${preview(item.id)}<b class="achFrameName">${escapeHtml(t("seasonFrameName", item.season, item.honor))}</b>` +
+      `<span class="achTitleFrom">${escapeHtml(t("seasonItemFrom", item.season, item.honor))}</span>` +
+      `<span class="achTitleState">${escapeHtml(equipped ? t("achTitleEquipped") : item.earned ? t("achTitleEquip") : t("achTitleLocked"))}</span></button>`;
+  }).join("");
+  achFramesEl.innerHTML =
+    `<p class="achTitlesHead">${escapeHtml(t("achFramesOwned", owned, items.length))}</p>` +
+    `<div class="achTitleGrid achFrameGrid">` +
+    `<button type="button" class="achTitleCard achFrameCard none${status.frame ? "" : " equipped"}" data-frame="">` +
+    `${preview("")}<b class="achFrameName">${escapeHtml(t("achNoFrame"))}</b><span class="achTitleFrom">${escapeHtml(t("achNoFrameDesc"))}</span>` +
+    `<span class="achTitleState">${escapeHtml(status.frame ? t("achTitleEquip") : t("achTitleEquipped"))}</span></button>` +
+    cards + `</div>` +
+    (items.length ? "" : `<p class="achFrameEmpty">${escapeHtml(t("achFramesEmpty"))}</p>`);
 }
 
 export function showAchievementScreen(status, { tab } = {}) {
@@ -10877,6 +10944,17 @@ achTitlesEl.addEventListener("click", (e) => {
   e.stopPropagation();
   onTitlePick?.(btn.dataset.title);
 });
+achFramesEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".achFrameCard");
+  if (!btn || btn.disabled) return;
+  e.stopPropagation();
+  onFramePick?.(btn.dataset.frame);
+});
+// 프로필의 아바타를 누르면 테두리 칸이 열린다.
+profileAvatarEl.parentElement.addEventListener("click", (e) => {
+  e.stopPropagation();
+  onAchievementOpen?.("frames");
+});
 el("achievementButton").addEventListener("click", (e) => {
   e.stopPropagation();
   onAchievementOpen?.("list");
@@ -10920,7 +10998,7 @@ function renderProfileAchievements(profile) {
   el("profileAchievements").innerHTML =
     `<div class="pfAchHead"><div class="pfAchPts"><b>${status.points.toLocaleString()}</b><small>${escapeHtml(t("achPoints"))}</small></div>` +
     `<div class="pfAchSum"><span>${escapeHtml(t("achTiersDone", status.tiers, status.totalTiers))}</span><span class="pfBar"><i style="width:${pct.toFixed(1)}%;--c:#ffd166"></i></span>` +
-    `<span>${escapeHtml(t("achTitlesOwned", status.titles.filter((x) => x.earned).length, status.titles.length))}</span></div>` +
+    `<span>${escapeHtml(t("achTitlesOwned", status.titles.filter((x) => x.earned).length + (status.seasonTitles ?? []).filter((x) => x.earned).length, status.titles.length + (status.seasonTitles ?? []).length))}</span></div>` +
     `<button type="button" class="pfAchAll">${escapeHtml(t("achSeeAll"))}${status.unseen ? `<em class="achNew">NEW ${status.unseen}</em>` : ""}</button></div>` +
     `<div class="pfAchNear">${near.map(({ a, ratio }) => {
       const need = a.tiers[a.earned];

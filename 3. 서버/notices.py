@@ -16,7 +16,8 @@ import json
 import sqlite3
 import time
 
-KINDS = ("reportTrust", "reportRefund", "reportResolved", "weaponReward")
+# seasonHonor — 시즌 프로 · 엘리트 칭호와 테두리를 받았다(season_honors.py, {season, honor}).
+KINDS = ("reportTrust", "reportRefund", "reportResolved", "weaponReward", "seasonHonor")
 MAX_UNREAD = 10  # 한 번에 보내는 개수 — 오래 안 들어온 사람에게 수십 개가 한꺼번에 뜨지 않게
 KEEP_SEC = 60 * 24 * 3600  # 읽은 알림은 60일 뒤에 지운다
 

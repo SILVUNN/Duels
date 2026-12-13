@@ -30,7 +30,7 @@ import { createBanScreen } from "./banScreen.js";
 import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
-import { setClubTagToken, rememberClubTag, displayName } from "./clubTag.js";
+import { setClubTagToken, rememberClubTag, rememberFrame, pinFrame, displayName } from "./clubTag.js";
 import {
   reportWeaponStats, signup, login, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
   fetchBundles, buyBundleWithGems,
@@ -63,7 +63,7 @@ import {
   onSkinShopButtonClick, onSkinShopClose, onSkinBuyClick, showSkinShop, hideSkinShop,
   syncSkinShopUI, setSkinShopStatus, attachSkinPreview,
   onDailyShopBuy, onDailyShopReroll, onDailyShopExpire, celebrateDailyPurchase, celebrateDailyReroll,
-  onTitleEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
+  onTitleEquip, onFrameEquip, onAchievementScreenOpen, showAchievementScreen, refreshAchievementScreen, hideAchievementScreen,
   queueAchievementToasts, refreshProfileAchievements, onWishToggle,
   screenCovered, onGraphicsChange, setMaintenance, setReportContext, onReportSubmit,
   renderBundles, attachBundleArt, onBundleBuyClick, setBundleStatus,
@@ -1082,6 +1082,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   refreshFriends(); // 친구 버튼의 받은 신청 배지를 바로 채운다
   refreshClub(); // 클럽 버튼의 가입 신청 배지(내가 클럽장일 때)
   profile = createProfile(token, username, serverProfile);
+  pinFrame(username, profile.frame); // 내 테두리는 서버에 묻지 않고 게임 값으로 그린다(src/clubTag.js)
   setAccountInfo({ username, isAdmin: profile.isAdmin }); // 설정 → 계정의 "지금 이름"
   // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
   profile.onServerTrustChange = () => {
@@ -1503,6 +1504,12 @@ onTitleEquip((titleId) => {
   syncProfileUI(profile);
   refreshAchievementScreen(profile.achievementStatus());
   refreshProfileAchievements(profile);
+});
+// 테두리(시즌 프로 · 엘리트, 0. 설계/21. 업적과 칭호.md) — 달면 내 아바타(계정 줄 · 프로필 · 리더보드 · 친구 …)가 그 자리에서 바뀐다.
+onFrameEquip((frameId) => {
+  if (!profile.equipFrame(frameId)) return;
+  pinFrame(currentUsername, profile.frame);
+  refreshAchievementScreen(profile.achievementStatus());
 });
 
 // ── 일일 스킨 상점(사용자 요청 — "일일 스킨 상점을 만들어 주는데, 상점 안에다가 만들어주고", 0. 설계/20. 일일 스킨 상점.md) ──
@@ -4899,6 +4906,7 @@ function preparePvpMatch(msg) {
     remote.username = e.username;
     remote.title = typeof e.title === "string" ? e.title : ""; // 단 칭호(서버가 명단에 싣는다 — 3. 서버/match.py의 _roster_entry)
     rememberClubTag(e.username, e.clubTag); // 클럽 태그 — 점수판 · 매치 성사 카드가 "태그/ 이름"으로 그린다
+    rememberFrame(e.username, e.frame); // 단 테두리 — 매치 성사 카드의 아바타에 두른다
     return remote;
   });
   teammates = msg.teammates.map((tm) => {
@@ -4906,6 +4914,7 @@ function preparePvpMatch(msg) {
     remote.username = tm.username;
     remote.title = typeof tm.title === "string" ? tm.title : "";
     rememberClubTag(tm.username, tm.clubTag);
+    rememberFrame(tm.username, tm.frame);
     return remote;
   });
   roundManager.setOpponent(opponents);

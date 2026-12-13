@@ -84,7 +84,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/heartbeat` | 토큰 | 로그인한 유저가 메뉴/상점 등에 머물고 있다는 걸 알린다 (관리자 접속자 현황판용) → `{ok, trustRev, notices}` — 관리자가 신뢰도를 바꿨으면 클라이언트가 이 번호로 알아챈다. 본문 `{pid}`로 플레이 자리도 갱신하고, 그 사이 다른 곳이 자리를 잡았으면 409 `ALREADY_PLAYING`(이 창은 밀려났다) — `notices`는 읽지 않은 알림(신고 결과 등, `notices.py`) |
 | GET | `/api/leaderboard/weapon?id=` | 토큰 | 무기 하나의 리더보드 — 무기 진행도의 센 수(처치 · 사용 · 묶음 · 밟힘) 순 상위 1000명 `{weapon, rows, myRank, total, totalPlayers, limit, reward}` (`leaderboard.py`의 `weapon_board`). `reward`는 매일 낮 12시 보상(`weapon_rewards.py`)의 다음 지급 시각 · 등수별 보석 |
 | GET | `/api/leaderboard/my-weapons` | 토큰 | 내 무기별 등수 `{ranks: {무기 id: 등수}, limit: 500}` — 무기 진행도 창이 500위 안이면 무지개색으로 그린다 |
-| POST | `/api/club-tags` | 토큰 | 이름 → 클럽 태그 — 본문 `{names}`(200개까지) → `{tags: {이름: 태그 또는 ""}}`. 게임이 화면의 이름 앞에 "태그/ "를 붙인다(0. 설계/17. 클럽.md "태그") |
+| POST | `/api/club-tags` | 토큰 | 이름 → 클럽 태그 · 테두리 — 본문 `{names}`(200개까지) → `{tags: {이름: 태그 또는 ""}, frames: {이름: 단 테두리 id}}`. 게임이 화면의 이름 앞에 "태그/ "를 붙이고(0. 설계/17. 클럽.md "태그") 아바타에 시즌 프로 · 엘리트 테두리를 두른다(0. 설계/21. 업적과 칭호.md, `season_honors.py`) |
 | POST | `/api/notices/read` | 토큰 | 게임이 보여 준 알림을 읽음으로 — 본문 `{ids}`, 자기 알림만 바뀐다 → `{ok, read}` |
 | POST | `/api/account/password` | 토큰 | 비밀번호 바꾸기 — 본문 `{current, next}`, 다른 기기의 로그인을 끊는다(이 세션은 그대로) → `{ok, signedOut}` (0. 설계/24. 계정 관리.md) |
 | POST | `/api/account/rename` | 토큰 | 이름(아이디) 바꾸기 — 본문 `{name, password}`, 30일에 한 번 · 버린 이름 30일 보호 · 매치/대기열/파티 중 409 · 관리자 불가. 아이디가 든 모든 칸을 한 트랜잭션에서 고친다(`rename.py`) → `{ok, username, nextAt}` |

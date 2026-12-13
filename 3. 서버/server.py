@@ -51,6 +51,7 @@ import profanity
 import presence
 import ranks
 import rename
+import season_honors
 import reports
 import season
 import songs
@@ -496,6 +497,10 @@ def default_profile():
         # 보인다(match.py의 _roster_entry).
         "achievements": {"earned": {}, "seen": {}, "stats": {}},
         "title": "",
+        # 시즌 프로 · 엘리트(0. 설계/21. 업적과 칭호.md "시즌 칭호와 테두리") — {"시즌 번호": "pro" | "elite"}. 서버만 채운다
+        # (season_honors.py — 게임이 보낸 값은 저장 때 버린다). frame은 단 테두리 id("s1elite" 같은 — 없으면 "").
+        "seasonHonors": {},
+        "frame": "",
     }
 
 
@@ -604,9 +609,13 @@ def normalize_wishlist(value):
 
 # 업적의 모양을 맞춘다 — 클라이언트의 normalizeAchievements(1. 게임/src/achievements.js)와 같은 규칙이다. 업적 · 칭호 목록은
 # 게임(config.js의 ACHIEVEMENTS)만 알므로 여기서는 id 모양(영문 · 숫자 40자)과 숫자 범위만 본다 — 모르는 id는 게임이 읽을 때 버린다.
-ACHIEVEMENT_MAX_IDS = 64
+ACHIEVEMENT_MAX_IDS = 200
 ACHIEVEMENT_MAX_TIER = 20
-ACHIEVEMENT_STAT_KEYS = ("wins", "matches", "headshots", "rankedWins", "flawless", "quests", "draws", "dailyBuys", "passBest")
+ACHIEVEMENT_STAT_KEYS = (
+    "wins", "matches", "headshots", "rankedWins", "flawless", "quests", "draws", "dailyBuys", "passBest",
+    # 2026-12 업적 추가(사용자 요청 — "업적도 훨씬더 많이 만들어주고")
+    "duelWins", "teamWins", "shutouts", "clutchWins", "totalDamage", "bestDamage", "bestHeadshots", "rankedMatches", "days", "lastDay",
+)
 
 
 def _short_id(v):
@@ -638,6 +647,20 @@ def normalize_achievements(value):
 # 단 칭호 id — 모양만 본다(어느 칭호가 있는지는 게임이 안다). 매치 상대 화면에 이 id를 넘기고, 화면은 아는 칭호만 그린다.
 def normalize_title(value):
     return value if _short_id(value) else ""
+
+
+# 단 테두리 — 지금은 시즌 프로 · 엘리트 테두리뿐이라 그 모양("s1pro" · "s1elite")만 받는다. 가졌는지는 저장 때 season_honors 표로 본다.
+def normalize_frame(value):
+    return value if _short_id(value) and season_honors.parse_id(value) else ""
+
+
+# 시즌 프로 · 엘리트 기록 — 모양만(저장 때는 어차피 season_honors 표로 다시 채운다).
+def normalize_season_honors(value):
+    out = {}
+    for key, honor in (value.items() if isinstance(value, dict) else []):
+        if isinstance(key, str) and key.isdigit() and len(key) <= 5 and honor in season_honors.HONORS:
+            out[str(int(key))] = honor
+    return out
 
 
 # 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
@@ -940,6 +963,8 @@ def normalize_profile(data):
         "wishlist": normalize_wishlist(data.get("wishlist")),
         "achievements": normalize_achievements(data.get("achievements")),
         "title": normalize_title(data.get("title")),
+        "seasonHonors": normalize_season_honors(data.get("seasonHonors")),
+        "frame": normalize_frame(data.get("frame")),
     }, None
 
 
@@ -2276,6 +2301,16 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["adminRouletteFilter"] = normalize_roulette_filter((prev or {}).get("adminRouletteFilter"))
         profile["adminDrawFilter"] = normalize_draw_filter((prev or {}).get("adminDrawFilter"))
         profile["adminCheats"] = normalize_admin_cheats((prev or {}).get("adminCheats"))
+        # 시즌 프로 · 엘리트 칭호와 테두리는 서버만 준다(season_honors.py) — 보낸 값은 버리고 표에서 다시 채운다. 단 칭호 · 테두리가
+        # 시즌 것인데 받은 적이 없으면 뗀다(고쳐 보낸 프로필로 "시즌 1 엘리트"를 달 수 없게).
+        try:
+            honors = season_honors.honors_of(username)
+        except sqlite3.Error:
+            honors = normalize_season_honors((prev or {}).get("seasonHonors"))
+        profile["seasonHonors"] = honors
+        for key in ("title", "frame"):
+            if season_honors.owns(honors, profile[key]) is False:
+                profile[key] = ""
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
@@ -2710,7 +2745,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if not isinstance(names, list):
             self.send_json(400, {"error": "잘못된 요청입니다."})
             return
-        self.send_json(200, {"tags": clubs.tag_map([n for n in names[:200] if isinstance(n, str) and len(n) <= 20])})
+        wanted = [n for n in names[:200] if isinstance(n, str) and len(n) <= 20]
+        # frames — 단 테두리(시즌 프로 · 엘리트, season_honors.py). 게임이 그 사람의 아바타에 테두리를 그린다(src/clubTag.js).
+        self.send_json(200, {"tags": clubs.tag_map(wanted), "frames": season_honors.frames_of(wanted)})
 
     def handle_club_overview(self):
         username = self.require_auth()
@@ -4009,7 +4046,8 @@ def main():
     polls.init(DB_PATH)
     notices.init(DB_PATH)
     reports.init(DB_PATH)
-    weapon_rewards.init(DB_PATH)  # 무기 리더보드 매일 낮 12시 보상(처음 켜면 다음 낮 12시부터)
+    weapon_rewards.init(DB_PATH)
+    season_honors.init(DB_PATH)  # 시즌 프로 · 엘리트 칭호와 테두리(리더보드를 새로 만들 때 준다)  # 무기 리더보드 매일 낮 12시 보상(처음 켜면 다음 낮 12시부터)
     rename.init(DB_PATH)
     songs.init(DB_PATH)
     maps.init(DB_PATH)

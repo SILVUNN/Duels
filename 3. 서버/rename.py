@@ -44,6 +44,7 @@ COLUMNS = (
     ("reports", "target"),
     ("notices", "username"),
     ("name_history", "username"),
+    ("season_honors", "username"),
 )
 
 
