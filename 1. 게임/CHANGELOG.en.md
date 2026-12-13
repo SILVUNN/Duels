@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.219.3] — 2026-12-13
+
+### Changed
+
+- The rainbow rank look on Weapon Progress (weapon leaderboard ranks 1–100) is much flashier — glossy rainbow numbers with a sweeping highlight, a rainbow glow behind them and twinkling sparkles around them. The weapon's card and detail panel get a spinning rainbow border, the detail panel a shifting rainbow aurora, and the rank badge a rainbow-rimmed pill.
+
 ## [0.219.2] — 2026-12-13
 
 ### Changed

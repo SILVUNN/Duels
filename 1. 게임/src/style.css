@@ -23388,28 +23388,150 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 .wpBig small { font-size: 15px; font-weight: 800; color: var(--text-dim); }
 
-/* 무지개(사용자 요청 — "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함") — 그 무기 리더보드
-   500위 안이면 센 수와 "처치" · "사용" 글자를 흐르는 무지개로 칠한다(src/weaponProgressScreen.js의 countHtml). 글자 자체에
-   그라디언트를 입히고(background-clip: text) 옆으로 흘려 보낸다. 수 글자의 원래 그림자 · 색은 지운다. */
+/* 무지개(1~100위) — 사용자 요청 "500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가 무지개색으로 변함",
+   이어서 "레인보우 훨씬 더 고퀄하게". 여러 겹으로 칠한다(src/weaponProgressScreen.js의 countHtml · rankBadgeHtml · rainbowClass):
+   1) 글자 — 10색 스펙트럼이 옆으로 흐르고(되는 브라우저는 oklch로 섞어 색 사이가 탁해지지 않게), 위쪽 절반은 유리처럼 밝은 광택,
+      그 위로 하얀 빛줄기가 비스듬히 한 번씩 훑고 지나간다. 세 겹 모두 글자 모양으로 오린다(background-clip: text).
+   2) 빛무리 — 같은 수(data-text)를 흐리게 한 겹 더 글자 뒤에 깔아 무지개빛이 번지고, 숨 쉬듯 밝아졌다 흐려진다.
+   3) 반짝이 — 수 둘레에서 십자 빛 별(wpSpark)이 번갈아 피었다 진다.
+   4) 카드 · 상세 칸 — 무지개 테두리가 천천히 돈다. 상세 칸 뒤에는 무지개 오로라가 은은하게 색을 바꾸며 번진다.
+   5) 등수 표시 — 어두운 알약에 도는 무지개 테두리, 무지개 글씨, 앞에 반짝이 하나. */
+@property --wpRbAngle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.wpRainbow,
+.rbTier {
+  --wpRbStops: #ff4d6d, #ff8a3d, #ffd23f, #8cf05a, #2ee6c5, #3fb4ff, #6c7cff, #b35cff, #ff5ccf, #ff4d6d;
+  --wpRbSpec: linear-gradient(90deg, var(--wpRbStops));
+  --wpRbGloss: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.2) 40%, rgba(255, 255, 255, 0) 52%, rgba(30, 0, 50, 0.2) 100%);
+  --wpRbSheen: linear-gradient(105deg, transparent 0 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60% 100%);
+}
+@supports (background: linear-gradient(in oklch, red, blue)) {
+  .wpRainbow,
+  .rbTier { --wpRbSpec: linear-gradient(90deg in oklch, var(--wpRbStops)); }
+}
+.wpRainbow { position: relative; isolation: isolate; }
 .wpRainbow b,
 .wpRainbow small,
-.wpRankBadge.wpRainbow {
+.wpRankBadge.wpRainbow .wpRankText {
   color: transparent;
-  background-image: linear-gradient(90deg, #ff5a5a, #ffa53d, #ffe14d, #5cf27a, #4dc8ff, #8c7bff, #ff5ad2, #ff5a5a);
-  background-size: 200% 100%;
+  background-image: var(--wpRbSheen), var(--wpRbGloss), var(--wpRbSpec);
+  background-size: 300% 100%, 100% 100%, 200% 100%;
+  background-repeat: no-repeat, no-repeat, repeat;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   text-shadow: none;
-  animation: wpRainbowFlow 2.6s linear infinite;
+  animation: wpRainbowFlow 4.2s linear infinite;
 }
-.wpRainbow b { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.18)); }
 .wpRainbow small { font-weight: 900; }
 @keyframes wpRainbowFlow {
+  0% { background-position: 150% 0, 0 0, 0% 50%; }
+  45% { background-position: -50% 0, 0 0, 90% 50%; }
+  100% { background-position: -50% 0, 0 0, 200% 50%; }
+}
+/* 빛무리 — 글자 뒤(z-index -1, 이 칸이 isolation으로 따로 쌓이니 카드 바닥 밑으로는 안 들어간다). */
+.wpRainbow b { position: relative; }
+.wpRainbow b::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--wpRbSpec);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: blur(6px) saturate(1.5);
+  pointer-events: none;
+  animation: wpRainbowGlow 4.2s linear infinite, wpRainbowBreath 2.8s ease-in-out infinite alternate;
+}
+.wpBig.wpRainbow b::before { filter: blur(14px) saturate(1.6); transform: translateY(3px); }
+@keyframes wpRainbowGlow {
   from { background-position: 0% 50%; }
   to { background-position: 200% 50%; }
 }
-/* 상세 칸의 등수 표시 — 무지개 글씨에 흐린 테두리. */
+@keyframes wpRainbowBreath {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+/* 상세의 큰 수 — 얇은 유리 테두리로 글자 윤곽을 또렷하게. */
+.wpBig.wpRainbow b { -webkit-text-stroke: 0.6px rgba(255, 255, 255, 0.35); }
+
+/* 반짝이 — 가는 십자 빛 + 가운데 빛점. 자리 · 크기 · 색 · 시간을 별마다 다르게. */
+.wpSpark {
+  --c: #fff;
+  --sz: 9px;
+  position: absolute;
+  width: var(--sz);
+  height: var(--sz);
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #fff 0 12%, rgba(255, 255, 255, 0.6) 22%, transparent 48%),
+    linear-gradient(90deg, transparent, #fff 50%, transparent) center / 100% 1.5px no-repeat,
+    linear-gradient(0deg, transparent, #fff 50%, transparent) center / 1.5px 100% no-repeat;
+  filter: drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 4px var(--c));
+  opacity: 0;
+  animation: wpSparkTwinkle 2.6s ease-in-out infinite;
+}
+.wpCardCount .wpSpark.s1 { --c: #ff7ad9; --sz: 13px; left: -9px; top: -8px; animation-delay: 0s; }
+.wpCardCount .wpSpark.s2 { --c: #7cd6ff; --sz: 11px; left: 50%; top: -12px; animation-delay: 0.85s; }
+.wpCardCount .wpSpark.s3 { --c: #ffe066; --sz: 12px; right: -9px; bottom: -7px; animation-delay: 1.7s; }
+.wpBig .wpSpark { --sz: 15px; background-size: auto, 100% 2px, 2px 100%; }
+.wpBig .wpSpark.s1 { --c: #ff7ad9; --sz: 18px; left: -14px; top: -8px; animation-delay: 0s; }
+.wpBig .wpSpark.s2 { --c: #7cd6ff; left: 34%; top: -16px; animation-delay: 0.5s; }
+.wpBig .wpSpark.s3 { --c: #ffe066; --sz: 20px; right: -16px; top: 2px; animation-delay: 1.05s; }
+.wpBig .wpSpark.s4 { --c: #8cf05a; --sz: 12px; left: 64%; bottom: -10px; animation-delay: 1.6s; }
+.wpBig .wpSpark.s5 { --c: #b38cff; --sz: 13px; left: 10%; bottom: -6px; animation-delay: 2.1s; }
+@keyframes wpSparkTwinkle {
+  0%, 100% { opacity: 0; transform: scale(0.15) rotate(0deg); }
+  16% { opacity: 1; transform: scale(1) rotate(45deg); }
+  34% { opacity: 0; transform: scale(0.15) rotate(90deg); }
+}
+
+/* 카드 · 상세 칸의 도는 무지개 테두리. */
+.wpCard.rbTier::before,
+.wpHero.rbTier::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--wpRbAngle), var(--wpRbStops));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: wpRbSpin 6s linear infinite;
+}
+@keyframes wpRbSpin { to { --wpRbAngle: 360deg; } }
+.wpCard.rbTier { border-color: transparent; }
+.wpCard.rbTier:not(.sel) {
+  background:
+    radial-gradient(90% 60% at 50% 100%, rgba(179, 92, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+}
+.wpCard.rbTier:not(.ready) { box-shadow: 0 8px 24px -12px rgba(255, 92, 207, 0.6), 0 4px 18px -12px rgba(63, 180, 255, 0.6); }
+.wpCard.rbTier::before { opacity: 0.85; }
+.wpHero.rbTier { isolation: isolate; border-color: transparent; }
+.wpHero.rbTier::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(34% 70% at 58% 38%, rgba(255, 92, 207, 0.22), transparent 70%),
+    radial-gradient(32% 70% at 78% 66%, rgba(63, 180, 255, 0.22), transparent 70%),
+    radial-gradient(28% 60% at 44% 78%, rgba(255, 210, 63, 0.14), transparent 70%),
+    radial-gradient(30% 60% at 94% 26%, rgba(140, 240, 90, 0.13), transparent 70%);
+  animation: wpRbAurora 14s linear infinite;
+}
+@keyframes wpRbAurora {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(360deg); }
+}
+
+/* 상세의 등수 표시 — 기본(은하수 · 다이아는 글씨에 색 + 흐린 테두리). */
 .wpRankBadge {
   display: inline-block;
   margin-top: 6px;
@@ -23419,6 +23541,33 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   letter-spacing: 0.02em;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.wpRankBadge.wpRainbow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 8px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(180deg, #221a36, #120e1d) padding-box,
+    conic-gradient(from var(--wpRbAngle), var(--wpRbStops)) border-box;
+  box-shadow: 0 0 14px rgba(255, 92, 207, 0.3), 0 0 26px rgba(63, 180, 255, 0.18);
+  animation: wpRbSpin 4s linear infinite;
+}
+.wpRankStar {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background:
+    radial-gradient(circle, #fff 0 14%, rgba(255, 255, 255, 0.6) 24%, transparent 50%),
+    linear-gradient(90deg, transparent, #fff 50%, transparent) center / 100% 1.5px no-repeat,
+    linear-gradient(0deg, transparent, #fff 50%, transparent) center / 1.5px 100% no-repeat;
+  filter: drop-shadow(0 0 2px #ff7ad9) drop-shadow(0 0 4px #7cd6ff);
+  animation: wpRankStarPulse 2.6s ease-in-out infinite;
+}
+@keyframes wpRankStarPulse {
+  0%, 100% { transform: scale(0.8) rotate(0deg); }
+  50% { transform: scale(1.2) rotate(90deg); }
 }
 /* 은하수(사용자 요청 — "101등 부터 500등까지 색깔 은하수") — 깊은 남보라 성운 위로 분홍 · 하늘빛이 천천히 흐르고, 별 알갱이(작은
    흰 점 여러 겹)가 글자 속을 다른 속도로 지나가며 반짝인다. 무지개보다 어둡고 느리다. */
@@ -23473,8 +23622,10 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wpRainbow b, .wpRainbow small, .wpRankBadge,
+  .wpRainbow b, .wpRainbow small, .wpRankBadge, .wpRankBadge .wpRankText, .wpRainbow b::before, .wpRankStar,
+  .rbTier::before, .rbTier::after,
   .wpGalaxy b, .wpGalaxy small, .wpDiamond b, .wpDiamond small { animation: none; }
+  .wpSpark { display: none; }
 }
 
 .wpNext {

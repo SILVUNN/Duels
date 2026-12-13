@@ -69,11 +69,26 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
     return null;
   };
   // 센 수 칸 — 등수에 맞는 색(그리고 마우스를 올리면 몇 위 · 어느 색인지).
+  // 무지개(1~100위)는 수 글자 뒤에 같은 글자를 흐리게 한 겹 더 깔아 무지개 빛무리를 만들고(data-text → CSS ::before),
+  // 수 둘레에 반짝이는 별(wpSpark)을 단다 — 카드는 작게 3개, 상세는 크게 5개.
   const countHtml = (id, st, cls) => {
     const tier = lookOf(id);
     const tip = tier ? t("wpRankTip", tier.rank, t(LOOK_NAME[tier.look]), tier.from, tier.upto) : "";
+    const num = fmt(st.count);
+    const rainbow = tier?.look === "rainbow";
+    const sparks = rainbow
+      ? Array.from({ length: cls === "wpBig" ? 5 : 3 }, (_, i) => `<i class="wpSpark s${i + 1}" aria-hidden="true"></i>`).join("")
+      : "";
     return `<span class="${cls}${tier ? ` ${LOOK_CLASS[tier.look]}` : ""}"${tier ? ` title="${esc(tip)}"` : ""}>` +
-      `<b>${fmt(st.count)}</b><small>${esc(kindLabel(st.kind))}</small></span>`;
+      `<b${rainbow ? ` data-text="${esc(num)}"` : ""}>${num}${sparks}</b><small>${esc(kindLabel(st.kind))}</small></span>`;
+  };
+  const rainbowClass = (id) => (lookOf(id)?.look === "rainbow" ? " rbTier" : "");
+  // 상세의 등수 표시 — 무지개는 도는 무지개 테두리 + 앞에 반짝이 하나.
+  const rankBadgeHtml = (id) => {
+    const tier = lookOf(id);
+    if (!tier) return "";
+    const star = tier.look === "rainbow" ? `<i class="wpRankStar" aria-hidden="true"></i>` : "";
+    return `<span class="wpRankBadge ${LOOK_CLASS[tier.look]}">${star}<span class="wpRankText">${esc(t("wpRankBadge", tier.rank))}</span></span>`;
   };
   const thumbStyle = (id) => (thumbs.get(id) ? ` style="--thumb:url(&quot;${thumbs.get(id)}&quot;)"` : "");
 
@@ -107,7 +122,7 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
         const pct = Math.max(0, Math.min(100, ((st.count - fromAt) / Math.max(1, goalAt - fromAt)) * 100));
         const owned = profile.isUnlocked(id);
         return (
-          `<button type="button" class="wpCard${id === selected ? " sel" : ""}${st.claimable ? " ready" : ""}${owned ? "" : " locked"}${thumbs.get(id) ? " hasThumb" : ""}" data-weapon="${id}"${thumbStyle(id)}>` +
+          `<button type="button" class="wpCard${id === selected ? " sel" : ""}${st.claimable ? " ready" : ""}${owned ? "" : " locked"}${thumbs.get(id) ? " hasThumb" : ""}${rainbowClass(id)}" data-weapon="${id}"${thumbStyle(id)}>` +
             `<span class="wpCardArt" aria-hidden="true"></span>` +
             `<span class="wpCardName">${esc(translateWeaponName(id))}</span>` +
             countHtml(id, st, "wpCardCount") +
@@ -175,13 +190,13 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
     );
     const owned = profile.isUnlocked(selected);
     detailEl.innerHTML =
-      `<div class="wpHero${thumbs.get(selected) ? " hasThumb" : ""}"${thumbStyle(selected)}>` +
+      `<div class="wpHero${thumbs.get(selected) ? " hasThumb" : ""}${rainbowClass(selected)}"${thumbStyle(selected)}>` +
         `<span class="wpHeroArt" aria-hidden="true"></span>` +
         `<div class="wpHeroText">` +
           `<span class="wpKind ${st.kind}">${esc(t(progressLabels(st.kind).long))}</span>` +
           `<h3>${esc(translateWeaponName(selected))}${owned ? "" : `<em>${esc(t("wpNotOwned"))}</em>`}</h3>` +
           countHtml(selected, st, "wpBig") +
-          (lookOf(selected) ? `<span class="wpRankBadge ${LOOK_CLASS[lookOf(selected).look]}">${esc(t("wpRankBadge", lookOf(selected).rank))}</span>` : "") +
+          rankBadgeHtml(selected) +
         `</div>` +
       `</div>` +
       `<div class="wpNext${st.claimable ? " ready" : ""}">` +
