@@ -10,6 +10,17 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.222.1] — 2026-12-14
+
+### Balance
+
+- ▼ Medkit — can only be used at 100 HP or less (max 200). Above that, both quick and careful heals are blocked and "You can only use the Medkit at 100 HP or less" appears (the charge is kept).
+
+### Fixed
+
+- The new divine skins CRYSTAL GRENADE and ENERGY LAUNCHER were missing from the shop list and couldn't be equipped.
+- VOID STOPPER was hard to see — the obsidian chain now glows a brighter violet, and the chain in your hand, in flight and wrapped around legs are all thicker.
+
 ## [0.222.0] — 2026-12-13
 
 ### Added

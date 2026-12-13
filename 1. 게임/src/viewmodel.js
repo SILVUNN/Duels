@@ -12696,7 +12696,7 @@ function makeLasso() {
 // 틀고 그 속으로 보랏빛 공허 줄기가 지나며, 손이 쥔 자리는 흑요석 발톱 셋이 문 검은 핵(강착원반이 돈다)과 흑요석 고리로 여미어져
 // 있다. 올가미도 사슬 고리이고 안쪽에서 공허 문양이 거꾸로 돌며, 매듭 자리에 발톱이 문 핵, 그 둘레를 흑요석 조각 셋과 빛 둘이 돈다.
 // 보라 티끌이 새어 나온다. 돌리면 문양이 빨라지고 밝게 달아오르며, 던지면 손에서 보랏빛 고리가 번진다.
-const VOID_LASSO_LINK = 0.024; // 손에 든 사슬 고리 하나의 길이
+const VOID_LASSO_LINK = 0.031; // 손에 든 사슬 고리 하나의 길이 — 굵게 키웠다(사용자 지적 "공허 스토퍼가 너무 안보여")
 function voidClasp(parent, coreR, clawS) {
   const core = voidCore(coreR);
   parent.add(core);
@@ -12730,7 +12730,7 @@ function makeVoidLasso() {
           const len = d.length();
           strand.position.copy(from).addScaledVector(d, 0.5);
           strand.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / Math.max(1e-5, len)));
-          strand.scale.set(0.0024, len, 0.0024);
+          strand.scale.set(0.0038, len, 0.0038);
         },
         setVisible(on) { links.visible = strand.visible = on; },
       };
@@ -12746,7 +12746,7 @@ function makeVoidLasso() {
       const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 160);
       links.count = layChain(links, 0, pts, VOID_LASSO_LINK);
       coil.add(links);
-      coil.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.0022, 5), strandMaterial()));
+      coil.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.0036, 5), strandMaterial()));
       // 손이 쥔 자리 — 흑요석 고리가 사슬을 여미고, 발톱 셋이 문 검은 핵이 그 앞에 박혀 있다.
       const clasp = new THREE.Group();
       clasp.position.set(0, -0.08, 0.016);
@@ -12758,7 +12758,7 @@ function makeVoidLasso() {
       const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 64);
       links.count = layChain(links, 0, circlePoints(0.07, 96), VOID_LASSO_LINK);
       noose.add(links);
-      noose.add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0021, 5, 48), strandMaterial()));
+      noose.add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.0034, 5, 48), strandMaterial()));
       const sigil = voidSigil(0.06);
       noose.add(sigil);
       noose.userData.sigil = sigil;

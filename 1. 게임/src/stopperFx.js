@@ -241,7 +241,7 @@ export function createStopperFx(scene) {
       links.count = 0;
       links.frustumCulled = false;
       scene.add(links);
-      return { segMat: strandMaterial(), width: 0.32, makeLoop: voidLoop, motes: VOID_MOTE, links, linkSize: 0.24 };
+      return { segMat: strandMaterial(), width: 0.55, makeLoop: voidLoop, motes: VOID_MOTE, links, linkSize: 0.34 }; // 굵게 — "너무 안보여"(사용자 지적)
     },
     dragonStopper: () => {
       const spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), DM.horn, 260);
@@ -270,13 +270,13 @@ export function createStopperFx(scene) {
   }
   // 공허 올가미 — 흑요석 고리 마흔여섯을 맞물려 엮은 고리, 그 속을 지나는 빛 줄기, 안쪽에서 거꾸로 도는 공허 문양, 고리를 따라
   // 도는 빛 셋. 매듭 자리에는 흑요석 발톱 셋이 문 검은 핵이 있다(고리는 돌아도 핵은 밧줄이 이어지는 자리에 머문다).
-  const voidStrandGeo = new THREE.TorusGeometry(1, 0.03, 6, 48);
+  const voidStrandGeo = new THREE.TorusGeometry(1, 0.05, 6, 48);
   const loopLinkPoints = circlePoints(1, 96);
   function voidLoop() {
     const ring = new THREE.Group();
     const torus = new THREE.Group();
     const links = new THREE.InstancedMesh(chainLinkGeometry(), chainMaterial(), 64);
-    links.count = layChain(links, 0, loopLinkPoints, 0.27);
+    links.count = layChain(links, 0, loopLinkPoints, 0.33);
     torus.add(links);
     torus.add(new THREE.Mesh(voidStrandGeo, strandMaterial()));
     const sigil = voidSigil(0.86);
@@ -561,7 +561,7 @@ export function createStopperFx(scene) {
     b.mats.push(linkMat);
     const wrap = new THREE.Group();
     const links = new THREE.InstancedMesh(chainLinkGeometry(), linkMat, 140);
-    links.count = layChain(links, 0, voidHelix.points, 0.3);
+    links.count = layChain(links, 0, voidHelix.points, 0.36);
     wrap.add(links);
     const strand = new THREE.Mesh(voidHelix.strandGeo, strandMaterial().clone());
     wrap.add(strand);
@@ -582,7 +582,7 @@ export function createStopperFx(scene) {
       const w = new THREE.Group();
       w.position.set(side * 0.7, 0.55, side * 0.25);
       const tail = new THREE.InstancedMesh(chainLinkGeometry(), linkMat, 8);
-      tail.count = layChain(tail, 0, [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, -0.25, 0.05), new THREE.Vector3(0.08, -0.5, 0.1)], 0.22);
+      tail.count = layChain(tail, 0, [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.1, -0.25, 0.05), new THREE.Vector3(0.08, -0.5, 0.1)], 0.28);
       w.add(tail);
       const core = voidCore(0.1);
       core.position.set(0.08, -0.6, 0.1);

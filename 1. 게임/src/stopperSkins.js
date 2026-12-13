@@ -63,18 +63,19 @@ export function chainLinkGeometry() {
 
 let chainMat = null;
 let strandMat = null;
-// 흑요석 — 거의 검은 보라에 금속 반사가 강하다(무대 조명 반사 지도로 빛줄기가 면을 따라 흐른다). 가장자리에 공허빛이 살짝 밴다.
+// 흑요석 — 짙은 보라에 금속 반사가 강하다(무대 조명 반사 지도로 빛줄기가 면을 따라 흐른다). 속에서 공허빛이 배어 나온다 — 사용자 지적
+// (2026-12, "공허 스토퍼가 너무 안보여")으로 거의 검던 바탕을 밝히고 보랏빛을 세게 해, 어두운 곳 · 먼 곳에서도 사슬이 보인다.
 export function chainMaterial() {
   chainMat ??= new THREE.MeshStandardMaterial({
-    color: 0x2c2244, metalness: 0.9, roughness: 0.16, envMap: studioEnv(), envMapIntensity: 2.1,
-    emissive: 0x3a1670, emissiveIntensity: 0.35,
+    color: 0x5a4690, metalness: 0.75, roughness: 0.2, envMap: studioEnv(), envMapIntensity: 2.1,
+    emissive: 0x7a34ff, emissiveIntensity: 0.85,
   });
   return chainMat;
 }
 // 고리 속을 지나는 공허 줄기 — 고리 틈으로 보랏빛이 비친다.
 export function strandMaterial() {
   strandMat ??= new THREE.MeshBasicMaterial({
-    color: 0xb36bff, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
+    color: 0xd6a4ff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   return strandMat;
 }

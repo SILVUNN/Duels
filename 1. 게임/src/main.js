@@ -6211,10 +6211,25 @@ function handleFireReleased() {
   resolveAction(weapon, weapon.releaseCharge());
 }
 
+// 메디킷은 체력이 maxUseHP(100) 이하일 때만 쓸 수 있다(사용자 확정, 2026-12, config.js의 medkit.maxUseHP) — 넘으면 안내만 띄우고
+// 아무것도 하지 않는다(충전도 그대로). 누르고 있어도 안내가 쏟아지지 않게 1.2초에 한 번만 띄운다.
+let medkitNoticeAt = -Infinity;
+function medkitBlocked(weapon) {
+  const cap = weapon.def.heal ? weapon.def.maxUseHP : null;
+  if (cap == null || player.hp <= cap || weapon.ammo <= 0) return false;
+  const now = performance.now();
+  if (now - medkitNoticeAt > 1200) {
+    medkitNoticeAt = now;
+    showBanner(t("medkitHpTooHigh", cap), 1400);
+  }
+  return true;
+}
+
 function handlePrimaryFire() {
   if (!canPlayerAct()) return;
   if (bandage) return; // 붕대를 감는 중엔 빠른 치유도 못 쓴다
   const weapon = player.activeWeapon;
+  if (medkitBlocked(weapon)) return;
   const result = weapon.fire();
   // 스나이퍼는 조준 중 한 발을 쏘면 반동으로 스코프가 풀린다("스코프 킥", 사용자 확정) —
   // X를 계속 누르고 있어도 다시 조준되지 않고, 한 번 떼었다 다시 눌러야 스코프가 켜진다
@@ -6301,6 +6316,7 @@ function handleSpecial() {
   if (!canPlayerAct()) return;
   if (bandage) return; // 붕대를 감는 중
   const weapon = player.activeWeapon;
+  if (medkitBlocked(weapon)) return;
   resolveAction(weapon, weapon.useSpecial?.());
 }
 
