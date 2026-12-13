@@ -1,6 +1,6 @@
 import { VERSION_LABEL } from "./version.js";
 import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag } from "./clubTag.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -24,7 +24,7 @@ import { EA_MAX_STAGE, eaPayout } from "./earlyAccess.js";
 import { TRUST_MAX, TRUST_RANKED_MIN, TRUST_TEAM_MIN, pointsToUnlockRanked, pointsToUnlockTeam, matchesToExceed } from "./trust.js";
 // 리더보드 레벨 탭의 경험치 막대용 — 레벨업 필요 경험치 공식 하나를 profile.js와 공유한다.
 import { expToNext } from "./profile.js";
-import { progressKind } from "./weaponProgress.js";
+import { progressKind, progressLabels } from "./weaponProgress.js";
 import { levelBadgeHtml, setLevelTier, formatLevelFull, formatLevelCompact, levelTier as levelTierOf, LEVEL_TIERS, nextLevelTier } from "./levelBadge.js";
 import { balanceState, recentVerdicts, verdictOf, changeDirection, statInfo, formatStatValue, VERDICT_DAYS } from "./balance.js";
 
@@ -3612,6 +3612,13 @@ function noticeText(notice) {
                sub: t("noticeReportTrustSub", t("reportReasons")?.[d.reason] ?? d.reason) };
     case "reportRefund":
       return { tone: "good", badge: `+${d.amount}`, title: t("noticeReportRefundTitle", d.amount), sub: t("noticeReportRefundSub") };
+    case "weaponReward": {
+      // 무기 리더보드 보상(3. 서버/weapon_rewards.py) — 보석이 많은 것부터 세 개를 적고 나머지는 "외 N개".
+      const items = Array.isArray(d.items) ? d.items : [];
+      const shown = items.slice(0, 3).map((it) => t("noticeWeaponRewardItem", translateWeaponName(it.weapon), it.rank, it.gems));
+      const more = items.length > 3 ? ` ${t("noticeWeaponRewardMore", items.length - 3)}` : "";
+      return { tone: "gem", badge: `+${d.total}`, title: t("noticeWeaponRewardTitle", d.total), sub: shown.join(" · ") + more };
+    }
     case "reportResolved":
       return d.status === "done"
         ? { tone: "info", badge: "✓", title: t("noticeReportDoneTitle"), sub: t("noticeReportDoneSub", d.target) }
@@ -4774,8 +4781,37 @@ function ensureLeaderboardWeapon(weaponId) {
       if (leaderboardData && leaderboardData !== asked && leaderboardTab === "weapon") ensureLeaderboardWeapon(leaderboardWeapon);
     });
 }
-const lbWeaponUses = (weaponId) => progressKind(weaponId) === "uses";
-const lbWeaponCount = (weaponId, n) => t(lbWeaponUses(weaponId) ? "leaderboardWeaponUses" : "leaderboardWeaponKills", lbNum(n, 1e6));
+// 종류(처치 · 사용 · 묶음 · 밟힘 — src/weaponProgress.js의 progressKind)에 맞는 글자.
+const lbWeaponLabels = (weaponId) => progressLabels(progressKind(weaponId));
+const lbWeaponCount = (weaponId, n) => t(lbWeaponLabels(weaponId).count, lbNum(n, 1e6));
+
+// 무기 리더보드 매일 보상(config.js의 WEAPON_BOARD_REWARDS — 판정 · 지급은 3. 서버/weapon_rewards.py) — 등수별 보석과 다음 지급 시각.
+function weaponRewardFor(rank) {
+  if (!Number.isInteger(rank) || rank < 1) return 0;
+  return WEAPON_BOARD_REWARDS.table.find((row) => rank <= row.upto)?.gems ?? 0;
+}
+// 다음 낮 12시(한국 시간 — 서머타임이 없어 늘 UTC+9, 곧 UTC 03:00).
+function nextWeaponRewardAt(now = Date.now()) {
+  const d = new Date(now);
+  const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), WEAPON_BOARD_REWARDS.hourKst - 9, 0, 0);
+  return at > now ? at : at + 86400000;
+}
+const lbRewardGemHtml = (gems) => (gems > 0 ? `<span class="lbRewardGem" title="${escapeHtml(t("leaderboardRewardChipTip", WEAPON_BOARD_REWARDS.hourKst))}">${gemPriceHtml(gems)}</span>` : "");
+// 보상 표(마우스를 올리면) — "1위 100 · 2위 50 · …".
+function weaponRewardTableText() {
+  let from = 1;
+  return WEAPON_BOARD_REWARDS.table.map((row) => {
+    const label = row.upto === from ? t("leaderboardRewardRank", row.upto) : t("leaderboardRewardRange", from, row.upto);
+    from = row.upto + 1;
+    return `${label} ${row.gems}`;
+  }).join(" · ");
+}
+const leaderboardRewardStatEl = el("leaderboardRewardStat");
+const leaderboardRewardTimeEl = el("leaderboardRewardTime");
+setInterval(() => {
+  if (leaderboardScreenEl.hidden || leaderboardTab !== "weapon") return;
+  leaderboardRewardTimeEl.textContent = formatCountdown(nextWeaponRewardAt() - Date.now());
+}, 1000);
 
 const LB_PERIOD_LABEL = { "24h": "leaderboardPeriod24h", "3d": "leaderboardPeriod3d", "7d": "leaderboardPeriod7d", "30d": "leaderboardPeriod30d", "365d": "leaderboardPeriod365d", all: "leaderboardPeriodAll" };
 
@@ -4788,7 +4824,7 @@ const LB_VIEWS = {
   },
   weapon: {
     rows: (d) => d.byWeapon?.[leaderboardWeapon]?.rows, my: (d) => d.byWeapon?.[leaderboardWeapon]?.myRank,
-    tier: "leaderboardColLevel", value: () => (lbWeaponUses(leaderboardWeapon) ? "leaderboardColUses" : "leaderboardColKills"),
+    tier: "leaderboardColLevel", value: () => lbWeaponLabels(leaderboardWeapon).col,
   },
   level: { rows: "byLevel", my: "myLevelRank", tier: "leaderboardColLevel", value: "leaderboardColExp" },
   rank: { rows: "byRank", my: "myRankRank", tier: "leaderboardColTier", value: "leaderboardColPoints" },
@@ -4872,7 +4908,7 @@ function leaderboardCells(row) {
     return {
       chip: WEAPON_COLOR,
       tier: levelChipHtml(row.level),
-      score: `<span class="lbScoreNum lbWeaponNum"><b class="lbRp" title="${escapeHtml(Number(row.count).toLocaleString())}">${escapeHtml(lbWeaponCount(leaderboardWeapon, row.count))}</b><small>${escapeHtml(translateWeaponName(leaderboardWeapon))}</small></span>` +
+      score: `<span class="lbScoreNum lbWeaponNum"><b class="lbRp" title="${escapeHtml(Number(row.count).toLocaleString())}">${escapeHtml(lbWeaponCount(leaderboardWeapon, row.count))}</b>${lbRewardGemHtml(weaponRewardFor(row.rank)) || `<small>${escapeHtml(translateWeaponName(leaderboardWeapon))}</small>`}</span>` +
         `<span class="lbScoreBar"><i style="width: ${pct.toFixed(1)}%"></i></span>`,
     };
   }
@@ -4978,8 +5014,8 @@ function leaderboardPodiumHtml(row, place, mine) {
     score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(t(LB_PERIOD_LABEL[leaderboardPeriod]))}</small>`;
   } else if (view === "weapon") {
     // 무기 — 엠블럼 자리에 큰 수(처치 · 사용), 아래 줄은 레벨 · 무기 이름.
-    badge = `<span class="lbPodiumKills lbPodiumWeapon" title="${escapeHtml(Number(row.count).toLocaleString())}"><b>${lbNum(row.count, 1e5)}</b><small>${escapeHtml(t(lbWeaponUses(leaderboardWeapon) ? "leaderboardWeaponUsesUnit" : "leaderboardKillsUnit"))}</small></span>`;
-    score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(translateWeaponName(leaderboardWeapon))}</small>`;
+    badge = `<span class="lbPodiumKills lbPodiumWeapon" title="${escapeHtml(Number(row.count).toLocaleString())}"><b>${lbNum(row.count, 1e5)}</b><small>${escapeHtml(t(progressKind(leaderboardWeapon) === "kills" ? "leaderboardKillsUnit" : "leaderboardWeaponUsesUnit"))}</small></span>`;
+    score = `<small>Lv.${escapeHtml(lbNum(row.level))} · ${escapeHtml(translateWeaponName(leaderboardWeapon))}</small>${lbRewardGemHtml(weaponRewardFor(row.rank))}`;
   } else if (view === "streak" || view === "streakBest") {
     // 연승 — 엠블럼 자리에 큰 불꽃과 연승 수.
     const best = view === "streakBest";
@@ -5048,6 +5084,10 @@ function renderLeaderboardTab() {
   leaderboardTotalEl.textContent = fmtScore(totalPlayers ?? 0);
   leaderboardColTierEl.textContent = t(spec.tier);
   leaderboardColValueEl.textContent = t(typeof spec.value === "function" ? spec.value() : spec.value);
+  if (isWeapon) {
+    leaderboardRewardTimeEl.textContent = formatCountdown(nextWeaponRewardAt() - Date.now());
+    leaderboardRewardStatEl.title = t("leaderboardRewardTip", WEAPON_BOARD_REWARDS.hourKst, weaponRewardTableText());
+  }
 
   // 상위 3명은 시상대 무대에, 4위 이하는 순위표에(사용자 요청 — "훨씬 고퀄하게"). 3명이 안 되면 있는 사람만 세운다.
   leaderboardPodiumEl.innerHTML = rows.slice(0, 3)
@@ -5117,6 +5157,8 @@ function renderLeaderboardTab() {
           `<span class="lbMyTop">${escapeHtml(t("leaderboardTopPercent", top))}</span></div>` +
         `<div class="lbMyLine">${cells.tier}<span class="lbScore">${cells.score}</span></div>` +
         // 아랫줄 — 앞 사람과의 차이 + "내 위치로"(내 줄이 순위표, 곧 4위 아래에 있을 때만).
+        (isWeapon && weaponRewardFor(myRank) > 0
+          ? `<p class="lbMyReward">${escapeHtml(t("leaderboardRewardMine", WEAPON_BOARD_REWARDS.hourKst))} ${gemPriceHtml(weaponRewardFor(myRank))}</p>` : "") +
         `<div class="lbMyFoot">` +
           (gap ? `<p class="lbMyGap${myRank === 1 ? " lead" : ""}">${escapeHtml(gap)}</p>` : "<span></span>") +
           (myRank > 3 ? `<button type="button" class="lbJump">` +

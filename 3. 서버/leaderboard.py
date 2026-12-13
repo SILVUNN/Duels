@@ -42,8 +42,11 @@ KILL_DELTA_MAX = 1000
 # 무기별(사용자 요청 — "무기별로 리더보드에 킬수, 사용수 써주고, 500위 이상 들면, 무기 진행도 탭에서 몇 킬 처치, 또는 사용 텍스트가
 # 무지개색으로 변함"). 값은 프로필의 무기 진행도(weaponProgress — {무기 id: {count, claimed}})의 count다: 총 · 근접 무기는 그 무기로
 # 친 처치, 던지는 것 · 까는 것 · 쓰는 것은 쓴 횟수(어느 쪽인지는 게임이 정한다 — 1. 게임/src/weaponProgress.js의 progressKind).
-# 1 이상인 사람만 올리고, 길이는 랭크 리더보드와 같다. 무기가 수십 개라 공통 JSON에 싣지 않고 무기 하나씩 따로 준다(weapon_board).
-WEAPON_LIMIT = 500
+# 1 이상인 사람만 올린다. 무기가 수십 개라 공통 JSON에 싣지 않고 무기 하나씩 따로 준다(weapon_board).
+# 길이는 1000위 — 매일 낮 12시 보상이 1000위까지 나간다(사용자 요청 — "각 무기별로 받는 보석수는 1000등까지", weapon_rewards.py).
+# 무기 진행도 창의 무지개는 그대로 500위 안이다(WEAPON_RAINBOW_LIMIT).
+WEAPON_LIMIT = 1000
+WEAPON_RAINBOW_LIMIT = 500
 _WEAPON_ID_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
 # 기간 집계는 잠깐 담아 둔다 — 리더보드를 연 사람이 몰려도 매번 다시 세지 않게.
 KILL_CACHE_SEC = 20
@@ -366,11 +369,22 @@ def weapon_board(weapon_id, username):
 
 
 def my_weapon_ranks(username):
-    """내 무기별 등수 {무기 id: 등수} — 무기 진행도 창이 WEAPON_LIMIT위 안이면 센 수를 무지개색으로 그린다."""
+    """내 무기별 등수 {무기 id: 등수} — 무기 진행도 창이 WEAPON_RAINBOW_LIMIT위 안이면 센 수를 무지개색으로 그린다."""
     weapons = _snapshot().get("weapons", {})
     ranks_out = {}
     for weapon_id, table in weapons.items():
         rank = table["index"].get(username)
         if rank is not None:
             ranks_out[weapon_id] = rank
-    return {"ranks": ranks_out, "limit": WEAPON_LIMIT}
+    return {"ranks": ranks_out, "limit": WEAPON_RAINBOW_LIMIT}
+
+
+def weapon_reward_ranks():
+    """매일 낮 12시 보상(weapon_rewards.py)용 — 지금 이 순간의 무기별 위 WEAPON_LIMIT명 {무기 id: [(아이디, 등수), ...]}.
+    담아 둔 표(최대 30초 전)가 아니라 새로 센다 — "그 시각의 등수"라는 약속을 지키게. 새로 센 표는 리더보드에도 그대로 쓴다."""
+    with _board_lock:
+        _board["dirty"] = False
+        data = _build_board()
+        _board.update(at=time.time(), data=data)
+    return {weapon_id: [(row["username"], row["rank"]) for row in table["rows"]]
+            for weapon_id, table in data.get("weapons", {}).items()}

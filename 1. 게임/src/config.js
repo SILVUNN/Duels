@@ -1428,6 +1428,10 @@ const DEFAULT_WEAPONS = {
     // 섬세한 치유는 붕대를 감는 데 5초가 걸리고, 다 감아야 들어온다(사용자 확정 — "치유까지는
     // 5초"). 그동안 무기를 바꾸거나 죽으면 취소되고 충전은 남는다.
     carefulHealTime: 5,
+    // 밸런스 패치(사용자 확정, 2026-12 — "메디킷을 쓰는 동안 상대가 쏜 뭔가에 맞으면 캔슬된다. (쓰던 붕대가 같이 사라진다)") —
+    // 붕대를 감는 동안 **상대에게 맞으면**(총 · 폭발 · 근접 · 스토퍼, 피해가 0이어도) 끊기고 **충전도 사라진다**(그 라운드에 메디킷을
+    // 다시 못 쓴다). 내 폭발물 · 낙하처럼 상대가 아닌 원인은 끊지 않는다(src/main.js의 damageLocalPlayer → interruptBandage).
+    cancelOnHit: true,
     fireDelay: 0.4,
     price: 200, // 0. 무기 개요.md — 보석 200개
   },
@@ -1520,6 +1524,8 @@ const DEFAULT_WEAPONS = {
     explosionDamage: 75,
     explosionRadius: 13,
     triggerRadius: 2.6, // 적의 발이 지뢰 가운데서 이 거리 안에 들어오면 터진다(설계 결정)
+    // 무기 진행도 · 무기 리더보드는 **상대가 밟은 횟수**로 센다(사용자 요청 — "기준 변경: 지뢰: 상대가 밟은 횟수", src/weaponProgress.js의 progressKind)
+    progressBy: "triggers",
     armTime: 0.8, // 깔고 이만큼 지나야 밟혀서 터진다 — 붙어 선 적 앞에 깔자마자 터지지 않게(설계 결정)
     fireDelay: 1, // 다음 지뢰까지 — 한자리에 셋을 한꺼번에 겹쳐 깔지 못하게(설계 결정)
     price: 55, // 밸런스 패치 v0.173.2(사용자 확정) — 보석 45개에서 인상
@@ -1546,6 +1552,8 @@ const DEFAULT_WEAPONS = {
     throwable: true,
     windup: true, // 누르는 동안 올가미를 돌리고 떼는 순간 던진다(수류탄과 같은 입력)
     rootSeconds: 1.75, // 사용자 확정 — "1.75초 동안 제자리에 묶어놓을". 서버도 이 값보다 길게는 중계하지 않는다(3. 서버/match.py)
+    // 무기 진행도 · 무기 리더보드는 **상대를 묶은 횟수**로 센다(사용자 요청 — "기준 변경: 스토퍼: 상대를 묶은 횟수", src/weaponProgress.js의 progressKind)
+    progressBy: "binds",
     range: 30, // 사용자 확정 — "던져지는 최대 범위: 15 -> 30"(처음 8 → 15 → 30). 눈에서 올가미 끝까지 밧줄이 뻗는 거리
     bindRange: 20, // 사용자 확정 — "묶이는 범위: 12 -> 20". 올가미 끝이 눈에서 이 거리 안일 때만 걸린다. 걸리면 그 자리에서 즉시 묶인다
     // 설계 결정 — 올가미 끝이 상대 몸(히트박스 몸통 굵기 0.96)에서 이만큼 더 가까우면 걸린 것이다. 처음 0.45였는데 "너무 안 묶이는데"
@@ -1694,6 +1702,25 @@ export const PASS_QUEST_RULES = mergeOverride(DEFAULT_PASS_QUEST_RULES, override
 export const SKIN_DRAW = mergeOverride(DEFAULT_SKIN_DRAW, overrides.SKIN_DRAW);
 export const EARLY_ACCESS = mergeOverride(DEFAULT_EARLY_ACCESS, overrides.EARLY_ACCESS);
 export const WEAPON_PROGRESS = mergeOverride(DEFAULT_WEAPON_PROGRESS, overrides.WEAPON_PROGRESS);
+
+// 무기 리더보드 매일 보상(사용자 요청, 2026-12 — "한국 시간대로 오후 12시까지 유지시에 1등은 100보석, 2등은 50보석, 3등은 25보석,
+// 4등부터 10등은 15보석, 11등부터 100등은 10보석, 101등 부터 500등은 5보석 … 각 무기별로 받는 보석수는 1000등까지 받는다 (501등
+// 부터 1000등까지는 3보석)", 0. 설계/18. 무기 진행도.md "리더보드 보상"). 매일 한국 시간 낮 12시, 그 순간의 무기별 등수대로 무기마다 따로.
+// **판정 · 지급은 서버가 한다**(3. 서버/weapon_rewards.py의 REWARD_TABLE — 반드시 같은 값으로 유지). 여기 값은 화면에 적는 용도다.
+// rainbowLimit — 이 등수 안이면 무기 진행도 창의 센 수가 무지개색이다(3. 서버/leaderboard.py의 WEAPON_RAINBOW_LIMIT과 같다).
+export const WEAPON_BOARD_REWARDS = {
+  hourKst: 12,
+  table: [
+    { upto: 1, gems: 100 },
+    { upto: 2, gems: 50 },
+    { upto: 3, gems: 25 },
+    { upto: 10, gems: 15 },
+    { upto: 100, gems: 10 },
+    { upto: 500, gems: 5 },
+    { upto: 1000, gems: 3 },
+  ],
+  rainbowLimit: 500,
+};
 export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP);
 // 클럽(0. 설계/17. 클럽.md) — 사용자 확정: "클럽을 개설하는데 필요한 보석의 수: 50개", "최대 인원수: 50명". 보석이 쓰이는 곳을
 // 늘리려고 넣었다(사용자 — "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음"). **판정과 차감은 서버가 한다**

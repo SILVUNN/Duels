@@ -7,11 +7,25 @@ import { WEAPONS, SKINS, WEAPON_PROGRESS, skinObtainable } from "./config.js";
 //   uses  던지는 것(수류탄 · 스토퍼), 까는 것(지뢰), 쓰는 것(메디킷 · 워혼 · 스프링) — 쓸 때마다 1
 //   kills 그 밖의 전부(총, 주먹 · 칼 · 낫) — 그 무기로 막타를 친 처치마다 1
 // 스프링은 근접 판정이 있지만 점프용 도구라 쓴 횟수로 센다(설계 결정 — 처치로 세면 거의 오르지 않는다).
+// 기준 변경(사용자 요청, 2026-12 — "스토퍼: 상대를 묶은 횟수, 지뢰: 상대가 밟은 횟수") — 무기 정의의 progressBy가 있으면 그것이다:
+//   binds    스토퍼 — 내 올가미가 상대를 묶을 때마다 1(던지기만 하고 빗나가면 세지 않는다)
+//   triggers 지뢰 — 상대가 내 지뢰를 밟아 터질 때마다 1(깔기만 해서는 세지 않는다)
+// 바꾸기 전에 쌓인 수(던진 · 깐 횟수)는 그대로 둔다(받은 단계 보상을 되돌리지 않게 — 설계 결정).
 export function progressKind(weaponId) {
   const def = WEAPONS[weaponId];
   if (!def) return "kills";
+  if (def.progressBy) return def.progressBy;
   return def.throwable || def.placeable || def.heal || def.speedBoost || def.launchSelf ? "uses" : "kills";
 }
+
+// 종류마다 붙는 글자(언어 키) — 짧은 단위 · 긴 설명 · 리더보드 표 머리 · 리더보드 "N…" 문구.
+export const PROGRESS_LABELS = {
+  kills: { unit: "wpKindKills", long: "wpKindKillsLong", col: "leaderboardColKills", count: "leaderboardWeaponKills" },
+  uses: { unit: "wpKindUses", long: "wpKindUsesLong", col: "leaderboardColUses", count: "leaderboardWeaponUses" },
+  binds: { unit: "wpKindBinds", long: "wpKindBindsLong", col: "leaderboardColBinds", count: "leaderboardWeaponBinds" },
+  triggers: { unit: "wpKindTriggers", long: "wpKindTriggersLong", col: "leaderboardColTriggers", count: "leaderboardWeaponTriggers" },
+};
+export const progressLabels = (kind) => PROGRESS_LABELS[kind] ?? PROGRESS_LABELS.kills;
 
 const FIXED = WEAPON_PROGRESS.milestones;
 const LAST = FIXED[FIXED.length - 1];

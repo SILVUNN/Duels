@@ -7205,6 +7205,7 @@ select:focus-visible {
 .noticeCard.good { --tone: var(--green); }
 .noticeCard.info { --tone: var(--accent); }
 .noticeCard.muted { --tone: var(--text-faint); }
+.noticeCard.gem { --tone: var(--cyan); }
 .noticeCard.leaving { animation: noticeOut 0.26s ease forwards; }
 @keyframes noticeIn {
   from { opacity: 0; transform: translateX(26px) scale(0.98); }
@@ -9822,6 +9823,11 @@ select:focus-visible {
 #leaderboardPanel[data-tab="streak"] .lbStat.season,
 #leaderboardPanel[data-tab="kills"] .lbStat.season,
 #leaderboardPanel[data-tab="weapon"] .lbStat.season { display: none; }
+
+/* 무기 탭 — 다음 보상(매일 한국 시간 낮 12시)까지. 다른 탭에서는 숨긴다. */
+.lbStat.reward { display: none; border-color: rgba(126, 224, 255, 0.32); cursor: help; }
+.lbStat.reward b { color: #bff1ff; }
+#leaderboardPanel[data-tab="weapon"] .lbStat.reward { display: flex; }
 
 #leaderboardStatus {
   min-height: 1.2em;
@@ -22282,6 +22288,20 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
 }
 #leaderboardWeaponSelect option, #leaderboardWeaponSelect optgroup { color: #10131a; background: #eef6fa; }
 .lbPodiumKills.lbPodiumWeapon b { text-shadow: 0 0 14px rgba(126, 224, 255, 0.6); }
+/* 그 등수의 낮 12시 보상(보석) — 순위표 점수 칸 아래 · 시상대 아래 · 내 순위 카드. */
+.lbRewardGem {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #bff1ff;
+  white-space: nowrap;
+}
+.lbRewardGem svg { width: 12px; height: 12px; }
+.lbPodiumScore .lbRewardGem { margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(126, 224, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(126, 224, 255, 0.3); }
+.lbMyReward { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; font-weight: 800; color: var(--text-dim); }
+.lbMyReward svg { width: 13px; height: 13px; }
 .lbPodiumKills.lbPodiumWeapon small { color: #bfefff; }
 .lbPeriod button { padding: 6px 10px; }
 #leaderboardPanel[data-tab="kills"] .lbPeriod button.active { background: linear-gradient(180deg, #ffc2c8, #ff5f6d); }
@@ -23347,6 +23367,9 @@ button.hPlayer:hover { border-color: var(--border-hover); background: rgba(255, 
   border: 1px solid rgba(255, 170, 80, 0.35);
 }
 .wpKind.uses { color: #a9e8ff; background: rgba(60, 170, 255, 0.14); border-color: rgba(110, 200, 255, 0.35); }
+/* 스토퍼(묶은 횟수) · 지뢰(밟힌 횟수) — 기준 변경(사용자 요청). */
+.wpKind.binds { color: #ffd9a8; background: rgba(255, 170, 70, 0.14); border-color: rgba(255, 190, 110, 0.38); }
+.wpKind.triggers { color: #ffb8b8; background: rgba(255, 90, 90, 0.14); border-color: rgba(255, 130, 130, 0.38); }
 .wpHero h3 { margin: 6px 0 2px; font-size: 22px; font-weight: 900; }
 .wpHero h3 em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .wpBig { display: flex; align-items: baseline; gap: 6px; }

@@ -54,6 +54,7 @@ import rename
 import reports
 import season
 import songs
+import weapon_rewards
 import skin_owners
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -1961,6 +1962,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             if result is None:
                 self.send_json(400, {"error": "없는 무기입니다."})
                 return
+            result["reward"] = weapon_rewards.info()  # 다음 낮 12시 지급 시각 · 등수별 보석(화면이 남은 시간과 내 몫을 적는다)
             self.send_json(200, result)
             return
         if self.path == "/api/leaderboard/my-weapons":
@@ -3985,6 +3987,7 @@ def main():
     polls.init(DB_PATH)
     notices.init(DB_PATH)
     reports.init(DB_PATH)
+    weapon_rewards.init(DB_PATH)  # 무기 리더보드 매일 낮 12시 보상(처음 켜면 다음 낮 12시부터)
     rename.init(DB_PATH)
     songs.init(DB_PATH)
     maps.init(DB_PATH)
@@ -4020,6 +4023,7 @@ def main():
         print(f"끝나지 못한 매치 {stale}개를 전적에 '중단됨'으로 남겼습니다")
     threading.Thread(target=_run_online_sampler, daemon=True).start()
     threading.Thread(target=_run_maintenance_scheduler, daemon=True).start()
+    threading.Thread(target=weapon_rewards.run_scheduler, daemon=True).start()
 
     payments.init(DB_PATH, setting("TOSS_CLIENT_KEY"), setting("TOSS_SECRET_KEY"))
     if payments.configured():

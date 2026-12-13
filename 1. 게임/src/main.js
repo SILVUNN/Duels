@@ -468,8 +468,8 @@ function isCustomMatch() {
   return pvpMode && pvpMatchMode === "custom";
 }
 
-// 무기 진행도의 "쓴 횟수"(던지는 것 · 까는 것 · 쓰는 것, 0. 설계/18. 무기 진행도.md) — 처치(profile.addKill)와 같은 기준으로
-// 매치에서만 센다: 로비 · 맵 메이커 시험 걷기 · 사용자 지정 방은 세지 않는다.
+// 무기 진행도의 "쓴 횟수"(던지는 것 · 쓰는 것) · 스토퍼의 "묶은 횟수" · 지뢰의 "밟힌 횟수"(0. 설계/18. 무기 진행도.md) — 처치
+// (profile.addKill)와 같은 기준으로 매치에서만 센다: 로비 · 맵 메이커 시험 걷기 · 사용자 지정 방은 세지 않는다.
 function noteWeaponUse(weaponId) {
   if (profile && appState === "match" && !isCustomMatch()) profile.addWeaponUse(weaponId);
 }
@@ -3014,6 +3014,7 @@ function updateC4(dt) {
     });
     if (stepped) {
       activeC4.splice(i, 1);
+      noteWeaponUse("c4"); // 상대가 내 지뢰를 밟았다 — 지뢰의 무기 진행도는 이 횟수로 센다(사용자 요청 — "지뢰: 상대가 밟은 횟수")
       detonateC4(mine);
     }
   }
@@ -3423,6 +3424,7 @@ function updateLassos(dt) {
       if (l.dist >= l.stopAt) {
         if (l.catchTarget?.alive) {
           damageOpponent(l.catchTarget, "stopper", 0, false, def.rootSeconds); // 피해 없이 묶기만 — 감기는 모습 · 소리도 거기서
+          noteWeaponUse("stopper"); // 상대를 묶었다 — 스토퍼의 무기 진행도는 이 횟수로 센다(사용자 요청 — "스토퍼: 상대를 묶은 횟수")
           lassoCatch(l, l.catchTarget, null);
         } else {
           lassoRetract(l, tip); // 끝까지 뻗었거나 벽 · 바닥에 막혔다 — 빈 올가미를 거둬들인다
@@ -5938,6 +5940,9 @@ function damageLocalPlayer(amount, attacker = null, hitSt = null) {
   // 내 제한시간이 끝나 체력을 이미 보고했다(위 onTimeUp) — 시계가 조금 늦은 상대가 그 뒤에 맞힌 것은 세지 않는다. 세면 보고한
   // 체력과 실제 체력이 달라져 두 화면의 판정이 다시 어긋난다.
   if (roundManager.state === "timeUp") return;
+  // 붕대를 감는 중에 상대에게 맞았다(피해가 0인 스토퍼도) — 끊기고 붕대도 사라진다(사용자 확정 밸런스 패치, config.js의 medkit.cancelOnHit).
+  // attacker가 없는 피해(내 지뢰 · 내 로켓 · 낙하)는 상대가 쏜 게 아니라 끊지 않는다.
+  if (attacker && bandage && WEAPONS.medkit.cancelOnHit) interruptBandage();
   const wasAlive = player.alive;
   if (wasAlive && amount > 0) {
     roundDamageTaken += amount; // 패스 "한 대도 안 맞고 라운드 이기기"
@@ -6053,8 +6058,7 @@ function resolveAction(weapon, result) {
   if (result.place) {
     viewmodel.onFire();
     playWeaponFire(fireSoundId("c4"));
-    placeC4();
-    noteWeaponUse(weapon.def.id);
+    placeC4(); // 무기 진행도는 깔 때가 아니라 상대가 밟았을 때 센다(updateC4)
     return;
   }
 
@@ -6068,8 +6072,7 @@ function resolveAction(weapon, result) {
     } else if (weapon.def.id === "stopper") {
       viewmodel.onFire(); // 머리 위에서 돌리던 올가미를 앞으로 내던지는 동작
       playWeaponFire(fireSoundId("stopper"));
-      throwStopper();
-      noteWeaponUse("stopper");
+      throwStopper(); // 무기 진행도는 던질 때가 아니라 상대를 묶었을 때 센다(updateLassos)
     } else if (weapon.def.id === "rpg") {
       viewmodel.onFire();
       shotSeq++;
@@ -6187,8 +6190,9 @@ function handlePrimaryFire() {
 // ── 섬세한 치유 — 붕대 감기(사용자 요청 — "메디킷에서 붕대를 꺼내면서 감는 모션 (치유까지는
 // 5초)") ─────────────────────────────────────────────────────────────────────────────────
 // 감는 동안 메디킷으로는 아무것도 못 한다(빠른 치유도). **무기를 바꾸거나, 죽거나, 라운드가
-// 끝나면 취소**되고 그때는 일회용 충전이 그대로 남는다 — 5초를 버티는 게 대가라, 다 못 감았는데
-// 충전만 날리면 억울하다. 맞아도 취소되지는 않는다(이미 5초라는 긴 틈이 대가다).
+// 끝나면 취소**되고 그때는 일회용 충전이 그대로 남는다 — 스스로 멈춘 것이라 충전은 돌려준다.
+// **상대에게 맞으면 끊기고 충전도 사라진다**(사용자 확정 밸런스 패치, 2026-12 — "메디킷을 쓰는 동안 상대가 쏜 뭔가에 맞으면
+// 캔슬된다. (쓰던 붕대가 같이 사라진다)", 아래 interruptBandage). 예전엔 맞아도 계속 감았다.
 // 진행 상태 `bandage`는 위 clearThrowables() 바로 앞에 선언해 뒀다(그 자리 주석 참고).
 
 function startBandage(weapon, info) {
@@ -6202,6 +6206,16 @@ function cancelBandage() {
   if (!bandage) return;
   bandage = null;
   viewmodel.cancelBandage();
+}
+
+// 상대에게 맞아 붕대가 끊겼다 — 감던 붕대가 사라진다: 일회용 충전을 쓴 것으로 치고(치유는 없다), 찢어지는 소리와 안내를 띄운다.
+function interruptBandage() {
+  if (!bandage) return;
+  const weapon = bandage.weapon;
+  cancelBandage();
+  weapon.consumeHeal(); // 충전을 버린다 — 그 라운드에는 메디킷을 다시 못 쓴다
+  playBandage("torn", equippedSkin("medkit"));
+  showBanner(t("bandageInterrupted"), 1600);
 }
 
 function updateBandage(dt) {

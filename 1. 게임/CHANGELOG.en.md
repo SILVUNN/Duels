@@ -10,6 +10,20 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.219.0] — 2026-12-13
+
+### Added
+
+- Weapon leaderboard rewards — every day at noon KST you get gems for your rank on each weapon board at that moment (#1 100 · #2 50 · #3 25 · #4–10 15 · #11–100 10 · #101–500 5 · #501–1000 3). Each weapon pays separately and a notice shows what you got. Weapon boards now show the top 1000, with a "Reward in" countdown and each rank's gems.
+
+### Changed
+
+- Stopper and Mine progress and leaderboards now count differently — the Stopper counts enemies bound and the Mine counts enemy step-ons (previously throws and placements). Existing counts are kept.
+
+### Balance
+
+- ▼ Medkit — if an enemy hits you while you're wrapping a bandage (careful heal), it's torn off and the charge is lost.
+
 ## [0.218.0] — 2026-12-12
 
 ### Added

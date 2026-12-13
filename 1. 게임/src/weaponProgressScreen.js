@@ -7,7 +7,7 @@
 
 import { t, translateWeaponName, translateSkinName, translateRarity } from "./language.js";
 import { WEAPONS, WEAPON_PROGRESS, SKIN_DRAW, SKINS } from "./config.js";
-import { progressMilestone, progressSkinPool, progressSkinFallback } from "./weaponProgress.js";
+import { progressMilestone, progressSkinPool, progressSkinFallback, progressLabels } from "./weaponProgress.js";
 import { playEaFinalize, playDrawJackpot } from "./uiSound.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -54,7 +54,7 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
   let thumbsAsked = false;
   let toastTimer = 0;
 
-  const kindLabel = (kind) => t(kind === "uses" ? "wpKindUses" : "wpKindKills");
+  const kindLabel = (kind) => t(progressLabels(kind).unit);
   const rankOf = (id) => (Number.isInteger(ranks[id]) && ranks[id] >= 1 && ranks[id] <= rankLimit ? ranks[id] : null);
   // 센 수 칸 — 500위 안이면 무지개(그리고 마우스를 올리면 몇 위인지).
   const countHtml = (id, st, cls) => {
@@ -165,7 +165,7 @@ export function createWeaponProgressScreen({ getProfile, renderThumbnails = null
       `<div class="wpHero${thumbs.get(selected) ? " hasThumb" : ""}"${thumbStyle(selected)}>` +
         `<span class="wpHeroArt" aria-hidden="true"></span>` +
         `<div class="wpHeroText">` +
-          `<span class="wpKind ${st.kind}">${esc(t(st.kind === "uses" ? "wpKindUsesLong" : "wpKindKillsLong"))}</span>` +
+          `<span class="wpKind ${st.kind}">${esc(t(progressLabels(st.kind).long))}</span>` +
           `<h3>${esc(translateWeaponName(selected))}${owned ? "" : `<em>${esc(t("wpNotOwned"))}</em>`}</h3>` +
           countHtml(selected, st, "wpBig") +
           (rankOf(selected) ? `<span class="wpRankBadge">${esc(t("wpRankBadge", rankOf(selected)))}</span>` : "") +

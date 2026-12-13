@@ -2576,6 +2576,17 @@ export function playBandage(stage, skin = null) {
   const voidKit = skin === "voidMedkit";
   const d = output(ctx, { send: voidKit ? 0.45 : 0.06 });
   const t = ctx.currentTime;
+  // 상대에게 맞아 붕대가 끊겼다(src/main.js의 interruptBandage) — 스킨과 상관없이 천이 "찌익" 찢기고 남은 붕대가 툭 떨어진다.
+  // 감는 소리(부드러운 분홍 잡음)와 확실히 다르게: 짧고 거친 띠 잡음이 빠르게 내려가며 끊긴다.
+  if (stage === "torn") {
+    for (let i = 0; i < 6; i++) {
+      noiseHit(ctx, d, t + i * 0.022, { dur: 0.03, type: "bandpass", freq: 3200 - i * 320 + Math.random() * 400, q: 3, peak: 0.13 });
+    }
+    noiseHit(ctx, d, t + 0.02, { dur: 0.16, type: "highpass", freq: 2400, q: 0.7, peak: 0.05, attack: 0.01 });
+    noiseHit(ctx, d, t + 0.2, { dur: 0.09, type: "lowpass", freq: 520, q: 0.8, peak: 0.12 }); // 떨어지는 두루마리
+    tone(ctx, d, t + 0.2, { type: "sine", f0: 150, f1: 85, dur: 0.12, peak: 0.07, attack: 0.004 });
+    return;
+  }
   if (skin === "computerMedkit") {
     if (stage === "start") { // 하드디스크가 돌기 시작하고 설치가 시작된다
       clack(ctx, d, t, { freq: 1900, peak: 0.12, dur: 0.016 });

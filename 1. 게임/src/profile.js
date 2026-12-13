@@ -1142,9 +1142,10 @@ export function createProfile(token, username, serverProfile) {
     entry.count += 1;
   }
 
-  // 던지고 · 깔고 · 쓴 순간 main.js가 부른다(사용자 매치에서만 — 사용자 지정 방 · 로비에서는 부르지 않는다).
+  // 던지고 · 쓴 순간, 스토퍼가 상대를 묶은 순간, 상대가 내 지뢰를 밟은 순간 main.js가 부른다(사용자 매치에서만 — 사용자 지정 방 ·
+  // 로비에서는 부르지 않는다). 처치로 세는 무기는 addKill이 센다.
   function addWeaponUse(weaponId) {
-    if (progressKind(weaponId) !== "uses") return;
+    if (progressKind(weaponId) === "kills") return;
     bumpWeaponProgress(weaponId);
     save();
   }

@@ -8,13 +8,15 @@
   reportTrust     신고를 받아 신뢰도가 깎였다  {"amount": 3, "reason": "cheat"}
   reportRefund    그 신고가 기각돼 돌려받았다 {"amount": 3}
   reportResolved  내가 넣은 신고가 처리됐다   {"status": "done" | "dismissed", "target": "아이디"}
+  weaponReward    무기 리더보드 보상을 받았다 {"day": "YYYY-MM-DD", "total": 보석, "items": [{"weapon", "rank", "gems"}]}
+                  (weapon_rewards.py — 매일 낮 12시)
 """
 
 import json
 import sqlite3
 import time
 
-KINDS = ("reportTrust", "reportRefund", "reportResolved")
+KINDS = ("reportTrust", "reportRefund", "reportResolved", "weaponReward")
 MAX_UNREAD = 10  # 한 번에 보내는 개수 — 오래 안 들어온 사람에게 수십 개가 한꺼번에 뜨지 않게
 KEEP_SEC = 60 * 24 * 3600  # 읽은 알림은 60일 뒤에 지운다
 
