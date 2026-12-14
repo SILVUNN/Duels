@@ -1,6 +1,6 @@
 import { VERSION_LABEL } from "./version.js";
 import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag, frameOf, frameHtml, trackFrame } from "./clubTag.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS, PROFILE_DECO } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -3093,6 +3093,7 @@ export function showProfileScreen(profile) {
   renderProfileCollection(profile);
   renderProfileAccount(profile);
   renderProfileExtras(profile);
+  renderProfileDeco(profile);
   profileScreenEl.hidden = false;
   profilePanelEl.scrollTop = 0;
   restartClass(profilePanelEl, "pfIn");
@@ -3321,8 +3322,530 @@ function renderProfileAccount(profile) {
 }
 
 export function hideProfileScreen() {
+  closeProfileDeco();
   profileScreenEl.hidden = true;
   profileLast = null;
+}
+
+// ── 프로필 꾸미기(사용자 요청 — "이제 프로필 안을 꾸밀수 있게", "그니까 플레이어 프로필", 0. 설계/25. 프로필 꾸미기.md) ──────────────
+// 배경 테마 · 자기소개 · 진열장. 테마 장면은 알갱이(<i>) 여럿과 큰 그림 두 장(<b>)을 CSS가 테마마다 다르게 움직인다 — 알갱이의 자리 · 속도 ·
+// 크기는 정해 둔 씨앗으로 흩어 다시 그려도 같은 자리다. 편집 창의 동작(고르면 바로 저장)은 main.js가 넘긴 onProfileDeco의 함수들이 한다.
+const DECO_THEME_IDS = [...PROFILE_DECO.themes, ...PROFILE_DECO.shop].map((th) => th.id);
+// 그릴 수 있는 테마인가 — 기본 · 상점 배경 id, 또는 설정(spec)이 함께 있는 커스텀("c:" + id). 아니면 기본(오로라).
+const decoThemeOf = (id, spec = null) => (DECO_THEME_IDS.includes(id) || (spec && typeof id === "string" && id.startsWith("c:")) ? id : "aurora");
+const DECO_DENSITY = { low: 0.55, mid: 1, high: 1.6 };
+
+// spec — 커스텀 배경의 설정(색 넷 · 빛 위치 · 큰 그림 · 알갱이 · 무늬 · 양). 색은 CSS 변수로, 고른 것은 data-* 로 싣는다.
+function themeSceneHtml(theme, count = 26, seed = 11, spec = null) {
+  let a = seed;
+  const rnd = () => ((a = (a * 9301 + 49297) % 233280) / 233280);
+  const custom = Boolean(spec) && typeof theme === "string" && theme.startsWith("c:");
+  const n = custom ? (spec.particles === "none" ? 0 : Math.round(count * (DECO_DENSITY[spec.density] ?? 1))) : count;
+  let parts = "";
+  for (let i = 0; i < n; i++) {
+    parts += `<i style="--x:${(rnd() * 100).toFixed(1)}%;--y:${(rnd() * 100).toFixed(1)}%;--t:${(7 + rnd() * 9).toFixed(2)}s;` +
+      `--d:${(-rnd() * 16).toFixed(2)}s;--s:${(0.45 + rnd() * 0.95).toFixed(2)};--w:${(rnd() * 2 - 1).toFixed(2)}"></i>`;
+  }
+  if (!custom) return `<div class="pfScene" data-scene="${theme}" aria-hidden="true"><b class="pfSceneA"></b><b class="pfSceneB"></b>${parts}</div>`;
+  const safe = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : "#000000");
+  return `<div class="pfScene" data-scene="custom" data-glow="${escapeHtml(spec.glowAt)}" data-shape="${escapeHtml(spec.shape)}" ` +
+    `data-part="${escapeHtml(spec.particles)}" data-pattern="${escapeHtml(spec.pattern)}" aria-hidden="true" ` +
+    `style="--c-top:${safe(spec.top)};--c-bot:${safe(spec.bottom)};--c-glow:${safe(spec.glow)};--c-part:${safe(spec.part)}">` +
+    `<b class="pfSceneA"></b><b class="pfSceneB"></b>${parts}</div>`;
+}
+
+// 진열장 카드 그림 — 상점 카드와 같은 옆모습(weaponPreview.js의 renderWeaponThumbnails). 한 번 찍은 것은 남겨 두고, 없는 것만 다음 틈에 찍은 뒤
+// 다시 그린다.
+const decoThumbs = new Map();
+function withDecoThumbs(ids, redraw) {
+  const need = [...new Set(ids)].filter((id) => !decoThumbs.has(id));
+  if (!need.length || !thumbnailRenderer) return;
+  for (const id of need) decoThumbs.set(id, ""); // 찍는 중 — 같은 것을 두 번 찍지 않게
+  setTimeout(() => {
+    try {
+      const shots = thumbnailRenderer(need);
+      for (const id of need) decoThumbs.set(id, shots.get(id) ?? "");
+    } catch {
+      // 그림이 없어도 이름 · 등급만으로 보인다.
+    }
+    redraw();
+  }, 40);
+}
+const decoThumbStyle = (id) => (decoThumbs.get(id) ? `--thumb:url('${decoThumbs.get(id)}');` : "");
+
+function showcaseCardHtml(id, cls, extra = "") {
+  const skin = SKINS.find((sk) => sk.id === id);
+  if (!skin) return "";
+  const c = PF_RARITY_COLORS[skin.rarity] ?? "#9aa4b2";
+  return `<div class="${cls}" data-rarity="${escapeHtml(skin.rarity)}" style="--c:${c};${decoThumbStyle(id)}"${extra}>` +
+    `<span class="pfShowArt${decoThumbs.get(id) ? " has" : ""}"></span>` +
+    `<span class="pfShowText"><b class="pfShowName">${escapeHtml(translateSkinName(id))}</b>` +
+    `<small class="pfShowMeta">${escapeHtml(translateRarity(skin.rarity))} · ${escapeHtml(translateWeaponName(skin.weaponId))}</small></span></div>`;
+}
+
+let profileSceneTheme = "";
+function renderProfileDeco(profile) {
+  const spec = profile.customSpecOf(profile.profileTheme);
+  const theme = decoThemeOf(profile.profileTheme, spec);
+  profilePanelEl.dataset.theme = theme;
+  const host = el("profileScene");
+  const key = theme + (spec ? JSON.stringify(spec) : "");
+  if (profileSceneTheme !== key) {
+    host.innerHTML = theme === "aurora" ? "" : themeSceneHtml(theme, 34, 11, spec);
+    profileSceneTheme = key;
+  }
+  const bio = profile.bio ?? "";
+  el("profileBio").hidden = !bio;
+  el("profileBio").textContent = bio;
+  renderProfileShowcase(profile);
+}
+
+function renderProfileShowcase(profile) {
+  const ids = profile.profileShowcase;
+  const draw = () => {
+    el("profileShowcase").innerHTML = Array.from({ length: PROFILE_DECO.showcaseMax }, (_, i) =>
+      ids[i]
+        ? showcaseCardHtml(ids[i], "pfShowCard")
+        : `<button type="button" class="pfShowEmpty" data-deco-open="showcase"><span class="pfShowPlus" aria-hidden="true">+</span><span>${escapeHtml(t("decoShowcaseAdd"))}</span></button>`,
+    ).join("");
+  };
+  draw();
+  withDecoThumbs(ids, draw);
+}
+
+el("profileShowcase").addEventListener("click", (e) => {
+  if (e.target.closest("[data-deco-open]") || e.target.closest(".pfShowCard")) {
+    e.stopPropagation();
+    openProfileDeco("showcase");
+  }
+});
+
+// ── 편집 창 ──
+const profileDecoScreenEl = el("profileDecoScreen");
+const decoBioInputEl = el("decoBioInput");
+let decoHandlers = null; // { setTheme(id) → bool, setShowcase(ids) → bool, saveBio(text) → Promise<bio> }
+let decoWeapon = "all";
+const DECO_RARITY_ORDER = ["ultimate", "legendary", "divine", "heroic", "superRare", "rare"];
+
+export function onProfileDeco(handlers) { decoHandlers = handlers; }
+
+function setDecoMessage(id, kind, text) {
+  const node = el(id);
+  node.textContent = text ?? "";
+  node.dataset.kind = kind ?? "";
+}
+
+function openProfileDeco(tab = "theme") {
+  if (!profileLast) return;
+  el("decoBuilder").hidden = true;
+  el("decoThemeList").hidden = false;
+  profileDecoScreenEl.hidden = false;
+  restartClass(el("profileDecoPanel"), "decoIn");
+  decoBioInputEl.value = profileLast.bio ?? "";
+  updateDecoBioCount();
+  setDecoMessage("decoBioMessage", "", "");
+  setDecoMessage("decoThemeMessage", "", "");
+  showDecoTab(tab);
+}
+
+function closeProfileDeco() {
+  profileDecoScreenEl.hidden = true;
+}
+
+function showDecoTab(tab) {
+  for (const btn of profileDecoScreenEl.querySelectorAll(".decoTab")) {
+    const on = btn.dataset.decoTab === tab;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  for (const page of profileDecoScreenEl.querySelectorAll(".decoPage")) page.hidden = page.dataset.decoPage !== tab;
+  if (tab === "theme") renderDecoThemes();
+  if (tab === "showcase") renderDecoShowcase();
+  if (tab === "bio") setTimeout(() => decoBioInputEl.focus(), 30);
+}
+
+el("profileDecoButton").addEventListener("click", (e) => {
+  e.stopPropagation();
+  openProfileDeco("theme");
+});
+el("profileDecoDone").addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeProfileDeco();
+});
+profileDecoScreenEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (e.target === profileDecoScreenEl) closeProfileDeco();
+  const tab = e.target.closest(".decoTab");
+  if (tab) showDecoTab(tab.dataset.decoTab);
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !profileDecoScreenEl.hidden) {
+    e.stopPropagation();
+    closeProfileDeco();
+  }
+}, true);
+
+// 배경 — 카드마다 그 테마의 작은 장면. 잠긴 테마는 자물쇠와 여는 조건(레벨 · 역대 최고 랭크).
+const DECO_LOCK_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg>`;
+function decoLockText(th) {
+  if (th.level) return t("decoNeedLevel", th.level);
+  if (th.rankPoints) return t("decoNeedRank", translateRankLabel(getRankInfo(th.rankPoints).rank));
+  return "";
+}
+
+function renderDecoThemes() {
+  const profile = profileLast;
+  if (!profile) return;
+  if (!el("decoBuilder").hidden) return renderDecoBuilder();
+  const now = profile.profileTheme;
+  const shop = profile.decoShop;
+  const card = (id, i, { name, chip = "", spec = null, extra = "", cls = "" }) => {
+    const on = id === now;
+    return `<button type="button" class="decoTheme${on ? " on" : ""}${cls}" data-theme="${escapeHtml(id)}"${extra}>` +
+      `<span class="decoSwatch">${themeSceneHtml(id, 12, 3 + i * 7, spec)}</span>` +
+      `<span class="decoThemeName">${escapeHtml(name)}</span>${on ? `<em class="decoThemeNow">${escapeHtml(t("decoInUse"))}</em>` : chip}</button>`;
+  };
+  // 기본 배경 — 레벨 · 역대 최고 랭크로 열린다.
+  const base = PROFILE_DECO.themes.map((th, i) => {
+    const open = profile.profileThemeUnlocked(th.id);
+    return card(th.id, i, {
+      name: t(`decoTheme_${th.id}`),
+      chip: open ? "" : `<em class="decoThemeLock">${DECO_LOCK_SVG}${escapeHtml(decoLockText(th))}</em>`,
+      cls: open ? "" : " locked",
+      extra: open ? "" : ' aria-disabled="true"',
+    });
+  }).join("");
+  // 보석 상점 — 안 가진 것은 값, 누르면 한 번 더 눌러 산다.
+  const store = PROFILE_DECO.shop.map((th, i) => {
+    const owned = shop.owned.includes(th.id);
+    const armed = decoBuyArmed.id === th.id && performance.now() - decoBuyArmed.at < 4000;
+    return card(th.id, i + 20, {
+      name: t(`decoTheme_${th.id}`),
+      chip: owned ? `<em class="decoThemeOwned">${escapeHtml(t("decoOwned"))}</em>`
+        : `<em class="decoThemePrice${armed ? " armed" : ""}">${armed ? escapeHtml(t("decoBuyConfirm")) : gemPriceHtml(th.price)}</em>`,
+      cls: owned ? "" : " forSale",
+      extra: owned ? "" : ` data-buy="${th.id}"`,
+    });
+  }).join("");
+  // 커스텀 — 맨 앞 "새로 만들기", 그 뒤 만든 것(✕로 지운다).
+  const left = Math.max(0, PROFILE_DECO.customDaily - shop.madeToday);
+  const make = `<button type="button" class="decoTheme decoMake${left ? "" : " locked"}" data-make="1">` +
+    `<span class="decoSwatch decoMakeSwatch"><span class="decoMakePlus">+</span></span>` +
+    `<span class="decoThemeName">${escapeHtml(t("decoCustomNew"))}</span>` +
+    `<em class="decoThemePrice">${gemPriceHtml(PROFILE_DECO.customPrice)}</em></button>`;
+  const customs = shop.customs.map((c, i) => {
+    const id = `c:${c.id}`;
+    const armed = decoDeleteArmed.id === c.id && performance.now() - decoDeleteArmed.at < 4000;
+    return card(id, i + 40, {
+      name: t("decoCustomName", i + 1),
+      spec: c,
+      chip: `<span class="decoDel${armed ? " armed" : ""}" data-del="${c.id}" role="button" title="${escapeHtml(t("decoCustomDelete"))}">${armed ? escapeHtml(t("decoCustomDeleteConfirm")) : "✕"}</span>`,
+    });
+  }).join("");
+  el("decoThemeGrid").innerHTML =
+    `<h4 class="decoGroup">${escapeHtml(t("decoGroupBase"))}</h4><div class="decoThemeGrid">${base}</div>` +
+    `<h4 class="decoGroup">${escapeHtml(t("decoGroupShop"))}<small>${gemPriceHtml(profile.gems)}</small></h4><div class="decoThemeGrid">${store}</div>` +
+    `<h4 class="decoGroup">${escapeHtml(t("decoGroupCustom"))}<small>${escapeHtml(t("decoCustomToday", left, PROFILE_DECO.customDaily))} · ${shop.customs.length}/${PROFILE_DECO.customMax}</small></h4>` +
+    `<div class="decoThemeGrid">${make}${customs}</div>`;
+}
+
+let decoBuyArmed = { id: "", at: 0 };
+let decoDeleteArmed = { id: "", at: 0 };
+
+function decoErrorText(err) {
+  switch (err?.code) {
+    case "gems": return t("decoErrGems");
+    case "daily": return t("decoErrDaily", PROFILE_DECO.customDaily);
+    case "full": return t("decoErrFull", PROFILE_DECO.customMax);
+    default: return err?.message ?? "";
+  }
+}
+
+el("decoThemeGrid").addEventListener("click", async (e) => {
+  if (!profileLast || !decoHandlers) return;
+  e.stopPropagation();
+  // 커스텀 지우기 — 두 번 눌러야 지운다.
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    const id = del.dataset.del;
+    if (decoDeleteArmed.id !== id || performance.now() - decoDeleteArmed.at > 4000) {
+      decoDeleteArmed = { id, at: performance.now() };
+      renderDecoThemes();
+      return;
+    }
+    decoDeleteArmed = { id: "", at: 0 };
+    try {
+      await decoHandlers.deleteCustom(id);
+      setDecoMessage("decoThemeMessage", "ok", t("decoCustomDeleted"));
+    } catch (err) {
+      setDecoMessage("decoThemeMessage", "error", decoErrorText(err));
+    }
+    if (profileLast) renderProfileDeco(profileLast);
+    renderDecoThemes();
+    return;
+  }
+  const card = e.target.closest(".decoTheme");
+  if (!card) return;
+  // 새 커스텀 만들기
+  if (card.dataset.make) {
+    if (card.classList.contains("locked")) {
+      restartClass(card, "deny");
+      setDecoMessage("decoThemeMessage", "error", t("decoErrDaily", PROFILE_DECO.customDaily));
+      return;
+    }
+    openDecoBuilder();
+    return;
+  }
+  const id = card.dataset.theme;
+  // 상점 배경 — 안 가졌으면 두 번 눌러 산다(산 배경은 바로 입는다).
+  if (card.dataset.buy) {
+    if (decoBuyArmed.id !== id || performance.now() - decoBuyArmed.at > 4000) {
+      decoBuyArmed = { id, at: performance.now() };
+      setDecoMessage("decoThemeMessage", "info", t("decoBuyHint", t(`decoTheme_${id}`), PROFILE_DECO.shop.find((x) => x.id === id).price));
+      renderDecoThemes();
+      return;
+    }
+    decoBuyArmed = { id: "", at: 0 };
+    setDecoMessage("decoThemeMessage", "info", "…");
+    try {
+      await decoHandlers.buyTheme(id);
+      playShopPurchase?.();
+      setDecoMessage("decoThemeMessage", "ok", t("decoBought", t(`decoTheme_${id}`)));
+    } catch (err) {
+      setDecoMessage("decoThemeMessage", "error", decoErrorText(err));
+    }
+    if (profileLast) renderProfileDeco(profileLast);
+    renderDecoThemes();
+    return;
+  }
+  if (!profileLast.profileThemeUnlocked(id)) {
+    const th = PROFILE_DECO.themes.find((x) => x.id === id);
+    restartClass(card, "deny");
+    setDecoMessage("decoThemeMessage", "error", t("decoThemeLocked", th ? decoLockText(th) : ""));
+    return;
+  }
+  if (decoHandlers.setTheme(id)) {
+    playButtonClick?.();
+    const name = id.startsWith("c:") ? card.querySelector(".decoThemeName")?.textContent ?? "" : t(`decoTheme_${id}`);
+    setDecoMessage("decoThemeMessage", "ok", t("decoThemeApplied", name));
+  }
+  renderProfileDeco(profileLast);
+  renderDecoThemes();
+});
+
+// ── 커스텀 배경 만들기 ──
+let decoDraft = null;
+const DECO_COLOR_KEYS = ["top", "bottom", "glow", "part"];
+const DECO_CHOICE_KEYS = ["glowAt", "shape", "particles", "pattern", "density"];
+
+function openDecoBuilder() {
+  decoDraft = { ...PROFILE_DECO.custom.start };
+  el("decoThemeList").hidden = true;
+  el("decoBuilder").hidden = false;
+  setDecoMessage("decoThemeMessage", "", "");
+  renderDecoBuilder();
+}
+
+function closeDecoBuilder() {
+  el("decoBuilder").hidden = true;
+  el("decoThemeList").hidden = false;
+  renderDecoThemes();
+}
+
+function renderDecoBuilder() {
+  const profile = profileLast;
+  if (!profile || !decoDraft) return;
+  const left = Math.max(0, PROFILE_DECO.customDaily - profile.decoShop.madeToday);
+  const palettes = PROFILE_DECO.custom.palettes.map((p, i) =>
+    `<button type="button" class="decoPalette" data-palette="${i}" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--d:${p[3]}" aria-label="${i + 1}"></button>`).join("");
+  const colors = DECO_COLOR_KEYS.map((k) =>
+    `<label class="decoColor"><input type="color" data-color="${k}" value="${decoDraft[k]}"><span>${escapeHtml(t(`decoC_${k}`))}</span></label>`).join("");
+  const choices = DECO_CHOICE_KEYS.map((k) =>
+    `<div class="decoChoice"><span class="decoChoiceLabel">${escapeHtml(t(`decoC_${k}`))}</span><div class="decoChips">` +
+    PROFILE_DECO.custom[k].map((v) => `<button type="button" class="decoChip${decoDraft[k] === v ? " on" : ""}" data-key="${k}" data-value="${v}">${escapeHtml(t(`decoC_${k}_${v}`))}</button>`).join("") +
+    `</div></div>`).join("");
+  el("decoBuilder").innerHTML =
+    `<div class="decoBuilderHead"><button type="button" class="decoBack" data-back="1">← ${escapeHtml(t("decoBack"))}</button><b>${escapeHtml(t("decoCustomNew"))}</b></div>` +
+    `<div class="decoPreview">${themeSceneHtml("c:preview", 26, 9, decoDraft)}</div>` +
+    `<div class="decoChoice"><span class="decoChoiceLabel">${escapeHtml(t("decoC_palette"))}</span><div class="decoPalettes">${palettes}</div></div>` +
+    `<div class="decoColors">${colors}</div>${choices}` +
+    `<div class="decoMakeBar"><span>${escapeHtml(t("decoCustomToday", left, PROFILE_DECO.customDaily))} · ${gemPriceHtml(profile.gems)}</span>` +
+    `<button type="button" class="decoSaveBtn decoMakeBtn" data-create="1"${left ? "" : " disabled"}>${escapeHtml(t("decoCustomCreate"))} ${gemPriceHtml(PROFILE_DECO.customPrice)}</button></div>`;
+}
+
+// 미리보기만 다시 그린다(색을 끄는 동안 입력 칸이 다시 만들어져 손에서 빠지지 않게).
+function refreshDecoPreview() {
+  const box = el("decoBuilder").querySelector(".decoPreview");
+  if (box) box.innerHTML = themeSceneHtml("c:preview", 26, 9, decoDraft);
+}
+
+el("decoBuilder").addEventListener("input", (e) => {
+  const key = e.target.dataset.color;
+  if (!key || !decoDraft) return;
+  decoDraft[key] = e.target.value;
+  refreshDecoPreview();
+});
+el("decoBuilder").addEventListener("click", async (e) => {
+  e.stopPropagation();
+  if (!decoDraft) return;
+  if (e.target.closest("[data-back]")) return closeDecoBuilder();
+  const pal = e.target.closest("[data-palette]");
+  if (pal) {
+    const p = PROFILE_DECO.custom.palettes[Number(pal.dataset.palette)];
+    [decoDraft.top, decoDraft.bottom, decoDraft.glow, decoDraft.part] = p;
+    return renderDecoBuilder();
+  }
+  const chip = e.target.closest("[data-key]");
+  if (chip) {
+    decoDraft[chip.dataset.key] = chip.dataset.value;
+    return renderDecoBuilder();
+  }
+  const create = e.target.closest("[data-create]");
+  if (create && decoHandlers) {
+    create.disabled = true;
+    setDecoMessage("decoThemeMessage", "info", "…");
+    try {
+      await decoHandlers.createCustom({ ...decoDraft });
+      playShopPurchase?.();
+      setDecoMessage("decoThemeMessage", "ok", t("decoCustomMade"));
+      if (profileLast) renderProfileDeco(profileLast);
+      closeDecoBuilder();
+    } catch (err) {
+      setDecoMessage("decoThemeMessage", "error", decoErrorText(err));
+      create.disabled = false;
+    }
+  }
+});
+
+// 자기소개 — 한 줄(줄바꿈은 빈칸), 60자. [저장]을 눌러야 서버가 검사해 남긴다.
+function updateDecoBioCount() {
+  const n = [...decoBioInputEl.value].length;
+  el("decoBioCount").textContent = `${n} / ${PROFILE_DECO.bioMax}`;
+  el("decoBioCount").classList.toggle("full", n >= PROFILE_DECO.bioMax);
+}
+decoBioInputEl.addEventListener("input", () => {
+  const flat = decoBioInputEl.value.replace(/[\r\n]+/g, " ");
+  const cut = [...flat].slice(0, PROFILE_DECO.bioMax).join("");
+  if (cut !== decoBioInputEl.value) decoBioInputEl.value = cut;
+  updateDecoBioCount();
+  setDecoMessage("decoBioMessage", "", "");
+});
+decoBioInputEl.addEventListener("keydown", (e) => {
+  e.stopPropagation(); // 게임 단축키(인벤토리 · 채팅 등)가 글자를 가로채지 않게
+  if (e.key === "Enter") {
+    e.preventDefault();
+    saveDecoBio(decoBioInputEl.value);
+  }
+});
+
+async function saveDecoBio(text) {
+  if (!decoHandlers || !profileLast) return;
+  const saveBtn = el("decoBioSave");
+  saveBtn.disabled = true;
+  setDecoMessage("decoBioMessage", "info", "…");
+  try {
+    const bio = await decoHandlers.saveBio(text);
+    decoBioInputEl.value = bio ?? "";
+    updateDecoBioCount();
+    setDecoMessage("decoBioMessage", "ok", t(bio ? "decoBioSaved" : "decoBioCleared"));
+    if (profileLast) renderProfileDeco(profileLast);
+  } catch (err) {
+    setDecoMessage("decoBioMessage", "error", err?.code === "profanity" ? t("decoBioProfanity") : err?.message ?? "");
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+el("decoBioSave").addEventListener("click", (e) => {
+  e.stopPropagation();
+  saveDecoBio(decoBioInputEl.value);
+});
+el("decoBioClear").addEventListener("click", (e) => {
+  e.stopPropagation();
+  decoBioInputEl.value = "";
+  updateDecoBioCount();
+  saveDecoBio("");
+});
+
+// 진열장 — 위 칸 4개(누르면 뺀다), 아래 가진 스킨(누르면 넣거나 뺀다). 무기로 거를 수 있다. 높은 등급이 먼저.
+function renderDecoShowcase() {
+  const profile = profileLast;
+  if (!profile) return;
+  const chosen = profile.profileShowcase;
+  const owned = SKINS.filter((sk) => profile.isSkinOwned(sk.id));
+  const weapons = [...new Set(owned.map((sk) => sk.weaponId))];
+  if (decoWeapon !== "all" && !weapons.includes(decoWeapon)) decoWeapon = "all";
+  el("decoSkinWeapon").innerHTML = `<option value="all">${escapeHtml(t("decoAllWeapons"))}</option>` +
+    weapons.map((w) => `<option value="${escapeHtml(w)}"${w === decoWeapon ? " selected" : ""}>${escapeHtml(translateWeaponName(w))}</option>`).join("");
+  const list = owned
+    .filter((sk) => decoWeapon === "all" || sk.weaponId === decoWeapon)
+    .sort((a, b) => (DECO_RARITY_ORDER.indexOf(a.rarity) + 99) % 99 - (DECO_RARITY_ORDER.indexOf(b.rarity) + 99) % 99);
+  el("decoSkinCount").textContent = t("decoSkinCount", list.length, chosen.length, PROFILE_DECO.showcaseMax);
+  const draw = () => {
+    el("decoSlots").innerHTML = Array.from({ length: PROFILE_DECO.showcaseMax }, (_, i) =>
+      chosen[i]
+        ? showcaseCardHtml(chosen[i], "decoSlot filled", ` data-skin="${escapeHtml(chosen[i])}" role="button" tabindex="0" title="${escapeHtml(t("decoRemove"))}"`)
+        : `<div class="decoSlot empty"><span>${i + 1}</span></div>`,
+    ).join("");
+    el("decoSkinGrid").innerHTML = list.length
+      ? list.map((sk) => showcaseCardHtml(sk.id, `decoSkin${chosen.includes(sk.id) ? " picked" : ""}`, ` data-skin="${escapeHtml(sk.id)}" role="button" tabindex="0"`)).join("")
+      : `<p class="decoEmpty">${escapeHtml(t("decoNoSkins"))}</p>`;
+  };
+  draw();
+  withDecoThumbs([...chosen, ...list.map((sk) => sk.id)], draw);
+}
+
+function toggleShowcase(skinId) {
+  if (!profileLast || !decoHandlers) return;
+  const now = profileLast.profileShowcase;
+  if (!now.includes(skinId) && now.length >= PROFILE_DECO.showcaseMax) {
+    restartClass(el("decoSlots"), "deny");
+    return;
+  }
+  const next = now.includes(skinId) ? now.filter((id) => id !== skinId) : [...now, skinId];
+  if (decoHandlers.setShowcase(next)) playButtonClick?.();
+  renderProfileDeco(profileLast);
+  renderDecoShowcase();
+}
+for (const id of ["decoSlots", "decoSkinGrid"]) {
+  el(id).addEventListener("click", (e) => {
+    const card = e.target.closest("[data-skin]");
+    if (!card) return;
+    e.stopPropagation();
+    toggleShowcase(card.dataset.skin);
+  });
+}
+el("decoSkinWeapon").addEventListener("change", (e) => {
+  decoWeapon = e.target.value;
+  renderDecoShowcase();
+});
+el("decoSkinWeapon").addEventListener("click", (e) => e.stopPropagation());
+
+window.addEventListener("duels:languagechange", () => {
+  if (profileDecoScreenEl.hidden) return;
+  const tab = profileDecoScreenEl.querySelector(".decoTab.active")?.dataset.decoTab ?? "theme";
+  showDecoTab(tab);
+});
+
+// 남이 볼 때(전적 머리) — 그 사람의 테마 장면 · 자기소개 · 진열장. 서버가 GET /api/matches에 deco로 싣는다.
+function historyDecoApply(deco) {
+  const hero = historyHeadEl.querySelector(".hHero");
+  if (!hero) return;
+  const spec = deco?.custom && typeof deco.custom === "object" ? deco.custom : null;
+  const theme = decoThemeOf(deco?.theme, spec);
+  hero.dataset.theme = theme;
+  if (theme !== "aurora") hero.insertAdjacentHTML("afterbegin", themeSceneHtml(theme, 22, 5, spec));
+  const bio = typeof deco?.bio === "string" ? deco.bio : "";
+  if (bio) hero.querySelector(".hRank")?.insertAdjacentHTML("afterend", `<p class="hBio">${escapeHtml(bio)}</p>`);
+  const ids = (Array.isArray(deco?.showcase) ? deco.showcase : []).filter((id) => SKINS.some((sk) => sk.id === id)).slice(0, PROFILE_DECO.showcaseMax);
+  if (!ids.length) return;
+  historyHeadEl.insertAdjacentHTML("beforeend", `<div class="hShowcase"></div>`);
+  const box = historyHeadEl.querySelector(".hShowcase");
+  const draw = () => {
+    if (!box.isConnected) return;
+    box.innerHTML = `<span class="hShowLabel">${escapeHtml(t("decoShowcase"))}</span>` + ids.map((id) => showcaseCardHtml(id, "hShowCard")).join("");
+  };
+  draw();
+  withDecoThumbs(ids, draw);
 }
 
 // 바깥(어두운 바탕)을 눌러도 닫힌다.
@@ -10913,6 +11436,7 @@ export function renderHistory(data, me, kind = "all") {
       <div class="hStat"><b>${kd}</b><span>K/D</span></div>
       <div class="hStat form"><span class="hFormDots">${form || `<em>${escapeHtml(t("historyNoForm"))}</em>`}</span><span>${escapeHtml(t("historyRecent"))}${streak ? " · " : ""}${streak}</span></div>
     </div>`;
+  historyDecoApply(data.deco); // 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 테마 장면 · 자기소개 · 진열장
   historyLiveEl.hidden = !data.live;
   historyLiveEl.innerHTML = data.live ? historyLiveHtml(data, me) : "";
   // 전적 공개 범위 — 남의 전적이 막혀 있으면 기록 대신 잠김 카드. 내 전적이면 이름 옆에 지금 공개 범위를 단다.

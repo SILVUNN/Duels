@@ -15,6 +15,7 @@ import hmac
 import http.cookies
 import http.server
 import json
+import unicodedata
 import os
 import re
 import secrets
@@ -505,6 +506,15 @@ def default_profile():
         "frame": "",
         # 전적 공개 범위(0. 설계/12. 전적과 관전.md "전적 공개") — "all"(누구나) | "friends"(친구만) | "none"(나만). 설정 → 계정에서 고른다.
         "historyPrivacy": "all",
+        # 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 배경 테마 id("" = 기본)와 진열장(가진 스킨 id 4개까지). 모양만 맞춘다
+        # (normalize_profile_deco — 테마를 열었는지는 게임이 본다). 자기소개(bio)는 서버만 바꾼다(POST /api/profile/bio — 비속어 검사).
+        # 남이 내 전적을 볼 때도 함께 보인다(전적 공개 범위와 무관 — 이름 · 랭크처럼).
+        "profileDeco": {"theme": "", "showcase": []},
+        "bio": "",
+        # 보석으로 산 배경 · 만든 커스텀 배경(0. 설계/25. 프로필 꾸미기.md "보석 상점" · "커스텀 배경") — **서버만** 바꾼다(보석을 깎는
+        # 일이라 POST /api/profile/theme/* 가 한 트랜잭션에서 깎고 준다). owned: 산 테마 id, customs: 만든 배경의 설정,
+        # day · made: 그날(KST) 만든 수(하루 PROFILE_CUSTOM_DAILY개).
+        "decoShop": {"owned": [], "customs": [], "day": "", "made": 0},
     }
 
 
@@ -667,6 +677,107 @@ HISTORY_PRIVACY = ("all", "friends", "none")
 
 def normalize_history_privacy(value):
     return value if value in HISTORY_PRIVACY else "all"
+
+
+# 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 1. 게임/src/config.js의 PROFILE_DECO와 같게 유지한다.
+PROFILE_THEMES = ("aurora", "abyss", "sunset", "sakura", "snow", "neon", "ember", "storm", "galaxy", "royal")
+PROFILE_SHOWCASE_MAX = 4
+PROFILE_BIO_MAX = 60
+# 보석 상점 배경(테마 id → 보석)과 커스텀 배경(사용자 확정 — "개당 50보석, 하루 3개 제한"). 상점 값 50은 설계 결정(커스텀과 같게).
+PROFILE_SHOP_THEMES = {"fireworks": 50, "fireflies": 50, "coderain": 50, "crystal": 50, "jellyfish": 50}
+PROFILE_CUSTOM_PRICE = 50
+PROFILE_CUSTOM_DAILY = 3
+PROFILE_CUSTOM_MAX = 30
+# 커스텀 배경에서 고를 수 있는 것 — 1. 게임/src/config.js의 PROFILE_DECO.custom과 같게.
+CUSTOM_GLOWS = ("none", "top", "center", "bottom")
+CUSTOM_SHAPES = ("none", "sun", "moon", "planet", "halo")
+CUSTOM_PARTICLES = ("none", "snow", "petals", "bubbles", "embers", "stars", "rain", "hearts", "sparkles")
+CUSTOM_PATTERNS = ("none", "grid", "stripes", "dots", "waves")
+CUSTOM_DENSITIES = ("low", "mid", "high")
+_HEX_COLOR = re.compile(r"^#[0-9a-f]{6}$")
+
+
+def _custom_color(value, fallback):
+    value = value.lower() if isinstance(value, str) else ""
+    return value if _HEX_COLOR.match(value) else fallback
+
+
+def normalize_custom_spec(value):
+    """커스텀 배경 한 장의 설정 — 색 넷(위 · 아래 · 빛 · 알갱이)과 고르는 것 다섯. 모르는 값은 기본으로."""
+    v = value if isinstance(value, dict) else {}
+    pick = lambda key, options: v.get(key) if v.get(key) in options else options[0]
+    return {
+        "top": _custom_color(v.get("top"), "#1b1f4a"),
+        "bottom": _custom_color(v.get("bottom"), "#07080f"),
+        "glow": _custom_color(v.get("glow"), "#8c9bff"),
+        "part": _custom_color(v.get("part"), "#ffffff"),
+        "glowAt": pick("glowAt", CUSTOM_GLOWS),
+        "shape": pick("shape", CUSTOM_SHAPES),
+        "particles": pick("particles", CUSTOM_PARTICLES),
+        "pattern": pick("pattern", CUSTOM_PATTERNS),
+        "density": v.get("density") if v.get("density") in CUSTOM_DENSITIES else "mid",
+    }
+
+
+def normalize_deco_shop(value):
+    v = value if isinstance(value, dict) else {}
+    owned = [t for t in (v.get("owned") if isinstance(v.get("owned"), list) else []) if t in PROFILE_SHOP_THEMES]
+    customs, seen = [], set()
+    for item in v.get("customs") if isinstance(v.get("customs"), list) else []:
+        cid = item.get("id") if isinstance(item, dict) else None
+        if isinstance(cid, str) and re.fullmatch(r"[0-9a-f]{8}", cid) and cid not in seen:
+            seen.add(cid)
+            customs.append({"id": cid, **normalize_custom_spec(item)})
+        if len(customs) >= PROFILE_CUSTOM_MAX:
+            break
+    day = v.get("day") if isinstance(v.get("day"), str) and len(v.get("day")) <= 10 else ""
+    made = v.get("made") if isinstance(v.get("made"), int) and v.get("made") >= 0 else 0
+    return {"owned": list(dict.fromkeys(owned)), "customs": customs, "day": day, "made": made}
+
+
+# 고른 배경이 이 계정이 쓸 수 있는 것인가 — 기본 열 개(여는 조건은 게임이 본다) · 산 상점 배경 · 만든 커스텀("c:" + id).
+def deco_theme_allowed(theme, shop):
+    if theme in PROFILE_THEMES:
+        return True
+    if theme in PROFILE_SHOP_THEMES:
+        return theme in shop["owned"]
+    return isinstance(theme, str) and theme.startswith("c:") and any(c["id"] == theme[2:] for c in shop["customs"])
+
+
+def normalize_profile_deco(value, owned_skins=None):
+    value = value if isinstance(value, dict) else {}
+    theme = value.get("theme")
+    showcase = []
+    for skin_id in value.get("showcase") if isinstance(value.get("showcase"), list) else []:
+        # 가진 스킨만, 같은 것은 한 번 — 저장 때는 그 프로필의 ownedSkins로 본다.
+        if _short_id(skin_id) and skin_id not in showcase and (owned_skins is None or skin_id in owned_skins):
+            showcase.append(skin_id)
+        if len(showcase) >= PROFILE_SHOWCASE_MAX:
+            break
+    ok_theme = isinstance(theme, str) and (theme in PROFILE_THEMES or theme in PROFILE_SHOP_THEMES or re.fullmatch(r"c:[0-9a-f]{8}", theme))
+    return {"theme": theme if ok_theme else "", "showcase": showcase}
+
+
+# 자기소개 — 한 줄로 편다(줄바꿈 · 제어 문자는 빈칸, 빈칸 여럿은 하나), 앞뒤 빈칸을 떼고 60자(코드 포인트)까지.
+def normalize_bio(value):
+    if not isinstance(value, str):
+        return ""
+    text = "".join(" " if (ch.isspace() or unicodedata.category(ch).startswith("C")) else ch for ch in value)
+    return " ".join(text.split())[:PROFILE_BIO_MAX]
+
+
+# 남에게 보이는 꾸미기(전적 머리) — 테마 · 진열장 · 자기소개.
+def public_deco(profile_data):
+    data = profile_data if isinstance(profile_data, dict) else {}
+    deco = normalize_profile_deco(data.get("profileDeco"))
+    shop = normalize_deco_shop(data.get("decoShop"))
+    out = {**deco, "bio": normalize_bio(data.get("bio"))}
+    if not deco_theme_allowed(deco["theme"], shop):
+        out["theme"] = ""
+    elif deco["theme"].startswith("c:"):
+        # 커스텀이면 보는 사람의 화면이 그릴 수 있게 설정을 같이 싣는다.
+        out["custom"] = next(c for c in shop["customs"] if c["id"] == deco["theme"][2:])
+    return out
 
 
 # 시즌 프로 · 엘리트 기록 — 모양만(저장 때는 어차피 season_honors 표로 다시 채운다).
@@ -981,6 +1092,9 @@ def normalize_profile(data):
         "seasonHonors": normalize_season_honors(data.get("seasonHonors")),
         "frame": normalize_frame(data.get("frame")),
         "historyPrivacy": normalize_history_privacy(data.get("historyPrivacy")),
+        "profileDeco": normalize_profile_deco(data.get("profileDeco"), owned_skins),
+        "bio": "",  # 자기소개는 저장 때 서버에 있던 값을 그대로 둔다(handle_save_profile)
+        "decoShop": normalize_deco_shop(None),  # 산 배경 · 만든 배경도 서버 값 그대로(handle_save_profile)
     }, None
 
 
@@ -1615,6 +1729,14 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_login_2fa_send()
         elif self.path == "/api/login/2fa/verify":
             self.handle_login_2fa_verify()
+        elif self.path == "/api/profile/bio":
+            self.handle_profile_bio()
+        elif self.path == "/api/profile/theme/buy":
+            self.handle_profile_theme_buy()
+        elif self.path == "/api/profile/theme/custom":
+            self.handle_profile_theme_custom()
+        elif self.path == "/api/profile/theme/custom/delete":
+            self.handle_profile_theme_custom_delete()
         elif self.path == "/api/account/2fa/send":
             self.handle_account_2fa_send()
         elif self.path == "/api/account/2fa/enable":
@@ -2320,6 +2442,163 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         two_factor.drop_ticket(ticket)
         self._complete_login(username, info["pid"])
 
+    # 자기소개(0. 설계/25. 프로필 꾸미기.md) — 남에게 보이는 글이라 이름 · 클럽 이름과 같은 비속어 검사를 거친다. 프로필 JSON의 bio만 고친다.
+    def handle_profile_bio(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        raw = data.get("bio") if isinstance(data, dict) else None
+        if not isinstance(raw, str) or len(raw) > PROFILE_BIO_MAX * 4:
+            self.send_json(400, {"error": "잘못된 요청입니다.", "code": "invalid"})
+            return
+        bio = normalize_bio(raw)
+        if bio and not profanity.is_clean(bio):
+            self.send_json(400, {"error": "쓸 수 없는 말이 들어 있습니다.", "code": "profanity"})
+            return
+        conn = get_db()
+        try:
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+            if not row:
+                self.send_json(404, {"error": "프로필이 없습니다."})
+                return
+            profile = json.loads(row["data"] or "{}")
+            profile["bio"] = bio
+            conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
+            conn.commit()
+        finally:
+            conn.close()
+        self.send_json(200, {"ok": True, "bio": bio})
+
+    # ── 보석 상점 배경 · 커스텀 배경(0. 설계/25. 프로필 꾸미기.md) — 보석을 깎고 주는 것을 한 트랜잭션에서 한다(bundles.buy_with_gems와
+    # 같은 방식). 바뀐 프로필 전체를 돌려주고, 게임은 그대로 받아들인다(adoptServerProfile).
+    def _deco_transaction(self, username, change):
+        """change(profile, shop) → (error, code) | None. 성공하면 프로필을 저장하고 돌려준다."""
+        conn = get_db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
+            if not row:
+                conn.rollback()
+                return None, ("프로필이 없습니다.", "missing")
+            profile = json.loads(row["data"] or "{}")
+            shop = normalize_deco_shop(profile.get("decoShop"))
+            failed = change(profile, shop)
+            if failed:
+                conn.rollback()
+                return None, failed
+            profile["decoShop"] = shop
+            conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
+            conn.commit()
+            return profile, None
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def _deco_send(self, profile, failed, extra=None):
+        if failed:
+            message, code = failed
+            self.send_json(400, {"error": message, "code": code})
+            return
+        self.send_json(200, {"profile": profile, **(extra or {})})
+
+    @staticmethod
+    def _take_gems(profile, price):
+        gems = currency.parse_amount(profile.get("gems", 0)) or 0
+        if gems < price:
+            return False
+        profile["gems"] = currency.clamp(gems - price)
+        return True
+
+    def handle_profile_theme_buy(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        theme = data.get("theme") if isinstance(data, dict) else None
+        if theme not in PROFILE_SHOP_THEMES:
+            self.send_json(400, {"error": "그런 배경이 없습니다.", "code": "theme"})
+            return
+        price = PROFILE_SHOP_THEMES[theme]
+
+        def change(profile, shop):
+            if theme in shop["owned"]:
+                return ("이미 가진 배경입니다.", "owned")
+            if not self._take_gems(profile, price):
+                return ("보석이 부족합니다.", "gems")
+            shop["owned"].append(theme)
+            deco = normalize_profile_deco(profile.get("profileDeco"))
+            profile["profileDeco"] = {**deco, "theme": theme}  # 산 배경을 바로 입는다
+            return None
+
+        profile, failed = self._deco_transaction(username, change)
+        if not failed:
+            print(f"[프로필 배경] {username} — {theme} 구매({price} 보석)", flush=True)
+        self._deco_send(profile, failed)
+
+    def handle_profile_theme_custom(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        spec = normalize_custom_spec(data.get("spec") if isinstance(data, dict) else None)
+        today = datetime.now(KST).date().isoformat()
+        made = {}
+
+        def change(profile, shop):
+            count = shop["made"] if shop["day"] == today else 0
+            if count >= PROFILE_CUSTOM_DAILY:
+                return (f"커스텀 배경은 하루 {PROFILE_CUSTOM_DAILY}개까지 만들 수 있습니다 — 내일 다시 만들어 주세요.", "daily")
+            if len(shop["customs"]) >= PROFILE_CUSTOM_MAX:
+                return (f"커스텀 배경은 {PROFILE_CUSTOM_MAX}개까지 둘 수 있습니다 — 안 쓰는 것을 지우고 만들어 주세요.", "full")
+            if not self._take_gems(profile, PROFILE_CUSTOM_PRICE):
+                return ("보석이 부족합니다.", "gems")
+            taken = {c["id"] for c in shop["customs"]}
+            cid = secrets.token_hex(4)
+            while cid in taken:
+                cid = secrets.token_hex(4)
+            item = {"id": cid, **spec}
+            shop["customs"].append(item)
+            shop["day"], shop["made"] = today, count + 1
+            deco = normalize_profile_deco(profile.get("profileDeco"))
+            profile["profileDeco"] = {**deco, "theme": "c:" + cid}  # 만든 배경을 바로 입는다
+            made["item"] = item
+            return None
+
+        profile, failed = self._deco_transaction(username, change)
+        if not failed:
+            print(f"[프로필 배경] {username} — 커스텀 배경 만듦({PROFILE_CUSTOM_PRICE} 보석)", flush=True)
+        self._deco_send(profile, failed, {"custom": made.get("item")})
+
+    def handle_profile_theme_custom_delete(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        cid = data.get("id") if isinstance(data, dict) else None
+
+        def change(profile, shop):
+            if not any(c["id"] == cid for c in shop["customs"]):
+                return ("그런 커스텀 배경이 없습니다.", "missing")
+            shop["customs"] = [c for c in shop["customs"] if c["id"] != cid]
+            deco = normalize_profile_deco(profile.get("profileDeco"))
+            if deco["theme"] == "c:" + str(cid):
+                profile["profileDeco"] = {**deco, "theme": ""}
+            return None
+
+        profile, failed = self._deco_transaction(username, change)
+        self._deco_send(profile, failed)
+
     def handle_account_2fa_status(self):
         username = self.require_auth()
         if username is None:
@@ -2481,6 +2760,12 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         for key in ("title", "frame"):
             if season_honors.owns(honors, profile[key]) is False:
                 profile[key] = ""
+        # 자기소개는 POST /api/profile/bio로만 바뀐다(비속어 검사) — 프로필 저장이 보낸 값은 버리고 서버에 있던 값을 둔다.
+        profile["bio"] = normalize_bio((prev or {}).get("bio"))
+        # 산 배경 · 만든 커스텀 배경도 서버만 바꾼다(보석) — 서버에 있던 값을 두고, 고른 배경이 그 안에 없으면 기본으로.
+        profile["decoShop"] = normalize_deco_shop((prev or {}).get("decoShop"))
+        if not deco_theme_allowed(profile["profileDeco"]["theme"], profile["decoShop"]):
+            profile["profileDeco"]["theme"] = ""
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,
@@ -2796,6 +3081,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 "live": None,
                 "canSpectate": False,
                 "private": privacy,
+                "deco": public_deco(profile_data),
                 "matches": [],
                 "summary": {},
             })
@@ -2815,6 +3101,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             "live": live,
             "canSpectate": bool(live and live["spectatable"] and target != me
                                 and me not in {m["username"] for t in live["teams"].values() for m in t}),
+            # 프로필 꾸미기(배경 테마 · 진열장 · 자기소개) — 전적 머리를 그 사람의 프로필처럼 꾸민다.
+            "deco": public_deco(profile_data),
             **data,
         })
 

@@ -10,6 +10,13 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.224.0] — 2026-12-15
+
+### Added
+
+- Profile customization — press [Customize] at the top right of your profile to set a background theme, a bio and a showcase. All 10 background themes are animated scenes (Aurora, Abyss and Sunset from the start; Cherry Blossom Lv.5, Snowy Night Lv.10, Neon City Lv.20, Embers Lv.35, Thunderstorm Lv.50; Galaxy at a peak rank of Diamond and Golden Palace at a peak rank of Master or higher). The bio is a 60-character line under your name (checked for profanity), and the showcase displays 4 skins you own as cards glowing in their rarity color. Others see your customization at the top of your match history too.
+- Profile backgrounds — buy 5 Gem Shop backgrounds (Fireworks, Firefly Forest, Digital Rain, Crystal Cave, Jellyfish Sea — 50 gems each) or build your own custom background (sky top/bottom, glow and particle colors, glow position, a centerpiece — sun, moon, planet or halo — particles — snow, petals, bubbles, embers, stars, rain, hearts or sparkles — a pattern and the amount). Each custom background costs 50 gems, up to 3 a day.
+
 ## [0.223.1] — 2026-12-14
 
 ### Fixed

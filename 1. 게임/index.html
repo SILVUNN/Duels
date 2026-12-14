@@ -1509,8 +1509,15 @@
        패스 · 재화 · 클럽). 전적 · 순위는 열 때 서버에서 받아 채운다(src/ui.js의 showProfileScreen · setProfileExtras). -->
   <div id="profileScreen" hidden>
     <div id="profilePanel">
-      <div class="pfBackdrop" aria-hidden="true"><i class="pfBlob a"></i><i class="pfBlob b"></i><i class="pfGrid"></i></div>
+      <!-- 배경 — 기본(오로라)은 랭크 색 덩어리 · 격자, 다른 테마는 그 테마의 장면(#profileScene — src/ui.js의 themeSceneHtml이 채운다,
+           0. 설계/25. 프로필 꾸미기.md). -->
+      <div class="pfBackdrop" aria-hidden="true"><i class="pfBlob a"></i><i class="pfBlob b"></i><i class="pfGrid"></i><div id="profileScene" class="pfSceneHost"></div></div>
       <button type="button" id="profileCloseButton" class="psClose pfClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      <!-- 프로필 꾸미기(사용자 요청 — "이제 프로필 안을 꾸밀수 있게", "그니까 플레이어 프로필") — 배경 테마 · 자기소개 · 진열장 편집 창을 연다. -->
+      <button type="button" id="profileDecoButton" class="pfDecoBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5 19.5 9.5 10 19H5v-5z"/><path d="m12.5 6.5 5 5"/><path d="M4 21h16"/></svg>
+        <span data-i18n="decoButton">꾸미기</span>
+      </button>
 
       <header class="pfHero">
         <i class="pfHeroRays" aria-hidden="true"></i>
@@ -1533,6 +1540,8 @@
           </p>
           <!-- 칭호 배지 — 개발자 · 로열/얼티밋 패스 · 이번 시즌 랭크전 · 전적 연승/연패(src/ui.js의 renderProfileBadges) -->
           <div id="profileBadges" class="pfBadges"></div>
+          <!-- 자기소개 — 비어 있으면 숨는다(꾸미기 → 자기소개). -->
+          <p id="profileBio" class="pfBio" hidden></p>
         </div>
         <div class="pfHeroRank">
           <span id="profileHeroRankEmblem" class="pfHeroEmblem" aria-hidden="true"></span>
@@ -1553,6 +1562,12 @@
 
       <!-- 하이라이트 — 큰 숫자 여섯. 열 때 0에서 올라가며 센다. -->
       <div id="profileHighlights" class="pfHighlights"></div>
+
+      <!-- 진열장 — 고른 스킨 4개까지(꾸미기 → 진열장). 빈 칸을 누르면 그 탭이 열린다. -->
+      <section class="pfSection pfShowcaseSection">
+        <h3 class="pfSecTitle" data-i18n="decoShowcase">진열장</h3>
+        <div id="profileShowcase" class="pfShowcase"></div>
+      </section>
 
       <div class="pfColumns">
         <!-- 랭크 두 장 — 등급은 그림(엠블럼)으로(사용자 요청 — "그 랭크가 그림으로 표시되게"). 엠블럼은 src/rankEmblem.js. -->
@@ -1632,6 +1647,59 @@
         </section>
       </div>
     </div>
+  </div>
+
+  <!-- 프로필 꾸미기 편집 창(0. 설계/25. 프로필 꾸미기.md) — 프로필 위 오른쪽에 붙는 서랍. 고르면 뒤의 프로필에 바로 보이고 바로 저장된다
+       (자기소개만 [저장]). 탭: 배경(테마 10 — 레벨 · 역대 최고 랭크로 열린다) · 자기소개(60자) · 진열장(가진 스킨 4개). src/ui.js의 openProfileDeco. -->
+  <div id="profileDecoScreen" hidden>
+    <aside id="profileDecoPanel" role="dialog" aria-modal="true" aria-labelledby="profileDecoTitle">
+      <header class="decoHead">
+        <div>
+          <span class="decoEyebrow">CUSTOMIZE</span>
+          <h3 id="profileDecoTitle" data-i18n="decoTitle">프로필 꾸미기</h3>
+        </div>
+        <button type="button" id="profileDecoDone" class="decoDone" data-i18n="decoDone">완료</button>
+      </header>
+      <div class="decoTabs" role="tablist">
+        <button type="button" class="decoTab active" data-deco-tab="theme" role="tab"><span data-i18n="decoTabTheme">배경</span></button>
+        <button type="button" class="decoTab" data-deco-tab="bio" role="tab"><span data-i18n="decoTabBio">자기소개</span></button>
+        <button type="button" class="decoTab" data-deco-tab="showcase" role="tab"><span data-i18n="decoShowcase">진열장</span></button>
+      </div>
+      <div class="decoBody">
+        <section class="decoPage" data-deco-page="theme">
+          <div id="decoThemeList">
+            <p class="decoHint" data-i18n="decoThemeHint">프로필 뒤 배경을 고릅니다. 내 전적을 보는 사람에게도 보입니다.</p>
+            <!-- 기본 배경 · 보석 상점 · 커스텀 배경 세 묶음(src/ui.js의 renderDecoThemes) -->
+            <div id="decoThemeGrid" class="decoThemeWrap"></div>
+          </div>
+          <!-- 커스텀 배경 만들기(사용자 확정 — "커스텀 배경 만들수 있게, (개당 50보석, 하루 3개 제한)") — 색 넷 · 빛 위치 · 큰 그림 · 알갱이 ·
+               무늬 · 알갱이 양을 고르면 위 미리보기가 바로 바뀐다. [만들기]를 누르면 서버가 보석을 깎고 만든다(src/ui.js의 renderDecoBuilder). -->
+          <div id="decoBuilder" class="decoBuilder" hidden></div>
+          <p id="decoThemeMessage" class="decoMessage" role="status"></p>
+        </section>
+        <section class="decoPage" data-deco-page="bio" hidden>
+          <p class="decoHint" data-i18n="decoBioHint">이름 아래에 보이는 한 줄 소개입니다. 내 전적을 보는 사람에게도 보입니다.</p>
+          <div class="decoBioBox">
+            <textarea id="decoBioInput" rows="3" maxlength="60" spellcheck="false" data-i18n-placeholder="decoBioPlaceholder" placeholder="한 줄로 나를 소개해 보세요"></textarea>
+            <span id="decoBioCount" class="decoBioCount">0 / 60</span>
+          </div>
+          <div class="decoBioActions">
+            <p id="decoBioMessage" class="decoMessage" role="status"></p>
+            <button type="button" id="decoBioClear" class="decoGhostBtn" data-i18n="decoBioClear">지우기</button>
+            <button type="button" id="decoBioSave" class="decoSaveBtn" data-i18n="decoBioSave">저장</button>
+          </div>
+        </section>
+        <section class="decoPage" data-deco-page="showcase" hidden>
+          <p class="decoHint" data-i18n="decoShowcaseHint">가진 스킨을 4개까지 진열합니다. 칸을 누르면 뺍니다.</p>
+          <div id="decoSlots" class="decoSlots"></div>
+          <div class="decoSkinBar">
+            <select id="decoSkinWeapon" class="decoSelect"></select>
+            <span id="decoSkinCount" class="decoSkinCount"></span>
+          </div>
+          <div id="decoSkinGrid" class="decoSkinGrid"></div>
+        </section>
+      </div>
+    </aside>
   </div>
 
   <!-- 업적과 칭호(사용자 요청 — "업적과 칭호 만들어줘", 0. 설계/21. 업적과 칭호.md). 업적 칸 · 칭호 칸 두 탭이다. 카드와 칭호는

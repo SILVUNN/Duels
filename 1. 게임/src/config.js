@@ -1814,6 +1814,57 @@ export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP
 // (3. 서버/clubs.py의 CREATE_COST_GEMS · MAX_MEMBERS — 반드시 같은 값으로 유지한다). 여기 값은 화면에 적는 용도이고, 화면은
 // 서버가 내려준 config(GET /api/club)를 받으면 그쪽을 쓴다. 이름 · 소개 글자 수는 설계 결정.
 export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60, tagMin: 2, tagMax: 5 };
+// 프로필 꾸미기(사용자 요청 — "이제 프로필 안을 꾸밀수 있게", "그니까 플레이어 프로필", 0. 설계/25. 프로필 꾸미기.md) — 배경 테마 10 ·
+// 자기소개 · 진열장. 테마를 여는 조건(레벨 · 역대 최고 랭크 점수)과 글자 수 · 칸 수는 설계 결정이다. 3. 서버/server.py의 PROFILE_THEMES ·
+// PROFILE_SHOWCASE_MAX · PROFILE_BIO_MAX와 같게 유지한다. 판정 · 스탯과는 무관하다(보이는 것만).
+export const PROFILE_DECO = {
+  themes: [
+    { id: "aurora" },                       // 기본 — 지금 랭크 색의 오로라(꾸미기 전의 모습)
+    { id: "abyss" },                        // 심해
+    { id: "sunset" },                       // 노을
+    { id: "sakura", level: 5 },             // 벚꽃
+    { id: "snow", level: 10 },              // 눈 내리는 밤
+    { id: "neon", level: 20 },              // 네온 시티
+    { id: "ember", level: 35 },             // 불꽃
+    { id: "storm", level: 50 },             // 번개 폭풍
+    { id: "galaxy", rankPoints: 1700 },     // 은하 — 역대 최고 다이아 이상
+    { id: "royal", rankPoints: 2600 },      // 황금 궁전 — 역대 최고 마스터 이상
+  ],
+  bioMax: 60,
+  showcaseMax: 4,
+  // 보석 상점 배경(사용자 요청 — "보석으로 판매하는 배경도") — 한 번 사면 계속 쓴다. 값 50은 설계 결정(커스텀 배경과 같게).
+  shop: [
+    { id: "fireworks", price: 50 },         // 불꽃놀이
+    { id: "fireflies", price: 50 },         // 반딧불 숲
+    { id: "coderain", price: 50 },          // 디지털 비
+    { id: "crystal", price: 50 },           // 크리스탈 동굴
+    { id: "jellyfish", price: 50 },         // 해파리 바다
+  ],
+  // 커스텀 배경(사용자 확정 — "커스텀 배경 만들수 있게, (개당 50보석, 하루 3개 제한)"). 하루는 KST 자정 기준, 갖고 있을 수 있는 수(30)는
+  // 설계 결정. 고를 수 있는 것은 서버(3. 서버/server.py의 CUSTOM_*)와 같게 유지한다. **깎고 주는 것은 서버가 한다.**
+  customPrice: 50,
+  customDaily: 3,
+  customMax: 30,
+  custom: {
+    glowAt: ["none", "top", "center", "bottom"],
+    shape: ["none", "sun", "moon", "planet", "halo"],
+    particles: ["none", "snow", "petals", "bubbles", "embers", "stars", "rain", "hearts", "sparkles"],
+    pattern: ["none", "grid", "stripes", "dots", "waves"],
+    density: ["low", "mid", "high"],
+    // 처음 열 때의 설정과 빠른 색 조합(위 · 아래 · 빛 · 알갱이)
+    start: { top: "#1b1f4a", bottom: "#07080f", glow: "#8c9bff", part: "#ffffff", glowAt: "top", shape: "moon", particles: "stars", pattern: "none", density: "mid" },
+    palettes: [
+      ["#1b1f4a", "#07080f", "#8c9bff", "#ffffff"],
+      ["#3a0f2e", "#0d0410", "#ff5fa2", "#ffd1e6"],
+      ["#0b3b3a", "#02100f", "#3ff0c8", "#c8fff1"],
+      ["#4a2a00", "#120800", "#ffb347", "#ffe2a8"],
+      ["#1d0b3a", "#05020d", "#b56bff", "#e8d6ff"],
+      ["#0a2a4a", "#020812", "#4fc3ff", "#d8f2ff"],
+      ["#3a0a0a", "#0d0202", "#ff4a3a", "#ffc2a0"],
+      ["#e8eef8", "#9fb3cf", "#ffffff", "#ffffff"],
+    ],
+  },
+};
 export const WEAPONS = mergeOverride(DEFAULT_WEAPONS, overrides.WEAPONS);
 // 이 스킨이 룰렛 · 패스에서 나올 수 있나 — 정식 출시 전 무기(adminOnly — 스토퍼)의 스킨은 아니다(받아도 그 무기를 아직 못 쓴다).
 // 무기가 출시되어 adminOnly가 빠지면 저절로 들어간다. 스킨 뽑기는 예외로 넣는다(사용자 요청 — "뽑기에 추가하고", src/skinDraw.js).

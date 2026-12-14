@@ -90,6 +90,14 @@ export const logout = (token) => request("/api/logout", { method: "POST", token 
 
 export const fetchProfile = (token) => request("/api/profile", { method: "GET", token });
 
+// 자기소개(0. 설계/25. 프로필 꾸미기.md) — 서버가 비속어를 검사해 남긴다(실패하면 code "profanity"). 배경 테마 · 진열장은 프로필 저장에 실린다.
+export const saveProfileBio = (token, bio) => request("/api/profile/bio", { method: "POST", token, body: { bio } });
+// 보석 상점 배경 사기 · 커스텀 배경 만들기(50 보석, 하루 3개) · 지우기 — 서버가 보석을 깎고 바뀐 프로필 전체를 돌려준다({ profile }).
+// 실패하면 code: "gems"(보석 부족) · "daily"(오늘 다 만듦) · "full"(30개 참) · "owned" · "theme" · "missing".
+export const buyProfileTheme = (token, theme) => request("/api/profile/theme/buy", { method: "POST", token, body: { theme } });
+export const createCustomTheme = (token, spec) => request("/api/profile/theme/custom", { method: "POST", token, body: { spec } });
+export const deleteCustomTheme = (token, id) => request("/api/profile/theme/custom/delete", { method: "POST", token, body: { id } });
+
 export const fetchOnlineCount = () => request("/api/online-count", { method: "GET" });
 
 // ── 관리자 페이지(3. 서버/admin/) 연동 ──────────────────────────────────

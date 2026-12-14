@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP, PROFILE_DECO } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -28,6 +28,52 @@ import {
 import {
   dormancyStatus, DORMANCY_RECOVERY_MATCHES, normalizeCount as normalizeDormancyCount,
 } from "./dormancy.js";
+
+// 프로필 꾸미기의 저장 모양 — { theme: 테마 id 또는 "", showcase: [스킨 id …] }. 모르는 테마 · 깨진 값은 버린다(가졌는지는 쓸 때 본다).
+export function normalizeProfileDeco(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const known = PROFILE_DECO.themes.some((th) => th.id === r.theme) || PROFILE_DECO.shop.some((th) => th.id === r.theme) ||
+    (typeof r.theme === "string" && /^c:[0-9a-f]{8}$/.test(r.theme));
+  const theme = known && r.theme !== "aurora" ? r.theme : "";
+  const showcase = [];
+  for (const id of Array.isArray(r.showcase) ? r.showcase : []) {
+    if (typeof id === "string" && id.length <= 40 && !showcase.includes(id)) showcase.push(id);
+    if (showcase.length >= PROFILE_DECO.showcaseMax) break;
+  }
+  return { theme, showcase };
+}
+
+// 산 배경 · 만든 커스텀 배경 — **서버만** 바꾼다(보석, 3. 서버/server.py의 normalize_deco_shop과 같은 모양).
+// { owned: [상점 배경 id], customs: [{ id, top, bottom, glow, part, glowAt, shape, particles, pattern, density }], day: "YYYY-MM-DD"(KST), made: 그날 만든 수 }
+export function normalizeCustomSpec(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const c = PROFILE_DECO.custom;
+  const color = (v, fb) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fb);
+  const pick = (v, list, fb) => (list.includes(v) ? v : fb);
+  return {
+    top: color(r.top, c.start.top),
+    bottom: color(r.bottom, c.start.bottom),
+    glow: color(r.glow, c.start.glow),
+    part: color(r.part, c.start.part),
+    glowAt: pick(r.glowAt, c.glowAt, "none"),
+    shape: pick(r.shape, c.shape, "none"),
+    particles: pick(r.particles, c.particles, "none"),
+    pattern: pick(r.pattern, c.pattern, "none"),
+    density: pick(r.density, c.density, "mid"),
+  };
+}
+
+export function normalizeDecoShop(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const owned = [...new Set((Array.isArray(r.owned) ? r.owned : []).filter((id) => PROFILE_DECO.shop.some((th) => th.id === id)))];
+  const customs = [];
+  for (const item of Array.isArray(r.customs) ? r.customs : []) {
+    if (item && typeof item.id === "string" && /^[0-9a-f]{8}$/.test(item.id) && !customs.some((x) => x.id === item.id)) {
+      customs.push({ id: item.id, ...normalizeCustomSpec(item) });
+    }
+  }
+  return { owned, customs, day: typeof r.day === "string" ? r.day : "", made: Number.isInteger(r.made) && r.made > 0 ? r.made : 0 };
+}
 
 // 레벨업 필요 경험치 = 현재 레벨 × 10 (3. 레벨 시스템.md)
 // 리더보드의 레벨 탭도 이 공식으로 "다음 레벨까지" 막대를 그린다(src/ui.js) — 공식이 두
@@ -310,6 +356,11 @@ export function createProfile(token, username, serverProfile) {
     frame: normalizeFrame(serverProfile.frame),
     // 전적 공개 범위(0. 설계/12. 전적과 관전.md "전적 공개") — "all" | "friends" | "none". 서버가 남이 볼 때 막는다.
     historyPrivacy: HISTORY_PRIVACY.includes(serverProfile.historyPrivacy) ? serverProfile.historyPrivacy : "all",
+    // 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 배경 테마 id("" = 기본 오로라)와 진열장(가진 스킨 id, config.js의 PROFILE_DECO.showcaseMax
+    // 개까지). 자기소개(bio)는 서버만 바꾼다(POST /api/profile/bio — 비속어 검사) — 여기는 받은 값을 들고만 있다.
+    profileDeco: normalizeProfileDeco(serverProfile.profileDeco),
+    bio: typeof serverProfile.bio === "string" ? serverProfile.bio : "",
+    decoShop: normalizeDecoShop(serverProfile.decoShop),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -474,6 +525,13 @@ export function createProfile(token, username, serverProfile) {
     if (typeof serverProfile.passRoyalMonth === "string") state.passRoyalMonth = serverProfile.passRoyalMonth;
     if (typeof serverProfile.passUltimateMonth === "string") state.passUltimateMonth = serverProfile.passUltimateMonth;
     applyServerHonors(serverProfile);
+    // 산 배경 · 만든 커스텀 배경(서버만 바꾼다)
+    state.decoShop = normalizeDecoShop(serverProfile.decoShop);
+  }
+
+  // 배경을 사거나 만들면 서버가 그 배경을 입힌 프로필을 돌려준다 — 고른 배경도 서버 값으로(adoptServerProfile 뒤에 부른다).
+  function adoptServerDecoTheme(serverProfile) {
+    state.profileDeco.theme = normalizeProfileDeco(serverProfile?.profileDeco).theme;
   }
 
   // 시즌 프로 · 엘리트 기록은 서버만 바꾼다 — 받은 값이 다르면 그대로 쓴다. 바뀌었으면 true.
@@ -2184,6 +2242,54 @@ export function createProfile(token, username, serverProfile) {
     return title && titleEarned(title, state.achievements.earned, state.seasonHonors) ? title.id : "";
   }
 
+  // ── 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) ──
+  // 테마를 열었나 — 레벨 또는 역대 최고 랭크 점수. 조건이 없는 테마는 처음부터 열려 있다.
+  function profileThemeUnlocked(id) {
+    // 보석 상점 배경은 산 것, 커스텀("c:" + id)은 만든 것만.
+    if (PROFILE_DECO.shop.some((th) => th.id === id)) return state.decoShop.owned.includes(id);
+    if (typeof id === "string" && id.startsWith("c:")) return state.decoShop.customs.some((c) => c.id === id.slice(2));
+    const def = PROFILE_DECO.themes.find((th) => th.id === id);
+    if (!def) return false;
+    if (def.level && state.level < def.level) return false;
+    if (def.rankPoints && state.maxRankPoints < def.rankPoints) return false;
+    return true;
+  }
+
+  // 지금 보이는 테마 — 저장된 테마가 (관리자가 레벨을 깎는 등으로) 잠겼으면 기본.
+  function profileTheme() {
+    const id = state.profileDeco.theme;
+    return id && profileThemeUnlocked(id) ? id : "aurora";
+  }
+
+  function setProfileTheme(id) {
+    if (!profileThemeUnlocked(id) || profileTheme() === id) return false;
+    state.profileDeco.theme = id === "aurora" ? "" : id;
+    save();
+    return true;
+  }
+
+  // 진열장 — 가진 스킨만, 같은 것은 한 번, PROFILE_DECO.showcaseMax개까지. 순서가 곧 진열 순서다.
+  function profileShowcase() {
+    return state.profileDeco.showcase.filter((id) => isSkinOwned(id));
+  }
+
+  function setProfileShowcase(ids) {
+    const next = [];
+    for (const id of Array.isArray(ids) ? ids : []) {
+      if (typeof id === "string" && isSkinOwned(id) && !next.includes(id)) next.push(id);
+      if (next.length >= PROFILE_DECO.showcaseMax) break;
+    }
+    if (JSON.stringify(next) === JSON.stringify(state.profileDeco.showcase)) return false;
+    state.profileDeco.showcase = next;
+    save();
+    return true;
+  }
+
+  // 자기소개는 서버가 검사해 남긴 값을 받아 들고만 있는다(main.js가 POST /api/profile/bio 뒤에 부른다).
+  function applyBio(bio) {
+    state.bio = typeof bio === "string" ? bio : "";
+  }
+
   // 전적 공개 범위를 바꾼다(설정 → 계정).
   function setHistoryPrivacy(value) {
     if (!HISTORY_PRIVACY.includes(value) || state.historyPrivacy === value) return false;
@@ -2454,6 +2560,20 @@ export function createProfile(token, username, serverProfile) {
     get title() { return equippedTitle(); },
     get frame() { return equippedFrame(); },
     get historyPrivacy() { return state.historyPrivacy; },
+    get profileTheme() { return profileTheme(); },
+    // 산 배경 · 만든 커스텀 배경 · 오늘(KST) 더 만들 수 있는 수
+    get decoShop() {
+      const made = state.decoShop.day === todayKeyKST() ? state.decoShop.made : 0;
+      return { owned: [...state.decoShop.owned], customs: state.decoShop.customs.map((c) => ({ ...c })), madeToday: made };
+    },
+    customSpecOf: (themeId) => (typeof themeId === "string" && themeId.startsWith("c:") ? state.decoShop.customs.find((c) => c.id === themeId.slice(2)) ?? null : null),
+    adoptServerDecoTheme,
+    get profileShowcase() { return profileShowcase(); },
+    get bio() { return state.bio; },
+    profileThemeUnlocked,
+    setProfileTheme,
+    setProfileShowcase,
+    applyBio,
     setHistoryPrivacy,
     get seasonHonors() { return { ...state.seasonHonors }; },
     get achievementUnseen() { return unseenAchievements(); },

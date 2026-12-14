@@ -32,7 +32,7 @@ import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
 import { setClubTagToken, rememberClubTag, rememberFrame, pinFrame, displayName } from "./clubTag.js";
 import {
-  reportWeaponStats, signup, login, sendLoginCode, verifyLoginCode, fetchTwoFactor, sendTwoFactorSetupCode, enableTwoFactor, disableTwoFactor, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
+  reportWeaponStats, signup, login, saveProfileBio, buyProfileTheme, createCustomTheme, deleteCustomTheme, sendLoginCode, verifyLoginCode, fetchTwoFactor, sendTwoFactorSetupCode, enableTwoFactor, disableTwoFactor, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
   fetchBundles, buyBundleWithGems,
   fetchClub, clubRequest,
   reportPlayer,
@@ -78,7 +78,7 @@ import {
   renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
-  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, onTwoFactorSettings, startLoginTwoFactor, showNotices,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, onTwoFactorSettings, startLoginTwoFactor, onProfileDeco, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard, setLeaderboardWeaponFetcher,
@@ -1034,6 +1034,43 @@ onHistoryPrivacyChange((value) => {
   renderHistoryPrivacy(profile.historyPrivacy, { changed: true });
   profile.flushSave?.();
 });
+
+// 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 배경 테마 · 진열장은 프로필에 남겨 바로 저장하고, 자기소개는 서버가 비속어를 검사해 남긴다.
+onProfileDeco({
+  setTheme: (id) => {
+    if (!profile || !profile.setProfileTheme(id)) return false;
+    profile.flushSave?.();
+    return true;
+  },
+  setShowcase: (ids) => {
+    if (!profile || !profile.setProfileShowcase(ids)) return false;
+    profile.flushSave?.();
+    return true;
+  },
+  saveBio: async (text) => {
+    if (!sessionToken || !profile) throw new Error(t("accountPasswordNeeded"));
+    const res = await saveProfileBio(sessionToken, text);
+    profile.applyBio(res?.bio ?? "");
+    return profile.bio;
+  },
+  // 보석 상점 배경 · 커스텀 배경(50 보석, 하루 3개) — 서버가 보석을 깎고 바뀐 프로필 전체를 돌려준다. 그 전에 내 진행 상황을 먼저
+  // 저장해 두고(서버가 돌려준 프로필로 덮어도 잃는 것이 없게), 받은 프로필을 그대로 받아들인다(상품 구매와 같은 길).
+  buyTheme: (themeId) => decoServerChange(() => buyProfileTheme(sessionToken, themeId)),
+  createCustom: (spec) => decoServerChange(() => createCustomTheme(sessionToken, spec)),
+  deleteCustom: (id) => decoServerChange(() => deleteCustomTheme(sessionToken, id)),
+});
+
+async function decoServerChange(call) {
+  if (!sessionToken || !profile) throw new Error(t("accountPasswordNeeded"));
+  await profile.flushSave();
+  const res = await call();
+  if (res?.profile) {
+    profile.adoptServerProfile(res.profile);
+    profile.adoptServerDecoTheme(res.profile);
+    syncProfileUI(profile); // 위 막대의 보석 수
+  }
+  return res;
+}
 
 // 2단계 인증 켜고 끄기(설정 → 계정, 3. 서버/two_factor.py) — 화면은 ui.js의 onTwoFactorSettings가 맡는다.
 const needSession = () => Promise.reject(new Error(t("accountPasswordNeeded")));

@@ -6971,6 +6971,991 @@ select:focus-visible {
   .pfBadge.ultimate, .pfAcc em.ultimate, .pfWait { animation: none; }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   프로필 꾸미기(사용자 요청 — "이제 프로필 안을 꾸밀수 있게", 0. 설계/25. 프로필 꾸미기.md)
+   배경 테마 장면(.pfScene[data-scene]) — 큰 그림 두 장(b.pfSceneA · B)과 알갱이(i)를 테마마다 다르게 움직인다. 알갱이의 자리(--x · --y) ·
+   한 바퀴 시간(--t) · 시작 지점(--d) · 크기(--s) · 흔들림(--w)은 ui.js의 themeSceneHtml이 정한다. 장면은 컨테이너 단위(cqw · cqh)로 움직여
+   프로필 패널 · 편집 창 카드 · 전적 머리 어디에 놓여도 같은 모습이다.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pfSceneHost { position: absolute; inset: 0; }
+.pfScene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  background: var(--sc-bg, #0c0f1c);
+  border-radius: inherit;
+}
+.pfScene > b, .pfScene > i { position: absolute; display: block; pointer-events: none; }
+.pfScene > b { inset: 0; }
+.pfScene > i {
+  left: var(--x);
+  top: 0;
+  width: calc(8px * var(--s));
+  height: calc(8px * var(--s));
+  will-change: transform, opacity;
+  animation: scFall var(--t) linear var(--d) infinite;
+}
+@keyframes scFall {
+  from { transform: translate3d(0, -12cqh, 0) rotate(0deg); }
+  to { transform: translate3d(calc(var(--w) * 16cqw), 112cqh, 0) rotate(calc(var(--w) * 620deg)); }
+}
+@keyframes scRise {
+  from { transform: translate3d(0, 112cqh, 0) scale(1); opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 0.9; }
+  to { transform: translate3d(calc(var(--w) * 12cqw), -12cqh, 0) scale(0.55); opacity: 0; }
+}
+@keyframes scTwinkle {
+  from { opacity: 0.15; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+@keyframes scDrift { to { background-position: var(--drift, 600px 0); } }
+@keyframes scSpin { to { transform: rotate(1turn); } }
+@keyframes scBreathe { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* 오로라(기본) — 프로필 패널에서는 원래 모습(랭크 색 덩어리)을 그대로 쓰고, 편집 창 카드 · 전적 머리에서만 이 장면을 쓴다. */
+.pfScene[data-scene="aurora"] { --sc-bg: radial-gradient(120% 90% at 20% 0%, #3b2a78 0%, transparent 60%), radial-gradient(90% 80% at 90% 30%, #0d5a6e 0%, transparent 60%), #0b0d1c; }
+.pfScene[data-scene="aurora"] .pfSceneA {
+  inset: -20% -10% 30%;
+  background: linear-gradient(100deg, transparent 10%, rgba(126, 255, 214, 0.35) 30%, rgba(140, 155, 255, 0.4) 52%, rgba(255, 140, 230, 0.28) 70%, transparent 88%);
+  filter: blur(18px);
+  transform: skewY(-8deg);
+  animation: scAurora 9s ease-in-out infinite alternate;
+}
+@keyframes scAurora { from { transform: skewY(-8deg) translateX(-8%); opacity: 0.6; } to { transform: skewY(-4deg) translateX(8%); opacity: 1; } }
+.pfScene[data-scene="aurora"] > i { top: var(--y); width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: scTwinkle calc(var(--t) / 4) ease-in-out var(--d) infinite alternate; }
+
+/* 심해 — 위에서 내리꽂는 물빛, 수면의 일렁임, 떠오르는 거품. */
+.pfScene[data-scene="abyss"] { --sc-bg: linear-gradient(180deg, #0d4a6e 0%, #08304d 30%, #041a2e 65%, #020a14 100%); }
+.pfScene[data-scene="abyss"] .pfSceneA {
+  inset: -10% -20% 20%;
+  background: repeating-linear-gradient(104deg, rgba(150, 225, 255, 0.13) 0 3.5%, transparent 3.5% 8.5%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 80%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 80%);
+  transform-origin: 50% 0;
+  animation: scRays 11s ease-in-out infinite alternate;
+}
+@keyframes scRays { from { transform: skewX(-6deg) translateX(-3%); opacity: 0.7; } to { transform: skewX(6deg) translateX(3%); opacity: 1; } }
+.pfScene[data-scene="abyss"] .pfSceneB {
+  bottom: auto;
+  height: 22%;
+  --drift: 420px 0;
+  background:
+    radial-gradient(ellipse 60px 10px at 30px 12px, rgba(190, 240, 255, 0.28), transparent 70%) 0 0 / 140px 26px,
+    radial-gradient(ellipse 44px 8px at 80px 20px, rgba(190, 240, 255, 0.2), transparent 70%) 0 0 / 180px 30px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+  animation: scDrift 14s linear infinite;
+}
+.pfScene[data-scene="abyss"] > i {
+  width: calc(12px * var(--s));
+  height: calc(12px * var(--s));
+  border-radius: 50%;
+  border: 1.5px solid rgba(190, 240, 255, 0.65);
+  background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.75) 0 18%, rgba(160, 225, 255, 0.12) 22%, transparent 70%);
+  box-shadow: 0 0 10px rgba(120, 210, 255, 0.35);
+  animation-name: scRise;
+}
+
+/* 노을 — 줄무늬 해, 물든 하늘, 수평선 아래 일렁이는 물결, 떠오르는 따뜻한 빛 먼지. */
+.pfScene[data-scene="sunset"] { --sc-bg: linear-gradient(180deg, #2a0f4f 0%, #6b1f63 28%, #c2405e 52%, #f08a56 68%, #ffc274 74%, #2b1236 74.5%, #170a22 100%); }
+.pfScene[data-scene="sunset"] .pfSceneA {
+  inset: auto;
+  left: 50%;
+  top: 74%;
+  width: 34cqw;
+  height: 34cqw;
+  max-width: 52cqh;
+  max-height: 52cqh;
+  border-radius: 50%;
+  transform: translate(-50%, -62%);
+  background: linear-gradient(180deg, #fff2a8 0%, #ffd06b 40%, #ff7a59 100%);
+  box-shadow: 0 0 60px rgba(255, 180, 90, 0.75), 0 0 160px rgba(255, 110, 90, 0.45);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 52%, transparent 52% 56%, #000 56% 64%, transparent 64% 69%, #000 69% 75%, transparent 75% 81%, #000 81% 86%, transparent 86%);
+  mask-image: linear-gradient(180deg, #000 0 52%, transparent 52% 56%, #000 56% 64%, transparent 64% 69%, #000 69% 75%, transparent 75% 81%, #000 81% 86%, transparent 86%);
+  animation: scSun 7s ease-in-out infinite alternate;
+}
+@keyframes scSun { to { transform: translate(-50%, -58%); filter: brightness(1.12); } }
+.pfScene[data-scene="sunset"] .pfSceneB {
+  top: 74.5%;
+  --drift: 300px 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 170, 110, 0.22) 0 2px, transparent 2px 9px),
+    radial-gradient(ellipse 30% 60% at 50% 0%, rgba(255, 190, 110, 0.45), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%);
+  mask-image: linear-gradient(180deg, #000, transparent 85%);
+  animation: scBreathe 3.4s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="sunset"] > i {
+  width: calc(4px * var(--s));
+  height: calc(4px * var(--s));
+  border-radius: 50%;
+  background: #ffd9a0;
+  box-shadow: 0 0 8px #ffb070;
+  animation-name: scRise;
+  animation-duration: calc(var(--t) * 1.6);
+}
+
+/* 벚꽃 — 분홍 달빛 아래 흩날리는 꽃잎, 모서리의 꽃 무리. */
+.pfScene[data-scene="sakura"] { --sc-bg: radial-gradient(90% 70% at 80% 0%, #a14a7d 0%, transparent 62%), linear-gradient(180deg, #4f1d43 0%, #34122e 50%, #1a0918 100%); }
+.pfScene[data-scene="sakura"] .pfSceneA {
+  background:
+    radial-gradient(circle at 6% 4%, rgba(255, 182, 213, 0.85) 0 2.2cqw, transparent 2.4cqw),
+    radial-gradient(circle at 12% 9%, rgba(255, 160, 200, 0.7) 0 2.8cqw, transparent 3cqw),
+    radial-gradient(circle at 3% 15%, rgba(255, 196, 222, 0.7) 0 2cqw, transparent 2.2cqw),
+    radial-gradient(circle at 19% 3%, rgba(255, 170, 205, 0.6) 0 1.8cqw, transparent 2cqw),
+    radial-gradient(circle at 96% 92%, rgba(255, 170, 205, 0.45) 0 3cqw, transparent 3.2cqw),
+    radial-gradient(circle at 90% 97%, rgba(255, 196, 222, 0.4) 0 2.4cqw, transparent 2.6cqw);
+  filter: blur(1.5px) drop-shadow(0 0 18px rgba(255, 150, 200, 0.5));
+  animation: scBreathe 5s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="sakura"] .pfSceneB {
+  background: radial-gradient(circle at 80% 10%, rgba(255, 220, 236, 0.55) 0 4cqw, rgba(255, 170, 210, 0.18) 6cqw, transparent 18cqw);
+}
+.pfScene[data-scene="sakura"] > i {
+  width: calc(13px * var(--s));
+  height: calc(9px * var(--s));
+  border-radius: 100% 0 100% 0;
+  background: linear-gradient(135deg, #fff0f6 0%, #ffb3d1 55%, #ff7fb0 100%);
+  box-shadow: 0 0 6px rgba(255, 160, 205, 0.5);
+  animation-duration: calc(var(--t) * 1.15);
+}
+
+/* 눈 내리는 밤 — 달, 쌓인 눈 언덕, 천천히 내리는 눈. */
+.pfScene[data-scene="snow"] { --sc-bg: linear-gradient(180deg, #08112a 0%, #13234a 55%, #2a3d68 100%); }
+.pfScene[data-scene="snow"] .pfSceneA {
+  inset: auto;
+  right: 10%;
+  top: 9%;
+  width: 11cqw;
+  height: 11cqw;
+  max-width: 22cqh;
+  max-height: 22cqh;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fffdf2 0%, #f1ecd4 55%, #d9d2b4 100%);
+  box-shadow: 0 0 40px rgba(255, 250, 220, 0.55), 0 0 140px rgba(190, 210, 255, 0.35);
+}
+.pfScene[data-scene="snow"] .pfSceneB {
+  top: auto;
+  height: 28%;
+  background:
+    radial-gradient(ellipse 60% 70% at 20% 100%, rgba(225, 236, 255, 0.32), transparent 70%),
+    radial-gradient(ellipse 55% 60% at 78% 100%, rgba(225, 236, 255, 0.26), transparent 70%);
+}
+.pfScene[data-scene="snow"] > i {
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 45%, rgba(255, 255, 255, 0.2) 70%, transparent 72%);
+  opacity: 0.9;
+  animation-duration: calc(var(--t) * 1.4);
+}
+
+/* 네온 시티 — 빛나는 빌딩 숲, 흘러오는 원근 격자 바닥, 떠오르는 네온 먼지. */
+.pfScene[data-scene="neon"] { --sc-bg: linear-gradient(180deg, #0c0024 0%, #250744 45%, #4b0c5c 64%, #08010f 64.5%, #05000b 100%); }
+.pfScene[data-scene="neon"] .pfSceneA {
+  inset: auto 0 35.5% 0;
+  height: 30%;
+  /* 창문 — 세로 빛줄을 가로 어둠 띠가 끊어 작은 네모 불빛이 된다. 사이사이 분홍 창. */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 4px, #0b0218 4px 12px),
+    repeating-linear-gradient(90deg, #0b0218 0 6px, rgba(0, 229, 255, 0.6) 6px 9px, #0b0218 9px 17px, rgba(255, 90, 210, 0.55) 17px 20px, #0b0218 20px 31px);
+  clip-path: polygon(0 100%, 0 46%, 6% 46%, 6% 22%, 13% 22%, 13% 58%, 18% 58%, 18% 8%, 24% 8%, 24% 40%, 31% 40%, 31% 28%, 37% 28%, 37% 62%, 43% 62%, 43% 0, 47% 0, 47% 34%, 55% 34%, 55% 50%, 61% 50%, 61% 18%, 68% 18%, 68% 44%, 74% 44%, 74% 10%, 79% 10%, 79% 52%, 86% 52%, 86% 30%, 93% 30%, 93% 56%, 100% 56%, 100% 100%);
+  filter: drop-shadow(0 -2px 8px rgba(255, 60, 200, 0.9));
+}
+.pfScene[data-scene="neon"] .pfSceneB {
+  top: 64.5%;
+  background-image: linear-gradient(rgba(255, 60, 200, 0.75) 2px, transparent 2px), linear-gradient(90deg, rgba(0, 229, 255, 0.6) 2px, transparent 2px);
+  background-size: 60px 28px;
+  transform: perspective(260px) rotateX(58deg);
+  transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%);
+  mask-image: linear-gradient(180deg, transparent, #000 30%);
+  --drift: 0 56px;
+  animation: scDrift 1.6s linear infinite;
+}
+.pfScene[data-scene="neon"] > i {
+  width: calc(4px * var(--s));
+  height: calc(4px * var(--s));
+  border-radius: 50%;
+  background: #6ff4ff;
+  box-shadow: 0 0 10px #00e5ff;
+  animation-name: scRise;
+}
+.pfScene[data-scene="neon"] > i:nth-child(even) { background: #ff8be4; box-shadow: 0 0 10px #ff3cc8; }
+
+/* 불꽃 — 아래에서 끓는 불빛, 깜빡이며 날아오르는 불씨, 위의 연기. */
+.pfScene[data-scene="ember"] { --sc-bg: linear-gradient(180deg, #120303 0%, #2a0705 45%, #561105 82%, #8a2606 100%); }
+.pfScene[data-scene="ember"] .pfSceneA {
+  background: radial-gradient(ellipse 70% 45% at 50% 108%, rgba(255, 150, 40, 0.75), rgba(255, 70, 20, 0.35) 45%, transparent 72%);
+  animation: scFlame 1.8s ease-in-out infinite alternate;
+}
+@keyframes scFlame { from { opacity: 0.7; transform: scaleY(0.94); } to { opacity: 1; transform: scaleY(1.06); } }
+.pfScene[data-scene="ember"] .pfSceneB {
+  --drift: 500px 0;
+  background:
+    radial-gradient(ellipse 200px 60px at 100px 30px, rgba(0, 0, 0, 0.45), transparent 70%) 0 0 / 360px 90px,
+    radial-gradient(ellipse 160px 50px at 60px 40px, rgba(60, 20, 10, 0.4), transparent 70%) 0 30px / 300px 110px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 45%);
+  mask-image: linear-gradient(180deg, #000, transparent 45%);
+  animation: scDrift 26s linear infinite;
+}
+.pfScene[data-scene="ember"] > i {
+  width: calc(5px * var(--s));
+  height: calc(5px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c2 0 30%, #ffb43a 55%, #ff5a14 100%);
+  box-shadow: 0 0 10px #ff7a1a, 0 0 22px rgba(255, 90, 20, 0.6);
+  animation: scRise calc(var(--t) * 0.7) ease-out var(--d) infinite, scFlicker 0.35s steps(2) infinite;
+}
+@keyframes scFlicker { 50% { filter: brightness(1.6); } }
+
+/* 번개 폭풍 — 흐르는 먹구름, 가끔 번쩍이는 번개, 비스듬한 빗줄기. */
+.pfScene[data-scene="storm"] { --sc-bg: linear-gradient(180deg, #0a0d14 0%, #18202d 50%, #0a0e15 100%); }
+.pfScene[data-scene="storm"] .pfSceneA {
+  bottom: auto;
+  height: 46%;
+  --drift: 800px 0;
+  background:
+    radial-gradient(ellipse 260px 80px at 130px 50px, rgba(70, 82, 100, 0.85), transparent 70%) 0 0 / 420px 120px,
+    radial-gradient(ellipse 220px 70px at 80px 70px, rgba(46, 54, 68, 0.9), transparent 70%) 120px 20px / 380px 130px,
+    radial-gradient(ellipse 300px 90px at 150px 40px, rgba(30, 36, 48, 0.95), transparent 70%) 40px -20px / 460px 120px;
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
+  mask-image: linear-gradient(180deg, #000 40%, transparent);
+  animation: scDrift 40s linear infinite;
+}
+.pfScene[data-scene="storm"] .pfSceneB {
+  background: radial-gradient(ellipse 60% 50% at 64% 18%, rgba(205, 222, 255, 0.85), transparent 70%);
+  opacity: 0;
+  animation: scFlash 7s linear infinite;
+}
+.pfScene[data-scene="storm"] .pfSceneB::before {
+  content: "";
+  position: absolute;
+  left: 60%;
+  top: 6%;
+  width: 9cqw;
+  height: 58cqh;
+  background: linear-gradient(180deg, #ffffff, #c9dcff);
+  clip-path: polygon(40% 0, 62% 0, 48% 34%, 66% 34%, 30% 100%, 42% 48%, 24% 48%);
+  filter: drop-shadow(0 0 8px #bcd4ff) drop-shadow(0 0 22px #7fa6ff);
+}
+@keyframes scFlash {
+  0%, 88%, 100% { opacity: 0; }
+  89% { opacity: 1; }
+  90% { opacity: 0.2; }
+  91.5% { opacity: 0.95; }
+  94% { opacity: 0; }
+}
+.pfScene[data-scene="storm"] > i {
+  width: 1.5px;
+  height: calc(26px * var(--s));
+  background: linear-gradient(180deg, transparent, rgba(185, 205, 255, 0.6));
+  animation: scRain calc(var(--t) * 0.09) linear var(--d) infinite;
+}
+@keyframes scRain { from { transform: translate3d(0, -12cqh, 0) rotate(14deg); } to { transform: translate3d(-24cqh, 112cqh, 0) rotate(14deg); } }
+
+/* 은하 — 천천히 도는 성운, 비스듬한 은하수 띠, 반짝이는 별. */
+.pfScene[data-scene="galaxy"] { --sc-bg: radial-gradient(70% 60% at 28% 30%, #2a1960 0%, transparent 62%), radial-gradient(60% 60% at 78% 70%, #0c3a5c 0%, transparent 60%), #04030d; }
+.pfScene[data-scene="galaxy"] .pfSceneA {
+  inset: -40%;
+  background: conic-gradient(from 0deg at 50% 50%, rgba(180, 90, 255, 0.5), rgba(255, 110, 200, 0.35), rgba(70, 200, 255, 0.45), rgba(120, 80, 255, 0.4), rgba(180, 90, 255, 0.5));
+  -webkit-mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 70%);
+  mask-image: radial-gradient(closest-side, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 70%);
+  filter: blur(26px);
+  opacity: 0.75;
+  animation: scSpin 90s linear infinite;
+}
+.pfScene[data-scene="galaxy"] .pfSceneB {
+  inset: 30% -20%;
+  background:
+    radial-gradient(1px 1px at 20px 12px, #fff, transparent) 0 0 / 46px 30px,
+    radial-gradient(1px 1px at 8px 24px, rgba(255, 255, 255, 0.8), transparent) 0 0 / 34px 38px,
+    linear-gradient(180deg, transparent, rgba(220, 200, 255, 0.22) 45%, rgba(255, 255, 255, 0.3) 50%, rgba(200, 220, 255, 0.22) 55%, transparent);
+  transform: rotate(-18deg);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+}
+.pfScene[data-scene="galaxy"] > i {
+  top: var(--y);
+  width: calc(3px * var(--s));
+  height: calc(3px * var(--s));
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px #fff, 0 0 12px rgba(170, 190, 255, 0.8);
+  animation: scTwinkle calc(var(--t) / 4) ease-in-out var(--d) infinite alternate;
+}
+.pfScene[data-scene="galaxy"] > i:nth-child(5n) { width: calc(5px * var(--s)); height: calc(5px * var(--s)); background: #ffe9b8; }
+
+/* 황금 궁전 — 위에서 도는 금빛 햇살, 금 격자 무늬와 지나가는 광택, 천천히 내리는 금가루. */
+.pfScene[data-scene="royal"] { --sc-bg: radial-gradient(90% 70% at 50% 0%, #6e4a10 0%, #2c1b05 55%, #110a02 100%); }
+.pfScene[data-scene="royal"] .pfSceneA {
+  inset: auto;
+  left: 50%;
+  top: calc(-14cqh - 100cqw); /* 햇살의 중심이 장면 위 가운데 바로 위에 오게 */
+  width: 200cqw;
+  height: 200cqw;
+  margin-left: -100cqw;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, 0.2) 0deg 4deg, transparent 4deg 12deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent 60%);
+  mask-image: radial-gradient(closest-side, #000 10%, transparent 60%);
+  animation: scSpin 80s linear infinite;
+}
+.pfScene[data-scene="royal"] .pfSceneB {
+  background:
+    linear-gradient(105deg, transparent 40%, rgba(255, 236, 180, 0.22) 50%, transparent 60%) 0 0 / 300% 100%,
+    repeating-linear-gradient(45deg, rgba(255, 210, 120, 0.08) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, rgba(255, 210, 120, 0.08) 0 1px, transparent 1px 26px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%);
+  mask-image: linear-gradient(180deg, #000, transparent 75%);
+  animation: scSheen 6s ease-in-out infinite;
+}
+@keyframes scSheen { from { background-position: 120% 0, 0 0, 0 0; } to { background-position: -20% 0, 0 0, 0 0; } }
+.pfScene[data-scene="royal"] > i {
+  width: calc(4px * var(--s));
+  height: calc(4px * var(--s));
+  background: #ffe7a3;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px #ffc84a);
+  animation: scFall calc(var(--t) * 1.5) linear var(--d) infinite, scTwinkleOnly 1.4s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="royal"] > i:nth-child(3n) { width: calc(8px * var(--s)); height: calc(8px * var(--s)); }
+@keyframes scTwinkleOnly { from { opacity: 0.3; } to { opacity: 1; } }
+
+/* ── 보석 상점 배경(0. 설계/25. 프로필 꾸미기.md "보석 상점") ─────────────────────────────── */
+/* 불꽃놀이 — 밤하늘에 차례로 터지는 색색의 불꽃(고리처럼 퍼졌다 사라진다), 아래 도시 실루엣과 물빛. */
+.pfScene[data-scene="fireworks"] { --sc-bg: linear-gradient(180deg, #05061a 0%, #0f1236 60%, #1d1440 78%, #06050f 78.5%, #030208 100%); }
+.pfScene[data-scene="fireworks"] .pfSceneA {
+  inset: auto 0 21.5% 0;
+  height: 16%;
+  background: #04030a;
+  clip-path: polygon(0 100%, 0 60%, 5% 60%, 5% 30%, 9% 30%, 9% 55%, 15% 55%, 15% 18%, 18% 18%, 18% 8%, 20% 8%, 20% 18%, 23% 18%, 23% 50%, 30% 50%, 30% 36%, 36% 36%, 36% 64%, 44% 64%, 44% 26%, 49% 26%, 49% 46%, 56% 46%, 56% 12%, 60% 12%, 60% 40%, 68% 40%, 68% 58%, 74% 58%, 74% 22%, 80% 22%, 80% 48%, 87% 48%, 87% 34%, 93% 34%, 93% 62%, 100% 62%, 100% 100%);
+}
+.pfScene[data-scene="fireworks"] .pfSceneB {
+  top: 78.5%;
+  background: repeating-linear-gradient(180deg, rgba(255, 190, 120, 0.16) 0 2px, transparent 2px 8px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+  animation: scBreathe 1.6s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="fireworks"] > i {
+  top: calc(4% + var(--y) * 0.5);
+  width: calc(46cqh * var(--s));
+  height: calc(46cqh * var(--s));
+  margin: calc(-23cqh * var(--s)) 0 0 calc(-23cqh * var(--s));
+  border-radius: 50%;
+  --fc: #ffd166;
+  background: repeating-conic-gradient(var(--fc) 0deg 3deg, transparent 3deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 18%, #000 24% 46%, transparent 50%);
+  mask-image: radial-gradient(circle, transparent 0 18%, #000 24% 46%, transparent 50%);
+  filter: drop-shadow(0 0 6px var(--fc));
+  animation: scBurst calc(var(--t) * 0.32) cubic-bezier(0.1, 0.7, 0.3, 1) var(--d) infinite;
+}
+.pfScene[data-scene="fireworks"] > i:nth-child(4n + 1) { --fc: #ff5fa2; }
+.pfScene[data-scene="fireworks"] > i:nth-child(4n + 2) { --fc: #6ff4ff; }
+.pfScene[data-scene="fireworks"] > i:nth-child(4n + 3) { --fc: #b98cff; }
+.pfScene[data-scene="fireworks"] > i:nth-child(n + 16) {
+  width: 2px; height: 2px; margin: 0; border-radius: 50%; background: #fff; filter: none;
+  -webkit-mask-image: none; mask-image: none; animation: scTwinkle calc(var(--t) / 4) ease-in-out var(--d) infinite alternate;
+}
+@keyframes scBurst {
+  0% { transform: scale(0.05); opacity: 0; }
+  8% { opacity: 1; }
+  55% { opacity: 0.9; }
+  100% { transform: scale(1) translateY(6%); opacity: 0; }
+}
+
+/* 반딧불 숲 — 푸른 밤 숲, 앞뒤 두 겹 전나무 실루엣, 깜빡이며 떠도는 반딧불. */
+.pfScene[data-scene="fireflies"] { --sc-bg: radial-gradient(80% 60% at 50% 0%, #1d3b4a 0%, transparent 70%), linear-gradient(180deg, #0a1c22 0%, #08151a 55%, #030909 100%); }
+.pfScene[data-scene="fireflies"] .pfSceneA,
+.pfScene[data-scene="fireflies"] .pfSceneB {
+  top: auto;
+  height: 46%;
+  background: #061013;
+  clip-path: polygon(0 100%, 0 40%, 4% 10%, 8% 40%, 10% 30%, 14% 0, 18% 32%, 21% 22%, 25% 48%, 28% 20%, 33% 2%, 38% 30%, 41% 18%, 45% 44%, 49% 14%, 54% 0, 58% 30%, 62% 18%, 66% 42%, 70% 8%, 75% 36%, 78% 22%, 83% 4%, 87% 34%, 91% 20%, 95% 44%, 98% 12%, 100% 30%, 100% 100%);
+}
+.pfScene[data-scene="fireflies"] .pfSceneA { height: 58%; background: #0b1f24; opacity: 0.85; transform: scaleX(-1.15); }
+.pfScene[data-scene="fireflies"] > i {
+  top: calc(30% + var(--y) * 0.65);
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle, #fbffb0 0 30%, #d4ff5c 60%, transparent 72%);
+  box-shadow: 0 0 12px 4px rgba(200, 255, 90, 0.45);
+  animation: scWander calc(var(--t) * 0.9) ease-in-out var(--d) infinite alternate, scGlow 1.8s ease-in-out var(--d) infinite alternate;
+}
+@keyframes scWander {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(calc(var(--w) * 6cqw), -5cqh); }
+  66% { transform: translate(calc(var(--w) * -4cqw), -9cqh); }
+  100% { transform: translate(calc(var(--w) * 8cqw), -3cqh); }
+}
+@keyframes scGlow { from { opacity: 0.1; } to { opacity: 1; } }
+
+/* 디지털 비 — 검은 초록 화면에 쏟아지는 글자 줄기(머리는 밝고 꼬리는 사라진다). */
+.pfScene[data-scene="coderain"] { --sc-bg: radial-gradient(70% 60% at 50% 40%, #04260f 0%, transparent 70%), #010703; }
+.pfScene[data-scene="coderain"] .pfSceneA {
+  background: repeating-linear-gradient(180deg, rgba(0, 255, 120, 0.04) 0 1px, transparent 1px 4px);
+}
+.pfScene[data-scene="coderain"] .pfSceneB {
+  background: radial-gradient(ellipse at 50% 120%, rgba(0, 255, 120, 0.18), transparent 60%);
+}
+.pfScene[data-scene="coderain"] > i {
+  width: auto;
+  height: auto;
+  font-family: "Rajdhani", ui-monospace, monospace;
+  font-size: calc(15px * var(--s));
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #29ff7e;
+  text-shadow: 0 0 6px #00ff6a;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 70%);
+  mask-image: linear-gradient(180deg, transparent, #000 70%);
+  animation: scCode calc(var(--t) * 0.45) linear var(--d) infinite;
+}
+.pfScene[data-scene="coderain"] > i::before { content: "7ア1ウ0カ9キ4ク2ケ8コ5サ3シ"; }
+.pfScene[data-scene="coderain"] > i:nth-child(odd)::before { content: "ハ0ミ6ヒ3ー1ウ9シ4ナ2モ8ニ"; }
+.pfScene[data-scene="coderain"] > i::after { content: "█"; display: block; color: #e8ffe9; text-shadow: 0 0 10px #b8ffcc; }
+@keyframes scCode { from { transform: translateY(-110%); } to { transform: translateY(115cqh); } }
+
+/* 크리스탈 동굴 — 보랏빛 동굴 바닥에서 솟은 빛나는 수정 기둥, 위에서 새는 빛, 떠오르는 반짝이. */
+.pfScene[data-scene="crystal"] { --sc-bg: radial-gradient(70% 55% at 50% 100%, #3b1670 0%, transparent 70%), linear-gradient(180deg, #0d0618 0%, #180a2c 60%, #0a0414 100%); }
+.pfScene[data-scene="crystal"] .pfSceneA {
+  top: auto;
+  height: 52%;
+  background: linear-gradient(90deg, #7f5cff, #e18bff 30%, #6fe7ff 55%, #b48cff 80%, #ff9be0);
+  clip-path: polygon(0 100%, 2% 60%, 5% 100%, 7% 40%, 10% 70%, 12% 22%, 16% 100%, 22% 100%, 24% 54%, 27% 100%, 34% 100%, 37% 30%, 40% 64%, 42% 6%, 47% 100%, 53% 100%, 56% 44%, 58% 72%, 61% 18%, 65% 100%, 72% 100%, 74% 50%, 77% 100%, 80% 36%, 83% 70%, 86% 12%, 90% 100%, 94% 58%, 97% 100%, 100% 76%, 100% 100%);
+  filter: drop-shadow(0 0 14px rgba(200, 140, 255, 0.85));
+  opacity: 0.9;
+  animation: scCrystal 4s ease-in-out infinite alternate;
+}
+@keyframes scCrystal { from { filter: drop-shadow(0 0 8px rgba(200, 140, 255, 0.6)) brightness(0.85); } to { filter: drop-shadow(0 0 22px rgba(160, 230, 255, 0.95)) brightness(1.15); } }
+.pfScene[data-scene="crystal"] .pfSceneB {
+  inset: -10% 20% 30%;
+  background: linear-gradient(170deg, rgba(220, 200, 255, 0.28), transparent 70%);
+  clip-path: polygon(40% 0, 60% 0, 85% 100%, 15% 100%);
+  filter: blur(8px);
+  animation: scBreathe 5s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="crystal"] > i {
+  width: calc(5px * var(--s));
+  height: calc(5px * var(--s));
+  background: #f0e2ff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 4px #c89bff);
+  animation: scRise calc(var(--t) * 1.3) linear var(--d) infinite, scTwinkleOnly 1.2s ease-in-out infinite alternate;
+}
+
+/* 해파리 바다 — 짙은 바다를 빛나는 해파리가 오므렸다 폈다 하며 떠오른다. */
+.pfScene[data-scene="jellyfish"] { --sc-bg: radial-gradient(70% 50% at 50% 0%, #103a66 0%, transparent 70%), linear-gradient(180deg, #06182f 0%, #030c1c 60%, #010409 100%); }
+.pfScene[data-scene="jellyfish"] .pfSceneA {
+  background: repeating-linear-gradient(98deg, rgba(120, 190, 255, 0.07) 0 3%, transparent 3% 9%);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 70%);
+  mask-image: linear-gradient(180deg, #000, transparent 70%);
+  animation: scRays 12s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="jellyfish"] > i {
+  width: calc(44px * var(--s));
+  height: calc(66px * var(--s));
+  --jc: #ff8be4;
+  background:
+    radial-gradient(ellipse 50% 42% at 50% 30%, color-mix(in srgb, var(--jc) 70%, white) 0 30%, color-mix(in srgb, var(--jc) 55%, transparent) 60%, transparent 72%) 0 0 / 100% 70% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 18%, color-mix(in srgb, var(--jc) 55%, transparent) 18% 24%, transparent 24% 38%) 0 100% / 100% 50% no-repeat;
+  border-radius: 50% 50% 30% 30% / 40% 40% 20% 20%;
+  filter: drop-shadow(0 0 8px var(--jc));
+  opacity: 0.85;
+  animation: scRise calc(var(--t) * 1.8) linear var(--d) infinite, scPulse 2.2s ease-in-out infinite;
+}
+.pfScene[data-scene="jellyfish"] > i:nth-child(3n) { --jc: #6ff4ff; }
+.pfScene[data-scene="jellyfish"] > i:nth-child(3n + 1) { --jc: #b98cff; }
+.pfScene[data-scene="jellyfish"] > i:nth-child(n + 13) { width: calc(3px * var(--s)); height: calc(3px * var(--s)); border-radius: 50%; background: #bfe6ff; filter: none; animation: scRise calc(var(--t) * 1.2) linear var(--d) infinite; }
+@keyframes scPulse { 50% { scale: 0.86 1.1; } }
+
+/* ── 커스텀 배경 — 위 · 아래 색, 빛(위치), 큰 그림, 무늬, 알갱이를 고른 대로 ─────────────────────── */
+.pfScene[data-scene="custom"] { --sc-bg: linear-gradient(180deg, var(--c-top), var(--c-bot)); }
+.pfScene[data-scene="custom"][data-glow="top"] { --sc-bg: radial-gradient(90% 60% at 50% -5%, color-mix(in srgb, var(--c-glow) 60%, transparent), transparent 70%), linear-gradient(180deg, var(--c-top), var(--c-bot)); }
+.pfScene[data-scene="custom"][data-glow="center"] { --sc-bg: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--c-glow) 50%, transparent), transparent 72%), linear-gradient(180deg, var(--c-top), var(--c-bot)); }
+.pfScene[data-scene="custom"][data-glow="bottom"] { --sc-bg: radial-gradient(90% 60% at 50% 108%, color-mix(in srgb, var(--c-glow) 65%, transparent), transparent 70%), linear-gradient(180deg, var(--c-top), var(--c-bot)); }
+/* 큰 그림(A) */
+.pfScene[data-scene="custom"] .pfSceneA { inset: auto; display: none; }
+.pfScene[data-scene="custom"]:not([data-shape="none"]) .pfSceneA { display: block; }
+.pfScene[data-scene="custom"][data-shape="sun"] .pfSceneA {
+  left: 50%; top: 58%; width: 30cqw; height: 30cqw; max-width: 50cqh; max-height: 50cqh; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-glow) 30%, #fff6c8), var(--c-glow));
+  box-shadow: 0 0 60px color-mix(in srgb, var(--c-glow) 80%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 55%, transparent 55% 60%, #000 60% 68%, transparent 68% 73%, #000 73% 80%, transparent 80% 85%, #000 85%);
+  mask-image: linear-gradient(180deg, #000 0 55%, transparent 55% 60%, #000 60% 68%, transparent 68% 73%, #000 73% 80%, transparent 80% 85%, #000 85%);
+  animation: scSun 7s ease-in-out infinite alternate;
+}
+.pfScene[data-scene="custom"][data-shape="moon"] .pfSceneA {
+  right: 10%; top: 10%; width: 12cqw; height: 12cqw; max-width: 24cqh; max-height: 24cqh; border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffdf2, color-mix(in srgb, var(--c-glow) 25%, #e9e3c8) 60%, color-mix(in srgb, var(--c-glow) 35%, #cfc6a6));
+  box-shadow: 0 0 40px color-mix(in srgb, var(--c-glow) 55%, transparent), 0 0 120px color-mix(in srgb, var(--c-glow) 30%, transparent);
+}
+.pfScene[data-scene="custom"][data-shape="planet"] .pfSceneA {
+  right: 14%; top: 16%; width: 16cqw; height: 16cqw; max-width: 32cqh; max-height: 32cqh; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, color-mix(in srgb, var(--c-glow) 40%, white), var(--c-glow) 45%, color-mix(in srgb, var(--c-glow) 40%, #000));
+  box-shadow: 0 0 50px color-mix(in srgb, var(--c-glow) 45%, transparent);
+}
+.pfScene[data-scene="custom"][data-shape="planet"] .pfSceneA::after {
+  content: ""; position: absolute; left: -38%; top: 38%; width: 176%; height: 24%; border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--c-glow) 45%, white);
+  transform: rotate(-16deg);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 40%, #000 40%);
+  mask-image: linear-gradient(180deg, transparent 0 40%, #000 40%);
+}
+.pfScene[data-scene="custom"][data-shape="halo"] .pfSceneA {
+  left: 50%; top: 50%; width: 70cqh; height: 70cqh; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(from 0deg, transparent, var(--c-glow), transparent 30%, var(--c-glow) 55%, transparent 70%, var(--c-glow) 90%, transparent);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 80%, #000 84%, #000 90%, transparent 94%);
+  mask-image: radial-gradient(closest-side, transparent 80%, #000 84%, #000 90%, transparent 94%);
+  filter: drop-shadow(0 0 10px var(--c-glow));
+  animation: scSpinCenter 18s linear infinite;
+}
+@keyframes scSpinCenter { to { transform: translate(-50%, -50%) rotate(1turn); } }
+/* 무늬(B) */
+.pfScene[data-scene="custom"] .pfSceneB { opacity: 0.9; }
+.pfScene[data-scene="custom"][data-pattern="grid"] .pfSceneB { background-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px); background-size: 34px 34px; }
+.pfScene[data-scene="custom"][data-pattern="stripes"] .pfSceneB { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 10px, transparent 10px 26px); }
+.pfScene[data-scene="custom"][data-pattern="dots"] .pfSceneB { background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 1.4px, transparent 1.6px) 0 0 / 18px 18px; }
+.pfScene[data-scene="custom"][data-pattern="waves"] .pfSceneB {
+  background: radial-gradient(ellipse 40px 12px at 50% 100%, transparent 70%, rgba(255, 255, 255, 0.08) 72%, transparent 80%) 0 0 / 40px 20px;
+  --drift: 40px 0;
+  animation: scDrift 3s linear infinite;
+}
+/* 알갱이(i) — 고른 모양과 색(--c-part) */
+.pfScene[data-scene="custom"] > i { background: var(--c-part); }
+.pfScene[data-scene="custom"][data-part="snow"] > i { width: calc(6px * var(--s)); height: calc(6px * var(--s)); border-radius: 50%; box-shadow: 0 0 6px color-mix(in srgb, var(--c-part) 60%, transparent); animation-duration: calc(var(--t) * 1.4); }
+.pfScene[data-scene="custom"][data-part="petals"] > i { width: calc(13px * var(--s)); height: calc(9px * var(--s)); border-radius: 100% 0 100% 0; background: linear-gradient(135deg, color-mix(in srgb, var(--c-part) 40%, white), var(--c-part)); }
+.pfScene[data-scene="custom"][data-part="bubbles"] > i { width: calc(12px * var(--s)); height: calc(12px * var(--s)); border-radius: 50%; background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.7) 0 18%, transparent 30%); border: 1.5px solid var(--c-part); animation-name: scRise; }
+.pfScene[data-scene="custom"][data-part="embers"] > i { width: calc(5px * var(--s)); height: calc(5px * var(--s)); border-radius: 50%; box-shadow: 0 0 10px var(--c-part); animation: scRise calc(var(--t) * 0.7) ease-out var(--d) infinite, scFlicker 0.35s steps(2) infinite; }
+.pfScene[data-scene="custom"][data-part="stars"] > i { top: var(--y); width: calc(3px * var(--s)); height: calc(3px * var(--s)); border-radius: 50%; box-shadow: 0 0 6px var(--c-part); animation: scTwinkle calc(var(--t) / 4) ease-in-out var(--d) infinite alternate; }
+.pfScene[data-scene="custom"][data-part="rain"] > i { width: 1.5px; height: calc(26px * var(--s)); background: linear-gradient(180deg, transparent, var(--c-part)); opacity: 0.7; animation: scRain calc(var(--t) * 0.09) linear var(--d) infinite; }
+.pfScene[data-scene="custom"][data-part="hearts"] > i {
+  width: auto; height: auto; background: none;
+  font-size: calc(15px * var(--s)); font-style: normal; line-height: 1; color: var(--c-part);
+  text-shadow: 0 0 6px var(--c-part);
+  animation-name: scRise; animation-duration: calc(var(--t) * 1.3);
+}
+.pfScene[data-scene="custom"][data-part="hearts"] > i::before { content: "\2665"; }
+.pfScene[data-scene="custom"][data-part="sparkles"] > i {
+  width: calc(7px * var(--s)); height: calc(7px * var(--s));
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 4px var(--c-part));
+  animation: scFall calc(var(--t) * 1.5) linear var(--d) infinite, scTwinkleOnly 1.2s ease-in-out infinite alternate;
+}
+
+/* ── 편집 창 — 묶음 제목, 값 · 보유 표, 새로 만들기, 지우기, 만들기 화면 ── */
+.decoThemeWrap { display: flex; flex-direction: column; }
+.decoGroup { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: #fff; }
+.decoGroup:first-child { margin-top: 0; }
+.decoGroup small { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--text-muted); }
+.decoThemePrice, .decoThemeOwned {
+  position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+  font-size: 12px; font-style: normal; font-weight: 800; border-radius: 999px;
+}
+.decoThemePrice { color: #fff; background: rgba(0, 0, 0, 0.62); border: 1px solid rgba(124, 200, 255, 0.5); }
+.decoThemePrice.armed { color: #1d1400; background: #ffd166; border-color: #ffd166; animation: accountArmed 0.9s ease-in-out infinite alternate; }
+.decoThemeOwned { color: #0b2416; background: #9fe6bd; }
+.decoTheme.forSale .decoSwatch::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0, 0, 0, 0.45)); }
+.decoSwatch.decoMakeSwatch { display: grid; place-items: center; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 10px, transparent 10px 20px), rgba(255, 255, 255, 0.03); border: 1.5px dashed rgba(255, 209, 102, 0.45); }
+.decoMakePlus { font-size: 40px; font-weight: 300; line-height: 1; color: #ffd166; }
+.decoMake.locked .decoMakeSwatch { filter: grayscale(1) brightness(0.6); }
+.decoDel {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px;
+  font-size: 12px; font-weight: 800; color: #fff; border-radius: 999px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.decoDel:hover, .decoDel.armed { background: #d45f5f; border-color: #ee8f8f; }
+
+.decoBuilder[hidden] { display: none; }
+.decoBuilderHead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 16px; color: #fff; }
+.decoBack { padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--text); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: rgba(255, 255, 255, 0.05); cursor: pointer; }
+.decoPreview { position: relative; height: 200px; overflow: hidden; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.8); }
+.decoChoice { margin-top: 14px; }
+.decoChoiceLabel { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-muted); }
+.decoPalettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.decoPalette {
+  width: 38px; height: 38px; padding: 0; cursor: pointer; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: radial-gradient(circle at 70% 28%, var(--d) 0 12%, transparent 14%), radial-gradient(circle at 50% 0%, var(--c), transparent 60%), linear-gradient(180deg, var(--a), var(--b));
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.decoPalette:hover { transform: scale(1.1); border-color: #fff; }
+.decoColors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.decoColor { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+.decoColor input { width: 100%; height: 36px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; background: none; cursor: pointer; }
+.decoColor input::-webkit-color-swatch-wrapper { padding: 3px; }
+.decoColor input::-webkit-color-swatch { border: 0; border-radius: 7px; }
+.decoChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.decoChip { padding: 6px 11px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text-dim); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(255, 255, 255, 0.04); cursor: pointer; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease; }
+.decoChip:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+.decoChip.on { color: #1d1400; background: #ffd166; border-color: #ffd166; }
+.decoMakeBar { position: sticky; bottom: -30px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px -26px -30px; padding: 14px 26px 18px; background: linear-gradient(180deg, rgba(12, 14, 22, 0.6), rgba(12, 14, 22, 0.98) 30%); }
+.decoMakeBar > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+.decoMakeBtn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── 프로필 패널에 입히기 — 오로라가 아니면 원래 덩어리 · 격자를 끄고 장면이 패널 보이는 곳 전체를 덮는다(스크롤해도 따라온다). ── */
+#profilePanel:not([data-theme="aurora"]) > .pfBackdrop {
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 94vh;
+  margin-bottom: -94vh;
+}
+#profilePanel:not([data-theme="aurora"]) .pfBlob,
+#profilePanel:not([data-theme="aurora"]) .pfGrid { display: none; }
+#profilePanel:not([data-theme="aurora"]) { background: #090b12; }
+/* 글이 장면 위에서도 읽히게 — 히어로 아래와 섹션 카드에 어두운 유리를 깐다. */
+#profilePanel:not([data-theme="aurora"]) .pfHero {
+  background: linear-gradient(180deg, rgba(4, 6, 12, 0.05), rgba(4, 6, 12, 0.45));
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+#profilePanel:not([data-theme="aurora"]) .pfHeroRays { opacity: 0.45; }
+#profilePanel:not([data-theme="aurora"]) .pfSection,
+#profilePanel:not([data-theme="aurora"]) #profileExpBlock,
+#profilePanel:not([data-theme="aurora"]) .pfHighlights > * {
+  background-color: rgba(8, 10, 18, 0.62);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* 꾸미기 단추 — 닫기 단추 왼쪽. */
+#profilePanel > .pfDecoBtn {
+  position: absolute;
+  top: 18px;
+  right: 76px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 16px 0 13px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#profilePanel > .pfDecoBtn svg { width: 18px; height: 18px; fill: none; stroke: #ffd166; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#profilePanel > .pfDecoBtn:hover { transform: translateY(-1px); border-color: rgba(255, 209, 102, 0.6); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 0 4px rgba(255, 209, 102, 0.12); }
+
+/* 자기소개 — 이름 아래 따옴표 한 줄. */
+.pfBio {
+  position: relative;
+  max-width: 640px;
+  margin: 12px 0 0;
+  padding: 9px 16px 9px 30px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  background: rgba(6, 8, 14, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  word-break: break-word;
+}
+.pfBio::before {
+  content: "\201C";
+  position: absolute;
+  left: 9px;
+  top: -2px;
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-style: normal;
+  color: var(--rank-color-light, #ffd166);
+  opacity: 0.85;
+}
+
+/* 진열장 — 등급 색으로 빛나는 카드 4장. 신성 이상은 위로 광택이 지나간다. */
+.pfShowcase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.pfShowCard, .hShowCard, .decoSlot.filled, .decoSkin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 12px 13px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(90% 70% at 50% 30%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, #10131c), #0b0d14 80%);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px -14px color-mix(in srgb, var(--c) 70%, transparent);
+}
+.pfShowArt {
+  display: block;
+  height: 92px;
+  background: var(--thumb, none) center / contain no-repeat;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.6));
+}
+.pfShowArt:not(.has) { background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 65%); opacity: 0.6; }
+.pfShowText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pfShowName { font-size: 15px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfShowMeta { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--c) 80%, white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pfShowCard[data-rarity="divine"]::after, .pfShowCard[data-rarity="legendary"]::after, .pfShowCard[data-rarity="ultimate"]::after,
+.hShowCard[data-rarity="divine"]::after, .hShowCard[data-rarity="legendary"]::after, .hShowCard[data-rarity="ultimate"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%) 0 0 / 260% 100%;
+  animation: pfShowSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes pfShowSheen { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+.pfShowCard[data-rarity="ultimate"] { border-color: transparent; background-clip: padding-box; }
+.pfShowCard[data-rarity="ultimate"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7af0ff, #b79bff, #ff8fd1, #ffe59a, #7af0ff) 0 0 / 300% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: dwRainbow 3s linear infinite;
+  pointer-events: none;
+}
+.pfShowCard { cursor: pointer; transition: transform 0.18s ease; }
+.pfShowCard:hover { transform: translateY(-3px); }
+.pfShowEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 150px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border: 1.5px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.pfShowEmpty:hover { color: #fff; border-color: rgba(255, 209, 102, 0.6); background: rgba(255, 209, 102, 0.06); }
+.pfShowPlus { font-size: 30px; font-weight: 300; line-height: 1; color: #ffd166; }
+
+/* ── 편집 창(오른쪽 서랍) ── */
+#profileDecoScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  justify-content: flex-end;
+  background: linear-gradient(90deg, transparent 40%, rgba(3, 5, 10, 0.55));
+}
+#profileDecoScreen[hidden] { display: none; }
+#profileDecoPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  height: 100%;
+  background: linear-gradient(180deg, rgba(22, 25, 38, 0.94), rgba(12, 14, 22, 0.96));
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: -40px 0 90px rgba(0, 0, 0, 0.55);
+}
+#profileDecoPanel.decoIn { animation: decoIn 0.38s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes decoIn { from { transform: translateX(40px); opacity: 0; } }
+.decoHead { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 26px 26px 16px; }
+.decoEyebrow { font-family: var(--font-logo); font-size: 12px; font-weight: 700; letter-spacing: 0.4em; color: #ffd166; }
+.decoHead h3 { margin: 4px 0 0; font-size: 24px; font-weight: 900; color: #fff; }
+.decoDone {
+  padding: 10px 20px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-ink, #251800);
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffe7a6, var(--accent) 55%, #f0b63e);
+  box-shadow: 0 8px 22px -8px rgba(255, 209, 102, 0.7);
+  cursor: pointer;
+}
+.decoTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 26px; padding: 5px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.07); }
+.decoTab { padding: 10px 6px; font: inherit; font-size: 14px; font-weight: 800; color: var(--text-muted); border: 0; border-radius: 10px; background: transparent; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.decoTab:hover { color: #fff; }
+.decoTab.active { color: #1d1400; background: linear-gradient(180deg, #ffe7a6, #ffd166); box-shadow: 0 6px 16px -6px rgba(255, 209, 102, 0.7); }
+.decoBody { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 26px 30px; }
+.decoPage[hidden] { display: none; }
+.decoHint { margin: 0 0 14px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+.decoMessage { min-height: 1.4em; margin: 12px 0 0; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.decoMessage[data-kind="ok"] { color: #9fe6bd; }
+.decoMessage[data-kind="error"] { color: #ff9b9b; }
+
+.decoThemeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.decoTheme {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.decoTheme:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.28); }
+.decoTheme.on { border-color: #ffd166; box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.18), 0 12px 28px -10px rgba(255, 209, 102, 0.5); }
+.decoSwatch { position: relative; display: block; height: 96px; overflow: hidden; border-radius: 11px; }
+.decoTheme.locked .decoSwatch { filter: grayscale(0.75) brightness(0.55); }
+.decoTheme.locked { cursor: not-allowed; }
+.decoTheme.deny { animation: agShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.decoThemeName { padding: 0 4px; font-size: 14px; font-weight: 800; }
+.decoThemeNow, .decoThemeLock {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 800;
+  border-radius: 999px;
+}
+.decoThemeNow { color: #1d1400; background: #ffd166; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+.decoThemeLock { color: #fff; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.18); }
+.decoThemeLock svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+.decoBioBox { position: relative; }
+#decoBioInput {
+  width: 100%;
+  min-height: 92px;
+  padding: 14px 16px 30px;
+  font: inherit;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: #fff;
+  resize: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.32);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#decoBioInput:focus { border-color: rgba(255, 209, 102, 0.6); box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.12); }
+.decoBioCount { position: absolute; right: 14px; bottom: 10px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.decoBioCount.full { color: #ffb38a; }
+.decoBioActions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.decoBioActions .decoMessage { flex: 1; margin: 0; }
+.decoSaveBtn, .decoGhostBtn { padding: 10px 18px; font: inherit; font-size: 14px; font-weight: 800; border-radius: 11px; cursor: pointer; }
+.decoSaveBtn { color: #1d1400; border: 0; background: linear-gradient(180deg, #ffe7a6, #ffd166); box-shadow: 0 8px 20px -8px rgba(255, 209, 102, 0.7); }
+.decoSaveBtn:disabled { opacity: 0.5; cursor: default; }
+.decoGhostBtn { color: var(--text); border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
+
+.decoSlots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.decoSlots.deny { animation: agShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.decoSlot.empty {
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  font-family: var(--font-logo);
+  font-size: 26px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.18);
+  border: 1.5px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+}
+.decoSlot.filled { cursor: pointer; }
+.decoSlot.filled::after {
+  content: "✕";
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.55);
+}
+.decoSlot.filled:hover { border-color: #ff8a8a; }
+.decoSlot .pfShowArt, .decoSkin .pfShowArt { height: 70px; }
+.decoSkinBar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 10px; }
+.decoSelect {
+  min-width: 0;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.decoSelect option { color: #111; }
+.decoSkinCount { font-size: 12.5px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.decoSkinGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.decoSkin { cursor: pointer; transition: transform 0.15s ease, opacity 0.15s ease; }
+.decoSkin:hover { transform: translateY(-2px); }
+.decoSkin.picked { outline: 2px solid #ffd166; outline-offset: 2px; }
+.decoSkin.picked::after {
+  content: "✓";
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #1d1400;
+  border-radius: 50%;
+  background: #ffd166;
+}
+.decoEmpty { grid-column: 1 / -1; margin: 20px 0; text-align: center; color: var(--text-muted); }
+
+/* ── 전적 머리(남이 볼 때도) — 그 사람의 테마 장면 · 자기소개 · 진열장 ── */
+.hHero[data-theme] { position: relative; isolation: isolate; }
+.hHero[data-theme]:not([data-theme="aurora"]) { padding: 16px 18px; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); }
+.hHero > .pfScene { z-index: -1; }
+.hHero > .pfScene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 7, 12, 0.55), rgba(5, 7, 12, 0.15) 60%, rgba(5, 7, 12, 0.4)); }
+.hBio { margin: 6px 0 0; font-size: 13.5px; font-style: italic; color: rgba(255, 255, 255, 0.88); word-break: break-word; }
+.hBio::before { content: "\201C"; margin-right: 3px; color: var(--rank-color, #ffd166); font-style: normal; font-weight: 900; }
+.hBio::after { content: "\201D"; margin-left: 2px; color: var(--rank-color, #ffd166); font-style: normal; font-weight: 900; }
+.hShowcase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 12px; }
+.hShowLabel { grid-column: 1 / -1; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--text-faint); }
+.hShowCard { padding: 8px 8px 9px; gap: 4px; border-radius: 12px; }
+.hShowCard .pfShowArt { height: 46px; }
+.hShowCard .pfShowName { font-size: 12px; }
+.hShowCard .pfShowMeta { font-size: 10.5px; }
+
+@media (max-width: 980px) {
+  .pfShowcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #profilePanel > .pfDecoBtn span { display: none; }
+  #profilePanel > .pfDecoBtn { padding: 0 13px; }
+}
+@media (max-width: 560px) {
+  .hShowcase { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pfScene > b, .pfScene > i, .pfShowCard::after, .hShowCard::after { animation: none !important; }
+}
+
 /* 설정(조작 키) 화면 — 다른 상점/패치노트 화면과 같은 오버레이 톤을 쓴다. */
 /* 설정(사용자 요청 — "설정도 훨씬 고퀄하게") — 왼쪽 분류 탭, 오른쪽 카드. 메뉴와 같은 어두운 판에 금색을 한 곳만 켜고,
    영문 소제목(PLAY·QUESTS처럼)을 달아 시작 메뉴와 한 벌로 보이게 한다. */
