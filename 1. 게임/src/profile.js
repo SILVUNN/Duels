@@ -4,7 +4,7 @@
 // (0. 설계/7. 경제 시스템.md "저장" 참고). 레벨/경험치/보석 계산 자체는 지금도 이 파일이
 // (즉 클라이언트가) 하고, 서버는 로그인한 계정에 최종 상태를 그대로 저장만 한다.
 
-import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP, PROFILE_DECO } from "./config.js";
+import { LEVEL, WEAPONS, SKINS, skinObtainable, DAILY_QUESTS, WEAPON_QUEST_CYCLE_DAYS, WEAPON_QUEST_TIERS, ROULETTE, ROULETTE_SKIN_RARITIES, SKIN_RARITIES, PASS, PASS_QUEST_RULES, SKIN_DRAW, COSMETICS, EARLY_ACCESS, DAILY_SHOP, PROFILE_DECO, MEMBERSHIP } from "./config.js";
 import {
   PASS_MAX_TOKENS, passRewardFor, passBonusDraws, passLevelFor, kstDateKey, kstMonthKey, passResetAt, passDailyResetAt,
   pickPassQuests, passQuestById, normalizePass, passSkinChoices, passSkinFallbackGems, PASS_SKIN_GEMS,
@@ -61,6 +61,19 @@ export function normalizeCustomSpec(raw) {
     pattern: pick(r.pattern, c.pattern, "none"),
     density: pick(r.density, c.density, "mid"),
   };
+}
+
+export function normalizeMembership(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const ms = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+  return { premiumUntil: ms(r.premiumUntil), proUntil: ms(r.proUntil) };
+}
+
+// 지금 켜진 등급 — "pro" | "premium" | null(프로가 남아 있으면 프로).
+export function membershipTierOf(m, at = Date.now()) {
+  if (m?.proUntil > at) return "pro";
+  if (m?.premiumUntil > at) return "premium";
+  return null;
 }
 
 export function normalizeDecoShop(raw) {
@@ -361,6 +374,8 @@ export function createProfile(token, username, serverProfile) {
     profileDeco: normalizeProfileDeco(serverProfile.profileDeco),
     bio: typeof serverProfile.bio === "string" ? serverProfile.bio : "",
     decoShop: normalizeDecoShop(serverProfile.decoShop),
+    // 멤버십(0. 설계/26. 멤버십.md) — 프리미엄 · 프로가 끝나는 때(ms). **서버만** 바꾼다(결제 승인). 매일 보석은 서버가 지급 누계로 준다.
+    membership: normalizeMembership(serverProfile.membership),
   };
 
   // 이번 매치의 패스 기록 — 서버에 저장하지 않는 세션 값(killsThisMatch와 같다). damage·headshotKills는
@@ -527,6 +542,7 @@ export function createProfile(token, username, serverProfile) {
     applyServerHonors(serverProfile);
     // 산 배경 · 만든 커스텀 배경(서버만 바꾼다)
     state.decoShop = normalizeDecoShop(serverProfile.decoShop);
+    state.membership = normalizeMembership(serverProfile.membership);
   }
 
   // 배경을 사거나 만들면 서버가 그 배경을 입힌 프로필을 돌려준다 — 고른 배경도 서버 값으로(adoptServerProfile 뒤에 부른다).
@@ -579,6 +595,12 @@ export function createProfile(token, username, serverProfile) {
     }
     if (typeof serverProfile.passUltimateMonth === "string" && serverProfile.passUltimateMonth !== state.passUltimateMonth) {
       state.passUltimateMonth = serverProfile.passUltimateMonth;
+      changed = true;
+    }
+    // 멤버십 — 다른 탭 · 기기에서 결제해 켜진 것도 새로고침 없이(이 값은 서버만 바꾼다, 0. 설계/26. 멤버십.md).
+    const membershipNow = normalizeMembership(serverProfile.membership);
+    if (JSON.stringify(membershipNow) !== JSON.stringify(state.membership)) {
+      state.membership = membershipNow;
       changed = true;
     }
     // 관리자가 준 패스 토큰·얼리액세스 티켓도 새로고침 없이 들어온다 — 받아 넣은 뒤 저장까지 해야 다음 조회에서 또 받지 않는다.
@@ -1932,12 +1954,19 @@ export function createProfile(token, username, serverProfile) {
       p.buys = 0;
     }
     if (p.count >= EA_PROTECT.max) return { ok: false, reason: "full" };
-    if (p.buys >= EA_PROTECT.buyPerDay) return { ok: false, reason: "limit" };
+    const limit = protectBuyLimit();
+    if (p.buys >= limit) return { ok: false, reason: "limit", limit };
     if (!trySpendGems(EA_PROTECT.priceGems)) return { ok: false, reason: "noGems" };
     p.count += 1;
     p.buys += 1;
     save();
-    return { ok: true, count: p.count, buysLeft: EA_PROTECT.buyPerDay - p.buys };
+    return { ok: true, count: p.count, buysLeft: limit - p.buys };
+  }
+
+  // 보호권을 하루에 살 수 있는 수 — 기본 3번, 프리미엄 5번 · 프로 10번(0. 설계/26. 멤버십.md).
+  function protectBuyLimit() {
+    const tier = membershipTierOf(state.membership);
+    return tier ? MEMBERSHIP.tiers[tier].protectBuyPerDay : EA_PROTECT.buyPerDay;
   }
 
   // 관리자 계정은 보호권이 줄지 않는다(예전 사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권"). 강화도 늘 성공한다(upgradeForge).
@@ -1951,13 +1980,13 @@ export function createProfile(token, username, serverProfile) {
     const buys = p.buyDay === today ? p.buys : 0;
     if (hasUnlimitedProtect()) {
       return {
-        count: EA_PROTECT.max, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
+        count: EA_PROTECT.max, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: protectBuyLimit(),
         canBuy: false, freeToday: true, unlimited: true,
       };
     }
     return {
-      count: p.count, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: EA_PROTECT.buyPerDay,
-      canBuy: p.count < EA_PROTECT.max && buys < EA_PROTECT.buyPerDay, freeToday: p.freeDay === today,
+      count: p.count, max: EA_PROTECT.max, price: EA_PROTECT.priceGems, buys, buyLimit: protectBuyLimit(),
+      canBuy: p.count < EA_PROTECT.max && buys < protectBuyLimit(), freeToday: p.freeDay === today,
     };
   }
 
@@ -2561,10 +2590,19 @@ export function createProfile(token, username, serverProfile) {
     get frame() { return equippedFrame(); },
     get historyPrivacy() { return state.historyPrivacy; },
     get profileTheme() { return profileTheme(); },
+    // 멤버십 — 지금 등급("pro" | "premium" | null)과 끝나는 때(ms, 그 등급의)
+    get membershipTier() { return membershipTierOf(state.membership); },
+    get membershipUntil() {
+      const tier = membershipTierOf(state.membership);
+      return tier === "pro" ? state.membership.proUntil : tier === "premium" ? state.membership.premiumUntil : 0;
+    },
+    get membership() { return { ...state.membership }; },
     // 산 배경 · 만든 커스텀 배경 · 오늘(KST) 더 만들 수 있는 수
     get decoShop() {
       const made = state.decoShop.day === todayKeyKST() ? state.decoShop.made : 0;
-      return { owned: [...state.decoShop.owned], customs: state.decoShop.customs.map((c) => ({ ...c })), madeToday: made };
+      const tier = membershipTierOf(state.membership);
+      return { owned: [...state.decoShop.owned], customs: state.decoShop.customs.map((c) => ({ ...c })), madeToday: made,
+        customMax: tier ? MEMBERSHIP.tiers[tier].customMax : PROFILE_DECO.customMax };
     },
     customSpecOf: (themeId) => (typeof themeId === "string" && themeId.startsWith("c:") ? state.decoShop.customs.find((c) => c.id === themeId.slice(2)) ?? null : null),
     adoptServerDecoTheme,

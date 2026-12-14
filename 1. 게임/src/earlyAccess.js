@@ -73,6 +73,6 @@ export function normalizeProtect(raw) {
     count: int(r.count, EA_PROTECT.max),
     freeDay: day(r.freeDay),
     buyDay: day(r.buyDay),
-    buys: int(r.buys, EA_PROTECT.buyPerDay),
+    buys: int(r.buys, 10), // 멤버십(프로)이면 하루 10번까지 산다 — 모양의 상한은 그 값(0. 설계/26. 멤버십.md)
   };
 }

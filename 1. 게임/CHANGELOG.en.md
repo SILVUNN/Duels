@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.225.0] — 2026-12-15
+
+### Added
+
+- Membership — buy Premium (₩10,000) or Pro (₩25,000) for 30 days from [Membership] on the top bar (buying again while active extends from the end). Premium gives 5 gems a day, room for 10 custom backgrounds and 5 Shard RPG protection purchases a day; Pro gives 10 gems a day, 15 custom backgrounds and 10 protection purchases a day. Both add an exclusive mark next to your name (Premium: golden shield, Pro: prismatic diamond). Daily gems arrive the first time you log in each day.
+
+### Changed
+
+- You can now keep up to 5 custom backgrounds (10 or 15 with a membership).
+
 ## [0.224.0] — 2026-12-15
 
 ### Added

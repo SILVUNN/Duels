@@ -6,7 +6,7 @@
 // widgets.setAmount()에 넣는다 — 클라이언트가 금액을 조작해도 승인 단계에서 서버가 자기가
 // 저장해 둔 금액과 다시 대조하므로 의미가 없다.
 
-import { fetchChargeConfig, createChargeOrder, createWeaponOrder, createDrawOrder, createCoinChargeOrder, createBundleOrder, createPassOrder } from "./api.js";
+import { fetchChargeConfig, createChargeOrder, createWeaponOrder, createDrawOrder, createCoinChargeOrder, createBundleOrder, createPassOrder, createMembershipOrder } from "./api.js";
 import { t } from "./language.js";
 
 let tossPaymentsInstance = null;
@@ -72,6 +72,11 @@ export async function createBundlePaymentOrder(token, bundleId) {
 // 정하고(3. 서버/battle_pass.py), 이미 이번 달 가진 패스면 주문 자체가 거부된다.
 export async function createPassPaymentOrder(token, tier = "royal") {
   return createPassOrder(token, tier);
+}
+
+// 멤버십(0. 설계/26. 멤버십.md) — 프리미엄 10,000원 · 프로 25,000원(30일). 금액은 서버가 정한다.
+export async function createMembershipPaymentOrder(token, tier) {
+  return createMembershipOrder(token, tier);
 }
 
 // extraParams는 charge-result.html이 결제 종류(보석 충전/얼리액세스/상품)를 구분해 다른

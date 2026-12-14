@@ -54,6 +54,7 @@ import ranks
 import rename
 import season_honors
 import mailer
+import membership
 import two_factor
 import reports
 import season
@@ -515,6 +516,8 @@ def default_profile():
         # 일이라 POST /api/profile/theme/* 가 한 트랜잭션에서 깎고 준다). owned: 산 테마 id, customs: 만든 배경의 설정,
         # day · made: 그날(KST) 만든 수(하루 PROFILE_CUSTOM_DAILY개).
         "decoShop": {"owned": [], "customs": [], "day": "", "made": 0},
+        # 멤버십(0. 설계/26. 멤버십.md, membership.py) — 프리미엄 · 프로가 끝나는 때(ms)와 매일 보석을 준 날(KST). **서버만** 바꾼다.
+        "membership": {"premiumUntil": 0, "proUntil": 0, "dailyDay": "", "dailyGiven": 0},
     }
 
 
@@ -687,7 +690,7 @@ PROFILE_BIO_MAX = 60
 PROFILE_SHOP_THEMES = {"fireworks": 50, "fireflies": 50, "coderain": 50, "crystal": 50, "jellyfish": 50}
 PROFILE_CUSTOM_PRICE = 50
 PROFILE_CUSTOM_DAILY = 3
-PROFILE_CUSTOM_MAX = 30
+PROFILE_CUSTOM_MAX = 15  # 저장 상한 — 가질 수 있는 수는 멤버십에 따라 5 · 10 · 15(membership.perk "custom_max")
 # 커스텀 배경에서 고를 수 있는 것 — 1. 게임/src/config.js의 PROFILE_DECO.custom과 같게.
 CUSTOM_GLOWS = ("none", "top", "center", "bottom")
 CUSTOM_SHAPES = ("none", "sun", "moon", "planet", "halo")
@@ -791,7 +794,7 @@ def normalize_season_honors(value):
 
 # 보호권 — 한도(최대 3장 · 하루 3번 구매)는 config.js의 EARLY_ACCESS.protect와 같다. 깨진 값은 0으로 되돌린다.
 EA_PROTECT_MAX = 3
-EA_PROTECT_BUY_PER_DAY = 3
+EA_PROTECT_BUY_PER_DAY = 10  # 저장 모양 상한 — 하루 살 수 있는 수는 멤버십에 따라 3 · 5 · 10(게임이 센다, 0. 설계/26. 멤버십.md)
 
 
 def normalize_ea_protect(value):
@@ -1095,6 +1098,7 @@ def normalize_profile(data):
         "profileDeco": normalize_profile_deco(data.get("profileDeco"), owned_skins),
         "bio": "",  # 자기소개는 저장 때 서버에 있던 값을 그대로 둔다(handle_save_profile)
         "decoShop": normalize_deco_shop(None),  # 산 배경 · 만든 배경도 서버 값 그대로(handle_save_profile)
+        "membership": membership.normalize(None),  # 멤버십도 서버 값 그대로(handle_save_profile)
     }, None
 
 
@@ -1771,6 +1775,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_charge_bundle_create_order()
         elif self.path == "/api/charge/pass/create-order":
             self.handle_charge_pass_create_order()
+        elif self.path == "/api/charge/membership/create-order":
+            self.handle_charge_membership_create_order()
         elif self.path == "/api/pass/royal/buy-rubies":
             self.handle_pass_buy_royal_rubies()
         elif self.path == "/api/pass/ultimate/buy-rubies":
@@ -2240,6 +2246,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             before = profile["quests"]["date"]
             profile = apply_daily_reset(profile)
             changed = profile["quests"]["date"] != before
+            # 멤버십 매일 보석(0. 설계/26. 멤버십.md) — 그날 처음 받는 조회에서 지급 누계에 더한다(게임이 받아 지갑에 넣는다).
+            if membership.daily_grant(profile):
+                changed = True
             # 휴면 방지 경계도 여기서 따라잡는다(0. 설계/9. 휴면 방지.md). 클라이언트가
             # 로비에 있는 동안 이 조회를 주기적으로 하므로(src/main.js의 pollProfile),
             # 월요일 09:00을 넘기는 순간 **새로고침 없이** 차감이 바로 내려간다 — 조회가
@@ -2365,6 +2374,7 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 return
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
             profile = apply_daily_reset(json.loads(row["data"]))
+            membership.daily_grant(profile)  # 멤버십 매일 보석 — 로그인한 날 몫
             conn.execute(
                 "UPDATE profiles SET data = ? WHERE username = ?",
                 (json.dumps(profile), username),
@@ -2557,8 +2567,9 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             count = shop["made"] if shop["day"] == today else 0
             if count >= PROFILE_CUSTOM_DAILY:
                 return (f"커스텀 배경은 하루 {PROFILE_CUSTOM_DAILY}개까지 만들 수 있습니다 — 내일 다시 만들어 주세요.", "daily")
-            if len(shop["customs"]) >= PROFILE_CUSTOM_MAX:
-                return (f"커스텀 배경은 {PROFILE_CUSTOM_MAX}개까지 둘 수 있습니다 — 안 쓰는 것을 지우고 만들어 주세요.", "full")
+            cap = membership.perk(profile, "custom_max")
+            if len(shop["customs"]) >= cap:
+                return (f"커스텀 배경은 {cap}개까지 둘 수 있습니다 — 안 쓰는 것을 지우거나 멤버십으로 늘려 주세요.", "full")
             if not self._take_gems(profile, PROFILE_CUSTOM_PRICE):
                 return ("보석이 부족합니다.", "gems")
             taken = {c["id"] for c in shop["customs"]}
@@ -2764,6 +2775,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["bio"] = normalize_bio((prev or {}).get("bio"))
         # 산 배경 · 만든 커스텀 배경도 서버만 바꾼다(보석) — 서버에 있던 값을 두고, 고른 배경이 그 안에 없으면 기본으로.
         profile["decoShop"] = normalize_deco_shop((prev or {}).get("decoShop"))
+        # 멤버십(결제로만 켜진다) · 매일 보석을 준 날도 서버 값.
+        profile["membership"] = membership.normalize((prev or {}).get("membership"))
         if not deco_theme_allowed(profile["profileDeco"]["theme"], profile["decoShop"]):
             profile["profileDeco"]["theme"] = ""
         if prev:
@@ -3230,7 +3243,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         wanted = [n for n in names[:200] if isinstance(n, str) and len(n) <= 20]
         # frames — 단 테두리(시즌 프로 · 엘리트, season_honors.py). 게임이 그 사람의 아바타에 테두리를 그린다(src/clubTag.js).
-        self.send_json(200, {"tags": clubs.tag_map(wanted), "frames": season_honors.frames_of(wanted)})
+        # marks — 멤버십 전용 마크(membership.py). 게임이 이름 옆에 그린다(src/clubTag.js).
+        self.send_json(200, {"tags": clubs.tag_map(wanted), "frames": season_honors.frames_of(wanted), "marks": membership.marks_of(wanted)})
 
     def handle_club_overview(self):
         username = self.require_auth()
@@ -4135,6 +4149,23 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             return
         self.send_json(200, order)
 
+    # 멤버십(프리미엄 10,000원 · 프로 25,000원, 30일) — 금액은 서버가 정한다(membership.TIERS). 승인되면 payments.confirm_order가 켠다.
+    def handle_charge_membership_create_order(self):
+        username = self.require_auth()
+        if username is None:
+            return
+        if not payments.configured():
+            self.send_json(503, {"error": "결제가 아직 설정되지 않았습니다."})
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        order, error = payments.create_membership_order(username, data.get("tier") if isinstance(data, dict) else None)
+        if error:
+            self.send_json(400, {"error": error})
+            return
+        self.send_json(200, order)
+
     # 로얄 패스를 루비 5개로 산다 — 서버가 그 자리에서 루비를 깎고 로얄을 켠 프로필 전체를 돌려준다.
     # 클라이언트는 그걸 받아들인다(src/profile.js의 adoptServerProfile — 보석 상품 구매와 같은 길).
     def handle_pass_buy_royal_rubies(self):
@@ -4558,6 +4589,7 @@ def main():
     reports.init(DB_PATH)
     weapon_rewards.init(DB_PATH)
     two_factor.init(DB_PATH)  # 2단계 인증(등록한 이메일)
+    membership.init(DB_PATH)  # 멤버십 — 이름 옆 전용 마크를 읽는다
     season_honors.init(DB_PATH)  # 시즌 프로 · 엘리트 칭호와 테두리(리더보드를 새로 만들 때 준다)  # 무기 리더보드 매일 낮 12시 보상(처음 켜면 다음 낮 12시부터)
     rename.init(DB_PATH)
     songs.init(DB_PATH)

@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import battle_pass
 import bundles
 import currency
+import membership
 from weapon_prices import WEAPON_CASH_PRICES_WON
 
 GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
@@ -240,6 +241,26 @@ def create_pass_order(username, tier="royal"):
     return {"orderId": order_id, "amount": amount, "month": month}, None
 
 
+def create_membership_order(username, tier):
+    """멤버십(0. 설계/26. 멤버십.md)을 현금으로 사는 주문 — 금액(membership.TIERS)은 서버가 정한다. 이미 켜져 있어도 살 수 있다(30일을
+    그 끝에서 더 늘린다). weapon_id 칸은 다른 주문 종류처럼 재사용해 **등급**을 적어 둔다 — 승인 때 그 등급을 켠다(confirm_order)."""
+    if tier not in membership.TIERS:
+        return None, "멤버십 등급이 올바르지 않습니다."
+    order_id = _new_order_id()
+    amount = membership.TIERS[tier]["price"]
+    conn = _get_db()
+    try:
+        conn.execute(
+            "INSERT INTO orders (order_id, username, gems, amount, status, payment_key, created_at, kind, weapon_id) "
+            "VALUES (?, ?, 0, ?, 'pending', NULL, ?, 'membership', ?)",
+            (order_id, username, amount, _now_iso(), tier),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"orderId": order_id, "amount": amount, "tier": tier, "days": membership.TIERS[tier]["days"]}, None
+
+
 def _call_toss_confirm(payment_key, order_id, amount):
     auth = base64.b64encode(f"{_secret_key}:".encode("utf-8")).decode("ascii")
     body = json.dumps({"paymentKey": payment_key, "orderId": order_id, "amount": amount}).encode("utf-8")
@@ -311,6 +332,10 @@ def confirm_order(username, order_id, payment_key, amount):
             battle_pass.grant_royal(profile)
         elif order["kind"] == "passUltimate":
             battle_pass.grant_ultimate(profile)
+        elif order["kind"] == "membership":
+            # 멤버십 — 그 등급을 30일 늘리고(남아 있으면 그 끝에서), 오늘 몫의 보석도 바로 준다(membership.py).
+            membership.grant(profile, order["weapon_id"])
+            membership.daily_grant(profile)
         elif order["kind"] in ("weapon", "earlyaccess"):  # earlyaccess — 얼리액세스가 없어지기 전에 만든 주문
             unlocked = profile.setdefault("unlockedWeapons", [])
             if order["weapon_id"] not in unlocked:

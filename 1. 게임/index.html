@@ -468,6 +468,9 @@
         <span id="profileCoins"><svg class="currencyIcon coinIcon" width="14" height="14" aria-hidden="true"><use href="#coinIconSym"/></svg> 0</span>
         <span id="profileRubies"><svg class="currencyIcon rubyIcon" width="14" height="14" aria-hidden="true"><use href="#rubyIconSym"/></svg> 0</span>
         <span id="profileDraws"><svg class="currencyIcon drawIcon" width="14" height="14" aria-hidden="true"><use href="#drawSym"/></svg> 0</span>
+        <!-- 멤버십(사용자 확정 — 프리미엄 10,000원 · 프로 25,000원, 0. 설계/26. 멤버십.md) — 켜져 있으면 등급 마크와 남은 날이 보인다
+             (src/ui.js의 renderMembershipButton). 누르면 #membershipScreen. -->
+        <button type="button" id="membershipButton" class="memberBtn"><i class="memberBtnMark" aria-hidden="true"></i><span id="membershipButtonText" data-i18n="msButton">멤버십</span></button>
         <button type="button" id="chargeButton" class="chargeBtn" data-i18n="chargeButton">충전</button>
       </div>
 
@@ -1646,6 +1649,23 @@
           <div id="profileAccount" class="pfAccount"></div>
         </section>
       </div>
+    </div>
+  </div>
+
+  <!-- 멤버십(사용자 확정 — "프리미엄에 가입하면 … 프로는 …", 0. 설계/26. 멤버십.md) — 두 장의 카드(프리미엄 · 프로)에 혜택과 값, 지금 상태.
+       [가입하기]는 현금 결제 화면(#cashPayScreen)을 연다. 카드 내용은 src/ui.js의 showMembership이 그린다. -->
+  <div id="membershipScreen" hidden>
+    <div id="membershipPanel" role="dialog" aria-modal="true" aria-labelledby="membershipTitle">
+      <i class="msGlow" aria-hidden="true"></i>
+      <button type="button" id="membershipClose" class="psClose msClose" data-i18n-title="close" title="닫기" aria-label="close">✕</button>
+      <header class="msHead">
+        <span class="msEyebrow">MEMBERSHIP</span>
+        <h2 id="membershipTitle" data-i18n="msTitle">멤버십</h2>
+        <p class="msSub" data-i18n="msSub">30일 동안 매일 보석과 혜택을 받습니다. 남아 있을 때 또 사면 그 끝에서 30일이 늘어납니다.</p>
+        <p id="membershipNow" class="msNow" hidden></p>
+      </header>
+      <div id="membershipCards" class="msCards"></div>
+      <p class="msFoot" data-i18n="msFoot">매일 보석은 그날 처음 접속할 때 들어옵니다(접속하지 않은 날 몫은 쌓이지 않습니다).</p>
     </div>
   </div>
 

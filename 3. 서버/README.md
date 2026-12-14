@@ -92,6 +92,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/account/password` | 토큰 | 비밀번호 바꾸기 — 본문 `{current, next}`, 다른 기기의 로그인을 끊는다(이 세션은 그대로) → `{ok, signedOut}` (0. 설계/24. 계정 관리.md) |
 | POST | `/api/account/rename` | 토큰 | 이름(아이디) 바꾸기 — 본문 `{name, password}`, 30일에 한 번 · 버린 이름 30일 보호 · 매치/대기열/파티 중 409 · 관리자 불가. 아이디가 든 모든 칸을 한 트랜잭션에서 고친다(`rename.py`) → `{ok, username, nextAt}` |
 | POST | `/api/profile/bio` | 토큰 | 프로필 자기소개(0. 설계/25. 프로필 꾸미기.md) — `{bio}`를 한 줄 60자로 펴고 비속어 검사(`profanity.py`, 걸리면 400 `code: "profanity"`) 뒤 프로필의 bio만 고친다 → `{ok, bio}`. 프로필 저장(`PUT /api/profile`)은 bio를 바꾸지 못한다 |
+| POST | `/api/charge/membership/create-order` | 토큰 | 멤버십(0. 설계/26. 멤버십.md) 현금 결제 주문 — `{tier: "premium" | "pro"}`, 금액은 서버(`membership.TIERS` — 10,000 · 25,000원). 승인(`/api/charge/confirm`)되면 그 등급을 30일 늘리고(남아 있으면 그 끝에서) 오늘 몫의 보석을 지급 누계에 더한다(`membership.py`). 프로필 조회 · 로그인 때도 그날 몫(프리미엄 5 · 프로 10)을 준다. `/api/club-tags` 응답의 `marks`가 이름 옆 전용 마크 |
 | POST | `/api/profile/theme/buy` · `/api/profile/theme/custom` · `/api/profile/theme/custom/delete` | 토큰 | 프로필 배경(0. 설계/25. 프로필 꾸미기.md) — 보석 상점 배경 사기 `{theme}`(50 보석) · 커스텀 배경 만들기 `{spec}`(50 보석, KST 하루 3개, 30개까지) · 지우기 `{id}`. 보석을 깎고 주는 것을 한 트랜잭션에서 하고 `{profile}`(바뀐 프로필 전체)를 돌려준다. 실패 `code`: gems · daily · full · owned · theme · missing. 산 것 · 만든 것(`decoShop`)은 프로필 저장으로 바뀌지 않는다 |
 | GET | `/api/account/2fa` | 토큰 | 2단계 인증 상태 `{enabled, emailHint, codeSeconds, resendSeconds}` |
 | POST | `/api/account/2fa/send` | 토큰 | 켜기 전에 그 주소가 내 것인지 — `{email}`로 번호를 보낸다 → `{ok, emailHint, expiresIn, resendIn}` |

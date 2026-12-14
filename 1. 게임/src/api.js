@@ -213,6 +213,10 @@ export const buyUltimatePassWithRubies = (token) =>
 export const createPassOrder = (token, tier = "royal") =>
   request("/api/charge/pass/create-order", { method: "POST", token, body: { tier } });
 
+// 멤버십(0. 설계/26. 멤버십.md) 현금 결제 주문 — { tier: "premium" | "pro" }. 승인은 다른 결제와 같은 /api/charge/confirm.
+export const createMembershipOrder = (token, tier) =>
+  request("/api/charge/membership/create-order", { method: "POST", token, body: { tier } });
+
 // ── 리더보드(레벨/랭크전, 사용자 확정) ──────────────────────────────────
 // 레벨/랭크 포인트는 클라이언트가 계산해 저장한 값을 서버가 그대로 정렬해 보여준다 —
 // 다른 값들과 같은 신뢰 모델(2. 개발/3. 서버 기술 선택.md "신뢰 모델" 참고).

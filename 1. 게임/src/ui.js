@@ -1,6 +1,6 @@
 import { VERSION_LABEL } from "./version.js";
 import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag, frameOf, frameHtml, trackFrame } from "./clubTag.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS, PROFILE_DECO } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS, PROFILE_DECO, MEMBERSHIP } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -3269,6 +3269,7 @@ function renderProfileStanding(lb) {
 function renderProfileBadges(profile, sum) {
   const badges = [];
   if (profile.isAdmin) badges.push(`<span class="pfBadge dev">${escapeHtml(t("profileBadgeDev"))}</span>`);
+  if (profile.membershipTier) badges.push(`<span class="pfBadge member" data-member-tier="${profile.membershipTier}"><i class="memberIcon" data-tier="${profile.membershipTier}"></i>${profile.membershipTier === "pro" ? "PRO" : "PREMIUM"}</span>`);
   if (profile.passUltimate) badges.push(`<span class="pfBadge ultimate">ULTIMATE PASS</span>`);
   else if (profile.passRoyal) badges.push(`<span class="pfBadge royal">ROYAL PASS</span>`);
   if ((profile.rankMatchesPlayed ?? 0) > 0) badges.push(`<span class="pfBadge season">${escapeHtml(t("profileSeasonRanked", profile.rankMatchesPlayed.toLocaleString()))}</span>`);
@@ -3320,6 +3321,94 @@ function renderProfileAccount(profile) {
       `<span title="${escapeHtml(t("profileWalletShards"))}">${symbolShapeHtml("eaShardSym", "currencyIcon pfShardIcon")}${fmtEaShards(profile.skinShards)}</span>` +
     `</div>`;
 }
+
+// ── 멤버십(0. 설계/26. 멤버십.md) ─────────────────────────────────────────────────────────────
+// 위 막대의 단추(켜져 있으면 등급 마크 · 남은 날)와 두 장의 카드. [가입하기]는 main.js가 넘긴 onMembershipBuy가 현금 결제 화면을 연다.
+const membershipScreenEl = el("membershipScreen");
+let membershipBuyHandler = null;
+let membershipProfile = null;
+export function onMembershipBuy(handler) { membershipBuyHandler = handler; }
+export function onMembershipButtonClick(handler) {
+  el("membershipButton").addEventListener("click", (e) => {
+    e.stopPropagation();
+    handler();
+  });
+}
+
+const msDaysLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 86_400_000));
+const msDate = (ms) => new Date(ms).toLocaleDateString(getLanguage() === "ko" ? "ko-KR" : getLanguage(), { month: "long", day: "numeric" });
+
+function renderMembershipButton(profile) {
+  const btn = el("membershipButton");
+  const tier = profile?.membershipTier ?? null;
+  btn.dataset.tier = tier ?? "";
+  el("membershipButtonText").textContent = tier
+    ? `${tier === "pro" ? "PRO" : "PREMIUM"} · D-${msDaysLeft(profile.membershipUntil)}`
+    : t("msButton");
+}
+
+export function showMembership(profile) {
+  membershipProfile = profile;
+  renderMembership();
+  membershipScreenEl.hidden = false;
+  restartClass(el("membershipPanel"), "msIn");
+}
+
+export function hideMembership() {
+  membershipScreenEl.hidden = true;
+}
+
+function renderMembership() {
+  const profile = membershipProfile;
+  if (!profile) return;
+  const tier = profile.membershipTier;
+  const m = profile.membership;
+  const now = el("membershipNow");
+  now.hidden = !tier;
+  if (tier) {
+    now.innerHTML = `<i class="memberIcon" data-tier="${tier}"></i>` +
+      escapeHtml(t("msNow", t(`msTier_${tier}`), msDate(profile.membershipUntil), msDaysLeft(profile.membershipUntil)));
+  }
+  const check = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9"/></svg>`;
+  el("membershipCards").innerHTML = ["premium", "pro"].map((id) => {
+    const def = MEMBERSHIP.tiers[id];
+    const until = id === "pro" ? m.proUntil : m.premiumUntil;
+    const active = until > Date.now();
+    const perks = [
+      t("msPerkGems", def.dailyGems),
+      t("msPerkCustom", def.customMax, PROFILE_DECO.customMax),
+      t("msPerkProtect", def.protectBuyPerDay, EARLY_ACCESS.protect.buyPerDay),
+      t("msPerkMark"),
+    ];
+    return `<article class="msCard${active ? " active" : ""}" data-tier="${id}">` +
+      (id === "pro" ? `<span class="msBest">BEST</span>` : "") +
+      `<i class="msCardShine" aria-hidden="true"></i>` +
+      `<div class="msCardHead"><i class="memberIcon big" data-tier="${id}"></i><div><b class="msName">${escapeHtml(t(`msTier_${id}`))}</b>` +
+      `<span class="msPrice">${escapeHtml(t("msPrice", def.priceWon.toLocaleString("ko-KR"), def.days))}</span></div></div>` +
+      `<ul class="msPerks">${perks.map((p) => `<li>${check}<span>${escapeHtml(p)}</span></li>`).join("")}</ul>` +
+      (active ? `<p class="msActive">${escapeHtml(t("msActiveUntil", msDate(until), msDaysLeft(until)))}</p>` : "") +
+      `<button type="button" class="msBuy" data-buy-tier="${id}">${escapeHtml(t(active ? "msExtend" : "msJoin", def.priceWon.toLocaleString("ko-KR"), def.days))}</button>` +
+      `</article>`;
+  }).join("");
+}
+
+el("membershipCards").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-buy-tier]");
+  if (!btn) return;
+  e.stopPropagation();
+  membershipBuyHandler?.(btn.dataset.buyTier);
+});
+el("membershipClose").addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideMembership();
+});
+membershipScreenEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (e.target === membershipScreenEl) hideMembership();
+});
+window.addEventListener("duels:languagechange", () => {
+  if (!membershipScreenEl.hidden) renderMembership();
+});
 
 export function hideProfileScreen() {
   closeProfileDeco();
@@ -3529,7 +3618,8 @@ function renderDecoThemes() {
   }).join("");
   // 커스텀 — 맨 앞 "새로 만들기", 그 뒤 만든 것(✕로 지운다).
   const left = Math.max(0, PROFILE_DECO.customDaily - shop.madeToday);
-  const make = `<button type="button" class="decoTheme decoMake${left ? "" : " locked"}" data-make="1">` +
+  const full = shop.customs.length >= shop.customMax;
+  const make = `<button type="button" class="decoTheme decoMake${left && !full ? "" : " locked"}" data-make="1"${full ? ' data-full="1"' : ""}>` +
     `<span class="decoSwatch decoMakeSwatch"><span class="decoMakePlus">+</span></span>` +
     `<span class="decoThemeName">${escapeHtml(t("decoCustomNew"))}</span>` +
     `<em class="decoThemePrice">${gemPriceHtml(PROFILE_DECO.customPrice)}</em></button>`;
@@ -3545,7 +3635,7 @@ function renderDecoThemes() {
   el("decoThemeGrid").innerHTML =
     `<h4 class="decoGroup">${escapeHtml(t("decoGroupBase"))}</h4><div class="decoThemeGrid">${base}</div>` +
     `<h4 class="decoGroup">${escapeHtml(t("decoGroupShop"))}<small>${gemPriceHtml(profile.gems)}</small></h4><div class="decoThemeGrid">${store}</div>` +
-    `<h4 class="decoGroup">${escapeHtml(t("decoGroupCustom"))}<small>${escapeHtml(t("decoCustomToday", left, PROFILE_DECO.customDaily))} · ${shop.customs.length}/${PROFILE_DECO.customMax}</small></h4>` +
+    `<h4 class="decoGroup">${escapeHtml(t("decoGroupCustom"))}<small>${escapeHtml(t("decoCustomToday", left, PROFILE_DECO.customDaily))} · ${shop.customs.length}/${shop.customMax}</small></h4>` +
     `<div class="decoThemeGrid">${make}${customs}</div>`;
 }
 
@@ -3556,7 +3646,7 @@ function decoErrorText(err) {
   switch (err?.code) {
     case "gems": return t("decoErrGems");
     case "daily": return t("decoErrDaily", PROFILE_DECO.customDaily);
-    case "full": return t("decoErrFull", PROFILE_DECO.customMax);
+    case "full": return t("decoErrFull", profileLast?.decoShop.customMax ?? PROFILE_DECO.customMax);
     default: return err?.message ?? "";
   }
 }
@@ -3590,7 +3680,8 @@ el("decoThemeGrid").addEventListener("click", async (e) => {
   if (card.dataset.make) {
     if (card.classList.contains("locked")) {
       restartClass(card, "deny");
-      setDecoMessage("decoThemeMessage", "error", t("decoErrDaily", PROFILE_DECO.customDaily));
+      setDecoMessage("decoThemeMessage", "error", card.dataset.full
+        ? t("decoErrFull", profileLast.decoShop.customMax) : t("decoErrDaily", PROFILE_DECO.customDaily));
       return;
     }
     openDecoBuilder();
@@ -6121,6 +6212,7 @@ function lightenHex(hex, amount) {
 // 레벨/경험치 바/보석과, 잠긴 무기 버튼의 자물쇠·가격 표시를 profile 상태에 맞춰 갱신한다.
 // 구매 직후·퀘스트 수령 직후·메뉴가 다시 뜰 때마다 부른다.
 export function syncProfileUI(profile) {
+  renderMembershipButton(profile);
   // 레벨 상자(0. 설계/3. 레벨 시스템.md "레벨 표시") — 배지는 레벨이 바뀔 때만 다시 그린다(이 함수는 자주 불리고,
   // 다시 그리면 프리즘 배지의 흐르는 빛이 처음으로 튄다).
   if (profileLevelBadgeEl.dataset.level !== String(profile.level)) {

@@ -1813,6 +1813,16 @@ export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP
 // 늘리려고 넣었다(사용자 — "보석이 제일 중요한 재화인데 쓰이는 곳에 거의 없음"). **판정과 차감은 서버가 한다**
 // (3. 서버/clubs.py의 CREATE_COST_GEMS · MAX_MEMBERS — 반드시 같은 값으로 유지한다). 여기 값은 화면에 적는 용도이고, 화면은
 // 서버가 내려준 config(GET /api/club)를 받으면 그쪽을 쓴다. 이름 · 소개 글자 수는 설계 결정.
+// 멤버십(사용자 확정, 2026-12 — "가지고 있을수 있는 커스텀 배경의 수는 최대 5개지만, 프리미엄에 가입하면 최대 10개, 프로는 최대 15개, 또한
+// 얼리엑세스 보호권이 하루에 살수 있는게 최대 3개에서 5개, 프로는 10개, 또한 전용 마크도 생긴다. 프리미엄은 하루에 보석 5개, 프로는 하루에
+// 10개이다. 가격은 프리미엄은 10000원, 프로는 25000원", 0. 설계/26. 멤버십.md). 기간 30일은 설계 결정. **켜고 매일 보석을 주는 것은 서버가
+// 한다**(3. 서버/membership.py의 TIERS — 반드시 같은 값으로 유지한다). 보호권 하루 구매 수는 게임이 센다(profile.js의 buyProtect).
+export const MEMBERSHIP = {
+  tiers: {
+    premium: { priceWon: 10000, days: 30, dailyGems: 5, customMax: 10, protectBuyPerDay: 5 },
+    pro: { priceWon: 25000, days: 30, dailyGems: 10, customMax: 15, protectBuyPerDay: 10 },
+  },
+};
 export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60, tagMin: 2, tagMax: 5 };
 // 프로필 꾸미기(사용자 요청 — "이제 프로필 안을 꾸밀수 있게", "그니까 플레이어 프로필", 0. 설계/25. 프로필 꾸미기.md) — 배경 테마 10 ·
 // 자기소개 · 진열장. 테마를 여는 조건(레벨 · 역대 최고 랭크 점수)과 글자 수 · 칸 수는 설계 결정이다. 3. 서버/server.py의 PROFILE_THEMES ·
@@ -1844,7 +1854,7 @@ export const PROFILE_DECO = {
   // 설계 결정. 고를 수 있는 것은 서버(3. 서버/server.py의 CUSTOM_*)와 같게 유지한다. **깎고 주는 것은 서버가 한다.**
   customPrice: 50,
   customDaily: 3,
-  customMax: 30,
+  customMax: 5, // 가질 수 있는 수 — 멤버십이면 MEMBERSHIP의 customMax(프리미엄 10 · 프로 15, 사용자 확정)
   custom: {
     glowAt: ["none", "top", "center", "bottom"],
     shape: ["none", "sun", "moon", "planet", "halo"],

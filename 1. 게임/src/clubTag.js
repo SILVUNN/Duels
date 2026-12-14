@@ -11,6 +11,10 @@
 // 테두리(0. 설계/21. 업적과 칭호.md "시즌 칭호와 테두리")도 같은 길로 묻는다 — 같은 응답의 frames(이름 → 단 테두리 id)를 받아,
 // 이미 그려 둔 아바타(data-frame-user가 붙은 요소)의 테두리를 그 자리에서 고친다(frameOf · paintFrame).
 
+//
+// 멤버십 전용 마크(0. 설계/26. 멤버십.md)도 같은 응답의 marks(이름 → "premium" | "pro")로 받는다. 이름 요소에 data-member를 달면 CSS가
+// 이름 바로 뒤에 마크를 그린다(::after) — 이름 글자를 고쳐 써도(textContent) 마크가 지워지지 않는다.
+
 import { fetchClubTags } from "./api.js";
 import { parseSeasonId } from "./achievements.js";
 
@@ -18,7 +22,26 @@ const TTL_MS = 2 * 60 * 1000; // 이만큼 지나면 다시 묻는다(가입 · 
 const RETRY_MS = 15 * 1000; // 묻다가 실패했으면 이만큼 뒤에 다시
 const BATCH = 200; // 서버가 한 번에 받는 이름 수
 
-const known = new Map(); // 이름 → { tag, frame, at }
+const known = new Map(); // 이름 → { tag, frame, mark, at }
+const MARKS = ["premium", "pro"];
+const pinnedMarks = new Map(); // 내 마크 — 산 직후 서버 답(2분마다)보다 게임이 아는 값이 맞다
+const effectiveMark = (name) => (pinnedMarks.has(name) ? pinnedMarks.get(name) : known.get(name)?.mark ?? "");
+const entryOf = (name) => known.get(name) ?? { tag: "", frame: "", mark: "", at: 0 };
+
+export function markOf(name) {
+  if (typeof name !== "string" || !name) return "";
+  want(name);
+  return effectiveMark(name);
+}
+
+// 내 멤버십 마크를 고정한다(main.js — 프로필을 받을 때마다). "" — 없음.
+export function pinMark(name, mark) {
+  if (typeof name !== "string" || !name) return;
+  const value = MARKS.includes(mark) ? mark : "";
+  if (pinnedMarks.get(name) === value) return;
+  pinnedMarks.set(name, value);
+  repaint(new Set([name]));
+}
 const pending = new Set();
 let flushTimer = 0;
 let tokenOf = () => null;
@@ -42,7 +65,8 @@ export function displayName(name) {
 
 export function nameHtml(name) {
   const safe = escapeHtml(name);
-  return `<span class="clubName" data-club-name="${safe}">${escapeHtml(displayName(name))}</span>`;
+  const mark = markOf(name);
+  return `<span class="clubName" data-club-name="${safe}"${mark ? ` data-member="${mark}"` : ""}>${escapeHtml(displayName(name))}</span>`;
 }
 
 // ── 테두리 ──
@@ -93,7 +117,7 @@ export function rememberFrame(name, frame) {
   const entry = known.get(name);
   const value = typeof frame === "string" ? frame : "";
   if (entry && entry.frame === value) return;
-  known.set(name, { tag: entry?.tag ?? "", frame: value, at: entry?.at ?? 0 });
+  known.set(name, { ...entryOf(name), frame: value, at: entry?.at ?? 0 });
   if (!pinnedFrames.has(name)) repaint(new Set([name]));
 }
 
@@ -101,13 +125,19 @@ export function setNameText(el, name) {
   if (!el) return;
   el.dataset.clubName = name ?? "";
   el.textContent = displayName(name ?? "");
+  paintMark(el, markOf(name ?? ""));
+}
+
+function paintMark(el, mark) {
+  if (mark) el.dataset.member = mark;
+  else delete el.dataset.member;
 }
 
 // 이미 아는 태그를 바로 넣는다 — 매치 명단(서버가 clubTag를 싣는다) · 내 클럽 구성원. 묻지 않고 곧장 그린다.
 export function rememberClubTag(name, tag) {
   if (typeof name !== "string" || !name || typeof tag !== "string") return;
   const before = known.get(name)?.tag;
-  known.set(name, { tag, frame: known.get(name)?.frame ?? "", at: Date.now() });
+  known.set(name, { ...entryOf(name), tag, at: Date.now() });
   if (before !== tag) repaint(new Set([name]));
 }
 
@@ -137,20 +167,21 @@ async function flush() {
   }
   // 답을 기다리는 동안 같은 이름을 또 묻지 않게 — 지금 값(없으면 "")을 방금 받은 것으로 둔다.
   const now = Date.now();
-  for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", frame: known.get(n)?.frame ?? "", at: now });
+  for (const n of names) known.set(n, { ...entryOf(n), at: now });
   try {
     const res = await fetchClubTags(token, names);
     const changed = new Set();
     for (const n of names) {
       const tag = typeof res?.tags?.[n] === "string" ? res.tags[n] : "";
       const frame = typeof res?.frames?.[n] === "string" ? res.frames[n] : "";
+      const mark = MARKS.includes(res?.marks?.[n]) ? res.marks[n] : "";
       const before = known.get(n);
-      if (before?.tag !== tag || before?.frame !== frame) changed.add(n);
-      known.set(n, { tag, frame, at: Date.now() });
+      if (before?.tag !== tag || before?.frame !== frame || before?.mark !== mark) changed.add(n);
+      known.set(n, { tag, frame, mark, at: Date.now() });
     }
     if (changed.size) repaint(changed);
   } catch {
-    for (const n of names) known.set(n, { tag: known.get(n)?.tag ?? "", frame: known.get(n)?.frame ?? "", at: now - TTL_MS + RETRY_MS });
+    for (const n of names) known.set(n, { ...entryOf(n), at: now - TTL_MS + RETRY_MS });
   }
   if (pending.size && !flushTimer) flushTimer = setTimeout(flush, 60);
 }
@@ -159,7 +190,10 @@ async function flush() {
 function repaint(names) {
   for (const el of document.querySelectorAll("[data-club-name]")) {
     const name = el.dataset.clubName;
-    if (names.has(name)) el.textContent = formatClubName(name, known.get(name)?.tag ?? "");
+    if (names.has(name)) {
+      el.textContent = formatClubName(name, known.get(name)?.tag ?? "");
+      paintMark(el, effectiveMark(name));
+    }
   }
   for (const el of document.querySelectorAll("[data-frame-user]")) {
     const name = el.dataset.frameUser;

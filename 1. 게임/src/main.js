@@ -30,7 +30,7 @@ import { createBanScreen } from "./banScreen.js";
 import { createWeaponProgressScreen } from "./weaponProgressScreen.js";
 import { buildRangeMap, createRangeTargets } from "./shootingRange.js";
 import { createRangeUi } from "./rangeUi.js";
-import { setClubTagToken, rememberClubTag, rememberFrame, pinFrame, displayName } from "./clubTag.js";
+import { setClubTagToken, rememberClubTag, rememberFrame, pinFrame, pinMark, displayName } from "./clubTag.js";
 import {
   reportWeaponStats, signup, login, saveProfileBio, buyProfileTheme, createCustomTheme, deleteCustomTheme, sendLoginCode, verifyLoginCode, fetchTwoFactor, sendTwoFactorSetupCode, enableTwoFactor, disableTwoFactor, logout, fetchProfile, sendHeartbeat, markNoticesRead, changePassword, renameAccount, claimPresence, leavePresence, fetchAnnouncement, fetchServerStatus, fetchMenuSong, fetchPolls, createPoll, votePoll, closePoll, fetchLeaderboard, fetchWeaponLeaderboard, fetchMyWeaponRanks,
   fetchBundles, buyBundleWithGems,
@@ -40,7 +40,7 @@ import {
   suggestFriends,
   pollParty, inviteToParty, cancelPartyInvite, acceptPartyInvite, declinePartyInvite, leaveParty, kickFromParty,
   startPartySearch, cancelPartySearch, fetchMatchHistory, recordAiMatch, buyRoyalPassWithRubies, buyUltimatePassWithRubies, fetchItemOwners } from "./api.js";
-import { getChargeConfig, createOrder as createChargeOrder, createWeaponPaymentOrder, createDrawPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
+import { getChargeConfig, createOrder as createChargeOrder, createWeaponPaymentOrder, createDrawPaymentOrder, createCoinOrder, createBundlePaymentOrder, createPassPaymentOrder, createMembershipPaymentOrder, mountChargeWidget, requestPayment as requestChargePayment } from "./payments.js";
 import {
   updateHUD, showBanner, showMenu, hideMenu, onMenuClick, renderVersion, startOpeningScreen,
   showEndScreen, hideEndScreen, isEndScreenOpen, onRestartClick, setMapLabel, setDifficultyLabel, setTeamSizeLabel,
@@ -78,7 +78,7 @@ import {
   renderClub, renderClubList, syncClubGems, setClubHandlers, resetClubForm, closeClubSettings, onProfileClubClick,
   renderParty, setFriendsPartyContext, showPartyToast, hidePartyToast, partyToastKey, acceptPartyToast,
   syncDormancyUI, startDormancyTimer, stopDormancyTimer,
-  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, onTwoFactorSettings, startLoginTwoFactor, onProfileDeco, showNotices,
+  onSettingsButtonClick, onSettingsClose, showSettings, hideSettings, setAccountInfo, onAccountRename, onAccountPassword, onHistoryPrivacyChange, renderHistoryPrivacy, onTwoFactorSettings, startLoginTwoFactor, onProfileDeco, onMembershipButtonClick, onMembershipBuy, showMembership, hideMembership, showNotices,
   onPollButtonClick, onPollClose, showPoll, hidePoll, setPollStatus,
   onPollCreateSubmit, clearPollCreateForm, renderPollList, onPollVoteClick, onPollAdminClose,
   onLeaderboardButtonClick, onLeaderboardClose, showLeaderboard, hideLeaderboard, setLeaderboardWeaponFetcher,
@@ -911,6 +911,7 @@ async function pollProfile() {
     if (!profile.syncServerOwnedState(serverProfile)) return;
     // 바뀐 것이 있다 — 메뉴·랭크 화면·휴면 바를 그 자리에서 다시 그린다.
     syncProfileUI(profile);
+    pinMark(currentUsername, profile.membershipTier ?? ""); // 다른 탭에서 켠 멤버십 · 끝난 멤버십
     syncPassUI(profile); // 관리자가 준 패스 토큰·다른 탭에서 산 패스
     syncDormancyUI(profile);
     syncTrustUI(profile);
@@ -1136,6 +1137,7 @@ function enterGame(token, username, serverProfile, { freshLogin = false } = {}) 
   refreshClub(); // 클럽 버튼의 가입 신청 배지(내가 클럽장일 때)
   profile = createProfile(token, username, serverProfile);
   pinFrame(username, profile.frame); // 내 테두리는 서버에 묻지 않고 게임 값으로 그린다(src/clubTag.js)
+  pinMark(username, profile.membershipTier ?? ""); // 내 멤버십 마크도(0. 설계/26. 멤버십.md)
   setAccountInfo({ username, isAdmin: profile.isAdmin }); // 설정 → 계정의 "지금 이름"
   renderHistoryPrivacy(profile.historyPrivacy); // 설정 → 계정의 전적 공개 범위
   // 관리자가 신뢰도를 바꿔 서버 값을 받아들였을 때 — 신뢰도 화면·칩·랭크전 버튼 잠금을 다시 그린다.
@@ -1966,7 +1968,7 @@ setEarlyTicketHandlers({
     if (!result.ok) {
       const P = EARLY_ACCESS.protect;
       setEarlyTicketStatus(
-        result.reason === "full" ? t("eaProtectFullMsg", P.max) : result.reason === "limit" ? t("eaProtectLimitMsg", P.buyPerDay) : t("eaNoGems", P.priceGems),
+        result.reason === "full" ? t("eaProtectFullMsg", P.max) : result.reason === "limit" ? t("eaProtectLimitMsg", result.limit ?? P.buyPerDay) : t("eaNoGems", P.priceGems),
         "error",
       );
       syncEarlyTicketUI(profile);
@@ -2270,6 +2272,22 @@ onRoyalBuyCash(() => {
 onUltimateBuyCash(() => {
   if (!sessionToken || profile.passUltimate) return;
   openPassCheckout({ nameKey: "passUltimateName", orderNameKey: "passUltimateOrderName", tier: "ultimate", kind: "passUltimate" });
+});
+
+// ── 멤버십(사용자 확정 — 프리미엄 10,000원 · 프로 25,000원, 0. 설계/26. 멤버십.md) ──────────────────────────
+// 위 막대의 [멤버십] → 두 장의 카드 → [가입하기]는 다른 현금 상품과 같은 결제 화면(#cashPayScreen)이다. 승인되면 서버가 30일을 켜고
+// 오늘 몫의 보석을 지급 누계에 더한다(3. 서버/payments.py · membership.py) — 결제 결과 페이지에서 돌아오면 새로 받은 프로필에 들어 있다.
+onMembershipButtonClick(() => {
+  if (profile) showMembership(profile);
+});
+onMembershipBuy((tier) => {
+  if (!sessionToken) return;
+  hideMembership();
+  const name = t(`msTier_${tier}`);
+  openCashCheckout(name, "cashPurchaseTitle", () => createMembershipPaymentOrder(sessionToken, tier), (order) => ({
+    orderName: t("msOrderName", name, order.days),
+    extraParams: { kind: "membership", tier },
+  }));
 });
 
 // ── 친구(사용자 요청 — "친구추가는 어케해? 친구 버튼도 만들어줘 프로필 옆에다가") ──────────

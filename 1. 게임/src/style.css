@@ -7956,6 +7956,160 @@ select:focus-visible {
   .pfScene > b, .pfScene > i, .pfShowCard::after, .hShowCard::after { animation: none !important; }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   멤버십(0. 설계/26. 멤버십.md) — 전용 마크(이름 옆), 위 막대 단추, 멤버십 화면
+   마크: 프리미엄 = 금빛 방패에 흰 왕관, 프로 = 프리즘 다이아몬드(청록 → 보라 → 분홍).
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --mark-premium: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff3c2'/%3E%3Cstop offset='.5' stop-color='%23ffc94a'/%3E%3Cstop offset='1' stop-color='%23c97a0c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 1.2 17.6 4.4v5.8c0 4.2-3.2 7.3-7.6 8.6-4.4-1.3-7.6-4.4-7.6-8.6V4.4z' fill='url(%23g)' stroke='%237a4a05' stroke-width='.9'/%3E%3Cpath d='M5.6 12.8 4.8 7.3l3 2.4L10 5.4l2.2 4.3 3-2.4-.8 5.5z' fill='%23fff' stroke='%237a4a05' stroke-width='.5'/%3E%3C/svg%3E");
+  --mark-pro: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cdefs%3E%3ClinearGradient id='p' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2380f2ff'/%3E%3Cstop offset='.5' stop-color='%23b98cff'/%3E%3Cstop offset='1' stop-color='%23ff8fd1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M5 2.4h10l3.8 5.2L10 18.4 1.2 7.6z' fill='url(%23p)' stroke='%233a2178' stroke-width='.9'/%3E%3Cpath d='M1.2 7.6h17.6M7.3 2.4 6 7.6l4 10.8 4-10.8-1.3-5.2' fill='none' stroke='%23fff' stroke-width='.8' opacity='.8'/%3E%3C/svg%3E");
+}
+[data-member]::after {
+  content: "";
+  display: inline-block;
+  width: 0.92em;
+  height: 0.92em;
+  margin-left: 0.3em;
+  vertical-align: -0.1em;
+  background: var(--mark-premium) center / contain no-repeat;
+  filter: drop-shadow(0 0 3px rgba(255, 196, 70, 0.55));
+}
+[data-member="pro"]::after {
+  background-image: var(--mark-pro);
+  filter: drop-shadow(0 0 4px rgba(185, 140, 255, 0.7));
+  animation: memberPro 3.2s ease-in-out infinite;
+}
+@keyframes memberPro { 50% { filter: drop-shadow(0 0 7px rgba(128, 242, 255, 0.85)) brightness(1.15); } }
+.memberIcon { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.18em; background: var(--mark-premium) center / contain no-repeat; }
+.memberIcon[data-tier="pro"] { background-image: var(--mark-pro); }
+.memberIcon.big { width: 54px; height: 54px; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5)); }
+
+/* 위 막대 단추 — 꺼져 있으면 금빛 테두리 알약, 켜져 있으면 그 등급 색으로 빛난다. */
+.memberBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffe3a1;
+  border: 1px solid rgba(255, 209, 102, 0.45);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.16), rgba(255, 209, 102, 0.05));
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  font-variant-numeric: tabular-nums;
+}
+.memberBtn:hover { transform: translateY(-1px); box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.14); }
+.memberBtnMark { width: 16px; height: 16px; background: var(--mark-premium) center / contain no-repeat; }
+.memberBtn[data-tier="pro"] {
+  color: #fff;
+  border-color: rgba(185, 140, 255, 0.6);
+  background: linear-gradient(90deg, rgba(128, 242, 255, 0.18), rgba(185, 140, 255, 0.22), rgba(255, 143, 209, 0.18));
+}
+.memberBtn[data-tier="pro"] .memberBtnMark { background-image: var(--mark-pro); }
+.memberBtn[data-tier="premium"] { color: #2a1a00; border-color: #ffd166; background: linear-gradient(180deg, #ffe9a8, #ffc94a); }
+
+/* 프로필 배지 */
+.pfBadge.member { display: inline-flex; align-items: center; gap: 5px; color: #2a1a00; background: linear-gradient(180deg, #ffe9a8, #ffc94a); border-color: #ffd166; }
+.pfBadge.member[data-member-tier="pro"] { color: #fff; background: linear-gradient(90deg, #3fb6cc, #8a5cff, #d65ca8); border-color: rgba(255, 255, 255, 0.35); }
+
+/* 멤버십 화면 */
+#membershipScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 5, 10, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+#membershipScreen[hidden] { display: none; }
+#membershipPanel {
+  position: relative;
+  width: min(900px, 96vw);
+  max-height: 94vh;
+  overflow: hidden auto;
+  padding: 36px 36px 26px;
+  isolation: isolate;
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  border-radius: 26px;
+  background: linear-gradient(180deg, #171a28, #0c0e16);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+}
+#membershipPanel.msIn { animation: decoIn 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.msGlow {
+  position: absolute;
+  inset: -30% -10% auto;
+  height: 70%;
+  z-index: -1;
+  background: radial-gradient(50% 60% at 30% 40%, rgba(255, 201, 74, 0.22), transparent 70%), radial-gradient(50% 60% at 75% 40%, rgba(185, 140, 255, 0.24), transparent 70%);
+  filter: blur(10px);
+}
+.msClose { position: absolute; top: 18px; right: 18px; }
+.msHead { text-align: center; }
+.msEyebrow { font-family: var(--font-logo); font-size: 13px; font-weight: 700; letter-spacing: 0.5em; color: #ffd166; }
+.msHead h2 { margin: 6px 0 8px; font-size: 34px; font-weight: 900; color: #fff; }
+.msSub { margin: 0 auto; max-width: 560px; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.msNow { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 7px 14px; font-size: 13.5px; font-weight: 700; color: #fff; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); }
+.msCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 26px; }
+.msCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 22px 20px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1.5px solid rgba(255, 209, 102, 0.4);
+  background: linear-gradient(180deg, rgba(255, 201, 74, 0.12), rgba(255, 201, 74, 0.02) 50%), #12141e;
+}
+.msCard[data-tier="pro"] {
+  border-color: transparent;
+  background: linear-gradient(#141220, #141220) padding-box, linear-gradient(120deg, #80f2ff, #b98cff, #ff8fd1, #80f2ff) border-box;
+  background-size: auto, 300% 100%;
+  animation: msBorder 6s linear infinite;
+  box-shadow: 0 20px 60px -20px rgba(185, 140, 255, 0.55);
+}
+@keyframes msBorder { to { background-position: 0 0, 300% 0; } }
+.msCard[data-tier="pro"]::before { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(80% 50% at 50% 0%, rgba(185, 140, 255, 0.22), transparent 70%); pointer-events: none; }
+.msCard > * { position: relative; z-index: 1; }
+.msCardShine { position: absolute !important; inset: 0; z-index: 0 !important; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.08) 50%, transparent 65%) 0 0 / 260% 100%; animation: pfShowSheen 5s ease-in-out infinite; pointer-events: none; }
+.msBest { position: absolute !important; top: 16px; right: 16px; padding: 3px 10px; font-family: var(--font-logo); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; color: #fff; border-radius: 999px; background: linear-gradient(90deg, #3fb6cc, #8a5cff, #d65ca8); }
+.msCardHead { display: flex; align-items: center; gap: 14px; }
+.msName { display: block; font-size: 24px; font-weight: 900; color: #fff; }
+.msPrice { display: block; margin-top: 2px; font-size: 15px; font-weight: 800; color: #ffd166; font-variant-numeric: tabular-nums; }
+.msCard[data-tier="pro"] .msPrice { color: #d8c4ff; }
+.msPerks { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.msPerks li { display: flex; align-items: flex-start; gap: 9px; font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.9); }
+.msPerks svg { flex: none; width: 18px; height: 18px; margin-top: 1px; fill: none; stroke: #9fe6bd; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.msActive { margin: 0; padding: 8px 12px; font-size: 13px; font-weight: 700; color: #9fe6bd; border-radius: 10px; background: rgba(126, 224, 161, 0.08); border: 1px solid rgba(126, 224, 161, 0.3); }
+.msBuy {
+  margin-top: auto;
+  padding: 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 900;
+  color: #2a1a00;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffe9a8, #ffc94a 60%, #f0a92a);
+  box-shadow: 0 12px 28px -10px rgba(255, 201, 74, 0.8);
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.msBuy:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.msCard[data-tier="pro"] .msBuy { color: #fff; background: linear-gradient(90deg, #3fb6cc, #8a5cff, #d65ca8); box-shadow: 0 12px 30px -10px rgba(138, 92, 255, 0.85); }
+.msFoot { margin: 18px 0 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+@media (max-width: 720px) {
+  .msCards { grid-template-columns: 1fr; }
+  #membershipPanel { padding: 28px 18px 20px; }
+}
+
 /* 설정(조작 키) 화면 — 다른 상점/패치노트 화면과 같은 오버레이 톤을 쓴다. */
 /* 설정(사용자 요청 — "설정도 훨씬 고퀄하게") — 왼쪽 분류 탭, 오른쪽 카드. 메뉴와 같은 어두운 판에 금색을 한 곳만 켜고,
    영문 소제목(PLAY·QUESTS처럼)을 달아 시작 메뉴와 한 벌로 보이게 한다. */

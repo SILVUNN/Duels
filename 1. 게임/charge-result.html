@@ -69,6 +69,10 @@
           finish(t("chargeResultPassDone"), t("chargeResultPassSub"));
         } else if (kind === "passUltimate") {
           finish(t("chargeResultUltimateDone"), t("chargeResultUltimateSub"));
+        } else if (kind === "membership") {
+          // 멤버십 — 서버가 승인과 같은 트랜잭션에서 30일을 켜고 오늘 몫의 보석을 넣었다(3. 서버/payments.py · membership.py).
+          const tier = params.get("tier") === "pro" ? "pro" : "premium";
+          finish(t("chargeResultMembershipDone", t(`msTier_${tier}`)), t("chargeResultMembershipSub"));
         } else if (kind === "weapon" || kind === "earlyaccess") { // earlyaccess — 얼리액세스가 없어지기 전에 연 결제창
           const name = weaponId ? translateWeaponName(weaponId) : "";
           finish(t("chargeResultWeaponDone"), t("chargeResultWeaponSub", name));
