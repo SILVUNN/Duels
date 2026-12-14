@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.223.1] — 2026-12-14
+
+### Fixed
+
+- 2-step verification emails had no Date or Message-ID header, so some mail servers could reject them (Gmail's inbound server actually did).
+
 ## [0.223.0] — 2026-12-14
 
 ### Added

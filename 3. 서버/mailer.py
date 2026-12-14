@@ -15,7 +15,7 @@ import smtplib
 import ssl
 import threading
 from email.message import EmailMessage
-from email.utils import formataddr
+from email.utils import formataddr, formatdate, make_msgid
 
 
 # 서버가 켜질 때 3. 서버/.env에서 옮겨 오는 이름들(server.py의 main — 환경변수가 먼저).
@@ -47,6 +47,10 @@ def _send_now(cfg, to, subject, text, html):
     msg["Subject"] = subject
     msg["From"] = cfg["sender"] if "<" in cfg["sender"] else formataddr(("DUELS", cfg["sender"]))
     msg["To"] = to
+    # 날짜와 Message-ID가 없으면 받는 쪽이 거절한다(Gmail 수신 서버가 실제로 "missing a valid Message-ID"로 막았다).
+    msg["Date"] = formatdate(localtime=True)
+    sender_domain = cfg["sender"].rsplit("@", 1)[-1].strip("> ") if "@" in cfg["sender"] else "duels.local"
+    msg["Message-ID"] = make_msgid(domain=sender_domain)
     msg.set_content(text)
     if html:
         msg.add_alternative(html, subtype="html")
