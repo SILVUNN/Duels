@@ -10,6 +10,7 @@
 - 매일 보석 — 멤버십이 켜진 날 처음 프로필을 받을 때(로그인 · 메뉴의 주기 조회) 그날 몫을 지급 누계(gemGrants)에 더한다. 산 날도 바로 준다.
   같은 날 프리미엄을 받은 뒤 프로로 올리면 그날은 차이만 더 준다(그날 준 수 — dailyGiven).
   접속하지 않은 날 몫은 쌓이지 않는다(설계 결정 — 매일 접속 보상).
+- 관리자 페이지에서 줄 수도 있다(사용자 요청 — "관리자 페이지에서 멤버십을 줄수 있다") — 일 수를 정해 늘리고(grant의 days), 해제(revoke)도 된다.
 - 프로필의 "membership"은 **서버만** 바꾼다 — 게임이 저장하며 보낸 값은 버리고 서버 값을 둔다(server.py의 handle_save_profile).
 """
 
@@ -79,16 +80,30 @@ def perk(profile, key):
     return TIERS[tier][key] if tier else BASE[key]
 
 
-def grant(profile, tier, at=None):
-    """결제가 승인되면 그 등급을 30일 늘린다(남아 있으면 그 끝에서)."""
+def grant(profile, tier, at=None, days=None):
+    """결제가 승인되면 그 등급을 30일 늘린다(남아 있으면 그 끝에서). 관리자 지급은 일 수를 정해 준다(days)."""
+    if tier not in TIERS:
+        return False
+    at = now_ms() if at is None else at
+    days = TIERS[tier]["days"] if days is None else days
+    m = normalize(profile.get("membership"))
+    key = "proUntil" if tier == "pro" else "premiumUntil"
+    m[key] = max(m[key], at) + days * DAY_MS
+    profile["membership"] = m
+    return True
+
+
+def revoke(profile, tier, at=None):
+    """관리자 해제 — 그 등급을 지금 끝낸다(다른 등급의 남은 기간은 그대로). 켜져 있었으면 True. 이미 준 보석은 거두지 않는다."""
     if tier not in TIERS:
         return False
     at = now_ms() if at is None else at
     m = normalize(profile.get("membership"))
     key = "proUntil" if tier == "pro" else "premiumUntil"
-    m[key] = max(m[key], at) + TIERS[tier]["days"] * DAY_MS
+    was_on = m[key] > at
+    m[key] = 0
     profile["membership"] = m
-    return True
+    return was_on
 
 
 def daily_grant(profile, at=None):

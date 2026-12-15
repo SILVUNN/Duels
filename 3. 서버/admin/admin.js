@@ -1381,6 +1381,115 @@ el("giveWinStreakButton").addEventListener("click", async () => {
   }
 });
 
+// ── 멤버십 지급 · 해제(관리자 전용, 사용자 요청 — "관리자 페이지에서 멤버십을 줄수 있다", 0. 설계/26. 멤버십.md "관리자 지급") ──
+// 서버(handle_admin_membership)가 한 트랜잭션에서 바꾸고 지금 상태를 돌려준다. 해제는 실수 방지로 두 번 눌러야 한다(4초 안에).
+const MEMBERSHIP_TIER_NAME = { premium: "프리미엄", pro: "프로" };
+const MEMBERSHIP_TIER_OBJ = { premium: "프리미엄을", pro: "프로를" }; // 받침에 맞춘 조사
+const MEMBERSHIP_TIER_SUBJ = { premium: "프리미엄이", pro: "프로가" };
+
+function setGiveMembershipStatus(text, kind) {
+  const p = el("giveMembershipStatus");
+  p.textContent = text;
+  p.className = `status ${kind ?? ""}`;
+}
+
+function membershipUntilText(until, now) {
+  if (!(until > now)) return null;
+  const d = new Date(until);
+  const left = Math.ceil((until - now) / 86400000);
+  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}까지(${left}일 남음)`;
+}
+
+function renderMembershipCurrent(result) {
+  const parts = [];
+  for (const tier of ["pro", "premium"]) {
+    const text = membershipUntilText(result[`${tier}Until`], result.now);
+    if (text) parts.push(`${MEMBERSHIP_TIER_NAME[tier]} ${text}`);
+  }
+  el("giveMembershipCurrent").textContent = parts.length
+    ? `${result.username} — ${parts.join(" · ")}${result.tier ? ` · 지금 적용: ${MEMBERSHIP_TIER_NAME[result.tier]}` : ""}`
+    : `${result.username} — 없음`;
+}
+
+async function membershipRequest(action, body) {
+  const username = targetUsername(el("giveMembershipUsernameInput"), setGiveMembershipStatus);
+  if (!username) return null;
+  const result = await request(`/api/admin/membership/${action}`, { method: "POST", body: { username, ...body } });
+  renderMembershipCurrent(result);
+  return result;
+}
+
+el("giveMembershipLookupButton").addEventListener("click", async () => {
+  try {
+    const result = await membershipRequest("lookup", {});
+    if (result) setGiveMembershipStatus(`${result.username} 계정의 멤버십을 불러왔습니다.`, "ok");
+  } catch (err) {
+    setGiveMembershipStatus(err.message, "error");
+  }
+});
+el("giveMembershipUsernameInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") el("giveMembershipLookupButton").click();
+});
+el("giveMembershipUsernameInput").addEventListener("input", () => {
+  el("giveMembershipCurrent").textContent = "-";
+});
+
+el("giveMembershipButton").addEventListener("click", async () => {
+  const tier = el("giveMembershipTierSelect").value;
+  const days = Number(el("giveMembershipDaysInput").value);
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    setGiveMembershipStatus("일 수는 1~3650 사이의 정수로 입력해 주세요.", "error");
+    return;
+  }
+  try {
+    const result = await membershipRequest("give", { tier, days });
+    if (!result) return;
+    setGiveMembershipStatus(
+      `${result.username} 계정에 ${MEMBERSHIP_TIER_NAME[tier]} ${days}일을 지급했습니다${result.dailyGems ? " — 오늘 몫 보석도 함께 들어갑니다" : ""}.`,
+      "ok",
+    );
+  } catch (err) {
+    setGiveMembershipStatus(err.message, "error");
+  }
+});
+
+let revokeMembershipArmed = null; // { username, tier, timer } — 4초 안에 같은 대상으로 한 번 더 누르면 해제
+el("revokeMembershipButton").addEventListener("click", async () => {
+  const username = targetUsername(el("giveMembershipUsernameInput"), setGiveMembershipStatus);
+  if (!username) return;
+  const tier = el("giveMembershipTierSelect").value;
+  const btn = el("revokeMembershipButton");
+  if (!revokeMembershipArmed || revokeMembershipArmed.username !== username || revokeMembershipArmed.tier !== tier) {
+    clearTimeout(revokeMembershipArmed?.timer);
+    revokeMembershipArmed = {
+      username,
+      tier,
+      timer: setTimeout(() => {
+        revokeMembershipArmed = null;
+        btn.textContent = "해제";
+      }, 4000),
+    };
+    btn.textContent = "한 번 더 눌러 해제";
+    setGiveMembershipStatus(`${username} 계정의 ${MEMBERSHIP_TIER_OBJ[tier]} 지금 끝냅니다 — 4초 안에 한 번 더 누르세요.`, "");
+    return;
+  }
+  clearTimeout(revokeMembershipArmed.timer);
+  revokeMembershipArmed = null;
+  btn.textContent = "해제";
+  try {
+    const result = await membershipRequest("revoke", { tier });
+    if (!result) return;
+    setGiveMembershipStatus(
+      result.wasOn
+        ? `${result.username} 계정의 ${MEMBERSHIP_TIER_OBJ[tier]} 해제했습니다(이미 준 보석은 그대로).`
+        : `${result.username} 계정은 ${MEMBERSHIP_TIER_SUBJ[tier]} 켜져 있지 않았습니다.`,
+      "ok",
+    );
+  } catch (err) {
+    setGiveMembershipStatus(err.message, "error");
+  }
+});
+
 // ── 룰렛 결과 고르기(관리자 전용, 사용자 요청 — "관리자 계정은 관리자 페이지에서 원하는것만 나오게 고를수
 // 있어") — 추첨은 게임 클라이언트가 하므로 고른 칸을 관리자 프로필에 저장해 둔다(서버의
 // handle_admin_set_roulette_filter). 체크 중인 칸을 지우지 않게 폴링하지 않고 들어올 때 한 번만 읽는다.

@@ -690,6 +690,7 @@ PROFILE_BIO_MAX = 60
 PROFILE_SHOP_THEMES = {"fireworks": 50, "fireflies": 50, "coderain": 50, "crystal": 50, "jellyfish": 50}
 PROFILE_CUSTOM_PRICE = 50
 PROFILE_CUSTOM_DAILY = 3
+ADMIN_MEMBERSHIP_MAX_DAYS = 3650  # 관리자 멤버십 지급 한 번에 최대 일 수(10년, 0. 설계/26. 멤버십.md "관리자 지급")
 PROFILE_CUSTOM_MAX = 15  # 저장 상한 — 가질 수 있는 수는 멤버십에 따라 5 · 10 · 15(membership.perk "custom_max")
 # 커스텀 배경에서 고를 수 있는 것 — 1. 게임/src/config.js의 PROFILE_DECO.custom과 같게.
 CUSTOM_GLOWS = ("none", "top", "center", "bottom")
@@ -1843,6 +1844,8 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_admin_reset_password()
         elif self.path == "/api/admin/two-factor-off":
             self.handle_admin_two_factor_off()
+        elif self.path in ("/api/admin/membership/lookup", "/api/admin/membership/give", "/api/admin/membership/revoke"):
+            self.handle_admin_membership(self.path.rsplit("/", 1)[1])
         elif self.path == "/api/admin/maintenance":
             self.handle_admin_maintenance()
         elif self.path == "/api/admin/maintenance/cancel":
@@ -3608,6 +3611,69 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         if was_on:
             print(f"[2단계 인증] {target} — 관리자 {username}가 껐습니다", flush=True)
         self.send_json(200, {"ok": True, "username": target, "wasOn": was_on})
+
+    # 멤버십 지급 · 해제(사용자 요청 — "관리자 페이지에서 멤버십을 줄수 있다", 0. 설계/26. 멤버십.md "관리자 지급").
+    # action: lookup(지금 상태만) · give {tier, days}(그 등급을 days일 늘린다 — 남아 있으면 그 끝에서, 산 것과 같게 오늘 몫 보석도) ·
+    # revoke {tier}(그 등급을 지금 끝낸다). 접속 중인 게임은 다음 프로필 조회에서 받는다(src/profile.js의 syncServerOwnedState).
+    # 게임의 저장과 겹쳐도 어느 한쪽이 지워지지 않게 한 트랜잭션에서 읽고 쓴다(저장은 서버의 membership 값을 둔다).
+    def handle_admin_membership(self, action):
+        username = self.require_admin()
+        if username is None:
+            return
+        data = self.read_json_body()
+        if data is None:
+            return
+        data = data if isinstance(data, dict) else {}
+        target = data.get("username")
+        tier = data.get("tier") if isinstance(data.get("tier"), str) else None
+        days = data.get("days", membership.TIERS[tier]["days"] if tier in membership.TIERS else None)
+        if not isinstance(target, str) or not target.strip():
+            self.send_json(400, {"error": "아이디를 입력해 주세요."})
+            return
+        target = target.strip()
+        if action != "lookup" and tier not in membership.TIERS:
+            self.send_json(400, {"error": "등급을 골라 주세요(프리미엄 · 프로)."})
+            return
+        if action == "give" and (not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= ADMIN_MEMBERSHIP_MAX_DAYS):
+            self.send_json(400, {"error": f"일 수는 1~{ADMIN_MEMBERSHIP_MAX_DAYS} 사이의 정수로 입력해 주세요."})
+            return
+        conn = get_db()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT data FROM profiles WHERE username = ?", (target,)).fetchone()
+            if not row:
+                conn.rollback()
+                self.send_json(404, {"error": "그 아이디의 계정을 찾을 수 없습니다."})
+                return
+            profile = json.loads(row["data"] or "{}")
+            extra = {}
+            if action == "give":
+                membership.grant(profile, tier, days=days)
+                extra["dailyGems"] = membership.daily_grant(profile)
+            elif action == "revoke":
+                extra["wasOn"] = membership.revoke(profile, tier)
+            if action == "lookup":
+                conn.rollback()
+            else:
+                conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), target))
+                conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        if action != "lookup":
+            what = f"{tier} {days}일 지급" if action == "give" else f"{tier} 해제"
+            print(f"[멤버십] {target} — 관리자 {username}가 {what}", flush=True)
+        m = membership.normalize(profile.get("membership"))
+        self.send_json(200, {
+            "username": target,
+            "tier": membership.tier_of(profile),
+            "premiumUntil": m["premiumUntil"],
+            "proUntil": m["proUntil"],
+            "now": membership.now_ms(),
+            **extra,
+        })
 
     # "강제 로그아웃"과 달리 지정한 기간 동안 로그인 자체를 막는다(사용자 요청 — "플레이어를
     # 원하는 기간동안 차단할수 있는 기능"). 이미 로그인돼 있던 세션도 같이 끊는다 — 기간

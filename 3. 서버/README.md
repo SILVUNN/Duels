@@ -111,6 +111,7 @@ Python 정수라 계산은 그대로지만, 브라우저는 16자리(2^53 - 1)�
 | POST | `/api/admin/give-draws` | 토큰(관리자) | `{username, amount}` — 스킨 뽑기 지급(10000 이하). 패스 토큰과 같은 지급 누계 방식이다(얼리액세스 티켓 지급 자리) |
 | POST | `/api/admin/give-levels` · `/api/admin/take-levels` | 토큰(관리자) | `{username, amount}` — 레벨 지급 · 차감(1000조 이하, 1 아래로는 안 내려감). 같은 지급 누계 방식(`levelGrants` · `levelTakes`) |
 | POST | `/api/admin/give-win-streak` | 토큰(관리자) | `{username, amount}` — 지금 연승에 더한다(1000조 이하, 최고 연승도 따라 오름 · 연승은 9000조까지 저장). 같은 지급 누계 방식(`winStreakGrants`) |
+| POST | `/api/admin/membership/lookup` · `/give` · `/revoke` | 토큰(관리자) | 멤버십(0. 설계/26. 멤버십.md "관리자 지급") — `{username}`은 지금 상태, `{username, tier, days}`는 그 등급을 days일(1~3650, 빼면 30) 늘리고(남아 있으면 그 끝에서) 오늘 몫 보석도 준다, `{username, tier}` 해제는 그 등급을 바로 끝낸다(다른 등급 · 이미 준 보석은 그대로). 한 트랜잭션 → `{username, tier, premiumUntil, proUntil, now, dailyGems?, wasOn?}` |
 | POST | `/api/admin/roulette-filter` | 토큰(관리자) | `{slots, rarities}` — 관리자 계정의 룰렛에서 나올 칸과 스킨 등급. 둘 다 비우면 원래 확률 |
 | POST | `/api/admin/draw-filter` | 토큰(관리자) | `{rarities}` — 관리자 계정의 스킨 뽑기에서 나올 등급. 비우면 원래 확률 |
 | POST | `/api/admin/cheats` | 토큰(관리자) | `{fly, aim, noclip, speed, speedMult}` — 관리자 계정의 개발자 치트(스피드 배수 1 ~ 20). 하나라도 켜면 안티치트 예외(`anticheat.set_cheat_exempt`) |

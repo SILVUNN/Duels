@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.226.0] — 2026-12-15
+
+### Added
+
+- Admins can now grant a membership from [Grants] on the admin page — look up an account to see its current state, pick a tier (Premium or Pro) and a number of days (default 30) to grant it (extends from the end if still active, and today's gems arrive right away), or [Revoke] it (requires two clicks).
+
 ## [0.225.0] — 2026-12-15
 
 ### Added
