@@ -42,11 +42,12 @@ export function dailyShopSeed(username, day, rerolls) {
   return hashString(`dailyShop:${username}:${day}:${rerolls}`);
 }
 
-// 오늘의 칸을 뽑는다 — 스킨 id 목록(최대 DAILY_SHOP.slots개). 칸마다 등급을 확률대로 따로 뽑고, 그 등급에서 아직 안 가진 스킨 하나를
+// 오늘의 칸을 뽑는다 — 스킨 id 목록(최대 slots개). 칸마다 등급을 확률대로 따로 뽑고, 그 등급에서 아직 안 가진 스킨 하나를
 // 고른다. 한 상점 안에서 같은 스킨은 두 번 나오지 않는다. 그 등급에 남은 스킨이 없으면 남은 스킨이 있는 등급끼리 확률을 다시 나눠
 // 뽑는다(다 가진 등급 때문에 칸이 비지 않게). 아무 등급에도 남은 게 없으면 칸이 그만큼 적다.
 //   avoid: 다시 뽑을 때 방금까지 있던 스킨 — 다른 스킨이 남아 있으면 피한다(다시 뽑았는데 같은 것이 또 나오지 않게)
-export function rollDailyShop({ seed, isOwned, avoid = [] }) {
+//   slots: 칸 수 — 멤버십 등급에 따라 3 · 4 · 5(profile.js의 dailyShopSlots)
+export function rollDailyShop({ seed, isOwned, avoid = [], slots = DAILY_SHOP.slots }) {
   const rand = seededRandom(seed);
   const picked = [];
   const avoidSet = new Set(avoid);
@@ -55,7 +56,7 @@ export function rollDailyShop({ seed, isOwned, avoid = [] }) {
     const fresh = base.filter((s) => !avoidSet.has(s.id));
     return fresh.length ? fresh : base;
   };
-  for (let i = 0; i < DAILY_SHOP.slots; i++) {
+  for (let i = 0; i < slots; i++) {
     const live = DAILY_SHOP.rarities.filter((r) => r.weight > 0 && candidates(r.rarity).length > 0);
     if (!live.length) break;
     const total = live.reduce((sum, r) => sum + r.weight, 0);

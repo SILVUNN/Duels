@@ -38,7 +38,7 @@ export function normalizeProfileDeco(raw) {
   const showcase = [];
   for (const id of Array.isArray(r.showcase) ? r.showcase : []) {
     if (typeof id === "string" && id.length <= 40 && !showcase.includes(id)) showcase.push(id);
-    if (showcase.length >= PROFILE_DECO.showcaseMax) break;
+    if (showcase.length >= PROFILE_DECO.showcaseStoreMax) break; // 저장 상한 — 등급별 한도는 setProfileShowcase
   }
   return { theme, showcase };
 }
@@ -1963,10 +1963,28 @@ export function createProfile(token, username, serverProfile) {
     return { ok: true, count: p.count, buysLeft: limit - p.buys };
   }
 
-  // 보호권을 하루에 살 수 있는 수 — 기본 3번, 프리미엄 5번 · 프로 10번(0. 설계/26. 멤버십.md).
-  function protectBuyLimit() {
+  // 멤버십 혜택 값 — 켜진 등급의 값, 없으면 base(0. 설계/26. 멤버십.md).
+  function memberPerk(key, base) {
     const tier = membershipTierOf(state.membership);
-    return tier ? MEMBERSHIP.tiers[tier].protectBuyPerDay : EA_PROTECT.buyPerDay;
+    return tier ? MEMBERSHIP.tiers[tier][key] : base;
+  }
+
+  // 보호권을 하루에 살 수 있는 수 — 기본 3번, 프리미엄 5번 · 프로 10번.
+  function protectBuyLimit() {
+    return memberPerk("protectBuyPerDay", EA_PROTECT.buyPerDay);
+  }
+
+  // 자기소개 글자 수 60 · 80 · 100, 진열장 칸 4 · 5 · 5, 오늘의 상점 칸 3 · 4 · 5(사용자 확정).
+  function bioLimit() {
+    return memberPerk("bioMax", PROFILE_DECO.bioMax);
+  }
+
+  function showcaseLimit() {
+    return memberPerk("showcaseMax", PROFILE_DECO.showcaseMax);
+  }
+
+  function dailyShopSlots() {
+    return memberPerk("dailyShopSlots", DAILY_SHOP.slots);
   }
 
   // 관리자 계정은 보호권이 줄지 않는다(예전 사용자 확정 — "관리자 계정인 wkjwjn 계정은 무한 보호권"). 강화도 늘 성공한다(upgradeForge).
@@ -2297,16 +2315,22 @@ export function createProfile(token, username, serverProfile) {
     return true;
   }
 
-  // 진열장 — 가진 스킨만, 같은 것은 한 번, PROFILE_DECO.showcaseMax개까지. 순서가 곧 진열 순서다.
+  // 진열장 — 가진 스킨만, 같은 것은 한 번, 멤버십 등급의 칸 수까지(4 · 5 · 5). 순서가 곧 진열 순서다. 멤버십이 끝나 칸이 줄어도 이미
+  // 진열한 만큼은 그대로 둔다 — 빼기만 되고 더 넣을 수는 없다(서버의 handle_save_profile도 같다).
   function profileShowcase() {
     return state.profileDeco.showcase.filter((id) => isSkinOwned(id));
+  }
+
+  // 지금 진열할 수 있는 칸 수 — 등급 한도, 이미 그보다 많이 진열해 둔 사람은 그 수(멤버십이 끝난 뒤).
+  function showcaseCap() {
+    return Math.min(PROFILE_DECO.showcaseStoreMax, Math.max(showcaseLimit(), state.profileDeco.showcase.length));
   }
 
   function setProfileShowcase(ids) {
     const next = [];
     for (const id of Array.isArray(ids) ? ids : []) {
       if (typeof id === "string" && isSkinOwned(id) && !next.includes(id)) next.push(id);
-      if (next.length >= PROFILE_DECO.showcaseMax) break;
+      if (next.length >= showcaseCap()) break;
     }
     if (JSON.stringify(next) === JSON.stringify(state.profileDeco.showcase)) return false;
     state.profileDeco.showcase = next;
@@ -2359,18 +2383,41 @@ export function createProfile(token, username, serverProfile) {
 
   // ── 일일 스킨 상점(0. 설계/20. 일일 스킨 상점.md) ─────────────────────────────────────────
   // 칸은 계정 이름 · 날짜 · 다시 뽑은 횟수로 정해지는 씨앗으로 뽑는다(src/dailyShop.js) — 새로고침해도 같은 칸이다.
+  // 칸 수는 멤버십 등급까지(3 · 4 · 5칸 — dailyShopSlots).
   function rollDailyItems(day, rerolls, avoid = []) {
-    return rollDailyShop({ seed: dailyShopSeed(state.username, day, rerolls), isOwned: isSkinOwned, avoid })
+    return rollDailyShop({ seed: dailyShopSeed(state.username, day, rerolls), isOwned: isSkinOwned, avoid, slots: dailyShopSlots() })
       .map((skinId) => ({ skinId, sold: false }));
   }
 
   // KST 날짜가 바뀌었으면 오늘의 칸을 새로 뽑고 다시 뽑기 횟수를 되돌린다. 새로 뽑았으면 true.
+  // 같은 날 멤버십이 켜지거나 올라 칸 수가 늘면 있던 칸은 그대로 두고 모자란 칸만 더 뽑는다(설계 결정 — 산 칸 · 보던 칸이 바뀌지
+  // 않게). 끝나서 칸 수가 줄면 오늘 칸은 그대로 두고 다음 날부터 줄인다. 칸을 더한 것은 새로 뽑은 것이 아니라 false다.
   function ensureDailyShop() {
     const today = todayKeyKST();
-    if (state.dailyShop.day === today) return false;
+    if (state.dailyShop.day === today) {
+      topUpDailyShop();
+      return false;
+    }
     state.dailyShop = { day: today, items: rollDailyItems(today, 0), rerolls: 0, wishSeen: false };
     save();
     return true;
+  }
+
+  function topUpDailyShop() {
+    const shop = state.dailyShop;
+    const need = dailyShopSlots() - shop.items.length;
+    if (need <= 0) return;
+    const have = shop.items.map((item) => item.skinId);
+    // 씨앗은 날짜 · 다시 뽑은 횟수 · 지금 칸 수로 정한다 — 새로고침해도 같은 칸이 더해진다.
+    const extra = rollDailyShop({
+      seed: dailyShopSeed(state.username, shop.day, `${shop.rerolls}+${have.length}`),
+      isOwned: (id) => isSkinOwned(id) || have.includes(id),
+      slots: need,
+    });
+    if (!extra.length) return; // 올릴 스킨이 더 없다
+    shop.items.push(...extra.map((skinId) => ({ skinId, sold: false })));
+    if (extra.some((id) => state.wishlist.includes(id))) shop.wishSeen = false; // 더한 칸에 찜한 스킨 — 다시 알린다
+    save();
   }
 
   // 상점 화면이 그대로 그리는 한 덩어리.
@@ -2395,6 +2442,7 @@ export function createProfile(token, username, serverProfile) {
           wished: state.wishlist.includes(item.skinId),
         };
       }),
+      slots: dailyShopSlots(),
       rerollsLeft: Math.max(0, DAILY_SHOP.rerollsPerDay - shop.rerolls),
       rerollsPerDay: DAILY_SHOP.rerollsPerDay,
       rerollCost: DAILY_SHOP.rerollCost,
@@ -2608,6 +2656,9 @@ export function createProfile(token, username, serverProfile) {
     adoptServerDecoTheme,
     get profileShowcase() { return profileShowcase(); },
     get bio() { return state.bio; },
+    // 멤버십 등급에 따른 한도 — 자기소개 글자 수, 진열장 칸 수(이미 더 진열해 둔 사람은 그 수)
+    get bioMax() { return bioLimit(); },
+    get showcaseMax() { return showcaseCap(); },
     profileThemeUnlocked,
     setProfileTheme,
     setProfileShowcase,

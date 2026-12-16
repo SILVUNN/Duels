@@ -684,8 +684,10 @@ def normalize_history_privacy(value):
 
 # 프로필 꾸미기(0. 설계/25. 프로필 꾸미기.md) — 1. 게임/src/config.js의 PROFILE_DECO와 같게 유지한다.
 PROFILE_THEMES = ("aurora", "abyss", "sunset", "sakura", "snow", "neon", "ember", "storm", "galaxy", "royal")
-PROFILE_SHOWCASE_MAX = 4
-PROFILE_BIO_MAX = 60
+# 저장 상한(가장 높은 멤버십 등급의 값) — 실제 한도는 등급마다 membership.perk("showcase_max" · "bio_max"): 진열 4 · 5 · 5칸, 자기소개 60 · 80 · 100자.
+# 멤버십이 끝나도 이미 진열한 스킨 · 쓴 자기소개는 자르지 않는다(새로 넣거나 쓸 때만 지금 한도, 0. 설계/26. 멤버십.md).
+PROFILE_SHOWCASE_MAX = 5
+PROFILE_BIO_MAX = 100
 # 보석 상점 배경(테마 id → 보석)과 커스텀 배경(사용자 확정 — "개당 50보석, 하루 3개 제한"). 상점 값 50은 설계 결정(커스텀과 같게).
 PROFILE_SHOP_THEMES = {"fireworks": 50, "fireflies": 50, "coderain": 50, "crystal": 50, "jellyfish": 50}
 PROFILE_CUSTOM_PRICE = 50
@@ -762,7 +764,8 @@ def normalize_profile_deco(value, owned_skins=None):
     return {"theme": theme if ok_theme else "", "showcase": showcase}
 
 
-# 자기소개 — 한 줄로 편다(줄바꿈 · 제어 문자는 빈칸, 빈칸 여럿은 하나), 앞뒤 빈칸을 떼고 60자(코드 포인트)까지.
+# 자기소개 — 한 줄로 편다(줄바꿈 · 제어 문자는 빈칸, 빈칸 여럿은 하나), 앞뒤 빈칸을 떼고 저장 상한(100자, 코드 포인트)까지. 등급별 한도는
+# handle_profile_bio가 자른다.
 def normalize_bio(value):
     if not isinstance(value, str):
         return ""
@@ -2468,9 +2471,6 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json(400, {"error": "잘못된 요청입니다.", "code": "invalid"})
             return
         bio = normalize_bio(raw)
-        if bio and not profanity.is_clean(bio):
-            self.send_json(400, {"error": "쓸 수 없는 말이 들어 있습니다.", "code": "profanity"})
-            return
         conn = get_db()
         try:
             row = conn.execute("SELECT data FROM profiles WHERE username = ?", (username,)).fetchone()
@@ -2478,6 +2478,11 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(404, {"error": "프로필이 없습니다."})
                 return
             profile = json.loads(row["data"] or "{}")
+            # 글자 수는 멤버십 등급까지(60 · 80 · 100자, 0. 설계/26. 멤버십.md).
+            bio = bio[:membership.perk(profile, "bio_max")].rstrip()
+            if bio and not profanity.is_clean(bio):
+                self.send_json(400, {"error": "쓸 수 없는 말이 들어 있습니다.", "code": "profanity"})
+                return
             profile["bio"] = bio
             conn.execute("UPDATE profiles SET data = ? WHERE username = ?", (json.dumps(profile), username))
             conn.commit()
@@ -2782,6 +2787,10 @@ class DuelsHandler(http.server.SimpleHTTPRequestHandler):
         profile["membership"] = membership.normalize((prev or {}).get("membership"))
         if not deco_theme_allowed(profile["profileDeco"]["theme"], profile["decoShop"]):
             profile["profileDeco"]["theme"] = ""
+        # 진열장 칸 수는 멤버십 등급까지(4 · 5 · 5) — 멤버십이 끝나 한도가 줄어도 이미 진열해 둔 만큼은 둔다(늘릴 수만 없다).
+        prev_showcase = normalize_profile_deco((prev or {}).get("profileDeco"))["showcase"]
+        showcase_cap = max(membership.perk(profile, "showcase_max"), len(prev_showcase))
+        profile["profileDeco"]["showcase"] = profile["profileDeco"]["showcase"][:showcase_cap]
         if prev:
             # 안티치트 — 저장 전 값과 비교해 비정상적인 증가를 **기록만** 한다(0. 설계/
             # 10. 안티치트.md). 거부하지 않는 이유: 프로필 저장은 그 사람의 모든 진행 상황이라,

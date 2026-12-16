@@ -7682,7 +7682,7 @@ select:focus-visible {
 }
 
 /* 진열장 — 등급 색으로 빛나는 카드 4장. 신성 이상은 위로 광택이 지나간다. */
-.pfShowcase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.pfShowcase { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 14px; } /* --n: 칸 수(멤버십이면 5) */
 .pfShowCard, .hShowCard, .decoSlot.filled, .decoSkin {
   position: relative;
   display: flex;
@@ -7937,7 +7937,7 @@ select:focus-visible {
 .hBio { margin: 6px 0 0; font-size: 13.5px; font-style: italic; color: rgba(255, 255, 255, 0.88); word-break: break-word; }
 .hBio::before { content: "\201C"; margin-right: 3px; color: var(--rank-color, #ffd166); font-style: normal; font-weight: 900; }
 .hBio::after { content: "\201D"; margin-left: 2px; color: var(--rank-color, #ffd166); font-style: normal; font-weight: 900; }
-.hShowcase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 12px; }
+.hShowcase { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); align-items: stretch; gap: 8px; margin-top: 12px; }
 .hShowLabel { grid-column: 1 / -1; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--text-faint); }
 .hShowCard { padding: 8px 8px 9px; gap: 4px; border-radius: 12px; }
 .hShowCard .pfShowArt { height: 46px; }

@@ -1,6 +1,6 @@
 import { VERSION_LABEL } from "./version.js";
 import { nameHtml, setNameText, displayName, formatClubName, rememberClubTag, frameOf, frameHtml, trackFrame } from "./clubTag.js";
-import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS, PROFILE_DECO, MEMBERSHIP } from "./config.js";
+import { CHARACTER, WEAPONS, SKINS, SKIN_RARITIES, KEYBIND_ACTIONS, PREFERENCES, CROSSHAIR, ROULETTE, ROULETTE_SKIN_RARITIES, MATCH, PASS, SKIN_DRAW, COSMETICS, COSMETIC_SLOTS, EARLY_ACCESS, CLUB, LEVEL, WEAPON_BOARD_REWARDS, PROFILE_DECO, DAILY_SHOP, MEMBERSHIP } from "./config.js";
 import { tryAutoplayOpeningSting, playOpeningStingNow, playOpeningImpact } from "./openingSound.js";
 import { createOpeningFx } from "./openingFx.js";
 import { startMenuMusic, stopMenuMusic, isMenuMusicPlaying, applyMusicVolume } from "./menuSound.js";
@@ -3378,6 +3378,9 @@ function renderMembership() {
       t("msPerkGems", def.dailyGems),
       t("msPerkCustom", def.customMax, PROFILE_DECO.customMax),
       t("msPerkProtect", def.protectBuyPerDay, EARLY_ACCESS.protect.buyPerDay),
+      t("msPerkDailyShop", def.dailyShopSlots, DAILY_SHOP.slots),
+      t("msPerkShowcase", def.showcaseMax, PROFILE_DECO.showcaseMax),
+      t("msPerkBio", def.bioMax, PROFILE_DECO.bioMax),
       t("msPerkMark"),
     ];
     return `<article class="msCard${active ? " active" : ""}" data-tier="${id}">` +
@@ -3491,8 +3494,10 @@ function renderProfileDeco(profile) {
 
 function renderProfileShowcase(profile) {
   const ids = profile.profileShowcase;
+  const slots = profile.showcaseMax ?? PROFILE_DECO.showcaseMax; // 멤버십 등급에 따라 4 · 5칸
+  el("profileShowcase").style.setProperty("--n", slots);
   const draw = () => {
-    el("profileShowcase").innerHTML = Array.from({ length: PROFILE_DECO.showcaseMax }, (_, i) =>
+    el("profileShowcase").innerHTML = Array.from({ length: slots }, (_, i) =>
       ids[i]
         ? showcaseCardHtml(ids[i], "pfShowCard")
         : `<button type="button" class="pfShowEmpty" data-deco-open="showcase"><span class="pfShowPlus" aria-hidden="true">+</span><span>${escapeHtml(t("decoShowcaseAdd"))}</span></button>`,
@@ -3531,6 +3536,7 @@ function openProfileDeco(tab = "theme") {
   profileDecoScreenEl.hidden = false;
   restartClass(el("profileDecoPanel"), "decoIn");
   decoBioInputEl.value = profileLast.bio ?? "";
+  decoBioInputEl.maxLength = Math.max(decoBioMax(), [...decoBioInputEl.value].length); // 멤버십이 끝나 한도보다 긴 글도 그대로 보인다
   updateDecoBioCount();
   setDecoMessage("decoBioMessage", "", "");
   setDecoMessage("decoThemeMessage", "", "");
@@ -3808,15 +3814,19 @@ el("decoBuilder").addEventListener("click", async (e) => {
   }
 });
 
-// 자기소개 — 한 줄(줄바꿈은 빈칸), 60자. [저장]을 눌러야 서버가 검사해 남긴다.
+// 자기소개 — 한 줄(줄바꿈은 빈칸), 60자(멤버십 프리미엄 80 · 프로 100자). [저장]을 눌러야 서버가 검사해 남긴다.
+function decoBioMax() {
+  return profileLast?.bioMax ?? PROFILE_DECO.bioMax;
+}
 function updateDecoBioCount() {
   const n = [...decoBioInputEl.value].length;
-  el("decoBioCount").textContent = `${n} / ${PROFILE_DECO.bioMax}`;
-  el("decoBioCount").classList.toggle("full", n >= PROFILE_DECO.bioMax);
+  el("decoBioCount").textContent = `${n} / ${decoBioMax()}`;
+  el("decoBioCount").classList.toggle("full", n >= decoBioMax());
 }
 decoBioInputEl.addEventListener("input", () => {
   const flat = decoBioInputEl.value.replace(/[\r\n]+/g, " ");
-  const cut = [...flat].slice(0, PROFILE_DECO.bioMax).join("");
+  const cut = [...flat].slice(0, decoBioMax()).join("");
+  decoBioInputEl.maxLength = decoBioMax();
   if (cut !== decoBioInputEl.value) decoBioInputEl.value = cut;
   updateDecoBioCount();
   setDecoMessage("decoBioMessage", "", "");
@@ -3857,7 +3867,7 @@ el("decoBioClear").addEventListener("click", (e) => {
   saveDecoBio("");
 });
 
-// 진열장 — 위 칸 4개(누르면 뺀다), 아래 가진 스킨(누르면 넣거나 뺀다). 무기로 거를 수 있다. 높은 등급이 먼저.
+// 진열장 — 위 칸 4개(멤버십이면 5개, 누르면 뺀다), 아래 가진 스킨(누르면 넣거나 뺀다). 무기로 거를 수 있다. 높은 등급이 먼저.
 function renderDecoShowcase() {
   const profile = profileLast;
   if (!profile) return;
@@ -3870,9 +3880,10 @@ function renderDecoShowcase() {
   const list = owned
     .filter((sk) => decoWeapon === "all" || sk.weaponId === decoWeapon)
     .sort((a, b) => (DECO_RARITY_ORDER.indexOf(a.rarity) + 99) % 99 - (DECO_RARITY_ORDER.indexOf(b.rarity) + 99) % 99);
-  el("decoSkinCount").textContent = t("decoSkinCount", list.length, chosen.length, PROFILE_DECO.showcaseMax);
+  const slots = profile.showcaseMax ?? PROFILE_DECO.showcaseMax;
+  el("decoSkinCount").textContent = t("decoSkinCount", list.length, chosen.length, slots);
   const draw = () => {
-    el("decoSlots").innerHTML = Array.from({ length: PROFILE_DECO.showcaseMax }, (_, i) =>
+    el("decoSlots").innerHTML = Array.from({ length: slots }, (_, i) =>
       chosen[i]
         ? showcaseCardHtml(chosen[i], "decoSlot filled", ` data-skin="${escapeHtml(chosen[i])}" role="button" tabindex="0" title="${escapeHtml(t("decoRemove"))}"`)
         : `<div class="decoSlot empty"><span>${i + 1}</span></div>`,
@@ -3888,7 +3899,7 @@ function renderDecoShowcase() {
 function toggleShowcase(skinId) {
   if (!profileLast || !decoHandlers) return;
   const now = profileLast.profileShowcase;
-  if (!now.includes(skinId) && now.length >= PROFILE_DECO.showcaseMax) {
+  if (!now.includes(skinId) && now.length >= (profileLast.showcaseMax ?? PROFILE_DECO.showcaseMax)) {
     restartClass(el("decoSlots"), "deny");
     return;
   }
@@ -3927,9 +3938,9 @@ function historyDecoApply(deco) {
   if (theme !== "aurora") hero.insertAdjacentHTML("afterbegin", themeSceneHtml(theme, 22, 5, spec));
   const bio = typeof deco?.bio === "string" ? deco.bio : "";
   if (bio) hero.querySelector(".hRank")?.insertAdjacentHTML("afterend", `<p class="hBio">${escapeHtml(bio)}</p>`);
-  const ids = (Array.isArray(deco?.showcase) ? deco.showcase : []).filter((id) => SKINS.some((sk) => sk.id === id)).slice(0, PROFILE_DECO.showcaseMax);
+  const ids = (Array.isArray(deco?.showcase) ? deco.showcase : []).filter((id) => SKINS.some((sk) => sk.id === id)).slice(0, PROFILE_DECO.showcaseStoreMax);
   if (!ids.length) return;
-  historyHeadEl.insertAdjacentHTML("beforeend", `<div class="hShowcase"></div>`);
+  historyHeadEl.insertAdjacentHTML("beforeend", `<div class="hShowcase" style="--n: ${Math.max(PROFILE_DECO.showcaseMax, ids.length)}"></div>`);
   const box = historyHeadEl.querySelector(".hShowcase");
   const draw = () => {
     if (!box.isConnected) return;

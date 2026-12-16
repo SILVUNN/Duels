@@ -10,6 +10,16 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.227.0] — 2026-12-16
+
+### Added
+
+- More membership perks — Daily Shop: 4 slots with Premium, 5 with Pro; Showcase: 5 slots with either; Bio: 80 characters with Premium, 100 with Pro. When a membership ends, skins already on your Showcase and your current Bio stay as they are, and joining mid-day only adds the missing Daily Shop slots (the existing ones stay).
+
+### Changed
+
+- The Daily Shop now has 3 slots (4 with Premium, 5 with Pro). Today's slots stay as they are; the change applies from tomorrow.
+
 ## [0.226.0] — 2026-12-15
 
 ### Added

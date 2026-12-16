@@ -837,13 +837,13 @@ const DEFAULT_WEAPON_PROGRESS = {
 // 매일 KST 자정에 상점 맨 위 "오늘의 상점"에 스킨 몇 개가 새로 올라오고, 보석으로 산다. 숫자는 slots만 빼고 전부 사용자 확정이다 —
 // "가격은 희긔:50보석, 초희긔:75보석, 영웅:100보석, 신성:150보석, 레전드:200보석 (단 얼티밋이랑 달빛 스킨들은 나오지 않는다).
 // 확률은 희긔: 50%, 초희긔: 36%, 영웅:10%, 신성:3%, 레전드:1% 또한 리롤은 하루에 3번 할수 있고, 1개의 가격은 25보석이다".
-//   slots: 하루에 올라오는 칸 수 — 사용자가 정하지 않아 4로 했다(설계 결정)
+//   slots: 하루에 올라오는 칸 수 — 멤버십이 없으면 3칸, 프리미엄 4칸 · 프로 5칸(사용자 확정, MEMBERSHIP.tiers의 dailyShopSlots)
 //   rarities: 칸마다 등급을 이 확률(%)로 따로 뽑는다. 합은 100
 //   prices: 등급별 보석 가격
 //   rerollsPerDay · rerollCost: 하루에 다시 뽑을 수 있는 횟수와 한 번의 보석 값(칸 전부를 새로 뽑는다)
 // 나오는 스킨은 src/dailyShop.js의 dailyShopPool — 얼티밋 · 달빛(뽑기 전용 drawOnly) · 출시 전 무기 스킨 · 이미 가진 스킨은 빠진다.
 const DEFAULT_DAILY_SHOP = {
-  slots: 4,
+  slots: 3,
   rarities: [
     { rarity: "rare", weight: 50 },
     { rarity: "superRare", weight: 36 },
@@ -1772,7 +1772,7 @@ export const WEAPON_QUEST_CYCLE_DAYS = overrides.WEAPON_QUEST_CYCLE_DAYS ?? DEFA
 export const WEAPON_QUEST_TIERS = overrides.WEAPON_QUEST_TIERS ?? DEFAULT_WEAPON_QUEST_TIERS;
 export const SKIN_RARITIES = mergeOverride(DEFAULT_SKIN_RARITIES, overrides.SKIN_RARITIES);
 // 스킨은 상점에서 팔지 않는다(사용자 요청) — 룰렛 · 패스 50레벨 · 스킨 뽑기로 얻는다. 상점은 가진 스킨을 보고 장착하는 곳이다.
-// 예외는 상점 맨 위의 오늘의 상점(아래 DAILY_SHOP — 매일 4칸만 보석으로 판다).
+// 예외는 상점 맨 위의 오늘의 상점(아래 DAILY_SHOP — 매일 3칸(멤버십 4 · 5칸)만 보석으로 판다).
 export const SKINS = overrides.SKINS ?? DEFAULT_SKINS;
 export const COSMETICS = overrides.COSMETICS ?? DEFAULT_COSMETICS;
 export const COSMETIC_SLOTS = DEFAULT_COSMETIC_SLOTS;
@@ -1817,10 +1817,13 @@ export const DAILY_SHOP = mergeOverride(DEFAULT_DAILY_SHOP, overrides.DAILY_SHOP
 // 얼리엑세스 보호권이 하루에 살수 있는게 최대 3개에서 5개, 프로는 10개, 또한 전용 마크도 생긴다. 프리미엄은 하루에 보석 5개, 프로는 하루에
 // 10개이다. 가격은 프리미엄은 10000원, 프로는 25000원", 0. 설계/26. 멤버십.md). 기간 30일은 설계 결정. **켜고 매일 보석을 주는 것은 서버가
 // 한다**(3. 서버/membership.py의 TIERS — 반드시 같은 값으로 유지한다). 보호권 하루 구매 수는 게임이 센다(profile.js의 buyProtect).
+// 자기소개 글자 수 · 오늘의 상점 칸 수 · 진열장 칸 수도 등급마다 다르다(사용자 확정 — "프리미엄: 자기소개 글: 80자, 프로:100자, 오늘의 상점에서
+// 뜨는 스킨 수: 프리미엄: 4개, 프로: 5개 (일반은 3개), 진열: 둘다 5개"). 멤버십이 없을 때의 값은 PROFILE_DECO.bioMax · showcaseMax와
+// DAILY_SHOP.slots다.
 export const MEMBERSHIP = {
   tiers: {
-    premium: { priceWon: 10000, days: 30, dailyGems: 5, customMax: 10, protectBuyPerDay: 5 },
-    pro: { priceWon: 25000, days: 30, dailyGems: 10, customMax: 15, protectBuyPerDay: 10 },
+    premium: { priceWon: 10000, days: 30, dailyGems: 5, customMax: 10, protectBuyPerDay: 5, bioMax: 80, showcaseMax: 5, dailyShopSlots: 4 },
+    pro: { priceWon: 25000, days: 30, dailyGems: 10, customMax: 15, protectBuyPerDay: 10, bioMax: 100, showcaseMax: 5, dailyShopSlots: 5 },
   },
 };
 export const CLUB = { createCostGems: 50, maxMembers: 50, nameMin: 2, nameMax: 12, descriptionMax: 60, tagMin: 2, tagMax: 5 };
@@ -1840,8 +1843,12 @@ export const PROFILE_DECO = {
     { id: "galaxy", rankPoints: 1700 },     // 은하 — 역대 최고 다이아 이상
     { id: "royal", rankPoints: 2600 },      // 황금 궁전 — 역대 최고 마스터 이상
   ],
-  bioMax: 60,
-  showcaseMax: 4,
+  bioMax: 60,       // 멤버십이 없을 때 — 프리미엄 80 · 프로 100(MEMBERSHIP)
+  showcaseMax: 4,   // 멤버십이 없을 때 — 프리미엄 · 프로 5(MEMBERSHIP)
+  // 저장 상한(가장 높은 등급의 값) — 멤버십이 끝나도 이미 쓴 자기소개 · 진열한 스킨은 자르지 않는다(새로 쓰거나 넣을 때만 지금 한도).
+  // 서버의 PROFILE_BIO_MAX · PROFILE_SHOWCASE_MAX와 같다.
+  bioStoreMax: 100,
+  showcaseStoreMax: 5,
   // 보석 상점 배경(사용자 요청 — "보석으로 판매하는 배경도") — 한 번 사면 계속 쓴다. 값 50은 설계 결정(커스텀 배경과 같게).
   shop: [
     { id: "fireworks", price: 50 },         // 불꽃놀이

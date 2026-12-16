@@ -25,11 +25,13 @@ KST = ZoneInfo("Asia/Seoul")
 DAY_MS = 24 * 60 * 60 * 1000
 
 # 1. 게임/src/config.js의 MEMBERSHIP과 같게 유지한다.
+# 자기소개 글자 수(bio_max) · 진열장 칸 수(showcase_max)도 등급마다 다르다(사용자 확정 — "프리미엄: 자기소개 글: 80자, 프로:100자, …
+# 진열: 둘다 5개"). 오늘의 상점 칸 수(일반 3 · 프리미엄 4 · 프로 5)는 게임이 뽑으므로 config.js에만 있다.
 TIERS = {
-    "premium": {"price": 10000, "days": 30, "daily_gems": 5, "custom_max": 10, "protect_buys": 5},
-    "pro": {"price": 25000, "days": 30, "daily_gems": 10, "custom_max": 15, "protect_buys": 10},
+    "premium": {"price": 10000, "days": 30, "daily_gems": 5, "custom_max": 10, "protect_buys": 5, "bio_max": 80, "showcase_max": 5},
+    "pro": {"price": 25000, "days": 30, "daily_gems": 10, "custom_max": 15, "protect_buys": 10, "bio_max": 100, "showcase_max": 5},
 }
-BASE = {"custom_max": 5, "protect_buys": 3}
+BASE = {"custom_max": 5, "protect_buys": 3, "bio_max": 60, "showcase_max": 4}
 
 _db_path = None
 
