@@ -47,6 +47,7 @@ import currency
 from urllib.parse import parse_qs, urlsplit
 
 import admin
+import balance
 import maps
 import matches
 import party
@@ -59,6 +60,14 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # 스토퍼(1. 게임/src/config.js의 stopper.rootSeconds — 사용자 확정 "1.75초 동안 제자리에 묶어놓을")가 피격 통보로 실어
 # 보내는 묶는 시간의 상한. 같은 값으로 유지한다.
 STOPPER_ROOT_MAX = 1.75
+
+# 바늘(1. 게임/src/config.js의 needle — 사용자 요청 "설치한 사람 외의 다른 사람이 밟으면 3데미지가 들어간다. (아군도 들어감)").
+# 깐 사람의 게임이 찔렀다고 알리면(needle_hit) 서버가 피해량을 정해 그 사람에게 보낸다 — 아군에게도 간다(hit는 적에게만 간다).
+# 고친 게임이 아군을 마구 찌르지 못하게: 피해량은 무기 표의 값(관리자 밸런스 패치 포함 — balance.weapon_value), 알린 적 있는 바늘만,
+# 한 바늘이 한 사람을 한 번 솟을 때(나와 있는 시간 + 사라져 있는 시간) 한 번만.
+NEEDLE_DEFAULTS = {"damage": 3, "upTime": 2, "downTime": 2}
+NEEDLE_DAMAGE_MAX = 50  # 패치로 무엇을 넣어도 한 번에 이보다 크게는 보내지 않는다
+NEEDLE_MAX_PER_ROOM = 1000  # 한 사람이 한 방에서 알릴 수 있는 바늘 수(매치마다 100개 · 3판 · 넉넉히)
 
 # polls.py와 같은 이유로 server.py에서 가져오지 않고 여기 따로 둔다(순환 참조 방지) —
 # 서버 일시정지 중에도 관리자 본인의 매치메이킹은 막지 않는다(사용자 요청 — "관리자
@@ -527,6 +536,50 @@ def _other_members(username):
         if not room:
             return []
         return [c for name, c in room["members"].items() if name != username]
+
+
+def _note_needle(username, needle_id):
+    """username이 바늘 하나를 깔았다고 알렸다 — 방에 그 번호를 적는다(needle_hit가 알린 적 있는 바늘인지 본다). 더 못 깔면 False."""
+    with _lock:
+        room_id = _player_room.get(username)
+        room = _rooms.get(room_id) if room_id else None
+        if not room:
+            return False
+        placed = room.setdefault("needles", {}).setdefault(username, set())
+        if needle_id not in placed and len(placed) >= NEEDLE_MAX_PER_ROOM:
+            return False
+        placed.add(needle_id)
+        return True
+
+
+def _needle_value(path):
+    value = balance.weapon_value("needle", path, NEEDLE_DEFAULTS[path])
+    return value if isinstance(value, (int, float)) and value >= 0 else NEEDLE_DEFAULTS[path]
+
+
+def _needle_target(username, target_username, needle_id):
+    """바늘 피해를 보낼 곳 — (소켓, 같은 팀인가) 또는 None. 같은 방의 **나 아닌 누구나**(아군 포함). 알린 적 없는 바늘이거나, 같은
+    바늘이 같은 사람을 한 주기(나와 있는 + 사라져 있는 시간) 안에 또 찌르면 None."""
+    cycle_ms = (_needle_value("upTime") + _needle_value("downTime")) * 1000
+    now = _server_ms()
+    with _lock:
+        room_id = _player_room.get(username)
+        room = _rooms.get(room_id) if room_id else None
+        if not room or target_username == username:
+            return None
+        target_conn = room["members"].get(target_username)
+        if not target_conn or needle_id not in room.get("needles", {}).get(username, ()):
+            return None
+        last = room.setdefault("needle_hits", {})
+        key = (username, needle_id, target_username)
+        # 0.8배 — 두 게임의 시계 · 전송 지연이 조금 달라도 제 주기의 찌르기는 지나가게.
+        if now - last.get(key, -1e18) < cycle_ms * 0.8:
+            return None
+        if len(last) > 20000:
+            last.clear()
+        last[key] = now
+        teams = room.get("teams", {})
+        return target_conn, teams.get(username) is not None and teams.get(username) == teams.get(target_username)
 
 
 def _member_conn(username, target_username):
@@ -1521,6 +1574,34 @@ def handle(handler):
                     out = {"type": "opponent_c4_boom", "id": mine_id, "from": username}
                     for member_conn in _other_members(username):
                         member_conn.send(out)
+
+            # 바늘을 깔았다(1. 게임/src/config.js의 needle) — 같은 방 나머지 전원의 화면에 같은 바늘을 보여 준다.
+            elif mtype == "needle":
+                needle_id = msg.get("id")
+                pos, normal = msg.get("pos"), msg.get("dir")
+                if (isinstance(needle_id, int) and not isinstance(needle_id, bool) and 0 < needle_id < 1_000_000
+                        and isinstance(pos, list) and len(pos) == 3 and isinstance(normal, list) and len(normal) == 3):
+                    clean_pos = [_clamp_num(v, -2000, 2000) for v in pos]
+                    clean_dir = [_clamp_num(v, -2, 2) for v in normal]
+                    if None not in clean_pos and None not in clean_dir and _note_needle(username, needle_id):
+                        out = {"type": "opponent_needle", "from": username, "id": needle_id, "pos": clean_pos, "dir": clean_dir}
+                        for member_conn in _other_members(username):
+                            member_conn.send(out)
+
+            # 내 바늘이 누군가를 찔렀다 — 깐 사람이 판정해 알린다. 피해량은 서버가 정하고(무기 표 · 밸런스 패치), 아군에게도 간다.
+            elif mtype == "needle_hit":
+                needle_id = msg.get("id")
+                target = msg.get("target")
+                if isinstance(needle_id, int) and not isinstance(needle_id, bool) and isinstance(target, str):
+                    found = _needle_target(username, target, needle_id)
+                    if found:
+                        target_conn, friendly = found
+                        amount = min(float(_needle_value("damage")), NEEDLE_DAMAGE_MAX)
+                        out = {"type": "opponent_hit", "amount": amount, "isHead": False, "from": username,
+                               "st": _server_ms(), "needle": True}
+                        if friendly:
+                            out["friendly"] = True  # 아군의 바늘 — 맞은 게임이 처치 · 도움으로 치지 않는다
+                        target_conn.send(out)
 
             # 매치가 끝날 때 클라이언트가 보내는 통계 — 안티치트의 통계 탐지에만 쓴다
             # (0. 설계/10. 안티치트.md "통계 탐지"). 중계하지 않는다.

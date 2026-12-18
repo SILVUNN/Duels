@@ -104,9 +104,10 @@ import {
 import {
   playWeaponFire, playEnemyShot, playScytheDash, playGrenadePin, playBowDraw, playBowNock,
   SKIN_SOUNDS, playMeleeImpact, playExplosion, playVoidBlast, playPixelBlast, playKillFlourish, playArcadeBlast, playCyberBlast, playAngelBlast, playEclipseBlast, playEnergyBlast, playCrystalBlast, playGeodeBlast, playPlasmaBlast, playDemonSplat, playPixelSplat, playWaterSplash, playGrenadeBounce, playC4Beep, playPaintSplat, updateWeaponLoops, startRocketLoop,
-  primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw, playStopperBind,
+  primeWeaponSounds, playBandage, playReloadSound, playAkatMeow, playSkinDraw, playStopperBind, playNeedlePop, playNeedleStab,
 } from "./weaponSound.js";
 import { createStopperFx } from "./stopperFx.js";
+import { buildNeedleTrap, buildNeedleGhost, needlePhase, needleRise, NEEDLE_LENGTH } from "./needleTrap.js";
 import { applyOverrides, setBalanceState, fetchBalance, balanceState } from "./balance.js";
 import { createFlameFx, createPaintFx, createStreakFx, createBubbleFx, createCannonballFx, PAINT_COLORS, CANDY_COLORS, DEMON_PAINT_COLORS, PIXEL_PAINT_COLORS } from "./weaponFx.js";
 import { createExplosionFx } from "./explosionFx.js";
@@ -188,6 +189,10 @@ let mapGroup = new THREE.Group();
 scene.add(mapGroup);
 let colliders = [];
 let obstacles = [];
+// 깔린 바늘(아래 "바늘") — 라운드가 바뀌어도 남는다. 새 매치(판) · 맵이 바뀔 때만 치운다(clearNeedles). 여기(맨 위)에 선언한다 —
+// 모듈을 읽는 도중 첫 rebuildMap("lobby")이 clearNeedles를 불러서, 더 아래 선언하면 "선언 전에 접근" 오류로 게임이 뜨지 않는다.
+const activeNeedles = [];
+let needleSeq = 0; // 내가 이번 매치에 깐 바늘 번호 — 피해 통보(needle_hit)가 어느 바늘인지 가리킨다
 let spawns = null;
 // 로비의 떠다니는 보석 장식처럼, 맵이 "매 프레임 살짝 돌려줘야 하는" 메시를 들고 있을 때만
 // 쓴다(map.js의 buildLobby 참고) — 전투 맵은 안 써서 항상 빈 배열이다.
@@ -236,6 +241,7 @@ function disposeMapGroup(group) {
 
 function rebuildMap(mapId) {
   currentMapId = mapId;
+  clearNeedles(); // 깔린 바늘은 그 맵의 것이다
   scene.remove(mapGroup);
   disposeMapGroup(mapGroup);
   mapGroup = new THREE.Group();
@@ -3159,6 +3165,132 @@ function detonateC4(bomb) {
   }
 }
 
+// ── 바늘(사용자 요청 — "바늘은 바닥, 벽, 오브젝트 위에 설치할수 있고, 설치한 시점으로 부터 2초뒤에 튀어나옴. 2초뒤에 사라졌다가 다시
+// 나타남. 라운드가 끝나도 사라지지 않고, 개수는 100개 … 한번 설치한건 다시 돌려놓을수 없고, 설치한 사람 외의 다른 사람이 밟으면
+// 3데미지가 들어간다. (아군도 들어감) 1번 설치하고, 기다리는 시간은 없다", 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "바늘") ──
+// 조준한 면에 바늘판을 붙인다(모양 · 오르내림은 needleTrap.js). **깐 사람의 화면이 판정한다**(지뢰와 같다) — 내 바늘이 솟아 있는 동안
+// 닿은 사람(적 · 아군)에게 한 번 솟을 때 한 번씩 피해를 보낸다. 다른 사람 화면에는 needle로 알려 같은 자리에 같은 바늘이 오르내린다.
+const MAX_REMOTE_NEEDLES = 600; // 다른 사람이 깐 바늘을 보여 주는 상한(다섯 명 × 100 + 여유)
+const _needleUp = new THREE.Vector3(0, 1, 0);
+const _needleQuat = new THREE.Quaternion();
+const _needleSpinQuat = new THREE.Quaternion();
+const _needleMid = new THREE.Vector3();
+let needleGhost = null; // 설치할 자리 미리보기(반투명 판)
+let needlePopBudget = 4; // 튀어나오는 소리를 한꺼번에 너무 많이 내지 않게(초당 6번까지 차오른다)
+let needleNoticeAt = -Infinity;
+let pendingNeedleAt = null; // handlePrimaryFire가 찾은 자리 — resolveAction이 바로 쓴다
+
+// 지금 조준한 곳에 바늘을 붙일 수 있나 — 눈에서 placeRange 안의 첫 면(바닥 · 벽 · 엄폐물 같은 물체). 사람이 먼저 가리면 못 붙인다.
+// { point, normal(면의 바깥 방향) } 또는 null.
+function needleTarget() {
+  raycaster.far = WEAPONS.needle.placeRange;
+  raycaster.setFromCamera(_center, camera);
+  const people = [...opponents, ...teammates].filter((p) => p.alive && p.hittables).flatMap((p) => p.hittables);
+  const hit = raycaster.intersectObjects([...people, ...obstacles], false)[0];
+  if (!hit || hit.object.userData.hitType || !hit.face) return null;
+  const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+  if (normal.dot(raycaster.ray.direction) > 0) normal.negate(); // 뒷면에 맞았으면 나를 보는 쪽으로
+  return { point: hit.point.clone(), normal };
+}
+
+// 판을 면에 붙인다 — 판의 윗면(+Y)이 면의 바깥을 보고, 면 위에서는 번호마다 조금씩 돌려 놓는다(모두 같은 방향이면 찍어 낸 듯하다).
+function orientNeedle(obj, point, normal, id) {
+  _needleQuat.setFromUnitVectors(_needleUp, normal);
+  _needleSpinQuat.setFromAxisAngle(_needleUp, (id * 0.77) % (Math.PI * 2));
+  obj.quaternion.copy(_needleQuat).multiply(_needleSpinQuat);
+  obj.position.copy(point).addScaledVector(normal, 0.01); // 면과 겹쳐 깜빡이지 않게 살짝 띄운다
+}
+
+// 바늘 하나를 놓는다. remote면 다른 사람이 깐 것을 보여 줄 뿐이다 — 찔렸는지는 깐 쪽이 판정해 hit로 보낸다.
+function setNeedle(point, normal, { remote = false, id = 0, owner = null } = {}) {
+  const trap = buildNeedleTrap(1);
+  const n = normal.clone().normalize();
+  orientNeedle(trap.group, point, n, id);
+  trap.setRise(0);
+  scene.add(trap.group);
+  activeNeedles.push({ group: trap.group, setRise: trap.setRise, normal: n, age: 0, id, owner, remote, cycle: -1, hit: new Set() });
+}
+
+function placeNeedle(target) {
+  const id = ++needleSeq;
+  setNeedle(target.point, target.normal, { id });
+  if (pvpMode) multiplayer.sendNeedle({ pos: target.point.toArray(), dir: target.normal.toArray(), id });
+}
+
+// 새 매치(판)가 시작되거나 맵이 바뀌면 — 라운드가 바뀔 때는 부르지 않는다(사용자 확정 — "라운드가 끝나도 사라지지 않고").
+function clearNeedles() {
+  for (const n of activeNeedles) scene.remove(n.group);
+  activeNeedles.length = 0;
+  needleSeq = 0;
+}
+
+// 몸이 바늘에 닿았나 — 바늘 한가운데(판에서 바늘 길이의 절반쯤 나온 점)가 그 사람 몸 높이 안에 있고, 몸 가운데에서 수평으로
+// hitRadius 안이면 찔린다. 바닥 바늘은 밟으면, 벽 바늘은 벽에 붙어 지나가면 닿는다. 뛰어넘으면 닿지 않는다.
+function needleTouches(who) {
+  if (!who?.alive || !who.group || who.group.visible === false) return false;
+  const feet = who.group.position;
+  if (_needleMid.y < feet.y - 0.4 || _needleMid.y > feet.y + CHARACTER.height) return false;
+  return Math.hypot(_needleMid.x - feet.x, _needleMid.z - feet.z) <= WEAPONS.needle.hitRadius;
+}
+
+function stabWithNeedle(n, who, enemy) {
+  if (n.hit.has(who) || !needleTouches(who)) return;
+  n.hit.add(who); // 이번에 솟은 동안에는 이 사람을 다시 찌르지 않는다
+  playNeedleStab(spatialFor(who.group.position));
+  const dmg = WEAPONS.needle.damage;
+  if (enemy) {
+    noteWeaponUse("needle"); // 상대가 내 바늘을 밟았다 — 바늘의 무기 진행도는 이 횟수로 센다(지뢰와 같은 "밟힘")
+    damageOpponent(who, "needle", dmg, false, 0, { needleId: n.id });
+    showHitMarker(dmg, "body");
+  } else if (pvpMode && who.username) {
+    // 아군도 찔린다(사용자 확정 — "아군도 들어감"). 내 통계 · 처치에는 넣지 않는다 — 피해만 보낸다.
+    multiplayer.sendNeedleHit({ target: who.username, id: n.id });
+  }
+}
+
+// 깔린 바늘 — 오르내리고, 내가 깐 바늘은 솟아 있는 동안 닿은 사람을 찌른다. 피해는 교전 중(라운드 진행 · 사격장)에만 준다 —
+// 카운트다운에 스폰 자리에 깔린 바늘이 찌르지 않게(설계 결정). 오르내림은 라운드 사이에도 계속된다.
+function updateNeedles(dt) {
+  if (!activeNeedles.length) return;
+  const def = WEAPONS.needle;
+  const judging = (appState === "match" && roundManager.state === "active") || appState === "range";
+  needlePopBudget = Math.min(4, needlePopBudget + dt * 6);
+  for (const n of activeNeedles) {
+    n.age += dt;
+    const phase = needlePhase(n.age, def);
+    n.setRise(needleRise(n.age, def));
+    if (phase.up && phase.cycle !== n.cycle) {
+      n.cycle = phase.cycle;
+      n.hit.clear(); // 새로 솟았다 — 다시 찌를 수 있다
+      const sp = spatialFor(n.group.position);
+      if (sp.distance < 30 && needlePopBudget >= 1) { // 가까운 것만, 한꺼번에 많이 나지 않게
+        needlePopBudget -= 1;
+        playNeedlePop(sp);
+      }
+    }
+    if (n.remote || !phase.up || !judging) continue;
+    _needleMid.copy(n.group.position).addScaledVector(n.normal, NEEDLE_LENGTH * 0.45);
+    for (const who of opponents) stabWithNeedle(n, who, true);
+    for (const who of teammates) stabWithNeedle(n, who, false);
+  }
+}
+
+// 바늘을 들고 있으면 붙일 자리에 반투명 판을 미리 보여 준다(붙일 면이 없으면 숨는다).
+function updateNeedleGhost() {
+  const weapon = player.activeWeapon;
+  const target = weapon.def.surfacePlace && weapon.ammo > 0 && canPlayerAct() ? needleTarget() : null;
+  if (!target) {
+    if (needleGhost) needleGhost.visible = false;
+    return;
+  }
+  if (!needleGhost) {
+    needleGhost = buildNeedleGhost();
+    scene.add(needleGhost);
+  }
+  orientNeedle(needleGhost, target.point, target.normal, needleSeq + 1);
+  needleGhost.visible = true;
+}
+
 // 수류탄: 문서상 "맞추면 데미지"만 있고 폭발 반경 규정이 없어, 직격 판정만 한다 (C4처럼 범위
 // 폭발이 아니다). 포물선으로 날아가다 상대에 닿거나, 바닥에 떨어지거나, 일정 시간이 지나면 사라진다.
 // 수류탄 — 사용자 요청("때면은 던져지게. 그리고 맟춰지게. 바닥으로 사라지지 말고")으로
@@ -4434,9 +4566,12 @@ const roundManager = new RoundManager({
   matchTimeLimit: () => (isRankedMatch() ? MATCH.rankedMatchTimeLimit : MATCH.matchTimeLimit),
   respawnPlayer: () => {
     clearThrowables();
+    // 바늘은 라운드가 바뀌어도 남고 개수도 이어진다(사용자 확정) — 새 매치(판)의 첫 라운드에서만 치우고 다시 채운다.
+    const newMatch = roundManager.roundNo <= 1;
+    if (newMatch) clearNeedles();
     // mySlot(사용자 요청 — "2대2 및 3대3도 추가해줘")은 1v1/연습 모드에선 항상 0이라
     // 예전과 같은 가운데 자리에 선다.
-    player.spawnAt(getSpawnPoint(spawns, mySide, CHARACTER.eyeHeight, mySlot));
+    player.spawnAt(getSpawnPoint(spawns, mySide, CHARACTER.eyeHeight, mySlot), { keepMatchAmmo: !newMatch });
     spawnSeq++;
   },
   // 적 팀 전원을 각자 다른 자리(인덱스)에 스폰한다 — 연습 모드는 opponents가 [practiceBot]
@@ -5403,6 +5538,16 @@ multiplayer.onOpponentC4((msg) => {
   const skin = SKINS.some((s) => s.id === msg.skin && s.weaponId === "c4") ? msg.skin : null; // 받는 쪽은 스킨 id를 믿지 않는다
   setC4(new THREE.Vector3(...msg.pos), msg.dir[0], msg.dir[2], skin, true, { id: msg.id, owner: msg.from });
 });
+// 다른 사람이 깐 바늘 — 같은 자리에 같은 바늘이 오르내린다(찔렀는지는 깐 쪽이 판정해 hit로 보낸다).
+multiplayer.onOpponentNeedle((msg) => {
+  if (activeNeedles.filter((n) => n.remote).length >= MAX_REMOTE_NEEDLES) return;
+  const normal = new THREE.Vector3(...msg.dir);
+  if (normal.lengthSq() < 0.25) return;
+  const pos = new THREE.Vector3(...msg.pos);
+  setNeedle(pos, normal, { remote: true, id: msg.id, owner: msg.from });
+  const sp = spatialFor(pos); // 가까이서 깔면 그 자리에서 "철컥" — 소리로도 알아챌 수 있게
+  if (sp.distance < 40) playWeaponFire("needle", { ...sp, volume: 0.7 });
+});
 // 다른 사람이 깐 지뢰를 누군가 밟았다 — 깐 쪽이 판정해 알려 온다. 피해는 따로 hit로 온다.
 multiplayer.onOpponentC4Boom((msg) => {
   const i = activeC4.findIndex((mine) => mine.remote && mine.owner === msg.from && mine.id === msg.id);
@@ -5422,7 +5567,9 @@ multiplayer.onOpponentRocket((msg) => {
 // 서버가 target(나)에게만 중계하므로 늘 내 얘기다. msg.from은 날 맞힌 사람 — 내가
 // 죽으면 그 이름을 killer로 되보고해 처치가 정확히 그 사람에게만 잡히게 한다.
 multiplayer.onOpponentHit((msg) => {
-  damageLocalPlayer(msg.amount, msg.from, msg.st);
+  // 바늘(needle)에 찔렸다 — 아군의 바늘(friendly)이면 누구의 처치 · 도움도 아니고 붕대도 끊지 않는다(상대가 쏜 게 아니다).
+  if (msg.needle) playNeedleStab({ distance: 0, pan: 0 });
+  damageLocalPlayer(msg.amount, msg.friendly ? null : msg.from, msg.st);
   if (msg.root) rootLocalPlayer(msg.root); // 스토퍼(밧줄)에 맞았다 — 그 자리에 묶인다
 });
 // 서버가 정한 내 사망 시각 — 다른 사람들도 같은 값을 받는다. 그 사이 되살아났으면(다음 라운드) 지난 판 소식이다.
@@ -6001,7 +6148,8 @@ function spatialFor(position) {
 
 // root — 스토퍼(밧줄)처럼 맞힌 상대를 그 자리에 묶는 무기면 묶는 시간(초). 사람 상대는 피격 통보에 실어 보내고(그쪽 게임이
 // 자기를 묶는다), 봇은 여기서 바로 묶는다. 어느 쪽이든 내 화면에는 그 사람 다리에 밧줄이 감긴다(stopperFx.bind).
-function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
+// needleId — 바늘(아래 stabWithNeedle)의 피해. 대전에서는 hit 대신 needle_hit로 보내 서버가 피해량 · 간격을 정한다(3. 서버/match.py).
+function damageOpponent(enemy, weaponId, amount, isHead, root = 0, { needleId = 0 } = {}) {
   if (appState === "range") {
     rangeHit(enemy, weaponId, amount, isHead, root);
     return;
@@ -6020,7 +6168,8 @@ function damageOpponent(enemy, weaponId, amount, isHead, root = 0) {
     playStopperBind(false, spatialFor(enemy.group.position), look);
   }
   if (pvpMode) {
-    multiplayer.sendHit({ amount, isHead, target: enemy.username, ...(root > 0 ? { root } : {}) });
+    if (needleId) multiplayer.sendNeedleHit({ target: enemy.username, id: needleId });
+    else multiplayer.sendHit({ amount, isHead, target: enemy.username, ...(root > 0 ? { root } : {}) });
   } else {
     if (root > 0) enemy.applyRoot?.(root);
     // wasAlive로 "방금 죽인 순간"만 잡는다 — 이미 죽은 봇을 또 맞혀도 profile.addKill이
@@ -6183,9 +6332,15 @@ function resolveAction(weapon, result) {
     return;
   }
 
-  // 지뢰(예전 C4) — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정).
+  // 지뢰(예전 C4) — 던지는 게 아니라 발 밑에 놓는다(3번 슬롯 무기, 사용자 확정). 바늘은 조준한 면에 붙인다.
   if (result.place) {
     viewmodel.onFire();
+    if (weapon.def.surfacePlace) {
+      playWeaponFire(fireSoundId("needle"));
+      if (pendingNeedleAt) placeNeedle(pendingNeedleAt); // 무기 진행도는 깔 때가 아니라 상대가 밟았을 때 센다(stabWithNeedle)
+      pendingNeedleAt = null;
+      return;
+    }
     playWeaponFire(fireSoundId("c4"));
     placeC4(); // 무기 진행도는 깔 때가 아니라 상대가 밟았을 때 센다(updateC4)
     return;
@@ -6318,6 +6473,19 @@ function handlePrimaryFire() {
   if (bandage) return; // 붕대를 감는 중엔 빠른 치유도 못 쓴다
   const weapon = player.activeWeapon;
   if (medkitBlocked(weapon)) return;
+  // 바늘 — 붙일 면(바닥 · 벽 · 물체)을 먼저 찾는다. 없으면 개수를 쓰지 않고 안내만 띄운다(1.2초에 한 번).
+  if (weapon.def.surfacePlace) {
+    if (weapon.ammo <= 0) return;
+    pendingNeedleAt = needleTarget();
+    if (!pendingNeedleAt) {
+      const now = performance.now();
+      if (now - needleNoticeAt > 1200) {
+        needleNoticeAt = now;
+        showBanner(t("needleNoSurface"), 1400);
+      }
+      return;
+    }
+  }
   const result = weapon.fire();
   // 스나이퍼는 조준 중 한 발을 쏘면 반동으로 스코프가 풀린다("스코프 킥", 사용자 확정) —
   // X를 계속 누르고 있어도 다시 조준되지 않고, 한 번 떼었다 다시 눌러야 스코프가 켜진다
@@ -6607,7 +6775,8 @@ function animate() {
       // 활·수류탄은 누르고 있는 동안 "겨누는" 중이라 연사하지 않는다 — 뗄 때 한 번 나간다.
       // 개발자 치트 — 에임: 쏘거나 조준하는 동안 앞쪽의 보이는 적 머리에 조준을 붙인다(쏘기 전에 돌려야 이번 발이 머리로 간다).
       if (player.cheats.aim && (firing || aiming)) cheatAim();
-      if (!holdToRelease(player.activeWeapon.def) && (firing || player.activeWeapon.midBurst)) {
+      // 바늘(def.perClick)은 누를 때마다 하나 — 누르고 있어도 이어서 깔리지 않는다(누른 순간은 handleFirePressed가 깐다).
+      if (!holdToRelease(player.activeWeapon.def) && !player.activeWeapon.def.perClick && (firing || player.activeWeapon.midBurst)) {
         handlePrimaryFire();
       }
       player.update(dt);
@@ -6666,6 +6835,8 @@ function animate() {
       flameFx.update(dt, false, null, _flameDir, WEAPONS.flamethrower.range);
     }
     paintFx.update(dt);
+    updateNeedles(dt); // 바늘은 라운드 사이에도 오르내린다(찌르는 건 교전 중에만)
+    updateNeedleGhost();
     stopperFx.update(dt);
     streakFx.update(dt);
     bubbleFx.update(dt);

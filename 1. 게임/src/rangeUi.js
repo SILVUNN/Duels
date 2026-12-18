@@ -20,6 +20,7 @@ function weaponFacts(def) {
   const facts = [];
   if (def.heal) facts.push(t("rangeKindHeal", def.quickHeal ?? def.carefulHeal ?? 0));
   else if (def.speedBoost) facts.push(t("rangeKindBoost", def.speedBoost.amount, def.speedBoost.duration));
+  else if (def.surfacePlace) facts.push(t("rangeKindNeedle", def.damage ?? 0)); // 바늘 — 붙여 두면 찌른다
   else if (def.placeable) facts.push(t("rangeKindPlace", def.explosionDamage ?? 0));
   else if (def.rootSeconds) facts.push(t("rangeKindRoot", def.rootSeconds));
   else if (def.throwable) facts.push(t("rangeKindThrow", def.damage ?? def.bodyDamage ?? 0));

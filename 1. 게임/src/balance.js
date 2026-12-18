@@ -70,6 +70,11 @@ export const STAT_FIELDS = {
   hoverDuration: { dir: 1, unit: "s", names: ["허공에 떠 있는 시간", "Hover time", "Время зависания", "滞空時間", "हवा में रुकने का समय"] },
   triggerRadius: { dir: 1, names: ["밟힘 반경", "Trigger radius", "Радиус срабатывания", "起爆半径", "ट्रिगर त्रिज्या"] },
   armTime: { dir: -1, unit: "s", names: ["작동까지 시간", "Arming time", "Время взведения", "作動までの時間", "सक्रिय होने का समय"] },
+  // 바늘(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "바늘") — 튀어나와 있는 시간 · 사라져 있는 시간 · 찔리는 넓이 · 설치 거리.
+  upTime: { dir: 1, unit: "s", names: ["튀어나와 있는 시간", "Spikes-up time", "Время выдвижения", "出ている時間", "बाहर रहने का समय"] },
+  downTime: { dir: -1, unit: "s", names: ["사라져 있는 시간", "Spikes-down time", "Время скрытия", "引っ込んでいる時間", "छिपे रहने का समय"] },
+  hitRadius: { dir: 1, names: ["찔리는 넓이", "Stab radius", "Радиус укола", "刺さる範囲", "चुभने का दायरा"] },
+  placeRange: { dir: 1, names: ["설치 거리", "Placement range", "Дальность установки", "設置距離", "लगाने की दूरी"] },
   rootSeconds: { dir: 1, unit: "s", names: ["묶는 시간", "Root time", "Время обездвиживания", "拘束時間", "बांधने का समय"] },
   bindRange: { dir: 1, names: ["묶이는 범위", "Catch range", "Дальность захвата", "拘束できる範囲", "पकड़ की रेंज"] },
   loopReach: { dir: 1, names: ["올가미가 걸리는 넓이", "Lasso catch width", "Ширина петли", "投げ縄の当たり幅", "फंदे की चौड़ाई"] },

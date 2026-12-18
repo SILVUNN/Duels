@@ -593,10 +593,20 @@ function c4Place(ctx, d, t) {
   tone(ctx, d, t + 0.24, { type: "square", f0: 2637, dur: 0.09, peak: 0.05, attack: 0.002 });
 }
 
+// 바늘 설치 — 강철판이 면에 "철컥" 붙고, 안쪽 걸쇠가 "딸깍딸깍" 두 번 물린다(바늘이 장전되는 소리).
+function needlePlace(ctx, d, t) {
+  const j = jitter(0.05);
+  noiseHit(ctx, d, t, { dur: 0.05, type: "lowpass", freq: 1400, q: 0.9, peak: 0.26 });
+  tone(ctx, d, t, { type: "sine", f0: 210 * j, f1: 120, dur: 0.07, peak: 0.16 });
+  clack(ctx, d, t + 0.01, { freq: 3100 * j, peak: 0.14, dur: 0.018, ring: 1900 * j });
+  clack(ctx, d, t + 0.11, { freq: 4200 * j, peak: 0.08, dur: 0.012 });
+  clack(ctx, d, t + 0.17, { freq: 4600 * j, peak: 0.07, dur: 0.012 });
+}
+
 const FIRE_RECIPES = {
   assaultRifle, burstRifle, sniper, shotgun, minigun, paintballGun, handgun, doubleHandgun,
   strongGun, spray, rpg, bombLauncher, bow, fist, knife, scythe, spring, medkit, warhorn, stopper,
-  grenade: throwSwing, c4: c4Place,
+  grenade: throwSwing, c4: c4Place, needle: needlePlace,
 };
 
 // 스킨의 발사음 — 스탯과 무관한 겉모습이라 FIRE_RECIPES(무기 표, 검사 스크립트가 config.js와 대조한다)와
@@ -1409,7 +1419,7 @@ const SEND_BY_WEAPON = {
   sniper: 0.42, retroSniper: 0.56, energySniper: 0.5, dragonSniper: 0.56, ultimateSniper: 0.62, strongGun: 0.34, retroStrongGun: 0.44, crystalStrongGun: 0.5, cyberStrongGun: 0.36, cannonLauncher: 0.5, shotgun: 0.32, voidShotgun: 0.42, rpg: 0.38, voidLauncher: 0.5, pixelRpg: 0.3, warhorn: 0.6,
   assaultRifle: 0.22, voidRifle: 0.3, akat: 0.2, burstRifle: 0.2, minigun: 0.16, cyberMinigun: 0.2, crystalMinigun: 0.3, retroMinigun: 0.22, crystalBurstRifle: 0.4, voidSpray: 0.4, cyberScythe: 0.26, handgun: 0.2, doubleHandgun: 0.18, pixelDoubleHandgun: 0.12,
   spray: 0.22, paintballGun: 0.1, bow: 0.12, spring: 0.14, medkit: 0.08, voidMedkit: 0.55, computerMedkit: 0.1, meowMedkit: 0.14,
-  fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1,
+  fist: 0.04, knife: 0.04, scythe: 0.1, grenade: 0.06, c4: 0.1, needle: 0.1,
 };
 
 // 무기별 포화 세기 — 큰 총일수록 세게 찌그러뜨린다(녹음이 더 크게 깨지는 총).
@@ -3414,6 +3424,30 @@ export function playStopperBind(self = false, { distance = 0, pan = 0 } = {}, lo
   if (!self) return;
   noiseHit(ctx, d, t + 0.55, { dur: 0.24, type: "bandpass", freq: 850, sweepTo: 1000, q: 8, peak: 0.1, attack: 0.03 });
   tone(ctx, d, t + 0.55, { type: "triangle", f0: 170, f1: 190, dur: 0.22, peak: 0.04, attack: 0.03 });
+}
+
+// 바늘이 판에서 튀어나오는 "샥" — 짧은 쇳소리가 위로 긁히고 끝이 가늘게 운다. 멀면 작고 둔하다(main.js가 가까운 것만, 자주 내지 않게 거른다).
+export function playNeedlePop({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.08, volume: 0.55 });
+  const t = ctx.currentTime;
+  const j = jitter(0.08);
+  noiseHit(ctx, d, t, { dur: 0.06, type: "bandpass", freq: 2600 * j, sweepTo: 7200 * j, q: 2.4, peak: 0.16, attack: 0.002 });
+  clack(ctx, d, t + 0.004, { freq: 5200 * j, peak: 0.07, dur: 0.01 });
+  tone(ctx, d, t + 0.01, { type: "triangle", f0: 3520 * j, f1: 3300 * j, dur: 0.12, peak: 0.025, attack: 0.002 });
+}
+
+// 바늘에 찔렸다 — 둔한 "푹"과 짧게 쓸리는 쇳소리. 내가 찔렸으면 가깝게, 남이 찔렸으면 그 자리에서.
+export function playNeedleStab({ distance = 0, pan = 0 } = {}) {
+  const ctx = readyContext();
+  if (!ctx) return;
+  const d = output(ctx, { distance, pan, send: 0.06, volume: 0.8 });
+  const t = ctx.currentTime;
+  const j = jitter(0.1);
+  noiseHit(ctx, d, t, { dur: 0.05, kind: "pink", type: "lowpass", freq: 1200 * j, sweepTo: 300, q: 1.4, peak: 0.3, attack: 0.001 });
+  tone(ctx, d, t, { type: "sine", f0: 260 * j, f1: 110, dur: 0.07, peak: 0.2 });
+  noiseHit(ctx, d, t + 0.01, { dur: 0.05, type: "highpass", freq: 5200, q: 0.8, peak: 0.06, attack: 0.002 });
 }
 
 // C4 경고음 — 깜빡일 때마다. urgency(0~1)가 클수록 높아진다(터지기 직전엔 날카롭다).

@@ -1833,6 +1833,12 @@ let weaponStatsHours = 24;
 // 피해가 아예 없는 무기(메디킷·워혼)는 null — 목록에서 빠진다.
 function maxDpsOf(def) {
   if (!def) return null;
+  // 바늘 — 깔고 기다리는 시간이 없어(fireDelay 0) 쏘는 간격으로는 셀 수 없다. 바늘 하나가 한 사람을 한 번 솟을 때 한 번 찌르므로
+  // "바늘 하나의 1초당 피해" = 피해 ÷ (나와 있는 시간 + 사라져 있는 시간).
+  if (def.surfacePlace) {
+    const cycle = (def.upTime ?? 0) + (def.downTime ?? 0);
+    return def.damage && cycle > 0 ? def.damage / cycle : null;
+  }
   const perHit = Math.max(
     def.headDamage ?? 0, def.bodyDamage ?? 0,
     def.backstabDamage ?? 0, def.damage ?? 0, def.explosionDamage ?? 0,

@@ -21,6 +21,7 @@ import { studioEnv } from "./studioEnv.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { crystalMaterial, crystalPrism, crystalKnifeShards } from "./crystalFx.js";
 import { ropeMaterial, dragonRopeMaterial } from "./stopperFx.js";
+import { buildNeedleTrap } from "./needleTrap.js";
 import { chainLinkGeometry, chainMaterial, strandMaterial, layChain, circlePoints, voidCore, voidSigil, obsidianClawGeometry, glowSprite, dragonBody, dragonHead } from "./stopperSkins.js";
 import { demonGunSculpt, demonGunSculptLow, lavaMaterial, lavaFlowMaterial, DEMON_SKULL_HOME, DEMON_JAW_HINGE } from "./demonSculpt.js";
 import { meshSDF, refineMesh, ellipsoid, sphere, roundCone, blend, smax, noise3 } from "./sdfMesh.js";
@@ -19734,6 +19735,38 @@ function holdMine(mine) {
 function makeC4() {
   return { group: holdMine(buildLandmine(1).group), muzzleZ: null };
 }
+// 손에 든 바늘판(사용자 요청 — 바늘, 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "바늘") — 바닥에 깔리는 것과 같은 판(needleTrap.js)을
+// 작게 줄여 윗면이 보이게 앞으로 기울여 두 손으로 받친다. 들고 있는 동안 바늘 끝이 구멍에서 조금 나와 숨 쉬듯 오르내리고, 깔면(onRelease)
+// 바늘이 한 번 확 솟았다 들어간다.
+function makeNeedle() {
+  const g = new THREE.Group();
+  const trap = buildNeedleTrap(0.13); // 판 한 변 약 0.29 — 지뢰(지름 0.3)처럼 두 손이 가장자리를 받친다
+  trap.group.position.set(0.0, -0.09, -0.16);
+  trap.group.rotation.set(0.62, -0.32, 0.06);
+  g.add(trap.group);
+  g.add(makeHand(0.15, -0.1, -0.08, 0.2));
+  g.add(makeHand(-0.14, -0.08, -0.2, 0.26));
+  let t = 0;
+  let pop = -1; // 깐 순간부터 흐른 시간(없으면 -1)
+  const idle = () => 0.16 + Math.sin(t * 2.2) * 0.05;
+  return {
+    group: g,
+    muzzleZ: null,
+    onRelease() { pop = 0; },
+    reset() { pop = -1; t = 0; trap.setRise(idle()); },
+    animate(dt) {
+      t += dt;
+      if (pop >= 0) {
+        pop += dt;
+        const r = pop < 0.05 ? 0.16 + (pop / 0.05) * 0.98 : pop < 0.2 ? 1.14 : Math.max(idle(), 1.14 - ((pop - 0.2) / 0.18) * 1);
+        trap.setRise(r);
+        if (pop > 0.4) pop = -1;
+      } else {
+        trap.setRise(idle());
+      }
+    },
+  };
+}
 function makePixelBomb() {
   return { group: holdC4(buildPixelBomb(1).group), muzzleZ: null };
 }
@@ -23202,6 +23235,7 @@ export const WEAPON_MODEL_BUILDERS = {
   spring: makeSpring,
   grenade: makeGrenade, // 손에 수류탄을 들고 던지는 모션이 있다(예전엔 주먹 모델이었다)
   c4: makeC4, // 3번 슬롯 무기가 되면서 손에 드는 모델이 필요해졌다(사용자 확정)
+  needle: makeNeedle, // 바늘판 — 출시 미정, 관리자만
   karambit: makeKarambit, // 칼의 "카람빗" 스킨 — 스킨 id로 등록해 setWeapon이 골라 쓴다
   ak47: makeAK47, // 돌격소총의 "AK47" 스킨 — 마찬가지로 스킨 id로 등록한다
   voidRifle: makeVoidRifle, // 돌격소총 스킨

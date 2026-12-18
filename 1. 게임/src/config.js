@@ -1054,7 +1054,7 @@ export const WEAPON_ACHIEVEMENTS = {
   ids: [
     "assaultRifle", "burstRifle", "bow", "sniper", "rpg", "bombLauncher", "paintballGun", "flamethrower", "minigun", "shotgun",
     "handgun", "spray", "strongGun", "doubleHandgun", "warhorn",
-    "fist", "scythe", "knife", "medkit", "grenade", "spring", "c4", "stopper",
+    "fist", "scythe", "knife", "medkit", "grenade", "spring", "c4", "stopper", "needle",
   ],
   tiers: {
     kills: [25, 100, 500, 1000, 2500],
@@ -1648,6 +1648,39 @@ const DEFAULT_WEAPONS = {
     fireDelay: 8, // 설계 결정 — 다시 던지기까지. 묶기가 강해서 한 라운드에 자주 쓰지 못하게
     price: 150, // 사용자 확정 — "가격은 150보석". 3. 서버/weapon_prices.py와 같은 값
     adminOnly: true, // 사용자 확정 — 정식 출시 전까지 관리자 계정(wkjwjn)만
+  },
+  // 바늘(사용자 요청, 2026-12 — "바늘은 바닥, 벽, 오브젝트 위에 설치할수 있고, 설치한 시점으로 부터 2초뒤에 튀어나옴. 2초뒤에
+  // 사라졌다가 다시 나타남. 라운드가 끝나도 사라지지 않고, 개수는 100개 (개수도 라운드가 새로 시작될때마다 초기화 되지 않는다.)
+  // 한번 설치한건 다시 돌려놓을수 없고, 설치한 사람 외의 다른 사람이 밟으면 3데미지가 들어간다. (아군도 들어감) 1번 설치하고,
+  // 기다리는 시간은 없다. 관리자 페이지에 밸런스에 넣어주고, 출시는 미정. (wkjwjn 계정은 쓸수 있음)",
+  // 0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "바늘").
+  //
+  // 조준한 면(바닥 · 벽 · 엄폐물 같은 물체)에 바늘판을 붙인다(surfacePlace — main.js의 needleTarget). 깐 뒤 armTime에 처음 튀어나오고,
+  // upTime 동안 나와 있다가 downTime 동안 사라지기를 되풀이한다. 나와 있는 동안 깐 사람이 아닌 누군가(적 · 아군 모두)가 닿으면
+  // damage가 들어간다 — 한 번 솟을 때 한 사람에게 한 번(설계 결정, 3. 서버/match.py도 같은 간격으로 자른다). 깐 바늘은 라운드가
+  // 바뀌어도 남고(매치가 끝나거나 다음 판으로 넘어갈 때 사라진다), 개수도 라운드마다 다시 차지 않는다(ammoPerMatch — weapons.js).
+  // 한 번 누를 때 하나(perClick — 누르고 있어도 이어 깔리지 않는다), 깔고 기다리는 시간은 없다(fireDelay 0). 회수는 없다.
+  // 사용자가 정하지 않은 것(설계 결정): 3번 슬롯 · 설치 거리 · 찔리는 넓이 · 가격 · 사라진 동안 판은 보인다는 것.
+  needle: {
+    id: "needle",
+    name: "바늘",
+    slot: 3, // 설계 결정 — 깔아 두는 유틸리티라 지뢰와 같은 3번 슬롯
+    placeable: true,
+    surfacePlace: true, // 발 밑이 아니라 조준한 면에 붙인다
+    perClick: true, // 사용자 확정 — "1번 설치하고, 기다리는 시간은 없다". 누를 때마다 하나
+    ammoPerMatch: true, // 사용자 확정 — "개수도 라운드가 새로 시작될때마다 초기화 되지 않는다"
+    maxAmmo: 100, // 사용자 확정 — "개수는 100개"
+    damage: 3, // 사용자 확정 — "밟으면 3데미지". 서버(3. 서버/match.py)가 이 값(밸런스 패치 포함)으로 피해를 정한다
+    armTime: 2, // 사용자 확정 — "설치한 시점으로 부터 2초뒤에 튀어나옴"
+    upTime: 2, // 사용자 확정 — "2초뒤에 사라졌다가"(튀어나와 있는 시간)
+    downTime: 2, // 사용자 확정 — "다시 나타남"(사라져 있는 시간, 설계 결정 — 나와 있는 시간과 같게)
+    hitRadius: 1.8, // 설계 결정 — 바늘 가운데에서 몸 가운데(수평)까지 이 안이면 찔린다(판 한 변 2.2)
+    placeRange: 14, // 설계 결정 — 눈에서 이 거리 안의 면에만 붙인다
+    // 무기 진행도 · 무기 리더보드는 **상대가 밟은 횟수**로 센다(지뢰와 같다 — 아군이 밟은 것은 세지 않는다)
+    progressBy: "triggers",
+    fireDelay: 0, // 사용자 확정 — "기다리는 시간은 없다"
+    price: 80, // 설계 결정(임시) — 출시가 미정이라 가격도 정해지지 않았다. 3. 서버/weapon_prices.py와 같은 값
+    adminOnly: true, // 사용자 확정 — "출시는 미정. (wkjwjn 계정은 쓸수 있음)"
   },
 };
 

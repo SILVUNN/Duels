@@ -10,6 +10,12 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.228.0] — 2026-12-18
+
+### Added
+
+- Needles (slot 3, release date TBD — admin account only): stick a needle plate on a floor, wall or object you aim at. Two seconds after placing, the needles shoot out for 2 seconds, vanish, and come back 2 seconds later, over and over. While they are out, anyone other than the person who placed them — teammates included — takes 3 damage on touching them (once per person each time they rise). 100 per match: they don't refill between rounds, and placed Needles stay after a round ends (they disappear when a new match starts). No pick-up and no wait between placements (one per click). While holding them, a see-through plate shows where they will go. Damage, count, timings, stab radius and placement range can be changed under Balance on the admin page, and the server uses the changed damage. Temporary price: 80 gems.
+
 ## [0.227.0] — 2026-12-16
 
 ### Added

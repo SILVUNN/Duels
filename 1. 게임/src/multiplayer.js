@@ -96,6 +96,8 @@ export function createMultiplayer() {
           case "opponent_c4": handlers.opponentC4?.(msg); break;
           // 다른 사람이 깐 지뢰가 밟혀 터졌다 — 깐 쪽이 판정해 { id }로 알린다.
           case "opponent_c4_boom": handlers.opponentC4Boom?.(msg); break;
+          // 다른 사람이 깐 바늘(0. 설계/5. 아이템/총기류/3. 3번 슬롯 (유틸리티).md "바늘") — 보여 주기만 한다. 찔렸는지는 깐 쪽이 판정한다.
+          case "opponent_needle": handlers.opponentNeedle?.(msg); break;
           case "opponent_left": handlers.opponentLeft?.(msg); break;
           // 관리자가 서버를 일시정지하면(3. 서버/match.py의 broadcast_pause) 지금 대기열/
           // 방에 있는 모든 연결이 받는다 — main.js가 매치를 정리하고 점검 화면을 띄운다.
@@ -177,6 +179,10 @@ export function createMultiplayer() {
   function sendC4(bomb) { send({ type: "c4", ...bomb }); }
   // 내가 깐 지뢰가 밟혀 터졌다 — 다른 화면에서도 같은 지뢰(id)를 터뜨린다. 피해는 따로 hit로 보낸다.
   function sendC4Boom(boom) { send({ type: "c4_boom", ...boom }); }
+  // 바늘 — 깐 자리(pos · 면의 바깥 방향 dir · 번호 id)를 알리고, 내 바늘이 누군가(적 · 아군 모두)를 찔렀으면 그 한 명(target)에게
+  // 피해를 보낸다. 피해량은 서버가 무기 표(밸런스 패치 포함)로 정하고, 한 바늘이 한 사람을 한 번 솟을 때 한 번만 찌르게 자른다(3. 서버/match.py).
+  function sendNeedle(needle) { send({ type: "needle", ...needle }); }
+  function sendNeedleHit({ target, id }) { send({ type: "needle_hit", target, id }); }
   // 스코어·라운드 단계(초당 4번) — 서버가 관전자에게만 5초 늦게 보낸다(다른 선수에게는 안 간다).
   // { sc: [내 팀, 상대], ph, cd, mt } — 0. 설계/12. 전적과 관전.md.
   function sendStatus(status) { send({ type: "status", ...status }); }
@@ -229,6 +235,8 @@ export function createMultiplayer() {
     sendBomb,
     sendC4,
     sendC4Boom,
+    sendNeedle,
+    sendNeedleHit,
     sendStatus,
     sendMatchResult,
     leaveMatch,
@@ -242,6 +250,7 @@ export function createMultiplayer() {
     onOpponentBomb: (cb) => { handlers.opponentBomb = cb; },
     onOpponentC4: (cb) => { handlers.opponentC4 = cb; },
     onOpponentC4Boom: (cb) => { handlers.opponentC4Boom = cb; },
+    onOpponentNeedle: (cb) => { handlers.opponentNeedle = cb; },
     onOpponentHit: (cb) => { handlers.opponentHit = cb; },
     onOpponentDeath: (cb) => { handlers.opponentDeath = cb; },
     onDeathAt: (cb) => { handlers.deathAt = cb; },

@@ -13,7 +13,8 @@
 // - { dash: n }          : 자기 자신을 조준 방향(쳐다보는 곳)으로 n 세기만큼 튀어 나가게
 //   한다(낫의 "이동기" 특수공격, 사용자 확정). main.js가 카메라 방향을 구해
 //   player.applyDash(n, direction)으로 옮긴다.
-// - { place: true }      : 자기 발 밑에 지뢰를 놓는다(예전 C4). main.js가 placeC4()로 옮긴다.
+// - { place: true }      : 자기 발 밑에 지뢰를 놓는다(예전 C4). main.js가 placeC4()로 옮긴다. 바늘(def.surfacePlace)은
+//                          조준한 면에 붙인다 — main.js가 placeNeedle()로 옮긴다.
 //
 // 활(def.chargeStages)만 **발사 방식 자체가 다르다**: 트리거를 누르는 동안 "당기고"
 // (startCharge/update), 떼는 순간 발사된다(releaseCharge) — 다른 무기처럼 fire()로 쏘지
@@ -46,9 +47,14 @@ export function createWeapon(def) {
 
   // 라운드 시작 시엔 탄창(reloadChunk)만 꽉 채우고 시작하고, 나머지(maxAmmo - reloadChunk)는
   // 예비 탄약으로 따로 들고 시작한다 (예: 돌격소총 탄창 20발 + 예비 탄약 40발 = 총 60발).
-  function resetAmmo() {
-    state.ammo = def.reloadChunk ?? def.maxAmmo ?? 0;
-    state.reserveAmmo = def.reloadChunk != null ? Math.max(0, (def.maxAmmo ?? 0) - def.reloadChunk) : 0;
+  // keepMatchAmmo — 매치 안에서 다음 라운드로 넘어갈 때(src/main.js의 respawnPlayer). 바늘(def.ammoPerMatch)처럼 개수가 매치 동안
+  // 이어지는 무기는 그때 다시 채우지 않는다(사용자 확정 — "개수도 라운드가 새로 시작될때마다 초기화 되지 않는다"). 새 매치 · 로비 ·
+  // 사격장에서는 채운다.
+  function resetAmmo({ keepMatchAmmo = false } = {}) {
+    if (!(def.ammoPerMatch && keepMatchAmmo)) {
+      state.ammo = def.reloadChunk ?? def.maxAmmo ?? 0;
+      state.reserveAmmo = def.reloadChunk != null ? Math.max(0, (def.maxAmmo ?? 0) - def.reloadChunk) : 0;
+    }
     state.reloading = false;
     state.reloadTimer = 0;
     state.fireTimer = 0;
@@ -70,7 +76,7 @@ export function createWeapon(def) {
     if (state.fireTimer > 0) return false;
     // 워혼 · 스토퍼처럼 탄약/재장전 없이 대기시간(fireDelay)만으로 가지는 무제한 사용 유틸리티.
     if (def.melee || def.speedBoost || def.rootSeconds) return true;
-    // 지뢰는 라운드당 개수(maxAmmo)만큼만 깐다 — 재장전은 없다.
+    // 지뢰는 라운드당 개수(maxAmmo)만큼만 깐다 — 재장전은 없다. 바늘은 매치 동안의 개수(ammoPerMatch)다.
     if (def.placeable) return state.ammo > 0;
     return !state.reloading && state.ammo > 0;
   }

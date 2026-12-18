@@ -110,6 +110,13 @@ def _load():
     return _cache
 
 
+def weapon_value(weapon, path, default):
+    """지금 적용된 무기 수치 하나 — 패치가 있으면 그 값, 없으면 default(1. 게임/src/config.js의 기본값). 서버가 피해량을 직접 정하는
+    곳(match.py의 바늘)이 쓴다 — 관리자 페이지에서 바꾼 값이 게임과 서버에 같이 들어가게."""
+    value = _load()[2].get(weapon, {}).get(path)
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else default
+
+
 def rev():
     """마지막 패치 번호 — 게임이 상태 조회(/api/server-status)로 이 값이 바뀐 걸 보고 새 값을 받아 간다."""
     return _load()[0]

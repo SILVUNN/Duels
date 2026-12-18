@@ -845,6 +845,8 @@
         <span class="weaponSelectOption" data-slot="3" data-index="6" data-weapon="c4">지뢰</span>
         <!-- 스토퍼(던지는 밧줄) — 정식 출시 전이라 관리자 계정에만 보인다(src/ui.js의 syncWeaponSelectPanel, config.js의 adminOnly). -->
         <span class="weaponSelectOption" data-slot="3" data-index="7" data-weapon="stopper">스토퍼</span>
+        <!-- 바늘(설치형 함정) — 출시 미정이라 관리자 계정에만 보인다(config.js의 adminOnly). -->
+        <span class="weaponSelectOption" data-slot="3" data-index="8" data-weapon="needle">바늘</span>
       </div>
     </div>
     <div id="lobbyHint" hidden>Enter를 눌러 매치 시작</div>
@@ -926,6 +928,8 @@
             <button type="button" class="shopBuyBtn" data-weapon="c4"><span data-i18n-weapon="c4">지뢰</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>55</span></button>
             <!-- 스토퍼(사용자 요청 — 3번 슬롯 · 150보석 · 정식 출시 전까지 관리자만) — 관리자가 아니면 숨는다(src/ui.js의 syncShopUI). -->
             <button type="button" class="shopBuyBtn" data-weapon="stopper"><span data-i18n-weapon="stopper">스토퍼</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>150</span></button>
+            <!-- 바늘(사용자 요청 — 바닥 · 벽 · 물체에 까는 함정, 출시 미정 · 관리자만) — 관리자가 아니면 숨는다(src/ui.js의 syncShopUI). 값은 임시. -->
+            <button type="button" class="shopBuyBtn" data-weapon="needle"><span data-i18n-weapon="needle">바늘</span> <span class="price"><svg class="currencyIcon gemIcon" width="14" height="14" aria-hidden="true"><use href="#gemIconSym"/></svg>80</span></button>
           </div>
         </div>
 

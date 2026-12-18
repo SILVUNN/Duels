@@ -80,6 +80,7 @@ export class Player {
         createWeapon(WEAPONS.knife), createWeapon(WEAPONS.scythe),
         createWeapon(WEAPONS.spring), createWeapon(WEAPONS.c4),
         createWeapon(WEAPONS.stopper), // 스토퍼 — 정식 출시 전이라 관리자만 고를 수 있다(config.js의 adminOnly). 끝에 붙여 다른 칸 번호를 지킨다
+        createWeapon(WEAPONS.needle), // 바늘 — 출시 미정, 관리자만(config.js의 adminOnly). 끝에 붙여 다른 칸 번호를 지킨다
       ],
     };
     this.loadoutIndex = { 1: 0, 2: 0, 3: 0 };
@@ -232,7 +233,8 @@ export class Player {
     this.flyDownHeld = false;
   }
 
-  spawnAt(position) {
+  // keepMatchAmmo — 매치 안의 다음 라운드(src/main.js의 respawnPlayer). 바늘처럼 개수가 매치 동안 이어지는 무기는 다시 채우지 않는다.
+  spawnAt(position, { keepMatchAmmo = false } = {}) {
     this.camera.position.copy(position);
     this.hp = CHARACTER.maxHP;
     this.alive = true;
@@ -247,7 +249,7 @@ export class Player {
     this.hoverTimer = 0;
     this.clearInput();
     for (const list of Object.values(this.loadout)) {
-      for (const w of list) w.resetAmmo();
+      for (const w of list) w.resetAmmo({ keepMatchAmmo });
     }
   }
 
