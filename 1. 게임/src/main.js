@@ -887,6 +887,7 @@ async function refreshBalance() {
     applyOverrides(WEAPONS, state.overrides);
     setBalanceState(state);
     onBalanceUpdated();
+    if (profile) syncShopUI(profile); // 가격(price)도 밸런스 패치로 바뀐다 — 상점 카드의 값을 바로 다시 쓴다
   } finally {
     balanceRefreshing = false;
   }

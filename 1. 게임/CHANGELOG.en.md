@@ -10,6 +10,21 @@ Categories: `Added` / `Changed` / `Balance` / `Fixed` / `Removed`
 
 Changes not yet released are collected here. They move down into a version section upon release.
 
+## [0.229.0] — 2026-12-19
+
+### Added
+
+- Achievement rewards — clearing an achievement tier now gives gems on the spot (I 2 · II 3 · III 5 · IV 10 · V 20). The gems show in the unlock toast and on the achievement cards. Tiers cleared before this update don't pay out.
+- Weapon gem prices ("Price (gems)") can now be changed under Balance on the admin page — whole numbers of 1 or more, only for weapons that already have a gem price. The new price applies to the shop, purchases and the server (substitute gems for bundles), and appears in the Balance tab of the patch notes.
+
+### Changed
+
+- One gem now costs ₩100 instead of ₩200 — gem bundles on the charge screen cost half as much.
+
+### Balance
+
+- ▼ Weapon prices raised (gems) — BURST RIFLE 35 → 50, SNIPER 70 → 85, RPG 45 → 65, PAINTBALL GUN 350 → 450, FLAME THROWER 275 → 375, MINIGUN 400 → 500, BOW 15 → 20, BOMB LAUNCHER 350 → 425, SPRAY 5 → 10, POWERGUN 60 → 75, DOUBLE HANDGUN 120 → 150, WARHORN 50 → 80, MEDIKIT 200 → 300, GRENADE 10 → 20, KNIFE 30 → 45, SCYTHE 40 → 55, SPRING 100 → 125, LANDMINE 55 → 75, STOPPER 150 → 175, NEEDLES 80 → 85. Weapons you already own stay yours.
+
 ## [0.228.0] — 2026-12-18
 
 ### Added

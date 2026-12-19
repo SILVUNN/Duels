@@ -37,8 +37,10 @@ import weapon_prices
 MAX_CHANGES_PER_PATCH = 200
 MAX_NOTE = 200
 MAX_VALUE = 100000  # 숫자 한 칸의 상한 — 실수로 0을 몇 개 더 붙여도 게임이 망가지지 않게
-# 바꿀 수 없는 칸 — 숫자이지만 밸런스가 아니다(슬롯 · 가격은 서버의 다른 표와 묶여 있다, 모션 시간은 보이는 것뿐이다).
-LOCKED_KEYS = {"slot", "price", "cashPriceWon", "throwWindup"}
+# 바꿀 수 없는 칸 — 숫자이지만 밸런스가 아니다(슬롯 · 현금 가격은 서버의 다른 표와 묶여 있다, 모션 시간은 보이는 것뿐이다).
+# 보석 가격(price)은 바꿀 수 있다(사용자 확정, 2026-12 — "이제부터는 관리자 페이지에서 밸런스에서 바꿀수 있다"). 서버도 그 값을 쓴다
+# (weapon_prices.gem_price). 단 원래 보석 가격이 있는 무기만, 1 이상의 정수로만 — 0이 되면 게임이 공짜 기본 무기로 본다.
+LOCKED_KEYS = {"slot", "cashPriceWon", "throwWindup"}
 _PATH_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}(\.[A-Za-z0-9]{1,40}){0,3}$")
 # 피해 칸 — 경로의 마지막 이름이 이것이면 피해다(안티치트 한도를 넓힐 때 본다).
 DAMAGE_KEYS = {
@@ -174,6 +176,11 @@ def apply_patch(changes, note, by_user, limits=None, now=None):
         after = _number(c.get("after"))
         if after is None:
             return None, f"{weapon} {path}: 0 이상 {MAX_VALUE} 이하의 숫자만 넣을 수 있습니다."
+        if path == "price":
+            if weapon not in weapon_prices.WEAPON_GEM_PRICES:
+                return None, f"{weapon}: 보석 가격이 없는 무기(기본 무기 · 현금 전용)는 가격을 바꿀 수 없습니다."
+            if after < 1 or after != int(after):
+                return None, f"{weapon} 가격: 1 이상의 정수만 넣을 수 있습니다."
         before = c.get("before")
         before = None if before is None else _number(before)
         if before == after:

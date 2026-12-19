@@ -98,10 +98,13 @@ export const STAT_FIELDS = {
   selfAirDrag: { dir: 0, names: ["공중 감속", "Air drag", "Сопротивление в воздухе", "空中の減速", "हवा में धीमापन"] },
   selfGroundFriction: { dir: 0, names: ["바닥 마찰", "Ground friction", "Трение о землю", "地面の摩擦", "ज़मीन घर्षण"] },
   cooldown: { dir: -1, unit: "s", names: ["대기 시간", "Cooldown", "Перезарядка", "待ち時間", "कूलडाउन"] },
+  // 상점 보석 가격 — 내려가면 사는 사람에게 좋다(▲). 표의 맨 뒤라 관리자 페이지에서도 칸 목록 맨 아래에 온다.
+  price: { dir: -1, names: ["가격(보석)", "Price (gems)", "Цена (кристаллы)", "価格(ジェム)", "कीमत (जेम्स)"] },
 };
 
-// 관리자 페이지에서 바꿀 수 없는 칸(3. 서버/balance.py의 LOCKED_KEYS와 같다) — 숫자지만 밸런스가 아니다.
-export const LOCKED_FIELDS = new Set(["slot", "price", "cashPriceWon", "throwWindup"]);
+// 관리자 페이지에서 바꿀 수 없는 칸(3. 서버/balance.py의 LOCKED_KEYS와 같다) — 숫자지만 밸런스가 아니다. 보석 가격(price)은 바꿀 수
+// 있다(사용자 확정, 2026-12 — "이제부터는 관리자 페이지에서 밸런스에서 바꿀수 있다") — 서버가 1 이상의 정수만 받는다.
+export const LOCKED_FIELDS = new Set(["slot", "cashPriceWon", "throwWindup"]);
 
 // 칸 경로 → 표의 열쇠. 배열 칸 번호는 *로 바꿔 찾는다("chargeStages.2.body" → "chargeStages.*.body").
 function fieldKey(path) {

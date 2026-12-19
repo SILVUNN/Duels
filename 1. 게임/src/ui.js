@@ -9,7 +9,7 @@ import { getPreference, setPreference } from "./preferences.js";
 import { getBinding, setBinding, resetKeybinds, codeLabel, captureNextInput } from "./keybinds.js";
 import { playButtonClick, playShopPurchase, playShopReroll, playAchievement } from "./uiSound.js";
 import { getCrosshair, setCrosshair, resetCrosshair, crosshairSvg, applyCrosshair } from "./crosshair.js";
-import { ACHIEVEMENT_CATS, achievementById, titleById, tierPoints, TITLES, parseSeasonId } from "./achievements.js";
+import { ACHIEVEMENT_CATS, achievementById, titleById, tierPoints, tierGems, TITLES, parseSeasonId } from "./achievements.js";
 import { getLanguage, setLanguage, t, translateRankLabel, translateWeaponName, translateSkinName, translateRarity, translateCosmeticName, translateCosmeticSlot } from "./language.js";
 import { rankEmblemSvg, rankEmblemSymbol } from "./rankEmblem.js";
 import { addRankPoints, rankPointsGap, getRankInfo, getDisplayRankInfo, getDisplayRankProgress, getRankProgress, rankStepRp, rankStakes, matchRankRange, RANK_TIERS, RANK_COLORS, seasonAt, PRO_RANK_CUTOFF, ELITE } from "./ranks.js";
@@ -11943,7 +11943,7 @@ function achCardHtml(a, status, i) {
         <div class="achBar"><i style="width:${pct.toFixed(1)}%"></i></div>
         <div class="achMeta">
           <span class="achCount">${complete ? escapeHtml(t("achComplete")) : `${escapeHtml(achValueText(a, a.value))} <small>/ ${escapeHtml(achValueText(a, need))}</small>`}</span>
-          ${complete ? "" : `<span class="achPts">+${tierPoints(nextIdx + 1)}</span>`}
+          ${complete ? "" : `<span class="achReward"><span class="achPts">+${tierPoints(nextIdx + 1)}</span><span class="achGems">${gemPriceHtml(`+${tierGems(nextIdx + 1)}`)}</span></span>`}
         </div>
         ${nextTitle || earnedTitles.length ? `<div class="achRewards">${earnedTitles.map((title) => titleChipHtml(title.id, "small")).join("")}${nextTitle ? `<span class="achNextTitle">${escapeHtml(t("achTitleAt", ACH_ROMAN[nextTitle.tier - 1]))} ${titleChipHtml(nextTitle.id, "small locked")}</span>` : ""}</div>` : ""}
       </div>
@@ -12175,7 +12175,7 @@ function nextAchievementToast() {
   achToastEl.style.setProperty("--medal", color);
   achToastEl.innerHTML =
     `<div class="achToastMedal">${medalSvg(n.tier)}<b>${ACH_ROMAN[n.tier - 1]}</b></div>` +
-    `<div class="achToastText"><span class="achToastEyebrow">${escapeHtml(t("achUnlocked"))} <em>+${tierPoints(n.tier)}</em></span>` +
+    `<div class="achToastText"><span class="achToastEyebrow">${escapeHtml(t("achUnlocked"))} <em>+${tierPoints(n.tier)}</em><span class="achToastGems">${gemPriceHtml(`+${tierGems(n.tier)}`)}</span></span>` +
     `<b>${escapeHtml(achName(n.id))} ${ACH_ROMAN[n.tier - 1]}</b><small>${escapeHtml(achDesc(n.id, def.tiers[n.tier - 1]))}</small>` +
     `${title ? `<span class="achToastTitle">${escapeHtml(t("achTitleUnlocked"))} ${titleChipHtml(title.id, "small")}</span>` : ""}</div>`;
   achToastEl.hidden = false;

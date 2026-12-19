@@ -25,7 +25,7 @@ import currency
 import membership
 from weapon_prices import WEAPON_CASH_PRICES_WON
 
-GEM_PRICE_KRW = 200  # 1보석 = 200원 (설계 결정, 0. 설계/7. 경제 시스템.md)
+GEM_PRICE_KRW = 100  # 1보석 = 100원 (사용자 확정, 2026-12 — "보석 개당의 가격이 100원으로 줄었다". 처음엔 200원 — 설계 결정, 0. 설계/7. 경제 시스템.md)
 COIN_PRICE_KRW = 1000  # 1코인 = 1000원 (사용자 확정 — "코인 가격을 다 2배로 올려줘",
 # 0. 설계/7. 경제 시스템.md "코인과 룰렛", 원래 500원이었다)
 

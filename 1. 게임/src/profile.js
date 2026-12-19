@@ -13,7 +13,7 @@ import { drawPoolFor, drawRaritiesFor } from "./skinDraw.js";
 import { progressKind, progressMilestone, milestonesReached, progressSkinPool, progressSkinFallback, normalizeWeaponProgress } from "./weaponProgress.js";
 import { dailyShopPrice, dailyShopSeed, rollDailyShop, normalizeDailyShop, wishEligible, normalizeWishlist } from "./dailyShop.js";
 import {
-  tiersReached, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES, ALL_ACHIEVEMENTS,
+  tiersReached, tierGems, achievementPoints, normalizeAchievements, normalizeTitle, titleById, titleEarned, TITLES, ALL_ACHIEVEMENTS,
   ACHIEVEMENT_MAX_POINTS, ACHIEVEMENT_TOTAL_TIERS, normalizeSeasonHonors, normalizeFrame, ownsSeasonItem, seasonItems,
 } from "./achievements.js";
 import { EA_MAX_STAGE, eaPayout, eaPaidTenths, eaSuccessChance, eaEmptySlot, normalizeForge, EA_PROTECT, normalizeProtect } from "./earlyAccess.js";
@@ -2243,6 +2243,9 @@ export function createProfile(token, username, serverProfile) {
       }
       if (!moved) break;
     }
+    // 새로 깬 단계마다 보석(2 · 3 · 5 · 10 · 20, 사용자 확정 — config.js의 ACHIEVEMENT_GEMS). 이미 깬 단계(earned에 남은 것)는 다시
+    // 세지 않으므로 이 보상이 생기기 전에 깬 단계는 주지 않는다(사용자 확정). 알림(achToast)에도 같은 수가 뜬다.
+    for (const f of fresh) addGems(tierGems(f.tier));
     return fresh;
   }
 

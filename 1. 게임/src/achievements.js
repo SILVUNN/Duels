@@ -5,7 +5,7 @@
 // 시즌 칭호와 테두리(사용자 요청, 2026-12 — "프로 및 엘레트 전용 칭호 및 테두리 (시즌 몇 프로 또는 엘리트) 테두리는 색깔에 맞게") —
 // 시즌 N에 프로 · 엘리트가 되면 서버가 준다(3. 서버/season_honors.py, "도달하면 바로" — 사용자 확정). id는 "s" + 시즌 번호 + 등급
 // ("s1pro" · "s1elite")이고 칭호와 테두리가 같은 id를 쓴다. 가졌는지는 프로필의 seasonHonors({"시즌 번호": "pro" | "elite"})로 본다.
-import { ACHIEVEMENTS, ACHIEVEMENT_POINTS, WEAPON_ACHIEVEMENTS, WEAPONS } from "./config.js";
+import { ACHIEVEMENTS, ACHIEVEMENT_POINTS, ACHIEVEMENT_GEMS, WEAPON_ACHIEVEMENTS, WEAPONS } from "./config.js";
 import { progressKind } from "./weaponProgress.js";
 
 export const ACHIEVEMENT_CATS = ["combat", "rank", "growth", "collection", "weapon"];
@@ -54,6 +54,11 @@ export function tiersReached(def, value) {
 // 단계 하나의 점수 — 1단계부터 ACHIEVEMENT_POINTS 차례. 표보다 단계가 많으면 마지막 값.
 export function tierPoints(tier) {
   return ACHIEVEMENT_POINTS[Math.min(tier, ACHIEVEMENT_POINTS.length) - 1] ?? 0;
+}
+
+// 단계 하나의 보석 보상 — 1단계부터 ACHIEVEMENT_GEMS 차례(2 · 3 · 5 · 10 · 20, 사용자 확정). 표보다 단계가 많으면 마지막 값.
+export function tierGems(tier) {
+  return ACHIEVEMENT_GEMS[Math.min(tier, ACHIEVEMENT_GEMS.length) - 1] ?? 0;
 }
 
 // 깬 단계들의 점수 합.

@@ -3,31 +3,36 @@
 않고 직접 계산하는 데 쓴다(2. 개발/3. 서버 기술 선택.md "현질" 절과 같은 원칙 — 실제 돈이 걸린
 계산은 클라이언트 말을 그대로 믿지 않는다). `1. 게임/src/config.js`와 같은 표다 — 무기
 가격이 바뀌면 두 파일을 함께 고친다. 가격이 없는 기본 무기(돌격소총·핸드건·주먹 등)는 여기 없다.
+
+**관리자 밸런스 패치로 바꿀 수 있다**(사용자 확정, 2026-12 — "이제부터는 관리자 페이지에서 밸런스에서 바꿀수 있다"). 아래 표는
+기본값이고, 지금 값은 gem_price()가 패치(balance.py의 price 칸)를 겹쳐 돌려준다. 게임도 같은 패치를 받아 상점 · 구매에 쓴다.
 """
 
+# 2026-12 가격 인상(사용자 확정 — 보석 1개가 200원에서 100원이 되면서, payments.py의 GEM_PRICE_KRW). 괄호는 그 전 값.
+
 WEAPON_GEM_PRICES = {
-    "burstRifle": 35,
-    "bow": 15,  # 활(사용자 요청 — "활도 넣어줘"). 0. 무기 개요.md "1번 슬롯 가격" 그대로
-    "sniper": 70,
-    "rpg": 45,
-    "bombLauncher": 350,  # 사용자 확정 — 출시 때 보석 350개
-    "paintballGun": 350,
-    "flamethrower": 275,
-    "minigun": 400,
-    "spray": 5,
-    "strongGun": 60,
-    "doubleHandgun": 120,
-    "scythe": 40,
-    "knife": 30,
-    "medkit": 200,
-    "grenade": 10,
-    "warhorn": 50,
-    "spring": 100,
+    "burstRifle": 50,  # (35)
+    "bow": 20,  # (15) 활(사용자 요청 — "활도 넣어줘")
+    "sniper": 85,  # (70)
+    "rpg": 65,  # (45)
+    "bombLauncher": 425,  # (350)
+    "paintballGun": 450,  # (350)
+    "flamethrower": 375,  # (275)
+    "minigun": 500,  # (400)
+    "spray": 10,  # (5)
+    "strongGun": 75,  # (60)
+    "doubleHandgun": 150,  # (120)
+    "scythe": 55,  # (40)
+    "knife": 45,  # (30)
+    "medkit": 300,  # (200)
+    "grenade": 20,  # (10)
+    "warhorn": 80,  # (50)
+    "spring": 125,  # (100)
     # C4는 3번 슬롯 무기가 되면서 보석 가격이 붙었다(사용자 확정) — 예전엔 모든 계정이
     # 상시 소지하는 공짜 가젯이라 이 표에 없었다.
-    "c4": 55,  # 지뢰(예전 C4) — 밸런스 패치 v0.173.2(사용자 확정), 45에서 인상
-    "stopper": 150,  # 스토퍼(사용자 확정 — "가격은 150보석"). 정식 출시 전이라 지금은 관리자 계정만 쓴다
-    "needle": 80,  # 바늘(출시 미정 · 관리자만) — 가격은 사용자가 정하지 않아 임시(설계 결정). config.js와 같은 값
+    "c4": 75,  # (55) 지뢰(예전 C4)
+    "stopper": 175,  # (150) 스토퍼 — 정식 출시 전이라 지금은 관리자 계정만 쓴다
+    "needle": 85,  # (80, 임시였다) 바늘 — 출시 미정 · 관리자만
 }
 
 # 현질 전용 무기(산탄총, 사용자 확정 — "보석으로 못 삼")의 정액 현금 가격 — 보석 가격이
@@ -84,6 +89,17 @@ FREE_WEAPON_IDS = tuple(
 )
 
 
+def gem_price(weapon_id):
+    """지금 보석 가격 — 관리자 밸런스 패치(price 칸)가 있으면 그 값, 없으면 위 표. 보석 가격이 없는 무기는 None.
+    balance.py가 이 모듈을 가져오므로(무기 id 검사) 순환을 피해 쓸 때 가져온다."""
+    base = WEAPON_GEM_PRICES.get(weapon_id)
+    if base is None:
+        return None
+    import balance
+    value = balance.weapon_value(weapon_id, "price", base)
+    return int(value) if value >= 1 else base
+
+
 def substitute_gems_for(weapon_id):
     """그 무기를 사는 데 필요한 보석 — 판매 상품에 든 무기를 **이미 가지고 있을 때**
     대신 지급할 양이다(사용자 요청 — "이미 그 무기가 있다면 대체 보상으로 그 무기를
@@ -91,7 +107,7 @@ def substitute_gems_for(weapon_id):
 
     세 가지로 갈린다.
 
-      1. 보석 가격이 있는 무기 → 그 가격 그대로. 요청 문장 그대로의 경우다.
+      1. 보석 가격이 있는 무기 → 그 가격 그대로(관리자 밸런스 패치로 바뀌었으면 바뀐 값). 요청 문장 그대로의 경우다.
       2. **현금 전용** 무기(산탄총 — 사용자 확정 "보석으로 못 삼") → 보석 가격이 아예
          없어 "필요한 보석"을 직접 읽을 수 없다. 이미 있는 보석↔현금 배율로 환산한다
          (7,500원 ÷ 50 = 150보석). 보석으로 **팔지는** 않지만, 이미 가진 값어치를
@@ -100,9 +116,9 @@ def substitute_gems_for(weapon_id):
          모든 계정이 처음부터 가지고 있어 상품에 담아도 실제로 주는 게 없다 — 관리자
          페이지의 무기 선택 칩에 "기본"이라고 표시해 담기 전에 알 수 있게 해 뒀다.
     """
-    gem_price = WEAPON_GEM_PRICES.get(weapon_id)
-    if gem_price is not None:
-        return gem_price
+    gem_price_now = gem_price(weapon_id)  # 밸런스 패치로 바뀐 가격까지
+    if gem_price_now is not None:
+        return gem_price_now
     cash_price = WEAPON_CASH_PRICES_WON.get(weapon_id)
     if cash_price is not None:
         return cash_price // CASH_WON_PER_SUBSTITUTE_GEM
